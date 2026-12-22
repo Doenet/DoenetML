@@ -1501,7 +1501,7 @@ expectedFailures:
             - "after step 2 (typeMath): shows"
             - "after step 3 (typeMath): shows"
             - "after a save and reload: it saves"
-            - "after a save and reload: <p> (<document> (the document's child 1)'s child 2)'s child 3 is"
+            - "after a save and reload: <p>"
 ```
 
 ```yaml case

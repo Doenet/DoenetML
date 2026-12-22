@@ -232,6 +232,7 @@ impl<'a> Outlining<'a> {
         crate::trace::span("over values").run(|| self.settle_over_values());
         crate::trace::span("over iterations").run(|| self.settle_over_iterations());
         crate::trace::span("answer children").run(|| self.add_answer_children());
+        self.settled.answers_outlined = true;
         for (t, e) in std::mem::take(&mut self.response_extends) {
             if let Err(error) = self.with_clones(|cp| cp.plan_extend(t, e)) {
                 self.boxes
@@ -735,6 +736,14 @@ impl<'a> Outlining<'a> {
         // type, told from its literal `type` (ADR 0032).
         let component_type =
             component_type.substituted(d.attr_peek(el, "type").map(|a| self.rd().attr_text(a)))?;
+        // A `<slider type="text">` takes the texts in it as its values, and
+        // one holding `<number>`s the numbers (slider.items).
+        let written_type = d.attr_peek(el, "type").and_then(|a| self.rd().attr_text(a));
+        let component_type = component_type.with_items(written_type.as_deref(), |tag| {
+            d.children(el)
+                .iter()
+                .any(|&k| d.kind(k) == crate::dast::NodeKind::Element && d.str(k) == tag)
+        });
         // A case is a branch its choice makes, never an element of its own.
         if component_type.plays(Role::Case) {
             return Err(Error::Unsupported(component_type.free_owned_refusal()));

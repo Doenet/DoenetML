@@ -1,14 +1,4 @@
 {
-    "reference/booleanInput.mdx#43e3abfd6d": {
-        "ref": "#2995",
-        "reason": "asToggleButton is an unsupported attribute: an error box beside the input",
-        "fails": [
-            "after the load: shows",
-            "after step 1 (setBoolean): shows",
-            "after step 2 (setBoolean): shows",
-            "unexpected error cells-unsupported-attribute at \"asToggleButton\""
-        ]
-    },
     "reference/booleanInput.mdx#6144ac4b30": {
         "ref": "#2985",
         "reason": "anchor on a boolean input is an unsupported attribute: an error box",
@@ -21,12 +11,11 @@
         ]
     },
     "reference/booleanInput.mdx#945052cfb5": {
-        "ref": "#2995, #2984, #3611",
-        "reason": "asToggleButton is unsupported, and a boolean input has no prefill, asToggleButton, labelIsName or label property",
+        "ref": "#2984, #3611",
+        "reason": "a boolean input has no prefill, labelIsName or label property",
         "fails": [
             "after the load: $CheckMe.prefill is",
-            "after the load: unexpected error cells-unknown-prop at \"$CheckMe.prefill\"",
-            "unexpected error cells-unsupported-attribute at \"asToggleButton\""
+            "after the load: unexpected error cells-unknown-prop at \"$CheckMe.prefill\""
         ]
     },
     "reference/booleanInput.mdx#ca83a4bd1b": {

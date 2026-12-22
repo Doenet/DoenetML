@@ -67,3 +67,37 @@ export function ClickToToggle({
         </span>
     );
 }
+
+/** What a hint or a solution discloses, in `id`: boxed under its button
+ * while open, and nothing while closed. */
+export function DisclosedContent({
+    id,
+    open,
+    children,
+}: {
+    id?: string;
+    open: boolean;
+    children?: React.ReactNode;
+}) {
+    return (
+        <span
+            id={id}
+            style={
+                open
+                    ? {
+                          display: "block",
+                          margin: "0px 4px 12px 4px",
+                          padding: "6px",
+                          border: "2px solid var(--canvasText)",
+                          borderTop: "0px",
+                          borderBottomLeftRadius: "5px",
+                          borderBottomRightRadius: "5px",
+                          backgroundColor: "var(--canvas)",
+                      }
+                    : { display: "none" }
+            }
+        >
+            {open ? children : null}
+        </span>
+    );
+}

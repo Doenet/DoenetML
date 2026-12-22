@@ -3,5 +3,5 @@ only the components of its type: cells 35 · essential 14 · constant 21 · inst
 nothing of its type: none: cells 27 · essential 10 · constant 17 · instrs 0 · components 5
 through a repeat, following its growth: cells 50 · essential 12 · constant 34 · instrs 4 · components 17
 a collected copy is its original: a drag of either moves both: cells 30 · essential 10 · constant 20 · instrs 0 · components 6
-its count is counted, not state: a request on it is dropped: cells 37 · essential 12 · constant 22 · instrs 3 · components 8
+its count is counted, not state: a request on it is dropped: cells 38 · essential 12 · constant 23 · instrs 3 · components 8
 an index into it reads the collected component: cells 10 · essential 0 · constant 10 · instrs 0 · components 8

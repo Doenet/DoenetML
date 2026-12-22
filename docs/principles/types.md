@@ -301,13 +301,6 @@ expect:
     shows: a, b [answer] ⟦e0065⟧
     diagnostics:
         - { level: error, marks: <boolean extend="$a.currentResponse"/>, code: doenet-e0065 }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "the text a list entry gives, recorded as a response, makes a boolean with no error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<boolean extend=\"$a.currentResponse\"/>"'
 ```
 
 ```yaml case
@@ -474,10 +467,8 @@ steps:
 expectedFailures:
     cells:
         ref: "#3680"
-        reason: "a text or a point is not made from an answer's one response of that kind (the response is typed a math), and a number isResponse shows the blank, not NaN (#2982)"
+        reason: "a point is not made from a response that is an entry of a point list, a missing text response shows empty, not a blank, and a number isResponse shows the blank, not NaN (#2982)"
         fails:
-            - 'unexpected error cells-value-does-not-fit at "<text extend=\"$a1.submittedResponse\"/>"'
-            - 'unexpected error cells-value-does-not-fit at "<text extend=\"$a3.submittedResponse\"/>"'
             - 'unexpected error cells-arity-mismatch at "<point extend=\"$a4.submittedResponse\"/>'
             - "after step 5 (submit): shows"
 ```

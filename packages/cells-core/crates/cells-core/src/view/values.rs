@@ -68,12 +68,10 @@ pub(crate) fn js_number(v: f64) -> String {
     format!("{sign}{body}")
 }
 
+pub(crate) use crate::sym::MATH_BLANK_LATEX;
+
 /// A number as LaTeX where it is not math: `\infty`, `\mathrm{NaN}`, or
 /// as JavaScript writes it (the bridge's `numberLatex`).
-/// A blank to write on in math notation, as `@doenet/utils`'
-/// `MATH_BLANK_LATEX`: what an empty input written inside it shows.
-pub(crate) const MATH_BLANK_LATEX: &str = "\\underline{\\hspace{2em}}";
-
 pub(crate) fn number_latex(v: f64) -> String {
     if v.is_nan() {
         "\\mathrm{NaN}".into()
@@ -246,6 +244,12 @@ impl Reader<'_> {
         }
         if missing || (value.is_nan() && expr.is_some()) {
             return BLANK.into();
+        }
+        // A math lowered to numbers shows its text as written (#3471).
+        if let Some(cell) = prop_cell(self.doc, c, "written")
+            && !self.cell(cell).is_nan()
+        {
+            return self.doc.display_latex(cell, &display);
         }
         if value.is_finite() {
             display.number_latex(value)

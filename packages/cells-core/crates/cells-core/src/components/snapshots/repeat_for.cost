@@ -1,14 +1,14 @@
-a written list is math by default, one iteration per piece: cells 17 · essential 0 · constant 17 · instrs 0 · components 6
+a written list is math by default, one iteration per piece: cells 18 · essential 0 · constant 18 · instrs 0 · components 6
 a written list of numbers, texts or booleans, by type: cells 28 · essential 0 · constant 28 · instrs 0 · components 16
 the index counts from 1: cells 21 · essential 0 · constant 21 · instrs 0 · components 11
 without a valueName, one iteration per piece still: cells 8 · essential 0 · constant 8 · instrs 0 · components 4
-a written piece may be a reference, and follows it: cells 27 · essential 5 · constant 14 · instrs 8 · components 8
-a reference to a list among the pieces is its entries: cells 54 · essential 0 · constant 54 · instrs 0 · components 28
+a written piece may be a reference, and follows it: cells 28 · essential 5 · constant 15 · instrs 8 · components 8
+a reference to a list among the pieces is its entries: cells 55 · essential 0 · constant 55 · instrs 0 · components 28
 its iterations are addressed by index: cells 16 · essential 0 · constant 16 · instrs 0 · components 7
 over a value list, a static sequence and one whose count follows an input: cells 49 · essential 1 · constant 34 · instrs 12 · components 40
-a write through the item lands on the list's entry: cells 45 · essential 15 · constant 18 · instrs 12 · components 15
-over a math input, one iteration per entry it holds: cells 32 · essential 5 · constant 13 · instrs 14 · components 12
-over a sequence whose count follows an input, its numbers: cells 28 · essential 5 · constant 13 · instrs 8 · components 12
+a write through the item lands on the list's entry: cells 46 · essential 15 · constant 19 · instrs 12 · components 15
+over a math input, one iteration per entry it holds: cells 34 · essential 5 · constant 15 · instrs 14 · components 12
+over a sequence whose count follows an input, its numbers: cells 29 · essential 5 · constant 14 · instrs 8 · components 12
 over a repeatForSequence of one component, each item is that component: cells 40 · essential 0 · constant 40 · instrs 0 · components 17
 over a repeatForSequence of several components, the item read whole is refused: cells 30 · essential 0 · constant 30 · instrs 0 · components 14
 several references are their items, of one type: cells 30 · essential 0 · constant 30 · instrs 0 · components 17

@@ -297,7 +297,7 @@ impl Error {
             AmbiguousName(_) => "doenet-w0105",
             // reference-no-referent
             UnknownName(_) => "doenet-w0104",
-            UnknownProp { .. } => "cells-unknown-prop",
+            UnknownProp { .. } | CollectionHasNoProp { .. } => "cells-unknown-prop",
             PathTooDeep(_) => "cells-path-too-deep",
             NoDefaultProp(_) => "cells-no-default-prop",
             ValueDoesNotFit { .. } => "cells-value-does-not-fit",

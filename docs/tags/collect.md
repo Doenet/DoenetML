@@ -111,18 +111,41 @@ doenetML: |
     <section name="sec">
       <p name="p1">Hidden text: <text hide>secret</text></p>
       <p extend="$p1"/>
-      <p hide>top secret</p>
+      <p hide name="p3">Hidden paragraph with hidden text: <text hide>top secret</text></p>
+      <p extend="$p3"/>
     </section>
-    <collect componentType="p" from="$sec"/>
+    <collect name="c1" componentType="p" from="$sec"/>
+    <collect name="c2" componentType="p" from="$sec" hide="false"/>
 expect:
-    shows: "Hidden text: Hidden text: Hidden text: Hidden text:"
+    shows: "Hidden text: Hidden text: Hidden text: Hidden text: Hidden text: Hidden text:"
+    references:
+        - { ref: "$c1[3].hidden", value: true }
+        - { ref: "$c1[4].hidden", value: true }
+        - { ref: "$c2[3].hidden", value: true }
+        - { ref: "$c2[4].hidden", value: true }
+        - { ref: "$c2[3].text", value: "Hidden paragraph with hidden text: " }
+        - { ref: "$c2[4].text", value: "Hidden paragraph with hidden text: " }
 expectedFailures:
+    js:
+        ref: "#4360"
+        reason: "the collect with hide=\"false\" shows the hidden paragraphs it gathers"
+        fails:
+            - "after the load: shows"
+            - "after the load: $c2[3].hidden is"
+            - "after the load: $c2[4].hidden is"
     cells:
         ref: "#3846"
         reason: "componentType p is refused: only some tags can be collected"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-bad-collect-type at "componentType=\"p\""'
+            - "after the load: $c1[3].hidden is"
+            - "after the load: $c1[4].hidden is"
+            - "after the load: $c2[3].hidden is"
+            - "after the load: $c2[4].hidden is"
+            - "after the load: $c2[3].text is"
+            - "after the load: $c2[4].text is"
+            - 'after the load: unexpected error cells-bad-collect-type at "<collect name=\"c1\" componentType=\"p\" from=\"$sec\"/>"'
+            - 'after the load: unexpected error cells-bad-collect-type at "<collect name=\"c2\" componentType=\"p\" from=\"$sec\" hide=\"false\"/>"'
 ```
 
 ```yaml case
@@ -154,9 +177,17 @@ expect:
     shows: "[graph: point, point] [graph: point, point, point] (-3, 1), (-7, 5), (-3, 1), (4, 2), (5, -7)"
 steps:
     - do: drag
+      name: p1
+      to: [-8, 6]
+      expect: { shows: "[graph: point, point] [graph: point, point, point] (-8, 6), (-7, 5), (-8, 6), (4, 2), (5, -7)" }
+    - do: drag
       name: p1a
       to: [2, 0]
       expect: { shows: "[graph: point, point] [graph: point, point, point] (2, 0), (-7, 5), (2, 0), (4, 2), (5, -7)" }
+    - do: drag
+      name: p2
+      to: [4, 8]
+      expect: { shows: "[graph: point, point] [graph: point, point, point] (2, 0), (4, 8), (2, 0), (4, 2), (8, 4)" }
     - do: drag
       name: p4
       to: [-3, -1]
@@ -168,35 +199,141 @@ steps:
 ```
 
 ```yaml case
+name: a repeat over a collect reads each entry's coordinates, and a mean of them follows a drag
+doenetML: |
+    <div name="d">
+      <graph><point name="p1">(-3,1)</point><point name="p2">(-7,5)</point></graph>
+      <graph><point extend="$p1" name="p1a"/><point name="p3">(4,2)</point><point name="p4">($p2.y, $p2.x)</point></graph>
+    </div>
+    <graph><collect componentType="point" from="$d" name="c"/></graph>
+    <p><list><repeat for="$c" valueName="q">$q.coords</repeat></list></p>
+    <p><list><repeat for="$c" valueName="q">$q.x</repeat></list></p>
+    <p><mean name="m"><repeat for="$c" valueName="q">$q.y</repeat></mean></p>
+expect:
+    shows: "[graph: point, point] [graph: point, point, point] [graph: point, point, point, point, point] (-3, 1), (-7, 5), (-3, 1), (4, 2), (5, -7) -3, -7, -3, 4, 5 0.4"
+    references:
+        - { ref: $m, value: 0.4 }
+steps:
+    - do: drag
+      name: p2
+      to: [4, 8]
+      expect:
+          shows: "[graph: point, point] [graph: point, point, point] [graph: point, point, point, point, point] (-3, 1), (4, 8), (-3, 1), (4, 2), (8, 4) -3, 4, -3, 4, 8 3.2"
+          references:
+              - { ref: $m, value: 3.2 }
+    - do: drag
+      name: p1a
+      to: [2, 0]
+      expect:
+          shows: "[graph: point, point] [graph: point, point, point] [graph: point, point, point, point, point] (2, 0), (4, 8), (2, 0), (4, 2), (8, 4) 2, 4, 2, 4, 8 2.8"
+          references:
+              - { ref: $m, value: 2.8 }
+expectedFailures:
+    cells:
+        ref: "#3847"
+        reason: "a repeat over a collect is refused, so the entries' coordinates and their mean aren't read"
+        fails:
+            - "after the load: shows"
+            - "after the load: $m is"
+            - "after step 1 (drag): shows"
+            - "after step 1 (drag): $m is"
+            - "after step 2 (drag): shows"
+            - "after step 2 (drag): $m is"
+            - "after the load: unexpected error cells-no-default-prop at \"<mean name=\\\"m\\\"><repeat for=\\\"$c\\\" valueName=\\\"q\\\">$q.y</repeat></mean>\""
+            - "after step 1 (drag): unexpected error cells-no-default-prop at \"<mean name=\\\"m\\\"><repeat for=\\\"$c\\\" valueName=\\\"q\\\">$q.y</repeat></mean>\""
+            - "after step 2 (drag): unexpected error cells-no-default-prop at \"<mean name=\\\"m\\\"><repeat for=\\\"$c\\\" valueName=\\\"q\\\">$q.y</repeat></mean>\""
+```
+
+```yaml case
 name: a collect follows a repeat's count, and a repeat over it, and a collect of that
 doenetML: |
     <mathInput name="length" prefill="2"/>
     <mathInput name="mult" prefill="2"/>
-    <setup><collect componentType="point" from="$r1" name="c1"/></setup>
     <div name="d">
-      <graph><repeatForSequence name="r1" length="$length" valueName="x"><point>($x, $mult$x)</point></repeatForSequence></graph>
-      <graph><repeat for="$c1" valueName="pt"><point>($pt.x+1, 1.5$pt.y)</point></repeat></graph>
+      <graph><setup><sequence name="seq" to="$length"/></setup><repeat name="r1" for="$seq" valueName="x"><point>($x, $mult$x)</point></repeat><line>y=x/3</line></graph>
+      <graph><setup><collect componentType="point" from="$r1" name="c1"/></setup><repeat for="$c1" valueName="pt"><point>($pt.x+1, 1.5$pt.y)</point></repeat></graph>
     </div>
     <graph name="g3"><collect componentType="point" from="$d"/></graph>
     <p><collect componentType="point" from="$g3"/></p>
 expect:
-    shows: "[2] [2] [graph: point, point] [graph: point, point] [graph: point, point, point, point] (1, 2), (2, 4), (2, 3), (3, 6)"
+    shows: "[2] [2] [graph: point, point, line] [graph: point, point] [graph: point, point, point, point] (1, 2), (2, 4), (2, 3), (3, 6)"
 steps:
     - do: typeMath
       name: length
       value: "3"
       expect:
-          shows: "[3] [2] [graph: point, point, point] [graph: point, point, point] [graph: point, point, point, point, point, point] (1, 2), (2, 4), (3, 6), (2, 3), (3, 6), (4, 9)"
+          shows: "[3] [2] [graph: point, point, point, line] [graph: point, point, point] [graph: point, point, point, point, point, point] (1, 2), (2, 4), (3, 6), (2, 3), (3, 6), (4, 9)"
     - do: typeMath
       name: mult
       value: "0.5"
       expect:
-          shows: "[3] [0.5] [graph: point, point, point] [graph: point, point, point] [graph: point, point, point, point, point, point] (1, 0.5), (2, 1), (3, 1.5), (2, 0.75), (3, 1.5), (4, 2.25)"
+          shows: "[3] [0.5] [graph: point, point, point, line] [graph: point, point, point] [graph: point, point, point, point, point, point] (1, 0.5), (2, 1), (3, 1.5), (2, 0.75), (3, 1.5), (4, 2.25)"
     - do: typeMath
       name: length
       value: "1"
       expect:
-          shows: "[1] [0.5] [graph: point] [graph: point] [graph: point, point] (1, 0.5), (2, 0.75)"
+          shows: "[1] [0.5] [graph: point, line] [graph: point] [graph: point, point] (1, 0.5), (2, 0.75)"
+    - do: typeMath
+      name: length
+      value: "4"
+      expect:
+          shows: "[4] [0.5] [graph: point, point, point, point, line] [graph: point, point, point, point] [graph: point, point, point, point, point, point, point, point] (1, 0.5), (2, 1), (3, 1.5), (4, 2), (2, 0.75), (3, 1.5), (4, 2.25), (5, 3)"
+expectedFailures:
+    cells:
+        ref: "#3847"
+        reason: "a repeat over a collect is refused, so the second graph and what is collected from it are empty"
+        fails:
+            - "after the load: shows"
+            - "after step 1 (typeMath): shows"
+            - "after step 2 (typeMath): shows"
+            - "after step 3 (typeMath): shows"
+            - "after step 4 (typeMath): shows"
+```
+
+```yaml case
+name: a collect follows a repeat's count through groups in a section
+doenetML: |
+    <mathInput name="length" prefill="2"/>
+    <mathInput name="mult" prefill="2"/>
+    <section name="d">
+      <group><setup><sequence name="seq" to="$length"/></setup><repeat name="r1" for="$seq" valueName="x"><point>($x, $mult$x)</point></repeat></group>
+      <group><setup><collect componentType="point" from="$r1" name="c1"/></setup><repeat for="$c1" valueName="pt"><point>($pt.x+1, 1.5$pt.y)</point></repeat></group>
+    </section>
+    <group name="g3"><collect componentType="point" from="$d"/></group>
+    <p>|<collect componentType="point" from="$g3"/>|</p>
+expect:
+    shows: "[2] [2] (1, 2), (2, 4) (2, 3), (3, 6) (1, 2), (2, 4), (2, 3), (3, 6) |(1, 2), (2, 4), (2, 3), (3, 6)|"
+steps:
+    - do: typeMath
+      name: length
+      value: "3"
+      expect:
+          shows: "[3] [2] (1, 2), (2, 4), (3, 6) (2, 3), (3, 6), (4, 9) (1, 2), (2, 4), (3, 6), (2, 3), (3, 6), (4, 9) |(1, 2), (2, 4), (3, 6), (2, 3), (3, 6), (4, 9)|"
+    - do: typeMath
+      name: mult
+      value: "0.5"
+      expect:
+          shows: "[3] [0.5] (1, 0.5), (2, 1), (3, 1.5) (2, 0.75), (3, 1.5), (4, 2.25) (1, 0.5), (2, 1), (3, 1.5), (2, 0.75), (3, 1.5), (4, 2.25) |(1, 0.5), (2, 1), (3, 1.5), (2, 0.75), (3, 1.5), (4, 2.25)|"
+    - do: typeMath
+      name: length
+      value: "1"
+      expect:
+          shows: "[1] [0.5] (1, 0.5) (2, 0.75) (1, 0.5), (2, 0.75) |(1, 0.5), (2, 0.75)|"
+    - do: typeMath
+      name: length
+      value: "4"
+      expect:
+          shows: "[4] [0.5] (1, 0.5), (2, 1), (3, 1.5), (4, 2) (2, 0.75), (3, 1.5), (4, 2.25), (5, 3) (1, 0.5), (2, 1), (3, 1.5), (4, 2), (2, 0.75), (3, 1.5), (4, 2.25), (5, 3) |(1, 0.5), (2, 1), (3, 1.5), (4, 2), (2, 0.75), (3, 1.5), (4, 2.25), (5, 3)|"
+expectedFailures:
+    cells:
+        ref: "#3847"
+        reason: "a repeat over a collect is refused, so the second group and what is collected from it are empty"
+        fails:
+            - "after the load: shows"
+            - "after step 1 (typeMath): shows"
+            - "after step 2 (typeMath): shows"
+            - "after step 3 (typeMath): shows"
+            - "after step 4 (typeMath): shows"
 ```
 
 ```yaml case
@@ -475,6 +612,51 @@ expect:
 ```
 
 ```yaml case
+name: paragraphs from a hidden section are shown, a hidden one and its extend aren't
+doenetML: |
+    <section hide name="sec">
+      <p name="p1">Hidden text: <text hide>secret</text></p>
+      <p extend="$p1"/>
+      <p hide name="p3">Hidden paragraph with hidden text: <text hide>top secret</text></p>
+      <p extend="$p3"/>
+    </section>
+    <collect name="c1" componentType="p" from="$sec"/>
+    <collect name="c2" componentType="p" from="$sec" hide="false"/>
+expect:
+    shows: "Hidden text: Hidden text: Hidden text: Hidden text:"
+    references:
+        - { ref: "$c1[1].hidden", value: false }
+        - { ref: "$c1[3].hidden", value: true }
+        - { ref: "$c1[4].hidden", value: true }
+        - { ref: "$c2[3].hidden", value: true }
+        - { ref: "$c2[4].hidden", value: true }
+        - { ref: "$c2[3].text", value: "Hidden paragraph with hidden text: " }
+        - { ref: "$c2[4].text", value: "Hidden paragraph with hidden text: " }
+expectedFailures:
+    js:
+        ref: "#4360"
+        reason: "the collect with hide=\"false\" shows the hidden paragraphs it gathers"
+        fails:
+            - "after the load: shows"
+            - "after the load: $c2[3].hidden is"
+            - "after the load: $c2[4].hidden is"
+    cells:
+        ref: "#3846"
+        reason: "componentType p is refused: only some tags can be collected"
+        fails:
+            - "after the load: shows"
+            - "after the load: $c1[1].hidden is"
+            - "after the load: $c1[3].hidden is"
+            - "after the load: $c1[4].hidden is"
+            - "after the load: $c2[3].hidden is"
+            - "after the load: $c2[4].hidden is"
+            - "after the load: $c2[3].text is"
+            - "after the load: $c2[4].text is"
+            - 'after the load: unexpected error cells-bad-collect-type at "<collect name=\"c1\" componentType=\"p\" from=\"$sec\"/>"'
+            - 'after the load: unexpected error cells-bad-collect-type at "<collect name=\"c2\" componentType=\"p\" from=\"$sec\" hide=\"false\"/>"'
+```
+
+```yaml case
 principle: LISTS-1.5
 name: "a collect shows what it collects from a hidden section, and follows each entry's hide and its own"
 doenetML: |
@@ -581,12 +763,22 @@ steps:
       expect:
           references:
               - { ref: "$g3.c[1]", value: "(5,6)" }
+              - { ref: "$g3.c[2].fixed", value: true }
+    - do: setBoolean
+      name: f
+      value: false
+      expect:
+          references:
+              - { ref: "$g3.c[1].fixed", value: false }
+              - { ref: "$g3.c[2].fixed", value: false }
+              - { ref: "$B.fixed", value: false }
 expectedFailures:
     cells:
         ref: "#3851"
         reason: "a collect's own fixed doesn't fill in its entries' (the extend's collect now gathers as the original's does)"
         fails:
             - "after step 1 (setBoolean): $g3.c[1].fixed is"
+            - "after step 2 (drag): $g3.c[2].fixed is"
 ```
 
 ## Diagnostics

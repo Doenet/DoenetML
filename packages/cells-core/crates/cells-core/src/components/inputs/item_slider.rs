@@ -1,0 +1,374 @@
+//! `<slider>` holding `<number>`s (slider.items), as the outline types it:
+//! the numbers written in it are its values.
+
+use crate::compile::api::*;
+use crate::components::ComponentType;
+use crate::components::define::*;
+use crate::error::{Error, Result};
+use crate::limits::byte;
+use crate::program::{Reduction, VecOp};
+
+component! {
+    /// `<slider><number>1</number><number>5</number></slider>`: its
+    /// values are the numbers written in it, `items`, in increasing
+    /// order whatever the order written, and `numItems` how many.
+    /// `preliminaryValue` is its own essential cell, its `initialValue`
+    /// (or what `bindValueTo` names); `index`, from 0, is the item
+    /// nearest it (halfway between two, the larger; a non-number the
+    /// first), and `value` that item. A request on `value` writes
+    /// `preliminaryValue`, so the handle moves to the nearest item.
+    tags: ["slider"],
+    flags: [internal, copyable, worked],
+    reads_as: Number,
+    text: Number(value),
+    needs: Label,
+    default_prop: value,
+    sequence: [items],
+    props {
+        // Shown or not, a display setting (ADR 0071).
+        hide: display,
+        preliminaryValue: by_planner { interactive },
+        index: by_planner,
+        value: by_planner { interactive, rendered },
+        numItems: by_planner,
+        // How the value beside it shows (ADR 0058), as a number's.
+        displayDigits: display,
+        displayDecimals: display,
+        displaySmallAsZero: display,
+        padZeros: display,
+        avoidScientificNotation: display,
+        displayBlanks: display,
+        // Attributes read back as the current core shows them (ADR 0124).
+        showControls: echo("false"),
+        showTicks: echo("true"),
+        rotateTickLabels: echo("false"),
+        showValue: echo("true"),
+        labelIsName: echo("false"),
+        width: echo("300px"),
+        height: echo("100px"),
+    }
+    presentation { showTicks, showControls, showValue, width, height }
+    drag { renames { value: preliminaryValue } }
+    attributes {
+        initialValue: Value,
+        bindValueTo: Ref,
+        // Read only to warn that they do nothing (slider.items).
+        from: Text,
+        to: Text,
+        step: Text,
+    }
+    planner: Plan(plan),
+}
+
+impl ComponentType {
+    /// The type of a `<slider>` element of literal `type` `written`,
+    /// whose children `holds` says it holds by tag: one of texts takes
+    /// the texts in it as its values, and one holding `<number>`s the
+    /// numbers (slider.items).
+    pub(crate) fn with_items(
+        self,
+        written: Option<&str>,
+        holds: impl Fn(&str) -> bool,
+    ) -> ComponentType {
+        if self != ComponentType::Slider {
+            return self;
+        }
+        if written.is_some_and(|t| t.trim().eq_ignore_ascii_case("text")) {
+            ComponentType::TextSlider
+        } else if holds("number") {
+            ComponentType::ItemSlider
+        } else {
+            self
+        }
+    }
+
+    /// The type of an element of this type that extends one of type
+    /// `referent`: a `<slider>` extending a slider of values written in
+    /// it is one too.
+    pub(crate) fn extending(self, referent: ComponentType) -> ComponentType {
+        if self == ComponentType::Slider
+            && matches!(
+                referent,
+                ComponentType::ItemSlider | ComponentType::TextSlider
+            )
+        {
+            referent
+        } else {
+            self
+        }
+    }
+
+    /// The tag of the children whose count is the entries of this type's
+    /// named sequences: a slider's `items`, one per `<number>` or
+    /// `<text>` in it.
+    pub(crate) fn items_by_children(self) -> Option<&'static str> {
+        match self {
+            ComponentType::ItemSlider => Some("number"),
+            ComponentType::TextSlider => Some("text"),
+            _ => None,
+        }
+    }
+
+    /// What a slider of this type takes, as its renderer reads its
+    /// `type`: `text` for a slider of texts, else `number`.
+    pub(crate) fn slider_kind(self) -> &'static str {
+        if self == ComponentType::TextSlider {
+            "text"
+        } else {
+            "number"
+        }
+    }
+}
+
+/// `from`, `to` and `step`, as written on a slider of values written in
+/// it, each a warning at the attribute (DIAGNOSTICS-2.8).
+fn warn_ignored(ctx: &mut PlanCtx<'_, '_>, written: [(&str, bool); 3]) {
+    for (name, is) in written {
+        if is {
+            ctx.warn_at_attribute(
+                name,
+                "doenet-w0217",
+                &format!(
+                    "The `{name}` attribute is ignored: a `<slider>` with values written in it takes those values, so `from`, `to` and `step` do nothing"
+                ),
+                &[("attribute", name.into())],
+            );
+        }
+    }
+}
+
+/// Its items, sorted, and the one nearest `preliminaryValue`. `from`,
+/// `to` and `step` are each a warning at the attribute (DIAGNOSTICS-2.8).
+fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+    let attrs = Attrs::of(ctx.record());
+    warn_ignored(
+        ctx,
+        [
+            ("from", attrs.from.is_some()),
+            ("to", attrs.to.is_some()),
+            ("step", attrs.step.is_some()),
+        ],
+    );
+    let numbers: Vec<Source> = ctx
+        .children_through(|_| false)
+        .into_iter()
+        .filter(|c| c.ty == ComponentType::Number)
+        .map(|c| {
+            c.inner
+                .port(crate::components::values::number::Props::PORTS.value)
+        })
+        .collect();
+    let n = numbers.len();
+    if n == 0 || n >= crate::limits::MAX_VEC_IN {
+        return Err(Error::Unsupported(format!(
+            "<slider> of {n} numbers: at least 1 and fewer than {}",
+            crate::limits::MAX_VEC_IN
+        )));
+    }
+    let mut wiring = ElemWiring::with_list(ctx.component_type(), n);
+    let written: Vec<Port> = numbers.into_iter().map(|s| wiring.hidden(s)).collect();
+    let sorted = if n > 1 {
+        wiring.hidden_vector(
+            VecOp::Sort {
+                n: byte(n),
+                decreasing: false,
+            },
+            written,
+        )
+    } else {
+        written
+    };
+    // Where it starts: its own cell, given its `initialValue`, or the
+    // value it is bound to.
+    let preliminary: Wire = match attrs.bindValueTo {
+        Some(p) => Source::reference(p).into(),
+        None => match attrs.initialValue {
+            Some(s) => s.into(),
+            None => Wire::given_by(attr::initialValue, NO_VALUE),
+        },
+    };
+    let at = Props::PORTS;
+    let pre = at.preliminaryValue;
+    // The index of the item nearest it: how many midpoints between
+    // neighbors it is at or past.
+    let index: Wire = if n == 1 {
+        Wire::constant(0.0)
+    } else {
+        let past: Vec<Port> = sorted
+            .windows(2)
+            .map(|w| {
+                let sum = wiring.hidden(Source::computed(OpSpec::Add, vec![w[0], w[1]]));
+                let mid = wiring.hidden(Source::computed_k(OpSpec::Mul, sum, 0.5));
+                wiring.hidden(Source::computed(OpSpec::Le, vec![mid, pre]))
+            })
+            .collect();
+        Source::vector(
+            VecOp::Reduce {
+                op: Reduction::Sum,
+                n: byte(n - 1),
+            },
+            past,
+        )
+        .into()
+    };
+    let place = wiring.hidden(Source::computed_k(OpSpec::Add, at.index, 1.0));
+    let mut args = vec![place];
+    args.extend(sorted.iter().copied());
+    let value = Wire::computed(OpSpec::Vec(VecOp::Choose { n: byte(n) }), args);
+    wiring.set_sequence("items", sorted.iter().map(|&p| Wire::own(p)).collect());
+    wiring.set_planned(Planned {
+        preliminaryValue: preliminary,
+        index,
+        value,
+        numItems: Wire::constant(n as f64),
+    });
+    Ok(wiring)
+}
+
+/// `<slider type="text">`, as the outline types it.
+pub(crate) mod text {
+    use super::*;
+    use crate::program::SymKind;
+
+    component! {
+        /// `<slider type="text"><text>a</text><text>b</text></slider>`:
+        /// its values are the texts written in it, `items`, in the order
+        /// written, and `numItems` how many. `preliminaryValue` is its own
+        /// essential text, its `initialValue`; `index`, from 0, is the
+        /// item that is that text (the last such), else the first, and
+        /// `value` that item. A request on `value` writes
+        /// `preliminaryValue`. An `initialValue` that is none of its
+        /// texts is an error at the attribute, and it starts at its first.
+        tags: ["slider"],
+        flags: [internal, copyable, worked],
+        reads_as: Text,
+        needs: Label,
+        default_prop: value,
+        sequence: [items],
+        props {
+            // Shown or not, a display setting (ADR 0071).
+            hide: display,
+            preliminaryValue: by_planner { text, interactive },
+            index: by_planner,
+            value: by_planner { text, interactive, rendered },
+            numItems: by_planner,
+            // Attributes read back as the current core shows them (ADR 0124).
+            showControls: echo("false"),
+            showTicks: echo("true"),
+            rotateTickLabels: echo("false"),
+            showValue: echo("true"),
+            labelIsName: echo("false"),
+            width: echo("300px"),
+            height: echo("100px"),
+        }
+        presentation { showTicks, showControls, showValue, width, height }
+        drag { renames { value: preliminaryValue } }
+        attributes {
+            r#type: Text,
+            initialValue: Text,
+            // Read only to warn that they do nothing (slider.items).
+            from: Text,
+            to: Text,
+            step: Text,
+        }
+        planner: Plan(plan),
+    }
+
+    /// Its items, the texts in it, and the one `preliminaryValue` is.
+    fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+        let attrs = Attrs::of(ctx.record());
+        warn_ignored(
+            ctx,
+            [
+                ("from", attrs.from.is_some()),
+                ("to", attrs.to.is_some()),
+                ("step", attrs.step.is_some()),
+            ],
+        );
+        let texts: Vec<(Source, Option<String>)> = ctx
+            .children_through(|_| false)
+            .into_iter()
+            .filter(|c| c.ty == ComponentType::Text)
+            .map(|c| {
+                let written = c.record.as_ref().and_then(|r| match r.child_value().value {
+                    ChildValue::Text { text, .. } => Some(text),
+                    _ => None,
+                });
+                (
+                    c.inner
+                        .port(crate::components::values::text::Props::PORTS.value),
+                    written,
+                )
+            })
+            .collect();
+        let n = texts.len();
+        if n == 0 || n >= crate::limits::MAX_VEC_IN {
+            return Err(Error::Unsupported(format!(
+                "<slider type=\"text\"> of {n} texts: at least 1 and fewer than {}",
+                crate::limits::MAX_VEC_IN
+            )));
+        }
+        // Its first value is an error unless it is one of the texts
+        // written in it, when they are all written as text.
+        let initial = attrs.initialValue.filter(|v| {
+            let known: Option<Vec<&str>> = texts.iter().map(|(_, w)| w.as_deref()).collect();
+            let found = known.is_none_or(|k| k.iter().any(|w| w == v));
+            if !found {
+                ctx.error_not_boxing(
+                    &Error::BadValue {
+                        attr: "initialValue".into(),
+                        text: v.clone(),
+                    }
+                    .at_attr("initialValue"),
+                );
+            }
+            found
+        });
+        let mut wiring = ElemWiring::with_list(ctx.component_type(), n);
+        let items: Vec<Port> = texts.into_iter().map(|(s, _)| wiring.hidden(s)).collect();
+        // Its own text, the empty text (none of its items) unless given.
+        let id = ctx.intern(initial.as_deref().unwrap_or(""));
+        let preliminary = Wire::given_text(GivenId::Attr(attr::initialValue, 0), id);
+        let at = Props::PORTS;
+        let pre = at.preliminaryValue;
+        // The place, from 0, of the last item that is its text, 0 for none.
+        let index: Wire = if n == 1 {
+            Wire::constant(0.0)
+        } else {
+            let places: Vec<Port> = items
+                .iter()
+                .enumerate()
+                .map(|(k, &item)| {
+                    let same = wiring.hidden(Source::computed(
+                        OpSpec::Sym(SymKind::TextEquals {
+                            case_insensitive: false,
+                            exact: true,
+                        }),
+                        vec![pre, item],
+                    ));
+                    wiring.hidden(Source::computed_k(OpSpec::Mul, same, k as f64))
+                })
+                .collect();
+            Source::vector(
+                VecOp::Reduce {
+                    op: Reduction::Max,
+                    n: byte(n),
+                },
+                places,
+            )
+            .into()
+        };
+        let place = wiring.hidden(Source::computed_k(OpSpec::Add, at.index, 1.0));
+        let mut args = vec![place];
+        args.extend(items.iter().copied());
+        let value = Wire::computed(OpSpec::Vec(VecOp::Choose { n: byte(n) }), args);
+        wiring.set_sequence("items", items.iter().map(|&p| Wire::own(p)).collect());
+        wiring.set_planned(Planned {
+            preliminaryValue: preliminary,
+            index,
+            value,
+            numItems: Wire::constant(n as f64),
+        });
+        Ok(wiring)
+    }
+}

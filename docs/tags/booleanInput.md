@@ -68,6 +68,26 @@ steps:
       expect: { shows: "[false] [false] false|false" }
 ```
 
+```yaml case
+name: an extend of a boolean input and booleans made from it follow what the reader checks in either input
+principle: [REFERENCES-2.2]
+doenetML: <booleanInput name="bi" prefill="true"/><booleanInput name="bc" extend="$bi"/><boolean name="v1" extend="$bi"/><boolean name="v2" extend="$v1"/><booleanInput name="other"/>
+expect: { shows: "[true] [true] true true [false]" }
+steps:
+    - do: setBoolean
+      name: bc
+      value: false
+      expect: { shows: "[false] [false] false false [false]" }
+    - do: setBoolean
+      name: bi
+      value: true
+      expect: { shows: "[true] [true] true true [false]" }
+    - do: setBoolean
+      name: other
+      value: true
+      expect: { shows: "[true] [true] true true [true]" }
+```
+
 ## Properties
 
 ### booleanInput.properties: `value` is the boolean, `text` its word in the document's language, and `prefill` what it starts from
@@ -115,6 +135,29 @@ expectedFailures:
             - "after step 1 (setBoolean): $bi.text is"
             - "after step 1 (setBoolean): $bi.prefill is"
             - 'after step 1 (setBoolean): unexpected error cells-unknown-prop at "$bi.text"'
+```
+
+```yaml case
+name: a boolean input that follows another one the reader checks isn't marked changed
+principle: [INTERACTION-1.8]
+doenetML: <booleanInput name="x"/><booleanInput name="y" bindValueTo="$x"/><booleanInput name="z">$x</booleanInput>
+expect: { shows: "[false] [false] [false]" }
+steps:
+    - do: setBoolean
+      name: x
+      value: true
+      expect:
+          shows: "[true] [true] [true]"
+          references:
+              - { ref: $x.valueChanged, value: true }
+              - { ref: $y.valueChanged, value: false }
+              - { ref: $z.valueChanged, value: false }
+expectedFailures:
+    cells:
+        ref: "#3612"
+        reason: "valueChanged is 1 or 0, not a boolean, and checking a boolean input never sets it"
+        fails:
+            - "after step 1 (setBoolean): $x.valueChanged is"
 ```
 
 ```yaml case
@@ -193,17 +236,6 @@ steps:
       expect: { shows: "[true] [false] true|false" }
     - do: reload
       expect: { shows: "[true] [false] true|false" }
-expectedFailures:
-    cells:
-        ref: "#2995"
-        reason: "asToggleButton is an unsupported attribute: an error box, and no property"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (setBoolean): shows"
-            - "after step 2 (reload): shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "asToggleButton"'
-            - 'after step 1 (setBoolean): unexpected error cells-unsupported-attribute at "asToggleButton"'
-            - 'after step 2 (reload): unexpected error cells-unsupported-attribute at "asToggleButton"'
 ```
 
 ## Presentation
@@ -331,16 +363,4 @@ expect:
         bi: { label: On }
     diagnostics:
         - { level: warning, marks: labelPosition="start" }
-expectedFailures:
-    js:
-        ref: "#4212"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "labelPosition=\"start\""'
-    cells:
-        ref: "#4212, #2995"
-        reason: "no warning, and asToggleButton is an unsupported attribute"
-        fails:
-            - 'after the load: no warning at "labelPosition=\"start\""'
-            - 'after the load: unexpected error cells-unsupported-attribute at "asToggleButton"'
 ```

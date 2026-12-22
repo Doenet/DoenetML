@@ -47,7 +47,10 @@ text (REFERENCES-1.3). What the reader types is held as a text, so characters Do
 as markup (`<`, `&`) are only characters. The spaces the reader types are kept, at its ends and in
 runs: they are what was typed, and a `<text>`'s trimming is of what an author writes (VALUES-2.10,
 #3624). A reload keeps what was entered (SAVING-2.1). A text input bound to a value shows that value instead
-(INTERACTION-1.1, textInput.bound).
+(INTERACTION-1.1, textInput.bound). A `<math>` or a `<number>` reading it reads what it holds as
+text written there: a `<number>` is `NaN` while that isn't a number, with no diagnostic
+(VALUES-2.8), and a blank while a math reads it as one, as it reads the empty text and LaTeX
+(VALUES-2.3, VALUES-2.7).
 
 ```yaml case
 name: a text input starts from its prefill, or empty, and holds what is entered
@@ -99,6 +102,116 @@ steps:
               - { ref: $ti, value: "  a   b  " }
 ```
 
+```yaml case
+name: an extend of a text input holds the same value, and an empty entry in it empties both
+principle: [INTERACTION-1.8]
+doenetML: <textInput name="ti" prefill="abcd"/><textInput name="tc" extend="$ti"/><p name="p">$ti|$tc|</p>
+expect: { shows: "[abcd] [abcd] abcd|abcd|" }
+steps:
+    - do: editText
+      name: ti
+      value: abc
+      expect:
+          shows: "[abc] [abc] abcd|abcd|"
+          references:
+              - { ref: $tc.value, value: abcd }
+    - do: typeText
+      name: ti
+      value: abc
+      expect:
+          shows: "[abc] [abc] abc|abc|"
+          references:
+              - { ref: $tc.value, value: abc }
+    - do: editText
+      name: tc
+      value: ""
+      expect:
+          shows: "[] [] abc|abc|"
+          references:
+              - { ref: $ti.immediateValue, value: "" }
+              - { ref: $ti, value: abc }
+    - do: typeText
+      name: tc
+      value: ""
+      expect:
+          shows: "[] [] ||"
+          references:
+              - { ref: $ti, value: "" }
+              - { ref: $tc.value, value: "" }
+```
+
+```yaml case
+name: a number and a math read what a text input holds as text written there
+principle: [VALUES-2.8]
+doenetML: <textInput name="ti" prefill="4/2"/><p name="p"><math>$ti</math>|<number>$ti</number></p>
+expect: { shows: "[4/2] \\frac{4}{2}|2" }
+steps:
+    - do: typeText
+      name: ti
+      value: 1/4
+      expect: { shows: "[1/4] \\frac{1}{4}|0.25" }
+    - do: typeText
+      name: ti
+      value: 2^3
+      expect: { shows: "[2^3] 2^{3}|8" }
+    - do: typeText
+      name: ti
+      value: xy
+      expect: { shows: "[xy] x y|NaN" }
+    - do: typeText
+      name: ti
+      value: \frac{6}{2}
+      expect: { shows: "[\\frac{6}{2}] ＿|＿" }
+    - do: typeText
+      name: ti
+      value: ""
+      expect: { shows: "[] ＿|＿" }
+expectedFailures:
+    js:
+        ref: "#4365"
+        reason: "an info i0053 at the <number> while the input holds a text that isn't a number, or is empty; and NaN, not a blank, for a text a math reads as a blank, LaTeX or the empty text (#3210)"
+        fails:
+            - 'after step 3 (typeText): unexpected info doenet-i0053 at "<number>$ti</number>"'
+            - "after step 4 (typeText): shows"
+            - 'after step 4 (typeText): unexpected info doenet-i0053 at "<number>$ti</number>"'
+            - "after step 5 (typeText): shows"
+            - 'after step 5 (typeText): unexpected info doenet-i0053 at "<number>$ti</number>"'
+    cells:
+        ref: "#4335"
+        reason: "a number reading xy is a blank, not NaN"
+        fails:
+            - "after step 3 (typeText): shows"
+```
+
+```yaml case
+name: what a text input holds is read as LaTeX through a text with isLatex, by a math and a number
+principle: [VALUES-2.7, VALUES-2.8]
+doenetML: <textInput name="ti" prefill="\frac{6}{2}"/><p name="p"><math><text extend="$ti.value" isLatex/></math>|<number><text extend="$ti.value" isLatex/></number></p>
+expect: { shows: "[\\frac{6}{2}] \\frac{6}{2}|3" }
+steps:
+    - do: typeText
+      name: ti
+      value: \frac{1}{4}
+      expect: { shows: "[\\frac{1}{4}] \\frac{1}{4}|0.25" }
+    - do: typeText
+      name: ti
+      value: xy
+      expect: { shows: "[xy] x y|NaN" }
+expectedFailures:
+    js:
+        ref: "#4365"
+        reason: "NaN for xy, with an info i0053 at the <number>"
+        fails:
+            - 'after step 2 (typeText): unexpected info doenet-i0053 at "<number><text extend=\"$ti.value\" isLatex/></number>"'
+    cells:
+        ref: "#4336"
+        reason: "isLatex is unsupported on a <text>: an error box, and the math is ＿"
+        fails:
+            - "after the load: shows"
+            - "after step 1 (typeText): shows"
+            - "after step 2 (typeText): shows"
+```
+
 ### textInput.bound: bound to a number, a math or a boolean, it shows the value as a text and writes what is entered back as that type
 
 **Statement.** A text input bound to a text shows it and changes it (INTERACTION-1.1). Bound to a
@@ -110,6 +223,78 @@ refused: the input snaps back, with no diagnostic (INTERACTION-1.1). Bound to a 
 the math as its `text` (math.latex-text), and an entry is read as the math's content is, in text
 notation (math.notation); one that doesn't parse, or is LaTeX, a math input's notation, is refused. Bound to a `<boolean>`, it shows the word `true` or `false`, and takes the texts a
 boolean takes (boolean.change).
+
+```yaml case
+name: bound to a text by bindValueTo, or by a child beside a bindValueTo, it and an extend of it show the text, and an entry in either changes it
+principle: [INTERACTION-1.1]
+doenetML: |
+    <text name="t">hello there</text><textInput name="b" bindValueTo="$t"/><textInput name="bc" extend="$b"/>
+    <text name="k">ignore me</text><text name="u">hi</text><textInput name="w" bindValueTo="$k">$u</textInput><textInput name="wc" extend="$w"/>
+expect: { shows: "hello there [hello there] [hello there] ignore me hi [hi] [hi]" }
+steps:
+    - do: typeText
+      name: bc
+      value: bye now
+      expect: { shows: "bye now [bye now] [bye now] ignore me hi [hi] [hi]" }
+    - do: typeText
+      name: b
+      value: again
+      expect: { shows: "again [again] [again] ignore me hi [hi] [hi]" }
+    - do: typeText
+      name: wc
+      value: yo
+      expect: { shows: "again [again] [again] ignore me yo [yo] [yo]" }
+    - do: typeText
+      name: w
+      value: so
+      expect: { shows: "again [again] [again] ignore me so [so] [so]" }
+```
+
+```yaml case
+name: bound by bindValueTo to a text of several pieces, what is typed is its immediate value until entered, and the entry snaps back
+principle: [INTERACTION-1.8, INTERACTION-2.2]
+doenetML: <text name="t">can't <text>update</text> <text>me</text></text><textInput name="ti" bindValueTo="$t"/>
+expect:
+    shows: "can't update me [can't update me]"
+    diagnostics:
+        - { level: warning, marks: <textInput name="ti" bindValueTo="$t"/>, quotes: [$t] }
+steps:
+    - do: editText
+      name: ti
+      value: disappear
+      expect:
+          shows: "can't update me [disappear]"
+          references:
+              - { ref: $ti, value: "can't update me" }
+              - { ref: $t, value: "can't update me" }
+          diagnostics:
+              - { level: warning, marks: <textInput name="ti" bindValueTo="$t"/>, quotes: [$t] }
+    - do: typeText
+      name: ti
+      value: disappear
+      expect:
+          shows: "can't update me [can't update me]"
+          references:
+              - { ref: $ti.immediateValue, value: "can't update me" }
+              - { ref: $t, value: "can't update me" }
+          diagnostics:
+              - { level: warning, marks: <textInput name="ti" bindValueTo="$t"/>, quotes: [$t] }
+expectedFailures:
+    js:
+        ref: "#3178"
+        reason: "no warning at the binding: the input snaps back silently"
+        fails:
+            - 'after the load: no warning at "<textInput name=\"ti\" bindValueTo=\"$t\"/>"'
+            - 'after step 1 (editText): no warning at "<textInput name=\"ti\" bindValueTo=\"$t\"/>"'
+            - 'after step 2 (typeText): no warning at "<textInput name=\"ti\" bindValueTo=\"$t\"/>"'
+    cells:
+        ref: "#3178"
+        reason: "no warning at the binding: the input snaps back silently"
+        fails:
+            - 'after the load: no warning at "<textInput name=\"ti\" bindValueTo=\"$t\"/>"'
+            - 'after step 1 (editText): no warning at "<textInput name=\"ti\" bindValueTo=\"$t\"/>"'
+            - 'after step 2 (typeText): no warning at "<textInput name=\"ti\" bindValueTo=\"$t\"/>"'
+```
 
 ```yaml case
 name: bound to a number, it takes an entry read as a number's content, and refuses any other; an integer takes one rounded
@@ -248,6 +433,41 @@ expectedFailures:
             - "after step 1 (typeText): $ti.prefill is"
 ```
 
+```yaml case
+name: an input that follows another as it is typed into or entered isn't marked changed, and what is typed in it reaches the other only when entered
+principle: [INTERACTION-1.8]
+doenetML: <textInput name="a"/><textInput name="c" bindValueTo="$a"/><textInput name="p" prefill="apple"/><textInput name="q">$p.immediateValue</textInput>
+expect: { shows: "[] [] [apple] [apple]" }
+steps:
+    - do: editText
+      name: p
+      value: cherry
+      expect:
+          shows: "[] [] [cherry] [cherry]"
+          references:
+              - { ref: $q, value: cherry }
+              - { ref: $q.valueChanged, value: false }
+              - { ref: $q.immediateValueChanged, value: false }
+    - do: typeText
+      name: a
+      value: banana
+      expect:
+          shows: "[banana] [banana] [cherry] [cherry]"
+          references:
+              - { ref: $c, value: banana }
+              - { ref: $c.valueChanged, value: false }
+              - { ref: $c.immediateValueChanged, value: false }
+    - do: editText
+      name: q
+      value: eggplant
+      expect:
+          shows: "[banana] [banana] [cherry] [eggplant]"
+          references:
+              - { ref: $p, value: apple }
+              - { ref: $p.immediateValue, value: cherry }
+              - { ref: $q, value: cherry }
+```
+
 ### textInput.characters: `numCharacters` and `characters` count what a reader sees as characters
 
 **Statement.** `$ti.characters` is the list of the characters of the text the input holds, as a
@@ -320,6 +540,14 @@ steps:
           references:
               - { ref: "$ti.words[1]", value: "Hi," }
               - { ref: "$ti.words[2]", value: you! }
+    - do: typeText
+      name: ti
+      value: "great big   red dog"
+      expect:
+          shows: "[great big   red dog] [] 4 0"
+          references:
+              - { ref: "$ti.words[3]", value: red }
+              - { ref: "$ti.words[4]", value: dog }
 expectedFailures:
     js:
         ref: "#3583"
@@ -327,6 +555,7 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - "after step 1 (typeText): shows"
+            - "after step 2 (typeText): shows"
     cells:
         ref: "#2988"
         reason: "a text input has no words property"
@@ -336,6 +565,8 @@ expectedFailures:
             - "after the load: $ti.words[3] is"
             - "after step 1 (typeText): $ti.words[1] is"
             - "after step 1 (typeText): $ti.words[2] is"
+            - "after step 2 (typeText): $ti.words[3] is"
+            - "after step 2 (typeText): $ti.words[4] is"
 ```
 
 ### textInput.list: `numListItems` and `list` are the items commas outside brackets separate
@@ -379,6 +610,16 @@ steps:
               - { ref: "$ti.list[1]", value: "[1, 2)" }
               - { ref: "$ti.list[2]", value: "(3, 4]" }
               - { ref: $l.numItems, value: 2 }
+    - do: typeText
+      name: ti
+      value: "black cat,   green  goblin,great big   red dog"
+      expect:
+          shows: "[black cat,   green  goblin,great big   red dog] [] 3 0 black cat, green  goblin, great big   red dog"
+          references:
+              - { ref: "$ti.list[1]", value: black cat }
+              - { ref: "$ti.list[2]", value: green  goblin }
+              - { ref: "$ti.list[3]", value: great big   red dog }
+              - { ref: $l.numItems, value: 3 }
 expectedFailures:
     js:
         ref: "#3583"
@@ -392,6 +633,7 @@ expectedFailures:
             - "after step 2 (typeText): $ti.list[1] is"
             - "after step 2 (typeText): $ti.list[2] is"
             - "after step 2 (typeText): $l.numItems is"
+            - "after step 3 (typeText): shows"
     cells:
         ref: "#2988"
         reason: "a text input has no list property"
@@ -410,6 +652,12 @@ expectedFailures:
             - "after step 2 (typeText): $ti.list[2] is"
             - "after step 2 (typeText): $l.numItems is"
             - 'after step 2 (typeText): unexpected error cells-unknown-prop at "$ti.list"'
+            - "after step 3 (typeText): shows"
+            - "after step 3 (typeText): $ti.list[1] is"
+            - "after step 3 (typeText): $ti.list[2] is"
+            - "after step 3 (typeText): $ti.list[3] is"
+            - "after step 3 (typeText): $l.numItems is"
+            - 'after step 3 (typeText): unexpected error cells-unknown-prop at "$ti.list"'
 ```
 
 ## Presentation
@@ -664,17 +912,6 @@ expect:
         a: { expanded: true }
     diagnostics:
         - { level: warning, marks: height="50%" }
-expectedFailures:
-    js:
-        ref: "#1789"
-        reason: "a percentage height is sent with no diagnostic"
-        fails:
-            - 'after the load: no warning at "height=\"50%\""'
-    cells:
-        ref: "#2995"
-        reason: "a percentage height is sent with no warning"
-        fails:
-            - 'after the load: no warning at "height=\"50%\""'
 ```
 
 ```yaml case
@@ -689,12 +926,7 @@ expect:
 expectedFailures:
     js:
         ref: "#1791"
-        reason: "a percentage width on a one-line input is sent with no diagnostic"
-        fails:
-            - 'after the load: no warning at "width=\"50%\""'
-    cells:
-        ref: "#2995"
-        reason: "a percentage width on a one-line input is sent with no warning"
+        reason: "warned of only where expanded=\"false\" is written: one not written can come from an <answer>"
         fails:
             - 'after the load: no warning at "width=\"50%\""'
 ```
@@ -745,6 +977,7 @@ doenetML: |
     <textInput name="tb"><label>Side <m>x</m></label></textInput>
     <textInput name="tbS" labelPosition="start"><label>L</label></textInput>
     <textInput name="tbE" labelPosition="End"><label>L</label></textInput>
+    <textInput name="tm"><label>Hello <math>a/b</math></label></textInput>
     <p name="p">$tb.labelPosition $tbS.labelPosition $tbE.labelPosition</p>
 expect:
     showsOf:
@@ -753,6 +986,7 @@ expect:
         tb: { label: 'Side \(x\)', labelHasLatex: true, labelPosition: start }
         tbS: { label: L, labelHasLatex: false, labelPosition: start }
         tbE: { label: L, labelPosition: end }
+        tm: { label: 'Hello \(\frac{a}{b}\)', labelHasLatex: true, labelPosition: start }
 ```
 
 ```yaml case

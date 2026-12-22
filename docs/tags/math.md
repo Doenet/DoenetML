@@ -97,12 +97,6 @@ expect: { shows: "＿|＿|＿" }
 name: a number written inside is an operand, not evaluated
 doenetML: <p><math>sin(<number>4</number>)</math>|<math>2<number>4</number></math></p>
 expect: { shows: '\sin(4)|2 4' }
-expectedFailures:
-    cells:
-        ref: "#3820"
-        reason: "a math holding a <number> is evaluated: -0.757 and 8"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -128,13 +122,6 @@ expect:
     references:
         - { ref: $f.text, value: "-3/4" }
         - { ref: $g.text, value: "-3/4" }
-expectedFailures:
-    cells:
-        ref: "#4318, #2987"
-        reason: "a fraction with a reference to a number is evaluated, and a math has no text property"
-        fails:
-            - "after the load: shows"
-            - "after the load: $f.text is"
 ```
 
 ```yaml case
@@ -1119,6 +1106,8 @@ as `<math>8/</math>`, `2+`, `x^` or `x+=`, is a warning at the math, as it is li
 math.notation); one typed
 by a reader into an input gives no diagnostic (DIAGNOSTICS-2.2), and neither does one in a
 `<mathInput>`'s `prefill` (`prefill="/x"`), which is the reader's starting entry, taken as if typed.
+A leading subscript or superscript, as in the isotope `_6^14C` or in `^14C`, is not an operator with
+nothing on one side: it is shown with a blank before it, `＿_{6}^{14} C`, with no diagnostic.
 An empty pair of brackets, the `()`
 in `2+()+5` or the empty entry in `(,]`, is a blank written on purpose: no diagnostic. A `<number>`
 warns at any blank written in it, as its value can't hold one (number.content).
@@ -1141,6 +1130,18 @@ expectedFailures:
             - 'after the load: no warning at "<math>x^() + /2</math>"'
             - 'after the load: no warning at "<math>2+2+</math>"'
             - 'after the load: no warning at "<math displayBlanks=\"false\">x^() + /2</math>"'
+```
+
+```yaml case
+name: a leading subscript or superscript is shown with a blank before it, with no diagnostic
+doenetML: <p><math>_6^14C</math>|<math>^14C</math>|<math>_6C</math></p>
+expect: { shows: '＿_{6}^{14} C|＿^{14} C|＿_{6} C' }
+expectedFailures:
+    cells:
+        ref: "#4366"
+        reason: "a warning cells-missing-operand at a leading superscript, though not at a leading subscript"
+        fails:
+            - 'after the load: unexpected warning cells-missing-operand at "<math>^14C</math>"'
 ```
 
 ```yaml case

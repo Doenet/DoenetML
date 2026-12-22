@@ -130,38 +130,28 @@ describe("Prototype Translation Tests", { tags: ["@group3"] }, function () {
         );
     });
 
-    knownFailure(
-        "#2930",
-        "the prototype writes no lang or dir on div.doenet-viewer",
-        "follows an authored <document lang> when no uiLocale is set",
-        () => {
-            // A fully Spanish activity is fully Spanish without the host
-            // configuring anything.
-            render({ doenetML: `<document lang="es">${problem}</document>` });
+    it("follows an authored <document lang> when no uiLocale is set", () => {
+        // A fully Spanish activity is fully Spanish without the host
+        // configuring anything.
+        render({ doenetML: `<document lang="es">${problem}</document>` });
 
-            cy.get(".doenet-viewer").should("have.attr", "lang", "es");
-            cy.get("[data-test=attempts-remaining]").should(
-                plainTextIncluding("quedan 2 intentos"),
-            );
-        },
-    );
+        cy.get(".doenet-viewer").should("have.attr", "lang", "es");
+        cy.get("[data-test=attempts-remaining]").should(
+            plainTextIncluding("quedan 2 intentos"),
+        );
+    });
 
-    knownFailure(
-        "#2930",
-        "the prototype writes no lang or dir on div.doenet-viewer",
-        "lets uiLocale override the content's language",
-        () => {
-            // A Spanish-speaking student may work a French problem: the chrome
-            // answers to the reader, the content to the author.
-            render({
-                doenetML: `<document lang="fr">${solution}</document>`,
-                uiLocale: "es",
-            });
+    it("lets uiLocale override the content's language", () => {
+        // A Spanish-speaking student may work a French problem: the chrome
+        // answers to the reader, the content to the author.
+        render({
+            doenetML: `<document lang="fr">${solution}</document>`,
+            uiLocale: "es",
+        });
 
-            cy.get(".doenet-viewer").should("have.attr", "lang", "fr");
-            cy.get("#sol_button").should("contain.text", "(clic para abrir)");
-        },
-    );
+        cy.get(".doenet-viewer").should("have.attr", "lang", "fr");
+        cy.get("#sol_button").should("contain.text", "(clic para abrir)");
+    });
 
     it("negotiates a regional tag down to the locale that exists", () => {
         render({ doenetML: solution, uiLocale: "es-MX" });
@@ -458,7 +448,7 @@ describe("Prototype Translation Tests", { tags: ["@group3"] }, function () {
 
         knownFailure(
             "#3997",
-            "returnDiagnostics1 gives English messages for a uiLocale",
+            "the messages are localized, but the core passes args.attributes as the English 'slope and length'",
             "reports diagnostics in the reader's language",
             () => {
                 render({ doenetML: overprescribed, uiLocale: "es" });
@@ -470,7 +460,7 @@ describe("Prototype Translation Tests", { tags: ["@group3"] }, function () {
 
         knownFailure(
             "#3997",
-            "returnDiagnostics1 gives English messages for a uiLocale",
+            "the messages are localized, but the core passes args.attributes as the English 'slope and length'",
             "follows the reader's language, not the content's",
             () => {
                 // The mirror image of the style-description case above: a Spanish
@@ -515,21 +505,16 @@ describe("Prototype Translation Tests", { tags: ["@group3"] }, function () {
         </problems>
         <p name="ready">ready</p>`;
 
-        knownFailure(
-            "#2930",
-            "the prototype writes no lang or dir on div.doenet-viewer",
-            "labels the document with its direction, beside its language",
-            () => {
-                render({ doenetML: solution, documentLocale: RTL });
+        it("labels the document with its direction, beside its language", () => {
+            render({ doenetML: solution, documentLocale: RTL });
 
-                cy.get(".doenet-viewer").should("have.attr", "lang", RTL);
-                cy.get(".doenet-viewer").should("have.attr", "dir", "rtl");
-            },
-        );
+            cy.get(".doenet-viewer").should("have.attr", "lang", RTL);
+            cy.get(".doenet-viewer").should("have.attr", "dir", "rtl");
+        });
 
         knownFailure(
             "#2930",
-            "the prototype writes no lang or dir on div.doenet-viewer",
+            "the Arabic check-work label stays English (a catalog gap)",
             "renders a real right-to-left language, not only the pseudo-locale",
             () => {
                 // What the mechanics were built for. `en-XB` can only ever show
@@ -555,53 +540,39 @@ describe("Prototype Translation Tests", { tags: ["@group3"] }, function () {
             },
         );
 
-        knownFailure(
-            "#2930",
-            "the prototype writes no lang or dir on div.doenet-viewer",
-            "says left-to-right for a left-to-right language",
-            () => {
-                // Not merely absent: an explicit `ltr` is what stops a
-                // right-to-left host page from turning an English activity around.
-                render({ doenetML: solution, documentLocale: "es" });
+        it("says left-to-right for a left-to-right language", () => {
+            // Not merely absent: an explicit `ltr` is what stops a
+            // right-to-left host page from turning an English activity around.
+            render({ doenetML: solution, documentLocale: "es" });
 
-                cy.get(".doenet-viewer").should("have.attr", "dir", "ltr");
-            },
-        );
+            cy.get(".doenet-viewer").should("have.attr", "dir", "ltr");
+        });
 
-        knownFailure(
-            "#2930",
-            "the prototype writes no lang or dir on div.doenet-viewer",
-            "turns the chrome without turning the content",
-            () => {
-                // The two locales are separate attributes for this case: a reader
-                // whose language runs the other way from the activity's.
-                render({
-                    doenetML: solution,
-                    documentLocale: "es",
-                    uiLocale: RTL,
-                });
+        it("turns the chrome without turning the content", () => {
+            // The two locales are separate attributes for this case: a reader
+            // whose language runs the other way from the activity's.
+            render({
+                doenetML: solution,
+                documentLocale: "es",
+                uiLocale: RTL,
+            });
 
-                cy.get(".doenet-viewer").should("have.attr", "dir", "ltr");
-                // The wrapper around the viewer is the chrome's root, and carries
-                // the reader's tag. `closest` because it is the nearest ancestor
-                // with a theme; nothing inside `.doenet-viewer` has one.
-                cy.get(".doenet-viewer")
-                    .closest("[data-theme]")
-                    .should("have.attr", "lang", RTL)
-                    .should("have.attr", "dir", "rtl");
-                // And the keyboard tray, which is outside the React tree entirely
-                // and so has to be told rather than inherit.
-                cy.get("#virtual-keyboard-tray").should(
-                    "have.attr",
-                    "dir",
-                    "rtl",
-                );
-            },
-        );
+            cy.get(".doenet-viewer").should("have.attr", "dir", "ltr");
+            // The wrapper around the viewer is the chrome's root, and carries
+            // the reader's tag. `closest` because it is the nearest ancestor
+            // with a theme; nothing inside `.doenet-viewer` has one.
+            cy.get(".doenet-viewer")
+                .closest("[data-theme]")
+                .should("have.attr", "lang", RTL)
+                .should("have.attr", "dir", "rtl");
+            // And the keyboard tray, which is outside the React tree entirely
+            // and so has to be told rather than inherit.
+            cy.get("#virtual-keyboard-tray").should("have.attr", "dir", "rtl");
+        });
 
         knownFailure(
             "#2930",
-            "the prototype writes no lang or dir on div.doenet-viewer",
+            "a math island computes rtl: the islands aren't pinned ltr",
             "keeps the notation left-to-right inside a right-to-left document",
             () => {
                 // The reason this is a `dir` attribute per island rather than one
@@ -675,26 +646,21 @@ describe("Prototype Translation Tests", { tags: ["@group3"] }, function () {
             },
         );
 
-        knownFailure(
-            "#2930",
-            "the prototype writes no lang or dir on div.doenet-viewer, so the list gutter stays on the left",
-            "hangs list-item numbers off the side the text starts from",
-            () => {
-                // The layout that has been reworked five times. Asserted as the
-                // outcome — sibling numbers line up — rather than as a technique,
-                // and measured from the starting edge so it means the same thing
-                // in both directions.
-                render({ doenetML: listItems, documentLocale: RTL });
+        it("hangs list-item numbers off the side the text starts from", () => {
+            // The layout that has been reworked five times. Asserted as the
+            // outcome — sibling numbers line up — rather than as a technique,
+            // and measured from the starting edge so it means the same thing
+            // in both directions.
+            render({ doenetML: listItems, documentLocale: RTL });
 
-                cy.get("#ready").should("have.text", "ready");
-                verifyListItemNumbersAlign(["p1", "p2", "p3"], {
-                    label: "right-to-left document",
-                });
-                // And the numbers really are on the other side: aligning with each
-                // other is something a uniformly wrong layout would also manage.
-                verifyListItemNumberGutterSide("p1", "rtl");
-            },
-        );
+            cy.get("#ready").should("have.text", "ready");
+            verifyListItemNumbersAlign(["p1", "p2", "p3"], {
+                label: "right-to-left document",
+            });
+            // And the numbers really are on the other side: aligning with each
+            // other is something a uniformly wrong layout would also manage.
+            verifyListItemNumberGutterSide("p1", "rtl");
+        });
 
         it("still hangs them off the left in a left-to-right document", () => {
             // The mirror of the assertion above, so a change that fixed one
@@ -710,7 +676,7 @@ describe("Prototype Translation Tests", { tags: ["@group3"] }, function () {
 
         knownFailure(
             "#2930",
-            "the prototype writes no lang or dir on div.doenet-viewer",
+            "the cells core refuses a nested <document> (CORE-REQUESTS row 54)",
             "re-declares chrome inside a nested right-to-left document",
             () => {
                 // A nested `<document lang>` turns its own subtree around, so it
@@ -770,37 +736,32 @@ describe("Prototype Translation Tests", { tags: ["@group3"] }, function () {
             },
         );
 
-        knownFailure(
-            "#2930",
-            "a pretzel's answer label carries no dir or lang",
-            "re-declares a pretzel's answer label in a right-to-left document",
-            () => {
-                // The same mixed-heading shape as a hint, at a different renderer:
-                // the "Answer" label and its colon are the reader's English, the
-                // answer beside them is the author's. Without the re-declaration
-                // the colon lands on the wrong end of the label. `uiLocale` is
-                // explicit because with nothing configured the chrome follows the
-                // document — and then the two directions agree and nothing needs
-                // saying.
-                render({
-                    doenetML: `
+        it("re-declares a pretzel's answer label in a right-to-left document", () => {
+            // The same mixed-heading shape as a hint, at a different renderer:
+            // the "Answer" label and its colon are the reader's English, the
+            // answer beside them is the author's. Without the re-declaration
+            // the colon lands on the wrong end of the label. `uiLocale` is
+            // explicit because with nothing configured the chrome follows the
+            // document — and then the two directions agree and nothing needs
+            // saying.
+            render({
+                doenetML: `
                 <pretzel name="pz">
                   <problem><statement>1</statement><answer>1</answer></problem>
                   <problem><statement>2</statement><answer>2</answer></problem>
                 </pretzel>
                 <p name="ready">ready</p>`,
-                    documentLocale: RTL,
-                    uiLocale: "en",
-                });
+                documentLocale: RTL,
+                uiLocale: "en",
+            });
 
-                cy.get("#ready").should("have.text", "ready");
-                cy.get('[data-test="pretzel-row-answer"] > span')
-                    .first()
-                    .should("contain.text", "Answer")
-                    .should("have.attr", "dir", "ltr")
-                    .should("have.attr", "lang", "en");
-            },
-        );
+            cy.get("#ready").should("have.text", "ready");
+            cy.get('[data-test="pretzel-row-answer"] > span')
+                .first()
+                .should("contain.text", "Answer")
+                .should("have.attr", "dir", "ltr")
+                .should("have.attr", "lang", "en");
+        });
     });
 
     describe("pseudo-locale", () => {

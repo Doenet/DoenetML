@@ -1159,12 +1159,12 @@ steps:
 expectedFailures:
     cells:
         ref: "#3981"
-        reason: "an object in a case of a conditionalContent in the constraint removes its point"
+        reason: "a conditionalContent in the constraint is refused (an error at the constrainTo), and the point isn't constrained"
         fails:
             - "after the load: renders Q: coords"
-            - 'after the load: unexpected error cells-unsupported at "<constrainTo><conditionalContent><case condition=\"$b\">$l</case><else>$k</else></conditionalContent></constrainTo>"'
+            - 'after the load: unexpected error cells-unsupported at "<constrainTo><conditionalContent>'
             - "after step 1 (setBoolean): renders Q: coords"
-            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<constrainTo><conditionalContent><case condition=\"$b\">$l</case><else>$k</else></conditionalContent></constrainTo>"'
+            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<constrainTo><conditionalContent>'
 ```
 
 ```yaml case
@@ -1494,14 +1494,14 @@ expectedFailures:
             - 'after step 2 (typeMath): no info at "<constrainTo><repeatForSequence from=\"1\" to=\"$n\" valueName=\"v\"><line equation=\"y=$v\"/></repeatForSequence></constrainTo>"'
     cells:
         ref: "#3380"
-        reason: "a repeat in a constraint removes the point"
+        reason: "a repeat written in the constraint is no object: an error at the constraint, and the point isn't constrained once the repeat has lines; no info while it has none"
         fails:
             - 'after the load: no info at "<constrainTo><repeatForSequence from=\"1\" to=\"$n\" valueName=\"v\"><line equation=\"y=$v\"/></repeatForSequence></constrainTo>"'
-            - 'after step 2 (typeMath): no info at "<constrainTo><repeatForSequence from=\"1\" to=\"$n\" valueName=\"v\"><line equation=\"y=$v\"/></repeatForSequence></constrainTo>"'
-            - 'after the load: unexpected error cells-unsupported at "<constrainTo><repeatForSequence from=\"1\" to=\"$n\" valueName=\"v\"><line equation=\"y=$v\"/></repeatForSequence></constrainTo>"'
+            - 'after the load: unexpected error cells-unsupported at "<constrainTo><repeatForSequence'
             - "after step 1 (typeMath): renders P: coords"
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<constrainTo><repeatForSequence from=\"1\" to=\"$n\" valueName=\"v\"><line equation=\"y=$v\"/></repeatForSequence></constrainTo>"'
-            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<constrainTo><repeatForSequence from=\"1\" to=\"$n\" valueName=\"v\"><line equation=\"y=$v\"/></repeatForSequence></constrainTo>"'
+            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<constrainTo><repeatForSequence'
+            - 'after step 2 (typeMath): no info at "<constrainTo><repeatForSequence from=\"1\" to=\"$n\" valueName=\"v\"><line equation=\"y=$v\"/></repeatForSequence></constrainTo>"'
+            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<constrainTo><repeatForSequence'
 ```
 
 ```yaml case
@@ -1641,13 +1641,6 @@ expect:
         Q: { coords: [5, 0] }
     diagnostics:
         - { level: warning, marks: <constrainToAngles>0 / pi</constrainToAngles>, code: doenet-w0222 }
-expectedFailures:
-    cells:
-        ref: "#2962"
-        reason: "constrainToAngles isn't supported, and its point has no coordinates"
-        fails:
-            - 'after the load: no warning at "<constrainToAngles>0 / pi</constrainToAngles>"'
-            - 'after the load: unexpected warning doenet-w0222 at "<point name=\"P\">(-3,4)<constrainToAngles>0 / pi</constrainToAngles></point>"'
 ```
 
 ```yaml case
@@ -1708,12 +1701,10 @@ expectedFailures:
             - 'after the load: no info at "<constrainToAngles>$a</constrainToAngles>"'
             - 'after the load: unexpected warning doenet-w0222 at "<constrainToAngles>$a</constrainToAngles>"'
     cells:
-        ref: "#2962, #2989"
-        reason: "constrainToAngles and attractToAngles aren't supported, and a point has only two coordinates"
+        ref: "#2962"
+        reason: "no info while no angle is a number: the core gives diagnostics at load only, not as values change"
         fails:
-            - "after the load: $T is"
             - 'after the load: no info at "<constrainToAngles>$a</constrainToAngles>"'
-            - "after step 1 (typeMath): $T is"
 ```
 
 ### point.attraction: an attraction moves a point only when it is near

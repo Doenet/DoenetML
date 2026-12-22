@@ -416,6 +416,16 @@ fn a_spreadsheets_fixed_row_fixes_its_cells() {
         props(element(&root, &v, &doc, "s"))["cellsFixed"],
         serde_json::json!([[true, true], [false, false]])
     );
+    // A fixed spreadsheet fixes all its cells.
+    let doc = load(
+        r#"<spreadsheet name="t" minNumRows="2" minNumColumns="2" fixed><row><cell>given</cell></row></spreadsheet>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    assert_eq!(
+        props(element(&root, &v, &doc, "t"))["cellsFixed"],
+        serde_json::json!([[true, true], [true, true]])
+    );
 }
 
 /// A label outside a graph is a click target when an action waits on a
@@ -539,6 +549,9 @@ fn a_list_or_a_composite_in_text_is_a_span_of_its_own() {
         "<p#p1><span#nl><number#nl:1></>, <number#nl:2></></></>"
     );
     assert_eq!(of("p2"), "<p#p2><span#g>a <text#t></></></>");
+    // It says what it wraps, which an author's own `<span>` does not.
+    assert_eq!(props(element(&root, &v, &doc, "nl"))["wraps"], "numberList");
+    assert_eq!(props(element(&root, &v, &doc, "g"))["wraps"], "group");
     // One no author named stands as its items (the user's decision).
     assert_eq!(of("p3"), "<p#p3><number#p3:1:1></>, <number#p3:1:2></></>");
     assert_eq!(
@@ -598,11 +611,12 @@ fn a_list_in_a_graph_or_a_tables_rows_has_no_span() {
     assert!(!names.iter().any(|n| n == "span"), "{names:?}");
 }
 
-/// A problem its cascade holds back shows none of its children, so in a
-/// `<problems>` it is a list item led by nothing, drawn without the
-/// grid that hangs a number beside a lead, as the current core draws it.
+/// A problem its cascade holds back shows none of its children but its
+/// cascade message, so in a `<problems>` it is a list item led by that
+/// message, or by nothing (drawn without the grid that hangs a number
+/// beside a lead) when it has none, as the current core draws it.
 #[test]
-fn a_held_step_in_problems_is_led_by_nothing() {
+fn a_held_step_in_problems_is_led_by_its_message_or_nothing() {
     let doc = load(
         r#"<problems><cascade><problem name="p1"><p><answer>1</answer></p></problem><problem name="p2"><p>Second</p></problem></cascade></problems>"#,
     )
@@ -615,6 +629,16 @@ fn a_held_step_in_problems_is_led_by_nothing() {
     assert_eq!(p2["useListItemGridLayout"], false);
     assert_eq!(p2["firstVisibleChildAdjustedForListItem"], false);
     assert_eq!(p2["firstChildListItemAlignment"], "none");
+
+    // One that shows its cascade message is led by it.
+    let doc = load(
+        r#"<problems><cascade><problem name="p1"><answer>1</answer></problem><problem name="p2"><cascadeMessage name="m">Finish first</cascadeMessage><p>Later</p></problem></cascade></problems>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let p2 = props(element(&root, &v, &doc, "p2"));
+    assert_eq!(p2["useListItemGridLayout"], true);
+    assert_eq!(p2["firstVisibleChildAdjustedForListItem"], true);
 }
 
 #[test]
@@ -2973,6 +2997,21 @@ fn a_label_for_an_object_is_its_label() {
         "{:?}",
         shown(&root)
     );
+}
+
+/// An answer draws no check-work button when the document submits by
+/// itself (`autoSubmit`), as the current core's `suppressCheckWork`: its
+/// `showCheckWork` is false, and true otherwise.
+#[test]
+fn an_answer_draws_no_check_work_button_under_auto_submit() {
+    let mut doc = load(r#"<answer name="x">x</answer>"#).unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let x = element(&root, &v, &doc, "x");
+    assert_eq!(props(x)["showCheckWork"], Value::from(true));
+    doc.set_auto_submit(true);
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let x = element(&root, &v, &doc, "x");
+    assert_eq!(props(x)["showCheckWork"], Value::from(false));
 }
 
 /// A matrix's named row or column shown in text is its entries,

@@ -113,7 +113,7 @@ occur only in slider, graphicControls, cardSort and matching.
 | standalone/hostMathJaxPriming.cy.js | host | 1 | none | N,C | Host-configured MathJax. |
 | standalone/twoCopiesConcurrent.cy.js | host | 1 | none | C | Two bundle copies. |
 | standalone/twoCopiesFirstWins.cy.js | host | 1 | none | C | Two bundle copies. |
-| tagSpecific/animatefromsequence.cy.js | core-state | 18 | most | N | 401 state-variable reads; animation timing. Vitest owns it. |
+| tagSpecific/animatefromsequence.cy.js | core-state | 18 | most | N | 401 state-variable reads; animation timing. Ported: `prototype/animatefromsequenceTag.cy.js` reads displayed values. |
 | tagSpecific/answer.cy.js | typing | 34 | some | I,N | Typing into answer inputs and check-work states. Finds unnamed inputs via `#_id_<idx>` from stateVariables. 2 skipped. |
 | tagSpecific/blockquote.cy.js | layout | 1 | none | N | `blockquote#bq`. |
 | tagSpecific/booleaninput.cy.js | keyboard | 12 | most | N | Toggle, label click and Space, focus, no flash-back. Many state-variable checks to drop. |
@@ -493,6 +493,13 @@ reload/host cases, which move to family 7.
        math reload case passes.
    - Errors: `errorsAndWarnings/errors.cy.js`
    - Text-only rendering specs (port only as smoke tests, since Vitest covers them):
+   - **Ported** whole in `prototype/`: `listsamplersTag`, `collectsortshuffleTag` and
+     `repeatTag` (`.cy.js`). The repeat cases name the document (`<document name="doc">`),
+     where the original read it as `#_id_0`: the prototype gives an unnamed document no
+     id. Known failures, on gaps sent to L: a math sequence whose count follows a value,
+     the wording of selectFromSequence's error, a bare copy of a collect, and a value
+     written to a sorted entry. collectsortshuffle's last two are their own cases, so the
+     rest of its case still runs.
      - `baseComponent/renderCommas.cy.js`
      - `tagSpecific/valuelists.cy.js`
      - `tagSpecific/listsamplers.cy.js`
@@ -510,22 +517,30 @@ reload/host cases, which move to family 7.
        are known failures;
      - `docViewerSaveLoadState.cy.js` (`DocViewer/saveLoadState.cy.js` and
        `flushStateOnPageHide.cy.js`): the point is moved through a bound `<mathInput>`,
-       not `callAction1`. The prototype doesn't post `SPLICE.getState` or report state as
-       a document loads (#3996), so those cases are known failures, and one more reloads
-       through `initialState`;
+       not `callAction1`. The prototype restores state saved for other DoenetML and reports
+       no state as a document loads (#3996), so those cases are known failures; one more
+       reloads through `initialState`;
      - `docViewerDocument.cy.js` (`DocViewer/documentLang.cy.js`, `viewerScrolling.cy.js`,
-       `documentBuildFailure.cy.js`): no `lang` on `div.doenet-viewer` (#2930), no
+       `documentBuildFailure.cy.js`): no
        `$doc.locale` (CORE-REQUESTS row 55), no `__doenetTestCoreInitHook` seam (#3996);
      - `docViewerClickToNavigate.cy.js` (`DocViewer/clickToNavigate.cy.js`): Cmd+click on
-       a graph point reports no range;
-     - `docViewerI18n.cy.js` (`DocViewer/i18n.cy.js`): no `lang` or `dir` on the frame
-       (#2930), nested `<document>` (row 54), `styleDescriptionWithNoun` (row 10),
-       untranslated `returnDiagnostics1` (#3997), no math input preview (#2928);
+       a point of a copied graph finds no source (CORE-REQUESTS row 85);
+     - `docViewerI18n.cy.js` (`DocViewer/i18n.cy.js`): the Arabic check-work label
+       (a catalog gap), math islands not pinned left-to-right (#2930), nested `<document>`
+       (row 54), `styleDescriptionWithNoun` (row 10), the English `args.attributes` in a
+       localized diagnostic (#3997), no math input preview (#2928);
      - `errorsTag.cy.js` (`errorsAndWarnings/errors.cy.js`): the graph's drawn points
        stand for `graphicalDescendants`; all 4 cases are known failures (CORE-REQUESTS rows 59–61, and
        the placement of an error in a graph).
+     - `variantsSingle.cy.js` (`variants/specifysinglevariant.cy.js`): with local state, a
+       reload restores the attempt's variant. What each variant selected is read from what
+       is drawn (a choice input's choices in the order shown, a selected value), not from
+       `choiceOrder` or `selectedIndices`. 3 of the 4 cases are known failures:
+       CORE-REQUESTS rows 71, 75 and 79;
      - `atomTag.cy.js`, `odesystemTag.cy.js`, `submitEvents.cy.ts`, and `videoProgress.cy.js`
-       (no video props, CORE-REQUESTS row 66).
+       (no video props, CORE-REQUESTS row 66);
+     - `pointlocationValidation.cy.js` (`answerValidation/pointlocation.cy.js`): the point is
+       dragged with `dragInGraph` and read from a `<math>` of its coords.
    - **Author-visible id**: the number a `<selectFromSequence name="s">` selects is
      `#s:1` in the prototype; `DoenetViewer` gives `#s`.
    - Specs:
@@ -541,7 +556,9 @@ reload/host cases, which move to family 7.
      - `variants/specifysinglevariant.cy.js`
      - `tagSpecific/sampleprimenumbers.cy.js`
      - `tagSpecific/samplerandomnumbers.cy.js`
-     - `tagSpecific/selectfromsequence.cy.js`
+     - `tagSpecific/selectfromsequence.cy.js` (as `selectfromsequenceTag.cy.js`)
+     - `tagSpecific/subsetofrealsinput.cy.js` (as `subsetofrealsinputTag.cy.js`, its
+       second case beside the prototype's editor)
      - `tagSpecific/pretzel.cy.js`
    - **Ported** whole in `prototype/`: `pretzelTag.cy.js` (the problem order the original
      read from state variables is read from the statements drawn), `sampleprimenumbersTag`
@@ -550,7 +567,12 @@ reload/host cases, which move to family 7.
      in both: the prototype draws the same variant on every load.
      - `answerValidation/pointlocation.cy.js`
      - reload cases from mathinput, textinput and matrixinput
-     - `tagSpecific/video.cy.js` and `answerValidation/videoProgress.cy.js` (YouTube API)
+     - `answerValidation/videoProgress.cy.js` (YouTube API)
+   - **Ported**: `prototype/videoTag.cy.js` holds all 15 cases of `tagSpecific/video.cy.js`.
+     segmentsWatched is shown in the document and read in pairs. The 8 cases that read a
+     video's state, time or duration (4 on youtube.com, 4 on a fake player) are known
+     failures on CORE-REQUESTS row 66. The youtube.com cases need the network CI has;
+     `SKIP_YOUTUBE_TESTS` leaves them out.
 8. **Prefigure**, 33 tests, once the prototype has a prefigure graph renderer. The specs are
    mostly renderer-level and can move almost unchanged.
    - **Ported**, each load sent to the prototype: every spec of `prefigure/` but the opt-in
@@ -568,15 +590,27 @@ sections the document's credit is a known failure (each section counts as one it
 extracted points case reads the table drawn and shows each point list in a paragraph.
 The propIndex and pointsIn cases are known failures (#2970), and so are a fixed
 spreadsheet, a cell fixed late and a row made a header late.
+`prototype/animatefromsequenceTag.cy.js` holds all 18 cases of
+`tagSpecific/animatefromsequence.cy.js`. Each animator's value, selectedIndex and
+animationOn are shown in the document and read from the page, and a slider is dragged
+where the original called changeValue. 9 cases are known failures on core gaps
+(CORE-REQUESTS rows 86–91): an animation started doesn't take its target's value first, more than 10 excluded
+values, animationMode and allowAdjustmentsWhileRunning as references, a collect of
+paragraphs, a copied 3D point's xs, and invalid targets reported as errors.
 
 **Do not port**:
 
-- core-state (53 tests): `tagSpecific/animatefromsequence.cy.js`,
-  `dynamicalsystem/cobwebpolyline.cy.js`, and
+- core-state (35 tests): `dynamicalsystem/cobwebpolyline.cy.js`, and
   `tagSpecific/componentsize.cy.js` and `tagSpecific/curve.bezier.cy.js` (all skipped).
 - docviewer-dom (11 tests): `DocViewer/offscreenUpdates.cy.js`,
   `DocViewer/documentStopped.cy.js`, `DocViewer/actionResults.cy.js`,
   `DocViewer/unenteredEdits.cy.js`.
-- Editor (`EditorViewer/*`, `accessibility/darkModeEditorAccessibility.cy.js`,
-  `accessibility/darkModeCodeEditorAccessibility.cy.js`) and `standalone/*`: keep them on
-  DoenetViewer until the prototype has those wrappers.
+- `standalone/*`: keep them as they are. At the switch `@doenet/standalone` itself becomes
+  the prototype, and they are the gate for that step.
+
+The editor specs are **ported**, the prototype drawn inside `DoenetEditor` (the runner's
+`showEditor` with `usePrototype`): `EditorViewer/*.cy.js` as
+`prototype/editorViewer*.cy.js`, and `accessibility/darkModeEditorAccessibility.cy.js` and
+`darkModeCodeEditorAccessibility.cy.js` as `prototype/a11yDarkModeEditorAccessibility.cy.js`
+and `a11yDarkModeCodeEditorAccessibility.cy.js`. The known failures are diagnostics the
+cells core doesn't give, or gives in other words.

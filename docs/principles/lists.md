@@ -132,11 +132,16 @@ expect: { shows: "1, 2, 3 1, 2, 3 + 1" }
 name: a collect's displayWithCommas="false", written asList before, shows its entries with nothing between them
 doenetML: |
     <p name="p">An <text>apple</text>, a <text>banana</text>.</p>
-    <p><collect componentType="text" from="$p"/></p>
-    <p><collect componentType="text" from="$p" displayWithCommas="false"/></p>
-    <p><collect componentType="text" from="$p" asList="false"/></p>
+    <p name="pd"><collect componentType="text" from="$p"/></p>
+    <p name="pw"><collect componentType="text" from="$p" displayWithCommas="false"/></p>
+    <p name="pa"><collect componentType="text" from="$p" asList="false"/></p>
 expect:
     shows: "An apple, a banana. apple, banana apple banana apple banana"
+    # shows ignores spaces; the paragraphs' text is read exactly
+    references:
+        - { ref: $pd.text, value: "apple, banana" }
+        - { ref: $pw.text, value: "applebanana" }
+        - { ref: $pa.text, value: "applebanana" }
     diagnostics:
         - { level: warning, marks: asList="false", code: doenet-w0108 }
 expectedFailures:
@@ -145,7 +150,20 @@ expectedFailures:
         reason: "displayWithCommas on a collect is ignored, and asList is read with no warning"
         fails:
             - "after the load: shows"
+            - "after the load: $pw.text is"
             - 'after the load: no warning at "asList=\"false\""'
+    cells:
+        ref: "#3075, #3837"
+        reason: "the deprecation warning is marked at the whole collect, not at the attribute, and a paragraph has no text property"
+        fails:
+            - "after the load: $pd.text is"
+            - "after the load: $pw.text is"
+            - "after the load: $pa.text is"
+            - 'after the load: no warning at "asList=\"false\""'
+            - 'after the load: unexpected warning doenet-w0108 at "<collect componentType=\"text\" from=\"$p\" asList='
+            - "after the load: unexpected warning cells-unsupported at \"<p name=\\\"pd\\\"><collect componentType=\\\"text\\\" from=\\\"$p\\\"/></p>\""
+            - "after the load: unexpected warning cells-unsupported at \"<p name=\\\"pw\\\"><collect componentType=\\\"text\\\" from=\\\"$p\\\" displayWithCommas=\\\"false\\\"/></p>\""
+            - "after the load: unexpected warning cells-unsupported at \"<p name=\\\"pa\\\"><collect componentType=\\\"text\\\" from=\\\"$p\\\" asList=\\\"false\\\"/></p>\""
 ```
 
 ```yaml case
@@ -584,6 +602,82 @@ steps:
 ```
 
 ```yaml case
+name: what is typed in an entry of a reference to a collect of inputs goes to its source, as the count changes
+doenetML: |
+    <mathInput name="n" prefill="1"/>
+    <p><repeatForSequence length="$n" name="r"><mathInput name="mi"/></repeatForSequence></p>
+    <p><collect name="col" componentType="mathInput" from="$r"/></p>
+    <p><group name="gc">$col</group></p>
+    <p>v: <repeat for="$col" valueName="v">$v.value</repeat></p>
+expect: { shows: "[1] [] [] [] v: ＿" }
+steps:
+    - { do: typeMath, name: "gc[1]", value: "x", expect: { shows: "[1] [x] [x] [x] v: x" } }
+    - { do: typeMath, name: n, value: "3", expect: { shows: "[3] [x], [], [] [x], [], [] [x], [], [] v: x, ＿, ＿" } }
+    - { do: typeMath, name: "gc[3]", value: "z", expect: { shows: "[3] [x], [], [z] [x], [], [z] [x], [], [z] v: x, ＿, z" } }
+    - { do: typeMath, name: "col[2]", value: "y", expect: { shows: "[3] [x], [y], [z] [x], [y], [z] [x], [y], [z] v: x, y, z" } }
+    - { do: typeMath, name: n, value: "0", expect: { shows: "[0] v:" } }
+    - { do: typeMath, name: n, value: "2", expect: { shows: "[2] [x], [y] [x], [y] [x], [y] v: x, y" } }
+    - do: typeMath
+      name: "gc[1]"
+      value: "u"
+      expect: { references: [{ ref: "$r[1].mi", value: "u" }] }
+    - { do: typeMath, name: "gc[2]", value: "w", expect: { shows: "[2] [u], [w] [u], [w] [u], [w] v: u, w" } }
+expectedFailures:
+    cells:
+        ref: "#3015, #3847"
+        reason: "a reference to a collect, and a repeat over one, are refused, so its entries can't be typed into"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-uncopyable-type at "$col"'
+            - "after step 1 (typeMath): Error"
+```
+
+```yaml case
+name: what is typed in an entry of a reference to a group holding a collect of inputs, or a reference to one, goes to its source, and references to its values follow
+doenetML: |
+    <mathInput name="n" prefill="1"/>
+    <p><repeatForSequence length="$n" name="r"><mathInput name="mi"/></repeatForSequence></p>
+    <group name="g3"><collect name="col" componentType="mathInput" from="$r"/></group>
+    <group name="g3a">$col</group>
+    <p><group name="w">$g3</group></p>
+    <p><group name="w2">$g3a</group></p>
+    <group name="al1"><list type="math" name="values1"><repeat for="$col" valueName="v">$v.value</repeat></list></group>
+    <p>1a: <group name="al1a"><list name="values1a" extend="$values1"/></group></p>
+    <p>1b: <group name="al1b" extend="$al1"/></p>
+    <p>1c: <group>$values1a</group></p>
+    <p>1d: $al1a</p>
+    <p>1e: $al1b</p>
+expect: { shows: "[1] [] [] [] [] [] ＿ 1a: ＿ 1b: ＿ 1c: ＿ 1d: ＿ 1e: ＿" }
+steps:
+    - { do: typeMath, name: "r[1].mi", value: "x", expect: { shows: "[1] [x] [x] [x] [x] [x] x 1a: x 1b: x 1c: x 1d: x 1e: x" } }
+    - { do: typeMath, name: n, value: "3", expect: { shows: "[3] [x], [], [] [x], [], [] [x], [], [] [x], [], [] [x], [], [] x, ＿, ＿ 1a: x, ＿, ＿ 1b: x, ＿, ＿ 1c: x, ＿, ＿ 1d: x, ＿, ＿ 1e: x, ＿, ＿" } }
+    - { do: typeMath, name: "w[2]", value: "y", expect: { shows: "[3] [x], [y], [] [x], [y], [] [x], [y], [] [x], [y], [] [x], [y], [] x, y, ＿ 1a: x, y, ＿ 1b: x, y, ＿ 1c: x, y, ＿ 1d: x, y, ＿ 1e: x, y, ＿" } }
+    - { do: typeMath, name: "w2[3]", value: "z", expect: { shows: "[3] [x], [y], [z] [x], [y], [z] [x], [y], [z] [x], [y], [z] [x], [y], [z] x, y, z 1a: x, y, z 1b: x, y, z 1c: x, y, z 1d: x, y, z 1e: x, y, z" } }
+    - { do: typeMath, name: n, value: "0", expect: { shows: "[0] 1a: 1b: 1c: 1d: 1e:" } }
+    - { do: typeMath, name: n, value: "2", expect: { shows: "[2] [x], [y] [x], [y] [x], [y] [x], [y] [x], [y] x, y 1a: x, y 1b: x, y 1c: x, y 1d: x, y 1e: x, y" } }
+    - { do: typeMath, name: "w[1]", value: "u", expect: { shows: "[2] [u], [y] [u], [y] [u], [y] [u], [y] [u], [y] u, y 1a: u, y 1b: u, y 1c: u, y 1d: u, y 1e: u, y" } }
+    - { do: typeMath, name: "w2[2]", value: "v", expect: { shows: "[2] [u], [v] [u], [v] [u], [v] [u], [v] [u], [v] u, v 1a: u, v 1b: u, v 1c: u, v 1d: u, v 1e: u, v" } }
+expectedFailures:
+    cells:
+        ref: "#3015, #3847, #3868"
+        reason: "a reference to a collect, a repeat over one and an extend of a group holding a repeat are refused, so the entries can't be typed into"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-uncopyable-type at "$col"'
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): unexpected error cells-uncopyable-type at "$col"'
+            - "after step 2 (typeMath): shows"
+            - 'after step 2 (typeMath): unexpected error cells-uncopyable-type at "$col"'
+            - 'after step 3 (typeMath): Error: "w[2]" does not resolve: notFound'
+            - "after the load: unexpected error cells-no-default-prop at \"<list type=\\\"math\\\" name=\\\"values1\\\"><repeat for=\\\"$col\\\" valueName=\\\"v\\\">$v.value</repeat></list>\""
+            - "after the load: unexpected error cells-boxed-referent at \"<list name=\\\"values1a\\\" extend=\\\"$values1\\\"/>\""
+            - "after step 1 (typeMath): unexpected error cells-no-default-prop at \"<list type=\\\"math\\\" name=\\\"values1\\\">"
+            - "after step 1 (typeMath): unexpected error cells-boxed-referent at \"<list name=\\\"values1a\\\" extend=\\\"$values1\\\"/>\""
+            - "after step 2 (typeMath): unexpected error cells-no-default-prop at \"<list type=\\\"math\\\" name=\\\"values1\\\">"
+            - "after step 2 (typeMath): unexpected error cells-boxed-referent at \"<list name=\\\"values1a\\\" extend=\\\"$values1\\\"/>\""
+```
+
+```yaml case
 principle: LISTS-2.2
 name: a polygon's vertices read a collect of points as its entries
 doenetML: |
@@ -792,6 +886,39 @@ expectedFailures:
             - 'after step 2 (typeMath): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"mi1\" bindValueTo=\"$'
             - 'after step 2 (typeMath): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"mi4\" bindValueTo=\"$'
 ```
+
+```yaml case
+principle: INTERACTION-1.2
+name: a value written to a shuffled entry goes to its source, a reference or a list's entry
+variants: [1, 2, 3]
+doenetML: |
+    <number name="a">5</number>
+    <p><list name="nl" type="number">5 5</list></p>
+    <p name="ps"><shuffle name="s">$a $nl</shuffle></p>
+    <p name="pt"><sort>$a $nl</sort></p>
+    <mathInput name="mi" bindValueTo="$s[1]"/>
+expect:
+    showsOf:
+        - { name: ps, shows: "5, 5, 5" }
+        - { name: pt, shows: "5, 5, 5" }
+steps:
+    - do: typeMath
+      name: mi
+      value: "11"
+      expect:
+          showsOf:
+              - { name: ps, shows: "11, 5, 5" }
+              - { name: pt, shows: "5, 5, 11" }
+expectedFailures:
+    cells:
+        ref: "#3462"
+        reason: "the entry the write changed is lost on reload"
+        fails:
+            - "after a save and reload (variant 1)"
+            - "after a save and reload (variant 2)"
+            - "after a save and reload (variant 3)"
+```
+
 
 ### LISTS-2.2: how a list is built never shows
 
@@ -1353,6 +1480,30 @@ expectedFailures:
 ```
 
 ```yaml case
+name: numItems counts the items of a list of each type and of a collect of paragraphs
+doenetML: |
+    <list name="nl" type="number">1 2 3 4</list>
+    <list name="tl" type="text">a b</list>
+    <list name="bl" type="boolean">true false</list>
+    <list name="il" type="interval">(1,2) [3,4]</list>
+    <list name="vl" type="vector">(1,2) (3,4) (5,6)</list>
+    <list name="tul">(1,2) (3,4)</list>
+    <section name="sec"><p>A</p><p>B</p><p>C</p></section>
+    <collect name="cpp" from="$sec" componentType="p"/>
+    <p name="counts">$nl.numItems $tl.numItems $bl.numItems $il.numItems $vl.numItems $tul.numItems $cpp.numItems</p>
+expect:
+    showsOf: [{ name: counts, shows: "4 2 2 2 3 2 3" }]
+expectedFailures:
+    cells:
+        ref: "#3445, #3846, #3003"
+        reason: "a list of vectors is unsupported, a collect of paragraphs is refused, and a collect has no numItems"
+        fails:
+            - "after the load: counts shows"
+            - 'after the load: unexpected error cells-unsupported at "<list name=\"vl\" type=\"vector\">'
+            - 'after the load: unexpected error cells-bad-collect-type at "<collect name=\"cpp\"'
+```
+
+```yaml case
 name: numItems follows the number of items as it changes
 doenetML: |
     <mathInput name="n" prefill="2"/>
@@ -1463,6 +1614,54 @@ expectedFailures:
 ```
 
 ```yaml case
+principle: NAMES-1.1
+name: numItems and fixed written in another case name nothing after each kind of collection
+doenetML: |
+    <repeat name="r" for="1 2" valueName="v"><point fixed>($v, 0)</point></repeat>
+    <select name="s" numToSelect="2"><option><point fixed>(1,2)</point></option><option><point fixed>(3,4)</point></option></select>
+    <collect name="c" from="$r" componentType="point"/>
+    <sort name="so">3 1 2</sort>
+    <shuffle name="sh"><point fixed>(1,2)</point><point fixed>(3,4)</point></shuffle>
+    <p name="q">$s.NUMITEMS|$so.numitems|$sh.numitems|$r.Fixed|$s.FIXED|$c.Fixed|$sh.Fixed|$s.numItems $c.numItems $sh.numItems</p>
+expect:
+    showsOf: [{ name: q, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|2 2 2" }]
+    diagnostics:
+        - { level: error, marks: $s.NUMITEMS }
+        - { level: error, marks: $so.numitems }
+        - { level: error, marks: $sh.numitems }
+        - { level: error, marks: $r.Fixed }
+        - { level: error, marks: $s.FIXED }
+        - { level: error, marks: $c.Fixed }
+        - { level: error, marks: $sh.Fixed }
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "a warning, with no box"
+        fails:
+            - "after the load: q shows"
+            - 'after the load: no error at "$s.NUMITEMS"'
+            - 'after the load: no error at "$so.numitems"'
+            - 'after the load: no error at "$sh.numitems"'
+            - 'after the load: no error at "$r.Fixed"'
+            - 'after the load: no error at "$s.FIXED"'
+            - 'after the load: no error at "$c.Fixed"'
+            - 'after the load: no error at "$sh.Fixed"'
+            - 'after the load: unexpected warning doenet-w0104 at "$s.NUMITEMS"'
+            - 'after the load: unexpected warning doenet-w0104 at "$so.numitems"'
+            - 'after the load: unexpected warning doenet-w0104 at "$sh.numitems"'
+            - 'after the load: unexpected warning doenet-w0104 at "$r.Fixed"'
+            - 'after the load: unexpected warning doenet-w0104 at "$s.FIXED"'
+            - 'after the load: unexpected warning doenet-w0104 at "$c.Fixed"'
+            - 'after the load: unexpected warning doenet-w0104 at "$sh.Fixed"'
+    cells:
+        ref: "#3852, #3003"
+        reason: "a select of several refuses numItems, and a collect has none"
+        fails:
+            - "after the load: q shows"
+            - 'after the load: unexpected error cells-banned at "$s.numItems"'
+```
+
+```yaml case
 name: a collection's attributes are not properties of its own
 doenetML: |
     <graph name="g"><point>(1,2)</point><point>(3,4)</point></graph>
@@ -1505,6 +1704,84 @@ expectedFailures:
             - "after the load: q shows"
             - 'after the load: no error at "$c.maxNumber"'
             - 'after the load: no error at "$r.length"'
+```
+
+```yaml case
+name: the attributes of a sort, a selection, the iterates of a function and the list operators are not their properties
+doenetML: |
+    <graph name="g"><point name="A">(1,2)</point><point>(3,4)</point></graph>
+    <list name="ml">a b</list>
+    <collect name="cm" from="$ml" componentType="math" maxNumber="5"/>
+    <sort name="s" sortVectorsBy="tail" sortByComponent="1">$A <point>(0,1)</point></sort>
+    <shuffle name="sh">$A <point>(0,1)</point></shuffle>
+    <select name="sel" numToSelect="2" withReplacement><option><math>1</math></option><option><math>2</math></option></select>
+    <function name="f">2x</function>
+    <functionIterates name="fi" function="$f" initialValue="1" numIterates="2" forceSymbolic/>
+    <selectFromSequence name="sfs" from="1" to="10" numToSelect="2" sort withReplacement/>
+    <searchSorted name="ss" target="2" side="right">1 2 3</searchSorted>
+    <binCounts name="bc" bins="0 2 4" closed="left">1 3</binCounts>
+    <cumulativeSum name="cs" forceNumeric>1 2</cumulativeSum>
+    <sortIndices name="si" sortVectorsBy="tail">$A <point>(0,1)</point></sortIndices>
+    <p name="q">$cm.maxNumber|$s.sortVectorsBy|$s.sortByComponent|$sel.withReplacement|$fi.numIterates|$fi.forceSymbolic|$sfs.sort|$sfs.withReplacement|$sfs.numToSelect|$ss.side|$bc.closed|$cs.forceNumeric|$si.sortVectorsBy</p>
+    <p name="q2">$cm.numItems $sel.numItems $fi.numItems $s.fixed $sh.numItems</p>
+expect:
+    showsOf: [{ name: q, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧" }, { name: q2, shows: "2 2 2 false 2" }]
+    diagnostics:
+        - { level: error, marks: $cm.maxNumber, code: doenet-w0200 }
+        - { level: error, marks: $s.sortVectorsBy, code: doenet-w0200 }
+        - { level: error, marks: $s.sortByComponent, code: doenet-w0200 }
+        - { level: error, marks: $sel.withReplacement, code: doenet-w0200 }
+        - { level: error, marks: $fi.numIterates, code: doenet-w0200 }
+        - { level: error, marks: $fi.forceSymbolic, code: doenet-w0200 }
+        - { level: error, marks: $sfs.sort, code: doenet-w0200 }
+        - { level: error, marks: $sfs.withReplacement, code: doenet-w0200 }
+        - { level: error, marks: $sfs.numToSelect, code: doenet-w0200 }
+        - { level: error, marks: $ss.side, code: doenet-w0200 }
+        - { level: error, marks: $bc.closed, code: doenet-w0200 }
+        - { level: error, marks: $cs.forceNumeric, code: doenet-w0200 }
+        - { level: error, marks: $si.sortVectorsBy, code: doenet-w0200 }
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "a warning, with no box"
+        fails:
+            - "after the load: q shows"
+            - 'after the load: no error at "$cm.maxNumber"'
+            - 'after the load: no error at "$s.sortVectorsBy"'
+            - 'after the load: no error at "$s.sortByComponent"'
+            - 'after the load: no error at "$sel.withReplacement"'
+            - 'after the load: no error at "$fi.numIterates"'
+            - 'after the load: no error at "$fi.forceSymbolic"'
+            - 'after the load: no error at "$sfs.sort"'
+            - 'after the load: no error at "$sfs.withReplacement"'
+            - 'after the load: no error at "$sfs.numToSelect"'
+            - 'after the load: no error at "$ss.side"'
+            - 'after the load: no error at "$bc.closed"'
+            - 'after the load: no error at "$cs.forceNumeric"'
+            - 'after the load: no error at "$si.sortVectorsBy"'
+            - 'after the load: unexpected warning doenet-w0200 at "$cm.maxNumber"'
+            - 'after the load: unexpected warning doenet-w0200 at "$s.sortVectorsBy"'
+            - 'after the load: unexpected warning doenet-w0200 at "$s.sortByComponent"'
+            - 'after the load: unexpected warning doenet-w0200 at "$sel.withReplacement"'
+            - 'after the load: unexpected warning doenet-w0200 at "$fi.numIterates"'
+            - 'after the load: unexpected warning doenet-w0200 at "$fi.forceSymbolic"'
+            - 'after the load: unexpected warning doenet-w0200 at "$sfs.sort"'
+            - 'after the load: unexpected warning doenet-w0200 at "$sfs.withReplacement"'
+            - 'after the load: unexpected warning doenet-w0200 at "$sfs.numToSelect"'
+            - 'after the load: unexpected warning doenet-w0200 at "$ss.side"'
+            - 'after the load: unexpected warning doenet-w0200 at "$bc.closed"'
+            - 'after the load: unexpected warning doenet-w0200 at "$cs.forceNumeric"'
+            - 'after the load: unexpected warning doenet-w0200 at "$si.sortVectorsBy"'
+    cells:
+        ref: "#3852, #3003, #4175, #4361"
+        reason: "a collect's maxNumber and an iterates' numIterates are read as properties, a select of several refuses numItems and a collect has none, the sort of points gives infos with no place, and forceSymbolic is refused"
+        fails:
+            - "after the load: q shows"
+            - "after the load: q2 shows"
+            - 'after the load: no error at "$cm.maxNumber"'
+            - 'after the load: no error at "$fi.numIterates"'
+            - 'after the load: unexpected error cells-banned at "$sel.numItems"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<functionIterates name=\"fi\"'
 ```
 
 ```yaml case
@@ -1598,6 +1875,36 @@ expectedFailures:
         fails:
             - "after the load: q shows"
             - 'after the load: no error at "$so.numValues"'
+```
+
+```yaml case
+name: the older count names of points, vectors and intervals name nothing on a collect of them
+doenetML: |
+    <graph name="g"><point>(1,2)</point><point>(3,4)</point><vector>(1,0)</vector></graph>
+    <section name="sec"><interval>(1,2)</interval><interval>[3,4]</interval></section>
+    <collect name="cp" from="$g" componentType="point"/>
+    <collect name="cv" from="$g" componentType="vector"/>
+    <collect name="ci" from="$sec" componentType="interval"/>
+    <shuffle name="sh"><point>(1,2)</point><point>(3,4)</point></shuffle>
+    <p name="q">$cp.numValues|$cv.numVectors|$ci.numIntervals|$cv.numItems $ci.numItems $sh.numItems</p>
+expect:
+    showsOf: [{ name: q, shows: "⟦⟧|⟦⟧|⟦⟧|1 2 2" }]
+    diagnostics:
+        - { level: error, marks: $cp.numValues, code: doenet-w0200 }
+        - { level: error, marks: $cv.numVectors, code: doenet-w0200 }
+        - { level: error, marks: $ci.numIntervals, code: doenet-w0200 }
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "a warning, with no box"
+        fails:
+            - "after the load: q shows"
+            - 'after the load: no error at "$cp.numValues"'
+            - 'after the load: no error at "$cv.numVectors"'
+            - 'after the load: no error at "$ci.numIntervals"'
+            - 'after the load: unexpected warning doenet-w0200 at "$cp.numValues"'
+            - 'after the load: unexpected warning doenet-w0200 at "$cv.numVectors"'
+            - 'after the load: unexpected warning doenet-w0200 at "$ci.numIntervals"'
 ```
 
 ```yaml case
@@ -1869,6 +2176,164 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: no error at "$h[1]"'
             - 'after the load: unexpected warning doenet-w0188 at "$h[1]"'
+```
+
+```yaml case
+name: an index after a group holding only a reference to a group of a reference, maths and a sequence names nothing
+doenetML: |
+    <math name="m7">7</math>
+    <setup><group name="g">$m7 <math>8</math> <sequence length="2" /> <math>9</math></group></setup>
+    <group name="h">$g</group>
+    <p>$h[1] $h[2] $h[3] $h[4] $h[5] $h[6]</p>
+expect:
+    shows: "7 7 8 1, 2 9 ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧"
+    diagnostics:
+        - { level: error, marks: "$h[1]", code: doenet-w0188 }
+        - { level: error, marks: "$h[2]", code: doenet-w0188 }
+        - { level: error, marks: "$h[3]", code: doenet-w0188 }
+        - { level: error, marks: "$h[4]", code: doenet-w0188 }
+        - { level: error, marks: "$h[5]", code: doenet-w0188 }
+        - { level: error, marks: "$h[6]", code: doenet-w0188 }
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "a warning at each, with no box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "$h[1]"'
+            - 'after the load: no error at "$h[2]"'
+            - 'after the load: no error at "$h[3]"'
+            - 'after the load: no error at "$h[4]"'
+            - 'after the load: no error at "$h[5]"'
+            - 'after the load: no error at "$h[6]"'
+            - 'after the load: unexpected warning doenet-w0188 at "$h[1]"'
+            - 'after the load: unexpected warning doenet-w0188 at "$h[2]"'
+            - 'after the load: unexpected warning doenet-w0188 at "$h[3]"'
+            - 'after the load: unexpected warning doenet-w0188 at "$h[4]"'
+            - 'after the load: unexpected warning doenet-w0188 at "$h[5]"'
+            - 'after the load: unexpected warning doenet-w0188 at "$h[6]"'
+```
+
+```yaml case
+name: an index after a group holding only a reference to a group whose sequence's length follows an input names nothing, however long the sequence
+doenetML: |
+    <mathInput name="n" prefill="2" />
+    <math name="m7">7</math>
+    <setup><group name="g">$m7 <math>8</math> <sequence length="$n" /> <math>9</math></group></setup>
+    <group name="h">$g</group>
+    <p>$h[1] $h[2] $h[3] $h[4] $h[5] $h[6]</p>
+expect:
+    shows: "[2] 7 7 8 1, 2 9 ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧"
+    diagnostics:
+        - { level: error, marks: "$h[1]", code: doenet-w0188 }
+        - { level: error, marks: "$h[2]", code: doenet-w0188 }
+        - { level: error, marks: "$h[3]", code: doenet-w0188 }
+        - { level: error, marks: "$h[4]", code: doenet-w0188 }
+        - { level: error, marks: "$h[5]", code: doenet-w0188 }
+        - { level: error, marks: "$h[6]", code: doenet-w0188 }
+steps:
+    - do: typeMath
+      name: n
+      value: "3"
+      expect:
+          shows: "[3] 7 7 8 1, 2, 3 9 ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧"
+          diagnostics:
+              - { level: error, marks: "$h[1]", code: doenet-w0188 }
+              - { level: error, marks: "$h[2]", code: doenet-w0188 }
+              - { level: error, marks: "$h[3]", code: doenet-w0188 }
+              - { level: error, marks: "$h[4]", code: doenet-w0188 }
+              - { level: error, marks: "$h[5]", code: doenet-w0188 }
+              - { level: error, marks: "$h[6]", code: doenet-w0188 }
+    - do: typeMath
+      name: n
+      value: "1"
+      expect:
+          shows: "[1] 7 7 8 1 9 ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧"
+          diagnostics:
+              - { level: error, marks: "$h[1]", code: doenet-w0188 }
+              - { level: error, marks: "$h[2]", code: doenet-w0188 }
+              - { level: error, marks: "$h[3]", code: doenet-w0188 }
+              - { level: error, marks: "$h[4]", code: doenet-w0188 }
+              - { level: error, marks: "$h[5]", code: doenet-w0188 }
+              - { level: error, marks: "$h[6]", code: doenet-w0188 }
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "a warning at each, with no box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "$h[1]"'
+            - 'after the load: no error at "$h[2]"'
+            - 'after the load: no error at "$h[3]"'
+            - 'after the load: no error at "$h[4]"'
+            - 'after the load: no error at "$h[5]"'
+            - 'after the load: no error at "$h[6]"'
+            - 'after the load: unexpected warning doenet-w0188 at "$h[1]"'
+            - 'after the load: unexpected warning doenet-w0188 at "$h[2]"'
+            - 'after the load: unexpected warning doenet-w0188 at "$h[3]"'
+            - 'after the load: unexpected warning doenet-w0188 at "$h[4]"'
+            - 'after the load: unexpected warning doenet-w0188 at "$h[5]"'
+            - 'after the load: unexpected warning doenet-w0188 at "$h[6]"'
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): no error at "$h[1]"'
+            - 'after step 1 (typeMath): no error at "$h[2]"'
+            - 'after step 1 (typeMath): no error at "$h[3]"'
+            - 'after step 1 (typeMath): no error at "$h[4]"'
+            - 'after step 1 (typeMath): no error at "$h[5]"'
+            - 'after step 1 (typeMath): no error at "$h[6]"'
+            - 'after step 1 (typeMath): unexpected warning doenet-w0188 at "$h[1]"'
+            - 'after step 1 (typeMath): unexpected warning doenet-w0188 at "$h[2]"'
+            - 'after step 1 (typeMath): unexpected warning doenet-w0188 at "$h[3]"'
+            - 'after step 1 (typeMath): unexpected warning doenet-w0188 at "$h[4]"'
+            - 'after step 1 (typeMath): unexpected warning doenet-w0188 at "$h[5]"'
+            - 'after step 1 (typeMath): unexpected warning doenet-w0188 at "$h[6]"'
+            - "after step 2 (typeMath): shows"
+            - 'after step 2 (typeMath): no error at "$h[1]"'
+            - 'after step 2 (typeMath): no error at "$h[2]"'
+            - 'after step 2 (typeMath): no error at "$h[3]"'
+            - 'after step 2 (typeMath): no error at "$h[4]"'
+            - 'after step 2 (typeMath): no error at "$h[5]"'
+            - 'after step 2 (typeMath): no error at "$h[6]"'
+            - 'after step 2 (typeMath): unexpected warning doenet-w0188 at "$h[1]"'
+            - 'after step 2 (typeMath): unexpected warning doenet-w0188 at "$h[2]"'
+            - 'after step 2 (typeMath): unexpected warning doenet-w0188 at "$h[3]"'
+            - 'after step 2 (typeMath): unexpected warning doenet-w0188 at "$h[4]"'
+            - 'after step 2 (typeMath): unexpected warning doenet-w0188 at "$h[5]"'
+            - 'after step 2 (typeMath): unexpected warning doenet-w0188 at "$h[6]"'
+    cells:
+        ref: "#4356"
+        reason: "the reference to the group holding a sequence whose length is read from an input is an error box with no diagnostic"
+        fails:
+            - "after the load: shows"
+            - "after step 1 (typeMath): shows"
+            - "after step 2 (typeMath): shows"
+```
+
+```yaml case
+name: an index after a group holding only a reference to a group of maths made from references names nothing
+doenetML: |
+    <math name="a">3</math><math name="b">1</math>
+    <setup><group name="g"><math>$a</math><math>$b</math><math>5</math></group></setup>
+    <group name="h">$g</group>
+    <p>$h[1] $h[2] $h[3]</p>
+expect:
+    shows: "3 1 3 1 5 ⟦⟧ ⟦⟧ ⟦⟧"
+    diagnostics:
+        - { level: error, marks: "$h[1]", code: doenet-w0188 }
+        - { level: error, marks: "$h[2]", code: doenet-w0188 }
+        - { level: error, marks: "$h[3]", code: doenet-w0188 }
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "a warning at each, with no box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "$h[1]"'
+            - 'after the load: no error at "$h[2]"'
+            - 'after the load: no error at "$h[3]"'
+            - 'after the load: unexpected warning doenet-w0188 at "$h[1]"'
+            - 'after the load: unexpected warning doenet-w0188 at "$h[2]"'
+            - 'after the load: unexpected warning doenet-w0188 at "$h[3]"'
 ```
 
 ```yaml case
@@ -4313,16 +4778,17 @@ expect: { shows: "(1, 2) true" }
 ```yaml case
 name: a collected input is the input, not its value, by reference too
 doenetML: |
-    <group name="g"><mathInput name="a" prefill="x"/><textInput name="b" prefill="hello"/><booleanInput name="c"/><math>2$a</math><text>$b there</text></group>
+    <group name="g"><mathInput name="a" prefill="x"/><textInput name="b" prefill="hello"/><booleanInput name="c"/><math>2$a</math><text>$b there</text><boolean>not $c</boolean></group>
     <p><collect name="ci" from="$g" componentType="textInput"/></p>
     <p><collect from="$g" componentType="booleanInput"/></p>
     <p>$ci</p>
-expect: { shows: "[x] [hello] [false] 2 x hello there [hello] [false] [hello]" }
+    <p>$g</p>
+expect: { shows: "[x] [hello] [false] 2 x hello there true [hello] [false] [hello] [x] [hello] [false] 2 x hello there true" }
 steps:
     - do: typeText
       name: "ci[1]"
       value: bye
-      expect: { shows: "[x] [bye] [false] 2 x bye there [bye] [false] [bye]" }
+      expect: { shows: "[x] [bye] [false] 2 x bye there true [bye] [false] [bye] [x] [bye] [false] 2 x bye there true" }
 expectedFailures:
     cells:
         ref: "#3015"
@@ -4422,69 +4888,66 @@ doenetML: |
     </graph>
     <p>$a.tail $a.head; $b.tail $b.head; $c.tail $c.head; $d.tail $d.head</p>
 expect:
-    renders:
-        E1: { label: u, movable: true, headMovable: false, tailMovable: true }
-        E2: { label: "", movable: true, headMovable: true, tailMovable: false }
-        E3: { label: "", movable: false, headMovable: true, tailMovable: false }
-        E4:
-            {
-                label: "",
-                movable: false,
-                headMovable: false,
-                tailMovable: false,
-            }
+  renders:
+    E1: { label: u, movable: true, headMovable: false, tailMovable: true }
+    E2: { label: "", movable: true, headMovable: true, tailMovable: false }
+    E3: { label: "", movable: false, headMovable: true, tailMovable: false }
+    E4: { label: "", movable: false, headMovable: false, tailMovable: false }
+  references:
+    - { ref: $E4.fixed, value: true }
+    - { ref: $E1.fixed, value: false }
 steps:
-    - do: drag
-      name: E1
-      part: whole
-      to: [[1, 1], [2, 3]]
-      expect:
-          references:
-              - { ref: $a.tail, value: "(1,1)" }
-              - { ref: $a.head, value: "(2,3)" }
-    - do: drag
-      name: E1
-      part: head
-      to: [9, 9]
-      expect:
-          references:
-              - { ref: $a.head, value: "(2,3)" }
-    - do: drag
-      name: E2
-      part: tail
-      to: [-1, -1]
-      expect:
-          references:
-              - { ref: $b.tail, value: "(0,0)" }
-    - do: drag
-      name: E2
-      part: head
-      to: [-5, -5]
-      expect:
-          references:
-              - { ref: $b.head, value: "(-5,-5)" }
-    - do: drag
-      name: E3
-      part: head
-      to: [10, 10]
-      expect:
-          references:
-              - { ref: $c.head, value: "(10,10)" }
-    - do: drag
-      name: E3
-      part: whole
-      to: [[1, 1], [11, 11]]
-      expect:
-          references:
-              - { ref: $c.tail, value: "(0,0)" }
-              - { ref: $c.head, value: "(10,10)" }
-    - do: drag
-      name: E4
-      part: head
-      to: [10, 10]
-      expect:
-          references:
-              - { ref: $d.head, value: "(7,8)" }
+  - do: drag
+    name: E1
+    part: whole
+    to: [[1, 1], [2, 3]]
+    expect:
+      references:
+        - { ref: $a.tail, value: "(1,1)" }
+        - { ref: $a.head, value: "(2,3)" }
+  - do: drag
+    name: E1
+    part: head
+    to: [9, 9]
+    expect:
+      references:
+        - { ref: $a.head, value: "(2,3)" }
+  - do: drag
+    name: E2
+    part: tail
+    to: [-1, -1]
+    expect:
+      references:
+        - { ref: $b.tail, value: "(0,0)" }
+  - do: drag
+    name: E2
+    part: head
+    to: [-5, -5]
+    expect:
+      references:
+        - { ref: $b.head, value: "(-5,-5)" }
+  - do: drag
+    name: E3
+    part: head
+    to: [10, 10]
+    expect:
+      references:
+        - { ref: $c.head, value: "(10,10)" }
+  - do: drag
+    name: E3
+    part: whole
+    to: [[1, 1], [11, 11]]
+    expect:
+      references:
+        - { ref: $c.tail, value: "(0,0)" }
+        - { ref: $c.head, value: "(10,10)" }
+  - do: drag
+    name: E4
+    part: head
+    to: [10, 10]
+    expect:
+      references:
+        - { ref: $d.head, value: "(7,8)" }
 ```
 
 ### LISTS-2.6: a list entry is a target as the component it came from is
@@ -4607,24 +5070,11 @@ doenetML: |
     <p>c: <collect hide="$h" componentType="math" from="$r"/></p>
 expect: { shows: "[2] 1, 2 [false] c: 1, 2" }
 steps:
-    - {
-          do: setBoolean,
-          name: h,
-          value: true,
-          expect: { shows: "[2] 1, 2 [true] c:" },
-      }
-    - {
-          do: typeMath,
-          name: n,
-          value: "3",
-          expect: { shows: "[3] 1, 2, 3 [true] c:" },
-      }
-    - {
-          do: setBoolean,
-          name: h,
-          value: false,
-          expect: { shows: "[3] 1, 2, 3 [false] c: 1, 2, 3" },
-      }
+    - { do: setBoolean, name: h, value: true, expect: { shows: "[2] 1, 2 [true] c:" } }
+    - { do: typeMath, name: n, value: "3", expect: { shows: "[3] 1, 2, 3 [true] c:" } }
+    - { do: setBoolean, name: h, value: false, expect: { shows: "[3] 1, 2, 3 [false] c: 1, 2, 3" } }
+    - { do: typeMath, name: n, value: "1", expect: { shows: "[1] 1 [false] c: 1" } }
+    - { do: setBoolean, name: h, value: true, expect: { shows: "[1] 1 [true] c:" } }
 ```
 
 ```yaml case

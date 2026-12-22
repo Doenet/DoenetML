@@ -2321,6 +2321,15 @@ component-size-em-is-percentage = The `{ $attribute }` attribute is `{ $value }`
 # author wrote; both stay in English.
 component-size-past-all-the-space = The `{ $attribute }` attribute is `{ $value }`, more than all the space available, so it is read as `100%`.
 
+# A percentage size that does nothing (`50%`): a height, which a page that
+# grows to fit its content gives nothing to be a share of, or the width of a
+# one-line input, whose line closes around it. It is ignored. $attribute is
+# `width` or `height`, and $value what the author wrote; both stay in English.
+component-size-percentage-does-nothing = { $attribute ->
+    [height] The `height` attribute is `{ $value }`, a percentage, which does nothing: the page grows to fit what it holds, so there is nothing for the height to be a share of. It is ignored.
+   *[other] The `{ $attribute }` attribute is `{ $value }`, a percentage, which does nothing on a one-line input: its line closes around the input, so there is nothing for the width to be a share of. It is ignored.
+}
+
 ## Falling back to a default
 
 # The attribute had a default to fall back to, and the message names it: the

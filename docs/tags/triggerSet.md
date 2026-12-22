@@ -110,6 +110,125 @@ expectedFailures:
             - 'after step 2 (click): unexpected warning doenet-w0107 at "<triggerSet name=\"ts\"'
 ```
 
+```yaml case
+principle: [callAction.add-children, sampleRandomNumbers.resample]
+name: a callAction in it runs its action with each click, a resample drawing again and an addChildren adding, and isn't a button of its own (seven draws of a die compared together, so a repeat by chance is negligible)
+doenetML: |
+    <graph name="g"><point>(1,2)</point></graph>
+    <p name="nums"><sampleRandomNumbers name="s" numSamples="7" type="discreteUniform" from="1" to="6"/></p>
+    <p name="ps"><collect componentType="point" from="$g"/></p>
+    <triggerSet name="ts">
+      <label>Go</label>
+      <callAction target="$s" actionName="resample"><label>Roll</label></callAction>
+      <callAction target="$g" actionName="addChildren"><label>Add</label><point>(3,4)</point></callAction>
+    </triggerSet>
+expect:
+    shows: "[graph: point] «a» (1, 2) Go"
+steps:
+    - do: click
+      name: ts
+      expect:
+          shows: "[graph: point, point] «≠a» (1, 2), (3, 4) Go"
+          showsOf:
+              - { name: nums, shows: "«b»" }
+    - do: click
+      name: ts
+      expect:
+          shows: "[graph: point, point, point] «≠b» (1, 2), (3, 4), (3, 4) Go"
+          showsOf:
+              - { name: nums, shows: "«c»" }
+    - do: click
+      name: ts
+      expect:
+          shows: "[graph: point, point, point, point] «≠c» (1, 2), (3, 4), (3, 4), (3, 4) Go"
+expectedFailures:
+    cells:
+        ref: "#3011, #3013"
+        reason: "resample and addChildren are refused, with a warning at each callAction (cells-action-unsupported): a click draws nothing new and adds nothing"
+        fails:
+            - 'after the load: unexpected warning cells-action-unsupported at "<callAction target=\"$g\"'
+            - "after step 1 (click): shows"
+            - 'after step 1 (click): unexpected warning cells-action-unsupported at "<callAction target=\"$g\"'
+            - "after step 2 (click): shows"
+            - 'after step 2 (click): unexpected warning cells-action-unsupported at "<callAction target=\"$g\"'
+            - "after step 3 (click): shows"
+            - 'after step 3 (click): unexpected warning cells-action-unsupported at "<callAction target=\"$g\"'
+```
+
+```yaml case
+principle: [ACTIONS-2.1, callAction.add-children]
+name: an addChildren chained to it, and a triggerSet holding one chained to it and to another action, add their children after its actions run, and only the set triggered runs
+doenetML: |
+    <p name="v"><number name="n">1</number> <number name="k">1</number></p>
+    <graph name="g"><point>(1,2)</point></graph>
+    <graph name="g2"><point>(1,2)</point></graph>
+    <p name="ps"><collect componentType="point" from="$g"/></p>
+    <p name="ps2"><collect componentType="point" from="$g2"/></p>
+    <triggerSet name="ts"><label>Go</label><updateValue target="$n" newValue="$n+1"/></triggerSet>
+    <callAction target="$g" actionName="addChildren" triggerWith="$ts"><label>Add</label><point>(3,4)</point></callAction>
+    <triggerSet triggerWith="$ts $in"><label>Then</label><updateValue target="$k" newValue="$k+10"/><callAction target="$g2" actionName="addChildren"><label>Add2</label><point>(5,6)</point></callAction></triggerSet>
+    <updateValue name="in" target="$k" newValue="$k+1"><label>In</label></updateValue>
+expect:
+    shows: "1 1 [graph: point] [graph: point] (1, 2) (1, 2) Go In"
+steps:
+    - do: click
+      name: ts
+      expect:
+          shows: "2 11 [graph: point, point] [graph: point, point] (1, 2), (3, 4) (1, 2), (5, 6) Go In"
+    - do: click
+      name: in
+      expect:
+          shows: "2 22 [graph: point, point] [graph: point, point, point] (1, 2), (3, 4) (1, 2), (5, 6), (5, 6) Go In"
+expectedFailures:
+    cells:
+        ref: "#3013"
+        reason: "addChildren is refused, with a warning at each callAction (cells-action-unsupported): a click adds nothing"
+        fails:
+            - 'after the load: unexpected warning cells-action-unsupported at "<callAction target=\"$g\"'
+            - 'after the load: unexpected warning cells-action-unsupported at "<callAction target=\"$g2\"'
+            - "after step 1 (click): shows"
+            - 'after step 1 (click): unexpected warning cells-action-unsupported at "<callAction target=\"$g\"'
+            - 'after step 1 (click): unexpected warning cells-action-unsupported at "<callAction target=\"$g2\"'
+            - "after step 2 (click): shows"
+            - 'after step 2 (click): unexpected warning cells-action-unsupported at "<callAction target=\"$g\"'
+            - 'after step 2 (click): unexpected warning cells-action-unsupported at "<callAction target=\"$g2\"'
+```
+
+```yaml case
+principle: [ACTIONS-1.5, ACTIONS-2.1]
+name: a submitAnswer chained to it submits the answer after its actions run
+doenetML: |
+    <graph name="g"><point>(1,2)</point></graph>
+    <p>Enter x: <answer name="ans">x</answer></p>
+    <p name="c">$ans.creditAchieved $ans.justSubmitted</p>
+    <triggerSet name="ts">
+      <label>Go</label>
+      <callAction target="$g" actionName="addChildren"><label>Add</label><point>(3,4)</point></callAction>
+    </triggerSet>
+    <callAction target="$ans" actionName="submitAnswer" triggerWith="$ts"><label>Sub</label></callAction>
+expect:
+    shows: "[graph: point] Enter x: [answer] 0 false Go"
+steps:
+    - do: typeMath
+      name: ans
+      value: x
+      expect:
+          shows: "[graph: point] Enter x: [answer] 0 false Go"
+    - do: click
+      name: ts
+      expect:
+          shows: "[graph: point, point] Enter x: [answer] 1 true Go"
+expectedFailures:
+    cells:
+        ref: "#3013"
+        reason: "addChildren is refused, with a warning at the callAction (cells-action-unsupported): the click adds nothing, though the answer is submitted"
+        fails:
+            - 'after the load: unexpected warning cells-action-unsupported at "<callAction target=\"$g\"'
+            - 'after step 1 (typeMath): unexpected warning cells-action-unsupported at "<callAction target=\"$g\"'
+            - "after step 2 (click): shows"
+            - 'after step 2 (click): unexpected warning cells-action-unsupported at "<callAction target=\"$g\"'
+```
+
 ### triggerSet.disabled: a disabled set runs nothing; a disabled action in it is skipped
 
 **Statement.** A disabled `<triggerSet>` runs none of its actions, whether clicked, triggered by
@@ -126,7 +245,7 @@ doenetML: |
     <booleanInput name="dis" prefill="true"/>
     <booleanInput name="childDis"/>
     <booleanInput name="b"/>
-    <p name="ns"><number name="n1">0</number> <number name="n2">0</number> <number name="n3">0</number> <number name="n4">0</number> <number name="n5">0</number> <number name="n6">0</number> <number name="n7">0</number> <number name="n8">0</number></p>
+    <p name="ns"><number name="n1">0</number> <number name="n2">0</number> <number name="n3">0</number> <number name="n4">0</number> <number name="n5">0</number> <number name="n6">0</number> <number name="n7">0</number> <number name="n8">0</number> <number name="n9">0</number></p>
     <setup><updateValue name="uv3" target="$n3" newValue="$n3+1"/><updateValue name="uv4" target="$n4" newValue="$n4+1"/></setup>
     <triggerSet name="ts" disabled="$dis">
       <updateValue target="$n1" newValue="$n1+1"/>
@@ -139,23 +258,24 @@ doenetML: |
     <triggerSet triggerWhenObjectsClicked="$P" disabled="$dis"><updateValue target="$n7" newValue="$n7+1"/></triggerSet>
     <triggerSet name="ts4" disabled="$dis"><updateValue target="$n8" newValue="$n8+1"/></triggerSet>
     <callAction name="ca" target="$ts4" actionName="triggerActions"/>
+    <triggerSet triggerWith="$b" disabled="$dis"><updateValue target="$n9" newValue="$n9+1"/></triggerSet>
 expect:
     showsOf:
-        - { name: ns, shows: "0 0 0 0 0 0 0 0" }
+        - { name: ns, shows: "0 0 0 0 0 0 0 0 0" }
 steps:
-    - { do: click, name: ts, expect: { showsOf: [{ name: ns, shows: "0 0 0 0 0 0 0 0" }] } }
-    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: ns, shows: "0 0 0 0 0 0 0 0" }] } }
-    - { do: click, name: P, expect: { showsOf: [{ name: ns, shows: "0 0 0 0 0 0 0 0" }] } }
-    - { do: click, name: ca, expect: { showsOf: [{ name: ns, shows: "0 0 0 0 0 0 0 0" }] } }
-    - { do: setBoolean, name: dis, value: false, expect: { showsOf: [{ name: ns, shows: "0 0 0 0 0 0 0 0" }] } }
-    - { do: setBoolean, name: childDis, value: true, expect: { showsOf: [{ name: ns, shows: "0 0 0 0 0 0 0 0" }] } }
-    - { do: click, name: ts, expect: { showsOf: [{ name: ns, shows: "1 0 1 0 1 0 0 0" }] } }
-    - { do: setBoolean, name: b, value: false, expect: { showsOf: [{ name: ns, shows: "1 0 1 0 1 0 0 0" }] } }
-    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: ns, shows: "1 0 1 0 1 1 0 0" }] } }
-    - { do: click, name: P, expect: { showsOf: [{ name: ns, shows: "1 0 1 0 1 1 1 0" }] } }
-    - { do: click, name: ca, expect: { showsOf: [{ name: ns, shows: "1 0 1 0 1 1 1 1" }] } }
-    - { do: setBoolean, name: childDis, value: false, expect: { showsOf: [{ name: ns, shows: "1 0 1 0 1 1 1 1" }] } }
-    - { do: click, name: ts, expect: { showsOf: [{ name: ns, shows: "2 1 2 1 2 1 1 1" }] } }
+    - { do: click, name: ts, expect: { showsOf: [{ name: ns, shows: "0 0 0 0 0 0 0 0 0" }] } }
+    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: ns, shows: "0 0 0 0 0 0 0 0 0" }] } }
+    - { do: click, name: P, expect: { showsOf: [{ name: ns, shows: "0 0 0 0 0 0 0 0 0" }] } }
+    - { do: click, name: ca, expect: { showsOf: [{ name: ns, shows: "0 0 0 0 0 0 0 0 0" }] } }
+    - { do: setBoolean, name: dis, value: false, expect: { showsOf: [{ name: ns, shows: "0 0 0 0 0 0 0 0 0" }] } }
+    - { do: setBoolean, name: childDis, value: true, expect: { showsOf: [{ name: ns, shows: "0 0 0 0 0 0 0 0 0" }] } }
+    - { do: click, name: ts, expect: { showsOf: [{ name: ns, shows: "1 0 1 0 1 0 0 0 0" }] } }
+    - { do: setBoolean, name: b, value: false, expect: { showsOf: [{ name: ns, shows: "1 0 1 0 1 0 0 0 1" }] } }
+    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: ns, shows: "1 0 1 0 1 1 0 0 2" }] } }
+    - { do: click, name: P, expect: { showsOf: [{ name: ns, shows: "1 0 1 0 1 1 1 0 2" }] } }
+    - { do: click, name: ca, expect: { showsOf: [{ name: ns, shows: "1 0 1 0 1 1 1 1 2" }] } }
+    - { do: setBoolean, name: childDis, value: false, expect: { showsOf: [{ name: ns, shows: "1 0 1 0 1 1 1 1 2" }] } }
+    - { do: click, name: ts, expect: { showsOf: [{ name: ns, shows: "2 1 2 1 2 1 1 1 2" }] } }
 ```
 
 ```yaml case

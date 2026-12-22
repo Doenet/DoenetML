@@ -144,6 +144,19 @@ pub enum Error {
         /// The prop it lacks.
         prop: String,
     },
+    /// `$name.prop` on a collection (a repeat's iterations, a collect's
+    /// components) naming a prop of its items, not its own: a property
+    /// after a collection is the collection's own (LISTS-2.3), so it names
+    /// nothing, and the message suggests an item or the count.
+    #[error(
+        "'{name}' is a collection, which has no prop '{prop}': a property after a collection is the collection's own. Name an item, as `${name}[1].{prop}`, or the count, `${name}.numItems`."
+    )]
+    CollectionHasNoProp {
+        /// The collection the reference names.
+        name: String,
+        /// The prop it lacks.
+        prop: String,
+    },
     /// A reference path goes past `$name.prop` (or past what an index allows).
     #[error("reference path '${0}' is too deep; only $name and $name.prop are supported")]
     PathTooDeep(String),

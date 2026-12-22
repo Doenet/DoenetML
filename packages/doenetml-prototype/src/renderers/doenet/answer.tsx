@@ -1,10 +1,8 @@
 import React from "react";
 import { useDescription } from "./_description";
-import type { Action } from "@doenet/doenetml-worker";
 import { BasicComponentWithPassthroughChildren } from "../types";
-import { useAppDispatch, useAppSelector } from "../../state/hooks";
+import { useAppSelector } from "../../state/hooks";
 import { renderingOnServerSelector } from "../../state/redux-slices/global";
-import { coreActions } from "../../state/redux-slices/core";
 import { elementsArraySelector } from "../../state/redux-slices/dast";
 import {
     AnswerJustSubmittedContext,
@@ -21,6 +19,7 @@ import { defaultHtmlId, IdPrefixContext, suffixedId } from "../utils";
 import { ownLabel } from "./_labeled-input";
 import { useContentT } from "../../i18n";
 import { AnswerResponseButton } from "./_answer-responses";
+import { useCoreAction } from "./_core-action";
 
 type AnswerData = {
     props: {
@@ -189,17 +188,8 @@ export const Answer: BasicComponentWithPassthroughChildren<AnswerData> = ({
         showCheckWork = true,
     } = node.data.props;
 
-    const dispatch = useAppDispatch();
-
-    const submitAnswer = React.useCallback(() => {
-        const action: Action = {
-            component: "answer",
-            componentIdx: id,
-            actionName: "submitAnswer",
-            args: {},
-        };
-        return dispatch(coreActions.dispatchAction(action));
-    }, [dispatch, id]);
+    const send = useCoreAction("answer", id);
+    const submitAnswer = React.useCallback(() => send("submitAnswer"), [send]);
     const { pending, submitWithPending } = useSubmitWithPending(submitAnswer);
 
     const toInput = Boolean(delegateCheckWorkToInput);

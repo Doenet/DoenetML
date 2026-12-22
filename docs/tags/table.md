@@ -353,12 +353,6 @@ expect:
         - { ref: $a.tableName, value: Table 1 }
         - { ref: $b.tableName, value: Table }
         - { ref: $c.tableName, value: Table 2 }
-expectedFailures:
-    cells:
-        ref: "#3001"
-        reason: "an unnumbered table's tableEnumeration is empty, not the missing value"
-        fails:
-            - "after the load: p shows"
 ```
 
 ```yaml case

@@ -686,16 +686,16 @@ expectedFailures:
         reason: "a bare reference to a group, and a group written there or extended, is an error"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-no-default-prop at "<text>a $t b</text>"'
-            - 'after the load: unexpected warning doenet-w0203 at "$g"'
-            - 'after the load: unexpected error cells-unsupported at "<text>a <group extend=\"$t\"/> b</text>"'
-            - 'after the load: unexpected error cells-unsupported at "<text>a <group><text>ab</text> <text>cd</text></group> b</text>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<boolean>$n = 12</boolean>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<boolean>$g = xy</boolean>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<boolean>$b</boolean>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<boolean>not ($b)</boolean>"'
-            - 'after the load: unexpected error cells-unsupported at "<boolean><group extend=\"$n\"/> = 12</boolean>"'
-            - 'after the load: unexpected error cells-unsupported at "<boolean><group><number>3</number><number>4</number></group> = 12</boolean>"'
+            - "after the load: unexpected error cells-no-default-prop at \"<text>a $t b</text>\""
+            - "after the load: unexpected warning doenet-w0203 at \"$g\""
+            - "after the load: unexpected error cells-unsupported at \"<text>a <group extend=\\\"$t\\\"/> b</text>\""
+            - "after the load: unexpected error cells-unsupported at \"<text>a <group><text>ab</text> <text>cd</text></group> b</text>\""
+            - "after the load: unexpected error cells-no-default-prop at \"<boolean>$n = 12</boolean>\""
+            - "after the load: unexpected error cells-no-default-prop at \"<boolean>$g = xy</boolean>\""
+            - "after the load: unexpected error cells-no-default-prop at \"<boolean>$b</boolean>\""
+            - "after the load: unexpected error cells-no-default-prop at \"<boolean>not ($b)</boolean>\""
+            - "after the load: unexpected error cells-unsupported at \"<boolean><group extend=\\\"$n\\\"/> = 12</boolean>\""
+            - "after the load: unexpected error cells-unsupported at \"<boolean><group><number>3</number><number>4</number></group> = 12</boolean>\""
 ```
 
 ```yaml case
@@ -2027,6 +2027,7 @@ doenetML: |
       <p name="ap">The $animal.</p>
       <group name="g2">
         <p name="bp">A $animal.</p>
+        <p extend="$ap" name="ap2"/>
         <group name="g3"><p extend="$bp" name="bp2"/></group>
         <group extend="$g3" name="g4"/>
       </group>
@@ -2036,9 +2037,15 @@ doenetML: |
 expect:
     showsOf:
         - { name: g4.bp2, shows: "A fox." }
+        - { name: g5.bp, shows: "A fox." }
+        - { name: g5.ap2, shows: "The fox." }
         - { name: g5.g4.bp2, shows: "A fox." }
         - { name: g6.ap, shows: "The fox." }
+        - { name: g6.bp, shows: "A fox." }
+        - { name: g6.ap2, shows: "The fox." }
+        - { name: g6.g4.bp2, shows: "A fox." }
         - { name: g6.g5.bp, shows: "A fox." }
+        - { name: g6.g5.ap2, shows: "The fox." }
         - { name: g6.g5.g4.bp2, shows: "A fox." }
 steps:
     - do: typeText
@@ -2047,9 +2054,15 @@ steps:
       expect:
           showsOf:
               - { name: g4.bp2, shows: "A beetle." }
+              - { name: g5.bp, shows: "A beetle." }
+              - { name: g5.ap2, shows: "The beetle." }
               - { name: g5.g4.bp2, shows: "A beetle." }
               - { name: g6.ap, shows: "The beetle." }
+              - { name: g6.bp, shows: "A beetle." }
+              - { name: g6.ap2, shows: "The beetle." }
+              - { name: g6.g4.bp2, shows: "A beetle." }
               - { name: g6.g5.bp, shows: "A beetle." }
+              - { name: g6.g5.ap2, shows: "The beetle." }
               - { name: g6.g5.g4.bp2, shows: "A beetle." }
 ```
 
@@ -2501,6 +2514,28 @@ expectedFailures:
 name: chains of extends and copies keep what a name meant
 doenetML: <section name="A"><number name="n">1</number><group name="g"><p>n is $n</p></group></section><section name="B"><number name="n">2</number><group name="gB" extend="$A.g"/></section><section name="C"><number name="n">3</number><group name="gC" extend="$B.gB"/></section><section name="D"><number name="n">4</number><group name="gD" copy="$C.gC"/></section><section name="E"><number name="n">6</number><group name="gE" extend="$D.gD"/></section>
 expect: { shows: 1 n is 1 2 n is 1 3 n is 1 4 n is 1 6 n is 1 }
+```
+
+```yaml case
+name: an action in an extend of a group whose source is in a setup is the extend's own, and its case hides it
+doenetML: |
+    <section name="sec"><group extend="$grp" name="grp2"/>
+    <setup><group name="grp"><p name="p"><boolean name="show">true</boolean></p><conditionalContent name="cc"><case condition="$show"><updateValue name="uv" target="$show" newValue="not $show"><label>Hide</label></updateValue></case></conditionalContent></group></setup></section>
+expect:
+    shows: "true Hide"
+steps:
+    - do: click
+      name: grp2.cc.uv
+      expect:
+          shows: "false"
+expectedFailures:
+    cells:
+        ref: "#4334"
+        reason: "the extend leaves out its conditionalContent: no button is drawn, and grp2.cc.uv names nothing"
+        fails:
+            - "after the load: shows"
+            - 'after step 1 (click): Error: "grp2.cc.uv" does not resolve'
+            - "after the load: unexpected error cells-unsupported at \"<group extend=\\\"$grp\\\" name=\\\"grp2\\\"/>\""
 ```
 
 ---
