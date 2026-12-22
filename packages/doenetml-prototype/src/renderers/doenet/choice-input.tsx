@@ -1,6 +1,7 @@
 import React from "react";
 import Select, {
     components,
+    type InputProps,
     type MultiValue,
     type MultiValueRemoveProps,
     type OptionProps,
@@ -25,12 +26,15 @@ import {
 // `DoenetViewer`'s own stylesheet for the choices, so the two can't drift.
 import "../../../../doenetml/src/Viewer/renderers/choiceInput.css";
 import { suffixedId } from "../utils";
+import { useDescription } from "./_description";
 import { ChoiceOptionContext } from "../../utils/choice-option-context";
 import { useT, type Translator } from "../../i18n";
 
 type ChoiceInputData = {
     props: {
         shortDescription: string;
+        /** Its own `<description>` (`useDescription`, #2927). */
+        descriptionElementId?: number;
         /** The text of a `<label for>` written apart from it (#2927). */
         externalLabel?: string;
         label: string;
@@ -138,6 +142,7 @@ export const ChoiceInput: BasicComponent<ChoiceInputData> = ({
     const creditClass = useInputCreditClass(props.creditAchieved);
     const validationState = useInputValidationState(props.creditAchieved);
     const checkWork = useDelegatedCheckWork(htmlId);
+    const { descriptionId, description } = useDescription(props, htmlId);
 
     // choiceOrder[i] is a 1-based index into node.children (original order).
     // Build the visible, ordered list of choices.
@@ -228,6 +233,8 @@ export const ChoiceInput: BasicComponent<ChoiceInputData> = ({
                 creditClass={creditClass}
                 validationState={validationState ?? "unvalidated"}
                 label={displayLabel}
+                descriptionId={descriptionId}
+                descriptionPopover={description}
                 shortDescription={props.shortDescription}
                 externalLabel={props.externalLabel}
                 onSelect={sendSelected}
@@ -263,6 +270,7 @@ export const ChoiceInput: BasicComponent<ChoiceInputData> = ({
                     ? props.shortDescription?.trim() || undefined
                     : named.description
             }
+            aria-details={descriptionId}
         >
             {displayLabel ? (
                 <div id={labelId} style={{ paddingInline: "2px" }}>
@@ -328,6 +336,7 @@ export const ChoiceInput: BasicComponent<ChoiceInputData> = ({
             </ul>
             <span style={{ display: "inline-flex", alignItems: "start" }}>
                 {checkWork}
+                {description}
             </span>
         </fieldset>
     );
@@ -423,6 +432,8 @@ function InlineChoiceInput({
     creditClass,
     validationState,
     label,
+    descriptionId,
+    descriptionPopover,
     shortDescription,
     externalLabel,
     onSelect,
@@ -436,11 +447,27 @@ function InlineChoiceInput({
     creditClass?: string;
     validationState: string;
     label: React.ReactNode;
+    descriptionId?: string;
+    descriptionPopover?: React.ReactNode;
     shortDescription: string;
     externalLabel?: string;
     onSelect: (selectedIndices: number[]) => void;
 }) {
     const darkMode = useAppSelector(darkModeSelector);
+    // Its description named on react-select's input, as `DoenetViewer`'s.
+    const selectComponents = React.useMemo(
+        () => ({
+            MultiValueRemove,
+            Option,
+            Input: (inputProps: InputProps<Option, boolean>) => (
+                <components.Input
+                    {...inputProps}
+                    aria-details={descriptionId}
+                />
+            ),
+        }),
+        [descriptionId],
+    );
     const inputId = suffixedId(htmlId, "_input");
     const labelId = suffixedId(htmlId, "_label");
     const t = useT();
@@ -541,7 +568,7 @@ function InlineChoiceInput({
                             value={value}
                             getOptionLabel={(option) => option.label}
                             formatOptionLabel={(option) => option.content}
-                            components={{ MultiValueRemove, Option }}
+                            components={selectComponents}
                             placeholder={placeHolder}
                             isDisabled={disabled}
                             isOptionDisabled={(option) => option.isDisabled}
@@ -571,6 +598,7 @@ function InlineChoiceInput({
                     </div>
                 </div>
                 {checkWork}
+                {descriptionPopover}
             </span>
         </span>
     );

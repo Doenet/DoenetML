@@ -520,12 +520,8 @@ describe("Prototype choiceInput tag Tests", { tags: ["@group3"] }, function () {
         },
     );
 
-    knownFailure(
-        "#2927",
-        "the prototype draws no description",
-        "with description",
-        () => {
-            loadPrototype(`
+    it("with description", () => {
+        loadPrototype(`
     <choiceInput name="ci">
         <choice>a</choice>
         <choice>b</choice>
@@ -536,21 +532,20 @@ describe("Prototype choiceInput tag Tests", { tags: ["@group3"] }, function () {
     </choiceInput>
     `);
 
-            cy.get("#ci [data-test='Description Button']").should("be.visible");
-            cy.get("#ci [data-test='Description']").should("not.be.visible");
-            cy.get("#ci").should("have.attr", "aria-label", `Select`);
-            cy.get("#ci").should(
-                "have.attr",
-                "aria-details",
-                `ci-description-content`,
-            );
-            cy.get("#ci [data-test='Description Button']").click();
-            cy.get("#ci [data-test='Description']").should(
-                "contain.text",
-                "Select what you like.",
-            );
-        },
-    );
+        cy.get("#ci [data-test='Description Button']").should("be.visible");
+        cy.get("#ci [data-test='Description']").should("not.be.visible");
+        cy.get("#ci").should("have.attr", "aria-label", `Select`);
+        cy.get("#ci").should(
+            "have.attr",
+            "aria-details",
+            `ci-description-content`,
+        );
+        cy.get("#ci [data-test='Description Button']").click();
+        cy.get("#ci [data-test='Description']").should(
+            "contain.text",
+            "Select what you like.",
+        );
+    });
 
     it("without description", () => {
         loadPrototype(`

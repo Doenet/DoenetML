@@ -415,12 +415,8 @@ describe("Prototype textInput UI Tests", { tags: ["@group1"] }, function () {
         },
     );
 
-    knownFailure(
-        "#2927",
-        "the prototype draws no description",
-        "with description",
-        () => {
-            loadPrototype(`
+    it("with description", () => {
+        loadPrototype(`
     <textInput name="ti">
         <shortDescription>Enter something</shortDescription>
         <description>
@@ -430,30 +426,29 @@ describe("Prototype textInput UI Tests", { tags: ["@group1"] }, function () {
 
     `);
 
-            cy.get("#ti [data-test='Description Button']").should("be.visible");
-            cy.get("#ti [data-test='Description']").should("not.be.visible");
+        cy.get("#ti [data-test='Description Button']").should("be.visible");
+        cy.get("#ti [data-test='Description']").should("not.be.visible");
 
-            cy.get("#ti_input").should(
-                "have.attr",
-                "aria-details",
-                `ti-description-content`,
-            );
-            cy.get(`#ti-description-content`).should(
-                "contain.text",
-                "Type what you like.",
-            );
+        cy.get("#ti_input").should(
+            "have.attr",
+            "aria-details",
+            `ti-description-content`,
+        );
+        cy.get(`#ti-description-content`).should(
+            "contain.text",
+            "Type what you like.",
+        );
 
-            cy.get("#ti [data-test='Description Button']").click();
+        cy.get("#ti [data-test='Description Button']").click();
 
-            cy.get("#ti [data-test='Description']").should(
-                "contain.text",
-                "Type what you like.",
-            );
+        cy.get("#ti [data-test='Description']").should(
+            "contain.text",
+            "Type what you like.",
+        );
 
-            cy.get("#ti_input").focus();
-            cy.get("#ti [data-test='Description']").should("not.be.visible");
-        },
-    );
+        cy.get("#ti_input").focus();
+        cy.get("#ti [data-test='Description']").should("not.be.visible");
+    });
 
     it("without description", () => {
         loadPrototype(`

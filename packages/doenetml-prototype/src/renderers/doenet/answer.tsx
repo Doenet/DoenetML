@@ -1,4 +1,5 @@
 import React from "react";
+import { useDescription } from "./_description";
 import type { Action } from "@doenet/doenetml-worker";
 import { BasicComponentWithPassthroughChildren } from "../types";
 import { useAppDispatch, useAppSelector } from "../../state/hooks";
@@ -22,6 +23,8 @@ import { AnswerResponseButton } from "./_answer-responses";
 
 type AnswerData = {
     props: {
+        /** Its own `<description>` (`useDescription`, #2927). */
+        descriptionElementId?: number;
         /** The id its submitted event names it by, which the host's
          * response counts are keyed by; null when it has none (#3996). */
         rootName?: string | null;
@@ -197,6 +200,14 @@ export const Answer: BasicComponentWithPassthroughChildren<AnswerData> = ({
 
     const toInput = Boolean(delegateCheckWorkToInput);
     const input = useInputChild(node.children, toInput);
+    // Its description, drawn here only when no input of its own draws it
+    // (the input it makes has the answer's), as `DoenetViewer`'s: behind
+    // an info button after its button, which names it.
+    const hasInput = useInputChild(node.children, true) !== null;
+    const { descriptionId, description } = useDescription(
+        hasInput ? {} : node.data.props,
+        htmlId,
+    );
     const stacked = useHasBlockInput(node.children) && !node.data.props.inline;
 
     // Its inputs show their credit while what it was submitted with is
@@ -265,8 +276,18 @@ export const Answer: BasicComponentWithPassthroughChildren<AnswerData> = ({
                     {inputs}
                 </DelegatedCheckWorkContext.Provider>
             </AnswerSubmitContext.Provider>
-            {delegated ? null : button}
+            {delegated ? null : descriptionId ? (
+                <span
+                    aria-details={descriptionId}
+                    data-test="Details Associated"
+                >
+                    {button}
+                </span>
+            ) : (
+                button
+            )}
             {responses}
+            {description}
         </span>
     );
 };
