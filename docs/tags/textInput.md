@@ -329,19 +329,13 @@ expectedFailures:
             - "after step 1 (typeText): shows"
     cells:
         ref: "#2988"
-        reason: "a text input has no numWords or words property"
+        reason: "a text input has no words property"
         fails:
-            - "after the load: shows"
             - "after the load: $ti.words[1] is"
             - "after the load: $ti.words[2] is"
             - "after the load: $ti.words[3] is"
-            - 'after the load: unexpected error cells-unknown-prop at "$ti.numWords"'
-            - 'after the load: unexpected error cells-unknown-prop at "$e.numWords"'
-            - "after step 1 (typeText): shows"
             - "after step 1 (typeText): $ti.words[1] is"
             - "after step 1 (typeText): $ti.words[2] is"
-            - 'after step 1 (typeText): unexpected error cells-unknown-prop at "$ti.numWords"'
-            - 'after step 1 (typeText): unexpected error cells-unknown-prop at "$e.numWords"'
 ```
 
 ### textInput.list: `numListItems` and `list` are the items commas outside brackets separate
@@ -400,27 +394,21 @@ expectedFailures:
             - "after step 2 (typeText): $l.numItems is"
     cells:
         ref: "#2988"
-        reason: "a text input has no numListItems or list property"
+        reason: "a text input has no list property"
         fails:
             - "after the load: shows"
             - "after the load: $ti.list[1] is"
             - "after the load: $ti.list[2] is"
             - "after the load: $ti.list[3] is"
             - "after the load: $l.numItems is"
-            - 'after the load: unexpected error cells-unknown-prop at "$ti.numListItems"'
-            - 'after the load: unexpected error cells-unknown-prop at "$e.numListItems"'
             - 'after the load: unexpected error cells-unknown-prop at "$ti.list"'
             - "after step 1 (typeText): shows"
             - "after step 1 (typeText): $ti.list[1] is"
-            - 'after step 1 (typeText): unexpected error cells-unknown-prop at "$ti.numListItems"'
-            - 'after step 1 (typeText): unexpected error cells-unknown-prop at "$e.numListItems"'
             - 'after step 1 (typeText): unexpected error cells-unknown-prop at "$ti.list"'
             - "after step 2 (typeText): shows"
             - "after step 2 (typeText): $ti.list[1] is"
             - "after step 2 (typeText): $ti.list[2] is"
             - "after step 2 (typeText): $l.numItems is"
-            - 'after step 2 (typeText): unexpected error cells-unknown-prop at "$ti.numListItems"'
-            - 'after step 2 (typeText): unexpected error cells-unknown-prop at "$e.numListItems"'
             - 'after step 2 (typeText): unexpected error cells-unknown-prop at "$ti.list"'
 ```
 

@@ -299,13 +299,19 @@ state grows only with what the reader does.
 |---|---|
 | `<mathInput name="mi"/><mathInput name="mi2" extend="$mi"/><p>$mi</p>` | type `x` in `mi2`: `[x] [x] x`. A reload: the same. Type `y` in `mi`: `[y] [y] y` |
 
-**Exceptions.** State a reference keeps for itself, such as a copied hint's `open` or a shuffled
-choice's `submitted`, is saved for it. A `copy` and a `copyWithState` are new components with
+**Exceptions.** State a reference keeps for itself is saved for it: a shuffled choice's
+`submitted`, and whether a collapsible section's, a solution's or a hint's extend is open, which is
+the extend's own, so opening one doesn't open the other (REFERENCES-1.9). So is a collapsible
+section, a solution or a hint shown again inside an extended container, at any depth. The content and the
+reader's work in it stay shared. A `copy` and a `copyWithState` are new components with
 their own state: COPIES-1.2.
 
 **Related.** SAVING-2.1, COPIES-1.2, REFERENCES-2.3.
 
-**Status.** Holds.
+**Status.** Known violations: #4132 (the JavaScript core: an extended solution or collapsible
+section shares its source's `open`); #4133 (the cells core: an extended hint or solution shares
+it). Through 0.7 an extended section or solution shared its source's `open`; the migration note is
+in #2457.
 
 **Cases.**
 
