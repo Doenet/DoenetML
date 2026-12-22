@@ -67,6 +67,7 @@ export function CypressTest() {
             answerResponseCounts,
             doenetImagesUrl,
             usePrototype,
+            initialState,
         },
         setBaseState,
     ] = useState<{
@@ -76,6 +77,7 @@ export function CypressTest() {
         answerResponseCounts?: Record<string, number>;
         doenetImagesUrl?: string;
         usePrototype?: boolean;
+        initialState?: Record<string, any>;
     }>({
         doenetMLstring: null,
         attemptNumber: testSettings.attemptNumber,
@@ -178,6 +180,11 @@ export function CypressTest() {
         let newAnswerResponseCounts: Record<string, number> | undefined =
             undefined;
         let newDoenetImagesUrl: string | undefined = undefined;
+        // A saved state to load, as a host passes back the last
+        // `state` its `reportScoreAndStateCallback` (or, with none, the
+        // page's `SPLICE.reportScoreAndState` message) gave it. Only for
+        // this message's document: a later one without it starts afresh.
+        let newInitialState: Record<string, any> | undefined = undefined;
         // Keep the selected renderer sticky across incremental messages (e.g. a
         // later message that only changes `attemptNumber` or re-sends
         // `doenetML`): default to the current values and only override when the
@@ -219,6 +226,10 @@ export function CypressTest() {
             newUsePrototype = e.data.usePrototype;
         }
 
+        if (e.data.initialState !== undefined) {
+            newInitialState = e.data.initialState;
+        }
+
         if (e.data.scrollToSourceOffset !== undefined) {
             setScrollToSourceOffset(e.data.scrollToSourceOffset);
         }
@@ -247,6 +258,7 @@ export function CypressTest() {
                 answerResponseCounts: newAnswerResponseCounts,
                 doenetImagesUrl: newDoenetImagesUrl,
                 usePrototype: newUsePrototype,
+                initialState: newInitialState,
             });
         }
     };
@@ -701,6 +713,7 @@ export function CypressTest() {
                     autoSubmit,
                 }}
                 attemptNumber={attemptNumber}
+                initialState={initialState}
                 requestedVariantIndex={requestedVariantIndex.current}
                 documentStructureCallback={(args: unknown) => {
                     if (typeof args === "object" && args !== null) {
@@ -756,8 +769,10 @@ export function CypressTest() {
                             allowSaveEvents,
                             autoSubmit,
                         }}
+                        initialState={initialState}
                         darkMode={darkMode}
                         includeVariantSelector={includeVariantSelector}
+                        doenetImagesUrl={doenetImagesUrl}
                     />
                 </React.Suspense>
             );

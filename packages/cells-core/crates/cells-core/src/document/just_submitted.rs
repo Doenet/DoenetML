@@ -15,6 +15,9 @@ pub(crate) struct Watch {
     just: CellIdx,
     /// What its credit depends on, sorted.
     cells: Vec<CellIdx>,
+    /// Its `numSubmissions`, `credit` and `creditLive`: a tick that counts
+    /// a submission records the credit it then earns (#3009).
+    store: Option<(CellIdx, CellIdx, CellIdx)>,
 }
 
 impl Document {
@@ -79,7 +82,10 @@ impl Document {
         let submitted: Vec<CellIdx> = pairs.iter().map(|&(_, s)| s).collect();
         let essentials = self.essentials();
         let mut seen = vec![false; self.cells.len()];
-        let mut todo: Vec<CellIdx> = vec![cells[credit]];
+        // What its credit as submitted reads (`creditLive`, #3009), its
+        // recorded `credit` reading nothing.
+        let live = ty.prop_index("creditLive").unwrap_or(credit);
+        let mut todo: Vec<CellIdx> = vec![cells[live]];
         todo.extend(pairs.iter().map(|&(live, _)| live));
         let mut out = Vec::new();
         while let Some(cell) = todo.pop() {
@@ -108,7 +114,15 @@ impl Document {
         out.extend(typed);
         out.sort_unstable();
         out.dedup();
-        Some(Watch { just, cells: out })
+        let store = match (ty.prop_index("numSubmissions"), ty.prop_index("creditLive")) {
+            (Some(n), Some(l)) => Some((cells[n], cells[credit], cells[l])),
+            _ => None,
+        };
+        Some(Watch {
+            just,
+            cells: out,
+            store,
+        })
     }
 
     /// The writes a tick adds to `writes`: 0 to each answer's
@@ -136,5 +150,34 @@ impl Document {
             }
         }
         writes.extend(clears);
+    }
+
+    /// The writes that record each answer's credit as a submission in
+    /// `changed` (its `numSubmissions` counted) left it (#3009): its
+    /// `credit` set to what `creditLive` is now. After a rebuild, whose
+    /// cells are new, each answer just submitted whose credit differs.
+    pub(super) fn credit_stores(&self, changed: &[CellIdx], rebuilt: bool) -> Vec<crate::Request> {
+        let mut out = Vec::new();
+        // Most ticks submit nothing (a drag, a keystroke): no answer, or
+        // none of their counts among the cells changed, writes nothing.
+        for w in self.watches() {
+            let Some((num, credit, live)) = w.store else {
+                continue;
+            };
+            let submitted = if rebuilt {
+                self.cells[w.just.index()] == 1.0
+            } else {
+                changed.contains(&num)
+            };
+            let value = self.cells[live.index()];
+            let value = if value.is_nan() { 0.0 } else { value };
+            if submitted && self.cells[credit.index()] != value {
+                out.push(crate::Request {
+                    cell: credit,
+                    value,
+                });
+            }
+        }
+        out
     }
 }
