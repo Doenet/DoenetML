@@ -933,6 +933,37 @@ expectedFailures:
             - "after the load: $s.cellC2.text is"
 ```
 
+```yaml case
+name: a grid of rows, columns, blocks and loose cells, each placed after the one before it
+principle: [spreadsheet.cell-block, spreadsheet.cell-placement]
+doenetML: |
+    <spreadsheet name="s">
+      <row><cell>A1</cell><cell>B1</cell><cell>C1</cell></row>
+      <column><cell rowNum="2">A2</cell><cell>A3</cell><cell>A4</cell></column>
+      <cellBlock rowNum="2"><cell>B2</cell><cell>C2</cell><cell>D2</cell><row rowNum="2"><cell>B3</cell><cell>C3</cell><cell>D3</cell></row></cellBlock>
+      <cell rowNum="4">B4</cell><cell>C4</cell><cell>D4</cell>
+      <cell rowNum="1">D1</cell>
+    </spreadsheet>
+    <spreadsheet name="b" minNumRows="2" minNumColumns="2"><column/><column/><row><cell>x</cell></row></spreadsheet>
+expect:
+    renders:
+        s: { kind: spreadsheet, rows: [[A1, B1, C1, D1], [A2, B2, C2, D2], [A3, B3, C3, D3], [A4, B4, C4, D4]] }
+        b: { kind: spreadsheet, rows: [[x, ""], ["", ""]] }
+expectedFailures:
+    cells:
+        ref: "#2970"
+        reason: "cells are drawn row by row, with no grid"
+        fails:
+            - 'after the load: renders s: rows[1]: 3 cells drawn (["A1","B1","C1"]), expected 4'
+            - 'after the load: renders s: rows[2]: 3 cells drawn (["B2","C2","D2"]), expected 4'
+            - 'after the load: renders s: rows[3]: 3 cells drawn (["B3","C3","D3"]), expected 4'
+            - "after the load: renders s: rows[4][1]"
+            - "after the load: renders s: rows[4][2]"
+            - "after the load: renders s: rows[4][3]"
+            - "after the load: renders s: rows[4][4]"
+            - "after the load: renders b: rows: 1 drawn, expected 2"
+```
+
 ### spreadsheet.cell-block: a `<cellBlock>` places its cells, rows and columns from its own corner
 
 **Statement.** A `<cellBlock>` in a spreadsheet holds cells, rows, columns and other cell blocks,
@@ -1817,6 +1848,27 @@ expectedFailures:
             - "after step 1 (typeCell)"
 ```
 
+```yaml case
+name: a reader types into a cell of a column, of a block, and into a spreadsheet with none, and empties it
+doenetML: |
+    <spreadsheet name="s" minNumRows="2" minNumColumns="2"><column><cell name="a">1</cell></column><cellBlock rowNum="2" colNum="2"><cell name="b">2</cell></cellBlock></spreadsheet>
+    <spreadsheet name="e" minNumRows="2" minNumColumns="2"/><p name="p">[$a.text] [$b.text]</p><p name="q">$s.cellA1 A</p>
+expect: { showsOf: [{ name: p, shows: "[1] [2]" }, { name: q, shows: "1 A" }] }
+steps:
+    - { do: typeCell, name: s, cell: A1, value: x, expect: { showsOf: [{ name: p, shows: "[x] [2]" }, { name: q, shows: "x A" }], renders: { s: { kind: spreadsheet, rows: [[x, ""], ["", "2"]] } } } }
+    - { do: typeCell, name: s, cell: B2, value: y, expect: { showsOf: [{ name: p, shows: "[x] [y]" }], renders: { s: { kind: spreadsheet, rows: [[x, ""], ["", y]] } } } }
+    - { do: typeCell, name: e, cell: B2, value: hello, expect: { renders: { e: { kind: spreadsheet, rows: [["", ""], ["", hello]] } } } }
+    - { do: typeCell, name: e, cell: B2, value: "", expect: { renders: { e: { kind: spreadsheet, rows: [["", ""], ["", ""]] } } } }
+expectedFailures:
+    cells:
+        ref: "#4286, #2970, #3367"
+        reason: "a spreadsheet's cells aren't properties, and no reader can type into it"
+        fails:
+            - "after the load: q shows"
+            - 'after the load: unexpected error cells-unknown-prop at "$s.cellA1"'
+            - "after step 1 (typeCell): Error"
+```
+
 ## Copies
 
 ### spreadsheet.extend: `<spreadsheet extend="$s"/>` is the source's cells, shared, then its own rows; a copy's are unlinked
@@ -2359,6 +2411,75 @@ expectedFailures:
             - 'after the load: unexpected error cells-unknown-prop at "$s.columnB"'
             - 'after the load: unexpected error cells-unknown-prop at "$s.cellA1"'
             - 'after step 1 (typeCell)'
+```
+
+```yaml case
+name: an extended cell's own rowNum or colNum replaces the one its source wrote, and keeps the other
+principle: REFERENCES-1.5
+doenetML: |
+    <spreadsheet name="s"><cell name="c" colNum="C" rowNum="3">h</cell></spreadsheet>
+    <spreadsheet name="t" minNumRows="4" minNumColumns="3"><cell extend="$c" colNum="A"/><cell extend="$c" rowNum="2"/><cell extend="$s.cellC3" colNum="B" rowNum="4"/></spreadsheet>
+expect:
+    renders: { t: { kind: spreadsheet, rows: [["", "", ""], ["", "", h], [h, "", ""], ["", h, ""]] } }
+expectedFailures:
+    cells:
+        ref: "#3367, #2970"
+        reason: "a spreadsheet has no cells by address, and is drawn with no grid"
+        fails:
+            - "after the load: renders t: rows: 1 drawn, expected 4"
+            - 'after the load: unexpected error cells-unknown-prop at "$s.cellC3"'
+```
+
+```yaml case
+name: what is typed into a copied block or column lands on its source, and what is typed there shows in the copies
+principle: spreadsheet.reader-edits
+doenetML: |
+    <spreadsheet name="s" minNumRows="2" minNumColumns="2"><row><cell>a</cell><cell>b</cell></row></spreadsheet>
+    <spreadsheet name="v" minNumRows="1" minNumColumns="1"><cellBlock extend="$s.cells" rowNum="2" colNum="2"/><cellBlock extend="$s.rangeB1A2" rowNum="4" colNum="1"/><column extend="$s.column2" colNum="5"/></spreadsheet>
+expect: { renders: { s: { kind: spreadsheet, rows: [[a, b], ["", ""]] }, v: { kind: spreadsheet, rows: [["", "", "", "", b], ["", a, b, "", ""], ["", "", "", "", ""], [a, b, "", "", ""], ["", "", "", "", ""]] } } }
+steps:
+    - { do: typeCell, name: v, cell: B2, value: p, expect: { renders: { s: { kind: spreadsheet, rows: [[p, b], ["", ""]] }, v: { kind: spreadsheet, rows: [["", "", "", "", b], ["", p, b, "", ""], ["", "", "", "", ""], [p, b, "", "", ""], ["", "", "", "", ""]] } } } }
+    - { do: typeCell, name: v, cell: B4, value: q, expect: { renders: { s: { kind: spreadsheet, rows: [[p, q], ["", ""]] } } } }
+    - { do: typeCell, name: v, cell: E2, value: r, expect: { renders: { s: { kind: spreadsheet, rows: [[p, q], ["", r]] } } } }
+    - { do: typeCell, name: s, cell: A2, value: w, expect: { renders: { v: { kind: spreadsheet, rows: [["", "", "", "", q], ["", p, q, "", r], ["", w, r, "", ""], [p, q, "", "", ""], [w, r, "", "", ""]] } } } }
+expectedFailures:
+    cells:
+        ref: "#4286, #2970, #3367"
+        reason: "a spreadsheet's cells, ranges and columns aren't properties, and no reader can type into it"
+        fails:
+            - "after the load: renders s: rows: 1 drawn, expected 2"
+            - "after the load: renders v: rows: 1 drawn, expected 5"
+            - 'after the load: unexpected error cells-unknown-prop at "$s.cells"'
+            - 'after the load: unexpected error cells-unknown-prop at "$s.rangeB1A2"'
+            - 'after the load: unexpected error cells-unknown-prop at "$s.column2"'
+            - "after step 1 (typeCell): Error"
+```
+
+```yaml case
+name: a cell extended from a place of a grid that empties is missing while the place isn't there, and back when it is
+principle: DIAGNOSTICS-2.2
+doenetML: |
+    <spreadsheet name="s"><row><cell>A</cell><cell>B</cell></row><row><cell>D</cell><cell>E</cell></row></spreadsheet><mathInput name="n" prefill="1"/>
+    <spreadsheet name="v" minNumRows="0" minNumColumns="0">$s.rows[$n]</spreadsheet>
+    <tabular><row><cell name="e" extend="$v.cellB1"/></row></tabular><p name="p">[$e.text]</p>
+expect: { showsOf: [{ name: p, shows: "[B]" }] }
+steps:
+    - { do: typeMath, name: n, value: "9", expect: { showsOf: [{ name: p, shows: "[＿]" }] } }
+    - { do: typeMath, name: n, value: "2", expect: { showsOf: [{ name: p, shows: "[E]" }] } }
+expectedFailures:
+    cells:
+        ref: "#3367"
+        reason: "a spreadsheet has none of its grid's properties"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: unexpected error cells-unknown-prop at "$s.rows[$n]"'
+            - 'after the load: unexpected error cells-unknown-prop at "$v.cellB1"'
+            - "after step 1 (typeMath): p shows"
+            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$s.rows[$n]"'
+            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$v.cellB1"'
+            - "after step 2 (typeMath): p shows"
+            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$s.rows[$n]"'
+            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$v.cellB1"'
 ```
 
 ## Open items

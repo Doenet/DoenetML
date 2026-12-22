@@ -576,10 +576,16 @@ multiplied by a negative number counting as negative: `-1/0` and `1/(-0)` are -�
 drops a factor 1 and a term 0, and puts terms in the standard order, but doesn't combine like
 terms; `numbersPreserveOrder` does the same but keeps the order written, so it combines only
 numbers written next to each other (`1x^2-3+0x^2+4-2x^2-3+5x^2` is `x^2 + 1 - 2x^2 - 3 + 5x^2`); `normalizeOrder` only
-reorders. The keyword is read in any
-case. Tuples, vectors and matrices are added, subtracted and multiplied by a number entry by entry
-(math.expand for products of matrices); a matrix and a tuple, or matrices of different sizes, are
-left as a sum. `createVectors` changes nothing about how a tuple is shown or how it adds, and
+reorders. The keyword is read in any case.
+
+Matrices, vectors and tuples are treated alike. A full simplify adds, subtracts and multiplies them
+by a number entry by entry, and works out a product of a matrix with a matrix, a vector or a tuple,
+as math.expand says; a matrix and a tuple, or matrices of different sizes, are left as a sum, and a
+product whose sizes don't fit is left as a product. `numbers` and `numbersPreserveOrder` do none of
+this arithmetic: `2(5,6)`, a number times a matrix, and a sum, a product or a power of matrices stay
+as written. Each level simplifies the entries as it does any expression: with `numbers`,
+`(1+1, x+x)` is `(2, x + x)`.
+ `createVectors` changes nothing about how a tuple is shown or how it adds, and
 `createIntervals` nothing about how it is shown, but they change what it means. A tuple written plainly, `(1,2)`, says neither, so in a
 comparison it equals a vector or an interval. With `createVectors`, `(1,2)` is a vector; with
 `createIntervals`, `(1,2)` is an open interval and `[1,2]` a closed one; and a vector doesn't equal
@@ -754,6 +760,75 @@ expectedFailures:
             - "after the load: shows"
 ```
 
+```yaml case
+name: a full simplify adds, scales and multiplies matrices and vectors alike, and leaves a product whose sizes don't fit
+doenetML: |
+    <setup><math name="B" format="latex">\begin{bmatrix}1 & 2\\3 & 4\end{bmatrix}</math><math name="c" format="latex">\begin{bmatrix}5\\6\end{bmatrix}</math></setup>
+    <p><math simplify>2$B</math>|<math simplify>2(5,6)</math>|<math simplify>2⟨5,6⟩</math>|<math simplify>$B+$B</math>|<math simplify>(5,6)+(5,6)</math>|<math simplify>⟨5,6⟩+⟨5,6⟩</math></p>
+    <p><math simplify>$B$B</math>|<math simplify>$B^2</math>|<math simplify>$B$c</math>|<math simplify>$B(5,6)</math>|<math simplify>$B⟨5,6⟩</math>|<math simplify>(5,6)$B</math>|<math simplify>⟨5,6⟩$B</math>|<math simplify>$B(5,6,7)</math></p>
+expect:
+    shows: '\begin{bmatrix} 2 & 4 \ 6 & 8 \end{bmatrix}|(10, 12)|\langle 10, 12 \rangle|\begin{bmatrix} 2 & 4 \ 6 & 8 \end{bmatrix}|(10, 12)|\langle 10, 12 \rangle \begin{bmatrix} 7 & 10 \ 15 & 22 \end{bmatrix}|\begin{bmatrix} 7 & 10 \ 15 & 22 \end{bmatrix}|\begin{bmatrix} 17 \ 39 \end{bmatrix}|(17, 39)|\langle 17, 39 \rangle|(23, 34)|\langle 23, 34 \rangle|\begin{bmatrix} 1 & 2 \ 3 & 4 \end{bmatrix} (5, 6, 7)'
+expectedFailures:
+    js:
+        ref: "#4328"
+        reason: "a matrix times a vector or a tuple stays a product"
+        fails:
+            - "after the load: shows"
+    cells:
+        ref: "#4327"
+        reason: "a matrix times a vector or a tuple stays a product"
+        fails:
+            - "after the load: shows"
+```
+
+```yaml case
+name: simplify written as numbers does no arithmetic on matrices or vectors
+doenetML: |
+    <setup><math name="B" format="latex">\begin{bmatrix}1 & 2\\3 & 4\end{bmatrix}</math><math name="c" format="latex">\begin{bmatrix}5\\6\end{bmatrix}</math></setup>
+    <p><math simplify="numbers">2$B</math>|<math simplify="numbers">2(5,6)</math>|<math simplify="numbers">2⟨5,6⟩</math>|<math simplify="numbers">$B+$B</math>|<math simplify="numbers">(5,6)+(5,6)</math>|<math simplify="numbers">⟨5,6⟩+⟨5,6⟩</math></p>
+    <p><math simplify="numbers">$B$B</math>|<math simplify="numbers">$B^2</math>|<math simplify="numbers">$B$c</math>|<math simplify="numbers">$B(5,6)</math>|<math simplify="numbers">$B⟨5,6⟩</math>|<math simplify="numbers">(5,6)$B</math>|<math simplify="numbers">⟨5,6⟩$B</math>|<math simplify="numbers">$B(5,6,7)</math></p>
+expect:
+    shows: '2 \begin{bmatrix} 1 & 2 \ 3 & 4 \end{bmatrix}|2 (5, 6)|2 \langle 5, 6 \rangle|\begin{bmatrix} 1 & 2 \ 3 & 4 \end{bmatrix} + \begin{bmatrix} 1 & 2 \ 3 & 4 \end{bmatrix}|(5, 6) + (5, 6)|\langle 5, 6 \rangle + \langle 5, 6 \rangle \begin{bmatrix} 1 & 2 \ 3 & 4 \end{bmatrix} \begin{bmatrix} 1 & 2 \ 3 & 4 \end{bmatrix}|\begin{bmatrix} 1 & 2 \ 3 & 4 \end{bmatrix}^{2}|\begin{bmatrix} 1 & 2 \ 3 & 4 \end{bmatrix} \begin{bmatrix} 5 \ 6 \end{bmatrix}|\begin{bmatrix} 1 & 2 \ 3 & 4 \end{bmatrix} (5, 6)|\begin{bmatrix} 1 & 2 \ 3 & 4 \end{bmatrix} \langle 5, 6 \rangle|(5, 6) \begin{bmatrix} 1 & 2 \ 3 & 4 \end{bmatrix}|\langle 5, 6 \rangle \begin{bmatrix} 1 & 2 \ 3 & 4 \end{bmatrix}|\begin{bmatrix} 1 & 2 \ 3 & 4 \end{bmatrix} (5, 6, 7)'
+expectedFailures:
+    js:
+        ref: "#4328"
+        reason: "sums, multiples and products of matrices are worked out"
+        fails:
+            - "after the load: shows"
+    cells:
+        ref: "#4327"
+        reason: "sums, multiples and products of matrices are worked out"
+        fails:
+            - "after the load: shows"
+```
+
+```yaml case
+name: numbersPreserveOrder does no arithmetic on matrices or vectors
+doenetML: |
+    <setup><math name="B" format="latex">\begin{bmatrix}1 & 2\\3 & 4\end{bmatrix}</math><math name="c" format="latex">\begin{bmatrix}5\\6\end{bmatrix}</math></setup>
+    <p><math simplify="numbersPreserveOrder">2$B</math>|<math simplify="numbersPreserveOrder">2(5,6)</math>|<math simplify="numbersPreserveOrder">2⟨5,6⟩</math>|<math simplify="numbersPreserveOrder">$B+$B</math>|<math simplify="numbersPreserveOrder">(5,6)+(5,6)</math>|<math simplify="numbersPreserveOrder">⟨5,6⟩+⟨5,6⟩</math></p>
+    <p><math simplify="numbersPreserveOrder">$B$B</math>|<math simplify="numbersPreserveOrder">$B^2</math>|<math simplify="numbersPreserveOrder">$B$c</math>|<math simplify="numbersPreserveOrder">$B(5,6)</math>|<math simplify="numbersPreserveOrder">$B⟨5,6⟩</math>|<math simplify="numbersPreserveOrder">(5,6)$B</math>|<math simplify="numbersPreserveOrder">⟨5,6⟩$B</math>|<math simplify="numbersPreserveOrder">$B(5,6,7)</math></p>
+expect:
+    shows: '2 \begin{bmatrix} 1 & 2 \ 3 & 4 \end{bmatrix}|2 (5, 6)|2 \langle 5, 6 \rangle|\begin{bmatrix} 1 & 2 \ 3 & 4 \end{bmatrix} + \begin{bmatrix} 1 & 2 \ 3 & 4 \end{bmatrix}|(5, 6) + (5, 6)|\langle 5, 6 \rangle + \langle 5, 6 \rangle \begin{bmatrix} 1 & 2 \ 3 & 4 \end{bmatrix} \begin{bmatrix} 1 & 2 \ 3 & 4 \end{bmatrix}|\begin{bmatrix} 1 & 2 \ 3 & 4 \end{bmatrix}^{2}|\begin{bmatrix} 1 & 2 \ 3 & 4 \end{bmatrix} \begin{bmatrix} 5 \ 6 \end{bmatrix}|\begin{bmatrix} 1 & 2 \ 3 & 4 \end{bmatrix} (5, 6)|\begin{bmatrix} 1 & 2 \ 3 & 4 \end{bmatrix} \langle 5, 6 \rangle|(5, 6) \begin{bmatrix} 1 & 2 \ 3 & 4 \end{bmatrix}|\langle 5, 6 \rangle \begin{bmatrix} 1 & 2 \ 3 & 4 \end{bmatrix}|\begin{bmatrix} 1 & 2 \ 3 & 4 \end{bmatrix} (5, 6, 7)'
+```
+
+```yaml case
+name: the entries of a tuple, a vector and a matrix are simplified as each level of simplify says
+doenetML: |
+    <setup><math name="N" format="latex">\begin{bmatrix}1+1 & x+x\\3 & 2+y+2\end{bmatrix}</math></setup>
+    <p><math simplify>(1+1, x+x)</math>|<math simplify>⟨1+1, x+x⟩</math>|<math simplify>$N</math></p>
+    <p><math simplify="numbers">(1+1, x+x)</math>|<math simplify="numbers">⟨1+1, x+x⟩</math>|<math simplify="numbers">$N</math></p>
+    <p><math simplify="numbersPreserveOrder">(1+1, x+x)</math>|<math simplify="numbersPreserveOrder">⟨1+1, x+x⟩</math>|<math simplify="numbersPreserveOrder">$N</math></p>
+expect:
+    shows: '(2, 2 x)|\langle 2, 2 x \rangle|\begin{bmatrix} 2 & 2 x \ 3 & y + 4 \end{bmatrix} (2, x + x)|\langle 2, x + x \rangle|\begin{bmatrix} 2 & x + x \ 3 & y + 4 \end{bmatrix} (2, x + x)|\langle 2, x + x \rangle|\begin{bmatrix} 2 & x + x \ 3 & 2 + y + 2 \end{bmatrix}'
+expectedFailures:
+    cells:
+        ref: "#4326"
+        reason: "a full simplify leaves the entries of a plain tuple as written"
+        fails:
+            - "after the load: shows"
+```
+
 ### math.expand: `expand` multiplies out
 
 **Statement.** `expand` multiplies out products and powers of sums, and simplifies the result as
@@ -761,8 +836,9 @@ a full `simplify` does: `(x-3)(2x+4)` is `2x^2 - 2x - 12`. A matrix times a matr
 vector is multiplied out by the rules of matrix products, and a tuple or a vector times a matrix
 as a row: `(e, f)` times `[[a, b], [c, d]]` is `(a e + c f, b e + d f)`. A row matrix times a column matrix
 is a matrix of one entry, and two matrices whose sizes don't fit (a column times a column) stay a
-product. Without `expand`, a product stays as
-written.
+product. Without `expand`, a
+product of sums stays as written; a full `simplify` works out the products of matrices too
+(math.simplify).
 
 ```yaml case
 name: expand multiplies out and simplifies
