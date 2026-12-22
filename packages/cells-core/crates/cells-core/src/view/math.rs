@@ -5,7 +5,7 @@
 
 use serde_json::Value;
 
-use crate::document::{Child, CompIdx, Document};
+use crate::document::{CellIdx, Child, CompIdx, Document};
 use crate::program::ValueType;
 
 use super::elements::{Contract, Props, atom_prop_name};
@@ -142,6 +142,22 @@ fn summary_statistics(r: &mut Reader<'_>, c: CompIdx) -> Props {
 }
 
 /// A math, drawn inline from its LaTeX.
+/// LaTeX of what a math value's cell holds, a number or an expression
+/// written by the value's number-display settings, as a math writes its
+/// own (`math_latex`); text and blanks as `held_latex` writes them.
+fn displayed_held_latex(r: &mut Reader<'_>, c: CompIdx, cell: CellIdx) -> String {
+    let v = r.cell(cell);
+    match r.doc.value_types.get(cell.index()) {
+        Some(ValueType::Math) if !v.is_nan() => {
+            let display = r.display(c);
+            r.doc.display_latex(cell, &display)
+        }
+        Some(ValueType::Text) | Some(ValueType::Math) => r.held_latex(cell),
+        _ if !r.missing_cell(cell) && v.is_finite() => r.display(c).number_latex(v),
+        _ => r.held_latex(cell),
+    }
+}
+
 fn math_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     props([
         ("latex", r.math_latex(c).into()),
@@ -393,7 +409,7 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                         return props([("value", value.into())]);
                     }
                     props([
-                        ("latex", r.held_latex(cell).into()),
+                        ("latex", displayed_held_latex(r, c, cell).into()),
                         ("renderMode", "inline".into()),
                     ])
                 }),
