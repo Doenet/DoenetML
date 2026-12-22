@@ -154,6 +154,29 @@ const BUTTONS = new Set(["callAction", "triggerSet", "updateValue"]);
 /** Elements that draw nothing. */
 const NOT_DRAWN = new Set(["setup"]);
 
+/** The characters both viewers draw for an element with no content of its
+ * own (the JavaScript viewer's `mdash.tsx`, …; the prototype's
+ * `renderAs` in `renderers.ts`). A line break is a line break, which a
+ * comparison of what shows ignores as it ignores spaces. */
+const CHARACTERS = new Map<string, string>([
+    ["mdash", "—"],
+    ["ndash", "–"],
+    ["nbsp", "\u00a0"],
+    ["ellipsis", "…"],
+    ["lq", "“"],
+    ["rq", "”"],
+    ["lsq", "‘"],
+    ["rsq", "’"],
+    ["br", "\n"],
+]);
+
+/** The marks both viewers draw around an element's content (`q.tsx`,
+ * `sq.tsx` in each). */
+const QUOTES = new Map<string, [string, string]>([
+    ["q", ["“", "”"]],
+    ["sq", ["‘", "’"]],
+]);
+
 type Element = HeadlessFlatDastElement | HeadlessFlatDastError;
 
 /** The text form of LaTeX a renderer typesets: its blank as `＿`, its
@@ -314,6 +337,12 @@ function renderer(flatDast: HeadlessFlatDast) {
         // The prototype's `as-list.tsx` puts `, ` between every two
         // children, whatever each draws.
         if (el.name === "asList") return el.children.map(render).join(", ");
+        const character = CHARACTERS.get(el.name);
+        if (character !== undefined) return character;
+        const quotes = QUOTES.get(el.name);
+        if (quotes !== undefined) {
+            return quotes[0] + el.children.map(render).join("") + quotes[1];
+        }
         // A feedback's renderer draws its `feedbackText` before its children.
         if (el.name === "feedback" && typeof props.feedbackText === "string") {
             return props.feedbackText + el.children.map(render).join("");

@@ -262,6 +262,35 @@ describe("shows", () => {
         expect(shows(child)).toBe("Ta");
     });
 
+    it("shows the characters an entity draws, and quotes around a q and an sq", () => {
+        const d = flat({
+            name: "p",
+            children: [
+                "a",
+                { name: "mdash" },
+                "b",
+                { name: "ndash" },
+                "c",
+                { name: "ellipsis" },
+                { name: "br" },
+                { name: "lq" },
+                "d",
+                { name: "rq" },
+                { name: "lsq" },
+                "e",
+                { name: "rsq" },
+                { name: "q", children: ["f"] },
+                { name: "sq", children: ["g"] },
+            ],
+        });
+        expect(shows(d)).toBe("a—b–c…\n“d”‘e’“f”‘g’");
+        const space = flat({
+            name: "p",
+            children: ["a", { name: "nbsp" }, "b"],
+        });
+        expect(shows(space)).toBe("a\u00a0b");
+    });
+
     it("drops \\left and \\right as delimiter sizing, and keeps the arrows", () => {
         expect(latexToText("\\left(x\\right) \\left\\{y\\right\\}")).toBe(
             "(x) \\{y\\}",

@@ -14,6 +14,7 @@
  * - An input shows the correctness of what was submitted (`correctness`:
  *   `correct`, `incorrect`, `partial`, or `none`) as the core tells its
  *   renderer, whether or not that renderer draws a color for it.
+ * - A list item's description has its `marker` too (`./listItems.ts`).
  * - A container whose title is drawn in a colored bar (a boxed or
  *   collapsible section) draws its title in a color that shows its progress
  *   (`titleColor`, `titleColorDarkMode`).
@@ -50,6 +51,7 @@ import type {
     HeadlessFlatDastElement,
     HeadlessFlatDastError,
 } from "@doenet/utils";
+import { LIST_ITEM_FIELDS, describeListItem } from "./listItems";
 
 /** What a check-work button says. */
 export type CheckWorkState =
@@ -100,6 +102,8 @@ export type InputDescription = {
 export type ContainerDescription = {
     kind: string;
     checkWork: CheckWork | null;
+    /** A list item's marker (`./listItems.ts`). */
+    marker?: string;
     /** Its title's color, light and dark, when it is drawn in a colored
      * bar. */
     titleColor?: string;
@@ -116,6 +120,8 @@ export const CORRECTNESS_FIELDS = new Set([
     "correctness",
     "titleColor",
     "titleColorDarkMode",
+    // A list item's marker (`./listItems.ts`).
+    ...LIST_ITEM_FIELDS,
 ]);
 /** The fields of how an input is presented, in an input's description. */
 export const PRESENTATION_FIELDS = new Set([
@@ -472,6 +478,8 @@ export function describeCorrectness(
             kind: SECTIONING.has(element.name) ? "division" : element.name,
             checkWork,
         };
+        const item = describeListItem(flatDast, element);
+        if (item) description.marker = item.marker;
         // A title is drawn in its color only in a bar: boxed or
         // collapsible (`section.tsx`).
         if (props.boxed === true || props.collapsible === true) {

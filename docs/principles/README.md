@@ -637,6 +637,8 @@ An `expect` has any of:
       line tall: a check of its `height` fails saying so). A `<mathInput>`'s `minWidth`, the least
       width of its box. A size a core doesn't send fails the check as not sent
       (`width is not sent, expected "300px"`).
+    - A list item's (`kind: li`) `marker`, the text before it: `1.`, `b.`, `ii.` in an `<ol>`, by
+      its style and its place among the items drawn; `•`, `◦`, `▪` in a `<ul>` (`listItems.ts`).
     - A boxed or collapsible container's title, drawn in a bar: `titleColor` and
       `titleColorDarkMode`, the bar's color in the light and dark themes, which shows the progress
       of a container that tracks it (`var(--mainGray)` until it is complete, then
@@ -710,6 +712,10 @@ The rendered document as one line of text, in document order:
   `<problem>`, an `<aside>`, a `<part>`, …) or `<table>` shows its title first, as its renderer draws
   it, whether a core sends the title among its children or apart from them (a `title` prop naming
   the title's element).
+- A character entity shows the character both viewers draw: `<mdash/>` `—`, `<ndash/>` `–`,
+  `<ellipsis/>` `…`, `<lq/>` `“`, `<rq/>` `”`, `<lsq/>` `‘`, `<rsq/>` `’`, `<nbsp/>` a no-break
+  space, `<br/>` a line break (both compared as whitespace is). A `<q>` shows its content between
+  `“` and `”`, an `<sq>` between `‘` and `’`.
 - A blank in typeset math shows as `＿`, whether a core writes `＿` or the line the JavaScript core
   draws for an empty input written there (`\underline{\hspace{2em}}`).
 - An `<answer>` shows as `[answer]`: a reader works with it, and its content is not text.
