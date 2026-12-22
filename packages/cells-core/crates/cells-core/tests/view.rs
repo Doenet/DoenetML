@@ -436,6 +436,24 @@ fn a_graph_draws_what_is_in_it() {
     );
 }
 
+/// A graph sends its short description, its accessible name (#3345).
+#[test]
+fn a_graph_sends_its_short_description() {
+    let doc = load(
+        r#"<graph name="g"><shortDescription>Two labels</shortDescription></graph>
+<graph name="h"/>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let prop = |name: &str| {
+        props(element(&root, &view, &doc, name))
+            .get("shortDescription")
+            .cloned()
+    };
+    assert_eq!(prop("g"), Some("Two labels".into()));
+    assert_eq!(prop("h"), Some("".into()));
+}
+
 /// What is drawn in a graph sends its style and what holds it in place
 /// (#3292): a vector, a line, a circle and a polygon as a point does.
 #[test]
@@ -944,4 +962,15 @@ fn a_cell_sends_the_column_it_starts_in() {
     assert_eq!(column("a"), Value::from(0));
     assert_eq!(column("b"), Value::from(2));
     assert_eq!(column("c"), Value::Null);
+}
+
+/// A list in an `<m>` shows its items, comma-separated (LISTS-2.1).
+#[test]
+fn a_list_in_an_m_shows_its_items() {
+    let doc = load(r#"<list name="l">1 2 3</list><p><m name="m">$l + 1</m></p>"#).unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    assert_eq!(
+        props(element(&root, &view, &doc, "m"))["latex"],
+        "1, 2, 3 + 1"
+    );
 }

@@ -590,9 +590,19 @@ pub fn sequence_parameters(
     step: Option<f64>,
     length: Option<f64>,
 ) -> Option<(f64, f64, f64)> {
-    // The count of a run from `a` to `b` by `s`, rounded as the current
-    // core rounds it.
-    let count = |a: f64, b: f64, s: f64| (((b - a) / s + 1.0) * (1.0 + 1e-14)).floor();
+    // The count of a run from `a` to `b` by `s`: a ratio floating point
+    // leaves just short of a whole number is that number, as
+    // [`sequence_count`] counts it (CHOICES-1.3, #3799).
+    let count = |a: f64, b: f64, s: f64| ((b - a) / s + 1e-10).floor() + 1.0;
+    // A length is a whole number, rounded as an integer attribute is
+    // (ATTRIBUTES-1.1, #3799).
+    let length = length.map(|l| {
+        if l.is_finite() {
+            crate::program::js_round(l)
+        } else {
+            l
+        }
+    });
     Some(match (from, to) {
         (None, None) => (1.0, step.unwrap_or(1.0), length.unwrap_or(10.0)),
         (None, Some(to)) => {

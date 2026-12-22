@@ -1,31 +1,10 @@
 {
-    "reference/choice.mdx#0e97547002": {
-        "ref": "#2993, #2991",
-        "reason": "a choice's feedbackText is refused, and an answer has no feedbacks property",
-        "fails": [
-            "after the load: shows",
-            "unexpected error cells-unsupported-attribute at",
-            "unexpected error cells-unknown-prop at",
-            "after step 1 (choose): shows",
-            "after step 2 (submit): shows",
-            "after step 4 (submit): shows"
-        ]
-    },
     "reference/choice.mdx#3c7f5483e4": {
         "ref": "#3693",
         "reason": "math is not a property of a choice",
         "fails": [
             "after the load: $c1.math is",
             "after the load: unexpected error cells-unknown-prop at \"$c1.math\""
-        ]
-    },
-    "reference/choice.mdx#982a57dbc9": {
-        "ref": "#2993",
-        "reason": "feedbackText is an unsupported attribute on a choice, and not a property",
-        "fails": [
-            "after the load: shows",
-            "after the load: unexpected error cells-unsupported-attribute at \"<choice name=\\\"first\\\" credit=\\\"1\\\" feedbackText=\\\"A is correct\\\">",
-            "after the load: unexpected error cells-unknown-prop at \"$first.feedbackText\""
         ]
     }
 }

@@ -187,7 +187,9 @@ describe("a curve through points", () => {
 
     test("a click sends switchCurve where switchable, then curveClicked; fixed, nothing", () => {
         const curve = () =>
-            board.objectsList.find((o) => o.elType === "curve")!;
+            board.objectsList.find(
+                (o: any) => o.elType === "curve",
+            ) as JSG.GeometryElement;
         const click = () => {
             fire(curve(), "down");
             fire(curve(), "up");

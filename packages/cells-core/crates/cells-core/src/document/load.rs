@@ -64,6 +64,11 @@ pub struct LoadOptions {
     /// to an answer's or a container's `showCorrectness` reads false. A
     /// change of it is a new load: it is planned into the compile.
     pub show_correctness: bool,
+    /// The host's `showFeedback` flag: false, no award, choice, choice
+    /// input or answer gives feedback (`$ans.feedbacks` is empty and
+    /// `numFeedbacks` 0), as the current core hides each feedback. A
+    /// change of it is a new load: it is planned into the compile.
+    pub show_feedback: bool,
     /// References to show apart from the document (a core API
     /// `showReference`, ADR 0120): each its reference and the path to
     /// where it stands as if its last child (none: the root), each a DAST
@@ -84,6 +89,7 @@ impl LoadOptions {
             max_num_attempts,
             words: std::sync::Arc::new(self.words.clone()),
             show_correctness: self.show_correctness,
+            show_feedback: self.show_feedback,
         }
     }
 
@@ -143,6 +149,7 @@ impl Default for LoadOptions {
             auto_submit: false,
             words: crate::Words::default(),
             show_correctness: true,
+            show_feedback: true,
             sites: Vec::new(),
         }
     }
