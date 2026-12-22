@@ -424,10 +424,12 @@ steps:
 ### polyline.reflect: the `reflectPolyline` action flips it across a vertical line through its center
 
 **Statement.** The action `reflectPolyline` flips a polyline as `reflectPolygon` flips a polygon
-(polygon.reflect); with `allowReflection="false"`, it does nothing.
+(polygon.reflect), and `allowReflection` refuses it as it refuses that one: written `false`, a
+`<callAction>` of `reflectPolyline` on the polyline is an error at load, with an error box in its
+place (ACTIONS-1.5).
 
 ```yaml case
-name: a polyline flipped, and one with allowReflection="false" that isn't
+name: a polyline flipped, and one with allowReflection="false" that is an error at load
 doenetML: |
     <graph>
       <polyline name="c" vertices="(0,0) (6,0) (6,2) (0,6)"/>
@@ -436,28 +438,32 @@ doenetML: |
     <callAction name="flipC" target="$c" actionName="reflectPolyline"><label>flip c</label></callAction>
     <callAction name="flipD" target="$d" actionName="reflectPolyline"><label>flip d</label></callAction>
 expect:
-    shows: "[graph: polyline, polyline] flip c flip d"
+    shows: "[graph: polyline, polyline] flip c ⟦⟧"
+    diagnostics:
+        - { level: error, marks: '<callAction name="flipD"' }
 steps:
-    - do: click
-      name: flipD
-      expect:
-          renders:
-              d: { vertices: [[0, 0], [6, 0], [6, 2], [0, 6]] }
     - do: click
       name: flipC
       expect:
           renders:
               c: { vertices: [[6, 0], [0, 0], [0, 2], [6, 6]] }
+              d: { vertices: [[0, 0], [6, 0], [6, 2], [0, 6]] }
 expectedFailures:
-    cells:
-        ref: "#4065"
-        reason: "reflectPolyline isn't an action of a polyline: a warning at each callAction, and nothing flips"
+    js:
+        ref: "#4120"
+        reason: "the callAction is a button whose click changes nothing, with no diagnostic"
         fails:
+            - "after the load: shows"
+            - 'after the load: no error at "<callAction name=\"flipD\""'
+    cells:
+        ref: "#4065, #4120"
+        reason: "reflectPolyline isn't an action of a polyline: a warning at each callAction, no error, and nothing flips"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "<callAction name=\"flipD\""'
             - 'after the load: unexpected warning doenet-w0102 at "<callAction name=\"flipC\"'
             - 'after the load: unexpected warning doenet-w0102 at "<callAction name=\"flipD\"'
+            - "after step 1 (click): renders c: vertices"
             - 'after step 1 (click): unexpected warning doenet-w0102 at "<callAction name=\"flipC\"'
             - 'after step 1 (click): unexpected warning doenet-w0102 at "<callAction name=\"flipD\"'
-            - "after step 2 (click): renders c: vertices"
-            - 'after step 2 (click): unexpected warning doenet-w0102 at "<callAction name=\"flipC\"'
-            - 'after step 2 (click): unexpected warning doenet-w0102 at "<callAction name=\"flipD\"'
 ```
