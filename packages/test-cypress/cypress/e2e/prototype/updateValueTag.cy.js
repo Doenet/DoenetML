@@ -72,7 +72,7 @@ describe("Prototype UpdateValue Tag Tests", { tags: ["@group3"] }, function () {
 
     knownFailure(
         "#3346",
-        "a click on a graph label over a shape runs no action on the prototype",
+        "one click on a label over a shape runs the action twice: the cells core runs a chained action once per click, not once per gesture",
         "a click on a label over a rectangle runs an action listing both once",
         () => {
             cy.window().then((win) => {
@@ -117,7 +117,7 @@ describe("Prototype UpdateValue Tag Tests", { tags: ["@group3"] }, function () {
 
     knownFailure(
         "#3346",
-        "a click on a graph label over a curve runs no action on the prototype",
+        "a curve sends no curveClicked, and the cells core runs a chained action once per click, not once per gesture",
         "a click on a label over a curve runs an action listing both once",
         () => {
             cy.window().then((win) => {
