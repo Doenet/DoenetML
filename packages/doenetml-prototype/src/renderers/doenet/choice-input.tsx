@@ -55,6 +55,9 @@ type ChoiceInputData = {
         /** What the dropdown shows while no choice is chosen. */
         placeHolder?: string;
         disabled?: boolean;
+        /** Whether it leads a list item, drawn beside the item's number,
+         * so without its top margin (the cells view does not send it yet). */
+        renderInlineForListItem?: boolean;
     };
 };
 
@@ -232,7 +235,11 @@ export const ChoiceInput: BasicComponent<ChoiceInputData> = ({
             id={htmlId}
             className={creditClass ? `choice-input ${creditClass}` : undefined}
             style={{
-                margin: "16px 0px",
+                // As `DoenetViewer`'s: no top margin when it leads a list
+                // item, beside the item's number.
+                margin: props.renderInlineForListItem
+                    ? "0 0 16px 0"
+                    : "16px 0px",
                 padding: 0,
                 border: "none",
                 minInlineSize: 0,
