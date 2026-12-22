@@ -223,7 +223,8 @@ export type HeadlessCoreOptions = {
     /**
      * A reader's style overrides, as `DoenetViewer` takes them
      * (`styleOverrides`): a palette the whole document is drawn with, and
-     * values for each style number, which win over the author's styles. A
+     * values for each style number, which win over the author's
+     * `<stylePalette>` and `<styleDefinition>`s. A
      * host's, not the document's: not in its saved state. Only a core whose
      * `capabilities.styleOverrides` is `true` draws them; another may
      * ignore them.

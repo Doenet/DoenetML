@@ -2985,7 +2985,7 @@ expectedFailures:
             - 'after step 2 (typeMath): no warning at "<mathInput name=\"mv\" bindValueTo=\"$v\"/>"'
 ```
 
-### INHERITANCE-1.13: a reader's style overrides win over the author's styles, and a change to them shows at once
+### INHERITANCE-1.13: a reader's style overrides win over the author's palette and style definitions, and a change to them shows at once
 
 **Rule.** A reader can ask, through the page that shows the document, for styles they tell apart
 better: a palette, by name, that the whole document is drawn in, and values for a style number (a
