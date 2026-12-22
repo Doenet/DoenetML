@@ -130,6 +130,7 @@ export const ValueInGraph: BasicComponent<ValueData> = ({ node, htmlId }) => {
     const name = node.name;
 
     useGraphObjects(board, node.data.props, {
+        source: node,
         ready: ({ numericalAnchor }) => isPoints([numericalAnchor]),
         create: (board, props, resync) => {
             const [anchorX, anchorY] =

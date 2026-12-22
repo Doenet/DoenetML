@@ -14,6 +14,7 @@ import {
     type StyleProps,
     type StyleTargets,
 } from "./style";
+import { recordBoardObjectsSource } from "../../../source-navigation";
 import { useAppSelector } from "../../../state/hooks";
 import { coreActions } from "../../../state/redux-slices/core";
 import { darkModeSelector } from "../../../state/redux-slices/global";
@@ -102,6 +103,7 @@ export function useGraphObjects<T extends GraphObjects, P>(
         remake,
         label,
         style,
+        source,
     }: {
         ready: (props: P) => boolean;
         create: (board: JSG.Board, props: P, resync: () => void) => T;
@@ -113,6 +115,9 @@ export function useGraphObjects<T extends GraphObjects, P>(
             color: string;
         };
         style?: (made: T, props: P) => StyleTargets;
+        /** The element, whose source node (`data.node`) the editor's
+         * click-to-navigate reports for the objects it draws. */
+        source?: unknown;
     },
 ): void {
     const made = React.useRef<T | null>(null);
@@ -146,6 +151,9 @@ export function useGraphObjects<T extends GraphObjects, P>(
     };
     const latest = React.useRef(props);
     latest.current = props;
+    const latestSource = React.useRef<unknown>(undefined);
+    latestSource.current = (source as { data?: { node?: unknown } } | undefined)
+        ?.data?.node;
     const isReady = ready(props);
 
     React.useEffect(() => {
@@ -163,7 +171,13 @@ export function useGraphObjects<T extends GraphObjects, P>(
         made.current = objects;
         drawnLabel.current = { key: null };
         draw();
+        const forgetSource = recordBoardObjectsSource(
+            (board as any).containerObj,
+            objects.objects,
+            latestSource.current,
+        );
         return () => {
+            forgetSource();
             made.current = null;
             for (const o of objects.objects) {
                 board.removeObject(o);

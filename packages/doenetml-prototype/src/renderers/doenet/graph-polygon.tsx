@@ -91,6 +91,7 @@ function Shape({
     const vertexType = closed ? "polygon" : "polyline";
 
     useGraphObjects(board, node.data.props, {
+        source: node,
         ready: ({ numericalVertices: v }) => isPoints(v) && v.length > 0,
         remake: `${isPoints(numericalVertices) ? numericalVertices.length : 0} ${withLines}`,
         create: (board, { numericalVertices }, resync) => {

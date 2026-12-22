@@ -60,6 +60,7 @@ export const PointInGraph: BasicComponent<PointData> = ({ node }) => {
     });
 
     useGraphObjects(board, node.data.props, {
+        source: node,
         ready: ({ x, y }) => x != null && y != null,
         create: (board, _props, resync) => {
             const point: JSG.Point = board.create(

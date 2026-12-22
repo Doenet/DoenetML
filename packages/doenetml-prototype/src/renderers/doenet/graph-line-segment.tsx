@@ -47,6 +47,7 @@ export const LineSegmentInGraph: BasicComponent<LineSegmentData> = ({
     const id = node.data.id;
 
     useGraphObjects(board, node.data.props, {
+        source: node,
         ready: ({ numericalEndpoints }) => isPoints(numericalEndpoints, 2),
         create: (board, _props, resync) => {
             const point1: JSG.Point = board.create(
