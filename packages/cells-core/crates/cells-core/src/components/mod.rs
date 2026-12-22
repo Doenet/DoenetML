@@ -2131,7 +2131,9 @@ mod tests {
         // (REFERENCES-1.11), which it does not read as math.
         // `condition_of_tokens` reads a boolean list's entry written as a
         // condition (`!$p.open`), whose references are planned already.
-        const PLAN_CTX_METHODS: usize = 99;
+        // `list_read_opts` reads how a math list reads its items' text, its
+        // `splitSymbols` and `functionSymbols` (#2986).
+        const PLAN_CTX_METHODS: usize = 100;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

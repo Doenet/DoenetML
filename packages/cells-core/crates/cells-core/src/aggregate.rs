@@ -335,6 +335,13 @@ pub(crate) trait AggregateTree {
         let Some(s) = self.progress_slot(c) else {
             return;
         };
+        // Nothing to score: no progress, its heading not started (row 2
+        // of the viewer's requests, as the current core draws it), though
+        // its credit is full.
+        if items.is_empty() {
+            self.fill(s, AggOp::ProgressCredit, Fill::Counted(0.0));
+            return;
+        }
         // The same as its credit while no item's progress differs from its
         // credit.
         if let Some(ci) = credit
@@ -397,6 +404,11 @@ pub(crate) trait AggregateTree {
         let Some(ps) = self.progress_slot(c) else {
             return;
         };
+        // Nothing to score: no progress, as above.
+        if items.is_empty() {
+            self.fill(ps, AggOp::ProgressCredit, Fill::Counted(0.0));
+            return;
+        }
         // The same as its credit while no item's progress differs from its
         // credit.
         if items.iter().all(|i| i.progress == i.credit) {
@@ -893,16 +905,21 @@ pub(crate) trait AggregateTree {
                     None => self.item_credit(k, credit),
                 });
             }
-            Some(Scored::Aggregates { .. }) if self.aggregates_scores(k) => {
-                return self.progress_slot(k);
-            }
             _ => {}
+        }
+        // A step holding nothing scored is complete once reached, whatever
+        // progress it shows (none, its heading not started).
+        let mut items = Vec::new();
+        self.scored_items(k, None, k, &mut items);
+        if items.is_empty() {
+            return None;
+        }
+        if matches!(ty.scored(), Some(Scored::Aggregates { .. })) && self.aggregates_scores(k) {
+            return self.progress_slot(k);
         }
         if ty.step_gate().is_some() {
             return self.progress_slot(k);
         }
-        let mut items = Vec::new();
-        self.scored_items(k, None, k, &mut items);
         let pairs = items.iter().map(|i| (i.weight, i.progress)).collect();
         self.mean_credit(k, pairs)
     }
