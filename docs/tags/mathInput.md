@@ -1035,15 +1035,14 @@ steps:
 expectedFailures:
     cells:
         ref: "#2996"
-        reason: "a math input has no props rawRendererValue and text"
+        reason: "a math input has no prop rawRendererValue: the LaTeX its box holds never reaches the core, which receives the expression parsed; and a typed 0.0000000007 reloads as 7 * 10^-10, a product, so its text is in scientific notation after a reload"
         fails:
             - "after the load: shows"
             - 'unexpected error cells-unknown-prop at "$mi.rawRendererValue"'
-            - 'unexpected error cells-unknown-prop at "$mi.text"'
-            - 'unexpected error cells-unknown-prop at "$mj.text"'
             - "after step 1 (editMath): p shows"
             - "after step 2 (typeMath): p shows"
             - "after step 3 (typeMath): p shows"
+            - "after a save and reload: <p> (<document> (the document's child 1)'s child 3)'s child 7 is"
 ```
 
 ```yaml case
@@ -1059,15 +1058,6 @@ steps:
       expect:
           showsOf:
               - { name: p, shows: '\frac{1}{3} + 1.23 y|1/3 + 1.23 y' }
-expectedFailures:
-    cells:
-        ref: "#2996"
-        reason: "a math input has no props latex and text"
-        fails:
-            - "after the load: p shows"
-            - 'unexpected error cells-unknown-prop at "$mi.latex"'
-            - 'unexpected error cells-unknown-prop at "$mi.text"'
-            - "after step 1 (typeMath): p shows"
 ```
 
 ```yaml case
