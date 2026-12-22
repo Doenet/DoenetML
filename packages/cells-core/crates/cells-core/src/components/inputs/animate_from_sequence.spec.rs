@@ -281,4 +281,18 @@ spec! {
         act("a", "advanceAnimation")
         expect { "n.value" = 3, "d.value" = "decrease" }
     }
+
+    case "what waits on it acts once when its action starts or stops it" {
+        doenet r#"<number name="k">0</number><number name="n">1</number>
+                  <animateFromSequence name="a" target="$n" from="1" to="5"/>
+                  <updateValue name="u" target="$k" newValue="$k+1" triggerWith="$a"/>"#;
+        act("a", "startAnimation")
+        expect { "k.value" = 1, "a.animationOn" = 1 }
+        act("a", "stopAnimation")
+        expect { "k.value" = 2 }
+        act("a", "toggleAnimation")
+        expect { "k.value" = 3 }
+        act("a", "toggleAnimation")
+        expect { "k.value" = 4, "a.animationOn" = 0 }
+    }
 }

@@ -19,3 +19,4 @@ started by its action, it moves once: cells 24 · essential 5 · constant 14 · 
 excludes more than ten values: cells 35 · essential 5 · constant 25 · instrs 5 · components 3
 animationMode and allowAdjustmentsWhileRunning by reference: cells 50 · essential 12 · constant 25 · instrs 13 · components 7
 currentAnimationDirection follows its mode until it turns: cells 34 · essential 5 · constant 21 · instrs 8 · components 4
+what waits on it acts once when its action starts or stops it: cells 27 · essential 6 · constant 15 · instrs 6 · components 5

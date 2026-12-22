@@ -143,7 +143,9 @@ component! {
         toggleAnimation: toggle,
         advanceAnimation: advance,
         animateTo: animate_to,
-        trigger: turned_on,
+        // What waits on it acts on `startAnimation`, not again on the
+        // start its rise runs.
+        trigger: turned_on [Edit],
     }
     clock: next_step_of,
     children: None,
