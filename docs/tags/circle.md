@@ -328,14 +328,15 @@ expectedFailures:
             - 'after the load: no info at "through=\"$A $B $C\""'
 ```
 
-### circle.empty-attribute: an empty `center` or `radius` is as if not written; an empty `through` is no points
+### circle.empty-attribute: an empty `center` or `radius` is as if not written
 
 **Statement.** An empty `center` or `radius` (`center=""`) is read as not written, with a warning at
 it (DIAGNOSTICS-2.8): the center is the origin, the radius 1, or what the rest written makes. An
-empty `through` is a list of no points, which is valid: the circle is the one written with no
-points, with no diagnostic. A `center` or `radius` written as a reference that is blank for now (an
-empty input) is blank until it has a value: the circle isn't drawn, and once the value is there,
-it is drawn from it.
+empty `through` (`through=""`) is a list of no points, which isn't the same as leaving `through`
+out. Whether it is a value a circle takes, or one it can't use, with the diagnostic of any other
+list it can't use, is open (#4169), so no case checks it. A `center` or `radius` written as a
+reference that is blank for now (an empty input) is blank until it has a value: the circle isn't
+drawn, and once the value is there, it is drawn from it.
 
 ```yaml case
 name: an empty center and an empty radius are as if not written, with a warning
@@ -368,19 +369,6 @@ expectedFailures:
             - 'after the load: no warning at "center=\"\""'
             - 'after the load: no warning at "radius=\"\""'
             - 'after the load: unexpected warning doenet-w0033 at "<circle name=\"c\" center=\"\" radius=\"2\"/>"'
-```
-
-```yaml case
-name: an empty through is no points, with no diagnostic
-doenetML: |
-    <graph>
-      <circle name="c" through=""/>
-      <circle name="d" through="" center="(1,2)" radius="3"/>
-    </graph>
-expect:
-    renders:
-        c: { center: [0, 0], radius: 1 }
-        d: { center: [1, 2], radius: 3 }
 ```
 
 ```yaml case
@@ -620,6 +608,9 @@ expectedFailures:
 ```
 
 ```yaml case
+# Pinning: no principle decides what a negative radius written to a circle gives (as for the
+# attribute, above), nor whether a circle through one point with no center keeps the point or its
+# center when its radius is written; both cores make the radius 0, and keep the point.
 name: a radius written through an input scales the circle about its center, a negative one is 0, and a circle through one point keeps the point
 doenetML: |
     <graph>
@@ -832,13 +823,13 @@ expectedFailures:
 **Statement.** A circle in a graph is dragged whole: it moves by a translation, and its radius stays
 (INTERACTION-1.4). What it is written from takes the move (INTERACTION-1.2): a center written as a
 point moves, and so does the point it is written from; through points move by the same amount, and
-so do the points they are written from; a radius written from an input keeps its value. A center
-or a through point written from a point constrained to a grid moves the whole circle by where that
-point lands. A circle
-whose center is a symbol can't move, so it doesn't (INTERACTION-1.4). `fixed`, `fixLocation` and
-`draggable="false"` hold it (INHERITANCE-1.1, INHERITANCE-1.2, INHERITANCE-1.3), and a reload
-restores it where the drag left it (SAVING-2.1). The cases of INTERACTION-1.2, INTERACTION-1.4,
-INHERITANCE-1.1, INHERITANCE-1.2 and INHERITANCE-1.3 have circles among them.
+so do the points they are written from; a radius written from an input keeps its value, and still
+sets the radius after the drag. A center or a through point written from a point constrained to a
+grid moves the whole circle by where that point lands. A circle whose center is a symbol can't move,
+so it doesn't (INTERACTION-1.4). `fixed`, `fixLocation` and `draggable="false"` hold it
+(INHERITANCE-1.1, INHERITANCE-1.2, INHERITANCE-1.3), and a reload restores it where the drag left it
+(SAVING-2.1). The cases of INTERACTION-1.2, INTERACTION-1.4, INHERITANCE-1.1, INHERITANCE-1.2 and
+INHERITANCE-1.3 have circles among them.
 
 ```yaml case
 name: dragged by its center, and restored after a reload
@@ -920,7 +911,7 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a radius written from an input keeps its value
+name: a radius written from an input keeps its value, and still sets the radius after the drag
 doenetML: |
     <mathInput name="r" prefill="2"/>
     <graph><circle name="c" radius="$r"/></graph>
@@ -936,6 +927,14 @@ steps:
               c: { center: [3, 3], radius: 2 }
           references:
               - { ref: $r, value: 2 }
+    # A translation keeps any radius, so what shows the radius is still read
+    # from the input is a new one typed after the drag.
+    - do: typeMath
+      name: r
+      value: "4"
+      expect:
+          renders:
+              c: { center: [3, 3], radius: 4 }
 ```
 
 ```yaml case

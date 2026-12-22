@@ -536,15 +536,15 @@ expectedFailures:
             - 'after the load: unexpected error cells-bad-math at "<line name=\"b\"'
 ```
 
-### line.empty-attribute: an empty `slope` or `equation` is as if not written; an empty `through` is no points
+### line.empty-attribute: an empty `slope` or `equation` is as if not written
 
-**Statement.** An empty `slope` or `equation` (`slope=""`) is read as not written, with a warning
-at it (DIAGNOSTICS-2.8, whose cases have a line with only an empty `slope` or `equation`): the
-line is the one the rest of what is written makes. An empty `through`
-is a list of no points, which is valid: the line is the one written with no points (line.defaults),
-with no diagnostic. A `slope` or `equation` written as a reference that is blank for now (an empty
-input) is blank until it has a value: the line isn't drawn, and once the value is there, the line
-is drawn from it.
+**Statement.** An empty `slope` or `equation` (`slope=""`) is read as not written, with a warning at
+it (DIAGNOSTICS-2.8, whose cases have a line with only an empty `slope` or `equation`): the line is
+the one the rest of what is written makes. An empty `through` (`through=""`) is a list of no points,
+which isn't the same as leaving `through` out. Whether it is a value a line takes, or one it can't
+use, with the diagnostic of any other list it can't use, is open (#4169), so no case checks it. A
+`slope` or `equation` written as a reference that is blank for now (an empty input) is blank until
+it has a value: the line isn't drawn, and once the value is there, the line is drawn from it.
 
 ```yaml case
 name: an empty slope beside a point, and an empty equation beside two points, are as if not written, with a warning
@@ -578,19 +578,6 @@ expectedFailures:
             - 'after the load: no warning at "slope=\"\""'
             - 'after the load: no warning at "equation=\"\""'
             - 'after the load: unexpected error cells-bad-math at "<line name=\"m\"'
-```
-
-```yaml case
-name: an empty through is no points, with no diagnostic
-doenetML: |
-    <graph>
-      <line name="l" through=""/>
-      <line name="m" through="" slope="2"/>
-    </graph>
-expect:
-    renders:
-        l: { points: [[1, 0], [0, 0]] }
-        m: { points: [[0, 0], [0.4472135954999579, 0.8944271909999159]] }
 ```
 
 ```yaml case
@@ -1052,17 +1039,17 @@ expectedFailures:
 
 ### line.drag: a reader drags the whole line, which moves without turning
 
-**Statement.** A line in a graph is dragged whole: it moves by a translation, keeping its
-direction (INTERACTION-1.4). What it is written from takes the move (INTERACTION-1.2): points
-written as `through` move by the same amount, and so do the points they are written from; a line
-written with a point and a `slope` keeps its slope, and its point moves; a line written as an
-equation takes the equation of the line where it is dropped, and an equation written from an input
-is written back to it. A point written from a point constrained to a grid moves the whole line by
-where that point lands. A line whose point is a symbol, or blank, can't move as a whole, so it
-doesn't move (INTERACTION-1.4). `fixed`, `fixLocation` and `draggable="false"` hold it
-(INHERITANCE-1.1, INHERITANCE-1.2, INHERITANCE-1.3), and a reload restores it where the drag left
-it (SAVING-2.1). The cases of INTERACTION-1.2, INTERACTION-1.4, INHERITANCE-1.2 and
-INHERITANCE-1.3 have lines among them.
+**Statement.** A line in a graph is dragged whole: it moves by a translation, keeping its direction
+(INTERACTION-1.4). What it is written from takes the move (INTERACTION-1.2): points written as
+`through` move by the same amount, and so do the points they are written from; a line written with a
+point and a `slope` keeps its slope, and its point moves, and a slope written from an input still
+sets it after the drag; a line written as an equation takes the equation of the line where it is
+dropped, and an equation written from an input is written back to it. A point written from a point
+constrained to a grid moves the whole line by where that point lands. A line whose point is a
+symbol, or blank, can't move as a whole, so it doesn't move (INTERACTION-1.4). `fixed`,
+`fixLocation` and `draggable="false"` hold it (INHERITANCE-1.1, INHERITANCE-1.2, INHERITANCE-1.3),
+and a reload restores it where the drag left it (SAVING-2.1). The cases of INTERACTION-1.2,
+INTERACTION-1.4, INHERITANCE-1.2 and INHERITANCE-1.3 have lines among them.
 
 ```yaml case
 name: dragged whole, and restored after a reload
@@ -1086,9 +1073,9 @@ steps:
 ```
 
 ```yaml case
-name: a line written with a point and a slope keeps its slope; the slope's source keeps its value
+name: a line written with a point and a slope keeps its slope, which its source still sets after the drag
 doenetML: |
-    <number name="m">2</number>
+    <mathInput name="m" prefill="2"/>
     <graph>
       <line name="l" through="(1,2)" slope="3"/>
       <line name="k" slope="$m"/>
@@ -1115,6 +1102,20 @@ steps:
           references:
               - { ref: $k.slope, value: 2 }
               - { ref: $m, value: 2 }
+    # A translation keeps any slope, so what shows the slope is still written
+    # is a new one typed after the drag: the line turns about its moved point.
+    - do: typeMath
+      name: m
+      value: "5"
+      expect:
+          renders:
+              k: { points: [[1, 0], [1.1961161351381842, 0.9805806756909202]] }
+          references:
+              - { ref: $k.slope, value: 5 }
+    - do: reload
+      expect:
+          renders:
+              k: { points: [[1, 0], [1.1961161351381842, 0.9805806756909202]] }
 ```
 
 ```yaml case
