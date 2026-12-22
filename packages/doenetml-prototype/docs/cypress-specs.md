@@ -441,8 +441,10 @@ reload/host cases, which move to family 7.
        on 2026-12-22);
      - `tagSpecific/list.cy.js`: list numbers don't line up with the first row, and choice
        inputs draw no label element;
-     - `tagSpecific/tabular.cy.js`: cell padding;
-     - `tagSpecific/mathdisplay.cy.js`.
+   - **Ported** whole after all: `prototype/tabularTag.cy.js` (`tagSpecific/tabular.cy.js`,
+     the cell padding, all 5 pass) and `prototype/mathdisplayTag.cy.js`
+     (`tagSpecific/mathdisplay.cy.js`). In mathdisplay, the 4 numbered-equation cases are
+     known failures: a ref to a numbered equation draws no text (sent to L).
    - MathJax:
      - `tagSpecific/mathdisplay.cy.js`
      - `tagSpecific/mathEmbeddedInputs.cy.js`: **ported** whole in
