@@ -354,12 +354,8 @@ expectedFailures:
             - "after the load: $a.filled is"
             - "after the load: $a.rigid is"
             - "after the load: $a.preserveSimilarity is"
-            - "after the load: $a.draggable is"
-            - "after the load: $a.verticesDraggable is"
             - "after the load: $b.filled is"
             - "after the load: $b.rigid is"
-            - "after the load: $b.draggable is"
-            - "after the load: $b.verticesDraggable is"
             - "after the load: $c.preserveSimilarity is"
 ```
 

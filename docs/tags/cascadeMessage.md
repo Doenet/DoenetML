@@ -1,0 +1,308 @@
+# `<cascadeMessage>`
+
+What a `<cascadeMessage>` does: in a `<cascade>`, it stands in for the next step while that step is
+held back, a prompt such as "Solve the previous step to continue". This is a tag spec
+([README](README.md)): each statement has an id from what it says, `cascadeMessage.next` or
+`cascadeMessage.placement`, and under it the cases that check it, run on the JavaScript core and the
+cells core.
+
+What a cascade does with its steps is `cascade.steps`; `cascade.hide-future-sections` and
+`cascade.reveal-all` change which messages show.
+
+## The next step
+
+### cascadeMessage.next: a cascade holding a step back shows one message, the next step's own or the next one written
+
+**Statement.** While a cascade holds a step back, it shows one message: the next step's own, if it
+has one: a `<cascadeMessage>` directly in it when it is a division (a section, a problem), or, when
+it is a nested cascade, the first of its own messages after its first step; else the first of the
+cascade's own messages (those written between or after its steps) that comes after the last step
+shown. So a message between steps shows while the step after it is next, and one at the end shows
+while any step is held back with no other message after the last step shown. Once every step is
+revealed, no message shows. A nested cascade further down shows none (`cascade.steps`), and
+`cascade.hide-future-sections` changes which show. Where a message may be written is
+`cascadeMessage.placement`. A message written before a cascade's first step is never shown, and is a
+warning at load (DIAGNOSTICS-2.1).
+
+```yaml case
+name: a message between steps shows while the step after it is held back
+doenetML: <cascade><section><p>first</p><answer name="q1"><mathInput name="mi"/><award>x</award></answer></section><cascadeMessage>keep going</cascadeMessage><section><title>Two</title><p>second</p></section></cascade>
+expect: { shows: "first [answer] keep going Two" }
+steps:
+    - { do: typeMath, name: mi, value: x, expect: { shows: "first [answer] keep going Two" } }
+    - { do: submit, name: q1, expect: { shows: "first [answer] Two second" } }
+```
+
+```yaml case
+name: only the next step's message shows
+doenetML: <cascade><section><p>first</p><answer name="q1"><mathInput name="mi"/><award>x</award></answer></section><cascadeMessage>m1</cascadeMessage><section><p>second</p><answer name="q2"><mathInput name="mi2"/><award>y</award></answer></section><cascadeMessage>m2</cascadeMessage><section><p>third</p></section></cascade>
+expect: { shows: "first [answer] m1" }
+steps:
+    - { do: typeMath, name: mi, value: x, expect: { shows: "first [answer] m1" } }
+    - { do: submit, name: q1, expect: { shows: "first [answer] second [answer] m2" } }
+```
+
+```yaml case
+name: a message at the end shows until the last step is revealed
+doenetML: <cascade><section><p>first</p><answer name="q1"><mathInput name="mi"/><award>x</award></answer></section><section><p>second</p></section><cascadeMessage>more</cascadeMessage></cascade>
+expect: { shows: "first [answer] more" }
+steps:
+    - { do: typeMath, name: mi, value: x, expect: { shows: "first [answer] more" } }
+    - { do: submit, name: q1, expect: { shows: "first [answer] second" } }
+```
+
+```yaml case
+name: a message at the end shows while any step is held back
+doenetML: <cascade><section><p>first</p><answer name="q1"><mathInput name="mi"/><award>x</award></answer></section><section><p>second</p><answer name="q2"><mathInput name="mi2"/><award>y</award></answer></section><section><p>third</p></section><cascadeMessage>more</cascadeMessage></cascade>
+expect: { shows: "first [answer] more" }
+steps:
+    - { do: typeMath, name: mi, value: x, expect: { shows: "first [answer] more" } }
+    - { do: submit, name: q1, expect: { shows: "first [answer] second [answer] more" } }
+    - { do: typeMath, name: mi2, value: y, expect: { shows: "first [answer] second [answer] more" } }
+    - { do: submit, name: q2, expect: { shows: "first [answer] second [answer] third" } }
+```
+
+```yaml case
+name: a step's own message wins over the cascade's
+doenetML: <cascade><section><p>first</p><answer name="q1"><mathInput name="mi"/><award>x</award></answer></section><cascadeMessage>outer</cascadeMessage><section><cascadeMessage>own</cascadeMessage><p>second</p></section></cascade>
+expect: { shows: "first [answer] own" }
+steps:
+    - { do: typeMath, name: mi, value: x, expect: { shows: "first [answer] own" } }
+    - { do: submit, name: q1, expect: { shows: "first [answer] second" } }
+```
+
+```yaml case
+name: a nested cascade held back shows its own message
+doenetML: <cascade><section><p>first</p><answer name="q1"><mathInput name="mi"/><award>x</award></answer></section><cascade><section><p>i1</p><answer name="q2"><mathInput name="m2"/><award>y</award></answer></section><cascadeMessage>inner</cascadeMessage><section><p>i2</p></section></cascade></cascade>
+expect: { shows: "first [answer] inner" }
+steps:
+    - { do: typeMath, name: mi, value: x, expect: { shows: "first [answer] inner" } }
+    - { do: submit, name: q1, expect: { shows: "first [answer] i1 [answer] inner" } }
+```
+
+```yaml case
+name: a nested cascade as the next step shows its message, not the cascade's
+doenetML: <cascade><section><p>first</p><answer name="q1"><mathInput name="mi"/><award>x</award></answer></section><cascadeMessage>outer</cascadeMessage><cascade><section><p>i1</p><answer name="q2"><mathInput name="m2"/><award>y</award></answer></section><cascadeMessage>inner</cascadeMessage><section><p>i2</p></section></cascade></cascade>
+expect: { shows: "first [answer] inner" }
+```
+
+```yaml case
+name: a message inside a step of a nested cascade isn't the nested cascade's to show
+doenetML: <cascade><section><p>first</p><answer name="q1"><mathInput name="mi"/><award>x</award></answer></section><cascadeMessage>outer</cascadeMessage><cascade><section><p>i1</p><answer name="q2"><mathInput name="m2"/><award>y</award></answer></section><section><cascadeMessage>i2own</cascadeMessage><p>i2</p></section></cascade></cascade>
+expect: { shows: "first [answer] outer" }
+```
+
+```yaml case
+name: a message before the first step is never shown, with a warning
+doenetML: <cascade><cascadeMessage>early</cascadeMessage><section><p>first</p><answer name="q1"><mathInput name="mi"/><award>x</award></answer></section><section><p>second</p></section></cascade>
+expect:
+    shows: "first [answer]"
+    diagnostics:
+        - { level: warning, marks: <cascadeMessage>early</cascadeMessage> }
+expectedFailures:
+    js:
+        ref: "#4171"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "<cascadeMessage>early</cascadeMessage>"'
+    cells:
+        ref: "#4172"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "<cascadeMessage>early</cascadeMessage>"'
+```
+
+## Placement
+
+### cascadeMessage.placement: a message anywhere but in a cascade or directly in a step of one isn't drawn, with a warning
+
+**Statement.** A `<cascadeMessage>` serves only a cascade. Written anywhere but directly in a
+cascade or directly in a division step of one (at the top of a document, in a `<div>`, in a `<p>`,
+in a section that isn't a step, or deeper in a step), it isn't drawn, with a warning at the tag it
+is in (DIAGNOSTICS-2.1). A `<group>`, a `<repeat>` or a shown `<case>` is transparent: a message it
+puts directly in a cascade or a step is in its place, and one it puts elsewhere is misplaced.
+Written in a `<setup>`, it gives no warning, and a reference to it acts as the message written where
+the reference is; a step referenced into a cascade keeps its own message. What a message in a
+section written outside a cascade and referenced into one as a step does where it is written is
+open.
+
+```yaml case
+name: a message at the top of a document isn't drawn, with a warning
+doenetML: <cascadeMessage>lonely</cascadeMessage><p>x</p>
+expect:
+    shows: x
+    diagnostics:
+        - { level: warning, marks: <cascadeMessage>lonely</cascadeMessage> }
+expectedFailures:
+    js:
+        ref: "#4171"
+        reason: "the message is drawn, with no warning"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: no warning at "<cascadeMessage>lonely</cascadeMessage>"'
+    cells:
+        ref: "#4172"
+        reason: "the message is drawn, with no warning"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: no warning at "<cascadeMessage>lonely</cascadeMessage>"'
+```
+
+```yaml case
+name: a message in a paragraph isn't drawn, with a warning at the paragraph
+doenetML: <p>a <cascadeMessage>inp</cascadeMessage></p>
+expect:
+    shows: a
+    diagnostics:
+        - { level: warning, marks: <p>a <cascadeMessage>inp</cascadeMessage></p> }
+expectedFailures:
+    js:
+        ref: "#4171"
+        reason: "the message is drawn"
+        fails:
+            - 'after the load: shows'
+    cells:
+        ref: "#4172"
+        reason: "the message is drawn, with no warning"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: no warning at "<p>a <cascadeMessage>inp</cascadeMessage></p>"'
+```
+
+```yaml case
+name: a message in a section that isn't a step isn't drawn, with a warning at the section
+doenetML: <section><cascadeMessage>lonely</cascadeMessage><p>x</p></section>
+expect:
+    shows: x
+    diagnostics:
+        - { level: warning, marks: <section><cascadeMessage>lonely</cascadeMessage><p>x</p></section> }
+expectedFailures:
+    js:
+        ref: "#4171"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "<section><cascadeMessage>lonely</cascadeMessage><p>x</p></section>"'
+    cells:
+        ref: "#4172"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "<section><cascadeMessage>lonely</cascadeMessage><p>x</p></section>"'
+```
+
+```yaml case
+name: a message deeper in a step isn't drawn, with a warning, and the cascade's own shows
+doenetML: <cascade><section><p>first</p><answer name="q1"><mathInput name="mi"/><award>x</award></answer></section><cascadeMessage>outer</cascadeMessage><section><div name="d"><cascadeMessage>deep</cascadeMessage></div><p>second</p></section></cascade>
+expect:
+    shows: "first [answer] outer"
+    diagnostics:
+        - { level: warning, marks: <div name="d"><cascadeMessage>deep</cascadeMessage></div> }
+expectedFailures:
+    js:
+        ref: "#4171"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "<div name=\"d\"><cascadeMessage>deep</cascadeMessage></div>"'
+    cells:
+        ref: "#4172"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "<div name=\"d\"><cascadeMessage>deep</cascadeMessage></div>"'
+```
+
+```yaml case
+name: a group puts a message in its place
+doenetML: <cascade><section><p>first</p><answer name="q1"><mathInput name="mi"/><award>x</award></answer></section><group><cascadeMessage>grouped</cascadeMessage></group><section><p>second</p></section></cascade>
+expect: { shows: "first [answer] grouped" }
+```
+
+```yaml case
+name: a message in a setup gives no warning, and a reference in a cascade is one of its messages
+doenetML: <setup><cascadeMessage name="m">keep going</cascadeMessage></setup><cascade><section><p>first</p><answer name="q1"><mathInput name="mi"/><award>x</award></answer></section>$m<section><p>second</p></section></cascade>
+expect: { shows: "first [answer] keep going" }
+steps:
+    - { do: typeMath, name: mi, value: x, expect: { shows: "first [answer] keep going" } }
+    - { do: submit, name: q1, expect: { shows: "first [answer] second" } }
+```
+
+```yaml case
+name: a reference to a message in a paragraph isn't drawn, with a warning at the reference
+doenetML: <setup><cascadeMessage name="m">keep going</cascadeMessage></setup><p>a $m</p>
+expect:
+    shows: a
+    diagnostics:
+        - { level: warning, marks: $m }
+expectedFailures:
+    js:
+        ref: "#4171"
+        reason: "the message is drawn, and the warning is at the paragraph"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: no warning at "$m"'
+            - 'after the load: unexpected warning doenet-w0107 at "<p>a $m</p>"'
+    cells:
+        ref: "#4172"
+        reason: "the message is drawn, with no warning"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: no warning at "$m"'
+```
+
+```yaml case
+name: a section in a setup, referenced as a step, keeps its message
+doenetML: <setup><section name="s"><cascadeMessage>own</cascadeMessage><p>second</p></section></setup><cascade><section><p>first</p><answer name="q1"><mathInput name="mi"/><award>x</award></answer></section>$s</cascade>
+expect: { shows: "first [answer] own" }
+```
+
+```yaml case
+name: a group puts a message in a step in its place
+doenetML: <cascade><section><p>first</p><answer name="q1"><mathInput name="mi"/><award>x</award></answer></section><cascadeMessage>outer</cascadeMessage><section><group><cascadeMessage>own</cascadeMessage></group><p>second</p></section></cascade>
+expect: { shows: "first [answer] own" }
+expectedFailures:
+    cells:
+        ref: "#4172"
+        reason: "neither message shows"
+        fails:
+            - 'after the load: shows'
+```
+
+```yaml case
+name: a repeat puts a message in a cascade in its place
+doenetML: <cascade><section><p>first</p><answer name="q1"><mathInput name="mi"/><award>x</award></answer></section><repeat for="1"><cascadeMessage>repeated</cascadeMessage></repeat><section><p>second</p></section></cascade>
+expect: { shows: "first [answer] repeated" }
+```
+
+```yaml case
+name: a group putting a message in a paragraph isn't drawn, with a warning at the paragraph
+doenetML: <p>a <group><cascadeMessage>g</cascadeMessage></group></p>
+expect:
+    shows: a
+    diagnostics:
+        - { level: warning, marks: <p>a <group><cascadeMessage>g</cascadeMessage></group></p> }
+expectedFailures:
+    js:
+        ref: "#4171"
+        reason: "the message is drawn"
+        fails:
+            - 'after the load: shows'
+    cells:
+        ref: "#4172"
+        reason: "the message is drawn, with no warning"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: no warning at "<p>a <group><cascadeMessage>g</cascadeMessage></group></p>"'
+```
+
+```yaml case
+name: a message in a paragraph step isn't its own, with a warning at the paragraph
+doenetML: <cascade><section><p>first</p><answer name="q1"><mathInput name="mi"/><award>x</award></answer></section><cascadeMessage>outer</cascadeMessage><p name="p2"><cascadeMessage>own</cascadeMessage>second</p></cascade>
+expect:
+    shows: "first [answer] outer"
+    diagnostics:
+        - { level: warning, marks: <p name="p2"><cascadeMessage>own</cascadeMessage>second</p> }
+expectedFailures:
+    cells:
+        ref: "#4172"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "<p name=\"p2\"><cascadeMessage>own</cascadeMessage>second</p>"'
+```

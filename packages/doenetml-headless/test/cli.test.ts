@@ -75,10 +75,7 @@ afterAll(() => {
 });
 
 describe("doenet-headless CLI", () => {
-    failsOnCells(
-        "#3163",
-        "an answer with no stable key is at position unknown, and no accessibility diagnostics are reported",
-    )("checks a file, as text", async () => {
+    it("checks a file, as text", async () => {
         const { code, stdout } = await runCli(["check", docFile]);
         expect(code).toBe(0);
         expect(stdout).toContain(

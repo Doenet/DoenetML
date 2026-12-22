@@ -1,0 +1,10 @@
+{
+    "reference/yLabel.mdx#903d7fc1a4": {
+        "ref": "#3000, #3294",
+        "reason": "the y-axis label isn't drawn (#3000), and its alignment isn't sent to the renderer (#3294)",
+        "fails": [
+            "after the load: renders g: yLabel",
+            "after the load: renders g: yLabelAlignment"
+        ]
+    }
+}

@@ -291,13 +291,6 @@ are `e0091` though written; a missing list response isn't given its entry type).
 name: a math response and a text response, each reached by name with its own type
 doenetML: <mathInput name="mi" prefill="x"/><textInput name="ti" prefill="hi"/><answer name="a"><award><when>$mi = x and $ti = hi</when></award></answer><p><math extend="$a.currentResponses.mi"/> <text extend="$a.currentResponses.ti"/></p>
 expect: { shows: "[x] [hi] [answer] x hi" }
-expectedFailures:
-    cells:
-        ref: "#3688"
-        reason: "a text response reached by name is typed as a math, so the text is refused"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-value-does-not-fit at "<text extend=\"$a.currentResponses.ti\"/>"'
 ```
 
 ```yaml case

@@ -13,14 +13,16 @@
  * each marked by its source position), what one drawn component shows
  * (`showsOf`: its element's part of the flat DAST, by `./shows.ts`), what
  * one component renders (`renders`: its element's props, described the
- * same way for every core, by `./graphics.ts` in a graph and by
- * `./correctness.ts` outside one), and what a
+ * same way for every core, by `./graphics.ts` in a graph and for a graph
+ * itself, by `./correctness.ts` outside one; a spreadsheet's, by
+ * `./spreadsheets.ts`), and what a
  * reference is, written where the document doesn't have it: each reference
  * check is declared to the core at the load (`references`) and read with
  * `showReference`, its value compared by `./values.ts`. A reload saves the state
  * (`serializeState`) and creates a new core from it; a load creates a new
  * core with no saved state, from the case's DoenetML or the one the step
- * gives.
+ * gives. A wait moves the core's own clock (`advanceTime`), so an animation
+ * steps by the times the case gives and not by how long the test takes.
  *
  * On the cells core, each variant ends with a save and reload round trip
  * (`roundTrip`, exit criterion 4): the state saved after the last step,
@@ -42,9 +44,11 @@ import {
     showsOfElement,
     UnboundDiffers,
 } from "./shows";
+import { isSpreadsheetCheck, spreadsheetFailures } from "./spreadsheets";
 import {
     aKind,
     describe as describeDrawn,
+    describeGraph,
     elementInGraph,
     rendersDifferences,
 } from "./graphics";
@@ -55,6 +59,7 @@ import {
 } from "./referenceChecks";
 import { describeMade, describeValue, valueMatches } from "./values";
 import { describeCorrectness, elementDrawn } from "./correctness";
+import { descriptionOf } from "./descriptions";
 import { SECTIONING } from "./divisions";
 import { TABLE_KINDS, describeTableLike, tableDifferences } from "./tables";
 import type {
@@ -73,6 +78,9 @@ export type RunnableCase = Pick<
     Case,
     "doenetML" | "expect" | "steps" | "variants" | "flags"
 >;
+
+/** A step that acts on one component, which it names. */
+type ComponentStep = Exclude<Step, { do: "reload" | "load" | "wait" }>;
 
 // ---- The cores ---------------------------------------------------------------
 
@@ -506,6 +514,27 @@ function submitAnswer(
     return [{ componentIdx, actionName, args: {} }];
 }
 
+/** A reader's pan or zoom of a graph, as each core's renderer sends it
+ * when the graph's bounds change: the new bounds, under the core's own
+ * action name (`changeAxisLimits` in the JavaScript core, from
+ * `JSXGraphRenderer.tsx`; `changeBoundingBox` in the cells core, from the
+ * prototype's `graph.tsx`). */
+function navigate(
+    actionName: string,
+): (
+    componentIdx: number,
+    componentType: string,
+    to: [number, number, number, number],
+) => HeadlessAction[] {
+    return (componentIdx, componentType, to) => {
+        if (componentType !== "graph") {
+            throw Error(`a <${componentType}> is not a graph to navigate`);
+        }
+        const [xMin, xMax, yMin, yMax] = to;
+        return [{ componentIdx, actionName, args: { xMin, xMax, yMin, yMax } }];
+    };
+}
+
 /** What each core's renderer sends for a step: the actions of the inputs
  * the cases drive. A math input takes the LaTeX its editor holds, then
  * Enter, on both. */
@@ -524,6 +553,11 @@ const DRIVERS: Record<
             componentType: string,
             to: number[] | number[][],
             part: DragPart | number | undefined,
+        ): HeadlessAction[];
+        navigate(
+            componentIdx: number,
+            componentType: string,
+            to: [number, number, number, number],
         ): HeadlessAction[];
     }
 > = {
@@ -551,6 +585,7 @@ const DRIVERS: Record<
         ],
         submit: submitAnswer,
         drag: drag("movePoint"),
+        navigate: navigate("changeAxisLimits"),
     },
     cells: {
         typeMath: typeMath,
@@ -576,17 +611,18 @@ const DRIVERS: Record<
         ],
         submit: submitAnswer,
         drag: drag("move"),
+        navigate: navigate("changeBoundingBox"),
     },
 };
 
 /** The actions `coreName`'s renderer sends for `step`, a step that acts on
- * the element `componentIdx` of type `componentType` (not `load` or
- * `reload`); for a `choose` step, with the places it selects
+ * the element `componentIdx` of type `componentType` (not `load`,
+ * `reload` or `wait`); for a `choose` step, with the places it selects
  * (`chosenPlaces`, `placesChosenIn`), which it must be given: without them
  * it throws, rather than send a selection of none. */
 export function stepActions(
     coreName: CoreName,
-    step: Exclude<Step, { do: "load" } | { do: "reload" }>,
+    step: ComponentStep,
     componentIdx: number,
     componentType: string,
     places?: number[],
@@ -616,6 +652,8 @@ export function stepActions(
             return driver.drag(componentIdx, componentType, step.to, step.part);
         case "click":
             return driver.click(componentIdx, componentType);
+        case "navigate":
+            return driver.navigate(componentIdx, componentType, step.to);
         case "open":
         case "close":
             return disclose(
@@ -684,10 +722,10 @@ async function check(
             }
         }
     }
-    // What one component renders: drawn in a graph, the fields of its
-    // description (`./graphics.ts`) the case names; outside one, a
-    // tabular's or a table's drawing (`./tables.ts`), or how it shows a
-    // submission's correctness (`./correctness.ts`).
+    // What one component renders: drawn in a graph, and a graph itself, the
+    // fields of its description (`./graphics.ts`) the case names; outside
+    // one, a tabular's or a table's drawing (`./tables.ts`), or how it shows
+    // a submission's correctness (`./correctness.ts`).
     if (expectation.renders !== undefined) {
         const flatDast = await core.getFlatDast();
         for (const [name, want] of Object.entries(expectation.renders)) {
@@ -700,6 +738,18 @@ async function check(
                 continue;
             }
             const idx = resolved.component.componentIdx;
+            // A check of a spreadsheet (`kind: spreadsheet`): what it
+            // draws (`./spreadsheets.ts`).
+            if (isSpreadsheetCheck(want)) {
+                for (const difference of spreadsheetFailures(
+                    flatDast,
+                    idx,
+                    want,
+                )) {
+                    failures.push(`${when}: renders ${name}: ${difference}`);
+                }
+                continue;
+            }
             const element = elementInGraph(flatDast, idx);
             // Outside a graph, how it shows a submission's correctness.
             const outside =
@@ -717,9 +767,14 @@ async function check(
             }
             const described = element
                 ? describeDrawn(element)
-                : outside
-                  ? describeCorrectness(flatDast, outside, showsOfElement)
-                  : null;
+                : outside?.name === "graph"
+                  ? describeGraph(
+                        outside.data?.props ?? {},
+                        descriptionOf(flatDast, outside, showsOfElement),
+                    )
+                  : outside
+                    ? describeCorrectness(flatDast, outside, showsOfElement)
+                    : null;
             if (described === null) {
                 failures.push(
                     outside
@@ -1069,8 +1124,8 @@ async function checkDisclosable(
     }
 }
 
-/** Take `step`, one that acts on a component (not a `reload` or a
- * `load`), on `core`, as `coreName`'s renderer would. With `checkDrag`,
+/** Take `step`, one that acts on a component (not a `reload`, a
+ * `load` or a `wait`), on `core`, as `coreName`'s renderer would. With `checkDrag`,
  * a drag of a whole vector or shape must be one its renderer can send
  * (`checkRigid`, `checkTranslation`), and a drag of one vertex must name
  * a vertex drawn (`checkVertex`); a run leaves them out once the core has
@@ -1079,7 +1134,7 @@ async function checkDisclosable(
 export async function takeStep(
     core: HeadlessCore,
     coreName: CoreName,
-    step: Exclude<Step, { do: "reload" } | { do: "load" }>,
+    step: ComponentStep,
     checkDrag = true,
 ): Promise<void> {
     let { componentIdx: idx, componentType } = await resolve(core, step.name);
@@ -1122,6 +1177,18 @@ export async function takeStep(
     for (const action of actions) {
         await core.dispatchAction(action);
     }
+}
+
+/** Let `ms` milliseconds pass on `core`'s own clock. */
+export async function wait(
+    core: HeadlessCore,
+    coreName: CoreName,
+    ms: number,
+): Promise<void> {
+    if (!core.capabilities.clock || !core.advanceTime) {
+        throw Error(`the ${coreName} core has no clock, so a case can't wait`);
+    }
+    await core.advanceTime(ms);
 }
 
 /** Leave each input named in `edited`, one with an edit typed and not
@@ -1267,6 +1334,8 @@ export async function runCase(
                             flags: c.flags,
                             references: sites[++segment],
                         });
+                    } else if (step.do === "wait") {
+                        await wait(core, coreName, step.ms);
                     } else {
                         await takeStep(
                             core,

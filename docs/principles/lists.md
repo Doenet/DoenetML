@@ -207,11 +207,9 @@ expectedFailures:
             - 'after the load: unexpected error doenet-e0004 at "displayWithCommas"'
     cells:
         ref: "#3015"
-        reason: "bare $d, the extends of a repeat and the extend of a <p> holding one are refused: error boxes"
+        reason: "the extend of a <p> holding a repeat is cells-uncopyable-type: an error box"
         fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-banned at "<repeat extend=\"$d\"'
-            - 'after the load: unexpected error cells-banned at "<repeat extend=\"$nc\"'
+            - 'after the load: shows'
             - 'after the load: unexpected error cells-uncopyable-type at "<p extend=\"$p1\"/>"'
 ```
 

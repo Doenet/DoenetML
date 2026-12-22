@@ -558,11 +558,28 @@ impl<'s, 'a> Types<'s, 'a> {
                     Walk::Scope(templates) => self.single_components(&templates),
                     Walk::Points | Walk::Missing => Vec::new(),
                 };
+                // Through a choice's interface, port `k` is the reader's
+                // own prop, read from a member of another type by its name
+                // (ADR 0076 §5).
+                let iface = matches!(
+                    self.seal.ar.refs[p.index()].steps.last(),
+                    Some(Step::Iface(..))
+                );
+                let reader = (e != ElemId::NONE).then(|| self.row(t, e).component_type);
                 // An element with no port `k` (an error box, which has no
                 // props) adds nothing; the build reports what it names.
                 cands.into_iter().fold(PortType::Num, |ty, (ct, ce)| {
-                    if self.has_port(ct, ce, k as usize) {
-                        ty.join(self.port(ct, ce, k as usize))
+                    let k = match reader {
+                        Some(r) if iface => {
+                            match r.stand_in_prop(self.row(ct, ce).component_type, k as usize) {
+                                Some(q) => q,
+                                None => return ty,
+                            }
+                        }
+                        _ => k as usize,
+                    };
+                    if self.has_port(ct, ce, k) {
+                        ty.join(self.port(ct, ce, k))
                     } else {
                         ty
                     }

@@ -502,4 +502,61 @@ describe("JavaScript headless core @group4", () => {
             await core.terminate();
         },
     );
+
+    describe("its clock", { tags: ["internal"] }, () => {
+        const animated = (number: string) =>
+            `${number}<animateFromSequence name="a" target="$n" from="1" to="9000000" animationInterval="1"/><callAction name="start" target="$a" actionName="startAnimation"/>`;
+        async function idx(
+            core: Awaited<ReturnType<typeof create>>,
+            name: string,
+        ) {
+            const found = await core.resolvePath(name);
+            if (found.status !== "resolved") throw Error(`no ${name}`);
+            return found.component.componentIdx;
+        }
+        async function start(core: Awaited<ReturnType<typeof create>>) {
+            return core.dispatchAction({
+                componentIdx: await idx(core, "start"),
+                actionName: "callAction",
+            });
+        }
+
+        it("asking about a running animation doesn't change its steps", async () => {
+            const core = await create(animated('<number name="n">1</number>'));
+            await start(core);
+            await core.showReference("$a");
+            await core.advanceTime!(3);
+            expect(
+                (await core.readProperties(await idx(core, "n"), ["value"]))
+                    .value,
+            ).toBe(4);
+            await core.terminate();
+        });
+
+        it("rejects a time in which too many steps are due, and goes on from the last it took", async () => {
+            const core = await create(animated('<number name="n">1</number>'));
+            await start(core);
+            const n = await idx(core, "n");
+            const value = async () =>
+                (await core.readProperties(n, ["value"])).value;
+            await expect(core.advanceTime!(10_001)).rejects.toThrow(
+                /More than 10000 animation steps/,
+            );
+            expect(await value()).toBe(10_001);
+            await core.advanceTime!(2);
+            expect(await value()).toBe(10_003);
+            await core.terminate();
+        }, 120_000);
+
+        it("what a step is refused isn't added to an action's result", async () => {
+            const core = await create(
+                animated('<number name="n" fixed>1</number>'),
+            );
+            const { refusedChanges } = await start(core);
+            const atStart = [...refusedChanges];
+            await core.advanceTime!(5);
+            expect(refusedChanges).toEqual(atStart);
+            await core.terminate();
+        });
+    });
 });
