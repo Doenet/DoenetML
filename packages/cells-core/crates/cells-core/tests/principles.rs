@@ -1358,7 +1358,7 @@ fn copies_1_1_a_copy_of_an_answer_grades_on_its_own() {
 /// REFERENCES-1.9: an extend of a repeat is the repeat again, rebuilt
 /// where it stands: it shows the same iterations, takes presentation
 /// settings, and refuses what would make other iterations (`for`: e0056;
-/// content: e0057) or what it would make anew (a draw, an input).
+/// content: e0057).
 #[test]
 fn references_1_9_an_extend_of_a_repeat() {
     let doc = load(
@@ -1375,14 +1375,6 @@ fn references_1_9_an_extend_of_a_repeat() {
         (
             r#"<repeat name="r" for="1 2" valueName="v">$v</repeat><repeat extend="$r"><math>9</math></repeat>"#,
             "doenet-e0057",
-        ),
-        (
-            r#"<repeat name="r" for="1 2" valueName="v"><selectRandomNumbers/></repeat><repeat extend="$r"/>"#,
-            "cells-unsupported",
-        ),
-        (
-            r#"<repeat name="r" for="1 2" valueName="v"><mathInput/></repeat><repeat extend="$r"/>"#,
-            "cells-unsupported",
         ),
     ] {
         let doc = load(src).unwrap();
@@ -1404,4 +1396,29 @@ fn repeats_2_1_an_item_over_points_is_each_point() {
     )
     .unwrap();
     assert_eq!(text(&doc, "p"), "1:2, 2:4");
+}
+
+/// REFERENCES-1.9 (ADR 0128): an extend of a repeat, and a bare `$r`, show
+/// the repeat's own iterations: the same draws, and a write through the
+/// extend's iteration is the repeat's.
+#[test]
+fn references_1_9_a_linked_rebuild_is_the_repeats_iterations() {
+    let doc = load(
+        r#"<repeat name="r" for="1 2" valueName="v"><selectRandomNumbers from="1" to="1000"/></repeat>
+           <p name="a">$r</p><p name="b"><repeat extend="$r"/></p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "a"), text(&doc, "b"));
+    assert_eq!(
+        text(&doc, "a"),
+        doc.rendered_text(doc.resolve_path("r").unwrap())
+    );
+    let mut doc = load(
+        r#"<p name="p"><repeatForSequence name="r" from="1" to="3"><math>x</math></repeatForSequence></p>
+           <p name="q" extend="$p"/><mathInput name="mi" bindValueTo="$q.r[3]"><label>m</label></mathInput>"#,
+    )
+    .unwrap();
+    type_into(&mut doc, "mi", "30");
+    assert_eq!(text(&doc, "p"), "x, x, 30");
+    assert_eq!(text(&doc, "q"), "x, x, 30");
 }

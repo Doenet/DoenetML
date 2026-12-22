@@ -1759,6 +1759,21 @@ fn a_spreadsheet_sends_its_height_and_what_stays_fixed() {
     assert_eq!(t["fixedRowsTop"], serde_json::json!(0));
 }
 
+/// A cascade's message is drawn as a paragraph, as the current core's
+/// `cascadeMessage` is a `<p>`.
+#[test]
+fn a_cascade_message_is_a_paragraph() {
+    let doc = load(
+        r#"<cascade><section><title>One</title><answer name="a">1</answer></section><cascadeMessage name="m">Finish the first part.</cascadeMessage><section><title>Two</title></section></cascade>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let FlatDastElement::Element { name, .. } = element(&root, &v, &doc, "m") else {
+        panic!("not an element");
+    };
+    assert_eq!(name, "p");
+}
+
 /// Each error box names the diagnostic it shows, by its place in the
 /// document's diagnostics, so the core API can give it that diagnostic's
 /// position: two boxes that say the same name different diagnostics.
@@ -2200,6 +2215,23 @@ fn a_math_value_is_written_by_its_display_settings() {
     assert_eq!(latexes("p2"), ["1.05", "1.08", "1.17", "1.13"]);
 }
 
+/// A math input's `minWidth` goes to its editor as a number of pixels, 50
+/// where none is written (mathInput.min-width).
+#[test]
+fn a_math_inputs_min_width_is_sent() {
+    let doc = load(r#"<p><mathInput name="a" minWidth="15"/><mathInput name="b"/></p>"#).unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .all(|d| d.kind != cells_core::DiagnosticKind::Error),
+        "{:?}",
+        doc.diagnostics()
+    );
+    let (view, root) = view(&doc, DisplayFlags::default());
+    assert_eq!(props(element(&root, &view, &doc, "a"))["minWidth"], 15.0);
+    assert_eq!(props(element(&root, &view, &doc, "b"))["minWidth"], 50.0);
+}
+
 /// `inline` on an answer of choices draws the choice input it makes
 /// inline, as a dropdown, as written on a `<choiceInput>`.
 #[test]
@@ -2313,6 +2345,34 @@ fn an_input_in_an_m_is_drawn_over_a_slot_of_its_expression() {
     assert_eq!(children("c"), [ci]);
 }
 
+#[test]
+fn an_input_labelled_by_its_answer_names_the_answers_label_element() {
+    let doc = load(
+        r#"<p><answer name="a1"><label name="l1">Why <em>so</em>?</label><textInput name="t1" /><award><when>$t1 = "x"</when></award></answer></p>
+<p><answer name="a2" type="text"><label name="l2">Say hi:</label>hi</answer></p>
+<p><answer name="a3"><label name="l3">Own</label><mathInput name="m3" label="mine" /><award>1</award></answer></p>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let id_of = |name: &str| Value::from(v.id_of(doc.resolve_path(name).unwrap()).unwrap());
+    let sent = |name: &str| {
+        props(element(&root, &v, &doc, name))
+            .get("labelElementId")
+            .cloned()
+    };
+    assert_eq!(sent("t1"), Some(id_of("l1")), "the one input written in it");
+    let made = match element(&root, &v, &doc, "a2") {
+        FlatDastElement::Element { children, .. } => match &children[0] {
+            FlatDastContent::Element(e) => e.id,
+            _ => panic!(),
+        },
+        _ => panic!(),
+    };
+    let made = props(&root.elements[&made]).get("labelElementId").cloned();
+    assert_eq!(made, Some(id_of("l2")), "the input it makes");
+    assert_eq!(sent("m3"), None, "a label attribute of its own");
+}
+
 /// A `<label for>` in a group, such as a shown `<conditionalContent>`, is
 /// written where the group stands, so it names its input there too (#2927).
 #[test]
@@ -2333,4 +2393,56 @@ fn a_label_for_in_a_conditional_content_names_its_input() {
         props(label).get("forTargetElementId"),
         Some(&element_id(&root, &view, &doc, "mi").into())
     );
+}
+
+#[test]
+fn a_matrix_input_shows_its_size_controls_unless_written_false() {
+    let doc = load(
+        r#"<p><matrixInput name="a" /><matrixInput name="b" showSizeControls="false" /><matrixInput name="c" showSizeControls /></p>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let shown = |name: &str| props(element(&root, &v, &doc, name))["showSizeControls"].clone();
+    assert_eq!(shown("a"), Value::from(true));
+    assert_eq!(shown("b"), Value::from(false));
+    assert_eq!(shown("c"), Value::from(true));
+}
+
+#[test]
+fn a_matrix_inputs_boxes_are_named_by_their_row_and_column() {
+    let doc = load(r#"<p><matrixInput name="m" numRows="2" numColumns="3" /></p>"#).unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let rows: Vec<u32> = match element(&root, &v, &doc, "m") {
+        FlatDastElement::Element { children, .. } => children
+            .iter()
+            .filter_map(|e| match e {
+                FlatDastContent::Element(e) => Some(e.id),
+                FlatDastContent::Text(_) => None,
+            })
+            .collect(),
+        FlatDastElement::Error { .. } => panic!(),
+    };
+    let mut names = Vec::new();
+    for row in rows {
+        let FlatDastElement::Element { children, .. } = &root.elements[&row] else {
+            panic!()
+        };
+        for b in children {
+            if let FlatDastContent::Element(b) = b {
+                names.push(props(&root.elements[&b.id])["shortDescription"].clone());
+            }
+        }
+    }
+    let want: Vec<Value> = [
+        "row 1, column 1",
+        "row 1, column 2",
+        "row 1, column 3",
+        "row 2, column 1",
+        "row 2, column 2",
+        "row 2, column 3",
+    ]
+    .into_iter()
+    .map(Value::from)
+    .collect();
+    assert_eq!(names, want);
 }

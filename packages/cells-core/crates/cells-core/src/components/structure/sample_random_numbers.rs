@@ -38,6 +38,8 @@ component! {
         probability: by_planner,
         // Attributes read back as the current core shows them (ADR 0124).
         r#type: echo_choice(&["uniform", "discreteuniform=discreteUniform", "gaussian", "lognormal=logNormal", "normalmixture=normalMixture", "hypergeometric", "binomial", "poisson"]),
+        // Shown or not, a display setting (ADR 0071, #2982).
+        hide: display,
     }
     list {
         names: [numbers, values],

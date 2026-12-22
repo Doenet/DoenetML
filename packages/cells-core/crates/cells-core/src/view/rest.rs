@@ -29,6 +29,28 @@ fn input_with<const N: usize>(r: &mut Reader<'_>, c: CompIdx, more: [(&str, Valu
     out
 }
 
+/// A matrix input's box's row and column, from 1: its row's place among
+/// the matrix's rows and its place among that row's boxes.
+fn matrix_box_place(doc: &Document, c: CompIdx) -> Option<(usize, usize)> {
+    let row = doc
+        .parent(c)
+        .filter(|&p| is_tag(doc, p, "_matrixInputRow"))?;
+    let matrix = doc.parent(row)?;
+    let place = |of: CompIdx, tag: &str, k: CompIdx| {
+        doc.children(of)
+            .filter_map(|ch| match ch {
+                Child::Component(m) if is_tag(doc, m, tag) => Some(m),
+                _ => None,
+            })
+            .position(|m| m == k)
+            .map(|i| i + 1)
+    };
+    Some((
+        place(matrix, "_matrixInputRow", row)?,
+        place(row, "_matrixComponentInput", c)?,
+    ))
+}
+
 /// A short description: the text of the last `<shortDescription>` child,
 /// else the `shortDescription` attribute.
 pub(crate) fn short_description(doc: &Document, c: CompIdx) -> String {
@@ -709,7 +731,8 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
             Contract {
                 props: Some(|r, c| {
                     let (rows, columns) = (r.num(c, "numRows"), r.num(c, "numColumns"));
-                    let show = flag(r.doc, c, "showSizeControls");
+                    // Shown unless written false: the core's default (`echo("true")`).
+                    let show = super::graph::flag_or(r.doc, c, "showSizeControls", true);
                     let mut out = input_with(
                         r,
                         c,
@@ -733,7 +756,25 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                 ..Contract::default()
             },
         ),
-        ("_matrixComponentInput", math_input_box()),
+        (
+            "_matrixComponentInput",
+            Contract {
+                name: Some("mathInput"),
+                props: Some(|r, c| {
+                    let mut out = math_input_props(r, c);
+                    // Named by its place, as DoenetViewer's MatrixInput.js
+                    // names each box: "row 2, column 3".
+                    if let Some((row, column)) = matrix_box_place(r.doc, c) {
+                        out.insert(
+                            "shortDescription".into(),
+                            format!("row {row}, column {column}").into(),
+                        );
+                    }
+                    out
+                }),
+                ..Contract::default()
+            },
+        ),
         // A fraction input (ADR 0045): its label, and as its children its
         // numerator's and its denominator's math inputs.
         (
@@ -750,7 +791,8 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
         ),
         ("_fractionInputComponent", math_input_box()),
         // A cascade (ADR 0062): a block around the steps it shows, its
-        // `<title>` not drawn; a message a block, when shown.
+        // `<title>` not drawn; a message, when shown, a paragraph, as the
+        // current core's `cascadeMessage` is a `<p>` (`Aliases.js`).
         (
             "cascade",
             Contract {
@@ -762,7 +804,7 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
         (
             "cascadeMessage",
             Contract {
-                name: Some("div"),
+                name: Some("p"),
                 ..Contract::default()
             },
         ),
