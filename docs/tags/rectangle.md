@@ -507,7 +507,8 @@ steps:
 turn it: dragged by its first corner, a `rigid` rectangle is translated so that corner is where it
 was dropped, and one with `preserveSimilarity` is scaled about its center, or about the vertex or
 the point `rotateAround` names (`rotationVertex`, `rotationCenter`), and only down to where the
-dragged corner is `minShrink` from that center (INTERACTION-1.4). Which corners offer a handle is
+dragged corner is `minShrink` from that center (INTERACTION-1.4). A drag that no such move can end,
+as when a corner is written from a point held in place, leaves it where it was. Which corners offer a handle is
 open (#3804), so the cases drag only the first corner and check no `verticesMovable`.
 
 ```yaml case
@@ -607,6 +608,41 @@ expectedFailures:
             - 'after step 3 (drag): unexpected error cells-unsupported-attribute at "<rectangle name=\"s\"'
             - 'after step 3 (drag): unexpected error cells-unsupported-attribute at "<rectangle name=\"t\"'
             - 'after step 3 (drag): unexpected error cells-unsupported-attribute at "<rectangle name=\"u\"'
+```
+
+```yaml case
+name: a rigid rectangle with a corner held in place stays where it was
+doenetML: |
+    <graph>
+      <point name="P" fixed>(2,2)</point>
+      <point name="B">(2,2)<constrainTo>$P</constrainTo></point>
+      <rectangle name="r" rigid vertices="(0,0) $B"/>
+    </graph>
+expect: {}
+steps:
+    - do: drag
+      name: r
+      part: 1
+      to: [1, 1]
+      expect:
+          renders:
+              r: { vertices: [[0, 0], [2, 0], [2, 2], [0, 2]] }
+    - do: drag
+      name: r
+      to: [[1, 1], [3, 1], [3, 3], [1, 3]]
+      expect:
+          renders:
+              r: { vertices: [[0, 0], [2, 0], [2, 2], [0, 2]] }
+expectedFailures:
+    cells:
+        ref: "#4063"
+        reason: "rigid is unsupported on a rectangle: the corner drag resizes it about the held corner, where it then stays"
+        fails:
+            - 'after the load: unexpected error cells-unsupported-attribute at "<rectangle name=\"r\" rigid'
+            - 'after step 1 (drag): unexpected error cells-unsupported-attribute at "<rectangle name=\"r\" rigid'
+            - 'after step 2 (drag): unexpected error cells-unsupported-attribute at "<rectangle name=\"r\" rigid'
+            - "after step 1 (drag): renders r: vertices"
+            - "after step 2 (drag): renders r: vertices"
 ```
 
 ## Drawing

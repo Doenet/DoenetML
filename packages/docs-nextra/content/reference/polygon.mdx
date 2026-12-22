@@ -338,7 +338,7 @@ steps:
 
 
 
-The `rigid` attribute locks the shape and size of the `<polygon>{:dn}`, treating it as a rigid body. Drag an edge to translate the polygon, and drag the highlighted vertex to rotate it about its centroid. Only that highlighted vertex (the rotation handle) is draggable; the other vertices are locked. A `filled` polygon can additionally be translated by dragging its interior. The default value is `false`, in which case each vertex may be dragged independently.
+The `rigid` attribute locks the shape and size of the `<polygon>{:dn}`, treating it as a rigid body. Drag an edge to translate the polygon, and drag the highlighted vertex to rotate it about its center, the mean of its vertices. Only that highlighted vertex (the rotation handle) is draggable; the other vertices are locked. A `filled` polygon can additionally be translated by dragging its interior. The default value is `false`, in which case each vertex may be dragged independently.
 
 
 
@@ -521,7 +521,7 @@ steps:
 
 
 
-The `allowReflection` attribute controls whether the `<polygon>{:dn}` may be flipped (reflected) across a vertical line through its centroid. The default value is `true`.
+The `allowReflection` attribute controls whether the `<polygon>{:dn}` may be flipped (reflected) across a vertical line through its center, the mean of its vertices. The default value is `true`.
 
 Reflection is not currently triggered by a built-in drag or click gesture; it is performed by the `reflectPolygon` action. In this example that action is invoked with [`<callAction>{:dn}`](callAction.mdx) whenever a polygon is clicked. The first polygon reflects on each click, while the second has `allowReflection="false"`, so clicking it has no effect.
 
@@ -554,7 +554,7 @@ steps:
 
 
 
-When the `<polygon>{:dn}` is `rigid` or preserves similarity, the `rotateAround` attribute sets the center of rotation. Valid values are `centroid` (the default), `vertex` (the vertex given by `rotationVertex`), and `point` (the explicit point given by `rotationCenter`).
+When the `<polygon>{:dn}` is `rigid` or preserves similarity, the `rotateAround` attribute sets the center of rotation. Valid values are `centroid` (the default: its center, the mean of its vertices), `vertex` (the vertex given by `rotationVertex`), and `point` (the explicit point given by `rotationCenter`).
 
 
 

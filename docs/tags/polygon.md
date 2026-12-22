@@ -558,7 +558,7 @@ refuses the whole drag; `allowRotation="false"` keeps it from turning, so a poly
 `preserveSimilarity` with it is `rigid`. `rotateAround="vertex"` turns it about the vertex
 `rotationVertex` names instead of its center, and `rotateAround="point"` about the point `rotationCenter` names. A scale stops where the dragged vertex is `minShrink`
 from the center, and vertices written from constrained points make the drag end at the nearest
-allowed move they all accept (INTERACTION-1.4). Which vertices of such a polygon are drawn with a
+allowed move they all accept, or, when there is none, leave it where it was (INTERACTION-1.4). Which vertices of such a polygon are drawn with a
 handle is open (#3804), so the cases drag only its first vertex and check no `verticesMovable`.
 
 ```yaml case
@@ -745,6 +745,38 @@ expectedFailures:
         fails:
             - "after step 1 (drag): renders pg: vertices"
             - "after step 2 (drag): renders pg: vertices"
+```
+
+```yaml case
+name: a rigid polygon with a vertex held in place stays where it was when no allowed move keeps it there
+doenetML: |
+    <graph>
+      <point name="P" fixed>(2,0)</point>
+      <point name="B">(2,0)<constrainTo>$P</constrainTo></point>
+      <polygon name="a" rigid vertices="(0,0) $B (1,3)"/>
+      <polygon name="b" rigid allowTranslation="false" vertices="(0,0) $B (1,3)"/>
+    </graph>
+expect: {}
+steps:
+    - do: drag
+      name: a
+      to: [[1, 1], [3, 1], [2, 4]]
+      expect:
+          renders:
+              a: { vertices: [[0, 0], [2, 0], [1, 3]] }
+    - do: drag
+      name: b
+      part: 1
+      to: [2, 2]
+      expect:
+          renders:
+              b: { vertices: [[0, 0], [2, 0], [1, 3]] }
+expectedFailures:
+    cells:
+        ref: "#4142"
+        reason: "b turns about the held vertex, a translation allowTranslation=\"false\" refuses"
+        fails:
+            - "after step 2 (drag): renders b: vertices"
 ```
 
 ### polygon.reflect: the `reflectPolygon` action flips it across a vertical line through its center
