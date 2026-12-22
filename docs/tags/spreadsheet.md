@@ -980,7 +980,9 @@ expectedFailures:
             - "after the load: $s.cellA1.text is"
             - "after the load: $s.cellB1.text is"
             - "after the load: $s.cellC1.text is"
-            - "cells-banned at"
+            - "after the load: unexpected error cells-banned at \"<cell prefill=\\\"$t1\\\"/>\""
+            - "after the load: unexpected error cells-banned at \"<cell prefill=\\\"$n1\\\"/>\""
+            - "after the load: unexpected error cells-banned at \"<cell prefill=\\\"$b1\\\"/>\""
 ```
 
 ```yaml case
@@ -1023,16 +1025,33 @@ steps:
               s: { kind: spreadsheet, rows: [["3(-", bye, ab, "1+q"], ["", "", "", ""]] }
 expectedFailures:
     cells:
-        ref: "#4286, #2970, #3367, #4032"
-        reason: "a spreadsheet is drawn as a plain table, one a reader can't type into, with no action that takes an edit: the step is refused, and a reference in a cell's prefill is refused (cells-banned)"
+        ref: "#4032"
+        reason: "a reference in a cell's prefill is refused (cells-banned)"
         fails:
-            - "after the load: shows"
-            - "after the load: renders s"
-            - 'after the load: unexpected error cells-banned at "<cell prefill=\"$m1\"/>"'
-            - 'after the load: unexpected error cells-banned at "<cell prefill=\"$t1\"/>"'
-            - 'after the load: unexpected error cells-banned at "<cell prefill=\"$n1\"/>"'
-            - 'after the load: unexpected error cells-banned at "<cell prefill=\"$b1\"/>"'
-            - 'after step 1 (typeCell)'
+            - "after the load: renders s: rows[1][1] is"
+            - "after the load: renders s: rows[1][2] is"
+            - "after the load: renders s: rows[1][3] is"
+            - "after the load: renders s: rows[1][4] is"
+            - "after the load: unexpected error cells-banned at \"<cell prefill=\\\"$m1\\\"/>\""
+            - "after the load: unexpected error cells-banned at \"<cell prefill=\\\"$t1\\\"/>\""
+            - "after the load: unexpected error cells-banned at \"<cell prefill=\\\"$n1\\\"/>\""
+            - "after the load: unexpected error cells-banned at \"<cell prefill=\\\"$b1\\\"/>\""
+            - "after step 1 (typeCell): unexpected error cells-banned at \"<cell prefill=\\\"$m1\\\"/>\""
+            - "after step 1 (typeCell): unexpected error cells-banned at \"<cell prefill=\\\"$t1\\\"/>\""
+            - "after step 1 (typeCell): unexpected error cells-banned at \"<cell prefill=\\\"$n1\\\"/>\""
+            - "after step 1 (typeCell): unexpected error cells-banned at \"<cell prefill=\\\"$b1\\\"/>\""
+            - "after step 2 (typeCell): unexpected error cells-banned at \"<cell prefill=\\\"$m1\\\"/>\""
+            - "after step 2 (typeCell): unexpected error cells-banned at \"<cell prefill=\\\"$t1\\\"/>\""
+            - "after step 2 (typeCell): unexpected error cells-banned at \"<cell prefill=\\\"$n1\\\"/>\""
+            - "after step 2 (typeCell): unexpected error cells-banned at \"<cell prefill=\\\"$b1\\\"/>\""
+            - "after step 3 (typeCell): unexpected error cells-banned at \"<cell prefill=\\\"$m1\\\"/>\""
+            - "after step 3 (typeCell): unexpected error cells-banned at \"<cell prefill=\\\"$t1\\\"/>\""
+            - "after step 3 (typeCell): unexpected error cells-banned at \"<cell prefill=\\\"$n1\\\"/>\""
+            - "after step 3 (typeCell): unexpected error cells-banned at \"<cell prefill=\\\"$b1\\\"/>\""
+            - "after step 4 (typeCell): unexpected error cells-banned at \"<cell prefill=\\\"$m1\\\"/>\""
+            - "after step 4 (typeCell): unexpected error cells-banned at \"<cell prefill=\\\"$t1\\\"/>\""
+            - "after step 4 (typeCell): unexpected error cells-banned at \"<cell prefill=\\\"$n1\\\"/>\""
+            - "after step 4 (typeCell): unexpected error cells-banned at \"<cell prefill=\\\"$b1\\\"/>\""
 ```
 
 ## What the reader types
@@ -1157,14 +1176,6 @@ expectedFailures:
             - "after the load: renders r: fixedCells"
             - "after the load: renders c: fixedCells"
             - "after the load: renders b: fixedCells"
-    cells:
-        ref: "#2982, #2970"
-        reason: "disabled on a cell, a row, a column or a block does not keep typing out of its cells"
-        fails:
-            - "after the load: renders l: fixedCells is"
-            - "after the load: renders r: fixedCells is"
-            - "after the load: renders c: fixedCells is"
-            - "after the load: renders b: fixedCells is"
 ```
 
 ```yaml case
@@ -1232,13 +1243,14 @@ steps:
               s: { kind: spreadsheet, rows: [[a, "5", ""], ["", "", ""], ["", "", x]] }
 expectedFailures:
     cells:
-        ref: "#4286, #2970, #3367"
-        reason: "a spreadsheet is drawn as a plain table, one a reader can't type into, with no action that takes an edit: the step is refused"
+        ref: "#3367"
+        reason: "an extend of a spreadsheet's cell by its address is refused (cells-unsupported)"
         fails:
             - "after the load: shows"
-            - 'after the load: renders s'
-            - 'after the load: unexpected error cells-unknown-prop at "$s.cellB1"'
-            - 'after step 1 (typeCell)'
+            - "after the load: unexpected error cells-unsupported at \"<cell name=\\\"e\\\" extend=\\\"$s.cellB1\\\"/>\""
+            - "after step 1 (typeCell): shows"
+            - "after step 1 (typeCell): unexpected error cells-unsupported at \"<cell name=\\\"e\\\" extend=\\\"$s.cellB1\\\"/>\""
+            - "after step 2 (typeCell): unexpected error cells-unsupported at \"<cell name=\\\"e\\\" extend=\\\"$s.cellB1\\\"/>\""
 ```
 
 ```yaml case
@@ -1271,13 +1283,6 @@ steps:
           shows: "[]"
           renders:
               s: { kind: spreadsheet, rows: [["", "0"], ["", ""]] }
-expectedFailures:
-    cells:
-        ref: "#4286, #2970, #3367"
-        reason: "a spreadsheet is drawn as a plain table, one a reader can't type into, with no action that takes an edit: the step is refused"
-        fails:
-            - "after the load: shows"
-            - 'after step 1 (typeCell)'
 ```
 
 ```yaml case
@@ -1298,13 +1303,6 @@ steps:
           renders:
               s: { kind: spreadsheet, rows: [["7"]] }
               t: { kind: spreadsheet, rows: [["7"]] }
-expectedFailures:
-    cells:
-        ref: "#4286, #2970, #3367"
-        reason: "a spreadsheet is drawn as a plain table, one a reader can't type into, with no action that takes an edit: the step is refused"
-        fails:
-            - "after the load: shows"
-            - 'after step 1 (typeCell)'
 ```
 
 ```yaml case
@@ -1377,13 +1375,13 @@ steps:
           shows: " B; ＿+1; NaN; ＿+5; NaN"
 expectedFailures:
     cells:
-        ref: "#4286, #2970, #3367"
-        reason: "a spreadsheet is drawn as a plain table, one a reader can't type into, with no action that takes an edit: the step is refused"
+        ref: "#3367"
+        reason: "a number read from a cell's blank math shows the blank, not NaN, and a sum with a blank is drawn with spaces (1 + ＿)"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$s.cellA1"'
-            - 'after the load: unexpected error cells-unknown-prop at "$s.cellA2"'
-            - 'after step 1 (typeCell)'
+            - "after step 4 (typeCell): shows"
+            - "after step 6 (typeCell): shows"
+            - "after step 8 (typeCell): shows"
 ```
 
 ```yaml case
@@ -1418,13 +1416,25 @@ steps:
               s: { kind: spreadsheet, rows: [[A, ""], ["", C]] }
 expectedFailures:
     cells:
-        ref: "#4286, #2970, #3367"
-        reason: "a spreadsheet is drawn as a plain table, one a reader can't type into, with no action that takes an edit: the step is refused"
+        ref: "#3367"
+        reason: "an extend of a spreadsheet's cell by its address is refused (cells-unsupported)"
         fails:
+            - "after the load: $e.text is"
             - "after the load: $f.text is"
-            - 'after the load: unexpected error cells-unknown-prop at "$s.cellA1"'
-            - 'after the load: unexpected error cells-unknown-prop at "$s.cellB2"'
-            - 'after step 1 (typeCell)'
+            - "after the load: $g.text is"
+            - "after the load: unexpected error cells-unsupported at \"<cell name=\\\"e\\\" extend=\\\"$s.cellB2\\\"/>\""
+            - "after the load: unexpected error cells-unsupported at \"<cell extend=\\\"$s.cellA1\\\" name=\\\"f\\\"/>\""
+            - "after the load: unexpected error cells-unsupported at \"<cell extend=\\\"$s.cellB2\\\" name=\\\"g\\\"/>\""
+            - "after step 1 (typeCell): $f.text is"
+            - "after step 1 (typeCell): unexpected error cells-unsupported at \"<cell name=\\\"e\\\" extend=\\\"$s.cellB2\\\"/>\""
+            - "after step 1 (typeCell): unexpected error cells-unsupported at \"<cell extend=\\\"$s.cellA1\\\" name=\\\"f\\\"/>\""
+            - "after step 1 (typeCell): unexpected error cells-unsupported at \"<cell extend=\\\"$s.cellB2\\\" name=\\\"g\\\"/>\""
+            - "after step 2 (typeCell): $e.text is"
+            - "after step 2 (typeCell): $f.text is"
+            - "after step 2 (typeCell): $g.text is"
+            - "after step 2 (typeCell): unexpected error cells-unsupported at \"<cell name=\\\"e\\\" extend=\\\"$s.cellB2\\\"/>\""
+            - "after step 2 (typeCell): unexpected error cells-unsupported at \"<cell extend=\\\"$s.cellA1\\\" name=\\\"f\\\"/>\""
+            - "after step 2 (typeCell): unexpected error cells-unsupported at \"<cell extend=\\\"$s.cellB2\\\" name=\\\"g\\\"/>\""
 ```
 
 ```yaml case
@@ -1445,13 +1455,6 @@ steps:
     - { do: typeCell, name: s, cell: B2, value: "3", expect: { renders: { s: { kind: spreadsheet, rows: [[a, b], [c, "3"]] } } } }
     - { do: typeCell, name: s, cell: B1, value: "4", expect: { renders: { s: { kind: spreadsheet, rows: [[a, "4"], [c, "3"]] } } } }
     - { do: typeCell, name: f, cell: A1, value: "5", expect: { renders: { f: { kind: spreadsheet, rows: [[""]] } } } }
-expectedFailures:
-    cells:
-        ref: "#4286, #2970"
-        reason: "a spreadsheet is drawn as a plain table, with no action that takes an edit: the step is refused"
-        fails:
-            - "after the load: renders s"
-            - "after step 1 (typeCell)"
 ```
 
 ```yaml case
@@ -1470,12 +1473,6 @@ expectedFailures:
         reason: "disabled on a cell doesn't keep the reader from typing into it"
         fails:
             - "after step 2 (typeCell): renders d"
-    cells:
-        ref: "#4286, #2970"
-        reason: "disabled is refused on a cell, and the spreadsheet is drawn as a plain table with no action that takes an edit"
-        fails:
-            - "after the load: renders d"
-            - "after step 1 (typeCell)"
 ```
 
 ## Copies
@@ -1662,16 +1659,6 @@ steps:
               s: { kind: spreadsheet, rows: [[b, ""], ["", d]] }
               t: { kind: spreadsheet, rows: [[b, ""], ["", d]] }
               u: { kind: spreadsheet, rows: [[b, ""], ["", d]] }
-expectedFailures:
-    cells:
-        ref: "#4286, #2970, #3367"
-        reason: "a spreadsheet is drawn as a plain table, one a reader can't type into, with no action that takes an edit: the step is refused"
-        fails:
-            - "after the load: shows"
-            - "after the load: renders s"
-            - "after the load: renders t"
-            - "after the load: renders u"
-            - 'after step 1 (typeCell)'
 ```
 
 ### spreadsheet.copied-cells: cells, rows, columns and ranges copied into a spreadsheet are placed there, and stay linked
@@ -1967,19 +1954,49 @@ steps:
               u: { kind: spreadsheet, rows: [[c, "2", "3"], ["1", "", "2"]] }
 expectedFailures:
     cells:
-        ref: "#4286, #2970, #3367"
-        reason: "a spreadsheet is drawn as a plain table, one a reader can't type into, with no action that takes an edit: the step is refused"
+        ref: "#3367"
+        reason: "a spreadsheet's whole row, column or range is unsupported, and an extend of a cell by its address is refused (cells-unsupported)"
         fails:
-            - "after the load: renders s: rows[2]"
-            - "after the load: renders t"
-            - "after the load: renders u: rows[1]"
-            - "after the load: renders u: rows[2][1]"
-            - "after the load: renders u: rows[2][3]"
-            - 'after the load: unexpected error cells-unknown-prop at "$s.rangeA1B2"'
-            - 'after the load: unexpected error cells-unknown-prop at "$s.row2"'
-            - 'after the load: unexpected error cells-unknown-prop at "$s.columnB"'
-            - 'after the load: unexpected error cells-unknown-prop at "$s.cellA1"'
-            - 'after step 1 (typeCell)'
+            - "after the load: renders t: rows[1][1] is"
+            - "after the load: renders t: rows[1][2] is"
+            - "after the load: renders t: rows[2][1] is"
+            - "after the load: renders u: rows[1]: 2 cells drawn ([\"\",\"\"]), expected 3"
+            - "after the load: renders u: rows[2]: 2 cells drawn ([\"\",\"\"]), expected 3"
+            - "after the load: unexpected error cells-unknown-prop at \"$s.rangeA1B2\""
+            - "after the load: unexpected error cells-unsupported at \"<row extend=\\\"$s.row2\\\"/>\""
+            - "after the load: unexpected error cells-unsupported at \"<column extend=\\\"$s.columnB\\\" colNum=\\\"3\\\"/>\""
+            - "after the load: unexpected error cells-unsupported at \"<cell extend=\\\"$s.cellA1\\\" rowNum=\\\"2\\\" colNum=\\\"1\\\"/>\""
+            - "after step 1 (typeCell): renders s: rows[1][1] is"
+            - "after step 1 (typeCell): renders t: rows[1][2] is"
+            - "after step 1 (typeCell): renders t: rows[2][1] is"
+            - "after step 1 (typeCell): renders u: rows[1]: 2 cells drawn ([\"\",\"\"]), expected 3"
+            - "after step 1 (typeCell): renders u: rows[2]: 2 cells drawn ([\"\",\"\"]), expected 3"
+            - "after step 1 (typeCell): unexpected error cells-unknown-prop at \"$s.rangeA1B2\""
+            - "after step 1 (typeCell): unexpected error cells-unsupported at \"<row extend=\\\"$s.row2\\\"/>\""
+            - "after step 1 (typeCell): unexpected error cells-unsupported at \"<column extend=\\\"$s.columnB\\\" colNum=\\\"3\\\"/>\""
+            - "after step 1 (typeCell): unexpected error cells-unsupported at \"<cell extend=\\\"$s.cellA1\\\" rowNum=\\\"2\\\" colNum=\\\"1\\\"/>\""
+            - "after step 2 (typeCell): renders s: rows[1][1] is"
+            - "after step 2 (typeCell): renders s: rows[2][2] is"
+            - "after step 2 (typeCell): renders t: rows[1][2] is"
+            - "after step 2 (typeCell): renders t: rows[2][1] is"
+            - "after step 2 (typeCell): renders t: rows[2][2] is"
+            - "after step 2 (typeCell): renders u: rows[1]: 2 cells drawn ([\"\",\"2\"]), expected "
+            - "after step 2 (typeCell): renders u: rows[2]: 2 cells drawn ([\"\",\"\"]), expected 3"
+            - "after step 2 (typeCell): unexpected error cells-unknown-prop at \"$s.rangeA1B2\""
+            - "after step 2 (typeCell): unexpected error cells-unsupported at \"<row extend=\\\"$s.row2\\\"/>\""
+            - "after step 2 (typeCell): unexpected error cells-unsupported at \"<column extend=\\\"$s.columnB\\\" colNum=\\\"3\\\"/>\""
+            - "after step 2 (typeCell): unexpected error cells-unsupported at \"<cell extend=\\\"$s.cellA1\\\" rowNum=\\\"2\\\" colNum=\\\"1\\\"/>\""
+            - "after step 3 (typeCell): renders s: rows[1][1] is"
+            - "after step 3 (typeCell): renders s: rows[2][2] is"
+            - "after step 3 (typeCell): renders t: rows[1][2] is"
+            - "after step 3 (typeCell): renders t: rows[2][1] is"
+            - "after step 3 (typeCell): renders t: rows[2][2] is"
+            - "after step 3 (typeCell): renders u: rows[1]: 2 cells drawn ([\"\",\"2\"]), expected "
+            - "after step 3 (typeCell): renders u: rows[2]: 2 cells drawn ([\"\",\"\"]), expected 3"
+            - "after step 3 (typeCell): unexpected error cells-unknown-prop at \"$s.rangeA1B2\""
+            - "after step 3 (typeCell): unexpected error cells-unsupported at \"<row extend=\\\"$s.row2\\\"/>\""
+            - "after step 3 (typeCell): unexpected error cells-unsupported at \"<column extend=\\\"$s.columnB\\\" colNum=\\\"3\\\"/>\""
+            - "after step 3 (typeCell): unexpected error cells-unsupported at \"<cell extend=\\\"$s.cellA1\\\" rowNum=\\\"2\\\" colNum=\\\"1\\\"/>\""
 ```
 
 ## Open items

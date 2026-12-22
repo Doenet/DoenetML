@@ -525,7 +525,7 @@ impl ComponentType {
                 prop: "value",
                 ty: Text,
             })),
-            // A spreadsheet's place shows its text (`$s.cellB3`, ADR 0131).
+            // A spreadsheet's place shows its text (`$s.cellB3`, ADR 0132).
             SpreadsheetPlace => Named(Typing::of(Content).stands_in(StandsIn::Shows {
                 prop: "text",
                 ty: Text,

@@ -1724,10 +1724,8 @@ describe("a student's work through a save and a reload", () => {
         },
         {
             kind: "matrix",
-            // The core saves the matrix's value as `[[1, 2]]` and reads it
-            // back as the list `[1, 2]`: the restored answer's credit is 0
-            // (https://github.com/Doenet/DoenetML/pull/4042#issuecomment-7950717344).
-            knownFailure: "a 1×2 matrix's value restored as a list",
+            // A matrix saves as its tree and reloads a matrix (CORE-REQUESTS
+            // row 1).
             source: `<matrixInput name="m" numRows="1" numColumns="2"/><answer><award><when>$m = <matrix><row><cell>1</cell><cell>2</cell></row></matrix></when></award></answer>`,
             steps: [
                 // Its boxes are sent as math inputs.

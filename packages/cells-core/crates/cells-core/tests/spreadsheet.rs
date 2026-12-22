@@ -1,5 +1,5 @@
 //! What a reader types into a spreadsheet (spreadsheet.reader-edits, ADR
-//! 0131): the `onChange` action writes a place's text, the `<cell>` placed
+//! 0132): the `onChange` action writes a place's text, the `<cell>` placed
 //! there or the place's own; `fixed` and `disabled` refuse it; a reload
 //! keeps it (SAVING-2.1).
 
@@ -76,6 +76,27 @@ fn a_fixed_or_disabled_spreadsheet_takes_nothing_typed() {
         assert_eq!(text(&doc, "a1", "value"), "a", "{attr}");
         assert_eq!(text(&doc, "b1", "value"), "", "{attr}");
     }
+}
+
+/// `disabled` on a cell, or on the row it is written in, keeps a reader
+/// from typing into the place it fills, and no other (INHERITANCE-1.4).
+#[test]
+fn a_disabled_cell_or_rows_cell_takes_nothing_typed() {
+    let src = r#"<spreadsheet name="s" minNumRows="2" minNumColumns="2">
+  <row><cell disabled>q</cell><cell>r</cell></row>
+  <row disabled><cell>u</cell></row>
+</spreadsheet>
+<text name="a1">$s.cellA1.text</text><text name="b1">$s.cellB1.text</text>
+<text name="a2">$s.cellA2.text</text><text name="b2">$s.cellB2.text</text>"#;
+    let mut doc = load(src).unwrap();
+    type_at(&mut doc, "s", 0, 0, "x");
+    type_at(&mut doc, "s", 0, 1, "y");
+    type_at(&mut doc, "s", 1, 0, "z");
+    type_at(&mut doc, "s", 1, 1, "w");
+    assert_eq!(text(&doc, "a1", "value"), "q");
+    assert_eq!(text(&doc, "b1", "value"), "y");
+    assert_eq!(text(&doc, "a2", "value"), "u");
+    assert_eq!(text(&doc, "b2", "value"), "w");
 }
 
 #[test]

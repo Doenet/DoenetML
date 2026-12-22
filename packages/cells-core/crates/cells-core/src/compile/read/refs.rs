@@ -947,7 +947,7 @@ impl<'a> SourceReader<'a> {
                     ));
                     break;
                 }
-                // A spreadsheet's cells by address (ADR 0131): `$s.cellB3`,
+                // A spreadsheet's cells by address (ADR 0132): `$s.cellB3`,
                 // `$s.cells[3][2]`, `$s.rows[3][2]`, `$s.columns[2][3]`,
                 // `$s.row3[2]`, `$s.columnB[3]`: the place of its grid at that
                 // row and column, read as a cell.
@@ -2857,7 +2857,7 @@ mod tests {
     }
 }
 
-/// A name a spreadsheet's cells go by (ADR 0131), with the row and column
+/// A name a spreadsheet's cells go by (ADR 0132), with the row and column
 /// it names, 1-based, when the name gives them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum GridAddress {

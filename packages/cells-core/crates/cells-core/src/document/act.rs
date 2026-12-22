@@ -166,6 +166,11 @@ impl ActionView<'_> {
         self.doc.component_type(comp)
     }
 
+    /// The component acting.
+    pub fn comp(&self) -> CompIdx {
+        self.comp
+    }
+
     /// The component the component is a reference to or an extend of, if
     /// any.
     pub fn referent(&self) -> Option<CompIdx> {
@@ -326,6 +331,12 @@ impl ActionView<'_> {
     /// `actionName`); none for a copy, or one holding a reference.
     pub fn attr_text(&self, name: &str) -> Option<String> {
         self.doc.attr_text(self.comp, name)
+    }
+
+    /// Attribute `name` of component `comp` as written, else as the
+    /// nearest of its referents writes it ([`Document::attr_through`]).
+    pub fn attr_through_of(&self, comp: CompIdx, name: &str) -> Option<String> {
+        self.doc.attr_through(comp, name)
     }
 }
 

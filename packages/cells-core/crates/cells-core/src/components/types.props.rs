@@ -621,7 +621,7 @@ impl ComponentType {
                 ("inHeader", Is(Boolean)),
             ],
             // Its grid's size, as written and as placed, and its layout
-            // (ADR 0131).
+            // (ADR 0132).
             Spreadsheet => &[
                 ("minNumRows", Is(Integer)),
                 ("minNumColumns", Is(Integer)),
@@ -863,7 +863,7 @@ impl ComponentType {
             ],
             MatrixInput | BoundMatrixInput => &[("value", Is(Math)), ("valueChanged", Is(Boolean))],
             MatrixInputRow | SpreadsheetGrid | SpreadsheetRow => &[],
-            // A place of a spreadsheet's grid, read as a cell (ADR 0131).
+            // A place of a spreadsheet's grid, read as a cell (ADR 0132).
             SpreadsheetPlace => &[("math", Is(Math)), ("number", Is(Number))],
             BoundMatrixInputRow => &[("rowIndex", Is(Integer))],
             ChoiceInput => &[

@@ -1,4 +1,4 @@
-//! `<spreadsheet>`: a grid of cells a reader types into (ADR 0131). Its
+//! `<spreadsheet>`: a grid of cells a reader types into (ADR 0132). Its
 //! `<cell>`s, `<row>`s, `<column>`s and `<cellBlock>`s are placed when the
 //! document is built, after its repeats are stamped, by the current core's
 //! rule (`determineCellMapping`); the grid it draws is a structural
@@ -145,23 +145,27 @@ fn on_change(view: &ActionView<'_>, args: &[f64]) -> Vec<Request> {
     {
         return Vec::new();
     }
-    // Its grid, or the source's for an extend that shares it (ADR 0131).
+    // Its grid, or the source's for an extend that shares it (ADR 0132).
     let grid_of = |c: CompIdx| {
         view.children_of(c)
             .find(|&k| view.type_of(k) == ComponentType::SpreadsheetGrid)
     };
-    let mut grid = view
-        .children()
-        .find(|&k| view.type_of(k) == ComponentType::SpreadsheetGrid);
+    let mut sheet = view.comp();
+    let mut grid = grid_of(sheet);
     let mut at = view.referent();
     for _ in 0..16 {
         let (None, Some(c)) = (grid, at) else { break };
-        grid = grid_of(c);
+        (sheet, grid) = (c, grid_of(c));
         at = view.referent_of(c);
     }
     let Some(grid) = grid else {
         return Vec::new();
     };
+    // The cells as placed, to refuse a place a disabled cell fills: its
+    // `disabled` holds nothing, but stops a reader working it
+    // (INHERITANCE-1.4).
+    let placed = placement::place(&Tree(view), sheet);
+    let disabled = ComponentType::Cell.hold_prop(crate::components::DISABLED);
     let rows: Vec<_> = view.children_of(grid).collect();
     let mut out = Vec::new();
     for change in args.chunks_exact(3) {
@@ -175,9 +179,34 @@ fn on_change(view: &ActionView<'_>, args: &[f64]) -> Vec<Request> {
         let Some(place) = view.children_of(r).nth(col as usize) else {
             continue;
         };
+        if let Some(d) = disabled
+            && let Some(&cell) = placed.at.get(&(row as i64, col as i64))
+            && view.value_of(cell, d) == 1.0
+        {
+            continue;
+        }
         out.push(view.request_of(place, place::Props::AT.text, text));
     }
     out
+}
+
+/// The document's components as placed, for an action (`on_change`).
+struct Tree<'v, 'a>(&'v ActionView<'a>);
+
+impl placement::PlaceTree for Tree<'_, '_> {
+    type C = CompIdx;
+
+    fn part(&self, c: CompIdx) -> placement::Part {
+        placement::part_of(self.0.type_of(c))
+    }
+
+    fn children(&self, c: CompIdx) -> Vec<CompIdx> {
+        self.0.children_of(c).collect()
+    }
+
+    fn attr(&self, c: CompIdx, name: &str) -> Option<String> {
+        self.0.attr_through_of(c, name)
+    }
 }
 
 /// Its least size, rounded, the cells' reach, and the grid's size.
@@ -254,7 +283,7 @@ fn place(_ctx: &mut ItemCtx<'_>) -> place::Planned {
 #[path = "spreadsheet.spec.rs"]
 mod spec;
 
-/// Where a spreadsheet's cells land (ADR 0131), by the current core's rule
+/// Where a spreadsheet's cells land (ADR 0132), by the current core's rule
 /// (`determineCellMapping`), over any tree: the build's, which places what
 /// it stamped, and the view's. A cell goes after the one before it, a row
 /// below the one before it, a column right of the one before it, a

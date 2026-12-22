@@ -792,20 +792,21 @@ impl Grid {
 }
 
 /// Whether a reader can't type into `cell` of spreadsheet `sheet` for what
-/// is written on it or around it inside the spreadsheet: `fixed` on the
-/// cell, or on the `<row>`, `<column>` or `<cellBlock>` it is written in
-/// (spreadsheet.reader-edits).
+/// is written on it or around it inside the spreadsheet: `fixed` or
+/// `disabled` on the cell, or on the `<row>`, `<column>` or `<cellBlock>`
+/// it is written in (spreadsheet.reader-edits).
 fn held_in_sheet(doc: &Document, cell: CompIdx, sheet: CompIdx) -> bool {
     let mut k = Some(cell);
     while let Some(c) = k {
         if c == sheet {
             return false;
         }
-        // A clone in an extend is fixed as its original is.
-        if doc
-            .attr_through(c, "fixed")
-            .is_some_and(|t| !t.trim().eq_ignore_ascii_case("false"))
-        {
+        // A clone in an extend is fixed as its original is; a disabled
+        // one is drawn so too, as the current core's `readOnly` is.
+        if ["fixed", "disabled"].iter().any(|a| {
+            doc.attr_through(c, a)
+                .is_some_and(|t| !t.trim().eq_ignore_ascii_case("false"))
+        }) {
             return true;
         }
         k = doc.parent(c);
@@ -863,7 +864,7 @@ pub(crate) fn spreadsheet_props(
             widths[col] = size.json();
         }
     }
-    // Its size and each place's text are the core's (ADR 0131): a place
+    // Its size and each place's text are the core's (ADR 0132): a place
     // a `<cell>` lands at shows that cell's text, any other what a
     // reader typed there.
     let count = |r: &mut super::read::Reader<'_>, name: &str| {
@@ -880,7 +881,7 @@ pub(crate) fn spreadsheet_props(
     let mut in_header = vec![vec![Value::Bool(false); num_cols]; num_rows];
     let mut fixed = vec![vec![Value::Bool(false); num_cols]; num_rows];
     // Its own grid, or its referent's for an extend that shares it (ADR
-    // 0131).
+    // 0132).
     let mut at = Some(s);
     let mut own_grid = None;
     for _ in 0..16 {

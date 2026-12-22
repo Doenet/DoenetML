@@ -1030,7 +1030,7 @@ impl<'a> Planning<'a> {
         });
         // A place of a spreadsheet's grid (`$s.cellB3`) has a cell's text
         // but none of what else a `<cell>` holds: an extend of one is not
-        // modelled yet (ADR 0131), and is refused rather than read wrong.
+        // modelled yet (ADR 0132), and is refused rather than read wrong.
         if let Some(p) = extend
             && self.ar.refs[p.index()].prop.is_none()
             && let Ok((Some(ty), _)) = self.rd.ref_target(&self.ar, t, p)

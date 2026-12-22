@@ -2024,7 +2024,7 @@ fn a_spreadsheet_sends_its_height_and_what_stays_fixed() {
 }
 
 /// A spreadsheet's extend that writes nothing of its own shares its
-/// source's grid (ADR 0131): it draws the same cells, typed text included,
+/// source's grid (ADR 0132): it draws the same cells, typed text included,
 /// and the same fixed ones.
 #[test]
 fn a_spreadsheets_extend_draws_its_sources_cells() {

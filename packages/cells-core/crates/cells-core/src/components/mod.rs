@@ -1291,11 +1291,15 @@ impl ComponentType {
 
     /// Whether prop `pi` is a spreadsheet's `fixed` or `disabled`, which
     /// its renderer draws (a grid a reader can't type into) and its
-    /// `onChange` reads (ADR 0131): the places no `<cell>` fills are held
-    /// by nothing else.
+    /// `onChange` reads (ADR 0132): the places no `<cell>` fills are held
+    /// by nothing else; or a cell's `disabled`, which its spreadsheet's
+    /// `onChange` reads to keep typing out of the place it fills.
     fn sheet_hold(self, pi: usize) -> bool {
-        self == ComponentType::Spreadsheet
-            && (self.hold_prop(0) == Some(pi) || self.hold_prop(DISABLED) == Some(pi))
+        (self == ComponentType::Spreadsheet
+            && (self.hold_prop(0) == Some(pi) || self.hold_prop(DISABLED) == Some(pi)))
+            // A cell's `disabled`, which keeps a reader from typing into
+            // the place it fills.
+            || (self == ComponentType::Cell && self.hold_prop(DISABLED) == Some(pi))
     }
 
     /// Whether prop `pi` of an element with `n_props` public props is in
@@ -1510,7 +1514,7 @@ impl ComponentType {
     /// Whether the type is an input another type owns ([`InnerInput`],
     /// ADR 0045): a fraction input's box, a pretzel's.
     pub fn is_inner_input(self) -> bool {
-        // A repeat another type owns (a spreadsheet's grid, ADR 0131)
+        // A repeat another type owns (a spreadsheet's grid, ADR 0132)
         // holds its places; it is no input.
         !matches!(self.structure_kind(), Some(StructureKind::Repeat { .. }))
             && ComponentType::ALL
@@ -2172,8 +2176,8 @@ mod tests {
         // in text (#3837). `ref_written_tag` and `ref_written_text` read the
         // tag and the heading flags written on a ref's target (#4150).
         // `own_elem` names the element a spreadsheet plans, whose grid's
-        // counts alias its own (ADR 0131). `within` says a `<cell>` sits in
-        // a spreadsheet, whose cells a reader types into (ADR 0131).
+        // counts alias its own (ADR 0132). `within` says a `<cell>` sits in
+        // a spreadsheet, whose cells a reader types into (ADR 0132).
         const PLAN_CTX_METHODS: usize = 107;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();

@@ -347,7 +347,7 @@ export const RENDERER_ACTIONS: Record<string, Record<string, Resolver>> = {
     // What a reader typed into a spreadsheet's grid: Handsontable's
     // changes, `[row, column, before, after]` each, from 0, as the current
     // core's `onChange` takes them; a cleared cell is the empty text. The
-    // core writes each place's text (ADR 0131).
+    // core writes each place's text (ADR 0132).
     spreadsheet: {
         onChange: (t, c, { changes }) => {
             if (!Array.isArray(changes)) return { kind: "none" };

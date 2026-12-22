@@ -81,11 +81,14 @@ each place across rebuilds, by its row and column.
     - on the `<cell>` placed there;
     - or on the place's own slot.
 
-    `fixed` or `disabled` on the cell, or on what holds it, refuses the
-    write as it refuses any other (INHERITANCE-1.1, INHERITANCE-1.4). A
-    fixed spreadsheet's `onChange` requests nothing, a place no cell fills
-    included; so a spreadsheet's `fixed` and `disabled` are kept from
-    pruning (`sheet_hold`). A change past the grid's edge is ignored.
+    `fixed` on the cell, or on what holds it, refuses the write as it
+    refuses any other (INHERITANCE-1.1). `disabled` holds nothing but
+    stops a reader working an element (INHERITANCE-1.4), so `onChange`
+    places the cells as the build does (`placement::place` over the
+    document) and skips a place whose cell is disabled. A fixed
+    spreadsheet's `onChange` requests nothing, a place no cell fills
+    included. A spreadsheet's `fixed` and `disabled`, and a cell's
+    `disabled`, are kept from pruning for it (`sheet_hold`). A change past the grid's edge is ignored.
     What was typed is essential state, so it is saved and restored
     (SAVING-2.1). The grid's repeats are keyed in the saved state under
     the spreadsheet's name, as any owned repeat is (`seal/keys.rs`), so
@@ -94,7 +97,8 @@ each place across rebuilds, by its row and column.
 7. The view sends a `spreadsheet` element, as the current core does:
     - `cells` from the places' texts;
     - the spreadsheet's `numRows` by `numColumns`;
-    - `cellsFixed` and `cellsInHeader`;
+    - `cellsFixed` (a cell `fixed` or `disabled`, or written in a row,
+      column or block that is) and `cellsInHeader`;
     - its headers and fixed counts, from its props;
     - `fixed` and `disabled`;
     - its width, height, hidden rows and columns, and column widths.

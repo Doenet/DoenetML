@@ -822,7 +822,7 @@ impl<'a> PlanCtx<'_, 'a> {
 
     /// Whether an element above the element, in its template or around
     /// it, is of a type `which` accepts: where it sits as written, no
-    /// dependency (a `<cell>` in a `<spreadsheet>`, ADR 0131).
+    /// dependency (a `<cell>` in a `<spreadsheet>`, ADR 0132).
     pub(crate) fn within(&self, which: impl Fn(ComponentType) -> bool) -> bool {
         let (mut t, mut e) = (self.t, self.e);
         for _ in 0..256 {
@@ -1714,7 +1714,7 @@ impl<'a> PlanCtx<'_, 'a> {
         plan.list = list;
         let hold = self.p.plan_hold(self.t, inner.0)?;
         self.p.tables[self.t.index()].plans[inner.0.index()].hold = hold;
-        // A repeat-like inner element (a spreadsheet's grid, ADR 0131):
+        // A repeat-like inner element (a spreadsheet's grid, ADR 0132):
         // its items, which its own wiring does not plan.
         if matches!(self.p.rd.own_row(self.t, inner.0).body, Body::Repeat { .. }) {
             self.p.plan_iteration_names(self.t, inner.0);
@@ -1984,7 +1984,7 @@ impl PlanCtx<'_, '_> {
     }
 
     /// The element being planned, as its template's element: what an
-    /// inner element it plans reads of it (`Arg::Elem`, ADR 0131).
+    /// inner element it plans reads of it (`Arg::Elem`, ADR 0132).
     pub(crate) fn own_elem(&self) -> ElemId {
         self.e
     }

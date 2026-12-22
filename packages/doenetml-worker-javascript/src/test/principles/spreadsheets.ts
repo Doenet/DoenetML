@@ -7,7 +7,7 @@
  *
  * Both cores send a `spreadsheet` element, which a renderer draws as a
  * Handsontable grid (the JavaScript core's renderer `spreadsheet.tsx`, the
- * prototype's since the cells core gave a spreadsheet a grid, ADR 0131).
+ * prototype's since the cells core gave a spreadsheet a grid, ADR 0132).
  * The core sends the grid whole: `cells`, one list of texts per row, every
  * row as long as the grid is wide; `rowHeaders` and `columnHeaders`
  * (`true`: the rows numbered from 1, the columns lettered `A`, `B`, … `Z`,
