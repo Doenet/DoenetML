@@ -64,9 +64,24 @@ test("the prototype's span around a list in text is unwrapped, as the JavaScript
             fiber(doc.getElementById("p"), {
                 node: { type: "element", name: "p", data: { props: {} } },
             });
-            fiber(doc.getElementById("nl"), {
-                node: { type: "element", name: "span", data: { props: {} } },
-            });
+            // a host fiber whose component (its return) drew the view's span
+            doc.getElementById("nl")["__reactFiber$test"] = {
+                type: "span",
+                key: null,
+                memoizedProps: { id: "nl" },
+                return: {
+                    type: () => null,
+                    memoizedProps: {
+                        node: {
+                            type: "element",
+                            name: "span",
+                            children: [{ id: 3 }, ", ", { id: 4 }],
+                            data: { props: {} },
+                        },
+                    },
+                    return: null,
+                },
+            };
             for (const id of ["nl:1", "nl:2"]) {
                 fiber(doc.getElementById(id), {
                     node: {
@@ -82,5 +97,38 @@ test("the prototype's span around a list in text is unwrapped, as the JavaScript
     assert.deepEqual(
         [...nodes].map((n) => `${n.sig} ${n.comp} ${n.text}`),
         ["p p ,", "span number 1", "span number 2"],
+    );
+});
+
+test("an author's own span in the prototype is kept", () => {
+    const nodes = extractIn(
+        `<section id="s"><span id="_id_6">One more</span></section>`,
+        (doc) => {
+            fiber(doc.getElementById("s"), {
+                node: { type: "element", name: "section", data: { props: {} } },
+            });
+            doc.getElementById("_id_6")["__reactFiber$test"] = {
+                type: "span",
+                key: null,
+                memoizedProps: { id: "_id_6" },
+                return: {
+                    type: () => null,
+                    memoizedProps: {
+                        node: {
+                            type: "element",
+                            name: "span",
+                            children: ["One more"],
+                            data: { props: {} },
+                        },
+                    },
+                    return: null,
+                },
+            };
+        },
+        { unwrapComposites: true },
+    );
+    assert.deepEqual(
+        [...nodes].map((n) => `${n.sig} ${n.text}`),
+        ["section ", "span One more"],
     );
 });
