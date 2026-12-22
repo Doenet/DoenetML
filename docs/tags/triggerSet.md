@@ -156,24 +156,6 @@ steps:
     - { do: click, name: ca, expect: { showsOf: [{ name: ns, shows: "1 0 1 0 1 1 1 1" }] } }
     - { do: setBoolean, name: childDis, value: false, expect: { showsOf: [{ name: ns, shows: "1 0 1 0 1 1 1 1" }] } }
     - { do: click, name: ts, expect: { showsOf: [{ name: ns, shows: "2 1 2 1 2 1 1 1" }] } }
-expectedFailures:
-    cells:
-        ref: "#2982"
-        reason: "disabled is an unsupported attribute on a triggerSet, an updateValue and a callAction: an error box at each, and everything runs"
-        fails:
-            - "after step 1 (click): ns shows"
-            - "after step 2 (setBoolean): ns shows"
-            - "after step 3 (click): ns shows"
-            - "after step 4 (click): ns shows"
-            - "after step 5 (setBoolean): ns shows"
-            - "after step 6 (setBoolean): ns shows"
-            - "after step 7 (click): ns shows"
-            - "after step 8 (setBoolean): ns shows"
-            - "after step 9 (setBoolean): ns shows"
-            - "after step 10 (click): ns shows"
-            - "after step 11 (click): ns shows"
-            - "after step 12 (setBoolean): ns shows"
-            - "after step 13 (click): ns shows"
 ```
 
 ```yaml case
@@ -200,11 +182,4 @@ steps:
       expect:
           showsOf:
               - { name: v, shows: "1 kangaroo 1 1" }
-expectedFailures:
-    cells:
-        ref: "#2982"
-        reason: "disabled is an unsupported attribute on a triggerSet and an updateValue: an error box at each, and the second click runs them again"
-        fails:
-            - "after step 2 (click): v shows"
-            - 'after step 1 (click): v shows "1 monkey 0 1", expected "1 kangaroo 1 1"'
 ```
