@@ -304,6 +304,14 @@ tags is in the docs-authoring guide, `.claude/skills/doenetml-docs-authoring/SKI
 17. A reader's work survives a reload, and survives content being hidden and shown again.
     (SAVING-2.1, SAVING-1.1)
 
+**Accessibility**
+
+18. A graph, an image, a video, a chart, an input, a `<matching>` or a `<cardSort>` with no short
+    description and no label, and not `decorative`, gets an accessibility diagnostic of level 1: a
+    reader using a screen reader would meet it with no name. It is decided at load, from what is
+    written: one hidden for now is reported too, a label that is a reference blank at load counts
+    as none, and what the reader does adds or removes none. (DIAGNOSTICS-1.3)
+
 ## Cases
 
 A principle's examples are written as cases, under the principle, in its **Cases.** part: documents,
@@ -530,7 +538,7 @@ An `expect` has any of:
   (a graph or an input with no name is common in a case about something else). Written, even as
   `[]`, it must list every one. Each is `{ level, marks }`:
     - `level`: the level the cores give it, `1` (a component a reader would meet with no name,
-      DIAGNOSTICS-2.10) or `2` (an advisory: math in a short description, `shortDescription.math`).
+      DIAGNOSTICS-1.3) or `2` (an advisory: math in a short description, `shortDescription.math`).
     - `marks`: the exact source text it is attached to, as for `diagnostics`: the opening tag's name
       (`<graph`, `<textInput`, `<answer`) or `<shortDescription`.
     - `code` (optional): today's code, a note for readers; no runner compares it.

@@ -14,7 +14,7 @@ has a name of its own ([README](README.md#checks-of-one-component)). An answer's
 makes. A `<slider>` drawn outside a graph is described by its `shortDescription` alone.
 
 A component a reader would meet with no name, no short description, no label and not `decorative`,
-is reported at load by an accessibility diagnostic (DIAGNOSTICS-2.10), which a case checks with
+is reported at load by an accessibility diagnostic (DIAGNOSTICS-1.3), which a case checks with
 `accessibility`. An answer's short description goes to the one input written in it as its label
 does (ANSWERS-1.7).
 
@@ -29,7 +29,7 @@ does (ANSWERS-1.7).
 reader meets it. Written in an `<answer>`, it names the input the answer makes. It isn't drawn with
 the document's content. The case runner has no description of a matching or a card sort yet, so no
 case reads what they are named by; that a short description names them for the accessibility
-diagnostic is DIAGNOSTICS-2.10's case.
+diagnostic is DIAGNOSTICS-1.3's case.
 
 ```yaml case
 name: a graph is named by its short description
@@ -119,11 +119,11 @@ expect:
 
 **Statement.** A `<slider>` takes a `<shortDescription>`, as an input does: it is the slider's
 accessible name, what a screen reader says for it, with no warning. A slider with neither a short
-description nor a label is reported as any input is (DIAGNOSTICS-2.10).
+description nor a label is reported as any input is (DIAGNOSTICS-1.3).
 
 ```yaml case
 name: a slider is named by its short description, and one with no name is reported
-principle: DIAGNOSTICS-2.10
+principle: DIAGNOSTICS-1.3
 doenetML: |
     <slider name="s" from="0" to="5"><shortDescription>Speed</shortDescription></slider>
     <slider name="s2" from="0" to="5"/>
@@ -377,7 +377,7 @@ expectedFailures:
 **Statement.** An empty `<shortDescription/>`, or one holding only spaces, gives its component no
 name: it is named as with none, `""`. It still counts as the last one written, so it replaces one
 written before it (`shortDescription.last`). What the accessibility diagnostic makes of one that is a
-reference whose value is blank at load: DIAGNOSTICS-2.10.
+reference whose value is blank at load: DIAGNOSTICS-1.3.
 
 ```yaml case
 name: an empty or blank short description names nothing, and replaces one written before it

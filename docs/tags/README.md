@@ -89,7 +89,7 @@ case moves between a principle file and a tag spec mechanically. In short:
 
 - **Accessibility diagnostics only where asked.** A case's `diagnostics` leave out the `doenet-a…`
   diagnostics. A case that checks them writes `accessibility`, a list of `{ level, marks }`: the
-  level the cores give (`1` for a component with no name, DIAGNOSTICS-2.10; `2` for an advisory),
+  level the cores give (`1` for a component with no name, DIAGNOSTICS-1.3; `2` for an advisory),
   and the opening tag's name it marks (`<graph`, `<textInput`) or `<shortDescription`. Written, it
   must list every one the document reports; left out, they aren't checked
   ([Checks](../principles/README.md#checks)):
@@ -471,7 +471,7 @@ The features of the case format a row may name, as `open: needs a format feature
 - `the "submitted" event`: the event a host receives when an answer, a pretzel or a container's
   check work is submitted, with its credit and attempts.
 - `accessibility diagnostics`: the `doenet-a…` diagnostics. A case checks them now with
-  `accessibility` (a component with no name, DIAGNOSTICS-2.10, and math in a short description,
+  `accessibility` (a component with no name, DIAGNOSTICS-1.3, and math in a short description,
   `shortDescription.math`); the rows that still name this wait on what no spec states yet, a
   boxed division's title color that is too faint to read (`<section>`), not on the format.
 - `a drag with a third coordinate`: a drag that gives a point a `z`.

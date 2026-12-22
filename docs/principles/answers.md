@@ -2495,7 +2495,7 @@ answer that makes its own input, it describes that input: `description.written`.
 | `<answer><description><p>Use m/s.</p></description><mathInput/><award>x</award></answer>` | the math input is described by "Use m/s." |
 | `<answer><description><p>Use m/s.</p></description><mathInput/><mathInput/><award><when>true</when></award></answer>` | a warning at `<description><p>Use m/s.</p></description>` |
 
-**Related.** ANSWERS-1.3, DIAGNOSTICS-2.1, DIAGNOSTICS-2.10.
+**Related.** ANSWERS-1.3, DIAGNOSTICS-2.1, DIAGNOSTICS-1.3.
 
 **Status.** Known violations: #2580 (an input written inside a `<group>` in the answer, or with
 `copy`, doesn't take the label, with no warning), #2754 (a copy's own hidden `<label>` falls
@@ -2524,7 +2524,7 @@ expect:
 
 ```yaml case
 name: an answer's short description names its one written input
-principle: DIAGNOSTICS-2.10
+principle: DIAGNOSTICS-1.3
 doenetML: <answer name="a"><shortDescription>Speed</shortDescription><mathInput name="mi"/><award>x</award></answer>
 expect:
     shows: "[answer]"
