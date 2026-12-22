@@ -52,6 +52,14 @@ impl Planning<'_> {
                 }
                 _ => None,
             });
+        let written = (node != NodeId::NONE)
+            .then(|| d.attr(node, "label"))
+            .flatten()
+            .and_then(|a| self.rd.attr_text(a));
+        let answer = match (child, &written) {
+            (None, None) => self.answer_label(t, e),
+            _ => None,
+        };
         let literal = |name: &str| {
             (node != NodeId::NONE)
                 .then(|| d.attr(node, name))
@@ -68,9 +76,13 @@ impl Planning<'_> {
                 node: NodeId::NONE,
             });
             Source::reference(p)
-        } else if let Some(text) = literal("label") {
+        } else if let Some(text) = written {
             let id = self.ar.intern_literal(d, &text);
             Source::constant(id.to_value())
+        } else if let Some(source) = answer {
+            // The one input written in an answer: the answer's label as
+            // written, not one from its `labelIsName`.
+            source
         } else if let Some(p) = self.label_referent(t, e) {
             // An extend's or a copy's: its referent's label, whatever it
             // writes of `labelIsName` (INHERITANCE-1.9). An extend has the
@@ -110,6 +122,64 @@ impl Planning<'_> {
 }
 
 impl Planning<'_> {
+    /// The label of the answer input `e` is the one input written in, as
+    /// the answer writes it: its last `<label>` child, read as a reference
+    /// to it, or its `label` attribute. None for an element that is no
+    /// input, in no answer, beside another input, or in an answer that
+    /// writes no label.
+    fn answer_label(&mut self, t: TemplateId, e: ElemId) -> Option<Source> {
+        if !self.rd.own_row(t, e).component_type.is_input() {
+            return None;
+        }
+        let (at, ae, row) = self.rd.enclosing_row(t, e)?;
+        // An answer: the scored item an input is written in.
+        let answer = matches!(
+            row.component_type.scored(),
+            Some(crate::components::Scored::Item { .. })
+        );
+        if at != t || !answer {
+            return None;
+        }
+        let d = self.rd.dast;
+        let children = row.children.clone();
+        let answer_node = row.node;
+        let inputs = children
+            .iter()
+            .filter(|ch| {
+                matches!(**ch, Child::Elem(k) if self.rd.own_row(t, k).component_type.is_input())
+            })
+            .count();
+        if inputs != 1 {
+            return None;
+        }
+        let child = children.iter().rev().find_map(|ch| match *ch {
+            Child::Elem(k) => {
+                let n = self.rd.own_row(t, k).node;
+                (n != NodeId::NONE && d.kind(n) == NodeKind::Element && d.str(n) == "label")
+                    .then_some(k)
+            }
+            _ => None,
+        });
+        if let Some(k) = child {
+            let p = self.ar.push_ref(RefPlan {
+                hops: 0,
+                steps: vec![Step::Elem(k)],
+                prop: None,
+                entries: Vec::new(),
+                display: RefDisplay::Spelled("(a label)".into()),
+                node: NodeId::NONE,
+            });
+            return Some(Source::reference(p));
+        }
+        let _ = ae;
+        let text = (answer_node != NodeId::NONE)
+            .then(|| d.attr(answer_node, "label"))
+            .flatten()
+            .and_then(|a| self.rd.attr_text(a))?;
+        let id = self.ar.intern_literal(d, &text);
+        Some(Source::constant(id.to_value()))
+    }
+
     /// The reference to element `e`'s referent when its label is one to
     /// follow: an element of this template (not a prop or an entry, as
     /// `$c.nextControls[1]` or `$pg.vertices` names) whose type has a label,
