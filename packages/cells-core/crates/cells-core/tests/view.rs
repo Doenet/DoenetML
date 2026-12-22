@@ -1510,6 +1510,37 @@ fn a_spreadsheet_sends_its_grid_of_cells_as_the_current_core_places_them() {
     );
 }
 
+/// Each error box names the diagnostic it shows, by its place in the
+/// document's diagnostics, so the core API can give it that diagnostic's
+/// position: two boxes that say the same name different diagnostics.
+#[test]
+fn an_error_box_names_the_diagnostic_it_shows() {
+    let doc =
+        load(r#"<text name="s">a</text><graph><point name="P" extend="$s"/><point name="Q" extend="$s"/></graph>"#).unwrap();
+    let (_, root) = view(&doc, DisplayFlags::default());
+    let boxes: Vec<(String, Option<u32>)> = root
+        .elements
+        .values()
+        .filter_map(|e| match e {
+            FlatDastElement::Error { message, data, .. } => {
+                Some((message.clone(), data.diagnostic))
+            }
+            _ => None,
+        })
+        .collect();
+    assert!(boxes.len() >= 2, "two boxes: {boxes:?}");
+    let diagnostics = doc.diagnostics();
+    let mut named = Vec::new();
+    for (message, i) in &boxes {
+        let i = i.expect("a box of the source names its diagnostic") as usize;
+        assert_eq!(&diagnostics[i].message, message);
+        named.push(i);
+    }
+    named.sort();
+    named.dedup();
+    assert_eq!(named.len(), boxes.len(), "each box its own: {boxes:?}");
+}
+
 /// A value drawn in text with a `styleNumber` written on it or around it
 /// sends its text colors (`selectedStyle`: `textColor`, `backgroundColor`
 /// and their dark-mode colors, as `textRendererStyle` reads them), so a
