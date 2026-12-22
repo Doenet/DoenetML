@@ -52,7 +52,10 @@ logic over booleans (boolean.logic). A `<boolean>` with no content, or only spac
 Content that doesn't parse (`x = `, `and true`, `(true`, `true or`) is `false`, with a warning at the
 `<boolean>`, as a math written that doesn't parse is (VALUES-1.3); it isn't an error. A word or a
 symbol that isn't `true` or `false` (`hello`, `x`, `ture`) is a type mix: `false`, with a warning
-(VALUES-1.4).
+(VALUES-1.4). So are two booleans with nothing between them, written in place
+(`<boolean>true</boolean><boolean>false</boolean>`) or by reference (`$a$b`): they are read as a
+product, and each boolean as an operand is a type mix, so the `<boolean>` is `false`, with a warning
+at each of them (VALUES-1.4).
 
 ```yaml case
 name: true and false in any case, with spaces around them
@@ -107,6 +110,38 @@ expectedFailures:
             - 'after the load: no warning at "<boolean>(true</boolean>"'
             - 'after the load: no warning at "<boolean>true or</boolean>"'
             - "after the load: unexpected error cells-bad-math"
+```
+
+```yaml case
+name: two booleans with nothing between them are a type mix, false with a warning at each
+doenetML: |
+    <boolean name="a">true</boolean><boolean name="b">false</boolean>
+    <p><boolean><boolean>true</boolean><boolean>false</boolean></boolean>|<boolean><boolean>true</boolean><boolean>true</boolean></boolean>|<boolean>$a$b</boolean></p>
+expect:
+    shows: "true false false|false|false"
+    diagnostics:
+        - { level: warning, marks: <boolean>true</boolean> }
+        - { level: warning, marks: <boolean>false</boolean> }
+        - { level: warning, marks: <boolean>true</boolean> }
+        - { level: warning, marks: <boolean>true</boolean> }
+        - { level: warning, marks: $a }
+        - { level: warning, marks: $b }
+expectedFailures:
+    js:
+        ref: "#2854"
+        reason: "false, with no warning"
+        fails:
+            - 'after the load: no warning at "<boolean>true</boolean>"'
+            - 'after the load: no warning at "<boolean>false</boolean>"'
+            - 'after the load: no warning at "$a"'
+            - 'after the load: no warning at "$b"'
+    cells:
+        ref: "#4368"
+        reason: "a warning only at the first boolean of each pair"
+        fails:
+            - 'after the load: no warning at "<boolean>false</boolean>"'
+            - 'after the load: no warning at "<boolean>true</boolean>"'
+            - 'after the load: no warning at "$b"'
 ```
 
 ### boolean.logic: `not`, `and` and `or`, with brackets; a comparison groups first, then `not`, then `and`, then `or`
@@ -252,6 +287,9 @@ by side on one side of a comparison are one text, joined as written, as a `<text
 `<text>hello</text> <text>there</text>` is `hello there`, and `<text>hello</text><text>there</text>`
 is `hellothere`. A text is one value, never split at commas: it equals a list of texts only when the
 list has exactly one entry, that text, so `<text>a, b</text>` doesn't equal a list of `a` and `b`.
+Plain text beside a list of texts is one text in the same way, never split at its spaces or commas:
+`<list type="text">hello</list> = hello` holds, and `<list type="text">hello there</list> = hello
+there` and `<list type="text">hello there</list> = hello, there` don't.
 `∈` with a text on the right holds when what is on the left occurs in the text, as a run of its
 characters, and `∉` when it doesn't: with `abc` a text, `b ∈ abc` and `ab ∈ abc` hold, and `ac ∈ abc`
 and `d ∈ abc` don't; plain text on the left is its characters as written, so `2x ∈ <text>a2xb</text>`
@@ -261,6 +299,12 @@ there is one (#3555). With `⊂` or `⊃`, a text stays one entry, never split i
 words: `<text>b</text> ⊂ <text>abc</text>` and `<text>abc</text> ⊃ <text>b</text>` don't hold,
 `<text>hello</text> ⊂` a list of `there`, `hello` and `bye` holds, and `<text>hello there</text> ⊂`
 it doesn't.
+
+Plain text wholly in single or double quotes, compared with a text by `=` or `!=` (`$u = "ab"`), is
+a text with its quotes, as any plain text is: with `u` the text `ab`, `$u = "ab"` doesn't hold and
+`$u != "ab"` does. The comparison has an info at the `<boolean>` that says the quotes are compared
+too, which isn't a warning, since a text can hold quotes. There is no info where the text it is
+compared with is written with the same quotes, as in `<text>"ab"</text> = "ab"`, which holds.
 
 ```yaml case
 name: a text compares as text, and plain text beside it is a text
@@ -370,6 +414,20 @@ expectedFailures:
 ```
 
 ```yaml case
+name: plain text beside a list of texts is one text, never split
+doenetML: |
+    <p><boolean><list type="text">hello</list> = hello</boolean>|<boolean>hello = <list type="text">hello</list></boolean>|<boolean><list type="text">hello there</list> = hello there</boolean>|<boolean>hello there = <list type="text">hello there</list></boolean>|<boolean><list type="text">hello there</list> = hello, there</boolean>|<boolean><text>hello there</text> = hello there</boolean></p>
+expect: { shows: "true|true|false|false|false|true" }
+expectedFailures:
+    cells:
+        ref: "#3536"
+        reason: "a list in a boolean is unsupported: an error"
+        fails:
+            - "after the load: shows"
+            - "after the load: unexpected error cells-unsupported at"
+```
+
+```yaml case
 name: membership in a text asks whether it occurs in the text, following caseInsensitiveMatch
 doenetML: |
     <p><boolean>b elementof <text>abc</text></boolean>|<boolean>ab elementof <text>abc</text></boolean>|<boolean><text>b</text> elementof <text>abc</text></boolean>|<boolean><text>b</text> elementof abc</boolean>|<boolean>abc elementof <text>abc</text></boolean>|<boolean>ac elementof <text>abc</text></boolean>|<boolean>d elementof <text>abc</text></boolean>|<boolean>b notelementof <text>abc</text></boolean>|<boolean>d notelementof <text>abc</text></boolean></p>
@@ -427,21 +485,63 @@ steps:
 name: plain text that isn't an expression is its characters as written, with = and with !=
 doenetML: |
     <setup><text name="u">ab</text></setup>
-    <p><boolean>$u != "x"</boolean> <boolean><text>"ab"</text> = "ab"</boolean> <boolean><text>a#b</text> = a#b</boolean> <boolean><text>it's</text> = it's</boolean> <boolean><text>hi?</text> = hi?</boolean> <boolean>$u = "ab"</boolean></p>
-expect: { shows: "true true true true true false" }
+    <p><boolean>$u != "x"</boolean> <boolean><text>"ab"</text> = "ab"</boolean> <boolean><text>a#b</text> = a#b</boolean> <boolean><text>it's</text> = it's</boolean> <boolean><text>hi?</text> = hi?</boolean> <boolean>$u = "ab"</boolean> <boolean><text>'ab'</text> = 'ab'</boolean></p>
+expect:
+    shows: "true true true true true false true"
+    diagnostics:
+        - { level: info, marks: <boolean>$u != "x"</boolean> }
+        - { level: info, marks: <boolean>$u = "ab"</boolean> }
 expectedFailures:
     js:
         ref: "#4345"
-        reason: "a comparison of a text with plain text that isn't an expression is false, with = and with !="
+        reason: "a comparison of a text with plain text that isn't an expression is false, with = and with !=; and no info at a quoted text compared with a text (#4369)"
         fails:
             - "after the load: shows"
+            - 'after the load: no info at "<boolean>$u != \"x\"</boolean>"'
+            - 'after the load: no info at "<boolean>$u = \"ab\"</boolean>"'
+    cells:
+        ref: "#4370"
+        reason: "no info at a quoted text compared with a text"
+        fails:
+            - 'after the load: no info at "<boolean>$u != \"x\"</boolean>"'
+            - 'after the load: no info at "<boolean>$u = \"ab\"</boolean>"'
+```
+
+```yaml case
+name: a quoted text compared with a text keeps its quotes, with an info that says so
+doenetML: |
+    <setup><text name="u">ab</text></setup>
+    <p><boolean>$u = 'ab'</boolean> <boolean>"ab" = $u</boolean> <boolean>'ab' = $u</boolean></p>
+expect:
+    shows: "false false false"
+    diagnostics:
+        - { level: info, marks: <boolean>$u = 'ab'</boolean> }
+        - { level: info, marks: <boolean>"ab" = $u</boolean> }
+        - { level: info, marks: <boolean>'ab' = $u</boolean> }
+expectedFailures:
+    js:
+        ref: "#4369"
+        reason: "no info"
+        fails:
+            - "after the load: no info at \"<boolean>$u = 'ab'</boolean>\""
+            - 'after the load: no info at "<boolean>\"ab\" = $u</boolean>"'
+            - "after the load: no info at \"<boolean>'ab' = $u</boolean>\""
+    cells:
+        ref: "#4370"
+        reason: "no info"
+        fails:
+            - "after the load: no info at \"<boolean>$u = 'ab'</boolean>\""
+            - 'after the load: no info at "<boolean>\"ab\" = $u</boolean>"'
+            - "after the load: no info at \"<boolean>'ab' = $u</boolean>\""
 ```
 
 ### boolean.written-blanks: a blank written in a comparison follows the `<math>` rule
 
 **Statement.** The sides of a comparison of maths are maths, so a blank written in one follows
 math.display-blanks. An operator written with nothing on one side (`2+ = 3`, `/a = /a`) is likely a
-typo: a warning, at the `<boolean>` when it is written there, or at the `<math>` it is written in. An
+typo: a warning, at the `<boolean>` when it is written there, or at the `<math>` it is written in. A
+leading subscript or superscript, as in the isotope `_6^14C`, is not such an operator: it gets no
+warning, though the side holds a blank before it. An
 empty pair of brackets (`() = 1`, `() = ()`) is a blank written on purpose, with no diagnostic:
 `matchBlanks` gives it a meaning (boolean.match-blanks). Either way the side holds a blank, so the
 comparison is `false` and its negation `true` (VALUES-1.3). Where the blank comes from a value that
@@ -449,10 +549,10 @@ can change, such as a `<math>` written in place that an input writes to, the con
 instead (DIAGNOSTICS-2.2).
 
 ```yaml case
-name: an operator written with nothing on one side is a warning; empty brackets are a blank on purpose
-doenetML: <p><boolean>2+ = 3</boolean>|<boolean>/a = /a</boolean>|<boolean>2+ != 3</boolean>|<boolean>() = 1</boolean>|<boolean>() = ()</boolean>|<boolean>() != 1</boolean>|<boolean>2+() = 2+()</boolean>|<boolean>2+1 = 3</boolean></p>
+name: an operator written with nothing on one side is a warning; empty brackets are a blank on purpose, and a leading subscript is not an operator
+doenetML: <p><boolean>2+ = 3</boolean>|<boolean>/a = /a</boolean>|<boolean>2+ != 3</boolean>|<boolean>() = 1</boolean>|<boolean>() = ()</boolean>|<boolean>() != 1</boolean>|<boolean>2+() = 2+()</boolean>|<boolean>2+1 = 3</boolean>|<boolean>_6^14C = _6^14C</boolean>|<boolean matchBlanks>_6^14C = _6^14C</boolean></p>
 expect:
-    shows: "false|false|true|false|false|true|false|true"
+    shows: "false|false|true|false|false|true|false|true|false|true"
     diagnostics:
         - { level: warning, marks: <boolean>2+ = 3</boolean> }
         - { level: warning, marks: <boolean>/a = /a</boolean> }

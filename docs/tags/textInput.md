@@ -47,7 +47,10 @@ text (REFERENCES-1.3). What the reader types is held as a text, so characters Do
 as markup (`<`, `&`) are only characters. The spaces the reader types are kept, at its ends and in
 runs: they are what was typed, and a `<text>`'s trimming is of what an author writes (VALUES-2.10,
 #3624). A reload keeps what was entered (SAVING-2.1). A text input bound to a value shows that value instead
-(INTERACTION-1.1, textInput.bound).
+(INTERACTION-1.1, textInput.bound). A `<math>` or a `<number>` reading it reads what it holds as
+text written there: a `<number>` is `NaN` while that isn't a number, with no diagnostic
+(VALUES-2.8), and a blank while a math reads it as one, as it reads the empty text and LaTeX
+(VALUES-2.3, VALUES-2.7).
 
 ```yaml case
 name: a text input starts from its prefill, or empty, and holds what is entered
@@ -160,6 +163,33 @@ steps:
       name: ti
       value: 2^3
       expect: { shows: "[2^3] 2^{3}|8" }
+    - do: typeText
+      name: ti
+      value: xy
+      expect: { shows: "[xy] x y|NaN" }
+    - do: typeText
+      name: ti
+      value: \frac{6}{2}
+      expect: { shows: "[\\frac{6}{2}] ＿|＿" }
+    - do: typeText
+      name: ti
+      value: ""
+      expect: { shows: "[] ＿|＿" }
+expectedFailures:
+    js:
+        ref: "#4365"
+        reason: "an info i0053 at the <number> while the input holds a text that isn't a number, or is empty; and NaN, not a blank, for a text a math reads as a blank, LaTeX or the empty text (#3210)"
+        fails:
+            - 'after step 3 (typeText): unexpected info doenet-i0053 at "<number>$ti</number>"'
+            - "after step 4 (typeText): shows"
+            - 'after step 4 (typeText): unexpected info doenet-i0053 at "<number>$ti</number>"'
+            - "after step 5 (typeText): shows"
+            - 'after step 5 (typeText): unexpected info doenet-i0053 at "<number>$ti</number>"'
+    cells:
+        ref: "#4335"
+        reason: "a number reading xy is a blank, not NaN"
+        fails:
+            - "after step 3 (typeText): shows"
 ```
 
 ```yaml case
@@ -172,7 +202,16 @@ steps:
       name: ti
       value: \frac{1}{4}
       expect: { shows: "[\\frac{1}{4}] \\frac{1}{4}|0.25" }
+    - do: typeText
+      name: ti
+      value: xy
+      expect: { shows: "[xy] x y|NaN" }
 expectedFailures:
+    js:
+        ref: "#4365"
+        reason: "NaN for xy, with an info i0053 at the <number>"
+        fails:
+            - 'after step 2 (typeText): unexpected info doenet-i0053 at "<number><text extend=\"$ti.value\" isLatex/></number>"'
     cells:
         ref: "#4336"
         reason: "isLatex is unsupported on a <text>: an error box, and the math is ＿"
@@ -181,6 +220,8 @@ expectedFailures:
             - 'after the load: unexpected error cells-unsupported-attribute at "<text extend=\"$ti.value\" isLatex/>"'
             - "after step 1 (typeText): shows"
             - 'after step 1 (typeText): unexpected error cells-unsupported-attribute at "<text extend=\"$ti.value\" isLatex/>"'
+            - "after step 2 (typeText): shows"
+            - 'after step 2 (typeText): unexpected error cells-unsupported-attribute at "<text extend=\"$ti.value\" isLatex/>"'
 ```
 
 ### textInput.bound: bound to a number, a math or a boolean, it shows the value as a text and writes what is entered back as that type

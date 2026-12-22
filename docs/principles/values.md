@@ -2165,7 +2165,9 @@ expectedFailures:
 **Rule.** A `<number>` reads what is written in it, and a text it reads, as a `<math>` reads it,
 and takes the numeric value: `1/2` is 0.5 and `pi` is π. There are no other number spellings:
 `0x10` and `0b101` aren't numbers, and `1E3` is a number only with `parseScientificNotation`, as
-in a `<math>`. A value that isn't a number is `NaN` (VALUES-1.1).
+in a `<math>`. A value that isn't a number is `NaN` (VALUES-1.1), with no diagnostic, whether it
+is written in the `<number>` or is a text it reads, as `<number>$t</number>` reads a text or a text
+input `t` holding `xy`.
 
 **Examples.**
 | Written | Result |
@@ -2173,14 +2175,18 @@ in a `<math>`. A value that isn't a number is `NaN` (VALUES-1.1).
 | `<p><number>1/2</number> <number>pi</number></p>` | shows `0.5 3.14` |
 | `<p><number>0x10</number> <number>0b101</number> <number>1E3</number></p>` | shows `NaN NaN NaN` |
 | `<p><number parseScientificNotation>1E3</number></p>` | shows `1000` |
+| `<text name="t">hello</text><p><number>$t</number> <number><text>xy</text></number></p>` | shows `hello NaN NaN`, with no diagnostic |
 
 **Why.** One type, one reading: what a `<number>` holds is the number the same text would be in a
 `<math>`.
 
+**Exceptions.** A `<number>` made from a text by `extend`: REFERENCES-2.2.
+
 **Related.** VALUES-1.1, TYPES-1.1, ATTRIBUTES-1.1.
 
 **Status.** Known violations: #1849 (`<number>` reads JavaScript number literals, so `0x10` is 16
-and `1E3` is 1000, and takes no `parseScientificNotation`).
+and `1E3` is 1000, and takes no `parseScientificNotation`); #4365 (the JavaScript core gives an
+info at a `<number>` reading a text that isn't a number); #4335 (the cells core makes it a blank).
 
 **Cases.**
 
@@ -2194,6 +2200,24 @@ expect: { shows: 0.5 3.14 }
 name: a number reads a text, written in it or a reference, as math does
 doenetML: <text name="t">1/2</text><p><number><text>4/2</text></number> <number>$t</number> <number><text>pi</text></number></p>
 expect: { shows: 1/2 2 0.5 3.14 }
+```
+
+```yaml case
+name: a number reading a text that isn't a number is NaN, with no diagnostic
+doenetML: <text name="t">hello</text><p><number>$t</number> <number><text>xy</text></number></p>
+expect: { shows: hello NaN NaN }
+expectedFailures:
+    js:
+        ref: "#4365"
+        reason: "NaN, with an info i0053 at each <number>"
+        fails:
+            - 'after the load: unexpected info doenet-i0053 at "<number>$t</number>"'
+            - 'after the load: unexpected info doenet-i0053 at "<number><text>xy</text></number>"'
+    cells:
+        ref: "#4335"
+        reason: "a blank, not NaN: hello ＿ ＿"
+        fails:
+            - "after the load: shows"
 ```
 
 ```yaml case
