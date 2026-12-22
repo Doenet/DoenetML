@@ -185,6 +185,29 @@ impl Subset {
         }
     }
 
+    /// Whether every number of `self` is in `other`: false for no subset
+    /// on either side.
+    pub(crate) fn within(&self, other: &Subset) -> bool {
+        match (self, other) {
+            (Subset::Pieces(_), Subset::Pieces(_)) => {
+                self.clone().minus(other.clone()) == Subset::empty()
+            }
+            _ => false,
+        }
+    }
+
+    /// Whether `e`, its pairs read as intervals, names a set of real
+    /// numbers by an interval, a union, an intersection, `R` or the empty
+    /// set somewhere in it, so a membership or a containment reads it as
+    /// such a set (boolean.sets, #3542).
+    pub(crate) fn names_reals(e: &Expr) -> bool {
+        match e {
+            Expr::Interval { .. } | Expr::Union(_) | Expr::Intersect(_) => true,
+            Expr::Sym(s) => matches!(s.name().as_str(), "R" | "emptyset"),
+            _ => false,
+        }
+    }
+
     /// The intersection of the two, as the current core intersects.
     pub(crate) fn and(self, other: Subset) -> Subset {
         self.intersect(other)

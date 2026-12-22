@@ -1,6 +1,0 @@
-{
-    "reference/page.mdx#dd9b4c8a5b": {
-        "ref": "#2995",
-        "reason": "cells-unsupported-attribute: attribute 'expanded' is not supported on <textInput> in this core: nothing reads it, so the tag is made without it"
-    }
-}

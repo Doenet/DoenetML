@@ -223,6 +223,7 @@ impl<'a> Outlining<'a> {
         crate::trace::span("over values").run(|| self.settle_over_values());
         crate::trace::span("over iterations").run(|| self.settle_over_iterations());
         crate::trace::span("answer children").run(|| self.add_answer_children());
+        crate::trace::span("answer clones").run(|| self.clone_answer_children());
         // An extend of an answer: its clones, of the answer's children and
         // of those outlining made for it, and the clone it then is; or the
         // error at what it writes that it can't.

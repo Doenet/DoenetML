@@ -1,5 +1,5 @@
 import React from "react";
-import { MathJax } from "better-react-mathjax";
+import { MathJaxWhenReady } from "./_mathjax-when-ready";
 import { BasicComponent } from "../types";
 import { useAppSelector } from "../../state/hooks";
 import { renderingOnServerSelector } from "../../state/redux-slices/global";
@@ -21,9 +21,7 @@ export const PointInText: BasicComponent<PointData> = ({ node, htmlId }) => {
     const latexString = `\\(${node.data.props.coordsLatex}\\)`;
     return (
         <span id={htmlId}>
-            <MathJax inline dynamic>
-                {latexString}
-            </MathJax>
+            <MathJaxWhenReady>{latexString}</MathJaxWhenReady>
         </span>
     );
 };

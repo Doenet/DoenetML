@@ -1,8 +1,4 @@
 {
-    "reference/boolean.mdx#0ee91c1ea0": {
-        "ref": "#3536",
-        "reason": "cells-unsupported: unsupported: a <list> inside a <boolean>"
-    },
     "reference/boolean.mdx#6c0999307b": {
         "ref": "#3535",
         "reason": "cells-unknown-prop: component 'bool' has no prop 'symbolicEquality'"

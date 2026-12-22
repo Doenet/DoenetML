@@ -1,0 +1,22 @@
+# Screening: the `<blockQuote>` tests
+
+Where each of the JavaScript core's `<blockQuote>` tests went, by the line it starts on, sorted
+into the categories of the [README](../README.md#the-categories): a case in the tag spec,
+[`blockQuote.md`](../blockQuote.md), or under a principle; a principle or a tag statement with no
+case yet; the JavaScript core's internals; a duplicate of another test; or open, with why.
+`src/test/principles/screening.test.ts` checks the record against the tests and the spec files.
+
+**Covers:**
+
+- [`blockQuote.test.ts`](../../../packages/doenetml-worker-javascript/src/test/tagSpecific/blockQuote.test.ts)
+
+The last column is the tags each test carries: the id of each statement or principle it checks,
+whatever it is sorted as, and `internal` for a test that reads private state
+([AGENTS.md](../../../AGENTS.md), "Tagging tests by principle"). The suite is frozen, so a test's
+tags don't follow its category here.
+
+## [`blockQuote.test.ts`](../../../packages/doenetml-worker-javascript/src/test/tagSpecific/blockQuote.test.ts)
+
+| Line | Test | Sorted as | Where | Why | Tagged with |
+| ---- | ---- | --------- | ----- | --- | ----------- |
+| 13 | preserves blank string children between inline children | tag spec case | `blockQuote.content: a block quote keeps the spaces between its children` | The space between two `<text>`s written directly in a block quote is kept: `hello there`, not `hellothere`. The test reads it through `activeChildren`, which isn't public. | internal |

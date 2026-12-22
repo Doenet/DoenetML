@@ -94,7 +94,9 @@ pub(crate) fn planned(value: Wire, is_latex: bool) -> Planned {
     };
     Planned {
         value,
-        numCharacters: count(SplitBy::Character),
+        // As a reader sees it: trimmed, each run of spaces and line breaks
+        // one space (VALUES-2.10).
+        numCharacters: Wire::computed(OpSpec::Sym(SymKind::TextLength), vec![at.value]),
         numWords: count(SplitBy::TextWord),
         numListItems: count(SplitBy::ListItem),
         math: Wire::computed(OpSpec::Sym(read), vec![at.value]),

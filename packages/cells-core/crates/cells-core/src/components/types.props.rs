@@ -115,8 +115,8 @@ pub const COMMON: &[(&str, PropType)] = &[
     ("coords", Is(C::Point)),
     ("center", Is(C::Point)),
     ("slope", Is(C::Number)),
-    ("xintercept", Is(C::Number)),
-    ("yintercept", Is(C::Number)),
+    ("xIntercept", Is(C::Number)),
+    ("yIntercept", Is(C::Number)),
     ("coeffvar1", Is(C::Number)),
     ("coeffvar2", Is(C::Number)),
     ("coeff0", Is(C::Number)),
@@ -685,6 +685,9 @@ impl ComponentType {
                 // What its value reads as (#2988).
                 ("numWords", Is(Integer)),
                 ("numListItems", Is(Integer)),
+                ("expanded", Is(Boolean)),
+                ("width", Is(Text)),
+                ("height", Is(Text)),
             ],
             MathInput => &[
                 ("value", Is(Math)),
@@ -1002,7 +1005,9 @@ impl ComponentType {
                 ("inOrderOfComponents", Is(Boolean)),
             ],
             Intersection => &[],
-            Sequence | NumberList | TextList | BooleanList | MathList | PointList
+            // Whether it compares in any order (LISTS-2.3).
+            NumberList | TextList | BooleanList | MathList => &[("unordered", Is(Boolean))],
+            Sequence | PointList
             | CumulativeSum | CumulativeProduct | CumulativeMin | CumulativeMax | Differences
             | SelectPrimeNumbers | SamplePrimeNumbers | IntervalList | MatrixRow | MatrixColumn
             | UntypedList => &[],

@@ -4,6 +4,7 @@ import { BasicComponentWithPassthroughChildren } from "../types";
 import { useAppDispatch, useAppSelector } from "../../state/hooks";
 import { renderingOnServerSelector } from "../../state/redux-slices/global";
 import { coreActions } from "../../state/redux-slices/core";
+import { useContentT } from "../../i18n";
 
 type HintData = {
     props: {
@@ -30,6 +31,9 @@ export const Hint: BasicComponentWithPassthroughChildren<HintData> = ({
     children,
     htmlId,
 }) => {
+    // A hint's default title is the document's word (`hint-title` in the
+    // `content` catalogs), in the document's language.
+    const t = useContentT();
     const onServer = useAppSelector(renderingOnServerSelector);
     const id = node.data.id;
     const { open, title } = node.data.props;
@@ -41,7 +45,10 @@ export const Hint: BasicComponentWithPassthroughChildren<HintData> = ({
                   (c) => typeof c === "object" && c.id === title,
               );
     const childList = React.Children.toArray(children);
-    const heading = titleAt === -1 ? "Hint" : childList[titleAt];
+    const heading =
+        titleAt === -1
+            ? t("hint-title", undefined, "Hint")
+            : childList[titleAt];
     const content =
         titleAt === -1 ? children : childList.filter((_, i) => i !== titleAt);
 
