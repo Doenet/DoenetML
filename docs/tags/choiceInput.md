@@ -1113,7 +1113,10 @@ expectedFailures:
 `$ci`, `$ci.selectedValue` or an entry of `$ci.selectedValues`, or by an `<updateValue>` (ACTIONS-1.3),
 chooses the choice whose text it is, as a bound value names one (choiceInput.bind). One naming no
 choice is refused: the entry snaps back and nothing changes, with no diagnostic (INTERACTION-1.1,
-#3695), and an `<updateValue>` changes nothing, with a warning at it (ACTIONS-1.3). A place written to `$ci.selectedIndex` or an entry of `$ci.selectedIndices` chooses the
+#3695). An `<updateValue>` naming no choice can never act when the DoenetML fixes the choices and
+its `newValue` is written: an error at load, at it, with an error box in its place; when the
+choices or a choice's text can change, it changes nothing when clicked, with an info at it
+(ACTIONS-1.3). A place written to `$ci.selectedIndex` or an entry of `$ci.selectedIndices` chooses the
 choice shown there, and a place naming no choice is refused the same way (#3721). With
 `selectMultiple`, an entry replaces the choice it held, the choices chosen listed in the order
 shown, and an entry naming a choice already chosen leaves it chosen once.
@@ -1177,6 +1180,45 @@ expectedFailures:
             - "after step 5 (typeMath): shows"
             - 'after step 5 (typeMath): unexpected error cells-arity-mismatch at "<mathInput name=\"d\" list>'
             - "after step 6 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue"
+```
+
+```yaml case
+name: an updateValue naming no choice, where a choice's text can change, is an info when clicked, and chooses it once it is there
+doenetML: <textInput name="t" prefill="x"/><choiceInput name="ci"><choice>a</choice><choice>$t</choice></choiceInput><p>$ci</p><updateValue name="uv" target="$ci" newValue="c"/>
+expect: { shows: "[x] [] ＿" }
+steps:
+    - do: click
+      name: uv
+      expect:
+          shows: "[x] [] ＿"
+          diagnostics:
+              - { level: info, marks: <updateValue name="uv" target="$ci" newValue="c"/> }
+    - do: typeText
+      name: t
+      value: c
+      expect: { shows: "[c] [] ＿" }
+    - do: click
+      name: uv
+      expect: { shows: "[c] [c] c" }
+expectedFailures:
+    js:
+        ref: "#2706"
+        reason: "a choice input target is ignored, with a warning that it has no value (w0044)"
+        fails:
+            - 'after step 1 (click): no info at "<updateValue name=\"uv\" target=\"$ci\" newValue=\"c\"/>"'
+            - 'after step 1 (click): unexpected warning doenet-w0044 at "<updateValue name=\"uv\" target=\"$ci\" newValue=\"c\"/>"'
+            - 'after step 2 (typeText): unexpected warning doenet-w0044 at "<updateValue name=\"uv\" target=\"$ci\" newValue=\"c\"/>"'
+            - "after step 3 (click): shows"
+            - 'after step 3 (click): unexpected warning doenet-w0044 at "<updateValue name=\"uv\" target=\"$ci\" newValue=\"c\"/>"'
+    cells:
+        ref: "#3770"
+        reason: "the click chooses nothing, with no info; with nothing chosen $ci is an empty text (#3722)"
+        fails:
+            - "after the load: shows"
+            - "after step 1 (click): shows"
+            - 'after step 1 (click): no info at "<updateValue name=\"uv\" target=\"$ci\" newValue=\"c\"/>"'
+            - "after step 2 (typeText): shows"
+            - "after step 3 (click): shows"
 ```
 
 ```yaml case

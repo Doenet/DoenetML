@@ -1566,6 +1566,20 @@ expectedFailures:
             - "after step 2 (typeMath): shows"
 ```
 
+```yaml case
+name: a list of points of its own takes points of any dimension from a list input
+doenetML: <list name="pl" type="point"/><mathInput list name="mi" bindValueTo="$pl"/>
+expect: { shows: "[]" }
+steps:
+    - { do: typeMath, name: mi, value: "(1,2), (3,4,5)", expect: { shows: "(1, 2), (3, 4, 5) [(1, 2), (3, 4, 5)]" } }
+expectedFailures:
+    cells:
+        ref: "#2989"
+        reason: "the list keeps two coordinates of the point typed with three: (3, 4)"
+        fails:
+            - "after step 1 (typeMath): shows"
+```
+
 ### INTERACTION-1.6: a change never changes an object's dimension
 
 **Rule.** A point, vector or other graphical object keeps its dimension against every change from
@@ -1574,11 +1588,12 @@ coordinates is refused whole (typing `(4,5,6)` into an input bound to a 2D point
 forward direction still changes it: `<point coords="$m"/>` follows `m`. A coordinate written on the
 object itself is its own: in `<point z="7">$Q</point>` of a 1D `Q`, a drag writes `Q` only its own
 coordinate.
-- An `<updateValue>` that would change a dimension reports it when clicked: a warning when both the
-  object's dimension and the new value's are decided by the DoenetML (written coordinates, a
-  referenced point, a written `x`, `y` or `z`, a literal `newValue`), an info when either depends on
-  a value that can change, a value a reader can write only through a point included. In a refused
-  write of a whole list, a warning if any offending entry's refusal is decided by the DoenetML, the
+- An `<updateValue>` that would change a dimension, when both the object's dimension and the new
+  value's are decided by the DoenetML (written coordinates, a referenced point, a written `x`, `y`
+  or `z`, a literal `newValue`), can never act: an error at load, at the action, with an error box
+  in its place. When either depends on a value that can change, a value a reader can write only
+  through a point included, it is an info when clicked (DIAGNOSTICS-2.2). In a refused write of a
+  whole list, an error at load if any offending entry's refusal is decided by the DoenetML, the
   message naming that entry.
 - A list of its own pieces, set as a whole, may change its entries' dimensions: its entries are
   values written in it, replaced as a whole (ACTIONS-1.4), not objects edited in place. An edit to
@@ -1589,7 +1604,7 @@ coordinate.
 | Written | Result |
 |---|---|
 | `<point name="P">(1,2)</point><mathInput name="mi">$P</mathInput>` | type `(4,5,6)` in `mi`: `(1,2) [(1,2)]`. Type `(4,5)`: `(4,5) [(4,5)]` |
-| `<point name="P">(1,2)</point><updateValue name="uv" target="$P" newValue="(4,5,6)"/>` | click `uv`: `(1,2)`, a warning at the `<updateValue>` |
+| `<point name="P">(1,2)</point><updateValue name="uv" target="$P" newValue="(4,5,6)"/>` | `(1,2)`, an error at the `<updateValue>`, an error box in its place |
 | `<list name="pl" type="point">(1,2) (3,4)</list><updateValue name="uv" target="$pl" newValue="(1,2,3) (4,5,6)"/>` | click `uv`: `(1,2,3), (4,5,6)` |
 | `<math name="m">(x,y,z)</math><mathInput name="mi" bindValueTo="$m"/>` | type `(a,b,c)` in `mi`: `(a, b, c) [(a,b,c)]`. Type `(d,e)`: `(d, e) [(d,e)]` |
 
@@ -1601,7 +1616,8 @@ point turned 3D by a reader would leave its graph.
 
 **Related.** INTERACTION-1.1, INTERACTION-1.7, ACTIONS-1.4, DIAGNOSTICS-2.2.
 
-**Status.** Holds.
+**Status.** Known violations: #4120 (on both cores, an `<updateValue>` that would change a
+dimension both written is a warning when clicked, not an error at load).
 
 **Cases.**
 
@@ -1621,62 +1637,91 @@ steps:
 ```
 
 ```yaml case
-name: "an updateValue can't change a point's dimension: a warning when clicked"
-doenetML: <point name="P">(1,2)</point><updateValue name="uv" target="$P" newValue="(4,5,6)"/><number name="free">0</number><updateValue name="freeClick" target="$free" newValue="$free+1"/>
-expect: { shows: "(1,2) 0" }
+name: "an updateValue that would change a point's dimension, both written, is an error at load"
+doenetML: <point name="P">(1,2)</point><updateValue name="uv" target="$P" newValue="(4,5,6)"/><updateValue name="ok" target="$P" newValue="(4,5)"/>
+expect:
+    shows: "(1,2) ⟦⟧"
+    diagnostics:
+        - { level: error, marks: '<updateValue name="uv" target="$P" newValue="(4,5,6)"/>' }
 steps:
     - do: click
-      name: uv
+      name: ok
       expect:
-          shows: "(1,2) 0"
+          shows: "(4,5) ⟦⟧"
           diagnostics:
-              - level: warning
-                marks: <updateValue name="uv" target="$P" newValue="(4,5,6)"/>
-    - do: click
-      name: freeClick
-      expect:
-          showsOf:
-              - { name: free, shows: "1" }
-          diagnostics:
-              - { level: warning, marks: '<updateValue name="uv" target="$P" newValue="(4,5,6)"/>' }
+              - { level: error, marks: '<updateValue name="uv" target="$P" newValue="(4,5,6)"/>' }
+expectedFailures:
+    js:
+        ref: "#4120"
+        reason: "no error at load: the click is refused with a warning"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "<updateValue name=\"uv\"'
+            - "after step 1 (click): shows"
+            - 'after step 1 (click): no error at "<updateValue name=\"uv\"'
+    cells:
+        ref: "#4120"
+        reason: "no error at load: the click is refused with a warning"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "<updateValue name=\"uv\"'
+            - "after step 1 (click): shows"
+            - 'after step 1 (click): no error at "<updateValue name=\"uv\"'
 ```
 
 ```yaml case
-name: "an updateValue can't change a vector's dimension: a warning when clicked"
+name: "an updateValue that would change a vector's dimension, or its head's or tail's, is an error at load"
 doenetML: |
     <vector name="v" tail="(1,1)">(1,2)</vector>
-    <updateValue name="uvd" target="$v" newValue="(4,5,6)"/>
-    <updateValue name="uvh" target="$v.head" newValue="(4,5,6)"/>
-    <updateValue name="uvt" target="$v.tail" newValue="(4,5,6)"/>
+    <p name="btn"><updateValue name="uvd" target="$v" newValue="(4,5,6)"/><updateValue name="uvh" target="$v.head" newValue="(4,5,6)"/><updateValue name="uvt" target="$v.tail" newValue="(4,5,6)"/><updateValue name="ok" target="$v.head" newValue="(4,5)"/></p>
 expect:
+    showsOf:
+        - { name: btn, shows: "⟦⟧ ⟦⟧ ⟦⟧" }
     references:
         - { ref: $v.head, value: "(2,3)" }
+        - { ref: $v.tail, value: "(1,1)" }
+    diagnostics:
+        - { level: error, marks: '<updateValue name="uvd" target="$v" newValue="(4,5,6)"/>' }
+        - { level: error, marks: '<updateValue name="uvh" target="$v.head" newValue="(4,5,6)"/>' }
+        - { level: error, marks: '<updateValue name="uvt" target="$v.tail" newValue="(4,5,6)"/>' }
 steps:
     - do: click
-      name: uvd
+      name: ok
       expect:
+          showsOf:
+              - { name: btn, shows: "⟦⟧ ⟦⟧ ⟦⟧" }
           references:
-              - { ref: $v.head, value: "(2,3)" }
-          diagnostics:
-              - { level: warning, marks: '<updateValue name="uvd" target="$v" newValue="(4,5,6)"/>' }
-    - do: click
-      name: uvh
-      expect:
-          references:
-              - { ref: $v.head, value: "(2,3)" }
-          diagnostics:
-              - { level: warning, marks: '<updateValue name="uvd" target="$v" newValue="(4,5,6)"/>' }
-              - { level: warning, marks: '<updateValue name="uvh" target="$v.head" newValue="(4,5,6)"/>' }
-    - do: click
-      name: uvt
-      expect:
-          references:
-              - { ref: $v.head, value: "(2,3)" }
+              - { ref: $v.head, value: "(4,5)" }
               - { ref: $v.tail, value: "(1,1)" }
           diagnostics:
-              - { level: warning, marks: '<updateValue name="uvd" target="$v" newValue="(4,5,6)"/>' }
-              - { level: warning, marks: '<updateValue name="uvh" target="$v.head" newValue="(4,5,6)"/>' }
-              - { level: warning, marks: '<updateValue name="uvt" target="$v.tail" newValue="(4,5,6)"/>' }
+              - { level: error, marks: '<updateValue name="uvd" target="$v" newValue="(4,5,6)"/>' }
+              - { level: error, marks: '<updateValue name="uvh" target="$v.head" newValue="(4,5,6)"/>' }
+              - { level: error, marks: '<updateValue name="uvt" target="$v.tail" newValue="(4,5,6)"/>' }
+expectedFailures:
+    js:
+        ref: "#4120"
+        reason: "no error at load: each click is refused with a warning"
+        fails:
+            - "after the load: btn shows"
+            - 'after the load: no error at "<updateValue name=\"uvd\"'
+            - 'after the load: no error at "<updateValue name=\"uvh\"'
+            - 'after the load: no error at "<updateValue name=\"uvt\"'
+            - "after step 1 (click): btn shows"
+            - 'after step 1 (click): no error at "<updateValue name=\"uvd\"'
+            - 'after step 1 (click): no error at "<updateValue name=\"uvh\"'
+            - 'after step 1 (click): no error at "<updateValue name=\"uvt\"'
+    cells:
+        ref: "#4120"
+        reason: "no error at load: each click is refused with a warning"
+        fails:
+            - "after the load: btn shows"
+            - 'after the load: no error at "<updateValue name=\"uvd\"'
+            - 'after the load: no error at "<updateValue name=\"uvh\"'
+            - 'after the load: no error at "<updateValue name=\"uvt\"'
+            - "after step 1 (click): btn shows"
+            - 'after step 1 (click): no error at "<updateValue name=\"uvd\"'
+            - 'after step 1 (click): no error at "<updateValue name=\"uvh\"'
+            - 'after step 1 (click): no error at "<updateValue name=\"uvt\"'
 ```
 
 ```yaml case
@@ -1853,6 +1898,31 @@ expectedFailures:
         reason: "a tuple of another size is refused: ( a, b, c ) stays"
         fails:
             - "after step 2 (typeMath): shows"
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.2
+name: "a new value from an input of another dimension than the point: an info when clicked, and nothing changes"
+doenetML: <point name="P">(1,2)</point><mathInput name="mi" prefill="(4,5,6)"/><updateValue name="uv" target="$P" newValue="$mi"/><number name="free">0</number><updateValue name="freeClick" target="$free" newValue="$free+1"/>
+expect: { references: [ { ref: $P, value: "(1,2)" } ] }
+steps:
+    - do: click
+      name: uv
+      expect:
+          references: [ { ref: $P, value: "(1,2)" } ]
+          diagnostics: [ { level: info, marks: '<updateValue name="uv" target="$P" newValue="$mi"/>' } ]
+    - do: click
+      name: freeClick
+      expect:
+          showsOf: [ { name: free, shows: "1" } ]
+          diagnostics: [ { level: info, marks: '<updateValue name="uv" target="$P" newValue="$mi"/>' } ]
+expectedFailures:
+    cells:
+        ref: "#4101"
+        reason: "the refusal is a warning (w0223), not an info"
+        fails:
+            - 'no info at "<updateValue name=\"uv\"'
+            - 'unexpected warning doenet-w0223 at "<updateValue name=\"uv\"'
 ```
 
 ### INTERACTION-1.2: a change travels back to what the author or reader set
