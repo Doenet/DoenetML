@@ -702,6 +702,9 @@ impl<'a> Planning<'a> {
         // last submitted is not blank: a math, an expression; a text, one
         // not all white space; anything else, a submit (ADR 0098).
         let hand = self.rd.hand_graded(el)?;
+        // Its responses, read from it, show the digits it asks (#2991):
+        // read where the document shows them (`Document::display_settings`).
+        self.rd.dast.attr(el, "displayDigitsForResponses");
         let credit = if hand { Source::constant(0.0) } else { credit };
         let responded = match kind {
             Kind::Math => {

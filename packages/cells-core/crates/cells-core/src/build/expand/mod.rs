@@ -680,6 +680,7 @@ impl<'c> Builder<'c> {
                 links: Vec::new(),
                 own_entries: Default::default(),
                 settings_from: Default::default(),
+                response_digits: Default::default(),
             },
             slot_base: Vec::with_capacity(guess),
             elided_ports: Vec::with_capacity(guess),
@@ -1564,8 +1565,9 @@ impl<'c> Builder<'c> {
         let prop = prop.filter(|rp| entries || !rp.is_own_parts());
         // A prop shows by its owner's display settings where it writes
         // none (ADR 0107).
-        if let (Resolved::Comp(owner), Some(_)) = (&target, &prop) {
+        if let (Resolved::Comp(owner), Some(rp)) = (&target, &prop) {
             self.components.settings_from.insert(idx, *owner);
+            self.note_response_copy(idx, *owner, rp.sel);
         }
         match (target, prop) {
             (Resolved::Missing, _) => {
@@ -2059,9 +2061,12 @@ impl<'c> Builder<'c> {
             .plan(inst.elem)
             .settings_from;
         if let Some(p) = settings_from
-            && let Ok((Resolved::Comp(owner), _)) = self.resolve(p, inst.scope)
+            && let Ok((Resolved::Comp(owner), prop)) = self.resolve(p, inst.scope)
         {
             self.components.settings_from.insert(comp, owner);
+            if let Some(rp) = prop {
+                self.note_response_copy(comp, owner, rp.sel);
+            }
         }
         // A copy of a type with a list was made whole by `place_list_copy`.
         if extend.is_some()
@@ -2403,6 +2408,34 @@ fn value_list_type(role: Option<Role>, held: Option<ValueType>) -> ComponentType
         (_, Some(ValueType::Text)) => Role::TextValues.ty(),
         (_, Some(ValueType::Math)) => Role::MathValues.ty(),
         _ => Role::NumberValues.ty(),
+    }
+}
+
+impl Builder<'_> {
+    /// Record `copy`, a copy of prop `sel` of `owner`, as a copy of an
+    /// answer's response when it is one: an answer's own `response` or
+    /// `submitted`, or any prop of a `response` it records (kept as the
+    /// response, whose answer is its parent). It then shows the digits the answer's
+    /// `displayDigitsForResponses` asks (#2991).
+    fn note_response_copy(&mut self, copy: CompIdx, owner: CompIdx, sel: PropSel) {
+        use crate::components::{Machinery, Role};
+        let ty = self.components.component_type[owner.index()];
+        let answer = if ty.def().machinery == Some(Machinery::Answer) {
+            let response = ["response", "submitted"]
+                .iter()
+                .filter_map(|name| ty.prop_index(name))
+                .any(|pi| sel == PropSel::At(PropAt::Position(pi)));
+            response.then_some(owner)
+        } else if ty.plays(Role::Response) {
+            // Its answer, its parent, is found where it is shown: the
+            // response may be placed after the copy.
+            Some(owner)
+        } else {
+            None
+        };
+        if let Some(answer) = answer {
+            self.components.response_digits.insert(copy, answer);
+        }
     }
 }
 

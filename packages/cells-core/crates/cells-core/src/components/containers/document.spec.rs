@@ -12,6 +12,40 @@ spec! {
         expect { "d.creditAchieved" = 1, "d.percentCreditAchieved" = 100 }
     }
 
+    // `_document1`, the current core's automatic name for the document,
+    // names it where nothing writes that name (CORE-REQUESTS row 51).
+    case "the automatic name _document1 names the document" {
+        doenet r#"<mathInput name="mi"/><answer name="x" response="$mi">x</answer>
+                  <number extend="$_document1.creditAchieved" name="ca"/>"#;
+        expect { "ca.value" = 0 }
+        request { "mi.expr" = "x" }
+        act("x", "submitAnswer")
+        expect { "ca.value" = 1 }
+    }
+
+    // A paginator's sections, not aggregating, count their answers flat
+    // in the document's credit, as the current core's (CORE-REQUESTS row
+    // 52): four answers, one right.
+    case "a paginator's sections count their answers flat" {
+        doenet r#"<document name="doc"><paginator><section><answer name="a1">2</answer></section><section><p>no answers</p></section><section><answer>x</answer><answer>y</answer></section></paginator><answer name="a4">4</answer></document>"#;
+        request { "a4[1].expr" = "4" }
+        act("a4", "submitAnswer")
+        expect { "doc.creditAchieved" = 0.25 }
+    }
+
+    // Document-wide check work turned on after its answers were submitted
+    // leaves them just submitted, so the document's button shows their
+    // credit (CORE-REQUESTS row 53).
+    case "documentWideCheckWork turned on late keeps the answers just submitted" {
+        doenet r#"<document documentWideCheckWork="$dwcw" name="theDocument"><booleanInput name="dwcw"/><answer name="twox">2x</answer></document>"#;
+        diagnostics["doenet-w0108"]
+        request { "twox[1].expr" = "2x" }
+        act("twox", "submitAnswer")
+        expect { "twox.justSubmitted" = 1, "theDocument.justSubmitted" = 1, "twox.credit" = 1 }
+        request { "dwcw.value" = 1 }
+        expect { "twox.justSubmitted" = 1, "theDocument.justSubmitted" = 1, "theDocument.creditAchieved" = 1 }
+    }
+
     // A part with nothing to weigh carries no weight (ANSWERS-1.5,
     // #3703), though its own credit is full.
     case "an empty problem carries no weight" {

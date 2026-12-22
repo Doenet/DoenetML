@@ -348,6 +348,28 @@ function waitingStore() {
 }
 
 describe("the check-work button without a core", () => {
+    test("is not drawn when the document submits each entry itself", () => {
+        const { store: s } = waitingStore();
+        const draw = (props: Record<string, unknown>) =>
+            act(() =>
+                root.render(
+                    <Provider store={s}>
+                        <Answer
+                            node={answerNode(props)}
+                            htmlId="ans"
+                            ancestors=""
+                        />
+                    </Provider>,
+                ),
+            );
+        draw({ showCheckWork: false });
+        expect(container.querySelector("#ans")).not.toBeNull();
+        expect(container.querySelector("#ans_button")).toBeNull();
+        // A core that doesn't say shows it.
+        draw({});
+        expect(shown(button("ans_button"))).toBe("Check Work");
+    });
+
     test("says the response was saved, not how it did, when correctness is hidden", () => {
         const { store: s } = waitingStore();
         const draw = (props: Record<string, unknown>) =>

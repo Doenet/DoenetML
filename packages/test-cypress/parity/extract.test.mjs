@@ -56,3 +56,112 @@ test("the cells core's tabular with a grid of cells is a spreadsheet", () => {
     assert.equal(comp("1"), "spreadsheet");
     assert.equal(comp("2"), "tabular");
 });
+
+test("the prototype's span around a list in text is unwrapped, as the JavaScript viewer's", () => {
+    const nodes = extractIn(
+        `<p id="p"><span id="nl"><span id="nl:1">1</span>, <span id="nl:2">2</span></span></p>`,
+        (doc) => {
+            fiber(doc.getElementById("p"), {
+                node: { type: "element", name: "p", data: { props: {} } },
+            });
+            // a host fiber whose component (its return) drew the view's span
+            doc.getElementById("nl")["__reactFiber$test"] = {
+                type: "span",
+                key: null,
+                memoizedProps: { id: "nl" },
+                return: {
+                    type: () => null,
+                    memoizedProps: {
+                        node: {
+                            type: "element",
+                            name: "span",
+                            children: [{ id: 3 }, ", ", { id: 4 }],
+                            data: { props: {} },
+                        },
+                    },
+                    return: null,
+                },
+            };
+            for (const id of ["nl:1", "nl:2"]) {
+                fiber(doc.getElementById(id), {
+                    node: {
+                        type: "element",
+                        name: "number",
+                        data: { props: {} },
+                    },
+                });
+            }
+        },
+        { unwrapComposites: true },
+    );
+    assert.deepEqual(
+        [...nodes].map((n) => `${n.sig} ${n.comp} ${n.text}`),
+        ["p p ,", "span number 1", "span number 2"],
+    );
+});
+
+test("an author's own span in the prototype is kept", () => {
+    const nodes = extractIn(
+        `<section id="s"><span id="_id_6">One more</span></section>`,
+        (doc) => {
+            fiber(doc.getElementById("s"), {
+                node: { type: "element", name: "section", data: { props: {} } },
+            });
+            doc.getElementById("_id_6")["__reactFiber$test"] = {
+                type: "span",
+                key: null,
+                memoizedProps: { id: "_id_6" },
+                return: {
+                    type: () => null,
+                    memoizedProps: {
+                        node: {
+                            type: "element",
+                            name: "span",
+                            children: ["One more"],
+                            data: { props: {} },
+                        },
+                    },
+                    return: null,
+                },
+            };
+        },
+        { unwrapComposites: true },
+    );
+    assert.deepEqual(
+        [...nodes].map((n) => `${n.sig} ${n.text}`),
+        ["section ", "span One more"],
+    );
+});
+
+test("the view's marked wrapper is unwrapped whatever its id", () => {
+    const nodes = extractIn(
+        `<p id="p"><span id="_id_2">a</span></p>`,
+        (doc) => {
+            fiber(doc.getElementById("p"), {
+                node: { type: "element", name: "p", data: { props: {} } },
+            });
+            doc.getElementById("_id_2")["__reactFiber$test"] = {
+                type: "span",
+                key: null,
+                memoizedProps: { id: "_id_2" },
+                return: {
+                    type: () => null,
+                    memoizedProps: {
+                        node: {
+                            type: "element",
+                            name: "span",
+                            children: ["a"],
+                            data: { props: { wraps: "group" } },
+                        },
+                    },
+                    return: null,
+                },
+            };
+        },
+        { unwrapComposites: true },
+    );
+    assert.deepEqual(
+        [...nodes].map((n) => `${n.sig} ${n.text}`),
+        ["p a"],
+    );
+});
