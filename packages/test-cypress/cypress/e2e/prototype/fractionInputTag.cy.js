@@ -17,41 +17,32 @@ describe(
             cy.visit("/");
         });
 
-        knownFailure(
-            "#3960",
-            "a math in a paragraph is not typeset again once it changes",
-            "type into numerator and denominator",
-            () => {
-                cy.window().then(async (win) => {
-                    win.postMessage(
-                        {
-                            usePrototype: true,
-                            doenetML: `
-        <fractionInput name="frac">
-            <label>Enter a fraction</label>
-        </fractionInput>
+        it("type into numerator and denominator", () => {
+            cy.window().then(async (win) => {
+                win.postMessage(
+                    {
+                        usePrototype: true,
+                        doenetML: `
+    <fractionInput name="frac">
+        <label>Enter a fraction</label>
+    </fractionInput>
 
-        <p name="pNum">numerator: $frac.numerator</p>
-        <p name="pDen">denominator: $frac.denominator</p>
-        <p name="pVal">value: $frac.value</p>
-        `,
-                        },
-                        "*",
-                    );
-                });
+    <p name="pNum">numerator: $frac.numerator</p>
+    <p name="pDen">denominator: $frac.denominator</p>
+    <p name="pVal">value: $frac.value</p>
+    `,
+                    },
+                    "*",
+                );
+            });
 
-                cy.get("#frac textarea")
-                    .eq(0)
-                    .type("2{enter}", { force: true });
-                cy.get("#frac textarea")
-                    .eq(1)
-                    .type("3{enter}", { force: true });
+            cy.get("#frac textarea").eq(0).type("2{enter}", { force: true });
+            cy.get("#frac textarea").eq(1).type("3{enter}", { force: true });
 
-                cy.get("#pNum").should("have.text", "numerator: 2");
-                cy.get("#pDen").should("have.text", "denominator: 3");
-                cy.get("#pVal").should("contain.text", "2");
-            },
-        );
+            cy.get("#pNum").should("have.text", "numerator: 2");
+            cy.get("#pDen").should("have.text", "denominator: 3");
+            cy.get("#pVal").should("contain.text", "2");
+        });
 
         it("prefill numerator and denominator", () => {
             cy.window().then(async (win) => {

@@ -1006,15 +1006,6 @@ steps:
           shows: "[answer] [answer] 1"
           diagnostics:
               - { level: warning, marks: $m.latex }
-expectedFailures:
-    cells:
-        ref: "#2987"
-        reason: "a math has no latex property"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no warning at "$m.latex" quoting ["$m.latex"]'
-            - 'after the load: unexpected error cells-unknown-prop at "$m.latex'
-            - 'after step 1 (typeText): Error: the cells bridge has no renderer action mathInput.'
 ```
 
 ```yaml case

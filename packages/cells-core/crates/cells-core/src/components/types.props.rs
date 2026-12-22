@@ -66,6 +66,7 @@ pub const COMMON: &[(&str, PropType)] = &[
     ("matrixSize", ListOf(C::Integer)),
     // A value's text, an expression.
     ("text", Is(C::Text)),
+    ("latex", Is(C::Text)),
     ("expr", Is(C::Math)),
     // The flags that hold it, which every type has (ADR 0087).
     ("fixed", Is(C::Boolean)),
@@ -537,7 +538,6 @@ impl ComponentType {
                 ("numericalSolution", Is(Math)),
                 ("rhs", Is(Math)),
                 ("initialCondition", Is(Math)),
-                ("latex", Is(Text)),
                 ("numericalSolutions", ListOf(Math)),
                 ("rhss", ListOf(Math)),
                 ("initialConditions", ListOf(Math)),
@@ -1079,7 +1079,6 @@ impl ComponentType {
                 ("electronConfiguration", Is(ElectronConfiguration)),
                 ("orbitalDiagram", Is(OrbitalDiagram)),
                 ("math", Is(Math)),
-                ("latex", Is(Text)),
             ],
             Ion => &[
                 ("atomicNumber", Is(Integer)),
@@ -1091,10 +1090,9 @@ impl ComponentType {
                 ("groupName", Is(Text)),
                 ("period", Is(Integer)),
                 ("math", Is(Math)),
-                ("latex", Is(Text)),
             ],
-            IonicCompound => &[("math", Is(Math)), ("latex", Is(Text))],
-            ElectronConfiguration => &[("value", Is(Math)), ("latex", Is(Text))],
+            IonicCompound => &[("math", Is(Math))],
+            ElectronConfiguration => &[("value", Is(Math))],
             OrbitalDiagram => &[("value", Is(Text))],
             OrbitalDiagramInput => &[
                 ("value", Is(OrbitalDiagram)),

@@ -106,7 +106,15 @@ export function LabeledInput({
                 style={{
                     display: "inline-flex",
                     ...(stacked
-                        ? { flexDirection: "column", maxWidth: "100%" }
+                        ? // Stretched to the column, as `DoenetViewer`'s
+                          // is for a relative width (the only kind the
+                          // prototype draws), so a 100% field measures
+                          // against it.
+                          {
+                              flexDirection: "column",
+                              maxWidth: "100%",
+                              width: "100%",
+                          }
                         : {}),
                     alignItems: "flex-start",
                     verticalAlign: "baseline",
