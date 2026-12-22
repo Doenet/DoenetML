@@ -3,20 +3,13 @@
 //! the props it marks `score`.
 
 mod common;
+use common::cells;
 
 use cells_core::Document;
 use cells_core::components::ComponentType;
 use cells_core::program::SAMPLES;
 use cells_core::testing::test_utils::load;
 use cells_core::{CellIdx, CompIdx};
-
-fn cells(doc: &Document, name: &str, prop: &str) -> Vec<CellIdx> {
-    let c = doc
-        .resolve_path(name)
-        .unwrap_or_else(|| panic!("no {name}"));
-    doc.prop_cells(c, prop)
-        .unwrap_or_else(|| panic!("no {name}.{prop}"))
-}
 
 fn is_output(doc: &Document, cell: CellIdx) -> bool {
     doc.output_cells().binary_search(&cell).is_ok()

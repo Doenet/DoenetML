@@ -3,10 +3,11 @@
 //! marked so. The core refuses a request on any other cell.
 
 mod common;
+use common::cells;
 
 use cells_core::CellIdx;
 use cells_core::testing::test_utils::load;
-use cells_core::{Document, PointRequest, Request};
+use cells_core::{PointRequest, Request};
 
 const DOC: &str = r#"
 <graph name="g">
@@ -28,14 +29,6 @@ const DOC: &str = r#"
 <triggerSet name="t"><label>Go</label><updateValue target="$k" newValue="5"/></triggerSet>
 <answer name="a">2x</answer>
 "#;
-
-fn cells(doc: &Document, name: &str, prop: &str) -> Vec<CellIdx> {
-    let c = doc
-        .resolve_path(name)
-        .unwrap_or_else(|| panic!("no {name}"));
-    doc.prop_cells(c, prop)
-        .unwrap_or_else(|| panic!("no {name}.{prop}"))
-}
 
 /// What the renderers request: each one's cells are interactive.
 #[test]

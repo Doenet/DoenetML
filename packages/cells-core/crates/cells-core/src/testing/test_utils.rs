@@ -4,7 +4,7 @@
 
 use std::collections::HashMap;
 use std::io::{BufRead, BufReader, Read, Write};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
 use std::sync::{Arc, LazyLock, Mutex};
 
@@ -14,6 +14,32 @@ pub fn repo_root() -> PathBuf {
         .join("../..")
         .canonicalize()
         .unwrap()
+}
+
+/// The `.doenet` files in `dir`, sorted.
+pub fn doenet_files(dir: &Path) -> Vec<PathBuf> {
+    let mut v: Vec<_> = std::fs::read_dir(dir)
+        .unwrap()
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| p.extension().is_some_and(|x| x == "doenet"))
+        .collect();
+    v.sort();
+    v
+}
+
+/// The golden documents (`crates/cells-bench/golden`), sorted, then
+/// `fixtures/sir.doenet`.
+pub fn golden_paths() -> Vec<PathBuf> {
+    let root = repo_root();
+    let mut paths = doenet_files(&root.join("crates/cells-bench/golden"));
+    paths.push(root.join("fixtures/sir.doenet"));
+    paths
+}
+
+/// A path's file name without its extension.
+pub fn stem(p: &Path) -> String {
+    p.file_stem().unwrap().to_string_lossy().into_owned()
 }
 
 /// Parse DoenetML source to DAST JSON.
