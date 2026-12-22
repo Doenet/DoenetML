@@ -1029,19 +1029,24 @@ describe("widget edits (ADR 0120, Decision 4)", () => {
         doc.dispose();
     });
 
-    it("lists no widget edit on a read-only document", () => {
+    it("lists no widget edit on a read-only document but a reader's navigation", () => {
         const doc = core.createDocument();
         doc.load({
-            source: `<textInput name="ti"/><paginator name="pg"><page>a</page></paginator>`,
+            source: `<textInput name="ti"/><paginator name="pg"><page>a</page><page>b</page></paginator>`,
             flags: { readOnly: true },
         });
         const [ti, pg] = ["ti", "pg"].map((n) => idOf(doc, n));
         expect(writable(doc, ti)).toEqual([]);
-        expect(writable(doc, pg)).toEqual([]);
+        // Turning a page changes no work (CORE-REQUESTS row 78).
+        expect(writable(doc, pg)).toEqual(["currentPage"]);
         expect(
-            doc.request([{ component: pg, prop: "currentPage", value: 1 }])
+            doc.request([{ component: pg, prop: "currentPage", value: 2 }])
                 .refusedChanges,
-        ).toEqual([{ component: pg, prop: "currentPage", reason: "readOnly" }]);
+        ).toEqual([]);
+        expect(
+            doc.request([{ component: ti, prop: "value", value: "x" }])
+                .refusedChanges,
+        ).toEqual([{ component: ti, prop: "value", reason: "readOnly" }]);
         doc.dispose();
     });
 });
