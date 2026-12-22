@@ -99,11 +99,6 @@ expectedFailures:
         reason: "displayWithCommas is not a name yet: e0004"
         fails:
             - 'after the load: unexpected error doenet-e0004 at "displayWithCommas=\"false\""'
-    cells:
-        ref: "#3163"
-        reason: "the math shows 2, 3: the brackets around the sequence are dropped"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -2870,12 +2865,6 @@ expect:
     shows: true ＿, 2
     diagnostics:
         - { level: warning, marks: $b, code: doenet-w0203 }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "the boolean's entry is NaN, not a blank"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -2889,9 +2878,8 @@ expect:
 expectedFailures:
     cells:
         ref: "#3163"
-        reason: "the blank entry shows `＿`, where a `<boolean>` shows `false`, and the warning marks the list, not the `<number>`"
+        reason: "the warning marks the list, not the `<number>`"
         fails:
-            - "after the load: shows"
             - 'after the load: no warning at "<number>1</number>"'
             - 'after the load: unexpected warning doenet-w0203 at "<list type=\"boolean\"><number>1</'
 ```
@@ -2917,12 +2905,6 @@ expect:
     shows: false, true
     diagnostics:
         - { level: warning, marks: $P, code: doenet-w0203 }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "the blank entry shows `＿`, where a `<boolean>` shows `false`"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -3124,12 +3106,6 @@ expect:
     shows: false, true
     diagnostics:
         - { level: warning, marks: "<point>(1,2)</point>", code: doenet-w0203 }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a group in a list of values: cells-no-default-prop"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -3340,13 +3316,6 @@ property, and `<m>`, `<me>`, `<md>`.
 name: brackets around a list
 doenetML: <list name="l">1 2</list><math>($l)</math><math>[$l]</math><math>{$l}</math><math>($l, 7)</math>
 expect: { shows: "1, 2 (1, 2) [1, 2] \\{1, 2\\} (1, 2, 7)" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a list appended in brackets is not supported"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-arity-mismatch at "<math>($l, 7)</math>"'
 ```
 
 ```yaml case
@@ -3359,11 +3328,10 @@ expect:
 expectedFailures:
     cells:
         ref: "#3163"
-        reason: "a list appended in brackets is not supported"
+        reason: "an empty literal list in brackets is the blank: `($l, 7)` is (＿, 7) and `{$l}` {＿}; and no info"
         fails:
             - "after the load: shows"
             - 'after the load: no info at "$l"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<math>($l, 7)</math>"'
 ```
 
 ```yaml case
@@ -3376,12 +3344,6 @@ expect: { shows: 5 5 }
 name: a list in angle brackets is a vector
 doenetML: <list name="l">1 2</list><math>⟨$l⟩</math>
 expect: { shows: "1, 2 \\langle 1, 2 \\rangle" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "the brackets are dropped"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -4280,14 +4242,6 @@ steps:
       expect:
           references:
               - { ref: $d.head, value: "(7,8)" }
-expectedFailures:
-    cells:
-        ref: "#3292"
-        reason: "the extend of the fixed vector is drawn as movable; the drag is still refused"
-        fails:
-            - "after the load: renders E4: movable"
-            - "after the load: renders E4: headMovable"
-            - "after the load: renders E4: tailMovable"
 ```
 
 ### LISTS-2.6: a list entry is a target as the component it came from is
@@ -4369,12 +4323,6 @@ principle: LISTS-2.9
 name: a reference to the list keeps the entry hidden; brackets include it
 doenetML: <list name="l"><math hide>x</math><math>y</math></list><p>$l</p><math>($l)</math>
 expect: { shows: "y y (x, y)" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "the brackets around the list are dropped: ($l) shows x, y"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case

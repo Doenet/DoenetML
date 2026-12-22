@@ -2700,9 +2700,10 @@ impl VecOp {
                     .count() as f64;
             }
             VecOp::SequenceEntry { n_exclude } => {
-                let k = inp[0];
+                // An index is read rounded (NAMES-1.3).
+                let k = inp[0].round();
                 let ex = &inp[4..4 + n_exclude as usize];
-                out[0] = if k >= 1.0 && k.fract() == 0.0 && k <= MAX_SEQUENCE as f64 {
+                out[0] = if k >= 1.0 && k <= MAX_SEQUENCE as f64 {
                     sequence_values(inp[1], inp[2], inp[3], ex)
                         .nth(k as usize - 1)
                         .unwrap_or(crate::program::MISSING)

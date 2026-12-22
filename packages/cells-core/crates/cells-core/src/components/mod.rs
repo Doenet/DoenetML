@@ -683,6 +683,13 @@ impl ComponentType {
             || self.def().machinery == Some(Machinery::Collect)
     }
 
+    /// Whether a component of the type gathers components of their own (a
+    /// collect's copies): an entry of it is a component, held as its source
+    /// plans it, not as the gathering element is (#3292).
+    pub fn gathers_components(self) -> bool {
+        self.def().machinery == Some(Machinery::Collect)
+    }
+
     /// How many of the `n` components a gathering element of this type
     /// (a collect), planned with `props`, finds it gathers: at most its
     /// literal `maxNumber`, the first ones; all of them without one.
@@ -802,8 +809,12 @@ impl ComponentType {
     /// and so is a prop declared to hold one (ADR 0077).
     pub fn shows_as(self, sel: PropSel) -> Option<Role> {
         match sel {
+            // A boolean flag, or a prop the type declares a boolean (a
+            // `<boolean>`'s `value`, #3544).
             PropSel::At(PropAt::Position(i))
-                if self.prop_defs().get(i).is_some_and(|d| d.boolean) =>
+                if self.prop_defs().get(i).is_some_and(|d| {
+                    d.boolean || self.prop_type(d.name).is_some_and(PropType::is_boolean)
+                }) =>
             {
                 Some(Role::BooleanValue)
             }
@@ -1966,6 +1977,8 @@ mod tests {
         // (an `<updateValue>`'s `newValue="$l 4"`, ACTIONS-1.4).
         // `error_not_boxing` reports an attribute in error on an element
         // made without it (DIAGNOSTICS-2.8: `<math simplify="banana">`).
+        // `referent_rounding` reads the digits a number reference's
+        // source shows, which its text keeps (VALUES-2.1).
         // `coords` reads a point's content of one or three coordinates
         // (#2989).
         // `warn_at_attribute` marks an attribute, not the element (a
@@ -1973,7 +1986,7 @@ mod tests {
         // The constraints family (#2962) added `element_refs`: the
         // elements written in a point's constraint (`<constrainTo><line/>`),
         // each read as a reference to it.
-        const PLAN_CTX_METHODS: usize = 85;
+        const PLAN_CTX_METHODS: usize = 86;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

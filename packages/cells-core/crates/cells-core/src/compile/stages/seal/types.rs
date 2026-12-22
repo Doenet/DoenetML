@@ -649,6 +649,14 @@ impl<'s, 'a> Types<'s, 'a> {
                             LegacyCheck::MixedShapes(self.seal.ar.ref_display(self.seal.dast, p)),
                         ));
                     }
+                    // A list in brackets is its items written there
+                    // (LISTS-2.9).
+                    let shape = match (shape, self.seal.ar.list_brackets.get(&p)) {
+                        (LeafShape::List { width, .. }, Some(&bracket)) => {
+                            LeafShape::List { width, bracket }
+                        }
+                        _ => shape,
+                    };
                     self.leaf_shapes.insert(p, shape);
                     cells.types.contains(&PortType::Text)
                 }
@@ -1432,9 +1440,13 @@ fn sel_shape(sel: PropSel, width: usize, shape: ListShape) -> Option<LeafShape> 
         PropSel::At(PropAt::Item(_)) => {
             (width > 1).then_some(LeafShape::Tuple { len: byte(width) })
         }
-        PropSel::At(PropAt::List) => Some(LeafShape::List { width: byte(width) }),
+        PropSel::At(PropAt::List) => Some(LeafShape::List {
+            width: byte(width),
+            bracket: Bracketed::None,
+        }),
         PropSel::At(PropAt::Sequence(s)) => Some(LeafShape::List {
             width: byte(shape.sequence_width(s)),
+            bracket: Bracketed::None,
         }),
         PropSel::Parts { len, .. } => Some(LeafShape::Tuple { len }),
     }

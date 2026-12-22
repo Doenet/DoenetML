@@ -1329,15 +1329,6 @@ steps:
       expect:
           renders:
               f: { tail: [-1, -7], head: [1, 7] }
-expectedFailures:
-    cells:
-        ref: "#3320"
-        reason: "draggable, headDraggable and tailDraggable read as a number, 1 or 0"
-        fails:
-            - 'after the load: $d.draggable is'
-            - 'after the load: $d.headDraggable is'
-            - 'after the load: $e.headDraggable is'
-            - 'after the load: $f.tailDraggable is'
 ```
 
 ### vector.fixed: `fixed` and `fixLocation` hold a vector as they hold every graphical object

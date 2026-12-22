@@ -29,7 +29,7 @@ type RayData = {
 };
 
 /** A ray from its endpoint through a point. Dragging it moves both. */
-export const RayInGraph: BasicComponent<RayData> = ({ node }) => {
+export const RayInGraph: BasicComponent<RayData> = ({ node, htmlId }) => {
     const board = React.useContext(GraphContext);
     const dispatch = useAppDispatch();
     const id = node.data.id;
@@ -74,5 +74,6 @@ export const RayInGraph: BasicComponent<RayData> = ({ node }) => {
         style: ({ ray }) => ({ stroke: [ray], drag: [ray] }),
         label: { of: (made) => made.ray, kind: "line", color: LINE_COLOR },
     });
-    return null;
+    // Its anchor, as in production: the board draws the rest.
+    return <span id={htmlId} />;
 };
