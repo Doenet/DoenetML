@@ -1759,6 +1759,21 @@ fn a_spreadsheet_sends_its_height_and_what_stays_fixed() {
     assert_eq!(t["fixedRowsTop"], serde_json::json!(0));
 }
 
+/// A cascade's message is drawn as a paragraph, as the current core's
+/// `cascadeMessage` is a `<p>`.
+#[test]
+fn a_cascade_message_is_a_paragraph() {
+    let doc = load(
+        r#"<cascade><section><title>One</title><answer name="a">1</answer></section><cascadeMessage name="m">Finish the first part.</cascadeMessage><section><title>Two</title></section></cascade>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let FlatDastElement::Element { name, .. } = element(&root, &v, &doc, "m") else {
+        panic!("not an element");
+    };
+    assert_eq!(name, "p");
+}
+
 /// Each error box names the diagnostic it shows, by its place in the
 /// document's diagnostics, so the core API can give it that diagnostic's
 /// position: two boxes that say the same name different diagnostics.
@@ -2311,4 +2326,26 @@ fn an_input_in_an_m_is_drawn_over_a_slot_of_its_expression() {
         Value::from(format!("y = \\doenetInputSlot{{{ci}}}"))
     );
     assert_eq!(children("c"), [ci]);
+}
+
+/// A `<label for>` in a group, such as a shown `<conditionalContent>`, is
+/// written where the group stands, so it names its input there too (#2927).
+#[test]
+fn a_label_for_in_a_conditional_content_names_its_input() {
+    let doc = load(
+        r#"<booleanInput name="show" prefill="true"/>
+<conditionalContent condition="$show"><label name="l" for="$mi">Dynamic</label></conditionalContent>
+<p><mathInput name="mi"/></p>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let label = root
+        .elements
+        .values()
+        .find(|e| matches!(e, FlatDastElement::Element { name, .. } if name == "label"))
+        .expect("the label is drawn");
+    assert_eq!(
+        props(label).get("forTargetElementId"),
+        Some(&element_id(&root, &view, &doc, "mi").into())
+    );
 }

@@ -111,7 +111,9 @@ impl View {
             }
             // A label written apart from what it labels: its style, and
             // what its `for` names.
-            if tag == "label" && !in_graph && doc.parent(c).is_some_and(|p| labels_nothing(doc, p))
+            if tag == "label"
+                && !in_graph
+                && super::read::shown_parent(doc, c).is_some_and(|p| labels_nothing(doc, p))
             {
                 super::inputs::standalone_label_props(&mut r, c, &mut props);
             }

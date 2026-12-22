@@ -8,6 +8,7 @@ Intel(R) Xeon(R) Processor @ 2.10GHz, 4 cores, 16087 MB, Linux 6.18.44-fc-v4990 
 
 | Run | Commit | Cores | Pages |
 |---|---|---|---|
+| 2026-12-22-claude-cloud-ff6ba684f | `ff6ba684f` | JS, cells | [comparison](runs/2026-12-22-claude-cloud-ff6ba684f/comparison.md) · [coverage](runs/2026-12-22-claude-cloud-ff6ba684f/coverage.md) |
 | 2026-12-22-claude-cloud-2020c23c | `2020c23c` | JS, cells-prototype | [budgets](runs/2026-12-22-claude-cloud-2020c23c/budgets.md) · [viewers](runs/2026-12-22-claude-cloud-2020c23c/viewers.md) |
 | 2026-12-22-claude-cloud-128b7a4e | `128b7a4e` | JS, cells-prototype | [budgets](runs/2026-12-22-claude-cloud-128b7a4e/budgets.md) · [viewers](runs/2026-12-22-claude-cloud-128b7a4e/viewers.md) |
 | 2026-12-11-claude-cloud-1e8b656 | `1e8b656` | JS, Rust, cells | [comparison](runs/2026-12-11-claude-cloud-1e8b656/comparison.md) · [coverage](runs/2026-12-11-claude-cloud-1e8b656/coverage.md) |
