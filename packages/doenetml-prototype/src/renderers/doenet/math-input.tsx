@@ -31,7 +31,7 @@ import {
 import * as Ariakit from "@ariakit/react";
 import {
     useInMathSlot,
-    useMathSlotDescription,
+    usePlacementDescription,
     useMathSlotEditing,
 } from "./_math-slots";
 import {
@@ -288,9 +288,10 @@ export const MathInput: BasicComponent<MathInputData> = ({ node, htmlId }) => {
     // written apart is labelled by a visually hidden copy of its short
     // description, which its textarea's `aria-labelledby` names (#2927).
     // With no label, no `<label for>` and no short description of its own,
-    // an input in an expression's slot is described by the expression, as
-    // `DoenetViewer`'s core describes it ("x = blank + 3").
-    const slotDescription = useMathSlotDescription();
+    // an input is described by where it is drawn, as `DoenetViewer`'s core
+    // describes it: by the expression it is a gap in ("x = blank + 3"), or
+    // by its row and column in a matrix input.
+    const slotDescription = usePlacementDescription();
     const shortDescription =
         labelProps.shortDescription?.trim() ||
         (!labelProps.label?.trim() && !labelProps.externalLabel?.trim()
