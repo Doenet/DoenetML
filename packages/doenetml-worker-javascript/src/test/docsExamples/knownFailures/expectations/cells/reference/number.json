@@ -1,12 +1,4 @@
 {
-    "reference/number.mdx#3aef004efc": {
-        "ref": "#2987",
-        "reason": "a number has no latex property",
-        "fails": [
-            "after the load: shows",
-            "after the load: unexpected error cells-unknown-prop at \"$n1.latex\""
-        ]
-    },
     "reference/number.mdx#5574c8df32": {
         "ref": "#3506",
         "reason": "a number counting one boolean takes 5, and the boolean stays false",
@@ -23,14 +15,6 @@
         "fails": [
             "after the load: shows",
             "after the load: unexpected error cells-unknown-prop at \"$n1.anchor\""
-        ]
-    },
-    "reference/number.mdx#887ea8d033": {
-        "ref": "#2987",
-        "reason": "a number has no text property",
-        "fails": [
-            "after the load: shows",
-            "after the load: unexpected error cells-unknown-prop at \"$n1.text\""
         ]
     },
     "reference/number.mdx#ca94c5f410": {
