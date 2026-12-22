@@ -208,19 +208,11 @@ expect:
 expectedFailures:
     cells:
         ref: "#2988"
-        reason: "a text has no math, number or isLatex property, and isLatex isn't read: an error"
+        reason: "a reference to a text's math reads as a <mathValue> with no value, though its number reads the math"
         fails:
             - "after the load: $n.math is"
-            - "after the load: $n.number is"
-            - "after the load: $n.isLatex is"
             - "after the load: $l.math is"
-            - "after the load: $l.number is"
-            - "after the load: $l.isLatex is"
-            - "after the load: shows"
             - "after the load: $x.math is"
-            - 'after the load: unexpected error cells-unknown-prop at "$nl.number"'
-            - 'after the load: unexpected error cells-unknown-prop at "$x.number"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<text name=\"l\" isLatex>'
 ```
 
 ### text.characters: `numCharacters` and `characters` count what a reader sees as characters
@@ -278,11 +270,10 @@ expect:
 expectedFailures:
     cells:
         ref: "#2988"
-        reason: "a text has no numWords or words property"
+        reason: "a text has no words property"
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error cells-unknown-prop at "$t.words"'
-            - "after the load: $t.numWords is"
             - "after the load: $t.words[1] is"
             - "after the load: $t.words[2] is"
             - "after the load: $t.words[3] is"
@@ -306,14 +297,12 @@ expectedFailures:
             - "after the load: $e.numWords is"
     cells:
         ref: "#2988"
-        reason: "a text has no numWords or words property"
+        reason: "a text has no words property"
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error cells-unknown-prop at "$e.words"'
-            - "after the load: $t.numWords is"
             - "after the load: $t.words[1] is"
             - "after the load: $t.words[2] is"
-            - "after the load: $e.numWords is"
 ```
 
 ### text.list: `numListItems` and `list` are the items commas separate
@@ -346,10 +335,9 @@ expect:
 expectedFailures:
     cells:
         ref: "#2988"
-        reason: "a text has no numListItems or list property"
+        reason: "a text has no list property"
         fails:
             - "after the load: shows"
-            - "after the load: $t.numListItems is"
             - "after the load: $t.list[1] is"
             - "after the load: $t.list[2] is"
             - "after the load: $l.numItems is"
@@ -401,24 +389,18 @@ expectedFailures:
             - "after the load: $i.list[2] is"
     cells:
         ref: "#2988"
-        reason: "a text has no numListItems or list property"
+        reason: "a text has no list property"
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error cells-unknown-prop at "$e.list"'
-            - "after the load: $b.numListItems is"
             - "after the load: $b.list[1] is"
             - "after the load: $b.list[2] is"
-            - "after the load: $n.numListItems is"
             - "after the load: $n.list[1] is"
             - "after the load: $n.list[2] is"
             - "after the load: $n.list[3] is"
-            - "after the load: $s.numListItems is"
             - "after the load: $s.list[1] is"
             - "after the load: $s.list[2] is"
-            - "after the load: $o.numListItems is"
             - "after the load: $o.list[1] is"
-            - "after the load: $e.numListItems is"
-            - "after the load: $i.numListItems is"
             - "after the load: $i.list[1] is"
             - "after the load: $i.list[2] is"
 ```
@@ -444,18 +426,15 @@ expect:
 expectedFailures:
     cells:
         ref: "#2988"
-        reason: "a text has no numListItems or list property"
+        reason: "a text has no list property"
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error cells-unknown-prop at "$a.list"'
-            - "after the load: $u.numListItems is"
             - "after the load: $u.list[1] is"
             - "after the load: $u.list[2] is"
-            - "after the load: $w.numListItems is"
             - "after the load: $w.list[1] is"
             - "after the load: $w.list[2] is"
             - "after the load: $w.list[3] is"
-            - "after the load: $a.numListItems is"
             - "after the load: $a.list[2] is"
             - "after the load: $a.list[3] is"
 ```
