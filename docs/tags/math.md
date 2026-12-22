@@ -117,13 +117,6 @@ name: a point of one coordinate in a math is a number
 principle: VALUES-1.1
 doenetML: <setup><point name="P">3</point></setup><p><math simplify>2 + $P</math></p>
 expect: { shows: "5" }
-expectedFailures:
-    cells:
-        ref: "#2989"
-        reason: "a point of one coordinate is an error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-bad-math at "<point name=\"P\">3</point>"'
 ```
 
 ```yaml case
@@ -142,7 +135,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - "after the load: $f.text is"
-            - "after the load: $g.text is"
 ```
 
 ```yaml case
@@ -347,13 +339,6 @@ expect:
     references:
         - { ref: $m.format, value: latex }
         - { ref: $n.format, value: text }
-expectedFailures:
-    cells:
-        ref: "#2987"
-        reason: "a math has no format property"
-        fails:
-            - "after the load: $m.format is"
-            - "after the load: $n.format is"
 ```
 
 ```yaml case
@@ -483,14 +468,6 @@ expectedFailures:
 name: a reference not listed in referencesAreFunctionSymbols is not a function
 doenetML: <setup><math name="f">h</math><math name="x">t</math></setup><p><math referencesAreFunctionSymbols="$f">$f($x)</math>|<math referencesAreFunctionSymbols="$f">$x($f)</math></p>
 expect: { shows: "h(t)|t h" }
-expectedFailures:
-    cells:
-        ref: "#2986"
-        reason: "referencesAreFunctionSymbols is an unsupported attribute"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<math referencesAreFunctionSymbols=\"$f\">$f($x)</math>"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<math referencesAreFunctionSymbols=\"$f\">$x($f)</math>"'
 ```
 
 ### math.scientific-notation: `parseScientificNotation` reads `2E3` as 2000
@@ -650,12 +627,6 @@ doenetML: |
     <setup><math name="w" createVectors>(c,d)</math><math name="v">⟨p,q⟩</math><math name="i" createIntervals>(e,f)</math></setup>
     <p><math simplify>$i m</math>|<math expand>m$i</math>|<math simplify>$w+$i</math>|<math simplify>$v+$i</math></p>
 expect: { shows: 'm (e, f)|m (e, f)|(c, d) + (e, f)|\langle p, q \rangle + (e, f)' }
-expectedFailures:
-    cells:
-        ref: "#3483"
-        reason: "an interval is added and scaled entry by entry"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -686,12 +657,6 @@ doenetML: |
     <p><math simplify>1/((-1)(-0))</math>|<math simplify>-1/((-1)(-0))</math>|<math simplify>-1/((0)(-1))</math>|<math simplify>1/((-1)(0))</math></p>
     <p><math>-6/-0</math>|<math>4 - <math>-0</math></math>|<math>0 + -0</math></p>
 expect: { shows: '\infty|-\infty|\infty|-\infty -\frac{6}{-0}|4 - -0|0 - 0' }
-expectedFailures:
-    cells:
-        ref: "#4319"
-        reason: "a -0 math inside a math is dropped"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -718,12 +683,6 @@ doenetML: |
     <p><boolean>$i3 = $v3</boolean>|<boolean>$nv = $ni</boolean>|<boolean>$nt = $ni</boolean>|<boolean>$nt = $nv</boolean></p>
     <p><math simplify createVectors createIntervals>2(1,2)</math>|<math simplify createVectors createIntervals>2[1,2]</math>|<math simplify createIntervals>2(1,2,3)</math></p>
 expect: { shows: "true|false|true|false (1, 2]|[1, 2)|true|false|false|false|false true|true|false|false|false|false true|false|true|true (2, 4)|2 [1, 2]|(2, 4, 6)" }
-expectedFailures:
-    cells:
-        ref: "#3483"
-        reason: "a vector equals an open interval: true"
-        fails:
-            - "after the load: shows"
 ```
 
 ### math.expand: `expand` multiplies out
@@ -1265,14 +1224,6 @@ expect:
         - { ref: $q.text, value: "162.10 * 10⁻³" }
         - { ref: $s.text, value: "1.3000 x + 4.0000 π" }
         - { ref: $m.text, value: "2 x¹ y²³ + z⁴⁵⁶ - a⁷⁺⁸⁻⁹⁰" }
-expectedFailures:
-    cells:
-        ref: "#2987"
-        reason: "a math has no text property"
-        fails:
-            - "after the load: $q.text is"
-            - "after the load: $s.text is"
-            - "after the load: $m.text is"
 ```
 
 ### math.number: `number`, `isNumber` and `isNumeric`
@@ -1311,21 +1262,6 @@ steps:
     - { do: reload, expect: { shows: "5 x [5 x] NaN" } }
     - { do: typeMath, name: i, value: "5", expect: { shows: "5 [5] 5" } }
     - { do: reload, expect: { shows: "5 [5] 5" } }
-expectedFailures:
-    cells:
-        ref: "#2987"
-        reason: "a math has no number property"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$m.number"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$m.number"'
-            - "after step 2 (reload): shows"
-            - 'after step 2 (reload): unexpected error cells-unknown-prop at "$m.number"'
-            - "after step 3 (typeMath): shows"
-            - 'after step 3 (typeMath): unexpected error cells-unknown-prop at "$m.number"'
-            - "after step 4 (reload): shows"
-            - 'after step 4 (reload): unexpected error cells-unknown-prop at "$m.number"'
 ```
 
 ```yaml case
@@ -1333,13 +1269,6 @@ name: the number of a math, and a number or a math that reads it, keep its displ
 principle: [VALUES-2.1, INHERITANCE-1.8]
 doenetML: <math name="m" displayDigits="5" padZeros>62.1</math><p name="p"><number extend="$m.number"/>|<number>$m</number>|<math extend="$m.value"/>|<math>$m</math></p>
 expect: { showsOf: [{ name: p, shows: "62.100|62.100|62.100|62.100" }] }
-expectedFailures:
-    cells:
-        ref: "#2987"
-        reason: "a math has no number property"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$m.number"'
 ```
 
 ### math.entries: a tuple's entries and a matrix's rows
