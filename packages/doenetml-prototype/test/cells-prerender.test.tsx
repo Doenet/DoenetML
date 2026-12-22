@@ -231,6 +231,15 @@ describe("the cells core rendered to HTML by the prototype's renderers", () => {
         expect(html).toContain('<ins id="i">added</ins>');
     });
 
+    test("a ref to another activity links to the activity viewer (#3996)", async () => {
+        const html = await renderSource(
+            `<p><ref name="r" to="doenet:abc?cid=def">there</ref></p>`,
+        );
+        expect(html).toMatch(
+            /<a[^>]*href="https:\/\/doenet.org\/activityViewer\/abc\?cid=def"[^>]*>there<\/a>/,
+        );
+    });
+
     // Last: every document above has been rendered.
     test("every element the bridge sends has a renderer", () => {
         expect([...unrendered].sort()).toEqual([]);

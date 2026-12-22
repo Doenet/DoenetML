@@ -444,6 +444,7 @@ fn lists_sliders_refs_and_boxed_sections_send_how_they_are_drawn() {
 <slider name="s" showTicks="false" showControls />
 <slider name="s2" />
 <ref name="r" to="https://doenet.org" createButton>go</ref>
+<ref name="ra" to="doenet:abc?cid=def">there</ref>
 <section name="sec" boxed><answer>1</answer></section>"#,
     )
     .unwrap();
@@ -460,6 +461,9 @@ fn lists_sliders_refs_and_boxed_sections_send_how_they_are_drawn() {
     assert_eq!(prop("s2", "showValue"), Some(true.into()));
     assert_eq!(prop("s2", "showControls"), Some(false.into()));
     assert_eq!(prop("r", "createButton"), Some(true.into()));
+    assert_eq!(prop("r", "activityId"), Some(Value::Null), "a web address");
+    assert_eq!(prop("ra", "activityId"), Some("abc".into()));
+    assert_eq!(prop("ra", "activityUrlPostfix"), Some("?cid=def".into()));
     assert_eq!(
         prop("sec", "titleColor"),
         Some("var(--mainGray)".into()),

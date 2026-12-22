@@ -540,7 +540,10 @@ fn under_check_work(r: &mut Reader<'_>, c: CompIdx) -> bool {
 
 /// The element a ref's `to` names: the component the core resolved where
 /// the ref is written (#2947); none for a web address, or a reference
-/// that names nothing.
+/// that names nothing. A `doenet:` address sends its activity and what
+/// follows it (`activityId`, `activityUrlPostfix`, the core's own split),
+/// which the viewer links to the host's activity viewer by (#3996); none
+/// for any other address.
 fn ref_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     let to = r.doc.attr_text(c, "to");
     let url = to
@@ -552,9 +555,17 @@ fn ref_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         .link_target(c)
         .and_then(|t| r.id_of(t))
         .map_or(Value::Null, Value::from);
+    let activity_id = r.text(c, "activityId");
+    let (activity_id, postfix) = if activity_id.is_empty() {
+        (Value::Null, Value::Null)
+    } else {
+        (activity_id.into(), r.text(c, "activityUrlPostfix").into())
+    };
     props([
         ("url", url),
         ("targetId", target),
+        ("activityId", activity_id),
+        ("activityUrlPostfix", postfix),
         // Drawn as a button (#3350).
         (
             "createButton",

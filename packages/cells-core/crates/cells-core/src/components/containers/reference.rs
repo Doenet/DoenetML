@@ -23,8 +23,8 @@ component! {
     props {
         url: by_planner { text },
         linkText: by_planner { text },
-        activityId: by_planner { text },
-        activityUrlPostfix: by_planner { text },
+        activityId: by_planner { text, rendered },
+        activityUrlPostfix: by_planner { text, rendered },
     }
     // Drawn as a button rather than a link (#3350).
     presentation { createButton }
