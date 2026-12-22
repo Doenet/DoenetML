@@ -73,9 +73,6 @@ component! {
         rendered: true,
         sequences: [componentOrder],
     }
-    alternate_names {
-        numValues: numComponents,
-    }
     // Whether a renderer shows the entries separated by commas, and
     // whether it hides them.
     presentation { asList, hide }
@@ -742,7 +739,7 @@ fn order_ports(wiring: &mut ElemWiring, drawn: bool, keys: &[Port]) -> Vec<Port>
             OpSpec::Vec(VecOp::Shuffle { n: byte(n) }),
             args,
         ));
-        return outputs(wiring, head, n);
+        return wiring.outputs(head, n);
     } else {
         OpSpec::Sym(SymKind::Order {
             n: byte(n),
@@ -750,17 +747,7 @@ fn order_ports(wiring: &mut ElemWiring, drawn: bool, keys: &[Port]) -> Vec<Port>
         })
     };
     let head = wiring.hidden(Source::computed(spec, keys.to_vec()));
-    outputs(wiring, head, n)
-}
-
-/// The `n` consecutive hidden ports of a multi-output instruction headed
-/// at `head`.
-fn outputs(wiring: &mut ElemWiring, head: Port, n: usize) -> Vec<Port> {
-    let mut ports = vec![head];
-    for k in 1..n {
-        ports.push(wiring.hidden(Source::Flow(Flow::VecOut(head, byte(k)))));
-    }
-    ports
+    wiring.outputs(head, n)
 }
 
 /// The number a piece of bare text is to the engine, when it is a real

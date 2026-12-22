@@ -92,10 +92,6 @@ import {
     Chart,
     OrbitalDiagramInput,
 } from "./doenet";
-export {
-    PRETEXT_TEXT_MODE_COMPONENTS,
-    PRETEXT_GRAPH_MODE_COMPONENTS,
-} from "@doenet/doenetml-to-pretext/pretext-xml";
 
 export type CommonProps = {
     monitorVisibility?: boolean;

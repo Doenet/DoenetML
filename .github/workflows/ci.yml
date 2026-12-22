@@ -474,6 +474,71 @@ jobs:
                       packages/test-cypress/parity/out-lock/diffs
                   if-no-files-found: ignore
 
+    # Criterion 6 of packages/cells-core/docs/exit-criteria.md (#2862): the
+    # cells viewer (the prototype's renderers on the cells core) is no slower
+    # than the JS viewer to first render, to answer a keystroke or a drag,
+    # and keeps within its bundle budget. Both viewers are measured in one
+    # run on this runner, a document in one and then in the other, so the
+    # check compares two viewers measured together and stores no times
+    # (packages/benchmark: `npm run browser`, then scripts/viewer-check.mjs,
+    # which writes the comparison to the job summary). It fails only where
+    # packages/benchmark/viewer-budgets.json sets a budget; until one is
+    # chosen it reports. The slowest real documents (textbook,
+    # discrete-sir) are left out: the JS viewer takes over a minute on them.
+    viewer-perf:
+        name: Viewer Perf
+        runs-on: ubuntu-latest
+        needs: build
+        steps:
+            - uses: actions/checkout@v6
+            - name: Use the Build job's Node.js
+              uses: actions/setup-node@v6
+              with:
+                  node-version: ${{ needs.build.outputs.node-version || '24.x' }}
+                  cache: "npm"
+            - run: npm ci
+            - name: Download build artifacts
+              uses: actions/download-artifact@v8
+              with:
+                  name: build-artifacts
+
+            # with the wireit cache saved, this build step should be fast.
+            - name: Build (cached)
+              run: |
+                  export NODE_OPTIONS="--max_old_space_size=6114"
+                  npm run build -w packages/standalone -w packages/doenetml-prototype
+                  npm run build:rust-viewer -w @doenet/benchmark
+              env:
+                  WIREIT_CACHE: "local"
+
+            # The runner's Chrome, as the parity lock uses, rather than
+            # Playwright's download.
+            - name: Measure both viewers on the real documents
+              run: |
+                  export BENCH_CHROMIUM="$(command -v google-chrome || command -v chromium)"
+                  npm run browser -w @doenet/benchmark
+              env:
+                  BENCH_MACHINE: ci
+                  BENCH_CORES: javascript,cells-prototype
+                  BENCH_FIXTURES: homework,lesson,sir,venn,dot-plot-4,measures-of-spread,hardware-assignment-2,unit-circle-labeling
+
+            - name: Measure the bundles
+              run: npm run bundle -w @doenet/benchmark
+              env:
+                  BENCH_MACHINE: ci
+
+            - name: Compare the viewers
+              run: npm run viewer-check -w @doenet/benchmark
+              env:
+                  BENCH_MACHINE: ci
+
+            - name: Upload the run
+              if: always()
+              uses: actions/upload-artifact@v7
+              with:
+                  name: viewer-perf
+                  path: packages/benchmark/results/runs/*-ci-*
+
     test-cypress:
         name: Cypress Tests
         runs-on: ubuntu-latest
