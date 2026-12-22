@@ -1,9 +1,4 @@
 {
-    "reference/booleanInput.mdx#14f05fad20": {
-        "ref": "#3611",
-        "reason": "a boolean input's value property is 1 or 0, and shows as 1 or 0",
-        "fails": ["after the load: shows", "after step 1 (setBoolean): shows"]
-    },
     "reference/booleanInput.mdx#43e3abfd6d": {
         "ref": "#2995",
         "reason": "asToggleButton is an unsupported attribute: an error box beside the input",

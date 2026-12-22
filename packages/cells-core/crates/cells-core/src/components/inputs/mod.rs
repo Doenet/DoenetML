@@ -141,9 +141,6 @@ pub mod boolean_input {
         planner: Plan(plan),
     }
 
-    /// The position of `value`: 1 when checked, else 0.
-    pub const VALUE: usize = Props::AT.value;
-
     /// `value` aliases what a lone `$ref` child names, else what
     /// `bindValueTo` names, as the current core reads them; otherwise it
     /// is a given value, the `prefill`'s (unchecked when none).
@@ -192,7 +189,10 @@ pub mod choice {
         /// `selected` whether its input has it chosen (ADR 0077).
         tags: ["choice"],
         flags: [container],
+        // A bare reference is whether it was submitted (#3979).
+        reads_as: Boolean,
         roles: [Choice],
+        default_prop: submitted,
         props {
             credit: attr(0.0),
             text: by_planner { text, rendered },
@@ -200,6 +200,10 @@ pub mod choice {
             // its `selectedRank` is set; else whether its input's one
             // choice is it.
             selected: by_planner { boolean },
+            // Whether its answer's last submission chose it (#3755): of
+            // an input that selects one, whether the input's
+            // `submittedChoice` is it; false outside an answer.
+            submitted: by_planner { boolean },
             // Of a choice of a `selectMultiple` input, where it was chosen
             // among those chosen, from 1 (the order the student's
             // selection gave), 0 for not chosen: essential state its
@@ -213,15 +217,6 @@ pub mod choice {
         params { SELECTED_RANK }
         planner: Plan(plan),
     }
-
-    /// The position of `credit`: what choosing it earns.
-    pub const CREDIT: usize = Props::AT.credit;
-    /// The position of `text`: its children's text.
-    pub const TEXT: usize = Props::AT.text;
-    /// The position of `selectedRank`: where it was chosen among those
-    /// chosen, 0 for none, what a choice input's `updateSelectedIndices`
-    /// writes of one that selects several.
-    pub const SELECTED_RANK: usize = Props::AT.selectedRank;
 
     /// Its credit as given; its text, its children's joined
     /// ([`PlanCtx::children_joined`]); selected while the input it is a
@@ -259,6 +254,18 @@ pub mod choice {
             }
             _ => Wire::from(Source::constant(0.0)),
         };
+        let submitted_choice = ctx.ancestor_prop(
+            |ty| matches!(ty.response(), Some(ResponseKind::Index(_))),
+            "submittedChoice",
+        );
+        let submitted = match (submitted_choice, ctx.place_among(Role::Choice)) {
+            (Some(Some(sub)), Some(k)) if !multiple => {
+                let sub = wiring.hidden(sub);
+                let place = wiring.hidden(Source::constant(k as f64));
+                Wire::from(Source::computed(OpSpec::Eq, vec![sub, place]))
+            }
+            _ => Wire::from(Source::constant(0.0)),
+        };
         // Held from 0 to 1, as the current core caps a choice's credit.
         let given = wiring.hidden(attrs.credit.unwrap_or(Source::given(0.0)));
         let lo = wiring.hidden(Source::constant(0.0));
@@ -271,6 +278,7 @@ pub mod choice {
             credit: credit.into(),
             text,
             selected,
+            submitted,
             selectedRank: rank,
         });
         Ok(wiring)

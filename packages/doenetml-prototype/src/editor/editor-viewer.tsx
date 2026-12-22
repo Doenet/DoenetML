@@ -1,14 +1,15 @@
 import React from "react";
 import { CodeMirror } from "@doenet/codemirror";
 import { ResizablePanelPair } from "./components/resizable-panel-pair";
-import { DoenetML } from "../DoenetML";
+import { DoenetMLWithStore } from "../DoenetML";
 import { VscRefresh, VscWarning, VscCloudDownload } from "react-icons/vsc";
 
 import "./editor-viewer.css";
 import { prettyPrint } from "@doenet/parser/pretty-printer";
 import { DownloadMarkdownDropdownItem } from "./components/download-markdown";
 import { Provider } from "react-redux";
-import { store } from "../state/store";
+import type { DoenetStore } from "../state/store";
+import { useDoenetStore } from "../state/use-doenet-store";
 import { DownloadPretextDropdownItem } from "./components/download-pretext";
 import { DownloadInspector } from "./components/download-inspector";
 import { DiagnosticsList } from "./components/diagnostics-list";
@@ -23,6 +24,22 @@ import { doenetGlobalConfig } from "../global-config";
 // Injected by vite
 declare const DOENETML_VERSION: string;
 
+/**
+ * The cells core's WebAssembly, served beside its worker: the editor's
+ * language server resolves names and reports the core's diagnostics on it,
+ * through the core API, as the viewer beside it computes the document on it.
+ * `undefined` in a build with no cells core.
+ */
+export function cellsWasmUrl(): string | undefined {
+    const workerUrl = doenetGlobalConfig.doenetCellsWorkerUrl;
+    if (!workerUrl) return undefined;
+    try {
+        return new URL("cells_wasm_bg.wasm", workerUrl).href;
+    } catch {
+        return undefined;
+    }
+}
+
 export type EditorViewerProps = {
     doenetML: string;
     /** Called whenever the source in the editor changes. */
@@ -32,6 +49,10 @@ export type EditorViewerProps = {
      * `createDiagnosticFormatter`, from the copy of `@doenet/i18n` the rest
      * of its page uses. Without one, the worker's English is shown. */
     diagnosticFormatter?: DiagnosticFormatter;
+    /** The store to show the document from (`createDoenetStore`), for a
+     * page that reads the document's worker or state itself, as the dev
+     * page does; without one, the editor makes its own. */
+    store?: DoenetStore;
 };
 
 /**
@@ -41,7 +62,10 @@ export function EditorViewer({
     doenetML = "",
     onChange,
     diagnosticFormatter,
+    store: givenStore,
 }: EditorViewerProps) {
+    // The viewer's and the diagnostics' store: one per editor.
+    const store = useDoenetStore(givenStore);
     const [sourceForRender, setSourceForRender] = React.useState(doenetML);
     const [sourceInEditor, setSourceInEditor] = React.useState(doenetML);
     const [formatMode, setFormatMode] = React.useState<"doenetml" | "xml">(
@@ -158,9 +182,7 @@ export function EditorViewer({
                                 <div className="editor-panel-codemirror">
                                     <CodeMirror
                                         value={sourceInEditor}
-                                        doenetWorkerUrl={
-                                            doenetGlobalConfig.doenetWorkerUrl
-                                        }
+                                        cellsWasmUrl={cellsWasmUrl()}
                                         onChange={(source) => {
                                             if (source !== sourceInEditor) {
                                                 setSourceInEditor(source);
@@ -234,7 +256,12 @@ export function EditorViewer({
                                 </div>
                             </div>
                         }
-                        panelB={<DoenetML doenetML={sourceForRender} />}
+                        panelB={
+                            <DoenetMLWithStore
+                                store={store}
+                                doenetML={sourceForRender}
+                            />
+                        }
                     />
                 </div>
             </div>

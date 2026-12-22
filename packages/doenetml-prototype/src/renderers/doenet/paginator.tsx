@@ -6,9 +6,7 @@ import {
 } from "../types";
 import { useAppDispatch } from "../../state/hooks";
 import { coreActions } from "../../state/redux-slices/core";
-
-import "./_button.css";
-import "./paginator.css";
+import { Button as UiButton } from "@doenet/ui-components";
 import { useContentT } from "../../i18n";
 
 type PaginatorData = {
@@ -31,11 +29,7 @@ export const Paginator: BasicComponentWithPassthroughChildren<
     const pages = React.Children.toArray(children).filter(
         (child) => typeof child !== "string",
     );
-    return (
-        <div className="paginator" id={htmlId}>
-            {pages}
-        </div>
-    );
+    return <div id={htmlId}>{pages}</div>;
 };
 
 type PaginatorControlsData = {
@@ -86,39 +80,44 @@ export const PaginatorControls: BasicComponent<PaginatorControlsData> = ({
         [dispatch, node.name, node.data.id],
     );
 
+    // The current viewer's markup: each button the shared `Button` of
+    // `@doenet/ui-components` in an inline-block, and the status between
+    // them as text.
+    const buttonBox: React.CSSProperties = {
+        display: "inline-block",
+        margin: "12px 0",
+    };
     return (
-        <div className="paginator-controls" id={htmlId}>
-            <button
-                type="button"
-                className="button action-button"
-                id={htmlId ? `${htmlId}_previous` : undefined}
-                disabled={disabled || !(currentPage > 1)}
-                onClick={() => setPage(currentPage - 1)}
-            >
-                {previousLabel ??
-                    t("paginator-previous", undefined, "Previous")}
-            </button>{" "}
-            <span className="paginator-status">
-                {t(
-                    "paginator-page-status",
-                    {
-                        pageLabel:
-                            pageLabel ?? t("paginator-page", undefined, "Page"),
-                        currentPage,
-                        numPages,
-                    },
-                    `${pageLabel ?? "Page"} ${currentPage} of ${numPages}`,
-                )}
-            </span>{" "}
-            <button
-                type="button"
-                className="button action-button"
-                id={htmlId ? `${htmlId}_next` : undefined}
-                disabled={disabled || !(currentPage < numPages)}
-                onClick={() => setPage(currentPage + 1)}
-            >
-                {nextLabel ?? t("paginator-next", undefined, "Next")}
-            </button>
+        <div id={htmlId}>
+            <div style={buttonBox}>
+                <UiButton
+                    id={htmlId ? `${htmlId}_previous` : undefined}
+                    onClick={() => setPage(currentPage - 1)}
+                    disabled={disabled || !(currentPage > 1)}
+                    value={
+                        previousLabel ??
+                        t("paginator-previous", undefined, "Previous")
+                    }
+                />
+            </div>
+            {` ${t(
+                "paginator-page-status",
+                {
+                    pageLabel:
+                        pageLabel ?? t("paginator-page", undefined, "Page"),
+                    currentPage,
+                    numPages,
+                },
+                `${pageLabel ?? "Page"} ${currentPage} of ${numPages}`,
+            )} `}
+            <div style={buttonBox}>
+                <UiButton
+                    id={htmlId ? `${htmlId}_next` : undefined}
+                    onClick={() => setPage(currentPage + 1)}
+                    disabled={disabled || !(currentPage < numPages)}
+                    value={nextLabel ?? t("paginator-next", undefined, "Next")}
+                />
+            </div>
         </div>
     );
 };

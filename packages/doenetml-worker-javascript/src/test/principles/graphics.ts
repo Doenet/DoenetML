@@ -22,6 +22,7 @@
 import {
     CHECK_WORK_FIELDS,
     CORRECTNESS_FIELDS,
+    PRESENTATION_FIELDS,
     type CheckWork,
     type CorrectnessDescription,
 } from "./correctness";
@@ -308,6 +309,7 @@ export const FILLED_STYLE_FIELDS = new Set([
  * drawn, which says which of them it has. */
 export const RENDERS_FIELDS = new Set([
     ...CORRECTNESS_FIELDS,
+    ...PRESENTATION_FIELDS,
     ...POINT_FIELDS,
     ...VECTOR_FIELDS,
     ...LINE_FIELDS,
@@ -863,9 +865,11 @@ export function rendersDifferences(
             differences.push(
                 showsCorrectness && /^titleColor/.test(field)
                     ? `its title isn't drawn in a colored bar (it is neither boxed nor collapsible): no ${field}`
-                    : DESCRIBED[got.kind] || showsCorrectness
-                      ? `it is drawn as ${aKind(got.kind)}, which has no ${field}`
-                      : `it is drawn as ${aKind(got.kind)}, which has no description yet: no ${field} to check`,
+                    : field === "height" && gotFields.expanded === false
+                      ? `it isn't expanded: a one-line input is drawn a line tall, with no height`
+                      : DESCRIBED[got.kind] || showsCorrectness
+                        ? `it is drawn as ${aKind(got.kind)}, which has no ${field}`
+                        : `it is drawn as ${aKind(got.kind)}, which has no description yet: no ${field} to check`,
             );
             continue;
         }

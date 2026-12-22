@@ -141,13 +141,12 @@
     },
     "reference/mathInput.mdx#d84fe8031c": {
         "ref": "#3610, #2996",
-        "reason": "a <mathInput list> bound by its content is an error; numItems is an unknown prop",
+        "reason": "a <mathInput list> bound by its content keeps the list's count; numItems is an unknown prop",
         "fails": [
             "after the load: shows",
             "unexpected error cells-unknown-prop at \"$roots.numItems",
-            "unexpected error cells-arity-mismatch at \"<mathInput name=\\\"li\\\" list>",
             "after step 1 (typeMath): shows",
-            "after step 2 (typeMath): Error"
+            "after step 2 (typeMath): shows"
         ]
     },
     "reference/mathInput.mdx#dbd75f9fe1": {
@@ -172,7 +171,10 @@
             "after the load: $mi2.minWidth is",
             "after the load: $mi3.minWidth is",
             "unexpected error cells-unsupported-attribute at \"<mathInput name=\\\"mi2\\\" minWidth",
-            "unexpected error cells-unsupported-attribute at \"<mathInput name=\\\"mi3\\\" minWidth"
+            "unexpected error cells-unsupported-attribute at \"<mathInput name=\\\"mi3\\\" minWidth",
+            "after the load: renders mi1: minWidth is not sent",
+            "after the load: renders mi2: minWidth is not sent",
+            "after the load: renders mi3: minWidth is not sent"
         ]
     }
 }

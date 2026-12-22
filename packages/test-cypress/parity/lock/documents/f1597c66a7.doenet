@@ -1,0 +1,6 @@
+<!-- from docs/reference/equilibriumLine.mdx:63 -->
+<booleanInput name="s" prefill="true"><label>Stable</label></booleanInput>
+<graph xMin="-6" xMax="6" yMin="-6" yMax="6">
+  <shortDescription>An equilibrium line whose stability is driven by a boolean input</shortDescription>
+  <equilibriumLine stable="$s" through="(-5, 0) (5, 0)" />
+</graph>

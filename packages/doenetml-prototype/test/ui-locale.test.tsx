@@ -14,16 +14,17 @@ import { resolve } from "node:path";
 import { renderToString } from "react-dom/server";
 import { Provider } from "react-redux";
 import { beforeAll, describe, expect, it } from "vitest";
-import { store } from "../src/state/store";
+import { createDoenetStore } from "../src/state/store";
 import { dastActions } from "../src/state/redux-slices/dast";
-import { _coreReducerActions } from "../src/state/redux-slices/core";
-import { workerCache } from "../src/state/redux-slices/core/thunks";
 import { Element } from "../src/renderers";
 import { defaultFlags } from "../src/DoenetML";
 import { DocumentI18nProvider, authoredDocumentLang } from "../src/i18n";
 import { CheckWorkButton } from "../src/renderers/doenet/_check-work";
 import { initCellsCore } from "../../doenetml-core/src/cells/bridge/loadCellsCore";
 import { CellsCoreWorker } from "../../doenetml-worker/src/cells/worker";
+
+// This file's documents share one store, as one page's document does.
+const store = createDoenetStore();
 
 const packages = resolve(__dirname, "../..");
 const read = (file: string) =>
@@ -38,10 +39,7 @@ beforeAll(async () => {
 
 async function load(source: string) {
     const worker = new CellsCoreWorker();
-    workerCache.push({ worker: worker as any });
-    store.dispatch(
-        _coreReducerActions._setWorkerCacheKey(workerCache.length - 1),
-    );
+    store.instance.worker = worker as any;
     await store.dispatch(
         dastActions.setSourceAndStartWorker({
             source,

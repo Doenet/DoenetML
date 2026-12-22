@@ -2,8 +2,8 @@
 /**
  * The `darkMode` setting picks the document's theme, as in `DoenetViewer`
  * (#2929): "dark" and "light" pin it, and "system" follows the OS's
- * preference as it changes. The document names the theme in `data-theme`,
- * which its colors (`layout.css`) follow.
+ * preference as it changes. The viewer's frame names the theme in
+ * `data-theme`, which the document's colors (`layout.css`) follow.
  */
 // The prototype's entry first: its modules import one another in a cycle
 // that only resolves in the order the entry sets.
@@ -15,14 +15,17 @@ import { renderToString } from "react-dom/server";
 import { Provider } from "react-redux";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { lezerToDast, normalizeDocumentDast } from "@doenet/parser";
-import { store } from "../src/state/store";
+import { createDoenetStore } from "../src/state/store";
 import { _dastReducerActions } from "../src/state/redux-slices/dast";
 import {
     darkModeSelector,
+    followDarkModeSetting,
     globalActions,
 } from "../src/state/redux-slices/global";
 import { Element } from "../src/renderers";
 import { initCellsCore, loadCellsDocument } from "./cellsDocument";
+// This file's documents share one store, as one page's document does.
+const store = createDoenetStore();
 
 const packages = resolve(__dirname, "../..");
 
@@ -44,9 +47,12 @@ function fakeSystemTheme(dark: boolean) {
     };
 }
 
+/** Follow `setting` as the page viewer does, after stopping the last. */
+let stopFollowing = () => {};
 async function follow(setting: string) {
-    await store.dispatch(
-        globalActions.watchForDarkModePreferenceChange(setting),
+    stopFollowing();
+    stopFollowing = followDarkModeSetting(setting, (dark) =>
+        store.dispatch(globalActions.setDarkMode(dark)),
     );
 }
 
@@ -56,7 +62,7 @@ function documentTheme() {
             <Element id={0} ancestors="" annotation="original" />
         </Provider>,
     );
-    return html.match(/<article[^>]*data-theme="(\w+)"/)?.[1];
+    return html.match(/<div class="doenet-viewer" data-theme="(\w+)"/)?.[1];
 }
 
 beforeAll(async () => {

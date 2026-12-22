@@ -150,13 +150,6 @@ steps:
     - do: click
       name: free
       expect: { shows: "[graph] 0 1" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "the click on the fixed point triggers the updateValue: 1"
-        fails:
-            - "after step 1 (click): shows"
-            - "after step 2 (click): shows"
 ```
 
 ```yaml case
@@ -927,12 +920,6 @@ expect: { shows: "y 4 c x + 1 3 a" }
 name: a hidden boolean isn't drawn, and its value is still read
 doenetML: <boolean name="b" hide>true</boolean><boolean hide="false">false</boolean><p>$b.value</p>
 expect: { shows: "false true" }
-expectedFailures:
-    cells:
-        ref: "#3544"
-        reason: "a boolean's value property shows as 1"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -2422,12 +2409,6 @@ expectedFailures:
 name: an extend of a sequence's entry is fixed
 doenetML: <sequence name="s" from="1" to="2"/><math name="m" extend="$s[1]"/><p>$m.fixed</p>
 expect: { shows: "1, 2 1 true" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "the extend of a sequence entry reports fixed false"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -2752,12 +2733,6 @@ steps:
       name: mi2
       value: "5"
       expect: { shows: "[5] [5]" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "an extend with an attribute of its own doesn't share its source's entry: typing 5 in mi2 leaves mi empty"
-        fails:
-            - "after step 1 (typeMath): shows"
 ```
 
 ```yaml case
@@ -3319,9 +3294,10 @@ expectedFailures:
 expression takes the settings of the component it is in. A container's display settings pass down
 to every math and number inside it, at every level (INHERITANCE-1.5). A `<math>`'s
 `splitSymbols`, `functionSymbols` and `parseScientificNotation`, which say how it reads its text,
-pass down the same way to a `<math>` written inside it; its `format` doesn't. A setting written on a
-component wins, and a reference keeps the setting its source writes ahead of the container the
-reference sits in.
+pass down the same way to a `<math>` written inside it; its `format` doesn't. Its `splitSymbols` and
+`functionSymbols` also apply to a text read in it, and to a text read in a `<math>` they pass down
+to (VALUES-2.7). A setting written on a component wins, and a reference keeps the setting its
+source writes ahead of the container the reference sits in.
 
 **Examples.**
 | Written | Result |
@@ -3336,10 +3312,11 @@ reference sits in.
 **Exceptions.** What a property keeps: PROPERTIES-1.1. A component whose whole content is one value
 takes that value's settings: VALUES-2.1.
 
-**Related.** VALUES-2.1, PROPERTIES-1.1, INHERITANCE-1.5, INHERITANCE-2.4.
+**Related.** VALUES-2.1, VALUES-2.7, PROPERTIES-1.1, INHERITANCE-1.5, INHERITANCE-2.4.
 
 **Status.** Known violations: #3214 (a container doesn't pass display settings down: on a
-`<section>` they are attributes the tag doesn't have).
+`<section>` they are attributes the tag doesn't have); #4049 (a math's `splitSymbols` and
+`functionSymbols` don't apply to a text it reads).
 
 **Cases.**
 

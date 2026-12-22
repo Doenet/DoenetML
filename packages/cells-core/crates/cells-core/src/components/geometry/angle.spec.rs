@@ -50,9 +50,12 @@ spec! {
         expect { "n.value" = 60 }
     }
 
-    case "fewer than three points and no measure: a right angle" {
+    case "fewer than three points and no measure: a blank (VALUES-2.3)" {
         doenet r#"<angle name="a"/><angle name="b" through="(1,1) (2,2)"/>"#;
-        expect { "a.radians" = PI / 2.0, "a.degrees" = 90, "b.radians" = PI / 2.0 }
+        expect {
+            "a.radians" = crate::program::MISSING, "a.degrees" = crate::program::MISSING,
+            "b.radians" = crate::program::MISSING,
+        }
     }
 
     case "between two lines: at where they meet, a step along each (ADR 0080)" {

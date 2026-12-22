@@ -85,10 +85,7 @@ pub(super) fn plan_primes(
 ) -> Result<ElemWiring> {
     let from = from.unwrap_or_else(|| Source::constant(2.0));
     let to = to.unwrap_or_else(|| Source::constant(100.0));
-    let lit = |s: &Source| match s {
-        Source::Leaf(Leaf::Given(v) | Leaf::Const(v)) => Some(*v),
-        _ => None,
-    };
+    let lit = Source::literal;
     let number = |t: &str| t.parse::<f64>().ok();
     let excluded: Option<Vec<f64>> = exclude.iter().map(lit).collect();
     if let (Some(lits), Some(f), Some(t), Some(ex)) = (
@@ -154,6 +151,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             attr::excludeCombinations,
         ],
         children: false,
+        resample: None,
     };
     let replace = attrs.withReplacement;
     let mut wiring = plan_primes(ctx, n, range, replace, order, combos, on)?;

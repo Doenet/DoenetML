@@ -39,7 +39,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let attrs = Attrs::of(ctx.record());
     let at = Props::PORTS;
     // Over math, the places or digits as written: an integer.
-    let whole = |s: &Source| over_math::literal(s).map(|v| v.round() as i32);
+    let whole = |s: &Source| s.literal().map(|v| v.round() as i32);
     let (op, by, post) = match &attrs.numDigits {
         Some(s) => (
             OpSpec::RoundDigits,

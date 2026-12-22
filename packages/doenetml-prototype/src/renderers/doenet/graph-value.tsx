@@ -114,7 +114,7 @@ export function inlineLatex(
  * as a label at its anchor, which a drag moves. Drawn only when the core
  * sends its anchor (`numericalAnchor`).
  */
-export const ValueInGraph: BasicComponent<ValueData> = ({ node }) => {
+export const ValueInGraph: BasicComponent<ValueData> = ({ node, htmlId }) => {
     const board = React.useContext(GraphContext);
     const dispatch = useAppDispatch();
     const id = node.data.id;
@@ -166,5 +166,6 @@ export const ValueInGraph: BasicComponent<ValueData> = ({ node }) => {
             setTextCoords(made.label, x, y);
         },
     });
-    return null;
+    // Its anchor, as in production: the board draws the rest.
+    return <span id={htmlId} />;
 };

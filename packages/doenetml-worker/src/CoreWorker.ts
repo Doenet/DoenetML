@@ -59,6 +59,7 @@ import type {
     DocumentStructure,
     DoenetCoreWorker,
     GeneratedVariant,
+    LoadedVariant,
     ScoreAndStateReport,
 } from "./coreWorkerInterface";
 
@@ -1332,6 +1333,17 @@ export class CoreWorker implements DoenetCoreWorker {
      * reports none. */
     async documentStructure(): Promise<DocumentStructure | null> {
         return this._flatJsLoaded?.structure ?? null;
+    }
+
+    /** None: `generatedVariant` reports the JavaScript core's whole. */
+    async variant(): Promise<LoadedVariant | null> {
+        return null;
+    }
+
+    /** None apart from a load's: these cores do not send diagnostics in
+     * their flat DAST yet. */
+    async diagnostics(): Promise<DiagnosticRecord[]> {
+        return [];
     }
 
     // Turn on or off recording of the visibility of document components,

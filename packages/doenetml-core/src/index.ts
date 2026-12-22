@@ -223,10 +223,6 @@ export {
     type EditFailure,
     type EditReport,
 } from "./cells/compareVersions";
-export {
-    createCellsApiHeadlessCoreFactory,
-    type CellsApiHeadlessCoreFactoryOptions,
-} from "./headless";
 /**
  * The widget edits a viewer computes as whole values (ADR 0120, Decision
  * 4): the number line's and the orbital diagram's, as the core's actions

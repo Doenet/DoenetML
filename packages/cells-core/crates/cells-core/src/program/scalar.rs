@@ -74,12 +74,6 @@ fn choice_index(a: f64, n: f64) -> f64 {
     }
 }
 
-/// What `choice_index` gives over `a` and `n`: an `a` from 1 to `n`, or
-/// the missing value, which no span holds.
-fn choice_index_range(_a: Range, _n: Range) -> Range {
-    Range::Top
-}
-
 /// `a` rounded by `f` (`floor` or `ceil`), except that a value within a
 /// relative 1e-15 of an integer is that integer, as the current core's
 /// `<floor>` and `<ceil>` take it, so roundoff does not drop a whole unit.
@@ -200,6 +194,15 @@ fn abs_range(a: Range) -> Range {
 /// The input an inverse writes: every scalar operator writes its first.
 const A: usize = 0;
 
+/// Draw `a` drawn again `b` times: `a` for `b` 0 (or no whole number), else
+/// a value of `a`'s stream (`draw_stream`) at a place no sample reaches.
+fn reseed(a: f64, b: f64) -> f64 {
+    if !(b.is_finite() && b >= 1.0) || !a.is_finite() {
+        return a;
+    }
+    super::vector::draw_stream(a, (1usize << 30).wrapping_add(b as usize))
+}
+
 scalar_ops! {
     // A request through an operator whose other input is not a finite
     // number (an emptied input) is dropped: no value of `a` gives it, and
@@ -290,7 +293,6 @@ scalar_ops! {
         missing: reads,
         eval: choice_index(a, n),
         projection |d| Some((A, choice_index(d, n))),
-        range: choice_index_range(a, n),
     }
     /// `a` unless it is NaN, then `b`: `valueOnNaN`. A NaN ask has no
     /// inverse: it would be asking for the fallback.
@@ -417,6 +419,13 @@ scalar_ops! {
     SmallToZero(a, b) {
         eval: small_to_zero(a, b),
         projection |d| (!d.is_nan()).then(|| (A, small_to_zero(d, b))),
+    }
+    /// A sampler's draw `a` drawn again `b` times (`resample`, #3011): `a`
+    /// itself for no redraw, else a value in [0, 1) the stream of `a`
+    /// gives far past any sample it draws. A request cannot change it.
+    Reseed(a, b) {
+        eval: reseed(a, b),
+        drops,
     }
     /// `a mod b` (`modulo`). A request cannot change it.
     Mod(a, b) {

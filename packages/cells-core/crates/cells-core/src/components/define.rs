@@ -379,6 +379,7 @@ pub(super) const fn definition(
             style_definition: false,
             style_palette: false,
             collapsible: false,
+            no_num_values: false,
             derived_items: false,
             warns_when_dropped: false,
             presses_in_turn: false,
@@ -388,6 +389,7 @@ pub(super) const fn definition(
             shows_source: false,
             source_content: false,
             hides_authored_order: false,
+            generated: false,
             matrix: false,
         },
         renders: super::Renders::Always,
@@ -669,6 +671,10 @@ impl ComponentDef {
         self.owner = Some(owner);
         self
     }
+    pub(super) const fn generated(mut self) -> Self {
+        self.flags.generated = true;
+        self
+    }
     pub(super) const fn located(mut self) -> Self {
         self.flags.located = true;
         self
@@ -703,6 +709,11 @@ impl ComponentDef {
     /// ([`super::Flags::warns_at_blank_content`]).
     pub(super) const fn warns_at_blank_content(mut self) -> Self {
         self.flags.warns_at_blank_content = true;
+        self
+    }
+    /// `numValues` does not name its `numComponents` ([`super::Flags::no_num_values`]).
+    pub(super) const fn no_num_values(mut self) -> Self {
+        self.flags.no_num_values = true;
         self
     }
     /// Its value is a matrix ([`super::Flags::matrix`]).

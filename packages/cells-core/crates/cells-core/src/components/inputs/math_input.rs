@@ -71,8 +71,6 @@ component! {
     planner: Plan(plan),
 }
 
-/// The position of `value`: the input's numeric value.
-pub const VALUE: usize = Props::AT.value;
 /// The position of `expr`: the entered expression, a math cell; NaN when bound.
 pub const EXPR: usize = Props::AT.expr;
 
@@ -98,7 +96,9 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         (Some(p), _) => Source::reference(p),
         (None, _) if !blank => ctx.value_of(&attrs.children)?,
         (None, Some(prefill)) => ctx.value_of(prefill)?,
-        (None, None) => Source::given(ComponentType::MathInput.prop_defs()[VALUE].default),
+        (None, None) => {
+            Source::given(ComponentType::MathInput.prop_defs()[Props::AT.value].default)
+        }
     };
     let evaluated = || Source::computed(OpSpec::Sym(SymKind::Evaluate), vec![at.expr]);
     // A list input bound to a list: the list of its entries, which typing
@@ -122,8 +122,16 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         planned(&mut wiring, evaluated().into(), expr);
         return Ok(wiring);
     }
+    // Bound by its content, one reference (`<mathInput list>$m</mathInput>`),
+    // as by `bindValueTo` (INTERACTION-1.7).
+    let bound_by = attrs
+        .bindValueTo
+        .or(match (&attrs.children.value, &attrs.prefill) {
+            (ChildValue::Reference(p), None) => Some(*p),
+            _ => None,
+        });
     if matches!(attrs.list, Some(Some(true)))
-        && let Some(p) = attrs.bindValueTo
+        && let Some(p) = bound_by
     {
         let entries = ctx
             .reference_entries(p)
@@ -157,6 +165,13 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         );
         return Ok(wiring);
     }
+    // What gives the expression, which a copy then shares, and a copy
+    // with state seeds (ADR 0056).
+    let given = if attrs.prefill.is_some() {
+        GivenId::Attr(attr::prefill, 0)
+    } else {
+        GivenId::Children(0)
+    };
     let text_of = attrs.prefill.unwrap_or(attrs.children);
     let bound = matches!(value, Source::Flow(Flow::Alias(_))) || text_of.references > 0;
     if bound {
@@ -196,7 +211,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     planned(
         &mut wiring,
         evaluated().into(),
-        Source::Leaf(Leaf::given_math(tree)).into(),
+        Wire::given_math(given, tree),
     );
     Ok(wiring)
 }

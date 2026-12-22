@@ -105,6 +105,21 @@ pub enum Error {
         "{0} would make a list of lists, which aren't supported yet: each of its iterations holds a list. Write the values without the inner list."
     )]
     RepeatOfLists(String),
+    /// An extend of an `<answer>` writes an attribute that decides what it
+    /// records or how it grades (`doenet-e0083`, REFERENCES-1.9).
+    #[error(
+        "an extend of an <answer> is the same answer: it can't write '{attr}', which decides how it grades; use copy for an answer of its own"
+    )]
+    ExtendAnswerGrading {
+        /// The attribute written.
+        attr: String,
+    },
+    /// An extend of an `<answer>` writes children (`doenet-e0084`,
+    /// REFERENCES-1.9).
+    #[error(
+        "an extend of an <answer> is the same answer: it can't add children; use copy for an answer of its own"
+    )]
+    ExtendAnswerChildren,
     /// A `<repeat for>` whose items are of more than one type
     /// (`doenet-e0081`, REPEATS-2.1): the repeat has no items.
     #[error("the items of <repeat for> are of more than one type: {kinds}")]
@@ -220,9 +235,6 @@ pub enum Error {
         /// The keywords it takes.
         allowed: String,
     },
-    /// A `<constrainToGrid>` parameter that must be a literal number is not one.
-    #[error("attribute '{0}' must be a literal number")]
-    BadLiteralParam(String),
     /// Values depend on each other in a loop, at load or in a later build.
     #[error("dependency cycle involving component '{0}'")]
     Cycle(String),
@@ -446,6 +458,19 @@ pub enum Error {
         tag: String,
         /// Why the choice cannot be made.
         reason: String,
+    },
+    /// A sampler's or a selection's parameters, written as literals,
+    /// describe no distribution: an error at the attribute that makes
+    /// them so, or at the tag for a required one left out; what it draws
+    /// and its moments are blanks (DIAGNOSTICS-2.1, 2.2, 2.5; #3938).
+    #[error("{message}")]
+    UnusableParameters {
+        /// The current core's code for the situation.
+        code: &'static str,
+        /// The attribute at fault, when it is written.
+        attr: Option<String>,
+        /// What is wrong, and what the parameters must be.
+        message: String,
     },
     /// A `copyWithState` writes an attribute a draw depends on (ADR 0056):
     /// it keeps its referent's random choices, so it cannot draw again.

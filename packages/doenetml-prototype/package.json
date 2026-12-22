@@ -20,8 +20,9 @@
         }
     },
     "scripts": {
-        "dev": "vite",
+        "dev": "wireit",
         "build": "wireit",
+        "build:standalone": "wireit",
         "preview": "vite preview",
         "test:before": "npm run build:test2",
         "build:test1": "wireit",
@@ -30,6 +31,34 @@
         "create-renderer-stub": "vite-node scripts/create-renderer-stub.ts"
     },
     "wireit": {
+        "build:standalone": {
+            "command": "vite build -c vite.standalone.config.ts",
+            "files": [
+                "src/**/*.ts",
+                "src/**/*.tsx",
+                "src/**/*.css",
+                "standalone/**/*.ts",
+                "standalone/**/*.tsx",
+                "../standalone/src/resize-watcher.ts",
+                "postcss.config.js",
+                "tailwind.config.js",
+                "vite.standalone.config.ts"
+            ],
+            "output": [
+                "dist-standalone/**"
+            ],
+            "dependencies": [
+                "../doenetml-worker:build",
+                "../doenetml-to-pretext:build",
+                "../parser:build",
+                "../codemirror:build",
+                "../math:build",
+                "../ui-components:build",
+                "../doenetml:build",
+                "../virtual-keyboard:build",
+                "../i18n:build"
+            ]
+        },
         "build:test1": {
             "command": "cd test/utils && vite build -c vite.dast-to-flat-dast.config.ts",
             "files": [
@@ -83,6 +112,22 @@
                 "../codemirror:build",
                 "../math:build",
                 "../ui-components:build",
+                "../doenetml:build",
+                "../virtual-keyboard:build",
+                "../i18n:build"
+            ]
+        },
+        "dev": {
+            "command": "vite",
+            "service": true,
+            "dependencies": [
+                "../doenetml-worker:build",
+                "../doenetml-to-pretext:build",
+                "../parser:build",
+                "../codemirror:build",
+                "../math:build",
+                "../ui-components:build",
+                "../doenetml:build",
                 "../virtual-keyboard:build",
                 "../i18n:build"
             ]
@@ -111,6 +156,7 @@
         "tabWidth": 4
     },
     "dependencies": {
+        "@doenet/doenetml": "*",
         "math-expressions": "file:../math"
     }
 }

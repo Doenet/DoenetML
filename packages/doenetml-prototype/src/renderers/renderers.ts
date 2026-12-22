@@ -69,6 +69,9 @@ import {
     SummaryStatistics,
     Image,
     Video,
+    Insert,
+    Delete,
+    Matching,
     // inputs viewer group
     SubsetOfRealsInput,
     CodeEditor,
@@ -89,10 +92,6 @@ import {
     Chart,
     OrbitalDiagramInput,
 } from "./doenet";
-export {
-    PRETEXT_TEXT_MODE_COMPONENTS,
-    PRETEXT_GRAPH_MODE_COMPONENTS,
-} from "@doenet/doenetml-to-pretext/pretext-xml";
 
 export type CommonProps = {
     monitorVisibility?: boolean;
@@ -303,6 +302,19 @@ export const TEXT_MODE_COMPONENTS: RendererObject = {
     lsq: renderAs("‘"),
     m: { component: M, passthroughChildren: true },
     matchesPattern: { component: Boolean },
+    // Drawn by the current core's flat DAST (`flatDastFromJS`): the cells
+    // core has no matching or card sort yet (#3349).
+    matching: { component: Matching },
+    cardSort: { component: Matching },
+    // Its items, each a block of its content (the current core's
+    // `containerBlock`).
+    premise: passThroughWithRenamedTag("div"),
+    response: passThroughWithRenamedTag("div"),
+    card: passThroughWithRenamedTag("div"),
+    // A `<description>` its owner draws where it belongs (a video's
+    // disclosure, a matching's popover): a block of its content, as the
+    // current core's `containerBlock`.
+    description: passThroughWithRenamedTag("div"),
     math: { component: M },
     mathInput: { component: MathInput },
     matrixInput: { component: MatrixInput, passthroughChildren: true },
@@ -383,14 +395,14 @@ export const TEXT_MODE_COMPONENTS: RendererObject = {
     updateValue: { component: Button },
     variance: { component: M },
     vector: { component: M },
-    video: { component: Video },
+    video: { component: Video, passthroughChildren: true },
     wrapFunctionPeriodic: { component: M },
     wrapNumberPeriodic: { component: M },
     xor: { component: Boolean },
 
     // markup-text group
-    delete: passThroughWithRenamedTag("del"),
-    insert: passThroughWithRenamedTag("ins"),
+    delete: { component: Delete, passthroughChildren: true },
+    insert: { component: Insert, passthroughChildren: true },
     lorem: { component: Lorem, passthroughChildren: true },
 
     // inputs viewer group

@@ -270,14 +270,6 @@ steps:
     - do: click
       name: a
       expect: { shows: "[true] 24" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "the action in the case not shown still fires: 23, not 13"
-        fails:
-            - "after step 3 (click): shows"
-            - "after step 4 (setBoolean): shows"
-            - "after step 5 (click): shows"
 ```
 
 ```yaml case
@@ -665,12 +657,6 @@ steps:
     - do: click
       name: uv
       expect: { shows: "[bye now]" }
-expectedFailures:
-    cells:
-        ref: "#3592"
-        reason: "newValue isn't read as a text: the text input is left empty, []"
-        fails:
-            - "after step 1 (click): shows"
 ```
 
 ```yaml case
@@ -1401,20 +1387,20 @@ expectedFailures:
             - 'after step 3 (click): unexpected warning doenet-w0102 at "<callAction name=\"again2\"'
     cells:
         ref: "#3934, #3011"
-        reason: "no resample action at all: a warning at each callAction, not an error at actionName"
+        reason: "a warning (doenet-w0102) at each callAction, as a selectRandomNumbers has no resample, not an error at actionName"
         fails:
             - 'after the load: no error at "actionName=\"resample\""'
-            - 'after the load: unexpected warning cells-action-unsupported at "<callAction name=\"again\"'
-            - 'after the load: unexpected warning cells-action-unsupported at "<callAction name=\"again2\"'
+            - 'after the load: unexpected warning doenet-w0102 at "<callAction name=\"again\" target=\"$s\" actionName=\"resample\"><label>Resample</label></callAction>"'
+            - 'after the load: unexpected warning doenet-w0102 at "<callAction name=\"again2\" target=\"$s\" actionName=\"resample\"/>"'
             - 'after step 1 (click): no error at "actionName=\"resample\""'
-            - 'after step 1 (click): unexpected warning cells-action-unsupported at "<callAction name=\"again\"'
-            - 'after step 1 (click): unexpected warning cells-action-unsupported at "<callAction name=\"again2\"'
+            - 'after step 1 (click): unexpected warning doenet-w0102 at "<callAction name=\"again\" target=\"$s\" actionName=\"resample\"><label>Resample</label></callAction>"'
+            - 'after step 1 (click): unexpected warning doenet-w0102 at "<callAction name=\"again2\" target=\"$s\" actionName=\"resample\"/>"'
             - 'after step 2 (click): no error at "actionName=\"resample\""'
-            - 'after step 2 (click): unexpected warning cells-action-unsupported at "<callAction name=\"again\"'
-            - 'after step 2 (click): unexpected warning cells-action-unsupported at "<callAction name=\"again2\"'
+            - 'after step 2 (click): unexpected warning doenet-w0102 at "<callAction name=\"again\" target=\"$s\" actionName=\"resample\"><label>Resample</label></callAction>"'
+            - 'after step 2 (click): unexpected warning doenet-w0102 at "<callAction name=\"again2\" target=\"$s\" actionName=\"resample\"/>"'
             - 'after step 3 (click): no error at "actionName=\"resample\""'
-            - 'after step 3 (click): unexpected warning cells-action-unsupported at "<callAction name=\"again\"'
-            - 'after step 3 (click): unexpected warning cells-action-unsupported at "<callAction name=\"again2\"'
+            - 'after step 3 (click): unexpected warning doenet-w0102 at "<callAction name=\"again\" target=\"$s\" actionName=\"resample\"><label>Resample</label></callAction>"'
+            - 'after step 3 (click): unexpected warning doenet-w0102 at "<callAction name=\"again2\" target=\"$s\" actionName=\"resample\"/>"'
 ```
 
 ```yaml case
@@ -1681,13 +1667,6 @@ steps:
     - do: click
       name: uv2
       expect: { shows: "[true] 3" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "the extend keeps triggerWhen: checking b adds 2"
-        fails:
-            - "after step 1 (setBoolean): shows"
-            - "after step 2 (click): shows"
 ```
 
 ```yaml case
