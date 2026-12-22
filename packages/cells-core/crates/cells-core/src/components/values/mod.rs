@@ -317,7 +317,12 @@ fn entry_wire(
                     // As written: a given expression a write may change, or
                     // blank for text that is no math.
                     EntryKind::Math => {
-                        let tree = crate::sym::Engine::new().parse_tree(text.trim()).ok();
+                        // Read as its list's `splitSymbols` and
+                        // `functionSymbols` say (#2986).
+                        let opts = ctx.list_read_opts();
+                        let tree = crate::sym::Engine::new()
+                            .parse_tree_as(text.trim(), opts.as_ref())
+                            .ok();
                         Wire::given_math(
                             id,
                             tree.map(|t| if intervals { t.intervals() } else { t }),
