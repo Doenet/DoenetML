@@ -339,7 +339,7 @@ describe("Prototype slider tag Tests", { tags: ["@group1"] }, function () {
 
     knownFailure(
         "#2934",
-        "the slider ignores an authored width",
+        "the cells core refuses width on a slider (CORE-REQUESTS row 7)",
         "sizes an authored percentage width against the column",
         () => {
             // A slider's authored percentage width is a share of the column
