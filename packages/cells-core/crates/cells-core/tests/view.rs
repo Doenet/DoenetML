@@ -2084,3 +2084,61 @@ fn a_math_value_is_written_by_its_display_settings() {
     assert_eq!(latexes("p1"), ["1.05", "1.082", "1.168", "1.133"]);
     assert_eq!(latexes("p2"), ["1.05", "1.08", "1.17", "1.13"]);
 }
+
+/// An input written in an `<m>` is drawn over a slot of the expression, as
+/// `DoenetViewer` draws it: the `<m>` sends a `latexTemplate` with
+/// `\doenetInputSlot{id}` where each input is, its `embeddedInputs` (those
+/// ids, in order) and the inputs as its only children. A reference to an
+/// input is its value, no slot; an `<m>` with no input sends neither and
+/// no children. `latex` stays the expression with a blank in each empty
+/// input (#3960).
+#[test]
+fn an_input_in_an_m_is_drawn_over_a_slot_of_its_expression() {
+    let doc = load(
+        r#"<p><m name="a">x = <mathInput name="mi" /> + <textInput name="ti" prefill="y" /></m></p>
+<p><m name="r">x = $mi</m></p>
+<p><m name="c">y = <choiceInput name="ci" inline><choice>1</choice><choice>2</choice></choiceInput></m></p>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let id = |n: &str| v.id_of(doc.resolve_path(n).unwrap()).unwrap();
+    let children = |n: &str| -> Vec<u32> {
+        match element(&root, &v, &doc, n) {
+            FlatDastElement::Element { children, .. } => children
+                .iter()
+                .map(|c| match c {
+                    FlatDastContent::Element(e) => e.id,
+                    FlatDastContent::Text(t) => panic!("{n} sends the text {t:?}"),
+                })
+                .collect(),
+            FlatDastElement::Error { .. } => panic!("an error box"),
+        }
+    };
+    let a = props(element(&root, &v, &doc, "a"));
+    let (mi, ti) = (id("mi"), id("ti"));
+    assert_eq!(
+        a["latexTemplate"],
+        Value::from(format!(
+            "x = \\doenetInputSlot{{{mi}}} + \\doenetInputSlot{{{ti}}}"
+        ))
+    );
+    assert_eq!(a["embeddedInputs"], serde_json::json!([mi, ti]));
+    assert_eq!(
+        a["latex"],
+        Value::from("x = \\underline{\\hspace{2em}} + y")
+    );
+    assert_eq!(children("a"), [mi, ti]);
+
+    let r = props(element(&root, &v, &doc, "r"));
+    assert!(!r.contains_key("latexTemplate"), "a reference is no slot");
+    assert!(!r.contains_key("embeddedInputs"));
+    assert_eq!(children("r"), Vec::<u32>::new());
+
+    let c = props(element(&root, &v, &doc, "c"));
+    let ci = id("ci");
+    assert_eq!(
+        c["latexTemplate"],
+        Value::from(format!("y = \\doenetInputSlot{{{ci}}}"))
+    );
+    assert_eq!(children("c"), [ci]);
+}
