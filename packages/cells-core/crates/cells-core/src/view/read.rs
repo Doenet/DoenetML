@@ -46,6 +46,8 @@ pub(crate) struct TypedLatex {
     pub(crate) latex: String,
     pub(crate) handle: f64,
     pub(crate) base: f64,
+    /// Why the LaTeX did not parse, when it did not (CORE-REQUESTS row 37).
+    pub(crate) error: Option<String>,
 }
 
 impl<'d> Reader<'d> {

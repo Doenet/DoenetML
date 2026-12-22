@@ -230,13 +230,6 @@ expect:
     diagnostics:
         - level: info
           marks: '<select name="sel" numToSelect="$n"><option><math>u</math></option><option><math>v</math></option><option><math>w</math></option><option><math>x</math></option><option><math>y</math></option><option><math>z</math></option></select>'
-expectedFailures:
-    cells:
-        ref: "#3222"
-        reason: "the cells core gives no unique-variants info"
-        fails:
-            - 'after the load (variant 1): no info at "<select name=\"sel\"'
-            - 'after the load (variant 2): no info at "<select name=\"sel\"'
 ```
 
 ```yaml case
@@ -915,11 +908,6 @@ expectedFailures:
             - 'after the load (variant 4): no info at "<select name=\"s\">'
             - 'after the load (variant 5): no info at "<select name=\"s\">'
             - 'after the load (variant 6): no info at "<select name=\"s\">'
-    cells:
-        ref: "#3222"
-        reason: "no unique-variants info"
-        fails:
-            - 'no info at "<select name=\"s\">'
 ```
 
 ```yaml case
@@ -1087,15 +1075,5 @@ expectedFailures:
         fails:
             - 'after the load (variant 1): no info at "<select><option selectWeight=\"0\"><math>u</math>'
             - 'after the load (variant 2): no info at "<select><option selectWeight=\"0\"><math>u</math>'
-            - 'after the load (variant 3): no info at "<select><option selectWeight=\"0\"><math>u</math>'
-    cells:
-        ref: "#3222"
-        reason: "the cells core gives no unique-variants info"
-        fails:
-            - 'after the load (variant 1): no info at "<select><option selectWeight=\"0\"><math>x</math>'
-            - 'after the load (variant 1): no info at "<select><option selectWeight=\"0\"><math>u</math>'
-            - 'after the load (variant 2): no info at "<select><option selectWeight=\"0\"><math>x</math>'
-            - 'after the load (variant 2): no info at "<select><option selectWeight=\"0\"><math>u</math>'
-            - 'after the load (variant 3): no info at "<select><option selectWeight=\"0\"><math>x</math>'
             - 'after the load (variant 3): no info at "<select><option selectWeight=\"0\"><math>u</math>'
 ```

@@ -237,6 +237,12 @@ pub(crate) fn math_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         _ if value.is_nan() => (String::new(), String::new()),
         _ => (js_number(value), js_number(value)),
     };
+    // Why the LaTeX typed did not parse, shown in its preview
+    // (CORE-REQUESTS row 37).
+    let error = typing
+        .as_ref()
+        .filter(|t| t.handle.is_nan())
+        .and_then(|t| t.error.clone());
     let raw = typing.map_or_else(|| latex.clone(), |t| t.latex);
     let mut out = props([
         ("text", text.into()),
@@ -252,6 +258,37 @@ pub(crate) fn math_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
             out.insert("minWidth".into(), w.into());
         }
     }
+    // Its own written flag, else its parent's (an answer's), as the
+    // current core's `showPreview` (CORE-REQUESTS row 36).
+    let preview = match r.doc.attr_through(c, "showPreview") {
+        Some(_) => super::graph::flag_or(r.doc, c, "showPreview", false),
+        None => r
+            .doc
+            .parent(c)
+            .is_some_and(|p| super::graph::flag_or(r.doc, p, "showPreview", false)),
+    };
+    out.insert("showPreview".into(), preview.into());
+    if preview {
+        out.insert(
+            "errorMessageRawRenderer".into(),
+            error.map_or(Value::Null, Value::from),
+        );
+    }
+    // The names its editor shows as functions, where one of the attributes
+    // that change them is written (CORE-REQUESTS row 38).
+    let attr = |name: &str| r.doc.attr_through(c, name);
+    let (additional, removed, reset) = (
+        attr("additionalFunctionNames"),
+        attr("removedFunctionNames"),
+        attr("resetFunctionNames"),
+    );
+    if let Some(names) = crate::components::inputs::math_input::effective_function_names(
+        additional.as_deref(),
+        removed.as_deref(),
+        reset.as_deref(),
+    ) {
+        out.insert("effectiveFunctionNames".into(), names.into());
+    }
     presentation(r, c, &mut out);
     input_credit(r, c, &mut out);
     out
@@ -264,12 +301,17 @@ pub(crate) fn text_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     let expanded = r.num(c, "expanded") == 1.0;
     out.insert("expanded".into(), expanded.into());
     // Each size as its renderer draws it (`sizeToCSS`): a number of
-    // pixels, or a percentage; one in em, which it can't draw, is not sent.
+    // pixels, a percentage, or a multiple of the font size, sent with its
+    // unit (`em`), which is no share of the space available.
     for name in ["width", "height"] {
         let text = r.text(c, name);
-        let size = crate::components::inputs::text_input::read_size(&text)
-            .filter(|&(_, unit)| unit != "em")
-            .map(|(v, unit)| serde_json::json!({ "size": v, "isAbsolute": unit == "px" }));
+        let size = crate::components::inputs::text_input::read_size(&text).map(|(v, unit)| {
+            if unit == "em" {
+                serde_json::json!({ "size": v, "isAbsolute": true, "unit": "em" })
+            } else {
+                serde_json::json!({ "size": v, "isAbsolute": unit == "px" })
+            }
+        });
         if let Some(size) = size {
             out.insert(name.into(), size);
         }
@@ -327,7 +369,9 @@ pub(crate) fn choice_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     // drawn is theirs; `selectedIndices` are places as shown.
     out.insert("choiceOrder".into(), (1..=n).collect::<Vec<usize>>().into());
     out.insert("choicesDisabled".into(), vec![false; n].into());
-    out.insert("choicesHidden".into(), vec![false; n].into());
+    // A choice its `hide` hides is not drawn (CORE-REQUESTS row 15).
+    let hidden: Vec<bool> = shown.iter().map(|&k| hidden_by_hide(r, k)).collect();
+    out.insert("choicesHidden".into(), hidden.into());
     input_credit(r, c, &mut out);
     out
 }
