@@ -211,6 +211,19 @@ renders:
     mi: { minWidth: "120px" }
 ```
 
+A `<sideBySide>` is described by its layout, as percentages of the width: `widths` and `margins`
+(each a list, one per panel; the margin is on each side of a panel), `valigns` (`top`, `middle` or
+`bottom`, one per panel) and `gapWidth`, the space left between the panels. An `<image>` and a
+`<video>` are described by the CSS length they are drawn at, `width` (`425px`), their `source`
+(`null` with none), a video's `youtube`, and their `shortDescription`
+(`src/test/principles/layout.ts`):
+
+```yaml
+renders:
+    s: { widths: [30, 50], margins: [5, 5], valigns: [top, top], gapWidth: 0 }
+    i: { width: 425px, source: a.png, shortDescription: d }
+```
+
 ### Reference checks
 
 An `expect`, after the load or after a step, may list `references`: a reference's exact value,
@@ -272,7 +285,8 @@ source.
   its entries (`$P.xs[1]`, `$P.xs[2]`), or by what it shows.
 - Outside a graph, `renders` checks only how a submission's correctness is shown, how a text
   input and a math input are presented, a list item's marker, what a division, a solution
-  and a hint draw around their content, and the description a component is drawn with. In a graph, what is rendered is checked, through `renders`, only for a `<point>`, a `<vector>`, a `<line>`, a
+  and a hint draw around their content, the description a component is drawn with, a side by
+  side's layout, and an image's and a video's size, source and short description. In a graph, what is rendered is checked, through `renders`, only for a `<point>`, a `<vector>`, a `<line>`, a
   `<lineSegment>`, a `<ray>`, a `<circle>`, a `<polygon>` (with a `<triangle>`, a `<rectangle>`
   and a `<regularPolygon>`) and a `<polyline>`: another graphical object (a curve, a function, an
   angle, a label) has no description yet, and an off-graph indicator isn't described; of the graph

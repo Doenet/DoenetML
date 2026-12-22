@@ -3,7 +3,8 @@
  * on props written by hand in the form each core sends them.
  */
 import { describe, expect, it } from "vitest";
-import type { HeadlessFlatDastElement } from "@doenet/utils";
+import type { HeadlessFlatDast, HeadlessFlatDastElement } from "@doenet/utils";
+import { describeCorrectness } from "./correctness";
 import { describeLayout } from "./layout";
 
 function element(name: string, props: Record<string, unknown>) {
@@ -61,5 +62,46 @@ describe("layout", () => {
             shortDescription: "",
         });
         expect(describeLayout(element("p", {}))).toBeNull();
+    });
+
+    it("reads an image with no props as drawn with none", () => {
+        expect(describeLayout(element("image", {}))).toEqual({
+            width: undefined,
+            source: null,
+            shortDescription: "",
+        });
+    });
+
+    it("is what renders reads of a side-by-side and an image", () => {
+        const sbs = element("sideBySide", {
+            widths: [50, 50],
+            margins: [0, 0],
+            vAligns: ["top", "top"],
+            gapWidth: 0,
+        });
+        const image = element("image", {
+            width: { isAbsolute: true, size: 255 },
+            source: "a.png",
+            shortDescription: "sd",
+        });
+        const flat = {
+            type: "root",
+            children: [],
+            elements: [sbs, image],
+        } as unknown as HeadlessFlatDast;
+        expect(describeCorrectness(flat, sbs)).toEqual({
+            kind: "sideBySide",
+            widths: [50, 50],
+            margins: [0, 0],
+            valigns: ["top", "top"],
+            gapWidth: 0,
+        });
+        expect(describeCorrectness(flat, image)).toEqual({
+            kind: "image",
+            description: "",
+            width: "255px",
+            source: "a.png",
+            shortDescription: "sd",
+        });
     });
 });

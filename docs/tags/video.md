@@ -20,8 +20,10 @@ name: a youtube video is drawn at the default size, or the size nearest its widt
 doenetML: |
     <video name="v" youtube="tJ4ypc5L6uU"><shortDescription>sd</shortDescription></video>
     <video name="s" youtube="tJ4ypc5L6uU" size="small"><shortDescription>sd</shortDescription></video>
+    <video name="w" youtube="tJ4ypc5L6uU" width="200px"><shortDescription>sd</shortDescription></video>
 expect:
     renders:
         v: { width: 850px, youtube: tJ4ypc5L6uU, source: null, shortDescription: sd }
         s: { width: 255px }
+        w: { width: 255px }
 ```

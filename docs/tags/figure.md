@@ -12,8 +12,8 @@ and then its caption.
 
 ### figure.caption: figures are numbered in order, and the caption follows the content
 
-**Statement.** The figures of a document are numbered 1, 2, 3, … in the order shown, apart from the
-sections. A figure draws its content, then its caption: "Figure 1: " and its `<caption>`, or "Figure
+**Statement.** The figures of a document are numbered 1, 2, 3, … in the order shown, on a counter of
+their own, not the sections'. A figure draws its content, then its caption: "Figure 1: " and its `<caption>`, or "Figure
 2" when it has none.
 
 ```yaml case

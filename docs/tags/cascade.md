@@ -18,7 +18,7 @@ complete: its answers' credit, as last submitted, is full, or it has no answers 
 of prose are complete when shown, so all of them show. A reload keeps what was shown.
 
 ```yaml case
-name: the next step shows once the step's answer is correct, through a reload
+name: the next step shows once the step's answer is correct, through a reload, and hides again after a wrong one
 doenetML: <cascade><section><p>first</p><answer name="q1"><mathInput name="mi"/><award>x</award></answer></section><section><p>second</p></section></cascade>
 expect: { shows: "first [answer]" }
 steps:
@@ -27,6 +27,8 @@ steps:
     - { do: typeMath, name: mi, value: x, expect: { shows: "first [answer]" } }
     - { do: submit, name: q1, expect: { shows: "first [answer] second" } }
     - { do: reload, expect: { shows: "first [answer] second" } }
+    - { do: typeMath, name: mi, value: y, expect: { shows: "first [answer] second" } }
+    - { do: submit, name: q1, expect: { shows: "first [answer]" } }
 ```
 
 ```yaml case

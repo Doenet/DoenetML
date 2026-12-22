@@ -408,7 +408,8 @@ function renderer(flatDast: HeadlessFlatDast) {
             );
         }
         // A footnote draws its marker, `[1]`, its text shown on demand
-        // (`footnote.tsx` in both viewers).
+        // (`footnote.tsx` in both viewers; with no tag, the prototype's draws
+        // `[*]`).
         if (el.name === "footnote") {
             return `[${typeof props.footnoteTag === "string" && props.footnoteTag !== "" ? props.footnoteTag : "*"}]`;
         }

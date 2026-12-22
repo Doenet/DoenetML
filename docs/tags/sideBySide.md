@@ -7,17 +7,18 @@ and under it the cases that check it, run on the JavaScript core and the cells c
 
 A result reads as the principle cases do: `shows` is what the document shows, the panels' content
 in order. How the panels are laid out is read with `renders` (`docs/tags/README.md`): `widths`,
-`margins` (each a list of percentages), `valigns` and `gapWidth`.
+`margins` (each a list of percentages), `valigns` and `gapWidth`, the space left between the panels.
 
 ## Panels
 
-### sideBySide.widths: the panels share the width equally, unless widths, margins and valigns say otherwise
+### sideBySide.widths: the panels share the width equally, unless widths, margins and vAligns say otherwise
 
 **Statement.** A `<sideBySide>` draws each child as a panel. With no attributes, the panels share
 the width equally, with no margins, aligned at the top. `widths` gives each panel's width and
-`margins` the margin on each side of every panel, as percentages; what `widths` leaves over is
-split into the margins. When the widths and the margins add up to more than the width, they are
-scaled down to fit. `valign` (or `valigns`, one per panel) aligns the panels: `top`, `middle` or
+`margins` the margin on each side of every panel, as percentages. What `widths` leaves over is
+split into the margins when no margins are written; when they are, it is the gap between the
+panels (`gapWidth`). When the widths and the margins add up to more than the width, they are
+scaled down to fit. `vAlign` (or `vAligns`, one per panel) aligns the panels: `top`, `middle` or
 `bottom`.
 
 ```yaml case
@@ -39,10 +40,19 @@ expect:
 ```
 
 ```yaml case
-name: widths and margins that add up to more than the width are scaled down, and valign aligns the panels
-doenetML: <sideBySide name="s" widths="30% 70%" margins="5% 5%" vAlign="middle"><p>l</p><p>r</p></sideBySide>
+name: widths and margins that add up to more than the width are scaled down, and vAlign aligns the panels
+doenetML: <sideBySide name="s" widths="60% 80%" margins="5% 5%" vAlign="middle"><p>l</p><p>r</p></sideBySide>
 expect:
     shows: l r
     renders:
-        s: { widths: [25, 58.333333333333336], margins: [4.166666666666667, 4.166666666666667], valigns: [middle, middle] }
+        s: { widths: [37.5, 50], margins: [3.125, 3.125], valigns: [middle, middle] }
+```
+
+```yaml case
+name: what widths and margins leave over is the gap, and vAligns aligns each panel
+doenetML: <sideBySide name="s" widths="30% 30%" margins="5% 5%" vAligns="top bottom"><p>l</p><p>r</p></sideBySide>
+expect:
+    shows: l r
+    renders:
+        s: { widths: [30, 30], margins: [5, 5], valigns: [top, bottom], gapWidth: 20 }
 ```
