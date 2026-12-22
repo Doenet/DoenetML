@@ -13,11 +13,12 @@ case reads a section's title where it has one.
 
 ### ref.text: a ref with no content shows what the reader sees on its target
 
-**Statement.** A `<ref>` with content shows its content. One with none shows what the reader sees
-on its target: for a section whose heading shows its name and number, "Section 2", with or without a
-title; for any other section, its title; for a figure or a table, its name, "Figure 1" or "Table 1",
-even with a title; for an equation, its number, "(1)"; for a web address, the address as written;
-for anything else, "???", with a warning at the `<ref>` to write the link's text.
+**Statement.** A `<ref>` with content shows its content. One with none shows what the reader sees on
+its target: for a section or other division (a problem, an example, an aside, a proof) whose heading
+shows its name and number, "Section 2" or "Problem 1", with or without a title; for any other
+section or division, its title; for a figure or a table, its name, "Figure 1" or "Table 1", even
+with a title; for an equation, its number, "(1)"; for a web address, the address as written; for
+anything else, "???", with a warning at the `<ref>` to write the link's text.
 
 ```yaml case
 name: a ref with content shows its content
@@ -59,6 +60,18 @@ expectedFailures:
         reason: "the ref shows the title"
         fails:
             - 'after the load: shows'
+    cells:
+        ref: "#4150"
+        reason: "no link text is sent, so the link is empty"
+        fails:
+            - 'after the load: shows'
+```
+
+```yaml case
+name: a ref to another division shows what a ref to a section does
+doenetML: <problem name="p1"><p>a</p></problem><problem name="p2"><title>Q</title><p>b</p></problem><p><ref to="$p1"/> <ref to="$p2"/></p>
+expect: { shows: a Q b Problem 1 Q }
+expectedFailures:
     cells:
         ref: "#4150"
         reason: "no link text is sent, so the link is empty"
@@ -135,10 +148,10 @@ expectedFailures:
 
 What these refs show is left open, so no case pins it. The decision reads "any other section" as
 showing its title, but for the first two rows the reader sees the heading's name or number, so the
-letter of the rule and "what the reader sees on its target" part ways. A problem, an example, an
-aside or a proof isn't named by the decision as a section or as anything else. A ref whose content
-is all hidden is drawn by the JavaScript core with its hidden content's text. What each core shows
-today:
+letter of the rule and "what the reader sees on its target" part ways. A `<part>` or a `<task>` is
+drawn as a numbered list item, not with a heading. A ref whose content is all hidden is drawn by the
+JavaScript core with its hidden content's text, which INHERITANCE-1.12 rules out (#4154). What each
+core shows today:
 
 | Target | JavaScript | cells |
 |---|---|---|
@@ -146,5 +159,5 @@ today:
 | An untitled section with `includeAutoName="false"` or `includeAutoNumber="false"` | "Section 2" | nothing (#4150) |
 | A figure with `suppressFigureNameInCaption` | "???" | nothing (#4150) |
 | A table with `suppressTableNameInTitle` | its title | nothing (#4150) |
-| A `<problem>`, `<example>`, `<aside>` or `<proof>` | "Problem 1" untitled, its title when titled | nothing (#4150) |
-| A ref whose content is all hidden, `<ref to="$s"><text hide>q</text></ref>` | the hidden text, "q" | nothing |
+| A `<part>` or a `<task>` | "Part 1" untitled, its title when titled | nothing (#4150) |
+| A ref whose content is all hidden, `<ref to="$s"><text hide>q</text></ref>` | the hidden text, "q" (#4154) | nothing (#4150) |
