@@ -654,10 +654,20 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                         ("yMax", r.num(c, "ymax").into()),
                     ]);
                     graph_display(r, c, &mut out);
-                    // Its accessible name, as DoenetViewer's graph has.
+                    // Its accessible name, as DoenetViewer's graph has, and
+                    // whether it is hidden from screen readers instead
+                    // (`decorative`, false unless written), which the
+                    // current core always sends (CORE-REQUESTS 45).
                     out.insert(
                         "shortDescription".into(),
                         short_description(r.doc, c).into(),
+                    );
+                    out.insert(
+                        "decorative".into(),
+                        r.doc
+                            .attr_through(c, "decorative")
+                            .is_some_and(|t| !t.trim().eq_ignore_ascii_case("false"))
+                            .into(),
                     );
                     // Leading a list item, beside its number, it has no top
                     // margin, as DoenetViewer's (`renderInlineForListItem`).

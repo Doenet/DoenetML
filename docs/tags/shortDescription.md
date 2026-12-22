@@ -83,12 +83,6 @@ expect:
         ci: { shortDescription: Animal }
         mx: { shortDescription: The matrix }
         fi: { shortDescription: A fraction }
-expectedFailures:
-    cells:
-        ref: "#2927"
-        reason: "an input's own short description is sent empty"
-        fails:
-            - "after the load: renders mx: shortDescription"
 ```
 
 ```yaml case
@@ -670,12 +664,6 @@ expect:
     renders:
         mx: { boxesNamed: true, shortDescription: The matrix }
         fi: { boxesNamed: true, shortDescription: A fraction }
-expectedFailures:
-    cells:
-        ref: "#4219"
-        reason: "each box is sent an empty short description; and the input's own is sent empty (#2927)"
-        fails:
-            - "after the load: renders mx: shortDescription"
 ```
 
 ## Attributes
