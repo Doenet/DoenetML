@@ -184,13 +184,11 @@ expectedFailures:
             - "after step 1 (setBoolean): shows"
     cells:
         ref: "#3537"
-        reason: "lang is not read on a document; a boolean input also has no text property (#3611)"
+        reason: "the words stay true and false in a document whose lang is es; a boolean input also has no text property (#3611)"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<document lang=\"es\">'
             - 'after the load: unexpected error cells-unknown-prop at "$bi.text"'
             - "after step 1 (setBoolean): shows"
-            - 'after step 1 (setBoolean): unexpected error cells-unsupported-attribute at "<document lang=\"es\">'
             - 'after step 1 (setBoolean): unexpected error cells-unknown-prop at "$bi.text"'
 ```
 

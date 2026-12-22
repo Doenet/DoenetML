@@ -77,17 +77,6 @@ expect:
         - { ref: $t.numColumns, value: 6 }
         - { ref: $u.numRows, value: 0 }
         - { ref: $u.numColumns, value: 0 }
-expectedFailures:
-    cells:
-        ref: "#3367"
-        reason: "a spreadsheet has no numRows or numColumns property"
-        fails:
-            - "after the load: $s.numRows is"
-            - "after the load: $s.numColumns is"
-            - "after the load: $t.numRows is"
-            - "after the load: $t.numColumns is"
-            - "after the load: $u.numRows is"
-            - "after the load: $u.numColumns is"
 ```
 
 ```yaml case
@@ -105,20 +94,6 @@ expect:
             rows: [["", "", "", ""], ["", "", "", ""], ["", "", "", ""], ["", "", "", ""]]
         t: { kind: spreadsheet, numRows: 2, numColumns: 3, rows: [["", "", ""], ["", "", ""]] }
         u: { kind: spreadsheet, numRows: 2, numColumns: 3, rows: [["", "", ""], ["", "", a]] }
-expectedFailures:
-    cells:
-        ref: "#2970"
-        reason: "a spreadsheet is drawn as a plain table of its cells in written order, with no headers, least size, hiding, fixed rows or typing"
-        fails:
-            - "after the load: renders s: numRows"
-            - "after the load: renders s: numColumns"
-            - "after the load: renders s: rows"
-            - "after the load: renders t: numRows"
-            - "after the load: renders t: numColumns"
-            - "after the load: renders t: rows"
-            - "after the load: renders u: numRows"
-            - "after the load: renders u: numColumns"
-            - "after the load: renders u: rows"
 ```
 
 ```yaml case
@@ -130,14 +105,6 @@ expect:
         - { ref: $s.numRows, value: 7 }
         - { ref: $s.numColumns, value: 3 }
         - { ref: $s.cellC7.text, value: a }
-expectedFailures:
-    cells:
-        ref: "#3367"
-        reason: "a spreadsheet has none of its grid's properties: cells-unknown-prop"
-        fails:
-            - "after the load: $s.numRows is"
-            - "after the load: $s.numColumns is"
-            - "after the load: $s.cellC7.text is"
 ```
 
 ```yaml case
@@ -151,14 +118,6 @@ expect:
         - { ref: $a.numColumns, value: 6 }
         - { ref: $b.numColumns, value: 2 }
         - { ref: $c.numColumns, value: 2 }
-expectedFailures:
-    cells:
-        ref: "#3367"
-        reason: "a spreadsheet has none of its grid's properties: cells-unknown-prop"
-        fails:
-            - "after the load: $a.numColumns is"
-            - "after the load: $b.numColumns is"
-            - "after the load: $c.numColumns is"
 ```
 
 ```yaml case
@@ -178,13 +137,6 @@ steps:
           shows: "[5]"
           references:
               - { ref: $s.numRows, value: 5 }
-expectedFailures:
-    cells:
-        ref: "#3367"
-        reason: "a spreadsheet has no numRows property"
-        fails:
-            - "after the load: $s.numRows is"
-            - "after step 1 (typeMath): $s.numRows is"
 ```
 
 ### spreadsheet.layout: headers, hidden rows and columns, and rows and columns that stay in view
@@ -207,15 +159,6 @@ expect:
         - { ref: $s.columnHeaders, value: true }
         - { ref: $s.fixedRowsTop, value: 0 }
         - { ref: $s.fixedColumnsLeft, value: 0 }
-expectedFailures:
-    cells:
-        ref: "#2970"
-        reason: "a spreadsheet's layout attributes are not properties"
-        fails:
-            - "after the load: $s.rowHeaders is"
-            - "after the load: $s.columnHeaders is"
-            - "after the load: $s.fixedRowsTop is"
-            - "after the load: $s.fixedColumnsLeft is"
 ```
 
 ```yaml case
@@ -235,12 +178,8 @@ expect:
 expectedFailures:
     cells:
         ref: "#2970"
-        reason: "a spreadsheet's layout attributes are not properties"
+        reason: "hiddenRows and hiddenColumns are presentation the renderer reads as written, not properties"
         fails:
-            - "after the load: $s.rowHeaders is"
-            - "after the load: $s.columnHeaders is"
-            - "after the load: $s.fixedRowsTop is"
-            - "after the load: $s.fixedColumnsLeft is"
             - "after the load: $s.hiddenRows[1] is"
             - "after the load: $s.hiddenRows[2] is"
             - "after the load: $s.hiddenColumns[1] is"
@@ -255,13 +194,6 @@ expect:
     renders:
         s: { kind: spreadsheet, rowHeaders: ["1", "2"], columnHeaders: [A, B, C] }
         t: { kind: spreadsheet, rowHeaders: null, columnHeaders: null }
-expectedFailures:
-    cells:
-        ref: "#2970"
-        reason: "a spreadsheet is drawn as a plain table of its cells in written order, with no headers, least size, hiding, fixed rows or typing"
-        fails:
-            - "after the load: renders s: rowHeaders"
-            - "after the load: renders s: columnHeaders"
 ```
 
 ```yaml case
@@ -283,16 +215,6 @@ expect:
             columnHeaders: [B, C]
             hiddenRows: [2]
             hiddenColumns: [1]
-expectedFailures:
-    cells:
-        ref: "#2970"
-        reason: "a spreadsheet is drawn as a plain table of its cells in written order, with no headers, least size, hiding, fixed rows or typing"
-        fails:
-            - "after the load: renders s: rows"
-            - "after the load: renders s: rowHeaders"
-            - "after the load: renders s: columnHeaders"
-            - "after the load: renders s: hiddenRows"
-            - "after the load: renders s: hiddenColumns"
 ```
 
 ```yaml case
@@ -304,13 +226,6 @@ expect:
     renders:
         s: { kind: spreadsheet, fixedRowsTop: 1, fixedColumnsLeft: 1, width: 300px, height: 200px }
         t: { kind: spreadsheet, fixedRowsTop: 0, fixedColumnsLeft: 0, width: "100%" }
-expectedFailures:
-    cells:
-        ref: "#2970"
-        reason: "a spreadsheet is drawn as a plain table of its cells in written order, with no headers, least size, hiding, fixed rows or typing"
-        fails:
-            - "after the load: renders s: fixedRowsTop"
-            - "after the load: renders s: fixedColumnsLeft"
 ```
 
 ```yaml case
@@ -323,13 +238,6 @@ doenetML: |
 expect:
     renders:
         s: { kind: spreadsheet, rows: [[name, value, ""], [a, "1", ""]], headerCells: [A1, B1] }
-expectedFailures:
-    cells:
-        ref: "#2970"
-        reason: "a spreadsheet is drawn as a plain table of its cells in written order, with no headers, least size, hiding, fixed rows or typing"
-        fails:
-            - "after the load: renders s: rows[1]"
-            - "after the load: renders s: rows[2]"
 ```
 
 ### spreadsheet.size-number: a least size or a number of fixed rows or columns that isn't whole is rounded; one below 0 is an error
@@ -365,20 +273,6 @@ expectedFailures:
             - "after the load: $s.numRows is"
             - "after the load: $s.numColumns is"
             - "after the load: $s.minNumRows is"
-    cells:
-        ref: "#3367, #2970"
-        reason: "a spreadsheet is drawn as a plain table of its cells, and has none of its grid's properties"
-        fails:
-            - "after the load: renders s: numRows"
-            - "after the load: renders s: numColumns"
-            - "after the load: renders s: fixedRowsTop"
-            - "after the load: renders s: fixedColumnsLeft"
-            - "after the load: $s.numRows is"
-            - "after the load: $s.numColumns is"
-            - "after the load: $s.minNumRows is"
-            - "after the load: $s.fixedRowsTop is"
-            - "after the load: $s.fixedColumnsLeft is"
-            - "after the load: $u.numRows is"
 ```
 
 ```yaml case
@@ -414,20 +308,13 @@ expectedFailures:
             - 'after the load: no error at "fixedRowsTop=\"-1\""'
             - 'after the load: no error at "fixedColumnsLeft=\"-3\""'
     cells:
-        ref: "#3367, #2970"
-        reason: "no diagnostic, and a spreadsheet is drawn as a plain table of its cells, with none of its grid's properties"
+        ref: "#3367"
+        reason: "no diagnostic at a least size or a number of fixed rows or columns below 0, which is read as not written"
         fails:
-            - "after the load: renders t: numRows"
-            - "after the load: renders t: numColumns"
-            - "after the load: $t.numRows is"
-            - "after the load: $t.numColumns is"
-            - "after the load: $t.fixedRowsTop is"
-            - "after the load: $t.fixedColumnsLeft is"
-            - "after the load: $f.fixedRowsTop is"
-            - 'after the load: no error at "minNumRows=\"-1\""'
-            - 'after the load: no error at "minNumColumns=\"-2\""'
-            - 'after the load: no error at "fixedRowsTop=\"-1\""'
-            - 'after the load: no error at "fixedColumnsLeft=\"-3\""'
+            - "after the load: no error at \"minNumRows=\\\"-1\\\"\""
+            - "after the load: no error at \"minNumColumns=\\\"-2\\\"\""
+            - "after the load: no error at \"fixedRowsTop=\\\"-1\\\"\""
+            - "after the load: no error at \"fixedColumnsLeft=\\\"-3\\\"\""
 ```
 
 ## Where cells go
@@ -463,20 +350,6 @@ expect:
         - { ref: $s.cellA2.text, value: "" }
         - { ref: $s.numRows, value: 3 }
         - { ref: $s.numColumns, value: 4 }
-expectedFailures:
-    cells:
-        ref: "#3367"
-        reason: "a spreadsheet has none of its grid's properties: cells-unknown-prop"
-        fails:
-            - "after the load: $s.cellA1.text is"
-            - "after the load: $s.cellB1.text is"
-            - "after the load: $s.cellC3.text is"
-            - "after the load: $s.cellD3.text is"
-            - "after the load: $s.cellB3.text is"
-            - "after the load: $s.cellB2.text is"
-            - "after the load: $s.cellA2.text is"
-            - "after the load: $s.numRows is"
-            - "after the load: $s.numColumns is"
 ```
 
 ```yaml case
@@ -494,12 +367,6 @@ expect:
         s:
             kind: spreadsheet
             rows: [[first, "", "", ""], ["", above, "", ""], ["", before, hello, bye]]
-expectedFailures:
-    cells:
-        ref: "#2970"
-        reason: "a spreadsheet is drawn as a plain table of its cells in written order, with no headers, least size, hiding, fixed rows or typing"
-        fails:
-            - "after the load: renders s: rows"
 ```
 
 ```yaml case
@@ -511,14 +378,6 @@ expect:
         - { ref: $s.numRows, value: 2 }
         - { ref: $s.numColumns, value: 27 }
         - { ref: $s.cellAA2.text, value: x }
-expectedFailures:
-    cells:
-        ref: "#3367"
-        reason: "a spreadsheet has none of its grid's properties: cells-unknown-prop"
-        fails:
-            - "after the load: $s.numRows is"
-            - "after the load: $s.numColumns is"
-            - "after the load: $s.cellAA2.text is"
 ```
 
 ### spreadsheet.place-number: a `rowNum` or `colNum` that isn't whole is rounded; one below 1 is an error
@@ -552,15 +411,6 @@ expectedFailures:
             - "after the load: $s.cellC1.text is"
             - "after the load: $s.cellA1.text is"
             - "after the load: $s.numRows is"
-    cells:
-        ref: "#3367"
-        reason: "a spreadsheet's cells are not placed, and it has no cell properties"
-        fails:
-            - "after the load: $s.cellA2.text is"
-            - "after the load: $s.cellB2.text is"
-            - "after the load: $s.cellC1.text is"
-            - "after the load: $s.cellA1.text is"
-            - "after the load: $s.numRows is"
 ```
 
 ```yaml case
@@ -588,13 +438,12 @@ expectedFailures:
             - 'after the load: no error at "colNum=\"-1\""'
     cells:
         ref: "#3367"
-        reason: "no diagnostic, and a spreadsheet has no cell properties"
+        reason: "no diagnostic at a rowNum or colNum below 1, and the cell is placed with it"
         fails:
-            - "after the load: $s.cellA1.text is"
             - "after the load: $s.cellB1.text is"
             - "after the load: $s.cellB2.text is"
-            - 'after the load: no error at "rowNum=\"0\""'
-            - 'after the load: no error at "colNum=\"-1\""'
+            - "after the load: no error at \"rowNum=\\\"0\\\"\""
+            - "after the load: no error at \"colNum=\\\"-1\\\"\""
 ```
 
 ```yaml case
@@ -614,13 +463,6 @@ expectedFailures:
     js:
         ref: "#4136"
         reason: "a row's, a column's or a block's rowNum or colNum that isn't whole places its cells nowhere"
-        fails:
-            - "after the load: $s.cellA2.text is"
-            - "after the load: $s.cellC4.text is"
-            - "after the load: $s.cellA4.text is"
-    cells:
-        ref: "#3367"
-        reason: "a spreadsheet's cells are not placed, and it has no cell properties"
         fails:
             - "after the load: $s.cellA2.text is"
             - "after the load: $s.cellC4.text is"
@@ -660,14 +502,10 @@ expectedFailures:
             - 'after the load: no warning at "<cell colNum=\"2\">c</cell>"'
     cells:
         ref: "#3367"
-        reason: "cells are not placed by rowNum and colNum, with no warning, and a spreadsheet has no cell properties"
+        reason: "no warning at the earlier of two cells at one place"
         fails:
-            - "after the load: renders s: rows"
-            - "after the load: $s.cellA1.text is"
-            - "after the load: $s.cellB1.text is"
-            - "after the load: $s.numRows is"
-            - 'after the load: no warning at "<cell>a</cell>"'
-            - 'after the load: no warning at "<cell colNum=\"2\">c</cell>"'
+            - "after the load: no warning at \"<cell>a</cell>\""
+            - "after the load: no warning at \"<cell colNum=\\\"2\\\">c</cell>\""
 ```
 
 ```yaml case
@@ -693,13 +531,9 @@ expectedFailures:
             - 'after the load: no warning at "<cell colNum=\"3\">a</cell>"'
     cells:
         ref: "#3367"
-        reason: "cells are not placed by rowNum and colNum, with no warning, and a spreadsheet has no cell properties"
+        reason: "no warning at a cell ignored"
         fails:
-            - "after the load: renders s: rows[1]"
-            - "after the load: $s.cellC1.text is"
-            - "after the load: $s.cellD1.text is"
-            - "after the load: $s.cellA1.text is"
-            - 'after the load: no warning at "<cell colNum=\"3\">a</cell>"'
+            - "after the load: no warning at \"<cell colNum=\\\"3\\\">a</cell>\""
 ```
 
 ### spreadsheet.rows-and-columns: a `<row>` places its cells along one row, and a `<column>` down one column
@@ -740,24 +574,6 @@ expect:
         - { ref: $s.cellD6.text, value: D6 }
         - { ref: $s.cellA7.text, value: A7 }
         - { ref: $s.cellC1.text, value: "" }
-expectedFailures:
-    cells:
-        ref: "#3367"
-        reason: "a spreadsheet has none of its grid's properties: cells-unknown-prop"
-        fails:
-            - "after the load: $s.numRows is"
-            - "after the load: $s.numColumns is"
-            - "after the load: $s.cellA1.text is"
-            - "after the load: $s.cellB1.text is"
-            - "after the load: $s.cellD1.text is"
-            - "after the load: $s.cellB2.text is"
-            - "after the load: $s.cellC2.text is"
-            - "after the load: $s.cellA5.text is"
-            - "after the load: $s.cellF5.text is"
-            - "after the load: $s.cellC6.text is"
-            - "after the load: $s.cellD6.text is"
-            - "after the load: $s.cellA7.text is"
-            - "after the load: $s.cellC1.text is"
 ```
 
 ```yaml case
@@ -787,9 +603,10 @@ expectedFailures:
             - "after the load: $t.cellA3.text is"
     cells:
         ref: "#3367"
-        reason: "cells are not placed by rowNum, and a spreadsheet has no cell properties"
+        reason: "a row without a rowNum goes after the row before it, not after the lowest row that has a cell"
         fails:
-            - "after the load: renders s: rows"
+            - "after the load: renders s: rows: 3 drawn, expected 4"
+            - "after the load: renders t: rows: 2 drawn, expected 3"
             - "after the load: $s.cellA4.text is"
             - "after the load: $s.cellA1.text is"
             - "after the load: $t.cellA2.text is"
@@ -820,9 +637,9 @@ expectedFailures:
             - "after the load: $s.numRows is"
     cells:
         ref: "#3367"
-        reason: "cells are not placed by rowNum, and a spreadsheet has no cell properties"
+        reason: "a row without a rowNum goes after the row before it, not after the lowest row that has a cell"
         fails:
-            - "after the load: renders s: rows"
+            - "after the load: renders s: rows: 5 drawn, expected 6"
             - "after the load: $s.cellA6.text is"
             - "after the load: $s.cellA3.text is"
             - "after the load: $s.numRows is"
@@ -852,23 +669,6 @@ expect:
         - { ref: $s.cellF3.text, value: F3 }
         - { ref: $s.cellF4.text, value: F4 }
         - { ref: $s.cellG1.text, value: G1 }
-expectedFailures:
-    cells:
-        ref: "#3367"
-        reason: "a spreadsheet has none of its grid's properties: cells-unknown-prop"
-        fails:
-            - "after the load: $s.numRows is"
-            - "after the load: $s.numColumns is"
-            - "after the load: $s.cellA1.text is"
-            - "after the load: $s.cellA2.text is"
-            - "after the load: $s.cellA4.text is"
-            - "after the load: $s.cellB2.text is"
-            - "after the load: $s.cellB3.text is"
-            - "after the load: $s.cellE1.text is"
-            - "after the load: $s.cellE6.text is"
-            - "after the load: $s.cellF3.text is"
-            - "after the load: $s.cellF4.text is"
-            - "after the load: $s.cellG1.text is"
 ```
 
 ```yaml case
@@ -889,17 +689,6 @@ expect:
         - { ref: $s.cellB2.text, value: r }
         - { ref: $s.cellA1.text, value: "" }
         - { ref: $s.numColumns, value: 5 }
-expectedFailures:
-    cells:
-        ref: "#3367"
-        reason: "a spreadsheet has none of its grid's properties: cells-unknown-prop"
-        fails:
-            - "after the load: $s.cellB1.text is"
-            - "after the load: $s.cellD1.text is"
-            - "after the load: $s.cellE1.text is"
-            - "after the load: $s.cellB2.text is"
-            - "after the load: $s.cellA1.text is"
-            - "after the load: $s.numColumns is"
 ```
 
 ```yaml case
@@ -918,16 +707,6 @@ expect:
         - { ref: $s.cellC1.text, value: "" }
         - { ref: $s.cellB2.text, value: "2" }
         - { ref: $s.cellC2.text, value: z }
-expectedFailures:
-    cells:
-        ref: "#3367"
-        reason: "a spreadsheet has none of its grid's properties: cells-unknown-prop"
-        fails:
-            - "after the load: $s.cellA1.text is"
-            - "after the load: $s.cellB1.text is"
-            - "after the load: $s.cellC1.text is"
-            - "after the load: $s.cellB2.text is"
-            - "after the load: $s.cellC2.text is"
 ```
 
 ```yaml case
@@ -946,19 +725,6 @@ expect:
     renders:
         s: { kind: spreadsheet, rows: [[A1, B1, C1, D1], [A2, B2, C2, D2], [A3, B3, C3, D3], [A4, B4, C4, D4]] }
         b: { kind: spreadsheet, rows: [[x, ""], ["", ""]] }
-expectedFailures:
-    cells:
-        ref: "#2970"
-        reason: "cells are drawn row by row, with no grid"
-        fails:
-            - 'after the load: renders s: rows[1]: 3 cells drawn (["A1","B1","C1"]), expected 4'
-            - 'after the load: renders s: rows[2]: 3 cells drawn (["B2","C2","D2"]), expected 4'
-            - 'after the load: renders s: rows[3]: 3 cells drawn (["B3","C3","D3"]), expected 4'
-            - "after the load: renders s: rows[4][1]"
-            - "after the load: renders s: rows[4][2]"
-            - "after the load: renders s: rows[4][3]"
-            - "after the load: renders s: rows[4][4]"
-            - "after the load: renders b: rows: 1 drawn, expected 2"
 ```
 
 ```yaml case
@@ -976,8 +742,8 @@ expectedFailures:
         ref: "#2970"
         reason: "a column has no width property"
         fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$c.width"'
+            - "after the load: p shows \"⟦⟧\", expected \"35%\""
+            - "after the load: unexpected error cells-unknown-prop at \"$c.width\""
 ```
 
 ### spreadsheet.cell-block: a `<cellBlock>` places its cells, rows and columns from its own corner
@@ -1021,25 +787,6 @@ expect:
         - { ref: $s.cellA5.text, value: A5 }
         - { ref: $s.cellB6.text, value: B6 }
         - { ref: $s.cellC5.text, value: C5 }
-expectedFailures:
-    cells:
-        ref: "#3367"
-        reason: "a spreadsheet has none of its grid's properties: cells-unknown-prop"
-        fails:
-            - "after the load: $s.numRows is"
-            - "after the load: $s.numColumns is"
-            - "after the load: $s.cellC3.text is"
-            - "after the load: $s.cellD3.text is"
-            - "after the load: $s.cellE2.text is"
-            - "after the load: $s.cellE3.text is"
-            - "after the load: $s.cellF2.text is"
-            - "after the load: $s.cellG2.text is"
-            - "after the load: $s.cellG4.text is"
-            - "after the load: $s.cellG5.text is"
-            - "after the load: $s.cellH5.text is"
-            - "after the load: $s.cellA5.text is"
-            - "after the load: $s.cellB6.text is"
-            - "after the load: $s.cellC5.text is"
 ```
 
 ```yaml case
@@ -1057,12 +804,6 @@ expect:
         s:
             kind: spreadsheet
             rows: [["", "", "", "", ""], ["", x, y, "", w], ["", "", "", z, ""]]
-expectedFailures:
-    cells:
-        ref: "#2970"
-        reason: "a spreadsheet is drawn as a plain table of its cells in written order, with no headers, least size, hiding, fixed rows or typing"
-        fails:
-            - "after the load: renders s: rows"
 ```
 
 ## What it holds
@@ -1102,21 +843,6 @@ expect:
         - { ref: "$s.column2[3].text", value: H }
         - { ref: "$s.columnC[1].text", value: C }
         - { ref: $s.cellC3.text, value: "" }
-expectedFailures:
-    cells:
-        ref: "#3367"
-        reason: "a spreadsheet has none of its grid's properties: cells-unknown-prop"
-        fails:
-            - "after the load: $s.cellC2.text is"
-            - "after the load: $s.cellb2.text is"
-            - "after the load: $s.cells[2][3].text is"
-            - "after the load: $s.rows[2][3].text is"
-            - "after the load: $s.columns[2][3].text is"
-            - "after the load: $s.row2[3].text is"
-            - "after the load: $s.rowB[3].text is"
-            - "after the load: $s.column2[3].text is"
-            - "after the load: $s.columnC[1].text is"
-            - "after the load: $s.cellC3.text is"
 ```
 
 ```yaml case
@@ -1126,14 +852,6 @@ doenetML: |
     <p><text>$s.cellA1 B</text> <math simplify>$s.cellA1+1</math> <number>$s.cellA1+1</number> <math>$s.cellB1^2</math></p>
 expect:
     shows: "7 B 8 8 x^{2}"
-expectedFailures:
-    cells:
-        ref: "#3367"
-        reason: "a spreadsheet has none of its grid's properties: cells-unknown-prop"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$s.cellA1"'
-            - 'after the load: unexpected error cells-unknown-prop at "$s.cellB1"'
 ```
 
 ### spreadsheet.evaluated-cells: a cell whose text starts with `=` is a formula, and `evaluatedCells` holds its result
@@ -1163,18 +881,17 @@ expect:
 expectedFailures:
     cells:
         ref: "#2970"
-        reason: "a spreadsheet has no evaluatedCells: cells-unknown-prop"
+        reason: "a spreadsheet has no evaluatedCells: formulas are drawn as written and not computed (cells-unknown-prop)"
         fails:
             - "after the load: shows"
-            - "after the load: $s.cellC1.text is"
-            - 'after the load: unexpected error cells-unknown-prop at "$s.evaluatedCellC1"'
-            - 'after the load: unexpected error cells-unknown-prop at "$s.evaluatedCellD1"'
-            - 'after the load: unexpected error cells-unknown-prop at "$s.evaluatedCells[1][5]"'
-            - 'after the load: unexpected error cells-unknown-prop at "$s.evaluatedCellF1"'
-            - 'after the load: unexpected error cells-unknown-prop at "$s.evaluatedCellG1"'
-            - 'after the load: unexpected error cells-unknown-prop at "$s.evaluatedCellH1"'
-            - 'after the load: unexpected error cells-unknown-prop at "$s.evaluatedCellI1"'
-            - 'after the load: unexpected error cells-unknown-prop at "$s.evaluatedCellA1"'
+            - "after the load: unexpected error cells-unknown-prop at \"$s.evaluatedCellC1\""
+            - "after the load: unexpected error cells-unknown-prop at \"$s.evaluatedCellD1\""
+            - "after the load: unexpected error cells-unknown-prop at \"$s.evaluatedCells[1][5]\""
+            - "after the load: unexpected error cells-unknown-prop at \"$s.evaluatedCellF1\""
+            - "after the load: unexpected error cells-unknown-prop at \"$s.evaluatedCellG1\""
+            - "after the load: unexpected error cells-unknown-prop at \"$s.evaluatedCellH1\""
+            - "after the load: unexpected error cells-unknown-prop at \"$s.evaluatedCellI1\""
+            - "after the load: unexpected error cells-unknown-prop at \"$s.evaluatedCellA1\""
 ```
 
 ```yaml case
@@ -1187,14 +904,6 @@ doenetML: |
 expect:
     renders:
         s: { kind: spreadsheet, rows: [["2", "3", "5"], ["#DIV/0!", "10", x]] }
-expectedFailures:
-    cells:
-        ref: "#2970"
-        reason: "a spreadsheet is drawn as a plain table of its cells, formulas as written"
-        fails:
-            - "after the load: renders s: rows[1][3]"
-            - "after the load: renders s: rows[2][1]"
-            - "after the load: renders s: rows[2][2]"
 ```
 
 ```yaml case
@@ -1213,7 +922,7 @@ expectedFailures:
             - "after the load: $s.evaluatedCellB1.number is"
     cells:
         ref: "#3367"
-        reason: "a spreadsheet has none of its grid's properties: cells-unknown-prop"
+        reason: "a spreadsheet has no evaluatedCells: formulas are not computed"
         fails:
             - "after the load: $s.evaluatedCellB1.text is"
             - "after the load: $s.evaluatedCellB1.number is"
@@ -1232,7 +941,7 @@ expect:
 expectedFailures:
     cells:
         ref: "#2970"
-        reason: "a spreadsheet has no evaluatedCells: cells-unknown-prop"
+        reason: "a spreadsheet has no evaluatedCells: formulas are not computed"
         fails:
             - "after the load: $s.evaluatedRows[1][2].text is"
             - "after the load: $s.evaluatedColumns[1][2].text is"
@@ -1268,7 +977,7 @@ expect:
 expectedFailures:
     cells:
         ref: "#2970"
-        reason: "a spreadsheet has no pointsInCells: cells-unknown-prop, and the graph draws a number"
+        reason: "a spreadsheet has no pointsInCells (cells-unknown-prop), and the graph draws a number"
         fails:
             - "after the load: shows"
             - "after the load: $s.pointsInCellA1 is"
@@ -1276,8 +985,8 @@ expectedFailures:
             - "after the load: $s.pointsInRows[1][1] is"
             - "after the load: $s.pointsInColumns[1][2] is"
             - "after the load: $s.pointsInColumn1[2] is"
-            - 'after the load: unexpected error cells-unknown-prop at "$s.pointsInCellA1"'
-            - 'after the load: unexpected error cells-unknown-prop at "$s.pointsInCellB1"'
+            - "after the load: unexpected error cells-unknown-prop at \"$s.pointsInCellA1\""
+            - "after the load: unexpected error cells-unknown-prop at \"$s.pointsInCellB1\""
 ```
 
 ### spreadsheet.prefill-reference: a cell's `prefill` may be a reference, and the cell holds its text
@@ -1303,15 +1012,14 @@ expect:
 expectedFailures:
     cells:
         ref: "#4032, #3367"
-        reason: "a reference in a cell's prefill is refused (cells-banned), and a spreadsheet has no cell properties"
+        reason: "a reference in a cell's prefill is refused (cells-banned)"
         fails:
-            - "after the load: shows"
             - "after the load: $s.cellA1.text is"
             - "after the load: $s.cellB1.text is"
             - "after the load: $s.cellC1.text is"
-            - 'after the load: unexpected error cells-banned at "<cell prefill=\"$t1\"/>"'
-            - 'after the load: unexpected error cells-banned at "<cell prefill=\"$n1\"/>"'
-            - 'after the load: unexpected error cells-banned at "<cell prefill=\"$b1\"/>"'
+            - "after the load: unexpected error cells-banned at \"<cell prefill=\\\"$t1\\\"/>\""
+            - "after the load: unexpected error cells-banned at \"<cell prefill=\\\"$n1\\\"/>\""
+            - "after the load: unexpected error cells-banned at \"<cell prefill=\\\"$b1\\\"/>\""
 ```
 
 ```yaml case
@@ -1354,16 +1062,33 @@ steps:
               s: { kind: spreadsheet, rows: [["3(-", bye, ab, "1+q"], ["", "", "", ""]] }
 expectedFailures:
     cells:
-        ref: "#4286, #2970, #3367, #4032"
-        reason: "a spreadsheet is drawn as a plain table, one a reader can't type into, with no action that takes an edit: the step is refused, and a reference in a cell's prefill is refused (cells-banned)"
+        ref: "#4032"
+        reason: "a reference in a cell's prefill is refused (cells-banned)"
         fails:
-            - "after the load: shows"
-            - "after the load: renders s"
-            - 'after the load: unexpected error cells-banned at "<cell prefill=\"$m1\"/>"'
-            - 'after the load: unexpected error cells-banned at "<cell prefill=\"$t1\"/>"'
-            - 'after the load: unexpected error cells-banned at "<cell prefill=\"$n1\"/>"'
-            - 'after the load: unexpected error cells-banned at "<cell prefill=\"$b1\"/>"'
-            - 'after step 1 (typeCell)'
+            - "after the load: renders s: rows[1][1] is"
+            - "after the load: renders s: rows[1][2] is"
+            - "after the load: renders s: rows[1][3] is"
+            - "after the load: renders s: rows[1][4] is"
+            - "after the load: unexpected error cells-banned at \"<cell prefill=\\\"$m1\\\"/>\""
+            - "after the load: unexpected error cells-banned at \"<cell prefill=\\\"$t1\\\"/>\""
+            - "after the load: unexpected error cells-banned at \"<cell prefill=\\\"$n1\\\"/>\""
+            - "after the load: unexpected error cells-banned at \"<cell prefill=\\\"$b1\\\"/>\""
+            - "after step 1 (typeCell): unexpected error cells-banned at \"<cell prefill=\\\"$m1\\\"/>\""
+            - "after step 1 (typeCell): unexpected error cells-banned at \"<cell prefill=\\\"$t1\\\"/>\""
+            - "after step 1 (typeCell): unexpected error cells-banned at \"<cell prefill=\\\"$n1\\\"/>\""
+            - "after step 1 (typeCell): unexpected error cells-banned at \"<cell prefill=\\\"$b1\\\"/>\""
+            - "after step 2 (typeCell): unexpected error cells-banned at \"<cell prefill=\\\"$m1\\\"/>\""
+            - "after step 2 (typeCell): unexpected error cells-banned at \"<cell prefill=\\\"$t1\\\"/>\""
+            - "after step 2 (typeCell): unexpected error cells-banned at \"<cell prefill=\\\"$n1\\\"/>\""
+            - "after step 2 (typeCell): unexpected error cells-banned at \"<cell prefill=\\\"$b1\\\"/>\""
+            - "after step 3 (typeCell): unexpected error cells-banned at \"<cell prefill=\\\"$m1\\\"/>\""
+            - "after step 3 (typeCell): unexpected error cells-banned at \"<cell prefill=\\\"$t1\\\"/>\""
+            - "after step 3 (typeCell): unexpected error cells-banned at \"<cell prefill=\\\"$n1\\\"/>\""
+            - "after step 3 (typeCell): unexpected error cells-banned at \"<cell prefill=\\\"$b1\\\"/>\""
+            - "after step 4 (typeCell): unexpected error cells-banned at \"<cell prefill=\\\"$m1\\\"/>\""
+            - "after step 4 (typeCell): unexpected error cells-banned at \"<cell prefill=\\\"$t1\\\"/>\""
+            - "after step 4 (typeCell): unexpected error cells-banned at \"<cell prefill=\\\"$n1\\\"/>\""
+            - "after step 4 (typeCell): unexpected error cells-banned at \"<cell prefill=\\\"$b1\\\"/>\""
 ```
 
 ## What the reader types
@@ -1402,13 +1127,6 @@ expect:
         f: { kind: spreadsheet, editable: false }
         d: { kind: spreadsheet, editable: false }
         i: { kind: spreadsheet, editable: false }
-expectedFailures:
-    cells:
-        ref: "#2970"
-        reason: "a spreadsheet is drawn as a plain table of its cells in written order, with no headers, least size, hiding, fixed rows or typing"
-        fails:
-            - "after the load: renders s: editable"
-            - "after the load: renders s: fixedCells"
 ```
 
 ```yaml case
@@ -1439,20 +1157,6 @@ expect:
             rows: [["", "", "", ""], ["", a, b, ""], ["", c, out, ""], [r1, r2, "", ""]]
             editable: true
             fixedCells: [B2, C2, B3]
-expectedFailures:
-    cells:
-        ref: "#2970"
-        reason: "a spreadsheet is drawn as a plain table of its cells in written order, with no headers, least size, hiding, fixed rows or typing"
-        fails:
-            - "after the load: renders c: rows"
-            - "after the load: renders c: editable"
-            - "after the load: renders c: fixedCells"
-            - "after the load: renders b: rows[1]"
-            - "after the load: renders b: rows[2]"
-            - "after the load: renders b: rows[3]"
-            - "after the load: renders b: rows[4]"
-            - "after the load: renders b: editable"
-            - "after the load: renders b: fixedCells"
 ```
 
 ```yaml case
@@ -1509,26 +1213,6 @@ expectedFailures:
             - "after the load: renders r: fixedCells"
             - "after the load: renders c: fixedCells"
             - "after the load: renders b: fixedCells"
-    cells:
-        ref: "#2982, #2970"
-        reason: "disabled is unsupported on a cell, a row, a column and a block, and a spreadsheet is drawn as a plain table of its cells in written order, with no least size or typing"
-        fails:
-            - "after the load: renders l: rows"
-            - "after the load: renders l: editable"
-            - "after the load: renders l: fixedCells"
-            - "after the load: renders r: editable"
-            - "after the load: renders r: fixedCells"
-            - "after the load: renders c: editable"
-            - "after the load: renders c: fixedCells"
-            - "after the load: renders b: rows[1]"
-            - "after the load: renders b: rows[2]"
-            - "after the load: renders b: rows[3]"
-            - "after the load: renders b: rows[4]"
-            - "after the load: renders b: editable"
-            - "after the load: renders b: fixedCells"
-            - 'after the load: renders r: rows[1]: 2 cells drawn (["x","x2"]), expected 3'
-            - 'after the load: renders r: rows[2]: 1 cells drawn (["y"]), expected 3'
-            - "after the load: renders c: rows: 2 drawn, expected 3"
 ```
 
 ```yaml case
@@ -1564,21 +1248,6 @@ expect:
             editable: true
             fixedCells: [B1]
             headerCells: [C3]
-expectedFailures:
-    cells:
-        ref: "#2970, #3868"
-        reason: "a spreadsheet is drawn as a plain table of its cells in written order, with nothing fixed or typed into; so is its extend"
-        fails:
-            - "after the load: renders s: rows: 2 drawn, expected 3"
-            - "after the load: renders s: editable is false, expected true"
-            - 'after the load: renders s: fixedCells is [], expected ["A1","B1"]'
-            - "after the load: renders u: rows: 1 drawn, expected 3"
-            - "after the load: renders u: editable is false, expected true"
-            - 'after the load: renders u: fixedCells is [], expected ["B1"]'
-            - 'after the load: renders u: headerCells is ["A1"], expected ["C3"]'
-            - "after the load: renders t: rows: 2 drawn, expected 3"
-            - "after the load: renders t: editable is false, expected true"
-            - 'after the load: renders t: fixedCells is [], expected ["A1","B1"]'
 ```
 
 ```yaml case
@@ -1611,13 +1280,14 @@ steps:
               s: { kind: spreadsheet, rows: [[a, "5", ""], ["", "", ""], ["", "", x]] }
 expectedFailures:
     cells:
-        ref: "#4286, #2970, #3367"
-        reason: "a spreadsheet is drawn as a plain table, one a reader can't type into, with no action that takes an edit: the step is refused"
+        ref: "#3367"
+        reason: "an extend of a spreadsheet's cell by its address is refused (cells-unsupported)"
         fails:
             - "after the load: shows"
-            - 'after the load: renders s'
-            - 'after the load: unexpected error cells-unknown-prop at "$s.cellB1"'
-            - 'after step 1 (typeCell)'
+            - "after the load: unexpected error cells-unsupported at \"<cell name=\\\"e\\\" extend=\\\"$s.cellB1\\\"/>\""
+            - "after step 1 (typeCell): shows"
+            - "after step 1 (typeCell): unexpected error cells-unsupported at \"<cell name=\\\"e\\\" extend=\\\"$s.cellB1\\\"/>\""
+            - "after step 2 (typeCell): unexpected error cells-unsupported at \"<cell name=\\\"e\\\" extend=\\\"$s.cellB1\\\"/>\""
 ```
 
 ```yaml case
@@ -1650,13 +1320,6 @@ steps:
           shows: "[]"
           renders:
               s: { kind: spreadsheet, rows: [["", "0"], ["", ""]] }
-expectedFailures:
-    cells:
-        ref: "#4286, #2970, #3367"
-        reason: "a spreadsheet is drawn as a plain table, one a reader can't type into, with no action that takes an edit: the step is refused"
-        fails:
-            - "after the load: shows"
-            - 'after step 1 (typeCell)'
 ```
 
 ```yaml case
@@ -1677,13 +1340,6 @@ steps:
           renders:
               s: { kind: spreadsheet, rows: [["7"]] }
               t: { kind: spreadsheet, rows: [["7"]] }
-expectedFailures:
-    cells:
-        ref: "#4286, #2970, #3367"
-        reason: "a spreadsheet is drawn as a plain table, one a reader can't type into, with no action that takes an edit: the step is refused"
-        fails:
-            - "after the load: shows"
-            - 'after step 1 (typeCell)'
 ```
 
 ```yaml case
@@ -1756,13 +1412,13 @@ steps:
           shows: " B; ＿+1; NaN; ＿+5; NaN"
 expectedFailures:
     cells:
-        ref: "#4286, #2970, #3367"
-        reason: "a spreadsheet is drawn as a plain table, one a reader can't type into, with no action that takes an edit: the step is refused"
+        ref: "#3367"
+        reason: "a number read from a cell's blank math shows the blank, not NaN, and a sum with a blank is drawn with spaces (1 + ＿)"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$s.cellA1"'
-            - 'after the load: unexpected error cells-unknown-prop at "$s.cellA2"'
-            - 'after step 1 (typeCell)'
+            - "after step 4 (typeCell): shows"
+            - "after step 6 (typeCell): shows"
+            - "after step 8 (typeCell): shows"
 ```
 
 ```yaml case
@@ -1797,13 +1453,25 @@ steps:
               s: { kind: spreadsheet, rows: [[A, ""], ["", C]] }
 expectedFailures:
     cells:
-        ref: "#4286, #2970, #3367"
-        reason: "a spreadsheet is drawn as a plain table, one a reader can't type into, with no action that takes an edit: the step is refused"
+        ref: "#3367"
+        reason: "an extend of a spreadsheet's cell by its address is refused (cells-unsupported)"
         fails:
+            - "after the load: $e.text is"
             - "after the load: $f.text is"
-            - 'after the load: unexpected error cells-unknown-prop at "$s.cellA1"'
-            - 'after the load: unexpected error cells-unknown-prop at "$s.cellB2"'
-            - 'after step 1 (typeCell)'
+            - "after the load: $g.text is"
+            - "after the load: unexpected error cells-unsupported at \"<cell name=\\\"e\\\" extend=\\\"$s.cellB2\\\"/>\""
+            - "after the load: unexpected error cells-unsupported at \"<cell extend=\\\"$s.cellA1\\\" name=\\\"f\\\"/>\""
+            - "after the load: unexpected error cells-unsupported at \"<cell extend=\\\"$s.cellB2\\\" name=\\\"g\\\"/>\""
+            - "after step 1 (typeCell): $f.text is"
+            - "after step 1 (typeCell): unexpected error cells-unsupported at \"<cell name=\\\"e\\\" extend=\\\"$s.cellB2\\\"/>\""
+            - "after step 1 (typeCell): unexpected error cells-unsupported at \"<cell extend=\\\"$s.cellA1\\\" name=\\\"f\\\"/>\""
+            - "after step 1 (typeCell): unexpected error cells-unsupported at \"<cell extend=\\\"$s.cellB2\\\" name=\\\"g\\\"/>\""
+            - "after step 2 (typeCell): $e.text is"
+            - "after step 2 (typeCell): $f.text is"
+            - "after step 2 (typeCell): $g.text is"
+            - "after step 2 (typeCell): unexpected error cells-unsupported at \"<cell name=\\\"e\\\" extend=\\\"$s.cellB2\\\"/>\""
+            - "after step 2 (typeCell): unexpected error cells-unsupported at \"<cell extend=\\\"$s.cellA1\\\" name=\\\"f\\\"/>\""
+            - "after step 2 (typeCell): unexpected error cells-unsupported at \"<cell extend=\\\"$s.cellB2\\\" name=\\\"g\\\"/>\""
 ```
 
 ```yaml case
@@ -1824,13 +1492,6 @@ steps:
     - { do: typeCell, name: s, cell: B2, value: "3", expect: { renders: { s: { kind: spreadsheet, rows: [[a, b], [c, "3"]] } } } }
     - { do: typeCell, name: s, cell: B1, value: "4", expect: { renders: { s: { kind: spreadsheet, rows: [[a, "4"], [c, "3"]] } } } }
     - { do: typeCell, name: f, cell: A1, value: "5", expect: { renders: { f: { kind: spreadsheet, rows: [[""]] } } } }
-expectedFailures:
-    cells:
-        ref: "#4286, #2970"
-        reason: "a spreadsheet is drawn as a plain table, with no action that takes an edit: the step is refused"
-        fails:
-            - "after the load: renders s"
-            - "after step 1 (typeCell)"
 ```
 
 ```yaml case
@@ -1849,12 +1510,6 @@ expectedFailures:
         reason: "disabled on a cell doesn't keep the reader from typing into it"
         fails:
             - "after step 2 (typeCell): renders d"
-    cells:
-        ref: "#4286, #2970"
-        reason: "disabled is refused on a cell, and the spreadsheet is drawn as a plain table with no action that takes an edit"
-        fails:
-            - "after the load: renders d"
-            - "after step 1 (typeCell)"
 ```
 
 ```yaml case
@@ -1868,14 +1523,6 @@ steps:
     - { do: typeCell, name: s, cell: B2, value: y, expect: { showsOf: [{ name: p, shows: "[x] [y]" }], renders: { s: { kind: spreadsheet, rows: [[x, ""], ["", y]] } } } }
     - { do: typeCell, name: e, cell: B2, value: hello, expect: { renders: { e: { kind: spreadsheet, rows: [["", ""], ["", hello]] } } } }
     - { do: typeCell, name: e, cell: B2, value: "", expect: { renders: { e: { kind: spreadsheet, rows: [["", ""], ["", ""]] } } } }
-expectedFailures:
-    cells:
-        ref: "#4286, #2970, #3367"
-        reason: "a spreadsheet's cells aren't properties, and no reader can type into it"
-        fails:
-            - "after the load: q shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$s.cellA1"'
-            - "after step 1 (typeCell): Error"
 ```
 
 ## Copies
@@ -1918,20 +1565,6 @@ steps:
           references:
               - { ref: $t.cellA2.text, value: z }
               - { ref: $s.cellA2.text, value: z }
-expectedFailures:
-    cells:
-        ref: "#3868, #3367"
-        reason: "a named cell's prop through a spreadsheet's extend ($t.cellA1.text) is cells-path-too-deep, and the extend's numRows and numColumns are blank"
-        fails:
-            - 'after the load: $t.cellA1.text is [null], expected "a"'
-            - 'after the load: $t.cellC1.text is [null], expected "2"'
-            - 'after the load: $t.cellA2.text is [null], expected "b"'
-            - "after the load: $t.numRows is [null], expected 2"
-            - "after the load: $t.numColumns is [null], expected 3"
-            - 'after the load: unexpected error cells-path-too-deep at "$t.cellA2.text"'
-            - 'after step 1 (typeText): $t.cellA2.text is [null], expected "z"'
-            - 'after step 1 (typeText): $s.cellA2.text is [null], expected "z"'
-            - 'after step 1 (typeText): unexpected error cells-path-too-deep at "$t.cellA2.text"'
 ```
 
 ```yaml case
@@ -1979,18 +1612,12 @@ expectedFailures:
             - 'after step 1 (typeText): unexpected error doenet-e0057 at "<spreadsheet name=\"t\" extend=\"$s\">'
     cells:
         ref: "#3367, #2970, #4026"
-        reason: "the rows are added, but formulas are drawn as written, a spreadsheet has no cell properties or evaluatedCells, and a change written to a cell doesn't reach it"
+        reason: "an extend that writes rows of its own has a grid of its own, whose cells the source's don't reach; and formulas are not computed (no evaluatedCells)"
         fails:
-            - "after the load: renders t: rows[1][2]"
-            - "after the load: renders t: rows[2][2]"
-            - "after the load: $s.numRows is"
-            - "after the load: $t.cellA1.text is"
-            - "after the load: $t.cellA2.text is"
+            - "after the load: renders t: rows[1][2] is"
             - "after the load: $s.evaluatedCellB1.text is"
             - "after the load: $t.evaluatedCellB1.text is"
             - "after the load: $t.evaluatedCellB2.text is"
-            - "after step 1 (typeText): $s.cellA1.text is"
-            - "after step 1 (typeText): $t.cellA1.text is"
             - "after step 1 (typeText): $t.evaluatedCellB1.text is"
             - "after step 1 (typeText): $t.evaluatedCellB2.text is"
 ```
@@ -2034,16 +1661,9 @@ expectedFailures:
             - "after step 1 (typeText): $u.evaluatedCellB2.text is"
     cells:
         ref: "#3367, #2970, #4026"
-        reason: "the rows are added, but formulas are drawn as written, a spreadsheet has no cell properties, and a change written to a cell doesn't reach it"
+        reason: "formulas are not computed (no evaluatedCells)"
         fails:
-            - "after the load: renders u: rows[2][2]"
-            - "after the load: $s.numRows is"
-            - "after the load: $u.numRows is"
-            - "after the load: $u.cellA1.text is"
-            - "after the load: $u.cellA2.text is"
             - "after the load: $u.evaluatedCellB2.text is"
-            - "after step 1 (typeText): $s.cellA1.text is"
-            - "after step 1 (typeText): $u.cellA1.text is"
             - "after step 1 (typeText): $u.evaluatedCellB2.text is"
 ```
 
@@ -2089,16 +1709,6 @@ steps:
               s: { kind: spreadsheet, rows: [[b, ""], ["", d]] }
               t: { kind: spreadsheet, rows: [[b, ""], ["", d]] }
               u: { kind: spreadsheet, rows: [[b, ""], ["", d]] }
-expectedFailures:
-    cells:
-        ref: "#4286, #2970, #3367"
-        reason: "a spreadsheet is drawn as a plain table, one a reader can't type into, with no action that takes an edit: the step is refused"
-        fails:
-            - "after the load: shows"
-            - "after the load: renders s"
-            - "after the load: renders t"
-            - "after the load: renders u"
-            - 'after step 1 (typeCell)'
 ```
 
 ### spreadsheet.copied-cells: cells, rows, columns and ranges copied into a spreadsheet are placed there, and stay linked
@@ -2157,10 +1767,8 @@ expect:
 expectedFailures:
     cells:
         ref: "#3367"
-        reason: "a spreadsheet has none of its grid's properties: cells-unknown-prop"
+        reason: "a spreadsheet's whole row, column or range is unsupported: rangeB2C3 is cells-unknown-prop, rowN and columnN are cells-unsupported"
         fails:
-            - "after the load: $t.numRows is"
-            - "after the load: $t.numColumns is"
             - "after the load: $t.cellA1.text is"
             - "after the load: $t.cellB2.text is"
             - "after the load: $t.cellC1.text is"
@@ -2172,18 +1780,17 @@ expectedFailures:
             - "after the load: $u.cellA4.text is"
             - "after the load: $u.cellE2.text is"
             - "after the load: $u.cellF4.text is"
-            - "after the load: $u.cellA1.text is"
             - "after the load: $v.numRows is"
             - "after the load: $v.cellB3.text is"
             - "after the load: $v.cellE6.text is"
-            - 'after the load: unexpected error cells-unknown-prop at "$s.rangeC3D4"'
-            - 'after the load: unexpected error cells-unknown-prop at "$s.rangeA1B4"'
-            - 'after the load: unexpected error cells-unknown-prop at "$s.rangeD2C1"'
-            - 'after the load: unexpected error cells-unknown-prop at "$s.row2"'
-            - 'after the load: unexpected error cells-unknown-prop at "$s.column3"'
-            - 'after the load: unexpected error cells-unknown-prop at "$s.rowA"'
-            - 'after the load: unexpected error cells-unknown-prop at "$s.columnB"'
-            - 'after the load: unexpected error cells-unknown-prop at "$s.cells"'
+            - "after the load: unexpected error cells-unknown-prop at \"$s.rangeC3D4\""
+            - "after the load: unexpected error cells-unknown-prop at \"$s.rangeA1B4\""
+            - "after the load: unexpected error cells-unknown-prop at \"$s.rangeD2C1\""
+            - "after the load: unexpected error cells-unsupported at \"<row extend=\\\"$s.row2\\\" rowNum=\\\"3\\\"/>\""
+            - "after the load: unexpected error cells-unsupported at \"<column extend=\\\"$s.column3\\\" colNum=\\\"5\\\"/>\""
+            - "after the load: unexpected error cells-unsupported at \"$s.rowA\""
+            - "after the load: unexpected error cells-unsupported at \"$s.columnB\""
+            - "after the load: unexpected error cells-unsupported at \"<cellBlock extend=\\\"$s.cells\\\" rowNum=\\\"3\\\" colNum=\\\"2\\\"/>\""
 ```
 
 ```yaml case
@@ -2208,17 +1815,16 @@ expect:
 expectedFailures:
     cells:
         ref: "#3367"
-        reason: "a spreadsheet has none of its grid's properties: cells-unknown-prop"
+        reason: "a spreadsheet's range is unsupported: rangeE1F2 is cells-unknown-prop"
         fails:
             - "after the load: $t.cellA1.text is"
             - "after the load: $t.cellB1.text is"
             - "after the load: $t.cellB2.text is"
-            - "after the load: $t.cellA2.text is"
             - "after the load: $t.cellD1.text is"
             - "after the load: $t.cellE2.text is"
             - "after the load: $t.cellD3.text is"
             - "after the load: $t.cellE4.text is"
-            - 'after the load: unexpected error cells-unknown-prop at "$s.rangeE1F2"'
+            - "after the load: unexpected error cells-unknown-prop at \"$s.rangeE1F2\""
 ```
 
 ```yaml case
@@ -2241,15 +1847,13 @@ expect:
 expectedFailures:
     cells:
         ref: "#3367"
-        reason: "a spreadsheet has none of its grid's properties: cells-unknown-prop"
+        reason: "an extend of a spreadsheet's cell by its address is refused (cells-unsupported)"
         fails:
-            - "after the load: $t.cellC3.text is"
             - "after the load: $t.cellB4.text is"
             - "after the load: $t.cellB2.text is"
-            - "after the load: $t.cellA1.text is"
             - "after the load: $out.text is"
-            - 'after the load: unexpected error cells-unknown-prop at "$s.cellA1"'
-            - 'after the load: unexpected error cells-unknown-prop at "$s.cellC3"'
+            - "after the load: unexpected error cells-unsupported at \"<cell extend=\\\"$s.cellA1\\\" rowNum=\\\"2\\\"/>\""
+            - "after the load: unexpected error cells-unsupported at \"<cell extend=\\\"$s.cellC3\\\" name=\\\"out\\\"/>\""
 ```
 
 ```yaml case
@@ -2318,9 +1922,8 @@ expectedFailures:
             - 'after step 2 (typeMath): no info at "$s.rows[$n]"'
     cells:
         ref: "#3367"
-        reason: "a spreadsheet has none of its grid's properties: cells-unknown-prop"
+        reason: "an extend of a spreadsheet's cell by an index, and a whole row or column by an index, are refused (cells-unsupported)"
         fails:
-            - "after the load: shows"
             - "after the load: $r.cellA1.text is"
             - "after the load: $r.cellB1.text is"
             - "after the load: $r.cellC1.text is"
@@ -2329,15 +1932,14 @@ expectedFailures:
             - "after the load: $r.cellF1.text is"
             - "after the load: $w.cellA3.text is"
             - "after the load: $v.cellC1.text is"
-            - 'after the load: unexpected error cells-unknown-prop at "$s.row1[$n]"'
-            - 'after the load: unexpected error cells-unknown-prop at "$s.rows[1][$n]"'
-            - 'after the load: unexpected error cells-unknown-prop at "$s.cells[$n][2]"'
-            - 'after the load: unexpected error cells-unknown-prop at "$s.columns[2][$n]"'
-            - 'after the load: unexpected error cells-unknown-prop at "$s.column2[$n]"'
-            - 'after the load: unexpected error cells-unknown-prop at "$s.cells[1][$n]"'
-            - 'after the load: unexpected error cells-unknown-prop at "$s.columns[$n]"'
-            - 'after the load: unexpected error cells-unknown-prop at "$s.rows[$n]"'
-            - "after step 1 (typeMath): shows"
+            - "after the load: unexpected error cells-unsupported at \"<cell extend=\\\"$s.row1[$n]\\\"/>\""
+            - "after the load: unexpected error cells-unsupported at \"<cell extend=\\\"$s.rows[1][$n]\\\"/>\""
+            - "after the load: unexpected error cells-unsupported at \"<cell extend=\\\"$s.cells[$n][2]\\\"/>\""
+            - "after the load: unexpected error cells-unsupported at \"<cell extend=\\\"$s.columns[2][$n]\\\"/>\""
+            - "after the load: unexpected error cells-unsupported at \"<cell extend=\\\"$s.column2[$n]\\\"/>\""
+            - "after the load: unexpected error cells-unsupported at \"<cell extend=\\\"$s.cells[1][$n]\\\"/>\""
+            - "after the load: unexpected error cells-unsupported at \"$s.columns[$n]\""
+            - "after the load: unexpected error cells-unsupported at \"$s.rows[$n]\""
             - "after step 1 (typeMath): $r.cellA1.text is"
             - "after step 1 (typeMath): $r.cellB1.text is"
             - "after step 1 (typeMath): $r.cellC1.text is"
@@ -2346,34 +1948,31 @@ expectedFailures:
             - "after step 1 (typeMath): $r.cellF1.text is"
             - "after step 1 (typeMath): $w.cellA3.text is"
             - "after step 1 (typeMath): $v.cellC1.text is"
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$s.row1[$n]"'
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$s.rows[1][$n]"'
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$s.cells[$n][2]"'
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$s.columns[2][$n]"'
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$s.column2[$n]"'
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$s.cells[1][$n]"'
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$s.columns[$n]"'
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$s.rows[$n]"'
-            - "after step 2 (typeMath): shows"
+            - "after step 1 (typeMath): unexpected error cells-unsupported at \"<cell extend=\\\"$s.row1[$n]\\\"/>\""
+            - "after step 1 (typeMath): unexpected error cells-unsupported at \"<cell extend=\\\"$s.rows[1][$n]\\\"/>\""
+            - "after step 1 (typeMath): unexpected error cells-unsupported at \"<cell extend=\\\"$s.cells[$n][2]\\\"/>\""
+            - "after step 1 (typeMath): unexpected error cells-unsupported at \"<cell extend=\\\"$s.columns[2][$n]\\\"/>\""
+            - "after step 1 (typeMath): unexpected error cells-unsupported at \"<cell extend=\\\"$s.column2[$n]\\\"/>\""
+            - "after step 1 (typeMath): unexpected error cells-unsupported at \"<cell extend=\\\"$s.cells[1][$n]\\\"/>\""
+            - "after step 1 (typeMath): unexpected error cells-unsupported at \"$s.columns[$n]\""
+            - "after step 1 (typeMath): unexpected error cells-unsupported at \"$s.rows[$n]\""
             - "after step 2 (typeMath): $r.cellA1.text is"
-            - "after step 2 (typeMath): $w.numRows is"
-            - "after step 2 (typeMath): $v.numRows is"
-            - 'after step 2 (typeMath): no info at "<cell extend=\"$s.row1[$n]\"/>"'
-            - 'after step 2 (typeMath): no info at "<cell extend=\"$s.rows[1][$n]\"/>"'
-            - 'after step 2 (typeMath): no info at "<cell extend=\"$s.cells[$n][2]\"/>"'
-            - 'after step 2 (typeMath): no info at "<cell extend=\"$s.columns[2][$n]\"/>"'
-            - 'after step 2 (typeMath): no info at "<cell extend=\"$s.column2[$n]\"/>"'
-            - 'after step 2 (typeMath): no info at "<cell extend=\"$s.cells[1][$n]\"/>"'
-            - 'after step 2 (typeMath): no info at "$s.columns[$n]"'
-            - 'after step 2 (typeMath): no info at "$s.rows[$n]"'
-            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$s.row1[$n]"'
-            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$s.rows[1][$n]"'
-            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$s.cells[$n][2]"'
-            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$s.columns[2][$n]"'
-            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$s.column2[$n]"'
-            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$s.cells[1][$n]"'
-            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$s.columns[$n]"'
-            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$s.rows[$n]"'
+            - "after step 2 (typeMath): no info at \"<cell extend=\\\"$s.row1[$n]\\\"/>\""
+            - "after step 2 (typeMath): no info at \"<cell extend=\\\"$s.rows[1][$n]\\\"/>\""
+            - "after step 2 (typeMath): no info at \"<cell extend=\\\"$s.cells[$n][2]\\\"/>\""
+            - "after step 2 (typeMath): no info at \"<cell extend=\\\"$s.columns[2][$n]\\\"/>\""
+            - "after step 2 (typeMath): no info at \"<cell extend=\\\"$s.column2[$n]\\\"/>\""
+            - "after step 2 (typeMath): no info at \"<cell extend=\\\"$s.cells[1][$n]\\\"/>\""
+            - "after step 2 (typeMath): no info at \"$s.columns[$n]\""
+            - "after step 2 (typeMath): no info at \"$s.rows[$n]\""
+            - "after step 2 (typeMath): unexpected error cells-unsupported at \"<cell extend=\\\"$s.row1[$n]\\\"/>\""
+            - "after step 2 (typeMath): unexpected error cells-unsupported at \"<cell extend=\\\"$s.rows[1][$n]\\\"/>\""
+            - "after step 2 (typeMath): unexpected error cells-unsupported at \"<cell extend=\\\"$s.cells[$n][2]\\\"/>\""
+            - "after step 2 (typeMath): unexpected error cells-unsupported at \"<cell extend=\\\"$s.columns[2][$n]\\\"/>\""
+            - "after step 2 (typeMath): unexpected error cells-unsupported at \"<cell extend=\\\"$s.column2[$n]\\\"/>\""
+            - "after step 2 (typeMath): unexpected error cells-unsupported at \"<cell extend=\\\"$s.cells[1][$n]\\\"/>\""
+            - "after step 2 (typeMath): unexpected error cells-unsupported at \"$s.columns[$n]\""
+            - "after step 2 (typeMath): unexpected error cells-unsupported at \"$s.rows[$n]\""
 ```
 
 ```yaml case
@@ -2424,19 +2023,49 @@ steps:
               u: { kind: spreadsheet, rows: [[c, "2", "3"], ["1", "", "2"]] }
 expectedFailures:
     cells:
-        ref: "#4286, #2970, #3367"
-        reason: "a spreadsheet is drawn as a plain table, one a reader can't type into, with no action that takes an edit: the step is refused"
+        ref: "#3367"
+        reason: "a spreadsheet's whole row, column or range is unsupported, and an extend of a cell by its address is refused (cells-unsupported)"
         fails:
-            - "after the load: renders s: rows[2]"
-            - "after the load: renders t"
-            - "after the load: renders u: rows[1]"
-            - "after the load: renders u: rows[2][1]"
-            - "after the load: renders u: rows[2][3]"
-            - 'after the load: unexpected error cells-unknown-prop at "$s.rangeA1B2"'
-            - 'after the load: unexpected error cells-unknown-prop at "$s.row2"'
-            - 'after the load: unexpected error cells-unknown-prop at "$s.columnB"'
-            - 'after the load: unexpected error cells-unknown-prop at "$s.cellA1"'
-            - 'after step 1 (typeCell)'
+            - "after the load: renders t: rows[1][1] is"
+            - "after the load: renders t: rows[1][2] is"
+            - "after the load: renders t: rows[2][1] is"
+            - "after the load: renders u: rows[1]: 2 cells drawn ([\"\",\"\"]), expected 3"
+            - "after the load: renders u: rows[2]: 2 cells drawn ([\"\",\"\"]), expected 3"
+            - "after the load: unexpected error cells-unknown-prop at \"$s.rangeA1B2\""
+            - "after the load: unexpected error cells-unsupported at \"<row extend=\\\"$s.row2\\\"/>\""
+            - "after the load: unexpected error cells-unsupported at \"<column extend=\\\"$s.columnB\\\" colNum=\\\"3\\\"/>\""
+            - "after the load: unexpected error cells-unsupported at \"<cell extend=\\\"$s.cellA1\\\" rowNum=\\\"2\\\" colNum=\\\"1\\\"/>\""
+            - "after step 1 (typeCell): renders s: rows[1][1] is"
+            - "after step 1 (typeCell): renders t: rows[1][2] is"
+            - "after step 1 (typeCell): renders t: rows[2][1] is"
+            - "after step 1 (typeCell): renders u: rows[1]: 2 cells drawn ([\"\",\"\"]), expected 3"
+            - "after step 1 (typeCell): renders u: rows[2]: 2 cells drawn ([\"\",\"\"]), expected 3"
+            - "after step 1 (typeCell): unexpected error cells-unknown-prop at \"$s.rangeA1B2\""
+            - "after step 1 (typeCell): unexpected error cells-unsupported at \"<row extend=\\\"$s.row2\\\"/>\""
+            - "after step 1 (typeCell): unexpected error cells-unsupported at \"<column extend=\\\"$s.columnB\\\" colNum=\\\"3\\\"/>\""
+            - "after step 1 (typeCell): unexpected error cells-unsupported at \"<cell extend=\\\"$s.cellA1\\\" rowNum=\\\"2\\\" colNum=\\\"1\\\"/>\""
+            - "after step 2 (typeCell): renders s: rows[1][1] is"
+            - "after step 2 (typeCell): renders s: rows[2][2] is"
+            - "after step 2 (typeCell): renders t: rows[1][2] is"
+            - "after step 2 (typeCell): renders t: rows[2][1] is"
+            - "after step 2 (typeCell): renders t: rows[2][2] is"
+            - "after step 2 (typeCell): renders u: rows[1]: 2 cells drawn ([\"\",\"2\"]), expected "
+            - "after step 2 (typeCell): renders u: rows[2]: 2 cells drawn ([\"\",\"\"]), expected 3"
+            - "after step 2 (typeCell): unexpected error cells-unknown-prop at \"$s.rangeA1B2\""
+            - "after step 2 (typeCell): unexpected error cells-unsupported at \"<row extend=\\\"$s.row2\\\"/>\""
+            - "after step 2 (typeCell): unexpected error cells-unsupported at \"<column extend=\\\"$s.columnB\\\" colNum=\\\"3\\\"/>\""
+            - "after step 2 (typeCell): unexpected error cells-unsupported at \"<cell extend=\\\"$s.cellA1\\\" rowNum=\\\"2\\\" colNum=\\\"1\\\"/>\""
+            - "after step 3 (typeCell): renders s: rows[1][1] is"
+            - "after step 3 (typeCell): renders s: rows[2][2] is"
+            - "after step 3 (typeCell): renders t: rows[1][2] is"
+            - "after step 3 (typeCell): renders t: rows[2][1] is"
+            - "after step 3 (typeCell): renders t: rows[2][2] is"
+            - "after step 3 (typeCell): renders u: rows[1]: 2 cells drawn ([\"\",\"2\"]), expected "
+            - "after step 3 (typeCell): renders u: rows[2]: 2 cells drawn ([\"\",\"\"]), expected 3"
+            - "after step 3 (typeCell): unexpected error cells-unknown-prop at \"$s.rangeA1B2\""
+            - "after step 3 (typeCell): unexpected error cells-unsupported at \"<row extend=\\\"$s.row2\\\"/>\""
+            - "after step 3 (typeCell): unexpected error cells-unsupported at \"<column extend=\\\"$s.columnB\\\" colNum=\\\"3\\\"/>\""
+            - "after step 3 (typeCell): unexpected error cells-unsupported at \"<cell extend=\\\"$s.cellA1\\\" rowNum=\\\"2\\\" colNum=\\\"1\\\"/>\""
 ```
 
 ```yaml case
@@ -2449,11 +2078,13 @@ expect:
     renders: { t: { kind: spreadsheet, rows: [["", "", ""], ["", "", h], [h, "", ""], ["", h, ""]] } }
 expectedFailures:
     cells:
-        ref: "#3367, #2970"
-        reason: "a spreadsheet has no cells by address, and is drawn with no grid"
+        ref: "#3367"
+        reason: "an extend of a spreadsheet's cell by its address is refused (cells-unsupported)"
         fails:
-            - "after the load: renders t: rows: 1 drawn, expected 4"
-            - 'after the load: unexpected error cells-unknown-prop at "$s.cellC3"'
+            - "after the load: renders t: rows[2][3] is"
+            - "after the load: renders t: rows[3][1] is"
+            - "after the load: renders t: rows[4][2] is"
+            - "after the load: unexpected error cells-unsupported at \"<cell extend=\\\"$s.cellC3\\\" colNum=\\\"B\\\" rowNum=\\\"4\\\"/>\""
 ```
 
 ```yaml case
@@ -2470,15 +2101,33 @@ steps:
     - { do: typeCell, name: s, cell: A2, value: w, expect: { renders: { v: { kind: spreadsheet, rows: [["", "", "", "", q], ["", p, q, "", r], ["", w, r, "", ""], [p, q, "", "", ""], [w, r, "", "", ""]] } } } }
 expectedFailures:
     cells:
-        ref: "#4286, #2970, #3367"
-        reason: "a spreadsheet's cells, ranges and columns aren't properties, and no reader can type into it"
+        ref: "#3367"
+        reason: "a spreadsheet's whole cells, range or column is unsupported as an extend's source, and a range isn't a property"
         fails:
-            - "after the load: renders s: rows: 1 drawn, expected 2"
             - "after the load: renders v: rows: 1 drawn, expected 5"
-            - 'after the load: unexpected error cells-unknown-prop at "$s.cells"'
-            - 'after the load: unexpected error cells-unknown-prop at "$s.rangeB1A2"'
-            - 'after the load: unexpected error cells-unknown-prop at "$s.column2"'
-            - "after step 1 (typeCell): Error"
+            - "after the load: unexpected error cells-unsupported at \"<cellBlock extend=\\\"$s.cells\\\" rowNum=\\\"2\\\" colNum=\\\"2\\\"/>\""
+            - "after the load: unexpected error cells-unknown-prop at \"$s.rangeB1A2\""
+            - "after the load: unexpected error cells-unsupported at \"<column extend=\\\"$s.column2\\\" colNum=\\\"5\\\"/>\""
+            - "after step 1 (typeCell): renders s: rows[1][1] is"
+            - "after step 1 (typeCell): renders v: rows: 1 drawn, expected 5"
+            - "after step 1 (typeCell): unexpected error cells-unsupported at \"<cellBlock extend=\\\"$s.cells\\\" rowNum=\\\"2\\\" colNum=\\\"2\\\"/>\""
+            - "after step 1 (typeCell): unexpected error cells-unknown-prop at \"$s.rangeB1A2\""
+            - "after step 1 (typeCell): unexpected error cells-unsupported at \"<column extend=\\\"$s.column2\\\" colNum=\\\"5\\\"/>\""
+            - "after step 2 (typeCell): renders s: rows[1][1] is"
+            - "after step 2 (typeCell): renders s: rows[1][2] is"
+            - "after step 2 (typeCell): unexpected error cells-unsupported at \"<cellBlock extend=\\\"$s.cells\\\" rowNum=\\\"2\\\" colNum=\\\"2\\\"/>\""
+            - "after step 2 (typeCell): unexpected error cells-unknown-prop at \"$s.rangeB1A2\""
+            - "after step 2 (typeCell): unexpected error cells-unsupported at \"<column extend=\\\"$s.column2\\\" colNum=\\\"5\\\"/>\""
+            - "after step 3 (typeCell): renders s: rows[1][1] is"
+            - "after step 3 (typeCell): renders s: rows[1][2] is"
+            - "after step 3 (typeCell): renders s: rows[2][2] is"
+            - "after step 3 (typeCell): unexpected error cells-unsupported at \"<cellBlock extend=\\\"$s.cells\\\" rowNum=\\\"2\\\" colNum=\\\"2\\\"/>\""
+            - "after step 3 (typeCell): unexpected error cells-unknown-prop at \"$s.rangeB1A2\""
+            - "after step 3 (typeCell): unexpected error cells-unsupported at \"<column extend=\\\"$s.column2\\\" colNum=\\\"5\\\"/>\""
+            - "after step 4 (typeCell): renders v: rows: 1 drawn, expected 5"
+            - "after step 4 (typeCell): unexpected error cells-unsupported at \"<cellBlock extend=\\\"$s.cells\\\" rowNum=\\\"2\\\" colNum=\\\"2\\\"/>\""
+            - "after step 4 (typeCell): unexpected error cells-unknown-prop at \"$s.rangeB1A2\""
+            - "after step 4 (typeCell): unexpected error cells-unsupported at \"<column extend=\\\"$s.column2\\\" colNum=\\\"5\\\"/>\""
 ```
 
 ```yaml case
@@ -2505,16 +2154,15 @@ expectedFailures:
         ref: "#3367"
         reason: "a spreadsheet has none of its grid's properties"
         fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$s.rows[$n]"'
-            - 'after the load: unexpected error cells-unknown-prop at "$v.cellB1"'
-            - "after step 1 (typeMath): p shows"
-            - 'after step 1 (typeMath): no info at "$s.rows[$n]"'
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$s.rows[$n]"'
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$v.cellB1"'
-            - "after step 2 (typeMath): p shows"
-            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$s.rows[$n]"'
-            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$v.cellB1"'
+            - "after the load: p shows \"[＿]\", expected \"[B]\""
+            - "after the load: unexpected error cells-unsupported at \"$s.rows[$n]\""
+            - "after the load: unexpected error cells-unsupported at \"<cell name=\\\"e\\\" extend=\\\"$v.cellB1\\\"/>\""
+            - "after step 1 (typeMath): no info at \"$s.rows[$n]\""
+            - "after step 1 (typeMath): unexpected error cells-unsupported at \"$s.rows[$n]\""
+            - "after step 1 (typeMath): unexpected error cells-unsupported at \"<cell name=\\\"e\\\" extend=\\\"$v.cellB1\\\"/>\""
+            - "after step 2 (typeMath): p shows \"[＿]\", expected \"[E]\""
+            - "after step 2 (typeMath): unexpected error cells-unsupported at \"$s.rows[$n]\""
+            - "after step 2 (typeMath): unexpected error cells-unsupported at \"<cell name=\\\"e\\\" extend=\\\"$v.cellB1\\\"/>\""
 ```
 
 ## Open items

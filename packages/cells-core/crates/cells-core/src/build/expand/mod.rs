@@ -1233,6 +1233,22 @@ impl<'c> Builder<'c> {
                     return node;
                 }
             }
+            // An inner element outlining made (a spreadsheet's grid, ADR
+            // 0133): its owner's, which holds no other.
+            let owner = tpl.row(e).name_scope;
+            if !tpl.row(e).cloned
+                && owner != crate::compile::ir::ROOT_SCOPE
+                && owner != e
+                && tpl
+                    .row(owner)
+                    .component_type
+                    .inner()
+                    .iter()
+                    .any(|i| i.ty == tpl.row(e).component_type)
+            {
+                e = owner;
+                continue;
+            }
             match self.compiled.plans.templates[t.index()].parent {
                 Some((pt, pe)) => (t, e) = (pt, pe),
                 None => return node,

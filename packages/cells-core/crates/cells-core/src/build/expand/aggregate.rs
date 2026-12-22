@@ -56,6 +56,49 @@ impl<'c> Builder<'c> {
         self.num_columns_all();
         self.grid_sources();
         self.value_lists();
+        self.spreadsheet_sources();
+    }
+
+    /// Place every spreadsheet's cells (ADR 0133): how far they reach, a
+    /// counted value, and each place of its grid's text, the text of the
+    /// cell placed there, else what a reader typed there.
+    fn spreadsheet_sources(&mut self) {
+        use crate::components::containers::spreadsheet::placement::{self, Sheet};
+        for c in CompIdx::below(self.components.len()) {
+            if self.comp_instance[c.index()].is_none() {
+                continue;
+            }
+            let Some(sheet) = Sheet::of(self.components.component_type[c.index()]) else {
+                continue;
+            };
+            let placed = placement::place(&*self, c);
+            let s = self.slot(c, sheet.rows_at);
+            let rows = self.counted(s, placed.rows as f64);
+            self.fill_aggregate(s, AggOp::PlacedRows, rows);
+            let s = self.slot(c, sheet.cols_at);
+            let cols = self.counted(s, placed.cols as f64);
+            self.fill_aggregate(s, AggOp::PlacedColumns, cols);
+            let grids: Vec<CompIdx> = self
+                .child_comps(c)
+                .into_iter()
+                .filter(|&k| self.components.component_type[k.index()] == sheet.grid)
+                .collect();
+            for grid in grids {
+                for (i, row) in self.child_comps(grid).into_iter().enumerate() {
+                    for (j, p) in self.child_comps(row).into_iter().enumerate() {
+                        if self.components.component_type[p.index()] != sheet.place {
+                            continue;
+                        }
+                        let from = match placed.at.get(&(i as i64, j as i64)) {
+                            Some(&cell) => self.slot(cell, sheet.cell_text),
+                            None => self.slot(p, sheet.place_typed),
+                        };
+                        let s = self.slot(p, sheet.place_text);
+                        self.fill_aggregate(s, AggOp::PlaceText, BuiltSource::Alias(from));
+                    }
+                }
+            }
+        }
     }
 
     /// Materialize every list of its iterations' values
@@ -262,6 +305,44 @@ impl<'c> Builder<'c> {
             self.slots().slot_label(s)
         );
         self.set_source(s, source);
+    }
+}
+
+/// The build's tree for placing a spreadsheet's cells (ADR 0133): the
+/// components it stamped, looked through as the view looks through them.
+impl crate::components::containers::spreadsheet::placement::PlaceTree for Builder<'_> {
+    type C = CompIdx;
+
+    fn part(&self, c: CompIdx) -> crate::components::containers::spreadsheet::placement::Part {
+        crate::components::containers::spreadsheet::placement::part_of(
+            self.components.component_type[c.index()],
+        )
+    }
+
+    fn children(&self, c: CompIdx) -> Vec<CompIdx> {
+        self.child_comps(c)
+    }
+
+    fn attr(&self, c: CompIdx, name: &str) -> Option<String> {
+        let mut k = c;
+        loop {
+            let node = self.components.dast_node[k.index()];
+            if node != NodeId::NONE
+                && let Some(text) =
+                    crate::components::containers::spreadsheet::placement::written_attr(
+                        self.compiled.dast,
+                        node,
+                        name,
+                    )
+            {
+                return Some(text);
+            }
+            let r = self.components.referent[k.index()];
+            if r == CompIdx::NONE || r == k {
+                return None;
+            }
+            k = r;
+        }
     }
 }
 
