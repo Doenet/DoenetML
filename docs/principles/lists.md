@@ -30,9 +30,8 @@ selection of several, a `<collect>`, a `<sort>` or a `<shuffle>` are shown separ
 text, on screen, inside a `<math>`, and inside `<m>`, `<me>` and `<md>`. `displayWithCommas="false"`
 shows them with nothing between them instead, on screen and in a `<text>`'s value; inside `<m>`,
 `<me>` and `<md>` they keep spaces between them. It only changes how the items are shown, never what
-they are, and in a `<math>` the separator never shows: in brackets a list is a tuple of its items,
-shown with commas whatever `displayWithCommas` says (LISTS-2.9), and outside brackets it is a type
-mismatch (LISTS-1.7).
+they are, and in a `<math>` it has no effect: in brackets a list is its items written there, shown
+with commas either way (LISTS-2.9), and outside brackets it is a type mismatch (LISTS-1.7).
 
 A `<group>` and a `<module>` are never lists. Their value is their content, so in a `<math>` the
 items of a `<group>` multiply. `displayWithCommas` on a group puts commas between its items when
@@ -542,8 +541,8 @@ expectedFailures:
 `$l.numItems` the number of entries. A change written to an entry goes to where the entry comes
 from: an input bound to `$s[1]` of `<sort>5 3 1</sort>` changes the `1`, and the sort sorts again. A
 drag stays with the point it started on: when one drag of a sorted point, from press to release,
-takes it past its neighbor, the point grabbed keeps moving and the neighbor doesn't; after it is let
-go, `$s[1]` names whichever point is now first.
+takes it past its neighbor, the point grabbed keeps moving and the neighbor doesn't, though the sort
+reorders; once it is let go, `$s[1]` is whichever point is now first.
 
 **Examples.**
 
@@ -758,16 +757,16 @@ name: one drag of a sorted point past its neighbor keeps moving the point it sta
 doenetML: |
   <setup><point name="A">(1,1)</point><point name="B">(3,1)</point><sort name="s" sortByComponent="1">$A $B</sort></setup>
   <graph><point name="P" extend="$s[1]"/></graph>
-  <p>$A $B</p>
+  <p>$A $B $s</p>
 expect:
-  shows: "[graph: point] (1, 1) (3, 1)"
+  shows: "[graph: point] (1, 1) (3, 1) (1, 1), (3, 1)"
 steps:
   - do: drag
     name: P
     path: [[2, 5], [4, 5]]
     to: [5, 5]
     expect:
-      shows: "[graph: point] (5, 5) (3, 1)"
+      shows: "[graph: point] (5, 5) (3, 1) (3, 1), (5, 5)"
 expectedFailures:
   js:
     ref: "#4314"
@@ -4883,5 +4882,7 @@ expectedFailures:
 ## Coverage gaps
 
 - Commas in a `<math>` for a repeat, a select, a collect and a sequence.
-- Commas themselves: the cases compare text without them.
+- Spacing: `shows` ignores spaces, so two things are unchecked: that nothing is drawn between the
+  items on the page under `displayWithCommas="false"`, and the spaces kept in `<m>`, `<me>` and
+  `<md>`. Only a `<text>`'s value is checked exactly, through `references`.
 - LISTS-2.6: a case's `click` names a component, so it can't click a list entry as it is drawn.
