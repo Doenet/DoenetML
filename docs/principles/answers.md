@@ -525,13 +525,12 @@ steps:
 expectedFailures:
     cells:
         ref: "#3015"
-        reason: "an extend or copy of an answer is refused"
+        reason: "an extend of an answer is the same answer, as it should be; a copy of an answer is still refused (cells-banned)"
         fails:
-            - "after the load: shows"
-            - 'unexpected error cells-banned at "<answer name=\"a2\" extend=\"$a\"/>'
-            - 'unexpected error cells-banned at "<answer name=\"a3\" copy=\"$a\"/>'
-            - 'unexpected error cells-banned at "<answer name=\"a4\" extend=\"$a2\"/>'
-            - 'after step 1 (typeMath): Error: "a2.mi" does not resolve: notFound'
+            - 'after the load: shows'
+            - 'after the load: unexpected error cells-banned at "<answer name=\"a3\" copy=\"$a\"/>"'
+            - 'after step 1 (typeMath): unexpected error cells-banned at "<answer name=\"a3\" copy=\"$a\"/>"'
+            - 'after step 2 (typeMath): Error: "a3.mi" does not resolve: notFound'
 ```
 
 ```yaml case
@@ -3333,13 +3332,13 @@ steps:
     - { do: submit, name: a3, expect: { shows: "3 [x] (1,2) [answer] [answer] [answer] x 1 | (1,2) 1" } }
 expectedFailures:
     cells:
-        ref: "#3705"
-        reason: "a copy of an award with a <when> is refused, and an extend of an answer too (#3015)"
+        ref: "#3015"
+        reason: "an extend of an answer is the same answer, as it should be; a copy of an answer is still refused (cells-banned)"
         fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<answer name=\"a2\"><award copy=\"$aw\"'
-            - 'unexpected error cells-banned at "<answer name=\"a3\" extend=\"$a3s\" />'
-            - "after step 2 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
+            - 'after the load: shows'
+            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a2\"><award copy=\"$aw\" '
+            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<answer name=\"a2\"><award copy=\"$aw\" '
+            - 'after step 2 (submit): Error: the cells bridge has no renderer action _error.submitAnswer that the core API''s adapter translates'
 ```
 
 ```yaml case
@@ -3695,14 +3694,6 @@ expect: { shows: "[answer] [answer] 0 0 false" }
 steps:
     - { do: choose, name: ci2, index: 2, expect: {} }
     - { do: submit, name: a2, expect: { shows: "[answer] [answer] 0 0.5 false" } }
-expectedFailures:
-    cells:
-        ref: "#3755"
-        reason: "a choice has no submitted property"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unknown-prop at "$cat.submitted'
-            - "after step 2 (submit): shows"
 ```
 
 ---

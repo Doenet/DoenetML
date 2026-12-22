@@ -41,7 +41,10 @@ type CobwebData = {
  * the core puts it where it belongs when it is near enough. A change in
  * the number of vertices draws it anew.
  */
-export const CobwebPolylineInGraph: BasicComponent<CobwebData> = ({ node }) => {
+export const CobwebPolylineInGraph: BasicComponent<CobwebData> = ({
+    node,
+    htmlId,
+}) => {
     const board = React.useContext(GraphContext);
     const dispatch = useAppDispatch();
     const id = node.data.id;
@@ -136,8 +139,9 @@ export const CobwebPolylineInGraph: BasicComponent<CobwebData> = ({ node }) => {
         // viewer draws them.
         style: ({ polyline, vertices }) => ({
             stroke: [polyline],
-            handles: vertices,
+            markers: vertices,
         }),
     });
-    return null;
+    // Its anchor, as in production: the board draws the rest.
+    return <span id={htmlId} />;
 };

@@ -14,12 +14,13 @@ import { renderToString } from "react-dom/server";
 import { Provider } from "react-redux";
 import { beforeAll, describe, expect, it } from "vitest";
 import { lezerToDast, normalizeDocumentDast } from "@doenet/parser";
-import { store } from "../src/state/store";
+import { createDoenetStore } from "../src/state/store";
 import { _dastReducerActions } from "../src/state/redux-slices/dast";
 import { Element } from "../src/renderers";
 import { initCellsCore, loadCellsDocument } from "./cellsDocument";
 
 const packages = resolve(__dirname, "../..");
+const store = createDoenetStore();
 
 beforeAll(async () => {
     await initCellsCore(

@@ -22,6 +22,9 @@ component! {
     flags: [copyable],
     default_prop: numbers,
     props {
+        // How many times `resample` drew again (#3011): its draws are its
+        // draw drawn again this many times, saved and restored.
+        resampleCount: by_planner { private, written_by_action },
         // How many it picks: `numItems`, the one name a collection's count
         // has (LISTS-2.3).
         numItems: list_len { rendered },
@@ -43,15 +46,25 @@ component! {
         numInCategories: Scalars,
         numDraws: Scalar,
     }
+    // `resample` draws again from the same parameters (CHOICES-1.1, #3011).
+    actions { resample: resample }
+    params { RESAMPLES }
     static_count: count,
     children: None,
     planner: Plan(plan),
+}
+
+/// `resample`: one more redraw.
+fn resample(view: &crate::document::ActionView<'_>, _args: &[f64]) -> Vec<crate::tick::Request> {
+    let at = Props::AT.resampleCount;
+    vec![view.request(at, view.value(at) + 1.0)]
 }
 
 /// What decides its draw: all of it.
 const DRAW_ON: DrawOn = DrawOn {
     attrs: &[attr::r#type, attr::numInCategories, attr::numDraws],
     children: false,
+    resample: Some(Props::PORTS.resampleCount),
 };
 
 /// Its list: one number per category, a `VecOp::Draws` of
@@ -101,6 +114,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             wiring.set_sequence(name, (0..k).map(|_| Wire::absent()).collect());
         }
         wiring.set_planned(Planned {
+            resampleCount: Wire::param(param::RESAMPLES, 0.0),
             numCategories: num_categories,
             numTotal: Wire::absent(),
             numDraws: Wire::absent(),
@@ -143,6 +157,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         Source::vector(op, inputs[1..].to_vec()).into()
     };
     wiring.set_planned(Planned {
+        resampleCount: Wire::param(param::RESAMPLES, 0.0),
         numCategories: num_categories,
         numTotal: num_total,
         numDraws: Wire::own(inputs[0]),

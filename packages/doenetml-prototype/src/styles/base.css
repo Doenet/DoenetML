@@ -1,12 +1,18 @@
-@scoped-preflight;
+@editor-preflight;
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/* Tailwind's preflight is the editor's alone (`@editor-preflight`): the
+   document is drawn on `DoenetViewer`'s base (#2929). These element rules
+   apply only inside the prototype's roots (its document, the editor), and the utilities only
+   inside `.doenet-document`: `postcss.config.js` scopes them as they are
+   emitted, so that this CSS leaves the page it is loaded into alone (#3967). */
 
 a {
     @apply text-blue-500 hover:text-blue-600 hover:underline;
 }
 
-hr:where(:not(.doenet-viewer *)) {
+hr {
     @apply border-t-2 border-gray-300 my-4;
 }

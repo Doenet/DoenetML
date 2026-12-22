@@ -14,7 +14,9 @@ import { createRoot } from "react-dom/client";
 import { act } from "react";
 import { Provider } from "react-redux";
 import { describe, expect, it } from "vitest";
-import { store } from "../src/state/store";
+import { createDoenetStore } from "../src/state/store";
+
+const store = createDoenetStore();
 import { _dastReducerActions } from "../src/state/redux-slices/dast";
 import { Element } from "../src/renderers";
 import { listStyleType } from "../src/renderers/doenet/_list-marker";

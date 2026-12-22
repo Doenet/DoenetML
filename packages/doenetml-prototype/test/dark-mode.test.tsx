@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 /**
- * The `darkMode` setting picks the document's theme, as in `DoenetViewer`
- * (#2929): "dark" and "light" pin it, and "system" follows the OS's
- * preference as it changes. The viewer's frame names the theme in
- * `data-theme`, which the document's colors (`layout.css`) follow.
+ * The document's theme follows the `darkMode` setting (#2929): the
+ * viewer's frame names it in `data-theme`, which the document's colors
+ * (`layout.css`, DoenetML.css's `[data-theme="dark"]`) follow. How the
+ * setting picks the theme is `instances.test.tsx`'s.
  */
 // The prototype's entry first: its modules import one another in a cycle
 // that only resolves in the order the entry sets.
@@ -13,42 +13,16 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { renderToString } from "react-dom/server";
 import { Provider } from "react-redux";
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { lezerToDast, normalizeDocumentDast } from "@doenet/parser";
-import { store } from "../src/state/store";
+import { createDoenetStore } from "../src/state/store";
 import { _dastReducerActions } from "../src/state/redux-slices/dast";
-import {
-    darkModeSelector,
-    globalActions,
-} from "../src/state/redux-slices/global";
+import { globalActions } from "../src/state/redux-slices/global";
 import { Element } from "../src/renderers";
 import { initCellsCore, loadCellsDocument } from "./cellsDocument";
 
 const packages = resolve(__dirname, "../..");
-
-/** A stand-in for the OS's `prefers-color-scheme`, which can change. */
-function fakeSystemTheme(dark: boolean) {
-    const listeners = new Set<() => void>();
-    const query = {
-        matches: dark,
-        addEventListener: (_: string, l: () => void) => listeners.add(l),
-        removeEventListener: (_: string, l: () => void) => listeners.delete(l),
-    };
-    vi.stubGlobal("matchMedia", () => query);
-    return {
-        listeners,
-        change(toDark: boolean) {
-            query.matches = toDark;
-            listeners.forEach((l) => l());
-        },
-    };
-}
-
-async function follow(setting: string) {
-    await store.dispatch(
-        globalActions.watchForDarkModePreferenceChange(setting),
-    );
-}
+const store = createDoenetStore();
 
 function documentTheme() {
     const html = renderToString(
@@ -69,38 +43,11 @@ beforeAll(async () => {
     store.dispatch(_dastReducerActions._setFlatDastRoot(bridge.flatDast()));
 });
 
-afterEach(() => {
-    vi.unstubAllGlobals();
-});
-
-describe("the darkMode setting", () => {
-    it('"dark" and "light" pin the theme, whatever the OS prefers', async () => {
-        const system = fakeSystemTheme(false);
-        await follow("dark");
-        expect(darkModeSelector(store.getState())).toBe(true);
+describe("the document's theme", () => {
+    it("is named on the viewer's frame, as the store's dark mode says", async () => {
+        await store.dispatch(globalActions.setDarkMode(true));
         expect(documentTheme()).toBe("dark");
-        expect(system.listeners.size).toBe(0);
-
-        fakeSystemTheme(true);
-        await follow("light");
-        expect(darkModeSelector(store.getState())).toBe(false);
-        expect(documentTheme()).toBe("light");
-    });
-
-    it('"system" follows the OS as it changes, until the setting changes', async () => {
-        const system = fakeSystemTheme(true);
-        await follow("system");
-        expect(documentTheme()).toBe("dark");
-
-        system.change(false);
-        expect(documentTheme()).toBe("light");
-        system.change(true);
-        expect(documentTheme()).toBe("dark");
-
-        // Pinning the theme stops following the OS.
-        await follow("light");
-        expect(system.listeners.size).toBe(0);
-        system.change(true);
+        await store.dispatch(globalActions.setDarkMode(false));
         expect(documentTheme()).toBe("light");
     });
 });

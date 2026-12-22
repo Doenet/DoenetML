@@ -9,28 +9,25 @@
 @import "../../../doenetml/src/Viewer/renderers/editMarkup.css";
 
 /* The frame, as `DoenetViewer` draws it: `div.doenet-viewer` with the
-   document inside, 12px above and below it. The page's own line height
-   (the editor's Tailwind base sets 1.5 on `html`) stays out. */
+   document inside, 12px above and below it. */
 .doenet-viewer {
     max-width: 850px;
     padding-inline: 20px;
     background-color: var(--canvas);
     container-type: inline-size;
-    line-height: normal;
-    font-feature-settings: normal;
-    font-variation-settings: normal;
-    tab-size: 8;
     /* A sans-serif while the host hasn't loaded Open Sans. */
     font-family: "Open Sans", sans-serif !important;
 }
 
-/* The one part of Tailwind's preflight the document keeps: a border width
-   or color utility draws a solid border, as the prototype's renderers expect.
+/* The one part of Tailwind's preflight the document keeps (the rest is the
+   editor's): a border width or color utility draws a solid border, as the
+   prototype's renderers expect.
    Form controls, which the browser draws with borders of their own, keep
    them, as in `DoenetViewer`. */
 .doenet-viewer
     :where(*:not(input, textarea, select, button, fieldset, hr, iframe)),
-.doenet-viewer :where(::before, ::after) {
+:where(.doenet-viewer *)::before,
+:where(.doenet-viewer *)::after {
     border-width: 0;
     border-style: solid;
     border-color: currentColor;

@@ -662,6 +662,7 @@ impl ComponentType {
                 ("preliminaryIndex", Is(Integer)),
                 ("selectedIndex", Is(Integer)),
                 ("selectedChoice", Is(Integer)),
+                ("submittedChoice", Is(Integer)),
                 ("selectedValue", Is(Text)),
                 ("valueChanged", Is(Boolean)),
                 ("selectMultiple", Is(Boolean)),
@@ -669,7 +670,11 @@ impl ComponentType {
                 ("selectedIndices", ListOf(Integer)),
                 ("selectedValues", ListOf(Text)),
             ],
-            Choice => &[("selected", Is(Boolean)), ("selectedRank", Is(Integer))],
+            Choice => &[
+                ("selected", Is(Boolean)),
+                ("selectedRank", Is(Integer)),
+                ("submitted", Is(Boolean)),
+            ],
             Angle => &[
                 ("radians", Is(Math)),
                 ("degrees", Is(Math)),
@@ -1169,6 +1174,11 @@ impl PropType {
     /// reads a text as the number it writes (REFERENCES-2.2; ADR 0064 §3).
     pub(crate) fn is_number(self) -> bool {
         matches!(self, Is(t) if super::is_a(t, C::Number))
+    }
+
+    /// Whether a value of this type is true or false.
+    pub(crate) fn is_boolean(self) -> bool {
+        matches!(self, Is(t) if super::is_a(t, C::Boolean))
     }
 
     /// The type of `[k]` on a value of this type (ADR 0076 §6): an entry of

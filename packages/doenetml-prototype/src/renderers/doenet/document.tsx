@@ -1,7 +1,7 @@
 import React from "react";
 import { BasicComponentWithPassthroughChildren } from "../types";
 import { SubmitAllButton } from "./_check-work";
-import { useAppSelector } from "../../state/hooks";
+import { useAppSelector, useAppStore } from "../../state/hooks";
 import { darkModeSelector } from "../../state/redux-slices/global";
 
 export const Document: BasicComponentWithPassthroughChildren = ({
@@ -9,14 +9,30 @@ export const Document: BasicComponentWithPassthroughChildren = ({
     node,
     htmlId,
 }) => {
+    // The host's `onInit`, as `DoenetViewer` calls it: with the root
+    // element, here the document, once it is mounted.
+    const store = useAppStore();
+    const onMount = React.useCallback(
+        (element: HTMLElement | null) => {
+            if (element) store.instance?.host.onInit?.(element);
+        },
+        [store],
+    );
     // The frame, as `DoenetViewer` draws it: `div.doenet-viewer` (whose
     // styles the old renderers' CSS is scoped to) around the document. It
     // names the theme as `DoenetViewer`'s host does, so the document's
-    // colors follow the `darkMode` setting.
-    const darkMode = useAppSelector(darkModeSelector);
+    // colors follow the `darkMode` setting. The document names it too: as
+    // a root of the prototype's CSS (postcss.config.js), it takes the
+    // theme's variables itself rather than inheriting them.
+    const theme = useAppSelector(darkModeSelector) ? "dark" : "light";
     return (
-        <div className="doenet-viewer" data-theme={darkMode ? "dark" : "light"}>
-            <div className="doenet-document" id={htmlId}>
+        <div className="doenet-viewer" data-theme={theme}>
+            <div
+                className="doenet-document"
+                id={htmlId}
+                data-theme={theme}
+                ref={onMount}
+            >
                 {children}
                 <SubmitAllButton node={node as any} htmlId={htmlId} />
             </div>

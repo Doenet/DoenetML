@@ -11,8 +11,8 @@
  * state in the same format, which is why the host has to keep each attempt
  * on its release. The cells core starts only new attempts.
  *
- * Its own entry (`@doenet/utils/saved-state`), so the cells worker reads it
- * without the root barrel.
+ * Only the cells core reads it (its document and its state report), so it
+ * lives with the core API rather than in `@doenet/utils`.
  */
 
 /** The cores that write saved state. */
