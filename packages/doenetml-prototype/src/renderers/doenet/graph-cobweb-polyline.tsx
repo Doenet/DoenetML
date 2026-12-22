@@ -1,10 +1,7 @@
 import React from "react";
 import type * as JSG from "jsxgraph";
-import { Action } from "@doenet/doenetml-worker";
 import { BasicComponent } from "../types";
 import { GraphContext, LAYER_OFFSETS } from "./graph";
-import { useAppDispatch } from "../../state/hooks";
-import { coreActions } from "../../state/redux-slices/core";
 import {
     finite,
     isPoints,
@@ -16,6 +13,7 @@ import {
 } from "./jsxgraph/use-graph-objects";
 import { look } from "./jsxgraph/look";
 import type { StyleProps } from "./jsxgraph/style";
+import { useCoreAction } from "./_core-action";
 
 type CobwebData = {
     props: StyleProps & {
@@ -46,7 +44,7 @@ export const CobwebPolylineInGraph: BasicComponent<CobwebData> = ({
     htmlId,
 }) => {
     const board = React.useContext(GraphContext);
-    const dispatch = useAppDispatch();
+    const send = useCoreAction(node.name, node.data.id);
     const id = node.data.id;
     const { numericalVertices } = node.data.props;
 
@@ -93,13 +91,7 @@ export const CobwebPolylineInGraph: BasicComponent<CobwebData> = ({
                     showInfobox: true,
                 });
                 vertex.on("drag", () => {
-                    const action: Action = {
-                        component: node.name,
-                        actionName: "movePolyline",
-                        componentIdx: id,
-                        args: { pointCoords: { [i]: xy(vertex) } },
-                    };
-                    dispatch(coreActions.dispatchAction(action));
+                    send("movePolyline", { pointCoords: { [i]: xy(vertex) } });
                 });
                 vertex.on("up", resync);
                 return vertex;

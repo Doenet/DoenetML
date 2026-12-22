@@ -1,10 +1,7 @@
 import React from "react";
 import type * as JSG from "jsxgraph";
-import { Action } from "@doenet/doenetml-worker";
 import { BasicComponent } from "../types";
 import { GraphContext } from "./graph";
-import { useAppDispatch } from "../../state/hooks";
-import { coreActions } from "../../state/redux-slices/core";
 import {
     finite,
     isPoints,
@@ -19,6 +16,7 @@ import {
 import { look, LINE_COLOR } from "./jsxgraph/look";
 import type { GraphLabelProps } from "./jsxgraph/label";
 import type { StyleProps } from "./jsxgraph/style";
+import { useCoreAction } from "./_core-action";
 
 type VectorData = {
     props: GraphLabelProps &
@@ -39,7 +37,7 @@ type VectorData = {
  */
 export const VectorInGraph: BasicComponent<VectorData> = ({ node, htmlId }) => {
     const board = React.useContext(GraphContext);
-    const dispatch = useAppDispatch();
+    const send = useCoreAction("vector", node.data.id);
     const id = node.data.id;
 
     useGraphObjects(board, node.data.props, {
@@ -63,20 +61,14 @@ export const VectorInGraph: BasicComponent<VectorData> = ({ node, htmlId }) => {
                 tailcoords?: [number, number];
                 headcoords?: [number, number];
             }) => {
-                const action: Action = {
-                    component: "vector",
-                    actionName: "moveVector",
-                    componentIdx: id,
-                    args,
-                };
-                dispatch(coreActions.dispatchAction(action));
+                send("moveVector", args);
             };
             arrow.on("drag", () =>
                 move({ tailcoords: xy(tail), headcoords: xy(head) }),
             );
             tail.on("drag", () => move({ tailcoords: xy(tail) }));
             head.on("drag", () => move({ headcoords: xy(head) }));
-            sendClicked(arrow, dispatch, id, "vector", "vectorClicked");
+            sendClicked(arrow, send, "vectorClicked");
             const objects = [arrow, tail, head];
             for (const o of objects) {
                 o.on("up", resync);

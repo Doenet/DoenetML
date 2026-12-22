@@ -703,7 +703,7 @@ fn division_props(
     ]);
     open_state(r, c, &mut out);
     out.insert("boxed".into(), boxed.into());
-    list_item_division(r.doc, c, &mut out);
+    list_item_division(r, c, &mut out);
     if boxed || out.get("collapsible") == Some(&Value::Bool(true)) {
         title_colors(r, c, &mut out);
     }
@@ -776,8 +776,12 @@ fn title_prefix(r: &mut Reader<'_>, c: CompIdx, number: &str, word: &str, titled
 /// (`useListItemGridLayout`), the lead's top margin dropped when it is a
 /// component (`firstVisibleChildAdjustedForListItem`), and where the
 /// number lines up with it (`firstChildListItemAlignment`).
-fn list_item_division(doc: &Document, c: CompIdx, out: &mut Props) {
-    let lead = doc.first_visible_child(c);
+fn list_item_division(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
+    let doc = r.doc;
+    // A step its cascade holds back shows none of its children, so it is
+    // led by none, as the current core's `firstVisibleChild` is null then.
+    let held = r.revealed(c) == crate::document::Revealed::Heading;
+    let lead = doc.first_visible_child(c).filter(|_| !held);
     out.insert("isListItem".into(), doc.is_list_item(c).into());
     out.insert("useListItemGridLayout".into(), lead.is_some().into());
     out.insert(
@@ -786,7 +790,11 @@ fn list_item_division(doc: &Document, c: CompIdx, out: &mut Props) {
     );
     out.insert(
         "firstChildListItemAlignment".into(),
-        doc.first_child_list_item_alignment(c).into(),
+        if held {
+            "none".into()
+        } else {
+            doc.first_child_list_item_alignment(c).into()
+        },
     );
 }
 

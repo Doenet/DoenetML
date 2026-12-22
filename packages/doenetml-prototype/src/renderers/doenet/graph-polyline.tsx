@@ -1,11 +1,9 @@
 import React from "react";
 import type * as JSG from "jsxgraph";
-import { Action } from "@doenet/doenetml-worker";
 import { BasicComponent } from "../types";
 import { GraphContext, LAYER_OFFSETS } from "./graph";
-import { useAppDispatch, useAppSelector } from "../../state/hooks";
+import { useAppSelector } from "../../state/hooks";
 import { darkModeSelector } from "../../state/redux-slices/global";
-import { coreActions } from "../../state/redux-slices/core";
 import {
     finite,
     isPoints,
@@ -26,6 +24,7 @@ import {
     type StyleProps,
 } from "./jsxgraph/style";
 import { OpenPolygonInGraph } from "./graph-polygon";
+import { useCoreAction } from "./_core-action";
 
 type PolylineData = {
     props: GraphLabelProps &
@@ -105,7 +104,7 @@ function Curve({
     node: React.ComponentProps<BasicComponent<PolylineData>>["node"];
 }) {
     const board = React.useContext(GraphContext);
-    const dispatch = useAppDispatch();
+    const send = useCoreAction(node.name, node.data.id);
     const id = node.data.id;
     // Read when the curve is clicked, after the props it was made with.
     const latest = React.useRef(node.data.props);
@@ -169,15 +168,6 @@ function Curve({
                 if (latest.current.fixed) {
                     return;
                 }
-                const send = (actionName: string) => {
-                    const action: Action = {
-                        component: node.name,
-                        actionName,
-                        componentIdx: id,
-                        args: {},
-                    };
-                    dispatch(coreActions.dispatchAction(action));
-                };
                 if (latest.current.switchable) {
                     send("switchCurve");
                 }
@@ -191,13 +181,10 @@ function Curve({
                 );
                 handle.on("down", () => press(i));
                 handle.on("drag", () => {
-                    const action: Action = {
-                        component: node.name,
-                        actionName: "moveThroughPoint",
-                        componentIdx: id,
-                        args: { throughPointInd: i, throughPoint: xy(handle) },
-                    };
-                    dispatch(coreActions.dispatchAction(action));
+                    send("moveThroughPoint", {
+                        throughPointInd: i,
+                        throughPoint: xy(handle),
+                    });
                 });
                 handle.on("up", resync);
                 return handle;
@@ -232,16 +219,10 @@ function Curve({
                     handle.on("drag", () => {
                         const [px, py] = xy(handles[i]);
                         const [cx, cy] = xy(handle);
-                        const action: Action = {
-                            component: node.name,
-                            actionName: "moveControlVector",
-                            componentIdx: id,
-                            args: {
-                                controlVectorInds: [i, side],
-                                controlVector: [cx - px, cy - py],
-                            },
-                        };
-                        dispatch(coreActions.dispatchAction(action));
+                        send("moveControlVector", {
+                            controlVectorInds: [i, side],
+                            controlVector: [cx - px, cy - py],
+                        });
                     });
                     handle.on("up", resync);
                     return { handle, arm };
