@@ -18,7 +18,7 @@
         }
 
         .orbital-box {
-            @apply border-2 border-black;
+            @apply border-2 border-solid border-black;
             width: 2.4em;
             height: 2.6em;
             display: flex;
