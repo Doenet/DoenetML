@@ -3810,9 +3810,9 @@ steps:
     - { do: typeText, name: tbpos, value: top, expect: { renders: { t2: { positionFromAnchor: lowerright } } } }
     - { do: setBoolean, name: bdis, value: true, expect: { references: [{ ref: $c2.disabled, value: true }] } }
     - { do: setBoolean, name: tbdis, value: true, expect: { references: [{ ref: $t2.disabled, value: true }] } }
-    - { do: setBoolean, name: f, value: true, expect: {} }
-    - { do: setBoolean, name: bf, value: true, expect: {} }
-    - { do: setBoolean, name: tbf, value: true, expect: {} }
+    - { do: setBoolean, name: f, value: true, expect: { references: [{ ref: $c1.fixed, value: true }, { ref: $t1.fixed, value: true }] } }
+    - { do: setBoolean, name: bf, value: true, expect: { references: [{ ref: $c2.fixed, value: true }] } }
+    - { do: setBoolean, name: tbf, value: true, expect: { references: [{ ref: $t2.fixed, value: true }] } }
     - { do: typeMath, name: a, value: "(5,6)", expect: { renders: { c1: { anchor: [5, 6] }, t1: { anchor: [5, 6] } } } }
     - { do: typeText, name: pos, value: right, expect: { renders: { c1: { positionFromAnchor: right }, t1: { positionFromAnchor: right } } } }
     - { do: setBoolean, name: bdis, value: false, expect: { references: [{ ref: $c2.disabled, value: true }] } }

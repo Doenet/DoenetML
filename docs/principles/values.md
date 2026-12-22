@@ -1740,6 +1740,41 @@ expectedFailures:
 ```
 
 ```yaml case
+principle: INTERACTION-2.2
+name: a word beside texts in a boolean is a type mix, and an input bound to it snaps back
+doenetML: <boolean name="b1">can't <text>update</text> <text>me</text></boolean><booleanInput name="bi" bindValueTo="$b1"/>
+expect:
+    shows: "false [false]"
+    diagnostics:
+        - { level: warning, marks: <boolean name="b1">can't <text>update</text> <text>me</text></boolean> }
+steps:
+    - do: setBoolean
+      name: bi
+      value: true
+      expect:
+          shows: "false [false]"
+          diagnostics:
+              - { level: warning, marks: <boolean name="b1">can't <text>update</text> <text>me</text></boolean> }
+expectedFailures:
+    js:
+        ref: "#3540"
+        reason: "no warning: the content is read as a math, with no diagnostic"
+        fails:
+            - 'after the load: no warning at "<boolean name=\"b1\">can''t <text>update</text> <text>me</text></boolean>"'
+            - 'after step 1 (setBoolean): no warning at "<boolean name=\"b1\">can''t <text>update</text> <text>me</text></boolean>"'
+    cells:
+        ref: "#3540"
+        reason: "a text in the boolean's content is refused (cells-unsupported): an error box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "<boolean name=\"b1\">can''t <text>update</text> <text>me</text></boolean>"'
+            - 'after the load: unexpected error cells-unsupported at "<boolean name=\"b1\">can''t <text>update</text> <text>me</text></boolean>"'
+            - "after step 1 (setBoolean): shows"
+            - 'after step 1 (setBoolean): no warning at "<boolean name=\"b1\">can''t <text>update</text> <text>me</text></boolean>"'
+            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<boolean name=\"b1\">can''t <text>update</text> <text>me</text></boolean>"'
+```
+
+```yaml case
 name: a number written as an expression in a boolean is a type mix
 doenetML: <p><boolean>abs(-2)</boolean>|<boolean>sqrt(4)</boolean>|<boolean>2*3</boolean>|<boolean>not abs(-2)</boolean>|<boolean>abs(-2) and true</boolean></p>
 expect:

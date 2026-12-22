@@ -423,6 +423,20 @@ steps:
       expect: { shows: "[four] false false false true" }
 ```
 
+```yaml case
+name: plain text that isn't an expression is its characters as written, with = and with !=
+doenetML: |
+    <setup><text name="u">ab</text></setup>
+    <p><boolean>$u != "x"</boolean> <boolean><text>"ab"</text> = "ab"</boolean> <boolean><text>a#b</text> = a#b</boolean> <boolean><text>it's</text> = it's</boolean> <boolean><text>hi?</text> = hi?</boolean> <boolean>$u = "ab"</boolean></p>
+expect: { shows: "true true true true true false" }
+expectedFailures:
+    js:
+        ref: "#4345"
+        reason: "a comparison of a text with plain text that isn't an expression is false, with = and with !="
+        fails:
+            - "after the load: shows"
+```
+
 ### boolean.written-blanks: a blank written in a comparison follows the `<math>` rule
 
 **Statement.** The sides of a comparison of maths are maths, so a blank written in one follows
