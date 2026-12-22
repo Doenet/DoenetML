@@ -880,7 +880,7 @@ expectedFailures:
 point moves, and so does the point it is written from; through points move by the same amount, and
 so do the points they are written from; a radius written from an input keeps its value, and still
 sets the radius after the drag. A center or a through point written from a point constrained to a
-grid moves the whole circle by where that point lands. A circle whose center is a symbol can't move,
+grid moves the whole circle by where that point lands (point.drag-constrained). A circle whose center is a symbol can't move,
 so it doesn't (INTERACTION-1.4). `fixed`, `fixLocation` and `draggable="false"` hold it
 (INHERITANCE-1.1, INHERITANCE-1.2, INHERITANCE-1.3), and a reload restores it where the drag left it
 (SAVING-2.1). The cases of INTERACTION-1.2, INTERACTION-1.4, INHERITANCE-1.1 and INHERITANCE-1.3

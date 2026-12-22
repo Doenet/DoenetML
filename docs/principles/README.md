@@ -444,10 +444,11 @@ single quotes, where a backslash is only itself. The runner refuses an expected 
 | `typeText` | `name`, `value` (text) | types `value` into the text input `name` and enters it |
 | `editText` | `name`, `value` (text) | types `value` into the text input `name` and doesn't enter it: no Enter, and the input keeps focus |
 | `setBoolean` | `name`, `value` (`true`, `false`) | checks or unchecks the boolean input `name` |
+| `slide` | `name`, `to` | moves the handle of the slider `name` to `to`, a number (or the text, in a slider of texts), and lets go; the slider goes to the nearest value it takes, and takes no text it doesn't hold |
 | `choose` | `name`, and `text` or `index` | chooses in the choice input `name`: the choice drawn with the text `text`, or drawn at the place `index`, from 1, in the order shown; with `selectMultiple`, a list of them, which is then every choice selected (`text: [cat, dog]`; `text: []` unchecks them all) |
 | `click` | `name` | clicks the button `name` (an `<updateValue>`, `<callAction>` or `<triggerSet>`), or the point, polygon (a `<triangle>`, a `<rectangle>`, a `<regularPolygon>`), line segment, polyline, line or circle `name` |
 | `submit` | `name` | clicks the check-work button of the answer `name` (or of a `<pretzel>`, `<matching>` or `<cardSort>`, graded as one), or of the container `name` with section-wide check work, which submits every answer in it |
-| `drag` | `name`, `to`, `part` (optional) | drags the object `name` and lets go: a point to `to`, `[x, y]`; a vector by its `part`, `head` (the default) or `tail` to `to`, `[x, y]`, or `whole`, by the arrow, until its tail and head are `to`, `[[x1, y1], [x2, y2]]` (the arrow moves rigidly: `to` must keep the displacement the vector is drawn with, or the step fails, unless a check has failed before it); a circle by its center to `to`, `[x, y]` (the points it passes through move with it, the whole circle as its center); a whole line or segment until its two points are `to`, `[[x1, y1], [x2, y2]]`; a whole polygon (a `<triangle>`, a `<rectangle>`, a `<regularPolygon>`) or `<polyline>` until its vertices are `to`, every one (a whole line, segment, polygon or polyline moves rigidly too: `to` must move each point drawn as it moves the first, or the step fails, unless a check has failed before it); with `part` a number, from 1, one vertex of a polygon or a polyline, or one endpoint of a segment, alone, to `to`, `[x, y]` (`part: 2`, the second; the step fails for a vertex past the last one drawn, unless a check has failed before it) |
+| `drag` | `name`, `to`, `part` (optional) | drags the object `name` and lets go: a point to `to`, `[x, y]`; a vector by its `part`, `head` (the default) or `tail` to `to`, `[x, y]`, or `whole`, by the arrow, until its tail and head are `to`, `[[x1, y1], [x2, y2]]` (the arrow moves rigidly: `to` must keep the displacement the vector is drawn with, or the step fails, unless a check has failed before it); a circle by its center to `to`, `[x, y]` (the points it passes through move with it, the whole circle as its center); a whole line or segment until its two points are `to`, `[[x1, y1], [x2, y2]]`; a whole polygon (a `<triangle>`, a `<rectangle>`, a `<regularPolygon>`) or `<polyline>` until its vertices are `to`, every one (a whole line, segment, polygon or polyline moves rigidly too: `to` must move each point drawn as it moves the first, or the step fails, unless a check has failed before it); with `part` a number, from 1, one vertex of a polygon or a polyline, or one endpoint of a segment, alone, to `to`, `[x, y]` (`part: 2`, the second; the step fails for a vertex past the last one drawn, unless a check has failed before it); what a graph places at an anchor (a text, a math, an `<m>` or another display math, a number, a label, an input, a button, an image) by its anchor to `to` |
 | `navigate` | `name`, `to` | pans or zooms the graph `name` until its bounds are `to`, `[xMin, xMax, yMin, yMax]`, four finite numbers |
 | `open`, `close` | `name` | clicks the heading of the solution, hint or collapsible division `name` to open it, or to close it |
 | `wait` | `ms` (a number above 0) | waits `ms` milliseconds: each running animation (`<animateFromSequence>`) takes the steps due in that time, in the order they are due; steps due at the same time run in an order that differs between the cores. The time is the core's own clock, not the test's: it passes only in a `wait`, so between waits an animation stands still however long the case takes |
@@ -480,7 +481,8 @@ choices, or more or fewer than one choice in an input without `selectMultiple`. 
 sent, and so is the selection the input already has: a reader's renderer sends neither, but the
 core API can, and the core, not the step, refuses the one and finds no change in the other, as a
 disabled input refuses what is typed into it and an entry the same as the value isn't a change; for
-`click`, the button's own action on both (`updateValue`,
+`slide`, `changeValue` with the `value` slid to, on both (a value between the slider's own, or outside
+its range, too, which a renderer rounds first but the core API can be sent); for `click`, the button's own action on both (`updateValue`,
 `callAction`, `triggerActions`), or an object's click naming the object clicked (`componentIdx`), as
 the JavaScript renderers send it, on both: a point's `pointClicked`, a polygon's (and a triangle's, a
 rectangle's and a regular polygon's) `polygonClicked`, a segment's `lineSegmentClicked`, a
@@ -490,7 +492,7 @@ both for an answer, a pretzel, a matching or a card sort (and for a component a 
 `submitAllAnswers` for any other component, a container's check-work button; for `drag`, a point's `movePoint` (the cells core's `move`) with `x` and `y`, and on both
 `moveVector` with `headcoords` (a head), `tailcoords` (a tail) or both (a whole vector), `moveCircle` with `center` (the JavaScript renderer sends the radius and the angles of the points the circle passes through as they were when the drag began too, which the core reads from its state when they aren't sent, and finds the same there; the cells prototype's renderer sends the center alone), `moveLine` or `moveLineSegment` with
 `point1coords` and `point2coords` (one of them alone for one endpoint), `movePolygon` (a polygon, a triangle, a rectangle, a regular polygon) or `movePolyline` with `pointCoords`, every vertex, or for one vertex that vertex alone keyed by its index from 0 with `sourceDetails: { vertex }`, as a renderer sends at the
-end of a drag; for `navigate`, the graph's `changeAxisLimits` (the cells core's
+end of a drag, and for what is placed at an anchor, `moveText`, `moveMath`, `moveNumber`, `moveLabel`, `moveInput`, `moveButton` or `moveImage` with `x` and `y`; for `navigate`, the graph's `changeAxisLimits` (the cells core's
 `changeBoundingBox`) with `xMin`, `xMax`, `yMin` and `yMax`, as a renderer sends when a pan or a
 zoom changes the bounds; for `open` and `close`, `revealSolution`/`closeSolution` on a solution,
 `revealSection`/`closeSection` on a division, and on a hint `revealHint`/`closeHint` (the cells
@@ -681,9 +683,21 @@ An `expect` has any of:
   circle), movable, as its renderer drags it; for a graph, no axis label (`""`) and the default
   placements (`right`, `top`, `left`), which the cells core doesn't send; for a legend, the
   default `position` (`upperright`) and not `boxed`, which the cells core doesn't send. A
-  legend entry's style a core doesn't send is not sent, as a point's is. Every other kind (a
-  `curve`, an `angle`, a `<label>` placed in a graph) has no description yet: `renders` can check
-  only its `kind`.
+  legend entry's style a core doesn't send is not sent, as a point's is.
+
+  What a graph places at an anchor (a `text`, a `math`, a `number`, a `label`, an input, a button,
+  an `image`; `kind` is its element's name) has these fields:
+    - `anchor`: where it is anchored, `[x, y]` (`null` for a coordinate that isn't a number, or in
+      place of the pair when the anchor isn't a point). The renderers draw nothing at an anchor with
+      a `null` in it.
+    - `positionFromAnchor`: which side of its anchor it is drawn on, in lowercase (`center`, the
+      default, `upperright`, `left`, …).
+    - `text`: what it shows, written and compared as `shows` is.
+    - `movable`: whether a reader can drag it: not when `draggable="false"`, `fixLocation` or
+      `fixed` holds it.
+
+  Every other kind (a `curve`, an `angle`) has no description yet: `renders` can check only its
+  `kind`.
 
   Outside a graph, `renders` describes how a submission's correctness is shown, how an input is
   presented, and what a division, a solution and a hint draw, as the renderers draw it from what
@@ -704,7 +718,7 @@ An `expect` has any of:
       to (inside it, or naming it in `forAnswer`) that the core tells its renderer to show:
       `correct`, `incorrect`, `partial`, or `none` (not just submitted, correctness not shown, or
       `colorCorrectness` off). Which inputs draw it as a color is the renderer's: on the JavaScript
-      core a `<mathInput>`, a `<textInput>` and an inline `<choiceInput>` do, a `<booleanInput>`, a `<matrixInput>` and a `<fractionInput>` don't. An input drawn in a graph isn't described.
+      core a `<mathInput>`, a `<textInput>` and an inline `<choiceInput>` do, a `<booleanInput>`, a `<matrixInput>` and a `<fractionInput>` don't. An input drawn in a graph is described by its anchor instead (above).
 
       The same description says how an input is presented, each size as the CSS length its
       renderer draws it at (`300px`, `50%`, `10em`): a `<textInput>`'s `expanded`, whether it is a box of
@@ -722,6 +736,10 @@ An `expect` has any of:
       "Speed:", labelPosition: start }`. An answer with no input, or several, has none. They are
       what a core sends its renderer: whether the viewer draws the label on that side is not
       checked here (a Cypress test's to check, as #4200's).
+    - A `<slider>`'s (`kind: slider`): `value`, the value its handle is at; `valueShown`, that value
+      as it is written beside the slider (`""` when `showValue` is off); `label` and
+      `labelHasLatex`; `ticks`, whether tick marks are drawn; and `width`, a CSS length. A field a
+      core doesn't send fails the check as not sent. `shows` doesn't show a slider.
     - An image's, a video's, a graph's, a chart's, an input's and an answer's (its input's)
       `description`, the text of the `<description>` it is drawn with (`descriptions.ts`); an input or
       an answer with none has no such field.

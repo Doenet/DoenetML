@@ -199,7 +199,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#4176"
-        reason: "a <sequence> among the items is an error, cells-no-default-prop: an error box"
+        reason: "a <sequence> whose length is read from a value is an error, cells-no-default-prop: an error box"
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error cells-no-default-prop at "<sort>3 <sequence length=\"$n\" from=\"10\" step=\"-4\"/></sort>"'

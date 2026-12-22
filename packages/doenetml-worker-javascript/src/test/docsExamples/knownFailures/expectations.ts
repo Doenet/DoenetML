@@ -3230,6 +3230,14 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
                 "after step 2 (click): p shows",
             ],
         },
+        "reference/styleDefinition.mdx#3b9dfe50b3": {
+            ref: "#2983",
+            reason: "styleDescriptionWithNoun is no property: the references in the paragraph are errors",
+            fails: [
+                'unexpected error cells-unknown-prop at "$redCircle.styleDescriptionWithNoun"',
+                'unexpected error cells-unknown-prop at "$thickRedLine.styleDescriptionWithNoun"',
+            ],
+        },
         "reference/sort.mdx#ae40cf201b": {
             ref: "#4186",
             reason: "sortByComponent from an input is an error (cells-banned): an error box in place of the sort",
@@ -3341,6 +3349,21 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
                 "after the load: shows",
                 'after the load: unexpected error cells-unsupported-attribute at "<chart type=\\"bar\\"',
             ],
+        },
+        "reference/standardDeviation.mdx#87b3af3126": {
+            ref: "#4233",
+            reason: "the standard deviation shows every digit, 1.9235384061671346, not the default rounding",
+            fails: ["after the load: shows"],
+        },
+        "reference/standardDeviation.mdx#1d8c23237c": {
+            ref: "#4233",
+            reason: "the population standard deviation shows every digit, 1.7204650534085253, not the default rounding",
+            fails: ["after the load: shows"],
+        },
+        "reference/cumulativeSum.mdx#ca1f24cc4d": {
+            ref: "#3645",
+            reason: "displayDigits isn't passed to the totals, which show every digit (1.3611111111111112)",
+            fails: ["after the load: shows"],
         },
     },
 };

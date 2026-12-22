@@ -21,7 +21,8 @@ saved and loaded again from what was saved.
 value, and what the reader enters asks the value to change. If it can change, it does, and
 everything that reads it follows; if it can't, the input snaps back to the value. `bindValueTo="$n"`
 binds the same way: both forms work and do the same thing, on every input but a `<choiceInput>`,
-whose children are its choices, so it binds only with `bindValueTo`. Where an input has both, the
+whose children are its choices, and a `<slider>`, whose children are its values: each binds only with
+`bindValueTo`. Where an input has both, the
 child comes first. The child is the form messages and the docs suggest, and the converter writes. A value
 written in place as the input's content, text in a `<textInput>hello</textInput>` or `true` in a
 `<booleanInput>true</booleanInput>`, is a value the input is bound to, as if it were written

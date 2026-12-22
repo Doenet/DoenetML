@@ -84,12 +84,15 @@ expectedFailures:
 
 ### regionHalfPlane.constraint: a point constrained to a half plane stays in it
 
-**Statement.** A point constrained to a half plane (`<constrainTo>`, `<constrainToInterior>`) is
-held in it: one inside stays where it is, and one outside goes to the nearest point of the half
-plane, on its line. A drag ends there too, at the drop when it is inside and on the line nearest
-the drop when it is outside, and a reload restores it (SAVING-2.1). The half plane may be written
-inside the constraint, or referenced there. It follows what it is written from: a `boundaryValue`
-from an input moves the line, and the point with it when it would be outside.
+**Statement.** A half plane is an object a point can be constrained to, and `<constrainTo>` holds
+the point as `<constrainToInterior>` does: as point.constraints states for `<constrainToInterior>`,
+a point inside stays where it is, and one outside goes to the nearest point of the half plane's
+edge, its line. A drag rests where the constraint puts the drop point (point.drag-constrained): at
+the drop inside, on the line nearest the drop outside; a reload restores it (SAVING-2.1). The half
+plane may be referenced in the constraint or written inside it, as point.constraints states for
+every object; the case with one written inside adds a half plane to that statement's cases. The
+constraint follows what the half plane is written from: a `boundaryValue` from an input moves the
+line, and the point with it when it would be outside.
 
 ```yaml case
 name: a point outside goes to the line, and a drag inside or outside ends in the half plane

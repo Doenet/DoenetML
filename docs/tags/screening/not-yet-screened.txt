@@ -131,7 +131,6 @@ tagSpecific/cardSort.test.ts
 tagSpecific/clickTarget.test.ts
 tagSpecific/codeEditor.test.ts
 tagSpecific/compositesInTypedContainers.test.ts
-tagSpecific/constrainToAngles.test.ts
 tagSpecific/containerWordsLocale.test.ts
 tagSpecific/contentWordsLocale.test.ts
 tagSpecific/coordinateContentByValue.test.ts
@@ -183,7 +182,6 @@ tagSpecific/mathlist.test.ts
 tagSpecific/mathoperators.test.ts
 tagSpecific/matrix.test.ts
 tagSpecific/matrixinput.test.ts
-tagSpecific/module.test.ts
 tagSpecific/numberlist.test.ts
 tagSpecific/page.test.ts
 tagSpecific/paginator.test.ts
@@ -198,18 +196,14 @@ tagSpecific/ray.test.ts
 tagSpecific/regionBetweenCurves.test.ts
 tagSpecific/regularPolygon.test.ts
 tagSpecific/singlecharactercomponents.test.ts
-tagSpecific/slider.test.ts
 tagSpecific/slopeField.test.ts
 tagSpecific/solveequations.test.ts
 tagSpecific/split.test.ts
 tagSpecific/styleDescriptionLocale.test.ts
 tagSpecific/styleOverride.test.ts
-tagSpecific/stylePalette.test.ts
 tagSpecific/styleZero.test.ts
-tagSpecific/styledefinition.test.ts
 tagSpecific/subsetofreals.test.ts
 tagSpecific/substitute.test.ts
-tagSpecific/summarystatistics.test.ts
 tagSpecific/textPiecesAreMaths.test.ts
 tagSpecific/textlist.test.ts
 tagSpecific/unenteredEdits.test.ts

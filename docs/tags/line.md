@@ -1131,7 +1131,7 @@ expectedFailures:
 point and a `slope` keeps its slope, and its point moves, and a slope written from an input still
 sets it after the drag; a line written as an equation takes the equation of the line where it is
 dropped, and an equation written from an input is written back to it. A point written from a point
-constrained to a grid moves the whole line by where that point lands. A line whose point is a
+constrained to a grid moves the whole line by where that point lands (point.drag-constrained). A line whose point is a
 symbol, or blank, can't move as a whole, so it doesn't move (INTERACTION-1.4). `fixed`,
 `fixLocation` and `draggable="false"` hold it (INHERITANCE-1.1, INHERITANCE-1.2, INHERITANCE-1.3),
 and a reload restores it where the drag left it (SAVING-2.1). The cases of INTERACTION-1.4,
