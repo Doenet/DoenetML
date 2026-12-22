@@ -52,70 +52,183 @@ impl AwardForm {
 /// form and the input a reference names. Read-only; run by outlining and
 /// planning.
 impl SourceReader<'_> {
-    /// Attributes that change what an answer checks and are out of scope.
-    /// Returns whether the answer is `type="text"`.
-    pub(in crate::compile) fn reject_answer_attrs(&self, el: NodeId) -> Result<bool> {
-        Ok(self.answer_type(el)? == AnswerType::Text)
+    /// The type an answer's `type` names, trimmed and in any case (a case
+    /// other than the type's is a warning the planner reports,
+    /// [`Self::answer_type_diagnostics`]): None with no `type`, or one
+    /// that names no type, which then decides nothing (ANSWERS-1.3).
+    pub(in crate::compile) fn written_answer_type(&self, el: NodeId) -> Option<AnswerType> {
+        let a = self.dast.attr_peek(el, "type")?;
+        match self
+            .attr_text(a)
+            .unwrap_or_default()
+            .trim()
+            .to_ascii_lowercase()
+            .as_str()
+        {
+            "math" => Some(AnswerType::Math),
+            "text" => Some(AnswerType::Text),
+            "boolean" => Some(AnswerType::Boolean),
+            _ => None,
+        }
     }
 
-    /// The `type` an answer gives (`math` when none), its other
-    /// attributes out of scope refused.
-    pub(in crate::compile) fn answer_type(&self, el: NodeId) -> Result<AnswerType> {
-        let d = self.dast;
-        let mut ty = AnswerType::Math;
-        if let Some(a) = d.attr(el, "type") {
-            let given = self.attr_text(a).unwrap_or_default();
-            match given.trim().to_ascii_lowercase().as_str() {
-                "math" => {}
-                "text" => ty = AnswerType::Text,
-                "boolean" => ty = AnswerType::Boolean,
-                other => {
-                    return Err(Error::Unsupported(format!("<answer type=\"{other}\">")));
-                }
-            }
+    /// What answer `e` (at `el`) compares, as ANSWERS-1.3 decides it: the
+    /// type of the inputs written in it, else its `type`, else what is
+    /// written as its content; None where that decides nothing (a math
+    /// answer, or a boolean one the caller tells apart).
+    fn decided_kind(&self, t: TemplateId, e: ElemId, el: NodeId) -> Option<AnswerType> {
+        match self.answer_inputs_kind(t, e, el) {
+            Some(ValueKind::Text) => return Some(AnswerType::Text),
+            Some(ValueKind::Boolean) => return Some(AnswerType::Boolean),
+            Some(_) => return Some(AnswerType::Math),
+            None => {}
         }
-        // A text answer compares without regard to case when asked (ADR
-        // 0067), as do the texts an answer of no `type` compares in its
-        // conditions (#3640); a `type="math"` or `"boolean"` answer's is not
-        // modelled.
-        let case_ok = ty == AnswerType::Text || d.attr(el, "type").is_none();
-        self.reject_compare_attrs(el, "answer", case_ok)?;
-        Ok(ty)
+        self.written_answer_type(el)
+    }
+
+    /// The diagnostics of answer `el`'s `type`, at the attribute
+    /// (ANSWERS-1.3): one that names no type (`doenet-w0078`), one
+    /// written in another case than the type it names (`doenet-w0197`),
+    /// and one that disagrees with the input written in it
+    /// (`doenet-e0092`), which is ignored.
+    pub(in crate::compile) fn answer_type_diagnostics(
+        &self,
+        t: TemplateId,
+        e: ElemId,
+        el: NodeId,
+    ) -> Vec<(&'static str, String)> {
+        let Some(a) = self.dast.attr_peek(el, "type") else {
+            return Vec::new();
+        };
+        let raw = self.attr_text(a).unwrap_or_default();
+        let trimmed = raw.trim();
+        let lower = trimmed.to_ascii_lowercase();
+        // `videoWatched`, read without case and trimmed (ANSWERS-1.3).
+        if lower == "videowatched" {
+            return Vec::new();
+        }
+        let Some(written) = self.written_answer_type(el) else {
+            return vec![("doenet-w0078", format!("Invalid type for answer: {raw}"))];
+        };
+        let mut out = Vec::new();
+        if trimmed != lower {
+            out.push((
+                "doenet-w0197",
+                format!(
+                    "Names are case-sensitive: write `type=\"{lower}\"`, not `type=\"{trimmed}\"`, on an `<answer>`. It is applied for now, but will be an error in a later release."
+                ),
+            ));
+        }
+        let input = match self.answer_inputs_kind(t, e, el) {
+            Some(ValueKind::Text) => Some(AnswerType::Text),
+            Some(ValueKind::Boolean) => Some(AnswerType::Boolean),
+            Some(_) => Some(AnswerType::Math),
+            None => None,
+        };
+        if let Some(input) = input
+            && input != written
+        {
+            let name = |ty: AnswerType| match ty {
+                AnswerType::Math => "math",
+                AnswerType::Text => "text",
+                AnswerType::Boolean => "boolean",
+            };
+            let tag = self
+                .elem_children(t, e)
+                .into_iter()
+                .map(|k| &self.outlined(t).elems[k.index()])
+                .find(|k| k.node != NodeId::NONE && k.component_type.response().is_some())
+                .map_or("input", |k| k.component_type.tag());
+            out.push((
+                "doenet-e0092",
+                format!(
+                    "This `<answer>` has `type=\"{trimmed}\"`, but the `<{tag}>` written in it gives a `{}`, and its awards compare their content with that input. The `type` is ignored: remove it, or use an input that gives a `{}`.",
+                    name(input),
+                    name(written),
+                ),
+            ));
+        }
+        out
     }
 
     /// What an answer with no `type` compares as its inputs decide (ANSWERS-1.3):
     /// the one type the inputs written in it share, through composites
     /// (ANSWERS-1.2), as the "same as" graph resolved it
-    /// (`compile/read/same_as.rs`). `None` with a `type`, with no input
-    /// written, or with inputs of no one type.
+    /// (`compile/read/same_as.rs`); an input's type beats a `type`
+    /// written. `None` with no input written, or with inputs of no one
+    /// type.
     pub(in crate::compile) fn answer_inputs_kind(
         &self,
         t: TemplateId,
         e: ElemId,
-        el: NodeId,
+        _el: NodeId,
     ) -> Option<ValueKind> {
-        if self.dast.attr_peek(el, "type").is_some() {
-            return None;
-        }
         match self.same_as(t, e, crate::components::Place::Children)? {
             super::same_as::Resolved::Is(ty) => crate::components::PropType::Is(*ty).value_kind(),
             _ => None,
         }
     }
 
-    /// Whether answer `e` (at `el`) compares a text (ADR 0067): it is
-    /// `type="text"`, its one element child is a `<text>`, or, with no
-    /// `type`, its inputs are texts (ANSWERS-1.3).
+    /// Whether answer `e` (at `el`) compares a text (ADR 0067): its inputs
+    /// are texts, or, with none, it is `type="text"`, or, with neither, its
+    /// one element child is a `<text>`, or its awards' typed content is
+    /// (ANSWERS-1.3). Attributes out of scope are refused.
     pub(in crate::compile) fn answer_is_text(
         &self,
         t: TemplateId,
         e: ElemId,
         el: NodeId,
     ) -> Result<bool> {
-        Ok(self.reject_answer_attrs(el)?
-            || self.answer_text_child(t, e, el).is_some()
-            || self.answer_inputs_kind(t, e, el) == Some(ValueKind::Text)
-            || self.answer_value_kind(t, e, el) == Some(ValueKind::Text))
+        if let Some(a) = self.dast.attr(el, "type")
+            && self
+                .attr_text(a)
+                .unwrap_or_default()
+                .trim()
+                .eq_ignore_ascii_case("videowatched")
+        {
+            return Err(Error::Unsupported("<answer type=\"videoWatched\">".into()));
+        }
+        let text = match self.decided_kind(t, e, el) {
+            Some(kind) => kind == AnswerType::Text,
+            None => {
+                self.answer_text_child(t, e, el).is_some()
+                    || self.answer_value_kind(t, e, el) == Some(ValueKind::Text)
+                    || self.awards_typed_text(t, e, el)
+                    || self.settled.answer_ref_kind.get(&(t, e)) == Some(&ValueKind::Text)
+            }
+        };
+        // A text answer compares without regard to case when asked (ADR
+        // 0067); a math answer's case-insensitive match is not modelled.
+        // as do the texts an answer of no `type` compares in its conditions
+        // (#3640).
+        let case_ok = text || self.dast.attr_peek(el, "type").is_none();
+        self.reject_compare_attrs(el, "answer", case_ok)?;
+        Ok(text)
+    }
+
+    /// Whether answer `e` (at `el`), with no `type` and no input written in
+    /// it, has an award whose typed content is a `<text>`: the awards'
+    /// typed content then decides a text answer, and every award's plain
+    /// text is a text too (ANSWERS-1.3).
+    fn awards_typed_text(&self, t: TemplateId, e: ElemId, el: NodeId) -> bool {
+        if self.written_answer_type(el).is_some() {
+            return false;
+        }
+        let kids = self.elem_children(t, e);
+        let row = |k: ElemId| &self.outlined(t).elems[k.index()];
+        if kids
+            .iter()
+            .any(|&k| row(k).node != NodeId::NONE && row(k).component_type.response().is_some())
+        {
+            return false;
+        }
+        kids.iter().any(|&a| {
+            row(a).component_type.plays(Role::Award)
+                && self.elem_children(t, a).into_iter().any(|k| {
+                    let kid = row(k);
+                    kid.node != NodeId::NONE && kid.component_type.plays(Role::TextValue)
+                })
+        })
     }
 
     /// Whether answer `e` (at `el`) compares a boolean (ADR 0077): it is
@@ -129,16 +242,12 @@ impl SourceReader<'_> {
         e: ElemId,
         el: NodeId,
     ) -> bool {
-        if let Some(a) = self.dast.attr_peek(el, "type") {
-            return self
-                .attr_text(a)
-                .unwrap_or_default()
-                .trim()
-                .eq_ignore_ascii_case("boolean");
+        // Its inputs are booleans, else its `type` says so (ANSWERS-1.3).
+        if let Some(kind) = self.decided_kind(t, e, el) {
+            return kind == AnswerType::Boolean;
         }
-        // Its inputs are booleans (ANSWERS-1.3).
-        if self.answer_inputs_kind(t, e, el) == Some(ValueKind::Boolean)
-            || self.answer_value_kind(t, e, el) == Some(ValueKind::Boolean)
+        if self.answer_value_kind(t, e, el) == Some(ValueKind::Boolean)
+            || self.settled.answer_ref_kind.get(&(t, e)) == Some(&ValueKind::Boolean)
         {
             return true;
         }
@@ -272,8 +381,9 @@ impl SourceReader<'_> {
         e: ElemId,
         el: NodeId,
     ) -> Option<NodeId> {
-        if let Some(a) = self.dast.attr_peek(el, "type")
-            && self.attr_text(a).unwrap_or_default().trim() != "text"
+        if self
+            .written_answer_type(el)
+            .is_some_and(|ty| ty != AnswerType::Text)
         {
             return None;
         }

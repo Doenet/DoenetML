@@ -1,0 +1,4 @@
+<!-- from principles/types.md:566 -->
+<booleanInput name="b"/>
+<answer name="ans"><considerAsResponses><conditionalContent><case condition="$b"><math>x</math></case></conditionalContent><text>a</text></considerAsResponses><award><when>true</when></award></answer>
+<p>$ans</p>

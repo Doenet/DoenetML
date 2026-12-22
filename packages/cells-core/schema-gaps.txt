@@ -310,7 +310,6 @@
 *.numInCategories                  #2866
 *.numListItems                     #2866
 *.numPeriodicSetMatchesRequired    #2866
-*.numResponses                     #2866
 *.numSignErrorsMatched             #2866
 *.numSubmittedResponses            #2866
 *.numValues                        #2866

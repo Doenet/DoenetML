@@ -125,16 +125,22 @@ pub mod document {
             suppressAnswerSubmitButtons: by_planner { rendered, boolean },
             createSubmitAllButton: by_planner { rendered, boolean },
             justSubmitted: aggregate(JustSubmitted, ScoredItems) { rendered, boolean },
-        creditAchievedForCheckWork: by_planner { rendered },
+            creditAchievedForCheckWork: by_planner { rendered },
+            // Whether the answers in it show correctness and color their
+            // inputs (answer.show-correctness, answer.color-correctness):
+            // its own, else true (INHERITANCE-1.5).
+            showCorrectness: by_planner { boolean },
+            colorCorrectness: by_planner { boolean },
+            colorCorrectnessWritten: by_planner { private, boolean },
         }
         presentation {
-            showCorrectness,
-            colorCorrectness,
             colorAnswersSeparately,
             submitLabel,
             submitLabelNoCorrectness,
         }
         attributes {
+            showCorrectness: OptFlag,
+            colorCorrectness: OptFlag,
             sectionWideCheckWork: OptFlag,
             maxNumAttempts: Value,
         }
@@ -165,7 +171,14 @@ pub mod document {
             attrs.sectionWideCheckWork,
             attrs.maxNumAttempts,
         );
+        let correctness = ctx.correctness(
+            (attrs.showCorrectness, attrs.colorCorrectness),
+            (at.showCorrectness, at.colorCorrectnessWritten),
+        );
         wiring.set_planned(Planned {
+            showCorrectness: correctness.show.into(),
+            colorCorrectness: correctness.color.into(),
+            colorCorrectnessWritten: correctness.color_written.into(),
             sectionWideCheckWork: check.section_wide,
             numSubmissions: check.num_submissions,
             maxNumAttempts: check.max_num_attempts,

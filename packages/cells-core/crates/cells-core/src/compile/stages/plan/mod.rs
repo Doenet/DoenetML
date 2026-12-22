@@ -580,6 +580,13 @@ impl<'a> Planning<'a> {
             return Ok(());
         }
         let component_type = self.rd.own_row(t, e).planned_as;
+        // A `<when>` no award holds is a boolean: whether its condition
+        // holds, read from the values it names as they are (ANSWERS-1.3).
+        let node = self.rd.own_row(t, e).node;
+        if component_type.plays(Role::When) && node != NodeId::NONE {
+            let compare = self.compare_attrs(&[node])?;
+            return self.plan_when(t, e, node, compare);
+        }
         Err(Error::Unsupported(component_type.free_owned_refusal()))
     }
 
@@ -587,7 +594,11 @@ impl<'a> Planning<'a> {
     /// machinery plans it.
     fn plan_machinery(&mut self, t: TemplateId, e: ElemId, m: Machinery) -> Result<()> {
         match m {
-            Machinery::Answer => self.plan_answer(t, e),
+            Machinery::Answer => {
+                self.plan_answer(t, e)?;
+                self.plan_answer_reads_as(t, e);
+                Ok(())
+            }
             Machinery::Choice => self.plan_choice(t, e),
             Machinery::RepeatFor => {
                 self.plan_iteration_names(t, e);

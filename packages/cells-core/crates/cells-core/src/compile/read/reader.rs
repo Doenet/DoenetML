@@ -385,6 +385,27 @@ impl Arenas {
         self.warn_with(node, code, message, BTreeMap::new())
     }
 
+    /// A diagnostic at attribute `attr` of the element at `node`, which a
+    /// viewer marks (DIAGNOSTICS-2.3): a warning, or an error for a code of
+    /// the current core's errors (`doenet-e…`), as [`Self::warn`].
+    pub(in crate::compile) fn warn_at_attr(
+        &mut self,
+        node: NodeId,
+        attr: &str,
+        code: &'static str,
+        message: &str,
+    ) {
+        self.warn(node, code, message);
+        if let Some(d) = self
+            .warnings
+            .iter_mut()
+            .rev()
+            .find(|w| w.node == Some(node) && w.code == code && w.message == message)
+        {
+            d.attribute = Some(attr.to_string());
+        }
+    }
+
     /// [`Self::warn`], with the values that fill the coded message's
     /// blanks.
     pub(in crate::compile) fn warn_with(
