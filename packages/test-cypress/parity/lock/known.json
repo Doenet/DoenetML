@@ -70,10 +70,6 @@
                     "issue": 3348
                 },
                 {
-                    "diff": "dom:regularPolygon",
-                    "issue": 2921
-                },
-                {
                     "diff": "dom:tage",
                     "issue": 3960
                 },
@@ -128,10 +124,6 @@
                     "issue": 3960
                 },
                 {
-                    "diff": "dom:text",
-                    "issue": 3960
-                },
-                {
                     "diff": "pixels",
                     "issue": 3960
                 },
@@ -180,38 +172,6 @@
                 {
                     "diff": "dom:document",
                     "issue": 3960
-                },
-                {
-                    "diff": "dom:slider",
-                    "issue": 3348
-                },
-                {
-                    "diff": "pixels",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:document:margin-bottom",
-                    "issue": 3348
-                },
-                {
-                    "diff": "style:document:margin-top",
-                    "issue": 3348
-                },
-                {
-                    "diff": "style:slider:margin-bottom",
-                    "issue": 3348
-                },
-                {
-                    "diff": "style:slider:margin-left",
-                    "issue": 3348
-                },
-                {
-                    "diff": "style:slider:margin-right",
-                    "issue": 3348
-                },
-                {
-                    "diff": "style:slider:margin-top",
-                    "issue": 3348
                 }
             ]
         },
@@ -307,10 +267,6 @@
                     "issue": 3345
                 },
                 {
-                    "diff": "dom:vector",
-                    "issue": 2921
-                },
-                {
                     "diff": "pixels",
                     "issue": 3960
                 }
@@ -367,14 +323,6 @@
                 },
                 {
                     "diff": "dom:document",
-                    "issue": 3960
-                },
-                {
-                    "diff": "dom:indexOf",
-                    "issue": 3960
-                },
-                {
-                    "diff": "dom:math",
                     "issue": 3960
                 },
                 {
@@ -525,20 +473,12 @@
                     "issue": 3348
                 },
                 {
-                    "diff": "dom:circle",
-                    "issue": 2921
-                },
-                {
                     "diff": "dom:document",
                     "issue": 3960
                 },
                 {
                     "diff": "dom:label",
                     "issue": 3348
-                },
-                {
-                    "diff": "dom:lineSegment",
-                    "issue": 2921
                 },
                 {
                     "diff": "pixels",
@@ -793,14 +733,6 @@
                     "issue": 3348
                 },
                 {
-                    "diff": "dom:sbsGroup",
-                    "issue": 3960
-                },
-                {
-                    "diff": "dom:stack",
-                    "issue": 3960
-                },
-                {
                     "diff": "dom:textInput",
                     "issue": 3348
                 },
@@ -847,35 +779,11 @@
                     "issue": 3348
                 },
                 {
-                    "diff": "dom:slider",
-                    "issue": 3348
-                },
-                {
                     "diff": "pixels",
                     "issue": 3960
                 },
                 {
                     "diff": "style:callAction:background-color",
-                    "issue": 3348
-                },
-                {
-                    "diff": "style:document:display",
-                    "issue": 3348
-                },
-                {
-                    "diff": "style:slider:margin-bottom",
-                    "issue": 3348
-                },
-                {
-                    "diff": "style:slider:margin-left",
-                    "issue": 3348
-                },
-                {
-                    "diff": "style:slider:margin-right",
-                    "issue": 3348
-                },
-                {
-                    "diff": "style:slider:margin-top",
                     "issue": 3348
                 }
             ]
@@ -983,24 +891,12 @@
                     "issue": 3348
                 },
                 {
-                    "diff": "dom:circle",
-                    "issue": 2921
-                },
-                {
                     "diff": "dom:document",
                     "issue": 3960
                 },
                 {
                     "diff": "dom:label",
                     "issue": 3348
-                },
-                {
-                    "diff": "dom:line",
-                    "issue": 2921
-                },
-                {
-                    "diff": "dom:rectangle",
-                    "issue": 2921
                 },
                 {
                     "diff": "pixels",
@@ -1204,10 +1100,6 @@
             "known": [
                 {
                     "diff": "dom:(page)",
-                    "issue": 3960
-                },
-                {
-                    "diff": "dom:cascade",
                     "issue": 3960
                 },
                 {
@@ -1439,14 +1331,6 @@
                     "issue": 3960
                 },
                 {
-                    "diff": "style:blockQuote:margin-bottom",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:blockQuote:margin-top",
-                    "issue": 3960
-                },
-                {
                     "diff": "style:c:margin-bottom",
                     "issue": 3960
                 },
@@ -1593,11 +1477,27 @@
                     "issue": 3348
                 },
                 {
-                    "diff": "dom:span",
+                    "diff": "pixels",
                     "issue": 3960
                 },
                 {
-                    "diff": "pixels",
+                    "diff": "style:_matrixComponentInput:display",
+                    "issue": 3960
+                },
+                {
+                    "diff": "style:_matrixComponentInput:margin-bottom",
+                    "issue": 3960
+                },
+                {
+                    "diff": "style:_matrixComponentInput:margin-left",
+                    "issue": 3960
+                },
+                {
+                    "diff": "style:_matrixComponentInput:margin-right",
+                    "issue": 3960
+                },
+                {
+                    "diff": "style:_matrixComponentInput:margin-top",
                     "issue": 3960
                 }
             ]
@@ -1726,7 +1626,7 @@
                     "issue": 3960
                 },
                 {
-                    "diff": "dom:equilibriumCurve",
+                    "diff": "dom:polyline",
                     "issue": 2921
                 },
                 {
@@ -1743,10 +1643,6 @@
                     "issue": 3960
                 },
                 {
-                    "diff": "dom:coords",
-                    "issue": 3960
-                },
-                {
                     "diff": "dom:document",
                     "issue": 3960
                 },
@@ -1755,12 +1651,12 @@
                     "issue": 3345
                 },
                 {
-                    "diff": "dom:p",
-                    "issue": 3960
+                    "diff": "dom:number",
+                    "issue": 3845
                 },
                 {
-                    "diff": "dom:point",
-                    "issue": 2921
+                    "diff": "dom:p",
+                    "issue": 3960
                 },
                 {
                     "diff": "dom:polygon",
@@ -1809,12 +1705,12 @@
                     "issue": 3960
                 },
                 {
-                    "diff": "dom:equilibriumLine",
-                    "issue": 2921
-                },
-                {
                     "diff": "dom:label",
                     "issue": 3348
+                },
+                {
+                    "diff": "dom:line",
+                    "issue": 2921
                 },
                 {
                     "diff": "pixels",

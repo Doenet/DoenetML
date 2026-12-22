@@ -1537,6 +1537,10 @@ describe("step 3 components", () => {
             label: "Check it",
             labelHasLatex: false,
             disabled: false,
+            // The style DoenetViewer fills it with (#3348).
+            selectedStyle: expect.objectContaining({
+                highContrastColor: expect.any(String),
+            }),
         });
         send("mathInput", "updateValue", { text: "x" });
         const payload = send("callAction", "callAction", {});
@@ -1595,6 +1599,10 @@ describe("step 3 components", () => {
             label: "Add",
             labelHasLatex: false,
             disabled: false,
+            // The style DoenetViewer fills it with (#3348).
+            selectedStyle: expect.objectContaining({
+                highContrastColor: expect.any(String),
+            }),
         });
         let payload = send("updateValue", "updateValue", {});
         expect(changed(payload, "number")).toEqual({ text: "1" });
@@ -2706,7 +2714,9 @@ describe("derived geometry", () => {
 <curve through="(1,2) (3,4)"/>
 <equilibriumCurve stable="false" through="(0,0) (1,1)" switchable/>
 </graph>`);
-        const [f, pw, par, spline, eq] = all("polyline");
+        const [f, pw, par, spline] = all("polyline");
+        // Named for its own type, as DoenetViewer's renderer is.
+        const [eq] = all("equilibriumCurve");
         // Cut to the domain: from 0 to the graph's 2.
         expect(props(f).numericalVertices[0]).toEqual([0, 0]);
         expect(props(f).numericalVertices[199]).toEqual([2, 4]);
@@ -2753,7 +2763,8 @@ describe("derived geometry", () => {
             switchable: false,
         });
         expect(props(end)).toMatchObject({ open: true, switchable: false });
-        const [line] = all("line");
+        // Named for its own type, as DoenetViewer's renderer is.
+        const [line] = all("equilibriumLine");
         expect(props(line)).toEqual({
             numericalPoints: [
                 [0, 1],
@@ -2761,6 +2772,8 @@ describe("derived geometry", () => {
             ],
             dashed: false,
             switchable: true,
+            // Its label and style, as a line's (#2921).
+            ...noLabel(),
         });
 
         let payload = send(stable.data.id, "point", "switchPoint", {});

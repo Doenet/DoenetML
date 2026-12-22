@@ -281,7 +281,7 @@ export const TEXT_MODE_COMPONENTS: RendererObject = {
     indexOf: { component: M },
     iff: { component: Boolean },
     implies: { component: Boolean },
-    image: { component: Image },
+    image: { component: Image, passthroughChildren: true },
     intComma: showAttrOnly("text"),
     // The operator of a math, as text (ADR 0104).
     extractMathOperator: showAttrOnly("text"),
@@ -535,6 +535,10 @@ export const GRAPH_MODE_COMPONENTS: RendererObject = {
     point: { component: PointInGraph },
     polygon: { component: PolygonInGraph },
     polyline: { component: PolylineInGraph },
+    // Named for their own types, as DoenetViewer's renderers are: a curve
+    // through points and a line.
+    equilibriumCurve: { component: PolylineInGraph },
+    equilibriumLine: { component: LineInGraph },
     ray: { component: RayInGraph },
     // Polygons given another way: each sends its vertices as a polygon does.
     rectangle: { component: PolygonInGraph },

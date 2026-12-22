@@ -796,6 +796,7 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                     ("showResults", flag(doc, c, "showResults").into()),
                     ("showFormatter", flag(doc, c, "showFormatter").into()),
                     ("resultsLocation", r.text(c, "resultsLocation").into()),
+                    ("initialOpenTab", r.text(c, "initialOpenTab").into()),
                 ])
             }),
         ),

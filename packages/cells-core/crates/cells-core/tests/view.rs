@@ -214,6 +214,21 @@ fn a_division_names_its_title_and_does_not_show_it_as_a_child() {
 }
 
 #[test]
+fn a_division_names_the_element_doenetviewer_draws_it_in() {
+    let doc = load(
+        r#"<section name="s"><p>a</p></section><section name="t"><title>Hi</title><p>b</p></section><problem name="pr"><p>c</p></problem><part name="pt"><p>d</p></part><aside name="as"><p>e</p></aside>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let p = |name: &str| props(element(&root, &v, &doc, name)).clone();
+    // As `DoenetViewer` draws each.
+    assert_eq!(p("s")["containerTag"], "section");
+    assert_eq!(p("pr")["containerTag"], "article");
+    assert_eq!(p("pt")["containerTag"], "div");
+    assert_eq!(p("as")["containerTag"], "aside");
+}
+
+#[test]
 fn a_list_is_separated_by_commas() {
     let doc =
         load(r#"<p name="p"><group displayWithCommas><em>a</em><em>b</em><em>c</em></group></p>"#)
@@ -489,6 +504,52 @@ fn a_graph_object_sends_its_style_and_what_holds_it() {
         "its own override over its style"
     );
     assert_eq!(prop("P", "movable"), Some(false.into()));
+}
+
+/// An equilibrium curve and line are named for their own types in a graph,
+/// as DoenetViewer's renderers are; out of one, the line is a line's
+/// equation.
+#[test]
+fn equilibrium_curves_and_lines_are_named_for_their_types() {
+    let doc = load(
+        r#"<graph>
+<equilibriumCurve name="ec" through="(0,0) (1,1)" />
+<equilibriumLine name="el">y=1</equilibriumLine>
+<curve name="c" through="(0,0) (1,1)" />
+</graph>
+<p><equilibriumLine name="out">y=2</equilibriumLine></p>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let name = |n: &str| {
+        let FlatDastElement::Element { name, .. } = element(&root, &view, &doc, n) else {
+            panic!("an error box");
+        };
+        name.clone()
+    };
+    assert_eq!(name("ec"), "equilibriumCurve");
+    assert_eq!(name("el"), "equilibriumLine");
+    assert_eq!(name("c"), "polyline", "a curve is drawn as a polyline");
+    assert_eq!(name("out"), "line");
+}
+
+/// A code editor sends the tab it opens on (#2923), as the core reads it:
+/// lowercased, `first` when unwritten.
+#[test]
+fn a_code_editor_sends_the_tab_it_opens_on() {
+    let doc = load(
+        r#"<codeEditor name="a" initialOpenTab="Warnings"/>
+<codeEditor name="c"/>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let prop = |name: &str| {
+        props(element(&root, &view, &doc, name))
+            .get("initialOpenTab")
+            .cloned()
+    };
+    assert_eq!(prop("a"), Some("warnings".into()));
+    assert_eq!(prop("c"), Some("first".into()));
 }
 
 /// A button sends the style `DoenetViewer` fills it with (#3348): its
@@ -1090,6 +1151,40 @@ fn a_tabular_and_its_rows_send_their_own_alignment_and_borders() {
     assert_eq!(r["header"], Value::Bool(false));
     // Not written on the row: its tabular's.
     assert_eq!(r["bottomBorder"], Value::from("medium"));
+}
+
+#[test]
+fn an_item_says_how_its_number_lines_up_with_its_lead() {
+    let doc = load(
+        r#"<ol>
+  <li name="g"><graph size="small" /></li>
+  <li name="p"><p>first</p></li>
+  <li name="t">text</li>
+  <li name="d"><div><image source="x.png" /></div></li>
+</ol>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let align = |name: &str| {
+        props(element(&root, &view, &doc, name))["firstChildListItemAlignment"].clone()
+    };
+    assert_eq!(align("g"), Value::from("flex-start"));
+    assert_eq!(align("p"), Value::from("baseline"));
+    assert_eq!(align("t"), Value::from("none"));
+    assert_eq!(align("d"), Value::from("flex-start"));
+}
+
+#[test]
+fn a_list_in_a_division_shown_as_a_list_is_a_level_down() {
+    let doc = load(
+        r#"<ol name="top"><li>a</li></ol>
+<section asList><problem><ol name="inner"><li>b</li></ol></problem></section>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let level = |name: &str| props(element(&root, &view, &doc, name))["level"].clone();
+    assert_eq!(level("top"), Value::from(1));
+    assert_eq!(level("inner"), Value::from(2));
 }
 
 /// A text in typeset math goes into its LaTeX raw, nothing escaped, and
