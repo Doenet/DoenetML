@@ -46,7 +46,8 @@ checked by what is shown, and a value by a reference.
 reads it (VALUES-2.8, math.content, math.notation), and evaluated: its value is the number the
 expression is, at full precision, so `<number>1+1</number>` is 2, `<number>2 3</number>` is 6 and
 `<number>log(0.5/0.3)</number>` is ln(5/3) to every digit. A `<math>` or a `<number>` written inside
-it is an operand (VALUES-1.5): `<number><math>5+<math>3</math></math></number>` is 8. An expression
+it is an operand (VALUES-1.5): `<number><math>5+<math>3</math></math></number>` is 8. A `<group>` in
+it is read as its content (REFERENCES-1.3). An expression
 with no number, such as `x+1` or a relation `x>y`, is `NaN` (VALUES-2.8), and so is a `<number>`
 with no content, or only spaces (REFERENCES-1.1: `<number/>` is `NaN`). A missing operand, as in
 `<number>8/</number>`, or an empty pair of brackets, as in `<number>2+()+5</number>` or
@@ -241,10 +242,10 @@ text notation, `5.02 * 10^(-15)`. Its value keeps every digit. The settings may 
 ```yaml case
 name: a number is rounded for display, and its value isn't
 doenetML: |
-    <p><number name="a">234234823.34235235324</number>|<number>5.4285023408250342</number>|<number>1/3</number>|<number displayDigits="5">621802.3520303639164826281</number>|<number displayDecimals="5">621802.3520303639164826281</number>|<number displayDigits="5" displayDecimals="1">31.3835205397397634</number>|<number displayDecimals="-3">35203423.02</number></p>
+    <p><number name="a">234234823.34235235324</number>|<number>5.4285023408250342</number>|<number>1/3</number>|<number displayDigits="5">621802.3520303639164826281</number>|<number displayDecimals="5">621802.3520303639164826281</number>|<number displayDigits="5" displayDecimals="1">31.3835205397397634</number>|<number displayDecimals="-3">35203423.02</number>|<number displayDigits="5" displayDecimals="3">234234823.34235235324</number></p>
     <p><number displayDigits="5" padZeros>62.1</number>|<number padZeros>62.1</number>|<number displayDecimals="3" padZeros>22</number>|<number displayDigits="5" padZeros>162.1*10^(-3)</number></p>
 expect:
-    shows: "234234823.34|5.43|0.333|621800|621802.35203|31.384|35203000 62.100|62.10|22.000|0.16210"
+    shows: "234234823.34|5.43|0.333|621800|621802.35203|31.384|35203000|234234823.342 62.100|62.10|22.000|0.16210"
     references:
         - { ref: $a, value: 234234823.34235235 }
 ```
@@ -326,7 +327,7 @@ expectedFailures:
 ```yaml case
 name: displayDecimals rounds a tiny number to 0, padded or not, with displaySmallAsZero off too
 principle: math.pad-zeros
-doenetML: <setup><math name="z">0.000000000000005</math></setup><p><number displaySmallAsZero="false" displayDecimals="3">0.000000000000005</number>|<number displaySmallAsZero="false" displayDecimals="3" padZeros>0.000000000000005</number>|<number displayDigits="4" padZeros>0.000000000000005</number>|<number displaySmallAsZero="false">0.000000000000005</number></p>
+doenetML: <p><number displaySmallAsZero="false" displayDecimals="3">0.000000000000005</number>|<number displaySmallAsZero="false" displayDecimals="3" padZeros>0.000000000000005</number>|<number displayDigits="4" padZeros>0.000000000000005</number>|<number displaySmallAsZero="false">0.000000000000005</number></p>
 expect: { shows: "0|0.000|0.000|5 * 10^(-15)" }
 ```
 
@@ -498,7 +499,7 @@ expectedFailures:
 ```
 
 ```yaml case
-name: an input bound to a number showing its valueOnNaN changes it
+name: an input bound to a number showing its valueOnNaN changes it, and is refused what isn't a number
 doenetML: <number name="n" valueOnNaN="5"/><mathInput name="mi">$n</mathInput>
 expect: { shows: "5 [5]" }
 steps:
@@ -506,7 +507,16 @@ steps:
       name: mi
       value: "3/4"
       expect: { shows: "0.75 [0.75]" }
+    - do: typeMath
+      name: mi
+      value: "x"
+      expect: { shows: "0.75 [0.75]" }
 expectedFailures:
+    js:
+        ref: "#3202"
+        reason: "the entry isn't refused: the number is NaN, shown as its valueOnNaN"
+        fails:
+            - "after step 2 (typeMath): shows"
     cells:
         ref: "#2987"
         reason: "valueOnNaN is an unsupported attribute: NaN, and the input is empty"
@@ -515,6 +525,8 @@ expectedFailures:
             - 'after the load: unexpected error cells-unsupported-attribute at "<number name=\"n\"'
             - "after step 1 (typeMath): shows"
             - 'after step 1 (typeMath): unexpected error cells-unsupported-attribute at "<number name=\"n\"'
+            - "after step 2 (typeMath): shows"
+            - 'after step 2 (typeMath): unexpected error cells-unsupported-attribute at "<number name=\"n\"'
 ```
 
 ```yaml case

@@ -1796,6 +1796,19 @@ expectedFailures:
             - 'after the load: unexpected error cells-unsupported-attribute at "<mathInput name=\"mj\"'
 ```
 
+```yaml case
+name: a prefillLatex that is an <m> that can't be read is a blank, and the box shows its LaTeX
+doenetML: <setup><m name="h">\frac{a}{b} \hat{f}(x)</m></setup><mathInput name="mi" prefillLatex="$h"/><p name="p">$mi</p>
+expect: { showsOf: [{ name: mi, shows: '[\frac{a}{b} \hat{f}(x)]' }, { name: p, shows: ＿ }] }
+expectedFailures:
+    cells:
+        ref: "#2996"
+        reason: "prefillLatex is an unsupported attribute"
+        fails:
+            - "after the load: mi shows"
+            - 'after the load: unexpected error cells-unsupported-attribute at "<mathInput name=\"mi\"'
+```
+
 ## Bound to a value
 
 ### mathInput.bound-number: bound to a number, an entry is the number it evaluates to
@@ -2225,6 +2238,7 @@ doenetML: <mathInput name="mi" prefillLatex="\$10" removeStrings="$"/><p name="p
 expect: { showsOf: [{ name: p, shows: "false 10" }] }
 steps:
     - { do: typeMath, name: mi, value: '\ \$10', expect: { showsOf: [{ name: p, shows: "false 10" }] } }
+    - { do: typeMath, name: mi, value: '\$11', expect: { showsOf: [{ name: p, shows: "true 11" }] } }
 expectedFailures:
     cells:
         ref: "#2996, #3599"
@@ -2234,28 +2248,49 @@ expectedFailures:
             - 'after the load: unexpected error cells-unsupported-attribute at "<mathInput name=\"mi\"'
             - "after step 1 (typeMath): p shows"
             - 'after step 1 (typeMath): unexpected error cells-unsupported-attribute at "<mathInput name=\"mi\"'
+            - "after step 2 (typeMath): p shows"
+            - 'after step 2 (typeMath): unexpected error cells-unsupported-attribute at "<mathInput name=\"mi\"'
 ```
 
 ```yaml case
-name: an input bound to another's immediate value is not changed by typing there
+name: an input bound to another's immediate value is not changed by typing there, nor that one by an entry here
 principle: INTERACTION-1.8
-doenetML: <mathInput name="a" prefill="x"/><mathInput name="b">$a.immediateValue</mathInput><p name="p">$b.valueChanged $b.immediateValueChanged</p>
-expect: { showsOf: [{ name: p, shows: "false false" }] }
+doenetML: <mathInput name="a" prefill="x"/><mathInput name="b">$a.immediateValue</mathInput><p name="p">$b.valueChanged $b.immediateValueChanged|$a.valueChanged $a.immediateValueChanged</p>
+expect: { showsOf: [{ name: p, shows: "false false|false false" }] }
 steps:
-    - { do: editMath, name: a, value: "z", expect: { showsOf: [{ name: p, shows: "false false" }] } }
-    - { do: editMath, name: b, value: "c", expect: { showsOf: [{ name: p, shows: "false true" }] } }
-    - { do: typeMath, name: b, value: "c", expect: { showsOf: [{ name: p, shows: "true true" }] } }
+    - { do: editMath, name: b, value: "c", expect: { showsOf: [{ name: p, shows: "false true|false false" }] } }
+    - { do: typeMath, name: b, value: "c", expect: { showsOf: [{ name: p, shows: "true true|false false" }] } }
 expectedFailures:
+    js:
+        ref: "#3631"
+        reason: "the input an entry is written back to becomes changed"
+        fails:
+            - "after step 2 (typeMath): p shows"
     cells:
         ref: "#3599"
-        reason: "valueChanged and immediateValueChanged are 0 or 1, and an edit is saved"
+        reason: "valueChanged and immediateValueChanged are 0 or 1"
         fails:
             - "after the load: p shows"
             - "after step 1 (editMath): p shows"
-            - "after step 2 (editMath): p shows"
-            - "after step 3 (typeMath): p shows"
-            - "after a save and reload: <document>"
-            - "after a save and reload: it saves"
+            - "after step 2 (typeMath): p shows"
+```
+
+```yaml case
+name: an edit in an input leaves one bound to its immediate value unchanged
+principle: INTERACTION-1.8
+doenetML: <mathInput name="a" prefill="x"/><mathInput name="b">$a.immediateValue</mathInput><p name="p">$b.valueChanged $b.immediateValueChanged|$a.valueChanged $a.immediateValueChanged</p>
+expect: { showsOf: [{ name: p, shows: "false false|false false" }] }
+steps:
+    - { do: editMath, name: a, value: "z", expect: { showsOf: [{ name: p, shows: "false false|false true" }] } }
+    - { do: typeMath, name: a, value: "z", expect: { showsOf: [{ name: p, shows: "false false|true true" }] } }
+expectedFailures:
+    cells:
+        ref: "#3599"
+        reason: "valueChanged and immediateValueChanged are 0 or 1"
+        fails:
+            - "after the load: p shows"
+            - "after step 1 (editMath): p shows"
+            - "after step 2 (typeMath): p shows"
 ```
 
 ### mathInput.function-names: the editor's function names, with a warning at an entry that isn't one

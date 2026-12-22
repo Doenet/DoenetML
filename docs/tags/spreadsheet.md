@@ -2255,7 +2255,7 @@ doenetML: |
       <row><cell>G</cell><cell>H</cell><cell>I</cell></row>
     </spreadsheet>
     <mathInput name="n" prefill="1"/>
-    <spreadsheet name="r" minNumRows="0" minNumColumns="0"><cell extend="$s.row1[$n]"/><cell extend="$s.rows[1][$n]"/><cell extend="$s.cells[$n][2]"/><cell extend="$s.columns[2][$n]"/><cell extend="$s.column2[$n]"/></spreadsheet>
+    <spreadsheet name="r" minNumRows="0" minNumColumns="0"><cell extend="$s.row1[$n]"/><cell extend="$s.rows[1][$n]"/><cell extend="$s.cells[$n][2]"/><cell extend="$s.columns[2][$n]"/><cell extend="$s.column2[$n]"/><cell extend="$s.cells[1][$n]"/></spreadsheet>
     <spreadsheet name="w" minNumRows="0" minNumColumns="0">$s.columns[$n]</spreadsheet>
     <spreadsheet name="v" minNumRows="0" minNumColumns="0">$s.rows[$n]</spreadsheet>
 expect:
@@ -2266,6 +2266,7 @@ expect:
         - { ref: $r.cellC1.text, value: B }
         - { ref: $r.cellD1.text, value: B }
         - { ref: $r.cellE1.text, value: B }
+        - { ref: $r.cellF1.text, value: A }
         - { ref: $w.cellA3.text, value: G }
         - { ref: $v.cellC1.text, value: C }
 steps:
@@ -2280,6 +2281,7 @@ steps:
               - { ref: $r.cellC1.text, value: H }
               - { ref: $r.cellD1.text, value: H }
               - { ref: $r.cellE1.text, value: H }
+              - { ref: $r.cellF1.text, value: C }
               - { ref: $w.cellA3.text, value: I }
               - { ref: $v.cellC1.text, value: I }
     - do: typeMath
@@ -2293,11 +2295,20 @@ steps:
               - { level: info, marks: '<cell extend="$s.cells[$n][2]"/>' }
               - { level: info, marks: '<cell extend="$s.columns[2][$n]"/>' }
               - { level: info, marks: '<cell extend="$s.column2[$n]"/>' }
+              - { level: info, marks: '<cell extend="$s.cells[1][$n]"/>' }
+              - { level: info, marks: "$s.columns[$n]" }
+              - { level: info, marks: "$s.rows[$n]" }
           references:
               - { ref: $r.cellA1.text, value: "" }
               - { ref: $w.numRows, value: 0 }
               - { ref: $v.numRows, value: 0 }
 expectedFailures:
+    js:
+        ref: "#1499"
+        reason: "no info at an index past an end that can change"
+        fails:
+            - 'after step 2 (typeMath): no info at "$s.columns[$n]"'
+            - 'after step 2 (typeMath): no info at "$s.rows[$n]"'
     cells:
         ref: "#3367"
         reason: "a spreadsheet has none of its grid's properties: cells-unknown-prop"
@@ -2308,6 +2319,7 @@ expectedFailures:
             - "after the load: $r.cellC1.text is"
             - "after the load: $r.cellD1.text is"
             - "after the load: $r.cellE1.text is"
+            - "after the load: $r.cellF1.text is"
             - "after the load: $w.cellA3.text is"
             - "after the load: $v.cellC1.text is"
             - 'after the load: unexpected error cells-unknown-prop at "$s.row1[$n]"'
@@ -2315,6 +2327,7 @@ expectedFailures:
             - 'after the load: unexpected error cells-unknown-prop at "$s.cells[$n][2]"'
             - 'after the load: unexpected error cells-unknown-prop at "$s.columns[2][$n]"'
             - 'after the load: unexpected error cells-unknown-prop at "$s.column2[$n]"'
+            - 'after the load: unexpected error cells-unknown-prop at "$s.cells[1][$n]"'
             - 'after the load: unexpected error cells-unknown-prop at "$s.columns[$n]"'
             - 'after the load: unexpected error cells-unknown-prop at "$s.rows[$n]"'
             - "after step 1 (typeMath): shows"
@@ -2323,6 +2336,7 @@ expectedFailures:
             - "after step 1 (typeMath): $r.cellC1.text is"
             - "after step 1 (typeMath): $r.cellD1.text is"
             - "after step 1 (typeMath): $r.cellE1.text is"
+            - "after step 1 (typeMath): $r.cellF1.text is"
             - "after step 1 (typeMath): $w.cellA3.text is"
             - "after step 1 (typeMath): $v.cellC1.text is"
             - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$s.row1[$n]"'
@@ -2330,6 +2344,7 @@ expectedFailures:
             - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$s.cells[$n][2]"'
             - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$s.columns[2][$n]"'
             - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$s.column2[$n]"'
+            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$s.cells[1][$n]"'
             - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$s.columns[$n]"'
             - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$s.rows[$n]"'
             - "after step 2 (typeMath): shows"
@@ -2341,11 +2356,15 @@ expectedFailures:
             - 'after step 2 (typeMath): no info at "<cell extend=\"$s.cells[$n][2]\"/>"'
             - 'after step 2 (typeMath): no info at "<cell extend=\"$s.columns[2][$n]\"/>"'
             - 'after step 2 (typeMath): no info at "<cell extend=\"$s.column2[$n]\"/>"'
+            - 'after step 2 (typeMath): no info at "<cell extend=\"$s.cells[1][$n]\"/>"'
+            - 'after step 2 (typeMath): no info at "$s.columns[$n]"'
+            - 'after step 2 (typeMath): no info at "$s.rows[$n]"'
             - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$s.row1[$n]"'
             - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$s.rows[1][$n]"'
             - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$s.cells[$n][2]"'
             - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$s.columns[2][$n]"'
             - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$s.column2[$n]"'
+            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$s.cells[1][$n]"'
             - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$s.columns[$n]"'
             - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$s.rows[$n]"'
 ```
@@ -2464,9 +2483,17 @@ doenetML: |
     <tabular><row><cell name="e" extend="$v.cellB1"/></row></tabular><p name="p">[$e.text]</p>
 expect: { showsOf: [{ name: p, shows: "[B]" }] }
 steps:
-    - { do: typeMath, name: n, value: "9", expect: { showsOf: [{ name: p, shows: "[＿]" }] } }
+    - do: typeMath
+      name: n
+      value: "9"
+      expect: { showsOf: [{ name: p, shows: "[＿]" }], diagnostics: [{ level: info, marks: "$s.rows[$n]" }] }
     - { do: typeMath, name: n, value: "2", expect: { showsOf: [{ name: p, shows: "[E]" }] } }
 expectedFailures:
+    js:
+        ref: "#1499"
+        reason: "no info at an index past an end that can change"
+        fails:
+            - 'after step 1 (typeMath): no info at "$s.rows[$n]"'
     cells:
         ref: "#3367"
         reason: "a spreadsheet has none of its grid's properties"
@@ -2475,6 +2502,7 @@ expectedFailures:
             - 'after the load: unexpected error cells-unknown-prop at "$s.rows[$n]"'
             - 'after the load: unexpected error cells-unknown-prop at "$v.cellB1"'
             - "after step 1 (typeMath): p shows"
+            - 'after step 1 (typeMath): no info at "$s.rows[$n]"'
             - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$s.rows[$n]"'
             - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$v.cellB1"'
             - "after step 2 (typeMath): p shows"

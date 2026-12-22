@@ -2453,6 +2453,21 @@ steps:
       expect: { shows: "[1] 3 [3]" }
 ```
 
+```yaml case
+name: a point coordinate that is a formula of what an input holds follows an entry
+doenetML: <mathInput name="a" prefill="2"/><graph><point name="P" x="$a^2" y="1"/><point name="Q" x="$a" y="$a*3"/></graph>
+expect: { renders: { P: { coords: [4, 1] }, Q: { coords: [2, 6] } } }
+steps:
+    - { do: typeMath, name: a, value: "-1.5", expect: { renders: { P: { coords: [2.25, 1] }, Q: { coords: [-1.5, -4.5] } } } }
+expectedFailures:
+    cells:
+        ref: "#3608"
+        reason: "an info at load at the point, a power having no inverse"
+        fails:
+            - 'after the load: unexpected info cells-request-meets-no-inverse at "<point name=\"P\" x=\"$a^2\" y=\"1\"/>"'
+            - 'after step 1 (typeMath): unexpected info cells-request-meets-no-inverse at "<point name=\"P\" x=\"$a^2\" y=\"1\"/>"'
+```
+
 ### INTERACTION-1.3: a formula runs backward in the common cases
 
 **Rule.** A change runs backward through a formula with one changeable value combined with constants
@@ -3221,22 +3236,6 @@ expectedFailures:
         fails:
             - 'no warning at "<booleanInput name=\"ci\">$c</booleanInput>"'
             - 'unexpected info cells-request-meets-no-inverse at "<booleanInput name=\"ci\">$c</booleanInput>"'
-```
-
-```yaml case
-name: a point coordinate that is a formula of what an input holds follows an entry
-principle: INTERACTION-1.3
-doenetML: <mathInput name="a" prefill="2"/><graph><point name="P" x="$a^2" y="1"/><point name="Q" x="$a" y="$a*3"/></graph>
-expect: { renders: { P: { coords: [4, 1] }, Q: { coords: [2, 6] } } }
-steps:
-    - { do: typeMath, name: a, value: "-1.5", expect: { renders: { P: { coords: [2.25, 1] }, Q: { coords: [-1.5, -4.5] } } } }
-expectedFailures:
-    cells:
-        ref: "#3608"
-        reason: "an info at load at the point, a power having no inverse"
-        fails:
-            - 'after the load: unexpected info cells-request-meets-no-inverse at "<point name=\"P\" x=\"$a^2\" y=\"1\"/>"'
-            - 'after step 1 (typeMath): unexpected info cells-request-meets-no-inverse at "<point name=\"P\" x=\"$a^2\" y=\"1\"/>"'
 ```
 
 ### INTERACTION-2.4: when one change writes one value twice, the first write wins
