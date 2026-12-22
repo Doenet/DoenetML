@@ -1,15 +1,4 @@
 {
-    "reference/boolean.mdx#0ee91c1ea0": {
-        "ref": "#3536",
-        "reason": "a list in a boolean is unsupported: each boolean is an error",
-        "fails": [
-            "after the load: shows",
-            "after step 1 (typeMath): shows",
-            "after step 2 (typeMath): shows",
-            "after step 3 (typeMath): shows",
-            "unexpected error cells-unsupported at"
-        ]
-    },
     "reference/boolean.mdx#6c0999307b": {
         "ref": "#3535",
         "reason": "a boolean has no comparison-setting properties",

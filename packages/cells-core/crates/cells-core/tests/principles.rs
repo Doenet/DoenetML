@@ -1326,3 +1326,24 @@ fn choices_1_5_a_name_after_items_of_several_references_is_checked() {
     );
     assert_eq!(v(&doc, "r", "numItems"), 3.0);
 }
+
+/// COPIES-1.4 (#4073): an answer inside a copied section is graded against
+/// the copy's own input, and the original's against its own.
+#[test]
+fn copies_1_4_an_answer_in_a_copied_section_grades_its_own_input() {
+    let mut doc = load(
+        r#"<section name="s"><answer name="a"><mathInput name="mi"/><award><when>$mi = x</when></award></answer></section>
+           <section copy="$s" name="s2"/>"#,
+    )
+    .unwrap();
+    type_into(&mut doc, "s2.a.mi", "x");
+    let a = doc.resolve_path("s2.a").unwrap();
+    doc.act(a, "submitAnswer", &[]);
+    assert_eq!(v(&doc, "s2.a", "creditAchieved"), 1.0);
+    assert_eq!(v(&doc, "s.a", "creditAchieved"), 0.0);
+    type_into(&mut doc, "s.a.mi", "y");
+    let a = doc.resolve_path("s.a").unwrap();
+    doc.act(a, "submitAnswer", &[]);
+    assert_eq!(v(&doc, "s.a", "creditAchieved"), 0.0);
+    assert_eq!(v(&doc, "s2.a", "creditAchieved"), 1.0);
+}

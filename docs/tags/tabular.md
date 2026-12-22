@@ -1770,12 +1770,6 @@ doenetML: |
 expect:
     renders:
         t: { rows: [{ cells: [{ text: "7" }, { text: y }, { text: "" }] }] }
-expectedFailures:
-    cells:
-        ref: "#4055"
-        reason: "an empty cell draws nothing: its prefill is read as its value but not sent to be drawn"
-        fails:
-            - "after the load: renders t: rows[1].cells[1].text is"
 ```
 
 ## Open items
