@@ -1,0 +1,22 @@
+{
+    "name": "sample-list-collects",
+    "tier": "sample",
+    "mechanism": "inputs of every kind, collected into lists",
+    "source": {
+        "file": "sample-list-collects.doenet"
+    },
+    "steps": [
+        {
+            "action": "updateValue",
+            "target": "mi",
+            "value": "2x"
+        }
+    ],
+    "keys": [
+        {
+            "target": "mi",
+            "keys": ["2", "x", "Enter", "Backspace", "Backspace", "Enter"]
+        }
+    ],
+    "notes": "From docs/principles/lists.md, the example at line 652. A public sample that both viewers draw the same (the viewer comparison of #2862), added so the cells viewer's times compare on more documents than the course pages."
+}

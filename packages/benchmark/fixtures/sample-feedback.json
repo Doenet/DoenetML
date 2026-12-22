@@ -1,0 +1,26 @@
+{
+    "name": "sample-feedback",
+    "tier": "sample",
+    "mechanism": "two answers with custom feedback definitions",
+    "source": {
+        "file": "sample-feedback.doenet"
+    },
+    "steps": [
+        {
+            "action": "updateValue",
+            "target": "mi1",
+            "value": "2x"
+        },
+        {
+            "action": "submitAnswer",
+            "target": "a1"
+        }
+    ],
+    "keys": [
+        {
+            "target": "mi1",
+            "keys": ["2", "x", "Enter", "Backspace", "Backspace", "Enter"]
+        }
+    ],
+    "notes": "From packages/docs-nextra/content/reference/feedbackDefinition.mdx, the example at line 115. A public sample that both viewers draw the same (the viewer comparison of #2862), added so the cells viewer's times compare on more documents than the course pages."
+}

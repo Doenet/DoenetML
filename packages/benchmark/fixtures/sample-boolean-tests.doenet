@@ -1,0 +1,28 @@
+<p><mathInput name="userNumber"><label>I'm thinking of a number that is less than 100, greater than 20, and is divisible by 3. What could my number be?</label></mathInput></p>
+
+<p>Is it less than 100? 
+  <boolean name="lessThan100">
+    $userNumber < 100
+  </boolean>
+</p>
+
+<p>Is it greater than 20? 
+  <boolean name="greaterThan20">
+    $userNumber > 20
+  </boolean>
+</p>
+
+<p>How about divisible by 3? 
+  <boolean name="divisibleBy3">
+    <mod>$userNumber 3</mod> = 0
+  </boolean>
+</p>
+
+<p>$userNumber could be the number... <alert>
+  <boolean>
+    $lessThan100 = true and 
+    $greaterThan20 = true and 
+    $divisibleBy3 = true
+  </boolean>
+  !</alert>
+</p>
