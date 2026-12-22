@@ -40,7 +40,7 @@
 }
 
 .doenet-document .graph-legend {
-    @apply absolute top-2 right-2 text-sm px-2 py-1 border rounded-sm;
+    @apply absolute top-2 right-2 text-sm px-2 py-1 border border-solid rounded-sm;
     background-color: var(--canvas);
     border-color: var(--canvasText);
     z-index: 10;
