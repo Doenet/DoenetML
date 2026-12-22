@@ -1,0 +1,270 @@
+# `<searchSorted>`
+
+What a `<searchSorted>` makes: for each value of its `target`, the place, counted from 1, the value
+would take among items already in ascending order. This is a tag spec ([README](README.md)): each
+statement has an id from what it says, and under it the cases that check it, run on the JavaScript
+core and the cells core.
+
+What it shares with the other list operators is the principles':
+
+- **A target that takes no part in the ordering**, such as a symbol among numbers, has no place:
+  it gives `0` (LISTS-2.12).
+- **Its items** are found as a `<list>`'s are, with one type decided at load, and compare as a
+  `<sort>` compares them (LISTS-2.5); plain text is maths unless `type` says otherwise
+  (TYPES-2.6). A blank item takes no part in the ordering but still counts in the place (LISTS-2.5).
+- **Its result** is one place per target, which an index reads as a number (`$l[$ss]`).
+
+## The place
+
+### searchSorted.place: the place the target would take among sorted items
+
+**Statement.** A searchSorted gives the place, counted from 1, at which the target would be put
+among its items, which are in ascending order, to keep them in order: before the items equal to it,
+or, with `side="right"`, after them. A target below every item gives `1`, and one above every item
+one more than the number of items. With `type="text"` the items and the target are texts, compared
+as a sort compares them (`sort.ascending`).
+
+```yaml case
+name: the place the target would take, before equal items, or after them with side right
+doenetML: |
+    <p><searchSorted target="4">1 3 5</searchSorted></p>
+    <p><searchSorted target="3">1 3 3 5</searchSorted> <searchSorted target="3" side="right">1 3 3 5</searchSorted></p>
+expect: { shows: "3 2 4" }
+```
+
+```yaml case
+name: below every item is 1, and above every item one more than the number of items
+doenetML: <p><searchSorted target="0">1 3 5</searchSorted> <searchSorted target="9">1 3 5</searchSorted></p>
+expect: { shows: "1 4" }
+```
+
+```yaml case
+name: texts with type text
+doenetML: <p><searchSorted type="text" target="b">a c e</searchSorted></p>
+expect: { shows: "2" }
+```
+
+```yaml case
+principle: LISTS-2.5
+name: a blank item takes no part in the ordering but counts in the place
+doenetML: <p><searchSorted target="4"><number>1</number><math/><number>3</number><number>5</number></searchSorted></p>
+expect: { shows: "4" }
+expectedFailures:
+    js:
+        ref: "#2768"
+        reason: "a blank counts as out of order: 0, with the unsorted warning"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected warning doenet-w0164 at "<searchSorted target=\"4\"><number>1</number><math/><number>3</number><number>5</number></searchSorted>"'
+```
+
+```yaml case
+principle: LISTS-2.12
+name: a blank target has no place, and gives 0
+doenetML: <mathInput name="t" prefill="2"/><p><searchSorted target="$t">1 3</searchSorted></p>
+expect: { shows: "[2] 2" }
+steps:
+    - do: typeMath
+      name: t
+      value: ""
+      expect: { shows: "[] 0" }
+expectedFailures:
+    js:
+        ref: "#1965"
+        reason: "a blank target is placed past the end"
+        fails:
+            - "after step 1 (typeMath): shows"
+    cells:
+        ref: "#1965"
+        reason: "a blank target is placed at 1"
+        fails:
+            - "after step 1 (typeMath): shows"
+```
+
+### searchSorted.targets: one place for each target, in the order of the targets
+
+**Statement.** The `target` is a list: the result has one place for each of its values, in their
+order.
+
+```yaml case
+name: one place for each target
+doenetML: <list name="t">0 4 9</list><p><searchSorted target="$t">1 3 5</searchSorted></p>
+expect: { shows: "0, 4, 9 1, 3, 4" }
+expectedFailures:
+    cells:
+        ref: "#3005"
+        reason: "one target only: the first's place"
+        fails:
+            - "after the load: shows"
+```
+
+```yaml case
+name: an empty target is an empty list of targets, and gives nothing, with no diagnostic
+doenetML: <p>a<searchSorted target="">1 2</searchSorted>b</p>
+expect: { shows: "ab" }
+expectedFailures:
+    cells:
+        ref: "#3005"
+        reason: "an empty target gives one place, 1"
+        fails:
+            - "after the load: shows"
+```
+
+### searchSorted.unsorted: items not in ascending order give 0, unless `allowUnsorted`
+
+**Statement.** Items that aren't in ascending order have no place to give, so a searchSorted of
+them gives `0`: a warning at the searchSorted when the DoenetML shows they aren't in order, an info
+when their order comes from a value that can change (DIAGNOSTICS-2.2). With `allowUnsorted`, the
+place is the one the target would take among the items sorted (`3 1 5` is sorted `1, 3, 5`), with
+no diagnostic.
+
+```yaml case
+name: items written out of order give 0 with a warning, and allowUnsorted gives the place among them sorted
+doenetML: <p><searchSorted target="2">3 1 5</searchSorted> <searchSorted target="2" allowUnsorted>3 1 5</searchSorted></p>
+expect:
+    shows: "0 2"
+    diagnostics:
+        - { level: warning, marks: <searchSorted target="2">3 1 5</searchSorted> }
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.2
+name: items an input puts out of order give 0 with an info
+doenetML: <mathInput name="mi" prefill="2"/><p><searchSorted target="4">1 $mi 5</searchSorted></p>
+expect: { shows: "[2] 3" }
+steps:
+    - do: typeMath
+      name: mi
+      value: "9"
+      expect:
+          shows: "[9] 0"
+          diagnostics:
+              - { level: info, marks: <searchSorted target="4">1 $mi 5</searchSorted> }
+expectedFailures:
+    cells:
+        ref: "#4179"
+        reason: "no info"
+        fails:
+            - 'after step 1 (typeMath): no info at "<searchSorted target=\"4\">1 $mi 5</searchSorted>"'
+```
+
+```yaml case
+name: items are judged in the order the search compares them
+doenetML: <p><searchSorted type="text" target="b">2 10</searchSorted> <searchSorted target="4">1 x 9</searchSorted> <searchSorted target="4">1 9 x</searchSorted></p>
+expect:
+    shows: "0 0 2"
+    diagnostics:
+        - { level: warning, marks: <searchSorted type="text" target="b">2 10</searchSorted> }
+        - { level: warning, marks: <searchSorted target="4">1 x 9</searchSorted> }
+```
+
+```yaml case
+name: with allowUnsorted, side keeps its meaning and texts are ordered as texts
+doenetML: <p><searchSorted allowUnsorted target="2">3 2 1 2 2</searchSorted> <searchSorted allowUnsorted side="right" target="2">3 2 1 2 2</searchSorted> <searchSorted allowUnsorted type="text" target="cherry">pear apple cherry</searchSorted></p>
+expect: { shows: "2 5 2" }
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.2
+name: the info lasts while the items are out of order, and the place comes back
+doenetML: <mathInput name="mi" prefill="2"/><p><searchSorted target="4">1 $mi 5</searchSorted></p>
+expect: { shows: "[2] 3" }
+steps:
+    - do: typeMath
+      name: mi
+      value: "9"
+      expect:
+          shows: "[9] 0"
+          diagnostics:
+              - { level: info, marks: <searchSorted target="4">1 $mi 5</searchSorted> }
+    - do: typeMath
+      name: mi
+      value: "3"
+      expect: { shows: "[3] 3" }
+    - do: typeMath
+      name: mi
+      value: "0"
+      expect:
+          shows: "[0] 0"
+          diagnostics:
+              - { level: info, marks: <searchSorted target="4">1 $mi 5</searchSorted> }
+expectedFailures:
+    cells:
+        ref: "#4179"
+        reason: "no info"
+        fails:
+            - 'after step 1 (typeMath): no info at "<searchSorted target=\"4\">1 $mi 5</searchSorted>"'
+            - 'after step 3 (typeMath): no info at "<searchSorted target=\"4\">1 $mi 5</searchSorted>"'
+```
+
+## Diagnostics
+
+### searchSorted.nothing-to-search: with no items, it gives 0, with a warning, or an info when a value decides
+
+**Statement.** A searchSorted with no items gives `0` for each target, which is no place. It is a
+warning at the searchSorted when the DoenetML shows it has no items, and an info when its items come
+from a value that can change and are none for now (DIAGNOSTICS-2.2).
+
+```yaml case
+principle: DIAGNOSTICS-2.2
+name: no items written is a warning
+doenetML: <p>a<searchSorted target="2"/>b</p><list name="e"/><p>c<searchSorted target="2">$e</searchSorted>d</p>
+expect:
+    shows: "a0b c0d"
+    diagnostics:
+        - { level: warning, marks: <searchSorted target="2"/> }
+        - { level: warning, marks: <searchSorted target="2">$e</searchSorted> }
+expectedFailures:
+    js:
+        ref: "#4181"
+        reason: "no items written is an info, i0049, not a warning"
+        fails:
+            - 'after the load: no warning at "<searchSorted target=\"2\"/>"'
+            - 'after the load: no warning at "<searchSorted target=\"2\">$e</searchSorted>"'
+            - 'after the load: unexpected info doenet-i0049 at "<searchSorted target=\"2\"/>"'
+            - 'after the load: unexpected info doenet-i0049 at "<searchSorted target=\"2\">$e</searchSorted>"'
+    cells:
+        ref: "#4181"
+        reason: "no items written is an info, i0049, not a warning"
+        fails:
+            - 'after the load: no warning at "<searchSorted target=\"2\"/>"'
+            - 'after the load: no warning at "<searchSorted target=\"2\">$e</searchSorted>"'
+            - 'after the load: unexpected info doenet-i0049 at "<searchSorted target=\"2\"/>"'
+            - 'after the load: unexpected info doenet-i0049 at "<searchSorted target=\"2\">$e</searchSorted>"'
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.2
+name: items from an input that are none for now are an info
+doenetML: <mathInput name="mi" list prefill="1"/><p>c<searchSorted target="2">$mi</searchSorted>d</p>
+expect: { shows: "[1] c2d" }
+steps:
+    - do: typeMath
+      name: mi
+      value: ""
+      expect:
+          shows: "[] c0d"
+          diagnostics:
+              - { level: info, marks: <searchSorted target="2">$mi</searchSorted> }
+expectedFailures:
+    cells:
+        ref: "#4179"
+        reason: "no info when the input's items are none"
+        fails:
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): no info at "<searchSorted target=\"2\">$mi</searchSorted>"'
+```
+
+### searchSorted.no-target: with no `target`, it gives 0, with a warning
+
+**Statement.** A searchSorted with no `target` written has nothing to look for: it gives `0`, a
+warning at the searchSorted.
+
+```yaml case
+name: no target is a warning, and gives 0
+doenetML: <p><searchSorted>1 3 5</searchSorted></p>
+expect:
+    shows: "0"
+    diagnostics:
+        - { level: warning, marks: <searchSorted>1 3 5</searchSorted> }
+```
