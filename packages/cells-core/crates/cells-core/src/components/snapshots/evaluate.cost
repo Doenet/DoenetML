@@ -7,5 +7,5 @@ at a symbol, an expression: cells 13 · essential 0 · constant 13 · instrs 0 �
 a numeric function at a pole is an infinity: cells 21 · essential 0 · constant 21 · instrs 0 · components 8
 it simplifies or expands its value as written: cells 18 · essential 0 · constant 18 · instrs 0 · components 5
 an evaluation of a function no formula inlines is a leaf, as inlining reads: cells 23 · essential 1 · constant 12 · instrs 10 · components 10
-an evaluation as an answer's content: cells 41 · essential 9 · constant 19 · instrs 12 · components 6
+an evaluation as an answer's content: cells 42 · essential 10 · constant 19 · instrs 12 · components 6
 in a condition, an evaluation of a function no formula inlines stays refused: cells 6 · essential 0 · constant 6 · instrs 0 · components 4

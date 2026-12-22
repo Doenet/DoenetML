@@ -785,7 +785,28 @@ impl<'a> Planning<'a> {
 
     /// A piece of text parsed as math, as written (`1+1`, `pi`, `x`); None
     /// when it is no math.
-    pub(super) fn text_math(&mut self, text: &str) -> Option<ExprId> {
+    pub(super) fn text_math(
+        &mut self,
+        text: &str,
+        opts: Option<crate::sym::ParseOpts>,
+    ) -> Option<ExprId> {
+        // Read with its list's options (#2986): the engine's to read, as a
+        // `<math>`'s own text with options is.
+        if let Some(opts) = opts {
+            let mut engine = crate::sym::Engine::new();
+            if !engine.reads(text, Some(&opts), true) {
+                return None;
+            }
+            let id = self.ar.arena.push(Expr::Written(Vec::new()));
+            self.ar.sym_text.insert(
+                id,
+                SymText::Read {
+                    text: text.to_string(),
+                    opts: Box::new(opts),
+                },
+            );
+            return Some(id);
+        }
         let mut toks = Vec::new();
         crate::compile::ir::expr::tokenize(text, &mut toks).ok()?;
         let id = self
