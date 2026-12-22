@@ -198,12 +198,20 @@ not one that writes the attribute itself (ATTRIBUTES-2.4).
 |---|---|
 | `<p name="p" hide="false">a</p><booleanInput name="bi" bindValueTo="$p.hide"/>` | shows `a [false]`; checking `bi` shows `[true]`, and so it stays after a reload |
 | `<graph name="g" xMin="-4"/><mathInput name="mi" bindValueTo="$g.xMin"/><p>$g.xMin</p>` | shows `[graph] [-4] -4`; typing `-8` into `mi` shows `[graph] [-8] -8`, and so it stays after a reload |
+| `<graph name="g"/><mathInput name="mi" bindValueTo="$g.aspectRatio"/>` | shows `[graph] [1]`; typing `2` into `mi` is refused, and `mi` shows `[1]` again |
 
-**Exceptions.** A component that is fixed refuses the change: INHERITANCE-1.1.
+**Exceptions.**
+- A component that is fixed refuses the change: INHERITANCE-1.1.
+- A component's layout isn't written by a reader: a change to a graph's `size`, `width` or
+  `aspectRatio` through a bound input is refused, and the input shows the value again (as decided
+  on #3250; `graph.bound-input`).
 
 **Related.** ATTRIBUTES-1.1, ATTRIBUTES-2.4, INHERITANCE-1.7, SAVING-2.1.
 
-**Status.** Holds.
+**Status.** Known violations: #4075 (the JavaScript core refuses a change to a graph's
+`fixAxes`, `displayXAxisTickLabels` or `displayYAxisTickLabels` through a bound input), #4076 (the
+cells core refuses a change to any of a graph's on/off display settings through a bound input, and
+takes one to its `size` without redrawing it).
 
 **Cases.**
 
@@ -231,6 +239,27 @@ steps:
       expect: { shows: "[graph] [-8] -8" }
     - do: reload
       expect: { shows: "[graph] [-8] -8" }
+```
+
+```yaml case
+name: a graph's aspect ratio isn't changed through a bound input
+doenetML: |
+    <graph name="g"/>
+    <mathInput name="mi" bindValueTo="$g.aspectRatio"/>
+    <mathInput name="free" bindValueTo="$g.xMin"/>
+    <p name="p">$g.aspectRatio $g.xMin</p>
+expect: { shows: "[graph] [1] [-10] 1 -10" }
+steps:
+    - do: typeMath
+      name: mi
+      value: "2"
+      expect: { shows: "[graph] [1] [-10] 1 -10" }
+    - do: typeMath
+      name: free
+      value: "-8"
+      expect: { shows: "[graph] [1] [-8] 1 -8" }
+    - do: reload
+      expect: { shows: "[graph] [1] [-8] 1 -8" }
 ```
 
 ### ATTRIBUTES-1.2: an attribute that is exactly one reference reads as that reference

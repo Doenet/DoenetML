@@ -165,6 +165,11 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
                 'after step 1 (typeMath): unexpected info doenet-i0014 at "<repeatForSequence name=\\"randomPoints\\"',
             ],
         },
+        "reference/graph.mdx#8e8a2d17e1": {
+            ref: "#4006",
+            reason: "$g.width is a size property, which shows nothing",
+            fails: ["after the load: shows"],
+        },
         "reference/polygon.mdx#1668e9ee10": {
             ref: "#3797",
             reason: "the info for the empty count stays once a count is typed",
@@ -1415,12 +1420,19 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
             fails: ["after the load: shows", "after step 1 (drag): shows"],
         },
         "reference/point.mdx#a1c297c023": {
-            ref: "#3000, #2985, #3178",
-            reason: "xTickScaleFactor on <graph> and anchor on <booleanInput> are errors, and an info at load says a request on p.y is dropped",
+            ref: "#3000, #2985, #3178, #4157",
+            reason: "xTickScaleFactor on <graph> and anchor on <booleanInput> are errors, and an info at load says a request on p.y is dropped; and the animation can't set a <number> written -4pi, so the point doesn't move",
             fails: [
                 'after the load: unexpected info cells-request-meets-no-inverse at "<point name=\\"p\\" styleNumber=\\"2\\">',
                 'after the load: unexpected error cells-unsupported-attribute at "<booleanInput name=\\"on\\"',
                 'after the load: unexpected error cells-unsupported-attribute at "<graph size=\\"small\\" xMin=\\"-5pi\\"',
+                'after step 1 (setBoolean): unexpected info cells-request-meets-no-inverse at "<point name=\\"p\\" styleNumber=\\"2\\">',
+                'after step 1 (setBoolean): unexpected error cells-unsupported-attribute at "<booleanInput name=\\"on\\"',
+                'after step 1 (setBoolean): unexpected error cells-unsupported-attribute at "<graph size=\\"small\\" xMin=\\"-5pi\\"',
+                'after step 2 (wait): unexpected info cells-request-meets-no-inverse at "<point name=\\"p\\" styleNumber=\\"2\\">',
+                'after step 2 (wait): unexpected error cells-unsupported-attribute at "<booleanInput name=\\"on\\"',
+                'after step 2 (wait): unexpected error cells-unsupported-attribute at "<graph size=\\"small\\" xMin=\\"-5pi\\"',
+                "after step 2 (wait): renders p: coords is",
             ],
         },
         "reference/point.mdx#7bfc9eb9ef": {
@@ -2025,6 +2037,365 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
                 "after step 1 (typeMath): shows",
                 'after step 1 (typeMath): unexpected error cells-uncopyable-type at "$randomPoints"',
                 'after step 1 (typeMath): unexpected error cells-unsupported at "$randomPoints[$n]"',
+            ],
+        },
+        "reference/graph.mdx#f804fe76fa": {
+            ref: "#3347",
+            reason: "anchor is an unsupported attribute on an image, an input and a button in a graph: error boxes after the graph",
+            fails: [
+                "after the load: shows",
+                "after step 1 (typeText): shows",
+                'unexpected error cells-unsupported-attribute at "<image',
+                'unexpected error cells-unsupported-attribute at "<textInput anchor',
+                'unexpected error cells-unsupported-attribute at "<booleanInput anchor',
+                'unexpected error cells-unsupported-attribute at "<callAction',
+            ],
+        },
+        "reference/graph.mdx#835840dcd3": {
+            ref: "#4077",
+            reason: "a width written as a reference is an error, and the graph isn't drawn",
+            fails: [
+                "renders g: it is not drawn",
+                "$g.size is",
+                'unexpected error doenet-e0090 at "width=\\"$w\\""',
+            ],
+        },
+        "reference/graph.mdx#32e297e024": {
+            ref: "#3000, #3294",
+            reason: "the axis labels aren't drawn (#3000), and the placements aren't sent to the renderer (#3294)",
+            fails: [
+                "after the load: renders g: xLabel",
+                "after the load: renders g: yLabel",
+                "after the load: renders g: xLabelPosition",
+                "after the load: renders g: yLabelPosition",
+            ],
+        },
+        "reference/graph.mdx#8fcf91faa6": {
+            ref: "#3000, #3294",
+            reason: "the y-axis label isn't drawn (#3000), and its alignment isn't sent to the renderer (#3294)",
+            fails: [
+                "after the load: renders g: yLabel",
+                "after the load: renders g: yLabelAlignment",
+            ],
+        },
+        "reference/graph.mdx#8069bd4ed1": {
+            ref: "#3616, #3000, #3320",
+            reason: "filled is an unsupported attribute on <regularPolygon> (#3616), identicalAxisScales is no property (#3000), and the booleans show as 1 (#3320)",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected error cells-unsupported-attribute at "<regularPolygon',
+                'after the load: unexpected error cells-unknown-prop at "$g.identicalAxisScales"',
+            ],
+        },
+        "reference/graph.mdx#8e8a2d17e1": {
+            ref: "#3616, #3320, #4078",
+            reason: "filled is an unsupported attribute on <regularPolygon> (#3616), the booleans show as 0 and 1 (#3320), and $g.width is a number (#4078)",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected error cells-unsupported-attribute at "<regularPolygon',
+            ],
+        },
+        "reference/graph.mdx#f9b77c06e2": {
+            ref: "#3616",
+            reason: "filled is an unsupported attribute on <regularPolygon>: an error box after the graph",
+            fails: [
+                "after the load: shows",
+                "after step 1 (navigate): shows",
+                'unexpected error cells-unsupported-attribute at "<regularPolygon',
+            ],
+        },
+        "reference/label.mdx#9c56f5145f": {
+            ref: "#3293",
+            reason: "anchor is an unsupported attribute on a <label> in a graph, which isn't drawn: an error box",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected error cells-unsupported-attribute at "<label anchor',
+            ],
+        },
+        "reference/label.mdx#08b3b58f97": {
+            ref: "#3013",
+            reason: "addChildren is unsupported: a warning at the button",
+            fails: [
+                'after the load: unexpected warning cells-action-unsupported at "<callAction',
+            ],
+        },
+        "reference/label.mdx#bc03f29e5b": {
+            ref: "#2983",
+            reason: "a point has no styleNumber property for the updateValue to target",
+            fails: [
+                'after the load: unexpected error cells-unknown-prop at "$A.styleNumber"',
+            ],
+        },
+        "reference/label.mdx#8c009cb2ba": {
+            ref: "#3347, #2995",
+            reason: "anchor (#3347) and width (#2995) are unsupported attributes on a <textInput> in a graph: error boxes",
+            fails: [
+                "after the load: shows",
+                "after step 1 (typeText): shows",
+                'unexpected error cells-unsupported-attribute at "<textInput name=\\"input\\" anchor',
+            ],
+        },
+        "reference/label.mdx#c8861d7f95": {
+            ref: "#3001",
+            reason: "for is an unsupported attribute on <label>: an error box in place of the label",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected error cells-unsupported-attribute at "<label for',
+            ],
+        },
+        "reference/label.mdx#69125c3e3e": {
+            ref: "#3293, #3001",
+            reason: "anchor is an unsupported attribute on a <label> in a graph, which isn't drawn (#3293), and draggable is neither an attribute nor a property of a label (#3001)",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected error cells-unsupported-attribute at "<label anchor',
+                'after the load: unexpected error cells-unsupported-attribute at "<label draggable',
+                'after the load: unexpected error cells-unknown-prop at "$label1.draggable"',
+            ],
+        },
+        "reference/label.mdx#242645fb72": {
+            ref: "#3293, #3001",
+            reason: "anchor is an unsupported attribute on a <label> in a graph, which isn't drawn (#3293), and a label has no text property (#3001)",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected error cells-unsupported-attribute at "<label anchor',
+                'after the load: unexpected error cells-unknown-prop at "$label1.text"',
+            ],
+        },
+        "reference/label.mdx#035c02bf7a": {
+            ref: "#3293, #3001",
+            reason: "anchor is an unsupported attribute on a <label> in a graph, which isn't drawn (#3293), and a label has no latex property (#3001)",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected error cells-unsupported-attribute at "<label anchor',
+                'after the load: unexpected error cells-unknown-prop at "$label1.latex"',
+            ],
+        },
+        "reference/label.mdx#4fc520f34f": {
+            ref: "#3293",
+            reason: "anchor is an unsupported attribute on a <label> in a graph, which isn't drawn: an error box",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected error cells-unsupported-attribute at "<label anchor',
+            ],
+        },
+        "reference/label.mdx#5ddd6f3498": {
+            ref: "#3993",
+            reason: "the button's label is sent with labelHasLatex false, so its math shows as LaTeX source",
+            fails: ["after the load: shows"],
+        },
+        "reference/legend.mdx#1ef49c2fdd": {
+            ref: "#4068",
+            reason: "every label is a line swatch with no style",
+            fails: [
+                "after the load: renders lg: entry 1: swatch",
+                "after the load: renders lg: entry 1: its swatch is a line, whose style has no markerColor",
+                "after the load: renders lg: entry 2: swatch",
+                "after the load: renders lg: entry 2: its swatch is a line, whose style has no markerColor",
+                "after the load: renders lg: entry 3: swatch",
+                "after the load: renders lg: entry 3: its swatch is a line, whose style has no markerColor",
+                "after the load: renders lg: entry 4: swatch",
+                "after the load: renders lg: entry 4: its swatch is a line, whose style has no markerColor",
+            ],
+        },
+        "reference/legend.mdx#344e11bb02": {
+            ref: "#3292, #4068",
+            reason: "forObject is refused, with error boxes (#3292), and the entries have no style (#4068)",
+            fails: [
+                "after the load: renders lg: entry 1: style.lineColor",
+                "after the load: renders lg: entry 2: style.lineColor",
+                "after the load: renders lg: entry 3: style.lineColor",
+                'after the load: unexpected error cells-unsupported-attribute at "<label forObject',
+            ],
+        },
+        "reference/legend.mdx#48d435470d": {
+            ref: "#3989",
+            reason: "position is refused, with error boxes, and every legend is drawn upper right",
+            fails: [
+                "after the load: renders lg2: position",
+                "after the load: renders lg3: position",
+                "after the load: renders lg4: position",
+                'after the load: unexpected error cells-unsupported-attribute at "<legend name=\\"lg2\\" position',
+                'after the load: unexpected error cells-unsupported-attribute at "<legend name=\\"lg3\\" position',
+                'after the load: unexpected error cells-unsupported-attribute at "<legend name=\\"lg4\\" position',
+            ],
+        },
+        "reference/legend.mdx#6cca3d19c9": {
+            ref: "#4068, #3616",
+            reason: "displayClosedSwatches is refused and every swatch is a line with no style (#4068); the rectangle's filled is refused (#3616), each with an error box",
+            fails: [
+                "after the load: renders lg: entry 1: swatch",
+                "after the load: renders lg: entry 1: its swatch is a line, whose style has no filled",
+                "after the load: renders lg: entry 2: swatch",
+                "after the load: renders lg: entry 2: its swatch is a line, whose style has no filled",
+                "after the load: renders lg: entry 3: style.lineColor",
+                "after the load: renders lg: entry 4: swatch",
+                "after the load: renders lg: entry 4: its swatch is a line, whose style has no markerColor",
+                'after the load: unexpected error cells-unsupported-attribute at "<rectangle center',
+                'after the load: unexpected error cells-unsupported-attribute at "<legend name=\\"lg\\" displayClosedSwatches',
+            ],
+        },
+        "reference/legend.mdx#75d32d3e92": {
+            ref: "#4068, #3292, #3616",
+            reason: "the entry has no style and its math is sent as text (#4068); forObject (#3292) and the rectangle's filled (#3616) are refused, with error boxes",
+            fails: [
+                "after the load: renders lg: entry 1: label is",
+                "after the load: renders lg: entry 1: style.lineColor",
+                'after the load: unexpected error cells-unsupported-attribute at "<rectangle vertices',
+                'after the load: unexpected error cells-unsupported-attribute at "<label forObject',
+            ],
+        },
+        "reference/legend.mdx#c2e560d771": {
+            ref: "#3989, #3292",
+            reason: "boxed is refused, with an error box (#3989), and so is forObject (#3292)",
+            fails: [
+                "after the load: renders lg: boxed",
+                'after the load: unexpected error cells-unsupported-attribute at "<legend name=\\"lg\\" boxed styleNumber',
+                'after the load: unexpected error cells-unsupported-attribute at "<label forObject',
+            ],
+        },
+        "reference/legend.mdx#cc4bcadc9f": {
+            ref: "#3989, #3292",
+            reason: "boxed is refused, with an error box (#3989), and so is forObject (#3292)",
+            fails: [
+                "after the load: renders lg: boxed",
+                'after the load: unexpected error cells-unsupported-attribute at "<legend name=\\"lg\\" boxed>',
+                'after the load: unexpected error cells-unsupported-attribute at "<label forObject',
+            ],
+        },
+        "reference/yLabel.mdx#903d7fc1a4": {
+            ref: "#3000, #3294",
+            reason: "the y-axis label isn't drawn (#3000), and its alignment isn't sent to the renderer (#3294)",
+            fails: [
+                "after the load: renders g: yLabel",
+                "after the load: renders g: yLabelAlignment",
+            ],
+        },
+        "reference/cellBlock.mdx#56c7b1ad00": {
+            ref: "#3367",
+            reason: "cells-unknown-prop: a spreadsheet has none of its grid's properties",
+            fails: [
+                "after the load: $s.cellB2.text is",
+                "after the load: $s.cellC2.text is",
+                "after the load: $s.cellB3.text is",
+                "after the load: $s.cellC4.text is",
+                "after the load: $s.cellA1.text is",
+            ],
+        },
+        "reference/cellBlock.mdx#1a790164ef": {
+            ref: "#3367",
+            reason: "cells-unknown-prop: a spreadsheet has none of its grid's properties",
+            fails: [
+                "after the load: $s.cellA1.text is",
+                "after the load: $s.cellB3.text is",
+                "after the load: $s.cellD1.text is",
+                "after the load: $s.cellD2.text is",
+                "after the load: $s.cellE3.text is",
+            ],
+        },
+        "reference/spreadsheet.mdx#bacd2446b8": {
+            ref: "#3367",
+            reason: "cells-unknown-prop: a spreadsheet has none of its grid's properties",
+            fails: [
+                "after the load: $s.numRows is",
+                "after the load: $s.numColumns is",
+            ],
+        },
+        "reference/spreadsheet.mdx#894386426c": {
+            ref: "#3367",
+            reason: "cells-unknown-prop: a spreadsheet has none of its grid's properties",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected error cells-unknown-prop at "$foods.cellA2"',
+            ],
+        },
+        "reference/spreadsheet.mdx#ebf057d892": {
+            ref: "#3367",
+            reason: "cells-unknown-prop: a spreadsheet has none of its grid's properties",
+            fails: [
+                "after the load: $s.cellA1.text is",
+                "after the load: $s.cellB1.text is",
+                "after the load: $s.cellC3.text is",
+                "after the load: $s.cellD3.text is",
+                "after the load: $s.cellB3.text is",
+                "after the load: $s.cellB2.text is",
+            ],
+        },
+        "reference/spreadsheet.mdx#e47515b96e": {
+            ref: "#3367",
+            reason: "cells-unknown-prop: a spreadsheet has none of its grid's properties",
+            fails: [
+                "after the load: $s.numRows is",
+                "after the load: $s.numColumns is",
+            ],
+        },
+        "reference/spreadsheet.mdx#e77ccac659": {
+            ref: "#2970",
+            reason: "a spreadsheet's layout attributes are not properties",
+            fails: [
+                "after the load: $s.rowHeaders is",
+                "after the load: $s.columnHeaders is",
+            ],
+        },
+        "reference/spreadsheet.mdx#60e45601dc": {
+            ref: "#2970",
+            reason: "a spreadsheet's layout attributes are not properties, and it is drawn as a plain table: no rows when none are written, no headers, nothing hidden",
+            fails: [
+                "after the load: $s.hiddenRows[1] is",
+                "after the load: $s.hiddenRows[2] is",
+                "after the load: $s.hiddenColumns[1] is",
+                "after the load: $s.hiddenColumns[2] is",
+                "after the load: renders s: rows: 0 drawn",
+                "after the load: renders s: rowHeaders is",
+                "after the load: renders s: columnHeaders is",
+                "after the load: renders s: hiddenRows is",
+                "after the load: renders s: hiddenColumns is",
+            ],
+        },
+        "reference/spreadsheet.mdx#e58437bc27": {
+            ref: "#2970",
+            reason: "a spreadsheet's layout attributes are not properties, and it is drawn as a plain table, with no rows or columns fixed",
+            fails: [
+                "after the load: $s.fixedRowsTop is",
+                "after the load: $s.fixedColumnsLeft is",
+                "after the load: renders s: fixedRowsTop is",
+                "after the load: renders s: fixedColumnsLeft is",
+            ],
+        },
+        "reference/spreadsheet.mdx#cc72bf93db": {
+            ref: "#2970",
+            reason: "a spreadsheet is drawn as a plain table: a formula is drawn as written, not computed",
+            fails: [
+                "after the load: renders s: rows[1][3] is",
+                "after the load: renders s: rows[2][3] is",
+                "after the load: renders s: rows[3][1] is",
+                "after the load: renders s: rows[3][3] is",
+            ],
+        },
+        "reference/spreadsheet.mdx#49740ada05": {
+            ref: "#2970",
+            reason: "a spreadsheet is drawn as a plain table, which a reader can't type into",
+            fails: ["after the load: renders s: editable is"],
+        },
+        "reference/spreadsheet.mdx#3038281fb7": {
+            ref: "#2970",
+            reason: "a spreadsheet is drawn as a plain table: only the rows written, and nothing a reader can type into",
+            fails: [
+                "after the load: renders s: rows: 3 drawn",
+                "after the load: renders s: editable is",
+                "after the load: renders s: fixedCells is",
+            ],
+        },
+        "reference/spreadsheet.mdx#afb7891f78": {
+            ref: "#2970",
+            reason: "a spreadsheet is drawn as a plain table: no width, and an empty one has no rows or columns",
+            fails: [
+                "after the load: renders s: width is",
+                "after the load: renders s: numRows is",
+                "after the load: renders s: numColumns is",
+                "after the load: renders t: width is",
+                "after the load: renders t: numRows is",
+                "after the load: renders t: numColumns is",
             ],
         },
         "reference/lineSegment.mdx#6769a279b4": {
