@@ -1536,6 +1536,7 @@ describe("step 3 components", () => {
             clickAction: "callAction",
             label: "Check it",
             labelHasLatex: false,
+            selectedStyle: expect.any(Object),
             disabled: false,
         });
         send("mathInput", "updateValue", { text: "x" });
@@ -1594,6 +1595,7 @@ describe("step 3 components", () => {
             clickAction: "updateValue",
             label: "Add",
             labelHasLatex: false,
+            selectedStyle: expect.any(Object),
             disabled: false,
         });
         let payload = send("updateValue", "updateValue", {});
@@ -1663,9 +1665,9 @@ describe("step 3 components", () => {
         const { all, props } = await open(`<number name="n">3</number>
 <m>x^{$n}</m><md><mrow>a</mrow><mrow>b</mrow></md>
 <math>(1, 2, 3)</math>`);
-        // Its pieces joined by spaces, each row of a display after
+        // As written, a value in place of its reference (#4048), each row of a display after
         // `\\notag`, as the current core writes them.
-        expect(props("m").latex).toBe("x^{ 3 }");
+        expect(props("m").latex).toBe("x^{3}");
         expect(all("m")[0].children).toEqual([]);
         expect(props("md")).toEqual({
             latex: "\\notag a\\\\\\notag b",
@@ -1684,9 +1686,9 @@ describe("step 3 components", () => {
 <me>f(x)=$f</me><me>g(x)=$g</me>`);
         // An `<me>` is drawn as an `<md>`.
         const me = all("md").map((e) => (e.data as any).props.latex);
-        expect(me[0]).toBe("f(x)= x^{2} + 1");
+        expect(me[0]).toBe("f(x)=x^{2} + 1");
         expect(me[1]).toBe(
-            "g(x)= \\begin{cases}\n    1 & \\text{if } x > 0\\\\\n    0 & \\text{otherwise}\n\\end{cases}",
+            "g(x)=\\begin{cases}\n    1 & \\text{if } x > 0\\\\\n    0 & \\text{otherwise}\n\\end{cases}",
         );
     });
 
@@ -2009,6 +2011,8 @@ describe("sectioning and document-structure blocks", () => {
 <p>Claim.<footnote>See page 3.</footnote></p>`);
         const [caption] = ids("caption");
         expect(props("figure")).toEqual({
+            listItemInlineAlignment: "none",
+            renderInlineForListItem: false,
             caption: "",
             captionChild: caption,
             figureName: "Figure 1",
@@ -2168,9 +2172,26 @@ describe("the layout containers and the formatted values", () => {
         expect(all("sbsGroup")).toEqual([]);
         expect(all("stack")).toHaveLength(1);
         const top = ["top", "top"];
+        // Not the lead of a list item (#3348).
+        const lead = {
+            listItemInlineAlignment: "none",
+            renderInlineForListItem: false,
+        };
         expect(props("sideBySide")).toEqual([
-            { widths: [30, 70], margins: [0, 0], gapWidth: 0, valigns: top },
-            { widths: [50, 50], margins: [0, 0], gapWidth: 0, valigns: top },
+            {
+                widths: [30, 70],
+                margins: [0, 0],
+                gapWidth: 0,
+                valigns: top,
+                ...lead,
+            },
+            {
+                widths: [50, 50],
+                margins: [0, 0],
+                gapWidth: 0,
+                valigns: top,
+                ...lead,
+            },
         ]);
     });
 
@@ -2206,6 +2227,8 @@ describe("the layout containers and the formatted values", () => {
 </tabular>`);
         expect(props("tabular")).toEqual([
             {
+                listItemInlineAlignment: "none",
+                renderInlineForListItem: false,
                 width: { size: 80, isAbsolute: false },
                 height: null,
                 topBorder: "minor",
@@ -2241,6 +2264,7 @@ describe("the layout containers and the formatted values", () => {
                 bottomBorder: "medium",
                 endBorder: "none",
                 colspan: 1,
+                columnIndex: 0,
                 hAlign: "end",
                 header: true,
             },
@@ -2248,6 +2272,7 @@ describe("the layout containers and the formatted values", () => {
                 bottomBorder: "medium",
                 endBorder: "major",
                 colspan: 1,
+                columnIndex: 1,
                 hAlign: "center",
                 header: true,
             },
@@ -2256,6 +2281,7 @@ describe("the layout containers and the formatted values", () => {
                 bottomBorder: "none",
                 endBorder: "major",
                 colspan: 2,
+                columnIndex: 0,
                 hAlign: "start",
                 header: false,
             },
@@ -2263,6 +2289,7 @@ describe("the layout containers and the formatted values", () => {
                 bottomBorder: "medium",
                 endBorder: "none",
                 colspan: 1,
+                columnIndex: 2,
                 hAlign: "start",
                 header: false,
             },
@@ -2730,6 +2757,10 @@ describe("derived geometry", () => {
         expect(props(end)).toMatchObject({ open: true, switchable: false });
         const [line] = all("line");
         expect(props(line)).toEqual({
+            labelForGraph: "",
+            labelHasLatex: false,
+            movable: true,
+            selectedStyle: expect.any(Object),
             numericalPoints: [
                 [0, 1],
                 [1, 2],
