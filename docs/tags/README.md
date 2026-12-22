@@ -161,12 +161,12 @@ expect:
 Outside a graph, `renders` checks how a component shows a submission's correctness, and how an
 input is presented (`src/test/principles/correctness.ts`): an `<answer>`'s `checkWork`, and a
 container's with section-wide check work, with its `titleColor` and `titleColorDarkMode` when it is
-boxed or collapsible; an input's `correctness` (`correct`, `incorrect`, `partial` or `none`), and its
-`label`, `labelHasLatex` and `labelPosition` (`start` or `end`), and a choice input's `inline`, which an answer's description has for
-the one input in it.
-`checkWork` is `null` where the component draws no button of its own, else its `state`
-(`unsubmitted`, `correct`, `incorrect`, `partial` with its `percent`, or `submitted` where
-correctness isn't shown), `label` and `disabled`:
+boxed or collapsible; an input's `correctness` (`correct`, `incorrect`, `partial` or `none`), and
+its `label`, `labelHasLatex` and `labelPosition` (`start` or `end`), and a choice input's `inline`,
+which an answer's description has for the one input in it. `checkWork` is `null` where the
+component draws no button of its own, else its `state` (`unsubmitted`, `correct`, `incorrect`,
+`partial` with its `percent`, or `submitted` where correctness isn't shown), `label` and
+`disabled`:
 
 ```yaml
 renders:
@@ -289,15 +289,16 @@ source.
 - A point's `value` is its coordinates (`coords`), a vector's its displacement, and a list's value is read entry by entry, so
   a list property with no value of its own (the JavaScript core's `$P.xs`) is checked through
   its entries (`$P.xs[1]`, `$P.xs[2]`), or by what it shows.
-- Outside a graph, `renders` checks only how a submission's correctness is shown, how a text
-  input and a math input are presented, how an input, or the one input in an answer, is labeled, a list item's marker, what a division, a solution
-  and a hint draw around their content, the description a component is drawn with, a side by
-  side's layout, and an image's and a video's size, source and short description. In a graph, what is rendered is checked, through `renders`, only for a `<point>`, a `<vector>`, a `<line>`, a
-  `<lineSegment>`, a `<ray>`, a `<circle>`, a `<polygon>` (with a `<triangle>`, a `<rectangle>`
-  and a `<regularPolygon>`) and a `<polyline>`: another graphical object (a curve, a function, an
-  angle, a label) has no description yet, and an off-graph indicator isn't described; of the graph
-  itself, only its `description` is read. Grading isn't
-  checked yet.
+- Outside a graph, `renders` checks only how a submission's correctness is shown, how a text input
+  and a math input are presented, how an input, or the one input in an answer, is labeled, a list
+  item's marker, what a division, a solution and a hint draw around their content, the description
+  a component is drawn with, a side by side's layout, and an image's and a video's size, source and
+  short description. In a graph, what is rendered is checked, through `renders`, only for a
+  `<point>`, a `<vector>`, a `<line>`, a `<lineSegment>`, a `<ray>`, a `<circle>`, a `<polygon>`
+  (with a `<triangle>`, a `<rectangle>` and a `<regularPolygon>`) and a `<polyline>`: another
+  graphical object (a curve, a function, an angle, a label) has no description yet, and an
+  off-graph indicator isn't described; of the graph itself, only its `description` is read. Grading
+  isn't checked yet.
 - `renders` reads what a core sends. A vertex or an endpoint with a coordinate that isn't a number
   (`(a,4)`) isn't drawn, but the cores send it differently (one coordinate `null`, or both), so a
   case checks such a vertex's value, with a reference check, not what it `renders`.

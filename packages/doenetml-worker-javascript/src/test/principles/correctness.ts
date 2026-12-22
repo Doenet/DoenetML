@@ -37,11 +37,12 @@
  * LaTeX (`labelHasLatex`), and the side of the box the label is on
  * (`labelPosition`, `start` or `end`), all as both cores send them. A
  * choice input drawn as a list of buttons (not `inline`) has no
- * `labelPosition`, its label being above them, and a boolean input drawn as
- * a toggle button none, its label being in it, whatever is sent. An answer's description has these of the
- * one input drawn in it, the one it makes for itself, which no path names,
- * or one written in it. They are what the renderer is sent: that it draws
- * the label on that side is the viewer's to check.
+ * `labelPosition`, its label being above them, and a boolean input drawn
+ * as a toggle button none, its label being in it, whatever is sent. An
+ * answer's description has these of the one input drawn in it, the one it
+ * makes for itself, which no path names, or one written in it. They are
+ * what the renderer is sent: that it draws the label on that side is the
+ * viewer's to check.
  *
  * The JavaScript core sends each element what its renderer reads
  * (`checkWork.tsx`): `justSubmitted`, `creditAchieved` (a container's

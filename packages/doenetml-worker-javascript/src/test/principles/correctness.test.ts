@@ -597,14 +597,24 @@ describe("how an input is labeled", () => {
 
     it("no side for a toggle button, whose label is in it", () => {
         const d = dast([
-            ["document", {}, [1, 2]],
+            ["document", {}, [1, 2, 3]],
             ["booleanInput", labeled("start", { asToggleButton: true })],
             ["booleanInput", labeled("start", { asToggleButton: false })],
+            ["answer", { ...jsProps }, [4]],
+            ["booleanInput", labeled("start", { asToggleButton: true })],
         ]);
-        expect(
-            rendersDifferences({ labelPosition: "start" }, described(d, 1)!),
-        ).toEqual([
-            "it is drawn as a toggle button, with its label in it: no labelPosition",
+        for (const toggle of [1, 3]) {
+            expect(
+                rendersDifferences(
+                    { labelPosition: "start" },
+                    described(d, toggle)!,
+                ),
+            ).toEqual([
+                "it is drawn as a toggle button, with its label in it: no labelPosition",
+            ]);
+        }
+        expect(rendersDifferences({ inline: true }, described(d, 3)!)).toEqual([
+            "its input isn't a choice input: no inline",
         ]);
         expect(described(d, 2)).toMatchObject({ labelPosition: "start" });
     });
