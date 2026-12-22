@@ -783,13 +783,6 @@ expect:
     shows: 1a 2b ⟦e0093⟧ ⟦e0093⟧
     diagnostics:
         - { level: error, marks: $d.P, code: doenet-e0093 }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: 'for="$g1 $g2", two references, is cells-unsupported: an error box'
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$g1 $g2\" valueName=\"d\"'
 ```
 
 ```yaml case
@@ -917,13 +910,6 @@ expect:
     shows: "⟦e0094⟧ ⟦e0094⟧"
     diagnostics:
         - { level: error, marks: $d.P, code: doenet-e0094 }
-expectedFailures:
-    cells:
-        ref: "#3825"
-        reason: "a for of several references is cells-unsupported: one error box at the repeat, none at $d.P"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$a $b\"'
 ```
 
 ```yaml case
@@ -950,13 +936,6 @@ expect:
     shows: "⟦e0093⟧ ⟦e0093⟧ ⟦e0093⟧"
     diagnostics:
         - { level: error, marks: $d.P, code: doenet-e0093 }
-expectedFailures:
-    cells:
-        ref: "#3825"
-        reason: "a for of several references is cells-unsupported: one error box at the repeat, none at $d.P"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$t $b\"'
 ```
 
 ```yaml case
@@ -966,12 +945,11 @@ expect: { shows: "[(1,0)] 1 [(1,0)] 1" }
 expectedFailures:
     cells:
         ref: "#3825"
-        reason: "a for of several references is cells-unsupported, and $d.P is cells-unknown-prop: error boxes, numItems a blank"
+        reason: "a group of composites is taken as an item of several components, and a name after an item of several references is not read yet"
         fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<repeat name=\"r\" for=\"$e $g\"'
-            - 'after the load: unexpected error cells-unsupported at "<repeat name=\"r2\" for=\"$none $g\"'
-            - 'after the load: unexpected error cells-unknown-prop at "$d.P"'
+            - 'after the load: shows'
+            - 'after the load: unexpected error cells-unsupported at "$d.P"'
+            - 'after the load: unexpected error doenet-e0094 at "$d.P"'
 ```
 
 ```yaml case
@@ -997,11 +975,10 @@ expect: { shows: "[abc] [c], [x] abc" }
 expectedFailures:
     cells:
         ref: "#3825"
-        reason: "a group in for is iterated child by child ([a], [b], [c]), and a for of several references is cells-unsupported"
+        reason: "a group in for is iterated child by child ([a], [b], [c]), and a name after an item of several references is not read yet (cells-unsupported at $d.R)"
         fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$h $k\"'
-            - 'after the load: unexpected error cells-unknown-prop at "$d.R"'
+            - 'after the load: shows'
+            - 'after the load: unexpected error cells-unsupported at "$d.R"'
 ```
 
 ```yaml case
@@ -1067,13 +1044,6 @@ expect:
     shows: "⟦e0093⟧ ⟦e0093⟧ ⟦e0093⟧"
     diagnostics:
         - { level: error, marks: $d.P, code: doenet-e0093 }
-expectedFailures:
-    cells:
-        ref: "#3825"
-        reason: "a for of several references is cells-unsupported: one error box at the repeat, none at $d.P"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$t $b\"'
 ```
 
 ```yaml case
