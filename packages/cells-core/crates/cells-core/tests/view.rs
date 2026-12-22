@@ -2019,3 +2019,28 @@ fn a_math_value_is_written_by_its_display_settings() {
     assert_eq!(latexes("p1"), ["1.05", "1.082", "1.168", "1.133"]);
     assert_eq!(latexes("p2"), ["1.05", "1.08", "1.17", "1.13"]);
 }
+
+/// A label written in a graph, labeling nothing, is drawn there as a text
+/// is: its text, math in it as `\(…\)`, at its anchor, where it sits
+/// against it, and hidden while `hide` holds (the benchmark's unit circle).
+#[test]
+fn a_label_in_a_graph_is_drawn_at_its_anchor() {
+    let doc = load(
+        r#"<booleanInput name="h"/>
+           <graph><label name="L" fixLocation anchor="(1.07,0.55)" positionFromAnchor="left"><m>\pi</m></label>
+           <label name="M" anchor="(1,2)" hide="$h">b</label></graph>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let l = props(element(&root, &v, &doc, "L"));
+    assert_eq!(l["value"], Value::String("\\(\\pi\\)".into()));
+    assert_eq!(l["hasLatex"], Value::Bool(true));
+    assert_eq!(l["numericalAnchor"], serde_json::json!([1.07, 0.55]));
+    assert_eq!(l["positionFromAnchor"], Value::String("left".into()));
+    assert!(shown(&root).iter().filter(|n| *n == "label").count() == 2);
+    let mut doc = doc;
+    let cell = doc.cell("h", "value").unwrap();
+    doc.request(&[Request { cell, value: 1.0 }]);
+    let (_, root) = view(&doc, DisplayFlags::default());
+    assert!(shown(&root).iter().filter(|n| *n == "label").count() == 1);
+}

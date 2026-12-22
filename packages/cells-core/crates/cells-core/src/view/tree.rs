@@ -315,7 +315,11 @@ impl View {
         // An image's or a video's `<description>` is drawn under it, in a
         // disclosure, as the current viewer draws it (#2920); a label that
         // labels nothing shows its text.
+        // A label written in a graph, labeling nothing, is drawn there at
+        // its anchor, as a text is.
+        let graph_label = tag == "label" && doc.component_type(owner).tag() == "graph";
         if is(ty, OMITTED)
+            && !graph_label
             && !(tag == "description"
                 && matches!(doc.component_type(owner).tag(), "image" | "video"))
             && !(tag == "label" && labels_nothing(doc, owner))
@@ -361,7 +365,7 @@ impl View {
         if feedback && r.num(k, "choice") == 0.0 {
             return;
         }
-        if is(ty, TRANSPARENT) && !feedback {
+        if is(ty, TRANSPARENT) && !feedback && !graph_label {
             let start = out.len();
             if self.is_list(doc, k, owner) {
                 self.list_items(r, k, out, owner);
