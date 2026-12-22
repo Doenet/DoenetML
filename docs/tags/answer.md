@@ -1648,12 +1648,6 @@ steps:
     - { do: submit, name: check, expect: { references: [{ ref: $check.creditAchieved, value: 1 }] } }
     - { do: typeMath, name: resp, value: "(4x+8)(x+2)", expect: {} }
     - { do: submit, name: check, expect: { references: [{ ref: $check.creditAchieved, value: 1 }] } }
-expectedFailures:
-    cells:
-        ref: "#3717"
-        reason: "isnumber() in a condition is false for a number, so 4(x+2)^2 takes the wrong case"
-        fails:
-            - "after step 10 (submit): $check.creditAchieved is"
 ```
 
 ### answer.compare-settings: a comparison setting is written on the answer, an award or a `<when>`, and passes down
@@ -3013,13 +3007,6 @@ steps:
     - { do: typeMath, name: u, value: "(42.03, (32.01x+c)^3)", expect: {} }
     - { do: submit, name: o, expect: {} }
     - { do: submit, name: u, expect: { shows: "[answer] [answer] 0.5 1" } }
-expectedFailures:
-    cells:
-        ref: "#3713"
-        reason: "a <math unordered> as an answer's content is compared in order"
-        fails:
-            - "after step 24 (submit): shows"
-            - "after step 32 (submit): shows"
 ```
 
 ```yaml case

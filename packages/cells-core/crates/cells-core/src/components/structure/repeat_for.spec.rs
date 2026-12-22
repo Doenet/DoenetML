@@ -114,7 +114,7 @@ spec! {
         expect { "r[1].n.value" = 22, "r[2].n.value" = 33 }
     }
 
-    case "over a repeatForSequence of several components is refused" {
+    case "over a repeatForSequence of several components, the item read whole is refused" {
         doenet r#"<repeatForSequence from="2" to="3" valueName="i" name="two"><number>$i</number><text>a</text></repeatForSequence>
                   <p name="p"><repeat for="$two" valueName="i">$i</repeat></p>"#;
         diagnostics["cells-unsupported"]

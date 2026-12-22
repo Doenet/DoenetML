@@ -1075,11 +1075,14 @@ impl<'s, 'a> Types<'s, 'a> {
                     let iface = &self.seal.choice_seals[cid.index()].iface;
                     let def = &self.seal.choices[cid.index()];
                     match iface.get(&name) {
+                        // A select or conditional standing for one
+                        // component is each it may show (CHOICES-1.5).
                         Some((_, elems)) => Walk::Elems(
                             def.branches
                                 .iter()
                                 .copied()
                                 .zip(elems.iter().copied())
+                                .flat_map(|(b, x)| self.seal.shown_members(b, x))
                                 .collect(),
                         ),
                         None => Walk::Missing,
@@ -1228,11 +1231,14 @@ impl<'s, 'a> Types<'s, 'a> {
                 let Some((component_type, elems)) = seal.iface.get(name) else {
                     continue;
                 };
+                // A select or conditional standing for one component is
+                // each component it may show (CHOICES-1.5).
                 let members: Vec<(TemplateId, ElemId)> = def
                     .branches
                     .iter()
                     .copied()
                     .zip(elems.iter().copied())
+                    .flat_map(|(b, x)| self.seal.shown_members(b, x))
                     .collect();
                 self.members_agree(t, e, *component_type, &members, &format!("'{name}'"))?;
             }

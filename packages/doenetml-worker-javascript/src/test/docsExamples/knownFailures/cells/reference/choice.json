@@ -1,14 +1,6 @@
 {
-    "reference/choice.mdx#0e97547002": {
-        "ref": "#2993",
-        "reason": "cells-unsupported-attribute: attribute 'feedbackText' is not supported on <choice> in this core: nothing reads it, so the tag is made without it"
-    },
     "reference/choice.mdx#3c7f5483e4": {
         "ref": "#3693",
         "reason": "cells-unknown-prop: component 'c1' has no prop 'math'"
-    },
-    "reference/choice.mdx#982a57dbc9": {
-        "ref": "#2993",
-        "reason": "cells-unsupported-attribute: attribute 'feedbackText' is not supported on <choice> in this core: nothing reads it, so the tag is made without it"
     }
 }

@@ -1362,6 +1362,9 @@ export class CellsDocument implements DoenetDocument {
             // A change of it is a new load (`setFlags`): the planners read
             // it (answer.show-correctness).
             showCorrectness: this._display().showCorrectness !== false,
+            // So is `showFeedback`: the planners give no feedback without
+            // it (#2993).
+            showFeedback: this._display().showFeedback !== false,
         };
         this._unrestorable = undefined;
         const memory = this._core.memory();

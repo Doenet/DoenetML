@@ -118,12 +118,6 @@ expectedFailures:
 name: a list in an m shows its items, with no diagnostic
 doenetML: <list name="l">1 2 3</list><m>$l + 1</m>
 expect: { shows: "1, 2, 3 1, 2, 3 + 1" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "the list in the <m> shows nothing"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -455,6 +449,39 @@ expectedFailures:
     cells:
         ref: "#3808"
         reason: "a line outside a graph shows its equation as 0 = y - 1, not as written"
+        fails:
+            - "after the load: shows"
+```
+
+```yaml case
+name: rows and cells a repeat makes are rows and cells, with no commas between them
+principle: PLACEMENT-1.1
+doenetML: |
+    <tabular>
+      <row><cell>H1</cell><cell>H2</cell></row>
+      <repeat for="5 7" valueName="v" indexName="i"><row><cell>$i</cell><cell>$v</cell></row></repeat>
+    </tabular>
+    <tabular><row><cell>N</cell><repeat for="5 7" valueName="v"><cell>$v</cell></repeat><cell>end</cell></row></tabular>
+expect: { shows: "H1 H2 1 5 2 7 N 5 7 end" }
+expectedFailures:
+    cells:
+        ref: "#3977"
+        reason: "a comma is drawn between the rows and between the cells a repeat makes"
+        fails:
+            - "after the load: shows"
+```
+
+```yaml case
+name: rows a repeatForSequence or a select makes have no commas between them
+principle: PLACEMENT-1.1
+doenetML: |
+    <tabular><repeatForSequence from="1" to="2" valueName="i"><row><cell>$i</cell></row></repeatForSequence></tabular>
+    <tabular><select numToSelect="2"><option><row><cell>a</cell></row></option><option><row><cell>a</cell></row></option></select></tabular>
+expect: { shows: "1 2 a a" }
+expectedFailures:
+    cells:
+        ref: "#3977"
+        reason: "a comma is drawn between the rows a repeatForSequence or a select makes"
         fails:
             - "after the load: shows"
 ```
@@ -2223,12 +2250,6 @@ expectedFailures:
 name: every comma separates two entries
 doenetML: <list name="l" type="text">a,,b</list><p>$l.numItems</p>
 expect: { shows: "a, , b 3" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "the empty entry is dropped"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -2273,12 +2294,6 @@ expectedFailures:
 name: a space beside a reference decides the entries
 doenetML: <math name="a">2</math><list name="l">2$a 2 $a</list><p>$l.numItems</p>
 expect: { shows: "2 2 2, 2, 2 3" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "`2$a` is two entries"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
