@@ -888,6 +888,7 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
             "pretzel",
             bare_with(|r, c| {
                 props([
+                    ("rootName", super::inputs::root_name(r, c)),
                     ("places", pretzel_places(r, c)),
                     ("mode", r.text(c, "mode").into()),
                     ("maxNumColumns", r.num(c, "maxNumColumns").into()),
