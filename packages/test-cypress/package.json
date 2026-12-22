@@ -37,6 +37,7 @@
             "command": "vite build",
             "files": [
                 "index.html",
+                "prototype-inline-worker.html",
                 "public/**/*",
                 "src/**/*.ts",
                 "src/**/*.tsx",
