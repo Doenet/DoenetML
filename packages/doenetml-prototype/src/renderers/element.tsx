@@ -1,5 +1,6 @@
 import React from "react";
-import { useAppSelector } from "../state/hooks";
+import { useAppStore } from "../state/hooks";
+import { elementSubscriptions } from "../state/element-subscriptions";
 import {
     elementsArraySelector,
     flatDastSelector,
@@ -61,29 +62,44 @@ export const Element = React.memo(
         annotation?: ElementRefAnnotation;
         ancestors?: AncestorChain;
     }) => {
-        const value = useAppSelector((state) => {
-            const elementsArray = elementsArraySelector(state);
-            if (elementsArray.length === 0) {
-                return NO_ELEMENTS;
-            }
-            return elementsArray[id];
-        });
+        // Woken only when this element, or what it reads below, changed
+        // (`elementSubscriptions`), not on every update of the store.
+        const store = useAppStore();
+        const subscriptions = elementSubscriptions(store);
+        const subscribe = React.useCallback(
+            (wake: () => void) => subscriptions.subscribe(id, wake),
+            [subscriptions, id],
+        );
+        const version = React.useCallback(
+            () => subscriptions.version(id),
+            [subscriptions, id],
+        );
+        React.useSyncExternalStore(subscribe, version, version);
+        const state = store.getState();
+        const elementsArray = elementsArraySelector(state);
+        const value =
+            elementsArray.length === 0 ? NO_ELEMENTS : elementsArray[id];
         // Where an error box's error was found, for its "Found on line N."
         // line: the view sends the box its message only, and the
         // document's diagnostics, which carry positions, name no element.
         // Taken only when exactly one error has the box's message, so the
         // line is never another error's.
-        const errorPosition = useAppSelector((state) => {
-            const element = elementsArraySelector(state)[id] as any;
+        const errorPosition = (() => {
+            const element = value as any;
             if (element?.type !== "error" || element.position) {
                 return undefined;
             }
+            // The view sends the position of the diagnostic the box shows.
+            if (element.data?.position) {
+                return element.data.position;
+            }
+            // Else, by its message, when only one error diagnostic has it.
             const found = (flatDastSelector(state).diagnostics ?? []).filter(
                 (d: any) => d.type === "error" && d.message === element.message,
             );
             return found.length === 1 ? (found[0] as any).position : undefined;
-        });
-        const renderMode = useAppSelector(renderModeSelector);
+        })();
+        const renderMode = renderModeSelector(state);
         const idPrefix = React.useContext(IdPrefixContext);
         // Rendered again once the PreTeXt renderers have loaded.
         const [, pretextLoaded] = React.useReducer((n: number) => n + 1, 0);
@@ -113,6 +129,16 @@ export const Element = React.memo(
             return (
                 // @ts-ignore
                 <DastErrorComponent
+                    htmlId={(() => {
+                        const unprefixed = generateHtmlId(
+                            value as any,
+                            annotation,
+                            ancestors,
+                        );
+                        return unprefixed == null
+                            ? undefined
+                            : idPrefix + unprefixed;
+                    })()}
                     errorNode={
                         errorPosition
                             ? { ...value, position: errorPosition }

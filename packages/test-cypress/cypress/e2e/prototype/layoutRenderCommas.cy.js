@@ -235,20 +235,16 @@ $fi.iterates
             cy.get("#hiddenItem").should("have.text", "2, 3");
         });
 
-        knownFailure(
-            "#3015",
-            "the cells core refuses a copy of a repeat",
-            "keeps the commas through a reference to a list, a group, or a repeat",
-            () => {
-                // A reference to a composite shows the same commas the composite
-                // itself shows: a reference that lands on a composite copies its
-                // replacements, keeping whole any composite among them that can be a
-                // list of its own.
-                cy.window().then(async (win) => {
-                    win.postMessage(
-                        {
-                            usePrototype: true,
-                            doenetML: `
+        it("keeps the commas through a reference to a list, a group, or a repeat", () => {
+            // A reference to a composite shows the same commas the composite
+            // itself shows: a reference that lands on a composite copies its
+            // replacements, keeping whole any composite among them that can be a
+            // list of its own.
+            cy.window().then(async (win) => {
+                win.postMessage(
+                    {
+                        usePrototype: true,
+                        doenetML: `
 <setup>
     <numberList name="nl">1 2 3 4</numberList>
     <group name="g"><numberList>1 2 3 4</numberList></group>
@@ -260,21 +256,17 @@ $fi.iterates
 <p name="toRepeat">$r</p>
 <p name="toRepeatItem">$r[1]</p>
   `,
-                        },
-                        "*",
-                    );
-                });
-
-                cy.get("#toList").should("have.text", "1, 2, 3, 4");
-                cy.get("#extendList").should("have.text", "1, 2, 3, 4");
-                cy.get("#toGroup").should("have.text", "1, 2, 3, 4");
-                cy.get("#toRepeat").should(
-                    "have.text",
-                    "1, 2, 3, 4, 1, 2, 3, 4",
+                    },
+                    "*",
                 );
-                cy.get("#toRepeatItem").should("have.text", "1, 2, 3, 4");
-            },
-        );
+            });
+
+            cy.get("#toList").should("have.text", "1, 2, 3, 4");
+            cy.get("#extendList").should("have.text", "1, 2, 3, 4");
+            cy.get("#toGroup").should("have.text", "1, 2, 3, 4");
+            cy.get("#toRepeat").should("have.text", "1, 2, 3, 4, 1, 2, 3, 4");
+            cy.get("#toRepeatItem").should("have.text", "1, 2, 3, 4");
+        });
 
         knownFailure(
             "#3015",

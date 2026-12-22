@@ -40,10 +40,8 @@
         "ref": "#2970",
         "reason": "a spreadsheet is drawn as a plain table: no width, and an empty one has no rows or columns",
         "fails": [
-            "after the load: renders s: width is",
             "after the load: renders s: numRows is",
             "after the load: renders s: numColumns is",
-            "after the load: renders t: width is",
             "after the load: renders t: numRows is",
             "after the load: renders t: numColumns is"
         ]

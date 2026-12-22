@@ -1,0 +1,67 @@
+{
+    "reference/graph.mdx#32e297e024": {
+        "ref": "#3000, #3294",
+        "reason": "the axis labels aren't drawn (#3000), and the placements aren't sent to the renderer (#3294)",
+        "fails": [
+            "after the load: renders g: xLabel",
+            "after the load: renders g: yLabel",
+            "after the load: renders g: xLabelPosition",
+            "after the load: renders g: yLabelPosition"
+        ]
+    },
+    "reference/graph.mdx#8069bd4ed1": {
+        "ref": "#3616, #3000, #3320",
+        "reason": "filled is an unsupported attribute on <regularPolygon> (#3616), identicalAxisScales is no property (#3000), and the booleans show as 1 (#3320)",
+        "fails": [
+            "after the load: shows",
+            "after the load: unexpected error cells-unsupported-attribute at \"<regularPolygon",
+            "after the load: unexpected error cells-unknown-prop at \"$g.identicalAxisScales\""
+        ]
+    },
+    "reference/graph.mdx#835840dcd3": {
+        "ref": "#4077",
+        "reason": "a width written as a reference is an error, and the graph isn't drawn",
+        "fails": [
+            "renders g: it is not drawn",
+            "$g.size is",
+            "unexpected error doenet-e0090 at \"width=\\\"$w\\\"\""
+        ]
+    },
+    "reference/graph.mdx#8e8a2d17e1": {
+        "ref": "#3616, #3320, #4078",
+        "reason": "filled is an unsupported attribute on <regularPolygon> (#3616), the booleans show as 0 and 1 (#3320), and $g.width is a number (#4078)",
+        "fails": [
+            "after the load: shows",
+            "after the load: unexpected error cells-unsupported-attribute at \"<regularPolygon"
+        ]
+    },
+    "reference/graph.mdx#8fcf91faa6": {
+        "ref": "#3000, #3294",
+        "reason": "the y-axis label isn't drawn (#3000), and its alignment isn't sent to the renderer (#3294)",
+        "fails": [
+            "after the load: renders g: yLabel",
+            "after the load: renders g: yLabelAlignment"
+        ]
+    },
+    "reference/graph.mdx#f804fe76fa": {
+        "ref": "#3347",
+        "reason": "anchor is an unsupported attribute on an image, an input and a button in a graph: error boxes after the graph",
+        "fails": [
+            "after the load: shows",
+            "after step 1 (typeText): shows",
+            "unexpected error cells-unsupported-attribute at \"<image",
+            "unexpected error cells-unsupported-attribute at \"<textInput anchor",
+            "unexpected error cells-unsupported-attribute at \"<booleanInput anchor",
+            "unexpected error cells-unsupported-attribute at \"<callAction"
+        ]
+    },
+    "reference/graph.mdx#f9b77c06e2": {
+        "ref": "#3616",
+        "reason": "filled is an unsupported attribute on <regularPolygon>: an error box after the graph",
+        "fails": [
+            "after the load: shows",
+            "after step 1 (navigate): shows",
+            "unexpected error cells-unsupported-attribute at \"<regularPolygon"
+        ]
+    }
+}
