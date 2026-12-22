@@ -641,3 +641,44 @@ fn an_answer_in_an_extended_group_shows_the_input_it_shares() {
     let p = doc.resolve_path("p").unwrap();
     assert_eq!(doc.rendered_text(p), "1 1 0");
 }
+
+/// A `<list>` of maths marked `isResponse` in a `<when>` is one response,
+/// its list of values, not a response per reference in it, and the
+/// answer grades it entry by entry (#3668, ANSWERS-1.8).
+#[test]
+fn a_list_marked_is_response_is_one_response() {
+    let mut doc = cells_core::testing::test_utils::load_unpruned(
+        r#"<mathInput name="mi1"/><mathInput name="mi2"/>
+        <answer matchPartial name="a"><award><when><list isResponse>$mi1 $mi2</list> = <list>x+y z</list></when></award></answer>
+        <p name="p">$a.creditAchieved $a.numSubmittedResponses $a.submittedResponse</p>"#,
+    )
+    .unwrap();
+    common::type_into(&mut doc, "mi1", "z");
+    let a = doc.resolve_path("a").unwrap();
+    doc.submit(a);
+    let p = doc.resolve_path("p").unwrap();
+    assert_eq!(doc.rendered_text(p), "0.5 1 z, ＿");
+    common::type_into(&mut doc, "mi1", "x+y");
+    common::type_into(&mut doc, "mi2", "z");
+    doc.submit(a);
+    assert_eq!(doc.rendered_text(p), "1 1 x + y, z");
+}
+
+/// The bare record of an answer's several responses (`$a.submittedResponses`)
+/// shows their values joined, the submitted ones nothing before the first
+/// submission, as the current core shows its list; the one response of
+/// several stays an error (ANSWERS-1.2, CORE-REQUESTS row 100).
+#[test]
+fn the_bare_record_of_several_responses_lists_them() {
+    let mut doc = load(
+        r#"<graph><point name="P">(-1,-1)</point></graph>
+        <answer name="a"><award><when>$P.x > 0 and $P.y > 0</when></award></answer>
+        <p name="p">$a.submittedResponses|$a.currentResponses</p>"#,
+    )
+    .unwrap();
+    let p = doc.resolve_path("p").unwrap();
+    assert_eq!(doc.rendered_text(p), "|-1, -1");
+    let a = doc.resolve_path("a").unwrap();
+    doc.submit(a);
+    assert_eq!(doc.rendered_text(p), "-1, -1|-1, -1");
+}

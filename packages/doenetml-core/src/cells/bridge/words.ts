@@ -67,7 +67,7 @@ const BRIDGE_NAMES: Record<string, (t: Translator) => string> = {
 const TITLE_PARTS = ["name", "number", "name-number"] as const;
 
 /** The words of one load: the core's, by message id, and the bridge's, by
- * tag. Both are empty in English. */
+ * tag. In English, the core's are only `locale` and the bridge's empty. */
 export type CellsWords = {
     /** The language they are in. */
     locale: string;
@@ -153,7 +153,8 @@ function catalogTranslator(
 
 /**
  * The words for a document in `dast`'s language, from the catalogs in
- * `localeData`; empty in English, which the core and the bridge hold.
+ * `localeData`; in English, only the language, as the core and the bridge
+ * hold English.
  */
 export function cellsWords(
     dast: DastRoot,
@@ -163,7 +164,9 @@ export function cellsWords(
         documentLang(dast),
         localeData?.locale,
     );
-    const words: CellsWords = { locale, core: {}, bridge: {} };
+    // The language itself, which the core gives as the document's
+    // `locale` (`$doc.locale`), in every language.
+    const words: CellsWords = { locale, core: { locale }, bridge: {} };
     if (locale.split("-")[0].toLowerCase() === "en") return words;
     const t = catalogTranslator(locale, localeData?.resources ?? {});
     for (const [tag, word] of Object.entries(SECTION_NAMES)) {

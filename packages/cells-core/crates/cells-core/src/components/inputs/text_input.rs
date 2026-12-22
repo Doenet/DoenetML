@@ -90,9 +90,16 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         (ChildValue::Reference(p), _) | (ChildValue::Blank, Some(p)) => {
             Source::reference(bound(ctx, p)?).into()
         }
+        // Given by its prefill where one is written, so an extend writing
+        // its own starts from it, and else shares what it extends holds.
         (ChildValue::Blank, None) => {
+            let given = if attrs.prefill.is_some() {
+                GivenId::Attr(attr::prefill, 0)
+            } else {
+                GivenId::Children(0)
+            };
             let id = ctx.intern(&attrs.prefill.unwrap_or_default());
-            Wire::given_text(GivenId::Children(0), id)
+            Wire::given_text(given, id)
         }
         _ => {
             return Err(Error::Unsupported(

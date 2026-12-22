@@ -484,7 +484,7 @@ impl<'a> Planning<'a> {
                     // Shared below, by what it depends on.
                     GivenId::Draw => true,
                 };
-                if own || !wiring.is_given(port) {
+                if own || !wiring.is_given(port, id) {
                     continue;
                 }
                 self.planned.shares.push(Share {
