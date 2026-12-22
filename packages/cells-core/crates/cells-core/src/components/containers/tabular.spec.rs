@@ -29,4 +29,73 @@ spec! {
         expect { "n.value" = 1 }
         diagnostics["cells-unsupported-attribute"]
     }
+
+    case "its settings are properties: a cell's from itself, its row, its column, then the tabular" {
+        doenet r#"<tabular name="t" hAlign="justify">
+                    <column hAlign="center"/>
+                    <row><cell name="c1">A</cell><cell name="c4">D</cell></row>
+                    <row name="r2" hAlign="End"><cell name="c2">B</cell><cell name="c3" hAlign="start">C</cell></row>
+                  </tabular>
+                  <p>$t.hAlign $t.vAlign $t.topBorder</p>"#;
+        expect {
+            "c1.hAlign" = "center", "c2.hAlign" = "end", "c3.hAlign" = "start",
+            "c4.hAlign" = "justify", "r2.hAlign" = "end", "t.hAlign" = "justify",
+            "t.vAlign" = "middle", "t.topBorder" = "none",
+        }
+    }
+
+    case "a cell takes the column it starts in, and its end border from the last it covers" {
+        doenet r#"<tabular endBorder="medium">
+                    <column hAlign="center" endBorder="minor"/>
+                    <column colNum="B" hAlign="end" endBorder="major"/>
+                    <column/>
+                    <row><cell name="wide" colSpan="2.2">A</cell><cell name="tail">B</cell></row>
+                  </tabular>
+                  <p>$wide.hAlign $wide.endBorder $wide.colSpan</p>"#;
+        expect {
+            "wide.hAlign" = "center", "wide.endBorder" = "major", "wide.colSpan" = 2,
+            "tail.hAlign" = "start", "tail.endBorder" = "medium",
+        }
+    }
+
+    case "numColumns is the widest row or the furthest column" {
+        doenet r#"<tabular name="t"><row><cell>a</cell></row><row><cell>b</cell><cell colSpan="2">c</cell></row></tabular>
+                  <tabular name="u"><column/><column colNum="5"/><row><cell>a</cell></row></tabular>
+                  <tabular name="v"/><p>$v.numColumns</p>"#;
+        expect { "t.numColumns" = 3, "u.numColumns" = 5, "v.numColumns" = 0 }
+    }
+
+    case "numColumns follows a row a conditional content adds" {
+        doenet r#"<booleanInput name="b"/>
+                  <tabular name="t">
+                    <row><cell>a</cell></row>
+                    <conditionalContent condition="$b"><row><cell>b</cell><cell>c</cell></row></conditionalContent>
+                  </tabular><p>$t.numColumns</p>"#;
+        expect { "t.numColumns" = 1 }
+        request { "b.value" = 1 }
+        expect { "t.numColumns" = 2 }
+    }
+
+    case "numColumns counts the rows and cells a repeat makes" {
+        doenet r#"<tabular name="t">
+                    <repeat for="1 2" valueName="v"><row><repeat for="5 6 7" valueName="w"><cell>$w</cell></repeat></row></repeat>
+                  </tabular><p>$t.numColumns</p>"#;
+        expect { "t.numColumns" = 3 }
+    }
+
+    case "a setting it does not take is an error at it, read as not written" {
+        doenet r#"<tabular name="t" vAlign="top"><row name="r" vAlign="sideways" bottomBorder="dotted"><cell name="c">A</cell></row></tabular>
+                  <p>$r.vAlign $c.bottomBorder</p>"#;
+        expect { "r.vAlign" = "top", "c.bottomBorder" = "none" }
+        diagnostics["cells-bad-keyword", "cells-bad-keyword"]
+    }
+
+    case "a colNum below 1 is an error at it, the column landing one past the one before it" {
+        doenet r#"<tabular name="t">
+                    <column/><column colNum="0" hAlign="end"/><column colNum="-2" hAlign="center"/>
+                    <row><cell name="a">A</cell><cell name="b">B</cell><cell name="c">C</cell></row>
+                  </tabular><p>$a.hAlign $b.hAlign $c.hAlign $t.numColumns</p>"#;
+        expect { "a.hAlign" = "start", "b.hAlign" = "end", "c.hAlign" = "center", "t.numColumns" = 3 }
+        diagnostics["cells-attribute-ignored", "cells-attribute-ignored"]
+    }
 }

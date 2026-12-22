@@ -358,6 +358,20 @@ pub enum Error {
     /// A `<collect>` lacks its `from` reference or its `componentType`.
     #[error("<collect> needs a 'from' reference and a 'componentType'")]
     BadCollect,
+    /// A `<callAction>` names an action its target's tag does not have,
+    /// where the DoenetML decides the tag: an action that can never act
+    /// (ACTIONS-1.5).
+    #[error(
+        "Cannot call {action} on component `{reference}`: a <{tag}> has no action of that name"
+    )]
+    NoSuchAction {
+        /// The action named.
+        action: String,
+        /// The target, as the author wrote it.
+        reference: String,
+        /// The target's tag.
+        tag: String,
+    },
     /// Math text in the source, or typed into a `<mathInput>`, does not parse or
     /// has the wrong number of entries.
     #[error("cannot parse math '{text}': {reason}")]

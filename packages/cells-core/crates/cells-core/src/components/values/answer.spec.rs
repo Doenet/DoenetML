@@ -151,6 +151,8 @@ spec! {
         expect { "a.credit" = 0, "b.credit" = 1 }
     }
 
+    // The credit is recorded at the submission (#3009): a live value it
+    // was compared with changing after it changes nothing until the next.
     case "a numeric when compares the submitted value with a live one" {
         doenet r#"<mathInput name="mi"/><numberInput name="n" value="3"/>
                   <answer name="a"><award><when>$mi > $n</when></award></answer>"#;
@@ -159,6 +161,8 @@ spec! {
         act("a", "submitAnswer")
         expect { "a.credit" = 1 }
         request { "n.value" = 7 }
+        expect { "a.credit" = 1 }
+        act("a", "submitAnswer")
         expect { "a.credit" = 0 }
     }
 
@@ -710,9 +714,21 @@ spec! {
         diagnostics["doenet-w0078"]
     }
 
-    case "refused: numAwardsCredited given by a reference" {
-        doenet r#"<number name="n">2</number><answer name="a" numAwardsCredited="$n">x</answer>"#;
-        diagnostics["cells-unsupported"]
+    // `numAwardsCredited` given by a reference is read at the submission
+    // (#3760): a change of it changes nothing until the next.
+    case "numAwardsCredited given by a reference, read at the submission" {
+        doenet r#"<mathInput name="n" prefill="1"/><mathInput name="mi"/>
+                  <answer name="ans" numAwardsCredited="$n">
+                    <award name="g1" credit="0.5"><when>$mi > 1</when></award>
+                    <award name="g2" credit="0.3"><when>$mi > 2</when></award>
+                  </answer>"#;
+        request { "mi.expr" = "3" }
+        act("ans", "submitAnswer")
+        expect { "ans.credit" = 0.5, "g1.awarded" = 1, "g2.awarded" = 0 }
+        request { "n.expr" = "2" }
+        expect { "ans.credit" = 0.5, "g2.awarded" = 0 }
+        act("ans", "submitAnswer")
+        expect { "ans.credit" = 0.8, "g1.awarded" = 1, "g2.awarded" = 1 }
     }
 
     case "refused: an award's feedback" {

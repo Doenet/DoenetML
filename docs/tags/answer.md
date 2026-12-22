@@ -4387,16 +4387,11 @@ expectedFailures:
             - 'after step 6 (typeMath): no info at "credit=\"$$f($x)\"'
             - 'after step 7 (submit): no info at "credit=\"$$f($x)\"'
     cells:
-        ref: "#3009"
-        reason: "credit follows the response before a submission, a blank before any response; NaN for one that isn't a number, with no info (#3734)"
+        ref: "#3734"
+        reason: "no info while the credit isn't a number"
         fails:
-            - "after the load: shows"
-            - "after step 1 (submit): shows"
-            - "after step 2 (typeMath): shows"
             - 'after step 6 (typeMath): no info at "credit=\"$$f($x)\"'
-            - "after step 7 (submit): shows"
             - 'after step 7 (submit): no info at "credit=\"$$f($x)\"'
-            - "after step 8 (typeMath): shows"
 ```
 
 ```yaml case
@@ -4498,11 +4493,9 @@ expectedFailures:
             - 'after step 4 (submit): no info at "credit=\"$$f($x)\"'
     cells:
         ref: "#3734"
-        reason: "the credit is NaN, with no info; it shows a blank before a submission (#3701)"
+        reason: "no info while the credit is not a number"
         fails:
-            - "after the load: shows"
             - 'after step 3 (typeMath): no info at "credit=\"$$f($x)\"'
-            - "after step 4 (submit): shows"
             - 'after step 4 (submit): no info at "credit=\"$$f($x)\"'
 ```
 
@@ -4542,11 +4535,9 @@ expectedFailures:
             - 'unexpected warning doenet-w0203 at "<boolean name=\"bm\">not $z</boolean>'
     cells:
         ref: "#3701"
-        reason: "a blank credit is a blank, with no warning (#3734), and credit shows before any submission (#3009)"
+        reason: "a blank credit gives no warning (#3734)"
         fails:
-            - "after the load: shows"
             - 'no warning at "credit=\"$z\"'
-            - "after step 4 (submit): shows"
 ```
 
 ## C. Responses and submission
@@ -6022,9 +6013,8 @@ steps:
 expectedFailures:
     cells:
         ref: "#3759"
-        reason: "a boolean credit is a type-mix warning, a boolean expression NaN; credit shows before a submission (#3009)"
+        reason: "a boolean credit is a type-mix warning, and a boolean expression NaN"
         fails:
-            - "after the load: shows"
             - 'unexpected warning doenet-w0203 at "$t"'
             - 'unexpected warning doenet-w0203 at "$f"'
             - "after step 6 (submit): shows"
@@ -6070,12 +6060,8 @@ expectedFailures:
         ref: "#3759"
         reason: "a boolean expression as a credit is NaN on an award and 0 on a choice"
         fails:
-            - "after the load: shows"
             - "after step 4 (submit): shows"
-            - "after step 8 (submit): shows"
-            - "after step 9 (typeText): shows"
             - "after step 11 (submit): shows"
-            - "after step 15 (submit): shows"
 ```
 
 ### answer.awards-credited: the answer's credit is the largest credit of its awards that hold, or the sum of `numAwardsCredited` of them
@@ -6131,14 +6117,6 @@ steps:
     - { do: submit, name: a, expect: { shows: "[2] [0.2] [4] [5] [answer] 0.8: true true false false false" } }
     - { do: typeMath, name: nAwards, value: "3", expect: {} }
     - { do: submit, name: a, expect: { shows: "[3] [0.2] [4] [5] [answer] 1: true true true false false" } }
-expectedFailures:
-    cells:
-        ref: "#3760"
-        reason: "numAwardsCredited given by reference makes the answer cells-unsupported"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<answer numAwardsCredited=\"$nAwards\" name=\"a\">'
-            - "after step 2 (submit): Error: the"
 ```
 
 ```yaml case
@@ -6486,12 +6464,6 @@ steps:
     - { do: typeMath, name: catCredit, value: "0.2", expect: {} }
     - { do: choose, name: ci, text: cat, expect: {} }
     - { do: submit, name: a, expect: { shows: "[0.2] [mouse] [answer] 0.2" } }
-expectedFailures:
-    cells:
-        ref: "#3009"
-        reason: "the credit follows the choice's credit before a submission"
-        fails:
-            - "after step 3 (typeMath): shows"
 ```
 
 ```yaml case

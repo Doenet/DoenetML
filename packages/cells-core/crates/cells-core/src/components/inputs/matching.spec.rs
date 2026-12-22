@@ -35,6 +35,33 @@ spec! {
         expect { "m.creditAchieved" = 1, "m.numSubmissions" = 2 }
     }
 
+    // With `showItemFeedback`, the places shown of the premises matched
+    // wrong, just after a submission; none matched to nothing, and none
+    // once a match changes (#3349).
+    case "item feedback marks the premises matched wrong, just after a submission" {
+        doenet r#"<matching name="m" shuffleOrder="false" showItemFeedback>
+                    <match><premise>A</premise><response>1</response></match>
+                    <match><premise>B</premise><response>2</response></match>
+                    <match><premise>C</premise><response>3</response></match>
+                  </matching>
+                  <matching name="off" shuffleOrder="false">
+                    <match><premise>A</premise><response>1</response></match>
+                  </matching>"#;
+        expect { "m.itemFeedback" = "", "m.numItemFeedback" = 0 }
+        act("m", "setMatch", [1, 2])
+        act("m", "setMatch", [2, 2])
+        expect { "m.numItemFeedback" = 0 }
+        act("m", "submitAnswer")
+        expect { "m.itemFeedback" = "1", "m.numItemFeedback" = 1 }
+        act("m", "setMatch", [3, 1])
+        expect { "m.numItemFeedback" = 0 }
+        act("m", "submitAnswer")
+        expect { "m.itemFeedback" = "1, 3", "m.numItemFeedback" = 2 }
+        act("off", "setMatch", [1, 2])
+        act("off", "submitAnswer")
+        expect { "off.numItemFeedback" = 0 }
+    }
+
     case "nothing matched earns nothing; matchPartial false is all or nothing" {
         doenet r#"<matching name="m" shuffleOrder="false" matchPartial="false">
                     <match><premise>A</premise><response>1</response></match>

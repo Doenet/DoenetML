@@ -16,12 +16,8 @@ describe("Prototype answer checks Tests", { tags: ["@group2"] }, function () {
         cy.visit("/");
     });
 
-    knownFailure(
-        "#2928",
-        "a keystroke in a math input turns the button back to Check Work only once entered",
-        "submit buttons with two answer blanks",
-        () => {
-            loadPrototype(`
+    it("submit buttons with two answer blanks", () => {
+        loadPrototype(`
   <p>Enter values that sum to <m>3x</m>: <mathInput name="mi1"/> <mathInput name="mi2" />
   <answer name="answer1">
   <award><when><math><math isResponse extend="$mi1" />+<math isResponse extend="$mi2" /></math> = <math>3x</math></when></award>
@@ -30,229 +26,189 @@ describe("Prototype answer checks Tests", { tags: ["@group2"] }, function () {
 
   `);
 
-            cy.get("#answer1_button").should("contain.text", "Check Work");
+        cy.get("#answer1_button").should("contain.text", "Check Work");
 
-            cy.log("Enter correct answer");
-            cy.get("#mi1" + " textarea").type(`x+y`, {
-                force: true,
-            });
-            cy.get("#mi2" + " textarea").type(`2x-y`, {
-                force: true,
-            });
+        cy.log("Enter correct answer");
+        cy.get("#mi1" + " textarea").type(`x+y`, {
+            force: true,
+        });
+        cy.get("#mi2" + " textarea").type(`2x-y`, {
+            force: true,
+        });
 
-            cy.get("#mi2" + " .mq-editable-field").should(
-                "contain.text",
-                "2x−y",
-            );
+        cy.get("#mi2" + " .mq-editable-field").should("contain.text", "2x−y");
 
-            cy.get("#answer1_button").should("contain.text", "Check Work");
+        cy.get("#answer1_button").should("contain.text", "Check Work");
 
-            cy.log("Submit answer");
-            cy.get("#mi2" + " textarea").blur();
-            cy.get("#answer1_button").click();
-            cy.get("#answer1_button").should("contain.text", "Correct");
+        cy.log("Submit answer");
+        cy.get("#mi2" + " textarea").blur();
+        cy.get("#answer1_button").click();
+        cy.get("#answer1_button").should("contain.text", "Correct");
 
-            cy.log("Type letter in input1");
-            cy.get("#mi1" + " textarea").type("{end}z", {
-                force: true,
-            });
+        cy.log("Type letter in input1");
+        cy.get("#mi1" + " textarea").type("{end}z", {
+            force: true,
+        });
 
-            cy.get("#mi1" + " .mq-editable-field").should(
-                "contain.text",
-                "x+yz",
-            );
+        cy.get("#mi1" + " .mq-editable-field").should("contain.text", "x+yz");
 
-            cy.get("#answer1_button").should("contain.text", "Check Work");
+        cy.get("#answer1_button").should("contain.text", "Check Work");
 
-            cy.log("Delete letter (no longer goes back to saying correct)");
-            cy.get("#mi1" + " textarea").type("{end}{backspace}", {
-                force: true,
-            });
+        cy.log("Delete letter (no longer goes back to saying correct)");
+        cy.get("#mi1" + " textarea").type("{end}{backspace}", {
+            force: true,
+        });
 
-            cy.get("#mi1" + " .mq-editable-field").should(
-                "not.contain.text",
-                "x+yz",
-            );
+        cy.get("#mi1" + " .mq-editable-field").should(
+            "not.contain.text",
+            "x+yz",
+        );
 
-            cy.get("#mi1" + " .mq-editable-field").should(
-                "contain.text",
-                "x+y",
-            );
+        cy.get("#mi1" + " .mq-editable-field").should("contain.text", "x+y");
 
-            cy.get("#answer1_button").should("contain.text", "Check Work");
+        cy.get("#answer1_button").should("contain.text", "Check Work");
 
-            cy.log("Type letter in input2");
-            cy.get("#mi1" + " textarea").blur();
-            cy.get("#mi2" + " textarea").type("{end}q", {
-                force: true,
-            });
+        cy.log("Type letter in input2");
+        cy.get("#mi1" + " textarea").blur();
+        cy.get("#mi2" + " textarea").type("{end}q", {
+            force: true,
+        });
 
-            cy.get("#mi2" + " .mq-editable-field").should(
-                "contain.text",
-                "2x−yq",
-            );
-            cy.get("#answer1_button").should("contain.text", "Check Work");
+        cy.get("#mi2" + " .mq-editable-field").should("contain.text", "2x−yq");
+        cy.get("#answer1_button").should("contain.text", "Check Work");
 
-            cy.log("Delete letter (no longer goes back to saying correct)");
-            cy.get("#mi2" + " textarea").type("{end}{backspace}", {
-                force: true,
-            });
+        cy.log("Delete letter (no longer goes back to saying correct)");
+        cy.get("#mi2" + " textarea").type("{end}{backspace}", {
+            force: true,
+        });
 
-            cy.get("#mi2" + " .mq-editable-field").should(
-                "not.contain.text",
-                "2x−yq",
-            );
-            cy.get("#mi2" + " .mq-editable-field").should(
-                "contain.text",
-                "2x−y",
-            );
-            cy.get("#answer1_button").should("contain.text", "Check Work");
+        cy.get("#mi2" + " .mq-editable-field").should(
+            "not.contain.text",
+            "2x−yq",
+        );
+        cy.get("#mi2" + " .mq-editable-field").should("contain.text", "2x−y");
+        cy.get("#answer1_button").should("contain.text", "Check Work");
 
-            cy.log("Submit answer");
-            cy.get("#answer1_button").click();
-            cy.get("#answer1_button").should("contain.text", "Correct");
+        cy.log("Submit answer");
+        cy.get("#answer1_button").click();
+        cy.get("#answer1_button").should("contain.text", "Correct");
 
-            cy.log("Type letter in input1");
-            cy.get("#mi1" + " textarea").type("{end}z", {
-                force: true,
-            });
-            cy.get("#mi1" + " .mq-editable-field").should(
-                "contain.text",
-                "x+yz",
-            );
-            cy.get("#answer1_button").should("contain.text", "Check Work");
+        cy.log("Type letter in input1");
+        cy.get("#mi1" + " textarea").type("{end}z", {
+            force: true,
+        });
+        cy.get("#mi1" + " .mq-editable-field").should("contain.text", "x+yz");
+        cy.get("#answer1_button").should("contain.text", "Check Work");
 
-            cy.log("Type letter in input2");
-            cy.get("#mi1" + " textarea").blur();
-            cy.get("#mi2" + " textarea").type("{end}q", {
-                force: true,
-            });
+        cy.log("Type letter in input2");
+        cy.get("#mi1" + " textarea").blur();
+        cy.get("#mi2" + " textarea").type("{end}q", {
+            force: true,
+        });
 
-            cy.get("#mi2" + " .mq-editable-field").should(
-                "contain.text",
-                "2x−yq",
-            );
-            cy.get("#answer1_button").should("contain.text", "Check Work");
+        cy.get("#mi2" + " .mq-editable-field").should("contain.text", "2x−yq");
+        cy.get("#answer1_button").should("contain.text", "Check Work");
 
-            cy.log("Delete letter in input1");
-            cy.get("#mi1" + " textarea").type("{end}{backspace}", {
-                force: true,
-            });
-            cy.get("#mi1" + " .mq-editable-field").should(
-                "not.contain.text",
-                "x+yz",
-            );
-            cy.get("#mi1" + " .mq-editable-field").should(
-                "contain.text",
-                "x+y",
-            );
-            cy.get("#answer1_button").should("contain.text", "Check Work");
+        cy.log("Delete letter in input1");
+        cy.get("#mi1" + " textarea").type("{end}{backspace}", {
+            force: true,
+        });
+        cy.get("#mi1" + " .mq-editable-field").should(
+            "not.contain.text",
+            "x+yz",
+        );
+        cy.get("#mi1" + " .mq-editable-field").should("contain.text", "x+y");
+        cy.get("#answer1_button").should("contain.text", "Check Work");
 
-            cy.log(
-                "Don't go back to saying correct if return to previous answer",
-            );
-            cy.get("#mi1" + " textarea").blur();
-            cy.get("#mi2" + " textarea")
-                .type("{end}{backspace}", { force: true })
-                .blur();
+        cy.log("Don't go back to saying correct if return to previous answer");
+        cy.get("#mi1" + " textarea").blur();
+        cy.get("#mi2" + " textarea")
+            .type("{end}{backspace}", { force: true })
+            .blur();
 
-            cy.get("#mi2" + " .mq-editable-field").should(
-                "not.contain.text",
-                "2x−yq",
-            );
-            cy.get("#mi2" + " .mq-editable-field").should(
-                "contain.text",
-                "2x−y",
-            );
-            cy.get("#answer1_button").should("contain.text", "Check Work");
+        cy.get("#mi2" + " .mq-editable-field").should(
+            "not.contain.text",
+            "2x−yq",
+        );
+        cy.get("#mi2" + " .mq-editable-field").should("contain.text", "2x−y");
+        cy.get("#answer1_button").should("contain.text", "Check Work");
 
-            cy.log("Submit answer");
-            cy.get("#answer1_button").click();
-            cy.get("#answer1_button").should("contain.text", "Correct");
+        cy.log("Submit answer");
+        cy.get("#answer1_button").click();
+        cy.get("#answer1_button").should("contain.text", "Correct");
 
-            cy.log("Enter partially correct answer");
-            cy.get("#mi1" + " textarea")
-                .type(`{ctrl+home}{shift+end}{backspace}x`, { force: true })
-                .blur();
-            cy.get("#mi2" + " textarea")
-                .type(`{ctrl+home}{shift+end}{backspace}3-x`, { force: true })
-                .blur();
+        cy.log("Enter partially correct answer");
+        cy.get("#mi1" + " textarea")
+            .type(`{ctrl+home}{shift+end}{backspace}x`, { force: true })
+            .blur();
+        cy.get("#mi2" + " textarea")
+            .type(`{ctrl+home}{shift+end}{backspace}3-x`, { force: true })
+            .blur();
 
-            cy.get("#mi2" + " .mq-editable-field").should(
-                "contain.text",
-                "3−x",
-            );
-            cy.get("#answer1_button").should("contain.text", "Check Work");
+        cy.get("#mi2" + " .mq-editable-field").should("contain.text", "3−x");
+        cy.get("#answer1_button").should("contain.text", "Check Work");
 
-            cy.log("Submit answer");
-            cy.get("#answer1_button").click();
-            cy.get("#answer1_button").should("contain.text", "50% Correct");
+        cy.log("Submit answer");
+        cy.get("#answer1_button").click();
+        cy.get("#answer1_button").should("contain.text", "50% Correct");
 
-            cy.log("Delete letter in input1");
-            cy.get("#mi1" + " textarea").type("{end}{backspace}", {
-                force: true,
-            });
-            cy.get("#answer1_button").should("contain.text", "Check Work");
+        cy.log("Delete letter in input1");
+        cy.get("#mi1" + " textarea").type("{end}{backspace}", {
+            force: true,
+        });
+        cy.get("#answer1_button").should("contain.text", "Check Work");
 
-            cy.log(
-                "Add letter back (no longer goes back to saying partially correct)",
-            );
-            cy.get("#mi1" + " textarea").type("{end}x", {
-                force: true,
-            });
+        cy.log(
+            "Add letter back (no longer goes back to saying partially correct)",
+        );
+        cy.get("#mi1" + " textarea").type("{end}x", {
+            force: true,
+        });
 
-            cy.get("#mi1" + " .mq-editable-field").should("contain.text", "x");
-            cy.get("#answer1_button").should("contain.text", "Check Work");
+        cy.get("#mi1" + " .mq-editable-field").should("contain.text", "x");
+        cy.get("#answer1_button").should("contain.text", "Check Work");
 
-            cy.log("Submit answer");
-            cy.get("#answer1_button").click();
-            cy.get("#answer1_button").should("contain.text", "50% Correct");
+        cy.log("Submit answer");
+        cy.get("#answer1_button").click();
+        cy.get("#answer1_button").should("contain.text", "50% Correct");
 
-            cy.log("Enter incorrect answer");
-            cy.get("#mi1" + " textarea")
-                .type(`{end}{backspace}y`, { force: true })
-                .blur();
-            cy.get("#mi1" + " .mq-editable-field").should("contain.text", "y");
-            cy.get("#answer1_button").should("contain.text", "Check Work");
+        cy.log("Enter incorrect answer");
+        cy.get("#mi1" + " textarea")
+            .type(`{end}{backspace}y`, { force: true })
+            .blur();
+        cy.get("#mi1" + " .mq-editable-field").should("contain.text", "y");
+        cy.get("#answer1_button").should("contain.text", "Check Work");
 
-            cy.log("Submit answer");
-            cy.get("#answer1_button").type("{enter}", { force: true });
-            cy.get("#answer1_button").should("contain.text", "Incorrect");
+        cy.log("Submit answer");
+        cy.get("#answer1_button").type("{enter}", { force: true });
+        cy.get("#answer1_button").should("contain.text", "Incorrect");
 
-            cy.log("Delete letter in input2");
-            cy.get("#mi2" + " textarea").type("{end}{backspace}", {
-                force: true,
-            });
+        cy.log("Delete letter in input2");
+        cy.get("#mi2" + " textarea").type("{end}{backspace}", {
+            force: true,
+        });
 
-            cy.get("#mi2" + " .mq-editable-field").should(
-                "not.contain.text",
-                "3−x",
-            );
-            cy.get("#mi2" + " .mq-editable-field").should("contain.text", "3−");
-            cy.get("#answer1_button").should("contain.text", "Check Work");
+        cy.get("#mi2" + " .mq-editable-field").should(
+            "not.contain.text",
+            "3−x",
+        );
+        cy.get("#mi2" + " .mq-editable-field").should("contain.text", "3−");
+        cy.get("#answer1_button").should("contain.text", "Check Work");
 
-            cy.log("Add letter back (no longer goes back to saying incorrect)");
-            cy.get("#mi2" + " textarea").type("{end}x", {
-                force: true,
-            });
-            cy.get("#mi2" + " .mq-editable-field").should(
-                "contain.text",
-                "3−x",
-            );
-            cy.get("#answer1_button").should("contain.text", "Check Work");
+        cy.log("Add letter back (no longer goes back to saying incorrect)");
+        cy.get("#mi2" + " textarea").type("{end}x", {
+            force: true,
+        });
+        cy.get("#mi2" + " .mq-editable-field").should("contain.text", "3−x");
+        cy.get("#answer1_button").should("contain.text", "Check Work");
 
-            cy.log("Submit answer");
-            cy.get("#answer1_button").type("{enter}", { force: true });
-            cy.get("#answer1_button").should("contain.text", "Incorrect");
-        },
-    );
+        cy.log("Submit answer");
+        cy.get("#answer1_button").type("{enter}", { force: true });
+        cy.get("#answer1_button").should("contain.text", "Incorrect");
+    });
 
-    knownFailure(
-        "#2928",
-        "a keystroke in a math input turns the button back to Check Work only once entered",
-        "submit button with external inputs",
-        () => {
-            loadPrototype(`
+    it("submit button with external inputs", () => {
+        loadPrototype(`
     <text name="a">a</text>
     <p>Favorite variable: <mathInput name="var" prefill="x"/></p>
     <p>Second favorite variable: <mathInput name="var2" prefill="y"/></p>
@@ -265,100 +221,95 @@ describe("Prototype answer checks Tests", { tags: ["@group2"] }, function () {
     </p>
   `);
 
-            cy.get("#ans_button").should("contain.text", "Check Work");
+        cy.get("#ans_button").should("contain.text", "Check Work");
 
-            cy.log("Type correct answer in");
-            cy.get("#ans" + " textarea").type(`x`, { force: true });
-            cy.get("#ans" + " .mq-editable-field").should("contain.text", "x");
-            cy.get("#ans_button").should("contain.text", "Check Work");
+        cy.log("Type correct answer in");
+        cy.get("#ans" + " textarea").type(`x`, { force: true });
+        cy.get("#ans" + " .mq-editable-field").should("contain.text", "x");
+        cy.get("#ans_button").should("contain.text", "Check Work");
 
-            cy.log("Press enter");
-            cy.get("#ans" + " textarea").type(`{enter}`, { force: true });
-            cy.get("#ans_button").should("contain.text", "Correct");
+        cy.log("Press enter");
+        cy.get("#ans" + " textarea").type(`{enter}`, { force: true });
+        cy.get("#ans_button").should("contain.text", "Correct");
 
-            cy.log("Change correct answer");
-            cy.get("#var" + " textarea").type(`{end}{backspace}u{enter}`, {
-                force: true,
-            });
-            cy.get("#var" + " .mq-editable-field").should("contain.text", "u");
-            cy.get("#ans_button").should("contain.text", "Check Work");
+        cy.log("Change correct answer");
+        cy.get("#var" + " textarea").type(`{end}{backspace}u{enter}`, {
+            force: true,
+        });
+        cy.get("#var" + " .mq-editable-field").should("contain.text", "u");
+        cy.get("#ans_button").should("contain.text", "Check Work");
 
-            cy.log("Press enter");
-            cy.get("#ans" + " textarea").type(`{enter}`, { force: true });
-            cy.get("#ans_button").should("contain.text", "Incorrect");
+        cy.log("Press enter");
+        cy.get("#ans" + " textarea").type(`{enter}`, { force: true });
+        cy.get("#ans_button").should("contain.text", "Incorrect");
 
-            cy.log("Change to new correct answer");
-            cy.get("#ans" + " textarea").type(`{end}{backspace}u`, {
-                force: true,
-            });
-            cy.get("#ans" + " .mq-editable-field").should("contain.text", "u");
-            cy.get("#ans_button").should("contain.text", "Check Work");
+        cy.log("Change to new correct answer");
+        cy.get("#ans" + " textarea").type(`{end}{backspace}u`, {
+            force: true,
+        });
+        cy.get("#ans" + " .mq-editable-field").should("contain.text", "u");
+        cy.get("#ans_button").should("contain.text", "Check Work");
 
-            cy.log("Press enter");
-            cy.get("#ans" + " textarea").type(`{enter}`, { force: true });
-            cy.get("#ans_button").should("contain.text", "Correct");
+        cy.log("Press enter");
+        cy.get("#ans" + " textarea").type(`{enter}`, { force: true });
+        cy.get("#ans_button").should("contain.text", "Correct");
 
-            cy.log("Change partial credit answer");
-            cy.get("#var2" + " textarea").type(`{end}{backspace}v{enter}`, {
-                force: true,
-            });
-            cy.get("#var2" + " .mq-editable-field").should("contain.text", "y");
-            cy.get("#ans_button").should("contain.text", "Check Work");
+        cy.log("Change partial credit answer");
+        cy.get("#var2" + " textarea").type(`{end}{backspace}v{enter}`, {
+            force: true,
+        });
+        cy.get("#var2" + " .mq-editable-field").should("contain.text", "y");
+        cy.get("#ans_button").should("contain.text", "Check Work");
 
-            cy.log("Press enter");
-            cy.get("#ans" + " textarea").type(`{enter}`, { force: true });
-            cy.get("#ans_button").should("contain.text", "Correct");
+        cy.log("Press enter");
+        cy.get("#ans" + " textarea").type(`{enter}`, { force: true });
+        cy.get("#ans_button").should("contain.text", "Correct");
 
-            cy.log("Change to new partial correct answer");
-            cy.get("#ans" + " textarea").type(`{end}{backspace}v`, {
-                force: true,
-            });
-            cy.get("#ans" + " .mq-editable-field").should("contain.text", "v");
-            cy.get("#ans_button").should("contain.text", "Check Work");
+        cy.log("Change to new partial correct answer");
+        cy.get("#ans" + " textarea").type(`{end}{backspace}v`, {
+            force: true,
+        });
+        cy.get("#ans" + " .mq-editable-field").should("contain.text", "v");
+        cy.get("#ans_button").should("contain.text", "Check Work");
 
-            cy.log("Press enter");
-            cy.get("#ans" + " textarea").type(`{enter}`, { force: true });
-            cy.get("#ans_button")
-                .should("contain.text", "50 %")
-                .should("contain.text", "50% Correct");
+        cy.log("Press enter");
+        cy.get("#ans" + " textarea").type(`{enter}`, { force: true });
+        cy.get("#ans_button")
+            .should("contain.text", "50 %")
+            .should("contain.text", "50% Correct");
 
-            cy.log("Change correct answer");
-            cy.get("#var" + " textarea").type(`{end}{backspace}w{enter}`, {
-                force: true,
-            });
-            cy.get("#var" + " .mq-editable-field").should("contain.text", "w");
-            cy.get("#ans_button").should("contain.text", "Check Work");
+        cy.log("Change correct answer");
+        cy.get("#var" + " textarea").type(`{end}{backspace}w{enter}`, {
+            force: true,
+        });
+        cy.get("#var" + " .mq-editable-field").should("contain.text", "w");
+        cy.get("#ans_button").should("contain.text", "Check Work");
 
-            cy.log("Press enter");
-            cy.get("#ans" + " textarea").type(`{enter}`, { force: true });
-            cy.get("#ans_button")
-                .should("contain.text", "50 %")
-                .should("contain.text", "50% Correct");
+        cy.log("Press enter");
+        cy.get("#ans" + " textarea").type(`{enter}`, { force: true });
+        cy.get("#ans_button")
+            .should("contain.text", "50 %")
+            .should("contain.text", "50% Correct");
 
-            cy.log("Change to new correct answer");
-            cy.get("#ans" + " textarea").type(`{end}{backspace}w`, {
-                force: true,
-            });
-            cy.get("#ans" + " .mq-editable-field").should("contain.text", "w");
-            cy.get("#ans_button").should("contain.text", "Check Work");
+        cy.log("Change to new correct answer");
+        cy.get("#ans" + " textarea").type(`{end}{backspace}w`, {
+            force: true,
+        });
+        cy.get("#ans" + " .mq-editable-field").should("contain.text", "w");
+        cy.get("#ans_button").should("contain.text", "Check Work");
 
-            cy.log("Press enter");
-            cy.get("#ans" + " textarea").type(`{enter}`, { force: true });
-            cy.get("#ans_button").should("contain.text", "Correct");
-        },
-    );
+        cy.log("Press enter");
+        cy.get("#ans" + " textarea").type(`{enter}`, { force: true });
+        cy.get("#ans_button").should("contain.text", "Correct");
+    });
 
     // actually test the interface of block versus inline choice inputs.
     // An `<answer>`'s `inline` is literal (decided at load, a reference
     // there is `doenet-e0090`), so an inline answer and a block one are
     // written side by side rather than switched.
 
-    knownFailure(
-        "#2928",
-        "a keystroke in a math input turns the button back to Check Work only once entered",
-        "immediate value used for submit button",
-        () => {
-            loadPrototype(`
+    it("immediate value used for submit button", () => {
+        loadPrototype(`
         <p>Enter value larger than 3: <mathInput name="val" /></p>
         
         <answer name="a"> 
@@ -370,72 +321,71 @@ describe("Prototype answer checks Tests", { tags: ["@group2"] }, function () {
         <p>Credit: <number extend="$a.creditAchieved" name="ca" /></p>
  `);
 
-            let button = "#a_button";
+        let button = "#a_button";
 
-            cy.get(button).should("contain.text", "Check Work");
-            cy.get(`#cr`).should("contain.text", "＿");
-            cy.get(`#sr`).should("contain.text", "＿");
-            cy.get(`#ca`).should("have.text", "0");
+        cy.get(button).should("contain.text", "Check Work");
+        cy.get(`#cr`).should("contain.text", "＿");
+        cy.get(`#sr`).should("contain.text", "＿");
+        cy.get(`#ca`).should("have.text", "0");
 
-            cy.get("#val" + " textarea").type("3{enter}", { force: true });
-            cy.get("#val" + " .mq-editable-field").should("contain.text", "3");
-            cy.get(`#cr`).should("have.text", "3");
-            cy.get(`#sr`).should("contain.text", "＿");
-            cy.get(`#ca`).should("have.text", "0");
-            cy.get(button).should("contain.text", "Check Work");
+        cy.get("#val" + " textarea").type("3{enter}", { force: true });
+        cy.get("#val" + " .mq-editable-field").should("contain.text", "3");
+        cy.get(`#cr`).should("have.text", "3");
+        cy.get(`#sr`).should("contain.text", "＿");
+        cy.get(`#ca`).should("have.text", "0");
+        cy.get(button).should("contain.text", "Check Work");
 
-            cy.get("#a_button").click();
-            cy.get(button).should("contain.text", "Incorrect");
-            cy.get(`#cr`).should("have.text", "3");
-            cy.get(`#sr`).should("have.text", "3");
-            cy.get(`#ca`).should("have.text", "0");
+        cy.get("#a_button").click();
+        cy.get(button).should("contain.text", "Incorrect");
+        cy.get(`#cr`).should("have.text", "3");
+        cy.get(`#sr`).should("have.text", "3");
+        cy.get(`#ca`).should("have.text", "0");
 
-            cy.get("#val" + " textarea").type("{end}{backspace}4", {
-                force: true,
-            });
-            cy.get("#val" + " .mq-editable-field").should("contain.text", "4");
-            cy.get(button).should("contain.text", "Check Work");
-            cy.get(`#cr`).should("have.text", "3");
-            cy.get(`#sr`).should("have.text", "3");
-            cy.get(`#ca`).should("have.text", "0");
+        cy.get("#val" + " textarea").type("{end}{backspace}4", {
+            force: true,
+        });
+        cy.get("#val" + " .mq-editable-field").should("contain.text", "4");
+        cy.get(button).should("contain.text", "Check Work");
+        cy.get(`#cr`).should("have.text", "3");
+        cy.get(`#sr`).should("have.text", "3");
+        cy.get(`#ca`).should("have.text", "0");
 
-            cy.get("#val" + " textarea").type("{end}{backspace}3", {
-                force: true,
-            });
-            cy.get("#val" + " .mq-editable-field").should("contain.text", "3");
-            cy.get(button).should("contain.text", "Check Work");
-            cy.get(`#cr`).should("have.text", "3");
-            cy.get(`#sr`).should("have.text", "3");
-            cy.get(`#ca`).should("have.text", "0");
+        cy.get("#val" + " textarea").type("{end}{backspace}3", {
+            force: true,
+        });
+        cy.get("#val" + " .mq-editable-field").should("contain.text", "3");
+        cy.get(button).should("contain.text", "Check Work");
+        cy.get(`#cr`).should("have.text", "3");
+        cy.get(`#sr`).should("have.text", "3");
+        cy.get(`#ca`).should("have.text", "0");
 
-            cy.get("#a_button").click();
-            cy.get(button).should("contain.text", "Incorrect");
-            cy.get(`#cr`).should("have.text", "3");
-            cy.get(`#sr`).should("have.text", "3");
-            cy.get(`#ca`).should("have.text", "0");
+        cy.get("#a_button").click();
+        cy.get(button).should("contain.text", "Incorrect");
+        cy.get(`#cr`).should("have.text", "3");
+        cy.get(`#sr`).should("have.text", "3");
+        cy.get(`#ca`).should("have.text", "0");
 
-            cy.get("#val" + " textarea").type("{end}{backspace}5", {
-                force: true,
-            });
-            cy.get("#val" + " .mq-editable-field").should("contain.text", "5");
-            cy.get(button).should("contain.text", "Check Work");
-            cy.get(`#cr`).should("have.text", "3");
-            cy.get(`#sr`).should("have.text", "3");
-            cy.get(`#ca`).should("have.text", "0");
+        cy.get("#val" + " textarea").type("{end}{backspace}5", {
+            force: true,
+        });
+        cy.get("#val" + " .mq-editable-field").should("contain.text", "5");
+        cy.get(button).should("contain.text", "Check Work");
+        cy.get(`#cr`).should("have.text", "3");
+        cy.get(`#sr`).should("have.text", "3");
+        cy.get(`#ca`).should("have.text", "0");
 
-            cy.get("#val" + " textarea").blur();
-            cy.get(`#cr`).should("have.text", "5");
-            cy.get(`#sr`).should("have.text", "3");
-            cy.get(`#ca`).should("have.text", "0");
-            cy.get(button).should("contain.text", "Check Work");
+        cy.get("#val" + " textarea").blur();
+        cy.get(`#cr`).should("have.text", "5");
+        cy.get(`#sr`).should("have.text", "3");
+        cy.get(`#ca`).should("have.text", "0");
+        cy.get(button).should("contain.text", "Check Work");
 
-            cy.get("#a_button").click();
-            cy.get(button).should("contain.text", "Correct");
-            cy.get(`#cr`).should("have.text", "5");
-            cy.get(`#sr`).should("have.text", "5");
-            cy.get(`#ca`).should("have.text", "1");
-        },
-    );
+        cy.get("#a_button").click();
+        cy.get(button).should("contain.text", "Correct");
+        cy.get(`#cr`).should("have.text", "5");
+        cy.get(`#sr`).should("have.text", "5");
+        cy.get(`#ca`).should("have.text", "1");
+    });
 
     knownFailure(
         "#3352",

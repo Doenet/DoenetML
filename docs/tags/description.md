@@ -88,12 +88,6 @@ expect:
     shows: "[graph:]"
     renders:
         g: { description: A long description }
-expectedFailures:
-    cells:
-        ref: "#4134"
-        reason: "no description is sent for the graph"
-        fails:
-            - "after the load: renders g: description"
 ```
 
 ```yaml case
@@ -122,12 +116,6 @@ expect:
     renders:
         i: { description: A long description }
         mi: { description: A long description }
-expectedFailures:
-    cells:
-        ref: "#4134"
-        reason: "no description is sent for the image or the input"
-        fails:
-            - "after the load: renders mi: it is drawn as a mathInput, which has no description"
 ```
 
 ```yaml case
@@ -178,13 +166,6 @@ expect:
     renders:
         a: { description: Use m/s. }
         b: { description: One word. }
-expectedFailures:
-    cells:
-        ref: "#4134"
-        reason: "no description is sent"
-        fails:
-            - "after the load: renders a: it is drawn as an answer, which has no description"
-            - "after the load: renders b: it is drawn as an answer, which has no description"
 ```
 
 ```yaml case
@@ -195,11 +176,4 @@ expect:
     renders:
         mi: { description: Use m/s. }
         ti: { description: One word. }
-expectedFailures:
-    cells:
-        ref: "#4134"
-        reason: "no description is sent"
-        fails:
-            - "after the load: renders mi: it is drawn as a mathInput, which has no description"
-            - "after the load: renders ti: it is drawn as a textInput, which has no description"
 ```

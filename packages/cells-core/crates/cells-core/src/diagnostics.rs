@@ -245,6 +245,9 @@ impl Error {
                 BTreeMap::from([("reference", format!("${name}"))])
             }
             Error::UnsupportedTag(tag) => BTreeMap::from([("componentType", tag.clone())]),
+            Error::NoSuchAction {
+                action, reference, ..
+            } => BTreeMap::from([("action", action.clone()), ("reference", reference.clone())]),
             _ => BTreeMap::new(),
         }
     }
@@ -294,6 +297,7 @@ impl Error {
             NoDefaultProp(_) => "cells-no-default-prop",
             ValueDoesNotFit { .. } => "cells-value-does-not-fit",
             UncopyableType(_) => "cells-uncopyable-type",
+            NoSuchAction { .. } => "cells-no-such-action",
             // A container made into another tag (`type-change-from-container`),
             // else two types no chain relates (`type-change-unrelated`): ADR
             // 0064 §3 and §5.
