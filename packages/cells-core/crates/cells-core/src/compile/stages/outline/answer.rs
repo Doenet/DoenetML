@@ -32,10 +32,13 @@ impl Outlining<'_> {
     }
 
     /// The children outlining made for each answer (its responses, an
-    /// implicit input), cloned into every clone of it an unlinked copy
-    /// made, which was cloned before they were (#4073): so planning, which
-    /// plans the clone as its original and remaps what that writes, gives
-    /// each to the clone's own, and the clone grades its own input.
+    /// implicit input), cloned into every clone of it a copy made, which
+    /// was cloned before they were: an unlinked copy's (#4073), so
+    /// planning, which plans the clone as its original and remaps what that
+    /// writes, gives each to the clone's own, and the clone grades its own
+    /// input; a linked one's (an `extend` of what holds it), each the same
+    /// component again, so the clone shows the input it shares (CORE-REQUESTS
+    /// row 75).
     /// Clones of clones in the order they were made, so a clone's original
     /// has its own first.
     pub(super) fn clone_answer_children(&mut self) {
@@ -56,17 +59,22 @@ impl Outlining<'_> {
             let Some(map) = self.work.clones.maps.get(&(t, root)) else {
                 continue;
             };
-            if !map.unlinked {
-                continue;
-            }
             let path = map.path;
+            // A linked clone, the same answer again, aliases its original's
+            // responses: only the input it shows is cloned.
+            let unlinked = map.unlinked;
             let made: Vec<ElemId> = self.outlined(ft).elems[a.index()]
                 .children
                 .iter()
                 .filter_map(|c| match *c {
                     Child::Elem(c)
                         if self.outlined(ft).elems[c.index()].node == NodeId::NONE
-                            && !self.work.clones.maps[&(t, root)].elems.contains_key(&c) =>
+                            && !self.work.clones.maps[&(t, root)].elems.contains_key(&c)
+                            && (unlinked
+                                || self.outlined(ft).elems[c.index()]
+                                    .component_type
+                                    .response()
+                                    .is_some()) =>
                     {
                         Some(c)
                     }
@@ -111,6 +119,11 @@ impl Outlining<'_> {
                     .elems
                     .insert(c, nc);
                 crate::compile::read::record_read(&mut self.work.reads, t, nc, ep);
+                // A linked clone's answer is planned as a bare copy, which
+                // plans no child: its input is planned as the clone it is.
+                if !unlinked {
+                    self.work.to_plan.push((t, nc));
+                }
                 self.outlined_mut(t).elems[ne.index()]
                     .children
                     .push(Child::Elem(nc));
