@@ -359,19 +359,13 @@ built with `VITE_DOENET_VIEWER=prototype`; `test-cypress` built with it.
 
 ### What the dry run leaves to do before the switch
 
-- **Size.** `@doenet/standalone`'s `check:size` budgets fail on the
-  prototype's bundle (the math core is eager, not code-split). Either
-  split it or set new budgets, with the user's sign-off.
-- **Coordinated mode and the shared core pool** for the cells core
-  (`sharedCoreWorker`, the standalone coordinator specs, §2 "the
-  standalone API").
-- **Host flushes and boot failure**: `SPLICE.flushState` and page-hide
-  pushing throttled work through `reportScoreAndState`, and
-  `coreStartFailedCallback` when the cells worker can't start
-  (`flushState`, `pageHideFlush`, `windowedBootFailure`).
-- **`styleOverrides`** (#2929).
-- **The `DocViewer` gaps** (stream C2's table in §2).
-- **The iframe wrapper's test server** serving the cells worker
-  (§4, step 4).
-- **The standalone editor**: `renderDoenetEditorToContainer` draws
-  `EditorViewer`, not `DoenetEditor` (§2).
+| Item                                                                                                                                                                   | Owner                   |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- |
+| **Size.** `@doenet/standalone`'s `check:size` budgets fail on the prototype's bundle (the math core is eager, not code-split). Either split it or set new budgets.     | The user decides        |
+| **Coordinated mode and the shared core pool** for the cells core (`sharedCoreWorker`, the standalone coordinator specs, §2 "the standalone API").                      | Unowned                 |
+| **Host flushes**: `SPLICE.flushState` and page-hide pushing throttled work through `reportScoreAndState` (`flushState`, `pageHideFlush`).                              | Unowned                 |
+| **Boot failure**: `coreStartFailedCallback` when the cells worker can't start (`windowedBootFailure`).                                                                 | Y2                      |
+| **`styleOverrides`** (#2929).                                                                                                                                          | Y2                      |
+| **The `DocViewer` gaps** (stream C2's table in §2): the core's pre-joined attribute list, and `DocViewer`'s notice and save hold when `SPLICE.getState` fails (#2759). | L (the list); R (#2759) |
+| **The iframe wrapper's test server** serving the cells worker (§4, step 4).                                                                                            | R                       |
+| **The standalone editor**: `renderDoenetEditorToContainer` draws `EditorViewer`, not `DoenetEditor` (§2).                                                              | R                       |
