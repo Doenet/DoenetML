@@ -22,7 +22,7 @@ const at = (line: number) => ({
     end: { line, column: 9, offset: 8 },
 });
 
-it("names the line of the one error with its message, and no other", async () => {
+it("names the line the view sends, else of the one error with its message", async () => {
     const store = createDoenetStore();
     const error = (id: number, message: string) => ({
         type: "error",
@@ -37,12 +37,21 @@ it("names the line of the one error with its message, and no other", async () =>
                 {
                     type: "element",
                     name: "document",
-                    children: [1, 2, 3].map((id) => ({ type: "element", id })),
+                    children: [1, 2, 3, 4].map((id) => ({
+                        type: "element",
+                        id,
+                    })),
                     data: { id: 0, props: {} },
                 },
                 error(1, "unknown reference '$zz'"),
                 error(2, "unsupported tag <bogus>"),
                 error(3, "unsupported tag <bogus>"),
+                // Its position sent by the view: drawn although another
+                // error has the same message.
+                {
+                    ...error(4, "unsupported tag <bogus>"),
+                    data: { id: 4, position: at(7) },
+                },
             ],
             diagnostics: [
                 {
@@ -72,13 +81,17 @@ it("names the line of the one error with its message, and no other", async () =>
             </Provider>,
         );
     });
-    const boxes = [...container.querySelectorAll(".dast-error")];
+    const boxes = [...container.querySelectorAll("[data-doenet-error]")];
     expect(boxes.map((b) => b.textContent)).toEqual([
         "Error: unknown reference '$zz'Found on line 3.",
         // Two errors say this: which line is whose is not known.
         "Error: unsupported tag <bogus>",
         "Error: unsupported tag <bogus>",
+        "Error: unsupported tag <bogus>Found on line 7.",
     ]);
     expect(boxes[0].querySelector("em")?.textContent).toBe("Found on line 3.");
+    // As `DoenetViewer`'s: the box's id on its outer div, no class.
+    expect(boxes[0].parentElement!.id).toBe("doenet-id-1");
+    expect(boxes[0].className).toBe("");
     await act(async () => root.unmount());
 });
