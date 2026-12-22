@@ -449,6 +449,7 @@ single quotes, where a backslash is only itself. The runner refuses an expected 
 | `submit` | `name` | clicks the check-work button of the answer `name` (or of a `<pretzel>`, `<matching>` or `<cardSort>`, graded as one), or of the container `name` with section-wide check work, which submits every answer in it |
 | `drag` | `name`, `to`, `part` (optional) | drags the object `name` and lets go: a point to `to`, `[x, y]`; a vector by its `part`, `head` (the default) or `tail` to `to`, `[x, y]`, or `whole`, by the arrow, until its tail and head are `to`, `[[x1, y1], [x2, y2]]` (the arrow moves rigidly: `to` must keep the displacement the vector is drawn with, or the step fails, unless a check has failed before it); a circle by its center to `to`; a whole line or segment until its two points are `to`, `[[x1, y1], [x2, y2]]`; a whole polygon (a `<triangle>`, a `<rectangle>`, a `<regularPolygon>`) or `<polyline>` until its vertices are `to`, every one (a whole line, segment, polygon or polyline moves rigidly too: `to` must move each point drawn as it moves the first, or the step fails, unless a check has failed before it); with `part` a number, from 1, one vertex of a polygon or a polyline, or one endpoint of a segment, alone, to `to`, `[x, y]` (`part: 2`, the second; the step fails for a vertex past the last one drawn, unless a check has failed before it) |
 | `open`, `close` | `name` | clicks the heading of the solution, hint or collapsible division `name` to open it, or to close it |
+| `wait` | `ms` (a number above 0) | waits `ms` milliseconds: each running animation (`<animateFromSequence>`) takes the steps due in that time, in the order they are due; steps due at the same time run in an order that differs between the cores. The time is the core's own clock, not the test's: it passes only in a `wait`, so between waits an animation stands still however long the case takes |
 | `reload` | | the document is saved, and loaded again from what was saved |
 | `load` | `doenetML`, `variant` (both optional) | the document is loaded again with nothing saved: as the case writes it, or as `doenetML`, an edit the author made; in the same variant, or in variant `variant`. Later steps read that DoenetML. A `«name»` bound before keeps its value, so a load in another variant can say what stays the same, or, with `«≠name»`, what changes |
 
@@ -491,7 +492,10 @@ both for an answer, a pretzel, a matching or a card sort (and for a component a 
 end of a drag; for `open` and `close`, `revealSolution`/`closeSolution` on a solution,
 `revealSection`/`closeSection` on a division, and on a hint `revealHint`/`closeHint` (the cells
 core's `toggle` with `open`). On the cells core, the core API's `HeadlessCore` turns each action into the
-request or the call it means. `reload` is `serializeState`, then a new core created with that as its
+request or the call it means. `wait` is no action: it is `advanceTime`, which each core's
+`HeadlessCore` has for its own clock (on the cells core, the core API's `setTime`). After a `reload` partway through
+an animation's interval, the JavaScript core waits a whole interval, as in a browser, and the cells
+core what was left of it, so a case that waits again reloads just after a step. `reload` is `serializeState`, then a new core created with that as its
 `savedState`; `load` is a new core created with no `savedState`. Each core is created with the
 case's `flags`.
 
