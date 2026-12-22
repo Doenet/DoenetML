@@ -55,6 +55,12 @@ impl<'a> Rows<'a> {
         Rows { whole }
     }
 
+    /// Whether the item of the repeat whose body is `sub` is a record
+    /// (CHOICES-1.5), as outlining settled it.
+    pub(super) fn item_is_record(&self, sub: TemplateId) -> bool {
+        self.whole.settled().records.contains_key(&sub)
+    }
+
     // structure-pages group
     /// The `<module>` attribute that is element `e`'s content (ADR 0117):
     /// the module is an ancestor of `e`, or the copy that cloned it, so a

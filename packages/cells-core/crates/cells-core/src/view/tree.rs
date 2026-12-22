@@ -6,7 +6,7 @@ use crate::DiagnosticKind;
 use crate::api::{ElementData, ErrorData, ErrorType, FlatDastContent, FlatDastElement};
 use crate::document::{BoxPlace, Child, CompIdx, Document, Revealed};
 
-use super::elements::{Props, check_work_props, contract};
+use super::elements::{Props, check_work_props, contract, is_feedback};
 use super::kinds::{BLOCK, LIST_LIKE, OMITTED, PER_SCOPE, TRANSPARENT, is};
 use super::read::{Reader, hidden_by_hide, is_tag, list_cells, prop_cell};
 use super::{View, element_ref};
@@ -328,7 +328,13 @@ impl View {
         if r.revealed(k) == Revealed::Hidden {
             return;
         }
-        if is(ty, TRANSPARENT) {
+        // A feedback is drawn while its condition holds, and is then a
+        // box of its own; otherwise nothing.
+        let feedback = is_feedback(doc, k);
+        if feedback && r.num(k, "choice") == 0.0 {
+            return;
+        }
+        if is(ty, TRANSPARENT) && !feedback {
             if self.is_list(doc, k, owner) {
                 self.list_items(r, k, out, owner);
             } else {
