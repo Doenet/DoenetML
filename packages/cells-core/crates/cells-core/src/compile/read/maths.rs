@@ -597,7 +597,14 @@ impl SourceReader<'_> {
         let id = match parsed {
             // Text read with options other than the default is the
             // engine's to read, but for a number as written (ADR 0083).
-            Ok(id) if opts.is_none() || matches!(ar.arena.get(id), expr::Expr::Num(_)) => id,
+            // But a lone `-0`, which a number would show as 0: the engine
+            // keeps it as written (#3479).
+            Ok(id)
+                if (opts.is_none() || matches!(ar.arena.get(id), expr::Expr::Num(_)))
+                    && !matches!(toks[..], [Token::Op('-'), Token::Num(z)] if z == 0.0) =>
+            {
+                id
+            }
             // Text this parser does not read but the symbolic engine does
             // (ADR 0041 decision 8, ADR 0083): a relation, `4 < x <= 5`; a
             // `<math>`'s own text, `\frac{x}{z}` as LaTeX, `x^()` with the
