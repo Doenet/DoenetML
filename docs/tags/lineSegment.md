@@ -330,6 +330,12 @@ steps:
       expect:
           renders:
               s: { endpoints: [[-4, 0], [0, 0]] }
+    - do: typeMath
+      name: o
+      value: "-3"
+      expect:
+          renders:
+              s: { endpoints: [[0, 0], [4, 0]] }
 ```
 
 ```yaml case

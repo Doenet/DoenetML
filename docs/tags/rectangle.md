@@ -113,16 +113,27 @@ expect:
 ```
 
 ```yaml case
-# Pinning: no principle decides what a negative width is. Both cores draw the rectangle to the
-# left of its first corner and give its width as the size, positive.
-name: a negative width goes to the left, and the width is its size
-doenetML: <graph><rectangle name="r" width="-2" height="3"/></graph>
+# Pinning: no principle decides what a negative width or height is. Both cores draw the rectangle
+# to the left of its first corner, or below it, and give its width and height as its size, positive.
+name: a negative width goes to the left and a negative height down, and each is its size
+doenetML: |
+    <graph>
+      <rectangle name="r" width="-2" height="3"/>
+      <rectangle name="s" height="-3"/>
+      <rectangle name="t" center="(-3,-4)" width="6" height="-3"/>
+    </graph>
 expect:
     renders:
         r: { vertices: [[0, 0], [-2, 0], [-2, 3], [0, 3]] }
+        s: { vertices: [[0, 0], [1, 0], [1, -3], [0, -3]] }
+        t: { vertices: [[-6, -2.5], [0, -2.5], [0, -5.5], [-6, -5.5]] }
     references:
         - { ref: $r.width, value: 2 }
         - { ref: $r.center, value: "(-1,3/2)" }
+        - { ref: $s.height, value: 3 }
+        - { ref: $s.center, value: "(1/2,-3/2)" }
+        - { ref: $t.height, value: 3 }
+        - { ref: $t.center, value: "(-3,-4)" }
 ```
 
 ```yaml case

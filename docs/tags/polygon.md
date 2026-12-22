@@ -584,6 +584,22 @@ steps:
 ```
 
 ```yaml case
+name: the center a rigid polygon turns about is the mean of its vertices, not the center of its area
+doenetML: <graph><polygon name="pg" rigid vertices="(0,0) (6,0) (6,2) (0,6)"/></graph>
+expect:
+    references:
+        - { ref: $pg.center, value: "(3,2)" }
+steps:
+    - do: drag
+      name: pg
+      part: 1
+      to: [6, 4]
+      expect:
+          renders:
+              pg: { vertices: [[6, 4], [0, 4], [0, 2], [6, -2]] }
+```
+
+```yaml case
 name: with preserveSimilarity, dragged by its first vertex it turns and scales about its center
 doenetML: <graph><polygon name="pg" preserveSimilarity vertices="(0,0) (2,0) (1,3)"/></graph>
 expect:

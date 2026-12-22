@@ -403,6 +403,22 @@ steps:
               r: { vertices: [[3, 2], [1, 2], [2, -1]] }
 ```
 
+```yaml case
+name: the center a rigid polyline turns about is the mean of its vertices
+doenetML: <graph><polyline name="c" rigid vertices="(0,0) (6,0) (6,2) (0,6)"/></graph>
+expect:
+    references:
+        - { ref: $c.center, value: "(3,2)" }
+steps:
+    - do: drag
+      name: c
+      part: 1
+      to: [6, 4]
+      expect:
+          renders:
+              c: { vertices: [[6, 4], [0, 4], [0, 2], [6, -2]] }
+```
+
 ### polyline.reflect: the `reflectPolyline` action flips it across a vertical line through its center
 
 **Statement.** The action `reflectPolyline` flips a polyline as `reflectPolygon` flips a polygon
