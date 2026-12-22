@@ -764,7 +764,7 @@ for (const core of ["js", "cells"] as CoreName[]) {
                 );
             });
 
-            it("a whole line is dragged to its two points", async () => {
+            it("a whole line or segment is dragged to its two points", async () => {
                 const run = (to: unknown) =>
                     failures(
                         {
@@ -793,6 +793,27 @@ for (const core of ["js", "cells"] as CoreName[]) {
                     ]),
                 ).toMatch(
                     /^after step 1 \(drag\): Error: a whole <line> drawn with 2 points is dragged to 2 points, not 3$/,
+                );
+                // A segment, the same.
+                expect(
+                    await failures(
+                        {
+                            doenetML:
+                                '<graph><lineSegment name="s" endpoints="(0,0) (4,0)"/></graph>',
+                            expect: {},
+                            steps: [
+                                {
+                                    do: "drag",
+                                    name: "s",
+                                    to: [1, 1],
+                                    expect: {},
+                                },
+                            ],
+                        },
+                        core,
+                    ),
+                ).toMatch(
+                    /^after step 1 \(drag\): Error: a whole <lineSegment> is dragged to its two points, \[\[x1, y1\], \[x2, y2\]\]$/,
                 );
             });
 

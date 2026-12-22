@@ -314,18 +314,29 @@ steps:
       expect:
           renders:
               c: { center: [0, 1], radius: 1 }
+    - do: drag
+      name: C
+      to: [2, 2]
+      expect:
+          showsOf:
+              - { name: p, shows: "＿" }
+          diagnostics:
+              - { level: info, marks: 'through="$A $B $C"' }
 expectedFailures:
     js:
         ref: "#4168"
         reason: "no diagnostic"
         fails:
             - 'after the load: no info at "through=\"$A $B $C\""'
+            - 'after step 2 (drag): no info at "through=\"$A $B $C\""'
     cells:
         ref: "#4168"
         reason: "the radius is NaN, and there is no diagnostic"
         fails:
             - "after the load: p shows"
             - 'after the load: no info at "through=\"$A $B $C\""'
+            - "after step 2 (drag): p shows"
+            - 'after step 2 (drag): no info at "through=\"$A $B $C\""'
 ```
 
 ### circle.empty-attribute: an empty `center` or `radius` is as if not written; an empty `through` is no points
@@ -844,8 +855,8 @@ sets the radius after the drag. A center or a through point written from a point
 grid moves the whole circle by where that point lands. A circle whose center is a symbol can't move,
 so it doesn't (INTERACTION-1.4). `fixed`, `fixLocation` and `draggable="false"` hold it
 (INHERITANCE-1.1, INHERITANCE-1.2, INHERITANCE-1.3), and a reload restores it where the drag left it
-(SAVING-2.1). The cases of INTERACTION-1.2, INTERACTION-1.4, INHERITANCE-1.1, INHERITANCE-1.2 and
-INHERITANCE-1.3 have circles among them.
+(SAVING-2.1). The cases of INTERACTION-1.2, INTERACTION-1.4, INHERITANCE-1.1 and INHERITANCE-1.3
+have circles among them.
 
 ```yaml case
 name: dragged by its center, and restored after a reload

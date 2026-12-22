@@ -12,7 +12,7 @@ has an id from what it says, `triangle.vertices`, and under it the cases that ch
 JavaScript core and the cells core. What every graphical object shares (`fixed`, `fixLocation`,
 `draggable`, a drag passing back through what a vertex is written from, a reference, a reload, a
 click, being drawn in its style with its label) is stated by the principles, and checked there,
-with triangles among their cases.
+with polygons among their cases.
 
 A result reads as the principle cases do: `shows` is what the document shows, a graph the kinds it
 draws, `[graph: triangle]`; `renders` is what a triangle in a graph is drawn as (its vertices,

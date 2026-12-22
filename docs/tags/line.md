@@ -492,16 +492,47 @@ expectedFailures:
 
 ```yaml case
 name: an equation that holds for no point is a blank line, with a warning at the line
-doenetML: <graph><line name="l">1 = 2</line></graph>
+doenetML: |
+    <graph><line name="l">1 = 2</line></graph>
+    <p name="p">$l.slope</p>
 expect:
-    shows: "[graph: line]"
+    shows: "[graph: line] ＿"
     diagnostics:
         - { level: warning, marks: "<line name=\"l\">1 = 2</line>" }
 expectedFailures:
-    cells:
-        ref: "#4164"
-        reason: "no warning"
+    js:
+        ref: "#4168"
+        reason: "the slope of an equation that is no line is NaN, not blank"
         fails:
+            - "after the load: shows"
+    cells:
+        ref: "#4164, #4168"
+        reason: "no warning, and the slope is NaN, not blank"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "<line name=\"l\"'
+```
+
+```yaml case
+name: an equation that holds for every point is a blank line, with a warning at the line
+doenetML: |
+    <graph><line name="l">0 = 0</line></graph>
+    <p name="p">$l.slope</p>
+expect:
+    shows: "[graph: line] ＿"
+    diagnostics:
+        - { level: warning, marks: "<line name=\"l\">0 = 0</line>" }
+expectedFailures:
+    js:
+        ref: "#4168"
+        reason: "the slope of an equation that is no line is NaN, not blank"
+        fails:
+            - "after the load: shows"
+    cells:
+        ref: "#4164, #4168"
+        reason: "no warning, and the slope is NaN, not blank"
+        fails:
+            - "after the load: shows"
             - 'after the load: no warning at "<line name=\"l\"'
 ```
 
@@ -678,6 +709,14 @@ steps:
       expect:
           references:
               - { ref: $l.slope, value: 1.5 }
+    - do: drag
+      name: B
+      to: [1, 2]
+      expect:
+          showsOf:
+              - { name: p, shows: "＿" }
+          diagnostics:
+              - { level: info, marks: 'through="$A $B"' }
 expectedFailures:
     js:
         ref: "#4168"
@@ -685,12 +724,16 @@ expectedFailures:
         fails:
             - "after the load: p shows"
             - 'after the load: no info at "through=\"$A $B\""'
+            - "after step 2 (drag): p shows"
+            - 'after step 2 (drag): no info at "through=\"$A $B\""'
     cells:
         ref: "#4168"
         reason: "the slope is NaN, and there is no diagnostic"
         fails:
             - "after the load: p shows"
             - 'after the load: no info at "through=\"$A $B\""'
+            - "after step 2 (drag): p shows"
+            - 'after step 2 (drag): no info at "through=\"$A $B\""'
 ```
 
 ## Properties
@@ -860,7 +903,8 @@ expectedFailures:
 
 **Statement.** Outside a graph a line is shown as its equation, at the document's top level and in
 a paragraph alike, with no diagnostic: unlike a shape that draws nothing there (DIAGNOSTICS-2.1),
-it shows something. A reference to a line, `$l`, shows its equation too.
+it shows something. A reference to a line, `$l`, shows its equation too, and where a math is read
+(`<math>$l</math>`, a list of maths, LISTS-2.8) the line is its equation.
 
 ```yaml case
 name: a line at the top level, in a paragraph, and a reference to one show the equation
@@ -870,6 +914,22 @@ doenetML: |
     <p>$l</p>
 expect:
     shows: "0 = -3 x + 2 y - 1 a 0 = -x + y b 0 = -3 x + 2 y - 1"
+```
+
+```yaml case
+name: a line where a math is read is its equation
+doenetML: |
+    <graph><line name="l" through="(1,2) (3,5)"/></graph>
+    <p><math name="m">$l</math></p>
+expect:
+    shows: "[graph: line] 0 = -3 x + 2 y - 1"
+expectedFailures:
+    cells:
+        ref: "#4166"
+        reason: "a bare reference to a line where a math is read is an error: the line has no default prop"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-no-default-prop at "<math name=\"m\">$l</math>"'
 ```
 
 ```yaml case
@@ -1063,8 +1123,8 @@ dropped, and an equation written from an input is written back to it. A point wr
 constrained to a grid moves the whole line by where that point lands. A line whose point is a
 symbol, or blank, can't move as a whole, so it doesn't move (INTERACTION-1.4). `fixed`,
 `fixLocation` and `draggable="false"` hold it (INHERITANCE-1.1, INHERITANCE-1.2, INHERITANCE-1.3),
-and a reload restores it where the drag left it (SAVING-2.1). The cases of INTERACTION-1.2,
-INTERACTION-1.4, INHERITANCE-1.2 and INHERITANCE-1.3 have lines among them.
+and a reload restores it where the drag left it (SAVING-2.1). The cases of INTERACTION-1.4,
+INHERITANCE-1.2, INHERITANCE-1.3 and REFERENCES-1.4 have lines among them.
 
 ```yaml case
 name: dragged whole, and restored after a reload
