@@ -102,7 +102,10 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let attrs = Attrs::of(ctx.record());
     let center = match attrs.center {
         // Not a point (`center="A"`): no center.
-        Some(PointAttr::NotAPoint(Error::BadMath { .. })) => {
+        Some(
+            PointAttr::NotAPoint(Error::BadMath { .. })
+            | PointAttr::OtherDims(_, Error::BadMath { .. }),
+        ) => {
             let w = ctx.warn(INVALID_CENTER.0, INVALID_CENTER.1);
             Some(GivenPoint::Tuple([
                 Source::undefined(w),

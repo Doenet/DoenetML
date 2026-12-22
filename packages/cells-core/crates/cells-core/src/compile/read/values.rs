@@ -428,6 +428,57 @@ impl<'a> SourceReader<'a> {
         Ok([self.plan_from_expr(ar, x), self.plan_from_expr(ar, y)])
     }
 
+    /// Math text that is a point of other than two dimensions (#2989): a
+    /// tuple of one or three entries, `(1)`, `(1, 2, 3)`, or a single
+    /// value, `1`, as its coordinates. `None` for anything else, a pair
+    /// or arithmetic over pairs included, which [`Self::plan_tuple`] reads.
+    pub(in crate::compile) fn plan_other_dims(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        scope: ElemId,
+        nodes: &[NodeId],
+    ) -> Result<Option<Vec<Source>>> {
+        let d = self.dast;
+        if nodes.iter().any(|&n| d.kind(n) == NodeKind::Element) {
+            return Ok(None);
+        }
+        let Ok((toks, src)) = self.math_tokens(ar, t, scope, nodes) else {
+            return Ok(None);
+        };
+        if toks.is_empty() {
+            return Ok(None);
+        }
+        match expr::tuple_entries(&toks) {
+            Some(entries)
+                if entries.len() == 1 || entries.len() == crate::limits::MAX_POINT_DIMS =>
+            {
+                let mut out = Vec::with_capacity(entries.len());
+                for entry in &entries {
+                    let id = self.parse_tokens(ar, entry, src)?;
+                    out.push(self.plan_from_expr(ar, id));
+                }
+                Ok(Some(out))
+            }
+            Some(entries) if entries.len() > crate::limits::MAX_POINT_DIMS => Err(
+                Error::Unsupported(format!("a point of {} coordinates", entries.len())),
+            ),
+            Some(_) => Ok(None),
+            None => {
+                // A single value, not a pair, a point or arithmetic over them.
+                if self.vector_point(ar, t, &toks)?.is_some()
+                    || toks.iter().any(|t| matches!(t, Token::Cell(_)))
+                {
+                    return Ok(None);
+                }
+                match self.plan_scalar(ar, t, scope, nodes) {
+                    Ok(s) => Ok(Some(vec![s])),
+                    Err(_) => Ok(None),
+                }
+            }
+        }
+    }
+
     /// A point-valued attribute: a reference (`center="$p"`) or a tuple.
     pub(in crate::compile) fn plan_point_attr(
         &self,
