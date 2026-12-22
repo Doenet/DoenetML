@@ -712,11 +712,13 @@ steps:
 **Rule.** The items of a `for` are found as a `<sort>`'s are (LISTS-2.5): literal text is cut into
 items (LISTS-1.6), a list or a collection is its items, a `<group>` or iteration holding one
 component stands for that component, and one holding several is one item. The items have one
-type, found from the DoenetML (TYPES-1.1); items of more than one type are an error at load, at
-the `for`, shown in place of the iterations.
+type, found from the DoenetML (TYPES-1.1); with no `type` written, items of more than one type are
+an error at load, at the `for`, shown in place of the iterations.
 - Integer, number and math count as one type, and `$v` is the widest present.
 - Several components held together are content, so they share a `for` with `<p>`s.
-- `type` types the literals and, when written, every item.
+- `type` types the literals, and when written it converts every item of another value type, as on
+  a `<list>` (LISTS-2.5, LISTS-2.8): `<text name="t">5</text><repeat type="number" for="1 $t"
+  valueName="v">…</repeat>` runs over 1 and 5.
 - So `$v` has one type in every iteration, and what is written inside is checked at load like any
   other reference.
 - A name after `$v`, when the items each hold several components, follows CHOICES-1.5: `$v.P`
@@ -729,6 +731,7 @@ the `for`, shown in place of the iterations.
 |---|---|
 | `<text name="t">hi</text><repeat for="2 $t" valueName="v"><p>$v</p></repeat>` | an error at `for="2 $t"` (today `e0081`): shows `hi`, then an error box |
 | the same, with `type="text"` on the repeat | shows `hi`, `2`, `hi` |
+| `<text name="t">5</text><repeat type="number" for="1 $t" valueName="v"><number>$v+1</number></repeat>` | shows `5`, `2`, `6` |
 | `<number name="n">3</number><repeat for="$n x" valueName="v"><math>$v + 1</math></repeat>` | shows `3`, `3 + 1`, `x + 1` |
 | `<group name="g"><text>a</text><text>b</text></group><repeat for="$g" valueName="v"><p>item: $v</p></repeat>` | one iteration: shows `ab`, `item: ab` |
 | `<repeat name="data" for="1 2" valueName="k"><number name="P">$k^2</number><text name="L">P$k</text></repeat><repeat for="$data" valueName="d"><p>$d.P is labelled $d.L.</p></repeat>` | the second repeat shows `1 is labelled P1.` and `4 is labelled P2.` |
@@ -739,11 +742,13 @@ repeat for each. A property after a collection is the collection's own, not each
 every item's property is read with a repeat over it or by index (`$r[2].P`); a slice for every
 item (`$r[:].P`) is not available: LISTS-2.3.
 
-**Related.** LISTS-2.5, LISTS-1.6, TYPES-1.1, REFERENCES-2.2, CHOICES-1.5.
+**Related.** LISTS-2.5, LISTS-2.8, LISTS-1.6, TYPES-1.1, REFERENCES-2.2, CHOICES-1.5.
 
 **Status.** Known violations: #2569 (`$r[2].d.P`, a name after the value from outside the
 iteration, names nothing, and its suggestion names nothing either; a property after a repeat in
-error adds a warning).
+error adds a warning), #4391 (the JavaScript core: a `type` written on a repeat doesn't convert an
+item of another type, `e0081`), #3826 (the cells core: a `type` on a repeat converts wrongly or is
+refused).
 
 **Cases.**
 
@@ -767,6 +772,26 @@ expectedFailures:
 name: type types the literals and every item
 doenetML: <text name="t">hi</text><repeat for="2 $t" type="text" valueName="v"><p>$v</p></repeat>
 expect: { shows: hi 2 hi }
+```
+
+```yaml case
+name: a written type converts an item of another type, as on a list
+doenetML: <setup><text name="t">5</text></setup><p><repeat type="number" for="1 $t" valueName="v"><number>$v+1</number></repeat></p>
+expect:
+    shows: "2, 6"
+    diagnostics: []
+expectedFailures:
+    js:
+        ref: "#4391"
+        reason: "e0081 at the for"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error doenet-e0081 at "for=\"1 $t\""'
+    cells:
+        ref: "#3826"
+        reason: "the first iteration is a blank: ＿, 6"
+        fails:
+            - "after the load: shows"
 ```
 
 ```yaml case
@@ -849,18 +874,23 @@ expectedFailures:
 ```
 
 ```yaml case
-name: "an index into a sort of maths in a for of type text is an error"
+name: "an index into a sort of maths in a for of type text is read as a text"
 doenetML: <sort name="so">3 1 2</sort><repeat type="text" for="$so[2]" valueName="v"><p>$v</p></repeat>
 expect:
-  shows: "1, 2, 3 ⟦e0081⟧"
-  diagnostics:
-    - { level: error, marks: 'for="$so[2]"', code: doenet-e0081 }
+  shows: "1, 2, 3 2"
+  diagnostics: []
 expectedFailures:
+  js:
+    ref: "#4391"
+    reason: "e0081 at the for"
+    fails:
+      - "after the load: shows"
+      - 'after the load: unexpected error doenet-e0081 at "for=\"$so[2]\""'
   cells:
     ref: "#3858"
     reason: "a for of several references, or of an index, is unsupported"
     fails:
-      - 'after the load: no error at "for=\"$so[2]\""'
+      - "after the load: shows"
       - 'after the load: unexpected error cells-unsupported at "<repeat type=\"text\" for=\"$so[2]\" '
 ```
 

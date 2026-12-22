@@ -2071,7 +2071,8 @@ decided at load; `<count>` counts items of any type. Every list operator acts as
   take their type from what is written, and items of more than one type are an error at load, at
   the tag, and it shows an error box;
 - **a `type` written** on a `<sort>`, a `<shuffle>`, a `<sortIndices>`, an `<indexOf>`, a
-  `<searchSorted>`, a `<tally>`, an `<argMin>` or an `<argMax>` converts, as on a `<list>`: an item
+  `<searchSorted>`, a `<tally>`, an `<argMin>`, an `<argMax>` or a `<repeat>` (for its `for`,
+  REPEATS-2.1) converts, as on a `<list>`: an item
   of another value type is read as that type (LISTS-2.8), with no error.
   `<sort type="number">3 2 <text>5</text></sort>` is `2, 3, 5`;
 - **a tag that does arithmetic** on its items (`<sum>`, `<product>`, `<mean>`, `<median>`,
@@ -2150,7 +2151,11 @@ box in the item's place, not `＿` with the box after the list), #3312 (a list o
 shows no commas between its items), #4391 (the JavaScript core: a `type` written on a `<sort>`,
 `<shuffle>`, `<sortIndices>`, `<indexOf>`, `<tally>` or `<argMin>` doesn't convert an item of
 another type), #4392 (the cells core: a `type` written on a `<sort>` or `<shuffle>` doesn't convert
-an item of another type, and a `<median>` misplaces a `<text>` among its numbers).
+an item of another type, and a `<median>` misplaces a `<text>` among its numbers), #4234 (the cells
+core: a boolean among a `<sum>`'s items gives `NaN`), #4395 (the cells core: a point among the
+items of a `<sum>`, `<mean>`, `<min>` or `<max>` is an arity error), #4396 and #4397 (the cells
+core, and the JavaScript core in an `<indexOf>`, `<searchSorted>`, `<argMin>` or `<argMax>`: items
+of two types with no `type` written are no error).
 
 **Cases.**
 
@@ -2296,11 +2301,81 @@ expectedFailures:
 ```
 
 ```yaml case
+name: with no type written, items of two types are an error at the other tags that compare values
+doenetML: <p><sortIndices><number>3</number> <text>1</text> <number>2</number></sortIndices> | <indexOf target="5"><number>3</number> <text>5</text></indexOf> | <searchSorted target="4"><number>3</number> <text>5</text></searchSorted> | <tally><number>3</number> <text>3</text> <number>4</number></tally> | <argMin><number>3</number> <text>1</text></argMin> | <argMax><number>3</number> <text>5</text></argMax></p>
+expect:
+    shows: "⟦e0076⟧ | ⟦e0076⟧ | ⟦e0076⟧ | ⟦e0076⟧ | ⟦e0076⟧ | ⟦e0076⟧"
+    diagnostics:
+        - { level: error, marks: <sortIndices><number>3</number> <text>1</text> <number>2</number></sortIndices>, code: doenet-e0076 }
+        - { level: error, marks: <indexOf target="5"><number>3</number> <text>5</text></indexOf>, code: doenet-e0076 }
+        - { level: error, marks: <searchSorted target="4"><number>3</number> <text>5</text></searchSorted>, code: doenet-e0076 }
+        - { level: error, marks: <tally><number>3</number> <text>3</text> <number>4</number></tally>, code: doenet-e0076 }
+        - { level: error, marks: <argMin><number>3</number> <text>1</text></argMin>, code: doenet-e0076 }
+        - { level: error, marks: <argMax><number>3</number> <text>5</text></argMax>, code: doenet-e0076 }
+expectedFailures:
+    js:
+        ref: "#4397"
+        reason: "no error at the indexOf, the searchSorted, the argMin and the argMax: 0, 2, 1, 2"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "<indexOf target=\"5\"><number>3</number> <text>5</text></indexOf>"'
+            - 'after the load: no error at "<searchSorted target=\"4\"><number>3</number> <text>5</text></searchSorted>"'
+            - 'after the load: no error at "<argMin><number>3</number> <text>1</text></argMin>"'
+            - 'after the load: no error at "<argMax><number>3</number> <text>5</text></argMax>"'
+    cells:
+        ref: "#4396"
+        reason: "no error at any of them: the text is read as a number"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "<sortIndices><number>3</number> <text>1</text> <number>2</number></sortIndices>"'
+            - 'after the load: no error at "<indexOf target=\"5\"><number>3</number> <text>5</text></indexOf>"'
+            - 'after the load: no error at "<searchSorted target=\"4\"><number>3</number> <text>5</text></searchSorted>"'
+            - 'after the load: no error at "<tally><number>3</number> <text>3</text> <number>4</number></tally>"'
+            - 'after the load: no error at "<argMin><number>3</number> <text>1</text></argMin>"'
+            - 'after the load: no error at "<argMax><number>3</number> <text>5</text></argMax>"'
+```
+
+```yaml case
 name: a tag that does arithmetic reads a text among its numbers as a number, with no error
 doenetML: <p><sum><number>1</number> <text>5</text></sum> <product><number>2</number> <text>5</text></product> <mean><number>1</number> <text>5</text></mean> <min><number>7</number> <text>5</text></min> <max><number>1</number> <text>5</text></max> <variance><number>1</number> <text>3</text> <number>5</number></variance> <standardDeviation><number>1</number> <text>3</text> <number>5</number></standardDeviation> <cumulativeSum><number>1</number> <text>5</text></cumulativeSum></p>
 expect:
     shows: "6 10 3 5 5 4 2 1, 6"
     diagnostics: []
+```
+
+```yaml case
+name: a boolean among a sum's items is a blank, with a warning at it, as in a list of maths
+doenetML: <setup><boolean name="b">true</boolean></setup><p><sum>1 $b</sum> | <sum><number>1</number> <boolean>true</boolean></sum></p>
+expect:
+    shows: "1 + ＿ | 1 + ＿"
+    diagnostics:
+        - { level: warning, marks: $b, code: doenet-w0203 }
+        - { level: warning, marks: <boolean>true</boolean>, code: doenet-w0203 }
+expectedFailures:
+    cells:
+        ref: "#4234"
+        reason: "NaN, and the warning for the written boolean marks the sum"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "<boolean>true</boolean>"'
+            - 'after the load: unexpected warning doenet-w0203 at "<sum><number>1</number> <boolean>true</boolean></sum>"'
+```
+
+```yaml case
+name: a point among the items of a sum, a mean and a max is a tuple, as in a list of maths
+doenetML: <p><sum>1 <point>(1,2)</point></sum> | <mean>1 <point>(1,2)</point></mean> | <max>1 <point>(1,2)</point></max></p>
+expect:
+    shows: "1 + ( 1, 2 ) | \\frac{1 + ( 1, 2 )}{2} | \\operatorname{max}( 1, ( 1, 2 ) )"
+    diagnostics: []
+expectedFailures:
+    cells:
+        ref: "#4395"
+        reason: "cells-arity-mismatch at each tag: error boxes"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-arity-mismatch at "<sum>1 <point>(1,2)</point></sum>"'
+            - 'after the load: unexpected error cells-arity-mismatch at "<mean>1 <point>(1,2)</point></mean>"'
+            - 'after the load: unexpected error cells-arity-mismatch at "<max>1 <point>(1,2)</point></max>"'
 ```
 
 ```yaml case
