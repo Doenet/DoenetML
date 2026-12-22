@@ -109,16 +109,3 @@ core-start-failed = ⴰⵎⵙⴽⵏ ⵏ ⵓⵙⵎⵍⵉ ⵓⵔ ⵉⵣⴹⴰⵕ �
 ## The prototype viewer's controls (`packages/doenetml-prototype`) that the
 ## main viewer draws differently or not at all.
 
-# Beside a matrix input's size buttons: how many rows or columns it has.
-matrix-num-rows =
-    { $count ->
-        [one] { $count } ⵏ ⵢⵉⵣⵉⵔⵉⴳ
-        [few] { $count } ⵏ ⵢⵉⵣⵉⵔⵉⴳⵏ
-       *[other] { $count } ⵏ ⵢⵉⵣⵉⵔⵉⴳⵏ
-    }
-matrix-num-columns =
-    { $count ->
-        [one] { $count } ⵏ ⵜⴳⵊⴷⵉⵜ
-        [few] { $count } ⵏ ⵜⵉⴳⵊⴷⴰ
-       *[other] { $count } ⵏ ⵜⵉⴳⵊⴷⴰ
-    }
