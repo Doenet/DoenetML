@@ -4,10 +4,10 @@
  * ranking names the owner of each renderer, and the CI lock's known
  * differences (`lock/known.json`) default to the issue named here.
  *
- * Streams: Y2 page layout and text (after V), H inputs and answers, P graph layout and
- * interaction, G graph objects, W renderers the prototype lacks, X inline
- * values and text markup, Y2 tables, layout containers and sections, K
- * keyboard and UI strings, Z accessibility.
+ * Streams: Y2 page layout and text (after V), H inputs and answers, P2 graph layout,
+ * interaction, emphasis and alerts (after P), G graph objects, W renderers the
+ * prototype lacks, X inline values and text markup, Y2 tables, layout
+ * containers and sections, K keyboard and UI strings, Z accessibility.
  */
 
 const TABLE = [
@@ -26,7 +26,7 @@ const TABLE = [
             "matrixInput",
         ],
     ],
-    ["P", 3345, ["graph", "board"]],
+    ["P2", 3345, ["graph", "board"]],
     // G: text and boolean inputs (Cells: textInput, choiceInput and
     // booleanInput, the full attribute and prop set)
     ["G", 2995, ["textInput", "booleanInput"]],
@@ -143,8 +143,6 @@ const TABLE = [
             "text",
             "c",
             "term",
-            "alert",
-            "em",
             "strong",
             "q",
             "sq",
@@ -156,6 +154,8 @@ const TABLE = [
             "kbd",
         ],
     ],
+    // P2: emphasis and alerts (from X; a <term> is drawn as an alert)
+    ["P2", 3960, ["alert", "em"]],
     ["Y2", 3350, ["hint", "footnote", "ref"]],
     // a description the cells core never sends to its image, graph or input
     ["Y2", 4134, ["description"]],

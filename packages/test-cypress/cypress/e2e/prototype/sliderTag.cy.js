@@ -134,7 +134,7 @@ describe("Prototype slider tag Tests", { tags: ["@group1"] }, function () {
             { force: true },
         );
         // The booleanInput is a wait, since the above has no effect.
-        cy.get("#bi_input").click();
+        cy.get("#bi_input").click({ force: true });
         cy.get("#b").should("have.text", "true");
         cy.get("#sv").should("have.text", "3");
         cy.get("#s_input").should("have.value", "3");

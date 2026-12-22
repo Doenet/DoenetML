@@ -1,3 +1,4 @@
+import { useT, type Translator } from "../../../../i18n";
 import React from "react";
 import ControlCard from "../primitives/ControlCard";
 import ControlsStack from "../primitives/ControlsStack";
@@ -17,21 +18,15 @@ import { accessibleLabelText, renderLabelWithLatex } from "../labelWithLatex";
 type LineSegmentSectionConfig = {
     controlIdSuffix: "endpoint1" | "endpoint2";
     pointRole: "endpoint1" | "endpoint2";
-    sectionHeading: "Endpoint 1" | "Endpoint 2";
+    /** Which endpoint, 1 or 2. */
+    endpoint: 1 | 2;
+    sectionHeading: string;
     sectionHeadingHasDivider: boolean;
-    labelForAriaPrefix: "endpoint 1" | "endpoint 2";
-    pairAriaLabelPrefix:
-        "coordinates for endpoint 1" | "coordinates for endpoint 2";
-    xSliderAriaLabelPrefix:
-        "endpoint 1 x coordinate" | "endpoint 2 x coordinate";
-    ySliderAriaLabelPrefix:
-        "endpoint 1 y coordinate" | "endpoint 2 y coordinate";
-    xInputAriaLabelPrefix: "endpoint 1 x input" | "endpoint 2 x input";
-    yInputAriaLabelPrefix: "endpoint 1 y input" | "endpoint 2 y input";
 };
 
 function getLineSegmentSections(
     mode: LineSegmentControlsMode,
+    t: Translator,
 ): LineSegmentSectionConfig[] {
     if (mode !== "endpoints") {
         return [];
@@ -41,26 +36,24 @@ function getLineSegmentSections(
         {
             controlIdSuffix: "endpoint1",
             pointRole: "endpoint1",
-            sectionHeading: "Endpoint 1",
+            endpoint: 1,
+            sectionHeading: t(
+                "graph-controls-endpoint",
+                { number: 1 },
+                "Endpoint 1",
+            ),
             sectionHeadingHasDivider: false,
-            labelForAriaPrefix: "endpoint 1",
-            pairAriaLabelPrefix: "coordinates for endpoint 1",
-            xSliderAriaLabelPrefix: "endpoint 1 x coordinate",
-            ySliderAriaLabelPrefix: "endpoint 1 y coordinate",
-            xInputAriaLabelPrefix: "endpoint 1 x input",
-            yInputAriaLabelPrefix: "endpoint 1 y input",
         },
         {
             controlIdSuffix: "endpoint2",
             pointRole: "endpoint2",
-            sectionHeading: "Endpoint 2",
+            endpoint: 2,
+            sectionHeading: t(
+                "graph-controls-endpoint",
+                { number: 2 },
+                "Endpoint 2",
+            ),
             sectionHeadingHasDivider: true,
-            labelForAriaPrefix: "endpoint 2",
-            pairAriaLabelPrefix: "coordinates for endpoint 2",
-            xSliderAriaLabelPrefix: "endpoint 2 x coordinate",
-            ySliderAriaLabelPrefix: "endpoint 2 y coordinate",
-            xInputAriaLabelPrefix: "endpoint 2 x input",
-            yInputAriaLabelPrefix: "endpoint 2 y input",
         },
     ];
 }
@@ -82,6 +75,7 @@ export default React.memo(function LineSegmentControlsFamily({
     isGraphControlExpanded,
     toggleGraphControlExpanded,
 }: GraphControlsFamilyProps) {
+    const t = useT();
     const graphControlsMode = normalizeGraphControlsMode(SVs.addControls);
     if (graphControlsMode === "none") {
         return null;
@@ -137,12 +131,16 @@ export default React.memo(function LineSegmentControlsFamily({
             const mode = normalizeLineSegmentControlsMode(
                 lineSegment.addControls,
             );
-            const sections = getLineSegmentSections(mode);
+            const sections = getLineSegmentSections(mode, t);
             if (sections.length === 0) {
                 return null;
             }
 
-            const fallbackLabel = `Line segment ${lineSegment.lineSegmentNumber}`;
+            const fallbackLabel = t(
+                "graph-controls-line-segment",
+                { number: lineSegment.lineSegmentNumber },
+                `Line segment ${lineSegment.lineSegmentNumber}`,
+            );
             const labelForAria = accessibleLabelText({
                 label: lineSegment.label,
                 labelHasLatex: lineSegment.labelHasLatex,
@@ -187,12 +185,54 @@ export default React.memo(function LineSegmentControlsFamily({
                                 sectionHeadingHasDivider={
                                     section.sectionHeadingHasDivider
                                 }
-                                labelForAria={`${section.labelForAriaPrefix} for ${labelForAria}`}
-                                pairAriaLabel={`${section.pairAriaLabelPrefix} for ${labelForAria}`}
-                                xSliderAriaLabel={`${section.xSliderAriaLabelPrefix} for ${labelForAria}`}
-                                ySliderAriaLabel={`${section.ySliderAriaLabelPrefix} for ${labelForAria}`}
-                                xInputAriaLabel={`${section.xInputAriaLabelPrefix} for ${labelForAria}`}
-                                yInputAriaLabel={`${section.yInputAriaLabelPrefix} for ${labelForAria}`}
+                                labelForAria={t(
+                                    "graph-controls-endpoint-for",
+                                    {
+                                        number: section.endpoint,
+                                        label: labelForAria,
+                                    },
+                                    `endpoint ${section.endpoint} for ${labelForAria}`,
+                                )}
+                                pairAriaLabel={t(
+                                    "graph-controls-endpoint-coordinates-for",
+                                    {
+                                        number: section.endpoint,
+                                        label: labelForAria,
+                                    },
+                                    `coordinates for endpoint ${section.endpoint} for ${labelForAria}`,
+                                )}
+                                xSliderAriaLabel={t(
+                                    "graph-controls-endpoint-x-coordinate-for",
+                                    {
+                                        number: section.endpoint,
+                                        label: labelForAria,
+                                    },
+                                    `endpoint ${section.endpoint} x coordinate for ${labelForAria}`,
+                                )}
+                                ySliderAriaLabel={t(
+                                    "graph-controls-endpoint-y-coordinate-for",
+                                    {
+                                        number: section.endpoint,
+                                        label: labelForAria,
+                                    },
+                                    `endpoint ${section.endpoint} y coordinate for ${labelForAria}`,
+                                )}
+                                xInputAriaLabel={t(
+                                    "graph-controls-endpoint-x-input-for",
+                                    {
+                                        number: section.endpoint,
+                                        label: labelForAria,
+                                    },
+                                    `endpoint ${section.endpoint} x input for ${labelForAria}`,
+                                )}
+                                yInputAriaLabel={t(
+                                    "graph-controls-endpoint-y-input-for",
+                                    {
+                                        number: section.endpoint,
+                                        label: labelForAria,
+                                    },
+                                    `endpoint ${section.endpoint} y input for ${labelForAria}`,
+                                )}
                                 graphControlsMode={graphControlsMode}
                                 pointControlsMode="both"
                                 x={coordinates.x}
@@ -223,7 +263,11 @@ export default React.memo(function LineSegmentControlsFamily({
     return (
         <ControlsStack
             id={`${id}-lineSegments`}
-            ariaLabel="Line segment controls"
+            ariaLabel={t(
+                "graph-controls-line-segments",
+                undefined,
+                "Line segment controls",
+            )}
         >
             {cards}
         </ControlsStack>

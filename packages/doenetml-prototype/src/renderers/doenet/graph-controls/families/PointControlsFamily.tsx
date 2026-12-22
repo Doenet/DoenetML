@@ -1,3 +1,4 @@
+import { useT } from "../../../../i18n";
 import React from "react";
 import ControlCard from "../primitives/ControlCard";
 import ControlsStack from "../primitives/ControlsStack";
@@ -32,6 +33,7 @@ export default React.memo(function PointControlsFamily({
     isGraphControlExpanded,
     toggleGraphControlExpanded,
 }: GraphControlsFamilyProps) {
+    const t = useT();
     const points = selectGraphControlsByType(
         SVs.graphicalDescendantsForControls,
         "point",
@@ -83,7 +85,11 @@ export default React.memo(function PointControlsFamily({
                 return null;
             }
 
-            const pointFallbackLabel = `Point ${point.pointNumber}`;
+            const pointFallbackLabel = t(
+                "graph-controls-point",
+                { number: point.pointNumber },
+                `Point ${point.pointNumber}`,
+            );
             const pointLabelForAria = accessibleLabelText({
                 label: point.label,
                 labelHasLatex: point.labelHasLatex,
@@ -141,7 +147,10 @@ export default React.memo(function PointControlsFamily({
     }
 
     return (
-        <ControlsStack id={`${id}-points`} ariaLabel="Point controls">
+        <ControlsStack
+            id={`${id}-points`}
+            ariaLabel={t("graph-controls-points", undefined, "Point controls")}
+        >
             {controlsSection}
         </ControlsStack>
     );

@@ -2525,7 +2525,6 @@ expectedFailures:
         fails:
             - 'after the load: shows'
             - 'unexpected error cells-bad-math at "<answer name=\"a2\">$s2</answer>'
-            - 'unexpected error cells-no-default-prop at "<answer name=\"a3\">$g1</answer>'
             - 'unexpected error cells-no-default-prop at "<answer name=\"a4\">$g2</answer>'
             - 'unexpected error cells-no-default-prop at "<answer name=\"a5\">$c</answer>'
             - 'unexpected error cells-no-default-prop at "<answer name=\"a6\">$g3</answer>'
@@ -2544,13 +2543,10 @@ expect:
 expectedFailures:
     cells:
         ref: "#3668"
-        reason: "a bare reference to a group is cells-no-default-prop, not the cycle's error"
+        reason: "groups that reference each other in a cycle aren't reported as a cycle"
         fails:
-            - 'after the load: shows'
             - 'after the load: no error at "$h"'
             - 'after the load: no error at "$g"'
-            - 'after the load: unexpected error cells-unsupported at "<answer><award>$g</award></answer>'
-            - 'after the load: unexpected error cells-no-default-prop at "<award>$g</award>'
 ```
 
 ```yaml case

@@ -1,6 +1,6 @@
 import React from "react";
 import { BasicComponentWithPassthroughChildren } from "../types";
-import { InputLabelProps, processLabelWithMath } from "./_labeled-input";
+import { InputLabelProps, ownLabel } from "./_labeled-input";
 import { useDelegatedCheckWork } from "./_input-credit";
 import { suffixedId } from "../utils";
 // `DoenetViewer`'s own stylesheets for the fraction and its boxes, so the
@@ -20,8 +20,7 @@ type FractionInputData = { props: InputLabelProps };
 export const FractionInput: BasicComponentWithPassthroughChildren<
     FractionInputData
 > = ({ node, children, htmlId }) => {
-    const { label, labelHasLatex, labelPosition, shortDescription } =
-        node.data.props;
+    const { label, labelPosition, shortDescription } = node.data.props;
     const checkWork = useDelegatedCheckWork(htmlId);
     const boxes = React.Children.toArray(children);
     const labelId = suffixedId(htmlId, "-label");
@@ -36,7 +35,7 @@ export const FractionInput: BasicComponentWithPassthroughChildren<
                 marginInlineStart: end ? "5px" : undefined,
             }}
         >
-            <span>{processLabelWithMath(label, labelHasLatex)}</span>
+            {ownLabel(node.data.props)}
         </span>
     ) : null;
     const row = (
