@@ -100,3 +100,20 @@ conditions are read where the clone stands.
   as well, gathering from what its `from` names there (#3868). An element
   made again from its DoenetML reads its source's `fixed`, `disabled` and
   their kin (`attr_node`), as it reads its other attributes.
+
+## Addendum: keys of what a copy makes (CORE-REQUESTS row 13)
+
+A repeat or a choice with no DoenetML node of its own (a clone or a
+rebuild in a copied container, one outlining made) used to key its count
+and iteration scopes by its copy's node, so a copy could hold only one, and
+its saved scope levels named no owner (`[null, k]`), so two collided on a
+reload. It now owns its scopes by a node made of its element key
+(`ir::owner_node`), which sealing registers among the owners a saved level
+names. A copy may hold several (a structural `<sequence>` and a repeat
+over it), and their state comes back on a reload.
+
+A bare `$s` of a repeat whose items follow its table (a structural
+`<sequence>`, a `<lorem>`) is a clone of that table with an item of its
+own, as such a repeat in a copied container is. An action in a case or an
+iteration no longer counts as state an extend would make anew: it writes
+its target, and an extend's is its own (REFERENCES-2.3).

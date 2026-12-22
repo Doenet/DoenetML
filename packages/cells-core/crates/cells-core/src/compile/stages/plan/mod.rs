@@ -178,6 +178,7 @@ impl<'a> Planning<'a> {
                 self.plan_elem(t, e);
             }
             self.refuse_stateful_extends(&to_plan);
+            self.own_navigation(&to_plan);
         }
         let _s = crate::trace::span("refs");
         crate::trace::count("refs", ref_children.len());
@@ -252,6 +253,74 @@ impl<'a> Planning<'a> {
     /// while they hold nothing a reader changes and nothing drawn, which
     /// a rebuild would make anew. One whose iterations hold either is
     /// refused, not shown with state of its own.
+    /// A linked extend of a hint, a solution or a division, or a clone of
+    /// one in an extended container, opens and closes on its own
+    /// (hint.extend, section.extend, #4133, CORE-REQUESTS row 49): its
+    /// `open` or `openState`, where it would alias its source's, is a value
+    /// of its own, which starts where the source's DoenetML starts its own.
+    /// What the extend writes itself (`startOpen`) was planned as its own.
+    fn own_navigation(&mut self, planned: &[(TemplateId, ElemId)]) {
+        for &(t, e) in planned {
+            if self.tables[t.index()].is_box(e) {
+                continue;
+            }
+            let row = self.rd.own_row(t, e);
+            let flags = row.component_type.def().flags;
+            if row.extend.is_none()
+                || row.copy.unlinked()
+                || !(flags.navigation || flags.collapsible)
+            {
+                continue;
+            }
+            let ty = row.component_type;
+            for name in ["open", "openState"] {
+                let Some(pi) = ty
+                    .prop_index(name)
+                    .filter(|&pi| ty.is_interactive_prop(ty.prop_defs().len(), pi))
+                else {
+                    continue;
+                };
+                // A given its planner wires from the source's attribute
+                // (`startOpen`) is shared with the source's by linking
+                // (`plan_with_extend`): its own instead, starting there.
+                let port = Port::table(pi);
+                let shared = self.planned.shares.len();
+                self.planned
+                    .shares
+                    .retain(|s| !(s.t == t && s.e == e && s.port == port));
+                if self.planned.shares.len() != shared {
+                    continue;
+                }
+                let Some(start) = self.navigation_start(t, e, pi, 0) else {
+                    continue;
+                };
+                if let Some(slot) = self.tables[t.index()].plans[e.index()].props.get_mut(pi) {
+                    *slot = Source::given(start);
+                }
+            }
+        }
+    }
+
+    /// Where element `e`'s navigation prop `pi` starts, when it aliases its
+    /// referent's: the start the first element up its chain of extends that
+    /// plans one of its own gives. None where `e` plans its own already, or
+    /// the chain reaches no literal start.
+    fn navigation_start(&self, t: TemplateId, e: ElemId, pi: usize, depth: u32) -> Option<f64> {
+        let source = self.tables[t.index()].plans[e.index()].props.get(pi)?;
+        if !matches!(source, Source::Flow(Flow::Alias(_))) {
+            return (depth > 0).then(|| source.literal()).flatten();
+        }
+        if depth > 16 {
+            return None;
+        }
+        let p = self.rd.own_row(t, e).extend?;
+        let (rt, re) = self.rd.static_target(&self.ar, t, p)?;
+        if self.rd.own_row(rt, re).component_type != self.rd.own_row(t, e).component_type {
+            return None;
+        }
+        self.navigation_start(rt, re, pi, depth + 1)
+    }
+
     fn refuse_stateful_extends(&mut self, planned: &[(TemplateId, ElemId)]) {
         let extends: Vec<(TemplateId, ElemId, Vec<TemplateId>, bool)> = planned
             .iter()
@@ -302,8 +371,12 @@ impl<'a> Planning<'a> {
                         // One linked to its counterpart in the repeat is
                         // that component (`link_rebuilt_iterations`).
                         let linked = row.cloned && row.copy == CopyKind::Extend;
+                        // An action (a type that declares its triggers)
+                        // holds no state of its own: it writes its target,
+                        // and an extend's is its own (REFERENCES-2.3).
+                        let action = ty.def().triggers.is_some();
                         !linked
-                            && (ty.reader_works()
+                            && ((ty.reader_works() && !action)
                         || ty.takes_submissions()
                         // A bare `$r` shows what is drawn as text, which
                         // no drag reaches.
@@ -358,6 +431,15 @@ impl<'a> Planning<'a> {
         {
             let maps: Vec<CopyMap> = maps.into_iter().cloned().collect();
             self.plan_unlinked_clone(t, e, w, maps);
+            // A clone of a repeat whose items follow its table (ADR 0091:
+            // a `<lorem>`, a structural `<sequence>`) wires its own item
+            // from its table, as a linked clone does (`ElemShape::Cloned`);
+            // else nothing defined it (CORE-REQUESTS row 13).
+            if matches!(self.rd.own_row(t, e).body, Body::Repeat { .. })
+                && !self.tables[t.index()].is_box(e)
+            {
+                self.plan_iteration_names(t, e);
+            }
             return;
         }
         let r = self

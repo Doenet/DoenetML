@@ -1788,6 +1788,22 @@ impl<'a> PlanCtx<'_, 'a> {
             .then(|| format!("${}", self.p.ar.ref_display(self.p.rd.dast, p)))
     }
 
+    /// The last of the element's element children written with tag `tag`
+    /// (a graph's `<xLabel>`, #3000): a copy's clone, written nowhere, is
+    /// none.
+    pub(crate) fn last_child_written(&self, tag: &str) -> Option<Inner> {
+        let d = self.p.rd.dast;
+        self.p
+            .rd
+            .elem_children(self.t, self.e)
+            .into_iter()
+            .rfind(|&x| {
+                let node = self.p.rd.owned_row(self.t, self.e, x).node;
+                node != NodeId::NONE && d.str(node).eq_ignore_ascii_case(tag)
+            })
+            .map(Inner)
+    }
+
     /// Whether the element writes an element of tag `tag` among its own
     /// children.
     /// The node the element's `extend` names, as written.

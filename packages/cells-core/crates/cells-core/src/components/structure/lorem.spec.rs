@@ -57,9 +57,10 @@ spec! {
         expect { "l.count" = 2 }
     }
 
-    case "a bare copy is refused, as a copy of any repeat is" {
+    case "a bare reference shows the same words, a clone of its table" {
         doenet r#"<lorem name="l" generateWords="2"/><p>$l</p>"#;
+        // Its items follow its table alone (ADR 0091): the reference is a
+        // clone of it with an item of its own (CORE-REQUESTS row 13).
         expect { "l.count" = 2 }
-        diagnostics["cells-uncopyable-type"]
     }
 }

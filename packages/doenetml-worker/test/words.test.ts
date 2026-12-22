@@ -77,9 +77,13 @@ const SECTIONS = `<section name="s"><p>a</p></section>
 <text extend="$s.title"/><text extend="$ex.title"/><text extend="$pr.title"/>`;
 
 describe("the words of the document's language", () => {
-    it("are empty in English, and the titles unchanged", async () => {
+    it("are only the language in English, and the titles unchanged", async () => {
         const words = cellsWords(dast(SECTIONS), localeData("en"));
-        expect(words).toEqual({ locale: "en", core: {}, bridge: {} });
+        expect(words).toEqual({
+            locale: "en",
+            core: { locale: "en" },
+            bridge: {},
+        });
         const { root } = await load(SECTIONS, localeData("en"));
         expect(texts(root)).toEqual(["Section 1", "Example 1", "Problem 2"]);
         expect(labels(root)).toEqual(["Section", "Example", "Problem"]);

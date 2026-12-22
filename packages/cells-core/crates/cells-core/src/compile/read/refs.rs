@@ -954,7 +954,7 @@ impl<'a> SourceReader<'a> {
                         responses_from = Some((cur_t, e, record.1, steps.len()));
                         continue;
                     }
-                    let (x, sel) = self.response_at(ar, cur_t, e, record.1, field, display)?;
+                    let (x, sel) = self.response_at(ar, cur_t, e, record, field, display)?;
                     if x != e {
                         steps.push(Step::Elem(x));
                     }
@@ -1025,7 +1025,7 @@ impl<'a> SourceReader<'a> {
                     }
                     let grid = grid.ok_or_else(|| {
                         Error::Unsupported(format!(
-                            "'${display}': a cell of a spreadsheet whose grid isn't known where it is written"
+                            "'${display}': a cell of a spreadsheet whose grid isn't known where it is written (an extend of a cell by its address: extend its `.text` instead)"
                         ))
                     })?;
                     let Body::Repeat { template: rows } =
@@ -2735,7 +2735,7 @@ impl SourceReader<'_> {
         ar: &Arenas,
         t: TemplateId,
         e: ElemId,
-        submitted: bool,
+        (plural, submitted): (bool, bool),
         field: &[StrId],
         display: Written<'_>,
     ) -> Result<(ElemId, PropSel)> {
@@ -2776,6 +2776,21 @@ impl SourceReader<'_> {
                     .own_choice_text(t, e, submitted)
                     .map_or_else(|| prop_of(e), Ok),
                 ([(_, r)], []) | ([], [(_, r)]) => prop_of(*r),
+                // The record of several, bare (`$a.submittedResponses`):
+                // their values joined, as the current core shows its list
+                // (row 100); the one response of several is an error.
+                _ if plural => {
+                    let ty = self.outlined(t).elems[e.index()].component_type;
+                    let name = if submitted {
+                        "submittedResponses"
+                    } else {
+                        "currentResponses"
+                    };
+                    // Private: read by position.
+                    ty.prop_index(name)
+                        .map(|pi| (e, PropSel::At(PropAt::Position(pi))))
+                        .ok_or_else(|| Error::SeveralResponses(display.to_string()))
+                }
                 _ => Err(Error::SeveralResponses(display.to_string())),
             };
         };
