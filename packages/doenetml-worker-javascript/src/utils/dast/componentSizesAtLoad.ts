@@ -12,7 +12,11 @@
  * - a percentage past 100% (`150%`, or `2em`) is more than the space there
  *   is: `doenet-w0220`, and it is read as 100%;
  * - `em` is read as a multiple of 100% (`2em` is 200%), not as a size
- *   relative to the font, as in CSS: `doenet-w0219`, and it is read so.
+ *   relative to the font, as in CSS: `doenet-w0219`, and it is read so;
+ * - a percentage where the tag writes, as a literal, a mode in which it is a
+ *   share of nothing (`percentageReadOnlyWhen` in the attribute's
+ *   definition: a `height` on an expanded `<textInput>`, a `width` on a
+ *   one-line one): `doenet-w0269`, and the attribute is ignored.
  *
  * A size written with a reference (`width="$w px"`) is not read here: it is
  * read when the document runs (`ComponentSize.js`), by the same rules
@@ -64,13 +68,35 @@ export function readComponentSizesAtLoad({
             continue;
         }
         const read = readComponentSizeText(value);
-        if (read.ok && !read.pastAll && !read.em) {
-            continue;
-        }
         const where = {
             position: attribute.position,
             sourceDoc: attribute.sourceDoc,
         };
+        if (
+            read.ok &&
+            value.endsWith("%") &&
+            percentageDoesNothing(
+                classAttributes[attrName].percentageReadOnlyWhen,
+                unflattenedAttributes,
+            )
+        ) {
+            if (attributes === unflattenedAttributes) {
+                attributes = { ...unflattenedAttributes };
+            }
+            diagnostics.push(
+                codedDiagnostic({
+                    type: "warning",
+                    code: "doenet-w0269",
+                    args: { attribute: attrName, value },
+                    ...where,
+                }),
+            );
+            delete attributes[attrName];
+            continue;
+        }
+        if (read.ok && !read.pastAll && !read.em) {
+            continue;
+        }
         if (attributes === unflattenedAttributes) {
             attributes = { ...unflattenedAttributes };
         }
@@ -121,4 +147,28 @@ export function readComponentSizesAtLoad({
         }
     }
     return { attributes, diagnostics };
+}
+
+/**
+ * Whether the tag writes, as a literal, a mode in which a percentage of the
+ * attribute is a share of nothing. A mode not written decides nothing: it
+ * can come from a parent (`<answer expanded>`).
+ */
+function percentageDoesNothing(
+    readOnlyWhen: { attribute: string; values: string[] } | undefined,
+    unflattenedAttributes: Record<string, UnflattenedAttribute>,
+): boolean {
+    if (
+        !readOnlyWhen ||
+        !Object.hasOwn(unflattenedAttributes, readOnlyWhen.attribute)
+    ) {
+        return false;
+    }
+    const children = unflattenedAttributes[readOnlyWhen.attribute].children;
+    if (!children.every((child) => typeof child === "string")) {
+        return false;
+    }
+    // a boolean written with no value (`<textInput expanded>`) is true
+    const mode = children.join("").trim().toLowerCase() || "true";
+    return !readOnlyWhen.values.includes(mode);
 }

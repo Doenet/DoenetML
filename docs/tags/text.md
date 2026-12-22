@@ -578,14 +578,12 @@ expectedFailures:
         ref: "#3579, #4237"
         reason: "a text's anchor, positionFromAnchor and draggable have no value, a position from an input isn't taken, and fixed and draggable aren't sent"
         fails:
-            - "after the load: $u.positionFromAnchor is"
             - "renders t: movable"
             - "renders t: positionFromAnchor"
             - "renders u: movable"
             - "renders u: anchor"
             - 'unexpected error cells-unknown-prop at "$u.anchor"'
             - 'unexpected error cells-unknown-prop at "$u.draggable"'
-            - 'unexpected error cells-unknown-prop at "$u.positionFromAnchor"'
 ```
 
 ## Changes

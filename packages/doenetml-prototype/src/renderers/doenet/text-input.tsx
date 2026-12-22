@@ -17,8 +17,12 @@ import "../../../../doenetml/src/Viewer/renderers/textInput.css";
 import { suffixedId } from "../utils";
 import { useTypedText } from "./_typed-text";
 import { OnBoardContext } from "./on-board";
-import { useMathSlotEditing, usePlacementDescription } from "./_math-slots";
+import {
+    useMathSlotEditing,
+    useShortDescriptionOrPlacement,
+} from "./_math-slots";
 import { useCoreAction } from "./_core-action";
+import { sizeToCss, type Size } from "./_size";
 
 type TextInputData = {
     props: {
@@ -38,14 +42,6 @@ type TextInputData = {
     } & InputLabelProps;
 };
 
-type Size = { size: number; isAbsolute: boolean };
-
-/** A size as CSS, as `DoenetViewer`'s `sizeToCSS`. */
-function sizeToCSS(size: Size | undefined): string | undefined {
-    if (!size || typeof size.size !== "number") return undefined;
-    return `${size.size}${size.isAbsolute ? "px" : "%"}`;
-}
-
 /** A text field. Every keystroke is sent; Enter and blur commit it. */
 export const TextInput: BasicComponent<TextInputData> = ({ node, htmlId }) => {
     const id = node.data.id;
@@ -63,14 +59,10 @@ export const TextInput: BasicComponent<TextInputData> = ({ node, htmlId }) => {
     // it is described by where it is drawn, as `DoenetViewer`'s core
     // describes it (Input.js `describeAsMathBlank`): in an expression, by
     // the expression it is a gap in ("x = blank + 3"), as a mathInput.
-    const placement = usePlacementDescription();
+    const shortDescription = useShortDescriptionOrPlacement(ownLabelProps);
     const labelProps =
-        placement &&
-        !ownLabelProps.shortDescription?.trim() &&
-        !ownLabelProps.label?.trim() &&
-        !ownLabelProps.externalLabel?.trim() &&
-        ownLabelProps.externalLabelElementId == null
-            ? { ...ownLabelProps, shortDescription: placement }
+        shortDescription && !ownLabelProps.shortDescription?.trim()
+            ? { ...ownLabelProps, shortDescription }
             : ownLabelProps;
     // On a graph, as JSXGraph draws it: one line, and a relative width,
     // with no column to be a share of, falls back to 100px
@@ -80,8 +72,8 @@ export const TextInput: BasicComponent<TextInputData> = ({ node, htmlId }) => {
     const width =
         onBoard && widthProp?.isAbsolute !== true
             ? "100px"
-            : (sizeToCSS(widthProp) ?? (expanded ? "100%" : "100px"));
-    const height = sizeToCSS(heightProp) ?? "120px";
+            : (sizeToCss(widthProp) ?? (expanded ? "100%" : "100px"));
+    const height = sizeToCss(heightProp) ?? "120px";
     // As `DoenetViewer`'s `expandedRelativeWidth`: only a relative width
     // needs the row stretched to the column to measure itself against.
     const stretch = expanded && widthProp?.isAbsolute !== true;
