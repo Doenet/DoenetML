@@ -1537,6 +1537,10 @@ describe("step 3 components", () => {
             label: "Check it",
             labelHasLatex: false,
             disabled: false,
+            // The style DoenetViewer fills it with (#3348).
+            selectedStyle: expect.objectContaining({
+                highContrastColor: expect.any(String),
+            }),
         });
         send("mathInput", "updateValue", { text: "x" });
         const payload = send("callAction", "callAction", {});
@@ -1595,6 +1599,10 @@ describe("step 3 components", () => {
             label: "Add",
             labelHasLatex: false,
             disabled: false,
+            // The style DoenetViewer fills it with (#3348).
+            selectedStyle: expect.objectContaining({
+                highContrastColor: expect.any(String),
+            }),
         });
         let payload = send("updateValue", "updateValue", {});
         expect(changed(payload, "number")).toEqual({ text: "1" });
@@ -2736,6 +2744,8 @@ describe("derived geometry", () => {
             ],
             dashed: false,
             switchable: true,
+            // Its label and style, as a line's (#2921).
+            ...noLabel(),
         });
 
         let payload = send(stable.data.id, "point", "switchPoint", {});
