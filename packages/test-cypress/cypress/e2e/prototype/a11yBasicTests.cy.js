@@ -1210,34 +1210,29 @@ describe(
             });
         });
 
-        knownFailure(
-            "#3349",
-            "the prototype has no matching",
-            "matching",
-            () => {
-                cy.window().then(async (win) => {
-                    win.postMessage(
-                        {
-                            usePrototype: true,
-                            doenetML: `
+        it("matching", () => {
+            cy.window().then(async (win) => {
+                win.postMessage(
+                    {
+                        usePrototype: true,
+                        doenetML: `
     <matching name="m">
         <label>Match each event with its year</label>
         <match><premise>Louisiana Purchase</premise><response>1803</response></match>
         <match><response>1776</response></match>
     </matching>
   `,
-                        },
-                        "*",
-                    );
-                });
+                    },
+                    "*",
+                );
+            });
 
-                cy.get("#m").should("be.visible");
+            cy.get("#m").should("be.visible");
 
-                cy.checkAccessibility([".doenet-document"], {
-                    onlyWarnImpacts: ["moderate", "minor"],
-                });
-            },
-        );
+            cy.checkAccessibility([".doenet-document"], {
+                onlyWarnImpacts: ["moderate", "minor"],
+            });
+        });
 
         knownFailure(
             "#3349",

@@ -200,9 +200,15 @@ function frameAsPage(nodes) {
     const root = rootOf(nodes);
     if (!root) return nodes;
     const i = nodes.indexOf(root);
-    if (!nodes.slice(0, i).some((n) => n.comp === "document")) return nodes;
+    // what the `document` renderer draws outside the root (the frame
+    // around it, the `div.before-keyboard` after it) is page chrome
+    const inRoot = (k) => {
+        for (let q = k; q >= 0 && q < nodes.length; q = nodes[q].p)
+            if (q === i) return true;
+        return false;
+    };
     return nodes.map((n, k) =>
-        k < i && n.comp === "document" ? { ...n, comp: "(page)" } : n,
+        n.comp === "document" && !inRoot(k) ? { ...n, comp: "(page)" } : n,
     );
 }
 
@@ -270,7 +276,10 @@ export function compareRenders(js, proto) {
     // what differs between the two document roots: an inherited difference
     // equal to one of these comes from the page, not from the renderer it
     // shows up in (the roots themselves rarely match: `div` vs `article`)
-    if (rootA && rootB && lineOf(rootA) !== lineOf(rootB)) {
+    // The prototype's root carries `doenet-document`, which its CSS scoping
+    // and theme variables hang on; the class alone is no difference.
+    const rootLine = (n) => lineOf(n).replace(/\.doenet-document\b/, "");
+    if (rootA && rootB && rootLine(rootA) !== rootLine(rootB)) {
         dom.push({ side: "old", comp: "document", line: lineOf(rootA) });
         dom.push({ side: "new", comp: "document", line: lineOf(rootB) });
     }

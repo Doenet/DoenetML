@@ -11,6 +11,7 @@ import { DoenetMLFlags } from "../../../DoenetML";
 import { selfSelector as coreSelector } from "../core";
 import { isStaleLoad } from "../../instance";
 import { initMathWasm } from "math-expressions";
+import { loadGraphRenderers } from "../../../renderers/load-graph-renderers";
 
 export const dastThunks = {
     setSource: createLoggingAsyncThunk(
@@ -42,6 +43,13 @@ export const dastThunks = {
             // `.catch` returns a *new* promise, and the `await` below still sees the
             // original reject. (AGENTS.md: no fire-and-forget promises.)
             mathWasmReady.catch(() => {});
+            // The graph renderers and JSXGraph are a chunk of their own: a
+            // source with a graph fetches it now, during the parse and the
+            // worker boot, so its graph need not wait on it. A failure is
+            // the graph's to show, when it loads them again.
+            if (/<graph\b/.test(source)) {
+                loadGraphRenderers().catch(() => {});
+            }
 
             // We parse the source string to get the DAST tree.
             // This will get sent to the webworker

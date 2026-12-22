@@ -58,6 +58,9 @@ warning, until the cells core. The `<asList>` tag is gone: write `<group display
 - A list alone in a `<math>`, outside brackets, is a type mismatch: LISTS-1.7.
 - Commas in nested lists, and around items that can't be in a list: LISTS-2.1.
 - A `<group>` holding one component stands for it: LISTS-2.4.
+- In an `<ol>` or a `<ul>`, the `<li>`s a `<repeat>`, a selection or any other composite makes are
+  the list's own items: drawn with its markers and numbered among its other items, with no commas
+  between them (`ol.marker`).
 
 **Why.** An author who repeats or gathers values means several values; one who writes a group
 means its content.
@@ -65,7 +68,8 @@ means its content.
 **Related.** LISTS-2.1, LISTS-2.9, LISTS-1.7, PLACEMENT-1.1, VALUES-2.7.
 
 **Status.** Known violations: #2845 (`displayWithCommas` is not a name yet: it is an error, and
-`asList` is read with no warning), #2747 (`asList` makes a `<group>` in a `<math>` a list).
+`asList` is read with no warning), #2747 (`asList` makes a `<group>` in a `<math>` a list), #4126
+(on the cells core, the `<li>`s a repeat makes in a list are drawn with commas and bullets).
 
 **Cases.**
 
@@ -206,8 +210,6 @@ expectedFailures:
         reason: "bare $d, the extends of a repeat and the extend of a <p> holding one are refused: error boxes"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-uncopyable-type at "$d"'
-            - 'after the load: unexpected error cells-uncopyable-type at "$nc"'
             - 'after the load: unexpected error cells-banned at "<repeat extend=\"$d\"'
             - 'after the load: unexpected error cells-banned at "<repeat extend=\"$nc\"'
             - 'after the load: unexpected error cells-uncopyable-type at "<p extend=\"$p1\"/>"'
@@ -1689,7 +1691,6 @@ expectedFailures:
         reason: "a group holding one collection has no numItems and no index, and a reference to a repeat, a collect or a conditionalContent in it is refused"
         fails:
             - "after the load: q shows"
-            - 'after the load: unexpected error cells-uncopyable-type at "$r"'
             - 'after the load: unexpected error cells-uncopyable-type at "$c"'
             - 'after the load: unexpected error cells-banned at "$cc"'
             - 'after the load: unexpected error cells-unknown-prop at "$gr.numItems"'
@@ -3527,11 +3528,10 @@ expectedFailures:
             - 'after the load: no error at "<group>$r</group>"'
     cells:
         ref: "#3163"
-        reason: "an error for another reason at `$r`: a <repeat> can't be copied; the `3` is dropped, and the list shows only the error box"
+        reason: "no error: the repeat the group holds is copied as an item"
         fails:
             - "after the load: shows"
             - 'after the load: no error at "<group>$r</group>"'
-            - 'after the load: unexpected error cells-uncopyable-type at "$r"'
 ```
 
 ```yaml case

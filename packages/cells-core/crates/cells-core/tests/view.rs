@@ -1082,6 +1082,96 @@ fn a_list_in_an_m_shows_its_items() {
     );
 }
 
+/// The props of the only element named `name` the view sends.
+fn only_element<'a>(
+    root: &'a FlatDastRoot,
+    name: &str,
+) -> &'a std::collections::BTreeMap<String, Value> {
+    let found: Vec<_> = root
+        .elements
+        .values()
+        .filter(|e| matches!(e, FlatDastElement::Element { name: n, .. } if n == name))
+        .collect();
+    assert_eq!(found.len(), 1, "one <{name}>");
+    props(found[0])
+}
+
+#[test]
+fn the_input_an_expanded_answer_makes_is_expanded() {
+    // A hand-graded text answer written with no input: the input it makes
+    // takes several lines when the answer says so (`expanded`, which the
+    // answer accepts for it).
+    let doc = load(r#"<answer type="text" handGraded expanded />"#).unwrap();
+    let (_, root) = view(&doc, DisplayFlags::default());
+    assert_eq!(
+        only_element(&root, "textInput")["expanded"],
+        Value::Bool(true)
+    );
+
+    let doc = load(r#"<answer type="text" handGraded />"#).unwrap();
+    let (_, root) = view(&doc, DisplayFlags::default());
+    assert_eq!(
+        only_element(&root, "textInput")["expanded"],
+        Value::Bool(false)
+    );
+
+    // An input written in the answer says for itself.
+    let doc = load(
+        r#"<answer expanded><textInput name="t"/><award><when>$t = hi</when></award></answer>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    assert_eq!(
+        props(element(&root, &v, &doc, "t"))["expanded"],
+        Value::Bool(false)
+    );
+}
+
+#[test]
+fn a_ref_to_another_activity_sends_the_activity_and_what_follows_it() {
+    let doc = load(
+        r#"<ref name="a" to="doenet:abc123">A</ref><ref name="b" to="doenet:abc?x=1#sec">B</ref><ref name="w" to="https://example.com">W</ref>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let a = props(element(&root, &v, &doc, "a"));
+    assert_eq!(a["activityId"], Value::from("abc123"));
+    assert_eq!(a["activityUrlPostfix"], Value::from(""));
+    assert_eq!(a["url"], Value::Null);
+    let b = props(element(&root, &v, &doc, "b"));
+    assert_eq!(b["activityId"], Value::from("abc"));
+    assert_eq!(b["activityUrlPostfix"], Value::from("?x=1#sec"));
+    let w = props(element(&root, &v, &doc, "w"));
+    assert!(!w.contains_key("activityId"));
+    assert_eq!(w["url"], Value::from("https://example.com"));
+}
+
+#[test]
+fn a_tabular_and_its_rows_send_their_own_alignment_and_borders() {
+    let doc = load(
+        r#"<tabular name="t" hAlign="end" topBorder="major" bottomBorder="medium" endBorder="minor">
+  <row name="h" header vAlign="top" bottomBorder="major"><cell>Name</cell></row>
+  <row name="r" startBorder="major"><cell>x</cell></row>
+</tabular>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let t = props(element(&root, &v, &doc, "t"));
+    assert_eq!(t["hAlign"], Value::from("end"));
+    assert_eq!(t["vAlign"], Value::from("middle"));
+    assert_eq!(t["bottomBorder"], Value::from("medium"));
+    assert_eq!(t["endBorder"], Value::from("minor"));
+    assert_eq!(t["startBorder"], Value::from("none"));
+    let h = props(element(&root, &v, &doc, "h"));
+    assert_eq!(h["header"], Value::Bool(true));
+    assert_eq!(h["bottomBorder"], Value::from("major"));
+    assert_eq!(h["hAlign"], Value::from("end"));
+    let r = props(element(&root, &v, &doc, "r"));
+    assert_eq!(r["header"], Value::Bool(false));
+    // Not written on the row: its tabular's.
+    assert_eq!(r["bottomBorder"], Value::from("medium"));
+}
+
 #[test]
 fn an_item_says_how_its_number_lines_up_with_its_lead() {
     let doc = load(
@@ -1131,4 +1221,58 @@ fn a_text_in_an_m_goes_into_its_latex_raw() {
         props(element(&root, &view, &doc, "b"))["latex"],
         "\\text{two words}"
     );
+}
+
+/// A text, a number, a math, an `<m>` and the values drawn as a text or a
+/// number (`<integer>`, `<intComma>`, `<latex>`, `<pluralize>`,
+/// `<extractMathOperator>`) send their text
+/// colors (`selectedStyle`: `textColor`, `backgroundColor` and their
+/// dark-mode colors, as `textRendererStyle` reads them), each its own, so
+/// a renderer colors it as `DoenetViewer` does (#2862).
+#[test]
+fn values_in_text_send_their_text_colors() {
+    let doc = load(
+        r#"<setup><styleDefinition styleNumber="7" textColor="green" backgroundColor="yellow" /></setup>
+<p><text name="t">hi</text> <number name="n">3</number> <math name="x">x</math> <m name="m">y</m></p>
+<p><text name="t7" styleNumber="7">styled</text> <number name="n7" styleNumber="7">4</number> <math name="x7" styleNumber="7">z</math></p>
+<p><integer name="i">7</integer> <intComma name="ic">12345</intComma> <latex name="l">x^2</latex> <pluralize name="pl">one dog</pluralize></p>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let style = |name: &str| {
+        props(element(&root, &view, &doc, name))
+            .get("selectedStyle")
+            .cloned()
+            .unwrap_or_else(|| panic!("{name} sends no selectedStyle"))
+    };
+    for name in ["t", "n", "x", "m", "t7", "n7", "x7", "i", "ic", "l", "pl"] {
+        let s = style(name);
+        let keys: Vec<&String> = s.as_object().unwrap().keys().collect();
+        for key in &keys {
+            assert!(
+                [
+                    "textColor",
+                    "textColorDarkMode",
+                    "backgroundColor",
+                    "backgroundColorDarkMode"
+                ]
+                .contains(&key.as_str()),
+                "{name} sends only text colors, not {key}"
+            );
+        }
+        assert!(s["textColor"].is_string(), "{name}'s text color");
+        assert!(
+            s["textColorDarkMode"].is_string(),
+            "{name}'s dark text color"
+        );
+    }
+    assert_eq!(style("t")["textColor"], style("n")["textColor"]);
+    for name in ["t7", "n7", "x7"] {
+        assert_eq!(style(name)["textColor"], "green", "{name}'s own style");
+        assert_eq!(
+            style(name)["backgroundColor"],
+            "yellow",
+            "{name}'s own style"
+        );
+    }
 }

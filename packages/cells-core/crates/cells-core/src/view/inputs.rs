@@ -145,7 +145,11 @@ pub(crate) fn text_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     // The edit being typed, else the value (ADR 0118), as the bridge sends.
     let mut out = props([("immediateValue", r.text(c, "immediateValue").into())]);
     presentation(r, c, &mut out);
-    out.insert("expanded".into(), flag(r.doc, c, "expanded").into());
+    // Several lines: written on it, or, on the input an answer made
+    // (ADR 0077), on that answer, which accepts `expanded` for it.
+    let expanded = flag(r.doc, c, "expanded")
+        || made_by_answer(r.doc, c).is_some_and(|a| flag(r.doc, a, "expanded"));
+    out.insert("expanded".into(), expanded.into());
     out.insert("validationState".into(), "unvalidated".into());
     input_credit(r, c, &mut out);
     out
@@ -296,17 +300,22 @@ pub(crate) fn presentation(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
     }
 }
 
+/// The answer that made `c`, its input when none is written in it (ADR
+/// 0077): an input with no element of its own whose parent is an answer.
+fn made_by_answer(doc: &Document, c: CompIdx) -> Option<CompIdx> {
+    if doc.components.dast_node[c.index()] != NodeId::NONE {
+        return None;
+    }
+    doc.parent(c)
+        .filter(|&parent| is_tag(doc, parent, "answer"))
+}
+
 /// The text of a `<label for>` that names `c`, or the answer that made it
 /// (ADR 0077), written apart from it; empty when none does.
 fn external_label(r: &mut Reader<'_>, c: CompIdx) -> String {
     let doc = r.doc;
     let mut targets = vec![c];
-    if doc.components.dast_node[c.index()] == NodeId::NONE
-        && let Some(parent) = doc.parent(c)
-        && is_tag(doc, parent, "answer")
-    {
-        targets.push(parent);
-    }
+    targets.extend(made_by_answer(doc, c));
     for i in 0..doc.components.len() {
         let k = CompIdx::new(i as u32);
         if is_tag(doc, k, "label")
