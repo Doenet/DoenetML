@@ -2200,6 +2200,48 @@ impl PlanCtx<'_, '_> {
         self.p.ancestor_prop(self.t, self.e, which, name)
     }
 
+    /// Entry `k` (from 1) of list prop `name` of the answer the element is
+    /// the one input of, written in it (a choice answer's
+    /// `submittedIndices`): the missing value past its live length. None
+    /// where the element is no answer's one input, whose list the answer
+    /// does not plan.
+    pub(crate) fn answer_list_entry(&mut self, name: &str, k: i64) -> Option<Source> {
+        let (at, ae, row) = self.p.rd.enclosing_row(self.t, self.e)?;
+        let answer =
+            |ty: ComponentType| ty.def().machinery == Some(crate::components::Machinery::Answer);
+        if at != self.t || !answer(row.component_type) {
+            return None;
+        }
+        let inputs: Vec<ElemId> = self
+            .p
+            .rd
+            .elem_children(at, ae)
+            .into_iter()
+            .filter(|&k| {
+                self.p
+                    .rd
+                    .owned_row(at, ae, k)
+                    .component_type
+                    .response()
+                    .is_some()
+            })
+            .collect();
+        if inputs != [self.e] {
+            return None;
+        }
+        let Some(Some(Source::Flow(Flow::Alias(Arg::Ref(p, _))))) =
+            self.p.ancestor_prop(self.t, self.e, answer, name)
+        else {
+            return None;
+        };
+        let mut plan = self.p.ar.refs[p.index()].clone();
+        plan.entries.push(EntryIndex {
+            index: IndexPlan::constant(k),
+            width: 1,
+        });
+        Some(Source::reference(self.p.ar.push_ref(plan)))
+    }
+
     /// Prop `name` of the nearest ancestor of the element that may hold a
     /// section-wide check work (its type has `suppressAnswerSubmitButtons`,
     /// ADR 0097), as [`Self::ancestor_prop`] reads it. None when no

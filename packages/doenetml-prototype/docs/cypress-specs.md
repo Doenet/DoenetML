@@ -113,7 +113,7 @@ occur only in slider, graphicControls, cardSort and matching.
 | standalone/hostMathJaxPriming.cy.js | host | 1 | none | N,C | Host-configured MathJax. |
 | standalone/twoCopiesConcurrent.cy.js | host | 1 | none | C | Two bundle copies. |
 | standalone/twoCopiesFirstWins.cy.js | host | 1 | none | C | Two bundle copies. |
-| tagSpecific/animatefromsequence.cy.js | core-state | 18 | most | N | 401 state-variable reads; animation timing. Vitest owns it. |
+| tagSpecific/animatefromsequence.cy.js | core-state | 18 | most | N | 401 state-variable reads; animation timing. Ported: `prototype/animatefromsequenceTag.cy.js` reads displayed values. |
 | tagSpecific/answer.cy.js | typing | 34 | some | I,N | Typing into answer inputs and check-work states. Finds unnamed inputs via `#_id_<idx>` from stateVariables. 2 skipped. |
 | tagSpecific/blockquote.cy.js | layout | 1 | none | N | `blockquote#bq`. |
 | tagSpecific/booleaninput.cy.js | keyboard | 12 | most | N | Toggle, label click and Space, focus, no flash-back. Many state-variable checks to drop. |
@@ -493,6 +493,13 @@ reload/host cases, which move to family 7.
        math reload case passes.
    - Errors: `errorsAndWarnings/errors.cy.js`
    - Text-only rendering specs (port only as smoke tests, since Vitest covers them):
+   - **Ported** whole in `prototype/`: `listsamplersTag`, `collectsortshuffleTag` and
+     `repeatTag` (`.cy.js`). The repeat cases name the document (`<document name="doc">`),
+     where the original read it as `#_id_0`: the prototype gives an unnamed document no
+     id. Known failures, on gaps sent to L: a math sequence whose count follows a value,
+     the wording of selectFromSequence's error, a bare copy of a collect, and a value
+     written to a sorted entry. collectsortshuffle's last two are their own cases, so the
+     rest of its case still runs.
      - `baseComponent/renderCommas.cy.js`
      - `tagSpecific/valuelists.cy.js`
      - `tagSpecific/listsamplers.cy.js`
@@ -549,7 +556,9 @@ reload/host cases, which move to family 7.
      - `variants/specifysinglevariant.cy.js`
      - `tagSpecific/sampleprimenumbers.cy.js`
      - `tagSpecific/samplerandomnumbers.cy.js`
-     - `tagSpecific/selectfromsequence.cy.js`
+     - `tagSpecific/selectfromsequence.cy.js` (as `selectfromsequenceTag.cy.js`)
+     - `tagSpecific/subsetofrealsinput.cy.js` (as `subsetofrealsinputTag.cy.js`, its
+       second case beside the prototype's editor)
      - `tagSpecific/pretzel.cy.js`
    - **Ported** whole in `prototype/`: `pretzelTag.cy.js` (the problem order the original
      read from state variables is read from the statements drawn), `sampleprimenumbersTag`
@@ -558,7 +567,12 @@ reload/host cases, which move to family 7.
      in both: the prototype draws the same variant on every load.
      - `answerValidation/pointlocation.cy.js`
      - reload cases from mathinput, textinput and matrixinput
-     - `tagSpecific/video.cy.js` and `answerValidation/videoProgress.cy.js` (YouTube API)
+     - `answerValidation/videoProgress.cy.js` (YouTube API)
+   - **Ported**: `prototype/videoTag.cy.js` holds all 15 cases of `tagSpecific/video.cy.js`.
+     segmentsWatched is shown in the document and read in pairs. The 8 cases that read a
+     video's state, time or duration (4 on youtube.com, 4 on a fake player) are known
+     failures on CORE-REQUESTS row 66. The youtube.com cases need the network CI has;
+     `SKIP_YOUTUBE_TESTS` leaves them out.
 8. **Prefigure**, 33 tests, once the prototype has a prefigure graph renderer. The specs are
    mostly renderer-level and can move almost unchanged.
    - **Ported**, each load sent to the prototype: every spec of `prefigure/` but the opt-in
@@ -576,11 +590,17 @@ sections the document's credit is a known failure (each section counts as one it
 extracted points case reads the table drawn and shows each point list in a paragraph.
 The propIndex and pointsIn cases are known failures (#2970), and so are a fixed
 spreadsheet, a cell fixed late and a row made a header late.
+`prototype/animatefromsequenceTag.cy.js` holds all 18 cases of
+`tagSpecific/animatefromsequence.cy.js`. Each animator's value, selectedIndex and
+animationOn are shown in the document and read from the page, and a slider is dragged
+where the original called changeValue. 9 cases are known failures on core gaps
+(CORE-REQUESTS rows 86–91): an animation started doesn't take its target's value first, more than 10 excluded
+values, animationMode and allowAdjustmentsWhileRunning as references, a collect of
+paragraphs, a copied 3D point's xs, and invalid targets reported as errors.
 
 **Do not port**:
 
-- core-state (53 tests): `tagSpecific/animatefromsequence.cy.js`,
-  `dynamicalsystem/cobwebpolyline.cy.js`, and
+- core-state (35 tests): `dynamicalsystem/cobwebpolyline.cy.js`, and
   `tagSpecific/componentsize.cy.js` and `tagSpecific/curve.bezier.cy.js` (all skipped).
 - docviewer-dom (11 tests): `DocViewer/offscreenUpdates.cy.js`,
   `DocViewer/documentStopped.cy.js`, `DocViewer/actionResults.cy.js`,

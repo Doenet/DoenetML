@@ -6,7 +6,7 @@ use crate::components::define::*;
 use crate::document::{ActionView, CompIdx};
 use crate::error::{Error, Result};
 use crate::limits::byte;
-use crate::program::VecOp;
+use crate::program::{SymKind, VecOp};
 use crate::tick::Request;
 
 component! {
@@ -64,6 +64,11 @@ component! {
         // response, read by position.
         responseValue: by_planner { private, text },
         submittedValue: by_planner { private, text },
+        // With `selectMultiple`, the chosen choices' texts, and those its
+        // answer last submitted, joined by commas: its answer's response
+        // (#3762), the submitted ones blank before a submission.
+        responseValues: by_planner { private, text },
+        submittedValues: by_planner { private, text },
         // Whether a student changed it: the bridge writes 1 with a
         // student's write (ADR 0094).
         valueChanged: by_planner { interactive, boolean },
@@ -542,6 +547,66 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     };
     let response_value = response_text(at.selectedChoice);
     let submitted_value = response_text(at.submittedChoice);
+    // With `selectMultiple`, its answer's response: the texts of the
+    // choices chosen, and of those its answer last submitted, by the
+    // places in its `submittedIndices`, joined by commas, a choice not
+    // chosen (past the count) left out (#3762).
+    let (response_values, submitted_values) = if multiple && !texts.is_empty() && n <= 64 {
+        let empty = wiring.hidden(Source::Leaf(Leaf::GivenText(Some(ctx.intern("")))));
+        let named = |wiring: &mut ElemWiring, choice: Port| -> Port {
+            let mut args = vec![
+                wiring.hidden(Source::computed_k(OpSpec::Add, choice, 1.0)),
+                empty,
+            ];
+            args.extend(texts.iter().copied());
+            wiring.hidden(Source::computed(
+                OpSpec::Vec(VecOp::Choose { n: byte(n + 1) }),
+                args,
+            ))
+        };
+        let joined = |inputs: Vec<Port>| {
+            Source::computed(
+                OpSpec::Sym(SymKind::JoinWith {
+                    n: byte(inputs.len()),
+                    kinds: 0,
+                    sep: crate::program::texts::Sep::Commas,
+                }),
+                inputs,
+            )
+        };
+        let chosen: Vec<Port> = indices
+            .iter()
+            .map(|&k| {
+                let c = choice_at(&mut wiring, k);
+                named(&mut wiring, c)
+            })
+            .collect();
+        let mut submitted = Vec::with_capacity(n);
+        for k in 1..=n {
+            let Some(place) = ctx.answer_list_entry("submittedIndices", k as i64) else {
+                break;
+            };
+            let place = wiring.hidden(place);
+            let c = choice_at(&mut wiring, place);
+            submitted.push(named(&mut wiring, c));
+        }
+        let submitted = match ctx.ancestor_prop(|ty| ty == ComponentType::Answer, "numSubmissions")
+        {
+            Some(Some(num)) if submitted.len() == n => {
+                let num = wiring.hidden(num);
+                let ever =
+                    wiring.hidden(Source::op(OpSpec::Lt, vec![Arg::Const(0.0), Arg::Own(num)]));
+                let at = wiring.hidden(Source::computed_k(OpSpec::Add, ever, 1.0));
+                let missing = wiring.hidden(Source::constant(crate::program::MISSING));
+                let all = wiring.hidden(joined(submitted));
+                Source::computed(OpSpec::Vec(VecOp::Choose { n: 2 }), vec![at, missing, all])
+            }
+            _ => Source::absent(),
+        };
+        (joined(chosen), submitted)
+    } else {
+        (Source::absent(), Source::absent())
+    };
     // The first is the choice chosen first's.
     let values: Vec<Wire> = indices
         .iter()
@@ -712,6 +777,8 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         selectedValue: selected_value.into(),
         responseValue: response_value.into(),
         submittedValue: submitted_value.into(),
+        responseValues: response_values.into(),
+        submittedValues: submitted_values.into(),
         selectMultiple: Wire::constant(if multiple { 1.0 } else { 0.0 }),
         numSelectedIndices: count,
         numChoices: Wire::constant(n as f64),

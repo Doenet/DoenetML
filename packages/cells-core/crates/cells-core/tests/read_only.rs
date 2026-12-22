@@ -74,6 +74,7 @@ fn a_read_only_document_still_turns_pages_and_opens_divisions() {
         <paginatorControls name="pc" paginator="$pgn"/>
         <section name="s" collapsible><title>S</title><p>in</p></section>
         <hint name="h"><title>Hello</title><p>Content</p></hint>
+        <number name="n">1</number><updateValue target="$n" newValue="$n+1" triggerWhen="$h.open"/>
         <booleanInput name="bi"/></document>"#,
     )
     .unwrap();
@@ -92,6 +93,8 @@ fn a_read_only_document_still_turns_pages_and_opens_divisions() {
     let t = set(&mut doc, "h", "open", 1.0);
     assert!(t.dropped.is_empty(), "{t:?}");
     assert_eq!(doc.value("h", "open"), Some(1.0));
+    // What opening it triggers is work, and is not done.
+    assert_eq!(doc.value("n", "value"), Some(1.0));
     // Work is still refused.
     let t = set(&mut doc, "bi", "value", 1.0);
     assert_eq!(t.dropped.len(), 1);
