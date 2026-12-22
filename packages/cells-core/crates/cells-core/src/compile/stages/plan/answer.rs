@@ -648,6 +648,40 @@ impl<'a> Planning<'a> {
             vec![Arg::Const(0.0), Arg::Own(ports.numSubmissions)],
         ));
         // The nearest container whose check work it may be under.
+        // With several responses, each one's value joined (row 100): the
+        // live ones, and the submitted ones once it was submitted, else the
+        // empty text, as the current core's empty list shows.
+        let listed = {
+            let made: Vec<ElemId> = self
+                .rd
+                .elem_children(t, e)
+                .into_iter()
+                .filter(|&k| {
+                    let row = self.rd.owned_row(t, e, k);
+                    row.node == NodeId::NONE && row.component_type.plays(Role::Response)
+                })
+                .collect();
+            if made.len() > 1 && made.len() < crate::limits::MAX_VEC_IN {
+                let mut ports = |port: Port| -> Vec<Port> {
+                    made.iter()
+                        .map(|&r| wiring.hidden(Source::alias(Arg::Elem(r, port))))
+                        .collect()
+                };
+                let live = ports(response::Props::PORTS.response);
+                let sent = ports(response::Props::PORTS.submitted);
+                let current = crate::components::values::join(live, false);
+                let sent = wiring.hidden(crate::components::values::join(sent, false));
+                let empty = self.ar.intern_literal(d, "");
+                let empty = wiring.hidden(Source::Leaf(Leaf::GivenText(Some(empty))));
+                let at = wiring.hidden(Source::computed_k(OpSpec::Add, ever, 1.0));
+                (
+                    current,
+                    Source::computed(OpSpec::Vec(VecOp::Choose { n: 2 }), vec![at, empty, sent]),
+                )
+            } else {
+                (Source::absent(), Source::absent())
+            }
+        };
         let under = self.check_work_ancestor(t, e, "suppressAnswerSubmitButtons");
         let left = self.check_work_ancestor(t, e, "numAttemptsLeft");
         let own_left = if max.is_some() {
@@ -899,6 +933,8 @@ impl<'a> Planning<'a> {
             ),
             submitLabel: self.submit_label(t, e, hand),
             numResponses: Source::constant(self.response_count(t, e) as f64),
+            currentResponses: listed.0,
+            submittedResponses: listed.1,
             matchPartial: Source::absent(),
             disableAfterCorrect: Source::absent(),
             displayDigitsForResponses: Source::absent(),

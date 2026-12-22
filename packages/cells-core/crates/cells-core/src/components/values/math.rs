@@ -120,7 +120,7 @@ component! {
         createIntervals: On,
         // Read where it is compared (ADR 0041, decision 7): a comparison
         // with this math alone on a side matches entries in any order.
-        unordered: On,
+        unordered: Flag(false),
         // How its text is read (ADR 0083), as written: read while
         // outlining (`Outline::math_read`), refused with a reference.
         format: Text,

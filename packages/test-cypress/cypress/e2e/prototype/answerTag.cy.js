@@ -803,7 +803,7 @@ describe("Prototype answer tag Tests", { tags: ["@group1"] }, function () {
 
     knownFailure(
         "#2934",
-        "an answer's empty submittedResponses is drawn as ＿ where the original draws nothing (CORE-REQUESTS row 100)",
+        "an unsubmitted choice answer's response ($correct) draws nothing where the original draws ＿, since row 100's fix (sent to L)",
         "auto submit",
         () => {
             const doenetML = `<document name="doc">
