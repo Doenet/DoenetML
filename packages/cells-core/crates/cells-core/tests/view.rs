@@ -852,6 +852,24 @@ fn a_label_written_apart_names_its_input() {
     let prop = |name: &str, p: &str| props(element(&root, &view, &doc, name)).get(p).cloned();
     assert_eq!(prop("t", "externalLabel"), Some("Your name:".into()));
     assert_eq!(prop("u", "externalLabel"), None);
+    // And the element the label is drawn as, which a control's markup can
+    // name in its `aria-labelledby`.
+    let label_id = |text: &str| {
+        root.elements
+            .iter()
+            .find(|(_, e)| {
+                matches!(e, FlatDastElement::Element { name, children, .. }
+                    if name == "label"
+                        && matches!(children.first(), Some(FlatDastContent::Text(t)) if t == text))
+            })
+            .map(|(id, _)| *id)
+            .expect("the label is drawn")
+    };
+    assert_eq!(
+        prop("t", "externalLabelElementId"),
+        Some(label_id("Your name:").into())
+    );
+    assert_eq!(prop("u", "externalLabelElementId"), None);
     // A `<shortDescription>` child describes it, as the attribute does.
     assert_eq!(prop("d", "shortDescription"), Some("hello".into()));
     let FlatDastElement::Element { children, .. } = element(&root, &view, &doc, "a") else {
@@ -867,6 +885,10 @@ fn a_label_written_apart_names_its_input() {
     assert_eq!(
         props(&root.elements[&input]).get("externalLabel"),
         Some(&"1+1=".into())
+    );
+    assert_eq!(
+        props(&root.elements[&input]).get("externalLabelElementId"),
+        Some(&label_id("1+1=").into())
     );
 }
 

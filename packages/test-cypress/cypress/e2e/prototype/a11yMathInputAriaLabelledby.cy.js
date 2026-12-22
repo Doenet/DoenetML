@@ -90,57 +90,51 @@ describe("Prototype accessibility mathInputAriaLabelledby Tests", () => {
         });
     });
 
-    knownFailure(
-        "#2927",
-        "the MathQuill textarea is labelled by its own label only",
-        "textarea aria-labelledby includes external label without duplicates",
-        () => {
-            cy.window().then(async (win) => {
-                win.postMessage(
-                    {
-                        usePrototype: true,
-                        doenetML: `
-        <p name="p2a"><label for="$mi2">External label for math:</label></p>
-        <p name="p2b"><mathInput name="mi2" prefill="y^3" /></p>
-    `,
-                    },
-                    "*",
-                );
-            });
+    it("textarea aria-labelledby includes external label without duplicates", () => {
+        cy.window().then(async (win) => {
+            win.postMessage(
+                {
+                    usePrototype: true,
+                    doenetML: `
+    <p name="p2a"><label for="$mi2">External label for math:</label></p>
+    <p name="p2b"><mathInput name="mi2" prefill="y^3" /></p>
+`,
+                },
+                "*",
+            );
+        });
 
-            cy.get("#p2b").should("be.visible");
+        cy.get("#p2b").should("be.visible");
 
-            // Find the textarea within the mathInput
-            cy.get("#mi2").within(() => {
-                cy.get("textarea")
-                    .should("exist")
-                    .then(($textarea) => {
-                        const ariaLabelledBy =
-                            $textarea.attr("aria-labelledby");
+        // Find the textarea within the mathInput
+        cy.get("#mi2").within(() => {
+            cy.get("textarea")
+                .should("exist")
+                .then(($textarea) => {
+                    const ariaLabelledBy = $textarea.attr("aria-labelledby");
 
-                        // Should have aria-labelledby set with multiple IDs
-                        expect(ariaLabelledBy).to.exist;
-                        const ids = ariaLabelledBy.split(" ");
-                        expect(ids.length).to.be.greaterThan(1);
+                    // Should have aria-labelledby set with multiple IDs
+                    expect(ariaLabelledBy).to.exist;
+                    const ids = ariaLabelledBy.split(" ");
+                    expect(ids.length).to.be.greaterThan(1);
 
-                        // Check for duplicates
-                        const uniqueIds = new Set(ids);
-                        expect(uniqueIds.size).to.equal(
-                            ids.length,
-                            "aria-labelledby should not contain duplicate IDs",
-                        );
+                    // Check for duplicates
+                    const uniqueIds = new Set(ids);
+                    expect(uniqueIds.size).to.equal(
+                        ids.length,
+                        "aria-labelledby should not contain duplicate IDs",
+                    );
 
-                        // Verify all IDs correspond to actual elements
-                        ids.forEach((id) => {
-                            cy.document().then((doc) => {
-                                const element = doc.getElementById(id);
-                                expect(element).to.exist;
-                            });
+                    // Verify all IDs correspond to actual elements
+                    ids.forEach((id) => {
+                        cy.document().then((doc) => {
+                            const element = doc.getElementById(id);
+                            expect(element).to.exist;
                         });
                     });
-            });
-        },
-    );
+                });
+        });
+    });
 
     it("textarea aria-labelledby includes shortDescription without duplicates", () => {
         cy.window().then(async (win) => {
