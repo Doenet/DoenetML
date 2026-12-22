@@ -239,7 +239,7 @@ impl<'a> Planning<'a> {
         let referent = planned.extend.or(extend);
         let of_referent = match referent {
             _ if !is_absent(&given) => Some(given),
-            Some(p) => self.referent_flag(t, p, name)?,
+            Some(p) => self.referent_flag(t, p, name, row.component_type.is_graphical())?,
             None => None,
         };
         // A copy is a new component with a flag of its own (ATTRIBUTES-2.4):
@@ -286,6 +286,7 @@ impl<'a> Planning<'a> {
         t: TemplateId,
         p: RefId,
         name: &'static str,
+        graphical: bool,
     ) -> Result<Option<Source>> {
         let plan = &self.ar.refs[p.index()];
         if plan.names_nothing() || names_a_flag(plan) {
@@ -302,6 +303,25 @@ impl<'a> Planning<'a> {
         }
         flag.display = RefDisplay::Prop(Box::new(flag.display), name);
         let holder = self.ar.push_ref(flag);
+        // A collect's entry (`$cv[1]`) is a component of its own, held as
+        // its source plans it, not as the collect is, for what a graph
+        // draws as one a reader can't drag (#3292).
+        let whole = self.ar.refs[p.index()].clone();
+        if graphical
+            && (!whole.entries.is_empty()
+                || whole.steps.iter().any(|s| matches!(s, Step::Item(..))))
+            && let Some((ht, he)) = self.rd.static_target(&self.ar, t, holder)
+            && self.rd.own_row(ht, he).component_type.gathers_components()
+        {
+            let mut own = whole;
+            own.prop = None;
+            own.display = RefDisplay::Prop(Box::new(own.display), name);
+            let own = self.ar.push_ref(own);
+            if let Ok(Some(named)) = self.rd.prop_named(&self.ar, t, own, name) {
+                self.ar.ref_mut(own).prop = Some(named);
+                return Ok(Some(Source::reference(own)));
+            }
+        }
         // A referent whose flag the source decides is that constant: no
         // read, and no hold a constant would not make.
         let k = HOLD_PROPS.iter().position(|&n| n == name).expect("a flag");

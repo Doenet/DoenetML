@@ -681,6 +681,13 @@ impl ComponentType {
             || self.def().machinery == Some(Machinery::Collect)
     }
 
+    /// Whether a component of the type gathers components of their own (a
+    /// collect's copies): an entry of it is a component, held as its source
+    /// plans it, not as the gathering element is (#3292).
+    pub fn gathers_components(self) -> bool {
+        self.def().machinery == Some(Machinery::Collect)
+    }
+
     /// How many of the `n` components a gathering element of this type
     /// (a collect), planned with `props`, finds it gathers: at most its
     /// literal `maxNumber`, the first ones; all of them without one.
