@@ -309,6 +309,7 @@ pub const COMMON: &[(&str, PropType)] = &[
     ("delegateCheckWorkToAncestor", Is(C::Boolean)),
     ("delegateCheckWorkToInput", Is(C::Boolean)),
     ("creditAchievedForCheckWork", Is(C::Number)),
+    ("locale", Is(C::Text)),
     // Whether an answer, or the answers in a container, show correctness
     // and color their inputs (answer.show-correctness,
     // answer.color-correctness), and the `colorCorrectness` written.
@@ -446,7 +447,6 @@ impl ComponentType {
             | Pretext
             | Article
             | Book
-            | AxisLabel
             | Col
             | Page
             | CascadeMessage
@@ -548,6 +548,9 @@ impl ComponentType {
                 ("xLabelPosition", Is(Text)),
                 ("yLabelPosition", Is(Text)),
                 ("yLabelAlignment", Is(Text)),
+                // Its axis labels' text (#3000).
+                ("xLabel", Is(Text)),
+                ("yLabel", Is(Text)),
                 ("grid", Is(Text)),
                 ("aspectRatio", Is(Number)),
                 ("size", Is(Text)),
@@ -618,6 +621,7 @@ impl ComponentType {
                 ("seed", Code),
             ],
             Title => &[("value", Is(Text))],
+            AxisLabel => &[("value", Is(Text))],
             // Its content read as math, and whether its row is a header.
             Cell => &[
                 ("math", Is(Math)),

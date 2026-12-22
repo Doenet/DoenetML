@@ -3480,12 +3480,11 @@ expectedFailures:
             - "after the load: $t.textColor is"
     cells:
         ref: "#2983"
-        reason: "no style description properties; lang is not read on a document (#3537)"
+        reason: "no style description properties"
         fails:
             - "after the load: $P.styleDescription is"
             - "after the load: $P.styleDescriptionWithNoun is"
             - "after the load: $t.textColor is"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<document lang=\"es\">'
 ```
 
 ```yaml case

@@ -3206,6 +3206,45 @@ fn a_matrix_row_or_column_in_text_is_its_entries() {
     assert_eq!(name, "math");
 }
 
+/// A matching item's text has its white space collapsed to single spaces
+/// and trimmed, as the current core's `clean` (`B: a dog`).
+#[test]
+fn a_matching_items_text_collapses_its_white_space() {
+    let doc = load(
+        r#"<matching name="m" shuffleOrder="false"><match><premise>  big
+   cat </premise><response>  a   dog  </response></match></matching>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let p = props(element(&root, &v, &doc, "m"));
+    assert_eq!(p["premiseSlotTexts"], serde_json::json!(["big cat"]));
+    assert_eq!(p["responseSlotTexts"], serde_json::json!(["a dog"]));
+}
+
+/// A matching with `showItemFeedback` sends the places shown of the
+/// premises to check again just after a submission, as the core computes
+/// them (#3349); none before one.
+#[test]
+fn a_matching_sends_its_item_feedback() {
+    let mut doc = load(
+        r#"<matching name="m" shuffleOrder="false" showItemFeedback><match><premise>A</premise><response>1</response></match><match><premise>B</premise><response>2</response></match></matching>"#,
+    )
+    .unwrap();
+    let m = doc.resolve_path("m").unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let p = props(element(&root, &v, &doc, "m"));
+    assert_eq!(p["itemFeedback"], serde_json::json!([]));
+    assert_eq!(p["numItemFeedback"], 0);
+    // A matched to 2 (wrong), B to 2 (right), then submitted.
+    doc.act(m, "setMatch", &[1.0, 2.0]);
+    doc.act(m, "setMatch", &[2.0, 2.0]);
+    doc.act(m, "submitAnswer", &[]);
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let p = props(element(&root, &v, &doc, "m"));
+    assert_eq!(p["itemFeedback"], serde_json::json!([1]));
+    assert_eq!(p["numItemFeedback"], 1);
+}
+
 /// A reference to a component an action waits on a click of is a click
 /// target too, and a click on it is a click on what it refers to
 /// (CORE-REQUESTS 40), whatever type it is.
