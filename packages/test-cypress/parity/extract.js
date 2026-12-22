@@ -160,6 +160,15 @@ function extractDocument({ unwrapComposites = false } = {}) {
      * JavaScript viewer's render) the span is left out: its children and its
      * text (the `", "` between list items) stand where it stood. Only a span
      * with an id and no other attribute, whose React key is that id, is one.
+     *
+     * Accepted difference (user decision, 2026-12-22, from the span count
+     * on the sample): the prototype does not add the span for an unnamed
+     * composite (`_id_N`: a copy of a composite, a repeat and its
+     * instances). It is invisible to layout (inline, no attributes or
+     * styling), to CSS (no DoenetViewer rule selects a bare span outside a
+     * feedback) and to the accessibility tree (role generic, no name), and
+     * no author's ref can target an unnamed composite. Named lists and
+     * composites keep a wrapper with their id in the prototype (Y2).
      */
     function isCompositeSpan(el) {
         if (!unwrapComposites || el.tagName !== "SPAN") return false;
