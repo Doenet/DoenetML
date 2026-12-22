@@ -151,6 +151,8 @@ spec! {
         expect { "a.credit" = 0, "b.credit" = 1 }
     }
 
+    // The credit is recorded at the submission (#3009): a live value it
+    // was compared with changing after it changes nothing until the next.
     case "a numeric when compares the submitted value with a live one" {
         doenet r#"<mathInput name="mi"/><numberInput name="n" value="3"/>
                   <answer name="a"><award><when>$mi > $n</when></award></answer>"#;
@@ -159,6 +161,8 @@ spec! {
         act("a", "submitAnswer")
         expect { "a.credit" = 1 }
         request { "n.value" = 7 }
+        expect { "a.credit" = 1 }
+        act("a", "submitAnswer")
         expect { "a.credit" = 0 }
     }
 
