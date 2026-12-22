@@ -8,7 +8,6 @@ import { elementsArraySelector } from "../../state/redux-slices/dast";
 import { Element } from "../element";
 import { InputLabelProps, processLabelWithMath } from "./_labeled-input";
 import { useDescription } from "./_description";
-import { PlacementDescription } from "./_math-slots";
 import "@doenet/ui-components/style.css";
 import "../../../../doenetml/src/Viewer/renderers/matrixInput.css";
 import { useT } from "../../i18n";
@@ -92,16 +91,11 @@ export const MatrixInput: BasicComponentWithPassthroughChildren<
                     className="matrixCell"
                     id={`${htmlId}_component_${rowInd}_${colInd}`}
                 >
-                    {/* As `DoenetViewer`'s core describes each box. */}
-                    <PlacementDescription
-                        description={`row ${rowInd + 1}, column ${colInd + 1}`}
-                    >
-                        <Element
-                            id={box.id}
-                            ancestors={ancestors}
-                            annotation={box.annotation}
-                        />
-                    </PlacementDescription>
+                    <Element
+                        id={box.id}
+                        ancestors={ancestors}
+                        annotation={box.annotation}
+                    />
                 </td>
             ))}
         </tr>

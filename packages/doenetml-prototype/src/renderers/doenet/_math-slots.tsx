@@ -79,35 +79,17 @@ const SlotDescriptionContext = React.createContext<string | undefined>(
  *
  * Computed here, in the renderer, only until the cells core provides it:
  * it is a resolved value and belongs in the core's view, as the input's
- * `shortDescription` (DoenetViewer's Input.js `describeAsMathBlank`, and
- * MatrixInput.js for a matrix's boxes). It is computed here because
+ * `shortDescription` (DoenetViewer's Input.js `describeAsMathBlank`). It is computed here because
  * reading the expression as text needs math-expressions, which the Rust
  * view can't call (#3960).
  *
- * Where it is drawn: in an expression's slot, by
- * the expression it is a gap in ("x = blank + 3", `describeAsMathBlank`);
- * in a matrix input, by its row and column. Undefined elsewhere. An input
+ * Where it is drawn: in an expression's slot, by the expression it is a
+ * gap in ("x = blank + 3", `describeAsMathBlank`). Undefined elsewhere. An input
  * uses it as its short description when it has no label, no
  * `<label for>` and no short description of its own.
  */
 export function usePlacementDescription() {
     return React.useContext(SlotDescriptionContext);
-}
-
-/** Gives the inputs drawn in it `description` as their placement
- * description (`usePlacementDescription`). */
-export function PlacementDescription({
-    description,
-    children,
-}: {
-    description: string | undefined;
-    children: React.ReactNode;
-}) {
-    return (
-        <SlotDescriptionContext.Provider value={description}>
-            {children}
-        </SlotDescriptionContext.Provider>
-    );
 }
 
 /** The placeholder math-expressions reads and writes for a missing

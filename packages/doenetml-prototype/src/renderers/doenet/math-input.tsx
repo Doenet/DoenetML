@@ -289,8 +289,8 @@ export const MathInput: BasicComponent<MathInputData> = ({ node, htmlId }) => {
     // description, which its textarea's `aria-labelledby` names (#2927).
     // With no label, no `<label for>` and no short description of its own,
     // an input is described by where it is drawn, as `DoenetViewer`'s core
-    // describes it: by the expression it is a gap in ("x = blank + 3"), or
-    // by its row and column in a matrix input.
+    // describes it: by the expression it is a gap in ("x = blank + 3"). (A
+    // matrix input's boxes get "row r, column c" from the core.)
     const slotDescription = usePlacementDescription();
     const shortDescription =
         labelProps.shortDescription?.trim() ||
