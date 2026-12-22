@@ -2633,9 +2633,19 @@ impl SourceReader<'_> {
         {
             return prop_of(r);
         }
-        // An answer that reads its one input itself: its own response.
+        // An answer that reads its one input itself: its own response. An
+        // input outside it is no field of it (#3706).
+        // A copy's inputs are its referent's.
+        let own_input = self.outlined(t).elems[e.index()].extend.is_some()
+            || self.elem_children(t, e).into_iter().any(|k| {
+                k == key.1
+                    || self
+                        .inputs_inside(t, k)
+                        .is_some_and(|inside| inside.contains(&key.1))
+            });
         if made.is_empty()
             && key.0 == 0
+            && own_input
             && self.outlined(t).elems[key.1.index()]
                 .component_type
                 .response()

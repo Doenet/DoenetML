@@ -141,7 +141,18 @@ description the case is about: the others aren't compared. A point's are `kind`,
 and size, whether it is filled, its opacity and its label's color), described in the principles'
 README ([Checks](../principles/README.md#checks)). A vector's are `kind`, `tail`, `head`,
 `label`, `labelHasLatex`, `labelPosition`, `movable`, `headMovable`, `tailMovable` and `style`
-(its line's resolved colors, width, dash and opacity, and its label's color). A `drag` step takes
+(its line's resolved colors, width, dash and opacity, and its label's color). A `<legend>`'s are
+`kind`, `position`, `boxed` and `entries`, one per label drawn, each with its `swatch` (`line`,
+`marker` or `rectangle`), `label`, `labelHasLatex` and `style` (the swatch's colors, width, dash,
+marker shape and size, fill). A `<graph>` drawn outside a graph is described itself: `kind`, its
+bounds `xMin`, `xMax`, `yMin`, `yMax`, `xAxis`, `yAxis`, `xTicks`, `yTicks`, `xTickLabels`,
+`yTickLabels`, `xLabel`, `yLabel` (`""` on an axis not drawn) with `xLabelHasLatex`,
+`yLabelHasLatex`, `xLabelPosition`, `yLabelPosition`, `yLabelAlignment`, `grid`, `border`,
+`navigable` (not with `fixAxes`), `navigationBar`, `width` (`425px`), `aspectRatio`,
+`displayMode`, `horizontalAlign` and `description` (below); a graph drawn in a graph, by its `kind`
+alone. A
+`navigate` step pans or zooms a graph to new bounds, `to: [xMin, xMax, yMin, yMax]`; one the core
+refuses (`fixAxes`, `fixed`) leaves the bounds as they were. A `drag` step takes
 a vector by its `part`: `head` (the default), `tail`, or `whole`, by the arrow, to a tail and a
 head (`to: [[1, 2], [3, 4]]`) that keep its displacement, as a reader's drag of the arrow does;
 a polygon (and a triangle, a rectangle, a regular polygon), a polyline, a segment or a line
@@ -154,6 +165,18 @@ expect:
     shows: "[graph: point]"
     renders:
         P: { coords: [1, 2], label: A, movable: false, style: { markerStyle: square } }
+```
+
+A `navigate` step, and the bounds it leaves:
+
+```yaml
+steps:
+    - do: navigate
+      name: g
+      to: [-5, 15, -8, 12]
+      expect:
+          renders:
+              g: { xMin: -5, xMax: 15, yMin: -8, yMax: 12, navigable: true }
 ```
 
 `shows` lists a graph's kinds, `[graph: point, circle]`; `[graph]` matches any graph.
@@ -288,13 +311,16 @@ source.
   a list property with no value of its own (the JavaScript core's `$P.xs`) is checked through
   its entries (`$P.xs[1]`, `$P.xs[2]`), or by what it shows.
 - Outside a graph, `renders` checks only how a submission's correctness is shown, how a text
-  input and a math input are presented, a list item's marker, what a division, a solution
-  and a hint draw around their content, the description a component is drawn with, a side by
-  side's layout, and an image's and a video's size, source and short description. In a graph, what is rendered is checked, through `renders`, only for a `<point>`, a `<vector>`, a `<line>`, a
-  `<lineSegment>`, a `<ray>`, a `<circle>`, a `<polygon>` (with a `<triangle>`, a `<rectangle>`
-  and a `<regularPolygon>`) and a `<polyline>`: another graphical object (a curve, a function, an
-  angle, a label) has no description yet, and an off-graph indicator isn't described; of the graph
-  itself, only its `description` is read. Grading isn't
+  input and a math input are presented, a list item's marker, what a division, a solution and a
+  hint draw around their content, the description a component is drawn with, a side by side's
+  layout, an image's and a video's size, source and short description, and a `<graph>` itself
+  (its `description` among its fields). In a graph, what is rendered is checked, through
+  `renders`, only for a `<point>`, a `<vector>`, a `<line>`, a `<lineSegment>`, a `<ray>`, a
+  `<circle>`, a `<polygon>` (with a `<triangle>`, a `<rectangle>` and a `<regularPolygon>`), a
+  `<polyline>` and a `<legend>`: another graphical object (a curve, a function, an angle, a
+  `<label>` placed in a graph) has no description yet, a graph drawn in a graph is described by its
+  kind alone, and an off-graph indicator isn't described. A graph's tick scale factors, its
+  controls (`addControls`) and its `shortDescription` aren't described. Grading isn't
   checked yet.
 - `renders` reads what a core sends. A vertex or an endpoint with a coordinate that isn't a number
   (`(a,4)`) isn't drawn, but the cores send it differently (one coordinate `null`, or both), so a
