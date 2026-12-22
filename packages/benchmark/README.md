@@ -125,12 +125,16 @@ implement one `window.__bench` protocol (`load`, `locate`, `position`,
 | `load_breakdown`           | `cells-prototype` only: the worker's share of the load, split into `encode`, `core` and `bridge`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 
 If this machine's Playwright is newer than its installed browsers, set
-`BENCH_CHROMIUM` to an installed executable. On a machine whose network does not
-reach jsDelivr's npm CDN, where the prototype viewer fetches MathJax,
-`BENCH_NPM_MIRROR=<dir>` answers those requests from
-`<dir>/<package>@<version>/`, each package's npm tarball unpacked there
-(`mathjax@4.1.0`, `@mathjax/mathjax-newcm-font@4.1.0`); say so in
-`BENCH_NOTES`.
+`BENCH_CHROMIUM` to an installed executable. Both pages fetch MathJax, its
+fonts and its speech worker from jsDelivr's npm CDN, so a first render waits
+on the network: through a slow or uneven connection MathJax is ready a second
+later on some loads, which then also enrich their math twice, and a document's
+first render moves between two values from round to round. On such a machine,
+or one whose network does not reach the CDN, `BENCH_NPM_MIRROR=<dir>` answers
+those requests from `<dir>/<package>@<version>/`, each package's npm tarball
+unpacked there (`mathjax@4.1.3`, `@mathjax/mathjax-newcm-font@4.1.3`); say so
+in `BENCH_NOTES`. In a Claude Code cloud container, homework's cells first
+render took 1.2–2.6 s over the CDN and 1.2–1.4 s from a mirror.
 
 `src/bundle.mjs` measures everything a page fetches to render a document,
 raw and brotli (quality 11), into the run's `bundle.json`: the JS core's
