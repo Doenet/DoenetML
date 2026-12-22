@@ -83,15 +83,17 @@ expectedFailures:
 ### m.inputs: an input written in an `<m>` is a blank until filled, then its value
 
 **Statement.** An input written in an `<m>` is drawn in the math: while it is empty, the LaTeX has a
-blank in its place, and once it is filled, its value. A hidden input contributes nothing
+blank in its place, and once it is filled, its value; cleared, it is a blank again. `$m.latex`
+holds the value of each input and reference in it. A hidden input contributes nothing
 (INHERITANCE-1.12). A `<shortDescription>` in the input changes nothing drawn.
 
 ```yaml case
-name: an empty input is a blank, and a filled one its value
+name: an empty input is a blank, a filled one its value, and cleared a blank again
 doenetML: <m name="a">x = <mathInput name="mi"/></m>
 expect: { shows: "x = ＿" }
 steps:
     - { do: typeMath, name: mi, value: "5", expect: { shows: "x = 5" } }
+    - { do: typeMath, name: mi, value: "", expect: { shows: "x = ＿" } }
 ```
 
 ```yaml case
@@ -109,6 +111,20 @@ expectedFailures:
             - 'after the load: unexpected error cells-unknown-prop at "$a.latex"'
             - "after step 1 (typeMath): shows"
             - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$a.latex"'
+```
+
+```yaml case
+name: the latex holds a reference's value and a prefilled input's value
+doenetML: <number name="n">3</number><m name="a">x = $n</m><m name="b">y = <textInput name="ti" prefill="abc"/></m><p>{$a.latex} {$b.latex}</p>
+expect: { shows: "3 x = 3 y = abc {x = 3} {y = abc}" }
+expectedFailures:
+    cells:
+        ref: "#4266"
+        reason: "an m has no latex property: an error box at each reference"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unknown-prop at "$a.latex"'
+            - 'after the load: unexpected error cells-unknown-prop at "$b.latex"'
 ```
 
 ```yaml case
@@ -159,3 +175,14 @@ expectedFailures:
             - 'after the load: unexpected error cells-no-default-prop at "<mathInput name=\"mi\">$m</mathInput>"'
             - "after step 1 (typeMath)"
 ```
+
+## Open
+
+These are not decided, so no case pins them:
+- **A block tag inside an `<m>`** (`<m>x <p>y</p></m>`): whether it is drawn, and where the warning
+  goes. A paragraph can't be typeset inside LaTeX.
+- **An `<m>` read as a text** (`<text>$m</text>`): the text of its math, or its LaTeX.
+- **`$m.text` for LaTeX that doesn't read as a math** (`\approx`, a chain of `\div`): `text` is
+  pinned only for LaTeX that reads as a math.
+- **A `<choiceInput>` inside an `<m>`**: how it is drawn in the math. That a reader can choose in
+  it is #4269.
