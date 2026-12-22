@@ -9,7 +9,7 @@ use crate::document::{Child, CompIdx, Document};
 use crate::program::ValueType;
 
 use super::elements::{Contract, Props, atom_prop_name};
-use super::graph::math_number;
+use super::graph::{insert_text_style, math_number};
 use super::read::{BLANK, Reader, children_of_type, prop_cell};
 use super::values::{format_number_decimals, group_digits, number_latex};
 
@@ -181,26 +181,37 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
         (
             "number",
             with(|r, c| {
-                props([
+                let mut out = props([
                     ("text", number_text(r, c).into()),
                     ("clickTarget", r.doc.click_target(c).into()),
-                ])
+                ]);
+                insert_text_style(r, c, &mut out);
+                out
             }),
         ),
         (
             "boolean",
             with(|r, c| props([("value", bool_value(r, c, "value"))])),
         ),
-        ("math", with(math_props)),
+        (
+            "math",
+            with(|r, c| {
+                let mut out = math_props(r, c);
+                insert_text_style(r, c, &mut out);
+                out
+            }),
+        ),
         // `<m>` and `<md>` are drawn from the `latex` prop alone: text as
         // written, and a component referred to as its value.
         (
             "m",
             bare_with(|r, c| {
-                props([
+                let mut out = props([
                     ("latex", r.children_latex(c, " ").into()),
                     ("renderMode", "inline".into()),
-                ])
+                ]);
+                insert_text_style(r, c, &mut out);
+                out
             }),
         ),
         (
@@ -271,7 +282,11 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
         // A part of a math, and its top operator as text (ADR 0104).
         (
             "extractMathOperator",
-            bare_with(|r, c| props([("text", r.text(c, "value").into())])),
+            bare_with(|r, c| {
+                let mut out = props([("text", r.text(c, "value").into())]);
+                insert_text_style(r, c, &mut out);
+                out
+            }),
         ),
         // A `<substitute type="text">` is a text; the other a math.
         (
@@ -309,20 +324,34 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                         }
                     }
                 };
-                props([("text", text.into())])
+                let mut out = props([("text", text.into())]);
+                insert_text_style(r, c, &mut out);
+                out
             }),
         ),
         (
             "intComma",
-            with(|r, c| props([("text", group_digits(&r.num_text(c, "value")).into())])),
+            with(|r, c| {
+                let mut out = props([("text", group_digits(&r.num_text(c, "value")).into())]);
+                insert_text_style(r, c, &mut out);
+                out
+            }),
         ),
         (
             "pluralize",
-            with(|r, c| props([("text", r.text(c, "value").into())])),
+            with(|r, c| {
+                let mut out = props([("text", r.text(c, "value").into())]);
+                insert_text_style(r, c, &mut out);
+                out
+            }),
         ),
         (
             "latex",
-            bare_with(|r, c| props([("text", latex_text(r, c).into())])),
+            bare_with(|r, c| {
+                let mut out = props([("text", latex_text(r, c).into())]);
+                insert_text_style(r, c, &mut out);
+                out
+            }),
         ),
         // A math value: a text when its value holds text, else a math.
         (

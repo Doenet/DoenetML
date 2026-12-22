@@ -1374,3 +1374,48 @@ fn a_spreadsheet_sends_its_grid_of_cells_as_the_current_core_places_them() {
         ])
     );
 }
+
+/// A value drawn in text with a `styleNumber` written on it or around it
+/// sends its text colors (`selectedStyle`: `textColor`, `backgroundColor`
+/// and their dark-mode colors, as `textRendererStyle` reads them), so a
+/// renderer colors it as `DoenetViewer` does (#2862). With none written it
+/// sends none and keeps the page's text color, inside a list too, where
+/// the core would resolve style 1 (#4042, comment 7939327234).
+#[test]
+fn values_with_a_style_number_send_their_text_colors() {
+    let doc = load(
+        r#"<setup><styleDefinition styleNumber="7" textColor="green" backgroundColor="yellow" /></setup>
+<p><text name="t">hi</text> <number name="n">3</number> <math name="x">x</math> <m name="m">y</m></p>
+<p><text name="t7" styleNumber="7">styled</text> <number name="n7" styleNumber="7">4</number> <math name="x7" styleNumber="7">z</math> <intComma name="ic7" styleNumber="7">12345</intComma></p>
+<p styleNumber="7"><text name="inP">around</text></p>
+<ol><li><text name="inLi">listed</text> <text name="inLi7" styleNumber="7">listed styled</text></li></ol>
+<choiceInput name="ci" inline><choice><text name="ch" styleNumber="7">apple</text></choice></choiceInput>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let style = |name: &str| {
+        props(element(&root, &view, &doc, name))
+            .get("selectedStyle")
+            .cloned()
+    };
+    for name in ["t", "n", "x", "m", "inLi"] {
+        assert_eq!(style(name), None, "{name} has no style number written");
+    }
+    for name in ["t7", "n7", "x7", "ic7", "inP", "inLi7", "ch"] {
+        let s = style(name).unwrap_or_else(|| panic!("{name} sends its colors"));
+        let mut keys: Vec<&String> = s.as_object().unwrap().keys().collect();
+        keys.sort();
+        assert_eq!(
+            keys,
+            [
+                "backgroundColor",
+                "backgroundColorDarkMode",
+                "textColor",
+                "textColorDarkMode"
+            ],
+            "{name} sends only text colors"
+        );
+        assert_eq!(s["textColor"], "green", "{name}'s style");
+        assert_eq!(s["backgroundColor"], "yellow", "{name}'s style");
+    }
+}
