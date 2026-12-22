@@ -12,8 +12,9 @@ component that evaluates a function over a specified number of iterations of its
 
 It is a list of its iterates: it shows them separated by commas, an index
 selects one (`$fI[2]` is the second iterate), and `numItems` is the number of
-iterates. A property after it is the `<functionIterates>`'s own, not its
-iterates': `$fI.iterates` is a property of it, and `$fI.x` names nothing.
+iterates. A property after it is a property of the `<functionIterates>{:dn}`
+itself, not of its iterates: `$fI.iterates` is one of its properties, and
+`$fI.x` names nothing.
 
 <AttrPropDisplay name='functionIterates'/>
 
@@ -44,9 +45,9 @@ expect:
 
 In this example, the `<function>{:dn}` is first defined, then referenced 
 in the `<functionIterates>{:dn}` component in the `function` attribute. 
-The `numIterates` attribute specifies the number of iterations to perform;
-when it isn't written, there are none (it is 0). The `initialValue` attribute
-gives the value to start from.
+The `numIterates` attribute specifies the number of iterations to perform,
+0 when it isn't written. The `initialValue` attribute gives the value to start
+from.
 
 
 

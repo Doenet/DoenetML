@@ -442,10 +442,10 @@ expect:
 
 **Statement.** A `domain` written as something that isn't an interval (`domain="hello"`,
 `domain="5"`) is an error at `domain`, and the function is made as if `domain` weren't written,
-defined everywhere (DIAGNOSTICS-2.8). `domain=""` is as if not written, with a warning at it. A
-domain written from a value (a reference to an `<interval>` holding a math input) that stops being
-an interval is an info at `domain`, and the function is defined everywhere until it is one again
-(DIAGNOSTICS-2.2, DIAGNOSTICS-2.8).
+defined everywhere (DIAGNOSTICS-2.8). `domain=""` is as if not written, with a warning at it
+(DIAGNOSTICS-2.8). A domain written from a value (a reference to an `<interval>` holding a math
+input) that stops being an interval is an info at `domain`, and the function is defined everywhere
+until it is one again, when the info goes (DIAGNOSTICS-2.2, DIAGNOSTICS-2.8, DIAGNOSTICS-2.9).
 
 ```yaml case
 name: a domain that isn't an interval is an error, and the function is defined everywhere
@@ -539,6 +539,12 @@ steps:
               - { name: p, shows: "25 0.25" }
           diagnostics:
               - { level: info, marks: 'domain="$i"' }
+    - do: typeMath
+      name: d
+      value: "[0,1]"
+      expect:
+          showsOf:
+              - { name: p, shows: "＿ 0.25" }
 expectedFailures:
     cells:
         ref: "#4298"
@@ -548,6 +554,8 @@ expectedFailures:
             - 'after the load: unexpected warning cells-bad-domain at "<function name=\"f\"'
             - 'after step 1 (typeMath): no info at "domain=\"$i\""'
             - 'after step 1 (typeMath): unexpected warning cells-bad-domain at "<function name=\"f\"'
+            - "after step 2 (typeMath): p shows"
+            - 'after step 2 (typeMath): unexpected warning cells-bad-domain at "<function name=\"f\"'
 ```
 
 ## Drawing

@@ -2247,3 +2247,42 @@ for (const core of ["js", "cells"] as CoreName[]) {
         });
     });
 }
+
+// The cells core refuses `hide` on a `<function>` (an error, made without
+// it), so this is the JavaScript core's alone.
+describe("renders a hidden function's curve (js)", () => {
+    it("finds no curve for a hidden function, though a drawn one has its formula", async () => {
+        const got = await failures(
+            {
+                doenetML:
+                    '<graph><function name="f" hide labelIsName>x^2</function><function name="g">x^2</function></graph>',
+                expect: {
+                    renders: { f: { kind: "curve" }, g: { kind: "curve" } },
+                },
+            },
+            "js",
+        );
+        expect(got).toMatch(/renders f: it is not drawn/);
+        expect(got).not.toMatch(/renders g/);
+    });
+    it("follows a condition that hides it", async () => {
+        const got = await failures(
+            {
+                doenetML:
+                    '<booleanInput name="b"/><graph><function name="f" hide="not $b" labelIsName>x^2</function><function name="g">x^2</function></graph>',
+                expect: { renders: { f: { kind: "curve" } } },
+                steps: [
+                    {
+                        do: "setBoolean",
+                        name: "b",
+                        value: true,
+                        expect: { renders: { f: { kind: "curve" } } },
+                    },
+                ],
+            },
+            "js",
+        );
+        expect(got).toMatch(/after the load: renders f: it is not drawn/);
+        expect(got).not.toMatch(/after step 1/);
+    });
+});

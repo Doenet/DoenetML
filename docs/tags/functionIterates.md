@@ -147,20 +147,22 @@ expectedFailures:
 ### functionIterates.collection: it is the list of its iterates
 
 **Statement.** A `<functionIterates>` is many things, its iterates (LISTS-1.3): written in text,
-or referred to, it shows them as a list; an index picks one (`$fi[2]`, past the end a blank,
-VALUES-1.2); `numItems` counts them; and an operator over a list, such as `<sum>`, takes them. A
-name or a property after it is its own (`$fi.x` names nothing, an error, LISTS-1.3).
+or referred to, it shows them as a list; an index picks one (`$fi[2]`); `numItems` counts them;
+and an operator over a list, such as `<sum>`, takes them. An index past the end while the count
+can change (`numIterates` from a math input) is a blank, with an info at the index (VALUES-1.2,
+DIAGNOSTICS-2.7). A name or a property after it is its own (`$fi.x` names nothing, an error,
+LISTS-1.3, DIAGNOSTICS-2.7).
 
 ```yaml case
 name: written in text it shows its iterates, and an index picks one
 doenetML: |
     <setup><function name="f">2x</function></setup>
     <p name="p1"><functionIterates name="fi" function="$f" initialValue="1" numIterates="3"/></p>
-    <p name="p2">$fi|<sum>$fi</sum>|$fi[2]|[$fi[4]]|$fi.numItems</p>
+    <p name="p2">$fi|<sum>$fi</sum>|$fi[2]|$fi.numItems</p>
 expect:
     showsOf:
         - { name: p1, shows: "2, 4, 8" }
-        - { name: p2, shows: "2, 4, 8|14|4|[＿]|3" }
+        - { name: p2, shows: "2, 4, 8|14|4|3" }
 expectedFailures:
     cells:
         ref: "#3645, #3436"
@@ -168,6 +170,41 @@ expectedFailures:
         fails:
             - "after the load: p1 shows"
             - "after the load: p2 shows"
+```
+
+```yaml case
+name: an index past the end of iterates whose count can change is a blank, with an info
+doenetML: |
+    <mathInput name="n" prefill="3"/>
+    <setup>
+      <function name="f">2x</function>
+      <functionIterates name="fi" function="$f" initialValue="1" numIterates="$n"/>
+    </setup>
+    <p name="p">[$fi[4]]</p>
+expect:
+    showsOf:
+        - { name: p, shows: "[＿]" }
+    diagnostics:
+        - { level: info, marks: "$fi[4]" }
+steps:
+    - do: typeMath
+      name: n
+      value: "4"
+      expect:
+          showsOf:
+              - { name: p, shows: "[16]" }
+expectedFailures:
+    js:
+        ref: "#1499"
+        reason: "no info: an index past an end that can change is silent"
+        fails:
+            - 'after the load: no info at "$fi[4]"'
+    cells:
+        ref: "#3075, #3436"
+        reason: "no info, and an iterate picked by index shows as a tuple"
+        fails:
+            - 'after the load: no info at "$fi[4]"'
+            - "after step 1 (typeMath): p shows"
 ```
 
 ```yaml case
@@ -514,7 +551,8 @@ expectedFailures:
 (`2.6` is 3), with no diagnostic (ATTRIBUTES-1.1). One written below 0, or one that isn't a number
 (`abc`), is an error at `numIterates`, and the tag is made as if it weren't written: no iterates,
 `finalIterate` the initial value (DIAGNOSTICS-2.8). One below 0 from a value that changes (a math
-input) is an info at `numIterates`, made the same way (DIAGNOSTICS-2.2).
+input) is an info at `numIterates`, made the same way until it is 0 or more again, when the info
+goes (DIAGNOSTICS-2.2, DIAGNOSTICS-2.9).
 
 ```yaml case
 name: a count that isn't whole is rounded
@@ -612,6 +650,12 @@ steps:
               - { name: p, shows: "[] [1]" }
           diagnostics:
               - { level: info, marks: 'numIterates="$n"' }
+    - do: typeMath
+      name: n
+      value: "2"
+      expect:
+          showsOf:
+              - { name: p, shows: "[2, 4] [4]" }
 expectedFailures:
     js:
         ref: "#4292"
@@ -629,7 +673,8 @@ expectedFailures:
 ### functionIterates.function: with no `function` there are no iterates, and an error
 
 **Statement.** A `<functionIterates>` with no `function` written is an error at the tag, and it has
-no iterates (DIAGNOSTICS-1.1); the rest of the document is shown (DIAGNOSTICS-2.5).
+no iterates (DIAGNOSTICS-2.1, DIAGNOSTICS-1.1); the rest of the document is shown
+(DIAGNOSTICS-2.5).
 
 ```yaml case
 name: with no function, an error and no iterates
@@ -660,8 +705,8 @@ expectedFailures:
 with that many entries. A function whose numbers of inputs and outputs differ, or an initial value
 of another size, is an error at `function` when the DoenetML fixes it, and each iterate is a blank
 (DIAGNOSTICS-1.1, DIAGNOSTICS-2.8); when a value that changes decides it (an initial value from a
-math input), an info at `function`, with the iterates blank until the sizes agree again
-(DIAGNOSTICS-2.2).
+math input), an info at `function`, with the iterates blank until the sizes agree again, when the
+info goes (DIAGNOSTICS-2.2, DIAGNOSTICS-2.9).
 
 ```yaml case
 name: a function of two inputs and one output, an error at function
@@ -769,6 +814,12 @@ steps:
               - { name: p, shows: "[＿, ＿]" }
           diagnostics:
               - { level: info, marks: 'function="$f"' }
+    - do: typeMath
+      name: x0
+      value: "(1,1)"
+      expect:
+          showsOf:
+              - { name: p, shows: "[( 1, 2 ), ( 2, 3 )]" }
 expectedFailures:
     js:
         ref: "#4292"
@@ -784,6 +835,8 @@ expectedFailures:
             - "after step 1 (typeMath): p shows"
             - 'after step 1 (typeMath): no info at "function=\"$f\""'
             - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<functionIterates name=\"fi\"'
+            - "after step 2 (typeMath): p shows"
+            - 'after step 2 (typeMath): unexpected error cells-arity-mismatch at "<functionIterates name=\"fi\"'
 ```
 
 ## Open items
@@ -791,6 +844,10 @@ expectedFailures:
 - **Symbolic iterates**: a function or an initial value with symbols in it (`x^2+c` from 0, `2x`
   from `a`, `x/3` kept as fractions) iterates symbolically on one core and numerically, or not at
   all, on the other: not stated (#354).
+- **An index past the end of iterates whose count is written** (`$fi[4]` with `numIterates="3"`):
+  DIAGNOSTICS-2.7 makes a literal index past an end the DoenetML fixes an error, and whether a
+  written `numIterates` fixes the end is not stated (open: needs a decision). Both cores show a
+  blank, with no diagnostic.
 - **A cap on `numIterates`**: whether there is one, and where, is not stated (#3576).
 - **`initialValue` not written, and `function` naming a math or written as a formula**: not stated
   (open: needs a decision).

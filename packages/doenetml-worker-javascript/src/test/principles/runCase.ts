@@ -759,17 +759,22 @@ async function check(
             // takes the function's place among the graph's children, so a
             // function still among the document's children (in a `<setup>`,
             // in text) is drawn by no curve, whatever curve draws the same
-            // formula.
+            // formula. Nor is a hidden function, whose curve the flat DAST
+            // leaves out: another function's curve of the same formula
+            // isn't its.
             if (
                 place === null &&
                 resolved.component.componentType === "function" &&
                 !(await amongChildren(core, flatDast, idx))
             ) {
-                const { formula, label } = await core.readProperties(idx, [
-                    "formula",
-                    "label",
-                ]);
-                const curve = curveDrawnForFunction(flatDast, formula, label);
+                const { formula, label, hidden } = await core.readProperties(
+                    idx,
+                    ["formula", "label", "hidden"],
+                );
+                const curve =
+                    hidden === true
+                        ? null
+                        : curveDrawnForFunction(flatDast, formula, label);
                 if (curve === "several") {
                     failures.push(
                         `${when}: renders ${name}: several curves in the graphs draw its formula with its label, which can't be told apart`,
