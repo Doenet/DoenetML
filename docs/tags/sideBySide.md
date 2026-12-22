@@ -1,9 +1,9 @@
 # `<sideBySide>`
 
-What a `<sideBySide>` does: it draws the block components it holds side by side, as panels, each
-with a width and margins, as percentages of the width, and a vertical alignment. This is a tag spec
-([README](README.md)): each statement has an id from what it says, `sideBySide.widths`,
-and under it the cases that check it, run on the JavaScript core and the cells core.
+What a `<sideBySide>` does: it draws what it holds side by side, as panels, each with a width and
+margins, as percentages of the width, and a vertical alignment. This is a tag spec
+([README](README.md)): each statement has an id from what it says, `sideBySide.widths`, and under it
+the cases that check it, run on the JavaScript core and the cells core.
 
 A result reads as the principle cases do: `shows` is what the document shows, the panels' content
 in order. How the panels are laid out is read with `renders` (`docs/tags/README.md`): `widths`,
@@ -172,15 +172,15 @@ expectedFailures:
 
 ### sideBySide.widths: the panels share the width equally, unless widths, margins and vAligns say otherwise
 
-**Statement.** A `<sideBySide>` draws each block it holds as a panel (`sideBySide.panels`). With no
-attributes, the panels share the width equally, with no margins, aligned at the top. `widths` gives each panel's width, as a
-percentage, and `margins` one or two percentages, the margin before and after each panel (one value
-for both), the same for every panel. What is left of the width goes, in this order: to the panels
-with no width, shared equally; else, when no margins are written, to the margins; else to the gap
-between the panels (`gapWidth`), or with one panel to its trailing margin. When the widths and the
-margins add up to the width or more, a panel with no width gets none, and the rest are scaled
-down to fit. `vAlign` (or `vAligns`, one per panel) aligns the panels: `top`, `middle` or `bottom`;
-a panel `vAligns` leaves out is at the top.
+**Statement.** A `<sideBySide>` draws the panels `sideBySide.panels` gives it. With no attributes,
+the panels share the width equally, with no margins, aligned at the top. `widths` gives each panel's
+width, as a percentage, and `margins` one or two percentages, the margin before and after each panel
+(one value for both), the same for every panel. What is left of the width goes, in this order: to
+the panels with no width, shared equally; else, when no margins are written, to the margins; else to
+the gap between the panels (`gapWidth`), or with one panel to its trailing margin. When the widths
+and the margins add up to the width or more, a panel with no width gets none, and the rest are
+scaled down to fit. `vAlign` (or `vAligns`, one per panel) aligns the panels: `top`, `middle` or
+`bottom`; a panel `vAligns` leaves out is at the top.
 
 ```yaml case
 name: two panels share the width equally, with no margins, at the top

@@ -806,12 +806,13 @@ panel and holds anything (`sideBySide.panels`, #3250).
 
 Whether such a tag is still drawn depends on the tag: one that means something on its own is drawn
 where it is (a `<p>` written directly in an `<ol>`, a `<section>` in a `<p>`, a `<table>`, a
-`<tabular>`, a `<spreadsheet>` or a `<slider>` in a `<p>`, an `<answer>`, an input, a `<math>` or
-loose text in a `<sideBySide>`, in a panel of its own, a `<label>` that labels nothing), and one that exists
-only to serve its parent isn't drawn (a `<description>`, a `<shortDescription>`, an `<xLabel>`, a
-`<yLabel>`, a `<constrainToGrid>`, a `<cascadeMessage>` anywhere but directly in a cascade or
-directly in a division step of one). Whether a `<row>` or a `<cell>` outside a table is drawn is
-open. A value tag leaving out a child it can't use is not covered here.
+`<tabular>`, a `<spreadsheet>` or a `<slider>` in a `<p>`, an `<answer>`, an input, a `<math>`, a
+displayed equation or loose text in a `<sideBySide>` (each in a panel of its own), a `<label>` that
+labels nothing), and one that exists only to serve its parent isn't drawn (a `<description>`, a
+`<shortDescription>`, an `<xLabel>`, a `<yLabel>`, a `<constrainToGrid>`, a `<cascadeMessage>`
+anywhere but directly in a cascade or directly in a division step of one). Whether a `<row>` or a
+`<cell>` outside a table is drawn is open. A value tag leaving out a child it can't use is not
+covered here.
 
 Inside typeset math (an `<m>`, an `<me>`, or an `<mrow>` of an `<md>`), only what can be written in
 LaTeX is drawn. A block tag there, such as a `<p>` or a `<section>`, isn't drawn, and there is a
@@ -856,9 +857,9 @@ warning at the tag that holds it (`m.block-tags`, decided on #3250).
 no `componentType` is a warning, `w0252`, with no error box), #4035 (no warning for a `<cell>`
 outside a `<row>`, nor for a `<row>` at the top level), #4061 (the cells core: no warning for a
 shape in a `<p>`), #4263 (the cells core: nor for a `<slider>` there), #4359 (the cells core: nor
-for what a `<sideBySide>` takes as no panel), #4384 (the JavaScript core: that warning doesn't say
-to use a `<stack>`, and a `<slider>` in a `<sideBySide>` is warned about), #4261 (a `<slider>` whose `from` is above its `to` is
-no error).
+for what a `<sideBySide>` doesn't take directly), #4384 (the JavaScript core: that warning doesn't
+say to use a `<stack>`, and a `<slider>` in a `<sideBySide>` is warned about), #4261 (a `<slider>`
+whose `from` is above its `to` is no error).
 
 **Cases.**
 
