@@ -2143,6 +2143,7 @@ doenetML: |
       <p name="ap">The $animal.</p>
       <group name="g2">
         <p name="bp">A $animal.</p>
+        <p extend="$ap" name="ap2"/>
         <group name="g3"><p extend="$bp" name="bp2"/></group>
         <group extend="$g3" name="g4"/>
       </group>
@@ -2152,9 +2153,15 @@ doenetML: |
 expect:
     showsOf:
         - { name: g4.bp2, shows: "A fox." }
+        - { name: g5.bp, shows: "A fox." }
+        - { name: g5.ap2, shows: "The fox." }
         - { name: g5.g4.bp2, shows: "A fox." }
         - { name: g6.ap, shows: "The fox." }
+        - { name: g6.bp, shows: "A fox." }
+        - { name: g6.ap2, shows: "The fox." }
+        - { name: g6.g4.bp2, shows: "A fox." }
         - { name: g6.g5.bp, shows: "A fox." }
+        - { name: g6.g5.ap2, shows: "The fox." }
         - { name: g6.g5.g4.bp2, shows: "A fox." }
 steps:
     - do: typeText
@@ -2163,9 +2170,15 @@ steps:
       expect:
           showsOf:
               - { name: g4.bp2, shows: "A beetle." }
+              - { name: g5.bp, shows: "A beetle." }
+              - { name: g5.ap2, shows: "The beetle." }
               - { name: g5.g4.bp2, shows: "A beetle." }
               - { name: g6.ap, shows: "The beetle." }
+              - { name: g6.bp, shows: "A beetle." }
+              - { name: g6.ap2, shows: "The beetle." }
+              - { name: g6.g4.bp2, shows: "A beetle." }
               - { name: g6.g5.bp, shows: "A beetle." }
+              - { name: g6.g5.ap2, shows: "The beetle." }
               - { name: g6.g5.g4.bp2, shows: "A beetle." }
 ```
 

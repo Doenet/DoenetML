@@ -2678,6 +2678,11 @@ expect:
     renders:
         A: { coords: [1, 2], movable: true }
         g2.A: { coords: [1, 2], movable: false }
+    references:
+        - { ref: $g.fixed, value: false }
+        - { ref: $A.fixed, value: false }
+        - { ref: $g2.fixed, value: true }
+        - { ref: $g2.A.fixed, value: true }
 steps:
     - do: drag
       name: g2.A
@@ -4529,6 +4534,7 @@ expect:
         g3.A: { coords: [1, 2], movable: false }
     references:
         - { ref: $g3.A.fixed, value: true }
+        - { ref: $g3.fixed, value: true }
 steps:
     - do: drag
       name: g3.A
@@ -4551,6 +4557,7 @@ expectedFailures:
         fails:
             - "after the load: renders g3.A: movable"
             - "after the load: $g3.A.fixed is"
+            - "after the load: $g3.fixed is"
             - "after step 1 (drag): renders A: coords"
             - "after step 1 (drag): renders g3.A: coords"
     cells:
@@ -4559,6 +4566,7 @@ expectedFailures:
         fails:
             - "after the load: renders g3.A: movable"
             - "after the load: $g3.A.fixed is"
+            - "after the load: $g3.fixed is"
 ```
 
 ```yaml case
@@ -4688,33 +4696,50 @@ expect: { shows: b }
 name: a text made from a conditional is hidden with it, as the conditional's hide changes
 doenetML: |
     <booleanInput name="h" />
+    <booleanInput name="h2" prefill="true" />
     <mathInput name="n" />
     <p>a: <conditionalContent hide="$h" name="cc">
         <case condition="$n < 0"><text>dog</text></case>
         <else><text>mouse</text></else>
     </conditionalContent></p>
     <p>a1: <text extend="$cc" /></p>
-expect: { shows: "[false] [] a: mouse a1: mouse" }
+    <p>b: <conditionalContent hide="$h2" name="cc2">
+        <case condition="$n < 0"><text>dog</text></case>
+        <else><text>mouse</text></else>
+    </conditionalContent></p>
+    <p>b1: <text extend="$cc2" /></p>
+expect: { shows: "[false] [true] [] a: mouse a1: mouse b: b1:" }
 steps:
     - do: setBoolean
       name: h
       value: true
-      expect: { shows: "[true] [] a: a1:" }
+      expect: { shows: "[true] [true] [] a: a1: b: b1:" }
+    - do: setBoolean
+      name: h2
+      value: false
+      expect: { shows: "[true] [false] [] a: a1: b: mouse b1: mouse" }
     - do: typeMath
       name: n
       value: "-3"
-      expect: { shows: "[true] [-3] a: a1:" }
+      expect: { shows: "[true] [false] [-3] a: a1: b: dog b1: dog" }
     - do: setBoolean
       name: h
       value: false
-      expect: { shows: "[false] [-3] a: dog a1: dog" }
+      expect: { shows: "[false] [false] [-3] a: dog a1: dog b: dog b1: dog" }
+    - do: setBoolean
+      name: h2
+      value: true
+      expect: { shows: "[false] [true] [-3] a: dog a1: dog b: b1:" }
 expectedFailures:
     cells:
         ref: "#3871"
         reason: "a tag made from a hidden conditional doesn't take its hide, and shows what the case shows"
         fails:
+            - "after the load: shows"
             - "after step 1 (setBoolean): shows"
-            - "after step 2 (typeMath): shows"
+            - "after step 2 (setBoolean): shows"
+            - "after step 3 (typeMath): shows"
+            - "after step 5 (setBoolean): shows"
 ```
 
 ```yaml case
@@ -4852,7 +4877,17 @@ doenetML: |
     <group extend="$g" disabled name="g2"/>
     <group extend="$g2" disabled="false" name="g3"/>
     <group copy="$g2" disabled="false" name="g4"/>
-expect: { shows: "[hello] hello [hello] hello [hello] hello [hello] hello" }
+expect:
+    shows: "[hello] hello [hello] hello [hello] hello [hello] hello"
+    references:
+        - { ref: $g.disabled, value: false }
+        - { ref: $g.ti.disabled, value: false }
+        - { ref: $g2.disabled, value: true }
+        - { ref: $g2.ti.disabled, value: true }
+        - { ref: $g3.disabled, value: false }
+        - { ref: $g3.ti.disabled, value: false }
+        - { ref: $g4.disabled, value: false }
+        - { ref: $g4.ti.disabled, value: false }
 steps:
     - do: typeText
       name: g2.ti
@@ -4873,9 +4908,17 @@ steps:
 expectedFailures:
     cells:
         ref: "#2982"
-        reason: "disabled isn't supported on <group>: errors, and typing into g2.ti goes through"
+        reason: "disabled isn't supported on <group>, nor read as a prop: errors, and typing into g2.ti goes through"
         fails:
             - "after the load: shows"
+            - "after the load: $g.disabled is"
+            - "after the load: $g.ti.disabled is"
+            - "after the load: $g2.disabled is"
+            - "after the load: $g2.ti.disabled is"
+            - "after the load: $g3.disabled is"
+            - "after the load: $g3.ti.disabled is"
+            - "after the load: $g4.disabled is"
+            - "after the load: $g4.ti.disabled is"
             - 'after the load: unexpected error cells-unsupported-attribute at "<group extend=\"$g\" disabled'
             - 'after the load: unexpected error cells-unsupported-attribute at "<group extend=\"$g2\" disabled'
             - 'after the load: unexpected error cells-unsupported-attribute at "<group copy=\"$g2\" disabled'
@@ -5166,6 +5209,9 @@ expect:
     renders:
         g3.A: { coords: [1, 2], movable: false }
         g4.A: { coords: [1, 2], movable: true }
+    references:
+        - { ref: $g4.fixed, value: false }
+        - { ref: $g4.A.fixed, value: false }
 steps:
     - do: drag
       name: A
@@ -5249,6 +5295,8 @@ expect:
     - { ref: $UHA.fixed, value: false }
     - { ref: $UHF.fixLocation, value: true }
     - { ref: $UK.fixed, value: true }
+    - { ref: $E.fixed, value: false }
+    - { ref: $EK.fixed, value: true }
 steps:
   - do: setBoolean
     name: b
@@ -5262,6 +5310,7 @@ steps:
         - { ref: $UG.fixed, value: true }
         - { ref: $UH.fixed, value: true }
         - { ref: $UHA.fixed, value: true }
+        - { ref: $E.fixed, value: true }
   - do: setBoolean
     name: b
     value: false
@@ -5297,6 +5346,8 @@ expectedFailures:
     ref: "#3844"
     reason: "a copy takes its container's fixed, not the fixed, fixLocation and headDraggable written on its source"
     fails:
+      - "after the load: $EK.fixed is"
+      - "after step 1 (setBoolean): $E.fixed is"
       - "after the load: renders UF: movable"
       - "after the load: renders UG: movable"
       - "after the load: renders UHF: movable"
@@ -5508,13 +5559,18 @@ doenetML: |
         <selectRandomNumbers name="a" type="discreteUniform" from="12.3456" to="12.3456" displayDigits="3"/>
         <selectRandomNumbers name="b" type="discreteUniform" from="12" to="12" displayDigits="3" padZeros/>
         <sampleRandomNumbers name="c" type="discreteUniform" from="12.3456" to="12.3456" displayDecimals="3"/>
+        <selectRandomNumbers name="d" type="discreteUniform" from="12.34567891234" to="12.34567891234" displayDigits="10"/>
+        <selectRandomNumbers name="e" type="discreteUniform" from="12.3456" to="12.3456" displayDecimals="3"/>
+        <sampleRandomNumbers name="f" type="discreteUniform" from="12.3456" to="12.3456" displayDigits="3"/>
+        <sampleRandomNumbers name="g" type="discreteUniform" from="12" to="12" displayDigits="3" padZeros/>
+        <sampleRandomNumbers name="h" type="discreteUniform" from="12.34567891234" to="12.34567891234" displayDigits="10"/>
     </setup>
-    <p><number>$a</number> <number>$b</number> <number>$c</number></p>
-expect: { shows: "12.3 12.0 12.346" }
+    <p><number>$a</number> <number>$b</number> <number>$c</number> <number>$d</number> <number>$e</number> <number>$f</number> <number>$g</number> <number>$h</number></p>
+expect: { shows: "12.3 12.0 12.346 12.34567891 12.346 12.3 12.0 12.34567891" }
 expectedFailures:
     cells:
         ref: "#3920"
-        reason: "the number takes the default display settings: 12.35 12 12.35"
+        reason: "the number takes the default display settings: 12.35 12 12.35 12.35 12.35 12.35 12 12.35"
         fails:
             - "after the load: shows"
 ```
