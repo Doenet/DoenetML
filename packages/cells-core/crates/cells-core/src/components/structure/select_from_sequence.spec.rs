@@ -90,12 +90,16 @@ spec! {
     case "numToSelect from a computed value draws as many" {
         doenet r#"<number name="k">3</number><number name="j">$k + 1</number>
                   <selectFromSequence name="s" from="1" to="9" numToSelect="$j"/>"#;
+        // Its variants may repeat (CHOICES-2.10).
+        diagnostics["doenet-i0023"]
         expect { "s.numItems" = 4, "s.number5" = crate::program::MISSING }
     }
 
     case "a parameter from a constant" {
         doenet r#"<number name="n">10</number>
                   <selectFromSequence name="s" from="$n" to="$n + 2" numToSelect="3" sort/>"#;
+        // Its variants may repeat (CHOICES-2.10).
+        diagnostics["doenet-i0027"]
         expect { "s.values" = [10, 11, 12] }
     }
 
@@ -138,6 +142,8 @@ spec! {
                   <list type="number" name="ec">1 3</list>
                   <number name="e">3</number>
                   <selectFromSequence name="u" from="1" to="3" numToSelect="2" excludeCombinations="$ec ($e 1) (2 1) (2 3) (3 2)"/>"#;
+        // Its variants may repeat (CHOICES-2.10).
+        diagnostics["doenet-i0032", "doenet-i0032", "doenet-i0032"]
         expect { "s.values" = [2, 1], "t.values" = [2, 3], "u.values" = [1, 2] }
     }
 
@@ -149,6 +155,8 @@ spec! {
     case "coprime values share no factor (ADR 0079)" {
         doenet r#"<selectFromSequence name="s" from="2" to="3" numToSelect="2" coprime sort="increasing"/>
                   <selectFromSequence name="t" from="1" to="1" numToSelect="2" coprime withReplacement/>"#;
+        // Its variants may repeat (CHOICES-2.10).
+        diagnostics["doenet-i0026", "doenet-i0026"]
         expect { "s.values" = [2, 3], "t.values" = [1, 1] }
     }
 
@@ -166,6 +174,8 @@ spec! {
     // is the count (ADR 0129).
     case "a numToSelect from another selection draws as many" {
         doenet r#"<selectFromSequence name="n" from="2" to="2"/><selectFromSequence name="s" from="1" to="10" numToSelect="$n"/>"#;
+        // Its variants may repeat (CHOICES-2.10).
+        diagnostics["doenet-i0023"]
         expect { "s.numItems" = 2, "s.number3" = crate::program::MISSING }
     }
 
@@ -188,11 +198,15 @@ spec! {
     // one entry is that entry.
     case "a computed numToSelect of one read whole in math is its one value" {
         doenet r#"<selectFromSequence name="one" from="1" to="1"/><selectFromSequence name="d" from="5" to="5" numToSelect="$one"/><math name="m">$d+1</math><boolean name="b">$d = $d[1]</boolean>"#;
+        // Its variants may repeat (CHOICES-2.10).
+        diagnostics["doenet-i0023"]
         expect { "m.expr" = "5 + 1", "b.value" = 1 }
     }
 
     case "a computed numToSelect of two read whole in math is a list of two" {
         doenet r#"<selectFromSequence name="two" from="2" to="2"/><selectFromSequence name="c" from="5" to="6" sort numToSelect="$two"/><math name="m">$c</math>"#;
+        // Its variants may repeat (CHOICES-2.10).
+        diagnostics["doenet-i0023"]
         expect { "m.expr" = "5, 6" }
     }
 
