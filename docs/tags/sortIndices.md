@@ -57,8 +57,8 @@ expect: { shows: "3, 1, 2 2, 3, 1" }
 
 ```yaml case
 name: texts, booleans and maths with no numerical value are ordered as a sort orders them
-doenetML: <p><sortIndices type="text">b a C</sortIndices></p><p><sortIndices><boolean>true</boolean><boolean>false</boolean></sortIndices></p><p><sortIndices>b 10 a</sortIndices></p>
-expect: { shows: "3, 2, 1 2, 1 2, 3, 1" }
+doenetML: <setup><list type="text" name="tl">pear ba ab</list></setup><p><sortIndices type="text">b a C</sortIndices></p><p><sortIndices><boolean>true</boolean><boolean>false</boolean></sortIndices></p><p><sortIndices>b 10 a</sortIndices></p><p><sortIndices>$tl</sortIndices></p>
+expect: { shows: "3, 2, 1 2, 1 2, 3, 1 3, 2, 1" }
 ```
 
 ```yaml case
@@ -166,6 +166,10 @@ steps:
       name: n
       value: "4"
       expect: { shows: "[4] 4, 3, 2, 1" }
+    - do: typeMath
+      name: n
+      value: "2"
+      expect: { shows: "[2] 2, 1" }
 expectedFailures:
     cells:
         ref: "#4176"
@@ -175,4 +179,6 @@ expectedFailures:
             - 'after the load: unexpected error cells-no-default-prop at "<sortIndices><sequence length=\"$n\" from=\"9\" step=\"-1\"/></sortIndices>"'
             - "after step 1 (typeMath): shows"
             - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<sortIndices><sequence length=\"$n\" from=\"9\" step=\"-1\"/></sortIndices>"'
+            - "after step 2 (typeMath): shows"
+            - 'after step 2 (typeMath): unexpected error cells-no-default-prop at "<sortIndices><sequence length=\"$n\" from=\"9\" step=\"-1\"/></sortIndices>"'
 ```

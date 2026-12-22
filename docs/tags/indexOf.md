@@ -185,6 +185,10 @@ expect: { shows: "[3] 1, 3, 5 2" }
 steps:
     - do: typeMath
       name: t
+      value: "4"
+      expect: { shows: "[4] 1, 3, 5 0" }
+    - do: typeMath
+      name: t
       value: "5"
       expect: { shows: "[5] 1, 3, 5 3" }
     - do: typeMath
