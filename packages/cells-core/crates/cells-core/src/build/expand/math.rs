@@ -200,6 +200,11 @@ impl<'c> Builder<'c> {
             if let LeafShape::List { bracket, .. } = shape {
                 bracketed |= bracket != Bracketed::None;
             }
+            // A capped list read whole: one value of its live entries.
+            if let LeafShape::Live { width, tuple } = shape {
+                let slot = self.live_list(plan, scope, width, tuple)?;
+                return Ok(bound(slot, true));
+            }
             let mut slots = self.math_refs(plan, scope)?;
             slots.truncate(shape.cells_read(slots.len()));
             // A reference that names nothing, or a list of none, is the
@@ -247,6 +252,44 @@ impl<'c> Builder<'c> {
 
     /// The slots a `$ref` inside symbolic math names when it names a value
     /// of several (ADR 0089), none a string id.
+    /// A capped list reference `plan` reads whole, as one math value: a
+    /// `SymKind::LiveList` over its live length and its entries, `width`
+    /// cells each (ADR 0041 decision 2); the missing value when it names
+    /// no capped list.
+    fn live_list(&mut self, plan: RefId, scope: ScopeId, width: u8, tuple: bool) -> Result<SlotId> {
+        let (target, prop) = self.resolve(plan, scope)?;
+        // The type whose list it reads: the prop's, or the element's own
+        // for a bare reference.
+        let of = match (&prop, &target) {
+            (Some(p), _) => Some(p.of),
+            (None, Resolved::Comp(c)) => Some(self.components.component_type[c.index()]),
+            _ => None,
+        };
+        let Some((of, at)) = of.and_then(|of| Some((of, of.live_len()?))) else {
+            return Ok(self.missing_slot());
+        };
+        let entries = self.port_targets(target.clone(), prop, plan, None, scope)?;
+        let live_prop = RefProp::of(of, PropSel::At(PropAt::Position(at)));
+        let live = self.port_targets(target, Some(live_prop), plan, Some(1), scope)?;
+        let Some(&live) = live.first() else {
+            return Ok(self.missing_slot());
+        };
+        let n = entries.len() / usize::from(width.max(1));
+        let mut inputs = Vec::with_capacity(1 + entries.len());
+        inputs.push(live);
+        inputs.extend(entries);
+        let spec = OpSpec::Sym(SymKind::LiveList {
+            n: crate::limits::byte(n),
+            width,
+            tuple,
+            kinds: 0,
+        });
+        let slot = self.op_slot(spec, &inputs, scope);
+        self.derived.insert(slot, ValueType::Math);
+        self.typed_slots.push((slot, ValueType::Math));
+        Ok(slot)
+    }
+
     fn math_refs(&mut self, plan: RefId, scope: ScopeId) -> Result<Vec<SlotId>> {
         let slots = self.resolve_ref(plan, scope, None)?;
         if slots.iter().any(|&s| self.value_type(s) == ValueType::Text) {

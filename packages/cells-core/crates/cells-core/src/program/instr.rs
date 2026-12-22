@@ -481,6 +481,21 @@ pub enum SymKind {
     /// iterations ([`AggOp::Values`](crate::components::AggOp::Values)),
     /// which may hold more than [`SymKind::ListOf`] reads. One-way.
     ListOfMath,
+    /// A capped list read whole as one value (ADR 0041 decision 5): input
+    /// 0 its live length, then its `n` entries of `width` cells each (a
+    /// tuple when more than one). The first live entries: none the
+    /// missing value, one that entry, more a list. A live length that is
+    /// no whole number from 0 is none. One-way.
+    LiveList {
+        /// How many entries it holds.
+        n: u8,
+        /// Cells per entry.
+        width: u8,
+        /// A tuple of more than one entry, not a list (`($l)`).
+        tuple: bool,
+        /// What each input holds, filled in when it is bound.
+        kinds: u128,
+    },
     /// The list of its `n` inputs, read as [`SymKind::ListOf`] reads
     /// them, a list among them its items (ADR 0041 decision 5's
     /// `mergeMathLists`): a list target's new value of text and
@@ -1071,6 +1086,7 @@ impl SymKind {
                 SymKind::Tuple { .. }
                     | SymKind::ListOf { .. }
                     | SymKind::ListJoin { .. }
+                    | SymKind::LiveList { .. }
                     | SymKind::OdeSolution { .. }
                     | SymKind::PeriodicSet { .. }
             )
@@ -1122,6 +1138,7 @@ impl SymKind {
         | SymKind::Tuple { kinds, .. }
         | SymKind::ListOf { kinds, .. }
         | SymKind::ListJoin { kinds, .. }
+        | SymKind::LiveList { kinds, .. }
         | SymKind::PeriodicSet { kinds }
         | SymKind::JoinWith { kinds, .. }
         | SymKind::OdeSolution { kinds, .. }
@@ -1154,6 +1171,7 @@ impl SymKind {
                 | SymKind::Grid
                 | SymKind::ListOfMath
                 | SymKind::ListJoin { .. }
+                | SymKind::LiveList { .. }
                 | SymKind::SubstituteFunction { .. }
                 | SymKind::Pack { .. }
                 | SymKind::Tuple { .. }
@@ -1361,6 +1379,7 @@ impl OpSpec {
             OpSpec::Sym(
                 SymKind::Tuple { n, .. } | SymKind::ListOf { n, .. } | SymKind::ListJoin { n, .. },
             ) => *n as usize,
+            OpSpec::Sym(SymKind::LiveList { n, width, .. }) => 1 + *n as usize * *width as usize,
             OpSpec::Sym(SymKind::LineCoeffs) => 3,
             OpSpec::Sym(SymKind::Chem { f }) => f.arity(),
             // math-operators group
@@ -1704,6 +1723,12 @@ mod arity {
                 kinds: 0,
             }),
             OpSpec::Sym(SymKind::OdeLatex { n: 1, kinds: 0 }),
+            OpSpec::Sym(SymKind::LiveList {
+                n: 2,
+                width: 2,
+                tuple: false,
+                kinds: 0,
+            }),
         ]);
         ops
     }
@@ -1858,12 +1883,13 @@ mod arity {
                     SymKind::MathText { .. } => 94,
                     SymKind::MathNumber => 95,
                     SymKind::MathIs { .. } => 96,
+                    SymKind::LiveList { .. } => 97,
                 }
             }
             _ => return None,
         })
     }
-    const N_TAGS: usize = 125;
+    const N_TAGS: usize = 126;
 
     // Each operator binds, evaluates and inverts at the arity it declares,
     // so an arity group that disagrees with the operator's arms (an input
