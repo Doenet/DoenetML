@@ -1835,12 +1835,6 @@ steps:
               - { level: error, marks: '<math name="m">1, 2</math>', code: doenet-e0098 }
               - { level: error, marks: '<number name="n">1, 2</number>', code: doenet-e0098 }
               - { level: error, marks: '<math>3, 4</math>', code: doenet-e0098 }
-expectedFailures:
-    cells:
-        ref: "#3668"
-        reason: "a reference to a number in error is boxed, not missing, and the answer records no value"
-        fails:
-            - "after step 2 (submit): $a.submittedResponse is"
 ```
 
 ### DIAGNOSTICS-2.5: an error doesn't stop the rest of the document

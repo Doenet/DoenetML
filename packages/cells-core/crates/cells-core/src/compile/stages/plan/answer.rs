@@ -367,7 +367,7 @@ impl<'a> Planning<'a> {
                     .chain(
                         forms
                             .iter()
-                            .filter(|f| f.when.is_none())
+                            .filter(|f| f.when.is_none() && f.content_el == f.el)
                             .map(|f| f.nodes.clone()),
                     )
                     .collect();
@@ -1252,7 +1252,12 @@ impl<'a> Planning<'a> {
         if !text_nodes.is_empty() {
             at.push((el, text_nodes.to_vec(), true));
         }
-        for form in forms.iter().filter(|f| f.when.is_none()) {
+        // A `<math>` child is one math, a list written in it an error at
+        // it (`doenet-e0098`), no list (#3668).
+        for form in forms
+            .iter()
+            .filter(|f| f.when.is_none() && f.content_el == f.el)
+        {
             at.push((form.el, form.nodes.clone(), false));
         }
         for (n, nodes, own) in at {
