@@ -240,6 +240,16 @@ impl Planning<'_> {
     /// Box element `e` of template `t` where it failed, and what is under
     /// it (`Boxes::box_in_place`).
     pub(super) fn box_in_place(&mut self, t: TemplateId, e: ElemId, error: Error) {
+        // A bare `$g` copying a container is a clone written nowhere: its
+        // error is reported at the reference.
+        let row = self.rd.own_row(t, e);
+        if row.node == NodeId::NONE
+            && row.cloned
+            && let Some(p) = row.extend
+            && self.ar.refs[p.index()].node != NodeId::NONE
+        {
+            self.boxes.record(self.ar.refs[p.index()].node, &error);
+        }
         self.boxes.box_in_place(
             &self.rd.whole.settled().templates,
             &mut self.tables,

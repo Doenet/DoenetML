@@ -201,6 +201,17 @@ pub(crate) fn operands_up_to(
 /// one instruction.
 pub(crate) const MAX_REDUCED: usize = (MAX_VEC_IN - 1) * (MAX_VEC_IN - 1);
 
+/// Warns that an operator over its items has none written (#4235,
+/// DIAGNOSTICS-2.2): a `<sum/>` is 0, a `<mean/>` the blank.
+pub(crate) fn no_items_written(ctx: &mut PlanCtx<'_, '_>) {
+    let tag = ctx.component_type().tag().to_string();
+    ctx.warn_with(
+        "doenet-w0268",
+        &format!("<{tag}> has no items to compute from."),
+        &[("component", tag.clone())],
+    );
+}
+
 /// The reduction `op` of `args`, after `head` (a variance's population):
 /// one instruction when they fit in one, else, for a sum, a product, a
 /// least, a greatest, a mean, a variance or a standard deviation, in chunks

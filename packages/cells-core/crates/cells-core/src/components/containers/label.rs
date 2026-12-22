@@ -11,8 +11,9 @@ component! {
     /// `<label>Q is $n</label>`: its children, drawn as a group's, and
     /// `value`, their text joined in the tick (ADR 0053): a text piece as
     /// written, a reference's or an element child's value as a join writes
-    /// it. With an element child that has no value (an `<m>`), `value` is
-    /// missing.
+    /// it, an `<em>` its children's text, an `<m>` written as text its
+    /// LaTeX in `\(` and `\)` (INHERITANCE-1.9). With another element
+    /// child that shows in no text, `value` is missing.
     tags: ["label"],
     flags: [container, copyable],
     reads_as: Text,
@@ -55,7 +56,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         wiring.set_planned(Planned { value });
         return Ok(wiring);
     }
-    let value = match ctx.children_joined(&mut wiring)? {
+    let value = match ctx.children_shown(&mut wiring)? {
         Some(source) => Wire::from(source),
         None => Wire::absent(),
     };

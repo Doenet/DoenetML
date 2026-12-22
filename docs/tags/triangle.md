@@ -264,13 +264,6 @@ expect:
             filled: true
             style: { fillColor: "#1f5dff", fillColorDarkMode: "#648FFF", fillOpacity: 0.3 }
         b: { label: C }
-expectedFailures:
-    cells:
-        ref: "#3616"
-        reason: "filled is an unsupported attribute on a triangle: an error at the whole tag, though the triangle is drawn filled"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<triangle name=\"a\" filled/>"'
 ```
 
 ```yaml case

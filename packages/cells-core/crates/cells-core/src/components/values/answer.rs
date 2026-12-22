@@ -139,6 +139,9 @@ component! {
         expanded: echo("false"),
         showPreview: echo("false"),
         labelIsName: echo("false"),
+        // Its label as text (INHERITANCE-1.9): planned after its planner
+        // (`plan_label`), a reference reading a `<label>` child first.
+        label: display { text },
     }
     alternate_names {
         // The current core's name for `credit`, so `$ans.creditAchieved`
