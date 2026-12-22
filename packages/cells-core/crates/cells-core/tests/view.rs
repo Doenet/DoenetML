@@ -1455,3 +1455,30 @@ fn a_spreadsheet_sends_its_grid_of_cells_as_the_current_core_places_them() {
         ])
     );
 }
+
+#[test]
+fn a_graph_object_sends_the_layer_it_is_drawn_on() {
+    let doc = load(
+        r#"<graph>
+<point name="p" layer="2">(1,2)</point>
+<line name="l" through="(0,0) (1,1)" />
+<point name="q" extend="$p" />
+<legend name="lg" layer="3"><label>A</label></legend>
+</graph>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let layer = |name: &str| {
+        props(element(&root, &view, &doc, name))
+            .get("layer")
+            .cloned()
+    };
+    assert_eq!(layer("p"), Some(Value::from(2.0)));
+    assert_eq!(
+        layer("q"),
+        Some(Value::from(2.0)),
+        "a copy's, its referent's"
+    );
+    assert_eq!(layer("l"), None, "none written");
+    assert_eq!(layer("lg"), Some(Value::from(3.0)));
+}

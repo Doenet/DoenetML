@@ -993,6 +993,19 @@ pub(crate) fn graph_label_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     out
 }
 
+/// The layer an object is drawn on (`layer`), as written: a presentation
+/// attribute the core keeps for the renderer (`PRESENTATION_ATTRS`). None
+/// when it writes none, or one that is not a number.
+pub(crate) fn layer_prop(doc: &Document, c: CompIdx, out: &mut Props) {
+    if let Some(layer) = doc
+        .attr_through(c, "layer")
+        .and_then(|t| t.trim().parse::<f64>().ok())
+        .filter(|l| l.is_finite())
+    {
+        out.insert("layer".into(), layer.into());
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

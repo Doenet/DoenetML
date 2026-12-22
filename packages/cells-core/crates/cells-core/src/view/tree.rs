@@ -95,6 +95,8 @@ impl View {
             // A value in a graph is drawn at its anchor, whatever its type.
             if in_graph {
                 props.extend(super::graph::anchor_props(&mut r, c));
+                // And on its layer, where it writes one.
+                super::graph::layer_prop(doc, c, &mut props);
             }
             self.children(&mut r, c, &mut children, c);
             FlatDastElement::Element {
