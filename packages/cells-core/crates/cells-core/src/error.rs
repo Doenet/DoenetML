@@ -235,9 +235,6 @@ pub enum Error {
         /// The keywords it takes.
         allowed: String,
     },
-    /// A `<constrainToGrid>` parameter that must be a literal number is not one.
-    #[error("attribute '{0}' must be a literal number")]
-    BadLiteralParam(String),
     /// Values depend on each other in a loop, at load or in a later build.
     #[error("dependency cycle involving component '{0}'")]
     Cycle(String),
@@ -461,6 +458,19 @@ pub enum Error {
         tag: String,
         /// Why the choice cannot be made.
         reason: String,
+    },
+    /// A sampler's or a selection's parameters, written as literals,
+    /// describe no distribution: an error at the attribute that makes
+    /// them so, or at the tag for a required one left out; what it draws
+    /// and its moments are blanks (DIAGNOSTICS-2.1, 2.2, 2.5; #3938).
+    #[error("{message}")]
+    UnusableParameters {
+        /// The current core's code for the situation.
+        code: &'static str,
+        /// The attribute at fault, when it is written.
+        attr: Option<String>,
+        /// What is wrong, and what the parameters must be.
+        message: String,
     },
     /// A `copyWithState` writes an attribute a draw depends on (ADR 0056):
     /// it keeps its referent's random choices, so it cannot draw again.

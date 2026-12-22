@@ -23,7 +23,7 @@ component! {
     /// steps (`from="x" step="y"`), each the element's kind of entry (ADR
     /// 0074).
     tags: ["sequence"],
-    flags: [copyable],
+    flags: [copyable, generated],
     structural { when: [from, to, step, length, exclude], is: StructuralSequence }
     default_prop: numbers,
     props {
@@ -35,9 +35,6 @@ component! {
         item: number,
         values: number of Number,
         rendered: true,
-    }
-    alternate_names {
-        numValues: numComponents,
     }
     // Whether a renderer shows the entries separated by commas.
     presentation { asList }

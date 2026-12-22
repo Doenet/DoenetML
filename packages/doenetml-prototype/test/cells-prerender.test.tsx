@@ -19,14 +19,15 @@ import { renderToString } from "react-dom/server";
 import { Provider } from "react-redux";
 import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
 import { lezerToDast, normalizeDocumentDast } from "@doenet/parser";
-import { makeStore } from "../src/state/store";
+import { createDoenetStore } from "../src/state/store";
 import { _dastReducerActions } from "../src/state/redux-slices/dast";
 import { Element } from "../src/renderers";
 // The bridge is not exported from the worker's build; it is read from its
 // source, as the worker's own tests do.
 import { initCellsCore, loadCellsDocument } from "./cellsDocument";
 
-const store = makeStore();
+// This file's documents share one store, as one page's document does.
+const store = createDoenetStore();
 
 const packages = resolve(__dirname, "../..");
 
@@ -131,7 +132,9 @@ describe("the cells core rendered to HTML by the prototype's renderers", () => {
             resolve(packages, "cells-core/fixtures/sir.doenet"),
         );
         expect(html).toMatch(/<div class="jxgbox" id="[^"]+"/);
-        expect(html).toContain('class="graph-legend"');
+        // The legend is drawn on the board, in the browser; here it is
+        // its anchor, after the board.
+        expect(html).toMatch(/class="jxgbox"[^]*<span id="[^"]+"><\/span>/);
     });
 
     test("the vocabulary uses every component type of the core", async () => {

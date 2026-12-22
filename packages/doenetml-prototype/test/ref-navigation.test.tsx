@@ -16,14 +16,15 @@ import { act } from "react";
 import { Provider } from "react-redux";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { lezerToDast, normalizeDocumentDast } from "@doenet/parser";
-import { makeStore } from "../src/state/store";
+import { createDoenetStore } from "../src/state/store";
 import { _dastReducerActions } from "../src/state/redux-slices/dast";
 import { Element } from "../src/renderers";
 // The bridge is not exported from the worker's build; it is read from its
 // source, as the worker's own tests do.
 import { initCellsCore, loadCellsDocument } from "./cellsDocument";
 
-const store = makeStore();
+// This file's documents share one store, as one page's document does.
+const store = createDoenetStore();
 
 const packages = resolve(__dirname, "../..");
 

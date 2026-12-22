@@ -20,7 +20,7 @@
         }
     },
     "scripts": {
-        "dev": "vite",
+        "dev": "wireit",
         "build": "wireit",
         "build:standalone": "wireit",
         "preview": "vite preview",
@@ -108,7 +108,21 @@
                 "../parser:build",
                 "../codemirror:build",
                 "../math:build",
-                "../ui-components:build"
+                "../ui-components:build",
+                "../doenetml:build"
+            ]
+        },
+        "dev": {
+            "command": "vite",
+            "service": true,
+            "dependencies": [
+                "../doenetml-worker:build",
+                "../doenetml-to-pretext:build",
+                "../parser:build",
+                "../codemirror:build",
+                "../math:build",
+                "../ui-components:build",
+                "../doenetml:build"
             ]
         }
     },
@@ -135,6 +149,7 @@
         "tabWidth": 4
     },
     "dependencies": {
+        "@doenet/doenetml": "*",
         "math-expressions": "file:../math"
     }
 }

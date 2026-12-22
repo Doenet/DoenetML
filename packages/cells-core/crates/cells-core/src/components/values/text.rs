@@ -33,9 +33,6 @@ component! {
     planner: Plan(plan),
 }
 
-/// The position of `value`: the string id of the text.
-pub const VALUE: usize = Props::AT.value;
-
 /// Literal text (or nothing) is a given value holding its string id; a
 /// lone reference aliases another text's value; text, references and
 /// elements are joined in the tick, each element built as a component of
@@ -171,6 +168,18 @@ pub(crate) fn shown(
     kind: ValueKind,
 ) -> Option<Source> {
     match kind {
+        // A number as its source shows it, its digits rounded as its
+        // literal display settings ask (VALUES-2.1).
+        ValueKind::Number if let Some((round, n)) = ctx.referent_rounding(p) => {
+            let value = wiring.hidden(Source::reference(p));
+            let rounded = wiring.hidden(Source::computed_k(round, value, n));
+            let op = OpSpec::Sym(SymKind::Join {
+                n: 1,
+                kinds: 0,
+                booleans: false,
+            });
+            Some(Source::computed(op, vec![rounded]))
+        }
         ValueKind::Number | ValueKind::Boolean => Some(super::joined(
             wiring,
             vec![ListEntry::Ref(p)],
@@ -182,22 +191,12 @@ pub(crate) fn shown(
         ValueKind::Math => {
             let id = ctx.entry_math(&ListEntry::Ref(p))?;
             let math = wiring.hidden(Source::sym_expr(id, Post::None));
-            let op = OpSpec::Sym(SymKind::Join {
-                n: 1,
-                kinds: 0,
-                booleans: false,
-            });
-            Some(Source::computed(op, vec![math]))
+            Some(super::join(vec![math], false))
         }
         ValueKind::Point => {
             let id = ctx.operand_expr(&Source::reference(p))?;
             let math = wiring.hidden(Source::Flow(Flow::MathHandle(id, Post::None)));
-            let op = OpSpec::Sym(SymKind::Join {
-                n: 1,
-                kinds: 0,
-                booleans: false,
-            });
-            Some(Source::computed(op, vec![math]))
+            Some(super::join(vec![math], false))
         }
         ValueKind::Text | ValueKind::List => None,
     }

@@ -326,13 +326,7 @@ impl<'a> Planning<'a> {
         };
         let record = self.parsed.record(t, e)?;
         let wiring = plan(&mut ctx::PlanCtx::new(self, t, e, record, Vec::new(), None))?;
-        if !wiring.given().is_empty() {
-            self.planned.given.insert((t, e), wiring.given().clone());
-        }
-        let (props, list) = wiring.finish();
-        let elem_plan = &mut self.tables[t.index()].plans[e.index()];
-        elem_plan.props = props;
-        elem_plan.list = list;
+        self.store_wiring(t, e, wiring);
         Ok(())
     }
 
@@ -370,14 +364,20 @@ impl<'a> Planning<'a> {
             None => inherited_math,
         };
         let wiring = plan(&mut ctx::PlanCtx::new(self, t, e, record, bases, math))?;
+        self.store_wiring(t, e, wiring);
+        Ok(())
+    }
+
+    /// Stores `wiring` as element `e`'s plan: its props and list, and its
+    /// given leaves where it has any.
+    fn store_wiring(&mut self, t: TemplateId, e: ElemId, wiring: ElemWiring) {
         if !wiring.given().is_empty() {
             self.planned.given.insert((t, e), wiring.given().clone());
         }
         let (props, list) = wiring.finish();
-        let elem_plan = &mut self.tables[t.index()].plans[e.index()];
-        elem_plan.props = props;
-        elem_plan.list = list;
-        Ok(())
+        let plan = &mut self.tables[t.index()].plans[e.index()];
+        plan.props = props;
+        plan.list = list;
     }
 
     /// Whether `node` is the document's root element: the `<document>`
@@ -580,6 +580,13 @@ impl<'a> Planning<'a> {
             return Ok(());
         }
         let component_type = self.rd.own_row(t, e).planned_as;
+        // A `<when>` no award holds is a boolean: whether its condition
+        // holds, read from the values it names as they are (ANSWERS-1.3).
+        let node = self.rd.own_row(t, e).node;
+        if component_type.plays(Role::When) && node != NodeId::NONE {
+            let compare = self.compare_attrs(&[node])?;
+            return self.plan_when(t, e, node, compare);
+        }
         Err(Error::Unsupported(component_type.free_owned_refusal()))
     }
 
@@ -587,7 +594,11 @@ impl<'a> Planning<'a> {
     /// machinery plans it.
     fn plan_machinery(&mut self, t: TemplateId, e: ElemId, m: Machinery) -> Result<()> {
         match m {
-            Machinery::Answer => self.plan_answer(t, e),
+            Machinery::Answer => {
+                self.plan_answer(t, e)?;
+                self.plan_answer_reads_as(t, e);
+                Ok(())
+            }
             Machinery::Choice => self.plan_choice(t, e),
             Machinery::RepeatFor => {
                 self.plan_iteration_names(t, e);

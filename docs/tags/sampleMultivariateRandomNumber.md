@@ -369,11 +369,9 @@ expectedFailures:
             - "after step 2 (reload): shows"
     cells:
         ref: "#3011"
-        reason: "no info for a numDraws an input makes invalid, and each category shows NaN"
+        reason: "no info for a numDraws an input makes invalid"
         fails:
-            - 'after step 1 (typeMath): shows'
             - 'after step 1 (typeMath): no info at "<sampleMultivariateRandomNumber name=\"s\" type=\"hypergeometric\" numInCategories=\"5 3 2\" numDraws=\"$n\"/>"'
-            - 'after step 2 (reload): shows'
             - 'after step 2 (reload): no info at "<sampleMultivariateRandomNumber name=\"s\" type=\"hypergeometric\" numInCategories=\"5 3 2\" numDraws=\"$n\"/>"'
 ```
 
@@ -455,14 +453,6 @@ steps:
       expect: { shows: "«b» true 12 9 9 Resample" }
     - do: reload
       expect: { shows: "«b» true 12 9 9 Resample" }
-expectedFailures:
-    cells:
-        ref: "#3011"
-        reason: "a callAction's label is not in the text"
-        fails:
-            - 'after the load: shows'
-            - 'after step 1 (click): shows'
-            - 'after step 2 (reload): shows'
 ```
 
 ```yaml case

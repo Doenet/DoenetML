@@ -11,7 +11,9 @@ import { flushSync } from "react-dom";
 import { ResizablePanelPair } from "@doenet/ui-components";
 import { CodeMirror, LSP, EditorView, keymap } from "@doenet/codemirror";
 import "@doenet/codemirror/style.css";
-import { DocViewer, type SourcePosition } from "../Viewer/DocViewer";
+import { DocViewer } from "../Viewer/DocViewer";
+import type { SourcePosition } from "../Viewer/sourcePosition";
+import type { EditorEmbeddedViewerProps } from "./embeddedViewer";
 import { DiagnosticsResponseTabContents } from "./DiagnosticsResponseTabs";
 import type { DiagnosticsTabId } from "./DiagnosticsResponseTabs";
 import {
@@ -217,7 +219,22 @@ type EditorViewerProps = {
      * (`openDiagnosticsTab` / `closeDiagnosticsPanel`) for runtime control.
      */
     initialOpenTab?: DiagnosticsTabId | null;
+    /**
+     * The viewer to render the document with, beside the code. Leave it out
+     * for `DocViewer`. Another component — the prototype's viewer on the cells
+     * core — gets the same props (`EditorEmbeddedViewerProps`) in its place.
+     */
+    viewerComponent?: React.ComponentType<EditorEmbeddedViewerProps>;
 };
+
+/**
+ * The viewer the editor mounts unless told otherwise. Typing it here is also
+ * the compile-time check that `DocViewer` accepts every prop the editor
+ * passes, with compatible types: if `EditorEmbeddedViewerProps` and
+ * `DocViewer`'s props drift apart, this line stops compiling.
+ */
+const defaultViewerComponent: React.ComponentType<EditorEmbeddedViewerProps> =
+    DocViewer;
 
 type TabVisibilityOptions = Pick<
     EditorViewerProps,
@@ -299,6 +316,7 @@ export const EditorViewer = React.forwardRef<
         fetchExternalDoenetML,
         docsURL = DEFAULT_DOCS_URL,
         initialOpenTab,
+        viewerComponent: Viewer = defaultViewerComponent,
     },
     ref,
 ) {
@@ -1395,7 +1413,7 @@ export const EditorViewer = React.forwardRef<
                 ref={viewerContainer}
                 tabIndex={-1}
             >
-                <DocViewer
+                <Viewer
                     doenetML={viewerDoenetML}
                     flags={{
                         showCorrectness: true,

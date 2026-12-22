@@ -35,6 +35,8 @@ type PointData = {
             switchable?: boolean;
             /** False when a drag may not move it (ADR 0070). */
             draggable?: boolean;
+            /** Off the board, drawn nowhere rather than at its edge. */
+            hideOffGraphIndicator?: boolean;
         };
 };
 
@@ -53,7 +55,7 @@ export const PointInGraph: BasicComponent<PointData> = ({ node }) => {
     const drawnSides = React.useRef<Sides>([0, 0]);
     // Drawn again when a pan or zoom moves the board's edges past it.
     useRedrawOnBoxChange(board, (board) => {
-        const { sides } = placeOnBoard(...coordsOf(latest.current), board);
+        const { sides } = place(latest.current, board);
         return isOff(sides) || isOff(drawnSides.current);
     });
 
@@ -113,7 +115,7 @@ export const PointInGraph: BasicComponent<PointData> = ({ node }) => {
                 point.setAttribute(open ? look.hollow() : made.filled);
                 made.open = open;
             }
-            const placed = placeOnBoard(...coordsOf(props), point.board);
+            const placed = place(props, point.board);
             const { x, y } = placed;
             made.sides = placed.sides;
             drawnSides.current = placed.sides;
@@ -147,4 +149,14 @@ function coordsOf(props: PointData["props"]): [number, number] {
         numberFromSerializedAst(props.x.math_object),
         numberFromSerializedAst(props.y.math_object),
     ];
+}
+
+/** Where the point is drawn: at its coordinates, or, off the board, at its
+ * edge unless `hideOffGraphIndicator`. */
+function place(props: PointData["props"], board: JSG.Board) {
+    const [x, y] = coordsOf(props);
+    if (props.hideOffGraphIndicator) {
+        return { x, y, sides: [0, 0] as Sides };
+    }
+    return placeOnBoard(x, y, board);
 }

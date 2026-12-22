@@ -7,15 +7,16 @@
  * `DoenetViewer` posts (to the parent window under `flags.messageParent`,
  * else to this one).
  *
- * The store holds no functions, so each viewer's callbacks are kept in a
- * `Host` of its own, which its store hands its thunks (`makeStore`): two
- * documents on one page report each to its own host.
+ * The store holds no functions, so each document's host settings are kept
+ * beside its store (`DoenetInstance.host`, `state/instance.ts`), and the
+ * functions here are given the host they report to.
  */
 import type {
     DocumentStructure,
     GeneratedVariant,
     ScoreAndStateReport,
 } from "@doenet/doenetml-worker";
+import type { DiagnosticRecord } from "@doenet/utils";
 
 /** What `DoenetViewer`'s `reportScoreAndStateCallback` receives. */
 export type StateReport = {
@@ -37,10 +38,23 @@ export type HostSettings = {
     documentStructureCallback?: (data: DocumentStructure) => void;
     setIsInErrorState?: (isInErrorState: boolean) => void;
     initializedCallback?: (data: { activityId: string; docId: string }) => void;
+    /** Called after each load with all its diagnostics (`[]` for none)
+     * and the source loaded, and again when an action changes them. */
+    setDiagnosticsCallback?: (
+        diagnostics: DiagnosticRecord[],
+        source: string,
+    ) => void;
+    /** Called with `{ activityId, docId }`, at most once a load, when the
+     * load fails, so the document will not be initialized. `Function`,
+     * as `DocViewer` takes it. */
+    coreStartFailedCallback?: Function;
+    /** Called with the document's root element (`.doenet-document`) when
+     * it is mounted. */
+    onInit?: (element: HTMLElement) => void;
 };
 
-/** The attempt a viewer starts as, before its host names one. */
-export const DEFAULT_HOST_SETTINGS: HostSettings = {
+/** A host's settings before `DoenetML` gives its own: its defaults. */
+export const defaultHost: HostSettings = {
     activityId: "a",
     docId: "1",
     attemptNumber: 1,
@@ -53,90 +67,79 @@ function messageId() {
     );
 }
 
-/** One viewer's host: its attempt and callbacks, and the messages it posts
- * where it has no callback. Its methods are bound, so a worker can be
- * handed them. */
-export class Host {
-    settings: HostSettings = DEFAULT_HOST_SETTINGS;
+function post(host: HostSettings, message: Record<string, unknown>) {
+    const target = host.messageParent && window.parent ? window.parent : window;
+    // "/": this window's origin, which is what `DoenetViewer`'s posts
+    // without a target origin default to.
+    target.postMessage(message, "/");
+}
 
-    set(settings: HostSettings) {
-        this.settings = settings;
-    }
-
-    private post(message: Record<string, unknown>) {
-        const target =
-            this.settings.messageParent && window.parent
-                ? window.parent
-                : window;
-        // "/": this window's origin, which is what `DoenetViewer`'s posts
-        // without a target origin default to.
-        target.postMessage(message, "/");
-    }
-
-    /** A report of score and state, from the worker: to the host's
-     * callback, else as `SPLICE.reportScoreAndState`. */
-    reportScoreAndState = (report: ScoreAndStateReport) => {
-        const { activityId, docId } = this.settings;
-        if (this.settings.reportScoreAndStateCallback) {
-            this.settings.reportScoreAndStateCallback({
-                score: report.score,
-                state: report.state,
-                activityId,
-                docId,
-            });
-            return;
-        }
-        this.post({
+/** A report of score and state, from the worker: to the host's callback,
+ * else as `SPLICE.reportScoreAndState`. */
+export function reportScoreAndState(
+    host: HostSettings,
+    report: ScoreAndStateReport,
+) {
+    const { activityId, docId } = host;
+    if (host.reportScoreAndStateCallback) {
+        host.reportScoreAndStateCallback({
             score: report.score,
             state: report.state,
-            subject: "SPLICE.reportScoreAndState",
-            activity_id: activityId,
-            doc_id: docId,
-            message_id: messageId(),
+            activityId,
+            docId,
         });
-    };
+        return;
+    }
+    post(host, {
+        score: report.score,
+        state: report.state,
+        subject: "SPLICE.reportScoreAndState",
+        activity_id: activityId,
+        doc_id: docId,
+        message_id: messageId(),
+    });
+}
 
-    /** An event the document recorded: as `SPLICE.sendEvent`, which is
-     * how `DoenetViewer` sends every event. */
-    sendEvent = (event: unknown) => {
-        this.post({
-            data: event,
-            subject: "SPLICE.sendEvent",
-            message_id: messageId(),
-            name: (event as { verb?: string } | null)?.verb,
-        });
-    };
+/** An event the document recorded: as `SPLICE.sendEvent`, which is how
+ * `DoenetViewer` sends every event. */
+export function sendEvent(host: HostSettings, event: unknown) {
+    post(host, {
+        data: event,
+        subject: "SPLICE.sendEvent",
+        message_id: messageId(),
+        name: (event as { verb?: string } | null)?.verb,
+    });
+}
 
-    /**
-     * Ask the host whether a solution may open, as
-     * `SPLICE.requestSolutionView`, and wait for its
-     * `SPLICE.requestSolutionView.response` to the same message id.
-     */
-    requestSolutionView = (
-        componentIdx: number,
-    ): Promise<{ allowView: boolean }> => {
-        const id = messageId();
-        const host = this.settings;
-        return new Promise((resolve) => {
-            const listener = (e: MessageEvent) => {
-                if (
-                    e.data?.subject === "SPLICE.requestSolutionView.response" &&
-                    e.data.messageId === id
-                ) {
-                    window.removeEventListener("message", listener);
-                    resolve({ allowView: e.data.allowView === true });
-                }
-            };
-            window.addEventListener("message", listener);
-            this.post({
-                subject: "SPLICE.requestSolutionView",
-                message_id: id,
-                activity_id: host.activityId,
-                doc_id: host.docId,
-                attempt_number: host.attemptNumber,
-                user_id: host.userId,
-                component_idx: componentIdx,
-            });
+/**
+ * Ask the host whether a solution may open, as `SPLICE.requestSolutionView`,
+ * and wait for its `SPLICE.requestSolutionView.response` to the same
+ * message id.
+ */
+export function requestSolutionView(
+    host: HostSettings,
+    componentIdx: number,
+): Promise<{ allowView: boolean }> {
+    const id = messageId();
+    return new Promise((resolve) => {
+        const listener = (e: MessageEvent) => {
+            if (
+                e.data?.subject === "SPLICE.requestSolutionView.response" &&
+                e.data.messageId === id
+            ) {
+                window.removeEventListener("message", listener);
+                resolve({ allowView: e.data.allowView === true });
+            }
+        };
+        window.addEventListener("message", listener);
+        post(host, {
+            subject: "SPLICE.requestSolutionView",
+            message_id: id,
+            activity_id: host.activityId,
+            doc_id: host.docId,
+            attempt_number: host.attemptNumber,
+            user_id: host.userId,
+            component_idx: componentIdx,
         });
-    };
+    });
 }

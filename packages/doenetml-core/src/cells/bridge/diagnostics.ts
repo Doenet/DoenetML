@@ -1,6 +1,7 @@
 /**
  * The cells core's diagnostics (ADR 0013, `Core::diagnostics_json`) as the
- * records a viewer reads (`DiagnosticRecord` of `@doenet/utils`): each one's
+ * records a viewer reads (the core API's `DiagnosticRecord`, the same
+ * fields as `@doenet/utils`'): each one's
  * `kind` as its `type`, its `code`, `level` and `args`, and the `position` of
  * the DAST node it names. They depend on the source alone (ADR 0013): the
  * same at every seed, count and state.
@@ -15,7 +16,10 @@
  * (`packages/benchmark/src/cells-adapter/cells-diagnostics.ts`), which builds
  * on it.
  */
-import type { DiagnosticRecord, Position } from "@doenet/utils";
+import type {
+    DiagnosticRecord,
+    Position,
+} from "@doenet/cells-core/pkg/cells_wasm.js";
 
 /** One entry of `diagnostics_json` (`cells-core/src/diagnostics.rs`). */
 export type CellsDiagnostic = {
@@ -46,32 +50,6 @@ function attributePosition(element: any, name: string): Position | undefined {
  * no code of its own (`Diagnostic::parse`): reported with no code, as the
  * current core reports it (`diagnosticCodeFrom`). */
 export const PARSE_ERROR_UNCODED = "cells-parse-error";
-
-/**
- * The registry message's blanks, read from the cells core's sentence, for a
- * code whose `args` the core does not fill yet: once it fills every coded
- * diagnostic's (#3045), these are never read.
- */
-export const ARGS_FROM_MESSAGE: Record<
-    string,
-    (message: string) => Record<string, string> | null
-> = {
-    // reference-no-referent
-    "doenet-w0104": (m) => {
-        const r = /^unknown reference '(\$.*)'$/.exec(m);
-        return r ? { reference: r[1] } : null;
-    },
-    // reference-multiple-referents
-    "doenet-w0105": (m) => {
-        const r = /^reference '(\$.*)' is ambiguous: /.exec(m);
-        return r ? { reference: r[1] } : null;
-    },
-    // component-type-invalid
-    "doenet-e0002": (m) => {
-        const r = /^unsupported tag <(.*)>$/.exec(m);
-        return r ? { componentType: r[1] } : null;
-    },
-};
 
 /** The characters of a DoenetML tag name. */
 const TAG_NAME_REGEX = /^[A-Za-z0-9_:-]+/;
@@ -109,12 +87,6 @@ export function narrowToOpeningTag(
             offset: startOffset + tagNameLength,
         },
     };
-}
-
-/** A diagnostic's `args`: the core's, else those its sentence gives. */
-export function argsOf(d: CellsDiagnostic): Record<string, string> | undefined {
-    if (d.args && Object.keys(d.args).length > 0) return d.args;
-    return ARGS_FROM_MESSAGE[d.code]?.(d.message) ?? undefined;
 }
 
 /** The DAST's nodes, by the id the cells core's loader gives each
@@ -170,7 +142,7 @@ export function cellsDiagnosticRecord(
     d: CellsDiagnostic,
     nodes: any[],
     source: string | undefined,
-    args: Record<string, string> | undefined = argsOf(d),
+    args: Record<string, string> | undefined = d.args,
     message: string = d.message,
 ): DiagnosticRecord {
     const record: any = { type: d.kind, message };

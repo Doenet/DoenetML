@@ -9,6 +9,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { PIXEL_TOLERANCE } from "./compare.mjs";
+import { ownerOf } from "./owners.mjs";
 
 /** Components whose differences are page-level: the document frame and
  * chrome outside any component. */
@@ -88,6 +89,7 @@ export function aggregate(results) {
             dom: c.dom.size,
             style: c.style.size,
             pixel: c.pixel.size,
+            owner: ownerOf(c.name),
             domPattern: top(c.domPatterns)[0] ?? null,
             stylePatterns: top(c.stylePatterns, 3),
             example: c.example,
@@ -235,12 +237,12 @@ export function writeReport(results, outDir, meta = {}) {
     L.push("");
     L.push("## By renderer (ranked by documents that differ)");
     L.push("");
-    L.push("| # | component | docs | DOM | style | pixels | example |");
-    L.push("|---|---|---|---|---|---|---|");
+    L.push("| # | component | owner | docs | DOM | style | pixels | example |");
+    L.push("|---|---|---|---|---|---|---|---|");
     const rows = a.ranked.filter((r) => !r.page);
     rows.forEach((r, i) => {
         L.push(
-            `| ${i + 1} | \`${r.name}\` | ${r.docs} | ${r.dom} | ${r.style} | ${r.pixel} | ${r.example ? `\`${r.example}\`` : "(private only)"} |`,
+            `| ${i + 1} | \`${r.name}\` | ${r.owner.stream} #${r.owner.issue} | ${r.docs} | ${r.dom} | ${r.style} | ${r.pixel} | ${r.example ? `\`${r.example}\`` : "(private only)"} |`,
         );
     });
     L.push("");
@@ -292,7 +294,7 @@ export function writeReport(results, outDir, meta = {}) {
     );
     for (const r of a.ranked.slice(0, 25)) {
         S.push(
-            `  ${r.name.padEnd(22)} ${String(r.docs).padStart(4)} docs  (DOM ${r.dom}, style ${r.style}, pixels ${r.pixel})`,
+            `  ${r.name.padEnd(22)} ${(r.owner.stream + " #" + r.owner.issue).padEnd(8)} ${String(r.docs).padStart(4)} docs  (DOM ${r.dom}, style ${r.style}, pixels ${r.pixel})`,
         );
     }
     S.push(`Report: ${path.join(outDir, "report.md")}`);

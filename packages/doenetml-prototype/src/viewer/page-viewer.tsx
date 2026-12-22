@@ -1,11 +1,13 @@
 import React from "react";
 import { DoenetMLFlags } from "../DoenetML";
-import { useAppDispatch, useAppSelector } from "../state/hooks";
+import { useAppDispatch, useAppSelector, useAppStore } from "../state/hooks";
 import { dastActions, flatDastSelector } from "../state/redux-slices/dast";
 import { Element } from "../renderers";
-import { globalActions } from "../state/redux-slices/global";
+import {
+    followDarkModeSetting,
+    globalActions,
+} from "../state/redux-slices/global";
 import type { Attempt } from "../state/redux-slices/core/thunks";
-import type { StoreExtra } from "../state/store";
 import type { HostSettings } from "../host";
 
 export function PageViewer({
@@ -21,19 +23,25 @@ export function PageViewer({
     darkMode?: string;
     /** The attempt to load; the document reloads when it names another. */
     attempt?: Attempt;
-    /** The host's attempt and callbacks; the latest are used. */
+    /** The host's attempt and callbacks; the latest are used. They are
+     * kept beside this document's store, so another document on the page
+     * has its own. */
     host?: HostSettings;
 }) {
-    const dispatch = useAppDispatch();
+    const store = useAppStore();
     if (host) {
-        // Its store's host (`makeStore`): the latest callbacks are used.
-        dispatch(((_d: unknown, _g: unknown, extra: StoreExtra) =>
-            extra.host.set(host)) as any);
+        store.instance.host = host;
     }
+    const dispatch = useAppDispatch();
 
+    // The theme: the host's when it names one (the editor passes the one
+    // it resolved from its own `darkMode`), and otherwise the system's,
+    // followed as it changes.
     React.useEffect(() => {
-        dispatch(globalActions.watchForDarkModePreferenceChange(darkMode));
-    }, [darkMode]);
+        return followDarkModeSetting(darkMode, (dark) =>
+            dispatch(globalActions.setDarkMode(dark)),
+        );
+    }, [darkMode, dispatch]);
 
     // The document's diagnostics, for tests in the page, as `DoenetViewer`
     // gives them (`returnDiagnostics1`). Only a core that sends them (the

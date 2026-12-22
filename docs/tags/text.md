@@ -164,10 +164,9 @@ expect:
 expectedFailures:
     cells:
         ref: "#3582"
-        reason: "written at full precision and in plain notation: a 0.3333333333, b 0.6666, c x^2/3 x_2 0.12345"
+        reason: "written at full precision and in plain notation: a 0.3333333333, c x^2/3 x_2 0.12345"
         fails:
             - "after the load: $a is"
-            - "after the load: $b is"
             - "after the load: $c is"
             - "after the load: $r is"
 ```
@@ -539,14 +538,6 @@ steps:
           references:
               - { ref: $t, value: hi }
               - { ref: $e, value: new }
-expectedFailures:
-    cells:
-        ref: "#3592"
-        reason: "the updateValue empties the text: newValue isn't read as a text"
-        fails:
-            - "after step 3 (click): shows"
-            - "after step 4 (reload): shows"
-            - "after step 4 (reload): $t is"
 ```
 
 ```yaml case

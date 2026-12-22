@@ -15,16 +15,17 @@ import { renderToString } from "react-dom/server";
 import { Provider } from "react-redux";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { lezerToDast, normalizeDocumentDast } from "@doenet/parser";
-import { makeStore } from "../src/state/store";
+import { createDoenetStore } from "../src/state/store";
 import { _dastReducerActions } from "../src/state/redux-slices/dast";
 import {
     darkModeSelector,
+    followDarkModeSetting,
     globalActions,
 } from "../src/state/redux-slices/global";
 import { Element } from "../src/renderers";
 import { initCellsCore, loadCellsDocument } from "./cellsDocument";
-
-const store = makeStore();
+// This file's documents share one store, as one page's document does.
+const store = createDoenetStore();
 
 const packages = resolve(__dirname, "../..");
 
@@ -46,9 +47,12 @@ function fakeSystemTheme(dark: boolean) {
     };
 }
 
+/** Follow `setting` as the page viewer does, after stopping the last. */
+let stopFollowing = () => {};
 async function follow(setting: string) {
-    await store.dispatch(
-        globalActions.watchForDarkModePreferenceChange(setting),
+    stopFollowing();
+    stopFollowing = followDarkModeSetting(setting, (dark) =>
+        store.dispatch(globalActions.setDarkMode(dark)),
     );
 }
 

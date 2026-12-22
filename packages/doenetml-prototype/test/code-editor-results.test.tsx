@@ -4,27 +4,28 @@
  * a document of its own, as the current viewer's `EditorViewer` does: its
  * own store and worker, its ids after the editor's (`<id>::`), and a new
  * value redrawn there once the editor commits it.
+ *
+ * The page's `Worker` is replaced by one that runs the cells core on this
+ * thread, as `instances.test.tsx` does, so each `DoenetML` starts its own.
  */
+// Render as in a browser, where the results are drawn.
+vi.hoisted(() => {
+    process.env.browser = "true";
+});
 // The prototype's entry first: its modules import one another in a cycle
 // that only resolves in the order the entry sets.
 import "../src/index";
 import React, { act } from "react";
 import { createRoot } from "react-dom/client";
-import { Provider } from "react-redux";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import * as Comlink from "comlink";
-import { beforeAll, describe, expect, it, vi } from "vitest";
-import { makeStore } from "../src/state/store";
-import { workerCache } from "../src/state/redux-slices/core/thunks";
-import {
-    _coreReducerActions,
-    coreActions,
-} from "../src/state/redux-slices/core";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { DoenetMLWithStore } from "../src/DoenetML";
 import { doenetGlobalConfig } from "../src/global-config";
-import { defaultFlags } from "../src/DoenetML";
-import { PageViewer } from "../src/viewer/page-viewer";
-// The bridge is not exported from the worker's build; read from source.
+import { createDoenetStore } from "../src/state/store";
+import { coreActions } from "../src/state/redux-slices/core";
+// The cells worker is read from its source, as the worker's own tests do.
 import { initCellsCore } from "../../doenetml-core/src/cells/bridge/loadCellsCore";
 import { CellsCoreWorker } from "../../doenetml-worker/src/cells/worker";
 
@@ -35,15 +36,37 @@ vi.mock("@doenet/codemirror", () => ({
     ),
 }));
 
-/** Each `Worker` the viewer makes is a cells worker in this thread, behind
- * Comlink as in a browser. */
-class InThreadWorker {
+/** A `Worker` running the cells core on this thread. */
+class InProcessWorker {
+    static started: InProcessWorker[] = [];
+    private port: MessagePort;
+    private core = new CellsCoreWorker();
     constructor() {
         const { port1, port2 } = new MessageChannel();
-        Comlink.expose(new CellsCoreWorker(), port2 as any);
-        return port1 as any;
+        Comlink.expose(this.core, port2);
+        this.port = port1;
+        InProcessWorker.started.push(this);
+    }
+    postMessage(message: unknown, transfer?: Transferable[]) {
+        this.port.postMessage(message, transfer ?? []);
+    }
+    addEventListener(type: string, listener: any) {
+        this.port.addEventListener(type, listener);
+        this.port.start();
+    }
+    removeEventListener(type: string, listener: any) {
+        this.port.removeEventListener(type, listener);
+    }
+    terminate() {
+        this.core._cancelReport();
+        this.core._reporter = undefined;
+        this.port.close();
     }
 }
+
+const originalWorker = globalThis.Worker;
+const originalClose = (globalThis as any).close;
+const originalUrl = doenetGlobalConfig.doenetCellsWorkerUrl;
 
 beforeAll(async () => {
     await initCellsCore(
@@ -51,50 +74,37 @@ beforeAll(async () => {
             resolve(__dirname, "../../cells-core/pkg/cells_wasm_bg.wasm"),
         ),
     );
-    vi.stubGlobal("Worker", InThreadWorker);
-    doenetGlobalConfig.doenetCellsWorkerUrl = "http://localhost/cells.js";
+    (globalThis as any).Worker = InProcessWorker;
+    // The worker's own `terminate` ends with `close()`, which here would
+    // close the test's window.
+    (globalThis as any).close = () => {};
+    doenetGlobalConfig.doenetCellsWorkerUrl = "cells-worker.js";
+    (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+});
+
+afterAll(() => {
+    (globalThis as any).Worker = originalWorker;
+    (globalThis as any).close = originalClose;
+    doenetGlobalConfig.doenetCellsWorkerUrl = originalUrl;
 });
 
 describe("a code editor's results", () => {
     it("are its committed value, drawn as a document of its own", async () => {
-        (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
-        const store = makeStore();
-        workerCache.push({ worker: new CellsCoreWorker() as any });
-        store.dispatch(
-            _coreReducerActions._setWorkerCacheKey(workerCache.length - 1),
-        );
-        // Drawn as in a browser, where the results are drawn.
-        const getState = store.getState.bind(store);
-        vi.spyOn(store, "getState").mockImplementation(() => {
-            const state = getState();
-            return {
-                ...state,
-                global: { ...state.global, renderingOnServer: false },
-            };
-        });
+        const store = createDoenetStore();
         const container = document.createElement("div");
         document.body.append(container);
         const root = createRoot(container);
         try {
             await act(async () =>
                 root.render(
-                    <Provider store={store}>
-                        <PageViewer
-                            source={
-                                `<p name="q">outside</p>` +
-                                `<codeEditor name="ce" showResults resultsLocation="end" ` +
-                                `prefill="&lt;p name='q'>inside&lt;/p>"/>`
-                            }
-                            flags={defaultFlags}
-                            darkMode="light"
-                            host={{
-                                activityId: "a",
-                                docId: "1",
-                                attemptNumber: 1,
-                                messageParent: false,
-                            }}
-                        />
-                    </Provider>,
+                    <DoenetMLWithStore
+                        store={store}
+                        doenetML={
+                            `<p name="q">outside</p>` +
+                            `<codeEditor name="ce" showResults resultsLocation="end" ` +
+                            `prefill="&lt;p name='q'>inside&lt;/p>"/>`
+                        }
+                    />,
                 ),
             );
             await vi.waitFor(
@@ -111,12 +121,10 @@ describe("a code editor's results", () => {
             // The results' ids follow the editor's, so they do not repeat
             // the page's.
             const results = editor.querySelector(".code-editor-results")!;
-            expect(results.querySelector(`[id="${editor.id}::q"]`)).not.toBe(
-                null,
-            );
+            expect(results.querySelector(`[id="ce::q"]`)).not.toBe(null);
             expect(container.querySelector("#q")?.textContent).toBe("outside");
             // The results run on a worker of their own.
-            expect(workerCache.length).toBeGreaterThanOrEqual(2);
+            expect(InProcessWorker.started).toHaveLength(2);
 
             // A committed edit is drawn there.
             const elements = store.getState().dast.flatDastRoot.elements;

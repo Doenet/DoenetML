@@ -11,6 +11,10 @@
         ".": {
             "types": "./src/index.ts",
             "import": "./src/index.ts"
+        },
+        "./analyze": {
+            "types": "./src/analyze.ts",
+            "import": "./src/analyze.ts"
         }
     },
     "scripts": {
@@ -32,7 +36,8 @@
     },
     "dependencies": {
         "@doenet/cells-core": "*",
+        "@doenet/i18n": "*",
         "@doenet/parser": "*",
-        "@doenet/utils": "*"
+        "@doenet/static-assets": "*"
     }
 }
