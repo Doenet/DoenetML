@@ -18,8 +18,6 @@ const TABLE = [
             "mathInput",
             "textInput",
             "booleanInput",
-            "choiceInput",
-            "choice",
             "answer",
             "award",
             "feedback",
@@ -99,6 +97,8 @@ const TABLE = [
         ],
     ],
     ["W", 3349, ["matchTask", "cardSort"]],
+    // W: choice inputs, under the general look issue
+    ["W", 3960, ["choiceInput", "choice"]],
     // Y has no umbrella issue yet: the general look issue until it does
     [
         "Y",
