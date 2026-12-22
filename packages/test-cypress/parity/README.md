@@ -128,6 +128,6 @@ the step it followed (`math#0`, `drag#3`). A document that draws nothing is
 listed under `blank`, not flagged: an invalid `<sequence>` draws nothing and
 gives a diagnostic. `--fixtures` adds small documents for paths the corpus
 rarely reaches: the inline `<choiceInput>` dropdown. The result is
-`out/crash.json` (`--out`). The exit code is 1 when anything is flagged.
+`out-crash/crash.json` (`--out`), apart from `run.mjs`'s `out/`. The exit code is 1 when anything is flagged.
 `--sources`, `--sample`, `--seed`, `--only`, `--jobs`, `--url` and `--dist`
 are as above.

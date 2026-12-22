@@ -75,6 +75,30 @@ export function childInstructionToContent(
 }
 
 /**
+ * Record on an element's `data` the component it was adapted from, when the
+ * JS core draws it for another component: a child instruction's
+ * `effectiveIdx` differs from its `componentIdx` (e.g. a `<function>` in a
+ * graph is drawn by a `<curve>` adapted from it). Set as
+ * `data.adapted_from`, and only when the two differ.
+ *
+ * Shared by `flatDastFromJS` and `flatDastUpdateFromJS`.
+ */
+export function setAdaptedFrom(
+    data: FlatDastElement["data"],
+    childInstruction: Pick<
+        ComponentInstruction,
+        "componentIdx" | "effectiveIdx"
+    >,
+) {
+    const { componentIdx, effectiveIdx } = childInstruction;
+    if (typeof effectiveIdx === "number" && effectiveIdx !== componentIdx) {
+        data.adapted_from = effectiveIdx;
+    } else {
+        delete data.adapted_from;
+    }
+}
+
+/**
  * Apply the per-component JS->Rust prop fixups to a single element, mutating
  * `element` (and its `data.props`) in place.
  *
@@ -162,9 +186,9 @@ export function flatDastFromJS(
 
     const elements: (DastError | FlatDastElement)[] = [];
 
-    // XXX: what if effectiveIdx differs from componentIdx?
-    // For now, just using `componentIdx` everywhere,
-    // which may be OK as long as we don't care about root names
+    // Elements are keyed by `componentIdx`. A component the JS core draws
+    // for another (its `effectiveIdx` differs) records that component in
+    // `data.adapted_from` (see `setAdaptedFrom`).
 
     // DAST uses componentIdx as the id for components. Doenet's JS core
     // creates strings (sometimes based on the `name` attribute given to the component)
@@ -229,7 +253,7 @@ export function flatDastFromJS(
                     const child = elements[childInstruction.componentIdx];
 
                     if (!child) {
-                        elements[childInstruction.componentIdx] = {
+                        const newChild: FlatDastElement = {
                             type: "element",
                             name: childInstruction.componentType,
                             attributes: {},
@@ -241,6 +265,8 @@ export function flatDastFromJS(
                                 ),
                             },
                         };
+                        setAdaptedFrom(newChild.data, childInstruction);
+                        elements[childInstruction.componentIdx] = newChild;
                     } else if (child.type === "element") {
                         // XXX: handle DastError
                         child.name = childInstruction.componentType;
@@ -248,6 +274,7 @@ export function flatDastFromJS(
                         child.data.action_names = Object.keys(
                             childInstruction.actions,
                         );
+                        setAdaptedFrom(child.data, childInstruction);
                     }
                 }
 
