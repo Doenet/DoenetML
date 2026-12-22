@@ -1,13 +1,4 @@
 {
-    "reference/boolean.mdx#97298e6268": {
-        "ref": "#3535",
-        "reason": "a boolean has no text property",
-        "fails": [
-            "after the load: shows",
-            "after step 1 (typeMath): shows",
-            "unexpected error cells-unknown-prop at \"$bool.text\""
-        ]
-    },
     "reference/boolean.mdx#9b8f71f2bb": {
         "ref": "#3557",
         "reason": "a warning at the blank in the input's prefill",
