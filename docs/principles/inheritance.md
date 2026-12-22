@@ -5744,6 +5744,110 @@ expectedFailures:
             - "after the load: $go_now.label is"
 ```
 
+```yaml case
+name: an extend of an object labeled by its name shows the source's name, and so does a copy; labelIsName on an extend is its own name
+principle: graph.children
+doenetML: |
+    <graph name="g"><point name="P" labelIsName/><point name="C" copy="$P"/></graph><graph><point name="Q" extend="$P"/><point name="R" extend="$P" labelIsName="false"/><point name="S" extend="$P" labelIsName/><point name="T" extend="$S"/></graph>
+    <graph name="g2" extend="$g"/><graph name="g3" copy="$g"/>
+expect:
+    renders: { P: { label: P }, C: { label: P }, Q: { label: P }, R: { label: P }, S: { label: S }, T: { label: S }, g2.P: { label: P }, g3.P: { label: P }, g3.C: { label: P } }
+```
+
+```yaml case
+name: an input bound to an extend's label changes the source's, and one with a label of its own changes alone
+principle: INTERACTION-1.2
+doenetML: |
+    <graph><point name="A"><label>A</label></point><point name="B" extend="$A"/><point name="C" extend="$A" labelIsName/><point name="D" extend="$A"><label>D</label></point><point name="H" extend="$C"/></graph>
+    <textInput name="tb">$B.label</textInput><textInput name="th">$H.label</textInput><textInput name="td">$D.label</textInput><p name="p">$A.label $B.label $C.label $D.label $H.label</p>
+expect: { showsOf: [{ name: p, shows: "A A C D C" }] }
+steps:
+    - { do: typeText, name: tb, value: N, expect: { showsOf: [{ name: p, shows: "N N C D C" }], renders: { A: { label: N }, B: { label: N } } } }
+    - { do: typeText, name: th, value: P, expect: { showsOf: [{ name: p, shows: "N N P D P" }], renders: { C: { label: P }, H: { label: P } } } }
+    - { do: typeText, name: td, value: Q, expect: { showsOf: [{ name: p, shows: "N N P Q P" }], renders: { D: { label: Q } } } }
+expectedFailures:
+    cells:
+        ref: "#2984"
+        reason: "an extend's label isn't a property"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: unexpected error cells-unknown-prop at "$B.label"'
+            - 'after the load: unexpected error cells-unknown-prop at "$H.label"'
+            - 'after the load: unexpected error cells-unknown-prop at "$C.label"'
+            - "after step 1 (typeText): p shows"
+            - "after step 1 (typeText): renders A: label"
+            - "after step 1 (typeText): renders B: label"
+            - 'after step 1 (typeText): unexpected error cells-unknown-prop at "$B.label"'
+            - 'after step 1 (typeText): unexpected error cells-unknown-prop at "$H.label"'
+            - 'after step 1 (typeText): unexpected error cells-unknown-prop at "$C.label"'
+            - "after step 2 (typeText): p shows"
+            - "after step 2 (typeText): renders C: label"
+            - "after step 2 (typeText): renders H: label"
+            - 'after step 2 (typeText): unexpected error cells-unknown-prop at "$B.label"'
+            - 'after step 2 (typeText): unexpected error cells-unknown-prop at "$H.label"'
+            - 'after step 2 (typeText): unexpected error cells-unknown-prop at "$C.label"'
+            - "after step 3 (typeText): p shows"
+            - "after step 3 (typeText): renders D: label"
+            - 'after step 3 (typeText): unexpected error cells-unknown-prop at "$B.label"'
+            - 'after step 3 (typeText): unexpected error cells-unknown-prop at "$H.label"'
+            - 'after step 3 (typeText): unexpected error cells-unknown-prop at "$C.label"'
+```
+
+```yaml case
+name: a label that is an extend of another is that label, and takes a change
+principle: REFERENCES-1.5
+doenetML: <setup><label name="l">A</label></setup><graph><point name="P"><label extend="$l"/></point></graph><textInput name="ti">$P.label</textInput><p name="p">$P.label $l</p>
+expect: { showsOf: [{ name: p, shows: "A A" }], renders: { P: { label: A } } }
+steps:
+    - { do: typeText, name: ti, value: B, expect: { showsOf: [{ name: p, shows: "B B" }], renders: { P: { label: B } } } }
+expectedFailures:
+    cells:
+        ref: "#2984"
+        reason: "an entry in an input bound to the label changes nothing"
+        fails:
+            - "after step 1 (typeText): renders P: label"
+```
+
+```yaml case
+name: an extend's label keeps the markup of its source's and follows a value in it, unless it writes its own
+doenetML: <textInput name="n" prefill="A"/><textInput name="ti"><label>T <q>$n</q></label></textInput><textInput name="t2" extend="$ti"/><textInput name="t4" extend="$ti"><label>Own</label></textInput><p name="p">$t2.label</p><p name="q">$t4.label</p>
+expect: { showsOf: [{ name: p, shows: "T “A”" }, { name: q, shows: Own }] }
+steps:
+    - { do: typeText, name: n, value: C, expect: { showsOf: [{ name: p, shows: "T “C”" }, { name: q, shows: Own }] } }
+expectedFailures:
+    cells:
+        ref: "#2984"
+        reason: "an extend's label isn't a property"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: unexpected error cells-unknown-prop at "$t2.label"'
+            - "after step 1 (typeText): p shows"
+            - 'after step 1 (typeText): unexpected error cells-unknown-prop at "$t2.label"'
+```
+
+```yaml case
+name: labelIsName splits a name at a hyphen
+doenetML: <graph><point name="the-FIFTH_one" labelIsName/></graph>
+expect: { renders: { the-FIFTH_one: { label: the FIFTH one } } }
+```
+
+```yaml case
+name: a copy of a property, and the entries of a property, have no label
+principle: LISTS-1.4
+doenetML: <graph><line name="l" labelIsName through="(0,0) (1,1)"/><point name="P" copy="$l.points[1]"/><list name="ps" extend="$l.points"/></graph><p name="p">[$P.label] [$ps[1].label]</p>
+expect: { showsOf: [{ name: p, shows: "[] []" }], renders: { l: { label: l }, P: { label: "" } } }
+expectedFailures:
+    cells:
+        ref: "#2984"
+        reason: "a point's label isn't a property, and a copy of an entry of a property is refused"
+        fails:
+            - "after the load: p shows"
+            - "after the load: renders P: it is"
+            - 'after the load: unexpected error cells-unsupported at "<point name=\"P\"'
+            - 'after the load: unexpected error cells-unknown-prop at "$P.label"'
+            - 'after the load: unexpected error cells-unknown-prop at "$ps[1].label"'
+```
+
 ### INHERITANCE-1.10: an answer that takes no more submissions disables the inputs in it
 
 **Rule.** An answer that stops taking submissions (with `disableAfterCorrect`, after one with full

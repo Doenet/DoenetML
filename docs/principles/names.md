@@ -1018,6 +1018,259 @@ expect:
         - { level: error, marks: "$s[1]", code: doenet-e0005 }
 ```
 
+```yaml case
+name: a section's number that decides how many sections come before it is an error, through the condition of a case before a section
+principle: DIAGNOSTICS-2.5
+doenetML: |
+    <conditionalContent condition="$s.sectionNumber = 2"><section/></conditionalContent>
+    <section name="s"><p name="p">hi</p></section>
+expect:
+    showsOf: [{ name: p, shows: hi }]
+    diagnostics:
+        - { level: error, marks: $s.sectionNumber, code: doenet-e0005 }
+expectedFailures:
+    cells:
+        ref: "#4346"
+        reason: "another error, or the error at the section, which is not shown"
+        fails:
+            - "after the load: showsOf p:"
+            - 'after the load: no error at "$s.sectionNumber"'
+            - 'after the load: unexpected error doenet-e0005 at "<section name=\"s\"'
+```
+
+```yaml case
+name: a section's number that decides how many sections come before it is an error, through a selection's count, in a group in a div
+principle: DIAGNOSTICS-2.5
+doenetML: |
+    <div><group><select numToSelect="$s.sectionNumber"><option><section/></option><option><p/></option></select></group></div>
+    <div><section name="s"><p name="p">hi</p></section></div>
+expect:
+    showsOf: [{ name: p, shows: hi }]
+    diagnostics:
+        - { level: info, marks: '<select numToSelect="$s.sectionNumber"><option><section/></option><option><p/></option></select>', code: doenet-i0023 }
+        - { level: error, marks: $s.sectionNumber, code: doenet-e0005 }
+expectedFailures:
+    cells:
+        ref: "#4346"
+        reason: "another error, or the error at the section, which is not shown"
+        fails:
+            - 'after the load: no info at "<select numToSelect=\"$s.sectionNumber\"><option><section/></option><option><p/></option></select>"'
+            - 'after the load: no error at "$s.sectionNumber"'
+            - 'after the load: unexpected error cells-choice-domain at "<select numToSelect=\"$s.sectionNumber\">'
+```
+
+```yaml case
+name: a section's number that decides how many sections come before it is an error, through a subsection's number, which holds its section's
+principle: DIAGNOSTICS-2.5
+doenetML: |
+    <conditionalContent condition="$sub.sectionNumber = 1.1"><section/></conditionalContent>
+    <section name="s" includeAutoNumber><section name="sub" includeParentNumber><p name="p">hi</p></section></section>
+expect:
+    showsOf: [{ name: p, shows: hi }]
+    diagnostics:
+        - { level: error, marks: $sub.sectionNumber, code: doenet-e0005 }
+expectedFailures:
+    cells:
+        ref: "#4346"
+        reason: "another error, or the error at the section, which is not shown"
+        fails:
+            - "after the load: showsOf p:"
+            - 'after the load: no error at "$sub.sectionNumber"'
+            - 'after the load: unexpected error doenet-e0005 at "<section name=\"s\"'
+            - 'after the load: unexpected error doenet-w0104 at ""'
+```
+
+```yaml case
+name: a section's number that decides how many sections come before it is an error, through a repeat whose value is a section
+principle: DIAGNOSTICS-2.5
+doenetML: |
+    <section/><repeat for="$a" valueName="v"><repeatForSequence to="$s.sectionNumber">$v</repeatForSequence></repeat><section name="a"/>
+    <section name="s"><p name="p">hi</p></section>
+expect:
+    showsOf: [{ name: p, shows: hi }]
+    diagnostics:
+        - { level: error, marks: $s.sectionNumber, code: doenet-e0005 }
+expectedFailures:
+    cells:
+        ref: "#4346"
+        reason: "another error, or the error at the section, which is not shown"
+        fails:
+            - 'after the load: no error at "$s.sectionNumber"'
+            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$a\" valueName=\"v\">'
+```
+
+```yaml case
+name: a section's number that decides how many sections come before it is an error, through a group written after the section and shown before it
+principle: DIAGNOSTICS-2.5
+doenetML: |
+    $g<section name="s"><p name="p">hi</p></section><group name="g"><conditionalContent condition="$s.sectionNumber = 2"><section/></conditionalContent></group>
+expect:
+    showsOf: [{ name: p, shows: hi }]
+    diagnostics:
+        - { level: error, marks: $s.sectionNumber, code: doenet-e0005 }
+expectedFailures:
+    cells:
+        ref: "#4346"
+        reason: "another error, or the error at the section, which is not shown"
+        fails:
+            - 'after the load: no error at "$s.sectionNumber"'
+            - 'after the load: unexpected error cells-uncopyable-type at "$g"'
+```
+
+```yaml case
+name: a section's number that decides how many sections come before it is an error, through a section's title, made from its number
+principle: DIAGNOSTICS-2.5
+doenetML: |
+    <conditionalContent condition="$s.title = 'Section 1'"><section/></conditionalContent>
+    <section name="s"><p name="p">hi</p></section>
+expect:
+    showsOf: [{ name: p, shows: hi }]
+    diagnostics:
+        - { level: error, marks: $s.title, code: doenet-e0005 }
+expectedFailures:
+    cells:
+        ref: "#4346"
+        reason: "another error, or the error at the section, which is not shown"
+        fails:
+            - "after the load: showsOf p:"
+            - 'after the load: no error at "$s.title"'
+            - 'after the load: unexpected error cells-bad-math at "<conditionalContent condition=\"$s.title = ''Section 1''\">'
+            - 'after the load: unexpected error doenet-e0005 at "<section name=\"s\"'
+```
+
+```yaml case
+name: a section's number that decides how many sections come before it is an error, through a collect of what is made after the section
+principle: DIAGNOSTICS-2.5
+doenetML: |
+    <collect from="$r" componentType="section"/>
+    <section name="s"><p name="p">hi</p></section><repeatForSequence name="r" to="$s.sectionNumber"><section/></repeatForSequence>
+expect:
+    showsOf: [{ name: p, shows: hi }]
+    diagnostics:
+        - { level: error, marks: $s.sectionNumber, code: doenet-e0005 }
+expectedFailures:
+    cells:
+        ref: "#4346"
+        reason: "another error, or the error at the section, which is not shown"
+        fails:
+            - 'after the load: no error at "$s.sectionNumber"'
+            - 'after the load: unexpected error cells-bad-collect-type at "<collect from=\"$r\" componentType=\"section\"/>"'
+            - 'after the load: unexpected error cells-value-does-not-fit at "<repeatForSequence name=\"r\"'
+```
+
+```yaml case
+name: a section's number that decides how many sections come before it is an error, through a property of a case made after the section
+principle: DIAGNOSTICS-2.5
+doenetML: |
+    $cc.hidden<section name="s"><p name="p">hi</p></section><conditionalContent name="cc" condition="$s.sectionNumber = 1"><p/></conditionalContent>
+expect:
+    showsOf: [{ name: p, shows: hi }]
+    diagnostics:
+        - { level: error, marks: $s.sectionNumber, code: doenet-e0005 }
+expectedFailures:
+    cells:
+        ref: "#4346"
+        reason: "another error, or the error at the section, which is not shown"
+        fails:
+            - 'after the load: no error at "$s.sectionNumber"'
+            - 'after the load: unexpected error doenet-w0104 at "$cc.hidden"'
+```
+
+```yaml case
+name: a section's number that decides how many sections come before it is an error, through the count of a repeat made after the section
+principle: DIAGNOSTICS-2.5
+doenetML: |
+    $r.numItems<section name="s"><p name="p">hi</p></section><repeatForSequence name="r" to="$s.sectionNumber"><p/></repeatForSequence>
+expect:
+    showsOf: [{ name: p, shows: hi }]
+    diagnostics:
+        - { level: error, marks: $s.sectionNumber, code: doenet-e0005 }
+expectedFailures:
+    cells:
+        ref: "#4346"
+        reason: "another error, or the error at the section, which is not shown"
+        fails:
+            - 'after the load: no error at "$s.sectionNumber"'
+            - 'after the load: unexpected error cells-value-does-not-fit at "<repeatForSequence name=\"r\"'
+```
+
+```yaml case
+name: a section's number that decides how many sections come before it is an error, through an item of a repeat made after the section
+principle: DIAGNOSTICS-2.5
+doenetML: |
+    $r[1]<section name="s"><p name="p">hi</p></section><repeatForSequence name="r" to="2"><section/><conditionalContent condition="$s.sectionNumber = 1"><p/></conditionalContent></repeatForSequence>
+expect:
+    showsOf: [{ name: p, shows: hi }]
+    diagnostics:
+        - { level: error, marks: $s.sectionNumber, code: doenet-e0005 }
+expectedFailures:
+    cells:
+        ref: "#4346"
+        reason: "another error, or the error at the section, which is not shown"
+        fails:
+            - 'after the load: no error at "$s.sectionNumber"'
+            - 'after the load: unexpected error cells-ambiguous-iteration at "$r[1]"'
+```
+
+```yaml case
+name: a section's number that decides how many sections come before it is an error, through a problem's number among problems
+principle: DIAGNOSTICS-2.5
+doenetML: |
+    <problems><repeatForSequence to="$b.sectionNumber"><problem/></repeatForSequence><problem name="b"><p name="p">hi</p></problem></problems>
+expect:
+    showsOf: [{ name: p, shows: hi }]
+    diagnostics:
+        - { level: error, marks: $b.sectionNumber, code: doenet-e0005 }
+expectedFailures:
+    cells:
+        ref: "#4346"
+        reason: "another error, or the error at the section, which is not shown"
+        fails:
+            - 'after the load: no error at "$b.sectionNumber"'
+            - 'after the load: unexpected error cells-value-does-not-fit at "<repeatForSequence to=\"$b.sectionNumber\">'
+```
+
+```yaml case
+name: a section's number that decides how many sections come before it is an error, through a section's own number
+principle: DIAGNOSTICS-2.5
+doenetML: |
+    <select numToSelect="$s.ownNumber"><option><section/></option><option><section/></option></select>
+    <section name="s"><p name="p">hi</p></section>
+expect:
+    showsOf: [{ name: p, shows: hi }]
+    diagnostics:
+        - { level: info, marks: '<select numToSelect="$s.ownNumber"><option><section/></option><option><section/></option></select>', code: doenet-i0023 }
+        - { level: error, marks: $s.ownNumber, code: doenet-e0005 }
+expectedFailures:
+    cells:
+        ref: "#4346"
+        reason: "another error, or the error at the section, which is not shown"
+        fails:
+            - 'after the load: no info at "<select numToSelect=\"$s.ownNumber\"><option><section/></option><option><section/></option></select>"'
+            - 'after the load: no error at "$s.ownNumber"'
+            - 'after the load: unexpected error cells-choice-domain at "<select numToSelect=\"$s.ownNumber\">'
+```
+
+```yaml case
+name: a section's number that decides how many sections come before it is an error, through a section's own number, twice
+principle: DIAGNOSTICS-2.5
+doenetML: |
+    <repeat for="$s.ownNumber $s.ownNumber" valueName="v"><section/></repeat>
+    <section name="s"><p name="p">hi</p></section>
+expect:
+    showsOf: [{ name: p, shows: hi }]
+    diagnostics:
+        - { level: error, marks: $s.ownNumber, code: doenet-e0005 }
+        - { level: error, marks: $s.ownNumber, code: doenet-e0005 }
+expectedFailures:
+    cells:
+        ref: "#4346"
+        reason: "another error, or the error at the section, which is not shown"
+        fails:
+            - 'after the load: no error at "$s.ownNumber"'
+            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$s.ownNumber $s.ownNumber\" valueName=\"v\">'
+```
+
 ---
 
 ## Tier 3

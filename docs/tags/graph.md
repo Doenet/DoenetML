@@ -1231,6 +1231,19 @@ expectedFailures:
             - "after step 1 (typeText): $g.size is"
 ```
 
+```yaml case
+name: a yScale changed on a range off center keeps its center, on the graph and through a graph in it, and a scale of 0 is refused
+principle: graph.children
+doenetML: |
+    <graph name="g" yMin="-3" yMax="7"/><mathInput name="ys" bindValueTo="$g.yScale"/>
+    <graph name="o" yMin="-5" yMax="3"><graph name="i"/></graph><mathInput name="yi" bindValueTo="$i.yScale"/><p name="p">$i.yMin $i.yMax $i.yScale</p>
+expect: { renders: { g: { yMin: -3, yMax: 7 }, o: { yMin: -5, yMax: 3 } } }
+steps:
+    - { do: typeMath, name: ys, value: "20", expect: { renders: { g: { yMin: -8, yMax: 12 } } } }
+    - { do: typeMath, name: ys, value: "0", expect: { showsOf: [{ name: ys, shows: "[20]" }], renders: { g: { yMin: -8, yMax: 12 } } } }
+    - { do: typeMath, name: yi, value: "2", expect: { showsOf: [{ name: p, shows: "-2 0 2" }], renders: { o: { yMin: -2, yMax: 0 } } } }
+```
+
 ## What is drawn around the objects
 
 ### graph.display: axes, ticks, tick labels, a border and a navigation bar are drawn unless turned off
@@ -1324,6 +1337,17 @@ expectedFailures:
             - "after the load: $g.displayXAxisTickLabels is"
             - "after the load: $g.showBorder is"
             - "after the load: $g.showNavigation is"
+```
+
+```yaml case
+name: ticks from a reference follow it, and so do tick labels not written; labels written follow their own reference
+principle: ATTRIBUTES-1.2
+doenetML: <booleanInput name="t" prefill="true"/><booleanInput name="l" prefill="true"/><graph name="g" displayXAxisTicks="$t" displayYAxisTicks="$t" displayXAxisTickLabels="$l" displayYAxis="$l"/>
+expect: { renders: { g: { xTicks: true, yTicks: true, xTickLabels: true, yTickLabels: true, yAxis: true } } }
+steps:
+    - { do: setBoolean, name: t, value: false, expect: { renders: { g: { xTicks: false, yTicks: false, xTickLabels: true, yTickLabels: false } } } }
+    - { do: setBoolean, name: t, value: true, expect: { renders: { g: { xTicks: true, yTicks: true, xTickLabels: true, yTickLabels: true } } } }
+    - { do: setBoolean, name: l, value: false, expect: { renders: { g: { xTicks: true, xTickLabels: false, yTickLabels: true, yAxis: false } } } }
 ```
 
 ### graph.grid: `grid` draws grid lines, `medium` or `dense`, or at the spacings written
@@ -1536,6 +1560,79 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no error at "$g.grid"'
+```
+
+```yaml case
+name: a grid of two spacings written as products, read from inputs, is an info while they are empty or one isn't positive
+principle: [ATTRIBUTES-1.3, LISTS-1.6, DIAGNOSTICS-2.2]
+doenetML: |
+    <mathInput name="a"/><mathInput name="b"/><number name="n">$b</number>
+    <graph name="g" grid="$a $b"/><graph name="h" grid="2$a 3$n"/>
+expect:
+    renders: { g: { grid: none }, h: { grid: none } }
+    diagnostics: [{ level: info, marks: grid="$a $b" }, { level: info, marks: grid="2$a 3$n" }]
+steps:
+    - do: typeMath
+      name: a
+      value: "3"
+      expect:
+          renders: { g: { grid: none }, h: { grid: none } }
+          diagnostics: [{ level: info, marks: grid="$a $b" }, { level: info, marks: grid="2$a 3$n" }]
+    - { do: typeMath, name: b, value: "1.5", expect: { renders: { g: { grid: [3, 1.5] }, h: { grid: [6, 4.5] } } } }
+    - do: typeMath
+      name: a
+      value: "-1"
+      expect:
+          renders: { g: { grid: none }, h: { grid: none } }
+          diagnostics: [{ level: info, marks: grid="$a $b" }, { level: info, marks: grid="2$a 3$n" }]
+expectedFailures:
+    js:
+        ref: "#3072"
+        reason: "the info is at the whole graph"
+        fails:
+            - 'after the load: no info at "grid=\"$a $b\""'
+            - 'after the load: no info at "grid=\"2$a 3$n\""'
+            - 'after the load: unexpected info doenet-w0119 at "<graph name=\"g\" grid=\"$a $b\"/>"'
+            - 'after the load: unexpected info doenet-w0119 at "<graph name=\"h\" grid=\"2$a 3$n\"/>"'
+            - 'after step 1 (typeMath): no info at "grid=\"$a $b\""'
+            - 'after step 1 (typeMath): no info at "grid=\"2$a 3$n\""'
+            - 'after step 1 (typeMath): unexpected info doenet-w0119 at "<graph name=\"g\" grid=\"$a $b\"/>"'
+            - 'after step 1 (typeMath): unexpected info doenet-w0119 at "<graph name=\"h\" grid=\"2$a 3$n\"/>"'
+            - 'after step 3 (typeMath): no info at "grid=\"$a $b\""'
+            - 'after step 3 (typeMath): no info at "grid=\"2$a 3$n\""'
+            - 'after step 3 (typeMath): unexpected info doenet-w0119 at "<graph name=\"g\" grid=\"$a $b\"/>"'
+            - 'after step 3 (typeMath): unexpected info doenet-w0119 at "<graph name=\"h\" grid=\"2$a 3$n\"/>"'
+    cells:
+        ref: "#3072"
+        reason: "no info"
+        fails:
+            - 'after the load: no info at "grid=\"$a $b\""'
+            - 'after the load: no info at "grid=\"2$a 3$n\""'
+            - 'after step 1 (typeMath): no info at "grid=\"$a $b\""'
+            - 'after step 1 (typeMath): no info at "grid=\"2$a 3$n\""'
+            - 'after step 3 (typeMath): no info at "grid=\"$a $b\""'
+            - 'after step 3 (typeMath): no info at "grid=\"2$a 3$n\""'
+```
+
+```yaml case
+name: a grid follows a boolean, or a text that is true, false or none, and spaces stay inside a spacing beside a comma
+principle: [ATTRIBUTES-1.2, LISTS-1.6]
+doenetML: <booleanInput name="b"/><graph name="g" grid="$b"/><textInput name="t" prefill="true"/><graph name="h" grid="$t"/><graph name="k" grid="pi / 2, 1"/>
+expect: { renders: { g: { grid: none }, h: { grid: medium }, k: { grid: [1.5707963267948966, 1] } } }
+steps:
+    - { do: setBoolean, name: b, value: true, expect: { renders: { g: { grid: medium } } } }
+    - { do: typeText, name: t, value: "false", expect: { renders: { h: { grid: none } } } }
+    - { do: typeText, name: t, value: "none", expect: { renders: { h: { grid: none } } } }
+expectedFailures:
+    cells:
+        ref: "#4069"
+        reason: "a grid with a comma is not read"
+        fails:
+            - "after the load: renders k: grid"
+            - 'after the load: unexpected warning doenet-w0119 at "<graph name=\"k\" grid=\"pi / 2, 1\"/>"'
+            - 'after step 1 (setBoolean): unexpected warning doenet-w0119 at "<graph name=\"k\" grid=\"pi / 2, 1\"/>"'
+            - 'after step 2 (typeText): unexpected warning doenet-w0119 at "<graph name=\"k\" grid=\"pi / 2, 1\"/>"'
+            - 'after step 3 (typeText): unexpected warning doenet-w0119 at "<graph name=\"k\" grid=\"pi / 2, 1\"/>"'
 ```
 
 ## Size
@@ -1963,6 +2060,33 @@ expectedFailures:
             - "after the load: $g2.identicalAxisScales is"
 ```
 
+```yaml case
+name: whichever bounds are written are kept, and the others follow from the aspect ratio
+doenetML: |
+    <graph name="a" identicalAxisScales aspectRatio="2" xMax="5"/><graph name="b" identicalAxisScales aspectRatio="2" yMin="-4"/><graph name="c" identicalAxisScales aspectRatio="2" yMax="4"/>
+    <graph name="d" identicalAxisScales aspectRatio="2" yMin="-20" yMax="40"/><graph name="e" identicalAxisScales aspectRatio="2" xMax="30" yMin="-20" yMax="40"/>
+    <graph name="f" identicalAxisScales aspectRatio="2" xMin="-50" xMax="30" yMax="40"/><graph name="h" identicalAxisScales aspectRatio="2" xMin="-50" xMax="30" yMin="-40"/>
+expect:
+    renders:
+        a: { xMin: -15, xMax: 5, yMin: -5, yMax: 5 }
+        b: { xMin: -10, xMax: 10, yMin: -4, yMax: 6 }
+        c: { xMin: -10, xMax: 10, yMin: -6, yMax: 4 }
+        d: { xMin: -60, xMax: 60, yMin: -20, yMax: 40 }
+        e: { xMin: -90, xMax: 30, yMin: -20, yMax: 40 }
+        f: { xMin: -50, xMax: 30, yMin: 0, yMax: 40 }
+        h: { xMin: -50, xMax: 30, yMin: -40, yMax: 0 }
+```
+
+```yaml case
+name: a bound changed through an input on a graph with identicalAxisScales changes alone, and its aspect ratio with it
+principle: graph.bound-input
+doenetML: <graph name="g" identicalAxisScales/><mathInput name="mi" bindValueTo="$g.xMin"/><mathInput name="ma" bindValueTo="$g.yMax"/>
+expect: { renders: { g: { xMin: -10, xMax: 10, yMin: -10, yMax: 10 } } }
+steps:
+    - { do: typeMath, name: mi, value: "-5", expect: { renders: { g: { xMin: -5, xMax: 10, yMin: -10, yMax: 10, aspectRatio: 0.75 } } } }
+    - { do: typeMath, name: ma, value: "0", expect: { renders: { g: { xMin: -5, xMax: 10, yMin: -10, yMax: 0, aspectRatio: 1.5 } } } }
+```
+
 ### graph.layout: `displayMode` and `horizontalAlign` place a graph on the page
 
 **Statement.** A graph is a block of its own, centered, unless written otherwise: `displayMode`
@@ -2014,6 +2138,12 @@ expectedFailures:
             - 'after the load: no error at "displayMode=\"sideways\""'
             - 'after the load: no error at "horizontalAlign=\"middle\""'
             - 'after the load: unexpected warning cells-invalid-attribute-value at "<graph name=\"g\" displayMode=\"sideways\" horizontalAlign=\"middle\"/>"'
+```
+
+```yaml case
+name: a graph aligned right
+doenetML: <graph name="g" horizontalAlign="right"/>
+expect: { renders: { g: { horizontalAlign: right } } }
 ```
 
 ## Axis labels
