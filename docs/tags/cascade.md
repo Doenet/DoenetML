@@ -16,12 +16,13 @@ a held-back untitled section shows nothing there; its heading is read with `rend
 
 ### cascade.steps: a cascade shows its next step once the reader completes the one before
 
-**Statement.** Each child of a `<cascade>` but a `<title>`, a `<setup>` or a `<cascadeMessage>` is
-a step: a section, a problem, a paragraph, a nested cascade. A cascade shows its first step, and
-each next step once the one before is complete: its answers' credit, as last submitted, is full, or
-it has no answers to weigh. Until then, a step not yet reached that is a division (a section, a
-problem) shows only its heading, and any other step, a nested cascade included, shows nothing. Steps of prose are complete when shown, so all of them show. A reload keeps
-what was shown.
+**Statement.** Each child of a `<cascade>` but a `<title>`, a `<setup>` or a `<cascadeMessage>` is a
+step: a section, a problem, a paragraph, a nested cascade. A cascade shows its first step, and each
+next step once the one before is complete: its answers' credit, as last submitted, is full, or it
+has no answers to weigh. Until then, a step not yet reached that is a division (a section, a
+problem) shows only its heading, a nested cascade only its message (`cascadeMessage.next`), and any
+other step nothing. Steps of prose are complete when shown, so all of them show. A reload keeps what
+was shown.
 
 ```yaml case
 name: the next step shows once the step's answer is correct, through a reload, and hides again after a wrong one
@@ -77,4 +78,38 @@ steps:
 name: steps of prose all show
 doenetML: <cascade><section><p>first</p></section><section><p>second</p></section><section><p>third</p></section></cascade>
 expect: { shows: first second third }
+```
+
+## Attributes
+
+### cascade.hide-future-sections: with `hideFutureSections`, a step not yet reached shows nothing
+
+**Statement.** With `hideFutureSections`, a step not yet reached shows nothing, its heading and any
+message of its own included; a message of the cascade's, between steps, still shows in its place
+(`cascadeMessage.next`).
+
+```yaml case
+name: with hideFutureSections, a step not yet reached shows nothing, heading included
+doenetML: <cascade hideFutureSections><section><p>first</p><answer name="q1"><mathInput name="mi"/><award>x</award></answer></section><section><title>Two</title><p>second</p></section></cascade>
+expect: { shows: "first [answer]" }
+steps:
+    - { do: typeMath, name: mi, value: x, expect: { shows: "first [answer]" } }
+    - { do: submit, name: q1, expect: { shows: "first [answer] Two second" } }
+```
+
+```yaml case
+name: with hideFutureSections, the step's own message is hidden and the cascade's shows
+doenetML: <cascade hideFutureSections><section><p>first</p><answer name="q1"><mathInput name="mi"/><award>x</award></answer></section><cascadeMessage>outer</cascadeMessage><section><cascadeMessage>own</cascadeMessage><p>second</p></section></cascade>
+expect: { shows: "first [answer] outer" }
+```
+
+### cascade.reveal-all: with `revealAll`, every step shows and no message does
+
+**Statement.** With `revealAll`, every step shows from the start, whatever the reader has done, and
+no `<cascadeMessage>` shows.
+
+```yaml case
+name: with revealAll, every step shows and no message does
+doenetML: <cascade revealAll><section><p>first</p><answer name="q1"><mathInput name="mi"/><award>x</award></answer></section><cascadeMessage>msg</cascadeMessage><section><title>Two</title><p>second</p></section></cascade>
+expect: { shows: "first [answer] Two second" }
 ```
