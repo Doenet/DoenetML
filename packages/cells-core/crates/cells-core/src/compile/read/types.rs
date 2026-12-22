@@ -288,9 +288,50 @@ impl SourceReader<'_> {
             // response is a text, a boolean answer's a boolean, any other
             // answer's a math.
             Some(PropType::ByElement)
-                if ty.def().machinery == Some(crate::components::Machinery::Answer)
+                if (ty.def().machinery == Some(crate::components::Machinery::Answer)
+                    || ty.plays(Role::Response))
                     && let Some(c) = cur =>
             {
+                // A response record is of the kind of the input it records
+                // (#3706): a boolean input's a boolean, a text input's a
+                // text; any other's what the declaration reads.
+                if ty.plays(Role::Response) {
+                    use crate::components::ResponseKind;
+                    let input = self
+                        .settled
+                        .answer_responses
+                        .iter()
+                        .filter(|((at, _), _)| *at == t)
+                        .flat_map(|(_, made)| made.iter())
+                        .find(|&&(_, r)| r == c)
+                        .map(|&((hops, x), _)| {
+                            self.outlined(self.template_up(t, hops)).elems[x.index()]
+                                .component_type
+                                .response()
+                        });
+                    let typed = match input {
+                        Some(Some(ResponseKind::Boolean(_))) => {
+                            Some(PropType::Is(Role::BooleanValue.ty()))
+                        }
+                        Some(Some(ResponseKind::Text(_))) => {
+                            Some(PropType::Is(Role::TextValue.ty()))
+                        }
+                        Some(Some(ResponseKind::Math(_))) => {
+                            Some(PropType::Is(Role::MathValue.ty()))
+                        }
+                        _ => read,
+                    };
+                    let Some(mut typed) = typed else {
+                        return Typed::Unknown;
+                    };
+                    for _ in &plan.entries {
+                        match typed.entry() {
+                            Some(entry) => typed = entry,
+                            None => return Typed::Unknown,
+                        }
+                    }
+                    return Typed::Is(typed);
+                }
                 let node = self.elem(t, c).node;
                 match self.answer_is_text(t, c, node) {
                     Ok(true) => Some(PropType::Is(Role::TextValue.ty())),

@@ -15,13 +15,17 @@
  * description, so a check of a style field fails, saying it isn't sent.
  *
  * A point, a vector, a line, a line segment, a ray, a circle, a polygon
- * (with a triangle, a rectangle and a regular polygon, each its own kind)
- * and a polyline have descriptions so far. Every other element drawn in a
- * graph is described by its kind alone (`kindOf`).
+ * (with a triangle, a rectangle and a regular polygon, each its own kind),
+ * a polyline and a legend have descriptions so far, and so has a graph
+ * itself (`describeGraph`, with its `description`, which `runCase` reads
+ * with `./descriptions.ts`), drawn outside a graph; a graph drawn in a graph
+ * is described by its kind. Every other element drawn in a graph is
+ * described by its kind alone (`kindOf`).
  */
 import {
     CHECK_WORK_FIELDS,
     CORRECTNESS_FIELDS,
+    cssSize,
     PRESENTATION_FIELDS,
     type CheckWork,
     type CorrectnessDescription,
@@ -187,6 +191,88 @@ export type PolylineDescription = LineLikeCommon & {
     verticesMovable: boolean[];
 };
 
+/** What a graph itself draws: its bounds, axes, grid, border, size, and
+ * whether a reader can pan and zoom it. */
+export type GraphDescription = {
+    kind: "graph";
+    /** The visible ranges, `null` for a bound that is not a number. */
+    xMin?: number | null;
+    xMax?: number | null;
+    yMin?: number | null;
+    yMax?: number | null;
+    /** Whether each axis is drawn, with tick marks, and with its ticks
+     * numbered. */
+    xAxis?: boolean;
+    yAxis?: boolean;
+    xTicks?: boolean;
+    yTicks?: boolean;
+    xTickLabels?: boolean;
+    yTickLabels?: boolean;
+    /** Each axis's label as typeset, math in `\(…\)`; `""` when it has
+     * none, or when its axis isn't drawn (the renderers draw the label on
+     * the axis). */
+    xLabel: string;
+    xLabelHasLatex: boolean;
+    yLabel: string;
+    yLabelHasLatex: boolean;
+    /** Where the labels are drawn, in lowercase: `right` or `left`; `top`
+     * or `bottom`, aligned `left` or `right`. */
+    xLabelPosition: string;
+    yLabelPosition: string;
+    yLabelAlignment: string;
+    /** `none`, `medium`, `dense`, or the spacings `[dx, dy]`. */
+    grid?: string | (number | null)[];
+    border?: boolean;
+    /** Whether a reader can pan and zoom it, and whether the zoom buttons
+     * are drawn. */
+    navigable: boolean;
+    navigationBar: boolean;
+    /** The CSS width it is drawn at, `425px`. */
+    width?: string;
+    /** Its width over its height, `null` when not a number. */
+    aspectRatio?: number | null;
+    displayMode?: string;
+    horizontalAlign?: string;
+    /** The text of the `<description>` it is drawn with, `""` when it has
+     * none (`./descriptions.ts`). */
+    description?: string;
+};
+
+/** The style of a legend entry's swatch, as sent: a line's stroke, a
+ * marker's, or a rectangle's stroke and, when it is filled, its fill. */
+export type LegendSwatchStyle = {
+    lineColor?: string;
+    lineColorDarkMode?: string;
+    lineWidth?: number;
+    lineStyle?: string;
+    lineOpacity?: number;
+    markerStyle?: string;
+    markerColor?: string;
+    markerColorDarkMode?: string;
+    markerSize?: number;
+    filled?: boolean;
+    fillColor?: string;
+    fillColorDarkMode?: string;
+    fillOpacity?: number;
+};
+
+export type LegendEntry = {
+    /** `line`, `marker` or `rectangle`. */
+    swatch?: string;
+    label: string;
+    labelHasLatex: boolean;
+    style: LegendSwatchStyle;
+};
+
+/** What a legend draws: one entry per label drawn, in order, in a corner
+ * of the graph. */
+export type LegendDescription = {
+    kind: "legend";
+    position: string;
+    boxed: boolean;
+    entries: LegendEntry[];
+};
+
 /** A component drawn in a graph that has no description yet: its kind. */
 export type KindOnly = { kind: string };
 
@@ -199,6 +285,8 @@ export type GraphicalDescription =
     | CircleDescription
     | PolygonDescription
     | PolylineDescription
+    | GraphDescription
+    | LegendDescription
     | KindOnly;
 
 /** The fields a `renders` check may name for a point, and in its
@@ -304,6 +392,67 @@ export const FILLED_STYLE_FIELDS = new Set([
     ...FILL_STYLE_FIELDS,
 ]);
 
+/** The fields a `renders` check may name for a graph itself. */
+export const GRAPH_FIELDS = new Set([
+    "kind",
+    "xMin",
+    "xMax",
+    "yMin",
+    "yMax",
+    "xAxis",
+    "yAxis",
+    "xTicks",
+    "yTicks",
+    "xTickLabels",
+    "yTickLabels",
+    "xLabel",
+    "xLabelHasLatex",
+    "yLabel",
+    "yLabelHasLatex",
+    "xLabelPosition",
+    "yLabelPosition",
+    "yLabelAlignment",
+    "grid",
+    "border",
+    "navigable",
+    "navigationBar",
+    "width",
+    "aspectRatio",
+    "displayMode",
+    "horizontalAlign",
+    "description",
+]);
+
+/** The fields a `renders` check may name for a legend, for each of its
+ * `entries`, and in an entry's `style`, by its swatch. */
+export const LEGEND_FIELDS = new Set(["kind", "position", "boxed", "entries"]);
+export const LEGEND_ENTRY_FIELDS = new Set([
+    "swatch",
+    "label",
+    "labelHasLatex",
+    "style",
+]);
+const SWATCH_LINE_FIELDS = [
+    "lineColor",
+    "lineColorDarkMode",
+    "lineWidth",
+    "lineStyle",
+    "lineOpacity",
+];
+export const SWATCH_STYLE_FIELDS: Record<string, Set<string>> = {
+    line: new Set(SWATCH_LINE_FIELDS),
+    marker: new Set([
+        "markerStyle",
+        "markerColor",
+        "markerColorDarkMode",
+        "markerSize",
+    ]),
+    rectangle: new Set([...SWATCH_LINE_FIELDS, "filled", ...FILL_STYLE_FIELDS]),
+};
+export const LEGEND_STYLE_FIELDS = new Set(
+    Object.values(SWATCH_STYLE_FIELDS).flatMap((fields) => [...fields]),
+);
+
 /** The fields a `renders` check may name, of any description, and in a
  * `style`: what a check names is compared with the description of what is
  * drawn, which says which of them it has. */
@@ -318,6 +467,8 @@ export const RENDERS_FIELDS = new Set([
     ...CIRCLE_FIELDS,
     ...POLYGON_FIELDS,
     ...POLYLINE_FIELDS,
+    ...GRAPH_FIELDS,
+    ...LEGEND_FIELDS,
 ]);
 export const RENDERS_STYLE_FIELDS = new Set([
     ...POINT_STYLE_FIELDS,
@@ -663,6 +814,148 @@ export function describePolyline(
     };
 }
 
+/** A boolean as sent, `undefined` when a core doesn't send one. */
+function booleanSent(sent: unknown): boolean | undefined {
+    return typeof sent === "boolean" ? sent : undefined;
+}
+
+/** A bound as sent: `null` when it is not a number, `undefined` when it
+ * isn't sent. */
+function boundSent(sent: unknown): number | null | undefined {
+    return sent === undefined ? undefined : numberOrNull(sent);
+}
+
+/** A text as sent, in lowercase; `fallback` when it isn't sent. */
+function lowercase<T extends string | undefined>(
+    sent: unknown,
+    fallback: T,
+): string | T {
+    return typeof sent === "string" ? sent.toLowerCase() : fallback;
+}
+
+/** What a graph's element draws, as the renderers draw it
+ * (`JSXGraphRenderer.tsx` on the JavaScript core, the prototype's
+ * `graph.tsx` on the cells core). An axis's label is drawn on its axis, so
+ * it is `""` where the axis isn't drawn; a label a core doesn't send is
+ * `""`, and a placement it doesn't send is the default its renderer draws
+ * (`right`, `top`, `left`), as a point's `labelPosition` is. A reader can
+ * pan and zoom unless `fixAxes` holds (a core sends it with `fixed` too),
+ * and the zoom buttons are drawn when `showNavigation` holds (by default)
+ * and `fixAxes` doesn't. A setting a core doesn't send (a bound, an axis,
+ * the grid, the width) is `undefined`, so a check of it fails, saying it
+ * isn't sent. */
+export function describeGraph(
+    props: Record<string, any>,
+    /** The text of its `<description>` (`./descriptions.ts`'s
+     * `descriptionOf`), which the caller reads from its element. */
+    description = "",
+): GraphDescription {
+    const xAxis = booleanSent(props.displayXAxis);
+    const yAxis = booleanSent(props.displayYAxis);
+    const axisLabel = (drawn: boolean | undefined, text: unknown) =>
+        drawn === true && typeof text === "string" ? text : "";
+    const xLabel = axisLabel(xAxis, props.xLabel);
+    const yLabel = axisLabel(yAxis, props.yLabel);
+    const fixAxes = props.fixAxes === true;
+    const grid = Array.isArray(props.grid)
+        ? props.grid.map(numberOrNull)
+        : lowercase(props.grid, undefined);
+    return {
+        kind: "graph",
+        xMin: boundSent(props.xMin),
+        xMax: boundSent(props.xMax),
+        yMin: boundSent(props.yMin),
+        yMax: boundSent(props.yMax),
+        xAxis,
+        yAxis,
+        xTicks: booleanSent(props.displayXAxisTicks),
+        yTicks: booleanSent(props.displayYAxisTicks),
+        xTickLabels: booleanSent(props.displayXAxisTickLabels),
+        yTickLabels: booleanSent(props.displayYAxisTickLabels),
+        xLabel,
+        xLabelHasLatex: xLabel !== "" && props.xLabelHasLatex === true,
+        yLabel,
+        yLabelHasLatex: yLabel !== "" && props.yLabelHasLatex === true,
+        xLabelPosition: lowercase(props.xLabelPosition, "right"),
+        yLabelPosition: lowercase(props.yLabelPosition, "top"),
+        yLabelAlignment: lowercase(props.yLabelAlignment, "left"),
+        grid,
+        border: booleanSent(props.showBorder),
+        navigable: !fixAxes,
+        navigationBar: props.showNavigation !== false && !fixAxes,
+        width: cssSize(props.width),
+        aspectRatio: boundSent(props.aspectRatio),
+        displayMode: lowercase(props.displayMode, undefined),
+        horizontalAlign: lowercase(props.horizontalAlign, undefined),
+        description,
+    };
+}
+
+/** One entry of a legend, from an element of its `legendElements`: its
+ * swatch, its label, and its swatch's style as sent (a line style as
+ * `styleToDash` draws it, `triangleup` as `triangle`, a rectangle's fill
+ * only when it is filled). A style not sent is `undefined`. */
+function legendEntry(sent: Record<string, any>): LegendEntry {
+    const swatch =
+        typeof sent.swatchType === "string" ? sent.swatchType : undefined;
+    const style: LegendSwatchStyle = {};
+    if (swatch === "line" || swatch === "rectangle") {
+        style.lineColor = sent.lineColor;
+        style.lineColorDarkMode = sent.lineColorDarkMode;
+        style.lineWidth = sent.lineWidth;
+        style.lineStyle =
+            sent.lineStyle === "dashed" || sent.lineStyle === "dotted"
+                ? sent.lineStyle
+                : sent.lineStyle === undefined
+                  ? undefined
+                  : "solid";
+        style.lineOpacity = sent.lineOpacity;
+    }
+    if (swatch === "rectangle") {
+        style.filled = booleanSent(sent.filled);
+        if (style.filled) {
+            style.fillColor = sent.fillColor;
+            style.fillColorDarkMode = sent.fillColorDarkMode;
+            style.fillOpacity = sent.fillOpacity;
+        }
+    }
+    if (swatch === "marker") {
+        style.markerStyle =
+            sent.markerStyle === "triangleup" ? "triangle" : sent.markerStyle;
+        style.markerColor = sent.markerColor;
+        style.markerColorDarkMode = sent.markerColorDarkMode;
+        style.markerSize = sent.markerSize;
+    }
+    return {
+        swatch,
+        label: typeof sent.label?.value === "string" ? sent.label.value : "",
+        labelHasLatex: sent.label?.hasLatex === true,
+        style,
+    };
+}
+
+/** What a legend's element draws: its corner (`upperright` when a core
+ * doesn't send one, as its renderer draws it), whether it is boxed (not,
+ * when not sent), and one entry per element of `legendElements`, in order.
+ * The legend's own `label` (the JavaScript core's last label) isn't read. */
+export function describeLegend(props: Record<string, any>): LegendDescription {
+    const sent = Array.isArray(props.legendElements)
+        ? props.legendElements
+        : [];
+    return {
+        kind: "legend",
+        position: lowercase(props.position, "upperright"),
+        boxed: props.boxed === true,
+        entries: sent.map((e: unknown) =>
+            legendEntry(
+                typeof e === "object" && e !== null
+                    ? (e as Record<string, any>)
+                    : {},
+            ),
+        ),
+    };
+}
+
 /** Elements a core names after what they are written as but draws as
  * another kind, by their kind: the JavaScript core's `<endpoint>` and
  * `<equilibriumPoint>`, drawn by the point's renderer, which the cells core
@@ -693,7 +986,9 @@ const POLYGON_KINDS = new Set([
     "regularPolygon",
 ]);
 
-/** What the element `element` draws in a graph. */
+/** What the element `element` draws in a graph. A graph drawn in a graph
+ * is drawn in its parent's board, with its parent's bounds: it is described
+ * by its kind (what is drawn in it is described by name). */
 export function describe(
     element: HeadlessFlatDastElement,
 ): GraphicalDescription {
@@ -706,6 +1001,7 @@ export function describe(
     if (kind === "circle") return describeCircle(propsOf(element));
     if (POLYGON_KINDS.has(kind)) return describePolygon(kind, propsOf(element));
     if (kind === "polyline") return describePolyline(propsOf(element));
+    if (kind === "legend") return describeLegend(propsOf(element));
     return { kind };
 }
 
@@ -782,6 +1078,8 @@ const DESCRIBED: Record<string, { style: Set<string> } | undefined> = {
     triangle: { style: FILLED_STYLE_FIELDS },
     rectangle: { style: FILLED_STYLE_FIELDS },
     regularPolygon: { style: FILLED_STYLE_FIELDS },
+    graph: { style: new Set() },
+    legend: { style: new Set() },
 };
 
 /** How a check-work button differs from `want`: `null` for none drawn, or
@@ -802,6 +1100,59 @@ function checkWorkDifferences(want: unknown, got: CheckWork | null): string[] {
                     ? `checkWork.percent: it shows no percent (${got.state}), expected ${written(v)}`
                     : `checkWork.${key} is ${written(g)}, expected ${written(v)}`,
             );
+        }
+    }
+    return differences;
+}
+
+/** How a legend's entries differ from `want`, a list of entries each with
+ * the fields a case names: how many are drawn (one per label drawn), then
+ * each entry, in order, by those fields. */
+function entriesDifferences(want: unknown, got: LegendEntry[]): string[] {
+    if (!Array.isArray(want)) return ["entries is not a list"];
+    const labels = got.map((e) => e.label);
+    if (want.length !== got.length) {
+        return [
+            `entries has ${got.length} ${got.length === 1 ? "entry" : "entries"} (${written(labels)}), expected ${want.length}`,
+        ];
+    }
+    const differences: string[] = [];
+    for (const [i, w] of want.entries()) {
+        const entry = got[i] as Record<string, unknown>;
+        const at = `entry ${i + 1}`;
+        for (const [key, v] of Object.entries(
+            (w ?? {}) as Record<string, unknown>,
+        )) {
+            if (key !== "style") {
+                if (!sameValue(key, v, entry[key])) {
+                    differences.push(
+                        `${at}: ${key} is ${written(entry[key])}, expected ${written(v)}`,
+                    );
+                }
+                continue;
+            }
+            const style = got[i].style as Record<string, unknown>;
+            for (const [k, sv] of Object.entries(
+                (v ?? {}) as Record<string, unknown>,
+            )) {
+                const swatch = got[i].swatch;
+                if (swatch && !SWATCH_STYLE_FIELDS[swatch]?.has(k)) {
+                    differences.push(
+                        `${at}: its swatch is ${aKind(swatch)}, whose style has no ${k}`,
+                    );
+                } else if (
+                    FILL_STYLE_FIELDS.includes(k) &&
+                    style.filled === false
+                ) {
+                    differences.push(
+                        `${at}: its swatch is not filled: no style.${k}, expected ${written(sv)}`,
+                    );
+                } else if (!sameValue(k, sv, style[k])) {
+                    differences.push(
+                        `${at}: style.${k} is ${written(style[k])}, expected ${written(sv)}`,
+                    );
+                }
+            }
         }
     }
     return differences;
@@ -863,13 +1214,15 @@ export function rendersDifferences(
         }
         if (!(field in gotFields)) {
             differences.push(
-                showsCorrectness && /^titleColor/.test(field)
-                    ? `its title isn't drawn in a colored bar (it is neither boxed nor collapsible): no ${field}`
-                    : field === "height" && gotFields.expanded === false
-                      ? `it isn't expanded: a one-line input is drawn a line tall, with no height`
-                      : DESCRIBED[got.kind] || showsCorrectness
-                        ? `it is drawn as ${aKind(got.kind)}, which has no ${field}`
-                        : `it is drawn as ${aKind(got.kind)}, which has no description yet: no ${field} to check`,
+                got.kind === "graph" && Object.keys(gotFields).length === 1
+                    ? `it is drawn as a graph inside a graph, which is described by its kind alone: no ${field} to check`
+                    : showsCorrectness && /^titleColor/.test(field)
+                      ? `its title isn't drawn in a colored bar (it is neither boxed nor collapsible): no ${field}`
+                      : field === "height" && gotFields.expanded === false
+                        ? `it isn't expanded: a one-line input is drawn a line tall, with no height`
+                        : DESCRIBED[got.kind] || showsCorrectness
+                          ? `it is drawn as ${aKind(got.kind)}, which has no ${field}`
+                          : `it is drawn as ${aKind(got.kind)}, which has no description yet: no ${field} to check`,
             );
             continue;
         }
@@ -878,6 +1231,15 @@ export function rendersDifferences(
                 ...checkWorkDifferences(
                     value,
                     gotFields.checkWork as CheckWork | null,
+                ),
+            );
+            continue;
+        }
+        if (field === "entries" && got.kind === "legend") {
+            differences.push(
+                ...entriesDifferences(
+                    value,
+                    (got as LegendDescription).entries,
                 ),
             );
             continue;

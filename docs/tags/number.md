@@ -433,19 +433,6 @@ expectedFailures:
         reason: "a number computed from a blank input is NaN"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#2987"
-        reason: "valueOnNaN is an unsupported attribute"
-        fails:
-            - "after the load: shows"
-            - "after the load: $a is"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<number'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-unsupported-attribute at "<number'
-            - "after step 2 (typeMath): shows"
-            - 'after step 2 (typeMath): unexpected error cells-unsupported-attribute at "<number'
-            - "after step 3 (typeMath): shows"
-            - 'after step 3 (typeMath): unexpected error cells-unsupported-attribute at "<number'
 ```
 
 ```yaml case
@@ -461,13 +448,6 @@ expectedFailures:
         reason: "no warning"
         fails:
             - 'after the load: no warning at "<number valueOnNaN=\"7\">8/</number>"'
-    cells:
-        ref: "#2987"
-        reason: "valueOnNaN is an unsupported attribute: a blank"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<number valueOnNaN=\"7\">8/</number>"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<number valueOnNaN=\"7\">8/2</number>"'
 ```
 
 ```yaml case
@@ -482,12 +462,9 @@ steps:
 expectedFailures:
     cells:
         ref: "#2987"
-        reason: "valueOnNaN is an unsupported attribute: NaN, and the input is empty"
+        reason: "a number with no children takes no change: the input snaps back to 5"
         fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<number name=\"n\"'
             - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-unsupported-attribute at "<number name=\"n\"'
 ```
 
 ### number.convert-boolean: a number that counts one boolean writes 1 or 0 back as true or false
