@@ -52,3 +52,15 @@ expectedFailures:
             - "after the load: shows"
             - "after step 1 (open): shows"
 ```
+
+```yaml case
+name: an empty solution opens and closes too
+doenetML: <solution name="sol"/><p>end</p>
+expect:
+    shows: end
+    renders:
+        sol: { open: false }
+steps:
+    - { do: open, name: sol, expect: { renders: { sol: { open: true } } } }
+    - { do: close, name: sol, expect: { renders: { sol: { open: false } } } }
+```

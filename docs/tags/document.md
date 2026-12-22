@@ -62,3 +62,26 @@ name: a document with nothing to weigh has credit 1
 doenetML: <document name="d"><p>[$d.creditAchieved]</p></document>
 expect: { shows: "[1]" }
 ```
+
+## Content
+
+### document.short-description: a document takes no `<shortDescription>`
+
+**Statement.** A `<shortDescription>` describes an input, a graph, an image and the like, written
+in it. One written directly in a `<document>` is a child the document doesn't take: it is dropped,
+with a warning (DIAGNOSTICS-2.1).
+
+```yaml case
+name: a short description directly in a document is dropped, with a warning
+doenetML: <document><title>T</title><shortDescription>Short</shortDescription><p>b</p></document>
+expect:
+    shows: T b
+    diagnostics:
+        - { level: warning, marks: "<shortDescription>Short</shortDescription>", code: doenet-w0107 }
+expectedFailures:
+    cells:
+        ref: "#4093"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "<shortDescription>Short</shortDescription>"'
+```

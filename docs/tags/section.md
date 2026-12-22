@@ -1,7 +1,7 @@
 # `<section>`
 
 What a `<section>` does, with its `<subsection>` and `<subsubsection>`: how deep each is, its
-number, its title and the property that reads it, a box around it, opening and closing a
+number, its title and the property that reads it, its heading, `asList`, a box around it, opening and closing a
 collapsible one, an `<introduction>` and a `<conclusion>`, and where a section may be written. This
 is a tag spec ([README](README.md)): each statement has an id from what it says, `section.title`,
 and under it the cases that check it, run on the JavaScript core and the cells core. A
@@ -21,8 +21,9 @@ here names the principle:
 
 A result reads as the principle cases do: `shows` is what the document shows, a section's title
 first, then its content. What a section draws around its content is read with `renders`
-(`docs/tags/README.md`, "Checks of one component"): its kind (`division`), how deep its heading is
-(`depth`), whether it is `boxed`, `collapsible` and `open`. A step `open` or `close` is a reader's
+(`docs/tags/README.md`, "Checks of one component"): its kind (`division`), the words of its
+heading (`heading`), how deep its heading is (`depth`), whether it is `boxed`, `collapsible` and
+`open`. A step `open` or `close` is a reader's
 click on the heading of a collapsible section.
 
 ## Depth
@@ -79,7 +80,8 @@ expectedFailures:
 subsections of a section are numbered after its number, `1.1`, `1.2`, and their subsubsections
 `1.1.1`; `$s.sectionNumber` is that number (PROPERTIES-1.4). A hidden section keeps its place
 (INHERITANCE-1.12). A section a `<conditionalContent>` shows takes its place while it is shown, and
-the sections after it are numbered after it.
+the sections after it are numbered after it. A subsection with `includeParentNumber="false"` is
+numbered without its section's number: `1`, not `2.1`.
 
 ```yaml case
 name: sections, subsections and subsubsections are numbered within their section
@@ -88,6 +90,12 @@ doenetML: |
     <section name="e"><p>z</p></section>
     <p>$a.sectionNumber $b.sectionNumber $c.sectionNumber $d.sectionNumber $e.sectionNumber</p>
 expect: { shows: x y z 1 1.1 1.2 1.2.1 2 }
+```
+
+```yaml case
+name: a subsection with includeParentNumber false is numbered without its section's number
+doenetML: <section><p>a</p></section><section><subsection name="b" includeParentNumber="false"><p>b</p></subsection></section><p>$b.sectionNumber</p>
+expect: { shows: a b 1 }
 ```
 
 ```yaml case
@@ -167,6 +175,99 @@ doenetML: |
 expect: { shows: "T a U b c d e [T][U][][Section][5]" }
 ```
 
+### section.heading: a section's heading is its title, with its name and number only where asked
+
+**Statement.** A section is drawn with a heading. A section with a `<title>` is headed by its title
+alone; `includeAutoNumber` puts its number before the title ("1. Intro"), `includeAutoName` its
+name ("Section: Intro"), and the two together both ("Section 2: Intro"). A section with no `<title>` is headed by its automatic
+title (`section.title`): "Section 2", with no period; `noAutoTitle` leaves it with no heading,
+`includeAutoNumberIfNoTitle="false"` heads it "Section", and `includeAutoNameIfNoTitle="false"` by
+its number alone. A subsection is headed the same way ("Section 1.1").
+
+```yaml case
+name: a titled section is headed by its title, an untitled one by its name and number
+doenetML: |
+    <section name="a"><title>Intro</title><p>x</p></section>
+    <section name="b"><subsection name="c"><p>y</p></subsection></section>
+expect:
+    shows: Intro x y
+    renders:
+        a: { heading: Intro }
+        b: { heading: Section 2 }
+        c: { heading: Section 2.1 }
+expectedFailures:
+    cells:
+        ref: "#4090"
+        reason: "the heading always shows the word and number with a period: Section 1. Intro, Section 2., Section 2.1."
+        fails:
+            - "after the load: renders a: heading"
+            - "after the load: renders b: heading"
+            - "after the load: renders c: heading"
+```
+
+```yaml case
+name: the attributes that ask for the name and number in the heading
+doenetML: |
+    <section name="s1" includeAutoNumber><title>T</title><p>a</p></section>
+    <section name="s2" includeAutoName includeAutoNumber><title>U</title><p>b</p></section>
+    <section name="s3" noAutoTitle><p>c</p></section>
+    <section name="s4" includeAutoNumberIfNoTitle="false"><p>d</p></section>
+    <section name="s5" includeAutoNameIfNoTitle="false"><p>e</p></section>
+expect:
+    shows: T a U b c d e
+    renders:
+        s1: { heading: 1. T }
+        s2: { heading: "Section 2: U" }
+        s3: { heading: "" }
+        s4: { heading: Section }
+        s5: { heading: "5" }
+expectedFailures:
+    cells:
+        ref: "#4090"
+        reason: "the heading ignores the attributes: Section 1. T, Section 2. U, Section 3., Section 4., Section 5."
+        fails:
+            - "after the load: renders s1: heading"
+            - "after the load: renders s2: heading"
+            - "after the load: renders s3: heading"
+            - "after the load: renders s4: heading"
+            - "after the load: renders s5: heading"
+```
+
+```yaml case
+name: includeAutoName alone puts the name before the title
+doenetML: <section name="s" includeAutoName><title>T</title><p>a</p></section>
+expect:
+    shows: T a
+    renders:
+        s: { heading: "Section: T" }
+expectedFailures:
+    cells:
+        ref: "#4090"
+        reason: "the heading shows the word and number with a period: Section 1. T"
+        fails:
+            - "after the load: renders s: heading"
+```
+
+### section.as-list: `asList` lays a section's sections out as a list
+
+**Statement.** A section with `asList` shows the sections in it as the items of a list. It is the
+section's own attribute, not the one `displayWithCommas` replaced (LISTS-1.1), and gives no
+warning.
+
+```yaml case
+name: asList on a section is no deprecated attribute
+doenetML: <section asList><section><title>A</title><p>a</p></section><section><title>B</title><p>b</p></section></section>
+expect:
+    shows: A a B b
+    diagnostics: []
+expectedFailures:
+    cells:
+        ref: "#4092"
+        reason: "a deprecation warning meant for displayWithCommas"
+        fails:
+            - "after the load: unexpected warning doenet-w0108"
+```
+
 ## Box and collapsing
 
 ### section.boxed: `boxed` draws a section in a box
@@ -225,6 +326,26 @@ expectedFailures:
 ```
 
 ```yaml case
+name: collapsible can change, and a section that stops being collapsible is open
+doenetML: |
+    <booleanInput name="b"/>
+    <section name="s" collapsible="$b" startOpen="false"><p>x</p></section>
+expect:
+    shows: "[false] x"
+    renders:
+        s: { collapsible: false, open: true }
+steps:
+    - do: setBoolean
+      name: b
+      value: true
+      expect: { renders: { s: { collapsible: true, open: false } } }
+    - do: setBoolean
+      name: b
+      value: false
+      expect: { renders: { s: { collapsible: false, open: true } } }
+```
+
+```yaml case
 name: the open property says whether it is open
 doenetML: <section name="s" collapsible startOpen="false"><p>a</p></section><p>[$s.open]</p>
 expect: { shows: "a [false]" }
@@ -254,7 +375,8 @@ expect: { shows: i b c }
 
 **Statement.** A section is written in the document, or in another section or division. A section
 written inside a `<p>` is a misplaced child: its content still shows, with a warning at the `<p>`
-(DIAGNOSTICS-2.1).
+(DIAGNOSTICS-2.1). A section takes no `<shortDescription>`: one written directly in it is a child it
+doesn't take, dropped with a warning at the section (DIAGNOSTICS-2.1).
 
 ```yaml case
 name: a section in a paragraph is a warning at the paragraph
@@ -269,4 +391,19 @@ expectedFailures:
         reason: "no warning"
         fails:
             - 'after the load: no warning at "<p><section><p>x</p></section></p>"'
+```
+
+```yaml case
+name: a short description directly in a section is dropped, with a warning at the section
+doenetML: <section><shortDescription>sd</shortDescription><p>x</p></section>
+expect:
+    shows: x
+    diagnostics:
+        - { level: warning, marks: "<section><shortDescription>sd</shortDescription><p>x</p></section>", code: doenet-w0107 }
+expectedFailures:
+    cells:
+        ref: "#4093"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "<section><shortDescription>sd</shortDescription><p>x</p></section>"'
 ```

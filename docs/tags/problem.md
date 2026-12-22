@@ -59,12 +59,13 @@ expect: { shows: "X q e x [X] [Exercise 2] [Example 3]" }
 
 ## Credit
 
-### problem.credit: a problem holds the weighted credit of the answers in it; a section doesn't
+### problem.credit: a problem holds the weighted credit of the answers in it, and counts as one part of the score around it
 
 **Statement.** A problem's `creditAchieved` is the weighted mean of the credit of the answers in it,
 each weighted by its `weight` (1 by default), as last submitted (ANSWERS-1.1, ANSWERS-1.5). A
-problem has a `weight` of its own in what holds it. A `<section>` doesn't hold its answers' credit:
-its `creditAchieved` stays 0, unless it is given `aggregateScores`.
+problem aggregates its scores: it counts as one part of the score around it, with a `weight` of its
+own. A `<section>` reports its credit the same way, but counts as a part only when it aggregates
+(`aggregateScores`); otherwise its answers count individually (ANSWERS-1.5).
 
 ```yaml case
 name: a problem's credit is the weighted mean of its answers' credit
@@ -83,7 +84,7 @@ steps:
 ```
 
 ```yaml case
-name: a section doesn't hold its answers' credit, unless it aggregates scores
+name: a section reports its credit whether or not it aggregates
 doenetML: |
     <section name="s"><answer name="a"><mathInput name="mi"/><award>x</award></answer></section>
     <section name="t" aggregateScores><answer name="b"><mathInput name="mj"/><award>x</award></answer></section>
@@ -91,9 +92,24 @@ doenetML: |
 expect: { shows: "[answer] [answer] [0] [0]" }
 steps:
     - { do: typeMath, name: mi, value: x, expect: { shows: "[answer] [answer] [0] [0]" } }
-    - { do: submit, name: a, expect: { shows: "[answer] [answer] [0] [0]" } }
-    - { do: typeMath, name: mj, value: x, expect: { shows: "[answer] [answer] [0] [0]" } }
-    - { do: submit, name: b, expect: { shows: "[answer] [answer] [0] [1]" } }
+    - { do: submit, name: a, expect: { shows: "[answer] [answer] [1] [0]" } }
+    - { do: typeMath, name: mj, value: x, expect: { shows: "[answer] [answer] [1] [0]" } }
+    - { do: submit, name: b, expect: { shows: "[answer] [answer] [1] [1]" } }
+expectedFailures:
+    js:
+        ref: "#2811"
+        reason: "a section that doesn't aggregate reads creditAchieved 0"
+        fails:
+            - "after step 2 (submit): shows"
+            - "after step 3 (typeMath): shows"
+            - "after step 4 (submit): shows"
+    cells:
+        ref: "#2811"
+        reason: "a section that doesn't aggregate reads creditAchieved 0"
+        fails:
+            - "after step 2 (submit): shows"
+            - "after step 3 (typeMath): shows"
+            - "after step 4 (submit): shows"
 ```
 
 ## Parts
@@ -101,8 +117,26 @@ steps:
 ### problem.parts: a problem's `<part>`s and `<task>`s are numbered from 1 within it
 
 **Statement.** The `<part>`s of a problem are numbered 1, 2, 3, … within it, and so are the
-`<task>`s; a part's automatic title is "Part" and its number, a task's "Task" and its number.
-`$pa.sectionNumber` is its number within the problem, `$pa.title` its title.
+`<task>`s. Each is an item of a numbered list: drawn with its number as its marker, "1.", then its
+title if it has one. A part's automatic title, `$pa.title`, is "Part" and its number, a task's
+"Task" and its number; `$pa.sectionNumber` is its number within the problem.
+
+```yaml case
+name: a part is a numbered item, its marker and then its title
+doenetML: <problem><part name="pa"><p>a</p></part><part name="pb"><title>Second</title><p>b</p></part></problem>
+expect:
+    shows: a Second b
+    renders:
+        pa: { division: part, heading: "1." }
+        pb: { division: part, heading: 2. Second }
+expectedFailures:
+    cells:
+        ref: "#4091"
+        reason: "a part is a division headed Part 1. and Part 2. Second"
+        fails:
+            - "after the load: renders pa: heading"
+            - "after the load: renders pb: heading"
+```
 
 ```yaml case
 name: parts and tasks are numbered within their problem
