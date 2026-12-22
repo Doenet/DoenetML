@@ -437,12 +437,14 @@ reload/host cases, which move to family 7.
      almost all known failures):
      - `tagSpecific/list.cy.js`: list numbers don't line up with the first row, and choice
        inputs draw no label element;
-   - **Ported** whole: `prototype/sectioningTag.cy.js` (`tagSpecific/sectioning.cy.js`, 7 of
-     17 pass, its skipped theorem case kept skipped as in the original) and
+   - **Ported**: `prototype/sectioningTag.cy.js` (`tagSpecific/sectioning.cy.js`, 7 of
+     15 pass, its skipped theorem case kept skipped as in the original; the two
+     postponeRendering cases aren't ported, an accepted difference: the cells core renders
+     at load, so there's no Initializing state) and
      `prototype/labelTag.cy.js` (`tagSpecific/label.cy.js`, 4 of 6). Known failures: in
      sectioning, an untitled aside's title, the `boxed` prop and a ref to an untitled
-     section (CORE-REQUESTS rows 105–107), and postponeRendering and an untitled problem's list id (#3960,
-     Y2); in label, a matrixInput's label drops its markup ids (#3348, H) and a copy of a
+     section (CORE-REQUESTS rows 105–107), and an untitled problem's list id (the core's
+     naming, with L); in label, a matrixInput's label drops its markup ids (#3348, H) and a copy of a
      label loses its markup (sent to L).
    - **Ported** whole after all: `prototype/tabularTag.cy.js` (`tagSpecific/tabular.cy.js`,
      the cell padding, all 5 pass) and `prototype/mathdisplayTag.cy.js`
