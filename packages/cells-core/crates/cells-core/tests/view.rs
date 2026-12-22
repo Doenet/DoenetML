@@ -2694,6 +2694,28 @@ fn a_math_inputs_function_names_are_sent() {
     assert_eq!(names("c"), None);
 }
 
+/// A choice its `hide` hides is sent hidden among its input's choices, in
+/// the order they are shown (CORE-REQUESTS row 15).
+#[test]
+fn a_hidden_choice_is_sent_hidden() {
+    let doc = load(
+        r#"<choiceInput name="ci"><choice>a</choice><choice hide>b</choice><choice hide="false">c</choice></choiceInput>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .all(|d| d.kind != cells_core::DiagnosticKind::Error),
+        "{:?}",
+        doc.diagnostics()
+    );
+    let (view, root) = view(&doc, DisplayFlags::default());
+    assert_eq!(
+        props(element(&root, &view, &doc, "ci"))["choicesHidden"],
+        serde_json::json!([false, true, false])
+    );
+}
+
 /// `inline` on an answer of choices draws the choice input it makes
 /// inline, as a dropdown, as written on a `<choiceInput>`.
 #[test]
