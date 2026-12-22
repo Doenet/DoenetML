@@ -2411,6 +2411,34 @@ fn value_list_type(role: Option<Role>, held: Option<ValueType>) -> ComponentType
     }
 }
 
+impl Builder<'_> {
+    /// Record `copy`, a copy of prop `sel` of `owner`, as a copy of an
+    /// answer's response when it is one: an answer's own `response` or
+    /// `submitted`, or any prop of a `response` it records (kept as the
+    /// response, whose answer is its parent). It then shows the digits the answer's
+    /// `displayDigitsForResponses` asks (#2991).
+    fn note_response_copy(&mut self, copy: CompIdx, owner: CompIdx, sel: PropSel) {
+        use crate::components::{Machinery, Role};
+        let ty = self.components.component_type[owner.index()];
+        let answer = if ty.def().machinery == Some(Machinery::Answer) {
+            let response = ["response", "submitted"]
+                .iter()
+                .filter_map(|name| ty.prop_index(name))
+                .any(|pi| sel == PropSel::At(PropAt::Position(pi)));
+            response.then_some(owner)
+        } else if ty.plays(Role::Response) {
+            // Its answer, its parent, is found where it is shown: the
+            // response may be placed after the copy.
+            Some(owner)
+        } else {
+            None
+        };
+        if let Some(answer) = answer {
+            self.components.response_digits.insert(copy, answer);
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use crate::Document;
@@ -2513,33 +2541,5 @@ mod tests {
         request(&mut doc, "f.value", 0.0);
         assert!(request(&mut doc, "w.value", 9.0).dropped.is_empty());
         assert_eq!(value(&doc, "v.value"), 9.0);
-    }
-}
-
-impl Builder<'_> {
-    /// Record `copy`, a copy of prop `sel` of `owner`, as a copy of an
-    /// answer's response when it is one: an answer's own `response` or
-    /// `submitted`, or any prop of a `response` it records (kept as the
-    /// response, whose answer is its parent). It then shows the digits the answer's
-    /// `displayDigitsForResponses` asks (#2991).
-    fn note_response_copy(&mut self, copy: CompIdx, owner: CompIdx, sel: PropSel) {
-        use crate::components::{Machinery, Role};
-        let ty = self.components.component_type[owner.index()];
-        let answer = if ty.def().machinery == Some(Machinery::Answer) {
-            let response = ["response", "submitted"]
-                .iter()
-                .filter_map(|name| ty.prop_index(name))
-                .any(|pi| sel == PropSel::At(PropAt::Position(pi)));
-            response.then_some(owner)
-        } else if ty.plays(Role::Response) {
-            // Its answer, its parent, is found where it is shown: the
-            // response may be placed after the copy.
-            Some(owner)
-        } else {
-            None
-        };
-        if let Some(answer) = answer {
-            self.components.response_digits.insert(copy, answer);
-        }
     }
 }
