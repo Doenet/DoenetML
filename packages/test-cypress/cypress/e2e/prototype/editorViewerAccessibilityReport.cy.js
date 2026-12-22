@@ -2,7 +2,7 @@
  * `EditorViewer/editorViewerAccessibilityReport.cy.js` ported to the prototype viewer on the cells core (#2934):
  * each load is sent to the prototype (`usePrototype`).
  */
-import { knownFailure, tolerateUncaught } from "./prototype";
+import { knownFailure } from "./prototype";
 describe(
     "Prototype EditorViewer WCAG Violations notification and accessibility report",
     { tags: ["@group3"] },
@@ -50,8 +50,6 @@ describe(
         }
 
         it("displays WCAG Violation notification when contrast violations exist", () => {
-            // Some runs, not all, as the editor first loads (#2919).
-            tolerateUncaught("#2919", /Typesetting failed/);
             postDoenetML(`
 <styleDefinition styleNumber="100" textColor="#ff9900" />
 <text name="p100" styleNumber="100">Low contrast text</text>

@@ -177,10 +177,4 @@ steps:
           references:
               - { ref: $v.tail, value: "(7,2)" }
               - { ref: $v.head, value: "(9,4)" }
-expectedFailures:
-    cells:
-        ref: "#3014"
-        reason: "the set's second action doesn't see the head the first moved: the head stays at (5, 6)"
-        fails:
-            - "after step 2 (click): $v.head is"
 ```

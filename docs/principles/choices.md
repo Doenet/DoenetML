@@ -840,27 +840,6 @@ steps:
     - { do: typeMath, name: n, value: "2", expect: { shows: "[2] |«a»/«x», |«b»/«y» |«a»/«x», |«b»/«y»" } }
     - { do: typeMath, name: n, value: "3", expect: { shows: "[3] |«a»/«x», |«b»/«y», |«c»/«z» |«a»/«x», |«b»/«y», |«c»/«z»" } }
     - { do: reload, expect: { shows: "[3] |«a»/«x», |«b»/«y», |«c»/«z» |«a»/«x», |«b»/«y», |«c»/«z»" } }
-expectedFailures:
-    cells:
-        ref: "#3015"
-        reason: "a bare reference to a repeat is refused: an error box in its place"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-uncopyable-type at "$r"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-uncopyable-type at "$r"'
-            - "after step 2 (typeMath): shows"
-            - 'after step 2 (typeMath): unexpected error cells-uncopyable-type at "$r"'
-            - "after step 3 (typeMath): shows"
-            - 'after step 3 (typeMath): unexpected error cells-uncopyable-type at "$r"'
-            - "after step 4 (typeMath): shows"
-            - 'after step 4 (typeMath): unexpected error cells-uncopyable-type at "$r"'
-            - "after step 5 (typeMath): shows"
-            - 'after step 5 (typeMath): unexpected error cells-uncopyable-type at "$r"'
-            - "after step 6 (typeMath): shows"
-            - 'after step 6 (typeMath): unexpected error cells-uncopyable-type at "$r"'
-            - "after step 7 (reload): shows"
-            - 'after step 7 (reload): unexpected error cells-uncopyable-type at "$r"'
 ```
 
 ```yaml case
@@ -2369,13 +2348,6 @@ expectedFailures:
     fails:
       - 'after the load: no error at "$cc.x"'
       - 'after the load: unexpected error doenet-e0094 at "<list extend=\"$cc.x\"'
-  cells:
-    ref: "#3840"
-    reason: "names in branches are compared by tag (cells-not-in-interface), and a group or select in a branch is unsupported"
-    fails:
-      - "after the load: shows"
-      - 'after the load: no error at "$cc.x"'
-      - 'after the load: unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case '
 ```
 
 ```yaml case
@@ -2397,16 +2369,6 @@ expectedFailures:
       - 'after the load (variant 1): unexpected error doenet-e0094 at "<list extend=\"$cc.x\"'
       - 'after the load (variant 2): no error at "$cc.x"'
       - 'after the load (variant 2): unexpected error doenet-e0094 at "<list extend=\"$cc.x\"'
-  cells:
-    ref: "#3840"
-    reason: "names in branches are compared by tag (cells-not-in-interface), and a group or select in a branch is unsupported"
-    fails:
-      - "after the load (variant 1): shows"
-      - 'after the load (variant 1): no error at "$cc.x"'
-      - 'after the load (variant 1): unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case '
-      - "after the load (variant 2): shows"
-      - 'after the load (variant 2): no error at "$cc.x"'
-      - 'after the load (variant 2): unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case '
 ```
 
 ```yaml case
@@ -2563,17 +2525,6 @@ expect:
   shows: "true «s» ⟦e0094⟧"
   diagnostics:
     - { level: error, marks: $cc.x, code: doenet-e0094 }
-expectedFailures:
-  cells:
-    ref: "#3840"
-    reason: "names in branches are compared by tag (cells-not-in-interface), and a group or select in a branch is unsupported"
-    fails:
-      - "after the load (variant 1): shows"
-      - 'after the load (variant 1): no error at "$cc.x"'
-      - 'after the load (variant 1): unexpected error cells-unsupported at "<conditionalContent name=\"cc\"><case '
-      - "after the load (variant 2): shows"
-      - 'after the load (variant 2): no error at "$cc.x"'
-      - 'after the load (variant 2): unexpected error cells-unsupported at "<conditionalContent name=\"cc\"><case '
 ```
 
 ```yaml case
@@ -2600,10 +2551,10 @@ expect:
 expectedFailures:
   cells:
     ref: "#3840"
-    reason: "names in branches are compared by tag (cells-not-in-interface), and a group or select in a branch is unsupported"
+    reason: "a <select> or <conditionalContent> in a branch is not compared as the one component it shows: doenet-e0093 at the reference"
     fails:
       - "after the load: shows"
-      - 'after the load: unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case '
+      - 'after the load: unexpected error doenet-e0093 at "$cc.x"'
 ```
 
 ```yaml case
@@ -2614,14 +2565,6 @@ expect:
   shows: "true 1 ⟦e0094⟧"
   diagnostics:
     - { level: error, marks: $cc.x, code: doenet-e0094 }
-expectedFailures:
-  cells:
-    ref: "#3840"
-    reason: "names in branches are compared by tag (cells-not-in-interface), and a group or select in a branch is unsupported"
-    fails:
-      - "after the load: shows"
-      - 'after the load: no error at "$cc.x"'
-      - 'after the load: unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case '
 ```
 
 ```yaml case
@@ -2632,14 +2575,6 @@ expect:
   shows: "true 1 ⟦e0094⟧"
   diagnostics:
     - { level: error, marks: $cc.x, code: doenet-e0094 }
-expectedFailures:
-  cells:
-    ref: "#3840"
-    reason: "names in branches are compared by tag (cells-not-in-interface), and a group or select in a branch is unsupported"
-    fails:
-      - "after the load: shows"
-      - 'after the load: no error at "$cc.x"'
-      - 'after the load: unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case '
 ```
 
 ```yaml case
@@ -2650,14 +2585,6 @@ expect:
   shows: "true 1 ⟦e0094⟧"
   diagnostics:
     - { level: error, marks: $cc.x, code: doenet-e0094 }
-expectedFailures:
-  cells:
-    ref: "#3840"
-    reason: "names in branches are compared by tag (cells-not-in-interface), and a group or select in a branch is unsupported"
-    fails:
-      - "after the load: shows"
-      - 'after the load: no error at "$cc.x"'
-      - 'after the load: unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case '
 ```
 
 ```yaml case
@@ -2972,6 +2899,9 @@ expectedFailures:
             - "after step 2 (typeMath): $pa1.text is"
             - "after step 2 (typeMath): $pb1.text is"
             - 'after step 2 (typeMath): unexpected error cells-banned at "$cc"'
+            - "after the load: unexpected warning cells-unsupported at \"<p name=\\\"pa\\\">a: <conditionalContent name=\\\"cc\\\">"
+            - "after step 1 (typeMath): unexpected warning cells-unsupported at \"<p name=\\\"pa\\\">a: <conditionalContent name=\\\"cc\\\">"
+            - "after step 2 (typeMath): unexpected warning cells-unsupported at \"<p name=\\\"pa\\\">a: <conditionalContent name=\\\"cc\\\">"
 ```
 
 ```yaml case
