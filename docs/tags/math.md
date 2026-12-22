@@ -793,17 +793,6 @@ expect:
         - { ref: $f.text, value: 2/3 - 3 x/4 }
         - { ref: $r.text, value: "62.100" }
         - { ref: $r.latex, value: "62.100" }
-expectedFailures:
-    cells:
-        ref: "#2987"
-        reason: "a math has no latex or text property"
-        fails:
-            - "after the load: shows"
-            - "after the load: $m.text is"
-            - "after the load: $f.text is"
-            - "after the load: $r.text is"
-            - "after the load: $r.latex is"
-            - 'after the load: unexpected error cells-unknown-prop at "$m.latex"'
 ```
 
 ```yaml case
@@ -827,15 +816,11 @@ steps:
 expectedFailures:
     cells:
         ref: "#2987"
-        reason: "a math has no text property"
+        reason: "a math's text is computed with no way back: a write to it changes nothing, with a warning"
         fails:
-            - "after the load: shows"
-            - "after the load: $m1.text is"
-            - "after the load: $m3.text is"
-            - 'after the load: unexpected error cells-unknown-prop at "$m3.text"'
+            - "after the load: unexpected warning doenet-w0223 at"
             - "after step 1 (click): shows"
             - "after step 1 (click): $m3.text is"
-            - 'after step 1 (click): unexpected error cells-unknown-prop at "$m3.text"'
             - "after step 1 (click): unexpected warning doenet-w0223 at"
 ```
 

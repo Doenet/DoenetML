@@ -1347,3 +1347,23 @@ fn copies_1_4_an_answer_in_a_copied_section_grades_its_own_input() {
     assert_eq!(v(&doc, "s.a", "creditAchieved"), 0.0);
     assert_eq!(v(&doc, "s2.a", "creditAchieved"), 1.0);
 }
+
+/// COPIES-1.1 (#3015): a copy of an answer is a new answer, its input its
+/// own: each grades what is submitted to it alone.
+#[test]
+fn copies_1_1_a_copy_of_an_answer_grades_on_its_own() {
+    let mut doc = load(
+        r#"<answer name="a"><mathInput name="mi"/><award><when>$mi = x</when></award></answer><answer copy="$a" name="b"/>"#,
+    )
+    .unwrap();
+    type_into(&mut doc, "b.mi", "x");
+    let b = doc.resolve_path("b").unwrap();
+    doc.act(b, "submitAnswer", &[]);
+    assert_eq!(v(&doc, "b", "creditAchieved"), 1.0);
+    assert_eq!(v(&doc, "a", "creditAchieved"), 0.0);
+    type_into(&mut doc, "a.mi", "y");
+    let a = doc.resolve_path("a").unwrap();
+    doc.act(a, "submitAnswer", &[]);
+    assert_eq!(v(&doc, "a", "creditAchieved"), 0.0);
+    assert_eq!(v(&doc, "b", "creditAchieved"), 1.0);
+}

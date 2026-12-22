@@ -225,6 +225,151 @@ steps:
 ```
 
 ```yaml case
+name: a fixed polygon, polyline and rectangle can't be dragged, whole or by a vertex, and are drawn with no part movable
+doenetML: |
+    <graph>
+      <polygon name="pg" fixed vertices="(0,0) (3,0) (1,2)"/>
+      <polyline name="c" fixed vertices="(0,0) (3,0) (1,2)"/>
+      <rectangle name="r" fixed/>
+      <polygon name="free" vertices="(0,0) (3,0) (1,2)"/>
+    </graph>
+expect:
+    renders:
+        pg: { movable: false, verticesMovable: [false, false, false] }
+        c: { movable: false, verticesMovable: [false, false, false] }
+        r: { movable: false, verticesMovable: [false, false, false, false] }
+        free: { movable: true, verticesMovable: [true, true, true] }
+steps:
+    - do: drag
+      name: pg
+      to: [[1, 1], [4, 1], [2, 3]]
+      expect:
+          renders:
+              pg: { vertices: [[0, 0], [3, 0], [1, 2]] }
+    - do: drag
+      name: pg
+      part: 2
+      to: [5, 5]
+      expect:
+          renders:
+              pg: { vertices: [[0, 0], [3, 0], [1, 2]] }
+    - do: drag
+      name: c
+      to: [[1, 1], [4, 1], [2, 3]]
+      expect:
+          renders:
+              c: { vertices: [[0, 0], [3, 0], [1, 2]] }
+    - do: drag
+      name: c
+      part: 1
+      to: [5, 5]
+      expect:
+          renders:
+              c: { vertices: [[0, 0], [3, 0], [1, 2]] }
+    - do: drag
+      name: r
+      to: [[1, 1], [2, 1], [2, 2], [1, 2]]
+      expect:
+          renders:
+              r: { vertices: [[0, 0], [1, 0], [1, 1], [0, 1]] }
+    - do: drag
+      name: r
+      part: 3
+      to: [4, 5]
+      expect:
+          renders:
+              r: { vertices: [[0, 0], [1, 0], [1, 1], [0, 1]] }
+    - do: drag
+      name: free
+      to: [[1, 1], [4, 1], [2, 3]]
+      expect:
+          renders:
+              free: { vertices: [[1, 1], [4, 1], [2, 3]] }
+    - do: drag
+      name: free
+      part: 2
+      to: [5, 5]
+      expect:
+          renders:
+              free: { vertices: [[1, 1], [5, 5], [2, 3]] }
+```
+
+```yaml case
+name: a fixed line segment can't be dragged, whole or by an endpoint, and is drawn with no part movable
+doenetML: |
+    <graph>
+      <lineSegment name="s" fixed endpoints="(0,0) (3,1)"/>
+      <lineSegment name="free" endpoints="(0,0) (3,1)"/>
+    </graph>
+expect:
+    renders:
+        s: { movable: false, endpointsMovable: false }
+        free: { movable: true, endpointsMovable: true }
+steps:
+    - do: drag
+      name: s
+      to: [[1, 1], [4, 2]]
+      expect:
+          renders:
+              s: { endpoints: [[0, 0], [3, 1]] }
+    - do: drag
+      name: s
+      part: 2
+      to: [5, 5]
+      expect:
+          renders:
+              s: { endpoints: [[0, 0], [3, 1]] }
+    - do: drag
+      name: free
+      to: [[1, 1], [4, 2]]
+      expect:
+          renders:
+              free: { endpoints: [[1, 1], [4, 2]] }
+    - do: drag
+      name: free
+      part: 2
+      to: [5, 5]
+      expect:
+          renders:
+              free: { endpoints: [[1, 1], [5, 5]] }
+```
+
+```yaml case
+principle: ACTIONS-1.1
+name: a click on a fixed shape triggers nothing
+doenetML: |
+    <graph>
+      <polygon name="pg" fixed vertices="(0,0) (3,0) (1,2)"/>
+      <lineSegment name="s" fixed/>
+      <polyline name="c" fixed vertices="(0,0) (3,0) (1,2)"/>
+      <lineSegment name="free" endpoints="(0,1) (1,1)"/>
+    </graph>
+    <number name="n">0</number><number name="m">0</number>
+    <updateValue triggerWhenObjectsClicked="$pg $s $c" target="$n" newValue="$n+1"/>
+    <updateValue triggerWhenObjectsClicked="$free" target="$m" newValue="$m+1"/>
+expect: { shows: "[graph: polygon, lineSegment, polyline, lineSegment] 0 0" }
+steps:
+    - do: click
+      name: pg
+      expect: { shows: "[graph: polygon, lineSegment, polyline, lineSegment] 0 0" }
+    - do: click
+      name: s
+      expect: { shows: "[graph: polygon, lineSegment, polyline, lineSegment] 0 0" }
+    - do: click
+      name: c
+      expect: { shows: "[graph: polygon, lineSegment, polyline, lineSegment] 0 0" }
+    - do: click
+      name: free
+      expect: { shows: "[graph: polygon, lineSegment, polyline, lineSegment] 0 1" }
+expectedFailures:
+    cells:
+        ref: "#3346"
+        reason: "a click on a shape isn't an action of the cells core: the click step throws"
+        fails:
+            - "after step 1 (click): Error: the cells bridge has no renderer action polygon.polygonClicked"
+```
+
+```yaml case
 name: a fixed cell refuses a change written to its math
 principle: PROPERTIES-1.2
 doenetML: |
@@ -427,6 +572,89 @@ steps:
               free: { points: [[1, 0], [2, 1]] }
 ```
 
+```yaml case
+name: a polygon, polyline and rectangle with fixLocation can't be dragged, whole or by a vertex
+doenetML: |
+    <graph>
+      <polygon name="pg" fixLocation vertices="(0,0) (3,0) (1,2)"/>
+      <polyline name="c" fixLocation vertices="(0,0) (3,0) (1,2)"/>
+      <rectangle name="r" fixLocation/>
+      <rectangle name="free"/>
+    </graph>
+expect:
+    renders:
+        pg: { movable: false, verticesMovable: [false, false, false] }
+        r: { movable: false, verticesMovable: [false, false, false, false] }
+steps:
+    - do: drag
+      name: pg
+      to: [[1, 1], [4, 1], [2, 3]]
+      expect:
+          renders:
+              pg: { vertices: [[0, 0], [3, 0], [1, 2]] }
+    - do: drag
+      name: pg
+      part: 3
+      to: [5, 5]
+      expect:
+          renders:
+              pg: { vertices: [[0, 0], [3, 0], [1, 2]] }
+    - do: drag
+      name: c
+      part: 2
+      to: [5, 5]
+      expect:
+          renders:
+              c: { vertices: [[0, 0], [3, 0], [1, 2]] }
+    - do: drag
+      name: r
+      part: 3
+      to: [4, 5]
+      expect:
+          renders:
+              r: { vertices: [[0, 0], [1, 0], [1, 1], [0, 1]] }
+    - do: drag
+      name: free
+      part: 3
+      to: [4, 5]
+      expect:
+          renders:
+              free: { vertices: [[0, 0], [4, 0], [4, 5], [0, 5]] }
+```
+
+```yaml case
+name: a line segment with fixLocation can't be dragged, whole or by an endpoint
+doenetML: |
+    <graph>
+      <lineSegment name="s" fixLocation endpoints="(0,0) (3,1)"/>
+      <lineSegment name="free" endpoints="(0,0) (3,1)"/>
+    </graph>
+expect:
+    renders:
+        s: { movable: false, endpointsMovable: false }
+steps:
+    - do: drag
+      name: s
+      to: [[1, 1], [4, 2]]
+      expect:
+          renders:
+              s: { endpoints: [[0, 0], [3, 1]] }
+    - do: drag
+      name: s
+      part: 1
+      to: [5, 5]
+      expect:
+          renders:
+              s: { endpoints: [[0, 0], [3, 1]] }
+    - do: drag
+      name: free
+      part: 1
+      to: [5, 5]
+      expect:
+          renders:
+              free: { endpoints: [[5, 5], [3, 1]] }
+```
+
 ### INHERITANCE-2.1: what counts as a component's location
 
 **Rule.** An object's location is where it is drawn: a point's coordinates, a vector's, a circle's
@@ -616,6 +844,192 @@ steps:
       expect:
           renders:
               free: { endpoints: [[1, 0], [2, 1]] }
+```
+
+```yaml case
+name: draggable holds a polygon, polyline or rectangle whole, and verticesDraggable each vertex alone
+doenetML: |
+    <graph>
+      <polygon name="a" draggable="false" vertices="(0,0) (3,0) (1,2)"/>
+      <polygon name="b" verticesDraggable="false" vertices="(0,0) (3,0) (1,2)"/>
+      <polygon name="c" draggable="false" verticesDraggable vertices="(0,0) (3,0) (1,2)"/>
+      <polyline name="d" verticesDraggable="false" vertices="(0,0) (3,0) (1,2)"/>
+      <polyline name="e" draggable="false" verticesDraggable vertices="(0,0) (3,0) (1,2)"/>
+      <rectangle name="f" verticesDraggable="false"/>
+      <rectangle name="g" draggable="false" verticesDraggable/>
+    </graph>
+expect:
+    renders:
+        a: { movable: false, verticesMovable: [false, false, false] }
+        b: { movable: true, verticesMovable: [false, false, false] }
+        c: { movable: false, verticesMovable: [true, true, true] }
+        d: { movable: true, verticesMovable: [false, false, false] }
+        e: { movable: false, verticesMovable: [true, true, true] }
+        f: { movable: true, verticesMovable: [false, false, false, false] }
+        g: { movable: false, verticesMovable: [true, true, true, true] }
+steps:
+    - do: drag
+      name: a
+      to: [[1, 1], [4, 1], [2, 3]]
+      expect:
+          renders:
+              a: { vertices: [[0, 0], [3, 0], [1, 2]] }
+    - do: drag
+      name: a
+      part: 2
+      to: [5, 5]
+      expect:
+          renders:
+              a: { vertices: [[0, 0], [3, 0], [1, 2]] }
+    - do: drag
+      name: b
+      part: 2
+      to: [5, 5]
+      expect:
+          renders:
+              b: { vertices: [[0, 0], [3, 0], [1, 2]] }
+    - do: drag
+      name: b
+      to: [[1, 1], [4, 1], [2, 3]]
+      expect:
+          renders:
+              b: { vertices: [[1, 1], [4, 1], [2, 3]] }
+    - do: drag
+      name: c
+      to: [[1, 1], [4, 1], [2, 3]]
+      expect:
+          renders:
+              c: { vertices: [[0, 0], [3, 0], [1, 2]] }
+    - do: drag
+      name: c
+      part: 2
+      to: [5, 5]
+      expect:
+          renders:
+              c: { vertices: [[0, 0], [5, 5], [1, 2]] }
+    - do: drag
+      name: d
+      part: 2
+      to: [5, 5]
+      expect:
+          renders:
+              d: { vertices: [[0, 0], [3, 0], [1, 2]] }
+    - do: drag
+      name: d
+      to: [[1, 1], [4, 1], [2, 3]]
+      expect:
+          renders:
+              d: { vertices: [[1, 1], [4, 1], [2, 3]] }
+    - do: drag
+      name: e
+      to: [[1, 1], [4, 1], [2, 3]]
+      expect:
+          renders:
+              e: { vertices: [[0, 0], [3, 0], [1, 2]] }
+    - do: drag
+      name: e
+      part: 3
+      to: [5, 5]
+      expect:
+          renders:
+              e: { vertices: [[0, 0], [3, 0], [5, 5]] }
+    - do: drag
+      name: f
+      part: 3
+      to: [4, 5]
+      expect:
+          renders:
+              f: { vertices: [[0, 0], [1, 0], [1, 1], [0, 1]] }
+    - do: drag
+      name: f
+      to: [[1, 1], [2, 1], [2, 2], [1, 2]]
+      expect:
+          renders:
+              f: { vertices: [[1, 1], [2, 1], [2, 2], [1, 2]] }
+    - do: drag
+      name: g
+      to: [[1, 1], [2, 1], [2, 2], [1, 2]]
+      expect:
+          renders:
+              g: { vertices: [[0, 0], [1, 0], [1, 1], [0, 1]] }
+    - do: drag
+      name: g
+      part: 3
+      to: [4, 5]
+      expect:
+          renders:
+              g: { vertices: [[0, 0], [4, 0], [4, 5], [0, 5]] }
+```
+
+```yaml case
+principle: ATTRIBUTES-1.2
+name: a polygon's draggable from a boolean input follows it
+doenetML: |
+    <booleanInput name="bi"/>
+    <graph><polygon name="pg" draggable="$bi" vertices="(0,0) (3,0) (1,2)"/></graph>
+expect:
+    shows: "[false] [graph: polygon]"
+    renders:
+        pg: { movable: false }
+steps:
+    - do: drag
+      name: pg
+      to: [[1, 1], [4, 1], [2, 3]]
+      expect:
+          renders:
+              pg: { vertices: [[0, 0], [3, 0], [1, 2]] }
+    - do: setBoolean
+      name: bi
+      value: true
+      expect:
+          renders:
+              pg: { movable: true }
+    - do: drag
+      name: pg
+      to: [[1, 1], [4, 1], [2, 3]]
+      expect:
+          renders:
+              pg: { vertices: [[1, 1], [4, 1], [2, 3]] }
+```
+
+```yaml case
+name: endpointsDraggable holds a line segment's endpoints alone, and draggable the whole segment
+doenetML: |
+    <graph>
+      <lineSegment name="a" endpointsDraggable="false" endpoints="(0,0) (3,1)"/>
+      <lineSegment name="b" draggable="false" endpointsDraggable endpoints="(0,0) (3,1)"/>
+    </graph>
+expect:
+    renders:
+        a: { movable: true, endpointsMovable: false }
+        b: { movable: false, endpointsMovable: true }
+steps:
+    - do: drag
+      name: a
+      part: 2
+      to: [5, 5]
+      expect:
+          renders:
+              a: { endpoints: [[0, 0], [3, 1]] }
+    - do: drag
+      name: a
+      to: [[1, 1], [4, 2]]
+      expect:
+          renders:
+              a: { endpoints: [[1, 1], [4, 2]] }
+    - do: drag
+      name: b
+      to: [[1, 1], [4, 2]]
+      expect:
+          renders:
+              b: { endpoints: [[0, 0], [3, 1]] }
+    - do: drag
+      name: b
+      part: 2
+      to: [5, 5]
+      expect:
+          renders:
+              b: { endpoints: [[0, 0], [5, 5]] }
 ```
 
 ### INHERITANCE-2.2: other changes still move a component that isn't draggable
@@ -1017,10 +1431,9 @@ expect: { shows: "c y 4 a, x + 1, 3" }
 expectedFailures:
     cells:
         ref: "#3946"
-        reason: "a <math> or <number> has no text property: an error at each reference"
+        reason: "a <number> has no text property: an error at the reference"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$m.text"'
             - 'after the load: unexpected error cells-unknown-prop at "$n.text"'
 ```
 
@@ -1132,6 +1545,27 @@ expectedFailures:
 ```
 
 ---
+
+```yaml case
+name: a hidden polyline and a hidden rectangle aren't drawn, and their values are still read
+doenetML: |
+    <graph>
+      <polyline name="c" hide vertices="(0,0) (1,0) (0,1)"/>
+      <rectangle name="r" hide width="3"/>
+      <point name="P">(1,1)</point>
+    </graph>
+    <p>$c.numVertices $r.width</p>
+expect:
+    shows: "[graph: point] 3 3"
+expectedFailures:
+    cells:
+        ref: "#2982"
+        reason: "hide isn't supported on a polyline or a rectangle: an error box after each, which is still drawn"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported-attribute at "<polyline name=\"c\" hide'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<rectangle name=\"r\" hide'
+```
 
 ## How they are inherited
 
@@ -2105,6 +2539,110 @@ expect:
         p:
             filled: false
             style: { lineColor: "#1f5dff", lineWidth: 4 }
+```
+
+```yaml case
+name: a polygon, a polyline and a rectangle are drawn as lines in their style
+doenetML: |
+    <graph>
+      <polygon name="pg" vertices="(0,0) (3,0) (1,2)"/>
+      <polyline name="c" styleNumber="2" vertices="(0,0) (3,0) (1,2)"/>
+      <rectangle name="r" styleNumber="2"/>
+    </graph>
+expect:
+    renders:
+        pg:
+            style:
+                lineColor: "#1f5dff"
+                lineColorDarkMode: "#648FFF"
+                lineWidth: 4
+                lineStyle: solid
+                lineOpacity: 0.7
+        c: { style: { lineColor: "#D4042D", lineColorDarkMode: "#F1466A", lineWidth: 2 } }
+        r: { style: { lineColor: "#D4042D", lineColorDarkMode: "#F1466A", lineWidth: 2 } }
+```
+
+```yaml case
+name: lineWidth and lineStyle written on a polygon, a polyline or a rectangle override its style's
+doenetML: |
+    <graph>
+      <polygon name="pg" lineWidth="1" lineStyle="dashed" vertices="(0,0) (3,0) (1,2)"/>
+      <polyline name="c" lineStyle="dotted" lineWidth="2" vertices="(0,0) (3,0) (1,2)"/>
+      <rectangle name="r" lineStyle="dashed"/>
+    </graph>
+expect:
+    renders:
+        pg: { style: { lineWidth: 1, lineStyle: dashed } }
+        c: { style: { lineWidth: 2, lineStyle: dotted } }
+        r: { style: { lineWidth: 4, lineStyle: dashed } }
+```
+
+```yaml case
+name: a style definition changes a polygon's line and fill, and a polyline's line
+doenetML: |
+    <setup><styleDefinition styleNumber="5" lineColor="green" fillColor="orange" lineWidth="3"/></setup>
+    <graph>
+      <polygon name="pg" styleNumber="5" filled vertices="(0,0) (3,0) (1,2)"/>
+      <polyline name="c" styleNumber="5" vertices="(0,0) (3,0) (1,2)"/>
+    </graph>
+expect:
+    renders:
+        pg: { filled: true, style: { lineColor: green, lineWidth: 3, fillColor: orange } }
+        c: { style: { lineColor: green, lineWidth: 3 } }
+```
+
+```yaml case
+name: a polygon's and a polyline's labels in the style's text color, or with applyStyleToLabel the line's
+doenetML: |
+    <graph>
+      <polygon name="pg" styleNumber="2" applyStyleToLabel vertices="(0,0) (3,0) (1,2)"><label>p</label></polygon>
+      <polyline name="c" styleNumber="2" vertices="(0,0) (3,0) (1,2)"><label>c</label></polyline>
+      <rectangle name="r"><label>r</label></rectangle>
+    </graph>
+expect:
+    renders:
+        pg: { style: { labelColor: "#D4042D", labelColorDarkMode: "#F1466A" } }
+        c: { style: { labelColor: "#D4042D", labelColorDarkMode: "#FF7A7A" } }
+        r: { style: { labelColor: "#2963FF", labelColorDarkMode: "#92B4FF" } }
+```
+
+```yaml case
+principle: INHERITANCE-1.9
+name: a line segment is drawn as a line in its style, labeled in the style's text color
+doenetML: |
+    <graph>
+      <lineSegment name="a" endpoints="(0,0) (1,1)"><label>a</label></lineSegment>
+      <lineSegment name="b" styleNumber="2" endpoints="(0,1) (1,2)"><label><m>b^2</m></label></lineSegment>
+      <lineSegment name="c" styleNumber="2" applyStyleToLabel endpoints="(0,2) (1,3)" labelIsName/>
+      <lineSegment name="d" lineWidth="1" lineStyle="dotted" endpoints="(0,3) (1,4)"/>
+    </graph>
+expect:
+    renders:
+        a:
+            label: a
+            labelHasLatex: false
+            style:
+                lineColor: "#1f5dff"
+                lineColorDarkMode: "#648FFF"
+                lineWidth: 4
+                lineStyle: solid
+                lineOpacity: 0.7
+                labelColor: "#2963FF"
+                labelColorDarkMode: "#92B4FF"
+        b:
+            label: '\(b^2\)'
+            labelHasLatex: true
+            style:
+                lineColor: "#D4042D"
+                lineColorDarkMode: "#F1466A"
+                lineWidth: 2
+                labelColor: "#D4042D"
+                labelColorDarkMode: "#FF7A7A"
+        c:
+            label: c
+            style: { labelColor: "#D4042D", labelColorDarkMode: "#F1466A" }
+        d:
+            style: { lineColor: "#1f5dff", lineWidth: 1, lineStyle: dotted }
 ```
 
 ### INHERITANCE-2.3: generated values are fixed by default
@@ -3626,6 +4164,23 @@ expectedFailures:
         fails:
             - "after the load: $cx.label is"
             - "after the load: $color.label is"
+```
+
+```yaml case
+name: a polygon, a polyline and a rectangle labeled by a label child, with math, or by their name
+doenetML: |
+    <graph>
+      <polygon name="pg" vertices="(0,0) (3,0) (1,2)"><label>tri</label></polygon>
+      <rectangle name="r"><label><m>R</m></label></rectangle>
+      <polyline name="c" labelIsName vertices="(0,0) (3,0) (1,2)"/>
+    </graph>
+    <p>$pg.label</p>
+expect:
+    shows: "[graph: polygon, rectangle, polyline] tri"
+    renders:
+        pg: { label: tri, labelHasLatex: false }
+        r: { label: '\(R\)', labelHasLatex: true }
+        c: { label: c }
 ```
 
 ```yaml case

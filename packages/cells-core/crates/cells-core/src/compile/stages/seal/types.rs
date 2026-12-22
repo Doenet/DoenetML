@@ -192,11 +192,45 @@ impl Seal<'_> {
             }
             missing
         };
+        // An extend of a choice itself, not of its one component (no
+        // interface step), is refused when it is outlined again (ADR 0076
+        // §5): its props alias the choice's by position and are not
+        // checked.
+        #[cfg(debug_assertions)]
+        let refused = |t: TemplateId, e: ElemId| -> bool {
+            let Some(p) = self.templates[t.index()].elems[e.index()].extend else {
+                return false;
+            };
+            let plan = &self.ar.refs[p.index()];
+            let Some(&Step::Elem(x)) = plan.steps.last() else {
+                return false;
+            };
+            if !plan.entries.is_empty() || plan.steps.iter().any(|s| !matches!(s, Step::Elem(_))) {
+                return false;
+            }
+            let mut rt = t;
+            for _ in 0..plan.hops {
+                match self.templates[rt.index()].parent {
+                    Some((up, _)) => rt = up,
+                    None => return false,
+                }
+            }
+            matches!(
+                self.templates[rt.index()]
+                    .elems
+                    .get(x.index())
+                    .map(|el| &el.body),
+                Some(Body::Choice(_))
+            )
+        };
         #[cfg(debug_assertions)]
         for t in self.template_ids() {
             let tpl = self.view(t);
             for e in ElemId::below(tpl.elems.len()) {
                 let ty = tpl.elems[e.index()].component_type;
+                if refused(t, e) {
+                    continue;
+                }
                 for (pi, def) in ty.prop_defs().iter().enumerate() {
                     if pi >= tpl.plan(e).props.len() {
                         break;
@@ -217,6 +251,7 @@ impl Seal<'_> {
                     }
                     let held = pass.types[t.index()][slot.index()] == PortType::Text;
                     let typed = ty.prop_type(def.name).and_then(|p| p.held_as_text());
+
                     debug_assert!(
                         typed.is_none_or(|text| text == held),
                         "<{}>'s `{}` is {:?} by its type, held as {:?}",
@@ -1285,13 +1320,13 @@ impl<'s, 'a> Types<'s, 'a> {
             })
             .collect();
         for (pi, at) in ports.iter().enumerate() {
+            // A member whose type has no such prop holds the missing
+            // value there, which is of any kind (a number's `text` beside
+            // a math's, #2987).
             let kinds: Vec<PortType> = members
                 .iter()
                 .zip(at)
-                .map(|(m, q)| match q {
-                    Some(q) => self.port(m.0, m.1, *q),
-                    None => PortType::Num,
-                })
+                .filter_map(|(m, q)| q.map(|q| self.port(m.0, m.1, q)))
                 .collect();
             let text = kinds.iter().filter(|&&k| k == PortType::Text).count();
             if text != 0 && text != kinds.len() {
