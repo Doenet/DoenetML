@@ -507,44 +507,39 @@ describe(
             });
         }
 
-        knownFailure(
-            "#3348",
-            "the prototype's checkbox is written unchecked once while the core catches up",
-            "checking the box does not flash back off while core catches up",
-            () => {
-                cy.window().then(async (win) => {
-                    win.postMessage(
-                        {
-                            usePrototype: true,
-                            doenetML: `
+        it("checking the box does not flash back off while core catches up", () => {
+            cy.window().then(async (win) => {
+                win.postMessage(
+                    {
+                        usePrototype: true,
+                        doenetML: `
     <p><booleanInput name="bi">
       <label>hello</label>
     </booleanInput></p>
     <p name="shown" hide="not $bi">shown</p>
     `,
-                        },
-                        "*",
-                    );
-                });
+                    },
+                    "*",
+                );
+            });
 
-                cy.get("#bi_input").should("not.be.checked");
+            cy.get("#bi_input").should("not.be.checked");
 
-                cy.window().then((win) => recordCheckedWrites(win));
+            cy.window().then((win) => recordCheckedWrites(win));
 
-                cy.get("#bi").click();
+            cy.get("#bi").click();
 
-                // Clicking sends core two actions: `focusChanged` first, then the
-                // change itself. Core answers the first one while the second is still
-                // in flight, and that answer still carries the value from before the
-                // click.
-                cy.get("#shown").should("have.text", "shown");
-                cy.get("#bi_input").should("be.checked");
+            // Clicking sends core two actions: `focusChanged` first, then the
+            // change itself. Core answers the first one while the second is still
+            // in flight, and that answer still carries the value from before the
+            // click.
+            cy.get("#shown").should("have.text", "shown");
+            cy.get("#bi_input").should("be.checked");
 
-                cy.window().then((win) => {
-                    expect(win.__checkedWrites).not.to.include(false);
-                });
-            },
-        );
+            cy.window().then((win) => {
+                expect(win.__checkedWrites).not.to.include(false);
+            });
+        });
 
         it("checking a box the document keeps false puts it back", () => {
             cy.window().then(async (win) => {

@@ -16,16 +16,12 @@ describe("Prototype UpdateValue Tag Tests", { tags: ["@group3"] }, function () {
         cy.visit("/");
     });
 
-    knownFailure(
-        "#3960",
-        "the prototype's action button is taller than an inline check-work button",
-        "action buttons are no taller than an inline check-work button",
-        () => {
-            cy.window().then(async (win) => {
-                win.postMessage(
-                    {
-                        usePrototype: true,
-                        doenetML: `
+    it("action buttons are no taller than an inline check-work button", () => {
+        cy.window().then(async (win) => {
+            win.postMessage(
+                {
+                    usePrototype: true,
+                    doenetML: `
     <number name="m">1</number>
     <p name="pButtons">District 1
       <updateValue name="uv" target="$m" newValue="$m+1"><label>Set district 1</label></updateValue>
@@ -34,47 +30,45 @@ describe("Prototype UpdateValue Tag Tests", { tags: ["@group3"] }, function () {
     </p>
     <p>x: <answer inline><mathInput name="mi" />x</answer></p>
     `,
-                    },
-                    "*",
+                },
+                "*",
+            );
+        });
+
+        cy.get("#m").should("have.text", "1");
+
+        cy.get("#mi_button").then((checkWork) => {
+            const checkWorkHeight = checkWork[0].getBoundingClientRect().height;
+
+            for (const id of ["uv", "ca", "ts"]) {
+                cy.get(`#${id}`)
+                    .should("have.css", "margin-top", "0px")
+                    .and("have.css", "margin-bottom", "0px");
+                cy.get(`#${id}_button`).should((button) => {
+                    expect(
+                        button[0].getBoundingClientRect().height,
+                    ).to.be.at.most(checkWorkHeight);
+                });
+            }
+
+            // The buttons leave the line they sit in no taller than a
+            // check-work button would
+            cy.get("#pButtons").should((p) => {
+                expect(p[0].getBoundingClientRect().height).to.be.at.most(
+                    checkWorkHeight,
                 );
             });
+        });
 
-            cy.get("#m").should("have.text", "1");
-
-            cy.get("#mi_button").then((checkWork) => {
-                const checkWorkHeight =
-                    checkWork[0].getBoundingClientRect().height;
-
-                for (const id of ["uv", "ca", "ts"]) {
-                    cy.get(`#${id}`)
-                        .should("have.css", "margin-top", "0px")
-                        .and("have.css", "margin-bottom", "0px");
-                    cy.get(`#${id}_button`).should((button) => {
-                        expect(
-                            button[0].getBoundingClientRect().height,
-                        ).to.be.at.most(checkWorkHeight);
-                    });
-                }
-
-                // The buttons leave the line they sit in no taller than a
-                // check-work button would
-                cy.get("#pButtons").should((p) => {
-                    expect(p[0].getBoundingClientRect().height).to.be.at.most(
-                        checkWorkHeight,
-                    );
-                });
-            });
-
-            // With no vertical padding, a focus ring drawn inside the button
-            // would cross its label, so it must be drawn outside it
-            cy.get("#uv_button").focus();
-            cy.get("#uv_button").should((button) => {
-                const style = window.getComputedStyle(button[0]);
-                expect(style.outlineStyle).not.to.eq("none");
-                expect(parseFloat(style.outlineOffset)).to.be.at.least(0);
-            });
-        },
-    );
+        // With no vertical padding, a focus ring drawn inside the button
+        // would cross its label, so it must be drawn outside it
+        cy.get("#uv_button").focus();
+        cy.get("#uv_button").should((button) => {
+            const style = window.getComputedStyle(button[0]);
+            expect(style.outlineStyle).not.to.eq("none");
+            expect(parseFloat(style.outlineOffset)).to.be.at.least(0);
+        });
+    });
 
     knownFailure(
         "#3346",
