@@ -1557,14 +1557,6 @@ doenetML: |
     <p>$c.numVertices $r.width</p>
 expect:
     shows: "[graph: point] 3 3"
-expectedFailures:
-    cells:
-        ref: "#2982"
-        reason: "hide isn't supported on a polyline or a rectangle: an error box after each, which is still drawn"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<polyline name=\"c\" hide'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<rectangle name=\"r\" hide'
 ```
 
 ## How they are inherited

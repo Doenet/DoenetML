@@ -434,9 +434,9 @@ expectedFailures:
         reason: "$n, named in the one case, is an unknown reference (an error box at it), and the updateValue stays a button"
         fails:
             - 'after the load: no error at "<updateValue name=\"uc\" target=\"$n\" newValue=\"5\"/>"'
-            - 'after the load: unexpected error doenet-w0104 at "$n"'
             - 'after step 1 (click): no error at "<updateValue name=\"uc\" target=\"$n\" newValue=\"5\"/>"'
-            - 'after step 1 (click): unexpected error doenet-w0104 at "$n"'
+            - "after the load: shows"
+            - "after step 1 (click): shows"
 ```
 
 ```yaml case
@@ -580,28 +580,6 @@ steps:
     - { do: click, name: uv1, expect: { showsOf: [ { name: pn, shows: "1 0 0 0 1" } ] } }
     - { do: setBoolean, name: b, value: true, expect: { showsOf: [ { name: pn, shows: "1 1 0 1 1" } ] } }
     - { do: click, name: P, expect: { showsOf: [ { name: pn, shows: "1 1 1 1 1" } ] } }
-expectedFailures:
-    cells:
-        ref: "#2982"
-        reason: "disabled is an unsupported attribute on an updateValue: each acts while it should be disabled"
-        fails:
-            - "after the load: unexpected error cells-unsupported-attribute"
-            - "after step 1 (click): pn shows"
-            - "after step 1 (click): unexpected error cells-unsupported-attribute"
-            - "after step 2 (setBoolean): pn shows"
-            - "after step 2 (setBoolean): unexpected error cells-unsupported-attribute"
-            - "after step 3 (click): pn shows"
-            - "after step 3 (click): unexpected error cells-unsupported-attribute"
-            - "after step 4 (setBoolean): pn shows"
-            - "after step 4 (setBoolean): unexpected error cells-unsupported-attribute"
-            - "after step 5 (setBoolean): pn shows"
-            - "after step 5 (setBoolean): unexpected error cells-unsupported-attribute"
-            - "after step 6 (click): pn shows"
-            - "after step 6 (click): unexpected error cells-unsupported-attribute"
-            - "after step 7 (setBoolean): pn shows"
-            - "after step 7 (setBoolean): unexpected error cells-unsupported-attribute"
-            - "after step 8 (click): pn shows"
-            - "after step 8 (click): unexpected error cells-unsupported-attribute"
 ```
 
 ```yaml case
@@ -770,60 +748,6 @@ steps:
       expect:
           showsOf:
               - { name: ns, shows: "1 1 1 2 1" }
-expectedFailures:
-    cells:
-        ref: "#2982"
-        reason: "disabled is an unsupported attribute on a callAction: an error box at each, and every trigger acts"
-        fails:
-            - 'after the load: unexpected error cells-unsupported-attribute at "<callAction name=\"ca\"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<callAction target=\"$uv2\"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<callAction target=\"$uv3\"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<callAction target=\"$uv4\"'
-            - "after step 1 (click): ns shows"
-            - 'after step 1 (click): unexpected error cells-unsupported-attribute at "<callAction name=\"ca\"'
-            - 'after step 1 (click): unexpected error cells-unsupported-attribute at "<callAction target=\"$uv2\"'
-            - 'after step 1 (click): unexpected error cells-unsupported-attribute at "<callAction target=\"$uv3\"'
-            - 'after step 1 (click): unexpected error cells-unsupported-attribute at "<callAction target=\"$uv4\"'
-            - "after step 2 (setBoolean): ns shows"
-            - 'after step 2 (setBoolean): unexpected error cells-unsupported-attribute at "<callAction name=\"ca\"'
-            - 'after step 2 (setBoolean): unexpected error cells-unsupported-attribute at "<callAction target=\"$uv2\"'
-            - 'after step 2 (setBoolean): unexpected error cells-unsupported-attribute at "<callAction target=\"$uv3\"'
-            - 'after step 2 (setBoolean): unexpected error cells-unsupported-attribute at "<callAction target=\"$uv4\"'
-            - "after step 3 (setBoolean): ns shows"
-            - 'after step 3 (setBoolean): unexpected error cells-unsupported-attribute at "<callAction name=\"ca\"'
-            - 'after step 3 (setBoolean): unexpected error cells-unsupported-attribute at "<callAction target=\"$uv2\"'
-            - 'after step 3 (setBoolean): unexpected error cells-unsupported-attribute at "<callAction target=\"$uv3\"'
-            - 'after step 3 (setBoolean): unexpected error cells-unsupported-attribute at "<callAction target=\"$uv4\"'
-            - "after step 4 (click): ns shows"
-            - 'after step 4 (click): unexpected error cells-unsupported-attribute at "<callAction name=\"ca\"'
-            - 'after step 4 (click): unexpected error cells-unsupported-attribute at "<callAction target=\"$uv2\"'
-            - 'after step 4 (click): unexpected error cells-unsupported-attribute at "<callAction target=\"$uv3\"'
-            - 'after step 4 (click): unexpected error cells-unsupported-attribute at "<callAction target=\"$uv4\"'
-            - "after step 5 (setBoolean): ns shows"
-            - 'after step 5 (setBoolean): unexpected error cells-unsupported-attribute at "<callAction name=\"ca\"'
-            - 'after step 5 (setBoolean): unexpected error cells-unsupported-attribute at "<callAction target=\"$uv2\"'
-            - 'after step 5 (setBoolean): unexpected error cells-unsupported-attribute at "<callAction target=\"$uv3\"'
-            - 'after step 5 (setBoolean): unexpected error cells-unsupported-attribute at "<callAction target=\"$uv4\"'
-            - "after step 6 (click): ns shows"
-            - 'after step 6 (click): unexpected error cells-unsupported-attribute at "<callAction name=\"ca\"'
-            - 'after step 6 (click): unexpected error cells-unsupported-attribute at "<callAction target=\"$uv2\"'
-            - 'after step 6 (click): unexpected error cells-unsupported-attribute at "<callAction target=\"$uv3\"'
-            - 'after step 6 (click): unexpected error cells-unsupported-attribute at "<callAction target=\"$uv4\"'
-            - "after step 7 (setBoolean): ns shows"
-            - 'after step 7 (setBoolean): unexpected error cells-unsupported-attribute at "<callAction name=\"ca\"'
-            - 'after step 7 (setBoolean): unexpected error cells-unsupported-attribute at "<callAction target=\"$uv2\"'
-            - 'after step 7 (setBoolean): unexpected error cells-unsupported-attribute at "<callAction target=\"$uv3\"'
-            - 'after step 7 (setBoolean): unexpected error cells-unsupported-attribute at "<callAction target=\"$uv4\"'
-            - "after step 8 (setBoolean): ns shows"
-            - 'after step 8 (setBoolean): unexpected error cells-unsupported-attribute at "<callAction name=\"ca\"'
-            - 'after step 8 (setBoolean): unexpected error cells-unsupported-attribute at "<callAction target=\"$uv2\"'
-            - 'after step 8 (setBoolean): unexpected error cells-unsupported-attribute at "<callAction target=\"$uv3\"'
-            - 'after step 8 (setBoolean): unexpected error cells-unsupported-attribute at "<callAction target=\"$uv4\"'
-            - "after step 9 (click): ns shows"
-            - 'after step 9 (click): unexpected error cells-unsupported-attribute at "<callAction name=\"ca\"'
-            - 'after step 9 (click): unexpected error cells-unsupported-attribute at "<callAction target=\"$uv2\"'
-            - 'after step 9 (click): unexpected error cells-unsupported-attribute at "<callAction target=\"$uv3\"'
-            - 'after step 9 (click): unexpected error cells-unsupported-attribute at "<callAction target=\"$uv4\"'
 ```
 
 ```yaml case
@@ -1778,10 +1702,7 @@ expectedFailures:
         ref: "#3592"
         reason: "newValue isn't read as a text: each text target is emptied"
         fails:
-            - "after step 1 (click): $ti.immediateValue is"
             - "after step 1 (click): $ti is"
-            - "after step 2 (click): $ti2 is"
-            - "after step 3 (click): $ce is"
 ```
 
 ```yaml case
@@ -1798,13 +1719,6 @@ expect:
 steps:
     - { do: click, name: u1, expect: { references: [ { ref: $l, value: Bye now } ] } }
     - { do: click, name: u2, expect: { references: [ { ref: $P.label, value: B c } ] } }
-expectedFailures:
-    cells:
-        ref: "#2984"
-        reason: "a label is no value an updateValue can write: each is emptied"
-        fails:
-            - "after step 1 (click): $l is"
-            - "after step 2 (click): $P.label is"
 ```
 
 ```yaml case
@@ -3442,13 +3356,6 @@ steps:
     - { do: click, name: uv2, expect: { showsOf: [ { name: grp.p1, shows: "Number 3 and point (3,5)." } ] } }
     - { do: click, name: uv3, expect: { showsOf: [ { name: grp.p2, shows: "Text bye and line 0 = x - y + 1." } ] } }
     - { do: click, name: uv4, expect: { showsOf: [ { name: grp.p2, shows: "Text bye and line 0 = x - 2." } ] } }
-expectedFailures:
-    cells:
-        ref: "#3592"
-        reason: "newValue isn't read as a text: the text is emptied"
-        fails:
-            - "after step 3 (click): grp.p2 shows"
-            - "after step 4 (click): grp.p2 shows"
 ```
 
 ```yaml case
