@@ -180,6 +180,16 @@ describe("inputs written in math", () => {
         expect(doc.querySelector("#b")!.className).toBe("");
     });
 
+    it("reads sums and integrals as DoenetViewer's core does in a slot's description", () => {
+        expect([
+            ...describeSlotsAsBlanks(
+                "\\int_0^1 x dx + \\sum_{k=1}^{n} a_k = \\doenetInputSlot{3}",
+                [3],
+                () => "blank",
+            ),
+        ]).toEqual([[3, "∫₀¹ x dx + sum_(k = 1)^n(a_k) = blank"]]);
+    });
+
     it("describes each slot's input by the expression it is a gap in, as DoenetViewer's core does", () => {
         const describe = (ordinal: number, total: number) =>
             total > 1 ? `blank ${ordinal} of ${total}` : "blank";
