@@ -47,19 +47,14 @@
     },
     "reference/mathInput.mdx#61743b5c2e": {
         "ref": "#2996",
-        "reason": "functionSymbols is an unsupported attribute on <mathInput>, and a math read with it is read without it after a reload",
-        "fails": [
-            "after step 2 (typeMath): shows",
-            "after a save and reload: <p> (<document> (the document's child 1)'s child 5)'s child 2 is",
-            "after a save and reload: it saves"
-        ]
+        "reason": "functionSymbols is an unsupported attribute on <mathInput>",
+        "fails": ["after step 2 (typeMath): shows"]
     },
     "reference/mathInput.mdx#638a603142": {
-        "ref": "#2996",
-        "reason": "latex is an unknown prop on <mathInput>",
+        "ref": "#3630",
+        "reason": "a blank's latex is \uff3f where the JS core shows nothing, and the box shows the value as text, not its LaTeX",
         "fails": [
             "after the load: shows",
-            "unexpected error cells-unknown-prop at \"$mi1.latex",
             "after step 1 (editMath): shows",
             "after step 2 (typeMath): shows"
         ]
@@ -82,13 +77,9 @@
         ]
     },
     "reference/mathInput.mdx#91e8519947": {
-        "ref": "#2996",
-        "reason": "text is an unknown prop on <mathInput>",
-        "fails": [
-            "after the load: shows",
-            "unexpected error cells-unknown-prop at \"$mi1.text",
-            "after step 1 (typeMath): shows"
-        ]
+        "ref": "#3630",
+        "reason": "the box shows the value typed as text (x/2), where the JS core shows its LaTeX",
+        "fails": ["after step 1 (typeMath): shows"]
     },
     "reference/mathInput.mdx#9339463853": {
         "ref": "#2996",

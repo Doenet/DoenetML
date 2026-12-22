@@ -5,9 +5,11 @@
  * `.doenet-document`, where `DoenetViewer`'s is `.doenet-viewer`. A case
  * that fails for a recorded reason is a known failure naming its issue.
  *
- * Not ported: the virtual keyboard case (the prototype has none, #2928),
- * the two DoenetEditor cases (the editor stays on DoenetViewer, #2919) and
- * the math input preview's error case, which reads the core's state.
+ * The math input preview's error case types the unparseable LaTeX the
+ * original sent with `callAction1`.
+ *
+ * Not ported: the two DoenetEditor cases. The test runner draws the
+ * prototype only as a viewer, not in its editor (#2919).
  */
 import { knownFailure } from "./prototype";
 describe(
@@ -1583,6 +1585,65 @@ describe(
                     "be.visible",
                 );
                 cy.get("#mi-preview .MathJax").should("exist");
+
+                cy.checkAccessibility([".doenet-document"], {
+                    onlyWarnImpacts: ["moderate", "minor"],
+                });
+            },
+        );
+
+        it("Virtual keyboard passes accessibility tests", () => {
+            // Makes sure keyboard passes basic tests, like color contrast
+            cy.window().then(async (win) => {
+                win.postMessage(
+                    {
+                        usePrototype: true,
+                        doenetML: `
+<title>Let's test the keyboard</title>       
+<p name="p">Hello!</p>
+  `,
+                    },
+                    "*",
+                );
+            });
+
+            cy.get("#p").should("contain.text", "Hello!");
+
+            cy.checkAccessibility(null, {
+                // onlyWarnImpacts: ["moderate", "minor"],
+            });
+        });
+
+        knownFailure(
+            "#2928",
+            "the prototype math input has no preview",
+            "MathInput preview open with error message passes accessibility checks",
+            () => {
+                // The original sent the raw LaTeX `\frac{1` with `callAction1`;
+                // here a fraction with no denominator is typed.
+                cy.window().then(async (win) => {
+                    win.postMessage(
+                        {
+                            usePrototype: true,
+                            doenetML: `
+    <p><mathInput name="mi" showPreview /></p>
+                    `,
+                        },
+                        "*",
+                    );
+                });
+
+                cy.get("#mi textarea").type("1/", { force: true });
+
+                cy.wait(600);
+                cy.get("#mi [data-test='MathInput Preview']").should(
+                    "be.visible",
+                );
+                cy.get("#mi-preview .MathJax").should("not.exist");
+                cy.get("#mi-preview").should(
+                    "contain.text",
+                    "Invalid expression:",
+                );
 
                 cy.checkAccessibility([".doenet-document"], {
                     onlyWarnImpacts: ["moderate", "minor"],

@@ -39,6 +39,8 @@ impl Document {
     /// default it had.
     pub fn save_state(&self) -> String {
         let st = &self.structure;
+        // Reads a math's text back, to tell whether text keeps it.
+        let mut scratch = crate::sym::Engine::new();
         // A made copy's snapshot where it differs from its source, and
         // which copies are made (ADR 0056, decision 6).
         let mut snapshots = std::collections::HashSet::new();
@@ -102,7 +104,7 @@ impl Document {
                 _ if v.is_nan() => (kind_of(self.value_types[c]), Value::Null),
                 ValueType::Number => ("n", json!(v)),
                 ValueType::Text => ("t", json!(self.text_value(cell))),
-                ValueType::Math => ("m", json!(self.math_text(cell))),
+                ValueType::Math => ("m", self.saved_math(cell, &mut scratch)),
             };
             let mut entry = vec![
                 self.scope_path(scope),
@@ -241,9 +243,18 @@ impl Document {
                 _ if raw.is_null() => f64::NAN,
                 ValueType::Number => raw.as_f64().unwrap_or(f64::NAN),
                 ValueType::Text => self.intern(raw.as_str().ok_or_else(bad)?),
-                ValueType::Math => self
-                    .parse_saved_math(raw.as_str().ok_or_else(bad)?)
-                    .map_err(Error::Unsupported)?,
+                // Its text, or its tree where text can't say it.
+                ValueType::Math => match raw.get("tree") {
+                    Some(tree) => self
+                        .math
+                        .engine
+                        .from_saved_tree(tree)
+                        .map_err(Error::Unsupported)?
+                        .to_value(),
+                    None => self
+                        .parse_saved_math(raw.as_str().ok_or_else(bad)?)
+                        .map_err(Error::Unsupported)?,
+                },
             };
             match live {
                 Some(cell) => {

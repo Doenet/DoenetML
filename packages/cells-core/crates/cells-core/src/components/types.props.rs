@@ -318,8 +318,7 @@ pub const COMMON: &[(&str, PropType)] = &[
 /// The type of `name` in [`COMMON`]: looked up in a sorted copy, as
 /// every reference's and planner's prop is (the table holds a few hundred).
 fn common(name: &str) -> Option<PropType> {
-    static SORTED: std::sync::OnceLock<Vec<(&'static str, PropType)>> =
-        std::sync::OnceLock::new();
+    static SORTED: std::sync::OnceLock<Vec<(&'static str, PropType)>> = std::sync::OnceLock::new();
     let sorted = SORTED.get_or_init(|| {
         let mut v = COMMON.to_vec();
         // The first of a name, as `find` read it.
@@ -848,6 +847,7 @@ impl ComponentType {
                 ("numerator", Is(Math)),
                 ("denominator", Is(Math)),
                 ("valueChanged", Is(Boolean)),
+                ("minComponentWidth", Is(Integer)),
             ],
             MatrixInput | BoundMatrixInput => &[("value", Is(Math)), ("valueChanged", Is(Boolean))],
             MatrixInputRow => &[],

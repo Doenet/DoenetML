@@ -5,8 +5,7 @@
         "fails": [
             "after the load: renders lg: entry 1: style.lineColor",
             "after the load: renders lg: entry 2: style.lineColor",
-            "after the load: renders lg: entry 3: style.lineColor",
-            "after the load: unexpected error cells-unsupported-attribute at \"<label forObject"
+            "after the load: renders lg: entry 3: style.lineColor"
         ]
     },
     "reference/legend.mdx#48d435470d": {
@@ -32,20 +31,12 @@
             "after the load: unexpected error cells-unsupported-attribute at \"<legend name=\\\"lg\\\" displayClosedSwatches"
         ]
     },
-    "reference/legend.mdx#75d32d3e92": {
-        "ref": "#4068, #3292, #3616",
-        "reason": "the entry has no style and its math is sent as text (#4068); forObject (#3292) and the rectangle's filled (#3616) are refused, with error boxes",
-        "fails": [
-            "after the load: unexpected error cells-unsupported-attribute at \"<label forObject"
-        ]
-    },
     "reference/legend.mdx#c2e560d771": {
         "ref": "#3989, #3292",
         "reason": "boxed is refused, with an error box (#3989), and so is forObject (#3292)",
         "fails": [
             "after the load: renders lg: boxed",
-            "after the load: unexpected error cells-unsupported-attribute at \"<legend name=\\\"lg\\\" boxed styleNumber",
-            "after the load: unexpected error cells-unsupported-attribute at \"<label forObject"
+            "after the load: unexpected error cells-unsupported-attribute at \"<legend name=\\\"lg\\\" boxed styleNumber"
         ]
     },
     "reference/legend.mdx#cc4bcadc9f": {
@@ -53,8 +44,7 @@
         "reason": "boxed is refused, with an error box (#3989), and so is forObject (#3292)",
         "fails": [
             "after the load: renders lg: boxed",
-            "after the load: unexpected error cells-unsupported-attribute at \"<legend name=\\\"lg\\\" boxed>",
-            "after the load: unexpected error cells-unsupported-attribute at \"<label forObject"
+            "after the load: unexpected error cells-unsupported-attribute at \"<legend name=\\\"lg\\\" boxed>"
         ]
     }
 }
