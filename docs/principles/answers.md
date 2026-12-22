@@ -2789,8 +2789,8 @@ steps:
               - { level: info, marks: '<mathInput name="m1"/>' }
 expectedFailures:
     cells:
-        ref: "#3668"
-        reason: "a list typed into a plain math input gets no info"
+        ref: "#3949"
+        reason: "a list typed into a plain math input gets no info: a diagnostic that depends on a value entered, which the cells core reports only at load"
         fails:
             - 'no info at "<mathInput name=\"m1\"/>"'
 ```

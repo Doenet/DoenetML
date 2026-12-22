@@ -456,6 +456,7 @@ impl ComponentType {
             | ConstrainToGraph | ConstrainToInterior | ConstrainToAngles | AttractToAngles
             | BezierControls | ControlVectors
             | FractionInputPart | MatrixInputRow | BoundMatrixInputRow | MatrixInputCell
+            | SpreadsheetGrid | SpreadsheetRow
             | SummaryStatistics => object(),
             // structure-pages group: a button the host presses on its clock.
             AnimateFromSequence => object(),
@@ -523,6 +524,11 @@ impl ComponentType {
             // its graph's (`$g.xLabel`, #3000).
             Label | ShortDescription | Title | AxisLabel => Named(Typing::of(Content).stands_in(StandsIn::Shows {
                 prop: "value",
+                ty: Text,
+            })),
+            // A spreadsheet's place shows its text (`$s.cellB3`, ADR 0133).
+            SpreadsheetPlace => Named(Typing::of(Content).stands_in(StandsIn::Shows {
+                prop: "text",
                 ty: Text,
             })),
             Document
