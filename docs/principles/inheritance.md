@@ -3142,17 +3142,19 @@ expectedFailures:
 
 ```yaml case
 principle: INHERITANCE-2.4
-name: a reference to a styled text is drawn in its source's style, wherever it sits
+name: a reference to a text is drawn in the style its source writes, else in the style where it sits
 doenetML: |
     <text name="t" styleNumber="2">a</text>
     <p><text name="u" extend="$t"/></p>
-    <p styleNumber="3"><text name="w" extend="$t"/> <text name="x" copy="$t"/> <text name="y">b</text></p>
+    <p styleNumber="2"><text name="s">c</text></p>
+    <p styleNumber="3"><text name="w" extend="$t"/> <text name="x" copy="$t"/> <text name="y">b</text> <text name="z" extend="$s"/></p>
 expect:
     renders:
         u: { textColor: "#D4042D" }
         w: { textColor: "#D4042D" }
         x: { textColor: "#D4042D" }
         y: { textColor: "#BE5A0E" }
+        z: { textColor: "#BE5A0E" }
 expectedFailures:
     cells:
         ref: "#4227"
@@ -3162,6 +3164,7 @@ expectedFailures:
             - "after the load: renders w: textColor"
             - "after the load: renders x: textColor"
             - "after the load: renders y: textColor"
+            - "after the load: renders z: textColor"
 ```
 
 ```yaml case
@@ -5302,8 +5305,8 @@ are in the styles of the objects it names.
   `disabled` and `styleNumber`: one shared grid would make INHERITANCE-1.6 and INHERITANCE-2.4
   explicit.
 - Three levels of nesting, such as a copy of an extend of an extend inside a fixed group.
-- What INHERITANCE-1.13 says of words `renders` can't reach: a point, a vector or a line drawn as
-  text in prose on the JavaScript core (drawn by the math that stands for it, whose name isn't the
+- What INHERITANCE-1.13 says of words `renders` can't reach: a point, a vector, a line or an angle
+  drawn as text in prose on the JavaScript core (drawn by the math that stands for it, whose name isn't the
   object's), an entry of a list drawn in prose (drawn by a copy inside the list), the label of an input or a button, and words in a
   link; and whether a background fills a block container's box or only an inline one's words (the
   renderer's layout, which `renders` doesn't read). Reaching the first two needs the headless core
