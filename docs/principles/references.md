@@ -1384,13 +1384,14 @@ expect:
 
 ### REFERENCES-1.9: an extend is the same thing again; it can't change what a tag makes
 
-**Rule.** An `extend` shares its source's content and state. It can have its own name and look
+**Rule.** An `extend` shares its source's content and state, but for being open (a container's
+bullet below). It can have its own name and look
 different, but it can't change what the component makes or what its state can hold. Trying to is an
 error at load at the extend, which shows the error box in place of its content; the rest renders, and a
 reference to the extend in error is a blank (DIAGNOSTICS-2.5). The message names the tag, what it
 makes, why an extend can't change it, and what to write instead.
 - **Allowed on any extend:** a name, the attributes that change only how it looks (`hide`,
-  `styleNumber`, display settings, `disabled`, `fixed`), and a `<label>`, `<shortDescription>` or
+  `styleNumber`, display settings, `disabled`, `fixed`, a container's `startOpen`), and a `<label>`, `<shortDescription>` or
   `<description>` inside a tag that takes one.
 - **A value or an object is what it holds** (a `<math>`, `<number>`, `<text>`, `<boolean>`, an input,
   a `<point>`, `<line>`, `<matrix>`, `<function>`, `<answer>`, `<m>`, …): children written inside
@@ -1400,7 +1401,11 @@ makes, why an extend can't change it, and what to write instead.
   a `<tabular>` and its `<row>`, `<feedback>`, `<hint>`, …): its extend shows the same content again,
   still linked, and may add to it (REFERENCES-1.6); a `<title>` written inside replaces the title.
   Its properties that describe how it presents itself (`.title`, `.text`, its credit over what it
-  holds) are the extend's own, as `hide` is. A `<list>` and a `<spreadsheet>` add in the same way:
+  holds) are the extend's own, as `hide` is, and so is being open: the extend of a collapsible
+  section, a solution or a hint opens and closes on its own, its `open` saved for it (SAVING-2.2),
+  while the content and the reader's work in it stay shared. It starts open or closed as its own
+  `startOpen` says, else as its source is written to start. So does a collapsible section, a
+  solution or a hint shown again inside an extended container, at any depth. A `<list>` and a `<spreadsheet>` add in the same way:
   the source's entries or rows, shared, then the extend's own. A `<list>` made from any collection
   adds too. A `<matrix>`'s `<row>` is part of one value, and can't. A `<list>`'s `type` decides how
   its entries are read and held, so `type` on its extend is an error at the attribute, whatever its
@@ -1456,7 +1461,9 @@ PLACEMENT-1.3, ANSWERS-2.2, DIAGNOSTICS-2.5.
 **Status.** Known violations: #2764 (`list="false"` on an extend), #2686 (an extend of a tag that
 makes its content, through a copy or an index into what a case shows), #3075 (the cells core: `type`
 on a `<list>`'s extend is no error), #2701 (the JavaScript core: rows written inside a
-`<spreadsheet>`'s extend are error `e0057`, and a copy's rows replace its source's).
+`<spreadsheet>`'s extend are error `e0057`, and a copy's rows replace its source's), #4132 (the
+JavaScript core: an extended solution or collapsible section shares its source's `open`), #4133 (the
+cells core: an extended hint or solution shares it).
 
 **Cases.**
 
