@@ -32,6 +32,8 @@ mod table {
         counted: Figures(number),
         props {
             number: attr(1.0) { rendered },
+            // Shown or not, a display setting (ADR 0071, #2982).
+            hide: display,
         }
         presentation { suppressTableNameInTitle }
         planner: Props,
@@ -122,6 +124,10 @@ mod axis_label {
         tags: ["xLabel", "yLabel"],
         flags: [container],
         renders: Never,
+        props {
+            // Shown or not, a display setting (ADR 0071, #2982).
+            hide: display,
+        }
         planner: Props,
     }
 }

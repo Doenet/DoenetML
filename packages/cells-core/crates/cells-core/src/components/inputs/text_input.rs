@@ -186,6 +186,31 @@ fn size(ctx: &mut PlanCtx<'_, '_>, name: &str, written: Option<&str>, expanded: 
     format!("{}{unit}", number_text(v))
 }
 
+/// Size attribute `name` as written, in its normal form (`120px`), for a
+/// size with no percentage (a math input's `minWidth`, mathInput.min-width):
+/// one that can't be read, is negative or is a percentage is an error at
+/// the attribute, and `default` is taken.
+pub(crate) fn length(
+    ctx: &mut PlanCtx<'_, '_>,
+    name: &str,
+    written: Option<&str>,
+    default: &str,
+) -> String {
+    let Some(text) = written else {
+        return default.into();
+    };
+    match read_size(text) {
+        Some((v, unit)) if unit != "%" => format!("{}{unit}", number_text(v)),
+        _ => {
+            ctx.error_not_boxing(&Error::BadSize {
+                attr: name.into(),
+                text: text.into(),
+            });
+            default.into()
+        }
+    }
+}
+
 /// A size as a number and its unit, `px`, `%` or `em`: a bare number is
 /// pixels, and `in`, `cm`, `mm` and `pt` are converted to pixels at CSS's
 /// ratios. None for one that can't be read or is negative.

@@ -287,20 +287,16 @@ steps:
 expectedFailures:
     cells:
         ref: "#3868"
-        reason: "an extend of a group holding a repeat is refused (cells-uncopyable-type), and the extend of that extend is boxed"
+        reason: "the repeat shows nothing for a count of one, and an extend of the extend is cells-uncopyable-type"
         fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-uncopyable-type at "<group extend=\"$g1\"'
-            - 'after the load: unexpected error cells-boxed-referent at "<group extend=\"$g2\"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-uncopyable-type at "<group extend=\"$g1\"'
-            - 'after step 1 (typeMath): unexpected error cells-boxed-referent at "<group extend=\"$g2\"'
-            - "after step 2 (typeMath): shows"
-            - 'after step 2 (typeMath): unexpected error cells-uncopyable-type at "<group extend=\"$g1\"'
-            - 'after step 2 (typeMath): unexpected error cells-boxed-referent at "<group extend=\"$g2\"'
-            - "after step 3 (typeMath): shows"
-            - 'after step 3 (typeMath): unexpected error cells-uncopyable-type at "<group extend=\"$g1\"'
-            - 'after step 3 (typeMath): unexpected error cells-boxed-referent at "<group extend=\"$g2\"'
+            - 'after the load: shows'
+            - 'after the load: unexpected error cells-uncopyable-type at "<group extend=\"$g2\"/>"'
+            - 'after step 1 (typeMath): shows'
+            - 'after step 1 (typeMath): unexpected error cells-uncopyable-type at "<group extend=\"$g2\"/>"'
+            - 'after step 2 (typeMath): shows'
+            - 'after step 2 (typeMath): unexpected error cells-uncopyable-type at "<group extend=\"$g2\"/>"'
+            - 'after step 3 (typeMath): shows'
+            - 'after step 3 (typeMath): unexpected error cells-uncopyable-type at "<group extend=\"$g2\"/>"'
 ```
 
 ```yaml case
