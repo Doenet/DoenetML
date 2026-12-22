@@ -1803,6 +1803,8 @@ expectedFailures:
 - **An attribute value the DoenetML shows is invalid** (a keyword the attribute doesn't take, text
   where it reads a number or a boolean) is an error at the attribute, the same as an attribute the
   tag doesn't have: the tag is made as if it weren't written, and an error box follows it.
+- **An attribute that takes one value, written empty**, is read as not written, with a warning at
+  it (#3250).
 - **An attribute ignored in deference to another** is a warning at the ignored one: one that
   overspecifies (`w0007`, `w0202`), or one written twice (`w0201`).
 - **An attribute the tag has that does nothing as written** (a mode it doesn't apply to) is a
@@ -1838,7 +1840,8 @@ silent; so are an alignment or a border a table tag doesn't take, read as the de
 not written), #2825 (no error box after a tag with an attribute in error), #4037 (`rowNum` and
 `colNum` on a row or a cell of a `<tabular>` are ignored with no warning), #4261 (a `<slider>`'s
 `step` of 0 or less is no error), #4270 (one blank for now isn't read as not written), #4271 (`from`,
-`to` and `step` on a `<slider>` holding numbers are ignored with no warning).
+`to` and `step` on a `<slider>` holding numbers are ignored with no warning), #4229 (a style attribute
+written empty on an object, or `styleNumber=""`, is read as no value or `NaN`, with no warning).
 
 **Cases.**
 
@@ -1972,6 +1975,312 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: no error at "simplify=\"banana\""'
             - 'after the load: unexpected error cells-unsupported at "<math simplify=\"banana\">x+x</math>"'
+```
+
+```yaml case
+name: on an object, an opacity outside 0 to 1, or a negative width or size, is an error; the style's own is drawn
+doenetML: |
+    <graph>
+      <point name="P" styleNumber="2" markerSize="-3">(1,2)</point>
+      <line name="l" styleNumber="2" lineWidth="-1" through="(0,0) (1,1)"/>
+      <circle name="c" filled fillOpacity="1.5" center="(0,0)" radius="1"/>
+      <polygon name="g" filled fillOpacity="-0.5" vertices="(0,0) (3,0) (1,2)"/>
+      <point name="Q" styleNumber="2" markerSize="0">(3,4)</point>
+      <line name="m" lineWidth="0" through="(0,1) (1,2)"/>
+      <circle name="d" filled fillOpacity="1" center="(4,0)" radius="1"/>
+    </graph>
+expect:
+    renders:
+        P: { style: { markerColor: "#D4042D", markerSize: 5 } }
+        l: { style: { lineColor: "#D4042D", lineWidth: 2 } }
+        c: { style: { fillOpacity: 0.3 } }
+        g: { style: { fillOpacity: 0.3 } }
+        Q: { style: { markerSize: 0 } }
+        m: { style: { lineWidth: 0 } }
+        d: { style: { fillOpacity: 1 } }
+    diagnostics:
+        - { level: error, marks: markerSize="-3" }
+        - { level: error, marks: lineWidth="-1" }
+        - { level: error, marks: fillOpacity="1.5" }
+        - { level: error, marks: fillOpacity="-0.5" }
+expectedFailures:
+    js:
+        ref: "#3072"
+        reason: "silent: the values are drawn as written"
+        fails:
+            - "after the load: renders P: style.markerSize"
+            - "after the load: renders l: style.lineWidth"
+            - "after the load: renders c: style.fillOpacity"
+            - "after the load: renders g: style.fillOpacity"
+            - 'after the load: no error at "markerSize=\"-3\""'
+            - 'after the load: no error at "lineWidth=\"-1\""'
+            - 'after the load: no error at "fillOpacity=\"1.5\""'
+            - 'after the load: no error at "fillOpacity=\"-0.5\""'
+    cells:
+        ref: "#3072"
+        reason: "silent: the values are drawn as written"
+        fails:
+            - "after the load: renders P: style.markerSize"
+            - "after the load: renders l: style.lineWidth"
+            - "after the load: renders c: style.fillOpacity"
+            - "after the load: renders g: style.fillOpacity"
+            - 'after the load: no error at "markerSize=\"-3\""'
+            - 'after the load: no error at "lineWidth=\"-1\""'
+            - 'after the load: no error at "fillOpacity=\"1.5\""'
+            - 'after the load: no error at "fillOpacity=\"-0.5\""'
+```
+
+```yaml case
+name: on an object, a style keyword or a number it can't read is an error; the style's own is drawn
+doenetML: |
+    <graph>
+      <point name="P" styleNumber="2" markerStyle="blob" markerSize="big">(1,2)</point>
+      <line name="l" lineStyle="wavy" lineWidth="thick" through="(0,0) (1,1)"/>
+      <circle name="c" filled fillOpacity="half" center="(0,0)" radius="1"/>
+      <point name="Q" markerFilled="maybe">(3,4)</point>
+      <point name="R" styleNumber="2" markerStyle="diamond" markerSize="8">(5,6)</point>
+      <line name="n" lineStyle="dashed" lineWidth="1" through="(0,2) (1,3)"/>
+      <circle name="e" filled fillOpacity="0.5" center="(4,0)" radius="1"/>
+      <point name="S" markerFilled="false">(7,8)</point>
+    </graph>
+expect:
+    renders:
+        P: { style: { markerStyle: square, markerSize: 5 } }
+        l: { style: { lineStyle: solid, lineWidth: 4 } }
+        c: { style: { fillOpacity: 0.3 } }
+        Q: { style: { filled: true } }
+        R: { style: { markerStyle: diamond, markerSize: 8 } }
+        n: { style: { lineStyle: dashed, lineWidth: 1 } }
+        e: { style: { fillOpacity: 0.5 } }
+        S: { style: { filled: false } }
+    diagnostics:
+        - { level: error, marks: markerStyle="blob" }
+        - { level: error, marks: markerSize="big" }
+        - { level: error, marks: lineStyle="wavy" }
+        - { level: error, marks: lineWidth="thick" }
+        - { level: error, marks: fillOpacity="half" }
+        - { level: error, marks: markerFilled="maybe" }
+expectedFailures:
+    js:
+        ref: "#3072"
+        reason: "silent: the shape blob, sizes of null and an open marker are drawn"
+        fails:
+            - "after the load: renders P: style.markerStyle"
+            - "after the load: renders P: style.markerSize"
+            - "after the load: renders l: style.lineWidth"
+            - "after the load: renders c: style.fillOpacity"
+            - "after the load: renders Q: style.filled"
+            - 'after the load: no error at "markerStyle=\"blob\""'
+            - 'after the load: no error at "markerSize=\"big\""'
+            - 'after the load: no error at "lineStyle=\"wavy\""'
+            - 'after the load: no error at "lineWidth=\"thick\""'
+            - 'after the load: no error at "fillOpacity=\"half\""'
+            - 'after the load: no error at "markerFilled=\"maybe\""'
+    cells:
+        ref: "#3072"
+        reason: "silent: sizes of null are drawn"
+        fails:
+            - "after the load: renders P: style.markerSize"
+            - "after the load: renders l: style.lineWidth"
+            - "after the load: renders c: style.fillOpacity"
+            - 'after the load: no error at "markerStyle=\"blob\""'
+            - 'after the load: no error at "markerSize=\"big\""'
+            - 'after the load: no error at "lineStyle=\"wavy\""'
+            - 'after the load: no error at "lineWidth=\"thick\""'
+            - 'after the load: no error at "fillOpacity=\"half\""'
+            - 'after the load: no error at "markerFilled=\"maybe\""'
+```
+
+```yaml case
+name: on an object, a style attribute written empty is read as not written, with a warning
+doenetML: |
+    <graph>
+      <point name="P" styleNumber="2" markerStyle="" markerSize="">(1,2)</point>
+      <line name="l" lineStyle="" lineWidth="" through="(0,0) (1,1)"/>
+      <circle name="c" filled fillOpacity="" center="(0,0)" radius="1"/>
+      <point name="R" styleNumber="2" markerStyle="diamond" markerSize="8">(5,6)</point>
+      <line name="n" lineStyle="dashed" lineWidth="1" through="(0,2) (1,3)"/>
+      <circle name="e" filled fillOpacity="0.5" center="(4,0)" radius="1"/>
+    </graph>
+expect:
+    renders:
+        P: { style: { markerColor: "#D4042D", markerStyle: square, markerSize: 5 } }
+        l: { style: { lineStyle: solid, lineWidth: 4 } }
+        c: { style: { fillOpacity: 0.3 } }
+        R: { style: { markerStyle: diamond, markerSize: 8 } }
+        n: { style: { lineStyle: dashed, lineWidth: 1 } }
+        e: { style: { fillOpacity: 0.5 } }
+    diagnostics:
+        - { level: warning, marks: markerStyle="" }
+        - { level: warning, marks: markerSize="" }
+        - { level: warning, marks: lineStyle="" }
+        - { level: warning, marks: lineWidth="" }
+        - { level: warning, marks: fillOpacity="" }
+expectedFailures:
+    js:
+        ref: "#4229"
+        reason: "silent: an empty shape and sizes of null are drawn"
+        fails:
+            - "after the load: renders P: style.markerStyle"
+            - "after the load: renders P: style.markerSize"
+            - "after the load: renders l: style.lineWidth"
+            - "after the load: renders c: style.fillOpacity"
+            - 'after the load: no warning at "markerStyle=\"\""'
+            - 'after the load: no warning at "markerSize=\"\""'
+            - 'after the load: no warning at "lineStyle=\"\""'
+            - 'after the load: no warning at "lineWidth=\"\""'
+            - 'after the load: no warning at "fillOpacity=\"\""'
+    cells:
+        ref: "#4229"
+        reason: "silent: sizes of null are drawn"
+        fails:
+            - "after the load: renders P: style.markerSize"
+            - "after the load: renders l: style.lineWidth"
+            - "after the load: renders c: style.fillOpacity"
+            - 'after the load: no warning at "markerStyle=\"\""'
+            - 'after the load: no warning at "markerSize=\"\""'
+            - 'after the load: no warning at "lineStyle=\"\""'
+            - 'after the load: no warning at "lineWidth=\"\""'
+            - 'after the load: no warning at "fillOpacity=\"\""'
+```
+
+```yaml case
+name: a style value from an input is read as not written while it is invalid, with an info that follows it
+doenetML: |
+    <mathInput name="s" prefill="8"/><textInput name="k" prefill="diamond"/>
+    <graph><point name="P" markerSize="$s" markerStyle="$k">(1,2)</point></graph>
+expect:
+    renders:
+        P: { style: { markerSize: 8, markerStyle: diamond } }
+steps:
+    - do: typeMath
+      name: s
+      value: "-3"
+      expect:
+        renders:
+            P: { style: { markerSize: 5, markerStyle: diamond } }
+        diagnostics:
+            - { level: info, marks: markerSize="$s" }
+    - do: typeText
+      name: k
+      value: blob
+      expect:
+        renders:
+            P: { style: { markerSize: 5, markerStyle: circle } }
+        diagnostics:
+            - { level: info, marks: markerSize="$s" }
+            - { level: info, marks: markerStyle="$k" }
+    - do: typeMath
+      name: s
+      value: "4"
+      expect:
+        renders:
+            P: { style: { markerSize: 4, markerStyle: circle } }
+        diagnostics:
+            - { level: info, marks: markerStyle="$k" }
+expectedFailures:
+    js:
+        ref: "#3072"
+        reason: "silent: the invalid size and shape are drawn"
+        fails:
+            - "after step 1 (typeMath): renders P: style.markerSize"
+            - 'after step 1 (typeMath): no info at "markerSize=\"$s\""'
+            - "after step 2 (typeText): renders P: style.markerSize"
+            - "after step 2 (typeText): renders P: style.markerStyle"
+            - 'after step 2 (typeText): no info at "markerSize=\"$s\""'
+            - 'after step 2 (typeText): no info at "markerStyle=\"$k\""'
+            - "after step 3 (typeMath): renders P: style.markerStyle"
+            - 'after step 3 (typeMath): no info at "markerStyle=\"$k\""'
+    cells:
+        ref: "#3010"
+        reason: "a style value from a reference is ignored, with no diagnostic: the style's own is drawn throughout"
+        fails:
+            - "after the load: renders P: style.markerSize"
+            - "after the load: renders P: style.markerStyle"
+            - "after step 1 (typeMath): renders P: style.markerStyle"
+            - 'after step 1 (typeMath): no info at "markerSize=\"$s\""'
+            - 'after step 2 (typeText): no info at "markerSize=\"$s\""'
+            - 'after step 2 (typeText): no info at "markerStyle=\"$k\""'
+            - "after step 3 (typeMath): renders P: style.markerSize"
+            - 'after step 3 (typeMath): no info at "markerStyle=\"$k\""'
+```
+
+```yaml case
+principle: INHERITANCE-1.5
+name: a styleNumber written empty is read as not written, with a warning
+doenetML: |
+    <graph><point name="P" styleNumber="">(1,2)</point></graph>
+    <graph styleNumber="2"><point name="Q" styleNumber="">(1,2)</point></graph>
+    <p styleNumber="3"><text name="t" styleNumber="">a</text></p>
+expect:
+    renders:
+        P: { style: { markerColor: "#1f5dff" } }
+        Q: { style: { markerColor: "#D4042D" } }
+    references:
+        - { ref: $P.styleNumber, value: 1 }
+        - { ref: $Q.styleNumber, value: 2 }
+        - { ref: $t.styleNumber, value: 3 }
+    diagnostics:
+        - { level: warning, marks: styleNumber="" }
+        - { level: warning, marks: styleNumber="" }
+        - { level: warning, marks: styleNumber="" }
+expectedFailures:
+    js:
+        ref: "#4229"
+        reason: 'styleNumber="" is NaN, with no warning: the point is drawn in style 1'
+        fails:
+            - "after the load: renders Q: style.markerColor"
+            - "after the load: $P.styleNumber is"
+            - "after the load: $Q.styleNumber is"
+            - "after the load: $t.styleNumber is"
+            - 'after the load: no warning at "styleNumber=\"\""'
+    cells:
+        ref: "#4229"
+        reason: "no warning; and no styleNumber property (#2983)"
+        fails:
+            - "after the load: $P.styleNumber is"
+            - "after the load: $Q.styleNumber is"
+            - "after the load: $t.styleNumber is"
+            - 'after the load: no warning at "styleNumber=\"\""'
+```
+
+```yaml case
+principle: INHERITANCE-1.5
+name: a styleNumber that isn't a number is an error, read as not written
+doenetML: |
+    <graph><point name="P" styleNumber="two">(1,2)</point></graph>
+    <graph styleNumber="2"><point name="Q" styleNumber="two">(1,2)</point></graph>
+    <p styleNumber="3"><text name="t" styleNumber="two">a</text></p>
+expect:
+    renders:
+        P: { style: { markerColor: "#1f5dff" } }
+        Q: { style: { markerColor: "#D4042D" } }
+    references:
+        - { ref: $P.styleNumber, value: 1 }
+        - { ref: $Q.styleNumber, value: 2 }
+        - { ref: $t.styleNumber, value: 3 }
+    diagnostics:
+        - { level: error, marks: styleNumber="two" }
+        - { level: error, marks: styleNumber="two" }
+        - { level: error, marks: styleNumber="two" }
+expectedFailures:
+    js:
+        ref: "#3072"
+        reason: 'styleNumber="two" is NaN, with no error: the point is drawn in style 1'
+        fails:
+            - "after the load: renders Q: style.markerColor"
+            - "after the load: $P.styleNumber is"
+            - "after the load: $Q.styleNumber is"
+            - "after the load: $t.styleNumber is"
+            - 'after the load: no error at "styleNumber=\"two\""'
+    cells:
+        ref: "#3072"
+        reason: "no error; and no styleNumber property (#2983)"
+        fails:
+            - "after the load: $P.styleNumber is"
+            - "after the load: $Q.styleNumber is"
+            - "after the load: $t.styleNumber is"
+            - 'after the load: no error at "styleNumber=\"two\""'
 ```
 
 ---

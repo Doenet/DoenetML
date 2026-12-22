@@ -811,7 +811,34 @@ An `expect` has any of:
 
   A name drawn outside a graph that is none of these (a `<text>`, and today a `<matching>`, a
   `<parsons>` or a `<pretzel>`, which draw check-work buttons of their own) has no description
-  yet, and fails the check saying so.
+  yet, and fails the check saying so, but for its text colors (below).
+
+  Any name drawn as text or as a container outside a graph, and a text, a math, a number or a
+  label in a graph, also has four fields for the colors its words are drawn in, beside whatever
+  else describes it (`textStyles.ts`, beside `graphics.ts`): `textColor` and `textColorDarkMode`,
+  the color of its words in the light and the dark theme, and `backgroundColor` and
+  `backgroundColorDarkMode`, the color drawn behind them, `none` when none is. A color is read as
+  the renderers draw it: from the element's own style, where its renderer reads one (outside a
+  graph, a text, a math, a number, a label, and a point, a line, a vector or an angle drawn as
+  math; in a graph, a text, a math, a number or a label); else from the nearest enclosing
+  element whose color is read so, as CSS inherits it (not in a graph, whose board draws each text
+  on its own, and not past a footnote or a `<prefigure>`, which draw their content in the page's
+  color); else the page's text, style 0's colors, `black` and `white`. No renderer reads a
+  container's style today, so a `<p styleNumber="2">`'s own words read as the page's (#911). A
+  division's title is read inside its division, where its heading is drawn. The background is the
+  element's own, else `none`. A color is compared without case:
+
+  ```yaml
+  renders:
+      p: { textColor: "#D4042D", textColorDarkMode: "#FF7A7A", backgroundColor: none }
+  ```
+
+  A mismatch names the field: `renders p: textColor is "black", expected "#D4042D"`. What an
+  input, a button or an answer draws, and anything inside one, isn't described (their renderers
+  draw a label's and a choice's words in colors of their own), nor words drawn in a link's color,
+  inside a `<ref>`, nor a graph or a graphical object in one (its colors are its `style`'s): a
+  check of one fails saying so. Which renderers read a style is one list in `textStyles.ts`,
+  checked against the renderers' sources by `textStyles.test.ts`.
 
   A check that says `kind: spreadsheet` reads what a `<spreadsheet>` draws, its grid as a reader
   sees it (`spreadsheets.ts`, beside `graphics.ts`). The cores draw a spreadsheet differently,
