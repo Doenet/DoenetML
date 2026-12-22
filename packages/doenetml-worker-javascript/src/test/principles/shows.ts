@@ -321,6 +321,51 @@ function renderer(flatDast: HeadlessFlatDast) {
         // The prototype's `as-list.tsx` puts `, ` between every two
         // children, whatever each draws.
         if (el.name === "asList") return el.children.map(render).join(", ");
+        // A hint draws its title in its heading, and its content only
+        // while it is open (`hint.tsx`, in both viewers): closed, only its
+        // title, which both cores send as a child (the cells core names it
+        // by `title`, the JavaScript core by `titleChildName`).
+        if (el.name === "hint") {
+            // Drawn by neither viewer when the host hides hints.
+            if (props.showHints === false) return "";
+            const titleId =
+                typeof props.title === "number"
+                    ? props.title
+                    : typeof props.titleChildName === "number"
+                      ? props.titleChildName
+                      : null;
+            const title =
+                titleId === null
+                    ? ""
+                    : render({ id: titleId, annotation: "original" });
+            if (props.open !== true) return title;
+            // Open, its title in its heading first, then the rest.
+            return (
+                title +
+                el.children
+                    .filter((c) => typeof c === "string" || c.id !== titleId)
+                    .map(render)
+                    .join("")
+            );
+        }
+        // A solution draws its content only while it is open
+        // (`solution.tsx`, in both viewers), though a core may still send
+        // it after a close.
+        if (el.name === "solution" && props.open !== true) return "";
+        // A collapsible division draws its content only while it is open
+        // (`section.tsx`; the prototype's `division.tsx`, a `<details>`):
+        // closed, only its title.
+        if (props.collapsible === true && props.open === false) {
+            const titleId =
+                typeof props.title === "number"
+                    ? props.title
+                    : typeof props.titleChildName === "number"
+                      ? props.titleChildName
+                      : null;
+            return titleId === null
+                ? ""
+                : render({ id: titleId, annotation: "original" });
+        }
         // A feedback's renderer draws its `feedbackText` before its children.
         if (el.name === "feedback" && typeof props.feedbackText === "string") {
             return props.feedbackText + el.children.map(render).join("");

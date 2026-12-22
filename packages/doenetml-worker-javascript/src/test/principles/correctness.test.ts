@@ -425,6 +425,7 @@ describe("a container's check work and title", () => {
                 ]),
                 1,
             );
+        // With its heading and frame (`./divisions.test.ts`).
         expect(section({})).toEqual({
             kind: "division",
             checkWork: {
@@ -432,6 +433,12 @@ describe("a container's check work and title", () => {
                 label: "Check Work",
                 disabled: false,
             },
+            division: "division",
+            heading: "",
+            depth: undefined,
+            boxed: false,
+            collapsible: false,
+            open: true,
         });
         expect(
             section({

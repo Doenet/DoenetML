@@ -35,7 +35,13 @@ import type {
     HeadlessFlatDast,
 } from "@doenet/utils";
 import { headlessFactory, type CoreName } from "../utils/headless-cores";
-import { shows, showsMatch, showsOf, UnboundDiffers } from "./shows";
+import {
+    shows,
+    showsMatch,
+    showsOf,
+    showsOfElement,
+    UnboundDiffers,
+} from "./shows";
 import {
     aKind,
     describe as describeDrawn,
@@ -49,6 +55,7 @@ import {
 } from "./referenceChecks";
 import { describeMade, describeValue, valueMatches } from "./values";
 import { describeCorrectness, elementDrawn } from "./correctness";
+import { SECTIONING } from "./divisions";
 import { TABLE_KINDS, describeTableLike, tableDifferences } from "./tables";
 import type {
     Case,
@@ -113,6 +120,44 @@ const CLICKED_OBJECTS = new Set([
     "lineSegment",
     "polyline",
 ]);
+
+/** What `coreName`'s renderer sends when a reader opens (`open`) or closes
+ * a solution, a hint or a collapsible division by its heading: on the
+ * JavaScript core `revealSolution`/`closeSolution`, `revealHint`/
+ * `closeHint`, `revealSection`/`closeSection` (`solution.tsx`, `hint.tsx`,
+ * `section.tsx`); on the cells core the same, but a hint's `toggle` with
+ * the state it is toggled to (the prototype's `hint.tsx`). */
+function disclose(
+    coreName: CoreName,
+    componentIdx: number,
+    componentType: string,
+    open: boolean,
+): HeadlessAction[] {
+    let actionName: string;
+    let args: Record<string, unknown> = {};
+    if (componentType !== "solution" && componentType !== "hint") {
+        // A division, by the tag written (`section`, `aside`) or as the
+        // cells core names it.
+        if (!SECTIONING.has(componentType) && componentType !== "section") {
+            throw Error(
+                `no ${open ? "open" : "close"} for a <${componentType}>: only a solution, a hint or a collapsible division opens and closes`,
+            );
+        }
+    }
+    if (componentType === "solution") {
+        actionName = open ? "revealSolution" : "closeSolution";
+    } else if (componentType === "hint") {
+        if (coreName === "cells") {
+            actionName = "toggle";
+            args = { open };
+        } else {
+            actionName = open ? "revealHint" : "closeHint";
+        }
+    } else {
+        actionName = open ? "revealSection" : "closeSection";
+    }
+    return [{ componentIdx, actionName, args }];
+}
 
 /** What a text input's renderer sends on both cores: the text typed, then
  * its commit. */
@@ -571,6 +616,14 @@ export function stepActions(
             return driver.drag(componentIdx, componentType, step.to, step.part);
         case "click":
             return driver.click(componentIdx, componentType);
+        case "open":
+        case "close":
+            return disclose(
+                coreName,
+                componentIdx,
+                componentType,
+                step.do === "open",
+            );
     }
 }
 
@@ -665,7 +718,7 @@ async function check(
             const described = element
                 ? describeDrawn(element)
                 : outside
-                  ? describeCorrectness(flatDast, outside)
+                  ? describeCorrectness(flatDast, outside, showsOfElement)
                   : null;
             if (described === null) {
                 failures.push(
@@ -971,6 +1024,51 @@ export async function answersOwnInput(
     return inputs[0];
 }
 
+/** Throw unless a reader could make the click `step` names on what
+ * `componentIdx` draws now: a division's heading is a button only when it
+ * is collapsible, a solution whose `canBeClosed` is false ignores a click
+ * that would close it, a hint the host hides isn't drawn, and a click
+ * toggles, so it opens only what is closed and closes only what is open
+ * (`division.tsx`, `section.tsx`, `solution.tsx`, `hint.tsx`, in both
+ * viewers). */
+async function checkDisclosable(
+    core: HeadlessCore,
+    componentIdx: number,
+    what: "open" | "close",
+    name: string,
+): Promise<void> {
+    const element = elementDrawn(await core.getFlatDast(), componentIdx);
+    if (element === null) {
+        throw Error(`can't ${what} "${name}": it isn't drawn`);
+    }
+    const props = (element.data?.props ?? {}) as Record<string, unknown>;
+    if (SECTIONING.has(element.name) && props.collapsible !== true) {
+        throw Error(
+            `can't ${what} "${name}": a division that isn't collapsible has no heading to click`,
+        );
+    }
+    if (
+        element.name === "solution" &&
+        what === "close" &&
+        props.canBeClosed === false
+    ) {
+        throw Error(`can't close "${name}": the solution can't be closed`);
+    }
+    if (element.name === "hint" && props.showHints === false) {
+        throw Error(`can't ${what} "${name}": the host hides hints`);
+    }
+    // A reader's click toggles: on an open one it closes it, and on a
+    // closed one it opens it.
+    const isOpen = SECTIONING.has(element.name)
+        ? props.open !== false
+        : props.open === true;
+    if (isOpen === (what === "open")) {
+        throw Error(
+            `can't ${what} "${name}": it is ${isOpen ? "open" : "closed"} already, and a click would ${isOpen ? "close" : "open"} it`,
+        );
+    }
+}
+
 /** Take `step`, one that acts on a component (not a `reload` or a
  * `load`), on `core`, as `coreName`'s renderer would. With `checkDrag`,
  * a drag of a whole vector or shape must be one its renderer can send
@@ -1012,6 +1110,9 @@ export async function takeStep(
     }
     if (checkDrag && step.do === "drag" && typeof step.part === "number") {
         await checkVertex(core, idx, step.part);
+    }
+    if (step.do === "open" || step.do === "close") {
+        await checkDisclosable(core, idx, step.do, step.name);
     }
     const places =
         step.do === "choose"
