@@ -53,7 +53,10 @@
                 "../parser:build",
                 "../codemirror:build",
                 "../math:build",
-                "../ui-components:build"
+                "../ui-components:build",
+                "../doenetml:build",
+                "../lsp-tools:build",
+                "../utils:build"
             ]
         },
         "build:test1": {
