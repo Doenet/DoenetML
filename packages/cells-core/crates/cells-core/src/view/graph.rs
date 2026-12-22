@@ -134,6 +134,26 @@ pub(crate) fn style_of(r: &mut Reader<'_>, c: CompIdx) -> Map<String, Value> {
     }
 }
 
+/// The keys of a style that color text: what a text, a number or a math
+/// drawn in text reads of its `selectedStyle` (the renderers'
+/// `textRendererStyle`).
+const TEXT_STYLE_KEYS: [&str; 4] = [
+    "textColor",
+    "textColorDarkMode",
+    "backgroundColor",
+    "backgroundColorDarkMode",
+];
+
+/// The text colors of `c`'s own style, as a value drawn in text colors its
+/// text and background (`selectedStyle`, those keys alone).
+pub(crate) fn text_style_of(r: &mut Reader<'_>, c: CompIdx) -> Map<String, Value> {
+    let style = style_of(r, c);
+    TEXT_STYLE_KEYS
+        .into_iter()
+        .filter_map(|key| Some((key.to_string(), style.get(key)?.clone())))
+        .collect()
+}
+
 /// The text colors of `c`'s label (its last `<label>` child's style, else
 /// its own), as a renderer colors the label's text.
 fn label_text_style(r: &mut Reader<'_>, c: CompIdx) -> Map<String, Value> {
@@ -611,17 +631,22 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
         ("bestFitLine", line(line_props)),
         (
             "equilibriumLine",
-            line(|r, c| {
-                let mut out = line_props(r, c);
-                if r.in_graph {
-                    out.insert("dashed".into(), (!r.bool(c, "stable")).into());
-                    out.insert(
-                        "switchable".into(),
-                        flag_or(r.doc, c, "switchable", false).into(),
-                    );
-                }
-                out
-            }),
+            // Named for its own type in a graph, as DoenetViewer's renderer
+            // is: drawn there as a line; elsewhere a line's equation.
+            Contract {
+                name_of: Some(|_, _, in_graph| in_graph.then_some("equilibriumLine")),
+                ..line(|r, c| {
+                    let mut out = line_props(r, c);
+                    if r.in_graph {
+                        out.insert("dashed".into(), (!r.bool(c, "stable")).into());
+                        out.insert(
+                            "switchable".into(),
+                            flag_or(r.doc, c, "switchable", false).into(),
+                        );
+                    }
+                    out
+                })
+            },
         ),
         (
             "lineSegment",
@@ -691,9 +716,10 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
             },
         ),
         (
+            // Named for its own type, in a graph and out, as DoenetViewer's
+            // renderer is: drawn there as a curve through points.
             "equilibriumCurve",
             Contract {
-                name_of: Some(curve_name),
                 props: Some(|r, c| {
                     if !r.in_graph {
                         return Props::new();

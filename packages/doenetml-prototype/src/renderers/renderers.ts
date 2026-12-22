@@ -11,6 +11,7 @@ import {
     Problem,
     Division,
     Text,
+    TextValue,
     TextInput,
     Number,
     Boolean,
@@ -21,6 +22,7 @@ import {
     Li,
     Ul,
     ChoiceInput,
+    C,
     Em,
     Feedback,
     Figure,
@@ -211,20 +213,6 @@ function renderAs(
 }
 
 /**
- * Component that renders the value of `props[attr]` in a span that carries
- * the element's id. This can be used to render the `value` or `text` prop of
- * a component.
- */
-function showAttrOnly<T extends string>(
-    attr: T,
-): { component: BasicComponent<{ props: { [K in T]: string } }> } {
-    return {
-        component: ({ node, htmlId }) =>
-            React.createElement("span", { id: htmlId }, node.data.props[attr]),
-    };
-}
-
-/**
  * A sectioning component other than `section` itself, which the core sends
  * as `division`: drawn as a division under its own name.
  */
@@ -265,12 +253,12 @@ export const TEXT_MODE_COMPONENTS: RendererObject = {
     aside: { component: Division, passthroughChildren: true },
     asList: { component: AsList, passthroughChildren: true },
     atom: { component: M },
-    attr: passThroughWithRenamedTag("code"),
+    attr: { component: C, passthroughChildren: true },
     blockQuote: { component: BlockQuote, passthroughChildren: true },
     boolean: { component: Boolean },
     booleanInput: { component: BooleanInput },
     br: { component: _PassThroughWithTag },
-    c: passThroughWithRenamedTag("code"),
+    c: { component: C, passthroughChildren: true },
     callAction: { component: Button },
     ceil: { component: M },
     choice: PassThroughWithoutTagConverter,
@@ -314,11 +302,11 @@ export const TEXT_MODE_COMPONENTS: RendererObject = {
     iff: { component: Boolean },
     implies: { component: Boolean },
     image: { component: Image, passthroughChildren: true },
-    intComma: showAttrOnly("text"),
+    intComma: { component: TextValue },
     // The operator of a math, as text (ADR 0104).
-    extractMathOperator: showAttrOnly("text"),
+    extractMathOperator: { component: TextValue },
     introduction: passThroughWithRenamedTag("div"),
-    integer: showAttrOnly("text"),
+    integer: { component: Number },
     interval: { component: M },
     ion: { component: M },
     ionicCompound: { component: M },
@@ -326,7 +314,7 @@ export const TEXT_MODE_COMPONENTS: RendererObject = {
     isBlank: { component: Boolean },
     isInteger: { component: Boolean },
     isNumber: { component: Boolean },
-    latex: showAttrOnly("text"),
+    latex: { component: TextValue },
     lcm: { component: M },
     legend: GraphOnly,
     li: { component: Li, passthroughChildren: true },
@@ -378,7 +366,7 @@ export const TEXT_MODE_COMPONENTS: RendererObject = {
     parabola: GraphOnly,
     piecewiseFunction: { component: M },
     paragraphs: Section,
-    pluralize: showAttrOnly("text"),
+    pluralize: { component: TextValue },
     point: { component: PointInText },
     polygon: GraphOnly,
     polyline: GraphOnly,
@@ -567,6 +555,10 @@ export const GRAPH_MODE_COMPONENTS: RendererObject = {
     point: { component: PointInGraph },
     polygon: { component: PolygonInGraph },
     polyline: { component: PolylineInGraph },
+    // Named for their own types, as DoenetViewer's renderers are: a curve
+    // through points and a line.
+    equilibriumCurve: { component: PolylineInGraph },
+    equilibriumLine: { component: LineInGraph },
     ray: { component: RayInGraph },
     // Polygons given another way: each sends its vertices as a polygon does.
     rectangle: { component: PolygonInGraph },
