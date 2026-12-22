@@ -1137,10 +1137,35 @@ impl<'a> Outlining<'a> {
             }),
             scientific: text("parseScientificNotation")
                 .is_some_and(|s| !s.trim().eq_ignore_ascii_case("false")),
+            ref_functions: self.ref_functions(el),
         };
         MathRead {
             opts: (!opts.is_default()).then_some(opts),
         }
+    }
+
+    /// The references in `<math>` `el`'s own text, by their place among
+    /// them, that its `referencesAreFunctionSymbols` names (#2986): each
+    /// one written as one of the references listed.
+    fn ref_functions(&self, el: NodeId) -> Vec<u32> {
+        use crate::compile::{spell_math, spliced};
+        let d = self.dast;
+        let Some(a) = d.attr(el, "referencesAreFunctionSymbols") else {
+            return Vec::new();
+        };
+        let listed: Vec<String> = d
+            .attr_children(a)
+            .iter()
+            .filter(|&&n| d.kind(n) == NodeKind::Macro)
+            .map(|&n| spell_math(d, &[n]))
+            .collect();
+        spliced(d, d.children(el))
+            .iter()
+            .filter(|&&n| d.kind(n) == NodeKind::Macro)
+            .enumerate()
+            .filter(|&(_, &n)| listed.contains(&spell_math(d, &[n])))
+            .map(|(i, _)| i as u32)
+            .collect()
     }
 
     /// Whether element `el` keeps the blank text among its children: its

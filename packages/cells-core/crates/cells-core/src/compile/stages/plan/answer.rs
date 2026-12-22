@@ -1386,17 +1386,28 @@ impl<'a> Planning<'a> {
     }
 
     /// How many responses answer `e` records at a submission: a response
-    /// each its outlining made, else its own one.
+    /// each its outlining made, else its own one, of the input it holds;
+    /// none for an answer whose whens read no response (#3679).
     fn response_count(&self, t: TemplateId, e: ElemId) -> usize {
-        self.rd
-            .elem_children(t, e)
-            .into_iter()
-            .filter(|&k| {
+        let kids = self.rd.elem_children(t, e);
+        let made = kids
+            .iter()
+            .filter(|&&k| {
                 let row = self.rd.owned_row(t, e, k);
                 row.node == NodeId::NONE && row.component_type.plays(Role::Response)
             })
-            .count()
-            .max(1)
+            .count();
+        let holds_input = || {
+            self.rd.own_row(t, e).extend.is_some()
+                || kids.iter().any(|&k| {
+                    self.rd.owned_row(t, e, k).component_type.response().is_some()
+                        || self
+                            .rd
+                            .inputs_inside(t, k)
+                            .is_some_and(|inside| !inside.is_empty())
+                })
+        };
+        if made == 0 && holds_input() { 1 } else { made }
     }
 
     /// Content beside an input written elsewhere with `forAnswer`, which
@@ -2422,25 +2433,31 @@ impl<'a> Planning<'a> {
             return Err(refused());
         }
         // A value that is no input is recorded by a response of its own
-        // (ADR 0098), which outlining made for it.
-        let values: Vec<(TemplateId, ElemId, Option<RefProp>)> = self
+        // (ADR 0098), which outlining made for it. A reference through an
+        // index is one only where a when reads it by the same path, and is
+        // no response, nor refused, where none does (#3679).
+        let values: Vec<ValueKey> = self
             .rd
             .value_responses_of(t, answer_e)
             .iter()
-            .filter_map(|&(p, _)| self.rd.value_target(&self.ar, t, p))
+            .filter_map(|&(p, _)| self.rd.value_key(&self.ar, t, p))
             .collect();
         for &n in d.attr_children(a) {
             match d.kind(n) {
                 NodeKind::Macro => {
                     let p = self.rd.plan_ref(&mut self.ar, t, form.e, n)?;
                     let named = self.rd.input_named(&self.ar, t, p);
-                    let input =
-                        named.is_some_and(|(key, _)| responses.iter().any(|(k, _)| *k == key));
+                    // An input no when reads by a reference, as one a
+                    // `<math extend>` in a when reads (#3679), is a response
+                    // outlining made all the same.
+                    let input = named.is_some_and(|(key, _)| {
+                        responses.iter().any(|(k, _)| *k == key)
+                            || self.rd.answer_response(t, answer_e, key).is_some()
+                    });
                     let value = named.is_none()
-                        && self
-                            .rd
-                            .value_target(&self.ar, t, p)
-                            .is_some_and(|v| values.contains(&v));
+                        && self.rd.value_key(&self.ar, t, p).is_some_and(|v| {
+                            matches!(v, ValueKey::Path(_)) || values.contains(&v)
+                        });
                     if !input && !value {
                         return Err(refused());
                     }
@@ -2550,7 +2567,10 @@ impl<'a> Planning<'a> {
             if responses.iter().any(|&(k, _)| k == key) {
                 continue;
             }
-            let input_type = self.rd.owned_row(t, e, key.1).component_type;
+            // An input outside the answer, which a `referencesAreResponses`
+            // names, is no row of the answer's.
+            let rt = self.rd.template_up(t, key.0);
+            let input_type = self.rd.referent_row(rt, key.1).component_type;
             if input_type.response().is_none() {
                 continue;
             }
@@ -2600,7 +2620,8 @@ impl<'a> Planning<'a> {
         let props = match self.rd.ref_value_kind(&self.ar, t, p) {
             Some(ValueKind::Number | ValueKind::Boolean) => response::Props {
                 response: Source::reference(p),
-                submitted: Source::given(NO_VALUE),
+                // Nothing submitted yet: the missing value, shown blank.
+                submitted: Source::given(crate::program::MISSING),
                 value: Source::own(at.submitted),
                 creditAchieved: Source::absent(),
             },

@@ -68,7 +68,7 @@ describe(
 
         knownFailure(
             "#3960",
-            "an input's border isn't DoenetViewer's gray",
+            "a fraction input's fields aren't labelled numerator and denominator",
             "fraction input in answer shows correctness styling and accessibility text",
             () => {
                 cy.window().then(async (win) => {

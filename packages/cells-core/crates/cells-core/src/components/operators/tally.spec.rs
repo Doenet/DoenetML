@@ -127,4 +127,10 @@ spec! {
         doenet r#"<tally name="t"><number>1</number><text>a</text></tally>"#;
         diagnostics["doenet-e0076"]
     }
+
+    // Its capped list read whole is its live entries (ADR 0041 decision 2).
+    case "with no categories, read whole in parentheses it is a tuple of its counts" {
+        doenet r#"<tally name="ta">1 1 2</tally><math name="m">($ta)</math>"#;
+        expect { "m.expr" = "(2, 1)" }
+    }
 }
