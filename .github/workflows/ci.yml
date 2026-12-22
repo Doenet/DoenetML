@@ -473,11 +473,14 @@ jobs:
             # `?raw` import in its harness, and uses the iframe-iife bundles
             # built by the iframe package itself. Wireit cache restores both
             # quickly here since the upstream Build job already produced them.
+            # DoenetViewer.prototypeBundle loads the prototype viewer's
+            # standalone bundle (doenetml-prototype's build:standalone).
             - name: Build doenetml-iframe deps (cached)
               if: matrix.test-group == 'doenetml-iframe-cypress'
               run: |
                   export NODE_OPTIONS="--max_old_space_size=6114"
                   npm run build --workspace packages/standalone --workspace packages/doenetml-iframe
+                  npm run build:standalone --workspace packages/doenetml-prototype
               env:
                   WIREIT_CACHE: "local"
 
