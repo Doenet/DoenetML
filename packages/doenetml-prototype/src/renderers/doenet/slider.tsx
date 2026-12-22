@@ -7,11 +7,7 @@ import { ActionButton, ActionButtonGroup } from "@doenet/ui-components";
 import "@doenet/ui-components/style.css";
 import { useAppDispatch, useAppSelector } from "../../state/hooks";
 import { renderingOnServerSelector } from "../../state/redux-slices/global";
-import {
-    ariaProps,
-    InputLabelProps,
-    processLabelWithMath,
-} from "./_labeled-input";
+import { ariaProps, InputLabelProps, ownLabel } from "./_labeled-input";
 import { sliderLabels } from "./_slider-labels";
 import { suffixedId } from "../utils";
 import { useT } from "../../i18n";
@@ -141,9 +137,8 @@ export const Slider: BasicComponent<SliderData> = ({ node, htmlId }) => {
     // The label: the author's, then ` = value` when the value is shown;
     // the value alone without a label.
     const hasLabel = !!labelProps.label?.trim();
-    const label = hasLabel
-        ? processLabelWithMath(labelProps.label, labelProps.labelHasLatex)
-        : null;
+    // In the `<label>` component's own span, as `DoenetViewer` draws it.
+    const label = ownLabel(labelProps);
     const labelText =
         hasLabel && showValue !== false ? (
             <>
