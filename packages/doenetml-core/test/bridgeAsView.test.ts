@@ -3765,7 +3765,7 @@ describe("values, chemistry, markup and math operators", () => {
 <lorem generateParagraphs="1"/>
 <p><displayDoenetML><math>x+1</math></displayDoenetML></p>`);
         const root = bridge.flatDast();
-        const [p, answer, graph, tabular, words, paragraphs, source] = shown(
+        const [p, answer, graph, sheet, words, paragraphs, source] = shown(
             root,
         ) as any[];
         expect(p).toEqual([
@@ -3785,10 +3785,12 @@ describe("values, chemistry, markup and math operators", () => {
         });
         // Neither the description nor the annotations are drawn.
         expect(graph).toEqual(["<graph>", "<point>"]);
-        expect(tabular).toEqual([
-            "<tabular>",
-            ["<row>", ["<cell>", "a"], ["<cell>", "b"]],
-        ]);
+        // A spreadsheet is a grid of its cells' texts (ADR 0131), drawn
+        // from its props, not its children.
+        expect(sheet).toEqual("<spreadsheet>");
+        expect(
+            (byName(root, "spreadsheet")[0] as any).data.props.cells[0],
+        ).toEqual(["a", "b", "", ""]);
         expect(words[1][0]).toBe("<lorem>");
         expect(words[1]).toHaveLength(3);
         expect(paragraphs[0]).toBe("<lorem>");

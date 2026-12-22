@@ -1317,60 +1317,55 @@ describe("Prototype problem tag Tests", { tags: ["@group2"] }, function () {
         verifyBeforeContent("problem2", '"2."');
     });
 
-    knownFailure(
-        "#2934",
-        "a revealed step's answer keeps its fieldset top margin (16px where 0px is expected; CORE-REQUESTS row 58)",
-        "a revealed step's hidden cascadeMessage does not take the lead",
-        () => {
-            cy.window().then(async (win) => {
-                win.postMessage(
-                    {
-                        usePrototype: true,
-                        doenetML: `
+    it("a revealed step's hidden cascadeMessage does not take the lead", () => {
+        cy.window().then(async (win) => {
+            win.postMessage(
+                {
+                    usePrototype: true,
+                    doenetML: `
         <problems name="problems">
-            <cascade name="cascade">
-                <problem name="problem1">
-                    <cascadeMessage name="msg1">Finish the previous problem first</cascadeMessage>
-                    <answer name="ans1">
-                        <choiceInput name="ci1">
-                            <label>Label behind a hidden message</label>
-                            <choice credit="1">A</choice>
-                            <choice>B</choice>
-                        </choiceInput>
-                    </answer>
-                </problem>
-                <problem name="problem2">
-                    <cascadeMessage name="msg2">Finish the previous problem first</cascadeMessage>
-                    <p name="lead2">Later step</p>
-                </problem>
-            </cascade>
+        <cascade name="cascade">
+            <problem name="problem1">
+                <cascadeMessage name="msg1">Finish the previous problem first</cascadeMessage>
+                <answer name="ans1">
+                    <choiceInput name="ci1">
+                        <label>Label behind a hidden message</label>
+                        <choice credit="1">A</choice>
+                        <choice>B</choice>
+                    </choiceInput>
+                </answer>
+            </problem>
+            <problem name="problem2">
+                <cascadeMessage name="msg2">Finish the previous problem first</cascadeMessage>
+                <p name="lead2">Later step</p>
+            </problem>
+        </cascade>
         </problems>
     `,
-                    },
-                    "*",
-                );
-            });
-
-            cy.get("#problem1").should("exist");
-
-            // The first step is revealed, so its message is hidden and the
-            // `<answer>` behind it is the child whose top margin is suppressed.
-            cy.get("#msg1").should("not.exist");
-            cy.get(`#${cesc("ans1")} fieldset`).should(
-                "have.css",
-                "margin-top",
-                "0px",
+                },
+                "*",
             );
-            verifyBeforeContent("problem1", '"1."');
+        });
 
-            // The step still to come is the mirror image: the message shows and the
-            // content does not, so the message is the child the item leads with —
-            // asserted in the test below.
-            cy.get("#msg2").should("exist");
-            cy.get("#lead2").should("not.exist");
-            verifyBeforeContent("problem2", '"2."');
-        },
-    );
+        cy.get("#problem1").should("exist");
+
+        // The first step is revealed, so its message is hidden and the
+        // `<answer>` behind it is the child whose top margin is suppressed.
+        cy.get("#msg1").should("not.exist");
+        cy.get(`#${cesc("ans1")} fieldset`).should(
+            "have.css",
+            "margin-top",
+            "0px",
+        );
+        verifyBeforeContent("problem1", '"1."');
+
+        // The step still to come is the mirror image: the message shows and the
+        // content does not, so the message is the child the item leads with —
+        // asserted in the test below.
+        cy.get("#msg2").should("exist");
+        cy.get("#lead2").should("not.exist");
+        verifyBeforeContent("problem2", '"2."');
+    });
 
     it("a held-back step's cascadeMessage shares the row with its number", () => {
         cy.window().then(async (win) => {
