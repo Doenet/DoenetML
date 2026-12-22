@@ -49,6 +49,35 @@ pub(in crate::compile) struct AwardForm {
 }
 
 impl AwardForm {
+    /// Each reference in its `<when>`, with the scope it is read under:
+    /// where the when is written, or, for an award copied from one, the
+    /// copy, so its answer maps it to a response of its own (ADR 0130).
+    /// A copied when holding an element written as a value is refused.
+    pub(in crate::compile) fn when_macros(
+        &self,
+        rd: &SourceReader<'_>,
+        t: TemplateId,
+    ) -> Result<Vec<(NodeId, ElemId)>> {
+        let Some((w, w_el)) = self.when else {
+            return Ok(Vec::new());
+        };
+        let macros = rd.when_macros(t, w, w_el);
+        if self.based_on.is_empty() {
+            return Ok(macros);
+        }
+        if macros.iter().any(|&(_, scope)| scope != w) {
+            return Err(Error::Unsupported(
+                "a copy of an award whose <when> holds an element".into(),
+            ));
+        }
+        Ok(macros.into_iter().map(|(m, _)| (m, self.e)).collect())
+    }
+
+    /// Whether its `<when>` is another award's, copied.
+    pub(in crate::compile) fn copied_when(&self) -> bool {
+        self.when.is_some() && !self.based_on.is_empty()
+    }
+
     /// The award's own node, then each it extends: where its attributes
     /// are read, nearest first.
     pub(in crate::compile) fn attr_els(&self) -> Vec<NodeId> {
@@ -529,9 +558,6 @@ impl SourceReader<'_> {
             }
             self.reject_compare_attrs(el, "award", false)?;
             let base = self.award_form_within(ar, t, r, depth + 1)?;
-            if base.when.is_some() {
-                return Err(unsupported("of an award with a <when>"));
-            }
             let mut based_on = vec![base.el];
             based_on.extend(base.based_on);
             return Ok(AwardForm {

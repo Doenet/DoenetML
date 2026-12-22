@@ -14,6 +14,7 @@ import {
 import { blockLayout, inlineLayout } from "./_media-layout";
 import "./video.css";
 import { useCoreAction } from "./_core-action";
+import { useElementId } from "../utils";
 
 type VideoData = {
     props: {
@@ -69,7 +70,7 @@ export const Video: BasicComponentWithPassthroughChildren<VideoData> = ({
 }) => {
     const props = node.data.props;
     const t = useT();
-    const id = htmlId ?? `video-${node.data.id}`;
+    const id = useElementId(htmlId);
 
     const callAction = useCoreAction(node.name, node.data.id);
     // The player's callbacks are made once, with the player: they reach

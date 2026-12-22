@@ -66,6 +66,35 @@ export function useInputValidationState(creditAchieved: number | undefined) {
           : "incorrect";
 }
 
+/** A checked state, as `DoenetViewer`'s `calculateValidationState`. */
+type CheckedState = "unvalidated" | "correct" | "incorrect" | "partialcorrect";
+
+/**
+ * What a verdict adds to a short description, as `DoenetViewer`'s
+ * `addValidationStateToShortDescription`: "(Correct)", "(Incorrect)" or
+ * "(Partially correct)"; nothing before one. The one place these words
+ * are made, for inputs, check-work buttons and matchings alike.
+ */
+export function validationSuffix(
+    state: CheckedState | undefined,
+    t: Translator,
+): string | undefined {
+    switch (state) {
+        case "correct":
+            return t("validation-correct", undefined, "(Correct)");
+        case "incorrect":
+            return t("validation-incorrect", undefined, "(Incorrect)");
+        case "partialcorrect":
+            return t(
+                "validation-partially-correct",
+                undefined,
+                "(Partially correct)",
+            );
+        default:
+            return undefined;
+    }
+}
+
 /**
  * A short description with the credit an input shows appended, as
  * `DoenetViewer`'s `addValidationStateToShortDescription`: "(Correct)",
@@ -75,23 +104,12 @@ export function useInputValidationState(creditAchieved: number | undefined) {
  */
 export function withValidationState(
     shortDescription: string | undefined,
-    state: ReturnType<typeof useInputValidationState>,
+    state: CheckedState | undefined,
     t: Translator,
 ): string | undefined {
-    const suffix =
-        state === "correct"
-            ? t("validation-correct", undefined, "(Correct)")
-            : state === "incorrect"
-              ? t("validation-incorrect", undefined, "(Incorrect)")
-              : state === "partialcorrect"
-                ? t(
-                      "validation-partially-correct",
-                      undefined,
-                      "(Partially correct)",
-                  )
-                : null;
+    const suffix = validationSuffix(state, t);
     const written = shortDescription?.trim() || undefined;
-    if (suffix === null) {
+    if (suffix === undefined) {
         return written;
     }
     return (written ? written + " " : "") + suffix;

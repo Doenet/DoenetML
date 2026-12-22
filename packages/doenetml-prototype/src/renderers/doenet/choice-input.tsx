@@ -28,7 +28,7 @@ import {
 } from "./_input-credit";
 // `DoenetViewer`'s own stylesheet for the choices, so the two can't drift.
 import "../../../../doenetml/src/Viewer/renderers/choiceInput.css";
-import { suffixedId } from "../utils";
+import { suffixedId, useElementId } from "../utils";
 import { useDescription } from "./_description";
 import { useElementHtmlId } from "./ref";
 import { ChoiceOptionContext } from "../../utils/choice-option-context";
@@ -145,6 +145,9 @@ export const ChoiceInput: BasicComponent<ChoiceInputData> = ({
     const onServer = useAppSelector(renderingOnServerSelector);
     const send = useCoreAction("choiceInput", node.data.id);
     const componentId = node.data.id;
+    // Names its radio group: one of its own without an `htmlId`, so two
+    // inputs' radios never join one group.
+    const groupName = useElementId(htmlId);
     const props = node.data.props;
     const validationState = useInputValidationState(props.creditAchieved);
     // The outline its credit draws (`_input-credit.css`), once its answer
@@ -321,7 +324,7 @@ export const ChoiceInput: BasicComponent<ChoiceInputData> = ({
                                 )}
                                 // The input's own id names its group, as
                                 // `DoenetViewer`'s (a checkbox's too).
-                                name={htmlId ?? `choice-input-${componentId}`}
+                                name={groupName}
                                 value={choice.displayIdx + 1}
                                 checked={choice.isSelected}
                                 disabled={choice.isDisabled}
