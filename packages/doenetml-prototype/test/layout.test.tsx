@@ -229,3 +229,28 @@ test("a division shown as a list item hangs its number", async () => {
     expect(styles).toContain("#a::before");
     expect(styles).toContain("#b-heading-wrapper::before");
 });
+
+test("a block that leads a list item through a wrapper drops its top margin, and a pre has DoenetViewer's margins", async () => {
+    await open(
+        `<ol><li><div name="d"><p name="q">x</p></div></li><li><pre name="pin">a</pre></li></ol>` +
+            `<p name="out">y</p><pre name="pout">b</pre>`,
+    );
+    const style = (id: string) =>
+        (container.querySelector(`#${id}`) as HTMLElement).style;
+    expect(style("d").marginTop).toBe("0px");
+    expect(style("q").marginTop).toBe("0px");
+    expect(style("out").marginTop).toBe("");
+    expect(style("pin").margin).toBe("0px 0px 12px");
+    expect(style("pout").margin).toBe("12px 0px");
+});
+
+test("includeAutoNumber and includeAutoName put the number and the name before a title", async () => {
+    await open(
+        `<section name="a" includeAutoNumber><title>A</title></section>` +
+            `<section name="b" includeAutoName includeAutoNumber><title>B</title></section>`,
+    );
+    expect(container.querySelector("#a_title")?.textContent).toBe("1. A");
+    expect(container.querySelector("#b_title")?.textContent).toBe(
+        "Section 2: B",
+    );
+});

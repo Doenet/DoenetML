@@ -110,8 +110,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - "after the load: $ci.inline is"
-            - "after the load: $ci.shuffleOrder is"
-            - "after the load: $ci.preserveLastChoice is"
 ```
 
 ### choiceInput.select-multiple: with `selectMultiple` the reader chooses several
@@ -398,23 +396,14 @@ expectedFailures:
         reason: "the choices are drawn in written order but chosen by the shuffled one; choiceTexts, shuffleOrder and preserveLastChoice are not properties (#2995); the extend draws no choices (#3692)"
         fails:
             - "after the load (variant 1): shows"
-            - "after the load (variant 1): $ci.shuffleOrder is"
-            - "after the load (variant 1): $ci.preserveLastChoice is"
-            - "after the load (variant 1): $cx.shuffleOrder is"
             - "after step 1 (choose) (variant 1): shows"
             - "after step 2 (reload) (variant 1): shows"
             - 'after step 3 (choose) (variant 1): Error: no choice of "cx" shows "e": it shows []'
             - "after the load (variant 2): shows"
-            - "after the load (variant 2): $ci.shuffleOrder is"
-            - "after the load (variant 2): $ci.preserveLastChoice is"
-            - "after the load (variant 2): $cx.shuffleOrder is"
             - "after step 1 (choose) (variant 2): shows"
             - "after step 2 (reload) (variant 2): shows"
             - 'after step 3 (choose) (variant 2): Error: no choice of "cx" shows "e": it shows []'
             - "after the load (variant 3): shows"
-            - "after the load (variant 3): $ci.shuffleOrder is"
-            - "after the load (variant 3): $ci.preserveLastChoice is"
-            - "after the load (variant 3): $cx.shuffleOrder is"
             - "after step 1 (choose) (variant 3): shows"
             - "after step 2 (reload) (variant 3): shows"
             - 'after step 3 (choose) (variant 3): Error: no choice of "cx" shows "e": it shows []'
@@ -525,13 +514,10 @@ expectedFailures:
         reason: "preserveLastChoice and choiceTexts are not properties (#2995)"
         fails:
             - "after the load (variant 1): shows"
-            - "after the load (variant 1): $ci.preserveLastChoice is"
             - "after step 1 (choose) (variant 1): shows"
             - "after the load (variant 2): shows"
-            - "after the load (variant 2): $ci.preserveLastChoice is"
             - "after step 1 (choose) (variant 2): shows"
             - "after the load (variant 3): shows"
-            - "after the load (variant 3): $ci.preserveLastChoice is"
             - "after step 1 (choose) (variant 3): shows"
 ```
 

@@ -620,8 +620,6 @@ expectedFailures:
         ref: "#2985"
         reason: "showCoordsWhenDragging is an unsupported attribute, an error at the whole tag, and no property"
         fails:
-            - "after the load: $a.showCoordsWhenDragging is"
-            - "after the load: $b.showCoordsWhenDragging is"
             - 'after the load: unexpected error cells-unsupported-attribute at "<lineSegment name=\"b\"'
 ```
 

@@ -2,9 +2,5 @@
     "concepts/references.mdx#30d80f2a14": {
         "ref": "#3163",
         "reason": "cells-not-indexable: '$table' is indexed where there are no entries: only a list, a point or a vector, a math holding several, a repeat, a collect or a select can be indexed"
-    },
-    "concepts/references.mdx#ecf0fdf564": {
-        "ref": "#3163",
-        "reason": "cells-unknown-prop: component 'myMath' has no prop 'splitSymbols'"
     }
 }

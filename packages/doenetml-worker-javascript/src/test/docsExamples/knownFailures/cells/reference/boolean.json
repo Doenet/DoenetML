@@ -1,14 +1,6 @@
 {
-    "reference/boolean.mdx#6c0999307b": {
-        "ref": "#3535",
-        "reason": "cells-unknown-prop: component 'bool' has no prop 'symbolicEquality'"
-    },
     "reference/boolean.mdx#97298e6268": {
         "ref": "#3535",
         "reason": "cells-unknown-prop: component 'bool' has no prop 'text'"
-    },
-    "reference/boolean.mdx#e4a65d2128": {
-        "ref": "#3535",
-        "reason": "cells-unknown-prop: component 'bool' has no prop 'allowedErrorInNumbers'"
     }
 }
