@@ -200,6 +200,8 @@ export const MathInput: BasicComponent<MathInputData> = ({ node, htmlId }) => {
                             const textarea = document.createElement("textarea");
                             textareaRef.current = textarea;
                             textarea.disabled = disabledRef.current;
+                            // As `DoenetViewer`'s, with no virtual keyboard.
+                            textarea.inputMode = "text";
                             // Its field, as `DoenetViewer` names it.
                             const id = suffixedId(htmlId, "_input");
                             if (id) textarea.id = id;
