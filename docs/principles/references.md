@@ -2630,6 +2630,27 @@ doenetML: <section name="A"><number name="n">1</number><group name="g"><p>n is $
 expect: { shows: 1 n is 1 2 n is 1 3 n is 1 4 n is 1 6 n is 1 }
 ```
 
+```yaml case
+name: an action in an extend of a group whose source is in a setup is the extend's own, and its case hides it
+doenetML: |
+    <section name="sec"><group extend="$grp" name="grp2"/>
+    <setup><group name="grp"><p name="p"><boolean name="show">true</boolean></p><conditionalContent name="cc"><case condition="$show"><updateValue name="uv" target="$show" newValue="not $show"><label>Hide</label></updateValue></case></conditionalContent></group></setup></section>
+expect:
+    shows: "true Hide"
+steps:
+    - do: click
+      name: grp2.cc.uv
+      expect:
+          shows: "false"
+expectedFailures:
+    cells:
+        ref: "#4334"
+        reason: "the extend leaves out its conditionalContent: no button is drawn, and grp2.cc.uv names nothing"
+        fails:
+            - "after the load: shows"
+            - 'after step 1 (click): Error: "grp2.cc.uv" does not resolve'
+```
+
 ---
 
 ## Consistency
