@@ -62,7 +62,6 @@ premise.text                       #3349
 *@derivVariable                    #2866
 *@derivVariables                   #2866
 *@disableAfterCorrect              #2866
-*@disableWrongChoices              #2866
 *@displayClosedSwatches            #2866
 *@displayDigitsForCreditAchieved   #2866
 *@displayDigitsForResponses        #2866
