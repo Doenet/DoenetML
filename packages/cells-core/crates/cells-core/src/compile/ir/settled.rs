@@ -146,6 +146,24 @@ pub(in crate::compile) struct Settled {
     /// dependency graph once outlining is done (ADR 0076 §4).
     pub(in crate::compile) same_as:
         HashMap<crate::compile::read::same_as::Node, crate::compile::read::same_as::Resolved>,
+    /// By body template, the record a `<repeat for>`'s item stands for
+    /// when `for` names a repeat whose iterations each hold several
+    /// components (CHOICES-1.5): a name after the item (`$d.P`) names
+    /// that component of the iteration.
+    pub(in crate::compile) records: HashMap<TemplateId, Record>,
+}
+
+/// Where a `<repeat for>`'s item that is a record stands: an iteration of
+/// another repeat, reached from the item's body template.
+#[derive(Debug, Clone)]
+pub(in crate::compile) struct Record {
+    /// Templates up from the body.
+    pub(in crate::compile) hops: u32,
+    /// The path to the iteration: to the repeat, then
+    /// `Step::Iter` by the body's own iteration (`IndexTerm::Iter(0)`).
+    pub(in crate::compile) steps: Vec<Step>,
+    /// The template of that repeat's iterations.
+    pub(in crate::compile) body: TemplateId,
 }
 
 /// A recorded cross-element read: the reader, and the reference to what it

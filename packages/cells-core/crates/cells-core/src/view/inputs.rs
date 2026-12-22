@@ -105,9 +105,25 @@ pub(crate) fn math_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         .clone()
         .filter(|t| t.base.to_bits() == handle.to_bits());
     // As text, and as LaTeX for an editor that draws math (#3391).
+    // `prefillLatex` is shown as written until a student enters a value
+    // or types (#2996).
+    let untouched = prop_cell(r.doc, c, "valueChanged").is_none_or(|k| r.cell(k) != 1.0)
+        && prop_cell(r.doc, c, "immediateValueChanged").is_none_or(|k| r.cell(k) != 1.0);
+    let prefill_latex = r
+        .doc
+        .attr_text(c, "prefillLatex")
+        .filter(|_| untouched && typing.is_none());
     let (text, latex) = match (&typing, expr) {
+        _ if prefill_latex.is_some() => {
+            let l = prefill_latex.clone().unwrap_or_default();
+            (l.clone(), l)
+        }
         (Some(t), _) if !t.handle.is_nan() => r.doc.handle_text_latex(t.handle),
         (_, Some(cell)) if !handle.is_nan() => (r.doc.math_text(cell), r.doc.math_latex(cell)),
+        // NaN shows an empty box, unless `hideNaN` is false (#2996).
+        _ if value.is_nan() && !super::graph::flag_or(r.doc, c, "hideNaN", true) => {
+            ("NaN".to_string(), "NaN".to_string())
+        }
         _ if value.is_nan() => (String::new(), String::new()),
         _ => (js_number(value), js_number(value)),
     };
@@ -185,7 +201,7 @@ pub(crate) fn choice_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
 fn selected_places(r: &mut Reader<'_>, c: CompIdx, n: usize) -> Vec<f64> {
     if r.num(c, "selectMultiple") == 1.0 {
         let cells = list_cells(r.doc, c).to_vec();
-        if cells.len() != 3 * n {
+        if cells.len() < 3 * n {
             return Vec::new();
         }
         let count = r.num(c, "numSelectedIndices");
@@ -270,8 +286,9 @@ pub(crate) fn presentation(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
     );
     // A `<label for>` written apart from it names it (#2927): drawn where
     // it is written, its text is the input's accessible name.
-    let mut scratch = r.scratch();
-    let external = external_label(&mut scratch, c);
+    // Read through the reader, so the input is described again when it
+    // changes, as its own label is.
+    let external = external_label(r, c);
     if !external.is_empty() {
         out.insert("externalLabel".into(), external.into());
     }
@@ -306,11 +323,27 @@ fn external_label(r: &mut Reader<'_>, c: CompIdx) -> String {
 /// is hidden), its `label` attribute, its name when `labelIsName`, its
 /// referent's, or, for the input an answer makes, the answer's.
 ///
-/// As the bridge does, the label's cells are read but not recorded: a
-/// label that changes does not describe its element again.
-pub(crate) fn label(r: &Reader<'_>, c: CompIdx) -> String {
-    let mut scratch = r.scratch();
-    label_of(&mut scratch, c)
+/// Its cells are recorded, so a label that changes describes its element
+/// again (#3398).
+pub(crate) fn label(r: &mut Reader<'_>, c: CompIdx) -> String {
+    label_of(r, c)
+}
+
+/// Record every cell of `c` and of what it holds: the text of a
+/// component in a label is read whole (`Document::rendered_text`), not
+/// through the reader.
+fn record_all(r: &mut Reader<'_>, c: CompIdx) {
+    let doc = r.doc;
+    let mut todo = vec![c];
+    while let Some(k) = todo.pop() {
+        for &cell in doc.comp_cells(k) {
+            r.cell(cell);
+        }
+        todo.extend(doc.children(k).filter_map(|ch| match ch {
+            Child::Component(k) => Some(k),
+            Child::Text(_) => None,
+        }));
+    }
 }
 
 fn label_of(r: &mut Reader<'_>, c: CompIdx) -> String {
@@ -367,6 +400,7 @@ pub(crate) fn label_value(r: &mut Reader<'_>, c: CompIdx) -> String {
                 {
                     format!("\\({}\\)", r.held_latex(cell))
                 } else {
+                    record_all(r, k);
                     doc.rendered_text(k)
                 }
             }
@@ -471,7 +505,7 @@ pub(crate) fn shown_items(
     };
     let n = items.len();
     let cells = list_cells(doc, c);
-    if n == 0 || cells.len() != 3 * n {
+    if n == 0 || cells.len() < 3 * n {
         return Some(items);
     }
     let shown: Vec<Option<CompIdx>> = cells

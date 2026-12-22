@@ -66,12 +66,6 @@ impl<'d> Reader<'d> {
         }
     }
 
-    /// A reader of the same document whose reads nobody records: for a
-    /// value the bridge reads without recording (a label).
-    pub(crate) fn scratch(&self) -> Reader<'d> {
-        Reader::new(self.doc, self.ids.clone(), self.words.clone())
-    }
-
     /// The word for `tag` in the document's language, else `english`.
     pub(crate) fn word(&self, tag: &str, english: &str) -> String {
         self.words

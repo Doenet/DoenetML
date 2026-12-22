@@ -88,9 +88,39 @@ fn contracts() -> &'static [(&'static str, Contract)] {
         };
         let not_title: fn(&Document, CompIdx) -> bool = |doc, k| is_tag(doc, k, "title");
         let mut all = vec![
-            plain("document"),
+            (
+                "document",
+                Contract {
+                    // Its title (the last `<title>` child, REFERENCES-1.7),
+                    // drawn as the document's heading, as `DoenetViewer`'s
+                    // section renderer draws a document's at level 0.
+                    props: Some(|r, c| {
+                        let title = title_child(r.doc, c).and_then(|t| r.id_of(t));
+                        props([("title", title.map_or(Value::Null, Value::from))])
+                    }),
+                    exclude_child: Some(not_title),
+                    ..Contract::default()
+                },
+            ),
             plain("p"),
             plain("title"),
+            // A `<feedback>` is a box of its own with a heading, as
+            // `DoenetViewer` draws it; a `<conditionalContent>`, the same
+            // type, stands as what it shows.
+            (
+                "conditionalContent",
+                Contract {
+                    name_of: Some(|doc, c, _| is_feedback(doc, c).then_some("feedback")),
+                    props: Some(|r, c| {
+                        if is_feedback(r.doc, c) {
+                            props([("heading", r.word("feedback", "Feedback").into())])
+                        } else {
+                            Props::default()
+                        }
+                    }),
+                    ..Contract::default()
+                },
+            ),
             // An element inside a text is a component of it, read by its
             // value alone (ADR 0053): the text draws no children.
             (
@@ -439,6 +469,12 @@ const SECTION_KINDS: &[(&str, &str)] = &[
     ("problems", "Problems"),
     ("exercises", "Exercises"),
 ];
+
+/// Whether `c` was written as a `<feedback>`: a conditional content
+/// drawn as a box of its own.
+pub(crate) fn is_feedback(doc: &Document, c: CompIdx) -> bool {
+    doc.written_tag(c) == Some("feedback")
+}
 
 /// The `<title>` child it uses: of several, the last one written
 /// (REFERENCES-1.7), so one added inside an extend replaces the referent's.

@@ -55,8 +55,8 @@ a text in an award decides a text answer (ANSWERS-1.3): cells 41 · essential 8 
 refused: a text in a math answer's award: cells 6 · essential 0 · constant 6 · instrs 0 · components 2
 an award extending one with a when is an error at it: cells 35 · essential 8 · constant 13 · instrs 13 · components 7
 an award extending another with content of its own is an error at it: cells 35 · essential 8 · constant 13 · instrs 13 · components 5
-referencesAreResponses may name a point: cells 37 · essential 11 · constant 13 · instrs 12 · components 7
-refused: referencesAreResponses naming an index into a group: cells 20 · essential 7 · constant 9 · instrs 4 · components 5
+referencesAreResponses may name a point: cells 39 · essential 11 · constant 15 · instrs 12 · components 7
+refused: referencesAreResponses naming an index into a group: cells 22 · essential 7 · constant 11 · instrs 4 · components 5
 a hand-graded answer types into an input and earns nothing: cells 67 · essential 24 · constant 18 · instrs 23 · components 7
 refused: a text answer with nothing to check: cells 6 · essential 0 · constant 6 · instrs 0 · components 2
 refused: handGraded given by a reference: cells 6 · essential 0 · constant 6 · instrs 0 · components 3
@@ -74,9 +74,9 @@ simplifyOnCompare simplifies each side to its level: cells 56 · essential 11 ·
 refused: a simplifyOnCompare the current core does not name: cells 17 · essential 5 · constant 8 · instrs 4 · components 3
 splitSymbols false reads its content and its input with symbols whole: cells 58 · essential 16 · constant 15 · instrs 25 · components 5
 refused: splitSymbols written with a reference: cells 9 · essential 2 · constant 7 · instrs 0 · components 3
-the values a when reads are responses where nothing else is: cells 42 · essential 11 · constant 20 · instrs 10 · components 8
-points named as responses are recorded as tuples: cells 48 · essential 17 · constant 20 · instrs 10 · components 11
-considerAsResponses records a point, and the when reads live values: cells 47 · essential 12 · constant 22 · instrs 12 · components 10
+the values a when reads are responses where nothing else is: cells 44 · essential 11 · constant 22 · instrs 10 · components 8
+points named as responses are recorded as tuples: cells 50 · essential 17 · constant 22 · instrs 10 · components 11
+considerAsResponses records a point, and the when reads live values: cells 48 · essential 12 · constant 23 · instrs 12 · components 10
 considerAsResponses names inputs: cells 49 · essential 14 · constant 12 · instrs 22 · components 9
 a value considered a response beside an input: cells 34 · essential 9 · constant 13 · instrs 11 · components 9
 refused: considerAsResponses naming an entry: cells 13 · essential 0 · constant 13 · instrs 0 · components 6

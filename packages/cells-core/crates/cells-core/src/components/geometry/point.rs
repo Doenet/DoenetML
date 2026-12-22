@@ -6,6 +6,7 @@ use crate::compile::api::*;
 use crate::components::ComponentType;
 use crate::components::define::*;
 use crate::error::{Error, Result};
+use crate::limits::MAX_POINT_DIMS;
 use crate::program::constrain::code;
 use crate::program::{SymKind, VecOp};
 use crate::tick::snap::Shape;
@@ -15,7 +16,8 @@ component! {
     tags: ["point"],
     flags: [copyable, located],
     roles: [ListPoint],
-    text: Pair(x, y),
+    // Its coordinates, as many as it has (#2989).
+    text: Coords(numDimensions, x, y, z),
     extend_value: Point(props_of),
     default_prop: coords,
     props {
@@ -30,19 +32,26 @@ component! {
         draggable: by_planner { rendered, boolean },
         // Where its label sits (ADR 0089).
         labelPosition: choice(crate::components::POINT_LABEL_POSITIONS) { rendered },
+        // Its third coordinate, the blank for a point of fewer (#2989).
+        z: by_planner { interactive, rendered },
+        // How many coordinates it has, 1 to 3, fixed at the load (#2989):
+        // what its `coords` reads, so always computed.
+        numDimensions: by_planner { rendered },
     }
     combined_props {
-        coords: [x, y],
+        // Its first `numDimensions` (`TextKind::Coords`).
+        coords: [x, y, z],
     }
     // The current core's names of its coordinates.
     alternate_names {
         x1: x,
         x2: y,
+        x3: z,
     }
     // How the renderer draws it.
     presentation { markerStyle, markerSize, markerFilled, applyStyleToLabel }
     // What gives its value besides its `(a, b)` content.
-    value_attributes { coords, xs, x, y }
+    value_attributes { coords, xs, x, y, z }
     sticky: Shape::Point,
     // A point constrained or attracted to a point is moved onto it: the
     // projection onto a line through it twice.
@@ -54,6 +63,7 @@ component! {
         hide: Flag(false),
         draggable: Flag(true),
         xs: Scalars,
+        z: Scalar,
     }
     // A click or a focus changes nothing of it; a button may wait on one
     // (`triggerWhenObjectsClicked`, ADR 0042).
@@ -112,6 +122,8 @@ fn wiring_of(x: Source, y: Source) -> ElemWiring {
         hide: Source::given(hide).into(),
         constraintUsed: Wire::constant(0.0),
         draggable: Wire::constant(1.0),
+        z: Wire::missing(),
+        numDimensions: Wire::constant(2.0),
     });
     wiring
 }
@@ -134,16 +146,65 @@ pub(super) fn plan_as(
 ) -> Result<ElemWiring> {
     let mut wiring = ElemWiring::of(component_type);
     let attrs = Attrs::of(ctx.record());
-    // What gives both coordinates, as the current core reads them: `coords`,
-    // else `xs`, else the `(a, b)` children, which a copy then shares; `x`
-    // and `y` override each.
+    // A type planned as this one without a third coordinate of its own (an
+    // endpoint, an equilibrium point) has two (#2989).
+    let any_dims = component_type.prop_index("z").is_some();
+    // What gives every coordinate, as the current core reads them:
+    // `coords`, else `xs`, else the content, which a copy then shares;
+    // `x`, `y` and `z` override each. A point has as many coordinates as
+    // that gives, one to three (#2989), and at least as many as the last
+    // of `x`, `y` and `z` given; two when nothing gives them.
     let children_leaf = |j: usize| GivenId::Children(j as u32);
+    let (has_coords, has_xs) = (attrs.coords.is_some(), !attrs.xs.is_empty());
+    let base: Option<Vec<Wire>> = if let Some(coords) = attrs.coords {
+        match coords {
+            PointAttr::OtherDims(coords, _) if any_dims => Some(given_coords(coords, |j| {
+                GivenId::Attr(attr::coords, j as u32)
+            })),
+            coords => {
+                let p = coords.point()?;
+                Some(Wire::point(&p, attr::coords, 0).into())
+            }
+        }
+    } else if !attrs.xs.is_empty() {
+        let n = attrs.xs.len();
+        if n > if any_dims { MAX_POINT_DIMS } else { 2 } || (!any_dims && n != 2) {
+            return Err(Error::Unsupported(format!("a point with {n} coordinates")));
+        }
+        Some(given_coords(attrs.xs, |j| {
+            GivenId::Attr(attr::xs, j as u32)
+        }))
+    } else if let Some(nodes) = &attrs.children {
+        let coords = if any_dims {
+            ctx.coords(nodes)?
+        } else {
+            ctx.tuple(nodes)?.into()
+        };
+        Some(given_coords(coords, children_leaf))
+    } else {
+        None
+    };
+    let overrides = [attrs.x, attrs.y, attrs.z];
+    let last_given = overrides
+        .iter()
+        .rposition(Option::is_some)
+        .map_or(0, |j| j + 1);
+    let n = match &base {
+        Some(b) => b.len().max(last_given),
+        None => last_given.max(2),
+    };
     // Content its attributes give every coordinate of isn't used: a
     // warning at the point (VALUES-2.6, `doenet-w0202`).
     // Read as the element writes them: an extend's own, not its referent's.
     let writes = |name: &str| ctx.written_attr_nodes(name).is_some();
     if attrs.children.as_ref().is_some_and(|n| !n.is_empty()) && !ctx.content_nodes().is_empty() {
         let tag = component_type.tag();
+        let content_dims = if !has_coords && !has_xs {
+            base.as_ref().map_or(2, Vec::len)
+        } else {
+            2
+        };
+        let overridden = overrides[..content_dims].iter().all(Option::is_some);
         let unused = if writes("coords") {
             Some((
                 "coords",
@@ -151,18 +212,24 @@ pub(super) fn plan_as(
                     "`coords` gives every coordinate of this `<{tag}>`, so its content isn't used. Remove the content or `coords`."
                 ),
             ))
-        } else if !attrs.xs.is_empty() {
+        } else if has_xs {
             Some((
                 "xs",
                 format!(
                     "`xs` gives every coordinate of this `<{tag}>`, so its content isn't used. Remove the content or `xs`."
                 ),
             ))
-        } else if attrs.x.is_some() && attrs.y.is_some() {
+        } else if overridden {
+            let names = ["`x`", "`y`", "`z`"][..content_dims].to_vec();
+            let attributes = match &names[..] {
+                [one] => one.to_string(),
+                [rest @ .., last] => format!("{} and {last}", rest.join(", ")),
+                [] => String::new(),
+            };
             Some((
                 "coordinates",
                 format!(
-                    "Every coordinate the content of this `<{tag}>` would give is given by `x` and `y`, so its content isn't used. Remove the content or `x` and `y`."
+                    "Every coordinate the content of this `<{tag}>` would give is given by {attributes}, so its content isn't used. Remove the content or {attributes}."
                 ),
             ))
         } else {
@@ -174,64 +241,85 @@ pub(super) fn plan_as(
                 ("reason", reason.to_string()),
             ];
             if reason == "coordinates" {
-                args.push(("attributes", "`x` and `y`".to_string()));
-                args.push(("attributesCount", "2".to_string()));
+                let names = ["`x`", "`y`", "`z`"][..content_dims].to_vec();
+                let attributes = match &names[..] {
+                    [one] => one.to_string(),
+                    [rest @ .., last] => format!("{} and {last}", rest.join(", ")),
+                    [] => String::new(),
+                };
+                args.push(("attributes", attributes));
+                args.push(("attributesCount", content_dims.to_string()));
             }
             ctx.warn_with("doenet-w0202", &message, &args);
         }
     }
-    let base: [Option<Wire>; 2] = if let Some(coords) = attrs.coords {
-        let p = coords.point()?;
-        Wire::point(&p, attr::coords, 0).map(Some)
-    } else if !attrs.xs.is_empty() {
-        let [x, y] = <[Source; 2]>::try_from(attrs.xs)
-            .map_err(|xs| Error::Unsupported(format!("a point with {} coordinates", xs.len())))?;
-        [
-            Some(Wire::scalar(x, GivenId::Attr(attr::xs, 0))),
-            Some(Wire::scalar(y, GivenId::Attr(attr::xs, 1))),
-        ]
-    } else if let Some(nodes) = &attrs.children {
-        let p = GivenPoint::Tuple(ctx.tuple(nodes)?);
-        Wire::point_given(&p, children_leaf).map(Some)
-    } else {
-        [None, None]
+    // A coordinate nothing gives is the element's own state at 0; one past
+    // the point's dimension is the blank.
+    let mut base = base.unwrap_or_default().into_iter();
+    let names = [attr::x, attr::y, attr::z];
+    let mut coord = |j: usize, source: Option<Source>| -> Wire {
+        let from_base = base.next();
+        if j >= n {
+            return Wire::missing();
+        }
+        Wire::attr(names[j], source)
+            .or(from_base)
+            .unwrap_or_else(|| Wire::given_by(names[j], 0.0))
     };
-    // A coordinate nothing gives is the element's own state at 0.
-    let coord = |name: Attr, source: Option<Source>, base: Option<Wire>| -> Wire {
-        Wire::attr(name, source)
-            .or(base)
-            .unwrap_or_else(|| Wire::given_by(name, 0.0))
-    };
-    let [bx, by] = base;
-    let [x, y] = [coord(attr::x, attrs.x, bx), coord(attr::y, attrs.y, by)];
+    let [ox, oy, oz] = overrides;
+    let (x, y, z) = (coord(0, ox), coord(1, oy), coord(2, oz));
     // `hide` is a 0/1 cell: a bare or literal flag, or a bound cell; a
     // copy inherits the original's.
     let hide = Wire::scalar(attrs.hide, GivenId::Attr(attr::hide, 0));
     let draggable = Wire::scalar(attrs.draggable, GivenId::Attr(attr::draggable, 0));
     // Constraints sit directly under the point or in <constraints>, the
-    // element's own or, when it has none, its referent's.
-    let [x, y, constraint_used] = constrain(ctx, &mut wiring, [x, y], &attrs.constraints)?;
+    // element's own or, when it has none, its referent's. They are made for
+    // two coordinates: a point of one keeps its coordinate, and a point of
+    // three its third (#2989).
+    let [x, y, constraint_used] = if n == 1 {
+        [x, y, Wire::constant(0.0)]
+    } else {
+        constrain(ctx, &mut wiring, [x, y], &attrs.constraints)?
+    };
+    let own = Props {
+        x,
+        y,
+        hide,
+        constraintUsed: constraint_used,
+        draggable,
+        // Planned after (`plan_display`).
+        labelPosition: Wire::absent(),
+        z,
+        numDimensions: Wire::constant(n as f64),
+    };
     wiring.set_public(
-        Props {
-            x,
-            y,
-            hide,
-            constraintUsed: constraint_used,
-            draggable,
-            // Planned after (`plan_display`).
-            labelPosition: Wire::absent(),
-        }
-        .into_iter()
-        .enumerate()
-        // A type planned as this one without a label position of its
-        // own (an equilibrium point) has its own props there.
-        .filter(|&(i, _)| {
-            i != Props::AT.labelPosition || component_type.prop_index("labelPosition").is_some()
-        })
-        .map(|(_, w)| w)
-        .chain(extra),
+        own.into_iter()
+            .enumerate()
+            // A type planned as this one without a label position or a
+            // third coordinate of its own (an equilibrium point) has its
+            // own props there.
+            .filter(|&(i, _)| {
+                (i != Props::AT.labelPosition
+                    || component_type.prop_index("labelPosition").is_some())
+                    && (i < Props::AT.z || any_dims)
+            })
+            .map(|(_, w)| w)
+            .chain(extra),
     );
     Ok(wiring)
+}
+
+/// A point's coordinates, a literal coordinate a given leaf whose identity
+/// `id` names by coordinate (as `Wire::point_given`'s).
+pub(super) fn given_coords(coords: Vec<Source>, id: impl Fn(usize) -> GivenId) -> Vec<Wire> {
+    coords
+        .into_iter()
+        .enumerate()
+        .map(|(j, s)| match s {
+            Source::Leaf(Leaf::Given(v)) => Wire::given(id(j), v),
+            other => other.into(),
+        })
+        .collect()
 }
 
 /// The point's coordinates as its constraints make them, and whether any

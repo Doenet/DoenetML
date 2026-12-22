@@ -69,6 +69,8 @@ import {
     SummaryStatistics,
     Image,
     Video,
+    Embed,
+    Spreadsheet,
     Insert,
     Delete,
     Matching,
@@ -215,7 +217,8 @@ export const TEXT_MODE_COMPONENTS: RendererObject = {
     table: { component: Table, passthroughChildren: true },
     tabular: { component: Tabular, passthroughChildren: true },
     cell: { component: Cell, passthroughChildren: true },
-    caption: PassThroughWithoutTagConverter,
+    // A span, as the JavaScript viewer draws it (`containerInline`).
+    caption: passThroughWithRenamedTag("span"),
     conclusion: passThroughWithRenamedTag("div"),
     // cell: passThroughWithRenamedTag("td"),
     _fragment: { component: _Fragment, passthroughChildren: true },
@@ -396,6 +399,11 @@ export const TEXT_MODE_COMPONENTS: RendererObject = {
     variance: { component: M },
     vector: { component: M },
     video: { component: Video, passthroughChildren: true },
+    // A GeoGebra material; the cells core has no `<embed>` yet (#2920).
+    embed: { component: Embed },
+    // A Handsontable grid; the cells core sends a spreadsheet as a
+    // `tabular` for now (#2923).
+    spreadsheet: { component: Spreadsheet },
     wrapFunctionPeriodic: { component: M },
     wrapNumberPeriodic: { component: M },
     xor: { component: Boolean },

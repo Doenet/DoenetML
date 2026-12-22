@@ -1180,16 +1180,8 @@ expectedFailures:
         ref: "#3696"
         reason: "valueChanged is 1 or 0, not a boolean; preselectChoice is an unsupported attribute (#2995)"
         fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<choiceInput name=\"ci\" preselectChoice=\"2\">'
             - "after step 1 (choose): shows"
-            - 'after step 1 (choose): unexpected error cells-unsupported-attribute at "<choiceInput name=\"ci\" preselectChoice=\"2\">'
             - "after step 2 (choose): shows"
-            - 'after step 2 (choose): unexpected error cells-unsupported-attribute at "<choiceInput name=\"ci\" preselectChoice=\"2\">'
-            - "after step 3 (choose): shows"
-            - 'after step 3 (choose): unexpected error cells-unsupported-attribute at "<choiceInput name=\"ci\" preselectChoice=\"2\">'
-            - "after step 4 (reload): shows"
-            - 'after step 4 (reload): unexpected error cells-unsupported-attribute at "<choiceInput name=\"ci\" preselectChoice=\"2\">'
 ```
 
 ```yaml case
@@ -1639,13 +1631,11 @@ steps:
 expectedFailures:
     cells:
         ref: "#2989"
-        reason: "a point has two coordinates: z is refused"
+        reason: "a drag writes two coordinates to a point of three, and the core API refuses a write of fewer values than the prop has cells"
         fails:
-            - "after the load: $A is"
-            - "after the load: $B is"
-            - 'after the load: unexpected error cells-unsupported at "<point name=\"A\" z=\"7\" xs=\"1\"/>"'
-            - 'after the load: unexpected error cells-bad-math at "<point name=\"B\" z=\"7\">(1)</point>"'
-            - "after step 1 (drag): Error: no drag for a <_error>"
+            - "after step 1 (drag): $A is"
+            - "after step 2 (drag): $A is"
+            - "after step 2 (drag): $B is"
 ```
 
 ```yaml case
@@ -1669,15 +1659,12 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: unexpected error cells-arity-mismatch at "<point name=\"P\" coords=\"$m\"/>"'
             - 'after the load: unexpected error cells-boxed-referent at "<point name=\"Q\" extend=\"$P\"/>"'
-            - 'after the load: unexpected error cells-unknown-prop at "$Q.numDimensions"'
             - "after step 1 (typeMath): shows"
             - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<point name=\"P\" coords=\"$m\"/>"'
             - 'after step 1 (typeMath): unexpected error cells-boxed-referent at "<point name=\"Q\" extend=\"$P\"/>"'
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$Q.numDimensions"'
             - "after step 2 (typeMath): shows"
             - 'after step 2 (typeMath): unexpected error cells-arity-mismatch at "<point name=\"P\" coords=\"$m\"/>"'
             - 'after step 2 (typeMath): unexpected error cells-boxed-referent at "<point name=\"Q\" extend=\"$P\"/>"'
-            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$Q.numDimensions"'
 ```
 
 ```yaml case
@@ -1713,12 +1700,11 @@ steps:
               free: { coords: [1, 1] }
 expectedFailures:
     cells:
-        ref: "#2989"
-        reason: "a vector has two coordinates: three are an error, cells-bad-math"
+        ref: "#2989, #3441"
+        reason: "a drag writes two coordinates to a vector's ends of three, which the core API refuses; and a coordinate that isn't a number, a, is NaN"
         fails:
-            - 'after the load: $v1.head is'
-            - 'after the load: unexpected error cells-bad-math at'
-            - 'after step 1 (drag): Error: no drag for a <_error>'
+            - "after step 1 (drag): $v1.head is"
+            - "after step 2 (drag): $v3.head is"
 ```
 
 ```yaml case

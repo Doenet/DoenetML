@@ -463,6 +463,30 @@ impl Arenas {
         Warned::raised()
     }
 
+    /// [`Self::warn_with`], about attribute `attr` of the element at
+    /// `node`: a viewer marks the attribute, not the element.
+    pub(in crate::compile) fn warn_at_attribute(
+        &mut self,
+        node: NodeId,
+        attr: &str,
+        code: &'static str,
+        message: &str,
+        args: BTreeMap<&'static str, String>,
+    ) -> Warned {
+        let mut d = Diagnostic::warning(code, Some(node), message.into());
+        d.args = args;
+        d.attribute = Some(attr.to_string());
+        if !self.warnings.iter().any(|w| {
+            w.node == d.node
+                && w.code == d.code
+                && w.message == d.message
+                && w.attribute == d.attribute
+        }) {
+            self.warnings.push(d);
+        }
+        Warned::raised()
+    }
+
     /// An error about `node` that boxes nothing: what it names is built
     /// all the same, holding the blank where the cause is (DIAGNOSTICS-2.5), and
     /// its box is shown where the document places it (DIAGNOSTICS-1.2). Reported

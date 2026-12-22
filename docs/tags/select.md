@@ -941,7 +941,7 @@ expect: { shows: "«a» «b» true" }
 expectedFailures:
     cells:
         ref: "#3900"
-        reason: "<option copy> is refused, and the document does not load (a build after the load finds an error the load did not report)"
+        reason: "<option copy> is refused, and a comparison with `$s`, which names the whole pick, is refused"
         fails:
             - "after the load (variant 1): shows"
             - 'after the load (variant 1): unexpected error cells-unsupported-attribute at "<option copy=\"$s1.a\"/>"'

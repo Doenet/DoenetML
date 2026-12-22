@@ -1912,7 +1912,10 @@ impl<'a> Planning<'a> {
         let mut reads = Vec::new();
         let credit = self.award_credit(t, form.e, &form.attr_els())?;
         let credit = clamp_credit(&mut wiring, credit);
-        let mut els = form.attr_els();
+        // The nearest setting holds: the `<when>`'s own, then the award's,
+        // then the answer's.
+        let mut els: Vec<NodeId> = form.when.iter().map(|&(_, w_el)| w_el).collect();
+        els.extend(form.attr_els());
         els.push(answer_el);
         let compare = self.compare_attrs(&els)?;
         let holds = match form.when {

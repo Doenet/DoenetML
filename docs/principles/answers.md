@@ -2355,15 +2355,6 @@ steps:
     - do: submit
       name: a
       expect: { shows: "[answer] [answer] 1 1" }
-expectedFailures:
-    cells:
-        ref: "#3668"
-        reason: "a <list> in an <award> is cells-unsupported"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a\"><mathInput'
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"b\" unorderedCompare><'
-            - 'after step 1 (typeMath): Error: "mi" does not resolve: notFound'
 ```
 
 ```yaml case
@@ -2423,13 +2414,10 @@ expectedFailures:
         reason: "a list award adds a plain input, or is cells-unsupported"
         fails:
             - 'after the load: shows'
-            - 'unexpected error cells-unsupported at "<answer name=\"a3\"><list>1 2</list></'
             - 'unexpected error cells-unknown-prop at "$P.xs'
             - 'unexpected error cells-unsupported at "<answer name=\"a10\"><group><award>1, 2<'
-            - 'unexpected error cells-unsupported at "<answer name=\"a11\"><award><list>$ml</'
-            - 'unexpected error cells-unsupported at "<answer name=\"a12\"><list extend=\"$ml\'
             - 'unexpected error cells-unsupported at "<answer name=\"a14\"><collect'
-            - 'after step 3 (typeMath): Error: the cells bridge has no renderer action _error.'
+            - 'after step 10 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue'
 ```
 
 ```yaml case
@@ -2479,8 +2467,9 @@ expectedFailures:
         reason: "a list award adds a plain input, or is cells-unsupported"
         fails:
             - 'after the load: shows'
-            - 'unexpected error cells-unsupported at "<answer name=\"c\"><list unordered>1 2</'
-            - 'after step 3 (typeMath): Error: the cells bridge has no renderer action _error.'
+            - 'unexpected error cells-unsupported-attribute at "<list unordered>1 2</list>"'
+            - 'after step 20 (submit): shows'
+            - 'after step 20 (submit): $a.creditAchieved is [0], expected 0.6666666666666666'
 ```
 
 ```yaml case
@@ -2805,12 +2794,9 @@ expectedFailures:
         ref: "#3668"
         reason: "no w0221"
         fails:
-            - 'after the load: shows'
-            - 'after step 4 (submit): shows'
             - 'after the load: no warning at "<award>1, 2</award>" quoting ["<'
             - 'no warning at "<answer><mathInput/>1, 2</answer>"'
             - 'no warning at "<award><list>1 2</list></award>"'
-            - 'unexpected error cells-unsupported at "<answer><mathInput/><award><list>1 2</'
             - 'no warning at "<award>1, 2</award>"'
             - 'no info at "<mathInput name=\"m1\"/>"'
 ```
@@ -2834,6 +2820,7 @@ expectedFailures:
             - 'after the load: no warning at "<list type=\"text\">a b</list>"'
             - 'after the load: no warning at "<award><list type=\"number\">1 2</list></award>"'
             - 'after the load: unexpected error cells-unsupported at "<answer><mathInput/><award><list type=\"'
+            - 'unexpected error cells-unsupported at "<award><list type=\"text\">a b</list></award>"'
 ```
 
 ```yaml case
@@ -2964,10 +2951,14 @@ expectedFailures:
         reason: "a <list> inside a <when> is cells-unsupported"
         fails:
             - 'after the load: shows'
-            - 'unexpected error cells-unsupported at "<answer matchPartial name=\"a\"><award><'
-            - 'unexpected error cells-unsupported at "<answer matchPartial name=\"b\"><award><'
-            - 'unexpected error cells-unsupported at "<answer name=\"c\"><award matchPartial'
-            - 'after step 4 (submit): Error: the cells bridge has no renderer action _error.'
+            - 'unexpected error cells-unsupported-attribute at "<list isResponse>$mi1 $mi2</list>"'
+            - 'unexpected error cells-unsupported-attribute at "<list type=\"boolean\" isResponse>$bi1 $bi2</list>"'
+            - 'after step 6 (submit): shows'
+            - 'after step 12 (submit): shows'
+            - 'after step 12 (submit): $a.numSubmittedResponses is [2], expected 1'
+            - 'after step 12 (submit): $a.submittedResponse[1] is ["<_error> with no value"], expected "x'
+            - 'after step 12 (submit): $a.submittedResponse[2] is ["<_error> with no value"], expected "z'
+            - 'after step 12 (submit): $c.submittedResponse[2] is ["<_error> with no value"], expected true'
 ```
 
 ### ANSWERS-1.9: an answer with nothing entered earns no credit

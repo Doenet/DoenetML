@@ -392,6 +392,27 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p.rd.plan_tuple(&mut self.p.ar, self.t, scope, nodes)
     }
 
+    /// Math text that is a point's coordinates: a pair as [`Self::tuple`]
+    /// reads it, or one or three coordinates, `1`, `(1)`, `(1, 2, 3)`
+    /// (#2989).
+    pub(crate) fn coords(&mut self, nodes: &[NodeId]) -> Result<Vec<Source>> {
+        let scope = self.scope_for(nodes);
+        match self.p.rd.plan_tuple(&mut self.p.ar, self.t, scope, nodes) {
+            Ok(xy) => Ok(xy.into()),
+            Err(e @ Error::BadMath { .. }) => {
+                match self
+                    .p
+                    .rd
+                    .plan_other_dims(&mut self.p.ar, self.t, scope, nodes)?
+                {
+                    Some(coords) => Ok(coords),
+                    None => Err(e),
+                }
+            }
+            Err(e) => Err(e),
+        }
+    }
+
     /// Children or an attribute read as a value, not blank: a reference,
     /// a literal, or math text, as a table prop of `children` is planned.
     pub(crate) fn value_of(&mut self, v: &ValueChildren) -> Result<Source> {
@@ -1119,6 +1140,20 @@ impl<'a> PlanCtx<'_, 'a> {
         let node = self.node();
         let args = args.iter().cloned().collect();
         self.p.ar.warn_with(node, code, message, args)
+    }
+
+    /// [`Self::warn_with`], about the element's attribute `attr`: a
+    /// viewer marks the attribute, not the element.
+    pub(crate) fn warn_at_attribute(
+        &mut self,
+        attr: &str,
+        code: &'static str,
+        message: &str,
+        args: &[(&'static str, String)],
+    ) -> Warned {
+        let node = self.node();
+        let args = args.iter().cloned().collect();
+        self.p.ar.warn_at_attribute(node, attr, code, message, args)
     }
 
     /// Says the math text planned from here on binds `names` (a
