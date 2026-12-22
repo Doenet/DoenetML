@@ -1847,7 +1847,8 @@ impl<'c> Stamp<'c> {
                         .collect(),
                 );
             }
-            PropSel::TableList => return None,
+            // Made where the reference is resolved (ADR 0127).
+            PropSel::TableList | PropSel::Derived { .. } => return None,
             PropSel::At(at) => at,
         };
         let n = self.n_public(c);

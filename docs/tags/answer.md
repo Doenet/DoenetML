@@ -6826,20 +6826,6 @@ expectedFailures:
         reason: "choosing the disabled choice chooses it"
         fails:
             - "after step 12 (submit): shows"
-    cells:
-        ref: "#3760"
-        reason: "disableWrongChoices is cells-unsupported-attribute; a choice has no disabled property (#3693)"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unsupported-attribute at "<answer name=\"ans\" disableWrongChoices>'
-            - "after step 1 (submit): shows"
-            - "after step 3 (submit): shows"
-            - "after step 5 (submit): shows"
-            - "after step 7 (submit): shows"
-            - "after step 9 (submit): shows"
-            - "after step 10 (reload): shows"
-            - "after step 11 (choose): shows"
-            - "after step 12 (submit): shows"
 ```
 
 ```yaml case
@@ -7242,14 +7228,6 @@ steps:
           shows: "[answer] [answer] 0.333 0.33333333 8 3 1 2"
           references:
               - { ref: $d.creditAchieved, value: 0.3333333333333333 }
-expectedFailures:
-    cells:
-        ref: "#3760"
-        reason: "displayDigitsForCreditAchieved is cells-unsupported-attribute, and neither it nor numAwardsCredited is a property"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unsupported-attribute at "<answer name=\"l\" displayDigitsForCreditAchieved=\"8\" numAwardsCredited=\"2\">'
-            - "after step 4 (submit): shows"
 ```
 
 ## E. Attempts, correctness display, check work and the label

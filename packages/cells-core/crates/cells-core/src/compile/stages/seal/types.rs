@@ -967,6 +967,22 @@ impl<'s, 'a> Types<'s, 'a> {
                         cells.types[k] = cells.types[k].join(self.port(ct, ce, i as usize));
                     }
                 }
+                // What its operator makes, made where the reference is
+                // read (ADR 0127).
+                PropSel::Derived { op, .. } => {
+                    let OpSpec::Sym(kind) = crate::components::derived::DERIVED[op as usize].spec
+                    else {
+                        unreachable!("a derived prop is a symbolic operator")
+                    };
+                    let ty = if kind.makes_text() {
+                        PortType::Text
+                    } else if kind.makes_math() {
+                        PortType::Math
+                    } else {
+                        PortType::Num
+                    };
+                    cells.types[0] = cells.types[0].join(ty);
+                }
                 // A list's entries: a point's coordinates are numbers,
                 // which `Num` already says; a value list's are its ports'.
                 PropSel::At(at) => {
@@ -1519,6 +1535,7 @@ fn sel_shape(sel: PropSel, width: usize, shape: ListShape) -> Option<LeafShape> 
             bracket: Bracketed::None,
         }),
         PropSel::Parts { len, .. } => Some(LeafShape::Tuple { len }),
+        PropSel::Derived { .. } => None,
     }
 }
 
@@ -1532,6 +1549,7 @@ fn sel_len(sel: PropSel, width: usize, shape: ListShape, n_points: Option<usize>
         PropSel::At(PropAt::List) => width * n_points?,
         PropSel::At(PropAt::Sequence(s)) => shape.sequence_width(s) * n_points?,
         PropSel::Parts { len, .. } => len as usize,
+        PropSel::Derived { .. } => 1,
         // Not slots: the build refuses it by name.
         PropSel::TableList => 0,
     })

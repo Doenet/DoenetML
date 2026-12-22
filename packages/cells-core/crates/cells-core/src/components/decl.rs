@@ -1302,12 +1302,31 @@ pub enum PropSel {
     },
     /// A list whose points are table props, as a whole (`points`).
     TableList,
+    /// A value derived from table props where a reference reads it, no
+    /// port of its own (ADR 0127): the operator [`super::derived`] number
+    /// `op` names over these table positions (a number's `text`).
+    Derived {
+        /// The operator's inputs' table positions; the first `len` used.
+        idx: [u8; MAX_PARTS],
+        /// How many inputs.
+        len: u8,
+        /// Its place among the derived props.
+        op: u8,
+    },
 }
 
 /// The most parts a combined prop has: a tuple's entries.
 pub const MAX_PARTS: usize = crate::limits::MAX_TUPLE;
 
 impl PropSel {
+    /// A `Derived`'s operator and its inputs' table positions.
+    pub fn derived(&self) -> Option<(u8, &[u8])> {
+        match self {
+            PropSel::Derived { idx, len, op } => Some((*op, &idx[..*len as usize])),
+            _ => None,
+        }
+    }
+
     /// A `Parts`'s table positions.
     pub fn parts(&self) -> &[u8] {
         match self {
