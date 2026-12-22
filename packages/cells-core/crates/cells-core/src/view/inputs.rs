@@ -337,9 +337,15 @@ pub(crate) fn presentation(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
     // it is written, its text is the input's accessible name.
     // Read through the reader, so the input is described again when it
     // changes, as its own label is.
-    let external = external_label(r, c);
+    let (external, element) = external_label(r, c);
     if !external.is_empty() {
         out.insert("externalLabel".into(), external.into());
+    }
+    // The `<label for>` as the element it is drawn as, so a control whose
+    // own markup hides its name (MathQuill's textarea) names it in its
+    // `aria-labelledby`, as `DoenetViewer`'s does.
+    if let Some(id) = element {
+        out.insert("externalLabelElementId".into(), id.into());
     }
 }
 
@@ -354,8 +360,9 @@ fn made_by_answer(doc: &Document, c: CompIdx) -> Option<CompIdx> {
 }
 
 /// The text of a `<label for>` that names `c`, or the answer that made it
-/// (ADR 0077), written apart from it; empty when none does.
-fn external_label(r: &mut Reader<'_>, c: CompIdx) -> String {
+/// (ADR 0077), written apart from it, and the element it is drawn as;
+/// empty and none when none does.
+fn external_label(r: &mut Reader<'_>, c: CompIdx) -> (String, Option<u32>) {
     let doc = r.doc;
     let mut targets = vec![c];
     targets.extend(made_by_answer(doc, c));
@@ -367,10 +374,61 @@ fn external_label(r: &mut Reader<'_>, c: CompIdx) -> String {
                 .link_target(k)
                 .is_some_and(|t| targets.contains(&t))
         {
-            return label_value(r, k);
+            return (label_value(r, k), r.id_of(k));
         }
     }
-    String::new()
+    (String::new(), None)
+}
+
+/// The props of a `<label>` written apart from what it labels (#3982):
+/// its `selectedStyle`, which DoenetViewer draws its text in, and, for a
+/// `<label for>`, the element whose field it labels (`forTargetElementId`:
+/// the input, or the input an answer has) and whether that is a group of
+/// fields (`forTargetIsGroup`: a choice input that is not inline, a matrix
+/// or a fraction input), which DoenetViewer labels by a span, not by
+/// `<label for>`.
+pub(crate) fn standalone_label_props(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
+    let doc = r.doc;
+    out.insert(
+        "selectedStyle".into(),
+        Value::Object(super::graph::style_of(r, c)),
+    );
+    let Some(target) = doc.components.link_target(c) else {
+        return;
+    };
+    let input = if is_tag(doc, target, "answer") {
+        let mut todo = vec![target];
+        let mut found = None;
+        while let Some(k) = todo.pop() {
+            for child in doc.children(k) {
+                let Child::Component(m) = child else { continue };
+                if doc.component_type(m).is_input() {
+                    found = Some(m);
+                    break;
+                }
+                if !is_tag(doc, m, "answer") {
+                    todo.push(m);
+                }
+            }
+            if found.is_some() {
+                break;
+            }
+        }
+        found
+    } else if doc.component_type(target).is_input() {
+        Some(target)
+    } else {
+        None
+    };
+    let Some(input) = input else { return };
+    let Some(id) = r.id_of(input) else { return };
+    let group = match doc.component_type(input).tag() {
+        "matrixInput" | "fractionInput" => true,
+        "choiceInput" => !r.bool(input, "inline"),
+        _ => false,
+    };
+    out.insert("forTargetElementId".into(), id.into());
+    out.insert("forTargetIsGroup".into(), group.into());
 }
 
 /// A component's label: its last `<label>` child's text (none when that

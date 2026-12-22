@@ -11,12 +11,16 @@ import "@doenet/ui-components/style.css";
 // `DoenetViewer`'s own stylesheet for its buttons, so the two can't drift.
 import "../../../../doenetml/src/Viewer/renderers/button.css";
 import { suffixedId } from "../utils";
+import { Element } from "../element";
 
 type ButtonData = {
     props: {
         clickAction: "updateValue" | "callAction" | "triggerActions";
         label: string;
         labelHasLatex: boolean;
+        /** Its own `<label>` child, as an element the view sends apart,
+         * with its markup; drawn as `DoenetViewer` draws it. */
+        labelElementId?: number;
         disabled: boolean;
         /** Its style; `highContrastColor` fills it, as `DoenetViewer`'s. */
         selectedStyle?: { highContrastColor?: string };
@@ -54,8 +58,14 @@ type ButtonData = {
  */
 export const Button: BasicComponent<ButtonData> = ({ node, htmlId }) => {
     const dispatch = useAppDispatch();
-    const { clickAction, label, disabled, labelHasLatex, selectedStyle } =
-        node.data.props;
+    const {
+        clickAction,
+        label,
+        disabled,
+        labelHasLatex,
+        selectedStyle,
+        labelElementId,
+    } = node.data.props;
 
     const onClick = React.useCallback(() => {
         const action: Action = {
@@ -87,7 +97,11 @@ export const Button: BasicComponent<ButtonData> = ({ node, htmlId }) => {
                 {displayLabel ? (
                     <span className="doenet-button-label">
                         {/* The span `DoenetViewer`'s `<label>` draws. */}
-                        <span>{displayLabel}</span>
+                        {labelElementId != null ? (
+                            <Element id={labelElementId} />
+                        ) : (
+                            <span>{displayLabel}</span>
+                        )}
                     </span>
                 ) : undefined}
             </UiComponentsButton>
