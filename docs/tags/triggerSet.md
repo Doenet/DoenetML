@@ -28,7 +28,8 @@ a button shows its label.
 its triggers firing, runs each of them in the order written, each seeing what the one before it
 changed (ACTIONS-2.1); then what is chained to the set (`triggerWith="$ts"`) runs. The actions in
 it are not buttons of their own, and their own triggers (`triggerWhen`, `triggerWith`) are
-ignored: they run only with the set.
+ignored: they run only with the set. A `<triggerSet>` may hold a `<triggerSet>`, whose actions run
+in their place among the outer set's, with no diagnostic.
 
 ```yaml case
 name: a click runs every action in it, in the order written, and its actions are not buttons of their own
@@ -92,6 +93,25 @@ steps:
       expect:
           showsOf:
               - { name: v, shows: "1 1 1" }
+```
+
+```yaml case
+name: a triggerSet in a triggerSet runs its actions with the outer set's, with no diagnostic
+doenetML: <p name="v"><number name="n">0</number> <number name="m">0</number></p><triggerSet name="ts"><updateValue target="$n" newValue="$n+1"/><triggerSet><updateValue target="$m" newValue="$m+10"/></triggerSet></triggerSet>
+expect: { shows: "0 0" }
+steps:
+    - { do: click, name: ts, expect: { shows: "1 10" } }
+    - { do: click, name: ts, expect: { shows: "2 20" } }
+expectedFailures:
+    js:
+        ref: "#4121"
+        reason: "a warning (w0107) at the outer set, and the inner set's action doesn't run"
+        fails:
+            - 'after the load: unexpected warning doenet-w0107 at "<triggerSet name=\"ts\"'
+            - "after step 1 (click): shows"
+            - 'after step 1 (click): unexpected warning doenet-w0107 at "<triggerSet name=\"ts\"'
+            - "after step 2 (click): shows"
+            - 'after step 2 (click): unexpected warning doenet-w0107 at "<triggerSet name=\"ts\"'
 ```
 
 ### triggerSet.disabled: a disabled set runs nothing; a disabled action in it is skipped

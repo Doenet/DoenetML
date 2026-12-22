@@ -21,9 +21,8 @@ Much of what these tests check is what every action does, stated by ACTIONS (whe
 the order a set's actions and what is chained to it run in) and INHERITANCE-1.9 (a button's label),
 and those tests are sorted as their cases; `triggerSet.md` states what is the set's own: that its
 actions run only with it, and which of them a `disabled` stops. A focus of a point and a drag of a
-button in a graph have no step yet: those tests are open, naming the format feature. Whether
-`triggerWhen` takes the place of the triggers beside it is proposed for ACTIONS-1.1 and waits on
-#4114.
+button in a graph have no step yet: those tests are open, naming the format feature. That
+`triggerWhen` overrides the triggers beside it, with a warning at each (#4114), is ACTIONS-1.1's.
 
 ## [`triggerset.test.ts`](../../../packages/doenetml-worker-javascript/src/test/tagSpecific/triggerset.test.ts)
 
@@ -36,7 +35,7 @@ button in a graph have no step yet: those tests are open, naming the format feat
 | 407 | triggerSet based on trigger | principle case | `ACTIONS-1.1: a callAction's and a triggerSet's triggerWhen fire on each change to true, as a point is dragged in and out of a quadrant, and what is chained to the callAction follows it` | A triggerSet's `triggerWhen` on a point's quadrant fires each time it becomes true. | ACTIONS-1.1 |
 | 608 | triggerSet triggered when click | principle case | `ACTIONS-1.1: a click on a point fires a callAction and a triggerSet that name it, and a drag of it doesn't` | A click on the point runs the triggerSet; a drag doesn't. | ACTIONS-1.1 |
 | 756 | triggerSet triggered when object focused | open: needs a format feature | `a step that focuses a point` | `triggerWhenObjectsFocused` on a triggerSet. | ACTIONS-1.1 |
-| 904 | triggerWhen supersedes chaining for triggerSet | open: pending a decision | #4114 | A triggerSet with both `triggerWith` and `triggerWhen` fires only on `triggerWhen`: a sentence proposed for ACTIONS-1.1, with a warning at the ignored trigger (DIAGNOSTICS-2.8), which waits on #4114. |  |
+| 904 | triggerWhen supersedes chaining for triggerSet | principle case | `ACTIONS-1.1: an action with triggerWhen fires on it alone, not on the triggerWith written beside it` | A triggerSet with both `triggerWith` and `triggerWhen` fires only on `triggerWhen` (ACTIONS-1.1). The case also checks the warning at the overridden `triggerWith` (DIAGNOSTICS-2.8), which neither core gives (#4114) and the test doesn't check. |  |
 | 1133 | triggerSet supersedes triggerWhen for updateValue and callAction children | tag spec case | `triggerSet.runs-its-actions: the triggers of an action in it are ignored, so it runs only with the set`, `callAction.add-children: each click adds the callAction's children after the target's own, an extend of the target shows them, and a reload keeps them` | An action in a triggerSet ignores its own `triggerWhen` and runs only with the set. The test's actions inside include a `resample` and an `addChildren`; the case's are `updateValue`s. | internal |
 | 1483 | triggerSet supersedes chaining for updateValue children | tag spec case | `triggerSet.runs-its-actions: the triggers of an action in it are ignored, so it runs only with the set` | An action in a triggerSet ignores its own `triggerWith`. | internal |
 | 1783 | triggerSet with math in label | principle case | `INHERITANCE-1.9: a button's label is its label child, or its name with labelIsName` | A label holding math, shown with it. The test reads the label's LaTeX (`\frac`); the case reads what the button shows. |  |

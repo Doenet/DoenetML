@@ -170,6 +170,16 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
             reason: "labelIsName lowercases the word after the split: change stuff",
             fails: ["after the load: $changeStuff.label is"],
         },
+        "reference/updateValue.mdx#21a22ebcd7": {
+            ref: "#3940",
+            reason: "what is chained to an action whose target isn't shown doesn't run",
+            fails: ["after step 3 (click): clicks shows"],
+        },
+        "reference/updateValue.mdx#b93a82a703": {
+            ref: "#3190",
+            reason: "the update isn't refused: the number shows NaN",
+            fails: ["after step 1 (click): p shows"],
+        },
     },
     cells: {
         "concepts/essentialConcepts.mdx#7c79006931": {
@@ -2325,6 +2335,22 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
             fails: [
                 "after the load: shows",
                 'after the load: unexpected error cells-unknown-prop at "$countingAnimation.currentAnimationDirection"',
+            ],
+        },
+        "reference/updateValue.mdx#21a22ebcd7": {
+            ref: "#3941",
+            reason: "a warning (w0223) that the target can't take the value, not the info",
+            fails: [
+                'after step 3 (click): no info at "<updateValue name=\\"uv\\"',
+                'after step 3 (click): unexpected warning doenet-w0223 at "<updateValue name=\\"uv\\"',
+            ],
+        },
+        "reference/updateValue.mdx#09a5dd05d3": {
+            ref: "#4100",
+            reason: "the math item doesn't change, and the text item is emptied",
+            fails: [
+                "after step 1 (click): p shows",
+                "after step 2 (click): p shows",
             ],
         },
     },

@@ -12,9 +12,12 @@ component that changes the value or property of a named component based on a but
 
 A target that is not shown now, such as one in a case of a
 [`<conditionalContent>{:dn}`](conditionalContent.mdx) that is not true, or in an
-iteration a repeat no longer has, is left unchanged, and the editor notes it.
-Actions triggered with it (`triggerWith`) do not run either. Once the target is shown
-again, it is updated as before.
+iteration a repeat no longer has, is left unchanged, and the editor notes it. The
+`<updateValue>{:dn}` still counts as clicked, so actions triggered with it (`triggerWith`)
+run. Once the target is shown again, it is updated as before.
+
+An `<updateValue>{:dn}` that the DoenetML shows can never change anything, such as one with
+no `target`, is an error when the document loads, with an error box in its place.
 
 
 <AttrPropDisplay name='updateValue'/>
@@ -121,7 +124,7 @@ steps:
 
 An `<updateValue>{:dn}` is used to set the `tail` property of a `<vector>{:dn}`, which holds a whole list of coordinates: the coordinates of `newValue` are distributed across the property, so one `<updateValue>{:dn}` moves the entire tail. Properties such as a `<vector>{:dn}`'s `head`, a `<point>{:dn}`'s `xs`, and a `<circle>{:dn}`'s `center` can be set the same way.
 
-A new value for a point or vector is read as the coordinates it gives once evaluated, so arithmetic on coordinates works without `simplify`: `newValue="$v.tail + (1,1)"` moves the tail one unit up and to the right, and `newValue="2$v"` doubles a vector `v`. A new value with another number of coordinates than the point or vector has changes nothing, and the `<updateValue>{:dn}` says why: with a warning when the DoenetML decides both numbers, as for `<point coords="$P"/>{:dn}` or `newValue="$Q"`, though a reader can drag `P` and `Q` (no edit changes their number of dimensions), and with an info when either comes from a value that can change, as for `<point coords="$mi"/>{:dn}` or a `newValue` read from a `<mathInput>{:dn}`.
+A new value for a point or vector is read as the coordinates it gives once evaluated, so arithmetic on coordinates works without `simplify`: `newValue="$v.tail + (1,1)"` moves the tail one unit up and to the right, and `newValue="2$v"` doubles a vector `v`. A new value with another number of coordinates than the point or vector has changes nothing. When the DoenetML decides both numbers, as for `<point coords="$P"/>{:dn}` or `newValue="$Q"`, though a reader can drag `P` and `Q` (no edit changes their number of dimensions), the `<updateValue>{:dn}` can never change anything: it is an error when the document loads, with an error box in its place. When either comes from a value that can change, clicking it says why with an info, as for `<point coords="$mi"/>{:dn}` or a `newValue` read from a `<mathInput>{:dn}`.
 
 
 
@@ -161,15 +164,71 @@ steps:
 
 When the `target` is a list, such as a `<list>{:dn}` of any type, the `<updateValue>{:dn}` sets the list as a whole. `newValue` is read as a list of the list's entries, split at commas and spaces as the list's own content is, so `newValue="1 3"` and `newValue="1, 3"` give two entries, `newValue="1"` one, and `newValue="$scores 5"` adds an entry of 5 at the end. An index such as `$scores[1]` picks out a single entry instead. An index past the last entry, as `$scores[1]` while the list is empty, changes nothing, with a message saying so.
 
-The number of entries can change when they are the list's own, written as text in it (`<list type="number">1 2</list>`) or not written at all, as above. When the entries come from elsewhere, as in `<list>$a $b</list>`, a new value with the same number of entries changes `$a` and `$b`, and one with another number changes nothing, with a warning. So does one with the same number when `$b` is `fixed` (for a point, also `fixLocation`) or an entry comes from a `<sequence>{:dn}`: then no entry is set, `$a` included. To add entries to such a list, write a list of its own in it and set that list: in `<list name="l">$a $b <list name="more"/></list>`, `target="$more"` with `newValue="$more 5"` adds 5 to the end of `l`. A list whose content is only another list, as `<list>$ml</list>` or `<list extend="$ml"/>`, passes the new value to `$ml`. A `<sequence>{:dn}`, `<collect>{:dn}`, `<sort>{:dn}`, `<shuffle>{:dn}` or `fixed` list can't be set, nor can a list be given more entries than its `maxNumber`; either is reported.
+The number of entries can change when they are the list's own, written as text in it (`<list type="number">1 2</list>`) or not written at all, as above. When the entries come from elsewhere, as in `<list>$a $b</list>`, a new value with the same number of entries changes `$a` and `$b`, and one with another number changes nothing: an error when the document loads, with an error box in place of the `<updateValue>{:dn}`, when the DoenetML fixes both numbers, as for `newValue="5 6 7"`, and an info when clicked when a value that can change decides one of them. A list with an entry that is `fixed` (for a point, also `fixLocation`), or that comes from a `<sequence>{:dn}`, takes no new value at all, since no entry is set, `$a` included: an `<updateValue>{:dn}` writing it is an error when the document loads. To add entries to such a list, write a list of its own in it and set that list: in `<list name="l">$a $b <list name="more"/></list>`, `target="$more"` with `newValue="$more 5"` adds 5 to the end of `l`. A list whose content is only another list, as `<list>$ml</list>` or `<list extend="$ml"/>`, passes the new value to `$ml`. A `<sequence>{:dn}`, `<collect>{:dn}`, `<sort>{:dn}`, `<shuffle>{:dn}` or `fixed` list can't be set: an `<updateValue>{:dn}` whose `target` is one is an error when the document loads. Nor can a list be given more entries than its `maxNumber`: an error when the document loads if the DoenetML fixes the number of entries, as `newValue="7 8 9"` past `maxNumber="2"`, and an info when clicked if a value decides it, as `newValue="$scores 5"`.
 
-The same rule decides whether the points of a `<list type="point">{:dn}` or the vectors of a `<list type="vector">{:dn}` can change their number of dimensions. Entries that are the list's own are replaced as its text would be, so `newValue="(1,2,3) (4,5,6)"` makes `<list type="point">(1,2) (3,4)</list>{:dn}` two three-dimensional points. An entry from elsewhere, as `$P` in `<list>$P $Q</list>{:dn}`, is set through the point or vector it comes from, which keeps its number of dimensions: a new value giving it another changes no entry, and the `<updateValue>{:dn}` says which entry: the first whose number of dimensions, and the new value's, the DoenetML decides, with a warning, or, when every such entry depends on a value that can change, the first of them, with an info. Setting one entry, as `target="$points[1]"`, keeps that entry's number of dimensions either way.
+The same rule decides whether the points of a `<list type="point">{:dn}` or the vectors of a `<list type="vector">{:dn}` can change their number of dimensions. Entries that are the list's own are replaced as its text would be, so `newValue="(1,2,3) (4,5,6)"` makes `<list type="point">(1,2) (3,4)</list>{:dn}` two three-dimensional points. An entry from elsewhere, as `$P` in `<list>$P $Q</list>{:dn}`, is set through the point or vector it comes from, which keeps its number of dimensions: a new value giving it another changes no entry, and the `<updateValue>{:dn}` says which entry: the first whose number of dimensions, and the new value's, the DoenetML decides, with an error when the document loads, or, when every such entry depends on a value that can change, the first of them, with an info when clicked. Setting one entry, as `target="$points[1]"`, keeps that entry's number of dimensions either way.
 
 A property after a list is the list's own, not each entry's: `target="$points.x"` for a `<list type="point">{:dn}` named `points` names nothing, with a message suggesting an index, such as `$points[1].x`.
 
 The `target` names the component to change. A `<group>{:dn}` holding one component stands for it, so `target="$g"` changes that component, as does `target="$r[1]"` when each iteration of a repeat named `r` holds one component. A name after a repeat, or after a select that picks several, names nothing: it is an error when the document loads, with an error box after the `<updateValue>{:dn}`, and clicking the `<updateValue>{:dn}` changes nothing. Give the index of the item instead, as `target="$r[1].x"` changes `x` in the first iteration.
 
-A `<group>{:dn}` of several components, a `<repeat>{:dn}` or a `<repeatForSequence>{:dn}` has no one value, so an `<updateValue>{:dn}` whose `target` is one of them changes nothing; name the component inside it instead, as `$g.a` for a component named `a` in a group named `g`, or `$r[1].x` for a component named `x` in the first iteration of a repeat named `r`. The editor warns about a group of several components, a `<repeat>{:dn}` or a `<repeatForSequence>{:dn}` when the document loads.
+A `<group>{:dn}` of several components, a `<repeat>{:dn}` or a `<repeatForSequence>{:dn}` has no one value, so an `<updateValue>{:dn}` whose `target` is one of them can never change anything: it is an error when the document loads, with an error box in its place. Name the component inside it instead, as `$g.a` for a component named `a` in a group named `g`, or `$r[1].x` for a component named `x` in the first iteration of a repeat named `r`.
+
+
+
+---
+
+### Example: A target that is not shown
+
+
+```doenet-editor-horiz
+<p>Length: <number name="k">2</number></p>
+<p name="p"><repeatForSequence name="r" length="$k"><number name="n">5</number></repeatForSequence></p>
+
+<p>
+<updateValue name="shrink" target="$k" newValue="1">
+  <label>Shorten the repeat</label>
+</updateValue>
+<updateValue name="uv" target="$r[2].n" newValue="$r[2].n + 1">
+  <label>Add 1 to the second</label>
+</updateValue>
+<updateValue triggerWith="$uv" target="$m" newValue="$m + 1"/>
+</p>
+
+<p name="clicks">Clicks: <number name="m">0</number></p>
+```
+
+```yaml expect
+expect:
+    showsOf:
+        - { name: p, shows: "5, 5" }
+        - { name: clicks, shows: "Clicks: 0" }
+steps:
+    - do: click
+      name: uv
+      expect:
+          showsOf:
+              - { name: p, shows: "5, 6" }
+              - { name: clicks, shows: "Clicks: 1" }
+    - do: click
+      name: shrink
+      expect:
+          showsOf:
+              - { name: p, shows: "5" }
+              - { name: clicks, shows: "Clicks: 1" }
+    - do: click
+      name: uv
+      expect:
+          showsOf:
+              - { name: p, shows: "5" }
+              - { name: clicks, shows: "Clicks: 2" }
+          diagnostics:
+              - { level: info, marks: "<updateValue name=\"uv\" target=\"$r[2].n\" newValue=\"$r[2].n + 1\">\n  <label>Add 1 to the second</label>\n</updateValue>" }
+```
+
+
+
+Once the repeat is shortened, the second number is not shown, so clicking the second button changes nothing, and the editor notes why with an info. The button still counts as clicked, so the `<updateValue>{:dn}` triggered with it adds to the count of clicks.
 
 
 
@@ -242,9 +301,65 @@ steps:
 
 The `newValue` is read as the type of the `target`, so the `type` attribute is not needed. Here the target is a `<text>{:dn}`, so `newValue` is the text `prince`. In the same way, `newValue="true"` sets a `<boolean>{:dn}` or a `<booleanInput>{:dn}` to true, and `newValue="$n + 1"` sets a `<number>{:dn}` to a number.
 
-The `type` attribute may still be written, as `math`, `number`, `boolean` or `text`. One that agrees with the target is allowed but has no effect, and `math` and `number` agree with each other. One that disagrees with the target is an error, and is ignored. When the `target` is a `<collect>{:dn}`, whose content is not known until the document runs, `newValue` is read as the `type` written, or as a math, so write `type` there.
+The `type` attribute may still be written, as `math`, `number`, `boolean` or `text`. One that agrees with the target is allowed but has no effect, and `math` and `number` agree with each other. One that disagrees with the target is an error, and is ignored. An item of a `<collect>{:dn}`, as `target="$c[1]"`, has the collect's `componentType`, which is known when the document loads, so `type` isn't needed there either.
 
-A `target` that may be of more than one type, such as a `<conditionalContent>{:dn}` holding a `<number>{:dn}` in one case and a `<boolean>{:dn}` in another, is an error, and the `<updateValue>{:dn}` changes nothing: `newValue` is one value, read as one type. Setting a `<number>{:dn}` or `<math>{:dn}` target to `true` or `false` leaves it blank, with a warning, as `true` is not a number.
+A `target` that may be of more than one type, such as a `<conditionalContent>{:dn}` holding a `<number>{:dn}` in one case and a `<boolean>{:dn}` in another, is an error, and the `<updateValue>{:dn}` changes nothing: `newValue` is one value, read as one type. Setting a `<number>{:dn}` or `<math>{:dn}` target to `true` or `false` is refused, as `true` is not a number: the target keeps its value, with a warning at the `<updateValue>{:dn}`, given when the document loads when `newValue` is written as `true`.
+
+```doenet-editor-horiz
+<p name="p"><math name="m">1</math> <text name="t">a</text></p>
+<collect name="cm" from="$p" componentType="math"/>
+<collect name="ct" from="$p" componentType="text"/>
+
+<p>
+<updateValue name="u1" target="$cm[1]" newValue="x+1">
+  <label>Change the math</label>
+</updateValue>
+<updateValue name="u2" target="$ct[1]" newValue="b c">
+  <label>Change the text</label>
+</updateValue>
+</p>
+```
+
+```yaml expect
+expect: { showsOf: [ { name: p, shows: "1 a" } ] }
+steps:
+    - { do: click, name: u1, expect: { showsOf: [ { name: p, shows: "x + 1 a" } ] } }
+    - { do: click, name: u2, expect: { showsOf: [ { name: p, shows: "x + 1 b c" } ] } }
+```
+
+
+
+Each item of a `<collect>{:dn}` is read as the collect's `componentType`: `x+1` is a math for the first, and `b c` a text for the second, with no `type` written.
+
+
+
+```doenet-editor-horiz
+<p name="p"><number name="n">1</number></p>
+
+<p>
+<updateValue name="uv" target="$n" newValue="true">
+  <label>Set to true</label>
+</updateValue>
+</p>
+```
+
+```yaml expect
+expect:
+    showsOf: [ { name: p, shows: "1" } ]
+    diagnostics:
+        - { level: warning, marks: "<updateValue name=\"uv\" target=\"$n\" newValue=\"true\">\n  <label>Set to true</label>\n</updateValue>" }
+steps:
+    - do: click
+      name: uv
+      expect:
+          showsOf: [ { name: p, shows: "1" } ]
+          diagnostics:
+              - { level: warning, marks: "<updateValue name=\"uv\" target=\"$n\" newValue=\"true\">\n  <label>Set to true</label>\n</updateValue>" }
+```
+
+
+
+`true` is not a number, so the `<updateValue>{:dn}` is refused: the number keeps its value, and the editor warns when the document loads.
 
 
 

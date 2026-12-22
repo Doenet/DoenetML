@@ -26,6 +26,23 @@ What the action it runs does is its target's spec: `resample` is `sampleRandomNu
 A result reads as the principle cases do: `shows` is what the document shows, which ignores spaces;
 a button shows its label, and a graph is `[graph: …]`, listing what it draws.
 
+## The action it names
+
+### callAction.action-name: `actionName` is a keyword, read in any letter case
+
+**Statement.** `actionName` names one of the actions its target's tag has, as a keyword is read
+(ATTRIBUTES-1.1): in any letter case, so `actionName="reSamplE"` runs `resample`, and
+`actionName="UpDateVALUE"` on an `<updateValue>` runs `updateValue`, with no diagnostic.
+
+```yaml case
+name: "actionName is read in any letter case: UpDateVALUE and updatevalue run updateValue"
+doenetML: <number name="n">0</number><updateValue name="uv" target="$n" newValue="$n+1"/><callAction name="ca" target="$uv" actionName="UpDateVALUE"/><callAction name="cb" target="$uv" actionName="updatevalue"/>
+expect: { shows: "0" }
+steps:
+    - { do: click, name: ca, expect: { shows: "1" } }
+    - { do: click, name: cb, expect: { shows: "2" } }
+```
+
 ## Adding and deleting children
 
 ### callAction.add-children: `addChildren` adds the callAction's children to its target; `deleteChildren` removes the ones it added

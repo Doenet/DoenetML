@@ -39,8 +39,9 @@ one, and sets the target to it; a target holding a letter its sequence has start
 at its last value, `increase once` starts again at the first, and `oscillate` turns to decrease;
 started at its first value, `decrease once` starts again at the last, and `oscillate` turns to
 increase. `stopAnimation`, or `toggleAnimation` when it runs, stops it where it is.
-`animationOn` says whether it runs. A reload keeps whether it runs, where it is and its target's
-value.
+`animationOn` says whether it runs; written true (`animationOn`), it starts it at load, as
+`startAnimation` would, so the target moves to the value nearest it. A reload keeps whether it
+runs, where it is and its target's value.
 
 ```yaml case
 name: starting sets the target to the value of the sequence nearest it, stopping leaves it there, and a reload keeps both
@@ -122,6 +123,35 @@ steps:
           showsOf:
               - { name: o, shows: "c" }
               - { name: st, shows: "c 3" }
+```
+
+```yaml case
+name: a written animationOn starts it at load, moving the target to the value nearest it
+doenetML: |
+    <p name="o"><number name="n">2.6</number></p>
+    <animateFromSequence name="a" target="$n" from="1" to="5" animationOn animationInterval="1000000"/>
+    <callAction name="stop" target="$a" actionName="stopAnimation"/>
+    <p name="st">$a.animationOn $a.value $a.selectedIndex</p>
+expect:
+    showsOf:
+        - { name: o, shows: "3" }
+        - { name: st, shows: "true 3 3" }
+steps:
+    - do: click
+      name: stop
+      expect:
+          showsOf:
+              - { name: o, shows: "3" }
+              - { name: st, shows: "false 3 3" }
+expectedFailures:
+    cells:
+        ref: "#4122"
+        reason: "animationOn is true, but the animation hasn't started: the target keeps 2.6, and value and selectedIndex stay 1"
+        fails:
+            - "after the load: o shows"
+            - "after the load: st shows"
+            - "after step 1 (click): o shows"
+            - "after step 1 (click): st shows"
 ```
 
 ### animateFromSequence.steps: while it runs, it takes one step each `animationInterval`
