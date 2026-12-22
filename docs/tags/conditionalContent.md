@@ -118,42 +118,51 @@ references in them keep their referents (COPIES-1.6). The source stays a case of
 name: a copied case is a case of the conditional it is written in, in its place
 doenetML: |
     <mathInput name="n" />
-    <p><conditionalContent>
+    <p><conditionalContent name="cc1">
         <case name="positiveCase" condition="$n > 0"><text>positive</text></case>
         <else><text>non-positive</text></else>
     </conditionalContent></p>
-    <p><conditionalContent>
+    <p><conditionalContent name="cc2">
         <case copy="$positiveCase" />
         <case condition="$n < 0 or $n > 0"><text>nonzero</text></case>
         <else><text>neither</text></else>
     </conditionalContent></p>
-expect: { shows: "[] non-positive neither" }
+    <p>$cc1 | $cc2</p>
+expect: { shows: "[] non-positive neither non-positive | neither" }
 steps:
     - do: typeMath
       name: n
       value: "1"
-      expect: { shows: "[1] positive positive" }
+      expect: { shows: "[1] positive positive positive | positive" }
     - do: typeMath
       name: n
       value: "-1"
-      expect: { shows: "[-1] non-positive nonzero" }
+      expect: { shows: "[-1] non-positive nonzero non-positive | nonzero" }
     - do: typeMath
       name: n
       value: "0"
-      expect: { shows: "[0] non-positive neither" }
+      expect: { shows: "[0] non-positive neither non-positive | neither" }
 expectedFailures:
     cells:
-        ref: "#3836"
-        reason: "copy is not read on a <case>: the copied case is an error box"
+        ref: "#3836, #3015"
+        reason: "copy is not read on a <case>: the copied case is an error box; a bare reference to a <conditionalContent> is refused"
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error cells-unsupported-attribute at "<case copy=\"$positiveCase\" />"'
+            - 'after the load: unexpected error cells-banned at "$cc1"'
+            - 'after the load: unexpected error cells-banned at "$cc2"'
             - "after step 1 (typeMath): shows"
             - 'after step 1 (typeMath): unexpected error cells-unsupported-attribute at "<case copy=\"$positiveCase\" />"'
+            - 'after step 1 (typeMath): unexpected error cells-banned at "$cc1"'
+            - 'after step 1 (typeMath): unexpected error cells-banned at "$cc2"'
             - "after step 2 (typeMath): shows"
             - 'after step 2 (typeMath): unexpected error cells-unsupported-attribute at "<case copy=\"$positiveCase\" />"'
+            - 'after step 2 (typeMath): unexpected error cells-banned at "$cc1"'
+            - 'after step 2 (typeMath): unexpected error cells-banned at "$cc2"'
             - "after step 3 (typeMath): shows"
             - 'after step 3 (typeMath): unexpected error cells-unsupported-attribute at "<case copy=\"$positiveCase\" />"'
+            - 'after step 3 (typeMath): unexpected error cells-banned at "$cc1"'
+            - 'after step 3 (typeMath): unexpected error cells-banned at "$cc2"'
 ```
 
 ### conditionalContent.else-copy: an else copied into another conditional is its else
@@ -166,42 +175,51 @@ its own cases' conditions is true, with the source's content written again (COPI
 name: a copied else is the else of the conditional it is written in
 doenetML: |
     <mathInput name="n" />
-    <p><conditionalContent>
+    <p><conditionalContent name="cc1">
         <case condition="$n > 0"><text>hello</text></case>
         <else name="bye"><text>bye</text></else>
     </conditionalContent></p>
-    <p><conditionalContent>
+    <p><conditionalContent name="cc2">
         <case condition="$n < 0"><text>hello</text></case>
         <case condition="$n > 0"><text>oops</text></case>
         <else copy="$bye" />
     </conditionalContent></p>
-expect: { shows: "[] bye bye" }
+    <p>$cc1 | $cc2</p>
+expect: { shows: "[] bye bye bye | bye" }
 steps:
     - do: typeMath
       name: n
       value: "1"
-      expect: { shows: "[1] hello oops" }
+      expect: { shows: "[1] hello oops hello | oops" }
     - do: typeMath
       name: n
       value: "-1"
-      expect: { shows: "[-1] bye hello" }
+      expect: { shows: "[-1] bye hello bye | hello" }
     - do: typeMath
       name: n
       value: "0"
-      expect: { shows: "[0] bye bye" }
+      expect: { shows: "[0] bye bye bye | bye" }
 expectedFailures:
     cells:
-        ref: "#3836"
-        reason: "copy is not read on an <else>: the copied else is an error box"
+        ref: "#3836, #3015"
+        reason: "copy is not read on an <else>: the copied else is an error box; a bare reference to a <conditionalContent> is refused"
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error cells-unsupported-attribute at "<else copy=\"$bye\" />"'
+            - 'after the load: unexpected error cells-banned at "$cc1"'
+            - 'after the load: unexpected error cells-banned at "$cc2"'
             - "after step 1 (typeMath): shows"
             - 'after step 1 (typeMath): unexpected error cells-unsupported-attribute at "<else copy=\"$bye\" />"'
+            - 'after step 1 (typeMath): unexpected error cells-banned at "$cc1"'
+            - 'after step 1 (typeMath): unexpected error cells-banned at "$cc2"'
             - "after step 2 (typeMath): shows"
             - 'after step 2 (typeMath): unexpected error cells-unsupported-attribute at "<else copy=\"$bye\" />"'
+            - 'after step 2 (typeMath): unexpected error cells-banned at "$cc1"'
+            - 'after step 2 (typeMath): unexpected error cells-banned at "$cc2"'
             - "after step 3 (typeMath): shows"
             - 'after step 3 (typeMath): unexpected error cells-unsupported-attribute at "<else copy=\"$bye\" />"'
+            - 'after step 3 (typeMath): unexpected error cells-banned at "$cc1"'
+            - 'after step 3 (typeMath): unexpected error cells-banned at "$cc2"'
 ```
 
 ### conditionalContent.else-no-condition: an `<else>` has no `condition` and no `conditionSatisfied`
@@ -285,23 +303,28 @@ doenetML: |
         <case condition="$n <= 1"><text name="t">cat</text></case>
         <else><text name="t">mouse</text></else>
     </conditionalContent></p>
+    <p>a1: <text extend="$cc" name="a1" /> $a1.value</p>
     <p>b: <conditionalContent extend="$cc" name="cc2" /></p>
     <p>b1: <text extend="$cc2.t" name="b1" /> $b1.value</p>
     <p>c: <conditionalContent extend="$cc2" name="cc3" /> $cc3.t</p>
-expect: { shows: "[] a: mouse b: mouse b1: mouse mouse c: mouse mouse" }
+expect: { shows: "[] a: mouse a1: mouse mouse b: mouse b1: mouse mouse c: mouse mouse" }
 steps:
     - do: typeMath
       name: n
       value: "1"
-      expect: { shows: "[1] a: cat b: cat b1: cat cat c: cat cat" }
+      expect: { shows: "[1] a: cat a1: cat cat b: cat b1: cat cat c: cat cat" }
+    - do: typeMath
+      name: n
+      value: "10"
+      expect: { shows: "[10] a: mouse a1: mouse mouse b: mouse b1: mouse mouse c: mouse mouse" }
     - do: typeMath
       name: n
       value: "-1"
-      expect: { shows: "[-1] a: dog b: dog b1: dog dog c: dog dog" }
+      expect: { shows: "[-1] a: dog a1: dog dog b: dog b1: dog dog c: dog dog" }
     - do: typeMath
       name: n
       value: "x"
-      expect: { shows: "[x] a: mouse b: mouse b1: mouse mouse c: mouse mouse" }
+      expect: { shows: "[x] a: mouse a1: mouse mouse b: mouse b1: mouse mouse c: mouse mouse" }
 expectedFailures:
     cells:
         ref: "#3881"
@@ -327,6 +350,11 @@ expectedFailures:
             - 'after step 3 (typeMath): unexpected error cells-banned at "<conditionalContent extend=\"$cc2\" name=\"cc3\" />"'
             - 'after step 3 (typeMath): unexpected error cells-unknown-prop at "$cc2.t"'
             - 'after step 3 (typeMath): unexpected error cells-unknown-prop at "$cc3.t"'
+            - "after step 4 (typeMath): shows"
+            - 'after step 4 (typeMath): unexpected error cells-banned at "<conditionalContent extend=\"$cc\" name=\"cc2\" />"'
+            - 'after step 4 (typeMath): unexpected error cells-banned at "<conditionalContent extend=\"$cc2\" name=\"cc3\" />"'
+            - 'after step 4 (typeMath): unexpected error cells-unknown-prop at "$cc2.t"'
+            - 'after step 4 (typeMath): unexpected error cells-unknown-prop at "$cc3.t"'
 ```
 
 ```yaml case
@@ -335,30 +363,38 @@ name: what is entered in an extend's case is in its source's, and stays with tha
 doenetML: |
     <mathInput name="n" prefill="1" />
     <conditionalContent name="cc">
-        <case condition="$n < 0"><p>Favorite animal? <textInput name="response" /></p></case>
-        <else><p>Name? <textInput name="response" /></p></else>
+        <case condition="$n < 0"><p>Favorite animal? <textInput name="response" /></p><p>I like $response, too.</p></case>
+        <else><p>Name? <textInput name="response" /></p><p>Hello, $response!</p></else>
     </conditionalContent>
     <conditionalContent name="cc2" extend="$cc" />
     <p>Again: $cc2.response</p>
-expect: { shows: "[1] Name? [] Name? [] Again:" }
+expect: { shows: "[1] Name? [] Hello, ! Name? [] Hello, ! Again:" }
 steps:
     - do: typeText
       name: cc2.response
       value: Fred
-      expect: { shows: "[1] Name? [Fred] Name? [Fred] Again: Fred" }
+      expect: { shows: "[1] Name? [Fred] Hello, Fred! Name? [Fred] Hello, Fred! Again: Fred" }
     - do: typeMath
       name: n
       value: "-1"
-      expect: { shows: "[-1] Favorite animal? [] Favorite animal? [] Again:" }
+      expect:
+          { shows: "[-1] Favorite animal? [] I like , too. Favorite animal? [] I like , too. Again:" }
     - do: typeText
       name: cc2.response
       value: dogs
       expect:
-          { shows: "[-1] Favorite animal? [dogs] Favorite animal? [dogs] Again: dogs" }
+          {
+              shows: "[-1] Favorite animal? [dogs] I like dogs, too. Favorite animal? [dogs] I like dogs, too. Again: dogs",
+          }
     - do: typeMath
       name: n
       value: "3"
-      expect: { shows: "[3] Name? [Fred] Name? [Fred] Again: Fred" }
+      expect: { shows: "[3] Name? [Fred] Hello, Fred! Name? [Fred] Hello, Fred! Again: Fred" }
+    - do: typeText
+      name: cc.response
+      value: Goodbye
+      expect:
+          { shows: "[3] Name? [Goodbye] Hello, Goodbye! Name? [Goodbye] Hello, Goodbye! Again: Goodbye" }
 expectedFailures:
     cells:
         ref: "#3881"
@@ -416,24 +452,42 @@ name: a name one case lacks is an error through an extend and an extend of it
 doenetML: |
     <mathInput name="n" />
     <p><conditionalContent name="cc">
-        <case condition="$n < 0"><text name="a">dog</text> <text name="c">optional</text></case>
-        <else><text name="a">mouse</text></else>
+        <case condition="$n < 0"><text name="a">dog</text> <math name="b">x</math> <text name="c">optional</text></case>
+        <case condition="$n <= 1"><text name="a">cat</text> <math name="b">y</math></case>
+        <else><text name="a">mouse</text> <math name="b">z</math></else>
     </conditionalContent></p>
+    <p><math extend="$cc.b" /></p>
     <p><conditionalContent name="cc2" extend="$cc" /></p>
-    <p>$cc2.a|$cc2.c</p>
+    <p>$cc2.a|$cc2.b|$cc2.c</p>
     <p><conditionalContent extend="$cc2" name="cc3" /></p>
-    <p>$cc3.a|$cc3.c</p>
+    <p>$cc3.a|$cc3.b|$cc3.c</p>
 expect:
-    shows: "[] mouse mouse mouse|⟦e0093⟧ mouse mouse|⟦e0093⟧"
+    shows: "[] mouse z z mouse z mouse|z|⟦e0093⟧ mouse z mouse|z|⟦e0093⟧"
     diagnostics:
         - { level: error, marks: $cc2.c, code: doenet-e0093 }
         - { level: error, marks: $cc3.c, code: doenet-e0093 }
 steps:
     - do: typeMath
       name: n
+      value: "1"
+      expect:
+          shows: "[1] cat y y cat y cat|y|⟦e0093⟧ cat y cat|y|⟦e0093⟧"
+          diagnostics:
+              - { level: error, marks: $cc2.c, code: doenet-e0093 }
+              - { level: error, marks: $cc3.c, code: doenet-e0093 }
+    - do: typeMath
+      name: n
       value: "-1"
       expect:
-          shows: "[-1] dog optional dog optional dog|⟦e0093⟧ dog optional dog|⟦e0093⟧"
+          shows: "[-1] dog x optional x dog x optional dog|x|⟦e0093⟧ dog x optional dog|x|⟦e0093⟧"
+          diagnostics:
+              - { level: error, marks: $cc2.c, code: doenet-e0093 }
+              - { level: error, marks: $cc3.c, code: doenet-e0093 }
+    - do: typeMath
+      name: n
+      value: x
+      expect:
+          shows: "[x] mouse z z mouse z mouse|z|⟦e0093⟧ mouse z mouse|z|⟦e0093⟧"
           diagnostics:
               - { level: error, marks: $cc2.c, code: doenet-e0093 }
               - { level: error, marks: $cc3.c, code: doenet-e0093 }
@@ -446,12 +500,30 @@ expectedFailures:
             - 'after the load: unexpected error cells-banned at "<conditionalContent name=\"cc2\" extend=\"$cc\" />"'
             - 'after the load: unexpected error cells-banned at "<conditionalContent extend=\"$cc2\" name=\"cc3\" />"'
             - 'after the load: unexpected error cells-unknown-prop at "$cc2.a"'
+            - 'after the load: unexpected error cells-unknown-prop at "$cc2.b"'
             - 'after the load: unexpected error cells-unknown-prop at "$cc3.a"'
+            - 'after the load: unexpected error cells-unknown-prop at "$cc3.b"'
             - "after step 1 (typeMath): shows"
             - 'after step 1 (typeMath): unexpected error cells-banned at "<conditionalContent name=\"cc2\" extend=\"$cc\" />"'
             - 'after step 1 (typeMath): unexpected error cells-banned at "<conditionalContent extend=\"$cc2\" name=\"cc3\" />"'
             - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$cc2.a"'
+            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$cc2.b"'
             - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$cc3.a"'
+            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$cc3.b"'
+            - "after step 2 (typeMath): shows"
+            - 'after step 2 (typeMath): unexpected error cells-banned at "<conditionalContent name=\"cc2\" extend=\"$cc\" />"'
+            - 'after step 2 (typeMath): unexpected error cells-banned at "<conditionalContent extend=\"$cc2\" name=\"cc3\" />"'
+            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$cc2.a"'
+            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$cc2.b"'
+            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$cc3.a"'
+            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$cc3.b"'
+            - "after step 3 (typeMath): shows"
+            - 'after step 3 (typeMath): unexpected error cells-banned at "<conditionalContent name=\"cc2\" extend=\"$cc\" />"'
+            - 'after step 3 (typeMath): unexpected error cells-banned at "<conditionalContent extend=\"$cc2\" name=\"cc3\" />"'
+            - 'after step 3 (typeMath): unexpected error cells-unknown-prop at "$cc2.a"'
+            - 'after step 3 (typeMath): unexpected error cells-unknown-prop at "$cc2.b"'
+            - 'after step 3 (typeMath): unexpected error cells-unknown-prop at "$cc3.a"'
+            - 'after step 3 (typeMath): unexpected error cells-unknown-prop at "$cc3.b"'
 ```
 
 ```yaml case
@@ -498,4 +570,140 @@ expectedFailures:
             - "after step 1 (typeMath): shows"
             - 'after step 1 (typeMath): unexpected error cells-banned at "<conditionalContent name=\"cc2\" extend=\"$cc\" />"'
             - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$cc2.a"'
+```
+
+```yaml case
+principle: CHOICES-1.5
+name: an extend of the single-case form shows what its source shows, and names reached through it are blank while it shows nothing
+doenetML: |
+    <mathInput name="n" />
+    <p><conditionalContent name="cc" condition="$n > 0"><text name="a">dog</text> mouse <text name="b">cat</text></conditionalContent></p>
+    <p><conditionalContent extend="$cc" name="cc2" /></p>
+    <p>[$cc2.a] [$cc2.b]</p>
+expect: { shows: "[] [＿] [＿]" }
+steps:
+    - do: typeMath
+      name: n
+      value: "1"
+      expect: { shows: "[1] dog mouse cat dog mouse cat [dog] [cat]" }
+    - do: typeMath
+      name: n
+      value: "0"
+      expect: { shows: "[0] [＿] [＿]" }
+expectedFailures:
+    cells:
+        ref: "#3881"
+        reason: "an extend of a <conditionalContent> is refused, and names reached through it are unknown"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-banned at "<conditionalContent extend=\"$cc\" name=\"cc2\" />"'
+            - 'after the load: unexpected error cells-unknown-prop at "$cc2.a"'
+            - 'after the load: unexpected error cells-unknown-prop at "$cc2.b"'
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): unexpected error cells-banned at "<conditionalContent extend=\"$cc\" name=\"cc2\" />"'
+            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$cc2.a"'
+            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$cc2.b"'
+            - "after step 2 (typeMath): shows"
+            - 'after step 2 (typeMath): unexpected error cells-banned at "<conditionalContent extend=\"$cc\" name=\"cc2\" />"'
+            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$cc2.a"'
+            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$cc2.b"'
+```
+
+```yaml case
+principle: [CHOICES-1.5, NAMES-1.5]
+name: an extend shows its source's case, whose content reads what is written before and after the conditional, and reaches its names
+doenetML: |
+    <text name="x1">dog</text><text name="x2">cat</text><text name="x3">mouse</text>
+    <mathInput name="n" />
+    <p><conditionalContent name="cc">
+      <case condition="$n < 0"><text name="animal" extend="$x1" /> <text name="plant" extend="$y1" /> <math name="p" simplify>3<math name="a1">x</math><math name="b1">a</math> + $a1$b1</math></case>
+      <case condition="$n <= 1"><text name="animal" extend="$x2" /> <text name="plant" extend="$y2" /> <math name="p" simplify>4<math name="a2">y</math><math name="b2">b</math> + $a2$b2</math></case>
+      <else><text name="animal" extend="$x3" /> <text name="plant" extend="$y3" /> <math name="p" simplify>5<math name="a3">z</math><math name="b3">c</math> + $a3$b3</math></else>
+    </conditionalContent></p>
+    <text name="y1">tree</text><text name="y2">shrub</text><text name="y3">bush</text>
+    <p><text extend="$cc.animal" /> <text extend="$cc.plant" /> <math extend="$cc.p" /></p>
+    <p><conditionalContent extend="$cc" name="cc2" /></p>
+    <p><text extend="$cc2.animal" /> <text extend="$cc2.plant" /> <math extend="$cc2.p" /></p>
+expect:
+    {
+        shows: "dog cat mouse [] mouse bush 6 c z tree shrub bush mouse bush 6 c z mouse bush 6 c z mouse bush 6 c z",
+    }
+steps:
+    - do: typeMath
+      name: n
+      value: "1"
+      expect:
+          {
+              shows: "dog cat mouse [1] cat shrub 5 b y tree shrub bush cat shrub 5 b y cat shrub 5 b y cat shrub 5 b y",
+          }
+    - do: typeMath
+      name: n
+      value: "-1"
+      expect:
+          {
+              shows: "dog cat mouse [-1] dog tree 4 a x tree shrub bush dog tree 4 a x dog tree 4 a x dog tree 4 a x",
+          }
+    - do: typeMath
+      name: n
+      value: "10"
+      expect:
+          {
+              shows: "dog cat mouse [10] mouse bush 6 c z tree shrub bush mouse bush 6 c z mouse bush 6 c z mouse bush 6 c z",
+          }
+expectedFailures:
+    cells:
+        ref: "#3881"
+        reason: "an extend of a <conditionalContent> is refused, and names reached through it are unknown"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-banned at "<conditionalContent extend=\"$cc\" name=\"cc2\" />"'
+            - 'after the load: unexpected error cells-unknown-prop at "$cc2.animal"'
+            - 'after the load: unexpected error cells-unknown-prop at "$cc2.plant"'
+            - 'after the load: unexpected error cells-unknown-prop at "$cc2.p"'
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): unexpected error cells-banned at "<conditionalContent extend=\"$cc\" name=\"cc2\" />"'
+            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$cc2.animal"'
+            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$cc2.plant"'
+            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$cc2.p"'
+            - "after step 2 (typeMath): shows"
+            - 'after step 2 (typeMath): unexpected error cells-banned at "<conditionalContent extend=\"$cc\" name=\"cc2\" />"'
+            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$cc2.animal"'
+            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$cc2.plant"'
+            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$cc2.p"'
+            - "after step 3 (typeMath): shows"
+            - 'after step 3 (typeMath): unexpected error cells-banned at "<conditionalContent extend=\"$cc\" name=\"cc2\" />"'
+            - 'after step 3 (typeMath): unexpected error cells-unknown-prop at "$cc2.animal"'
+            - 'after step 3 (typeMath): unexpected error cells-unknown-prop at "$cc2.plant"'
+            - 'after step 3 (typeMath): unexpected error cells-unknown-prop at "$cc2.p"'
+```
+
+```yaml case
+principle: CHOICES-1.8
+name: an extend of a conditional whose branches show text and references shows the same text and references
+doenetML: |
+    <setup><text name="animal1">fox</text><text name="verb1">jumps</text><text name="animal2">elephant</text><text name="verb2">trumpets</text></setup>
+    <mathInput name="n" />
+    <p>a: <conditionalContent name="cc"><case condition="$n > 0">The $animal1 $verb1.</case><else>The $animal2 $verb2.</else></conditionalContent></p>
+    <p>pieces: <conditionalContent extend="$cc" name="cc2" /></p>
+expect: { shows: "[] a: The elephant trumpets. pieces: The elephant trumpets." }
+steps:
+    - do: typeMath
+      name: n
+      value: "1"
+      expect: { shows: "[1] a: The fox jumps. pieces: The fox jumps." }
+    - do: typeMath
+      name: n
+      value: "0"
+      expect: { shows: "[0] a: The elephant trumpets. pieces: The elephant trumpets." }
+expectedFailures:
+    cells:
+        ref: "#3881"
+        reason: "an extend of a <conditionalContent> is refused"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-banned at "<conditionalContent extend=\"$cc\" name=\"cc2\" />"'
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): unexpected error cells-banned at "<conditionalContent extend=\"$cc\" name=\"cc2\" />"'
+            - "after step 2 (typeMath): shows"
+            - 'after step 2 (typeMath): unexpected error cells-banned at "<conditionalContent extend=\"$cc\" name=\"cc2\" />"'
 ```
