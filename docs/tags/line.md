@@ -874,8 +874,8 @@ expectedFailures:
 
 ### line.style-description: its style in words
 
-**Statement.** `styleDescription` describes a line's style in words, its width, dash and color
-(`thick blue` for style 1); `styleDescriptionWithNoun` adds the noun (`thick blue line`).
+**Statement.** A line's style is described in words as any object's is (INHERITANCE-1.14): its
+`styleDescription` is `thick blue` for style 1, and its `styleDescriptionWithNoun` `thick blue line`.
 
 ```yaml case
 name: style 1, style 2, and a thin dashed line

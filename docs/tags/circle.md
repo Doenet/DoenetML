@@ -765,10 +765,9 @@ expectedFailures:
 
 ### circle.style-description: its style in words
 
-**Statement.** `styleDescription` describes a circle's style in words, as a polygon's
-(polygon.style-description): `styleDescriptionWithNoun` adds the noun (`thick blue circle`),
-`borderStyleDescription` describes its line alone, and `fillStyleDescription` its fill, `unfilled`
-when it isn't filled.
+**Statement.** A circle's style is described in words as any closed shape's is (INHERITANCE-1.14),
+read as a polygon's (polygon.style-description): `styleDescriptionWithNoun` is `thick blue circle`
+for style 1, and `fillStyleDescription` is `unfilled` when it isn't filled.
 
 ```yaml case
 name: an unfilled circle in style 1, and a filled one in style 2

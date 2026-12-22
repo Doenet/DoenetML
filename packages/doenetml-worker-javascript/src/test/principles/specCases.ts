@@ -53,6 +53,7 @@ import { CHECK_WORK_STATES, INPUT_CORRECTNESS } from "./correctness";
 import { TABLE_RENDERS_FIELDS, tableFieldProblems } from "./tables";
 import { failsProblem, type NamedFailure } from "./namedFailures";
 import { isSpreadsheetCheck, spreadsheetFieldsProblems } from "./spreadsheets";
+import { splitTextStyle, textStyleProblems } from "./textStyles";
 
 type Level = "error" | "warning" | "info";
 
@@ -63,6 +64,17 @@ export type ExpectedDiagnostic = {
     marks: string;
     /** Text the message must quote: what the author wrote. */
     quotes?: string[];
+};
+
+/** An accessibility diagnostic (`doenet-a…`) the case expects: its level
+ * as the cores give it, 1 for a component a reader can't use (one with no
+ * name) and 2 for an advisory (math in a short description), and the text
+ * it marks. Checked only where a case writes `accessibility`. */
+export type ExpectedAccessibility = {
+    /** Today's code, a note for the reader: not compared. */
+    code?: string;
+    level: 1 | 2;
+    marks: string;
 };
 
 /** A check of what a reference is, written where the case's document
@@ -99,6 +111,9 @@ export type Expectation = {
     /** By the component's name, a path from the root. */
     renders?: Record<string, RendersCheck>;
     diagnostics?: ExpectedDiagnostic[];
+    /** Every accessibility diagnostic the document reports now; not
+     * checked when left out. */
+    accessibility?: ExpectedAccessibility[];
     references?: ReferenceCheck[];
 };
 
@@ -206,8 +221,10 @@ const EXPECT_KEYS = new Set([
     "showsOf",
     "renders",
     "diagnostics",
+    "accessibility",
     "references",
 ]);
+const ACCESSIBILITY_KEYS = new Set(["level", "marks", "code"]);
 const REFERENCE_KEYS = new Set(["ref", "at", "value"]);
 const CORE_NAMES = new Set(["js", "cells"]);
 const EXPECTED_FAILURE_KEYS = new Set(["ref", "reason", "fails"]);
@@ -385,6 +402,9 @@ export function caseProblems(c: any): string[] {
         if (e.renders !== undefined) {
             problems.push(...rendersProblems(e.renders, where));
         }
+        if (e.accessibility !== undefined) {
+            problems.push(...accessibilityProblems(e.accessibility, where));
+        }
         if (e.showsOf !== undefined) {
             if (!Array.isArray(e.showsOf)) {
                 problems.push(`${where}: showsOf is not a list`);
@@ -408,6 +428,44 @@ export function caseProblems(c: any): string[] {
                     );
                 }
             }
+        }
+    }
+    return problems;
+}
+
+/** What is wrong with an `accessibility` check: a list of
+ * `{ level, marks }`, the level 1 or 2, with an optional `code`. */
+function accessibilityProblems(list: unknown, where: string): string[] {
+    if (!Array.isArray(list)) {
+        return [`${where}: accessibility is not a list`];
+    }
+    const problems: string[] = [];
+    for (const a of list) {
+        if (!isMapping(a)) {
+            problems.push(
+                `${where}: an accessibility check is not { level, marks }`,
+            );
+            continue;
+        }
+        for (const key of Object.keys(a)) {
+            if (!ACCESSIBILITY_KEYS.has(key)) {
+                problems.push(
+                    `${where}: an accessibility check: unknown key "${key}"`,
+                );
+            }
+        }
+        if (a.level !== 1 && a.level !== 2) {
+            problems.push(
+                `${where}: an accessibility check's level is not 1 or 2, as the cores give it`,
+            );
+        }
+        if (typeof a.marks !== "string" || a.marks === "") {
+            problems.push(`${where}: an accessibility check has no marks`);
+        }
+        if (a.code !== undefined && typeof a.code !== "string") {
+            problems.push(
+                `${where}: an accessibility check's code is not text`,
+            );
         }
     }
     return problems;
@@ -609,11 +667,18 @@ function rendersProblems(renders: unknown, where: string): string[] {
         return [`${where}: renders is not a mapping from names to fields`];
     }
     const problems: string[] = [];
-    for (const [name, fields] of Object.entries(renders)) {
-        if (!isMapping(fields)) {
+    for (const [name, checked] of Object.entries(renders)) {
+        if (!isMapping(checked)) {
             problems.push(`${where}: renders ${name} is not a mapping`);
             continue;
         }
+        // A text's colors (`./textStyles.ts`), apart from the rest.
+        const { textStyle, rest: fields } = splitTextStyle(checked);
+        problems.push(
+            ...textStyleProblems(textStyle ?? {}).map(
+                (p) => `${where}: renders ${name}: ${p}`,
+            ),
+        );
         // A spreadsheet's fields (`./spreadsheets.ts`).
         if (isSpreadsheetCheck(fields)) {
             problems.push(
