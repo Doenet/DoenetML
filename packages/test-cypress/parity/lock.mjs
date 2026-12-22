@@ -2,10 +2,15 @@
 /**
  * The parity harness's CI lock: runs the harness on the fixed documents of
  * `lock/documents/` and fails on any difference between the two viewers that
- * `lock/known.json` doesn't record, and on any recorded difference that is
- * gone (a fix must remove its record). See `lock/README.md`.
+ * `lock/known.json` doesn't record; a recorded difference that is gone must
+ * have its record removed. See `lock/README.md`.
  *
- *   node parity/lock.mjs [--record] [--url URL] [--jobs J] [--out DIR]
+ * Until the streams settle, only a new difference fails; a recorded one that
+ * is gone is a warning (a GitHub annotation in CI) listing what to retire,
+ * and stream L re-records. `--strict` (or PARITY_LOCK_STRICT=1) fails on
+ * those too.
+ *
+ *   node parity/lock.mjs [--record] [--strict] [--url URL] [--jobs J] [--out DIR]
  *   node parity/lock.mjs --check-only --out DIR   (compare a finished run)
  *   node parity/lock.mjs --add KEY[,KEY...] --from DIR  (copy documents of a
  *       harness run in DIR into the fixed set)
@@ -23,6 +28,7 @@ const KNOWN = path.join(here, "lock/known.json");
 function parseArgs(argv) {
     const o = {
         record: false,
+        strict: process.env.PARITY_LOCK_STRICT === "1",
         checkOnly: false,
         out: path.join(here, "out-lock"),
         pass: [],
@@ -33,6 +39,7 @@ function parseArgs(argv) {
         const a = argv[i];
         if (a === "--record") o.record = true;
         else if (a === "--check-only") o.checkOnly = true;
+        else if (a === "--strict") o.strict = true;
         else if (a === "--out") o.out = path.resolve(argv[++i]);
         else if (a === "--add") o.add = argv[++i].split(",");
         else if (a === "--from") o.from = path.resolve(argv[++i]);
@@ -76,6 +83,7 @@ function loadKnown() {
 
 function check(results, known, record) {
     const problems = [];
+    const retired = [];
     const next = { ...known, documents: {} };
     const seen = new Set();
     let identical = 0;
@@ -99,7 +107,7 @@ function check(results, known, record) {
         }
         for (const [sig, issue] of recorded) {
             if (!sigs.has(sig)) {
-                problems.push(
+                retired.push(
                     `fixed in ${r.origin} (${r.key}): ${sig} (#${issue}) — remove its record from lock/known.json`,
                 );
             }
@@ -116,7 +124,7 @@ function check(results, known, record) {
     if (record) {
         fs.writeFileSync(KNOWN, JSON.stringify(next, null, 4) + "\n");
     }
-    return { problems, identical };
+    return { problems, retired, identical };
 }
 
 function add(keys, from) {
@@ -169,21 +177,37 @@ function main() {
     const results = JSON.parse(
         fs.readFileSync(path.join(o.out, "results.json"), "utf8"),
     );
-    const { problems, identical } = check(results, loadKnown(), o.record);
+    const { problems, retired, identical } = check(
+        results,
+        loadKnown(),
+        o.record,
+    );
     console.log(
         `\nParity lock: ${results.length} documents, ${identical} identical; ` +
-            `${problems.length} unrecorded changes.`,
+            `${problems.length} new differences, ${retired.length} recorded differences gone.`,
     );
     if (o.record) {
         console.log(`Recorded ${KNOWN}.`);
         return;
     }
     for (const p of problems) console.log(`  ✗ ${p}`);
-    if (problems.length) {
+    for (const p of retired) console.log(`  ${o.strict ? "✗" : "!"} ${p}`);
+    if (retired.length && process.env.GITHUB_ACTIONS) {
+        // one annotation, so the run's summary lists what can be retired
+        const list = retired.slice(0, 40).join("%0A");
         console.log(
-            "\nA new difference is a regression: fix it. A fixed one: remove its " +
-                "record (`npm run parity:lock -w @doenet/test-cypress -- --record` " +
-                "rewrites lock/known.json from this run; check its diff). " +
+            `::warning title=Parity lock: ${retired.length} recorded differences are gone::` +
+                `Fixed, so their records in packages/test-cypress/parity/lock/known.json can be retired (stream L re-records every 3 hours):%0A${list}`,
+        );
+    }
+    const failing = o.strict
+        ? problems.length + retired.length
+        : problems.length;
+    if (failing) {
+        console.log(
+            "\nA new difference is a regression: fix it, or, if it is accepted, record it " +
+                "(`npm run parity:lock -w @doenet/test-cypress -- --record` rewrites lock/known.json " +
+                "from this run; keep only the entries you mean, each with its issue). " +
                 `The run's report is in ${o.out}/report.md, its diff images in ${o.out}/diffs/.`,
         );
         process.exit(1);

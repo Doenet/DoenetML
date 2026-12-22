@@ -16,40 +16,10 @@
         "reason": "caseInsensitiveMatch on a math answer doesn't match maths without regard to case",
         "fails": ["after step 8 (submit): $c.creditAchieved is"]
     },
-    "reference/answer.mdx#2379656f86": {
-        "ref": "#2991",
-        "reason": "numSubmittedResponses is unknown",
-        "fails": [
-            "after the load: shows",
-            "after step 1 (submit): shows",
-            "after step 3 (submit): shows",
-            "unexpected error cells-unknown-prop at \"$ans1.numSubmittedResponses"
-        ]
-    },
-    "reference/answer.mdx#299c403431": {
-        "ref": "#2991",
-        "reason": "numResponses is unknown",
-        "fails": [
-            "after the load: shows",
-            "unexpected error cells-unknown-prop at \"$ans1.numResponses",
-            "unexpected error cells-unknown-prop at \"$ans2.numResponses"
-        ]
-    },
-    "reference/answer.mdx#41d12ab4df": {
-        "ref": "#3665",
-        "reason": "a reference to a text as an answer's content adds a math input, not a text input",
-        "fails": [
-            "after step 2 (typeText): Error: the cells bridge has no renderer action mathInput.updateImmediateValue"
-        ]
-    },
     "reference/answer.mdx#44b9083d12": {
-        "ref": "#2991",
-        "reason": "numResponses is unknown, and the submitted point response shows a blank (#3706)",
-        "fails": [
-            "after the load: shows",
-            "after step 2 (submit): shows",
-            "unexpected error cells-unknown-prop at \"$ans1.numResponses"
-        ]
+        "ref": "#3706",
+        "reason": "the submitted point response shows a blank",
+        "fails": ["after step 2 (submit): shows"]
     },
     "reference/answer.mdx#5803827a7f": {
         "ref": "#3668",
@@ -143,7 +113,6 @@
             "unexpected error cells-unknown-prop at \"$ans.caseInsensitiveMatch\"",
             "unexpected error cells-unknown-prop at \"$ans.matchBlanks\"",
             "unexpected error cells-unknown-prop at \"$ans.disableAfterCorrect\"",
-            "unexpected error cells-unknown-prop at \"$ans.submitLabel\"",
             "unexpected error cells-unknown-prop at \"$ans.selectMultiple\"",
             "unexpected error cells-unknown-prop at \"$ans.shuffleOrder\"",
             "unexpected error cells-unknown-prop at \"$ans.splitSymbols\"",

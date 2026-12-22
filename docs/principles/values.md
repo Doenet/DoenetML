@@ -1907,7 +1907,6 @@ expectedFailures:
         ref: "#3553"
         reason: "$n + 0 is read as true, with no warning; a6 shows credit before a submission (#3009) and reads $b = 1 as true (#3539)"
         fails:
-            - "after the load: shows"
             - 'no warning at "$n'
             - 'no warning at "$b'
             - "after step 9 (submit): shows"

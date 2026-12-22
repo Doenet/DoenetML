@@ -1531,6 +1531,23 @@ impl PlanCtx<'_, '_> {
         self.p.check_work_ancestor(self.t, self.e, name)
     }
 
+    /// Whether the element shows correctness and colors its answers'
+    /// inputs, from its own `showCorrectness` and `colorCorrectness` as
+    /// given ([`Planning::correctness`]).
+    pub(crate) fn correctness(
+        &mut self,
+        own: (Option<Source>, Option<Source>),
+        ports: (Port, Port),
+    ) -> Correctness {
+        self.p.correctness(self.t, self.e, own, false, ports)
+    }
+
+    /// What the element's check-work button says
+    /// ([`Planning::submit_label`]).
+    pub(crate) fn submit_label(&mut self) -> Source {
+        self.p.submit_label(self.t, self.e, false)
+    }
+
     /// The host's word for catalog message `id` in the document's language
     /// (`HostSettings::words`, #2945); None for the core's English.
     pub(crate) fn host_word(&self, id: &str) -> Option<String> {
@@ -1693,7 +1710,19 @@ impl Planning<'_> {
             if !which(ty) {
                 continue;
             }
-            let Some(prop) = RefProp::named(ty, name) else {
+            // A private prop, which no reference names, by its position:
+            // the core's own reading of what a container passes down.
+            let prop = RefProp::named(ty, name).or_else(|| {
+                ty.prop_index(name)
+                    .filter(|&i| ty.prop_defs()[i].private)
+                    .map(|i| {
+                        RefProp::of(
+                            ty,
+                            crate::components::PropSel::At(crate::components::PropAt::Position(i)),
+                        )
+                    })
+            });
+            let Some(prop) = prop else {
                 return Some(None);
             };
             let plan = RefPlan {
@@ -1723,4 +1752,125 @@ impl Planning<'_> {
             |ty: ComponentType| RefProp::named(ty, "suppressAnswerSubmitButtons").is_some();
         self.ancestor_prop(t, e, checks, name).flatten()
     }
+
+    /// Whether element `e` of template `t`, an answer or a container that
+    /// may hold check work, shows correctness and colors its answers'
+    /// inputs (answer.show-correctness, answer.color-correctness,
+    /// INHERITANCE-1.5): `showCorrectness` is its own as written, else
+    /// false for a hand-graded answer, else the nearest such container's,
+    /// else true; the `colorCorrectness` written is its own, else the
+    /// nearest container's, else true, and the one that applies is that
+    /// while correctness is shown, false where it isn't. `ports` are its
+    /// `showCorrectness` and its private written `colorCorrectness`.
+    pub(super) fn correctness(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        own: (Option<Source>, Option<Source>),
+        hand_graded: bool,
+        ports: (Port, Port),
+    ) -> Correctness {
+        let (own_show, own_color) = own;
+        // Writing neither, it takes its container's settings as they are.
+        let inherits = own_show.is_none() && own_color.is_none() && !hand_graded;
+        let show = match own_show {
+            // The host hides correctness everywhere (answer.show-correctness).
+            _ if !self.host.show_correctness => Source::constant(0.0),
+            Some(s) => s,
+            None if hand_graded => Source::constant(0.0),
+            None => self
+                .check_work_ancestor(t, e, "showCorrectness")
+                .unwrap_or(Source::constant(1.0)),
+        };
+        let color_written = own_color.unwrap_or_else(|| {
+            self.check_work_ancestor(t, e, "colorCorrectnessWritten")
+                .unwrap_or(Source::constant(1.0))
+        });
+        // Of two constants, the constant it is.
+        let constant = |s: &Source| match s {
+            Source::Leaf(Leaf::Const(v)) => Some(*v),
+            _ => None,
+        };
+        let around = if inherits {
+            self.check_work_ancestor(t, e, "colorCorrectness")
+        } else {
+            None
+        };
+        let color = match (around, constant(&show), constant(&color_written)) {
+            (Some(around), _, _) => around,
+            (None, Some(a), Some(b)) => Source::constant(a.min(b)),
+            _ => Source::computed(OpSpec::Min, vec![ports.0, ports.1]),
+        };
+        Correctness {
+            show,
+            color_written,
+            color,
+        }
+    }
+}
+
+/// Planning, a check-work button's label.
+impl Planning<'_> {
+    /// What the button of element `e` of template `t`, an answer or a
+    /// container with check work, says (answer.submit-label): its
+    /// `submitLabel` as written, else its `submitLabelNoCorrectness`, read
+    /// as `submitLabel` with a warning at it (`doenet-w0108`), else `Check
+    /// Work` where correctness is shown and `Submit Response` where it
+    /// isn't, as the literal `showCorrectness` nearest it (or a hand-graded
+    /// answer's) says.
+    pub(super) fn submit_label(&mut self, t: TemplateId, e: ElemId, hand_graded: bool) -> Source {
+        let d = self.rd.dast;
+        let node = self.rd.own_row(t, e).node;
+        let written = |name: &str| {
+            (node != NodeId::NONE)
+                .then(|| d.attr(node, name))
+                .flatten()
+                .and_then(|a| self.rd.attr_text(a))
+        };
+        let text = if let Some(text) = written("submitLabel") {
+            text
+        } else if let Some(text) = written("submitLabelNoCorrectness") {
+            self.ar.warn_at_attr(
+                node,
+                "submitLabelNoCorrectness",
+                "doenet-w0108",
+                &format!(
+                    "Attribute `submitLabelNoCorrectness` on `<{}>` is deprecated; use `submitLabel` instead.",
+                    d.str(node)
+                ),
+            );
+            text
+        } else {
+            let own = (node != NodeId::NONE)
+                .then(|| d.attr_peek(node, "showCorrectness"))
+                .flatten();
+            let shown = match own {
+                Some(_) => self.rd.attr_flag(node, "showCorrectness"),
+                None if hand_graded => false,
+                None => match self.rd.nearest_attr(t, e, "showCorrectness", true) {
+                    Some(giver) if self.rd.attr_text(giver.attr).is_some() => {
+                        self.rd.attr_flag(giver.row.node, "showCorrectness")
+                    }
+                    _ => true,
+                },
+            };
+            if shown {
+                "Check Work"
+            } else {
+                "Submit Response"
+            }
+            .to_string()
+        };
+        Source::Leaf(Leaf::GivenText(Some(self.ar.intern_literal(d, &text))))
+    }
+}
+
+/// What an answer or a container shows of correctness
+/// ([`Planning::correctness`]): its `showCorrectness`, the
+/// `colorCorrectness` written (its own or its container's), and the one
+/// that applies.
+pub(crate) struct Correctness {
+    pub(crate) show: Source,
+    pub(crate) color_written: Source,
+    pub(crate) color: Source,
 }
