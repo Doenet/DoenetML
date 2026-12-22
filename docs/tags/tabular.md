@@ -51,7 +51,9 @@ cell draws what it holds as it would be drawn anywhere: text, values, lists sepa
 drawn where it is written (PLACEMENT-1.1, PLACEMENT-1.2). A tabular may be written on its own,
 without a `<table>` around it. A `<cell>` is used only in a row, and a `<row>` only in a tabular (a
 `<spreadsheet>` and a `<matrix>` aside): one written anywhere else, in a `<p>` or at the top of the
-document, is a warning (DIAGNOSTICS-2.1).
+document, is a warning (DIAGNOSTICS-2.1). The error box that follows a row or a cell with an
+attribute in error (DIAGNOSTICS-1.2) is drawn after the tabular, not among its rows or a row's
+cells.
 
 ```yaml case
 name: the cells show in order, row after row
@@ -416,10 +418,13 @@ steps:
 `topBorder` and `endBorder`. It lands at the column its `colNum` names, a number counted from 1 or
 letters (`B` is 2), and without a `colNum` at the column after the one the `<column>` before it
 lands at, the first at column 1, so an empty `<column/>` holds a column's place. Where it is
-written among the rows changes nothing. A `colNum` that names no column (`0`, a negative number, a
-fraction, past column 1000) places that `<column>` nowhere, and the one after it still lands one
-column past it. Two `<column>`s that land at the same column both apply: a setting both write is
-the later one's. A setting no `<column>` writes is left to the cell, its row and the tabular
+written among the rows changes nothing. A `colNum` that isn't a whole number is rounded to the
+nearest one, a half up, as a `colSpan` is (`tabular.num-columns`, NAMES-1.3): `2.4` is column 2,
+`2.5` column 3. A `colNum` below 1 (`0`, `-2`) is an error at the attribute, and the `<column>` is
+read as if the attribute weren't written (DIAGNOSTICS-2.8): it lands one column past the one before
+it. A `colNum` past column 1000 places that `<column>` nowhere, and the one after it still lands
+one column past it. Two `<column>`s that land at the same column both apply: a setting both write
+is the later one's. A setting no `<column>` writes is left to the cell, its row and the tabular
 (`tabular.cell-halign`, `tabular.borders`). A `<column>` is not drawn itself: it draws the
 dividing lines of its column, and its cells take their settings from it.
 
@@ -471,31 +476,85 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a colNum that names no column places nothing, and the next lands one past it
+name: a colNum that isn't whole is rounded to the nearest column, a half up, and the next lands one past it
 doenetML: |
     <tabular name="t">
-      <column/>
-      <column colNum="0" hAlign="end"/>
+      <column colNum="2.4" hAlign="end"/>
       <column hAlign="center"/>
-      <column colNum="-2" hAlign="end"/>
-      <column colNum="1.5" hAlign="end"/>
-      <column colNum="2000000" hAlign="end"/>
-      <row><cell name="a">A</cell><cell name="b">B</cell></row>
+      <row><cell name="a">A</cell><cell name="b">B</cell><cell name="c">C</cell></row>
+    </tabular>
+    <tabular name="u">
+      <column colNum="2.5" hAlign="end"/>
+      <row><cell name="d">A</cell><cell name="e">B</cell><cell name="f">C</cell></row>
     </tabular>
 expect:
-    shows: "AB"
+    shows: "ABC ABC"
     references:
-        - { ref: $a.hAlign, value: center }
-        - { ref: $b.hAlign, value: start }
-        - { ref: $t.numColumns, value: 2 }
+        - { ref: $a.hAlign, value: start }
+        - { ref: $b.hAlign, value: end }
+        - { ref: $c.hAlign, value: center }
+        - { ref: $e.hAlign, value: start }
+        - { ref: $f.hAlign, value: end }
+        - { ref: $t.numColumns, value: 3 }
 expectedFailures:
+    js:
+        ref: "#4088"
+        reason: "a colNum that isn't whole places the column nowhere, and the next lands one past it, nowhere too"
+        fails:
+            - "after the load: $b.hAlign is"
+            - "after the load: $c.hAlign is"
+            - "after the load: $f.hAlign is"
     cells:
         ref: "#4023"
         reason: "a tabular and a cell have no numColumns or hAlign property: cells-unknown-prop"
         fails:
             - "after the load: $a.hAlign is"
             - "after the load: $b.hAlign is"
+            - "after the load: $c.hAlign is"
+            - "after the load: $e.hAlign is"
+            - "after the load: $f.hAlign is"
             - "after the load: $t.numColumns is"
+```
+
+```yaml case
+name: a colNum below 1 is an error at it, and the column lands one past the one before it; one past 1000 places nothing
+principle: DIAGNOSTICS-2.8
+doenetML: |
+    <tabular name="t">
+      <column/>
+      <column colNum="0" hAlign="end"/>
+      <column colNum="-2" hAlign="center"/>
+      <column colNum="2000000" hAlign="end"/>
+      <row><cell name="a">A</cell><cell name="b">B</cell><cell name="c">C</cell></row>
+    </tabular>
+expect:
+    references:
+        - { ref: $a.hAlign, value: start }
+        - { ref: $b.hAlign, value: end }
+        - { ref: $c.hAlign, value: center }
+        - { ref: $t.numColumns, value: 3 }
+    diagnostics:
+        - { level: error, marks: colNum="0" }
+        - { level: error, marks: colNum="-2" }
+expectedFailures:
+    js:
+        ref: "#4088"
+        reason: "no diagnostic, and a colNum below 1 places the column nowhere"
+        fails:
+            - "after the load: $b.hAlign is"
+            - "after the load: $c.hAlign is"
+            - 'after the load: no error at "colNum=\"0\""'
+            - 'after the load: no error at "colNum=\"-2\""'
+    cells:
+        ref: "#4054, #4023"
+        reason: "no diagnostic, and a tabular and a cell have no numColumns or hAlign property: cells-unknown-prop"
+        fails:
+            - "after the load: $a.hAlign is"
+            - "after the load: $b.hAlign is"
+            - "after the load: $c.hAlign is"
+            - "after the load: $t.numColumns is"
+            - 'after the load: no error at "colNum=\"0\""'
+            - 'after the load: no error at "colNum=\"-2\""'
 ```
 
 ```yaml case
@@ -593,15 +652,64 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a colNum that names no column draws nothing, and two columns at one column are drawn merged
+name: a colNum that isn't whole is drawn at the nearest column, and one below 1 one past the column before it
+principle: DIAGNOSTICS-2.8
+doenetML: |
+    <tabular name="t">
+      <column colNum="2.4" hAlign="end"/>
+      <column hAlign="center"/>
+      <row><cell>A</cell><cell>B</cell><cell>C</cell></row>
+    </tabular>
+    <tabular name="u">
+      <column colNum="2.5" hAlign="end"/>
+      <row><cell>A</cell><cell>B</cell><cell>C</cell></row>
+    </tabular>
+    <tabular name="v">
+      <column/>
+      <column colNum="0" width="20%"/>
+      <column colNum="-2" width="30%"/>
+      <row><cell>A</cell></row>
+    </tabular>
+expect:
+    renders:
+        t: { numColumns: 3, rows: [{ cells: [{ hAlign: start }, { hAlign: end }, { hAlign: center }] }] }
+        u: { rows: [{ cells: [{ hAlign: start }, { hAlign: start }, { hAlign: end }] }] }
+        v: { numColumns: 3, columns: [{ width: null }, { width: "20%" }, { width: "30%" }] }
+    diagnostics:
+        - { level: error, marks: colNum="0" }
+        - { level: error, marks: colNum="-2" }
+expectedFailures:
+    js:
+        ref: "#4088"
+        reason: "no diagnostic, and a colNum that isn't whole or is below 1 places the column nowhere"
+        fails:
+            - "after the load: renders t: rows[1].cells[2].hAlign is"
+            - "after the load: renders t: rows[1].cells[3].hAlign is"
+            - "after the load: renders u: rows[1].cells[3].hAlign is"
+            - "after the load: renders v: numColumns is"
+            - "after the load: renders v: columns:"
+            - 'after the load: no error at "colNum=\"0\""'
+            - 'after the load: no error at "colNum=\"-2\""'
+    cells:
+        ref: "#4054"
+        reason: "a column's colNum is ignored, with no diagnostic: each column lands one past the one before it, the first at column 1"
+        fails:
+            - "after the load: renders t: rows[1].cells[1].hAlign is"
+            - "after the load: renders t: rows[1].cells[2].hAlign is"
+            - "after the load: renders t: rows[1].cells[3].hAlign is"
+            - "after the load: renders u: rows[1].cells[1].hAlign is"
+            - "after the load: renders u: rows[1].cells[3].hAlign is"
+            - 'after the load: no error at "colNum=\"0\""'
+            - 'after the load: no error at "colNum=\"-2\""'
+```
+
+```yaml case
+name: a colNum past column 1000 draws nothing, and two columns at one column are drawn merged
 doenetML: |
     <tabular name="t">
       <column/>
-      <column colNum="0" hAlign="end"/>
-      <column hAlign="center"/>
-      <column colNum="-2" hAlign="end"/>
-      <column colNum="1.5" hAlign="end"/>
       <column colNum="2000000" hAlign="end"/>
+      <column hAlign="center"/>
       <row><cell>A</cell><cell>B</cell></row>
     </tabular>
     <tabular name="u">
@@ -612,7 +720,7 @@ doenetML: |
     </tabular>
 expect:
     renders:
-        t: { numColumns: 2, rows: [{ cells: [{ hAlign: center }, { hAlign: start }] }] }
+        t: { numColumns: 2, rows: [{ cells: [{ hAlign: start }, { hAlign: start }] }] }
         u: { numColumns: 2, rows: [{ cells: [{ hAlign: end, endBorder: minor }, { hAlign: start }] }] }
 expectedFailures:
     cells:
@@ -620,7 +728,6 @@ expectedFailures:
         reason: "a column's colNum is ignored: each column lands one past the one before it, the first at column 1"
         fails:
             - "after the load: renders t: numColumns is"
-            - "after the load: renders t: rows[1].cells[1].hAlign is"
             - "after the load: renders t: rows[1].cells[2].hAlign is"
             - "after the load: renders u: numColumns is"
             - "after the load: renders u: rows[1].cells[1].hAlign is"
@@ -1018,6 +1125,8 @@ doenetML: |
     <tabular name="t"><row hAlign="end"><cell name="c" hAlign="middle">A</cell></row></tabular>
 expect:
     shows: "A ⟦⟧"
+    renders:
+        t: { rows: [{ cells: [{ hAlign: end }] }] }
     references:
         - { ref: $c.hAlign, value: end }
     diagnostics:
@@ -1028,6 +1137,7 @@ expectedFailures:
         reason: "no diagnostic, and the cell reads the value as start, not as not written; no box"
         fails:
             - "after the load: shows"
+            - "after the load: renders t: rows[1].cells[1].hAlign is"
             - "after the load: $c.hAlign is"
             - 'after the load: no error at "hAlign=\"middle\""'
     cells:
@@ -1035,6 +1145,7 @@ expectedFailures:
         reason: "no diagnostic, and a cell has no hAlign property"
         fails:
             - "after the load: shows"
+            - "after the load: renders t: rows[1].cells[1].hAlign is"
             - "after the load: $c.hAlign is"
             - 'after the load: no error at "hAlign=\"middle\""'
 ```
@@ -1108,6 +1219,8 @@ doenetML: |
     <tabular name="t" vAlign="top"><row name="r" vAlign="sideways"><cell>A</cell></row></tabular>
 expect:
     shows: "A ⟦⟧"
+    renders:
+        t: { rows: [{ vAlign: top }] }
     references:
         - { ref: $r.vAlign, value: top }
     diagnostics:
@@ -1118,6 +1231,7 @@ expectedFailures:
         reason: "no diagnostic, and the row reads the value as middle, not as not written; no box"
         fails:
             - "after the load: shows"
+            - "after the load: renders t: rows[1].vAlign is"
             - "after the load: $r.vAlign is"
             - 'after the load: no error at "vAlign=\"sideways\""'
     cells:
@@ -1125,6 +1239,7 @@ expectedFailures:
         reason: "no diagnostic, and a row has no vAlign property"
         fails:
             - "after the load: shows"
+            - "after the load: renders t: rows[1].vAlign is"
             - "after the load: $r.vAlign is"
             - 'after the load: no error at "vAlign=\"sideways\""'
 ```
@@ -1291,7 +1406,7 @@ doenetML: |
 expect:
     shows: "A ⟦⟧ ⟦⟧"
     renders:
-        t: { topBorder: none }
+        t: { topBorder: none, rows: [{ cells: [{ bottomBorder: major }] }] }
     references:
         - { ref: $t.topBorder, value: none }
         - { ref: $r.bottomBorder, value: major }
@@ -1306,6 +1421,7 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - "after the load: $r.bottomBorder is"
+            - "after the load: renders t: rows[1].cells[1].bottomBorder is"
             - "after the load: $c.bottomBorder is"
             - 'after the load: no error at "topBorder=\"thick\""'
             - 'after the load: no error at "bottomBorder=\"dotted\""'
@@ -1317,6 +1433,7 @@ expectedFailures:
             - "after the load: shows"
             - "after the load: $t.topBorder is"
             - "after the load: $r.bottomBorder is"
+            - "after the load: renders t: rows[1].cells[1].bottomBorder is"
             - "after the load: $c.bottomBorder is"
             - 'after the load: no error at "topBorder=\"thick\""'
             - 'after the load: no error at "bottomBorder=\"dotted\""'
@@ -1329,6 +1446,8 @@ doenetML: |
     <tabular name="t" endBorder="minor"><row><cell name="c" endBorder="dashed">A</cell></row></tabular>
 expect:
     shows: "A ⟦⟧"
+    renders:
+        t: { rows: [{ cells: [{ endBorder: minor }] }] }
     references:
         - { ref: $c.endBorder, value: minor }
     diagnostics:
@@ -1339,6 +1458,7 @@ expectedFailures:
         reason: "no diagnostic, and the cell reads the value as none, not as not written; no box"
         fails:
             - "after the load: shows"
+            - "after the load: renders t: rows[1].cells[1].endBorder is"
             - "after the load: $c.endBorder is"
             - 'after the load: no error at "endBorder=\"dashed\""'
     cells:
@@ -1346,6 +1466,7 @@ expectedFailures:
         reason: "no diagnostic, and a cell has no endBorder property"
         fails:
             - "after the load: shows"
+            - "after the load: renders t: rows[1].cells[1].endBorder is"
             - "after the load: $c.endBorder is"
             - 'after the load: no error at "endBorder=\"dashed\""'
 ```
@@ -1433,13 +1554,14 @@ expectedFailures:
 
 ### tabular.cell-values: a cell's `text` is its content's text, its `math` that read as math, its `number` that math's value
 
-**Statement.** A cell's `text` is the text of what it holds, as a `<text>` around it would read it,
-and the empty text when it holds nothing. Its `math` is the value of the one `<math>` it holds when
-that is all it holds, and otherwise its text read as math, a blank (`＿`) when the text can't be
-read so. Its `number` is the numeric value of its `math`, `NaN` when it has none (a word, a blank, a
-complex number). The three follow what the cell holds as it changes. Where a value is read, a
-cell is read as one of these: `<text>$c</text>` reads its `text`, `<math>$c+1</math>` its `math`,
-and `<number>$c</number>` its `number`.
+**Statement.** A cell's `text` is the text of what it holds, as a `<text>` around it would read it
+(a `<math>` that is all it holds as the text it draws, VALUES-2.1), and the empty text when it
+holds nothing. Its `math` is the value of the one `<math>` it holds when that is all it holds, and
+otherwise its text read as math, a blank (`＿`) when the text can't be read so. Its `number` is the
+numeric value of its `math`, `NaN` when it has none (a word, a blank, a complex number). The three
+follow what the cell holds as it changes. Where a value is read, a cell is read as one of these:
+`<text>$c</text>` reads its `text`, `<math>$c+1</math>` its `math`, and `<number>$c</number>` its
+`number`.
 
 ```yaml case
 name: text, math and number of a cell
@@ -1453,13 +1575,20 @@ expect: { shows: "q x^{2} 3/4 q x^{2} \\frac{3}{4} 0.75 || ＿ NaN NaN" }
 ```
 
 ```yaml case
-name: a cell that holds only a math has that math's value, not its drawn text read again
+name: a cell that holds only a math has that math's value, not its drawn text read again, and that text as its text
 doenetML: |
     <tabular><row><cell name="c"><math displayDigits="2">3.14159</math></cell></row></tabular>
 expect:
     shows: "3.1"
     references:
+        - { ref: $c.text, value: "3.1" }
         - { ref: $c.number, value: 3.14159 }
+expectedFailures:
+    cells:
+        ref: "#3582"
+        reason: "a cell's text writes the math at full precision: 3.14159"
+        fails:
+            - "after the load: $c.text is"
 ```
 
 ```yaml case
@@ -1504,9 +1633,10 @@ expectedFailures:
 
 ### tabular.cell-prefill: a cell that holds nothing holds its `prefill`
 
-**Statement.** A cell written with nothing inside it holds its `prefill`, a text, the empty text by
-default: it draws it, and its `text`, `math` and `number` are read from it. A cell that holds
-something ignores its `prefill`. A cell's `prefill` is a property (PROPERTIES-2.1).
+**Statement.** A cell written with nothing inside it, or only white space (spaces, tabs, line
+breaks), holds its `prefill`, a text, the empty text by default: it draws it, and its `text`,
+`math` and `number` are read from it. A cell that holds something ignores its `prefill`. A cell's
+`prefill` is a property (PROPERTIES-2.1).
 
 ```yaml case
 name: an empty cell's values are its prefill; a cell with content ignores it
@@ -1514,6 +1644,36 @@ doenetML: |
     <tabular><row><cell name="c" prefill="7"/><cell name="d" prefill="x">y</cell></row></tabular>
     <p>$c.text <number>$c.number</number> $d.text</p>
 expect: { shows: "y 7 7 y" }
+```
+
+```yaml case
+name: a cell with only white space inside holds its prefill and draws it
+doenetML: |
+    <tabular name="t"><row><cell name="c" prefill="7"> </cell><cell name="d" prefill="x">
+    </cell></row></tabular>
+expect:
+    renders:
+        t: { rows: [{ cells: [{ text: "7" }, { text: x }] }] }
+    references:
+        - { ref: $c.text, value: "7" }
+        - { ref: $c.number, value: 7 }
+        - { ref: $d.text, value: x }
+expectedFailures:
+    js:
+        ref: "#4089"
+        reason: "a cell holding only white space holds that, not its prefill: its text is a space and its number NaN"
+        fails:
+            - "after the load: renders t: rows[1].cells[1].text is"
+            - "after the load: renders t: rows[1].cells[2].text is"
+            - "after the load: $c.text is"
+            - "after the load: $c.number is"
+            - "after the load: $d.text is"
+    cells:
+        ref: "#4055"
+        reason: "the cell's values are its prefill, but the prefill is not sent to be drawn"
+        fails:
+            - "after the load: renders t: rows[1].cells[1].text is"
+            - "after the load: renders t: rows[1].cells[2].text is"
 ```
 
 ```yaml case
@@ -1554,11 +1714,10 @@ expectedFailures:
   and is no property on the cells core (#4023); `tabular.size` is checked through what is drawn.
 - **`addChildren` and `deleteChildren`**, the actions that add rows to a tabular and remove them:
   no statement yet.
-- **An error box after a row or a cell.** A tag with an attribute in error is followed by an error
-  box (DIAGNOSTICS-1.2); whether the box after a row or a cell is drawn among the tabular's rows or
-  the row's cells, or after the tabular, is stated nowhere. The cases with such an error check
-  `shows` and the properties, not the rows and cells `renders` reads.
-- **A cell holding only spaces.** Whether a cell written with only spaces inside holds nothing, and
-  so its `prefill` (`tabular.cell-prefill`), is stated nowhere; no case checks it.
+- **An error box after a column.** A `<column>` with an attribute in error (a `colNum` below 1) is
+  followed by an error box (DIAGNOSTICS-1.2); whether it is drawn among the tabular's rows or after
+  the tabular is stated nowhere (a row's and a cell's are drawn after it,
+  `tabular.rows-and-cells`). The cases with such an error check the properties and the columns
+  drawn, not `shows` or the rows `renders` reads.
 - The meta properties every tag has (`hidden`, `disabled`, `fixed`, `fixLocation`, `styleNumber`,
   `isResponse`, `doenetML`) are the principles'.
