@@ -10,8 +10,11 @@ import {
     CheckWorkButton,
     useSubmitWithPending,
     validationState,
+    defaultSubmitLabel,
 } from "./_check-work";
 import "./pretzel.css";
+import { useContentT, useT } from "../../i18n";
+import { AnswerResponseButton } from "./_answer-responses";
 
 /** How many problems a grid holds, as the current viewer's. */
 const PROBLEMS_PER_GRID = 12;
@@ -29,6 +32,9 @@ type PretzelPlace = {
 
 type PretzelData = {
     props: {
+        /** The id its submitted event names it by, which the host's
+         * response counts are keyed by; null when it has none (#3996). */
+        rootName?: string | null;
         places: PretzelPlace[];
         mode: string;
         /** At most this many problems a row, from 1 to 4. */
@@ -60,6 +66,8 @@ export const Pretzel: BasicComponent<PretzelData> = ({
     ancestors,
     annotation,
 }) => {
+    const t = useT();
+    const tContent = useContentT();
     const onServer = useAppSelector(renderingOnServerSelector);
     const dispatch = useAppDispatch();
     const id = node.data.id;
@@ -73,6 +81,7 @@ export const Pretzel: BasicComponent<PretzelData> = ({
         disabled,
         delegateCheckWork,
         showCorrectness = true,
+        rootName,
     } = node.data.props;
     const inner = extendAncestorChain(ancestors, id, annotation);
     const element = (elementId: number | null) =>
@@ -106,7 +115,7 @@ export const Pretzel: BasicComponent<PretzelData> = ({
                 })}
                 creditAchieved={creditAchieved}
                 showCorrectness={showCorrectness}
-                label={showCorrectness ? "Check Work" : "Submit Response"}
+                label={defaultSubmitLabel(tContent, showCorrectness)}
                 showText={true}
                 disabled={disabled}
                 numAttemptsLeft={numAttemptsLeft}
@@ -136,7 +145,10 @@ export const Pretzel: BasicComponent<PretzelData> = ({
                             data-test="pretzel-row-answer"
                         >
                             <span>
-                                <b>Answer</b>:
+                                <b>
+                                    {t("pretzel-answer", undefined, "Answer")}
+                                </b>
+                                :
                             </span>{" "}
                             {element(place.answer)}
                         </div>
@@ -172,6 +184,9 @@ export const Pretzel: BasicComponent<PretzelData> = ({
         >
             {grids}
             {checkWork}
+            {onServer ? null : (
+                <AnswerResponseButton rootName={rootName} componentIdx={id} />
+            )}
         </span>
     );
 };
@@ -192,6 +207,7 @@ export const PretzelResponse: BasicComponent<PretzelResponseData> = ({
     node,
     htmlId,
 }) => {
+    const t = useT();
     const onServer = useAppSelector(renderingOnServerSelector);
     const dispatch = useAppDispatch();
     const id = node.data.id;
@@ -205,7 +221,11 @@ export const PretzelResponse: BasicComponent<PretzelResponseData> = ({
             className="text-input text-input-unvalidated"
             value={value}
             disabled={disabled}
-            aria-label="Enter number in sequence for this answer or X if it is a distractor"
+            aria-label={t(
+                "pretzel-response-label",
+                undefined,
+                "Enter number in sequence for this answer or X if it is a distractor",
+            )}
             style={{
                 margin: "0px 4px 4px",
                 color: "var(--canvasText)",

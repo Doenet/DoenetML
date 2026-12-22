@@ -6,6 +6,7 @@ import { coreActions } from "../../state/redux-slices/core";
 import { InputLabelProps, processLabelWithMath } from "./_labeled-input";
 import { useInputCreditClass } from "./_input-credit";
 import "./matrix-input.css";
+import { useT } from "../../i18n";
 
 type MatrixInputData = {
     props: InputLabelProps & {
@@ -24,6 +25,7 @@ type MatrixInputData = {
 export const MatrixInput: BasicComponentWithPassthroughChildren<
     MatrixInputData
 > = ({ node, children, htmlId }) => {
+    const t = useT();
     const dispatch = useAppDispatch();
     const {
         label,
@@ -57,7 +59,7 @@ export const MatrixInput: BasicComponentWithPassthroughChildren<
         dispatch(coreActions.dispatchAction(action));
     };
     const sizeControl = (
-        name: string,
+        name: "row" | "column",
         n: number,
         actionName: "updateNumRows" | "updateNumColumns",
         arg: string,
@@ -66,19 +68,31 @@ export const MatrixInput: BasicComponentWithPassthroughChildren<
             <button
                 type="button"
                 className="matrix-size-button"
-                aria-label={`Remove a ${name}`}
+                aria-label={
+                    name === "row"
+                        ? t("matrix-remove-row", undefined, "Remove row")
+                        : t("matrix-remove-column", undefined, "Remove column")
+                }
                 disabled={!(n > 1)}
                 onClick={() => resize(actionName, { [arg]: n - 1 })}
             >
                 −
             </button>
             <span>
-                {Number.isFinite(n) ? n : ""} {name}s
+                {!Number.isFinite(n)
+                    ? ""
+                    : name === "row"
+                      ? t("matrix-num-rows", { count: n }, `${n} rows`)
+                      : t("matrix-num-columns", { count: n }, `${n} columns`)}
             </span>
             <button
                 type="button"
                 className="matrix-size-button"
-                aria-label={`Add a ${name}`}
+                aria-label={
+                    name === "row"
+                        ? t("matrix-add-row", undefined, "Add row")
+                        : t("matrix-add-column", undefined, "Add column")
+                }
                 onClick={() => resize(actionName, { [arg]: n + 1 })}
             >
                 +

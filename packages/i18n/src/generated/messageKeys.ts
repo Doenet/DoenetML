@@ -140,6 +140,10 @@ export type MessageKey =
     | "parsons-reset-done"
     | "parsons-remove-empty-row"
     | "parsons-empty-row-removed"
+    | "matrix-num-rows"
+    | "matrix-num-columns"
+    | "video-not-supported"
+    | "pretzel-response-label"
     | "color.black"
     | "color.white"
     | "color.gray"
@@ -1001,6 +1005,10 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "parsons-reset-done",
     "parsons-remove-empty-row",
     "parsons-empty-row-removed",
+    "matrix-num-rows",
+    "matrix-num-columns",
+    "video-not-supported",
+    "pretzel-response-label",
     "color.black",
     "color.white",
     "color.gray",
