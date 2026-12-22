@@ -384,6 +384,14 @@ expectedFailures:
   created with them, at the load and at every `reload` and `load` step. Without it, each core has
   the viewer's defaults. A docs expectation has none: an example is shown with the flags as they
   are.
+- `styleOverrides` (optional): a reader's style overrides, as a host gives them to the viewer: a
+  palette, by name, the whole document is drawn in (`palette: grayscale`), and values for a style
+  number, each a number, a text or a boolean (`styles: { 1: { markerColor: purple } }`):
+  `styleOverrides: { palette: grayscale, styles: { 1: { markerColor: purple } } }`. They are the
+  host's, not the document's: each core is created with them at the load and at every `reload`
+  and `load` step, as they are then (a `setStyleOverrides` step changes them). A core that doesn't
+  take them fails the case at the load (`does not load: Error: the cells core takes no reader's
+  style overrides`). A docs expectation has none: an example is shown as an author sees it.
 - `expect`: what must hold after the load.
 - `steps` (optional): what the reader does next, each followed by its own `expect`.
 - `expectedFailures` (optional): `{ js: { ref, reason, fails }, cells: { ref, reason, fails } }`,
@@ -460,6 +468,7 @@ single quotes, where a backslash is only itself. The runner refuses an expected 
 | `navigate` | `name`, `to` | pans or zooms the graph `name` until its bounds are `to`, `[xMin, xMax, yMin, yMax]`, four finite numbers |
 | `open`, `close` | `name` | clicks the heading of the solution, hint or collapsible division `name` to open it, or to close it |
 | `wait` | `ms` (a number above 0) | waits `ms` milliseconds: each running animation (`<animateFromSequence>`) takes the steps due in that time, in the order they are due; steps due at the same time run in an order that differs between the cores. The time is the core's own clock, not the test's: it passes only in a `wait`, so between waits an animation stands still however long the case takes |
+| `setStyleOverrides` | `styleOverrides` (as the case's, or `null`) | the host gives the document a reader's new style overrides, or clears them with `null`, as a reader who picks other colors; they stay the host's from then on, at a later `reload` or `load` too |
 | `reload` | | the document is saved, and loaded again from what was saved |
 | `load` | `doenetML`, `variant` (both optional) | the document is loaded again with nothing saved: as the case writes it, or as `doenetML`, an edit the author made; in the same variant, or in variant `variant`. Later steps read that DoenetML. A `«name»` bound before keeps its value, so a load in another variant can say what stays the same, or, with `«≠name»`, what changes |
 
@@ -510,9 +519,13 @@ checks what is drawn after it. On the cells core, the core API's `HeadlessCore` 
 request or the call it means. `wait` is no action: it is `advanceTime`, which each core's
 `HeadlessCore` has for its own clock (on the cells core, the core API's `setTime`). After a `reload` partway through
 an animation's interval, the JavaScript core waits a whole interval, as in a browser, and the cells
-core what was left of it, so a case that waits again reloads just after a step. `reload` is `serializeState`, then a new core created with that as its
-`savedState`; `load` is a new core created with no `savedState`. Each core is created with the
-case's `flags`.
+core what was left of it, so a case that waits again reloads just after a step.
+`setStyleOverrides` is no action of a component either: it is the `HeadlessCore`'s
+`setStyleOverrides`, which the JavaScript core's runs as the document-level action the viewer sends
+when its host's overrides change; the cells core has none (#2929), and the step fails there.
+`reload` is `serializeState`, then a new core created with that as its `savedState`; `load` is a
+new core created with no `savedState`. Each core is created with the case's `flags`, and with the
+reader's style overrides the host gives then.
 
 ### Checks
 
