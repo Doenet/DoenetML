@@ -33,6 +33,15 @@
  * prototype's renderer draws as a box of several lines, at its own size.
  * A size a core doesn't send is `undefined`: "not sent".
  *
+ * It says how it is labeled too: its `label`, typeset, whether that has
+ * LaTeX (`labelHasLatex`), and the side of the box the label is on
+ * (`labelPosition`, `start` or `end`), all as both cores send them. A
+ * choice input drawn as a list of buttons has no `labelPosition`: its label
+ * is above them, whatever is sent. An answer's description has these of the
+ * one input drawn in it, the one it makes for itself, which no path names,
+ * or one written in it. They are what the renderer is sent: that it draws
+ * the label on that side is the viewer's to check.
+ *
  * The JavaScript core sends each element what its renderer reads
  * (`checkWork.tsx`): `justSubmitted`, `creditAchieved` (a container's
  * check work its `creditAchievedForCheckWork` when it sends one),
@@ -105,8 +114,17 @@ export type AnswerDescription = {
     /** The text of its `<description>`, or its input's
      * (`./descriptions.ts`); no field when it has none. */
     description?: string;
+} & LabelDescription;
+/** How an input is labeled. */
+export type LabelDescription = {
+    /** Its label as typeset, math in `\(…\)`; `""` when it has none. */
+    label?: string;
+    labelHasLatex?: boolean;
+    /** The side of the box its label is on, `start` or `end`; no field for
+     * a list of buttons, whose label is above them. */
+    labelPosition?: string;
 };
-export type InputDescription = {
+export type InputDescription = LabelDescription & {
     kind: string;
     correctness: InputCorrectness;
     /** The text of its `<description>` (`./descriptions.ts`). */
@@ -173,6 +191,9 @@ export const PRESENTATION_FIELDS = new Set([
     "width",
     "height",
     "minWidth",
+    "label",
+    "labelHasLatex",
+    "labelPosition",
 ]);
 export const CHECK_WORK_FIELDS = new Set([
     "state",
@@ -459,6 +480,31 @@ function inputPresentation(
     return {};
 }
 
+/** How the input `element` is labeled, as the core tells its renderer: a
+ * field the core doesn't send is `undefined`. */
+function inputLabel(element: HeadlessFlatDastElement): LabelDescription {
+    const props = propsOf(element);
+    const drawsButtons =
+        element.name === "choiceInput" && props.inline !== true;
+    return {
+        label: props.label,
+        labelHasLatex: props.labelHasLatex,
+        ...(drawsButtons ? {} : { labelPosition: props.labelPosition }),
+    };
+}
+
+/** The one input drawn inside `answer`: the one it makes for itself, or one
+ * written in it; `null` when it has none, or several. */
+function oneInput(
+    flatDast: HeadlessFlatDast,
+    answer: HeadlessFlatDastElement,
+): HeadlessFlatDastElement | null {
+    const inputs = descendants(flatDast, answer).filter(
+        (el) => INPUTS.has(el.name) && propsOf(el).hidden !== true,
+    );
+    return inputs.length === 1 ? inputs[0] : null;
+}
+
 /** What `element`, outside a graph, shows of a submission's correctness;
  * `null` for an element that shows none. */
 export function describeCorrectness(
@@ -484,9 +530,11 @@ export function describeCorrectness(
         if (description === "") {
             description = descriptionOf(flatDast, element, textOf);
         }
+        const input = oneInput(flatDast, element);
         return {
             kind: "answer",
             checkWork: answerCheckWork(flatDast, element),
+            ...(input ? inputLabel(input) : {}),
             ...(description === "" ? {} : { description }),
         };
     }
@@ -495,6 +543,7 @@ export function describeCorrectness(
             kind: inputKind(element.name),
             correctness: inputCorrectness(flatDast, element),
             ...inputPresentation(element),
+            ...inputLabel(element),
             // Only when it has one, so the description stays out of the
             // rest of an input's checks.
             ...(descriptionOf(flatDast, element, textOf) === ""

@@ -867,9 +867,17 @@ export function rendersDifferences(
                     ? `its title isn't drawn in a colored bar (it is neither boxed nor collapsible): no ${field}`
                     : field === "height" && gotFields.expanded === false
                       ? `it isn't expanded: a one-line input is drawn a line tall, with no height`
-                      : DESCRIBED[got.kind] || showsCorrectness
-                        ? `it is drawn as ${aKind(got.kind)}, which has no ${field}`
-                        : `it is drawn as ${aKind(got.kind)}, which has no description yet: no ${field} to check`,
+                      : /^label/.test(field) &&
+                          got.kind === "answer" &&
+                          !("label" in gotFields)
+                        ? `it has no one input drawn in it (none, or several): no ${field}`
+                        : field === "labelPosition" &&
+                            (got.kind === "choiceInput" ||
+                                got.kind === "answer")
+                          ? `it is drawn as a list of buttons, with its label above them: no labelPosition`
+                          : DESCRIBED[got.kind] || showsCorrectness
+                            ? `it is drawn as ${aKind(got.kind)}, which has no ${field}`
+                            : `it is drawn as ${aKind(got.kind)}, which has no description yet: no ${field} to check`,
             );
             continue;
         }

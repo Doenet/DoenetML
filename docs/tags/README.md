@@ -161,7 +161,9 @@ expect:
 Outside a graph, `renders` checks how a component shows a submission's correctness, and how an
 input is presented (`src/test/principles/correctness.ts`): an `<answer>`'s `checkWork`, and a
 container's with section-wide check work, with its `titleColor` and `titleColorDarkMode` when it is
-boxed or collapsible; an input's `correctness` (`correct`, `incorrect`, `partial` or `none`).
+boxed or collapsible; an input's `correctness` (`correct`, `incorrect`, `partial` or `none`), and its
+`label`, `labelHasLatex` and `labelPosition` (`start` or `end`), which an answer's description has for
+the one input in it.
 `checkWork` is `null` where the component draws no button of its own, else its `state`
 (`unsubmitted`, `correct`, `incorrect`, `partial` with its `percent`, or `submitted` where
 correctness isn't shown), `label` and `disabled`:
