@@ -89,6 +89,49 @@ Setup:
 
 The budget is not met. Sharing one MathJax across a page's viewers, and one core worker across them (as the JS core's shared-worker host did), are the largest levers. Neither is available to the prototype viewer's iframes today.
 
+## Where one viewer's memory goes (2026-12-22, at 2ff60f03)
+
+What the ~100 MB is made of, measured on the default document and three corpus documents (`packages/benchmark/fixtures`: plain `<p>Hello.</p>`, `sample-quadratic-inputs`, `homework`).
+
+**Method.** A throwaway probe served `pages/cells-iframes.html` as `src/measure.mjs` does, with MathJax from the npm mirror, or blocked for the "without" columns. Each scenario ran in a fresh browser, measured 10 s after the last viewer initialized and 3 s after a forced GC in every isolate. Per scenario, the probe read:
+
+- PSS of the browser's process tree, with the renderer's split by mapping (anonymous, executable, files);
+- over raw CDP (`Target.attachToTarget`, flattened), `Runtime.getHeapUsage` for the page, each iframe and each worker, and `Memory.getDOMCounters`;
+- the core worker's wasm memory, by wrapping `WebAssembly.instantiate` in a line prepended to `cells-worker.js`.
+
+Control pages split the worker's costs: 4 empty workers; iframes of the viewer page with no document; workers that only `compileStreaming` the cells wasm; and workers that are posted one module compiled on the page. One run per scenario, so read ±2 MB as noise. The marginal below is from 1 to 2 viewers. It is smaller than the 1 → 8 slope above (about 68 against about 100 MB on the default document), which this probe does not explain. The parts are per viewer either way.
+
+| Document         | Marginal, with MathJax | Without MathJax |
+| ---------------- | ---------------------- | --------------- |
+| plain `<p>`      | 57 MB                  | 38 MB           |
+| default          | 68 MB                  | 44 MB           |
+| sample-quadratic | 66 MB                  | 43 MB           |
+| homework         | 72 MB                  | 47 MB           |
+
+**The default document's ~68 MB:**
+
+| Part                                                                                                                                             | MB                 | Whose                  |
+| ------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------ | ---------------------- |
+| The viewer page, before any document: the iframe's JS heap (the prototype bundle, React, Redux, i18n) of 14.7 MB, plus Blink and CSS             | ~20                | prototype              |
+| The document's React tree, store and DOM (homework the most)                                                                                     | 1–5                | prototype              |
+| MathJax: its speech worker (2.4 MB fixed, 8.5–12 MB heap), its main-thread heap (~3 MB), fonts, CHTML styles and about twice the DOM nodes       | ~24 (20–26)        | MathJax                |
+| The compiled wasm module: the 7.6 MB of wasm bytes plus metadata, kept by each worker. Executable code is only ~1 MB, because V8 compiles lazily | ~9.2               | how the core is loaded |
+| Wasm linear memory: 48 initial pages (3.0 MB, of which 0.63 MB data segments), grown 0.3 MB by the default document and 0.8 MB by homework       | 3.3 (homework 3.8) | core                   |
+| The core worker's JS heap (glue, Comlink, bridge, session)                                                                                       | 2.2                | core                   |
+| A worker's fixed cost (from 4 empty workers)                                                                                                     | 2.4                | —                      |
+| Not attributed                                                                                                                                   | ~4–6               | —                      |
+
+The core's own data is small. Of the core's ~17 MB per viewer, more than half is how the wasm is loaded.
+
+**Levers:**
+
+- **Compile the wasm once, and post the `WebAssembly.Module` to each worker.** Measured: an extra worker then costs 2.6 MB instead of 11.6 MB, so about −9 MB per viewer.
+- **One core worker for several viewers** (`createCore` on the cells worker): about −15 MB per viewer: the module, the worker and the glue, and most of the initial 3 MB of linear memory. The sessions are small enough to share one linear memory.
+- **One MathJax and speech worker for several viewers:** about −17 to −20 MB of its ~24.
+- **Viewers in one realm instead of an iframe each:** −15 to −20 MB, the second copy of the prototype bundle's heap.
+
+With the first three, a viewer comes to roughly 35 MB. With the fourth as well, it comes near the 20 MB budget.
+
 ## Caveats
 
 - PSS requires Linux (`/proc`). On other platforms only the JS-heap metric is
