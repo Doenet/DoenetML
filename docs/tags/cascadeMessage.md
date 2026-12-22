@@ -10,14 +10,15 @@ What a cascade does with its steps is `cascade.steps`; `cascade.hide-future-sect
 
 ## The next step
 
-### cascadeMessage.next: a message shows while the step it stands for is next, one at a time
+### cascadeMessage.next: a cascade holding a step back shows one message, the next step's own or the next one written
 
-**Statement.** A `<cascadeMessage>` written between a cascade's steps stands for the step after it,
-and one at the end for the step before it; one written inside a step stands for that step, and wins
-over the cascade's own for it. A message shows while the step it stands for is the next one held
-back, and hides once that step is revealed, so a cascade shows at most one of its messages. A
-nested cascade held back as the next step shows its own message. A `<cascadeMessage>` outside a
-cascade isn't drawn.
+**Statement.** While a cascade holds a step back, it shows one message: a `<cascadeMessage>` written
+inside the next step held back, if it has one; else the first of the cascade's own messages (those
+written between or after its steps) that comes after the last step shown. So a message between steps
+shows while the step after it is next, and one at the end shows while any step is held back with no
+other message after the last step shown. Once every step is revealed, no message shows. A nested
+cascade held back as the next step shows its own message. A `<cascadeMessage>` outside a cascade
+isn't drawn.
 
 ```yaml case
 name: a message between steps shows while the step after it is held back
@@ -44,6 +45,17 @@ expect: { shows: "first [answer] more" }
 steps:
     - { do: typeMath, name: mi, value: x, expect: { shows: "first [answer] more" } }
     - { do: submit, name: q1, expect: { shows: "first [answer] second" } }
+```
+
+```yaml case
+name: a message at the end shows while any step is held back
+doenetML: <cascade><section><p>first</p><answer name="q1"><mathInput name="mi"/><award>x</award></answer></section><section><p>second</p><answer name="q2"><mathInput name="mi2"/><award>y</award></answer></section><section><p>third</p></section><cascadeMessage>more</cascadeMessage></cascade>
+expect: { shows: "first [answer] more" }
+steps:
+    - { do: typeMath, name: mi, value: x, expect: { shows: "first [answer] more" } }
+    - { do: submit, name: q1, expect: { shows: "first [answer] second [answer] more" } }
+    - { do: typeMath, name: mi2, value: y, expect: { shows: "first [answer] second [answer] more" } }
+    - { do: submit, name: q2, expect: { shows: "first [answer] second [answer] third" } }
 ```
 
 ```yaml case
