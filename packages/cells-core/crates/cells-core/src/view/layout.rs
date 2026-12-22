@@ -568,6 +568,20 @@ pub(crate) fn cell_props(doc: &Document, cell: CompIdx) -> Vec<(&'static str, Va
         ("hAlign", halign.into()),
         ("header", row.is_some_and(|r| row_header(doc, r)).into()),
     ]
+    .into_iter()
+    .chain(prefilled_text(doc, cell))
+    .collect()
+}
+
+/// The text a cell with no children of its own is prefilled with (its
+/// `prefill`, as written), as the current core's `text`: an exporter
+/// prints it in the cell's place.
+fn prefilled_text(doc: &Document, cell: CompIdx) -> Option<(&'static str, Value)> {
+    if doc.children(cell).next().is_some() {
+        return None;
+    }
+    doc.attr_text(cell, "prefill")
+        .map(|text| ("text", text.into()))
 }
 
 /// A side-by-side's widths, margins, gap and alignments, and how it leads
