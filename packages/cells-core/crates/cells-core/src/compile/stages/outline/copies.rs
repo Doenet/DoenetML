@@ -176,7 +176,14 @@ impl Outlining<'_> {
                     let derived = component_type.def().flags.derived_items
                         && matches!(el.body, Body::Repeat { .. });
                     let repeat = matches!(el.body, Body::Repeat { .. }) && !derived;
-                    if repeat || component_type.def().machinery == Some(Machinery::Collect) {
+                    // A repeat rebuilt on a copy is rebuilt here too, from
+                    // its DoenetML, where its clone stands (COPIES-1.10).
+                    let rebuilt = repeat
+                        && super::repeat_copies::rebuilt_on_copy(component_type)
+                        && el.extend.is_none();
+                    if (repeat && !rebuilt)
+                        || component_type.def().machinery == Some(Machinery::Collect)
+                    {
                         return Err(Error::UncopyableType(format!(
                             "{} inside a copied container",
                             component_type.tag()
@@ -246,6 +253,15 @@ impl Outlining<'_> {
                             .rd()
                             .own_math_text(self.dast.attr_children(a), MathRead::default());
                         self.work.math_texts.push(((t, ne), mt));
+                    }
+                    if rebuilt {
+                        self.outlined_mut(t).elems[ne.index()].cloned = false;
+                        self.work.clones.of.remove(&(t, ne));
+                        self.work.clones.rebuilt.insert((t, ne), root);
+                        self.rebuild_repeat(t, ne)?;
+                        self.work.to_plan.push((t, ne));
+                        out.push(Child::Elem(ne));
+                        continue;
                     }
                     let child_scope = if name != StrId::NONE { ne } else { scope };
                     let copied = [copied, &[(c, ne)]].concat();

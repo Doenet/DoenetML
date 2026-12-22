@@ -15,6 +15,7 @@ import "../../../../doenetml/src/Viewer/renderers/textInput.css";
 import { suffixedId } from "../utils";
 import { useTypedText } from "./_typed-text";
 import { OnBoardContext } from "./on-board";
+import { useMathSlotEditing } from "./_math-slots";
 
 /** Validation state for answer submissions */
 export type ValidationState =
@@ -94,6 +95,17 @@ export const TextInput: BasicComponent<TextInputData> = ({ node, htmlId }) => {
     );
     const [text, type] = useTypedText(value, sendTyped);
     const submit = React.useContext(AnswerSubmitContext);
+    // In an `<m>`, the expression it is a gap in is told it is being
+    // edited, and its new size once the field holds what was typed, so the
+    // expression re-typesets in step, as `DoenetViewer`'s. No-ops outside.
+    const slotEditing = useMathSlotEditing();
+    const typedSinceDraw = React.useRef(false);
+    React.useLayoutEffect(() => {
+        if (typedSinceDraw.current) {
+            typedSinceDraw.current = false;
+            slotEditing.resized();
+        }
+    }, [text, slotEditing]);
 
     const updateValue = () => {
         const action: Action = {
@@ -120,8 +132,15 @@ export const TextInput: BasicComponent<TextInputData> = ({ node, htmlId }) => {
         "aria-details": descriptionId,
         onChange: (
             e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>,
-        ) => type(e.target.value),
-        onBlur: updateValue,
+        ) => {
+            typedSinceDraw.current = true;
+            type(e.target.value);
+        },
+        onFocus: () => slotEditing.setEditing(true),
+        onBlur: () => {
+            slotEditing.setEditing(false);
+            updateValue();
+        },
         // As `DoenetViewer`'s, as Enter is pressed: in an expanded input,
         // before its line break is typed, so the value committed is the
         // text up to it.

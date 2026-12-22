@@ -96,7 +96,6 @@ premise.text                       #3349
 *@matchCase                        #2866
 *@matchWholeWord                   #2866
 *@mimeType                         #2866
-*@minWidth                         #2866
 *@nearestPointAsCurve              #2866
 *@numAwardsCredited                #2866
 *@numbers                          #2866
