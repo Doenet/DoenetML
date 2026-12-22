@@ -398,6 +398,11 @@ impl View {
             out.extend(shown.into_iter().map(Child::Component));
             return out;
         }
+        // A matching's premises and responses as shown, out of their
+        // `<match>`es (#3349).
+        if is_tag(doc, k, "matching") {
+            return super::matching::shown_children(r, k);
+        }
         if prop_cell(doc, k, "inOrderOfComponents").is_none()
             || r.num(k, "inOrderOfComponents") != 1.0
         {
