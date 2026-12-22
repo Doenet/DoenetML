@@ -17,14 +17,17 @@ use super::values::{is_display_math, js_number};
 /// What a button is sent: its click, its label, its style.
 pub(crate) fn button_props(r: &mut Reader<'_>, c: CompIdx, click: &str) -> Props {
     let label = label(r, c);
-    props([
+    let mut out = props([
         ("clickAction", click.into()),
         ("label", label.into()),
         ("labelHasLatex", false.into()),
         ("disabled", r.bool(c, "disabled").into()),
         // The style DoenetViewer fills it with (its `highContrastColor`).
         ("selectedStyle", Value::Object(super::graph::style_of(r, c))),
-    ])
+    ]);
+    // Its `<label>`, drawn as the button's text, as an input's.
+    label_element(r, c, &mut out);
+    out
 }
 
 pub(crate) fn answer_props(r: &mut Reader<'_>, c: CompIdx) -> Props {

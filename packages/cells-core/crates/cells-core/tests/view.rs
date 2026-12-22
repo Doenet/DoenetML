@@ -1731,3 +1731,28 @@ fn the_input_an_answer_makes_puts_its_label_where_its_tag_does() {
         ]
     );
 }
+
+#[test]
+fn a_button_names_its_label_element() {
+    let doc = load(
+        r#"<number name="n">1</number>
+<updateValue name="u" target="$n" newValue="2"><label name="ul">Add <m>x</m></label></updateValue>
+<callAction name="a" target="$n" actionName="updateValue"><label name="al">Go</label></callAction>
+<updateValue name="plain" target="$n" newValue="3" />"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let id_of = |name: &str| Value::from(v.id_of(doc.resolve_path(name).unwrap()).unwrap());
+    let sent = |name: &str| {
+        props(element(&root, &v, &doc, name))
+            .get("labelElementId")
+            .cloned()
+    };
+    assert_eq!(sent("u"), Some(id_of("ul")));
+    assert_eq!(sent("a"), Some(id_of("al")));
+    assert_eq!(sent("plain"), None);
+    assert!(
+        root.elements
+            .contains_key(&v.id_of(doc.resolve_path("ul").unwrap()).unwrap())
+    );
+}
