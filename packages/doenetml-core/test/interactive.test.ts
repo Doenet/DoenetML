@@ -19,6 +19,7 @@ const CELLS_CORE = path.resolve(__dirname, "../../cells-core");
 const ARGS: Record<string, Record<string, Record<string, unknown>[]>> = {
     point: {
         move: [{ x: 2, y: 3 }],
+        movePoint: [{ x: 1, y: 2, pointRole: "point" }],
         pointClicked: [{}],
         pointFocused: [{}],
     },
@@ -39,6 +40,10 @@ const ARGS: Record<string, Record<string, Record<string, unknown>[]>> = {
             { point1coords: [1, 1], point2coords: [2, 3] },
             { point2coords: [4, 4] },
         ],
+        moveLineSegmentSinglePoint: [
+            { x: 1, y: 2, pointRole: "endpoint1" },
+            { x: 3, y: 4, pointRole: "endpoint2" },
+        ],
     },
     circle: { moveCircle: [{ center: [1, 1] }] },
     polyline: {
@@ -54,6 +59,7 @@ const ARGS: Record<string, Record<string, Record<string, unknown>[]>> = {
             { pointCoords: { 1: [3, 1] } },
         ],
         reflectPolygon: [{}],
+        movePolygonCenter: [{ center: [1, 1] }],
     },
     slider: { changeValue: [{ value: 4 }] },
     numberInput: { updateValue: [{ value: 3 }] },
@@ -96,18 +102,29 @@ const ARGS: Record<string, Record<string, Record<string, unknown>[]>> = {
             { headcoords: [4, 4] },
             { tailcoords: [0, 1] },
         ],
+        moveVectorSinglePoint: [
+            { x: 2, y: 2, pointRole: "head" },
+            { x: 0, y: 0, pointRole: "tail" },
+            { x: 1, y: 1, pointRole: "displacement" },
+        ],
     },
     rectangle: {
         movePolygon: [
             { pointCoords: { 0: [1, 1], 1: [2, 1], 2: [2, 2], 3: [1, 2] } },
             { pointCoords: { 1: [3, 1] } },
         ],
+        movePolygonCenter: [{ center: [1, 1] }],
+        moveRectangleCenter: [{ center: [2, 2] }],
+        changeWidth: [{ width: 3 }],
+        changeHeight: [{ height: 1 }],
     },
     regularPolygon: {
         movePolygon: [
             { pointCoords: { 0: [1, 1], 1: [2, 1], 2: [1, 2] } },
             { pointCoords: { 1: [3, 1] } },
         ],
+        movePolygonCenter: [{ center: [1, 1] }],
+        changeRadius: [{ radius: 2 }],
     },
     triangle: {
         movePolygon: [
@@ -115,6 +132,8 @@ const ARGS: Record<string, Record<string, Record<string, unknown>[]>> = {
             { pointCoords: { 1: [3, 1] } },
         ],
         reflectPolygon: [{}],
+        movePolygonCenter: [{ center: [1, 1] }],
+        moveTriangleCenter: [{ center: [0, 0] }],
     },
     bestFitLine: {
         moveLine: [{ point1coords: [1, 1], point2coords: [2, 3] }],
