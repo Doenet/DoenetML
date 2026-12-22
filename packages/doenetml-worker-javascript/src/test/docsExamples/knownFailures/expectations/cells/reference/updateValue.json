@@ -18,7 +18,9 @@
     "reference/updateValue.mdx#366c5148eb": {
         "ref": "#3461",
         "reason": "the emptied list saves as a blank, and reloads as one blank item: the round trip changes it",
-        "fails": ["after a save and reload:"]
+        "fails": [
+            "after a save and reload:"
+        ]
     },
     "reference/updateValue.mdx#60dbc1e541": {
         "ref": "#4102",

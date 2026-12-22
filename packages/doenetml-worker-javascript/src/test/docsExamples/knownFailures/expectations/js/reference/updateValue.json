@@ -2,7 +2,9 @@
     "reference/updateValue.mdx#21a22ebcd7": {
         "ref": "#3940",
         "reason": "what is chained to an action whose target isn't shown doesn't run",
-        "fails": ["after step 3 (click): clicks shows"]
+        "fails": [
+            "after step 3 (click): clicks shows"
+        ]
     },
     "reference/updateValue.mdx#b93a82a703": {
         "ref": "#4120",

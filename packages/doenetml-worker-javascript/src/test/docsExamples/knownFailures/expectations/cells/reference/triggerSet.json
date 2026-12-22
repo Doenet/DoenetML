@@ -2,7 +2,9 @@
     "reference/triggerSet.mdx#46aa0b040a": {
         "ref": "#2984, #2982",
         "reason": "no label property from labelIsName, and disabled is an unsupported attribute on a triggerSet",
-        "fails": ["after the load: $changeStuff.label is"]
+        "fails": [
+            "after the load: $changeStuff.label is"
+        ]
     },
     "reference/triggerSet.mdx#8ca10dafb1": {
         "ref": "#4102, #2983",
@@ -22,7 +24,9 @@
     "reference/triggerSet.mdx#98bc57658b": {
         "ref": "#2982, #3592",
         "reason": "disabled is an unsupported attribute on a triggerSet (an error box, no disabled property), and the untyped write to the text empties it",
-        "fails": ["after step 1 (click): $animal is"]
+        "fails": [
+            "after step 1 (click): $animal is"
+        ]
     },
     "reference/triggerSet.mdx#c8f77e57e2": {
         "ref": "#2983, #4110, #2982",

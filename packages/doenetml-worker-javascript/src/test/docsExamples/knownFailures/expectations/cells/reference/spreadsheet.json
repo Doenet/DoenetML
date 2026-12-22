@@ -11,7 +11,9 @@
     "reference/spreadsheet.mdx#49740ada05": {
         "ref": "#2970",
         "reason": "a spreadsheet is drawn as a plain table, which a reader can't type into",
-        "fails": ["after the load: renders s: editable is"]
+        "fails": [
+            "after the load: renders s: editable is"
+        ]
     },
     "reference/spreadsheet.mdx#60e45601dc": {
         "ref": "#2970",

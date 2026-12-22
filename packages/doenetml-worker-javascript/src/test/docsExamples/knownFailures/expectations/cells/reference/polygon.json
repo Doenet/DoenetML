@@ -2,17 +2,23 @@
     "reference/polygon.mdx#1668e9ee10": {
         "ref": "#3075",
         "reason": "no info for the blank to",
-        "fails": ["after the load: no info at \"<repeatForSequence "]
+        "fails": [
+            "after the load: no info at \"<repeatForSequence "
+        ]
     },
     "reference/polygon.mdx#1bbfae365c": {
         "ref": "#3320",
         "reason": "draggable reads as a number, 1 or 0",
-        "fails": ["after the load: shows"]
+        "fails": [
+            "after the load: shows"
+        ]
     },
     "reference/polygon.mdx#4930435dee": {
         "ref": "#3447",
         "reason": "vertices gives one coordinate, not points",
-        "fails": ["after the load: shows"]
+        "fails": [
+            "after the load: shows"
+        ]
     },
     "reference/polygon.mdx#590fa9e175": {
         "ref": "#2982",
@@ -75,7 +81,9 @@
     "reference/polygon.mdx#ba1ba0a003": {
         "ref": "#3320",
         "reason": "verticesDraggable reads as a number, 1 or 0",
-        "fails": ["after the load: shows"]
+        "fails": [
+            "after the load: shows"
+        ]
     },
     "reference/polygon.mdx#ef266b7977": {
         "ref": "#2983",

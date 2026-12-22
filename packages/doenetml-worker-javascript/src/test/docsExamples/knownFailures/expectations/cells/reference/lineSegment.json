@@ -10,7 +10,9 @@
     "reference/lineSegment.mdx#20c3ce18cc": {
         "ref": "#3320",
         "reason": "draggable reads as a number, 1 or 0",
-        "fails": ["after the load: shows"]
+        "fails": [
+            "after the load: shows"
+        ]
     },
     "reference/lineSegment.mdx#3cbab03d40": {
         "ref": "#2982",
@@ -55,7 +57,9 @@
     "reference/lineSegment.mdx#a384bac198": {
         "ref": "#3320",
         "reason": "endpointsDraggable reads as a number, 1 or 0",
-        "fails": ["after the load: shows"]
+        "fails": [
+            "after the load: shows"
+        ]
     },
     "reference/lineSegment.mdx#c43746baef": {
         "ref": "#3447",
