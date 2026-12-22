@@ -41,9 +41,11 @@
  *
  * A name is a string's text, or, for a template with substitutions, the
  * template's source between its backticks, `${…}` kept as written
- * (`sourceText`). Tags written as a `const` of the file (`DIAG4.tags`),
- * whose name the file binds nowhere else, are read through it; tags written
- * any other way are compared as written.
+ * (`sourceText`), or, for a variable (an identifier, as in
+ * `for (const name of names) it(name, …)`), the variable's name as written.
+ * Tags written as a `const` of the file (`DIAG4.tags`), whose name the file
+ * binds nowhere else, are read through it; tags written any other way are
+ * compared as written.
  */
 import path from "node:path";
 import ts from "typescript";
@@ -67,7 +69,8 @@ export type ScreeningCategory = (typeof SCREENING_CATEGORIES)[number];
 /** A test of a test file, as its source writes it. */
 export type ScreenedTest = {
     line: number;
-    /** A string's text, or a template's source between its backticks. */
+    /** A string's text, a template's source between its backticks, or a
+     * variable's name as written. */
     name: string;
     /** The ids given to `principle(…)` and the strings in `tags`, or, when
      * they aren't written in a form read here, the expression as written
@@ -261,8 +264,9 @@ export function sourceText(node: ts.Node, sf: ts.SourceFile): string {
     return node.getText(sf).replace(/\s*\n\s*/g, " ");
 }
 
-/** A test's name: a string's text, or a template's source between its
- * backticks. Undefined when it is neither. */
+/** A test's name: a string's text, a template's source between its
+ * backticks, or a variable's name as written (`name` for `it(name, …)`).
+ * Undefined when it is none of these. */
 function nameOf(
     node: ts.Node | undefined,
     sf: ts.SourceFile,
@@ -271,6 +275,7 @@ function nameOf(
     if (ts.isTemplateExpression(node)) {
         return sourceText(node, sf).slice(1, -1);
     }
+    if (ts.isIdentifier(node)) return node.text;
     return literalStrings([node])?.[0];
 }
 
@@ -494,8 +499,8 @@ function isEachCallee(callee: ts.Expression): boolean {
 }
 
 /** The tests of a test file's source, in order, and those whose name is
- * neither a string nor a template (a variable, say), which a record can't
- * list. */
+ * neither a string, a template nor a variable (`names[0]`, say), which a
+ * record can't list. */
 export function testsInSource(
     source: string,
     fileName: string,
@@ -630,7 +635,7 @@ export function checkScreeningRecord(
         const { tests, unnamed } = testsInSource(source, section.file);
         for (const line of unnamed) {
             problems.push(
-                `${base}:${line}: a test whose name isn't a string or a template, which a record can't list`,
+                `${base}:${line}: a test whose name isn't a string, a template or a variable, which a record can't list`,
             );
         }
         const byLine = new Map(tests.map((t) => [t.line, t]));
