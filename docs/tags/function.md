@@ -341,11 +341,12 @@ doenetML: |
       <function name="f" domain="(0,2]">x^2</function>
       <function name="g" domain="(0,infinity)">x^2</function>
       <function name="h" domain="(-oo,0]">x^2</function>
+      <function name="k" domain="[1,∞)">x^2</function>
     </setup>
-    <p name="p">$$f(0) $$f(2)|$$g(0) $$g(100)|$$h(-100) $$h(1)</p>
+    <p name="p">$$f(0) $$f(2)|$$g(0) $$g(100)|$$h(-100) $$h(1)|$$k(0) $$k(100)</p>
 expect:
     showsOf:
-        - { name: p, shows: "＿ 4|＿ 10000|10000 ＿" }
+        - { name: p, shows: "＿ 4|＿ 10000|10000 ＿|＿ 10000" }
 ```
 
 ```yaml case
@@ -626,6 +627,22 @@ expect:
         - { name: p, shows: "f(x) = x^{2} + 1" }
 ```
 
+```yaml case
+name: a styleNumber on a function drawn in text does nothing, with an info at it
+doenetML: <p name="p"><m>f(x) = <function styleNumber="2">x^2+1</function></m></p>
+expect:
+    showsOf:
+        - { name: p, shows: "f(x) = x^{2} + 1" }
+    diagnostics:
+        - { level: info, marks: 'styleNumber="2"' }
+expectedFailures:
+    cells:
+        ref: "#2983"
+        reason: "no info at a styleNumber written on a function drawn as text"
+        fails:
+            - 'after the load: no info at "styleNumber=\"2\""'
+```
+
 ## Properties
 
 ### function.properties: its formula, variables, domain and counts are properties; `lineWidth` is not
@@ -792,6 +809,9 @@ expectedFailures:
 
 - **Several intervals as the domain of a function of one variable** (`domain="(0,1) (2,3)"`): not
   stated; whether a union is a domain is #1000.
+- **A domain written as a reference to a math holding an interval** (`domain="$d"`, `$d` a
+  `<math>` or a math input holding `[0,1]`): not stated; neither core reads it as a domain today.
+  A reference to an `<interval>` is stated (function.domain).
 - **`inf` written as an end of a domain**: not stated (open: needs a decision); the cases write
   `infinity`, `∞` or `oo`.
 - **A numerical function (`symbolic="false"`) at a number outside its domain**: not stated (open:

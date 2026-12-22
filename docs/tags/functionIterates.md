@@ -24,8 +24,11 @@ display (#3983).
 `initialValue`, x₀, again and again: its `iterates` are f(x₀), f(f(x₀)), …, `numIterates` of them,
 and the initial value is not one of them. `finalIterate` is the last, or the initial value when
 there are none; `allIteratesWithInitial` is the initial value followed by the iterates. With
-`numIterates` not written there are none. An iterate at which the function isn't defined (outside
-its `domain`, function.domain) is a blank (VALUES-1.2).
+`numIterates` not written there are none, with no diagnostic. An iterate at which the function
+isn't defined (outside its `domain`, function.domain) is a blank (VALUES-1.2), and the iterates
+after it are the function applied to that blank, which VALUES-2.3 decides: a function's formula
+holds the blank as a part (`2 ＿` for `2x`), and a numerical function (`symbolic="false"`) gives a
+blank. Read as numbers, in a number list or a `<number>`, each of them is a blank (VALUES-2.3).
 
 ```yaml case
 name: the iterates, the final iterate, and with the initial value
@@ -48,33 +51,97 @@ doenetML: |
     <setup>
       <function name="f">2x</function>
       <functionIterates name="a" function="$f" initialValue="1" numIterates="0"/>
-      <functionIterates name="b" function="$f" initialValue="1"/>
     </setup>
     <p name="p">[$a.iterates] [$a.finalIterate] [$a.allIteratesWithInitial] $a.numItems</p>
-    <p name="q">[$b.iterates] [$b.finalIterate] [$b.allIteratesWithInitial] $b.numItems</p>
 expect:
     showsOf:
         - { name: p, shows: "[] [1] [1] 0" }
+```
+
+```yaml case
+# Pinning: no principle decides what a functionIterates with no numIterates gives; both cores give
+# no iterates, with no diagnostic.
+name: with numIterates not written there are no iterates, and no diagnostic
+doenetML: |
+    <setup>
+      <function name="f">2x</function>
+      <functionIterates name="b" function="$f" initialValue="1"/>
+    </setup>
+    <p name="q">[$b.iterates] [$b.finalIterate] [$b.allIteratesWithInitial] $b.numItems</p>
+expect:
+    showsOf:
         - { name: q, shows: "[] [1] [1] 0" }
 ```
 
 ```yaml case
-name: an iterate outside the function's domain is a blank
+name: an iterate outside the function's domain is a blank, and the next holds it as a part
 doenetML: |
     <setup>
       <function name="f" domain="[0,10]">2x</function>
-      <functionIterates name="fi" function="$f" initialValue="3" numIterates="3"/>
+      <functionIterates name="fi" function="$f" initialValue="3" numIterates="4"/>
     </setup>
     <p name="p">[$fi.iterates] [$fi.finalIterate]</p>
 expect:
     showsOf:
-        - { name: p, shows: "[6, 12, ＿] [＿]" }
+        - { name: p, shows: "[6, 12, ＿, 2 ＿] [2 ＿]" }
 expectedFailures:
     cells:
         ref: "#4297"
         reason: "the domain is ignored"
         fails:
             - "after the load: p shows"
+```
+
+```yaml case
+name: a numerical function's iterates after one outside its domain are blanks
+doenetML: |
+    <setup>
+      <function name="f" domain="[0,10]" symbolic="false">2x</function>
+      <functionIterates name="fi" function="$f" initialValue="3" numIterates="4"/>
+    </setup>
+    <p name="p">[$fi.iterates] [$fi.finalIterate]</p>
+expect:
+    showsOf:
+        - { name: p, shows: "[6, 12, ＿, ＿] [＿]" }
+expectedFailures:
+    js:
+        ref: "#3210"
+        reason: "a numerical function evaluated at a blank is NaN"
+        fails:
+            - "after the load: p shows"
+    cells:
+        ref: "#4297"
+        reason: "the domain is ignored"
+        fails:
+            - "after the load: p shows"
+```
+
+```yaml case
+name: read as numbers, the iterates from one outside the domain on are blanks
+doenetML: |
+    <setup>
+      <function name="f" domain="[0,10]">2x</function>
+      <functionIterates name="fi" function="$f" initialValue="3" numIterates="4"/>
+    </setup>
+    <p name="p"><list type="number">$fi.iterates</list></p>
+    <p name="q"><number>$fi.finalIterate</number></p>
+expect:
+    showsOf:
+        - { name: p, shows: "6, 12, ＿, ＿" }
+        - { name: q, shows: "＿" }
+expectedFailures:
+    js:
+        ref: "#3210"
+        reason: "a number computed from a blank is NaN"
+        fails:
+            - "after the load: p shows"
+            - "after the load: q shows"
+    cells:
+        ref: "#3983, #4297"
+        reason: "the iterates are one NaN entry of the list, and the domain is ignored"
+        fails:
+            - "after the load: p shows"
+            - "after the load: q shows"
 ```
 
 ### functionIterates.collection: it is the list of its iterates
@@ -183,7 +250,7 @@ steps:
 **Statement.** The iterates written in a number list are one entry each (LISTS-2.1), after any
 entry written before them (a number, a reference): `$l[2]` is one iterate, `numItems` counts them
 all. The list's `displayDecimals` and `padZeros` display each entry, an iterate as any other
-(`1.10`). `allIteratesWithInitial` in a number list is the initial value, then the iterates.
+(`1.10`; `1.1000` with `displayDecimals="4"`). `allIteratesWithInitial` in a number list is the initial value, then the iterates.
 `<numberList>` is being phased out (LISTS' Tier 3), with a warning at it; it acts as a
 `<list type="number">`.
 
@@ -198,17 +265,20 @@ doenetML: |
     <p name="pl"><numberList name="l" displayDecimals="2" padZeros>$start $it.iterates</numberList></p>
     <p name="pm"><numberList name="m" displayDecimals="2" padZeros>$it.iterates</numberList></p>
     <p name="pn"><numberList name="n" displayDecimals="2" padZeros>5 $it.iterates</numberList></p>
+    <p name="pq"><numberList name="q" displayDecimals="4" padZeros>$start $it.iterates</numberList></p>
     <p name="p">$l.numItems $l[2] $l[3] | $m.numItems $m[1] | $n[1] $n[3]</p>
 expect:
     showsOf:
         - { name: pl, shows: "1.00, 1.10, 1.21" }
         - { name: pm, shows: "1.10, 1.21" }
         - { name: pn, shows: "5.00, 1.10, 1.21" }
+        - { name: pq, shows: "1.0000, 1.1000, 1.2100" }
         - { name: p, shows: "3 1.10 1.21 | 2 1.10 | 5.00 1.21" }
     diagnostics:
         - { level: warning, marks: '<numberList name="l" displayDecimals="2" padZeros>$start $it.iterates</numberList>' }
         - { level: warning, marks: '<numberList name="m" displayDecimals="2" padZeros>$it.iterates</numberList>' }
         - { level: warning, marks: '<numberList name="n" displayDecimals="2" padZeros>5 $it.iterates</numberList>' }
+        - { level: warning, marks: '<numberList name="q" displayDecimals="4" padZeros>$start $it.iterates</numberList>' }
 expectedFailures:
     cells:
         ref: "#3983"
@@ -217,6 +287,7 @@ expectedFailures:
             - "after the load: pl shows"
             - "after the load: pm shows"
             - "after the load: pn shows"
+            - "after the load: pq shows"
             - "after the load: p shows"
             - 'after the load: unexpected error cells-bad-index at "$l[3]"'
             - 'after the load: unexpected error cells-bad-index at "$n[3]"'
@@ -251,7 +322,8 @@ expectedFailures:
 
 **Statement.** An iterate (`$it.finalIterate`, `$it.iterates[2]`) read where a number is read is
 its value (VALUES-1.1): as a `<number>`'s content, alone, displayed by the number's own
-`displayDecimals`, or in an expression beside other references (`<number>$it.finalIterate +
+`displayDecimals` (`1.331` with `displayDecimals="4"`, where a number is shown by default as
+`1.33`), or in an expression beside other references (`<number>$it.finalIterate +
 $b</number>`, a function of a product, `round(100*$p*$it.finalIterate)/100`), and in an
 `<intComma>`, which shows it with commas.
 
@@ -267,19 +339,28 @@ doenetML: |
       <functionIterates name="jt" function="$g" initialValue="1" numIterates="3"/>
       <functionIterates name="big" function="$g" initialValue="1000" numIterates="3"/>
     </setup>
-    <p name="p1"><number displayDecimals="2">$it.finalIterate</number>|<number>round(100*$p*$jt.finalIterate)/100</number>|<number>$jt.finalIterate + $b</number>|<number>$jt.iterates[2] + $b</number></p>
-    <p name="p2"><intComma>$big.finalIterate</intComma></p>
+    <p name="p1"><number displayDecimals="2">$it.finalIterate</number> <number displayDecimals="4">$it.finalIterate</number></p>
+    <p name="p2"><number>round(100*$p*$jt.finalIterate)/100</number></p>
+    <p name="p3"><number>$jt.finalIterate + $b</number></p>
+    <p name="p4"><number>$jt.iterates[2] + $b</number></p>
+    <p name="p5"><intComma>$big.finalIterate</intComma></p>
 expect:
     showsOf:
-        - { name: p1, shows: "1.33|2.4|9|5" }
-        - { name: p2, shows: "8,000" }
+        - { name: p1, shows: "1.33 1.331" }
+        - { name: p2, shows: "2.4" }
+        - { name: p3, shows: "9" }
+        - { name: p4, shows: "5" }
+        - { name: p5, shows: "8,000" }
 expectedFailures:
     cells:
         ref: "#4300"
         reason: "an iterate in an expression is read as a wrong number"
         fails:
-            - "after the load: p1 shows"
+            - "after the load: p2 shows"
+            - "after the load: p3 shows"
+            - "after the load: p4 shows"
 ```
+
 ## In other lists
 
 ### functionIterates.in-a-list: the iterates in a list or a repeat are one entry each; in a math, a blank
@@ -386,8 +467,11 @@ doenetML: |
         <point>($i, $x[2])</point>
       </repeat>
     </graph>
+    <p name="p"><repeat for="$it.allIteratesWithInitial" valueName="x" indexName="i"><point>($i, $x[2])</point></repeat></p>
 expect:
-    shows: "[graph: point, point, point]"
+    shows: "[graph: point, point, point] ( 1, 1 ), ( 2, 2 ), ( 3, 3 )"
+    showsOf:
+        - { name: p, shows: "( 1, 1 ), ( 2, 2 ), ( 3, 3 )" }
 ```
 
 ```yaml case
@@ -400,13 +484,14 @@ doenetML: |
     <graph>
       <point name="P">$fi.finalIterate</point>
       <point name="Q" extend="$fi[1]"/>
-      <repeat for="$fi.allIteratesWithInitial" valueName="t"><point>$t</point></repeat>
+      <repeat name="r" for="$fi.allIteratesWithInitial" valueName="t"><point name="R">$t</point></repeat>
     </graph>
 expect:
     shows: "[graph: point, point, point, point, point]"
     renders:
         P: { coords: [2, 3] }
         Q: { coords: [1, 2] }
+        $r[3].R: { coords: [2, 3] }
 expectedFailures:
     cells:
         ref: "#4287"
@@ -415,9 +500,10 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: renders P: it is not drawn'
             - 'after the load: renders Q: it is not drawn'
+            - 'after the load: renders $r[3].R: it is not drawn'
             - 'after the load: unexpected error cells-arity-mismatch at "<point name=\"P\">$fi.finalIterate</point>"'
             - 'after the load: unexpected error doenet-e0065 at "<point name=\"Q\" extend=\"$fi[1]\"/>"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<point>$t</point>"'
+            - 'after the load: unexpected error cells-arity-mismatch at "<point name=\"R\">$t</point>"'
 ```
 
 ## Attributes

@@ -2190,3 +2190,60 @@ for (const core of ["js", "cells"] as CoreName[]) {
         });
     });
 }
+
+for (const core of ["js", "cells"] as CoreName[]) {
+    describe(`renders a function's curve (${core})`, () => {
+        it("passes a true claim and fails a false one", async () => {
+            const doc = '<graph><function name="f">x^2</function></graph>';
+            expect(
+                await failures(
+                    {
+                        doenetML: doc,
+                        expect: {
+                            renders: {
+                                f: { kind: "curve", passesThrough: [[2, 4]] },
+                            },
+                        },
+                    },
+                    core,
+                ),
+            ).toBe("");
+            expect(
+                await failures(
+                    {
+                        doenetML: doc,
+                        expect: { renders: { f: { passesThrough: [[2, 5]] } } },
+                    },
+                    core,
+                ),
+            ).toMatch(/renders f: passesThrough: it is drawn at \(2, 4/);
+        });
+        it("finds no curve for a function that isn't drawn, though another with its formula is", async () => {
+            const got = await failures(
+                {
+                    doenetML:
+                        '<setup><function name="f">x^2</function></setup><graph><function name="g">x^2</function></graph>',
+                    expect: { renders: { f: { kind: "curve" } } },
+                },
+                core,
+            );
+            expect(got).toMatch(/renders f: it is not drawn/);
+        });
+        it("fails cleanly on two curves of one formula and label", async () => {
+            const got = await failures(
+                {
+                    doenetML:
+                        '<graph><function name="f">x^2</function><function name="g">x^2</function></graph>',
+                    expect: { renders: { f: { kind: "curve" } } },
+                },
+                core,
+            );
+            // The cells core draws each function as its own element.
+            if (core === "js") {
+                expect(got).toMatch(/renders f: several curves/);
+            } else {
+                expect(got).toBe("");
+            }
+        });
+    });
+}

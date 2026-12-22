@@ -755,10 +755,15 @@ async function check(
             let place = placeInGraph(flatDast, idx);
             // A `<function>` the JavaScript core draws in a graph through a
             // curve of its own, whose id isn't the function's: the curve
-            // drawn for its formula (`curveDrawnForFunction`).
+            // drawn for its formula (`curveDrawnForFunction`). That curve
+            // takes the function's place among the graph's children, so a
+            // function still among the document's children (in a `<setup>`,
+            // in text) is drawn by no curve, whatever curve draws the same
+            // formula.
             if (
                 place === null &&
-                resolved.component.componentType === "function"
+                resolved.component.componentType === "function" &&
+                !(await amongChildren(core, flatDast, idx))
             ) {
                 const { formula, label } = await core.readProperties(idx, [
                     "formula",
@@ -1068,6 +1073,37 @@ const TYPED_INTO = new Set<string>([
     "setBoolean",
     "choose",
 ]);
+
+/** Whether `componentIdx` is among the components reached from the
+ * document through `getChildren`, on either core: the document is the
+ * element named `document` among the flat DAST's top-level children (`0`
+ * if none is). */
+export async function amongChildren(
+    core: HeadlessCore,
+    flatDast: HeadlessFlatDast,
+    componentIdx: number,
+): Promise<boolean> {
+    let root = 0;
+    for (const child of flatDast.children) {
+        if (typeof child === "string") continue;
+        const element = flatDast.elements[child.id];
+        if (element?.type === "element" && element.name === "document") {
+            root = element.data?.id ?? root;
+        }
+    }
+    if (root === componentIdx) return true;
+    const seen = new Set<number>([root]);
+    const queue = [root];
+    while (queue.length > 0) {
+        for (const child of await core.getChildren(queue.shift()!)) {
+            if (child.componentIdx === componentIdx) return true;
+            if (seen.has(child.componentIdx)) continue;
+            seen.add(child.componentIdx);
+            queue.push(child.componentIdx);
+        }
+    }
+    return false;
+}
 
 /** The one input inside the answer `answerIdx`: the input the answer adds,
  * which has no name, or the one written in it, found among the answer's
