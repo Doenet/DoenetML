@@ -21,7 +21,7 @@ import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
 import { lezerToDast, normalizeDocumentDast } from "@doenet/parser";
 import { createDoenetStore } from "../src/state/store";
 import { _dastReducerActions } from "../src/state/redux-slices/dast";
-import { Element } from "../src/renderers";
+import { Element, loadGraphRenderers } from "../src/renderers";
 // The bridge is not exported from the worker's build; it is read from its
 // source, as the worker's own tests do.
 import { initCellsCore, loadCellsDocument } from "./cellsDocument";
@@ -105,6 +105,9 @@ async function renderSource(source: string) {
 }
 
 beforeAll(async () => {
+    // The graph renderers load when a graph is first drawn; this test
+    // draws at once, so it loads them first.
+    await loadGraphRenderers();
     vi.spyOn(console, "warn").mockImplementation((message: unknown) => {
         const m = String(message).match(
             /^No component for element <(.+?)>(?: satisfying constraint "(\w+)")?/,

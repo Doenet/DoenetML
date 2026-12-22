@@ -16,7 +16,7 @@ import { lezerToDast, normalizeDocumentDast } from "@doenet/parser";
 import JXG from "jsxgraph";
 import { createDoenetStore } from "../src/state/store";
 import { _dastReducerActions } from "../src/state/redux-slices/dast";
-import { Element } from "../src/renderers";
+import { Element, loadGraphRenderers } from "../src/renderers";
 import { initCellsCore, loadCellsDocument } from "./cellsDocument";
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
@@ -42,6 +42,9 @@ window.matchMedia ??= (() => ({
 const packages = resolve(__dirname, "../..");
 
 beforeAll(async () => {
+    // The graph renderers load when a graph is first drawn; this test
+    // draws at once, so it loads them first.
+    await loadGraphRenderers();
     await initCellsCore(
         readFileSync(resolve(packages, "cells-core/pkg/cells_wasm_bg.wasm")),
     );
