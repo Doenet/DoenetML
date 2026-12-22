@@ -136,6 +136,10 @@ fn contracts() -> &'static [(&'static str, Contract)] {
                         None => props([
                             ("value", r.text(c, "value").into()),
                             ("clickTarget", r.doc.click_target(c).into()),
+                            (
+                                "selectedStyle",
+                                Value::Object(super::graph::text_style_of(r, c)),
+                            ),
                         ]),
                     }),
                     name_of: Some(|doc, c, _| atom_prop_name(doc, c)),
@@ -195,7 +199,15 @@ fn contracts() -> &'static [(&'static str, Contract)] {
             (
                 "li",
                 Contract {
-                    props: Some(|r, c| props([("label", li_label(r.doc, c).into())])),
+                    props: Some(|r, c| {
+                        props([
+                            ("label", li_label(r.doc, c).into()),
+                            (
+                                "firstChildListItemAlignment",
+                                first_child_list_item_alignment(r.doc, c).into(),
+                            ),
+                        ])
+                    }),
                     ..Contract::default()
                 },
             ),
@@ -738,7 +750,7 @@ fn figure_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
 /// `level` (written, else its depth, as the current core's), and its
 /// `marker` as written, which picks the marker over the level's.
 fn list_props(r: &mut Reader<'_>, c: CompIdx, kind: &str) -> Props {
-    let depth = list_depth(r.doc, c);
+    let depth = list_depth(r, c);
     let level = r
         .doc
         .attr_through(c, "level")
@@ -757,16 +769,34 @@ fn list_props(r: &mut Reader<'_>, c: CompIdx, kind: &str) -> Props {
     ])
 }
 
-fn list_depth(doc: &Document, c: CompIdx) -> usize {
+/// How deep a list is among the lists around it: itself, each `<ol>` or
+/// `<ul>` around it, and each division around it shown as a list
+/// (`asList`), as the current core counts its `level`.
+fn list_depth(r: &mut Reader<'_>, c: CompIdx) -> usize {
     let mut depth = 1;
-    let mut p = doc.parent(c);
+    let mut p = r.doc.parent(c);
     while let Some(at) = p {
-        if is_tag(doc, at, "ol") || is_tag(doc, at, "ul") {
+        if is_tag(r.doc, at, "ol")
+            || is_tag(r.doc, at, "ul")
+            || (is_tag(r.doc, at, "section") && r.num(at, "asList") == 1.0)
+        {
             depth += 1;
         }
-        p = doc.parent(at);
+        p = r.doc.parent(at);
     }
     depth
+}
+
+/// How an item's number lines up with what leads it
+/// (`firstChildListItemAlignment`): `flex-start` when its lead asks for its
+/// top, `baseline` for any other component lead, `none` when text or
+/// nothing leads it.
+fn first_child_list_item_alignment(doc: &Document, li: CompIdx) -> &'static str {
+    match doc.list_item_targets(li).first() {
+        Some(&k) if doc.list_item_inline_alignment(k) == "flex-start" => "flex-start",
+        Some(_) => "baseline",
+        None => "none",
+    }
 }
 
 /// An item's marker: its place among its `<ol>`'s items, or a bullet.

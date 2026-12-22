@@ -11,6 +11,7 @@ mod inner;
 mod lists;
 mod over_iterations;
 mod over_values;
+mod repeat_copies;
 mod repeat_items;
 
 use crate::compile::*;
@@ -45,6 +46,10 @@ struct Outlining<'a> {
     /// those done: one reached again while it expands is a cycle.
     expanding: HashSet<(TemplateId, ElemId)>,
     expanded: HashSet<(TemplateId, ElemId)>,
+    /// The copies of repeats (`<repeat copy="$r"/>`, a bare `$r`) whose
+    /// bodies are rebuilt from their referents' DoenetML once every name
+    /// is in the table (COPIES-1.10).
+    repeat_copies: Vec<(TemplateId, ElemId)>,
     /// The `<repeat for>`s the walk found, whose items take the type of
     /// what `for` names once every name is in the table.
     repeat_items: Vec<(TemplateId, ElemId)>,
@@ -140,6 +145,7 @@ impl<'a> Outlining<'a> {
             container_copies: Vec::new(),
             expanding: HashSet::new(),
             expanded: HashSet::new(),
+            repeat_copies: Vec::new(),
             repeat_items: Vec::new(),
             unnamed_refs: Vec::new(),
             answer_extends: Vec::new(),
@@ -195,6 +201,7 @@ impl<'a> Outlining<'a> {
         // superseded: marked once the written tree stands, and again once
         // the clones and the answers' children are in place.
         self.mark_superseded();
+        crate::trace::span("repeat copies").run(|| self.rebuild_repeat_copies());
         crate::trace::span("lists").run(|| self.settle_lists());
         crate::trace::span("ordered refs").run(|| self.add_ordered_refs());
         crate::trace::span("container refs").run(|| self.make_container_refs());
@@ -438,6 +445,7 @@ impl<'a> Outlining<'a> {
             body: Body::Plain,
             clones_pending: false,
             value: false,
+            source: NodeId::NONE,
         });
         if let Some(id) = name_id {
             // Two siblings with one name can never be told apart.
@@ -689,11 +697,21 @@ impl<'a> Outlining<'a> {
                 component_type.structure_kind(),
                 Some(StructureKind::Repeat { .. })
             );
-        // An extend of a repeat would need its template cloned, which no
-        // stage does; refused rather than built empty (REFERENCES-1.9). A type
-        // whose items follow its table alone (ADR 0091) has nothing in
-        // its body to clone: its copy aliases the table.
-        if repeats && !component_type.def().flags.derived_items && d.attr(el, "extend").is_some() {
+        // A `copy` of a repeat is rebuilt from the referent's DoenetML
+        // (COPIES-1.10), once every name is in the table
+        // (`rebuild_repeat_copies`). An extend of one would share its
+        // iterations, which no repeat does: refused rather than built empty
+        // (REFERENCES-1.9), as is a `copyWithState`. A type whose items
+        // follow its table alone (ADR 0091) has nothing in its body to
+        // rebuild: its copy aliases the table.
+        let rebuilt = repeat_copies::rebuilt_on_copy(component_type)
+            && d.attr_peek(el, "extend").is_some()
+            && d.copy_kind(el) == Some(CopyKind::Copy);
+        if repeats
+            && !rebuilt
+            && !component_type.def().flags.derived_items
+            && d.attr(el, "extend").is_some()
+        {
             return Err(Error::Banned(format!(
                 "extend on a <{tag}>: reference its iterations instead, as $r[2]"
             )));
@@ -779,6 +797,11 @@ impl<'a> Outlining<'a> {
                     self.outlined_mut(t).elems[e.index()].clones_pending = true;
                 }
             }
+        }
+        // Its body is the referent's, rebuilt once names resolve.
+        if rebuilt {
+            self.repeat_copies.push((t, e));
+            return Ok(e);
         }
         let child_scope = e;
         match component_type.structure_kind() {

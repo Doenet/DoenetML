@@ -1296,3 +1296,33 @@ fn choices_1_5_a_name_after_a_record_item_names_its_component() {
         doc.diagnostics()
     );
 }
+
+/// CHOICES-1.5: over several references whose items hold several
+/// components each, a name after the item must be declared by every kind
+/// of item, with one type: an error at the reference otherwise, the
+/// repeat still made, one iteration per item.
+#[test]
+fn choices_1_5_a_name_after_items_of_several_references_is_checked() {
+    let doc = load(
+        r#"<setup><group name="a"><point name="P">(1,2)</point><text>x</text></group><group name="b"><text name="P">y</text><text>z</text></group></setup>
+           <repeat name="r" for="$a $b" valueName="d"><p>$d.P</p></repeat>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics().iter().any(|d| d.code == "doenet-e0094"),
+        "{:?}",
+        doc.diagnostics()
+    );
+    assert_eq!(v(&doc, "r", "numItems"), 2.0);
+    let doc = load(
+        r#"<setup><repeat name="t" for="1 2" valueName="k"><point name="P">($k,0)</point><text>z</text></repeat><group name="b"><text name="Q">y</text><text>z</text></group></setup>
+           <repeat name="r" for="$t $b" valueName="d"><p>$d.P</p></repeat>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics().iter().any(|d| d.code == "doenet-e0093"),
+        "{:?}",
+        doc.diagnostics()
+    );
+    assert_eq!(v(&doc, "r", "numItems"), 3.0);
+}

@@ -1,7 +1,4 @@
 {
-    "reference/column_table.mdx#2cf43696a5": {
-        "first": "<table>"
-    },
     "reference/column_table.mdx#2dbb3e34ef": {
         "first": "<table>"
     },
@@ -13,8 +10,5 @@
     },
     "reference/column_table.mdx#930af75a2c": {
         "first": "<tabular>"
-    },
-    "reference/column_table.mdx#e76b613fe0": {
-        "first": "<table>"
     }
 }

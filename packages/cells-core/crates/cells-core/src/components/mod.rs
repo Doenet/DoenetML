@@ -472,6 +472,14 @@ component_types! {
     Block => inputs::parsons::block::DEFINITION,
     /// `<anyOrder>`: a `<parsons>`' blocks that may come in any order.
     AnyOrder => inputs::parsons::any_order::DEFINITION,
+    /// `<matching>`: premises a student matches to responses.
+    Matching => inputs::matching::DEFINITION,
+    /// `<premise>` in a `<matching>`.
+    Premise => inputs::matching::premise::DEFINITION,
+    /// `<response>` in a `<matching>`.
+    MatchResponse => inputs::matching::response::DEFINITION,
+    /// `<match>`: premises and their response, in a `<matching>`.
+    Match => inputs::matching::group::DEFINITION,
     /// `<pretzel>`: problems a student numbers back into order.
     Pretzel => inputs::pretzel::DEFINITION,
     /// `_pretzelArranger`: what the parser wraps a `<pretzel>`'s children in.
@@ -2066,8 +2074,9 @@ mod tests {
         // each read as a reference to it.
         // #2993 added `feedback_texts`, a `<choice>`'s feedbacks: the texts
         // its `feedbackCodes` name in the definitions around it, then its
-        // `feedbackText`.
-        const PLAN_CTX_METHODS: usize = 95;
+        // `feedbackText`. The copy of a repeat (#3464) and `<matching>`
+        // (#3497) added two more.
+        const PLAN_CTX_METHODS: usize = 97;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text
