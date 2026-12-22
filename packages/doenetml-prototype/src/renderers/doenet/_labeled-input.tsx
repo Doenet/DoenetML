@@ -86,7 +86,9 @@ export function LabeledInput({
     const checkWork = useDelegatedCheckWork(htmlId);
     if (onServer) {
         return (
-            <span className={className} id={htmlId}>
+            // Bare, the class is the control's (DoenetViewer's styles for
+            // it would land on this span too).
+            <span className={bare ? undefined : className} id={htmlId}>
                 {server}
             </span>
         );
