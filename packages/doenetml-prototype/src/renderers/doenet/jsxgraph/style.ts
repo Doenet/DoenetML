@@ -50,6 +50,10 @@ export type StyleProps = {
     fixLocation?: boolean;
     /** Whether a drag may move it at all, as the core decides it. */
     movable?: boolean;
+    /** The layer it is drawn on (`layer`, default 0): each of its objects
+     * is drawn at `10 * layer` above the offset its kind is drawn at, as
+     * `DoenetViewer`'s. */
+    layer?: number;
 };
 
 /** Whether `fixed` or `fixLocation` holds the object in place: neither it
@@ -383,6 +387,9 @@ export function applyStyle(
             markerAttributes(style, darkMode, targets.open, targets.offSides),
         );
     }
+    if (typeof props.layer === "number") {
+        setLayers(targets, props.layer);
+    }
     const held = isHeld(props);
     const fixed = [
         ...(held || props.movable === false ? (targets.drag ?? []) : []),
@@ -392,5 +399,26 @@ export function applyStyle(
         if (o.getAttribute("fixed") !== true) {
             o.setAttribute({ fixed: true });
         }
+    }
+}
+
+/** Draw every object of `targets` on `layer`, each keeping the offset its
+ * kind is drawn at (`LAYER_OFFSETS`, under 10). */
+function setLayers(targets: StyleTargets, layer: number) {
+    const objects = new Set<JSG.GeometryElement>([
+        ...(targets.stroke ?? []),
+        ...(targets.strokeColorOnly ?? []),
+        ...(targets.fill ?? []),
+        ...(targets.handles ?? []),
+        ...(targets.markers ?? []),
+        ...(targets.drag ?? []),
+        ...(targets.parts ?? []),
+        ...(targets.marker ? [targets.marker] : []),
+    ]);
+    for (const o of objects) {
+        const current = o.getAttribute("layer");
+        if (typeof current !== "number") continue;
+        const wanted = 10 * layer + (((current % 10) + 10) % 10);
+        if (current !== wanted) o.setAttribute({ layer: wanted });
     }
 }

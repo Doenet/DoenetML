@@ -32,6 +32,8 @@ type CircleData = {
             numericalRadius: number;
             /** Its inside shaded. */
             filled?: boolean;
+            /** Wholly off the board, not marked at its edge. */
+            hideOffGraphIndicator?: boolean;
         };
 };
 
@@ -47,12 +49,11 @@ export const CircleInGraph: BasicComponent<CircleData> = ({ node, htmlId }) => {
     // Whether the marker was last drawn.
     const marked = React.useRef(false);
     useRedrawOnBoxChange(board, (board) => {
-        const { numericalCenter, numericalRadius } = latest.current;
-        const at = placeCircleIndicator(
-            numericalCenter,
-            numericalRadius,
-            board,
-        );
+        const { numericalCenter, numericalRadius, hideOffGraphIndicator } =
+            latest.current;
+        const at = hideOffGraphIndicator
+            ? null
+            : placeCircleIndicator(numericalCenter, numericalRadius, board);
         return at !== null || marked.current;
     });
 
@@ -140,7 +141,9 @@ export const CircleInGraph: BasicComponent<CircleData> = ({ node, htmlId }) => {
             setCoords(center, cx, cy);
             radius.current = r;
             refresh(circle);
-            const at = placeCircleIndicator([cx, cy], r, indicator.board);
+            const at = props.hideOffGraphIndicator
+                ? null
+                : placeCircleIndicator([cx, cy], r, indicator.board);
             setVisible(indicator, at !== null);
             if (at) setCoords(indicator, at.x, at.y);
             made.sides = at?.sides ?? [0, 0];

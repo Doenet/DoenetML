@@ -286,6 +286,23 @@ describe("a style drawn on a board", () => {
         expect(arc.getAttribute("dash")).toBe(0);
     });
 
+    test("draws each object on its layer, above its kind's offset", () => {
+        const side = board.create(
+            "segment",
+            [
+                [0, 0],
+                [1, 1],
+            ],
+            { layer: 2 },
+        );
+        const end = board.create("point", [1, 1], { layer: 3 });
+        applyStyle({ stroke: [side], handles: [end] }, { layer: 2 }, false);
+        expect(side.getAttribute("layer")).toBe(22);
+        expect(end.getAttribute("layer")).toBe(23);
+        applyStyle({ stroke: [side], handles: [end] }, { layer: 0 }, false);
+        expect(side.getAttribute("layer")).toBe(2);
+    });
+
     test("draws drag handles clear but for the handle color under the pointer", () => {
         const end = board.create("point", [1, 1]);
         applyStyle({ handles: [end] }, { selectedStyle: STYLE }, false);
