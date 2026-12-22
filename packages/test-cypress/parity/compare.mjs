@@ -43,7 +43,7 @@ function normalizeStyle(st) {
     return st;
 }
 
-function styleDiff(a, b) {
+export function styleDiff(a, b) {
     if (!a || !b) return null;
     a = normalizeStyle(a);
     b = normalizeStyle(b);
@@ -52,6 +52,13 @@ function styleDiff(a, b) {
         const x = a[p];
         const y = b[p];
         if (x === y) continue;
+        // a list style is inherited and shows only on a list item
+        if (
+            p.startsWith("list-style") &&
+            a.display !== "list-item" &&
+            b.display !== "list-item"
+        )
+            continue;
         if (NUMERIC.test(x) && NUMERIC.test(y)) {
             if (Math.abs(parseFloat(x) - parseFloat(y)) < 0.6) continue;
         }
