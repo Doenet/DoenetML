@@ -1,0 +1,172 @@
+// @vitest-environment jsdom
+/**
+ * The worker's handshake is time-boxed and retried, as `DocViewer`'s is
+ * (`src/state/boot.ts`): a handshake that hangs is ended and tried again with
+ * a fresh worker, and a load whose every handshake hangs fails, telling the
+ * host once (`coreStartFailedCallback`) and showing why. The page-wide
+ * `doenetGlobalConfig` keys `DocViewer` reads tune it, its test seam too.
+ */
+// The prototype's entry first: its modules import one another in a cycle
+// that only resolves in the order the entry sets.
+import "../src/index";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { createDoenetStore } from "../src/state/store";
+import { defaultFlags } from "../src/DoenetML";
+import { dastActions } from "../src/state/redux-slices/dast";
+import { selfSelector as coreSelector } from "../src/state/redux-slices/core";
+import {
+    CORE_START_FAILED_MESSAGE,
+    DEFAULT_CORE_HANDSHAKE_WATCHDOG_MS,
+    handshakeBudgetMs,
+    maxBootAttempts,
+} from "../src/state/boot";
+
+const config = (window as any).doenetGlobalConfig;
+
+/** A worker that loads an empty document. */
+function fakeWorker(overrides: Record<string, unknown> = {}) {
+    return {
+        setSource: vi.fn(async () => {}),
+        initialize: vi.fn(async () => {}),
+        setStateReporter: vi.fn(),
+        setEventSender: vi.fn(),
+        setSolutionViewRequester: vi.fn(),
+        returnDast: vi.fn(async () => ({
+            type: "root",
+            children: [],
+            elements: [],
+            warnings: [],
+            errors: [],
+        })),
+        generatedVariant: vi.fn(async () => null),
+        variant: vi.fn(async () => null),
+        diagnostics: vi.fn(async () => []),
+        documentStructure: vi.fn(async () => null),
+        ...overrides,
+    };
+}
+
+/** A store whose document has `worker`, and a host that records failures. */
+function storeWith(worker: unknown) {
+    const store = createDoenetStore();
+    const failed = vi.fn();
+    const terminate = vi.fn();
+    store.instance.host = {
+        activityId: "act",
+        docId: "doc",
+        attemptNumber: 1,
+        messageParent: false,
+        coreStartFailedCallback: failed,
+    };
+    store.instance.worker = worker as any;
+    store.instance.terminate = terminate;
+    return { store, failed, terminate };
+}
+
+function load(store: ReturnType<typeof createDoenetStore>) {
+    return store.dispatch(
+        dastActions.setSourceAndStartWorker({
+            source: "<p>a</p>",
+            flags: defaultFlags,
+        }) as any,
+    );
+}
+
+describe("the worker's handshake", () => {
+    afterEach(() => {
+        delete config.coreBootMaxAttempts;
+        delete config.coreHandshakeWatchdogMs;
+        delete config.__doenetTestCoreInitHook;
+    });
+
+    it("reads the host's attempts and budget, and has DocViewer's defaults", () => {
+        expect(maxBootAttempts()).toBe(3);
+        expect(handshakeBudgetMs()).toBe(DEFAULT_CORE_HANDSHAKE_WATCHDOG_MS);
+        config.coreBootMaxAttempts = 1;
+        config.coreHandshakeWatchdogMs = 500;
+        expect(maxBootAttempts()).toBe(1);
+        expect(handshakeBudgetMs()).toBe(500);
+        config.coreBootMaxAttempts = "lots";
+        config.coreHandshakeWatchdogMs = -1;
+        expect(maxBootAttempts()).toBe(3);
+        expect(handshakeBudgetMs()).toBe(DEFAULT_CORE_HANDSHAKE_WATCHDOG_MS);
+    });
+
+    it("fails a load whose handshake hangs, ends the worker, and tells the host once", async () => {
+        config.coreBootMaxAttempts = 1;
+        config.coreHandshakeWatchdogMs = 50;
+        const phases: string[] = [];
+        config.__doenetTestCoreInitHook = (phase: string) => {
+            phases.push(phase);
+            return phase === "handshake" ? new Promise(() => {}) : undefined;
+        };
+        const worker = fakeWorker();
+        const { store, failed, terminate } = storeWith(worker);
+
+        await load(store);
+
+        expect(failed).toHaveBeenCalledTimes(1);
+        expect(failed).toHaveBeenCalledWith({
+            activityId: "act",
+            docId: "doc",
+        });
+        expect(terminate).toHaveBeenCalledTimes(1);
+        expect(store.instance.worker).toBeUndefined();
+        expect(phases).toEqual(["stateLoad", "handshake"]);
+        expect(worker.setSource).not.toHaveBeenCalled();
+        expect(worker.returnDast).not.toHaveBeenCalled();
+        const core = coreSelector(store.getState());
+        expect(core.inErrorState).toBe(true);
+        expect(core.loadError).toBe(CORE_START_FAILED_MESSAGE);
+    });
+
+    it("tries a hung handshake again with a fresh worker, and loads", async () => {
+        config.coreBootMaxAttempts = 2;
+        config.coreHandshakeWatchdogMs = 50;
+        const fresh = fakeWorker();
+        let store!: ReturnType<typeof createDoenetStore>;
+        config.__doenetTestCoreInitHook = (phase: string, attempt: number) => {
+            if (phase !== "handshake") return undefined;
+            if (attempt === 0) return new Promise(() => {});
+            // The retry's worker, where a page would start a new one.
+            store.instance.worker = fresh as any;
+            return undefined;
+        };
+        const hung = fakeWorker();
+        const made = storeWith(hung);
+        store = made.store;
+
+        await load(store);
+
+        expect(made.terminate).toHaveBeenCalledTimes(1);
+        expect(made.failed).not.toHaveBeenCalled();
+        expect(hung.setSource).not.toHaveBeenCalled();
+        expect(fresh.setSource).toHaveBeenCalledTimes(1);
+        expect(fresh.initialize).toHaveBeenCalledTimes(1);
+        expect(fresh.returnDast).toHaveBeenCalledTimes(1);
+        expect(coreSelector(store.getState()).inErrorState).toBe(false);
+    });
+
+    it("fails at once, without retrying, a handshake that fails rather than hangs", async () => {
+        const phases: string[] = [];
+        config.__doenetTestCoreInitHook = (phase: string) => {
+            phases.push(phase);
+        };
+        const worker = fakeWorker({
+            initialize: vi.fn(async () => {
+                throw new Error("no core");
+            }),
+        });
+        const { store, failed, terminate } = storeWith(worker);
+        const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+        await load(store);
+        warn.mockRestore();
+
+        expect(failed).toHaveBeenCalledTimes(1);
+        expect(terminate).not.toHaveBeenCalled();
+        expect(phases).toEqual(["stateLoad", "handshake"]);
+        expect(worker.returnDast).not.toHaveBeenCalled();
+        expect(coreSelector(store.getState()).loadError).toBe("no core");
+    });
+});
