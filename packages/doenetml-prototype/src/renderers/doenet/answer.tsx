@@ -40,6 +40,9 @@ type AnswerData = {
         forceSmallCheckWorkButton?: boolean;
         /** False when the host hides correctness. */
         showCorrectness?: boolean;
+        /** Written `inline`: it flows with the sentence whatever it holds
+         * (not sent by the cells core yet, #2991). */
+        inline?: boolean;
     };
 };
 
@@ -115,6 +118,26 @@ function useInputChild(
     );
 }
 
+/** Whether an answer stacks its inputs and button, as `DoenetViewer`'s
+ * (`haveBlockInputChild`): one of its inputs is a choice input that is not
+ * inline. An expanded text input leaves the answer inline. */
+function useHasBlockInput(children: readonly unknown[]): boolean {
+    return useAppSelector((state) => {
+        const elements = elementsArraySelector(state) as unknown[];
+        return children.some((child) => {
+            if (typeof child !== "object" || child === null) return false;
+            const id = (child as { id?: unknown }).id;
+            if (typeof id !== "number") return false;
+            const element = elements[id] as StoredElement | undefined;
+            return (
+                element?.type === "element" &&
+                element.name === "choiceInput" &&
+                !element.data?.props?.inline
+            );
+        });
+    });
+}
+
 /**
  * Answer renders its inputs and its check-work button, as `DoenetViewer`'s
  * answer: a labelled button on a line of its own, or a compact one beside
@@ -158,6 +181,7 @@ export const Answer: BasicComponentWithPassthroughChildren<AnswerData> = ({
 
     const toInput = Boolean(delegateCheckWorkToInput);
     const input = useInputChild(node.children, toInput);
+    const stacked = useHasBlockInput(node.children) && !node.data.props.inline;
 
     // Its inputs show their credit while what it was submitted with is
     // what they hold (ADR 0077, ADR 0097).
@@ -171,7 +195,7 @@ export const Answer: BasicComponentWithPassthroughChildren<AnswerData> = ({
     // A container's section-wide check work submits it.
     if (onServer || (delegateCheckWork && !toInput)) {
         return (
-            <span id={htmlId} style={answerStyle(false)}>
+            <span id={htmlId} style={answerStyle(stacked)}>
                 {inputs}
             </span>
         );
@@ -212,7 +236,7 @@ export const Answer: BasicComponentWithPassthroughChildren<AnswerData> = ({
         : null;
 
     return (
-        <span id={htmlId} style={answerStyle(Boolean(input?.block))}>
+        <span id={htmlId} style={answerStyle(stacked)}>
             <AnswerSubmitContext.Provider
                 value={disabled ? null : submitWithPending}
             >
@@ -226,8 +250,8 @@ export const Answer: BasicComponentWithPassthroughChildren<AnswerData> = ({
 };
 
 /** An answer's box, as `DoenetViewer`'s: inline, so its inputs and button
- * flow with the sentence around them, unless it holds a block input,
- * which stacks them. */
+ * flow with the sentence around them, unless it holds a choice input that
+ * is not inline, which stacks them. */
 function answerStyle(block: boolean): React.CSSProperties {
     return {
         marginBottom: "4px",
