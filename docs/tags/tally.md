@@ -64,6 +64,18 @@ expect: { shows: "1, 2 1, 2" }
 ```
 
 ```yaml case
+name: the categories found read back as the items' type
+doenetML: <p><tally name="b"><boolean>true</boolean><boolean>false</boolean><boolean>true</boolean></tally> $b.categories[1] $b.categories[2]</p><p><tally name="w" type="text">b a b</tally> $w.categories[1] $w.categories[2]</p>
+expect: { shows: "1, 2 false true 1, 2 a b" }
+expectedFailures:
+    cells:
+        ref: "#4344"
+        reason: "the boolean categories read back as 0 and 1"
+        fails:
+            - "after the load: shows"
+```
+
+```yaml case
 principle: LISTS-2.5
 name: a blank is no category and isn't counted
 doenetML: <p><tally><number>1</number><math/><number>1</number></tally></p>
@@ -77,21 +89,45 @@ expectedFailures:
 ```
 
 ```yaml case
-name: no items gives no counts
-doenetML: <p>a<tally/>b</p>
-expect: { shows: "ab" }
+principle: LISTS-2.5
+name: a number with no value is NaN, not a blank, and the NaNs are one category, after the numbers
+doenetML: <setup><tally name="t"><number>x</number><number>y</number><number>1</number></tally></setup><p>$t | $t.categories[1] $t.categories[2]</p>
+expect: { shows: "1, 2 | 1 NaN" }
+expectedFailures:
+    js:
+        ref: "#4341"
+        reason: "the numbers with no value are left out: 1 | 1 \uff3f"
+        fails:
+            - "after the load: shows"
+    cells:
+        ref: "#4342"
+        reason: "the numbers with no value are left out: 1 | 1 \uff3f"
+        fails:
+            - "after the load: shows"
 ```
 
 ```yaml case
-name: the counts are numbers, read by an index and a sum
-doenetML: <setup><tally name="t">1 1 2</tally></setup><p>$t[1] <sum>$t</sum></p>
-expect: { shows: "2 3" }
+name: no items gives no counts
+doenetML: <p>a<tally/>b</p><list type="number" name="none"/><p>c<tally>$none</tally>d</p>
+expect: { shows: "ab cd" }
+```
+
+```yaml case
+name: the counts are numbers, read by an index, a sum and a max
+doenetML: <setup><tally name="t">1 1 2</tally></setup><p>$t[1] <sum>$t</sum> <max>$t</max></p>
+expect: { shows: "2 3 2" }
 expectedFailures:
     cells:
         ref: "#4180"
-        reason: "the tally's value has a third entry, a blank, so its sum is NaN"
+        reason: "the tally's value has a third entry, a blank, so its sum and max are NaN"
         fails:
             - "after the load: shows"
+```
+
+```yaml case
+name: a count is a number, so it can be an index into another list
+doenetML: <setup><tally name="t">1 1 2</tally><list type="text" name="n">Ann Bob Cal</list></setup><p>$n[$t[1]] $n[$t[2]]</p>
+expect: { shows: "Bob Ann" }
 ```
 
 ```yaml case
@@ -101,7 +137,10 @@ doenetML: <tally><group><number>1</number><number>2</number></group><group><numb
 expect:
     shows: "⟦⟧ c"
     diagnostics:
-        - { level: error, marks: <tally><group><number>1</number><number>2</number></group><group><number>3</number><number>4</number></group></tally> }
+        - {
+              level: error,
+              marks: <tally><group><number>1</number><number>2</number></group><group><number>3</number><number>4</number></group></tally>,
+          }
 expectedFailures:
     js:
         ref: "#4190"
@@ -109,6 +148,26 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no error at "<tally><group><number>1</number><number>2</number></group><group><number>3</number><number>4</number></group></tally>"'
+```
+
+```yaml case
+principle: TYPES-2.6
+name: "a written type doesn't make a number beside a text a text: an error at the tally"
+doenetML: <tally type="text"><number>1</number><text>a</text></tally><p>c</p>
+expect:
+    shows: "⟦⟧ c"
+    diagnostics:
+        - {
+              level: error,
+              marks: <tally type="text"><number>1</number><text>a</text></tally>,
+          }
+expectedFailures:
+    cells:
+        ref: "#4343"
+        reason: "no error: the tally counts both"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "<tally type=\"text\"><number>1</number><text>a</text></tally>"'
 ```
 
 ```yaml case
@@ -147,7 +206,37 @@ name: the categories read back in the order written, as the items' type
 doenetML: |
     <setup><tally name="n" categories="4 3 2 1">1 4 1 2 2 2 4</tally><tally name="b" categories="true false"><boolean>true</boolean><boolean>false</boolean><boolean>true</boolean></tally><tally name="m" categories="x y">x y x</tally><tally name="w" type="text" categories="NaN fig"><text>NaN</text><text>fig</text></tally></setup>
     <p>$n | $n.categories[1] $n.categories[4]</p><p>$b | $b.categories[1] $b.categories[2]</p><p>$m | $m.categories[1] $m.categories[2]</p><p>$w | $w.categories[1] $w.categories[2]</p>
-expect: { shows: "2, 0, 3, 2 | 4 1 2, 1 | true false 2, 1 | x y 1, 1 | NaN fig" }
+expect:
+    { shows: "2, 0, 3, 2 | 4 1 2, 1 | true false 2, 1 | x y 1, 1 | NaN fig" }
+```
+
+```yaml case
+name: a referenced list's items, or a written type, give the type the categories are read as
+doenetML: <setup><list type="text" name="f">apple fig apple</list><tally name="t" categories="apple fig">$f</tally><tally name="m" type="math" categories="x y">x y x</tally></setup><p>$t | $t.categories[1] $t.categories[2]</p><p>$m | $m.categories[1] $m.categories[2]</p>
+expect: { shows: "2, 1 | apple fig 2, 1 | x y" }
+```
+
+```yaml case
+principle: NAMES-1.1
+name: type written in another case reaches the categories, with a warning, for one release
+doenetML: <setup><list type="boolean" name="b">true false true</list><tally name="t1" type="boolean" categories="true false">$b</tally><tally name="t2" Type="boolean" categories="true false">$b</tally><tally name="t3" TYPE="boolean" categories="true false">$b</tally></setup><p>$t1 | $t1.categories[1] $t1.categories[2]</p><p>$t2 | $t2.categories[1] $t2.categories[2]</p><p>$t3 | $t3.categories[1] $t3.categories[2]</p>
+expect:
+    shows: "2, 1 | true false 2, 1 | true false 2, 1 | true false"
+    diagnostics:
+        - { level: warning, marks: Type="boolean", code: doenet-w0197 }
+        - { level: warning, marks: TYPE="boolean", code: doenet-w0197 }
+```
+
+```yaml case
+name: the places a searchSorted gives, counted into declared categories
+doenetML: <setup><list type="number" name="pop">30 45 12 60</list><cumulativeSum name="cum">$pop</cumulativeSum><list type="number" name="draws">5 40 80 100 20 90 76 3</list><searchSorted name="which" side="left" target="$draws">$cum</searchSorted><tally name="counts" categories="1 2 3 4">$which</tally></setup><p>$which | $counts | <sum>$counts</sum></p>
+expect: { shows: "1, 2, 3, 4, 1, 4, 3, 1 | 3, 1, 2, 2 | 8" }
+expectedFailures:
+    cells:
+        ref: "#3005"
+        reason: "the searchSorted gives one place only, the first target's: 1 | 1, 0, 0, 0 | 1"
+        fails:
+            - "after the load: shows"
 ```
 
 ```yaml case
@@ -163,6 +252,44 @@ expectedFailures:
         reason: "no info"
         fails:
             - 'after the load: no info at "<tally categories=\"1 2\">1 3 1</tally>"'
+```
+
+```yaml case
+name: a number with no value equals no number category, with an info
+doenetML: <p><tally categories="1 2"><number>1</number><number>x</number><number>2</number></tally></p>
+expect:
+    shows: "1, 1"
+    diagnostics:
+        - {
+              level: info,
+              marks: <tally categories="1 2"><number>1</number><number>x</number><number>2</number></tally>,
+          }
+expectedFailures:
+    cells:
+        ref: "#4180"
+        reason: "no info"
+        fails:
+            - 'after the load: no info at "<tally categories=\"1 2\"><number>1</number><number>x</number><number>2</number></tally>"'
+```
+
+```yaml case
+principle: LISTS-2.5
+name: a category NaN counts the numbers with no value
+doenetML: <p><tally categories="NaN 1"><number>x</number><number>1</number></tally> <tally type="text" categories="NaN 1"><number>x</number><number>1</number></tally></p>
+expect: { shows: "1, 1 1, 1" }
+expectedFailures:
+    js:
+        ref: "#4341"
+        reason: "the number with no value matches no category: 0, 1, with info i0050"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected info doenet-i0050 at "<tally categories=\"NaN 1\"><number>x</number><number>1</number></tally>"'
+            - 'after the load: unexpected info doenet-i0050 at "<tally type=\"text\" categories=\"NaN 1\"><number>x</number><number>1</number></tally>"'
+    cells:
+        ref: "#4342"
+        reason: "the number with no value matches no category: 0, 1"
+        fails:
+            - "after the load: shows"
 ```
 
 ```yaml case
@@ -255,3 +382,34 @@ expectedFailures:
             - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<tally><sequence length=\"$n\"/><number>1</number></tally>"'
 ```
 
+```yaml case
+name: the categories found follow fewer and more items, and declared ones stay with their counts changing
+doenetML: <mathInput name="n" prefill="3"/><setup><list name="v" type="number"><repeatForSequence from="1" to="$n" valueName="i"><number>mod($i, 3)</number></repeatForSequence></list><tally name="t">$v</tally></setup><p>$t | $t.categories[1] $t.categories[2] $t.categories[3] | <tally categories="0 1 2">$v</tally></p>
+expect: { shows: "[3] 1, 1, 1 | 0 1 2 | 1, 1, 1" }
+steps:
+    - do: typeMath
+      name: n
+      value: "2"
+      expect: { shows: "[2] 1, 1 | 1 2 ＿ | 0, 1, 1" }
+    - do: typeMath
+      name: n
+      value: "1"
+      expect: { shows: "[1] 1 | 1 ＿ ＿ | 0, 1, 0" }
+    - do: typeMath
+      name: n
+      value: "9"
+      expect: { shows: "[9] 3, 3, 3 | 0 1 2 | 3, 3, 3" }
+expectedFailures:
+    cells:
+        ref: "#3822"
+        reason: "a repeat in a list is an error, cells-no-default-prop, so the tally has no items"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-no-default-prop at "<list name=\"v\" type=\"number\"><repeatForSequence from=\"1\" to=\"$n\" valueName=\"i\"><number>mod($i, 3)</number></repeatForSequence></list>"'
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<list name=\"v\" type=\"number\"><repeatForSequence from=\"1\" to=\"$n\" valueName=\"i\"><number>mod($i, 3)</number></repeatForSequence></list>"'
+            - "after step 2 (typeMath): shows"
+            - 'after step 2 (typeMath): unexpected error cells-no-default-prop at "<list name=\"v\" type=\"number\"><repeatForSequence from=\"1\" to=\"$n\" valueName=\"i\"><number>mod($i, 3)</number></repeatForSequence></list>"'
+            - "after step 3 (typeMath): shows"
+            - 'after step 3 (typeMath): unexpected error cells-no-default-prop at "<list name=\"v\" type=\"number\"><repeatForSequence from=\"1\" to=\"$n\" valueName=\"i\"><number>mod($i, 3)</number></repeatForSequence></list>"'
+```
