@@ -513,16 +513,17 @@ impl Slots<'_> {
         if mask == 0 {
             return r;
         }
-        let mut left = r;
-        for pi in 0..64 {
-            if mask >> pi & 1 == 0 {
-                if left == 0 {
-                    return pi;
-                }
-                left -= 1;
-            }
+        // The `r`th port with a slot: the `r`th zero bit of the mask, else
+        // past the 64 the mask covers.
+        let mut kept = !mask;
+        let n_kept = kept.count_ones() as usize;
+        if r >= n_kept {
+            return 64 + (r - n_kept);
         }
-        64 + left
+        for _ in 0..r {
+            kept &= kept - 1;
+        }
+        kept.trailing_zeros() as usize
     }
 
     /// How many public props component `comp` has: its type table's, then
