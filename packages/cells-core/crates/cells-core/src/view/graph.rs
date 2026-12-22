@@ -12,7 +12,7 @@ use crate::program::SAMPLES;
 use super::elements::{Contract, Props};
 use super::inputs::{label, label_has_latex, label_value};
 use super::kinds::{TRANSPARENT, is};
-use super::read::{BLANK, Reader, children_of_type, flag, hidden_by_hide, kept_child, prop_cell};
+use super::read::{BLANK, Reader, flag, hidden_by_hide, kept_child, prop_cell};
 use super::rest::short_description;
 use super::values::{format_number_decimals, js_number, number_latex};
 
