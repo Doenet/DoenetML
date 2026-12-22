@@ -62,6 +62,10 @@ struct Outlining<'a> {
     /// The extends of an answer: clones of their referent, made once the
     /// answers' own children are (`add_answer_children`).
     answer_extends: Vec<(TemplateId, ElemId)>,
+    /// Extends that name a response an answer records of a value
+    /// (`$a.submittedResponses.L`, ADR 0098): planned again once the
+    /// answers' responses are made.
+    response_extends: Vec<(TemplateId, ElemId)>,
     /// The extends of an answer that write what they can't, with the error.
     answer_errors: Vec<(TemplateId, ElemId, Error)>,
     /// The lists that read as one reference, each a list over a math
@@ -149,6 +153,7 @@ impl<'a> Outlining<'a> {
             repeat_items: Vec::new(),
             unnamed_refs: Vec::new(),
             answer_extends: Vec::new(),
+            response_extends: Vec::new(),
             answer_errors: Vec::new(),
             over_values: Vec::new(),
             lists: Vec::new(),
@@ -223,6 +228,12 @@ impl<'a> Outlining<'a> {
         crate::trace::span("over values").run(|| self.settle_over_values());
         crate::trace::span("over iterations").run(|| self.settle_over_iterations());
         crate::trace::span("answer children").run(|| self.add_answer_children());
+        for (t, e) in std::mem::take(&mut self.response_extends) {
+            if let Err(error) = self.with_clones(|cp| cp.plan_extend(t, e)) {
+                self.boxes
+                    .box_in_place(&self.settled.templates, &mut self.tables, t, e, error);
+            }
+        }
         // An extend of an answer: its clones, of the answer's children and
         // of those outlining made for it, and the clone it then is; or the
         // error at what it writes that it can't.
