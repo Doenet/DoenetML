@@ -181,12 +181,10 @@ tagSpecific/matching.test.ts
 tagSpecific/mathCommas.test.ts
 tagSpecific/mathEmbeddedInputs.test.ts
 tagSpecific/mathdisplay.test.ts
-tagSpecific/mathlist.test.ts
 tagSpecific/mathoperators.test.ts
 tagSpecific/matrix.test.ts
 tagSpecific/matrixinput.test.ts
 tagSpecific/module.test.ts
-tagSpecific/numberlist.test.ts
 tagSpecific/page.test.ts
 tagSpecific/paginator.test.ts
 tagSpecific/parabola.test.ts
@@ -213,7 +211,6 @@ tagSpecific/subsetofreals.test.ts
 tagSpecific/substitute.test.ts
 tagSpecific/summarystatistics.test.ts
 tagSpecific/textPiecesAreMaths.test.ts
-tagSpecific/textlist.test.ts
 tagSpecific/triangle.test.ts
 tagSpecific/unenteredEdits.test.ts
 tagSpecific/when.test.ts

@@ -117,10 +117,10 @@ expect:
 principle: COPIES-1.3
 name: a copyWithState keeps a selection's draws among the items
 doenetML: |
-    <setup><numberList name="l"><selectFromSequence numToSelect="3" length="100"/></numberList></setup>
-    <p>$l</p><numberList name="w" copyWithState="$l"/>
+    <setup><numberList name="l"><selectFromSequence numToSelect="3" length="100"/></numberList><numberList name="w" copyWithState="$l"/></setup>
+    <p>|$l|$w|</p>
 expect:
-    shows: "«a» «a»"
+    shows: "|«a»|«a»|"
     diagnostics:
         - { level: warning, marks: <numberList name="l"><selectFromSequence numToSelect="3" length="100"/></numberList> }
         - { level: warning, marks: <numberList name="w" copyWithState="$l"/> }
@@ -131,13 +131,20 @@ principle: COPIES-1.1
 name: a copy draws a selection among the items again
 variants: [1, 2]
 doenetML: |
-    <setup><numberList name="l"><selectFromSequence numToSelect="3" length="1000"/></numberList></setup>
-    <p>$l</p><numberList name="c" copy="$l"/>
+    <setup><numberList name="l"><selectFromSequence numToSelect="3" length="1000"/></numberList><numberList name="c" copy="$l"/></setup>
+    <p>|$l|$c|</p>
 expect:
-    shows: "«a» «≠a»"
+    shows: "|«a»|«≠a»|"
     diagnostics:
         - { level: warning, marks: <numberList name="l"><selectFromSequence numToSelect="3" length="1000"/></numberList> }
         - { level: warning, marks: <numberList name="c" copy="$l"/> }
+expectedFailures:
+    cells:
+        ref: "#4274"
+        reason: "the copy shows the source's draws instead of drawing again"
+        fails:
+            - "after the load (variant 1): shows"
+            - "after the load (variant 2): shows"
 ```
 
 ```yaml case
@@ -182,4 +189,144 @@ expectedFailures:
             - 'after the load: unexpected error cells-no-default-prop at "<numberList name=\"l\"><conditionalContent><case condition=\"$b\"><number>1</number></case><else><number>2</number></else></conditionalContent><number>5</number></numberList>"'
             - "after step 1 (setBoolean): shows"
             - 'after step 1 (setBoolean): unexpected error cells-no-default-prop at "<numberList name=\"l\"><conditionalContent><case condition=\"$b\"><number>1</number></case><else><number>2</number></else></conditionalContent><number>5</number></numberList>"'
+```
+
+```yaml case
+principle: CHOICES-1.8
+name: "# Pinning: a conditional around whole lists shows the list of the case it shows"
+doenetML: |
+    <booleanInput name="b"/>
+    <conditionalContent><case condition="$b"><textList>a b</textList></case><else><textList>c d e</textList></else></conditionalContent>
+expect:
+    shows: "[false] c, d, e"
+    diagnostics:
+        - { level: warning, marks: <textList>a b</textList> }
+        - { level: warning, marks: <textList>c d e</textList> }
+steps:
+    - do: setBoolean
+      name: b
+      value: true
+      expect:
+          shows: "[true] a, b"
+          diagnostics:
+              - { level: warning, marks: <textList>a b</textList> }
+              - { level: warning, marks: <textList>c d e</textList> }
+```
+
+```yaml case
+principle: CHOICES-1.8
+name: a repeat's numbers, each holding a conditional, are items
+doenetML: |
+    <numberList name="l"><repeatForSequence length="3" valueName="v"><number><conditionalContent><case condition="$v > 1">10</case><else>0</else></conditionalContent></number></repeatForSequence></numberList>
+expect:
+    shows: "0, 10, 10"
+    diagnostics:
+        - level: warning
+          marks: <numberList name="l"><repeatForSequence length="3" valueName="v"><number><conditionalContent><case condition="$v > 1">10</case><else>0</else></conditionalContent></number></repeatForSequence></numberList>
+expectedFailures:
+    cells:
+        ref: "#3822"
+        reason: "a repeat inside the list is an error, cells-no-default-prop: an error box; a conditional inside a number is refused too (#3796)"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-no-default-prop at "<numberList name=\"l\"><repeatForSequence length=\"3\" valueName=\"v\"><number><conditionalContent><case condition=\"$v > 1\">10</case><else>0</else></conditionalContent></number></repeatForSequence></numberList>"'
+```
+
+```yaml case
+principle: INHERITANCE-1.8
+name: displayDigits, padZeros and displaySmallAsZero reach the entries written as text, and an extend and a copy keep them
+doenetML: |
+    <p><numberList name="a" displayDigits="4" padZeros>2345.1535268 0.5 0.00000000000052523 0.000000000000000000006</numberList> | <numberList displayDecimals="3">2345.1535268 0.5 0.00000000000052523</numberList> | <numberList name="c" displayDecimals="4" displayDigits="3" displaySmallAsZero="false">2345.1535268 0.5 0.000000000000000000006</numberList></p>
+    <p><numberList extend="$a"/> | <numberList copy="$c"/></p>
+expect:
+    shows: "2345, 0.5000, 5.252 * 10^(-13), 0.000 | 2345.154, 0.5, 0 | 2345.1535, 0.5, 6 * 10^(-21) 2345, 0.5000, 5.252 * 10^(-13), 0.000 | 2345.1535, 0.5, 6 * 10^(-21)"
+    diagnostics:
+        - { level: warning, marks: <numberList name="a" displayDigits="4" padZeros>2345.1535268 0.5 0.00000000000052523 0.000000000000000000006</numberList> }
+        - { level: warning, marks: <numberList displayDecimals="3">2345.1535268 0.5 0.00000000000052523</numberList> }
+        - { level: warning, marks: <numberList name="c" displayDecimals="4" displayDigits="3" displaySmallAsZero="false">2345.1535268 0.5 0.000000000000000000006</numberList> }
+        - { level: warning, marks: <numberList extend="$a"/> }
+        - { level: warning, marks: <numberList copy="$c"/> }
+```
+
+```yaml case
+principle: INHERITANCE-1.8
+name: an entry's own display settings win, and the list's fill in the ones it doesn't write
+doenetML: |
+    <numberList displayDigits="4" padZeros><number displayDigits="5">2345.1535268</number><number displayDecimals="4">3.52343</number><number displaySmallAsZero="false">0.00000000000000052523</number><number>0.000000000000000000006</number></numberList>
+expect:
+    shows: "2345.2, 3.5234, 5.252 * 10^(-16), 0.000"
+    diagnostics:
+        - level: warning
+          marks: <numberList displayDigits="4" padZeros><number displayDigits="5">2345.1535268</number><number displayDecimals="4">3.52343</number><number displaySmallAsZero="false">0.00000000000000052523</number><number>0.000000000000000000006</number></numberList>
+```
+
+```yaml case
+principle: INHERITANCE-1.8
+name: an extend that writes display settings shows the entries with them, and an entry's own still wins
+doenetML: |
+    <p><numberList name="l">34.245023482352345 <number displayDigits="7">0.0023823402358234234</number></numberList> | <numberList name="d" extend="$l" displayDigits="6"/> | <numberList extend="$l" displayDecimals="6"/> | <numberList extend="$d" displayDecimals="6"/></p>
+expect:
+    shows: "34.25, 0.00238234 | 34.245, 0.00238234 | 34.245023, 0.002382 | 34.245023, 0.002382"
+    diagnostics:
+        - { level: warning, marks: <numberList name="l">34.245023482352345 <number displayDigits="7">0.0023823402358234234</number></numberList> }
+        - { level: warning, marks: <numberList name="d" extend="$l" displayDigits="6"/> }
+        - { level: warning, marks: <numberList extend="$l" displayDecimals="6"/> }
+        - { level: warning, marks: <numberList extend="$d" displayDecimals="6"/> }
+```
+
+```yaml case
+principle: [LISTS-2.11, LISTS-1.2]
+name: a typed list written in it is joined, and a value typed into an entry goes to its source
+doenetML: |
+    <p><numberList name="l">1 <numberList name="m">2 3</numberList> <number>4</number> <numberList>5 <numberList>6 7</numberList></numberList></numberList></p>
+    <mathInput name="a">$l[2]</mathInput><mathInput name="b">$l[6]</mathInput><p>$m $l.numItems</p>
+expect:
+    shows: "1, 2, 3, 4, 5, 6, 7 [2][6] 2, 3 7"
+    diagnostics:
+        - { level: warning, marks: <numberList name="l">1 <numberList name="m">2 3</numberList> <number>4</number> <numberList>5 <numberList>6 7</numberList></numberList></numberList> }
+        - { level: warning, marks: <numberList name="m">2 3</numberList> }
+        - { level: warning, marks: <numberList>5 <numberList>6 7</numberList></numberList> }
+        - { level: warning, marks: <numberList>6 7</numberList> }
+steps:
+    - do: typeMath
+      name: a
+      value: "-2"
+      expect:
+          shows: "1, -2, 3, 4, 5, 6, 7 [-2][6] -2, 3 7"
+          diagnostics:
+              - { level: warning, marks: <numberList name="l">1 <numberList name="m">2 3</numberList> <number>4</number> <numberList>5 <numberList>6 7</numberList></numberList></numberList> }
+              - { level: warning, marks: <numberList name="m">2 3</numberList> }
+              - { level: warning, marks: <numberList>5 <numberList>6 7</numberList></numberList> }
+              - { level: warning, marks: <numberList>6 7</numberList> }
+    - do: typeMath
+      name: b
+      value: "-6"
+      expect:
+          shows: "1, -2, 3, 4, 5, -6, 7 [-2][-6] -2, 3 7"
+          diagnostics:
+              - { level: warning, marks: <numberList name="l">1 <numberList name="m">2 3</numberList> <number>4</number> <numberList>5 <numberList>6 7</numberList></numberList></numberList> }
+              - { level: warning, marks: <numberList name="m">2 3</numberList> }
+              - { level: warning, marks: <numberList>5 <numberList>6 7</numberList></numberList> }
+              - { level: warning, marks: <numberList>6 7</numberList> }
+expectedFailures:
+    cells:
+        ref: "#3462"
+        reason: "the entries typed in are saved, but lost on reload: the list shows 2 and 6 again"
+        fails:
+            - "after a save and reload: <p>"
+            - "after a save and reload: it saves"
+```
+
+```yaml case
+principle: LISTS-1.7
+name: a math whose value is a list is one entry, counted once for maxNumber
+doenetML: |
+    <convertSetToList name="m">{1,2,3,4,5}</convertSetToList>
+    <p><numberList maxNumber="3" name="nl">$m 6 7 8</numberList> $nl.numItems</p>
+    <p><mathList maxNumber="3" name="ml">$m x y z</mathList> $ml.numItems $ml[1]</p>
+expect:
+    shows: "1, 2, 3, 4, 5 NaN, 6, 7 3 1, 2, 3, 4, 5, x, y 3 1, 2, 3, 4, 5"
+    diagnostics:
+        - { level: warning, marks: <numberList maxNumber="3" name="nl">$m 6 7 8</numberList> }
+        - { level: warning, marks: <mathList maxNumber="3" name="ml">$m x y z</mathList> }
 ```
