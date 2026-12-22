@@ -1,0 +1,9 @@
+{
+    "reference/polygon.mdx#1668e9ee10": {
+        "ref": "#3797",
+        "reason": "the info for the empty count stays once a count is typed",
+        "fails": [
+            "after step 1 (typeMath): unexpected info doenet-i0014 at \"<repeatForSequence "
+        ]
+    }
+}

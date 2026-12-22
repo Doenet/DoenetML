@@ -17,6 +17,12 @@ import { Action, GraphPropsInText } from "@doenet/doenetml-worker";
 import { useAppDispatch } from "../../state/hooks";
 import { coreActions } from "../../state/redux-slices/core";
 import { arrayEq } from "../../utils/array";
+import {
+    GraphWithControls,
+    type GraphControlsProps,
+    hasGraphControls,
+    useAvailableWidth,
+} from "./graph-controls/layout";
 
 (window as any).JSG = JSG;
 
@@ -80,6 +86,10 @@ type GraphLayout = {
     fixAxes?: boolean;
     /** What it shows, for a screen reader, when a core sends it. */
     shortDescription?: string;
+    /** Its controls panel (#3345): see `GraphControlsProps`. */
+    addControls?: GraphControlsProps["addControls"];
+    controlsPosition?: GraphControlsProps["controlsPosition"];
+    graphicalDescendantsForControls?: GraphControlsProps["graphicalDescendantsForControls"];
 };
 
 /** The style of a graph's board, as `DoenetViewer`'s `GraphFrame` gives
@@ -317,6 +327,8 @@ export const Graph: BasicComponent<GraphData> = ({ node, htmlId }) => {
     // The box the inputs placed in it are drawn in (`InGraphControl`
     // portals them there), in the board once it is made, over what JSXGraph
     // draws; before that (on a server), beside it.
+    const containerRef = React.useRef<HTMLDivElement | null>(null);
+    const availableWidth = useAvailableWidth(containerRef);
     const controlsBox = (
         <div className="graph-controls" ref={setControls}></div>
     );
@@ -326,10 +338,41 @@ export const Graph: BasicComponent<GraphData> = ({ node, htmlId }) => {
     // and the board, `<id>` itself, `jxgbox`, which JSXGraph draws in, its
     // children's anchors after it. The inputs placed in it are in the board,
     // over what JSXGraph draws, as `DoenetViewer`'s are.
+    // Its board, and what is drawn in it and after it.
+    const content = (
+        <>
+            <div
+                className="jxgbox"
+                id={boardId}
+                ref={boardRef}
+                style={graphBoxStyle(props)}
+                // Coordinates and mathematical notation stay left-to-right in
+                // a right-to-left language, as in `DoenetViewer`.
+                dir="ltr"
+            ></div>
+            {overBoard ? createPortal(controlsBox, overBoard) : controlsBox}
+            <GraphContext.Provider value={board}>
+                <GraphControlsContext.Provider value={controls}>
+                    {elementChildrenIds.map((id) => (
+                        <Element key={id} id={id} constraint="graph" />
+                    ))}
+                </GraphControlsContext.Provider>
+            </GraphContext.Provider>
+        </>
+    );
+    // A graph with a controls panel is a group, as `DoenetViewer`'s is.
+    const withControls = hasGraphControls(props);
+    const role = withControls
+        ? "group"
+        : props.shortDescription
+          ? "img"
+          : undefined;
+
     return (
         <div
             style={graphPlacementStyle(props)}
             id={htmlId ? `${htmlId}-container` : undefined}
+            ref={containerRef}
         >
             <div
                 style={
@@ -346,32 +389,19 @@ export const Graph: BasicComponent<GraphData> = ({ node, htmlId }) => {
                     id={htmlId ? `${htmlId}-description` : undefined}
                     // Named for a screen reader only when a core sends what
                     // it shows; an image with no name is an axe violation.
-                    role={props.shortDescription ? "img" : undefined}
+                    role={role}
                     aria-label={props.shortDescription || undefined}
                     // Written out, as DoenetViewer's is (until `decorative`).
                     aria-hidden={false}
                     style={{ maxWidth: "100%" }}
                 >
-                    <div
-                        className="jxgbox"
-                        id={boardId}
-                        ref={boardRef}
-                        style={graphBoxStyle(props)}
-                        // Coordinates and mathematical notation stay
-                        // left-to-right in a right-to-left language, as in
-                        // `DoenetViewer`.
-                        dir="ltr"
-                    ></div>
-                    {overBoard
-                        ? createPortal(controlsBox, overBoard)
-                        : controlsBox}
-                    <GraphContext.Provider value={board}>
-                        <GraphControlsContext.Provider value={controls}>
-                            {elementChildrenIds.map((id) => (
-                                <Element key={id} id={id} constraint="graph" />
-                            ))}
-                        </GraphControlsContext.Provider>
-                    </GraphContext.Provider>
+                    <GraphWithControls
+                        htmlId={htmlId ?? boardId}
+                        props={props}
+                        availableWidth={availableWidth}
+                    >
+                        {content}
+                    </GraphWithControls>
                 </div>
             </div>
         </div>

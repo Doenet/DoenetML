@@ -84,8 +84,8 @@ describe(
         }
 
         knownFailure(
-            "#3345",
-            "the prototype draws no graph controls panel",
+            "#2985",
+            "the cells core refuses addControls and controlsPosition",
             "supports addControls modes on default graph renderer",
             () => {
                 loadGraphTest(
@@ -146,8 +146,8 @@ describe(
         );
 
         knownFailure(
-            "#3345",
-            "the prototype draws no graph controls panel",
+            "#2985",
+            "the cells core refuses addControls and controlsPosition",
             "collapses long control lists with first two cards expanded by default",
             () => {
                 loadGraphTest(`
@@ -191,8 +191,8 @@ describe(
         );
 
         knownFailure(
-            "#3345",
-            "the prototype draws no graph controls panel",
+            "#2985",
+            "the cells core refuses addControls and controlsPosition",
             "uses the same collapse defaults on prefigure renderer",
             () => {
                 loadGraphTest(
@@ -232,8 +232,8 @@ describe(
         );
 
         knownFailure(
-            "#3345",
-            "the prototype draws no graph controls panel",
+            "#2985",
+            "the cells core refuses addControls and controlsPosition",
             "updates from sliders and inline inputs on default graph renderer",
             () => {
                 loadGraphTest(`
@@ -273,8 +273,8 @@ describe(
         );
 
         knownFailure(
-            "#3345",
-            "the prototype draws no graph controls panel",
+            "#2985",
+            "the cells core refuses addControls and controlsPosition",
             "validates inputsOnly controls on default graph renderer",
             () => {
                 loadGraphTest(`
@@ -328,8 +328,8 @@ describe(
         );
 
         knownFailure(
-            "#3345",
-            "the prototype draws no graph controls panel",
+            "#2985",
+            "the cells core refuses addControls and controlsPosition",
             "propagates avoidScientificNotation to controls input formatting",
             () => {
                 loadGraphTest(`
@@ -351,8 +351,8 @@ describe(
         );
 
         knownFailure(
-            "#3345",
-            "the prototype draws no graph controls panel",
+            "#2985",
+            "the cells core refuses addControls and controlsPosition",
             "applies controlsPosition fallback on default graph renderer",
             () => {
                 loadGraphTest(
@@ -398,8 +398,8 @@ describe(
         );
 
         knownFailure(
-            "#3345",
-            "the prototype draws no graph controls panel",
+            "#2985",
+            "the cells core refuses addControls and controlsPosition",
             "renders and updates circle, regular polygon, rectangle, line segment, and vector controls",
             () => {
                 loadGraphTest(`
@@ -541,8 +541,8 @@ describe(
         );
 
         knownFailure(
-            "#3345",
-            "the prototype draws no graph controls panel",
+            "#2985",
+            "the cells core refuses addControls and controlsPosition",
             "renders regular polygon control modes and preserves fallback numbering",
             () => {
                 loadGraphTest(`
@@ -604,8 +604,8 @@ describe(
         );
 
         knownFailure(
-            "#3345",
-            "the prototype draws no graph controls panel",
+            "#2985",
+            "the cells core refuses addControls and controlsPosition",
             "downgrades composite controls when center or size dragging is disabled",
             () => {
                 loadGraphTest(`
@@ -702,8 +702,8 @@ describe(
         );
 
         knownFailure(
-            "#3345",
-            "the prototype draws no graph controls panel",
+            "#2985",
+            "the cells core refuses addControls and controlsPosition",
             "renders and updates polygon and triangle center controls",
             () => {
                 loadGraphTest(`
@@ -755,8 +755,8 @@ describe(
         );
 
         knownFailure(
-            "#3345",
-            "the prototype draws no graph controls panel",
+            "#2985",
+            "the cells core refuses addControls and controlsPosition",
             "renders polygon and triangle center modes with stable fallback numbering",
             () => {
                 loadGraphTest(`
@@ -806,8 +806,8 @@ describe(
         );
 
         knownFailure(
-            "#3345",
-            "the prototype draws no graph controls panel",
+            "#2985",
+            "the cells core refuses addControls and controlsPosition",
             "keeps polygon fallback numbering stable when polygon descendants are interleaved",
             () => {
                 loadGraphTest(`
@@ -840,8 +840,8 @@ describe(
         );
 
         knownFailure(
-            "#3345",
-            "the prototype draws no graph controls panel",
+            "#2985",
+            "the cells core refuses addControls and controlsPosition",
             "renders and updates rectangle center and dimensions controls",
             () => {
                 loadGraphTest(`
@@ -888,8 +888,8 @@ describe(
         );
 
         knownFailure(
-            "#3345",
-            "the prototype draws no graph controls panel",
+            "#2985",
+            "the cells core refuses addControls and controlsPosition",
             "renders rectangle control modes and preserves fallback numbering",
             () => {
                 loadGraphTest(`
@@ -955,8 +955,8 @@ describe(
         );
 
         knownFailure(
-            "#3345",
-            "the prototype draws no graph controls panel",
+            "#2985",
+            "the cells core refuses addControls and controlsPosition",
             "regular polygon radius slider dragged to zero and back recovers shape",
             () => {
                 loadGraphTest(`
@@ -1044,8 +1044,8 @@ describe(
         );
 
         knownFailure(
-            "#3345",
-            "the prototype draws no graph controls panel",
+            "#2985",
+            "the cells core refuses addControls and controlsPosition",
             "renders headOnly and tailOnly vector controls",
             () => {
                 cy.clearIndexedDB();
@@ -1106,8 +1106,8 @@ describe(
         );
 
         knownFailure(
-            "#3345",
-            "the prototype draws no graph controls panel",
+            "#2985",
+            "the cells core refuses addControls and controlsPosition",
             "renders headAndTail vector controls with all four sliders",
             () => {
                 cy.clearIndexedDB();
@@ -1130,8 +1130,8 @@ describe(
         );
 
         knownFailure(
-            "#3345",
-            "the prototype draws no graph controls panel",
+            "#2985",
+            "the cells core refuses addControls and controlsPosition",
             "headAndTail with only head draggable shows headOnly controls",
             () => {
                 cy.clearIndexedDB();
@@ -1155,8 +1155,8 @@ describe(
         );
 
         knownFailure(
-            "#3345",
-            "the prototype draws no graph controls panel",
+            "#2985",
+            "the cells core refuses addControls and controlsPosition",
             "headAndTail with only tail draggable shows tailOnly controls",
             () => {
                 cy.clearIndexedDB();
@@ -1218,8 +1218,8 @@ describe(
         });
 
         knownFailure(
-            "#3345",
-            "the prototype draws no graph controls panel",
+            "#2985",
+            "the cells core refuses addControls and controlsPosition",
             "normalizes slider min and max for reversed graph bounds",
             () => {
                 cy.clearIndexedDB();
@@ -1256,8 +1256,8 @@ describe(
         );
 
         knownFailure(
-            "#3345",
-            "the prototype draws no graph controls panel",
+            "#2985",
+            "the cells core refuses addControls and controlsPosition",
             "keeps fallback numbering stable when a point becomes non-draggable",
             () => {
                 cy.clearIndexedDB();
@@ -1302,8 +1302,8 @@ describe(
         );
 
         knownFailure(
-            "#3345",
-            "the prototype draws no graph controls panel",
+            "#2985",
+            "the cells core refuses addControls and controlsPosition",
             "displays slider values with point display rounding rules",
             () => {
                 cy.clearIndexedDB();
@@ -1366,8 +1366,8 @@ describe(
         );
 
         knownFailure(
-            "#3345",
-            "the prototype draws no graph controls panel",
+            "#2985",
+            "the cells core refuses addControls and controlsPosition",
             "per-point addControls none and yOnly suppress expected sliders",
             () => {
                 cy.clearIndexedDB();
@@ -1406,8 +1406,8 @@ describe(
         );
 
         knownFailure(
-            "#3345",
-            "the prototype draws no graph controls panel",
+            "#2985",
+            "the cells core refuses addControls and controlsPosition",
             "addControls=false string on point is equivalent to none",
             () => {
                 cy.clearIndexedDB();
@@ -1432,8 +1432,8 @@ describe(
         );
 
         knownFailure(
-            "#3345",
-            "the prototype draws no graph controls panel",
+            "#2985",
+            "the cells core refuses addControls and controlsPosition",
             "renders controls in 1-indexed controlOrder slot order",
             () => {
                 cy.clearIndexedDB();
@@ -1468,8 +1468,8 @@ describe(
         );
 
         knownFailure(
-            "#3345",
-            "the prototype draws no graph controls panel",
+            "#2985",
+            "the cells core refuses addControls and controlsPosition",
             "falls back to next higher controlOrder when current slot has no candidates",
             () => {
                 cy.clearIndexedDB();
@@ -1496,8 +1496,8 @@ describe(
         );
 
         knownFailure(
-            "#3345",
-            "the prototype draws no graph controls panel",
+            "#2985",
+            "the cells core refuses addControls and controlsPosition",
             "uses controlOrder 0 to fill early slot gaps before controlOrder >= 2",
             () => {
                 cy.clearIndexedDB();
@@ -1525,8 +1525,8 @@ describe(
         );
 
         knownFailure(
-            "#3345",
-            "the prototype draws no graph controls panel",
+            "#2985",
+            "the cells core refuses addControls and controlsPosition",
             "uses descendant order as tie-breaker for controlOrder ties",
             () => {
                 cy.clearIndexedDB();
@@ -1554,8 +1554,8 @@ describe(
         );
 
         knownFailure(
-            "#3345",
-            "the prototype draws no graph controls panel",
+            "#2985",
+            "the cells core refuses addControls and controlsPosition",
             "places controls with very large controlOrder at the end",
             () => {
                 cy.clearIndexedDB();
@@ -1582,8 +1582,8 @@ describe(
         );
 
         knownFailure(
-            "#3345",
-            "the prototype draws no graph controls panel",
+            "#2985",
+            "the cells core refuses addControls and controlsPosition",
             "controls layout restores to side-by-side after narrow viewport widens",
             () => {
                 cy.clearIndexedDB();
@@ -1621,8 +1621,8 @@ describe(
         );
 
         knownFailure(
-            "#3345",
-            "the prototype draws no graph controls panel",
+            "#2985",
+            "the cells core refuses addControls and controlsPosition",
             "keeps graph first in DOM order even when controls are visually on top",
             () => {
                 cy.clearIndexedDB();
@@ -1653,8 +1653,8 @@ describe(
         );
 
         knownFailure(
-            "#3345",
-            "the prototype draws no graph controls panel",
+            "#2985",
+            "the cells core refuses addControls and controlsPosition",
             "renders point sliders and updates an unconstrained point on prefigure renderer",
             () => {
                 loadGraphTest(
@@ -1718,8 +1718,8 @@ describe(
         );
 
         knownFailure(
-            "#3345",
-            "the prototype draws no graph controls panel",
+            "#2985",
+            "the cells core refuses addControls and controlsPosition",
             "snaps a constrained point slider to the core value on mouseup",
             () => {
                 cy.clearIndexedDB();
@@ -1773,8 +1773,8 @@ describe(
         );
 
         knownFailure(
-            "#3345",
-            "the prototype draws no graph controls panel",
+            "#2985",
+            "the cells core refuses addControls and controlsPosition",
             "keeps transient local value on first pointer drag input, then snaps on pointerup",
             () => {
                 cy.clearIndexedDB();
@@ -1837,8 +1837,8 @@ describe(
         );
 
         knownFailure(
-            "#3345",
-            "the prototype draws no graph controls panel",
+            "#2985",
+            "the cells core refuses addControls and controlsPosition",
             "preserves latest other-axis value across rapid slider interactions",
             () => {
                 loadGraphTest(
@@ -1905,8 +1905,8 @@ describe(
         );
 
         knownFailure(
-            "#3345",
-            "the prototype draws no graph controls panel",
+            "#2985",
+            "the cells core refuses addControls and controlsPosition",
             "syncs non-dragged axis while constrained drag is still transient",
             () => {
                 cy.clearIndexedDB();
@@ -1981,8 +1981,8 @@ describe(
         );
 
         knownFailure(
-            "#3345",
-            "the prototype draws no graph controls panel",
+            "#2985",
+            "the cells core refuses addControls and controlsPosition",
             "keyboard arrow keys accumulate as transient and commit final value on blur",
             () => {
                 loadGraphTest(
@@ -2054,8 +2054,8 @@ describe(
         );
 
         knownFailure(
-            "#3345",
-            "the prototype draws no graph controls panel",
+            "#2985",
+            "the cells core refuses addControls and controlsPosition",
             "keyboard blur on constrained point does not send another movePoint",
             () => {
                 cy.clearIndexedDB();
@@ -2135,8 +2135,8 @@ describe(
         );
 
         knownFailure(
-            "#3345",
-            "the prototype draws no graph controls panel",
+            "#2985",
+            "the cells core refuses addControls and controlsPosition",
             "circle radius slider dragged to zero and back recovers circle",
             () => {
                 loadGraphTest(`
@@ -2193,8 +2193,8 @@ describe(
         );
 
         knownFailure(
-            "#3345",
-            "the prototype draws no graph controls panel",
+            "#2985",
+            "the cells core refuses addControls and controlsPosition",
             "snaps constrained circle radius slider and input to grid-constrained value",
             () => {
                 loadGraphTest(`
@@ -2243,8 +2243,8 @@ describe(
         );
 
         knownFailure(
-            "#3345",
-            "the prototype draws no graph controls panel",
+            "#2985",
+            "the cells core refuses addControls and controlsPosition",
             "clears transient constrained circle radius slider value on blur",
             () => {
                 loadGraphTest(`
@@ -2276,8 +2276,8 @@ describe(
         );
 
         knownFailure(
-            "#3345",
-            "the prototype draws no graph controls panel",
+            "#2985",
+            "the cells core refuses addControls and controlsPosition",
             "snaps constrained circle center slider and input to grid-constrained value",
             () => {
                 loadGraphTest(`
@@ -2327,8 +2327,8 @@ describe(
         );
 
         knownFailure(
-            "#3345",
-            "the prototype draws no graph controls panel",
+            "#2985",
+            "the cells core refuses addControls and controlsPosition",
             "snaps constrained line-segment endpoint slider and input to grid-constrained value",
             () => {
                 loadGraphTest(`
@@ -2379,8 +2379,8 @@ describe(
         );
 
         knownFailure(
-            "#3345",
-            "the prototype draws no graph controls panel",
+            "#2985",
+            "the cells core refuses addControls and controlsPosition",
             "snaps constrained vector displacement slider and input to grid-constrained value",
             () => {
                 loadGraphTest(`

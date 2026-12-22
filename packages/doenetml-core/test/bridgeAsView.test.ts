@@ -290,7 +290,10 @@ showBorder="false" displayMode="inline" />`),
         ]);
         expect(props("number")).toEqual([{ text: "3.25", clickTarget: false }]);
         expect(props("math")).toEqual([
-            { latex: "x + 1", renderMode: "inline" },
+            {
+                latex: "x + 1",
+                renderMode: "inline",
+            },
         ]);
         expect(props("boolean")).toEqual([{ value: true }]);
         // In text a point is its coordinates' LaTeX; in a graph, its
@@ -2035,6 +2038,8 @@ describe("sectioning and document-structure blocks", () => {
             figureName: "Figure 1",
             figureNamePrefix: "Figure 1: ",
             suppressFigureNameInCaption: false,
+            listItemInlineAlignment: "none",
+            renderInlineForListItem: false,
         });
         expect(childIds("figure")).not.toContain(caption);
         expect(props("figure", 1)).toMatchObject({

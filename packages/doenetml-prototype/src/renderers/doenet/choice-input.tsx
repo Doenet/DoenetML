@@ -3,13 +3,17 @@ import Select, {
     components,
     type MultiValue,
     type MultiValueRemoveProps,
+    type OptionProps,
     type SingleValue,
     type StylesConfig,
 } from "react-select";
 import type { Action } from "@doenet/doenetml-worker";
 import { BasicComponent } from "../types";
 import { useAppDispatch, useAppSelector } from "../../state/hooks";
-import { renderingOnServerSelector } from "../../state/redux-slices/global";
+import {
+    darkModeSelector,
+    renderingOnServerSelector,
+} from "../../state/redux-slices/global";
 import { coreActions } from "../../state/redux-slices/core";
 import { Element } from "../element";
 import { accessibleName, processLabelWithMath } from "./_labeled-input";
@@ -21,6 +25,7 @@ import {
 // `DoenetViewer`'s own stylesheet for the choices, so the two can't drift.
 import "../../../../doenetml/src/Viewer/renderers/choiceInput.css";
 import { suffixedId } from "../utils";
+import { ChoiceOptionContext } from "../../utils/choice-option-context";
 import { useT, type Translator } from "../../i18n";
 
 type ChoiceInputData = {
@@ -54,6 +59,9 @@ type ChoiceInputData = {
         /** What the dropdown shows while no choice is chosen. */
         placeHolder?: string;
         disabled?: boolean;
+        /** Whether it leads a list item, drawn beside the item's number,
+         * so without its top margin (the cells view does not send it yet). */
+        renderInlineForListItem?: boolean;
     };
 };
 
@@ -70,6 +78,19 @@ type Option = {
 /** A chosen option's remove button, named by the choice's text (#3972):
  * react-select names it from what it draws, here the choice's content, an
  * element, which reads "Remove [object Object]". */
+/** An option of the inline dropdown, as `DoenetViewer`'s: its content out
+ * of the pointer's way (MathJax would take the click), and, once selected,
+ * in the option's text color for contrast with its dark background. */
+function Option(props: OptionProps<Option, boolean>) {
+    return (
+        <components.Option {...props}>
+            <ChoiceOptionContext.Provider value={!!props.isSelected}>
+                <div style={{ pointerEvents: "none" }}>{props.children}</div>
+            </ChoiceOptionContext.Provider>
+        </components.Option>
+    );
+}
+
 function MultiValueRemove(props: MultiValueRemoveProps<Option, boolean>) {
     const t = useT();
     return (
@@ -226,7 +247,11 @@ export const ChoiceInput: BasicComponent<ChoiceInputData> = ({
             id={htmlId}
             className={creditClass ? `choice-input ${creditClass}` : undefined}
             style={{
-                margin: "16px 0px",
+                // As `DoenetViewer`'s: no top margin when it leads a list
+                // item, beside the item's number.
+                margin: props.renderInlineForListItem
+                    ? "0 0 16px 0"
+                    : "16px 0px",
                 padding: 0,
                 border: "none",
                 minInlineSize: 0,
@@ -337,8 +362,12 @@ const VALUE_PADDING = "2px 0px 2px 6px";
 
 /** `DoenetViewer`'s react-select styles for an inline choice input. Its
  * menu isn't portaled out of the document here, so the theme's colors
- * reach it and dark mode needs no colors of its own. */
-const SELECT_STYLES = (disabled: boolean): StylesConfig<Option, boolean> => ({
+ * reach it. In dark mode the menu is a surface *elevated* above the
+ * canvas, as `DoenetViewer`'s is: a lighter color and a border. */
+const SELECT_STYLES = (
+    disabled: boolean,
+    dark: boolean,
+): StylesConfig<Option, boolean> => ({
     control: (provided) => ({
         ...provided,
         background: "var(--canvas)",
@@ -360,7 +389,8 @@ const SELECT_STYLES = (disabled: boolean): StylesConfig<Option, boolean> => ({
     dropdownIndicator: (provided) => ({ ...provided, padding: "2px" }),
     menu: (provided) => ({
         ...provided,
-        backgroundColor: "var(--canvas)",
+        backgroundColor: dark ? "#2a2a2a" : "var(--canvas)",
+        border: dark ? "1px solid #555" : undefined,
         zIndex: 20,
     }),
     option: (provided, state) => ({
@@ -369,8 +399,12 @@ const SELECT_STYLES = (disabled: boolean): StylesConfig<Option, boolean> => ({
         backgroundColor: state.isSelected
             ? "#0056b3" // a darker blue, for contrast with white
             : state.isFocused
-              ? "color-mix(in srgb, var(--canvasText) 10%, var(--canvas))"
-              : "var(--canvas)",
+              ? dark
+                  ? "#3d3d3d"
+                  : "color-mix(in srgb, var(--canvasText) 10%, var(--canvas))"
+              : dark
+                ? "#2a2a2a"
+                : "var(--canvas)",
         color: state.isSelected ? "#fff" : "var(--canvasText)",
         // As `DoenetViewer`'s: a selected option's content drops its style
         // colors, so its text stays white on the highlight (axe's
@@ -406,6 +440,7 @@ function InlineChoiceInput({
     externalLabel?: string;
     onSelect: (selectedIndices: number[]) => void;
 }) {
+    const darkMode = useAppSelector(darkModeSelector);
     const inputId = suffixedId(htmlId, "_input");
     const labelId = suffixedId(htmlId, "_label");
     const t = useT();
@@ -500,13 +535,13 @@ function InlineChoiceInput({
                             id={htmlId}
                             inputId={inputId}
                             className={className}
-                            styles={SELECT_STYLES(disabled)}
+                            styles={SELECT_STYLES(disabled, darkMode)}
                             isMulti={selectMultiple}
                             options={options}
                             value={value}
                             getOptionLabel={(option) => option.label}
                             formatOptionLabel={(option) => option.content}
-                            components={{ MultiValueRemove }}
+                            components={{ MultiValueRemove, Option }}
                             placeholder={placeHolder}
                             isDisabled={disabled}
                             isOptionDisabled={(option) => option.isDisabled}

@@ -264,11 +264,16 @@ function submittedEvent(
             componentIdx: bridge._idByComponent.get(c) ?? -1,
             componentType: "answer",
             answerNumber,
-            rootName: table.name(c),
+            rootName: bridge.rootName(c),
         },
         result: {
             response,
             responseText,
+            // The path of each response's source from the answer, null for
+            // none, as the JavaScript core's `Answer.js` sends it.
+            responseSources: [...core.answer_response_sources(c)].map(
+                (s) => s || null,
+            ),
             componentTypes,
             creditAchieved: bridge.credit(c),
             numSubmissions,
