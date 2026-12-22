@@ -545,6 +545,39 @@ describe("Spec-file cases", () => {
         ]);
     });
 
+    it("checks the form of accessibility: a list of { level, marks }, the level as the cores give it", () => {
+        const problems = (accessibility: unknown) =>
+            caseProblems({
+                name: "x",
+                doenetML: "",
+                expect: { accessibility },
+                steps: [{ do: "click", name: "b", expect: { accessibility } }],
+            });
+        expect(problems([])).eqls([]);
+        expect(
+            problems([
+                { level: 1, marks: "<graph", code: "doenet-a0001" },
+                { level: 2, marks: "<shortDescription" },
+            ]),
+        ).eqls([]);
+        expect(problems({ level: 1, marks: "<graph" })).eqls([
+            "expect: accessibility is not a list",
+            "step 1's expect: accessibility is not a list",
+        ]);
+        expect(problems([{ level: "warning", marks: "<graph" }])[0]).eq(
+            "expect: an accessibility check's level is not 1 or 2, as the cores give it",
+        );
+        expect(problems([{ level: 1 }])[0]).eq(
+            "expect: an accessibility check has no marks",
+        );
+        expect(problems([{ level: 1, marks: "<graph", quotes: ["g"] }])[0]).eq(
+            'expect: an accessibility check: unknown key "quotes"',
+        );
+        expect(problems(["<graph"])[0]).eq(
+            "expect: an accessibility check is not { level, marks }",
+        );
+    });
+
     it("checks the form of flags", () => {
         const problems = (flags: unknown) =>
             caseProblems({ name: "x", doenetML: "", expect: {}, flags });

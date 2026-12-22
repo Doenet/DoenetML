@@ -1,7 +1,7 @@
 # Diagnostics
 
-This document covers what errors, warnings and infos mean, what a diagnostic says, and where it
-is reported.
+This document covers what errors, warnings and infos mean, what a diagnostic says, where it is
+reported, and when a component a reader would meet with no name is reported.
 
 Part of the [DoenetML principles](README.md). `DIAGNOSTICS-1.n` are Tier 1, author guarantees;
 `DIAGNOSTICS-2.n` are Tier 2, consistency invariants. Tier 3 behavior has no id.
@@ -214,6 +214,568 @@ expectedFailures:
             - "after the load: shows"
 ```
 
+### DIAGNOSTICS-1.3: a component a reader would meet with no name is reported at load
+
+**Rule.** A `<graph>`, an `<image>`, a `<video>`, a `<chart>` or an input (a `<textInput>`, a
+`<mathInput>`, a `<booleanInput>`, a `<choiceInput>`, a `<matrixInput>`, a `<fractionInput>`, a
+`<slider>`, or the input an `<answer>` makes), a `<matching>` or a `<cardSort>` (which a reader
+operates as an input) that has no short description and no label, and isn't `decorative`, gets an accessibility diagnostic at its opening tag (`<graph`), of level 1: a reader
+using a screen reader would meet it with no name. A short description or a label with no text in it
+(empty or blank) is none. So is one that is a reference whose value is blank at load, and it stays
+none when the reader fills it in. A `<label
+for>` naming the input is its label (one that is a graph object's label, in a graph, isn't), and so
+is `labelIsName` on an input that has a name. A copy or an extend that
+has its source's short description has one (`shortDescription.copy`). The input an answer makes is
+reported at the `<answer`. A `<video>` has no label and isn't `decorative`: only a short description
+names it.
+
+It is decided at load, from what is written, so that the author finds out before a reader does. A
+component hidden for now that may be shown (`hide="$b"`, a step a `<cascade>` holds back, a case of
+a `<conditionalContent>` not chosen now) is reported at load too, and what the reader does adds or
+removes none, nor does a reload from what was saved (DIAGNOSTICS-2.6). A component in a `<setup>`, or one that can never be shown (`hide` written as true,
+inside something so hidden, a case whose condition is written `false`), isn't reported. An
+accessibility diagnostic draws nothing: no error box, and the component is drawn as without it.
+
+**Examples.**
+| Written | Result |
+|---|---|
+| `<graph/>` | level 1 at `<graph` |
+| `<graph><shortDescription>A parabola</shortDescription></graph>`, `<image source="a.png" decorative/>`, `<textInput><label>Name</label></textInput>` | none |
+| `<answer>x</answer>` | level 1 at `<answer`: the input it makes has no name |
+| `<textInput name="ti"><label>$ti</label></textInput>` | level 1 at `<textInput` at load, as with no label; typing `x` keeps it |
+| `<booleanInput name="b" prefill="true"><label>Hide</label></booleanInput><textInput hide="$b"/>` | level 1 at `<textInput` at load, though it is hidden; unchecking `b` shows it and adds none |
+| `<setup><graph name="g"/></setup>`; `<textInput hide/>` | none |
+| `<matching><match><premise>a</premise><response>1</response></match></matching>` | level 1 at `<matching` |
+
+**Exceptions.**
+- Which tags a short description names, and what it reads as: the `<shortDescription>` spec
+  (`shortDescription.names`, `shortDescription.slider`). Math in a short description is an
+  advisory of level 2 at the `<shortDescription` (`shortDescription.math`), not this rule.
+- An accessibility diagnostic about something else, as a division's heading color that is too
+  faint to read, isn't covered here.
+
+**Why.** A reader using a screen reader can't use what has no name, and a reader meets content an
+author's document reveals later (a later step, a case chosen by an answer): reporting it only once it
+is shown would tell the author after a reader had met it.
+
+**Related.** DIAGNOSTICS-1.1, DIAGNOSTICS-2.4, DIAGNOSTICS-2.6, DIAGNOSTICS-2.9, ANSWERS-1.7.
+
+**Status.** Known violations: #4244 (a component hidden for now, held back by a cascade, or in a
+case not chosen is reported only once it is shown), #4248 (a `<slider>` with no name isn't
+reported), #4289 (typing that blanks a label that is a reference adds one), #3349 (the cells core
+has no `<matching>` or `<cardSort>`).
+
+**Cases.**
+
+```yaml case
+name: a graph, an image and a video with no short description, or an empty or blank one, are each reported at the opening tag
+doenetML: |
+    <graph name="g1"/>
+    <graph name="g2"><shortDescription></shortDescription></graph>
+    <graph name="g3"><shortDescription>   </shortDescription></graph>
+    <graph name="g4"><shortDescription>A parabola</shortDescription></graph>
+    <image name="i1" source="a.png"/>
+    <image name="i2" source="a.png"><shortDescription></shortDescription></image>
+    <image name="i3" source="a.png"><shortDescription>   </shortDescription></image>
+    <image name="i4" source="a.png"><shortDescription>A cat</shortDescription></image>
+    <video name="v1" youtube="tJ4ypc5L6uU"/>
+    <video name="v2" youtube="tJ4ypc5L6uU"><shortDescription></shortDescription></video>
+    <video name="v3" youtube="tJ4ypc5L6uU"><shortDescription>   </shortDescription></video>
+    <video name="v4" youtube="tJ4ypc5L6uU"><shortDescription>A talk</shortDescription></video>
+expect:
+    accessibility:
+        - { level: 1, marks: "<graph", code: doenet-a0001 }
+        - { level: 1, marks: "<graph", code: doenet-a0001 }
+        - { level: 1, marks: "<graph", code: doenet-a0001 }
+        - { level: 1, marks: "<image", code: doenet-a0001 }
+        - { level: 1, marks: "<image", code: doenet-a0001 }
+        - { level: 1, marks: "<image", code: doenet-a0001 }
+        - { level: 1, marks: "<video", code: doenet-a0002 }
+        - { level: 1, marks: "<video", code: doenet-a0002 }
+        - { level: 1, marks: "<video", code: doenet-a0002 }
+```
+
+```yaml case
+name: a graph written over several lines is reported at its opening tag's name alone
+doenetML: |
+    <graph name="g">
+      <point>(1,2)</point>
+      <point>(3,4)</point>
+    </graph>
+expect:
+    shows: "[graph: point, point]"
+    accessibility:
+        - { level: 1, marks: "<graph", code: doenet-a0001 }
+```
+
+```yaml case
+name: an input with no short description and no label is reported; a short description, a label or labelIsName with a name names it
+doenetML: |
+    <textInput/>
+    <textInput><shortDescription>Name</shortDescription></textInput>
+    <textInput><label>Name</label></textInput>
+    <textInput name="hello" labelIsName/>
+    <textInput labelIsName/>
+    <booleanInput/>
+    <booleanInput><shortDescription>Agree</shortDescription></booleanInput>
+    <booleanInput><label>Agree</label></booleanInput>
+    <booleanInput name="agree" labelIsName/>
+    <booleanInput labelIsName/>
+    <choiceInput><choice>a</choice><choice>b</choice></choiceInput>
+    <choiceInput><shortDescription>Pick</shortDescription><choice>a</choice><choice>b</choice></choiceInput>
+    <choiceInput><label>Pick</label><choice>a</choice><choice>b</choice></choiceInput>
+    <choiceInput name="choose" labelIsName><choice>a</choice><choice>b</choice></choiceInput>
+    <choiceInput labelIsName><choice>a</choice><choice>b</choice></choiceInput>
+    <matrixInput/>
+    <fractionInput/>
+    <mathInput/>
+    <mathInput><shortDescription>Speed</shortDescription></mathInput>
+    <mathInput><label><m>x</m></label></mathInput>
+    <mathInput name="speed" labelIsName/>
+    <mathInput labelIsName/>
+expect:
+    accessibility:
+        - { level: 1, marks: "<textInput", code: doenet-a0003 }
+        - { level: 1, marks: "<textInput", code: doenet-a0003 }
+        - { level: 1, marks: "<booleanInput", code: doenet-a0003 }
+        - { level: 1, marks: "<booleanInput", code: doenet-a0003 }
+        - { level: 1, marks: "<choiceInput", code: doenet-a0003 }
+        - { level: 1, marks: "<choiceInput", code: doenet-a0003 }
+        - { level: 1, marks: "<matrixInput", code: doenet-a0003 }
+        - { level: 1, marks: "<fractionInput", code: doenet-a0003 }
+        - { level: 1, marks: "<mathInput", code: doenet-a0003 }
+        - { level: 1, marks: "<mathInput", code: doenet-a0003 }
+```
+
+```yaml case
+name: a short description or a label with no text in it is none
+doenetML: |
+    <mathInput><shortDescription></shortDescription></mathInput>
+    <mathInput><shortDescription>   </shortDescription></mathInput>
+    <mathInput><label></label></mathInput>
+    <mathInput><label>   </label></mathInput>
+    <mathInput><label><m>   </m></label></mathInput>
+    <mathInput name="m" labelIsName="false"/>
+expect:
+    accessibility:
+        - { level: 1, marks: "<mathInput", code: doenet-a0003 }
+        - { level: 1, marks: "<mathInput", code: doenet-a0003 }
+        - { level: 1, marks: "<mathInput", code: doenet-a0003 }
+        - { level: 1, marks: "<mathInput", code: doenet-a0003 }
+        - { level: 1, marks: "<mathInput", code: doenet-a0003 }
+        - { level: 1, marks: "<mathInput", code: doenet-a0003 }
+```
+
+```yaml case
+name: a label that is a reference whose value is blank at load is none
+doenetML: |
+    <textInput name="ti1"><label>$ti1</label></textInput>
+    <textInput name="ti2" prefill="my label"><label>$ti2</label></textInput>
+expect:
+    accessibility:
+        - { level: 1, marks: "<textInput", code: doenet-a0003 }
+expectedFailures:
+    cells:
+        ref: "#4246"
+        reason: "a label holding a reference counts, whatever its value"
+        fails:
+            - 'after the load: no accessibility level 1 at "<textInput"'
+```
+
+```yaml case
+name: a label that is a reference blank at load is still reported after the reader fills it in
+doenetML: <textInput name="ti"><label>$ti</label></textInput>
+expect:
+    shows: "[]"
+    accessibility:
+        - { level: 1, marks: "<textInput", code: doenet-a0003 }
+steps:
+    - do: typeText
+      name: ti
+      value: x
+      expect:
+          shows: "[x]"
+          accessibility:
+              - { level: 1, marks: "<textInput", code: doenet-a0003 }
+expectedFailures:
+    cells:
+        ref: "#4246"
+        reason: "a label holding a reference counts, whatever its value"
+        fails:
+            - 'after the load: no accessibility level 1 at "<textInput"'
+            - 'after step 1 (typeText): no accessibility level 1 at "<textInput"'
+```
+
+```yaml case
+name: a label that is a reference named at load stays a name when the reader blanks it
+doenetML: <textInput name="ti" prefill="my label"><label>$ti</label></textInput>
+expect:
+    shows: "[my label]"
+    accessibility: []
+steps:
+    - do: typeText
+      name: ti
+      value: ""
+      expect:
+          shows: "[]"
+          accessibility: []
+expectedFailures:
+    js:
+        ref: "#4289"
+        reason: "typing that blanks the label adds the diagnostic"
+        fails:
+            - 'after step 1 (typeText): unexpected accessibility level 1 doenet-a0003 at "<textInput"'
+```
+
+```yaml case
+name: the input an answer makes, with no short description and no label, is reported at the answer
+doenetML: |
+    <answer>x</answer>
+    <answer type="text">hello</answer>
+    <answer type="boolean">true</answer>
+    <answer><choice credit="1">cat</choice><choice>dog</choice></answer>
+    <answer><math>x</math></answer>
+    <answer><award>x</award></answer>
+    <answer><award><math>x</math></award></answer>
+    <answer labelIsName>x</answer>
+expect:
+    accessibility:
+        - { level: 1, marks: "<answer", code: doenet-a0004 }
+        - { level: 1, marks: "<answer", code: doenet-a0004 }
+        - { level: 1, marks: "<answer", code: doenet-a0004 }
+        - { level: 1, marks: "<answer", code: doenet-a0004 }
+        - { level: 1, marks: "<answer", code: doenet-a0004 }
+        - { level: 1, marks: "<answer", code: doenet-a0004 }
+        - { level: 1, marks: "<answer", code: doenet-a0004 }
+        - { level: 1, marks: "<answer", code: doenet-a0004 }
+expectedFailures:
+    cells:
+        ref: "#4246"
+        reason: "an answer's own input with no name isn't reported"
+        fails:
+            - 'after the load: no accessibility level 1 at "<answer"'
+```
+
+```yaml case
+name: an answer whose input is named by its label, its short description or labelIsName isn't reported
+doenetML: |
+    <answer><label>Speed</label>x</answer>
+    <answer><shortDescription>Speed</shortDescription>x</answer>
+    <answer name="enterX" labelIsName>x</answer>
+expect:
+    accessibility: []
+```
+
+```yaml case
+name: an accessibility diagnostic draws nothing, as for an answer in a paragraph
+doenetML: |
+    <p name="p">Answer: <answer name="ans">x</answer></p>
+expect:
+    shows: "Answer: [answer]"
+    accessibility:
+        - { level: 1, marks: "<answer", code: doenet-a0004 }
+expectedFailures:
+    cells:
+        ref: "#4246"
+        reason: "an answer's own input with no name isn't reported"
+        fails:
+            - 'after the load: no accessibility level 1 at "<answer"'
+```
+
+```yaml case
+name: a chart with no short description is reported, one with a short description isn't
+doenetML: |
+    <chart type="bar"><number>1</number></chart>
+    <chart type="bar"><shortDescription>Bars</shortDescription><number>1</number></chart>
+expect:
+    accessibility:
+        - { level: 1, marks: "<chart", code: doenet-a0001 }
+expectedFailures:
+    cells:
+        ref: "#4246"
+        reason: "a chart with no name isn't reported"
+        fails:
+            - 'after the load: no accessibility level 1 at "<chart"'
+```
+
+```yaml case
+name: a decorative image isn't reported, and one with decorative written false is
+doenetML: |
+    <image source="a.png" decorative/>
+    <image source="a.png" decorative="false"/>
+expect:
+    accessibility:
+        - { level: 1, marks: "<image", code: doenet-a0001 }
+expectedFailures:
+    cells:
+        ref: "#4246"
+        reason: "decorative written false counts as decorative"
+        fails:
+            - 'after the load: no accessibility level 1 at "<image"'
+```
+
+```yaml case
+name: a decorative graph or chart isn't reported
+doenetML: |
+    <graph decorative/>
+    <chart type="bar" decorative><number>1</number></chart>
+expect:
+    accessibility: []
+expectedFailures:
+    cells:
+        ref: "#3000"
+        reason: "decorative is refused on a graph and a chart: an error at each"
+        fails:
+            - 'after the load: unexpected error cells-unsupported-attribute at "<graph decorative/>"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<chart type=\"bar\" decorative><number>1</number></chart>"'
+```
+
+```yaml case
+name: a label for an input names it; one placed in a graph doesn't
+doenetML: |
+    <textInput name="tiMissing"/>
+    <label for="$tiLabeled">Your name</label>
+    <textInput name="tiLabeled"/>
+    <choiceInput name="ciMissing"><choice>A</choice><choice>B</choice></choiceInput>
+    <label for="$ciLabeled">Pick one</label>
+    <choiceInput name="ciLabeled"><choice>A</choice><choice>B</choice></choiceInput>
+    <matrixInput name="miMissing"/>
+    <label for="$miLabeled">Matrix A</label>
+    <matrixInput name="miLabeled"/>
+    <textInput name="tiInGraph"/>
+    <graph><shortDescription>G</shortDescription><point>(1,2)<label for="$tiInGraph">A</label></point></graph>
+expect:
+    accessibility:
+        - { level: 1, marks: "<textInput", code: doenet-a0003 }
+        - { level: 1, marks: "<choiceInput", code: doenet-a0003 }
+        - { level: 1, marks: "<matrixInput", code: doenet-a0003 }
+        - { level: 1, marks: "<textInput", code: doenet-a0003 }
+expectedFailures:
+    cells:
+        ref: "#3982"
+        reason: "for is refused on a label: an error at each, and the inputs it names are reported"
+        fails:
+            - 'after the load: unexpected error cells-unsupported-attribute at "<label for=\"$tiLabeled\">Your name</label>"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<label for=\"$ciLabeled\">Pick one</label>"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<label for=\"$miLabeled\">Matrix A</label>"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<label for=\"$tiInGraph\">A</label>"'
+            - 'after the load: unexpected accessibility level 1 doenet-a0003 at "<textInput"'
+            - 'after the load: unexpected accessibility level 1 doenet-a0003 at "<choiceInput"'
+            - 'after the load: unexpected accessibility level 1 doenet-a0003 at "<matrixInput"'
+```
+
+```yaml case
+name: a label for an answer names the input it makes
+doenetML: |
+    <answer name="ansMissing">2</answer>
+    <label for="$ansLabeled">1+1=</label>
+    <answer name="ansLabeled">2</answer>
+expect:
+    accessibility:
+        - { level: 1, marks: "<answer", code: doenet-a0004 }
+expectedFailures:
+    cells:
+        ref: "#3982"
+        reason: "for is refused on a label (an error), and an answer's own input with no name isn't reported (#4246)"
+        fails:
+            - 'after the load: unexpected error cells-unsupported-attribute at "<label for=\"$ansLabeled\">1+1=</label>"'
+            - 'after the load: no accessibility level 1 at "<answer"'
+```
+
+```yaml case
+name: a label for an answer holding two written inputs names neither, with a warning
+doenetML: |
+    <label for="$ans">Prompt</label>
+    <answer name="ans" handGraded><textInput name="first"/><textInput name="second"/></answer>
+expect:
+    diagnostics:
+        - { level: warning, marks: '<label for="$ans">Prompt</label>', code: doenet-w0024 }
+    accessibility:
+        - { level: 1, marks: "<textInput", code: doenet-a0003 }
+        - { level: 1, marks: "<textInput", code: doenet-a0003 }
+expectedFailures:
+    cells:
+        ref: "#3982"
+        reason: "for is refused on a label: an error, and no warning; the answer is refused (two text inputs)"
+        fails:
+            - 'after the load: no warning at "<label for=\"$ans\">Prompt</label>"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<label for=\"$ans\">Prompt</label>"'
+            - 'after the load: unexpected error cells-unsupported at "<answer name=\"ans\" handGraded><textInput name=\"first\"/><textInput name=\"second\"/></answer>"'
+```
+
+```yaml case
+name: an extend or a copy that has its source's short description isn't reported
+principle: [COPIES-1.11, REFERENCES-1.9]
+doenetML: |
+    <graph name="g"><shortDescription>A</shortDescription></graph>
+    <graph extend="$g"/>
+    <image name="i" source="a.png"><shortDescription>A</shortDescription></image>
+    <image extend="$i"/>
+    <textInput name="t"><shortDescription>A</shortDescription></textInput>
+    <textInput extend="$t"/>
+    <textInput copy="$t"/>
+expect:
+    accessibility: []
+expectedFailures:
+    cells:
+        ref: "#4245"
+        reason: "each extend and copy is reported, the source's short description unread"
+        fails:
+            - 'after the load: unexpected accessibility level 1 doenet-a0001 at "<graph"'
+            - 'after the load: unexpected accessibility level 1 doenet-a0001 at "<image"'
+            - 'after the load: unexpected accessibility level 1 doenet-a0003 at "<textInput"'
+```
+
+```yaml case
+name: an input hidden for now by a value is reported at load, and stays reported as it is shown and hidden
+doenetML: |
+    <booleanInput name="b" prefill="true"><label>Hide</label></booleanInput>
+    <textInput hide="$b"/>
+expect:
+    shows: "[true]"
+    accessibility:
+        - { level: 1, marks: "<textInput", code: doenet-a0003 }
+steps:
+    - do: setBoolean
+      name: b
+      value: false
+      expect:
+          shows: "[false] []"
+          accessibility:
+              - { level: 1, marks: "<textInput", code: doenet-a0003 }
+    - do: setBoolean
+      name: b
+      value: true
+      expect:
+          shows: "[true]"
+          accessibility:
+              - { level: 1, marks: "<textInput", code: doenet-a0003 }
+expectedFailures:
+    js:
+        ref: "#4244"
+        reason: "nothing is reported for it until it is first shown"
+        fails:
+            - 'after the load: no accessibility level 1 at "<textInput"'
+```
+
+```yaml case
+name: what a cascade holds back is reported at load
+doenetML: |
+    <cascade>
+      <section><answer name="q1"><mathInput name="mi"><label>q</label></mathInput><award>x</award></answer></section>
+      <section><graph/><textInput/></section>
+    </cascade>
+expect:
+    shows: "[answer]"
+    accessibility:
+        - { level: 1, marks: "<graph", code: doenet-a0001 }
+        - { level: 1, marks: "<textInput", code: doenet-a0003 }
+steps:
+    - do: typeMath
+      name: mi
+      value: x
+      expect: {}
+    - do: submit
+      name: q1
+      expect:
+          shows: "[answer] [graph:] []"
+          accessibility:
+              - { level: 1, marks: "<graph", code: doenet-a0001 }
+              - { level: 1, marks: "<textInput", code: doenet-a0003 }
+expectedFailures:
+    js:
+        ref: "#4244"
+        reason: "nothing is reported for what is held back until it is shown"
+        fails:
+            - 'after the load: no accessibility level 1 at "<graph"'
+            - 'after the load: no accessibility level 1 at "<textInput"'
+```
+
+```yaml case
+name: a case not chosen now is reported at load, and choosing it adds none
+doenetML: |
+    <booleanInput name="b"><label>Show</label></booleanInput>
+    <conditionalContent><case condition="$b"><image source="a.png"/><textInput/></case></conditionalContent>
+expect:
+    shows: "[false]"
+    accessibility:
+        - { level: 1, marks: "<image", code: doenet-a0001 }
+        - { level: 1, marks: "<textInput", code: doenet-a0003 }
+steps:
+    - do: setBoolean
+      name: b
+      value: true
+      expect:
+          shows: "[true] []"
+          accessibility:
+              - { level: 1, marks: "<image", code: doenet-a0001 }
+              - { level: 1, marks: "<textInput", code: doenet-a0003 }
+expectedFailures:
+    js:
+        ref: "#4244"
+        reason: "nothing is reported for a case not chosen until it is chosen"
+        fails:
+            - 'after the load: no accessibility level 1 at "<image"'
+            - 'after the load: no accessibility level 1 at "<textInput"'
+```
+
+```yaml case
+name: nothing in a setup is reported
+doenetML: <setup><graph name="g"/><textInput name="ti"/><image name="i" source="a.png"/></setup><p>x</p>
+expect:
+    shows: x
+    accessibility: []
+expectedFailures:
+    cells:
+        ref: "#4245"
+        reason: "each is reported"
+        fails:
+            - 'after the load: unexpected accessibility level 1 doenet-a0001 at "<graph"'
+            - 'after the load: unexpected accessibility level 1 doenet-a0003 at "<textInput"'
+            - 'after the load: unexpected accessibility level 1 doenet-a0001 at "<image"'
+```
+
+```yaml case
+name: what can never be shown isn't reported
+doenetML: |
+    <textInput hide/>
+    <conditionalContent><case condition="false"><textInput/></case></conditionalContent>
+    <p hide><textInput/></p>
+    <p>x</p>
+expect:
+    shows: x
+    accessibility: []
+expectedFailures:
+    cells:
+        ref: "#4245"
+        reason: "each is reported"
+        fails:
+            - 'after the load: unexpected accessibility level 1 doenet-a0003 at "<textInput"'
+```
+
+```yaml case
+name: a matching and a card sort with no short description and no label are reported; a short description or a label names them
+doenetML: |
+    <matching><match><premise>a</premise><response>1</response></match><match><premise>b</premise><response>2</response></match></matching>
+    <matching><shortDescription>Match</shortDescription><match><premise>a</premise><response>1</response></match><match><premise>b</premise><response>2</response></match></matching>
+    <matching><label>Match</label><match><premise>a</premise><response>1</response></match><match><premise>b</premise><response>2</response></match></matching>
+    <cardSort><pile><card>a1</card><card>a2</card></pile><card>c</card></cardSort>
+    <cardSort><shortDescription>Sort</shortDescription><pile><card>a1</card><card>a2</card></pile><card>c</card></cardSort>
+    <cardSort><label>Sort</label><pile><card>a1</card><card>a2</card></pile><card>c</card></cardSort>
+expect:
+    accessibility:
+        - { level: 1, marks: "<matching", code: doenet-a0003 }
+        - { level: 1, marks: "<cardSort", code: doenet-a0003 }
+expectedFailures:
+    cells:
+        ref: "#3349"
+        reason: "the cells core has no matching or card sort: an error at each, and none reported"
+        fails:
+            - "after the load: unexpected error doenet-e0002"
+            - 'after the load: no accessibility level 1 at "<matching"'
+            - 'after the load: no accessibility level 1 at "<cardSort"'
+```
+
 ---
 
 ## Levels
@@ -265,8 +827,9 @@ open. A value tag leaving out a child it can't use is not covered here.
 **Exceptions.**
 - Where an error is reported and how it shows: DIAGNOSTICS-1.2, DIAGNOSTICS-2.4, DIAGNOSTICS-2.5.
 - Which references are errors: DIAGNOSTICS-2.7. Which attributes: DIAGNOSTICS-2.8.
-- Accessibility diagnostics (`doenet-a…`) are a category of their own; this rule doesn't cover
-  them.
+- An accessibility diagnostic (`doenet-a…`) isn't an error, a warning or an info: the cores give it
+  a level of its own, 1, or 2 for an advisory, and this rule doesn't give its level. When a
+  component with no name is reported is DIAGNOSTICS-1.3.
 - Content a `<graph>` or a `<legend>` can't hold isn't drawn, though it means something on its
   own: a `<p>`, a `<section>` or loose text in a graph, and a `<point>` or text in a legend, each
   with a warning (`graph.children`, `legend.children`). Everything in a graph is placed by
@@ -277,7 +840,7 @@ open. A value tag leaving out a child it can't use is not covered here.
   diagnostic, and in a `<p>` or other container that holds text it is a warning (`w0107`). A
   `<point>` or a `<line>` is shown there as its coordinates or its equation (decided on #3250).
 
-**Related.** DIAGNOSTICS-2.2, DIAGNOSTICS-2.7, DIAGNOSTICS-2.8.
+**Related.** DIAGNOSTICS-2.2, DIAGNOSTICS-2.7, DIAGNOSTICS-2.8, DIAGNOSTICS-1.3.
 
 **Status.** Known violations: #3872 (the JavaScript core: a `<collect>` with
 no `componentType` is a warning, `w0252`, with no error box), #4035 (no warning for a `<cell>`
@@ -1382,12 +1945,15 @@ expectedFailures:
 |---|---|
 | `<list name="l">1 2 3</list><mathInput name="i" prefill="1"/><p>$l[$i]</p>`, with `0` typed, then reloaded | info `w0104` at `$l[$i]`, before and after |
 | `<mathInput name="s" prefill="1"/><sampleRandomNumbers type="gaussian" standardDeviation="$s"/>`, with `-1` typed, then reloaded | info `w0126` at the tag, before and after |
+| `<booleanInput name="b"><label>Hide</label></booleanInput><textInput hide="$b"/>`, with `b` checked, then reloaded | accessibility level 1 at `<textInput`, before and after (decided at load, DIAGNOSTICS-1.3) |
+| `<textInput name="ti" prefill="my label"><label>$ti</label></textInput>`, cleared, then reloaded | none, before and after (decided at load, DIAGNOSTICS-1.3) |
 
-**Related.** SAVING-2.1, DIAGNOSTICS-2.9.
+**Related.** SAVING-2.1, DIAGNOSTICS-2.9, DIAGNOSTICS-1.3.
 
 **Status.** Known violations: #2506 (a warning a component decides, shown and then hidden, isn't
 reported after a reload with it hidden), #1499 (an index past the end of a repeat that shrank),
-#3071 (a copy that made nothing can explain why with another info after a reload).
+#3071 (a copy that made nothing can explain why with another info after a reload), #4285 (an
+accessibility diagnostic decided at load is decided again at a reload, from what was saved).
 
 **Cases.**
 
@@ -1446,6 +2012,60 @@ expectedFailures:
             - 'after step 1 (typeMath): unexpected error cells-choice-not-constant at "<sampleRandomNumbers type=\"gaussian\"'
             - 'after step 2 (reload): no info at "<sampleRandomNumbers type=\"gaussian\"'
             - 'after step 2 (reload): unexpected error cells-choice-not-constant at "<sampleRandomNumbers type=\"gaussian\"'
+```
+
+```yaml case
+name: an accessibility diagnostic decided at load is the same after the component is hidden and the page reloaded
+doenetML: |
+    <booleanInput name="b"><label>Hide</label></booleanInput>
+    <textInput hide="$b"/>
+expect:
+    shows: "[false] []"
+    accessibility:
+        - { level: 1, marks: "<textInput", code: doenet-a0003 }
+steps:
+    - do: setBoolean
+      name: b
+      value: true
+      expect:
+          shows: "[true]"
+          accessibility:
+              - { level: 1, marks: "<textInput", code: doenet-a0003 }
+    - do: reload
+      expect:
+          shows: "[true]"
+          accessibility:
+              - { level: 1, marks: "<textInput", code: doenet-a0003 }
+expectedFailures:
+    js:
+        ref: "#4285"
+        reason: "the reload decides it again with the input hidden, and reports none, as for one hidden at load (#4244)"
+        fails:
+            - 'after step 2 (reload): no accessibility level 1 at "<textInput"'
+```
+
+```yaml case
+name: an accessibility diagnostic decided at load is the same after a label is cleared and the page reloaded
+doenetML: <textInput name="ti" prefill="my label"><label>$ti</label></textInput>
+expect:
+    shows: "[my label]"
+    accessibility: []
+steps:
+    - do: typeText
+      name: ti
+      value: ""
+      expect:
+          shows: "[]"
+    - do: reload
+      expect:
+          shows: "[]"
+          accessibility: []
+expectedFailures:
+    js:
+        ref: "#4285"
+        reason: "the reload decides it again from the saved value, a blank label, and reports one"
+        fails:
+            - 'after step 2 (reload): unexpected accessibility level 1 doenet-a0003 at "<textInput"'
 ```
 
 ---
@@ -2302,9 +2922,10 @@ its component is deleted.
 | `<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><section name="S"><math>x</math></section></case></conditionalContent><collect from="$cc.S" componentType="math"/>` | info `w0072`; checking `b` removes it; unchecking brings it back |
 
 **Exceptions.** A `copy` keeps the diagnostic it was made with, as it keeps what it shows
-(COPIES-1.1), through a reload too.
+(COPIES-1.1), through a reload too. A component with no name is reported at load from what is
+written, shown or not (DIAGNOSTICS-1.3).
 
-**Related.** DIAGNOSTICS-2.2, DIAGNOSTICS-2.6, COPIES-1.1.
+**Related.** DIAGNOSTICS-2.2, DIAGNOSTICS-2.6, DIAGNOSTICS-1.3, COPIES-1.1.
 
 **Status.** Known violations: #1499 (`w0181`, past the end of a repeat that shrank, is reported
 only after a reload), #2729 (the editor's diagnostics from load are never decided again).

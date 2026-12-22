@@ -1195,6 +1195,79 @@ for (const core of ["js", "cells"] as CoreName[]) {
                 );
             });
 
+            it("accessibility diagnostics, checked only where a case writes accessibility", async () => {
+                // A graph with no short description: an accessibility
+                // diagnostic at its opening tag, on both cores.
+                const doenetML = '<graph name="g"/>';
+                const checked = (e: Expectation) =>
+                    failures({ doenetML, expect: e }, core);
+                // Not written: not checked, and diagnostics leaves it out.
+                expect(await checked({})).eq("");
+                expect(await checked({ diagnostics: [] })).eq("");
+                // Written: every one, by its level and what it marks.
+                expect(
+                    await checked({
+                        accessibility: [
+                            { level: 1, marks: "<graph", code: "doenet-a0001" },
+                        ],
+                    }),
+                ).eq("");
+                expect(await checked({ accessibility: [] })).toMatch(
+                    /^after the load: unexpected accessibility level 1 doenet-a0001 at "<graph": /,
+                );
+                const wrong = await checked({
+                    accessibility: [{ level: 2, marks: "<graph" }],
+                });
+                expect(wrong).toMatch(
+                    /^after the load: no accessibility level 2 at "<graph"$/m,
+                );
+                expect(wrong).toMatch(
+                    /^after the load: unexpected accessibility level 1 doenet-a0001 at "<graph"/m,
+                );
+                expect(
+                    await checked({
+                        accessibility: [{ level: 1, marks: "<graph name" }],
+                    }),
+                ).toMatch(/no accessibility level 1 at "<graph name"/);
+                // A reference check's setup adds none of its own.
+                expect(
+                    await failures(
+                        {
+                            doenetML: '<graph name="g"/><textInput name="ti"/>',
+                            expect: {
+                                references: [{ ref: "$ti", value: "" }],
+                                accessibility: [
+                                    { level: 1, marks: "<graph" },
+                                    { level: 1, marks: "<textInput" },
+                                ],
+                            },
+                        },
+                        core,
+                    ),
+                ).eq("");
+                // In a step's expect, after the step.
+                expect(
+                    await failures(
+                        {
+                            doenetML:
+                                '<textInput name="t"><label>T</label></textInput><graph name="g"/>',
+                            expect: {},
+                            steps: [
+                                {
+                                    do: "typeText",
+                                    name: "t",
+                                    value: "a",
+                                    expect: { accessibility: [] },
+                                },
+                            ],
+                        },
+                        core,
+                    ),
+                ).toMatch(
+                    /^after step 1 \(typeText\): unexpected accessibility level 1 doenet-a0001 at "<graph"/,
+                );
+            });
+
             it("a typed value", async () => {
                 const typed = (shows: string) =>
                     failures(

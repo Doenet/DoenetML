@@ -39,7 +39,7 @@ file (December 2026). A principle's open questions are issues, named in its Stat
 | [saving.md](saving.md) | SAVING: what a reload restores, what is saved, and how saved state is keyed |
 | [actions.md](actions.md) | ACTIONS: `<updateValue>`, `<callAction>` and triggers |
 | [answers.md](answers.md) | ANSWERS: an answer's responses, its type, its credit, and when submission stops |
-| [diagnostics.md](diagnostics.md) | DIAGNOSTICS: what errors, warnings and infos mean, what a diagnostic says, and where it is reported |
+| [diagnostics.md](diagnostics.md) | DIAGNOSTICS: what errors, warnings and infos mean, what a diagnostic says, where it is reported, and when a component with no accessible name is reported |
 | [editor.md](editor.md) | EDITOR: what autocomplete and context-sensitive help offer, and what the editor shows as a document is edited |
 | [testing-principles.md](testing-principles.md) | how the suite is organized today, and how to tag, sweep and encode principles so they keep holding |
 | [spec-files.md](spec-files.md) | writing spec files: where a statement and its cases go (a principle, a tag spec or a docs example's expectation), and how to write them |
@@ -304,6 +304,14 @@ tags is in the docs-authoring guide, `.claude/skills/doenetml-docs-authoring/SKI
 17. A reader's work survives a reload, and survives content being hidden and shown again.
     (SAVING-2.1, SAVING-1.1)
 
+**Accessibility**
+
+18. A graph, an image, a video, a chart, an input, a `<matching>` or a `<cardSort>` with no short
+    description and no label, and not `decorative`, gets an accessibility diagnostic of level 1: a
+    reader using a screen reader would meet it with no name. It is decided at load, from what is
+    written: one hidden for now is reported too, a label that is a reference blank at load counts
+    as none, and what the reader does adds or removes none. (DIAGNOSTICS-1.3)
+
 ## Cases
 
 A principle's examples are written as cases, under the principle, in its **Cases.** part: documents,
@@ -524,8 +532,21 @@ An `expect` has any of:
       case.
 
   Left out, or empty, the document must report none. Accessibility diagnostics (`doenet-a…`) are
-  left out on both sides: no case says anything about them. A diagnostic's `marks` is the source
-  text between the offsets of the `position` the core reports with it (`getDiagnostics`).
+  left out on both sides: `accessibility` checks them. A diagnostic's `marks` is the source text
+  between the offsets of the `position` the core reports with it (`getDiagnostics`).
+
+- `accessibility`: every accessibility diagnostic (`doenet-a…`) the document reports now, in any
+  order, checked **only where a case writes it**, so a case that doesn't is not checked for them
+  (a graph or an input with no name is common in a case about something else). Written, even as
+  `[]`, it must list every one. Each is `{ level, marks }`:
+    - `level`: the level the cores give it, `1` (a component a reader would meet with no name,
+      DIAGNOSTICS-1.3) or `2` (an advisory: math in a short description, `shortDescription.math`).
+    - `marks`: the exact source text it is attached to, as for `diagnostics`: the opening tag's name
+      (`<graph`, `<textInput`, `<answer`) or `<shortDescription`.
+    - `code` (optional): today's code, a note for readers; no runner compares it.
+
+  A failure reads `no accessibility level 1 at "<graph"` or `unexpected accessibility level 1
+  doenet-a0001 at "<graph": …`. Those a reference check's `<setup>` causes are left out.
 
 - `showsOf`: what single drawn components show, each `{ name, shows }`: `name` the
   component, a path from the root as a step's name is (`p`, `sec.p`, `r[2].m`); `shows` what that
@@ -667,6 +688,7 @@ An `expect` has any of:
       a field: check `$g.size` with a reference check.
     - `aspectRatio`: its width over its height, a number, `null` for one that isn't.
     - `displayMode` (`block` or `inline`), `horizontalAlign` (`center`, `left` or `right`).
+    - `description`, `shortDescription` and `decorative`, below.
 
   A graph drawn in a graph is drawn in its parent's board, with its parent's bounds: it is
   described by its `kind` alone, and a check of another field fails, saying so; what is drawn in
@@ -743,6 +765,16 @@ An `expect` has any of:
     - An image's, a video's, a graph's, a chart's, an input's and an answer's (its input's)
       `description`, the text of the `<description>` it is drawn with (`descriptions.ts`); an input or
       an answer with none has no such field.
+    - What the same components are named by, their accessible name (`descriptions.ts`):
+      `shortDescription`, the text of the `<shortDescription>` they are drawn with (an answer's, its
+      first input's), its spaces collapsed and trimmed as a browser reads an accessible name, `""`
+      with none; one a core doesn't send at all fails a check as not sent, apart from one sent
+      empty. A graph's, an image's and a chart's `decorative`, whether it is drawn as decoration,
+      `false` when not sent. A `<matrixInput>`'s and a `<fractionInput>`'s `boxesNamed`, whether
+      each of its boxes is sent a name of its own (none blank, no two the same; the words aren't
+      compared).
+    - A `<slider>` drawn outside a graph (`kind: slider`): only its `shortDescription`, read as an
+      input's is.
     - A list item's (`kind: li`) `marker`, the text before it: `1.`, `b.`, `ii.` in an `<ol>`, by
       its style and its place among the items drawn; `•`, `◦`, `▪` in a `<ul>` (`listItems.ts`).
     - A boxed or collapsible container's title, drawn in a bar: `titleColor` and

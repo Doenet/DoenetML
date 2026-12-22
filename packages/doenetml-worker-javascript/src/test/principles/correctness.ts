@@ -45,8 +45,8 @@
  * viewer's to check.
  *
  * A slider's description is the value its handle is at, the value written
- * beside it, its label, its ticks and its width. The cells core sends its
- * value and its label only.
+ * beside it, its label, its ticks, its width and its short description. The
+ * cells core sends its value and its label only.
  *
  * The JavaScript core sends each element what its renderer reads
  * (`checkWork.tsx`): `justSubmitted`, `creditAchieved` (a container's
@@ -69,7 +69,15 @@ import type {
     HeadlessFlatDastError,
 } from "@doenet/utils";
 import { LIST_ITEM_FIELDS, describeListItem } from "./listItems";
-import { DESCRIBED, DESCRIPTION_FIELDS, descriptionOf } from "./descriptions";
+import {
+    DESCRIBED,
+    DESCRIPTION_FIELDS,
+    SHORT_DESCRIPTION_FIELDS,
+    boxesNamed,
+    describeShortDescription,
+    descriptionOf,
+    shortDescriptionOf,
+} from "./descriptions";
 import { LAYOUT_FIELDS, describeLayout } from "./layout";
 import {
     DIVISION_FIELDS,
@@ -120,6 +128,9 @@ export type AnswerDescription = {
     /** The text of its `<description>`, or its input's
      * (`./descriptions.ts`); no field when it has none. */
     description?: string;
+    /** Its first input's short description (`./descriptions.ts`),
+     * `undefined` when it has no input or none is sent. */
+    shortDescription?: string;
 } & LabelDescription;
 /** How an input is labeled. */
 export type LabelDescription = {
@@ -138,6 +149,12 @@ export type InputDescription = LabelDescription & {
     correctness: InputCorrectness;
     /** The text of its `<description>` (`./descriptions.ts`). */
     description?: string;
+    /** What it is named by (`./descriptions.ts`): `undefined` when not
+     * sent. */
+    shortDescription?: string;
+    /** A matrix input's and a fraction input's: whether each of its boxes
+     * is sent a name of its own (`./descriptions.ts`). */
+    boxesNamed?: boolean;
     /** A text input's: whether it is a box of several lines. */
     expanded?: boolean;
     /** A text input's width, and an expanded one's height, as CSS lengths
@@ -163,6 +180,9 @@ export type SliderDescription = {
     ticks?: boolean;
     /** Its width, a CSS length. */
     width?: string;
+    /** What it is named by, its short description (`./descriptions.ts`),
+     * `undefined` when none is sent. */
+    shortDescription?: string;
 };
 export type ContainerDescription = Partial<
     Omit<DivisionDescription, "kind">
@@ -203,8 +223,10 @@ export const CORRECTNESS_FIELDS = new Set([
     "titleColorDarkMode",
     // A list item's marker (`./listItems.ts`).
     ...LIST_ITEM_FIELDS,
-    // The description a component is drawn with (`./descriptions.ts`).
+    // The description a component is drawn with, and what it is named by
+    // (`./descriptions.ts`).
     ...DESCRIPTION_FIELDS,
+    ...SHORT_DESCRIPTION_FIELDS,
     // A side-by-side's, an image's and a video's layout (`./layout.ts`).
     ...LAYOUT_FIELDS,
     // A division's heading and frame, a solution's and a hint's
@@ -529,6 +551,7 @@ function describeSlider(element: HeadlessFlatDastElement): SliderDescription {
                   : String(props.valueForDisplay),
         ticks: props.showTicks,
         width: cssSize(props.width),
+        shortDescription: shortDescriptionOf(props),
     };
 }
 
@@ -585,11 +608,18 @@ export function describeCorrectness(
         // An answer's description is drawn with the input it makes or
         // holds (the JavaScript core moves it there): read there first,
         // else on the answer itself.
+        // Its short description is its first input's, which the reader
+        // meets (both cores send it there, and none on the answer).
         let description = "";
+        let shortDescription: string | undefined;
+        let first = true;
         for (const child of element.children ?? []) {
             if (typeof child === "string") continue;
             const inner = (flatDast.elements as any)[child.id];
             if (inner?.type === "element" && INPUTS.has(inner.name)) {
+                if (first)
+                    shortDescription = shortDescriptionOf(propsOf(inner));
+                first = false;
                 description = descriptionOf(flatDast, inner, textOf);
                 if (description !== "") break;
             }
@@ -603,6 +633,7 @@ export function describeCorrectness(
             checkWork: answerCheckWork(flatDast, element),
             ...(input ? inputLabel(input) : {}),
             ...(description === "" ? {} : { description }),
+            shortDescription,
         };
     }
     if (INPUTS.has(element.name)) {
@@ -610,6 +641,11 @@ export function describeCorrectness(
             kind: inputKind(element.name),
             correctness: inputCorrectness(flatDast, element),
             ...inputPresentation(element),
+            shortDescription: shortDescriptionOf(props),
+            ...(element.name === "matrixInput" ||
+            element.name === "fractionInput"
+                ? { boxesNamed: boxesNamed(flatDast, element) }
+                : {}),
             ...inputLabel(element),
             // Only when it has one, so the description stays out of the
             // rest of an input's checks.
@@ -624,6 +660,7 @@ export function describeCorrectness(
             kind: element.name,
             description: descriptionOf(flatDast, element, textOf),
             ...describeLayout(element),
+            ...describeShortDescription(element.name, props),
         };
     }
     if (element.name === "sideBySide") {
