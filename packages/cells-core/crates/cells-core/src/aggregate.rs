@@ -337,7 +337,11 @@ pub(crate) trait AggregateTree {
         };
         // Nothing to score: no progress, its heading not started (row 2
         // of the viewer's requests, as the current core draws it), though
-        // its credit is full.
+        // its credit is full. A count of a repeat decides which, so it
+        // follows the counts, as the credit does.
+        if deeper {
+            self.mark_counted(s);
+        }
         if items.is_empty() {
             self.fill(s, AggOp::ProgressCredit, Fill::Counted(0.0));
             return;
@@ -381,7 +385,8 @@ pub(crate) trait AggregateTree {
         let (s, p) = self.credit_slots(c);
         let mut items = Vec::new();
         self.scored_items(c, None, c, &mut items);
-        if items.iter().any(|i| self.deeper(c, i.credit)) {
+        let deeper = items.iter().any(|i| self.deeper(c, i.credit));
+        if deeper {
             self.mark_counted(s);
             self.mark_counted(p);
         }
@@ -405,6 +410,9 @@ pub(crate) trait AggregateTree {
             return;
         };
         // Nothing to score: no progress, as above.
+        if deeper {
+            self.mark_counted(ps);
+        }
         if items.is_empty() {
             self.fill(ps, AggOp::ProgressCredit, Fill::Counted(0.0));
             return;
