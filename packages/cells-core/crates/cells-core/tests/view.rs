@@ -2948,3 +2948,18 @@ fn a_label_for_an_object_is_its_label() {
         shown(&root)
     );
 }
+
+/// An answer draws no check-work button when the document submits by
+/// itself (`autoSubmit`), as the current core's `suppressCheckWork`: its
+/// `showCheckWork` is false, and true otherwise.
+#[test]
+fn an_answer_draws_no_check_work_button_under_auto_submit() {
+    let mut doc = load(r#"<answer name="x">x</answer>"#).unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let x = element(&root, &v, &doc, "x");
+    assert_eq!(props(x)["showCheckWork"], Value::from(true));
+    doc.set_auto_submit(true);
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let x = element(&root, &v, &doc, "x");
+    assert_eq!(props(x)["showCheckWork"], Value::from(false));
+}

@@ -75,6 +75,10 @@ fn answer_check_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         ("showCorrectness", r.bool(c, "showCorrectness").into()),
         ("colorCorrectness", r.bool(c, "colorCorrectness").into()),
         ("delegateCheckWork", r.bool(c, "delegateCheckWork").into()),
+        // Whether it draws a check-work button: none when the document
+        // submits by itself (`autoSubmit`), as the current core's
+        // `suppressCheckWork` and a matching's `showCheckWork`.
+        ("showCheckWork", (!r.doc.auto_submit()).into()),
         // Its button then sits with its one input, compact unless the
         // input takes a block of its own.
         (

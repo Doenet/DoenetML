@@ -472,6 +472,13 @@ describe("the host's behavior flags", () => {
         }
     });
 
+    it("draws an answer without its check-work button under autoSubmit (showCheckWork)", async () => {
+        const plain = await loaded({});
+        expect(plain.element("answer").data.props.showCheckWork).toBe(true);
+        const auto = await loaded({ autoSubmit: true });
+        expect(auto.element("answer").data.props.showCheckWork).toBe(false);
+    });
+
     it("submits an answer as its response changes with autoSubmit, and reports it as a submission", async () => {
         const { worker, reports, element } = await loaded({
             autoSubmit: true,
