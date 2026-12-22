@@ -34,7 +34,7 @@ type LineData = {
 
 /** A line. Dragging it moves both of its points; clicking a `switchable`
  * one switches whether it is `dashed`. */
-export const LineInGraph: BasicComponent<LineData> = ({ node }) => {
+export const LineInGraph: BasicComponent<LineData> = ({ node, htmlId }) => {
     const board = React.useContext(GraphContext);
     const dispatch = useAppDispatch();
     const id = node.data.id;
@@ -101,5 +101,6 @@ export const LineInGraph: BasicComponent<LineData> = ({ node }) => {
         }),
         label: { of: (made) => made.line, kind: "line", color: LINE_COLOR },
     });
-    return null;
+    // Its anchor, as in production: the board draws the rest.
+    return <span id={htmlId} />;
 };

@@ -53,6 +53,18 @@ impl<'a> Planning<'a> {
                     .into(),
             ));
         }
+        // `<choice>`s are sugar for a choice input only as an answer's
+        // content alone (ADR 0088); beside other content they are refused,
+        // not read as the booleans a bare reference to one is (#3979).
+        if self.rd.answer_choices(el).is_none()
+            && d.children(el)
+                .iter()
+                .any(|&n| d.kind(n) == NodeKind::Element && d.str(n) == "choice")
+        {
+            return Err(Error::Unsupported(
+                "<choice>s beside other content in an <answer>".into(),
+            ));
+        }
         let text_answer = self.rd.answer_is_text(t, e, el)?;
         for (code, message) in self.rd.answer_type_diagnostics(t, e, el) {
             self.ar.warn_at_attr(el, "type", code, &message);

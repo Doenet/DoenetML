@@ -665,24 +665,6 @@ steps:
     - { do: submit, name: ans, expect: { shows: "[answer] Credit achieved: 0.1 Squeak" } }
     - { do: choose, name: ci, text: banana, expect: {} }
     - { do: submit, name: ans, expect: { shows: "[answer] Credit achieved: 0 Huh?" } }
-expectedFailures:
-    cells:
-        ref: "#3755"
-        reason: "a choice has no submitted, and a bare $choice no value"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-no-default-prop at "<feedback condition=\"$choice1\"><p>Meow</p></feedback>"'
-            - 'unexpected error cells-unknown-prop at "$choice2.submitted"'
-            - 'unexpected error cells-no-default-prop at "<feedback condition=\"$choice3\"><p>Moo</p></feedback>"'
-            - 'unexpected error cells-unknown-prop at "$choice4.submitted"'
-            - 'unexpected error cells-no-default-prop at "<feedback condition=\"$choice5\"><p>Huh?</p></feedback>"'
-            - "after step 1 (choose): shows"
-            - "after step 2 (submit): shows"
-            - "after step 3 (choose): shows"
-            - "after step 4 (submit): shows"
-            - "after step 6 (submit): shows"
-            - "after step 8 (submit): shows"
-            - "after step 10 (submit): shows"
 ```
 
 ```yaml case
@@ -718,7 +700,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'unexpected error cells-unsupported at "<answer name=\"ans\">\n  <choiceInput name=\"ci\">\n    <'
-            - 'unexpected error cells-unknown-prop at "$choice2.submitted"'
             - "after step 1 (choose): Error:"
 ```
 
@@ -756,21 +737,6 @@ steps:
     - { do: submit, name: ans1, expect: { shows: "[answer] Meow1 [answer] Meow2 0.1 1" } }
     - { do: choose, name: ci2, text: cow, expect: {} }
     - { do: submit, name: ans2, expect: { shows: "[answer] Meow1 [answer] 0.1 0" } }
-expectedFailures:
-    cells:
-        ref: "#3755"
-        reason: "a choice has no submitted, and a bare $choice no value"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-no-default-prop at "<feedback condition=\"$cat1\"><p>Meow1</p></feedback>"'
-            - 'unexpected error cells-unknown-prop at "$dog1.submitted"'
-            - 'unexpected error cells-no-default-prop at "<feedback condition=\"$dog2\"><p>Ruff2</p></feedback>"'
-            - 'unexpected error cells-unknown-prop at "$cat2.submitted"'
-            - "after step 2 (submit): shows"
-            - "after step 4 (submit): shows"
-            - "after step 6 (submit): shows"
-            - "after step 8 (submit): shows"
-            - "after step 10 (submit): shows"
 ```
 
 ## References and copies

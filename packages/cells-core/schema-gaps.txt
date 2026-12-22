@@ -376,7 +376,6 @@
 *.styleDescription                 #2866
 *.styleDescriptionWithNoun         #2866
 *.submitLabel                      #2866
-*.submitted                        #2866
 *.submittedResponse                #2866
 *.switchable                       #2866
 *.symbolicEquality                 #2866
