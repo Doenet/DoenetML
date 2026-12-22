@@ -240,12 +240,10 @@ expect:
         - { ref: "$x.vertices[2].x", value: 4 }
 expectedFailures:
     cells:
-        ref: "#3447, #4059"
-        reason: "vertices gives one coordinate, not points, and numSides is unknown"
+        ref: "#4059"
+        reason: "numSides is unknown"
         fails:
-            - "after the load: p shows"
             - "after the load: $x.numSides is"
-            - "after the load: $x.vertices[2] is"
 ```
 
 ```yaml case

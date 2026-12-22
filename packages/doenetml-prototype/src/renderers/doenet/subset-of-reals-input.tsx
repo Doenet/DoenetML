@@ -1,8 +1,5 @@
 import React from "react";
-import type { Action } from "@doenet/doenetml-worker";
 import { BasicComponent } from "../types";
-import { useAppDispatch } from "../../state/hooks";
-import { coreActions } from "../../state/redux-slices/core";
 import { InputLabelProps, processLabelWithMath } from "./_labeled-input";
 import {
     ActionButton,
@@ -12,6 +9,7 @@ import {
 } from "@doenet/ui-components";
 import "./subset-of-reals-input.css";
 import { useT, type Translator } from "../../i18n";
+import { useCoreAction } from "./_core-action";
 
 type PointDisplayed = { value: number; inSubset: boolean };
 type IntervalDisplayed = { left: number; right: number; inSubset: boolean };
@@ -72,7 +70,7 @@ export const SubsetOfRealsInput: BasicComponent<SubsetOfRealsInputData> = ({
     htmlId,
 }) => {
     const t = useT();
-    const dispatch = useAppDispatch();
+    const send = useCoreAction("subsetOfRealsInput", node.data.id);
     const {
         label,
         labelHasLatex,
@@ -92,16 +90,6 @@ export const SubsetOfRealsInput: BasicComponent<SubsetOfRealsInputData> = ({
     const svgRef = React.useRef<SVGSVGElement | null>(null);
     const labelId = htmlId ? `${htmlId}-label` : undefined;
     const hasLabel = !!label?.trim();
-
-    const send = (actionName: string, args: Record<string, unknown> = {}) => {
-        const action: Action = {
-            component: "subsetOfRealsInput",
-            componentIdx: node.data.id,
-            actionName,
-            args,
-        };
-        dispatch(coreActions.dispatchAction(action));
-    };
 
     const toPosition = (x: number) =>
         FIRST_TICK + ((x - xMin) / (xMax - xMin)) * (LAST_TICK - FIRST_TICK);

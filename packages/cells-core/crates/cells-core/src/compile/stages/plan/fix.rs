@@ -205,7 +205,10 @@ impl<'a> Planning<'a> {
     fn plan_hold_flag(&mut self, t: TemplateId, e: ElemId, k: usize, pi: usize) -> Result<Source> {
         let name = HOLD_PROPS[k];
         let row = self.rd.own_row(t, e);
-        let (node, extend, cloned, copy) = (row.node, row.extend, row.cloned, row.copy);
+        let (extend, cloned, copy) = (row.extend, row.cloned, row.copy);
+        // One made again from its DoenetML (a collect or a conditional in a
+        // copied container) reads its source's attribute.
+        let node = row.attr_node(self.rd.dast, name);
         let unlinked = copy.unlinked();
         if node != NodeId::NONE
             && let Some(attr) = self.rd.dast.attr(node, name)
@@ -614,8 +617,7 @@ impl<'a> Planning<'a> {
             t: at,
             e: ge,
             row:
-                &Elem {
-                    node,
+                row @ &Elem {
                     name_scope,
                     component_type,
                     ..
@@ -623,6 +625,7 @@ impl<'a> Planning<'a> {
             attr: a,
             hops,
         } = giver;
+        let node = row.attr_node(self.rd.dast, name);
         // A literal is a constant, which a fixed value counted as one
         // relies on (INTERACTION-1.3); where a reference names the flag, a
         // value of the element's own, which a change goes through to: a

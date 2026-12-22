@@ -1212,7 +1212,6 @@ lineSegment.avoidScientificNotation #2866
 lineSegment.displayDecimals        #2866
 lineSegment.displayDigits          #2866
 lineSegment.displaySmallAsZero     #2866
-lineSegment.numDimensions          #2866
 lineSegment.padZeros               #2866
 lineSegment.styleNumber            #2866
 list@functionSymbols               #2866

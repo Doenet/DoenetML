@@ -418,16 +418,6 @@ expect:
     references:
         - { ref: "$P.xs[1]", value: 2 }
         - { ref: "$P.xs[2]", value: 3 }
-expectedFailures:
-    cells:
-        ref: "#2989"
-        reason: "a point has no xs property: an error box"
-        fails:
-            - "after the load: shows"
-            - "after the load: xs shows"
-            - "after the load: $P.xs[1] is"
-            - "after the load: $P.xs[2] is"
-            - 'after the load: unexpected error cells-unknown-prop at "$P.xs"'
 ```
 
 ```yaml case
@@ -1653,13 +1643,6 @@ expect:
         Q: { coords: [5, 0] }
     diagnostics:
         - { level: warning, marks: <constrainToAngles>0 / pi</constrainToAngles>, code: doenet-w0222 }
-expectedFailures:
-    cells:
-        ref: "#2962"
-        reason: "constrainToAngles isn't supported, and its point has no coordinates"
-        fails:
-            - 'after the load: no warning at "<constrainToAngles>0 / pi</constrainToAngles>"'
-            - 'after the load: unexpected warning doenet-w0222 at "<point name=\"P\">(-3,4)<constrainToAngles>0 / pi</constrainToAngles></point>"'
 ```
 
 ```yaml case
@@ -1720,12 +1703,10 @@ expectedFailures:
             - 'after the load: no info at "<constrainToAngles>$a</constrainToAngles>"'
             - 'after the load: unexpected warning doenet-w0222 at "<constrainToAngles>$a</constrainToAngles>"'
     cells:
-        ref: "#2962, #2989"
-        reason: "constrainToAngles and attractToAngles aren't supported, and a point has only two coordinates"
+        ref: "#2962"
+        reason: "no info while no angle is a number: the core gives diagnostics at load only, not as values change"
         fails:
-            - "after the load: $T is"
             - 'after the load: no info at "<constrainToAngles>$a</constrainToAngles>"'
-            - "after step 1 (typeMath): $T is"
 ```
 
 ### point.attraction: an attraction moves a point only when it is near
