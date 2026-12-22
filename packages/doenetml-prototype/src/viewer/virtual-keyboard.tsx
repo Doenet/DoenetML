@@ -148,9 +148,12 @@ export function WithVirtualKeyboard({
     return (
         <VirtualKeyboardContext.Provider value={hub}>
             {children}
+            {/* No `before-keyboard` marker after the document, which
+                `DoenetViewer` draws inside its own wrapper: nothing reads it,
+                and here it would stop the document's bottom margin from
+                collapsing. The tray draws into a root of its own. */}
             {addVirtualKeyboard ? (
                 <>
-                    <div className="before-keyboard" />
                     <VirtualKeyboard
                         externalVirtualKeyboardProvided={
                             externalVirtualKeyboardProvided

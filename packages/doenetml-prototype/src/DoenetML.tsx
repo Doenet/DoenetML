@@ -1,5 +1,6 @@
 import React from "react";
-import { MathJaxContext } from "better-react-mathjax";
+import { MathJaxContext } from "@doenet/utils/mathjax";
+import { mathjaxConfig } from "@doenet/utils";
 import { PageViewer } from "./viewer/page-viewer";
 import { Provider } from "react-redux";
 import { store } from "./state/store";
@@ -105,6 +106,11 @@ export type DoenetMLProps = {
     /** Where a link to another activity (`<ref to="doenet:…">`) goes, as
      * in `DoenetViewer`: `https://doenet.org/activityViewer` by default. */
     doenetViewerUrl?: string;
+    /** Where to load MathJax from, as in `DoenetViewer`; its CDN by
+     * default. */
+    mathjaxUrl?: string;
+    /** Use a MathJax the page already loaded, as in `DoenetViewer`. */
+    useExistingMathjax?: boolean;
 };
 
 /**
@@ -142,6 +148,8 @@ export function DoenetML({
     addVirtualKeyboard = true,
     externalVirtualKeyboardProvided = false,
     doenetViewerUrl = DEFAULT_DOENET_VIEWER_URL,
+    mathjaxUrl,
+    useExistingMathjax = false,
 }: DoenetMLProps) {
     const flags: DoenetMLFlags = { ...defaultFlags, ...specifiedFlags };
     const hostUiLocale = resolveHostUiLocale(uiLocale, documentLocale);
@@ -165,7 +173,16 @@ export function DoenetML({
                         documentLocale={documentLocale}
                         localeResources={localeResources}
                     >
-                        <MathJaxContext>
+                        {/* `DoenetViewer`'s MathJax, configured as it is: the
+                            keyboard's tray typesets its keys with the same
+                            one, and MathJax is the page's, so the two must
+                            agree. */}
+                        <MathJaxContext
+                            config={mathjaxConfig}
+                            version={4}
+                            src={mathjaxUrl}
+                            useExistingMathJax={useExistingMathjax}
+                        >
                             <HostUrlsProvider value={hostUrls}>
                                 <PageViewer
                                     source={doenetML}
