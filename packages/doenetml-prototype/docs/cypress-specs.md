@@ -113,7 +113,7 @@ occur only in slider, graphicControls, cardSort and matching.
 | standalone/hostMathJaxPriming.cy.js | host | 1 | none | N,C | Host-configured MathJax. |
 | standalone/twoCopiesConcurrent.cy.js | host | 1 | none | C | Two bundle copies. |
 | standalone/twoCopiesFirstWins.cy.js | host | 1 | none | C | Two bundle copies. |
-| tagSpecific/animatefromsequence.cy.js | core-state | 18 | most | N | 401 state-variable reads; animation timing. Vitest owns it. |
+| tagSpecific/animatefromsequence.cy.js | core-state | 18 | most | N | 401 state-variable reads; animation timing. Ported: `prototype/animatefromsequenceTag.cy.js` reads displayed values. |
 | tagSpecific/answer.cy.js | typing | 34 | some | I,N | Typing into answer inputs and check-work states. Finds unnamed inputs via `#_id_<idx>` from stateVariables. 2 skipped. |
 | tagSpecific/blockquote.cy.js | layout | 1 | none | N | `blockquote#bq`. |
 | tagSpecific/booleaninput.cy.js | keyboard | 12 | most | N | Toggle, label click and Space, focus, no flash-back. Many state-variable checks to drop. |
@@ -573,11 +573,17 @@ sections the document's credit is a known failure (each section counts as one it
 extracted points case reads the table drawn and shows each point list in a paragraph.
 The propIndex and pointsIn cases are known failures (#2970), and so are a fixed
 spreadsheet, a cell fixed late and a row made a header late.
+`prototype/animatefromsequenceTag.cy.js` holds all 18 cases of
+`tagSpecific/animatefromsequence.cy.js`. Each animator's value, selectedIndex and
+animationOn are shown in the document and read from the page, and a slider is dragged
+where the original called changeValue. 9 cases are known failures on core gaps
+(CORE-REQUESTS rows 86–91): an animation started doesn't take its target's value first, more than 10 excluded
+values, animationMode and allowAdjustmentsWhileRunning as references, a collect of
+paragraphs, a copied 3D point's xs, and invalid targets reported as errors.
 
 **Do not port**:
 
-- core-state (53 tests): `tagSpecific/animatefromsequence.cy.js`,
-  `dynamicalsystem/cobwebpolyline.cy.js`, and
+- core-state (35 tests): `dynamicalsystem/cobwebpolyline.cy.js`, and
   `tagSpecific/componentsize.cy.js` and `tagSpecific/curve.bezier.cy.js` (all skipped).
 - docviewer-dom (11 tests): `DocViewer/offscreenUpdates.cy.js`,
   `DocViewer/documentStopped.cy.js`, `DocViewer/actionResults.cy.js`,
