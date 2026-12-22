@@ -780,6 +780,15 @@ impl ComponentType {
 
     /// A prop name with the current core's spellings mapped to ours.
     pub fn canonical_prop(self, name: &str) -> &str {
+        // `numValues` alone needs the table read (`alternate_names`).
+        if name != "numValues" {
+            return self
+                .def()
+                .alternate_names
+                .iter()
+                .find(|(from, _)| *from == name)
+                .map_or(name, |(_, to)| to);
+        }
         self.alternate_names()
             .find(|(from, _)| *from == name)
             .map_or(name, |(_, to)| to)
@@ -2138,7 +2147,9 @@ mod tests {
         // #2984) one more.
         // `shows_correctness` reads whether an element writing no
         // `showCorrectness` shows it, a matching's item feedback (#3349).
-        const PLAN_CTX_METHODS: usize = 102;
+        // `object_refs` reads a constraint's objects through a `<group>`
+        // (PLACEMENT-1.2).
+        const PLAN_CTX_METHODS: usize = 103;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

@@ -1,6 +1,7 @@
 import React from "react";
 import { MATH_INPUT_SLOT_PATTERN } from "@doenet/utils";
 import me from "math-expressions";
+import { mathAssets } from "@doenet/static-assets/math-assets";
 
 /**
  * Inputs drawn over the slots of a typeset expression, as `DoenetViewer`
@@ -149,11 +150,20 @@ function superSubscriptsToUnicode(text: string) {
         .replace(/\^\(([\d +-]+)\)/g, sup);
 }
 
+/** `DoenetViewer`'s core's LaTeX parser: its applied functions (`\sum`,
+ * `\prod`, `\lim`, ...) and LaTeX symbols, from the shared math assets. */
+const latexToAst = new me.converters.latexToAstObj({
+    appliedFunctionSymbols: mathAssets.appliedFunctionSymbolsDefaultLatex,
+    allowedLatexSymbols: mathAssets.allowedLatexSymbols,
+});
+
 /** The LaTeX read as text, as `DoenetViewer`'s core `latexToText`; LaTeX
  * that doesn't parse comes back as it is. */
 function latexAsText(latex: string) {
     try {
-        return superSubscriptsToUnicode(me.fromLatex(latex).toString());
+        return superSubscriptsToUnicode(
+            me.fromAst(latexToAst.convert(latex)).toString(),
+        );
     } catch {
         return latex;
     }
