@@ -192,7 +192,6 @@ tagSpecific/listcomponentvaluelistgraphs.test.ts
 tagSpecific/listcomponentvaluelists.test.ts
 tagSpecific/listentrytargets.test.ts
 tagSpecific/listoperators.test.ts
-tagSpecific/lists.test.ts
 tagSpecific/listsInMathAndInputs.test.ts
 tagSpecific/lorem.test.ts
 tagSpecific/matchespattern.test.ts
@@ -206,7 +205,6 @@ tagSpecific/matrix.test.ts
 tagSpecific/matrixinput.test.ts
 tagSpecific/module.test.ts
 tagSpecific/numberlist.test.ts
-tagSpecific/p.test.ts
 tagSpecific/page.test.ts
 tagSpecific/paginator.test.ts
 tagSpecific/parabola.test.ts
