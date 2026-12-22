@@ -158,8 +158,6 @@ expectedFailures:
         reason: "valueChanged is 1 or 0, not a boolean, and checking a boolean input never sets it"
         fails:
             - "after step 1 (setBoolean): $x.valueChanged is"
-            - "after step 1 (setBoolean): $y.valueChanged is"
-            - "after step 1 (setBoolean): $z.valueChanged is"
 ```
 
 ```yaml case

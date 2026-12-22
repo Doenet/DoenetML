@@ -835,6 +835,14 @@ impl ComponentType {
                 ("width", Is(Text)),
                 ("height", Is(Text)),
             ],
+            ItemSlider => &[
+                ("preliminaryValue", Is(Number)),
+                ("index", Is(Integer)),
+                ("value", Is(Number)),
+                ("items", ListOf(Number)),
+                ("width", Is(Text)),
+                ("height", Is(Text)),
+            ],
             // Whether a student changed it (ADR 0094).
             BooleanInput => &[("value", Is(Boolean)), ("valueChanged", Is(Boolean))],
             TextInput => &[

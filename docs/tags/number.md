@@ -493,23 +493,12 @@ expectedFailures:
         ref: "#2987, #3821"
         reason: "valueOnNaN is an unsupported attribute, and an entry doesn't reach a number written inside"
         fails:
-            - "after the load: p shows"
-            - "after the load: mo shows"
-            - "after the load: mi shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<number name=\"o\"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<number valueOnNaN=\"5\"/>"'
             - "after step 1 (typeMath): p shows"
             - "after step 1 (typeMath): mn shows"
-            - 'after step 1 (typeMath): unexpected error cells-unsupported-attribute at "<number name=\"o\"'
-            - 'after step 1 (typeMath): unexpected error cells-unsupported-attribute at "<number valueOnNaN=\"5\"/>"'
             - "after step 2 (typeMath): p shows"
             - "after step 2 (typeMath): mo shows"
-            - 'after step 2 (typeMath): unexpected error cells-unsupported-attribute at "<number name=\"o\"'
-            - 'after step 2 (typeMath): unexpected error cells-unsupported-attribute at "<number valueOnNaN=\"5\"/>"'
             - "after step 3 (typeMath): p shows"
             - "after step 3 (typeMath): mi shows"
-            - 'after step 3 (typeMath): unexpected error cells-unsupported-attribute at "<number name=\"o\"'
-            - 'after step 3 (typeMath): unexpected error cells-unsupported-attribute at "<number valueOnNaN=\"5\"/>"'
 ```
 
 ```yaml case
@@ -517,13 +506,6 @@ name: a counted boolean added to a letter is no number, replaced by valueOnNaN
 principle: number.content
 doenetML: <setup><boolean name="b">true</boolean></setup><p><number convertBoolean>$b+y</number>|<number convertBoolean valueOnNaN="9">$b+y</number></p>
 expect: { shows: "NaN|9" }
-expectedFailures:
-    cells:
-        ref: "#2987"
-        reason: "valueOnNaN is an unsupported attribute"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<number convertBoolean valueOnNaN=\"9\">$b+y</number>"'
 ```
 
 ### number.convert-boolean: a number that counts one boolean writes 1 or 0 back as true or false

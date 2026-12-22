@@ -227,7 +227,7 @@ pub(crate) mod error {
 containers! {
     /// `<hint>`: a container the reader opens; `open` is its own state (0
     /// or 1).
-    hint: ["hint"] {
+    hint: ["hint"] with [navigation] {
         props {
             open: attr(0.0) { interactive, rendered },
             // Shown or not, a display setting (ADR 0071, #2982).
@@ -321,32 +321,70 @@ pub mod sticky_group {
 // spreadsheet's height) is presentation, read by the renderer from the
 // element's attributes (`Document::attr_text`), not state.
 
-containers! {
-    /// `<m>`: inline math notation. Its text is LaTeX; a `$ref` inside
-    /// shows the referent's value.
-    inline_math: ["m"] {
-        encloses: Notation,
-        props {
-            // Planned as a display setting is (ADR 0071).
-            hide: display,
-            ..anchor
-        }
-    };
+/// `<m>`: inline math notation.
+pub(crate) mod inline_math {
+    use crate::compile::api::*;
+    use crate::components::define::*;
 
-    /// `<md>` and `<me>`: displayed math notation, one line per `<mrow>`.
-    display_math: ["md", "me"] {
+    component! {
+        /// `<m>`: inline math notation. Its text is LaTeX; a `$ref` inside
+        /// shows the referent's value. Its `latex` is the LaTeX it draws,
+        /// and its `text` that LaTeX's text (#4266).
+        tags: ["m"],
+        flags: [container],
         encloses: Notation,
         props {
+            latex: by_planner { text, derived },
+            text: by_planner { text, derived },
             // Planned as a display setting is (ADR 0071).
             hide: display,
             ..anchor
         }
-    };
+        planner: Plan(plan),
+    }
+
+    fn plan(ctx: &mut PlanCtx<'_, '_>) -> crate::error::Result<ElemWiring> {
+        let mut wiring = ElemWiring::of(ctx.component_type());
+        let (latex, text) = super::notation::latex_and_text(ctx, &mut wiring, None)?;
+        wiring.set_planned(Planned { latex, text });
+        Ok(wiring)
+    }
+}
+
+/// `<md>` and `<me>`: displayed math notation.
+pub(crate) mod display_math {
+    use crate::compile::api::*;
+    use crate::components::define::*;
+
+    component! {
+        /// `<md>` and `<me>`: displayed math notation, one line per
+        /// `<mrow>`. Its `latex` is the LaTeX it draws, and its `text` that
+        /// LaTeX's text, a row's number after it (#4266).
+        tags: ["md", "me"],
+        flags: [container],
+        encloses: Notation,
+        props {
+            latex: by_planner { text, derived },
+            text: by_planner { text, derived },
+            // Planned as a display setting is (ADR 0071).
+            hide: display,
+            ..anchor
+        }
+        planner: Plan(plan),
+    }
+
+    fn plan(ctx: &mut PlanCtx<'_, '_>) -> crate::error::Result<ElemWiring> {
+        let mut wiring = ElemWiring::of(ctx.component_type());
+        let (latex, text) = super::notation::latex_and_text(ctx, &mut wiring, Some(false))?;
+        wiring.set_planned(Planned { latex, text });
+        Ok(wiring)
+    }
 }
 
 pub(crate) mod aside;
 pub(crate) mod check_work;
 pub(crate) mod equation;
+pub(crate) mod notation;
 pub(crate) use equation::{math_row, numbered_display_math, numbered_equation};
 
 containers! {

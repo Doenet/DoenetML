@@ -1,4 +1,5 @@
 import * as Comlink from "comlink";
+import { cidFromText } from "@doenet/utils";
 import { createLoggingAsyncThunk } from "../../hooks";
 import type {
     CoreAction,
@@ -181,9 +182,18 @@ export const coreThunks = {
 
             try {
                 await worker.initialize({ flags, ...attempt });
+                // Each state carries the hash of the source it was saved for
+                // (`cid`), inside the state, as the JavaScript core's does: a
+                // host keeps the state opaquely, and `SPLICE.getState`'s
+                // answer is restored only for the same source
+                // (`../../../splice-get-state`).
+                const cid = cidFromText(instance.loadSource ?? "");
                 await worker.setStateReporter(
-                    Comlink.proxy((report: ScoreAndStateReport) =>
-                        reportScoreAndState(instance.host, report),
+                    Comlink.proxy(async (report: ScoreAndStateReport) =>
+                        reportScoreAndState(
+                            instance.host,
+                            withCid(report, await cid),
+                        ),
                     ),
                 );
                 await worker.setEventSender(
@@ -411,4 +421,14 @@ async function refreshDiagnostics(
     const json = JSON.stringify(diagnostics);
     if (json === sent.json) return;
     sendDiagnostics(instance, diagnostics, sent.source);
+}
+
+/** `report` with `cid` inside its state. */
+function withCid(
+    report: ScoreAndStateReport,
+    cid: string,
+): ScoreAndStateReport {
+    const state = report.state as unknown;
+    if (state == null || typeof state !== "object") return report;
+    return { ...report, state: { ...state, cid } } as ScoreAndStateReport;
 }
