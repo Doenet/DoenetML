@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 use crate::document::{Child, CompIdx, Document};
 
 use super::kinds::{TRANSPARENT, is};
-use super::read::{children_of_type, is_tag, kept_child};
+use super::read::{children_of_type, flag, is_tag, kept_child};
 
 /// A size as written: a number, and whether its unit is absolute.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -879,7 +879,9 @@ pub(crate) fn spreadsheet_props(
     let num_cols = count(r, "numColumns");
     let mut cells = vec![vec![Value::from(""); num_cols]; num_rows];
     let mut in_header = vec![vec![Value::Bool(false); num_cols]; num_rows];
-    let mut fixed = vec![vec![Value::Bool(false); num_cols]; num_rows];
+    // A fixed spreadsheet fixes every cell, a written one or not.
+    let all_fixed = flag(doc, s, "fixed");
+    let mut fixed = vec![vec![Value::Bool(all_fixed); num_cols]; num_rows];
     // Its own grid, or its referent's for an extend that shares it (ADR
     // 0133).
     let mut at = Some(s);
@@ -915,7 +917,7 @@ pub(crate) fn spreadsheet_props(
         in_header[row][col] = parent_of_type(doc, cell, "row")
             .is_some_and(|row| row_header(doc, row))
             .into();
-        fixed[row][col] = held_in_sheet(doc, cell, s).into();
+        fixed[row][col] = (held_in_sheet(doc, cell, s) || all_fixed).into();
     }
     // How many rows and columns stay in view as it scrolls: a whole
     // number, 0 or more, 0 unless written (the current core's integer,

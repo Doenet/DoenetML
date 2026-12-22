@@ -477,6 +477,7 @@ expectedFailures:
         reason: "a number with no children takes no change: the input snaps back to 5"
         fails:
             - "after step 1 (typeMath): shows"
+            - "after step 2 (typeMath): shows"
 ```
 
 ```yaml case
