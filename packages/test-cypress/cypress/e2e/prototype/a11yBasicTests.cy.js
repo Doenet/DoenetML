@@ -1292,16 +1292,12 @@ describe(
             },
         );
 
-        knownFailure(
-            "#3960",
-            "a feedback has no html id",
-            "feedback, solution, hint",
-            () => {
-                cy.window().then(async (win) => {
-                    win.postMessage(
-                        {
-                            usePrototype: true,
-                            doenetML: `
+        it("feedback, solution, hint", () => {
+            cy.window().then(async (win) => {
+                win.postMessage(
+                    {
+                        usePrototype: true,
+                        doenetML: `
     <problem name="prob1">
         <answer name="ans"><label>What is 2+2?</label>4</answer>
         <feedback name="feedback1" condition="$ans = 4">Good job!</feedback>
@@ -1323,34 +1319,30 @@ describe(
 
     </problem>
   `,
-                        },
-                        "*",
-                    );
-                });
-
-                cy.get("#prob1").should("be.visible");
-
-                cy.get("#ans textarea").type("4{enter}", { force: true });
-
-                cy.get("#feedback1").should("contain.text", "Good job!");
-
-                cy.get("#hint2").click();
-                cy.get("#hint2").should(
-                    "contain.text",
-                    "Remember your addition.",
+                    },
+                    "*",
                 );
+            });
 
-                cy.get("#solution2").click();
-                cy.get("#solution2").should(
-                    "contain.text",
-                    "The solution is 6 because 3 plus 3 equals 6.",
-                );
+            cy.get("#prob1").should("be.visible");
 
-                cy.checkAccessibility([".doenet-document"], {
-                    // onlyWarnImpacts: ["moderate", "minor"],
-                });
-            },
-        );
+            cy.get("#ans textarea").type("4{enter}", { force: true });
+
+            cy.get("#feedback1").should("contain.text", "Good job!");
+
+            cy.get("#hint2").click();
+            cy.get("#hint2").should("contain.text", "Remember your addition.");
+
+            cy.get("#solution2").click();
+            cy.get("#solution2").should(
+                "contain.text",
+                "The solution is 6 because 3 plus 3 equals 6.",
+            );
+
+            cy.checkAccessibility([".doenet-document"], {
+                // onlyWarnImpacts: ["moderate", "minor"],
+            });
+        });
 
         it("sideBySide", () => {
             cy.window().then(async (win) => {
