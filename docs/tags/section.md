@@ -345,12 +345,6 @@ steps:
     - { do: open, name: s, expect: { shows: C a, renders: { s: { open: true } } } }
     - { do: reload, expect: { shows: C a, renders: { s: { open: true } } } }
     - { do: close, name: s, expect: { shows: C, renders: { s: { open: false } } } }
-expectedFailures:
-    cells:
-        ref: "#4084"
-        reason: "a collapsible section can't be opened: the core API has no request for it"
-        fails:
-            - "after step 1 (open): Error: the cells bridge has no renderer action"
 ```
 
 ```yaml case
@@ -397,12 +391,6 @@ doenetML: <section name="s" collapsible startOpen="false"><p>a</p></section><p>[
 expect: { shows: "[false]" }
 steps:
     - { do: open, name: s, expect: { shows: "a [true]" } }
-expectedFailures:
-    cells:
-        ref: "#4085"
-        reason: "the open property shows as 0; and the section can't be opened (#4084)"
-        fails:
-            - "after step 1 (open): Error: the cells bridge has no renderer action"
 ```
 
 ### section.extend: a collapsible section made by `extend` opens and closes on its own, sharing its content
@@ -436,9 +424,12 @@ expectedFailures:
             - "after step 2 (reload): renders s: open"
     cells:
         ref: "#4084"
-        reason: "a collapsible section can't be opened or closed"
+        reason: "an extended section shares its source's open state: closing either closes both"
         fails:
-            - "after step 1 (close): Error: the cells bridge has no renderer action"
+            - "after step 1 (close): shows"
+            - "after step 1 (close): renders s: open"
+            - "after step 2 (reload): shows"
+            - "after step 2 (reload): renders s: open"
 ```
 
 ```yaml case
@@ -457,9 +448,10 @@ expectedFailures:
             - "after step 1 (close): renders t: open"
     cells:
         ref: "#4084"
-        reason: "a collapsible section can't be opened or closed"
+        reason: "an extended section shares its source's open state: closing either closes both"
         fails:
-            - "after step 1 (close): Error: the cells bridge has no renderer action"
+            - "after step 1 (close): shows"
+            - "after step 1 (close): renders t: open"
 ```
 
 ```yaml case
@@ -493,11 +485,6 @@ expectedFailures:
             - "after step 2 (open): renders s: open"
             - "after step 3 (reload): shows"
             - "after step 3 (reload): renders s: open"
-    cells:
-        ref: "#4084"
-        reason: "a collapsible section can't be opened or closed"
-        fails:
-            - "after step 1 (close): Error: the cells bridge has no renderer action"
 ```
 
 ```yaml case
@@ -519,9 +506,12 @@ expectedFailures:
             - "after step 3 (reload): renders s: open"
     cells:
         ref: "#4084"
-        reason: "a collapsible section can't be opened or closed"
+        reason: "an extended section shares its source's open state: closing either closes both"
         fails:
-            - "after step 2 (close): Error: the cells bridge has no renderer action"
+            - "after step 2 (close): shows"
+            - "after step 2 (close): renders s: open"
+            - "after step 3 (reload): shows"
+            - "after step 3 (reload): renders s: open"
 ```
 
 ## Content

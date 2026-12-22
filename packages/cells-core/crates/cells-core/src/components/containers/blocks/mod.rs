@@ -160,6 +160,13 @@ pub(crate) mod proof {
             // neither number").
             ownNumber: by_planner,
             sectionNumber: by_planner { text },
+            // Attributes read back as the current core shows them (ADR 0124).
+            sectionWideCheckWork: echo("false"),
+            displayDigitsForCreditAchieved: echo("3"),
+            includeAutoName: echo("false"),
+            noAutoTitle: echo("false"),
+            includeAutoNameIfNoTitle: echo("true"),
+            asList: echo("false"),
         }
         presentation { boxed, postponeRendering }
         attributes {

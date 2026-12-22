@@ -4,10 +4,8 @@
         "reason": "width is unsupported, and a text input has no prefill, expanded, width, labelIsName or draggable property",
         "fails": [
             "after the load: $ti.prefill is",
-            "after the load: $ti.labelIsName is",
             "after the load: $ti.draggable is",
             "after the load: unexpected error cells-unknown-prop at \"$ti.prefill\"",
-            "after the load: unexpected error cells-unknown-prop at \"$ti.labelIsName\"",
             "after the load: unexpected error cells-unknown-prop at \"$ti.draggable\""
         ]
     },
@@ -27,13 +25,6 @@
         "fails": [
             "after step 2 (submit): $ans.creditAchieved is",
             "after step 3 (typeText): $ans.creditAchieved is"
-        ]
-    },
-    "reference/textInput.mdx#56c274d99f": {
-        "ref": "#3616",
-        "reason": "filled on a regular polygon is an unsupported attribute",
-        "fails": [
-            "after the load: unexpected error cells-unsupported-attribute at \"<regularPolygon numSides=\\\"3\\\""
         ]
     },
     "reference/textInput.mdx#6cc66ec05f": {

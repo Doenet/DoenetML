@@ -339,19 +339,28 @@ and <tagc>section</tagc> to close one.</p>`,
             return (l1 + 0.05) / (l2 + 0.05);
         }
         function canvasColor() {
-            return cy.get(".doenet-document").then(($viewer) => {
-                const bg = getComputedStyle($viewer[0]).backgroundColor;
-                // a transparent viewer shows the page's white
-                return /rgba\([^)]*,\s*0\)$/.test(bg) || bg === "transparent"
-                    ? "rgb(255, 255, 255)"
-                    : bg;
+            return cy.get("#m").then(($m) => {
+                // The first opaque background under the matching: the
+                // document itself is transparent, and the viewer around it
+                // paints the theme's canvas. None at all shows the page's
+                // white.
+                for (let e = $m[0]; e; e = e.parentElement) {
+                    const bg = getComputedStyle(e).backgroundColor;
+                    if (
+                        !/rgba\([^)]*,\s*0\)$/.test(bg) &&
+                        bg !== "transparent"
+                    ) {
+                        return bg;
+                    }
+                }
+                return "rgb(255, 255, 255)";
             });
         }
 
         for (const mode of ["dark", "light"]) {
             knownFailure(
                 "#3349",
-                "the prototype's matching has no focus ring or drop-target outline as DoenetViewer's",
+                "the cells view sends a matching no showCheckWork, so it draws no Check Work button",
                 `${mode} mode: matching focus ring and drop-target outline reach 3:1`,
                 () => {
                     waitForCypressHarness();

@@ -18,7 +18,7 @@ import {
     defaultSubmitLabel,
 } from "./_check-work";
 import { IdPrefixContext, suffixedId } from "../utils";
-import { processLabelWithMath } from "./_labeled-input";
+import { ownLabel } from "./_labeled-input";
 import { useContentT } from "../../i18n";
 import { AnswerResponseButton } from "./_answer-responses";
 
@@ -49,6 +49,8 @@ type AnswerData = {
         showCorrectness?: boolean;
         /** Its own label's text, drawn beside the button it draws itself. */
         label?: string;
+        /** Its `<label>`, drawn with its markup. */
+        labelElementId?: number;
         /** Written `inline`: it flows with the sentence whatever it holds
          * (not sent by the cells core yet, #2991). */
         inline?: boolean;
@@ -287,6 +289,7 @@ export const Answer: BasicComponentWithPassthroughChildren<AnswerData> = ({
                           button
                       ),
                       node.data.props.label,
+                      node.data.props.labelElementId,
                   )}
             {responses}
             {description}
@@ -308,14 +311,20 @@ function answerStyle(block: boolean): React.CSSProperties {
 /** The button an answer draws itself, after its own label, as
  * `DoenetViewer`'s: inline in a `<label>`, so the two flow with the
  * paragraph (#1245). */
-function withLabel(button: React.ReactNode, label: string | undefined) {
-    const text = processLabelWithMath(label, Boolean(label?.includes("\\(")));
+function withLabel(
+    button: React.ReactNode,
+    label: string | undefined,
+    labelElementId: number | undefined,
+) {
+    const text = ownLabel({
+        label: label ?? "",
+        labelHasLatex: Boolean(label?.includes("\\(")),
+        labelElementId,
+    });
     if (!text) return button;
     return (
         <label style={{ display: "inline" }}>
-            <span style={{ marginInlineEnd: "4px" }}>
-                <span>{text}</span>
-            </span>
+            <span style={{ marginInlineEnd: "4px" }}>{text}</span>
             {button}
         </label>
     );

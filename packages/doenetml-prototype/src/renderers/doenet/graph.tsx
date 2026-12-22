@@ -7,6 +7,7 @@ import {
     displayOf,
     noAxes,
     syncAxes,
+    syncMinorTicks,
 } from "./jsxgraph/axes";
 import { addNavigationButtons } from "./jsxgraph/navigation";
 import * as JSG from "jsxgraph";
@@ -307,6 +308,12 @@ export const Graph: BasicComponent<GraphData> = ({ node, htmlId }) => {
         }
         board.fullUpdate();
     }, [board, displayKey, labelsKey]);
+
+    // Its axes' minor ticks, 3 or 4 as the scale reads best, as
+    // DoenetViewer's, set again when an axis or the region it shows changes.
+    React.useEffect(() => {
+        if (board) syncMinorTicks(board, drawnAxes.current);
+    });
 
     // Whether a pan or a zoom is refused, as it changes.
     React.useEffect(() => {

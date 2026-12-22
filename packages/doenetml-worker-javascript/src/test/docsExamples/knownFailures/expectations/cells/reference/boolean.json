@@ -1,12 +1,4 @@
 {
-    "reference/boolean.mdx#6c0999307b": {
-        "ref": "#3535",
-        "reason": "a boolean has no comparison-setting properties",
-        "fails": [
-            "after the load: shows",
-            "unexpected error cells-unknown-prop"
-        ]
-    },
     "reference/boolean.mdx#97298e6268": {
         "ref": "#3535",
         "reason": "a boolean has no text property",
@@ -30,10 +22,7 @@
     },
     "reference/boolean.mdx#e4a65d2128": {
         "ref": "#3535",
-        "reason": "a boolean has no comparison-setting properties, and allowedErrorInNumbers isn't read between two numbers: false",
-        "fails": [
-            "after the load: shows",
-            "unexpected error cells-unknown-prop"
-        ]
+        "reason": "allowedErrorInNumbers isn't read between two numbers: false",
+        "fails": ["after the load: shows"]
     }
 }

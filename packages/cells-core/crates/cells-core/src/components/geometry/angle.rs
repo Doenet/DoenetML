@@ -55,6 +55,12 @@ component! {
         emphasizeRightAngle: by_planner { rendered, boolean },
         // Shown or not, a display setting (ADR 0071, #2982).
         hide: display,
+        // Attributes read back as the current core shows them (ADR 0124).
+        labelIsName: echo("false"),
+        applyStyleToLabel: echo("false"),
+        maskLabel: echo("false"),
+        chooseReflexAngle: echo_choice(&["never", "allowed", "always"]),
+        inDegrees: echo("false"),
     }
     combined_props {
         points: [x1, y1, x2, y2, x3, y3],
