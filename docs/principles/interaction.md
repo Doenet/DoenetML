@@ -115,7 +115,8 @@ boolean input bound to a type mix); #3613 (the cells core: a text input bound to
 #3602 (the cells core: a math input's prefill can't name another input); #3649 (the cells core: a
 text input's prefill can't be a reference, and a boolean input's is a binding that writes back);
 #3648 (the JavaScript core: an entry equal to the value the input already has doesn't end the
-following of its prefill).
+following of its prefill); #4075 (the JavaScript core: an entry that isn't a number, typed into an
+input bound to a graph's bound, makes the bound `NaN`).
 
 **Cases.**
 

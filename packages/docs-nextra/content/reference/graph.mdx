@@ -187,14 +187,47 @@ component. See `<legend>{:dn}` for more examples.
 />
 ```
 
+```yaml expect
+expect:
+    shows: "Basic math with a textInput: 2 ＿ = 2 ＿ [graph: number, image, text, textInput, math, booleanInput, callAction]"
+steps:
+    - do: typeText
+      name: ti
+      value: x+1
+      expect:
+          shows: "Basic math with a textInput: 2 (x + 1) = 2 (x + 1) [graph: number, image, text, textInput, math, booleanInput, callAction]"
+```
+
 Many different components can be placed on a `<graph>{:dn}`. If the `anchor` attribute 
 is included, the rendered object is centered at the point specified. Otherwise, the 
 component is centered at $(0,0)$. 
 
 
-Note that `<mathInput/>{:dn}` components cannot be placed on a `<graph>{:dn}`. 
-Instead, a `<textInput/>{:dn}` can be included, and basic math expressions can be 
-performed for math entered into a `<textInput/>{:dn}`.
+Inputs can be placed on a graph too. What is typed into the `<textInput/>{:dn}` above is 
+text, which the `<math>{:dn}` above the graph reads as math. A `<mathInput/>{:dn}` can be 
+placed on a graph as well, and what is typed into it is math already:
+
+
+```doenet-editor-horiz
+<graph size="small">
+  <shortDescription>A graph with a math input placed on it</shortDescription>
+  <mathInput name="mi" prefill="x^2">
+    <label>Type an expression</label>
+  </mathInput>
+</graph>
+<p>Twice what you typed: <math>2$mi</math></p>
+```
+
+```yaml expect
+expect:
+    shows: "[graph: mathInput] Twice what you typed: 2 x^{2}"
+steps:
+    - do: typeMath
+      name: mi
+      value: x+1
+      expect:
+          shows: "[graph: mathInput] Twice what you typed: 2 (x + 1)"
+```
 
 
 
@@ -222,6 +255,12 @@ performed for math entered into a `<textInput/>{:dn}`.
 </graph>
 ```
 
+```yaml expect
+expect:
+    renders:
+        g: { xMin: -1, xMax: 1, yMin: -2, yMax: 2, aspectRatio: 1 }
+```
+
 Use the `xMin`, `xMax`, `yMin` and `yMax` attributes to adjust the extents of 
 the axis scales. Note that the relative proportions of the axes will automatically 
 adjust to keep the `<graph>{:dn}` square unless the `identicalAxisScales` attribute 
@@ -244,6 +283,23 @@ is also specified, as illustrated in the second graph.
 $g.size</p>
 
 
+```
+
+```yaml expect
+expect:
+    renders:
+        g: { width: 70px }
+    references:
+        - { ref: $g.size, value: tiny }
+steps:
+    - do: typeMath
+      name: w
+      value: "400"
+      expect:
+          renders:
+              g: { width: 425px }
+          references:
+              - { ref: $g.size, value: medium }
 ```
 
 
@@ -274,6 +330,14 @@ column is. See [Sizes](../concepts/essentialConcepts#sizes).
 <graph extend="$g" size="tiny"><shortDescription>A tiny graph</shortDescription></graph>
 ```
 
+```yaml expect
+expect:
+    renders:
+        g: { width: 255px }
+    references:
+        - { ref: $g.size, value: small }
+```
+
 
 
 The `size` attribute specifies one of 5 size categories for the 
@@ -298,6 +362,12 @@ The `size` attribute specifies one of 5 size categories for the
 </graph>
 ```
 
+```yaml expect
+expect:
+    renders:
+        g: { aspectRatio: 2 }
+```
+
 
 
 The `aspectRatio` attribute allows for customization of the graph's default proportions.
@@ -317,6 +387,12 @@ The `aspectRatio` attribute allows for customization of the graph's default prop
 </graph>
 
 <graph extend="$g" displayMode="block" size="tiny"><shortDescription>A tiny block graph</shortDescription></graph>
+```
+
+```yaml expect
+expect:
+    renders:
+        g: { displayMode: inline, width: 70px }
 ```
 
 
@@ -345,6 +421,12 @@ modes are `inline`, and `block`.
 
 <p>A right graph </p>
 <graph extend="$g" horizontalAlign="right"><shortDescription>A tiny right-aligned graph</shortDescription></graph>
+```
+
+```yaml expect
+expect:
+    renders:
+        g: { displayMode: block, horizontalAlign: left }
 ```
 
 
@@ -403,6 +485,12 @@ In special cases, the `decorative` attribute could be specified instead to indic
 </graph>
 ```
 
+```yaml expect
+expect:
+    renders:
+        g: { xMin: -5, xMax: 5, yMin: -10, yMax: 10, aspectRatio: 1, grid: [1, 1] }
+```
+
 
 
 When the `identicalAxisScales` attribute is used, the overall proportions of the `<graph>{:dn}` will be proportional to the range of the $x$ and $y$ axes, and the grid will be perfectly square.
@@ -424,6 +512,12 @@ When the `identicalAxisScales` attribute is used, the overall proportions of the
     <point/>
     <line>y = x</line>
 </graph>
+```
+
+```yaml expect
+expect:
+    renders:
+        g: { xAxis: false, yAxis: false }
 ```
 
 
@@ -449,6 +543,12 @@ to `true` or `false`.
     <point/>
     <line>y = x</line>
 </graph>
+```
+
+```yaml expect
+expect:
+    renders:
+        g: { xTicks: false, yTicks: false, xTickLabels: false, yTickLabels: false }
 ```
 
 
@@ -482,6 +582,12 @@ hidden.
 </graph>
 ```
 
+```yaml expect
+expect:
+    renders:
+        g: { xTicks: true, yTicks: true, xTickLabels: false, yTickLabels: false }
+```
+
 
 
 Use the `displayXAxisTickLabels` and `displayYAxisTickLabels` attributes to set 
@@ -512,6 +618,15 @@ hide tick marks and tick labels on each axis.
 </graph>
 ```
 
+```yaml expect
+expect:
+    renders:
+        g: { xLabel: '\(x\)', yLabel: '\(y\)', xLabelPosition: left, yLabelPosition: bottom }
+    references:
+        - { ref: $g.xLabelPosition, value: left }
+        - { ref: $g.yLabelPosition, value: bottom }
+```
+
 
 
 Use the `xLabelPosition` attribute to choose between a `left` position and 
@@ -538,6 +653,14 @@ a `bottom` position for the $y$-axis label. The default position is `top`.
     <point/>
     <line>y = x</line>
 </graph>
+```
+
+```yaml expect
+expect:
+    renders:
+        g: { yLabel: '\(y\)', yLabelAlignment: right }
+    references:
+        - { ref: $g.yLabelAlignment, value: right }
 ```
 
 
@@ -589,6 +712,19 @@ multiplier to the $x$-axis and the $y$-axis, respectively.
 </graph>
 ```
 
+```yaml expect
+expect:
+    renders:
+        g: { navigationBar: false, navigable: true }
+steps:
+    - do: navigate
+      name: g
+      to: [-5, 5, -5, 5]
+      expect:
+          renders:
+              g: { xMin: -5, xMax: 5, yMin: -5, yMax: 5 }
+```
+
 
 
 The `showNavigation` attribute controls whether the default zooming controls at the bottom of the `<graph>{:dn}` are visible.
@@ -611,6 +747,19 @@ By default, `showNavigation` is set to `true`.
 <graph copy="$g" fixAxes="false" >
   <shortDescription>A graph without the axes fixed (the default)</shortDescription>
 </graph>
+```
+
+```yaml expect
+expect:
+    renders:
+        g: { navigable: false, navigationBar: false }
+steps:
+    - do: navigate
+      name: g
+      to: [0, 4, 0, 4]
+      expect:
+          renders:
+              g: { xMin: -10, xMax: 10, yMin: -10, yMax: 10 }
 ```
 
 
@@ -652,6 +801,12 @@ will also not appear. By default, `fixAxes` is set to `false`.
 <graph extend="$g" grid="dense">
   <shortDescription>A graph with a dense grid that adapts when the graph zoom is changed</shortDescription>
 </graph>
+```
+
+```yaml expect
+expect:
+    renders:
+        g: { grid: medium }
 ```
 
 The `grid` attribute specifies the spacing of the gridlines. Valid values are `none`, `medium`, `dense`, 
@@ -723,6 +878,11 @@ The `showBorder` attribute can be set to `false` to suppress rendering of the de
 <p><c>displayXAxisTickLabels</c> = $g.displayXAxisTickLabels</p>
 ```
 
+```yaml expect
+expect:
+    shows: "[graph: regularPolygon] xmin, xmax = -10, 10 ymin, ymax = -10, 10 displayMode = block horizontalAlign = center identicalAxisScales = false displayXAxis = true displayXAxisTicks = true displayXAxisTickLabels = true"
+```
+
 
 
 The above listed `<graph>{:dn}` attributes are also accessible as properties.
@@ -749,6 +909,11 @@ The above listed `<graph>{:dn}` attributes are also accessible as properties.
 <p><c>width</c> = $g.width</p>
 ```
 
+```yaml expect
+expect:
+    shows: "[graph: regularPolygon] xLabelPosition = right yLabelAlignment = left fixAxes = false showNavigation = true showBorder = true size = small width = 255px"
+```
+
 
 
 The above listed `<graph>{:dn}` attributes are also accessible as properties.
@@ -767,6 +932,17 @@ The above listed `<graph>{:dn}` attributes are also accessible as properties.
 </graph>
 
 <p><c>xScale, yScale</c> = $g.xScale, $g.yScale</p>
+```
+
+```yaml expect
+expect:
+    shows: "[graph: regularPolygon] xScale, yScale = 20, 20"
+steps:
+    - do: navigate
+      name: g
+      to: [-5, 5, -10, 10]
+      expect:
+          shows: "[graph: regularPolygon] xScale, yScale = 10, 20"
 ```
 
 

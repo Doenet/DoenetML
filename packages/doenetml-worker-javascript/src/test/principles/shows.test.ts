@@ -237,6 +237,37 @@ describe("shows", () => {
         expect(shows(flat({ name: "p", props: { label: "x" } }))).toBe("");
     });
 
+    it("shows a label with nothing in its children by its value, math in \\( \\) read as math", () => {
+        // The JavaScript core's `$l.value` in a `<p>`: a new label with no
+        // children, which its renderer draws from its value.
+        expect(
+            shows(
+                flat({
+                    name: "label",
+                    props: { value: "Area \\(x^2\\) is big", hasLatex: true },
+                }),
+            ),
+        ).toBe("Area x^2 is big");
+        expect(
+            shows(
+                flat({
+                    name: "label",
+                    props: { value: "hello", hasLatex: false },
+                }),
+            ),
+        ).toBe("hello");
+        // A label with children draws them, not its value.
+        expect(
+            shows(
+                flat({
+                    name: "label",
+                    props: { value: "from value", hasLatex: false },
+                    children: ["from children"],
+                }),
+            ),
+        ).toBe("from children");
+    });
+
     it("shows a title an element names by its id first, unless it is a child", () => {
         // The title element (0), then a division naming it (1), with a
         // paragraph (2).
