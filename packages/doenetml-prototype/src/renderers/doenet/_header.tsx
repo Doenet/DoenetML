@@ -1,8 +1,8 @@
 import React from "react";
 
 export const Header: React.FunctionComponent<
-    React.PropsWithChildren<{ depth: number }>
-> = ({ depth, children }) => {
+    React.PropsWithChildren<{ depth: number; id?: string }>
+> = ({ depth, id, children }) => {
     if (depth > 5) {
         depth = 5;
     }
@@ -11,5 +11,9 @@ export const Header: React.FunctionComponent<
     }
     depth += 1;
 
-    return React.createElement(`h${depth}`, { className: "heading" }, children);
+    return React.createElement(
+        `h${depth}`,
+        { className: "heading", id },
+        children,
+    );
 };

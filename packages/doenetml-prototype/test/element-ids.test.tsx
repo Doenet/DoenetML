@@ -108,8 +108,13 @@ function textModeElements(elements: FlatElement[], rootId: number) {
         if (!element || element.type !== "element") return;
         found.push(element);
         // A graph draws its objects on its board, not as elements, and a
-        // hint or a solution draws its content only once it is opened.
+        // hint, a solution or a closed collapsible division (an aside, a proof)
+        // draws its content only once it is opened.
         if (["graph", "hint", "solution"].includes(element.name)) return;
+        const props = (element.data as any).props ?? {};
+        if (props.collapsible && !props.open) {
+            return;
+        }
         for (const child of element.children) {
             if (typeof child === "object") {
                 visit(child.id);
