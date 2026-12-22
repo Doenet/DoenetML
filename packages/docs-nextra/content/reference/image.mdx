@@ -445,8 +445,8 @@ link to the license deed, then renders the credit sentence in the image's
 description. Recognized codes are the six Creative Commons licenses (`CC-BY`,
 `CC-BY-SA`, `CC-BY-ND`, `CC-BY-NC`, `CC-BY-NC-SA`, `CC-BY-NC-ND`), the
 public-domain markers `CC0` and `PDM`, and `GFDL`, `FAL`, `OGL`, `MIT`, and
-`APACHE-2.0`. Codes are matched case-insensitively; an unrecognized code is
-ignored.
+`APACHE-2.0`. Codes are matched case-insensitively. A code that isn't one of these
+is an error, and the image is made as if `licenseCodes` weren't written.
 
 
 
@@ -572,8 +572,8 @@ creator and links to `authorUrl`, such as the author's profile page.
 
 When an image uses a license that is not one of the recognized `licenseCodes`,
 give the license name and link directly with `licenseName` and `licenseUrl`.
-These are used only as a fallback: when `licenseCodes` is set, the derived
-names and URLs take precedence and `licenseName`/`licenseUrl` are ignored.
+These are used only as a fallback: when every code in `licenseCodes` is recognized,
+the derived names and URLs take precedence and `licenseName`/`licenseUrl` are ignored.
 
 
 
