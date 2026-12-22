@@ -351,7 +351,7 @@ describe("Prototype Code Editor Tag Tests", { tags: ["@group3"] }, function () {
 
     knownFailure(
         "#2934",
-        'a text that refers to itself shows "Error: error", where the JS core names a circular dependency',
+        'a text that refers to itself shows "Error: error", where the JS core names a circular dependency (CORE-REQUESTS row 80)',
         "recover from invalid doenetML",
         () => {
             cy.window().then(async (win) => {
