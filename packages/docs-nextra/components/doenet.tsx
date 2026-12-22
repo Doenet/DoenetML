@@ -35,20 +35,33 @@ const DoenetEditorOrig = dynamic(
 /**
  * Which standalone DoenetML build the embedded examples load.
  *
- * In development (`next dev`), load the locally-built standalone bundle that the
- * `build:pre-copy` task copies into `public/bundle/`. This lets doc examples exercise
- * features that are new in the current PR, instead of the version published off `main`.
+ * With `NEXT_PUBLIC_DOENET_VIEWER=prototype` (`npm run dev:prototype` or
+ * `npm run build:prototype`), the prototype viewer on the cells core: the
+ * bundle `build:pre-copy-prototype` copies into `public/bundle-prototype/`
+ * from `@doenet/doenetml-prototype`'s `dist-standalone/`, which has the API of
+ * `@doenet/standalone`, so the iframe wrapper loads it as its
+ * `standaloneUrl` (exit criterion 3: the docs site on the cells core).
  *
- * In a production build (`next build`, used for the published docs), keep using the
- * `dev` version from the CDN.
+ * Otherwise, in development (`next dev`), load the locally-built standalone
+ * bundle that the `build:pre-copy` task copies into `public/bundle/`. This
+ * lets doc examples exercise features that are new in the current PR,
+ * instead of the version published off `main`.
+ *
+ * In a production build (`next build`, used for the published docs), keep
+ * using the `dev` version from the CDN.
  */
-const versionProps =
-    process.env.NODE_ENV === "development"
+export const versionProps =
+    process.env.NEXT_PUBLIC_DOENET_VIEWER === "prototype"
         ? {
-              standaloneUrl: "/bundle/doenet-standalone.js",
-              cssUrl: "/bundle/style.css",
+              standaloneUrl: "/bundle-prototype/doenet-standalone.js",
+              cssUrl: "/bundle-prototype/style.css",
           }
-        : { doenetmlVersion: "dev" };
+        : process.env.NODE_ENV === "development"
+          ? {
+                standaloneUrl: "/bundle/doenet-standalone.js",
+                cssUrl: "/bundle/style.css",
+            }
+          : { doenetmlVersion: "dev" };
 
 /**
  * Windowed mounting for viewer examples (#1441 stream B, docs host): reuse the

@@ -662,6 +662,7 @@ impl ComponentType {
                 ("preliminaryIndex", Is(Integer)),
                 ("selectedIndex", Is(Integer)),
                 ("selectedChoice", Is(Integer)),
+                ("submittedChoice", Is(Integer)),
                 ("selectedValue", Is(Text)),
                 ("valueChanged", Is(Boolean)),
                 ("selectMultiple", Is(Boolean)),
@@ -669,7 +670,11 @@ impl ComponentType {
                 ("selectedIndices", ListOf(Integer)),
                 ("selectedValues", ListOf(Text)),
             ],
-            Choice => &[("selected", Is(Boolean)), ("selectedRank", Is(Integer))],
+            Choice => &[
+                ("selected", Is(Boolean)),
+                ("selectedRank", Is(Integer)),
+                ("submitted", Is(Boolean)),
+            ],
             Angle => &[
                 ("radians", Is(Math)),
                 ("degrees", Is(Math)),

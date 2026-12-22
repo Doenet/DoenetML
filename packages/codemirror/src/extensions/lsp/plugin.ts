@@ -969,12 +969,14 @@ export const lspPlugin = (
     documentId: string,
     doenetWorkerUrl?: string,
     presentation?: DiagnosticPresentation,
+    cellsWasmUrl?: string,
 ) => {
     // The LSP is a process-wide singleton.  The first plugin instance to fire
     // the worker locks in `doenetWorkerUrl`; later instances pass theirs but
     // the singleton ignores subsequent values.  In practice every editor on a
     // page reads the URL from the same `doenetGlobalConfig`, so this is fine.
     uniqueLanguageServerInstance.setDoenetWorkerUrl(doenetWorkerUrl);
+    uniqueLanguageServerInstance.setCellsWasmUrl(cellsWasmUrl);
     const plugin = new LSPPlugin(documentId, presentation);
     return [
         // Hold the lint state — the squiggles, the panel and the tooltip over
