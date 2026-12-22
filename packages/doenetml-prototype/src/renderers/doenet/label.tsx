@@ -3,26 +3,23 @@ import { BasicComponentWithPassthroughChildren } from "../types";
 import { ResolvedStyleDefinition } from "@doenet/utils";
 import { useTextRendererStyle } from "../../utils/use-renderer-style";
 import { useElementHtmlId } from "./ref";
-import { suffixedId } from "../utils";
 
 type LabelData = {
     props: {
         selectedStyle?: ResolvedStyleDefinition;
-        /** What a `<label for>` names (#2927): the input, or the one an
-         * answer makes, whose field is `<its id>_input`. */
+        /** What a `<label for>` labels: the input, or an answer's input. */
         forTargetElementId?: number;
-        /** Its target is a group of fields (a matrix or fraction input, a
-         * choice input that isn't inline): no one field to name. */
+        /** Whether that is a group of fields, labeled by a span. */
         forTargetIsGroup?: boolean;
     } & Record<string, unknown>;
 };
 
 /**
  * A `<label>` outside a graph, as `DoenetViewer`'s label renderer draws one:
- * a span with its id, in its style, holding its text and markup; a
- * `<label for>` a `<label>` whose `htmlFor` is the field of the input it
- * names, or a span when that input is a group of fields. An input's or an answer's own label (`labelElementId`) is drawn
- * this way inside its `<label for>`. In a graph a label is a text at its
+ * a span with its id, in its style, holding its text and markup. An input's
+ * or an answer's own label (`labelElementId`) is drawn this way inside its
+ * `<label for>`. A `<label for>` written apart (`forTargetElementId`) is a
+ * `<label>` for its target's field. In a graph a label is a text at its
  * anchor (`ValueInGraph`).
  */
 export const Label: BasicComponentWithPassthroughChildren<LabelData> = ({
@@ -30,15 +27,14 @@ export const Label: BasicComponentWithPassthroughChildren<LabelData> = ({
     htmlId,
     children,
 }) => {
-    const style = useTextRendererStyle(node.data.props.selectedStyle);
-    const target = useElementHtmlId(node.data.props.forTargetElementId);
-    if (target && !node.data.props.forTargetIsGroup) {
+    const { selectedStyle, forTargetElementId, forTargetIsGroup } =
+        node.data.props;
+    const style = useTextRendererStyle(selectedStyle);
+    const targetHtmlId = useElementHtmlId(forTargetElementId);
+    // A `<label for>` an input's field, as `DoenetViewer` draws it.
+    if (targetHtmlId != null && !forTargetIsGroup) {
         return (
-            <label
-                style={style}
-                id={htmlId}
-                htmlFor={suffixedId(target, "_input")}
-            >
+            <label id={htmlId} style={style} htmlFor={`${targetHtmlId}_input`}>
                 {children}
             </label>
         );

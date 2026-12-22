@@ -109,12 +109,17 @@ impl View {
                 // And on its layer, where it writes one.
                 super::graph::layer_prop(doc, c, &mut props);
             }
+            // A label written apart from what it labels: its style, and
+            // what its `for` names.
+            if tag == "label" && !in_graph && doc.parent(c).is_some_and(|p| labels_nothing(doc, p))
+            {
+                super::inputs::standalone_label_props(&mut r, c, &mut props);
+            }
             self.children(&mut r, c, &mut children, c);
+            // A label's text with the white space at either end trimmed,
+            // as its value is.
             if tag == "label" {
-                // Its text with the white space at either end trimmed, as
-                // its value is; and what a `<label for>` names.
                 trim_ends(&mut children, 0);
-                super::inputs::label_for(&mut r, c, &mut props);
             }
             FlatDastElement::Element {
                 name: contract
@@ -381,17 +386,10 @@ impl View {
         if feedback && r.num(k, "choice") == 0.0 {
             return;
         }
-        // A label that labels nothing where it is written is an element
-        // of its own, as DoenetViewer's label renderer draws it (#4019):
-        // a `<label for>` there is the `<label>` of what it names (#2927).
-        if tag == "label"
-            && labels_nothing(doc, owner)
-            && let Some(id) = self.id_of(k)
-        {
-            out.push(element_ref(id));
-            return;
-        }
-        if is(ty, TRANSPARENT) && !feedback {
+        // A label that labels nothing is an element of its own, drawn
+        // where it is written as DoenetViewer draws it: a span, or a
+        // `<label for>` its target's field (#3982).
+        if is(ty, TRANSPARENT) && !feedback && !(tag == "label" && labels_nothing(doc, owner)) {
             let start = out.len();
             if self.is_list(doc, k, owner) {
                 self.list_items(r, k, out, owner);
@@ -646,7 +644,7 @@ fn is_list_item(doc: &Document, k: CompIdx) -> bool {
 /// draws it: the document, a list item, a text or a block container. An
 /// input, an answer, a button or a graphical object reads its label
 /// instead, and the label is drawn with it (or not at all).
-fn labels_nothing(doc: &Document, owner: CompIdx) -> bool {
+pub(super) fn labels_nothing(doc: &Document, owner: CompIdx) -> bool {
     let ty = doc.component_type(owner);
     let tag = ty.tag();
     if matches!(

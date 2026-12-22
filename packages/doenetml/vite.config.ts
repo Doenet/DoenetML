@@ -51,7 +51,16 @@ export default defineConfig(({ mode }) => {
         plugins: [
             ignoreWireitCachesPlugin(),
             react(),
-            dts({ rollupTypes: false }),
+            dts({
+                rollupTypes: false,
+                // The `@doenet/*` packages stay package names in the
+                // declarations. Turning tsconfig.build.json's path aliases
+                // into relative paths gave paths into this repository
+                // (`../packages/i18n/dist`, `../packages/utils/dist`, ...),
+                // which don't exist from `dist/`, nor for anyone installing
+                // the package: `dist/i18n.d.ts` then exported nothing.
+                pathsToAliases: false,
+            }),
             viteStaticCopy({
                 targets: [
                     {

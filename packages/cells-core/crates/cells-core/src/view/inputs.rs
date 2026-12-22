@@ -343,35 +343,6 @@ pub(crate) fn presentation(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
     }
 }
 
-/// What a `<label for>` names, as the element its `htmlFor` points at
-/// (#2927): the input, or for an answer the input it makes (ADR 0077),
-/// and whether that is a group of fields.
-pub(crate) fn label_for(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
-    let doc = r.doc;
-    let Some(target) = doc.components.link_target(c) else {
-        return;
-    };
-    let target = if is_tag(doc, target, "answer") {
-        doc.children(target)
-            .find_map(|ch| match ch {
-                Child::Component(k) if made_by_answer(doc, k) == Some(target) => Some(k),
-                _ => None,
-            })
-            .unwrap_or(target)
-    } else {
-        target
-    };
-    if let Some(id) = r.id_of(target) {
-        out.insert("forTargetElementId".into(), id.into());
-        // A control drawn as a group of fields has no one field to point
-        // at: the label is a span, as DoenetViewer's `forTargetIsGroup`.
-        let tag = doc.component_type(target).tag();
-        let group = matches!(tag, "matrixInput" | "fractionInput")
-            || (tag == "choiceInput" && !flag(doc, target, "inline"));
-        out.insert("forTargetIsGroup".into(), group.into());
-    }
-}
-
 /// The answer that made `c`, its input when none is written in it (ADR
 /// 0077): an input with no element of its own whose parent is an answer.
 fn made_by_answer(doc: &Document, c: CompIdx) -> Option<CompIdx> {
@@ -401,6 +372,57 @@ fn external_label(r: &mut Reader<'_>, c: CompIdx) -> (String, Option<u32>) {
         }
     }
     (String::new(), None)
+}
+
+/// The props of a `<label>` written apart from what it labels (#3982):
+/// its `selectedStyle`, which DoenetViewer draws its text in, and, for a
+/// `<label for>`, the element whose field it labels (`forTargetElementId`:
+/// the input, or the input an answer has) and whether that is a group of
+/// fields (`forTargetIsGroup`: a choice input that is not inline, a matrix
+/// or a fraction input), which DoenetViewer labels by a span, not by
+/// `<label for>`.
+pub(crate) fn standalone_label_props(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
+    let doc = r.doc;
+    out.insert(
+        "selectedStyle".into(),
+        Value::Object(super::graph::style_of(r, c)),
+    );
+    let Some(target) = doc.components.link_target(c) else {
+        return;
+    };
+    let input = if is_tag(doc, target, "answer") {
+        let mut todo = vec![target];
+        let mut found = None;
+        while let Some(k) = todo.pop() {
+            for child in doc.children(k) {
+                let Child::Component(m) = child else { continue };
+                if doc.component_type(m).is_input() {
+                    found = Some(m);
+                    break;
+                }
+                if !is_tag(doc, m, "answer") {
+                    todo.push(m);
+                }
+            }
+            if found.is_some() {
+                break;
+            }
+        }
+        found
+    } else if doc.component_type(target).is_input() {
+        Some(target)
+    } else {
+        None
+    };
+    let Some(input) = input else { return };
+    let Some(id) = r.id_of(input) else { return };
+    let group = match doc.component_type(input).tag() {
+        "matrixInput" | "fractionInput" => true,
+        "choiceInput" => !r.bool(input, "inline"),
+        _ => false,
+    };
+    out.insert("forTargetElementId".into(), id.into());
+    out.insert("forTargetIsGroup".into(), group.into());
 }
 
 /// A component's label: its last `<label>` child's text (none when that

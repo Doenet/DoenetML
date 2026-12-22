@@ -1727,6 +1727,38 @@ fn a_spreadsheet_sends_its_grid_of_cells_as_the_current_core_places_them() {
     );
 }
 
+/// A spreadsheet sends how tall it is (40px and 23px a row unless a height
+/// is written), how many rows and columns stay put as it scrolls, and which
+/// cells are fixed, as the current core's `Spreadsheet.js` does.
+#[test]
+fn a_spreadsheet_sends_its_height_and_what_stays_fixed() {
+    let doc = load(
+        r#"<spreadsheet name="s" minNumRows="3" minNumColumns="2" fixedRowsTop="1.6" fixedColumnsLeft="-2">
+  <row><cell fixed>a</cell><cell>b</cell></row>
+</spreadsheet>
+<spreadsheet name="t" height="200px" />"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let s = props(element(&root, &v, &doc, "s"));
+    assert_eq!(
+        s["height"],
+        serde_json::json!({ "size": 40.0 + 23.0 * 3.0, "isAbsolute": true })
+    );
+    assert_eq!(s["fixedRowsTop"], serde_json::json!(2));
+    assert_eq!(s["fixedColumnsLeft"], serde_json::json!(0));
+    assert_eq!(
+        s["cellsFixed"],
+        serde_json::json!([[true, false], [false, false], [false, false],])
+    );
+    let t = props(element(&root, &v, &doc, "t"));
+    assert_eq!(
+        t["height"],
+        serde_json::json!({ "size": 200.0, "isAbsolute": true })
+    );
+    assert_eq!(t["fixedRowsTop"], serde_json::json!(0));
+}
+
 /// Each error box names the diagnostic it shows, by its place in the
 /// document's diagnostics, so the core API can give it that diagnostic's
 /// position: two boxes that say the same name different diagnostics.
@@ -2063,6 +2095,71 @@ fn a_matching_sends_its_premises_and_responses_by_their_slots_shown() {
     assert_eq!(matched.as_array().unwrap().len(), 1);
     let slot = matched[0].as_u64().unwrap() as usize;
     assert_eq!(response_texts[slot - 1], "2");
+}
+
+#[test]
+fn a_label_written_apart_is_an_element_with_its_style_and_target() {
+    let doc = load(
+        r#"<p name="p1"><label name="l"> Hi <m>x</m> there </label></p>
+<p name="p2"><label name="f" for="$a">Another question</label></p>
+<answer name="a" type="text">x</answer>
+<p name="p3"><label name="g" for="$c">Pick</label></p>
+<choiceInput name="c"><choice>yes</choice><choice>no</choice></choiceInput>
+<p><textInput name="t"><label name="own">Name <em>y</em></label></textInput></p>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let id_of = |name: &str| v.id_of(doc.resolve_path(name).unwrap()).unwrap();
+    let children = |name: &str| match element(&root, &v, &doc, name) {
+        FlatDastElement::Element { children, .. } => children.clone(),
+        FlatDastElement::Error { .. } => panic!("an error box"),
+    };
+    // Each paragraph shows its label as an element, not as its text.
+    for (p, l) in [("p1", "l"), ("p2", "f"), ("p3", "g")] {
+        let shown: Vec<Option<u32>> = children(p)
+            .iter()
+            .map(|e| match e {
+                FlatDastContent::Element(e) => Some(e.id),
+                FlatDastContent::Text(_) => None,
+            })
+            .collect();
+        assert_eq!(shown, vec![Some(id_of(l))], "{p}");
+    }
+    let l = element(&root, &v, &doc, "l");
+    let FlatDastElement::Element { name, .. } = l else {
+        panic!()
+    };
+    assert_eq!(name, "label");
+    assert_eq!(
+        children("l").first(),
+        Some(&FlatDastContent::Text("Hi ".into()))
+    );
+    assert_eq!(
+        children("l").last(),
+        Some(&FlatDastContent::Text(" there".into()))
+    );
+    assert!(props(l)["selectedStyle"].is_object());
+    assert!(props(l).get("forTargetElementId").is_none());
+    // A `<label for>` an answer names the input the answer makes.
+    let answer_input = match element(&root, &v, &doc, "a") {
+        FlatDastElement::Element { children, .. } => match &children[0] {
+            FlatDastContent::Element(e) => e.id,
+            _ => panic!(),
+        },
+        _ => panic!(),
+    };
+    let f = props(element(&root, &v, &doc, "f"));
+    assert_eq!(f["forTargetElementId"], Value::from(answer_input));
+    assert_eq!(f["forTargetIsGroup"], Value::from(false));
+    let g = props(element(&root, &v, &doc, "g"));
+    assert_eq!(g["forTargetElementId"], Value::from(id_of("c")));
+    assert_eq!(g["forTargetIsGroup"], Value::from(true));
+    // An input's own label has no style of its own: the input styles it.
+    assert!(
+        props(element(&root, &v, &doc, "own"))
+            .get("selectedStyle")
+            .is_none()
+    );
 }
 
 /// A math value, such as an entry of a `<cumulativeProduct>`, writes its
