@@ -427,7 +427,9 @@ expect:
 there is no limit, and a `maxNumber` larger than the entries there are keeps them all. A list
 written in a list is cut to its own `maxNumber` before it is joined. `maxNumber` may come from a
 value that can change, such as an input: the list follows it, keeping more entries or fewer, and so
-does an extend of it and what reads it (`numItems`).
+does an extend of it and what reads it (`numItems`). While that value isn't a number, as when the
+input is blank, the list keeps every entry, with an info at `maxNumber` (DIAGNOSTICS-2.8: the
+attribute is read as not written).
 
 ```yaml case
 name: maxNumber keeps the first entries, and a list written in it is joined with those it keeps
@@ -438,7 +440,8 @@ expect:
 ```
 
 ```yaml case
-name: a maxNumber from an input is followed as it grows and shrinks
+principle: DIAGNOSTICS-2.8
+name: a maxNumber from an input is followed as it grows and shrinks, and while blank sets no limit
 doenetML: |
     <mathInput name="n" prefill="2"/>
     <p><list name="l" maxNumber="$n">1 2 3 4</list>|<list extend="$l"/>|$l.numItems</p>
@@ -457,7 +460,19 @@ steps:
       name: n
       value: "6"
       expect: { shows: "[6] 1, 2, 3, 4|1, 2, 3, 4|4" }
+    - do: typeMath
+      name: n
+      value: ""
+      expect:
+          shows: "[] 1, 2, 3, 4|1, 2, 3, 4|4"
+          diagnostics:
+              - { level: info, marks: maxNumber="$n" }
 expectedFailures:
+    js:
+        ref: "#4306"
+        reason: "with the input blank the list keeps every entry, but with no info"
+        fails:
+            - 'after step 4 (typeMath): no info at "maxNumber=\"$n\""'
     cells:
         ref: "#4284"
         reason: "a maxNumber that isn't a literal is refused (cells-banned), with an error box in the list's place and its extend's"
@@ -474,4 +489,8 @@ expectedFailures:
             - "after step 3 (typeMath): shows"
             - 'after step 3 (typeMath): unexpected error cells-banned at "<list name=\"l\" maxNumber=\"$n\">1 2 3 4</list>"'
             - 'after step 3 (typeMath): unexpected error cells-boxed-referent at "<list extend=\"$l\"/>"'
+            - "after step 4 (typeMath): shows"
+            - 'after step 4 (typeMath): no info at "maxNumber=\"$n\""'
+            - 'after step 4 (typeMath): unexpected error cells-banned at "<list name=\"l\" maxNumber=\"$n\">1 2 3 4</list>"'
+            - 'after step 4 (typeMath): unexpected error cells-boxed-referent at "<list extend=\"$l\"/>"'
 ```
