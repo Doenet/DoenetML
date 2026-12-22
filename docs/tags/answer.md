@@ -8057,13 +8057,6 @@ expect:
         - { ref: $a1.label, value: "Enter x:" }
         - { ref: $a2.label, value: 'Enter \(y\):' }
         - { ref: $enter_z.label, value: enter z }
-expectedFailures:
-    cells:
-        ref: "#3677, #2984"
-        reason: "a label that holds math reads NaN, and a label from labelIsName is not a property"
-        fails:
-            - "after the load: $a2.label is"
-            - "after the load: $enter_z.label is"
 ```
 
 ```yaml case
@@ -8079,14 +8072,6 @@ expect:
         - { ref: $mi2.label, value: 'Enter \(y\):' }
         - { ref: $mi3.label, value: "" }
         - { ref: $enter_z.label, value: enter z }
-expectedFailures:
-    cells:
-        ref: "#2984"
-        reason: "an input's label, and a label from labelIsName, are not properties"
-        fails:
-            - "after the load: $mi1.label is"
-            - "after the load: $mi2.label is"
-            - "after the load: $enter_z.label is"
 ```
 
 ```yaml case
@@ -8106,13 +8091,10 @@ expect:
 expectedFailures:
     cells:
         ref: "#2984"
-        reason: "an input's label is not a property"
+        reason: "an answer with a math input and no award is unsupported: an error box, and its input has no label"
         fails:
             - "after the load: shows"
-            - "after the load: $in1.label is"
             - "after the load: $in2.label is"
-            - "after the load: $in3.label is"
-            - "after the load: $in4.label is"
             - 'after the load: unexpected error cells-unsupported at "<answer name=\"a2\">'
 ```
 

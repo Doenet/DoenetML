@@ -2103,8 +2103,9 @@ mod tests {
         // #2993 added `feedback_texts`, a `<choice>`'s feedbacks: the texts
         // its `feedbackCodes` name in the definitions around it, then its
         // `feedbackText`. The copy of a repeat (#3464) and `<matching>`
-        // (#3497) added two more.
-        const PLAN_CTX_METHODS: usize = 97;
+        // (#3497) added two more. A label's text with its elements shown
+        // (`children_shown`, #2984) one more.
+        const PLAN_CTX_METHODS: usize = 98;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

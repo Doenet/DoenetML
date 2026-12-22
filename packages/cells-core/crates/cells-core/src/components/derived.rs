@@ -1,6 +1,7 @@
 //! Values derived from a type's props where a reference reads them, no
 //! port of the type's own (ADR 0127): a `<number>`'s `text`, `latex` and
-//! `math`. A port, even one nothing reads, costs every element of its type
+//! `math`, and a graph's, image's or video's `shortDescription` where it
+//! has no `<shortDescription>` child. A port, even one nothing reads, costs every element of its type
 //! at the load; one of these costs only the reference that reads it.
 
 use super::{ComponentType, MAX_PARTS, PropSel};
@@ -28,6 +29,9 @@ const NUMBER_SHOWN: &[&str] = &[
     "displayBlanks",
 ];
 
+/// The empty text.
+const NOTHING_WRITTEN: OpSpec = OpSpec::Sym(SymKind::EmptyText);
+
 /// Every derived prop.
 pub(crate) const DERIVED: &[Derived] = &[
     Derived {
@@ -53,6 +57,27 @@ pub(crate) const DERIVED: &[Derived] = &[
         name: "math",
         spec: OpSpec::Sym(SymKind::NumberAsMath),
         args: &["value"],
+    },
+    // No `<shortDescription>` child: the empty text (ADR 0075).
+    Derived {
+        of: ComponentType::Graph,
+        name: "shortDescription",
+        spec: NOTHING_WRITTEN,
+        args: &[],
+    },
+    // No `<shortDescription>` child: the empty text (ADR 0075).
+    Derived {
+        of: ComponentType::Image,
+        name: "shortDescription",
+        spec: NOTHING_WRITTEN,
+        args: &[],
+    },
+    // No `<shortDescription>` child: the empty text (ADR 0075).
+    Derived {
+        of: ComponentType::Video,
+        name: "shortDescription",
+        spec: NOTHING_WRITTEN,
+        args: &[],
     },
 ];
 
