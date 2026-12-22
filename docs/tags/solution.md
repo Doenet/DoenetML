@@ -1,0 +1,74 @@
+# `<solution>`
+
+What a `<solution>` does: it is drawn closed, with the heading "Solution", and shows its content
+once the reader opens it; the reader may close it again; a reload keeps what the reader opened. This
+is a tag spec ([README](README.md)): each statement has an id from what it says,
+`solution.open`, and under it the cases that check it, run on the JavaScript core and the cells
+core.
+
+What a solution shares with other tags is stated by the principles, and checked there; a statement
+here names the principle:
+
+- a solution's content is not sent to the reader until revealed (PLACEMENT-1.5);
+- a reload restores what the reader saw (SAVING-2.1).
+
+A result reads as the principle cases do: `shows` is what the document shows, where a closed
+solution shows nothing and an open one its content. What a solution draws is read with `renders`:
+its `heading` and whether it is `open`. A step `open` or `close` is a reader's click on its heading,
+in a host that lets every solution be viewed.
+
+## Opening
+
+### solution.open: a solution starts closed, headed "Solution", and opens and closes when the reader clicks it
+
+**Statement.** A `<solution>` is drawn closed, with the heading "Solution", its content not shown.
+A reader's click opens it and shows its content; another click closes it. A reload keeps it open or
+closed as the reader left it (SAVING-2.1). `$sol.open` is whether it is open.
+
+```yaml case
+name: a solution opens and closes, and a reload keeps it open
+doenetML: <problem><p>q</p><solution name="sol"><p>The answer</p></solution></problem>
+expect:
+    shows: q
+    renders:
+        sol: { heading: Solution, open: false }
+steps:
+    - { do: open, name: sol, expect: { shows: q The answer, renders: { sol: { open: true } } } }
+    - { do: reload, expect: { shows: q The answer, renders: { sol: { open: true } } } }
+    - { do: close, name: sol, expect: { shows: q, renders: { sol: { open: false } } } }
+```
+
+```yaml case
+name: the open property says whether it is open
+doenetML: <solution name="sol"><p>s</p></solution><p>[$sol.open]</p>
+expect: { shows: "[false]" }
+steps:
+    - { do: open, name: sol, expect: { shows: "s [true]" } }
+expectedFailures:
+    cells:
+        ref: "#4085"
+        reason: "the open property shows as 0 or 1"
+        fails:
+            - "after the load: shows"
+            - "after step 1 (open): shows"
+```
+
+```yaml case
+name: an empty solution opens and closes too
+doenetML: <solution name="sol"/><p>[$sol.open]</p>
+expect:
+    shows: "[false]"
+    renders:
+        sol: { open: false }
+steps:
+    - { do: open, name: sol, expect: { shows: "[true]", renders: { sol: { open: true } } } }
+    - { do: close, name: sol, expect: { shows: "[false]", renders: { sol: { open: false } } } }
+expectedFailures:
+    cells:
+        ref: "#4085"
+        reason: "the open property shows as 0 or 1"
+        fails:
+            - "after the load: shows"
+            - "after step 1 (open): shows"
+            - "after step 2 (close): shows"
+```
