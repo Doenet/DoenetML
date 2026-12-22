@@ -398,6 +398,38 @@ impl<'c> Builder<'c> {
         expected: Option<usize>,
         scope: ScopeId,
     ) -> Result<Vec<SlotId>> {
+        // An echo (ADR 0124): what the element writes, else its referent's,
+        // else the default, read here (ADR 0127).
+        if let Some(RefProp { sel, .. }) = prop
+            && let Some((op, _)) = sel.derived()
+            && crate::components::derived::echo_of(op).is_some()
+        {
+            let mut at = match target {
+                Resolved::Comp(c) => Some(c),
+                _ => None,
+            };
+            for _ in 0..64 {
+                let Some(c) = at else { break };
+                let node = self.components.dast_node[c.index()];
+                if let Some(&port) = self.compiled.plans.echoes.get(&(node, op)) {
+                    return Ok(vec![self.slot(c, port.index())]);
+                }
+                at = Some(self.components.referent[c.index()]).filter(|r| *r != CompIdx::NONE);
+            }
+            let Some(&v) = self.compiled.plans.echo_defaults.get(&op) else {
+                return Ok(vec![self.missing_slot()]);
+            };
+            let slot = self.const_slot(v);
+            let held = match crate::components::derived::holds(op) {
+                2 => ValueType::Text,
+                _ => ValueType::Number,
+            };
+            self.derived.insert(slot, held);
+            if held != ValueType::Number {
+                self.typed_slots.push((slot, held));
+            }
+            return Ok(vec![slot]);
+        }
         // A derived prop: its operator over the props it reads, made here
         // (ADR 0127).
         if let Some(RefProp { of, sel }) = prop

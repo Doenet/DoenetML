@@ -867,6 +867,17 @@ impl ComponentType {
             {
                 Some(Role::BooleanValue)
             }
+            // A flag echoed where a reference reads it (ADR 0124, 0127).
+            PropSel::Derived { op, .. }
+                if derived::echo_of(op).is_some_and(|e| {
+                    e.boolean()
+                        || self
+                            .prop_type(derived::DERIVED[op as usize].name)
+                            .is_some_and(PropType::is_boolean)
+                }) =>
+            {
+                Some(Role::BooleanValue)
+            }
             _ => None,
         }
     }
