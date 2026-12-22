@@ -241,7 +241,6 @@ tagSpecific/styledefinition.test.ts
 tagSpecific/subsetofreals.test.ts
 tagSpecific/substitute.test.ts
 tagSpecific/summarystatistics.test.ts
-tagSpecific/tabular.test.ts
 tagSpecific/textPiecesAreMaths.test.ts
 tagSpecific/textlist.test.ts
 tagSpecific/triangle.test.ts

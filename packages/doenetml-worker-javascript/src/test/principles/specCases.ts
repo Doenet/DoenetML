@@ -50,6 +50,7 @@ import {
     RENDERS_STYLE_FIELDS,
 } from "./graphics";
 import { CHECK_WORK_STATES, INPUT_CORRECTNESS } from "./correctness";
+import { TABLE_RENDERS_FIELDS, tableFieldProblems } from "./tables";
 import { failsProblem, type NamedFailure } from "./namedFailures";
 
 type Level = "error" | "warning" | "info";
@@ -572,9 +573,21 @@ function rendersProblems(renders: unknown, where: string): string[] {
             continue;
         }
         for (const [field, value] of Object.entries(fields)) {
-            if (!RENDERS_FIELDS.has(field)) {
+            if (
+                !RENDERS_FIELDS.has(field) &&
+                !TABLE_RENDERS_FIELDS.has(field)
+            ) {
                 problems.push(
                     `${where}: renders ${name}: unknown field "${field}"`,
+                );
+            } else if (
+                TABLE_RENDERS_FIELDS.has(field) &&
+                !RENDERS_FIELDS.has(field)
+            ) {
+                problems.push(
+                    ...tableFieldProblems(field, value).map(
+                        (p) => `${where}: renders ${name}: ${p}`,
+                    ),
                 );
             } else if (field === "style") {
                 if (!isMapping(value)) {
@@ -653,6 +666,8 @@ function rendersProblems(renders: unknown, where: string): string[] {
                 (field === "width" ||
                     field === "height" ||
                     field === "minWidth") &&
+                // `null`: a tabular drawn with no size written (`./tables.ts`).
+                !(field !== "minWidth" && value === null) &&
                 !(
                     typeof value === "string" &&
                     /^\d+(\.\d+)?(px|%|em)$/.test(value)

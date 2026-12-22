@@ -202,8 +202,15 @@ export function showsOf(
     return renderer(flatDast).component(componentIdx);
 }
 
-/** The `shows` of a flat DAST: of the whole document, or of one drawn
- * component. */
+/** What the element `id` of `flatDast` (its id in `elements`, not its
+ * component's) shows, read as the whole document is: what a tabular's
+ * cell or a table's title draws (`./tables.ts`). */
+export function showsOfElement(flatDast: HeadlessFlatDast, id: number): string {
+    return renderer(flatDast).element(id);
+}
+
+/** The `shows` of a flat DAST: of the whole document, of one drawn
+ * component, or of one element. */
 function renderer(flatDast: HeadlessFlatDast) {
     const elementOf = (child: HeadlessFlatDastContent): Element | null =>
         typeof child === "string"
@@ -413,6 +420,7 @@ function renderer(flatDast: HeadlessFlatDast) {
 
     return {
         document: () => flatDast.children.map(render).join(""),
+        element: (id: number) => render({ id, annotation: "original" }),
         component(componentIdx: number): string | null {
             const id = drawnId(flatDast.children, componentIdx);
             return id === null ? null : render({ id });
