@@ -413,7 +413,9 @@ describe("references and copies", () => {
         const labels = byName(root, "mathInput").map(
             (e) => (e.data as any).props.label,
         );
-        expect(labels).toEqual(["Enter x:", ""]);
+        // The one input written in an answer, with no label of its own,
+        // takes the answer's too, as on the JavaScript core (#4194).
+        expect(labels).toEqual(["Enter x:", "Enter y:"]);
     });
 });
 

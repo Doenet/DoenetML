@@ -1,3 +1,4 @@
+import { useT, type Translator } from "../../../../i18n";
 import React from "react";
 import ControlCard from "../primitives/ControlCard";
 import ControlsStack from "../primitives/ControlsStack";
@@ -14,103 +15,83 @@ import type { VectorControlsMode } from "../model";
 import { formatCoordinateForControls } from "../mathFormatParse";
 import { accessibleLabelText, renderLabelWithLatex } from "../labelWithLatex";
 
+type VectorPart = "head" | "tail" | "displacement";
+
 type VectorSectionConfig = {
     controlIdSuffix: string;
     pointRole: PointMoveRole;
-    labelForAriaPrefix: string;
+    /** The part of the vector it moves, by its name. */
+    part: string;
     xAxisLabel: string;
     yAxisLabel: string;
-    pairAriaLabelPrefix: string;
-    xSliderAriaLabelPrefix: string;
-    ySliderAriaLabelPrefix: string;
-    xInputAriaLabelPrefix: string;
-    yInputAriaLabelPrefix: string;
     sectionHeading?: string;
     sectionHeadingHasDivider?: boolean;
 };
 
-function getVectorSections(mode: VectorControlsMode): VectorSectionConfig[] {
+function vectorPartName(t: Translator, part: VectorPart): string {
+    if (part === "head") {
+        return t("graph-controls-vector-head", undefined, "head");
+    }
+    if (part === "tail") {
+        return t("graph-controls-vector-tail", undefined, "tail");
+    }
+    return t("graph-controls-vector-displacement", undefined, "displacement");
+}
+
+function vectorSection(
+    t: Translator,
+    part: VectorPart,
+    sectionHeading?: string,
+    sectionHeadingHasDivider?: boolean,
+): VectorSectionConfig {
+    const name = vectorPartName(t, part);
+    return {
+        controlIdSuffix: part,
+        pointRole: part,
+        part: name,
+        xAxisLabel:
+            part === "displacement"
+                ? "Δx"
+                : t("graph-controls-part-x", { part: name }, `${name} x`),
+        yAxisLabel:
+            part === "displacement"
+                ? "Δy"
+                : t("graph-controls-part-y", { part: name }, `${name} y`),
+        sectionHeading,
+        sectionHeadingHasDivider,
+    };
+}
+
+function getVectorSections(
+    mode: VectorControlsMode,
+    t: Translator,
+): VectorSectionConfig[] {
     if (mode === "displacement") {
-        return [
-            {
-                controlIdSuffix: "displacement",
-                pointRole: "displacement",
-                labelForAriaPrefix: "displacement",
-                xAxisLabel: "Δx",
-                yAxisLabel: "Δy",
-                pairAriaLabelPrefix: "coordinates for displacement",
-                xSliderAriaLabelPrefix: "displacement x",
-                ySliderAriaLabelPrefix: "displacement y",
-                xInputAriaLabelPrefix: "displacement x",
-                yInputAriaLabelPrefix: "displacement y",
-            },
-        ];
+        return [vectorSection(t, "displacement")];
     }
 
     if (mode === "headonly") {
-        return [
-            {
-                controlIdSuffix: "head",
-                pointRole: "head",
-                labelForAriaPrefix: "head",
-                xAxisLabel: "head x",
-                yAxisLabel: "head y",
-                pairAriaLabelPrefix: "coordinates for head",
-                xSliderAriaLabelPrefix: "head x",
-                ySliderAriaLabelPrefix: "head y",
-                xInputAriaLabelPrefix: "head x",
-                yInputAriaLabelPrefix: "head y",
-            },
-        ];
+        return [vectorSection(t, "head")];
     }
 
     if (mode === "tailonly") {
-        return [
-            {
-                controlIdSuffix: "tail",
-                pointRole: "tail",
-                labelForAriaPrefix: "tail",
-                xAxisLabel: "tail x",
-                yAxisLabel: "tail y",
-                pairAriaLabelPrefix: "coordinates for tail",
-                xSliderAriaLabelPrefix: "tail x",
-                ySliderAriaLabelPrefix: "tail y",
-                xInputAriaLabelPrefix: "tail x",
-                yInputAriaLabelPrefix: "tail y",
-            },
-        ];
+        return [vectorSection(t, "tail")];
     }
 
     if (mode === "headandtail") {
         return [
-            {
-                controlIdSuffix: "head",
-                pointRole: "head",
-                labelForAriaPrefix: "head",
-                xAxisLabel: "head x",
-                yAxisLabel: "head y",
-                pairAriaLabelPrefix: "coordinates for head",
-                xSliderAriaLabelPrefix: "head x",
-                ySliderAriaLabelPrefix: "head y",
-                xInputAriaLabelPrefix: "head x",
-                yInputAriaLabelPrefix: "head y",
-                sectionHeading: "Head",
-                sectionHeadingHasDivider: false,
-            },
-            {
-                controlIdSuffix: "tail",
-                pointRole: "tail",
-                labelForAriaPrefix: "tail",
-                xAxisLabel: "tail x",
-                yAxisLabel: "tail y",
-                pairAriaLabelPrefix: "coordinates for tail",
-                xSliderAriaLabelPrefix: "tail x",
-                ySliderAriaLabelPrefix: "tail y",
-                xInputAriaLabelPrefix: "tail x",
-                yInputAriaLabelPrefix: "tail y",
-                sectionHeading: "Tail",
-                sectionHeadingHasDivider: true,
-            },
+            vectorSection(
+                t,
+                "head",
+                t("graph-controls-head", undefined, "Head"),
+                false,
+            ),
+            vectorSection(
+                t,
+                "tail",
+                t("graph-controls-tail", undefined, "Tail"),
+                true,
+            ),
         ];
     }
 
@@ -137,6 +118,7 @@ export default React.memo(function VectorControlsFamily({
     isGraphControlExpanded,
     toggleGraphControlExpanded,
 }: GraphControlsFamilyProps) {
+    const t = useT();
     const graphControlsMode = normalizeGraphControlsMode(SVs.addControls);
     if (graphControlsMode === "none") {
         return null;
@@ -198,7 +180,11 @@ export default React.memo(function VectorControlsFamily({
                 return null;
             }
 
-            const fallbackLabel = `Vector ${vector.vectorNumber}`;
+            const fallbackLabel = t(
+                "graph-controls-vector",
+                { number: vector.vectorNumber },
+                `Vector ${vector.vectorNumber}`,
+            );
             const labelForAria = accessibleLabelText({
                 label: vector.label,
                 labelHasLatex: vector.labelHasLatex,
@@ -212,7 +198,7 @@ export default React.memo(function VectorControlsFamily({
                 : fallbackLabel;
 
             const componentIdx = vector.componentIdx;
-            const sections = getVectorSections(mode);
+            const sections = getVectorSections(mode, t);
             if (sections.length === 0) {
                 return null;
             }
@@ -247,14 +233,38 @@ export default React.memo(function VectorControlsFamily({
                                 sectionHeadingHasDivider={
                                     section.sectionHeadingHasDivider
                                 }
-                                labelForAria={`${section.labelForAriaPrefix} for ${labelForAria}`}
+                                labelForAria={t(
+                                    "graph-controls-part-for",
+                                    { part: section.part, label: labelForAria },
+                                    `${section.part} for ${labelForAria}`,
+                                )}
                                 xAxisLabel={section.xAxisLabel}
                                 yAxisLabel={section.yAxisLabel}
-                                pairAriaLabel={`${section.pairAriaLabelPrefix} for ${labelForAria}`}
-                                xSliderAriaLabel={`${section.xSliderAriaLabelPrefix} for ${labelForAria}`}
-                                ySliderAriaLabel={`${section.ySliderAriaLabelPrefix} for ${labelForAria}`}
-                                xInputAriaLabel={`${section.xInputAriaLabelPrefix} for ${labelForAria} input`}
-                                yInputAriaLabel={`${section.yInputAriaLabelPrefix} for ${labelForAria} input`}
+                                pairAriaLabel={t(
+                                    "graph-controls-part-coordinates-for",
+                                    { part: section.part, label: labelForAria },
+                                    `coordinates for ${section.part} for ${labelForAria}`,
+                                )}
+                                xSliderAriaLabel={t(
+                                    "graph-controls-part-x-for",
+                                    { part: section.part, label: labelForAria },
+                                    `${section.part} x for ${labelForAria}`,
+                                )}
+                                ySliderAriaLabel={t(
+                                    "graph-controls-part-y-for",
+                                    { part: section.part, label: labelForAria },
+                                    `${section.part} y for ${labelForAria}`,
+                                )}
+                                xInputAriaLabel={t(
+                                    "graph-controls-part-x-input-for",
+                                    { part: section.part, label: labelForAria },
+                                    `${section.part} x for ${labelForAria} input`,
+                                )}
+                                yInputAriaLabel={t(
+                                    "graph-controls-part-y-input-for",
+                                    { part: section.part, label: labelForAria },
+                                    `${section.part} y for ${labelForAria} input`,
+                                )}
                                 graphControlsMode={graphControlsMode}
                                 pointControlsMode="both"
                                 x={coordinates.x}
@@ -280,7 +290,14 @@ export default React.memo(function VectorControlsFamily({
     }
 
     return (
-        <ControlsStack id={`${id}-vectors`} ariaLabel="Vector controls">
+        <ControlsStack
+            id={`${id}-vectors`}
+            ariaLabel={t(
+                "graph-controls-vectors",
+                undefined,
+                "Vector controls",
+            )}
+        >
             {cards}
         </ControlsStack>
     );
