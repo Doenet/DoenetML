@@ -1381,13 +1381,14 @@ expectedFailures:
 | `<list name="l">1 2 3</list><mathInput name="i" prefill="1"/><p>$l[$i]</p>`, with `0` typed, then reloaded | info `w0104` at `$l[$i]`, before and after |
 | `<mathInput name="s" prefill="1"/><sampleRandomNumbers type="gaussian" standardDeviation="$s"/>`, with `-1` typed, then reloaded | info `w0126` at the tag, before and after |
 | `<booleanInput name="b"><label>Hide</label></booleanInput><textInput hide="$b"/>`, with `b` checked, then reloaded | accessibility level 1 at `<textInput`, before and after (decided at load, DIAGNOSTICS-2.10) |
+| `<textInput name="ti" prefill="my label"><label>$ti</label></textInput>`, cleared, then reloaded | none, before and after (decided at load, DIAGNOSTICS-2.10) |
 
 **Related.** SAVING-2.1, DIAGNOSTICS-2.9, DIAGNOSTICS-2.10.
 
 **Status.** Known violations: #2506 (a warning a component decides, shown and then hidden, isn't
 reported after a reload with it hidden), #1499 (an index past the end of a repeat that shrank),
 #3071 (a copy that made nothing can explain why with another info after a reload), #4285 (an
-accessibility diagnostic decided at load is gone after a reload that hides the component).
+accessibility diagnostic decided at load is decided again at a reload, from what was saved).
 
 **Cases.**
 
@@ -1473,9 +1474,33 @@ steps:
 expectedFailures:
     js:
         ref: "#4285"
-        reason: "the reload decides it again with the input hidden, and reports none"
+        reason: "the reload decides it again with the input hidden, and reports none, as for one hidden at load (#4244)"
         fails:
             - 'after step 2 (reload): no accessibility level 1 at "<textInput"'
+```
+
+```yaml case
+name: an accessibility diagnostic decided at load is the same after a label is cleared and the page reloaded
+doenetML: <textInput name="ti" prefill="my label"><label>$ti</label></textInput>
+expect:
+    shows: "[my label]"
+    accessibility: []
+steps:
+    - do: typeText
+      name: ti
+      value: ""
+      expect:
+          shows: "[]"
+    - do: reload
+      expect:
+          shows: "[]"
+          accessibility: []
+expectedFailures:
+    js:
+        ref: "#4285"
+        reason: "the reload decides it again from the saved value, a blank label, and reports one"
+        fails:
+            - 'after step 2 (reload): unexpected accessibility level 1 doenet-a0003 at "<textInput"'
 ```
 
 ---
@@ -2203,12 +2228,14 @@ expectedFailures:
 name: a label that is a reference named at load stays a name when the reader blanks it
 doenetML: <textInput name="ti" prefill="my label"><label>$ti</label></textInput>
 expect:
+    shows: "[my label]"
     accessibility: []
 steps:
     - do: typeText
       name: ti
       value: ""
       expect:
+          shows: "[]"
           accessibility: []
 expectedFailures:
     js:
