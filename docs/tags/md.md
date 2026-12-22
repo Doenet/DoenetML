@@ -21,13 +21,6 @@ break, a numbered row's number after it.
 name: an md draws its rows, aligned, with no numbers
 doenetML: <md name="d"><mrow>x &= 1</mrow><mrow>y &= 2</mrow></md><p>{$d.latex}</p>
 expect: { shows: "\\notag x & = 1\\\\\\notag y & = 2 {\\notag x & = 1\\\\\\notag y & = 2}" }
-expectedFailures:
-    cells:
-        ref: "#4266"
-        reason: "an md has no latex property: an error box at the reference"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$d.latex"'
 ```
 
 ```yaml case
@@ -57,12 +50,4 @@ expect: { shows: "x^2 \\notag a\\\\\\tag{2}b \\tag{3}c\\\\\\tag{4}d (2) (4) {2} 
 name: an mrow number="false" in an mdn is not numbered, and text gives each row's number
 doenetML: <mdn name="d"><mrow>a</mrow><mrow number="false">b</mrow></mdn><md name="e"><mrow>x &= 1</mrow><mrow number>y &= 2</mrow></md><p>{$d.text}</p><p>{$e.text}</p>
 expect: { shows: "\\tag{1}a\\\\\\notag b \\notag x & = 1\\\\\\tag{2}y & = 2 {a (1)\\\\\nb} {x = 1\\\\\ny = 2 (2)}" }
-expectedFailures:
-    cells:
-        ref: "#4266"
-        reason: "an md has no text property: an error box at each reference"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$d.text"'
-            - 'after the load: unexpected error cells-unknown-prop at "$e.text"'
 ```

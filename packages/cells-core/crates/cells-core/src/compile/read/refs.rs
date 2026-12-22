@@ -340,10 +340,28 @@ impl<'a> SourceReader<'a> {
                     // A case's one component: the type every case's joins at.
                     // A name: the type its components join at, a number
                     // beside a math a math (CHOICES-1.5).
+                    // A group of one in each branch stands for its one
+                    // component (ADR 0076 §5), as sealing makes the
+                    // interface and the build its stand-in (row 32).
+                    let one_each = || -> Option<ComponentType> {
+                        let types: Vec<ComponentType> = self
+                            .choice(cid)
+                            .branches
+                            .iter()
+                            .map(|&b| match self.iface_hit(b, &id) {
+                                NameHit::One(x) => self
+                                    .stands_in_element(b, x)
+                                    .map(|y| self.outlined(b).elems[y.index()].component_type),
+                                _ => None,
+                            })
+                            .collect::<Option<_>>()?;
+                        types.iter().all(|&ty| ty == types[0]).then(|| types[0])
+                    };
                     ty = if id.is_empty() {
                         self.branches_type(&self.choice(cid).branches)
                     } else {
-                        self.iface_join(cid, &id)
+                        one_each()
+                            .or_else(|| self.iface_join(cid, &id))
                             .or(Some(self.outlined(bt).elems[be.index()].component_type))
                     };
                 }

@@ -407,9 +407,10 @@ pub(crate) fn wiring_of(min_width: crate::dast::StrId, value: Wire, expr: Wire) 
 /// Sets the props a planner chose, `value` and `expr`, with the edit
 /// being typed beside them: `immediateValue` chooses the edit while
 /// `immediateBase` is `expr` (#3277).
-/// With `default_digits`, its text and LaTeX show 10 digits, as the
-/// current core's math input, where it writes no `displayDigits` or
-/// `displayDecimals` (#2996).
+/// With `default_digits`, its text and LaTeX, and what a reference to its
+/// value shows, round to 10 digits, as the current core's math input,
+/// where it writes no `displayDigits` or `displayDecimals` (#2996,
+/// #3630).
 fn planned(
     wiring: &mut ElemWiring,
     min_width: crate::dast::StrId,
@@ -418,13 +419,8 @@ fn planned(
     default_digits: bool,
 ) {
     let at = Props::PORTS;
-    // Only where the document reads a text or a LaTeX at all (ADR 0127).
-    let read = ComponentType::MathInput
-        .prop_defs()
-        .iter()
-        .filter(|d| matches!(d.name, "text" | "latex"))
-        .any(|d| !crate::compile::unread_derived(d));
-    if default_digits && read {
+    // What a reference to its value shows too (#3630).
+    if default_digits {
         wiring.set_planned([(at.displayDigits, Wire::constant(10.0))]);
     }
     // 2 (the edit) while it was typed over the current expression, else 1.
