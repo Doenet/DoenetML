@@ -727,12 +727,6 @@ doenetML: |
     <p><boolean>1 elementof [1,2)</boolean>|<boolean>1 elementof (1,2)</boolean>|<boolean>1.5 elementof (1,2)</boolean>|<boolean>1 notelementof (1,2)</boolean>|<boolean>1 elementof <math>[1,2)</math></boolean>|<boolean>3 elementof (1,4) intersect (2,5)</boolean>|<boolean>2 elementof (1,4) intersect (2,5)</boolean></p>
     <p><boolean>[1,2] subset [0,3]</boolean>|<boolean>{1.5} subset (1,2)</boolean>|<boolean>{1} subset (1,2)</boolean>|<boolean>[1,2] subset (1,2)</boolean>|<boolean>(1,2) superset {1.5}</boolean>|<boolean>(1,2) notsubset [1,2]</boolean>|<boolean>(1,2) subset (0,3)</boolean>|<boolean>[0,3] superset (1,2)</boolean>|<boolean>(0,3) subset (1,2)</boolean></p>
 expect: { shows: "true|false|true|true|true|true|false true|true|false|false|true|false|true|true|false" }
-expectedFailures:
-    cells:
-        ref: "#3542"
-        reason: "an interval is no set: each membership and containment is false, and each negation true"
-        fails:
-            - "after the load: shows"
 ```
 
 ## Properties
@@ -851,8 +845,8 @@ to it sets it (INTERACTION-1.1), as an `<updateValue>` does (ACTIONS-1.2), and a
 (SAVING-2.1). One whose whole content is one boolean, or a reference to one, passes the change on to
 it (INTERACTION-1.2). A condition takes a change only as INTERACTION-2.2 says (`not $b`, a constant
 `xor`); any other, a comparison of numbers among them, snaps back, with a warning at a binding to it
-(INTERACTION-1.1) and at an `<updateValue>` aimed at it (ACTIONS-1.2). A text written to a boolean,
-by a `<textInput>` bound to it, is taken when it is `true` or `false` in any case, with the spaces
+(INTERACTION-1.1), and an `<updateValue>` aimed at it is an error at load (ACTIONS-1.2). A text
+written to a boolean, by a `<textInput>` bound to it, is taken when it is `true` or `false` in any case, with the spaces
 around it ignored, as the boolean's content is read (boolean.content), or the word for `true` or
 `false` in the document's language, which the boolean's `text` shows (boolean.text: `verdadero` and
 `falso` under `lang="es"`). Any other text (`1`, `0`, `yes`, `f`) is refused: the input snaps back,

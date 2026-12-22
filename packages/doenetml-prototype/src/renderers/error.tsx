@@ -1,6 +1,6 @@
 import React from "react";
 import type { DastError } from "@doenet/parser";
-import { useT } from "./doenet/_english";
+import { useT } from "../i18n";
 import "./error.css";
 
 /** `DoenetViewer`'s error box (`_error.tsx`'s `ErrorMessageBox`). */

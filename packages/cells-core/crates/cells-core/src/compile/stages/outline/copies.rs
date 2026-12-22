@@ -23,9 +23,14 @@ impl Outlining<'_> {
             {
                 continue;
             }
-            if let Err(error) = self.with_clones(|cp| cp.plan_extend(t, e)) {
-                self.boxes
-                    .box_in_place(&self.settled.templates, &mut self.tables, t, e, error);
+            match self.with_clones(|cp| cp.plan_extend(t, e)) {
+                Ok(_) => {}
+                // A response of a value is made with the answer's children.
+                Err(crate::error::Error::NoResponse(_)) => self.response_extends.push((t, e)),
+                Err(error) => {
+                    self.boxes
+                        .box_in_place(&self.settled.templates, &mut self.tables, t, e, error);
+                }
             }
         }
     }

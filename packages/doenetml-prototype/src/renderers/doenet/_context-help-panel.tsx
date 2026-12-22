@@ -1,8 +1,8 @@
 /**
  * Context help, as the current viewer's `ContextHelpPanel` draws it: the
  * help the language server gives for the tag, attribute or reference at
- * the editor's cursor. A copy of that file, its text the English it falls
- * back to (`./_english`); its stylesheet is `code-editor-help.css`.
+ * the editor's cursor. A copy of that file, its text through the
+ * prototype's catalogs (`useT`); its stylesheet is `code-editor-help.css`.
  */
 import React from "react";
 import { MathJax } from "better-react-mathjax";
@@ -21,8 +21,11 @@ import type {
     SizeSyntaxPayload,
 } from "@doenet/lsp-tools";
 import type { Translator } from "@doenet/i18n";
-import { useT } from "./_english";
+import { useT } from "../../i18n";
 import { fillSlots, slot } from "./_slots";
+
+/** Written as code in the placeholder, in every language. */
+const REF_PROPERTY = "$ref.property";
 
 /**
  * The key combination that opens the full element-completion menu, named for
@@ -195,7 +198,7 @@ export function ContextHelpPanel({
                                 { ref: slot(0) },
                                 `Place cursor on a tag name, attribute, or ${slot(0)} for documentation.`,
                             ),
-                            [<code>$ref.property</code>],
+                            [<code key="ref">{REF_PROPERTY}</code>],
                         )}
                     </p>
                 </div>
