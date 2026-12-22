@@ -157,8 +157,8 @@ text) and each control's value: a field's text, a box's checked state, a
 MathQuill field's content. It is also flagged when the page reports no
 state (`nostate`) or the worker says it did not restore it (`notrestored`).
 The page before is compared after a blur, once its state is taken: a reload
-enters an edit not entered (SAVING-2.4), and nothing on it has focus. Drags grab only points: a drag inside a circle pans the board, and a pan
-isn't saved. `--fixtures` adds a typed math answer and a typed text answer.
+enters an edit not entered (SAVING-2.4), and nothing on it has focus. A board's labels are compared as a set: after a pan one comes last, or twice,
+where a fresh board draws each once, in order. `--fixtures` adds a typed math answer and a typed text answer.
 
 ```bash
 npm run parity:crash -w @doenet/test-cypress -- --roundtrip --sources docs --fixtures
