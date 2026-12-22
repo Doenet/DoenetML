@@ -1,9 +1,6 @@
 import React from "react";
-import type { Action } from "@doenet/doenetml-worker";
 import { Button as UiButton } from "@doenet/ui-components";
 import { BasicComponent } from "../types";
-import { useAppDispatch } from "../../state/hooks";
-import { coreActions } from "../../state/redux-slices/core";
 import { InputLabelProps, processLabelWithMath } from "./_labeled-input";
 import {
     OrbitalSvgBox,
@@ -12,6 +9,7 @@ import {
 } from "./orbital-diagram";
 import { useT, type Translator } from "../../i18n";
 import { useElementId } from "../utils";
+import { useCoreAction } from "./_core-action";
 
 type OrbitalDiagramInputData = {
     props: InputLabelProps & {
@@ -78,7 +76,7 @@ export const OrbitalDiagramInput: BasicComponent<OrbitalDiagramInputData> = ({
     htmlId,
 }) => {
     const t = useT();
-    const dispatch = useAppDispatch();
+    const send = useCoreAction("orbitalDiagramInput", node.data.id);
     const {
         label,
         labelHasLatex,
@@ -92,29 +90,20 @@ export const OrbitalDiagramInput: BasicComponent<OrbitalDiagramInputData> = ({
     const fixedRef = React.useRef(fixed);
     fixedRef.current = fixed;
 
-    const act = (actionName: string, args?: Record<string, unknown>) => {
-        const action: Action = {
-            component: "orbitalDiagramInput",
-            componentIdx: node.data.id,
-            actionName,
-            args: args ?? {},
-        };
-        dispatch(coreActions.dispatchAction(action));
-    };
     // As the current viewer: a row and a box by their place from 0, the
     // core's from 1; -1 for none.
     const setSelectedRow = (index: number) => {
-        if (!fixedRef.current) act("selectRow", { index: index + 1 });
+        if (!fixedRef.current) send("selectRow", { index: index + 1 });
     };
     const setSelectedBox = (index: number, rowNumber?: number) => {
         if (fixedRef.current) return;
         if (rowNumber !== undefined) {
-            act("selectRow", { index: rowNumber + 1 });
+            send("selectRow", { index: rowNumber + 1 });
         }
-        act("selectBox", { index: index + 1 });
+        send("selectBox", { index: index + 1 });
     };
     const updateRowText = (newValue: string) => {
-        if (!fixedRef.current) act("updateRowText", { newValue });
+        if (!fixedRef.current) send("updateRowText", { newValue });
     };
 
     const selectedRow0 = selectedRowIndex - 1;
@@ -148,7 +137,7 @@ export const OrbitalDiagramInput: BasicComponent<OrbitalDiagramInputData> = ({
                                 ? undefined
                                 : (e: React.FocusEvent) => deselect(e)
                         }
-                        onClick={() => act(action)}
+                        onClick={() => send(action)}
                         value={text(t)}
                     />
                 </div>

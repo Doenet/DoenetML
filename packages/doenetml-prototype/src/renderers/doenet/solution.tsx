@@ -1,14 +1,12 @@
 import React from "react";
-import type { Action } from "@doenet/doenetml-worker";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import type { IconProp } from "@fortawesome/fontawesome-svg-core";
 import { faPuzzlePiece as puzzle } from "@fortawesome/free-solid-svg-icons";
 import { BasicComponentWithPassthroughChildren } from "../types";
-import { useAppDispatch } from "../../state/hooks";
-import { coreActions } from "../../state/redux-slices/core";
 import { suffixedId } from "../utils";
 import { ClickToToggle, DisclosureButton } from "./_disclosure";
 import "../../../../doenetml/src/Viewer/renderers/solution.css";
+import { useCoreAction } from "./_core-action";
 
 type SolutionData = {
     props: {
@@ -35,7 +33,7 @@ export const Solution: BasicComponentWithPassthroughChildren<SolutionData> = ({
     children,
     htmlId,
 }) => {
-    const dispatch = useAppDispatch();
+    const send = useCoreAction("solution", node.data.id);
     const id = node.data.id;
     const { open, canBeClosed, sectionName, hide } = node.data.props;
     const contentId = suffixedId(htmlId, "_content");
@@ -45,13 +43,7 @@ export const Solution: BasicComponentWithPassthroughChildren<SolutionData> = ({
         if (cannotBeClosed) {
             return;
         }
-        const action: Action = {
-            component: "solution",
-            componentIdx: id,
-            actionName: open ? "closeSolution" : "revealSolution",
-            args: {},
-        };
-        dispatch(coreActions.dispatchAction(action));
+        send(open ? "closeSolution" : "revealSolution");
     };
 
     if (hide) {
