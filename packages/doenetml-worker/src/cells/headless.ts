@@ -155,8 +155,8 @@ async function createCore(
     // Whether the state was last changed by a submission: what a viewer's
     // report of the state says (`onSubmission`), so a state this core
     // writes says what the viewer's would. A core made from a saved state
-    // says what that state said until the state changes, so a save and
-    // reload saves the same state again, as the JavaScript core's does.
+    // has made no report, so its state says false, as the JavaScript
+    // core's does.
     let onSubmission = false;
     let saved: SavedState | undefined;
     if (savedState) {
@@ -164,7 +164,6 @@ async function createCore(
             throw Error("The saved state has no `coreState` string.");
         }
         saved = JSON.parse(savedState.coreState) as SavedState;
-        onSubmission = savedState.onSubmission === true;
         const info = readCoreInfo(savedState.coreInfo);
         if (typeof info.variantIndex === "number") {
             variantIndex = info.variantIndex;
