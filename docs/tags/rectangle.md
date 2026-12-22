@@ -33,7 +33,9 @@ what is written of these:
 - `center` alone, or with `width` and `height`: the rectangle is centered there.
 - `center` and `vertices` with one point: that point is the first corner, and the opposite corner
   is across the center from it.
-- Nothing of these: the first corner is at the origin.
+- Nothing of these: the first corner is at the origin. An empty `vertices` (`vertices=""`) is a
+  list of no points, a value a rectangle takes, with no diagnostic: it is as if no corner were
+  written.
 
 `width` and `height` are 1 unless written or worked out from what is written. A negative `width`
 goes to the left, and a negative `height` down. A corner written as a reference to a point is that
@@ -57,6 +59,21 @@ expect:
         - { ref: $r.width, value: 1 }
         - { ref: $r.height, value: 1 }
         - { ref: $r.center, value: "(1/2,1/2)" }
+```
+
+```yaml case
+# Pinning: what an empty list makes is decided on #3250 (a list of no points, with no diagnostic,
+# what it lacks coming from the defaults). Both cores agree.
+name: an empty vertices is no corner written, with no diagnostic
+doenetML: |
+    <graph>
+      <rectangle name="r" vertices=""/>
+      <rectangle name="s" vertices="" width="3" height="2"/>
+    </graph>
+expect:
+    renders:
+        r: { vertices: [[0, 0], [1, 0], [1, 1], [0, 1]] }
+        s: { vertices: [[0, 0], [3, 0], [3, 2], [0, 2]] }
 ```
 
 ```yaml case
