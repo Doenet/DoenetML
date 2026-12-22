@@ -4,9 +4,9 @@
  * ranking names the owner of each renderer, and the CI lock's known
  * differences (`lock/known.json`) default to the issue named here.
  *
- * Streams: V page layout and text, H inputs and answers, P graph layout and
+ * Streams: Y2 page layout and text (after V), H inputs and answers, P graph layout and
  * interaction, G graph objects, W renderers the prototype lacks, X inline
- * values and text markup, Y tables, layout containers and sections, K
+ * values and text markup, Y2 tables, layout containers and sections, K
  * keyboard and UI strings, Z accessibility.
  */
 
@@ -96,14 +96,14 @@ const TABLE = [
         ],
     ],
     ["W", 3349, ["matchTask", "cardSort"]],
-    // W: choice inputs, under the general look issue
-    ["W", 3960, ["choiceInput", "choice"]],
+    // W: choice and fraction inputs, under the general look issue
+    ["W", 3960, ["choiceInput", "choice", "fractionInput"]],
     // W: an answer and its feedback (Cells: answer UI and record attributes
     // and props); H keeps the inputs, labels and the check-work button
     ["W", 2991, ["answer", "feedback"]],
-    // Y has no umbrella issue yet: the general look issue until it does
+    // Y2 has no umbrella issue yet: the general look issue until it does
     [
-        "Y",
+        "Y2",
         3960,
         [
             "tabular",
@@ -156,10 +156,10 @@ const TABLE = [
             "kbd",
         ],
     ],
-    ["V", 3350, ["hint", "footnote", "ref"]],
+    ["Y2", 3350, ["hint", "footnote", "ref"]],
     // a description the cells core never sends to its image, graph or input
-    ["V", 4134, ["description"]],
-    ["V", 3998, ["_error", "_missing"]],
+    ["Y2", 4134, ["description"]],
+    ["Y2", 3998, ["_error", "_missing"]],
 ];
 
 const BY_COMPONENT = new Map();
@@ -168,8 +168,9 @@ for (const [stream, issue, comps] of TABLE) {
 }
 
 /** The page frame, base styles, the document, paragraphs, titles and
- * headings, footnotes and errors are V's, under #3960, as is any renderer the table doesn't name. */
-const DEFAULT = { stream: "V", issue: 3960 };
+ * headings, footnotes and errors are Y2's (they were V's, now finished),
+ * under #3960, as is any renderer the table doesn't name. */
+const DEFAULT = { stream: "Y2", issue: 3960 };
 
 /** `{ stream, issue }` for a component type (or `(page)`, `document`). */
 export function ownerOf(comp) {
