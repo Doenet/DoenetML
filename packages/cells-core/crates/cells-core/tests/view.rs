@@ -2690,7 +2690,10 @@ fn a_matrix_inputs_boxes_are_named_by_their_row_and_column() {
 #[test]
 fn an_input_in_a_cell_beside_math_is_drawn() {
     let doc = load(
-        r#"<tabular><row><cell name="c"><mathInput name="q"/><m>\div 2</m></cell></row></tabular>"#,
+        r#"<tabular><row><cell name="c"><mathInput name="q"/><m>\div 2</m></cell></row>
+           <row><cell>
+             <mathInput name="w"/>
+           </cell></row></tabular>"#,
     )
     .unwrap();
     assert!(
