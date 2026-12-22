@@ -84,6 +84,7 @@ impl View {
                 data: ErrorData {
                     id,
                     position: None,
+                    node: dast_node_of(doc, c),
                     diagnostic: found.map(|i| i as u32),
                 },
             }
@@ -132,6 +133,7 @@ impl View {
                 data: ElementData {
                     id,
                     html_id: self.html_id_of.get(c.index()).cloned().flatten(),
+                    node: dast_node_of(doc, c),
                     props,
                     writable: Vec::new(),
                 },
@@ -251,6 +253,7 @@ impl View {
         let key = format!("rebuild:{}:{}:{}", d.code, node_text(d.node), d.message);
         let message = d.message.clone();
         let error_type = (d.kind == DiagnosticKind::Warning).then_some(ErrorType::Warning);
+        let node = d.node.map(|n| n.index() as u32);
         let id = self.id_for_key(key);
         self.note_before(id);
         self.sent.insert(
@@ -263,6 +266,7 @@ impl View {
                 data: ErrorData {
                     id,
                     position: None,
+                    node,
                     diagnostic: None,
                 },
             },
@@ -299,6 +303,7 @@ impl View {
                 d.message
             );
             let message = d.message.clone();
+            let node = d.node.map(|n| n.index() as u32);
             let id = self.id_for_key(key);
             // A rebuild may number the diagnostics anew: the box is sent
             // again when the one it shows moved.
@@ -319,6 +324,7 @@ impl View {
                         data: ErrorData {
                             id,
                             position: None,
+                            node,
                             diagnostic,
                         },
                     },
@@ -342,7 +348,11 @@ impl View {
         // An image's or a video's `<description>` is drawn under it, in a
         // disclosure, as the current viewer draws it (#2920); a label that
         // labels nothing shows its text.
+        // A label written in a graph, labeling nothing, is drawn there at
+        // its anchor, as a text is.
+        let graph_label = tag == "label" && doc.component_type(owner).tag() == "graph";
         if is(ty, OMITTED)
+            && !graph_label
             && !(tag == "description"
                 && matches!(doc.component_type(owner).tag(), "image" | "video"))
             && !(tag == "label" && labels_nothing(doc, owner))
@@ -391,7 +401,10 @@ impl View {
         // A label that labels nothing is an element of its own, drawn
         // where it is written as DoenetViewer draws it: a span, or a
         // `<label for>` its target's field (#3982).
-        if is(ty, TRANSPARENT) && !feedback && !(tag == "label" && labels_nothing(doc, owner)) {
+        if is(ty, TRANSPARENT)
+            && !feedback
+            && !(tag == "label" && (graph_label || labels_nothing(doc, owner)))
+        {
             let start = out.len();
             if self.is_list(doc, k, owner) {
                 self.list_items(r, k, out, owner);
@@ -667,6 +680,13 @@ pub(super) fn labels_nothing(doc: &Document, owner: CompIdx) -> bool {
                 | "tabular"
                 | "row"
         )
+}
+
+/// The DAST node `c` was built from, as a diagnostic numbers it; None for
+/// one built from no node of its own.
+fn dast_node_of(doc: &Document, c: CompIdx) -> Option<u32> {
+    let node = doc.components.dast_node[c.index()];
+    (node != crate::dast::NodeId::NONE).then(|| node.index() as u32)
 }
 
 /// Trim the white space at the start of `out[start..]` and at its end,

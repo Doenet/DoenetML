@@ -86,7 +86,7 @@ spec! {
     }
 
     // A count computed from a value is a capped list's live length (ADR
-    // 0128): a constant of its scope, which the check makes sure of.
+    // 0129): a constant of its scope, which the check makes sure of.
     case "numToSelect from a computed value draws as many" {
         doenet r#"<number name="k">3</number><number name="j">$k + 1</number>
                   <selectFromSequence name="s" from="1" to="9" numToSelect="$j"/>"#;
@@ -163,7 +163,7 @@ spec! {
     }
 
     // A numToSelect read from elsewhere: a capped list whose live length
-    // is the count (ADR 0128).
+    // is the count (ADR 0129).
     case "a numToSelect from another selection draws as many" {
         doenet r#"<selectFromSequence name="n" from="2" to="2"/><selectFromSequence name="s" from="1" to="10" numToSelect="$n"/>"#;
         expect { "s.numItems" = 2, "s.number3" = crate::program::MISSING }

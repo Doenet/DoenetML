@@ -1,8 +1,4 @@
 {
-    "reference/circle.mdx#5bc83fa1c7": {
-        "ref": "#2985",
-        "reason": "cells-unsupported-attribute: attribute 'applyStyleToLabel' is not supported on <circle> in this core: nothing reads it, so the tag is made without it"
-    },
     "reference/circle.mdx#bd7aa0f657": {
         "ref": "#2983",
         "reason": "cells-unknown-prop: component 'circle1' has no prop 'styleDescription'"

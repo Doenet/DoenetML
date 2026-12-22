@@ -7,10 +7,6 @@
         "ref": "#3001",
         "reason": "cells-unsupported-attribute: attribute 'anchor' is not supported on <label> in this core: nothing reads it, so the tag is made without it"
     },
-    "reference/label.mdx#4fc520f34f": {
-        "ref": "#3001",
-        "reason": "cells-unsupported-attribute: attribute 'anchor' is not supported on <label> in this core: nothing reads it, so the tag is made without it"
-    },
     "reference/label.mdx#502675f207": {
         "ref": "#3163",
         "reason": "cells-unsupported: unsupported: <evaluate> among the constraints"
@@ -26,10 +22,6 @@
     "reference/label.mdx#8c009cb2ba": {
         "ref": "#2985",
         "reason": "cells-unsupported-attribute: attribute 'anchor' is not supported on <textInput> in this core: nothing reads it, so the tag is made without it"
-    },
-    "reference/label.mdx#9c56f5145f": {
-        "ref": "#3001",
-        "reason": "cells-unsupported-attribute: attribute 'anchor' is not supported on <label> in this core: nothing reads it, so the tag is made without it"
     },
     "reference/label.mdx#bc03f29e5b": {
         "ref": "#2983",

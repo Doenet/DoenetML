@@ -756,7 +756,7 @@ impl ElemWiring {
 
     pub(crate) fn finish(mut self) -> (Vec<Source>, ListLen) {
         // A capped list whose planner sets no hide sequence (a selection
-        // of a literal count, ADR 0128): each row hidden with the list.
+        // of a literal count, ADR 0129): each row hidden with the list.
         if self.component_type.live_len().is_some() && self.n_points > 0 {
             let hide = self.component_type.prop_index("hide");
             for slot in self.shape().hide_slots(self.n_public()) {

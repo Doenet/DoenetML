@@ -20,7 +20,7 @@ component! {
     /// may read any value no student can change (ADR 0037), which the
     /// check makes sure of, with every draw possible. A `numToSelect` that
     /// is no literal makes it a capped list whose live length is the count
-    /// (ADR 0128).
+    /// (ADR 0129).
     tags: ["selectRandomNumbers"],
     flags: [copyable],
     default_prop: numbers,
@@ -125,14 +125,14 @@ pub(super) struct RandomProps {
 /// How many values a sampler draws, from its literal count attribute
 /// `attr`: a whole number the list can hold.
 /// The most values a selection whose `numToSelect` is no literal holds:
-/// a capped list of this many, its live length the count (ADR 0128).
+/// a capped list of this many, its live length the count (ADR 0129).
 pub(crate) const MAX_PICKS: usize = 32;
 
 /// How many a selection draws from its count attribute `n`, a literal
 /// or a reference to a document constant (`Literal`): its count; or, for
 /// a reference the record refuses (to a selection, say), [`MAX_PICKS`]
 /// and the attribute read as a value, the live length of a capped list,
-/// which the check makes sure is a constant of its scope (ADR 0128).
+/// which the check makes sure is a constant of its scope (ADR 0129).
 pub(super) fn picks(
     ctx: &mut PlanCtx<'_, '_>,
     attr: &str,
@@ -507,7 +507,7 @@ pub(super) fn plan_draws_avoiding(
         .map(|s| wiring.hidden(param(s)))
         .collect();
     // A count read from elsewhere: the live length of a capped list of
-    // `n` (ADR 0128), how many it draws, each past it missing and its row
+    // `n` (ADR 0129), how many it draws, each past it missing and its row
     // hidden.
     let live = live.map(|source| wiring.hidden(source));
     if let Some(live) = live {

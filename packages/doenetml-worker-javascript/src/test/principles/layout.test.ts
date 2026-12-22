@@ -47,7 +47,7 @@ describe("layout", () => {
                     shortDescription: "sd",
                 }),
             ),
-        ).toEqual({ width: "425px", source: "a.png", shortDescription: "sd" });
+        ).toEqual({ width: "425px", source: "a.png" });
         expect(
             describeLayout(
                 element("video", {
@@ -59,7 +59,6 @@ describe("layout", () => {
             width: "50%",
             source: null,
             youtube: "abc",
-            shortDescription: "",
         });
         expect(describeLayout(element("p", {}))).toBeNull();
     });
@@ -68,7 +67,6 @@ describe("layout", () => {
         expect(describeLayout(element("image", {}))).toEqual({
             width: undefined,
             source: null,
-            shortDescription: "",
         });
     });
 
@@ -102,6 +100,7 @@ describe("layout", () => {
             width: "255px",
             source: "a.png",
             shortDescription: "sd",
+            decorative: false,
         });
     });
 });

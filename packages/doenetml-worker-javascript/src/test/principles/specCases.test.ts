@@ -255,6 +255,23 @@ describe("Spec-file cases", () => {
         ]);
     });
 
+    it("a slide gives where to, a number or a text", () => {
+        const slide = (to: unknown) =>
+            caseProblems({
+                name: "a",
+                doenetML: "a",
+                expect: {},
+                steps: [{ do: "slide", name: "s", to, expect: {} }],
+            });
+        expect(slide(3)).eqls([]);
+        expect(slide("banana")).eqls([]);
+        for (const to of [undefined, [1, 2], NaN]) {
+            expect(slide(to)).eqls([
+                "step 1 (slide): to is not a number, or a slider's text",
+            ]);
+        }
+    });
+
     it("takes a drag's part as a vector's part or a vertex's number, from 1", () => {
         const drag = (part: unknown, step: string = "drag") =>
             caseProblems({
@@ -526,6 +543,39 @@ describe("Spec-file cases", () => {
         expect(problems([{ name: "p", shows: "x", value: 1 }])).eqls([
             'expect: showsOf p: unknown key "value"',
         ]);
+    });
+
+    it("checks the form of accessibility: a list of { level, marks }, the level as the cores give it", () => {
+        const problems = (accessibility: unknown) =>
+            caseProblems({
+                name: "x",
+                doenetML: "",
+                expect: { accessibility },
+                steps: [{ do: "click", name: "b", expect: { accessibility } }],
+            });
+        expect(problems([])).eqls([]);
+        expect(
+            problems([
+                { level: 1, marks: "<graph", code: "doenet-a0001" },
+                { level: 2, marks: "<shortDescription" },
+            ]),
+        ).eqls([]);
+        expect(problems({ level: 1, marks: "<graph" })).eqls([
+            "expect: accessibility is not a list",
+            "step 1's expect: accessibility is not a list",
+        ]);
+        expect(problems([{ level: "warning", marks: "<graph" }])[0]).eq(
+            "expect: an accessibility check's level is not 1 or 2, as the cores give it",
+        );
+        expect(problems([{ level: 1 }])[0]).eq(
+            "expect: an accessibility check has no marks",
+        );
+        expect(problems([{ level: 1, marks: "<graph", quotes: ["g"] }])[0]).eq(
+            'expect: an accessibility check: unknown key "quotes"',
+        );
+        expect(problems(["<graph"])[0]).eq(
+            "expect: an accessibility check is not { level, marks }",
+        );
     });
 
     it("checks the form of flags", () => {
