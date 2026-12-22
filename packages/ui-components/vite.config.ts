@@ -12,7 +12,14 @@ export default defineConfig({
         // MathQuill's stylesheet ships as written, beside its fonts, so a
         // consumer's bundler resolves the fonts' urls as it did when the
         // stylesheet was in `@doenet/doenetml`'s source.
+        //
+        // Copied at `closeBundle`, after every `writeBundle` hook has run:
+        // `dts` with `rollupTypes` removes every empty directory under
+        // `dist` in its `writeBundle`, which Rollup runs alongside this
+        // plugin's, so `dist/mathquill/fonts` was removed while it was
+        // still empty and the copy of its first font failed (ENOENT).
         viteStaticCopy({
+            hook: "closeBundle",
             targets: [
                 {
                     src: ["src/mathquill/mathquill.css", "src/mathquill/fonts"],

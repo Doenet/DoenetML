@@ -50,6 +50,10 @@ export type StyleProps = {
     fixLocation?: boolean;
     /** Whether a drag may move it at all, as the core decides it. */
     movable?: boolean;
+    /** The layer it is drawn on (`layer`, default 0): each of its objects
+     * is drawn at `10 * layer` above the offset its kind is drawn at, as
+     * `DoenetViewer`'s. */
+    layer?: number;
 };
 
 /** Whether `fixed` or `fixLocation` holds the object in place: neither it
@@ -305,6 +309,9 @@ export type StyleTargets = {
     /** Stroked in its line style: a line, a segment, a circle's curve,
      * a shape's sides. */
     stroke?: JSG.GeometryElement[];
+    /** Stroked in its line color alone, keeping their own width, dash
+     * and opacity: an angle's arc, as `DoenetViewer`'s. */
+    strokeColorOnly?: JSG.GeometryElement[];
     /** Filled in its fill color: a circle, a polygon. */
     fill?: JSG.GeometryElement[];
     /** Whether it is filled now (its fill's opacity is its style's). */
@@ -352,6 +359,15 @@ export function applyStyle(
             fillAttributes(style, darkMode, targets.filled === true, o.board),
         );
     }
+    const lineColor = strokeColor(style, darkMode);
+    if (lineColor !== undefined) {
+        for (const o of targets.strokeColorOnly ?? []) {
+            setAttributes(o, "stroke", {
+                strokeColor: lineColor,
+                highlightStrokeColor: lineColor,
+            });
+        }
+    }
     for (const o of targets.handles ?? []) {
         setAttributes(o, "handle", handleAttributes(darkMode));
     }
@@ -371,6 +387,9 @@ export function applyStyle(
             markerAttributes(style, darkMode, targets.open, targets.offSides),
         );
     }
+    if (typeof props.layer === "number") {
+        setLayers(targets, props.layer);
+    }
     const held = isHeld(props);
     const fixed = [
         ...(held || props.movable === false ? (targets.drag ?? []) : []),
@@ -380,5 +399,42 @@ export function applyStyle(
         if (o.getAttribute("fixed") !== true) {
             o.setAttribute({ fixed: true });
         }
+    }
+    // What a drag cannot move is not lit under the pointer, as
+    // DoenetViewer's `highlight: !fixLocation`; lit again once it can be.
+    const still = held || props.movable === false;
+    for (const o of targets.drag ?? []) {
+        if (still && o.getAttribute("highlight") === true) {
+            unlit.add(o);
+            o.setAttribute({ highlight: false });
+        } else if (!still && unlit.has(o)) {
+            unlit.delete(o);
+            o.setAttribute({ highlight: true });
+        }
+    }
+}
+
+/** The objects `applyStyle` stopped lighting because they could not be
+ * moved. */
+const unlit = new WeakSet<object>();
+
+/** Draw every object of `targets` on `layer`, each keeping the offset its
+ * kind is drawn at (`LAYER_OFFSETS`, under 10). */
+function setLayers(targets: StyleTargets, layer: number) {
+    const objects = new Set<JSG.GeometryElement>([
+        ...(targets.stroke ?? []),
+        ...(targets.strokeColorOnly ?? []),
+        ...(targets.fill ?? []),
+        ...(targets.handles ?? []),
+        ...(targets.markers ?? []),
+        ...(targets.drag ?? []),
+        ...(targets.parts ?? []),
+        ...(targets.marker ? [targets.marker] : []),
+    ]);
+    for (const o of objects) {
+        const current = o.getAttribute("layer");
+        if (typeof current !== "number") continue;
+        const wanted = 10 * layer + (((current % 10) + 10) % 10);
+        if (current !== wanted) o.setAttribute({ layer: wanted });
     }
 }

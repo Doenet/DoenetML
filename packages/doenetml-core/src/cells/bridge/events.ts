@@ -75,6 +75,76 @@ export function interactedEvent(action: {
     };
 }
 
+/** A video's renderer action and the event the current core records for
+ * it (`Video.js`): `played` as it starts, `watched` for a stretch played,
+ * `paused`, `skipped` and `completed`, each with the video's `duration`
+ * and, in `context`, where it starts or ends. Its other actions (ready, a
+ * source changed, a time set) record none. */
+export function videoEvent(action: {
+    component: string;
+    actionName: string;
+    componentIdx: number;
+    args?: Record<string, any>;
+}): EventBody | null {
+    if (action.component !== "video") return null;
+    const { beginTime, endTime, duration, rate, rates } = action.args ?? {};
+    const object = {
+        componentIdx: action.componentIdx,
+        componentType: "video",
+        duration,
+    };
+    switch (action.actionName) {
+        case "recordVideoStarted":
+            return {
+                verb: "played",
+                object,
+                result: {},
+                context: { startingPoint: beginTime, rate },
+            };
+        case "recordVideoWatched":
+            return {
+                verb: "watched",
+                object,
+                result: {},
+                context: {
+                    startingPoint: beginTime,
+                    endingPoint: endTime,
+                    rates,
+                },
+            };
+        case "recordVideoPaused":
+            return {
+                verb: "paused",
+                object,
+                result: {},
+                context: { endingPoint: endTime },
+            };
+        case "recordVideoSkipped":
+            return {
+                verb: "skipped",
+                object,
+                result: {},
+                context: { startingPoint: beginTime, endingPoint: endTime },
+            };
+        case "recordVideoCompleted":
+            return { verb: "completed", object, result: {} };
+        default:
+            return null;
+    }
+}
+
+/** The event the current core records for a renderer action, if any: a
+ * point's `interacted`, a video's played, watched, paused, skipped or
+ * completed. */
+export function actionEvent(action: {
+    component: string;
+    actionName: string;
+    componentIdx: number;
+    args?: Record<string, any>;
+}): EventBody | null {
+    return interactedEvent(action) ?? videoEvent(action);
+}
+
 /** Each answer's `numSubmissions`, by component: what a tick is compared
  * against to tell which answers it submitted. */
 export function submissionCounts(bridge: CellsBridge): Map<number, number> {

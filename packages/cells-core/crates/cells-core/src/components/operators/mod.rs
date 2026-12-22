@@ -404,7 +404,7 @@ pub(crate) mod set_small_to_zero {
         let attrs = Attrs::of(ctx.record());
         let (threshold, post) = match attrs.threshold {
             Some(s) => {
-                let post = over_math::literal(&s).map(|v| Post::SmallToZero(v.to_bits()));
+                let post = s.literal().map(|v| Post::SmallToZero(v.to_bits()));
                 (Wire::scalar(s, GivenId::Attr(attr::threshold, 0)), post)
             }
             None => (

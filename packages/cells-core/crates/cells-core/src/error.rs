@@ -235,9 +235,6 @@ pub enum Error {
         /// The keywords it takes.
         allowed: String,
     },
-    /// A `<constrainToGrid>` parameter that must be a literal number is not one.
-    #[error("attribute '{0}' must be a literal number")]
-    BadLiteralParam(String),
     /// Values depend on each other in a loop, at load or in a later build.
     #[error("dependency cycle involving component '{0}'")]
     Cycle(String),
