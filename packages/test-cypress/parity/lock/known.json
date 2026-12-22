@@ -855,10 +855,6 @@
                     "issue": 3960
                 },
                 {
-                    "diff": "style:callAction:background-color",
-                    "issue": 3348
-                },
-                {
                     "diff": "style:document:display",
                     "issue": 3348
                 },
@@ -1562,10 +1558,6 @@
                 {
                     "diff": "pixels",
                     "issue": 3960
-                },
-                {
-                    "diff": "style:callAction:background-color",
-                    "issue": 3348
                 }
             ]
         },
