@@ -13,10 +13,11 @@
  * whole: `cells`, one list of texts per row, every row as long as the
  * grid is wide; `rowHeaders` and `columnHeaders` (`true`: the rows numbered
  * from 1, the columns lettered `A`, `B`, … `Z`, `AA`, …; a list: those
- * labels; `false`: none); `hiddenRows` and `hiddenColumns`, counted from 1;
- * `fixedRowsTop` and `fixedColumnsLeft`; `width` and `height`; `cellsFixed`
- * and `cellsInHeader`, one flag per cell; and `disabled` and `fixed`, either
- * of which makes the whole grid read-only. Its formula engine (HyperFormula,
+ * labels, those past its end as with `true`; `false`: none); `hiddenRows`
+ * and `hiddenColumns`, counted from 1; `fixedRowsTop` and
+ * `fixedColumnsLeft`; `width` and `height`; `cellsFixed` and
+ * `cellsInHeader`, one flag per cell; and `disabled` and `fixed`, either of
+ * which makes the whole grid read-only. Its formula engine (HyperFormula,
  * with the settings Handsontable's formulas plugin gives it) draws a cell
  * whose text is a formula (`=A1+1`) as the formula's value, an error as its
  * code (`#DIV/0!`), and any other cell as its text, a `'` before a `=`
@@ -241,14 +242,19 @@ function hiddenOf(sent: unknown, count: number): number[] {
 }
 
 /** The labels drawn for the rows or columns `drawn` (counted from 1) by
- * the header setting `sent`; `null` when none are drawn. */
+ * the header setting `sent`; `null` when none are drawn. A list labels
+ * those it reaches, and Handsontable labels the rest as with `true`. */
 function headersOf(
     sent: unknown,
     drawn: number[],
     label: (n: number) => string,
 ): string[] | null {
     if (sent === true) return drawn.map(label);
-    if (Array.isArray(sent)) return drawn.map((n) => drawnValue(sent[n - 1]));
+    if (Array.isArray(sent)) {
+        return drawn.map((n) =>
+            sent[n - 1] === undefined ? label(n) : drawnValue(sent[n - 1]),
+        );
+    }
     return null;
 }
 

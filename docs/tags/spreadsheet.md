@@ -670,17 +670,50 @@ expectedFailures:
             - 'after the load: no warning at "<cell colNum=\"2\">c</cell>"'
 ```
 
+```yaml case
+name: a cell after the one ignored is placed after it, as if it were placed
+doenetML: |
+    <spreadsheet name="s" minNumRows="1" minNumColumns="1">
+      <cell colNum="3">a</cell><cell>x</cell><cell colNum="3">b</cell>
+    </spreadsheet>
+expect:
+    diagnostics:
+        - { level: warning, marks: '<cell colNum="3">a</cell>' }
+    references:
+        - { ref: $s.cellC1.text, value: b }
+        - { ref: $s.cellD1.text, value: x }
+        - { ref: $s.cellA1.text, value: "" }
+    renders:
+        s: { kind: spreadsheet, rows: [["", "", b, x]] }
+expectedFailures:
+    js:
+        ref: "#4144"
+        reason: "the later cell is used, with no warning"
+        fails:
+            - 'after the load: no warning at "<cell colNum=\"3\">a</cell>"'
+    cells:
+        ref: "#3367"
+        reason: "cells are not placed by rowNum and colNum, with no warning, and a spreadsheet has no cell properties"
+        fails:
+            - "after the load: renders s: rows[1]"
+            - "after the load: $s.cellC1.text is"
+            - "after the load: $s.cellD1.text is"
+            - "after the load: $s.cellA1.text is"
+            - 'after the load: no warning at "<cell colNum=\"3\">a</cell>"'
+```
+
 ### spreadsheet.rows-and-columns: a `<row>` places its cells along one row, and a `<column>` down one column
 
 **Statement.** A `<row>` in a spreadsheet places its cells in the row its `rowNum` names, or, without
-one, in the row after the last row that has a cell placed before it, loose cells included, the
-first row when no cell is placed before it. Its cells go from
-column 1, each in the column after the one before it, or in the column its `colNum` names. A cell
-written after a `<row>` goes in the next row, from column 1. A `<column>` places its cells the same
-way down one column: it lands as in a tabular (`tabular.column-placement`), at its `colNum` or one
-column past the `<column>` before it, and its cells go from row 1, each in the row after the one
-before it, or in the row its `rowNum` names; two `<column>`s at one column both place their cells
-there. A cell written after a `<column>` goes in the next column, at row 1.
+one, in the row after the lowest row on the grid that holds a cell placed before it, loose cells
+included, the first row when no cell is placed before it: after rows placed out of order, that is
+the lowest of them, not the one written last. Its cells go from column 1, each in the column after
+the one before it, or in the column its `colNum` names. A cell written after a `<row>` goes in the
+next row, from column 1. A `<column>` places its cells the same way down one column: it lands as in
+a tabular (`tabular.column-placement`), at its `colNum` or one column past the `<column>` before it,
+and its cells go from row 1, each in the row after the one before it, or in the row its `rowNum`
+names; two `<column>`s at one column both place their cells there. A cell written after a
+`<column>` goes in the next column, at row 1.
 
 ```yaml case
 name: rows place their cells along a row, and a loose cell after them starts the next row
@@ -728,7 +761,7 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a row without a rowNum goes after the last row that has a cell, a loose cell's too
+name: a row without a rowNum goes after the lowest row that has a cell, a loose cell's too
 doenetML: |
     <spreadsheet name="s" minNumRows="1" minNumColumns="1"><cell rowNum="3">x</cell><row><cell>r</cell></row></spreadsheet>
     <spreadsheet name="t" minNumRows="1" minNumColumns="1"><row><cell>a</cell></row><cell>b</cell><row><cell>c</cell></row></spreadsheet>
@@ -761,6 +794,38 @@ expectedFailures:
             - "after the load: $s.cellA1.text is"
             - "after the load: $t.cellA2.text is"
             - "after the load: $t.cellA3.text is"
+```
+
+```yaml case
+name: after rows placed out of order, a row without a rowNum goes after the lowest of them
+doenetML: |
+    <spreadsheet name="s" minNumRows="1" minNumColumns="1">
+      <row rowNum="5"><cell>e</cell></row><row rowNum="2"><cell>b</cell></row><row><cell>f</cell></row>
+    </spreadsheet>
+expect:
+    references:
+        - { ref: $s.cellA6.text, value: f }
+        - { ref: $s.cellA3.text, value: "" }
+        - { ref: $s.numRows, value: 6 }
+    renders:
+        s: { kind: spreadsheet, rows: [[""], [b], [""], [""], [e], [f]] }
+expectedFailures:
+    js:
+        ref: "#4146"
+        reason: "a row goes after the row written last, not the lowest row that has a cell"
+        fails:
+            - "after the load: renders s: rows"
+            - "after the load: $s.cellA6.text is"
+            - "after the load: $s.cellA3.text is"
+            - "after the load: $s.numRows is"
+    cells:
+        ref: "#3367"
+        reason: "cells are not placed by rowNum, and a spreadsheet has no cell properties"
+        fails:
+            - "after the load: renders s: rows"
+            - "after the load: $s.cellA6.text is"
+            - "after the load: $s.cellA3.text is"
+            - "after the load: $s.numRows is"
 ```
 
 ```yaml case
@@ -1724,10 +1789,8 @@ expectedFailures:
 - **Size properties.** `$s.width` and `$s.height` show nothing on the JavaScript core (#4006): no
   case reads them.
 - **A word in `rowNum` or `colNum`** that isn't letters (`!`): no statement yet.
-- **A `<row>` after rows placed out of order.** In `<row rowNum="5">…</row><row rowNum="2">…</row><row>…</row>`,
-  whether the last row goes after row 5, the lowest row holding a cell, or after row 2, the row
-  placed last: `spreadsheet.rows-and-columns` says "the last row that has a cell placed before it",
-  and no case reads which.
+- **`copyWithState`** of a spreadsheet starts from what the reader typed into the source
+  (COPIES-1.2): typing into a cell has no step yet, so no case reads it.
 - **A copy's copied formula.** `spreadsheet.extend` has every formula in a copy see its cells; no
   case reads a formula copied from the source over the copy's own rows.
 - **An index into a range** (`$s.rangeB2C3[1][2]`): no statement yet.

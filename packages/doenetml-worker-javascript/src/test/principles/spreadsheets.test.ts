@@ -203,7 +203,7 @@ describe("describeGrid (the JavaScript core's spreadsheet element)", () => {
         });
     });
 
-    it("draws no headers when they are off, and labels from a list", () => {
+    it("draws no headers when they are off, and labels from a list, the rest as with none", () => {
         const d = describeGrid(
             element(
                 0,
@@ -217,6 +217,24 @@ describe("describeGrid (the JavaScript core's spreadsheet element)", () => {
         );
         expect(d.rowHeaders).toBeNull();
         expect(d.columnHeaders).toEqual(["x", "y"]);
+        // A list shorter than the grid: Handsontable labels the rest as it
+        // would with no list.
+        const short = describeGrid(
+            element(
+                0,
+                "spreadsheet",
+                [],
+                gridProps(
+                    [
+                        ["1", "2", "3"],
+                        ["4", "5", "6"],
+                    ],
+                    { rowHeaders: ["r"], columnHeaders: ["x"] },
+                ),
+            ),
+        );
+        expect(short.rowHeaders).toEqual(["r", "2"]);
+        expect(short.columnHeaders).toEqual(["x", "B", "C"]);
     });
 
     it("is not editable when disabled or fixed, and then lists no fixed cell", () => {
@@ -306,7 +324,12 @@ describe("describeTable (the cells core's tabular for a spreadsheet)", () => {
 
     it("draws what is sent outside a row as a row, as CSS does: each cell a cell, the content between two cells one cell; and leaves out what is hidden and spaces", () => {
         const fd = flat([
-            element(0, "tabular", [1, 2, "\n  ", 3, "text", 4, 6], {}),
+            element(
+                0,
+                "tabular",
+                [1, 2, "\n  ", 3, "text", 4, "x", "y", 6],
+                {},
+            ),
             cell(1, ["1"]),
             cell(2, ["2"]),
             row(3, [5]),
@@ -316,8 +339,8 @@ describe("describeTable (the cells core's tabular for a spreadsheet)", () => {
         ]);
         expect(describeTable(fd, fd.elements[0] as any)).toMatchObject({
             numRows: 3,
-            numColumns: 2,
-            rows: [["1", "2"], ["r"], ["text", "z"]],
+            numColumns: 3,
+            rows: [["1", "2"], ["r"], ["text", "z", "xy"]],
         });
     });
 
