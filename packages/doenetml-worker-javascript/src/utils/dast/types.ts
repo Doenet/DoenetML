@@ -95,7 +95,7 @@ export type SerializedRefResolution = {
     standIn?: { origin: number; from: number };
     /**
      * For a field of an `<answer>`'s record of responses
-     * (`$a.submittedResponses.mi`, D84), the answer's field slot it reads
+     * (`$a.submittedResponses.mi`, ANSWERS-1.2), the answer's field slot it reads
      * (`responseRecordAtLoad.ts`): the record written, the variable of the
      * slots, and the slot (from 1).
      */
@@ -152,7 +152,7 @@ type ComponentAttribute = {
     /**
      * What was written, where a `copyWithState` of a module holds the value
      * its source chose with in place of it (`keepChoicesReachedByModuleAttributes`
-     * in `Copy.js`); a `copy` of it is given this instead (D33).
+     * in `Copy.js`); a `copy` of it is given this instead (COPIES-1.1).
      */
     authoredComponent?: SerializedComponent;
     ignoreFixed?: boolean;
@@ -180,7 +180,7 @@ type PrimitiveAttribute = {
     name: string;
     primitive: PrimitiveAttributeValue;
     ignoreFixed?: boolean;
-    /** where it is written, for a diagnostic about it (DIAG-4) */
+    /** where it is written, for a diagnostic about it (DIAGNOSTICS-2.4) */
     position?: Position;
     sourceDoc?: number;
 };
@@ -240,7 +240,7 @@ export type UnresolvedAttribute = {
      * What was written, where a `copyWithState` of a module holds the value
      * its source chose with in place of it, on a choosing tag written with
      * `copy` or `extend` (`keepChoicesReachedByModuleAttributes` in
-     * `Copy.js`); a `copy` of it is given this instead (D33).
+     * `Copy.js`); a `copy` of it is given this instead (COPIES-1.1).
      */
     authoredChildren?: (UnflattenedComponent | string)[];
     position?: Position;
@@ -312,7 +312,7 @@ export type ExpressionAttribute = {
     writes?: Record<string, any>;
     /**
      * Of a copy with reader state (`copyWithState`), the writes its source
-     * was made with, which a `copy` of it takes in place of `writes` (D33).
+     * was made with, which a `copy` of it takes in place of `writes` (COPIES-1.1).
      */
     authoredWrites?: Record<string, any>;
     /** Where the author wrote it, for diagnostics about the attribute. */
@@ -389,14 +389,14 @@ export type AttributeDefinition<T> = {
      * read to decide the document's variants before anything in it is made):
      * a reference written in it is ignored, with `doenet-e0085` at the
      * attribute, and the rest of what is written is kept. An attribute that
-     * holds nothing else is left out, as if not written (D47 decision 1).
+     * holds nothing else is left out, as if not written (CHOICES-2.9).
      */
     readBeforeReferences?: boolean;
     /**
      * The attribute is read only in some modes of its component: when
      * `attribute` (`type`) is one of `values` (lower case). Written where the
      * DoenetML gives another mode, it does nothing, and is warned of at load
-     * (`doenet-w0217`, D76, `attributesIgnoredInModeAtLoad.ts`).
+     * (`doenet-w0217`, DIAGNOSTICS-2.8, `attributesIgnoredInModeAtLoad.ts`).
      */
     appliesOnlyWhen?: { attribute: string; values: string[] };
     /** Create an attribute of type "component" with componentType `createComponentOfType` */
@@ -486,6 +486,31 @@ export type AttributeDefinition<T> = {
      * composite's value is left at its default, the parent's value is used.
      */
     fallBackToSourceCompositeStateVariable?: string;
+    /**
+     * Set by the developer in the attribute definition, with
+     * `fallBackToParentStateVariable`: take the parent's value even when it is
+     * the parent's own default. A `<label>` uses it for `styleNumber`, so a
+     * label takes its object's style, written or default (INHERITANCE-1.5).
+     */
+    fallBackToParentDefault?: boolean;
+    /**
+     * Set by the developer in the attribute definition, with the fall-backs:
+     * values a parent or source composite has that this component doesn't
+     * inherit, taking its own default instead. A graphical object doesn't
+     * inherit style 0, the page's text, which draws no graphics
+     * (INHERITANCE-1.5, `utils/defaultStyleNumber.ts`).
+     */
+    fallBackIgnoresValues?: unknown[];
+    /**
+     * Set by the developer in the attribute definition: values the attribute
+     * can't take. Written in place, such a value is an error at load (a
+     * check of its own, as `graphicalStyleNumberAtLoad.ts`); reached through
+     * a reference, the attribute is read as if it weren't written, with
+     * `doenet-i0048` at the attribute while it has the value: an info when
+     * the value can change, a warning when the DoenetML decides it
+     * (DIAGNOSTICS-2.2, DIAGNOSTICS-2.8). A graphical object can't take style 0.
+     */
+    invalidValues?: unknown[];
     /** when create the `createComponentOfType`, give it these attributes */
     attributesForCreatedComponent?: Record<string, string>;
     /** when create the `createComponentOfType`, copy these attributes from the parent */
@@ -550,7 +575,7 @@ export type AttributeDefinition<T> = {
      */
     suggestedValues?: ValidValueEntry[];
     /**
-     * Whether the attribute names the type of a `<list>` (D83): a value
+     * Whether the attribute names the type of a `<list>` (LISTS-2.8): a value
      * type, an object tag or `content` (`listTypeNamed` in
      * `utils/listTypes.ts`), decided at load. The schema gives every one of
      * them as its `values` (too many to offer: `suggestedValues` are

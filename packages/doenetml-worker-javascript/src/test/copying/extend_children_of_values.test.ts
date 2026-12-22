@@ -1,7 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 import { createTestCore } from "../utils/test-core";
-import { getDiagnosticsByType } from "../utils/diagnostics";
+import {
+    besideTypedListTagDeprecations,
+    getDiagnosticsByType,
+} from "../utils/diagnostics";
 import { updateBooleanInputValue } from "../utils/actions";
+import { principle } from "../principles/principle";
 
 const Mock = vi.fn();
 vi.stubGlobal("postMessage", Mock);
@@ -11,11 +15,10 @@ vi.mock("hyperformula");
  * A value or an object is what it holds, so children written inside an
  * `extend` of one are an error at load; a container presents what it holds,
  * so its `extend` may be given children, which are added, and a `<title>`
- * replaces its title (D71, REF-7, #2668). A `<label>`, `<shortDescription>`
+ * replaces its title (REFERENCES-1.9, #2668). A `<label>`, `<shortDescription>`
  * or `<description>` may be written where the tag takes one (a `<point>`'s
  * `<label>`, an input's); on a tag that takes none (a `<number>`, a
- * `<text>`) it is an error as any other child is (user decision on D71
- * decision 5). A `copy` makes a new component, which may be given anything.
+ * `<text>`) it is an error as any other child is (user decision on REFERENCES-1.9). A `copy` makes a new component, which may be given anything.
  */
 async function load(doenetML: string) {
     let { core, resolvePathToNodeIdx, scoreState } = await createTestCore({
@@ -24,9 +27,11 @@ async function load(doenetML: string) {
 
     function diagnostics() {
         const all = getDiagnosticsByType(core);
-        return [...all.errors, ...all.warnings, ...all.infos].map(
-            (d: any) => `${d.code}: ${d.message}`,
-        );
+        // the deprecation of each typed list tag written is checked apart
+        return besideTypedListTagDeprecations(
+            [...all.errors, ...all.warnings, ...all.infos],
+            doenetML,
+        ).map((d: any) => `${d.code}: ${d.message}`);
     }
 
     async function typeOf(name: string) {
@@ -82,7 +87,7 @@ function presentationError(tag: string, source: string, children: string) {
     return `doenet-e0057: A \`<${tag}>\` takes no ${children}, and an \`extend\` of \`${source}\` is the same \`<${tag}>\`, so it can't be given one. To show \`${source}\` again, remove the ${children}.`;
 }
 
-describe("Children inside an extend of a value or an object are an error at load (D71, #2668) @group4", () => {
+describe("Children inside an extend of a value or an object are an error at load (REFERENCES-1.9, #2668) @group4", () => {
     const cases: [string, string, string][] = [
         [
             "a math",
@@ -164,17 +169,21 @@ describe("Children inside an extend of a value or an object are an error at load
         ],
     ];
     for (const [what, doenetML, message] of cases) {
-        it(what, async () => {
-            const d = await load(doenetML);
-            expect(d.diagnostics()).eqls([message]);
-            expect(await d.typeOf("x")).eq("_error");
-            await d.reload();
-            expect(d.diagnostics()).eqls([message]);
-        });
+        it(
+            what,
+            { tags: [...principle("REFERENCES-1.9"), "internal"] },
+            async () => {
+                const d = await load(doenetML);
+                expect(d.diagnostics()).eqls([message]);
+                expect(await d.typeOf("x")).eq("_error");
+                await d.reload();
+                expect(d.diagnostics()).eqls([message]);
+            },
+        );
     }
 
     // Made from a property or a list's entry, not a component: the error
-    // is in its place all the same (DIAG-5), and a reference to it is
+    // is in its place all the same (DIAGNOSTICS-2.5), and a reference to it is
     // missing.
     for (const [what, doenetML, message] of [
         [
@@ -197,33 +206,46 @@ describe("Children inside an extend of a value or an object are an error at load
             ),
         ],
     ]) {
-        it(`made from ${what}`, async () => {
-            const d = await load(doenetML);
-            expect(d.diagnostics()).eqls([message]);
-            expect(await d.typeOf("x")).eq("_error");
-            expect(await d.text("y")).eq("＿");
-            await d.reload();
-            expect(d.diagnostics()).eqls([message]);
-            expect(await d.typeOf("x")).eq("_error");
-        });
+        it(
+            `made from ${what}`,
+            {
+                tags: [
+                    ...principle("REFERENCES-1.9", "DIAGNOSTICS-2.5"),
+                    "internal",
+                ],
+            },
+            async () => {
+                const d = await load(doenetML);
+                expect(d.diagnostics()).eqls([message]);
+                expect(await d.typeOf("x")).eq("_error");
+                expect(await d.text("y")).eq("＿");
+                await d.reload();
+                expect(d.diagnostics()).eqls([message]);
+                expect(await d.typeOf("x")).eq("_error");
+            },
+        );
     }
 
-    it("made from a property, in a case made true later", async () => {
-        const d = await load(`
+    it(
+        "made from a property, in a case made true later",
+        { tags: [...principle("REFERENCES-1.9"), "internal"] },
+        async () => {
+            const d = await load(`
 <booleanInput name="b"/>
 <line name="l" through="(0,0) (1,2)"/>
 <conditionalContent><case condition="$b"><number name="x" extend="$l.slope">5</number></case></conditionalContent>
 `);
-        const expected = [
-            valueError("number", "$l.slope", "<number>$l.slope 5</number>"),
-        ];
-        expect(d.diagnostics()).eqls(expected);
-        await d.setBoolean("b", true);
-        expect(d.diagnostics()).eqls(expected);
-        expect(await d.typeOf("x")).eq("_error");
-    });
+            const expected = [
+                valueError("number", "$l.slope", "<number>$l.slope 5</number>"),
+            ];
+            expect(d.diagnostics()).eqls(expected);
+            await d.setBoolean("b", true);
+            expect(d.diagnostics()).eqls(expected);
+            expect(await d.typeOf("x")).eq("_error");
+        },
+    );
 
-    it("not a mathList, which adds entries after its source's (D71 item 8)", async () => {
+    it("not a mathList, which adds entries after its source's (REFERENCES-1.9)", async () => {
         const d = await load(
             `<mathList name="s">1 2</mathList><mathList name="x" extend="$s">3</mathList>`,
         );
@@ -234,16 +256,20 @@ describe("Children inside an extend of a value or an object are an error at load
         expect(await d.stateValue("x", "numItems")).eq(3);
     });
 
-    it("in a case not yet true, at load", async () => {
-        const d = await load(`
+    it(
+        "in a case not yet true, at load",
+        { tags: principle("REFERENCES-1.9") },
+        async () => {
+            const d = await load(`
 <booleanInput name="b"/>
 <math name="s">x</math>
 <conditionalContent><case condition="$b"><math name="x" extend="$s">+1</math></case></conditionalContent>
 `);
-        expect(d.diagnostics()).eqls([
-            valueError("math", "$s", "<math>$s+1</math>"),
-        ]);
-    });
+            expect(d.diagnostics()).eqls([
+                valueError("math", "$s", "<math>$s+1</math>"),
+            ]);
+        },
+    );
 
     it("each suggested form works", async () => {
         const d = await load(`
@@ -270,8 +296,11 @@ describe("Children inside an extend of a value or an object are an error at load
             3, 4,
         ]);
     });
-    it("a label, a shortDescription or a description on a tag that takes none (user decision on D71 decision 5)", async () => {
-        const d = await load(`
+    it(
+        "a label, a shortDescription or a description on a tag that takes none (user decision on REFERENCES-1.9)",
+        { tags: [...principle("REFERENCES-1.9"), "internal"] },
+        async () => {
+            const d = await load(`
 <number name="n">2</number>
 <text name="t">hi</text>
 <math name="m">x</math>
@@ -288,57 +317,66 @@ describe("Children inside an extend of a value or an object are an error at load
 <number name="x8" extend="$n"><label>L</label><description>D</description></number>
 <p name="p">$x1</p>
 `);
-        const expected = [
-            presentationError("number", "$n", "`<label>`"),
-            presentationError("text", "$t", "`<label>`"),
-            presentationError("math", "$m", "`<shortDescription>`"),
-            presentationError("m", "$e", "`<label>`"),
-            presentationError("boolean", "$b", "`<label>`"),
-            presentationError("point", "$P", "`<shortDescription>`"),
-            `doenet-e0057: A \`<number>\` takes none of \`<label>\`, \`<description>\`, and an \`extend\` of \`$n\` is the same \`<number>\`, so it can't be given them. To show \`$n\` again, remove them.`,
-        ];
-        expect(d.diagnostics()).eqls(expected);
-        for (const name of ["x1", "x2", "x3", "x4", "x6", "x7", "x8"]) {
-            expect(await d.typeOf(name)).eq("_error");
-        }
-        expect(await d.text("p")).eq("＿");
-        await d.reload();
-        expect(d.diagnostics()).eqls(expected);
-    });
+            const expected = [
+                presentationError("number", "$n", "`<label>`"),
+                presentationError("text", "$t", "`<label>`"),
+                presentationError("math", "$m", "`<shortDescription>`"),
+                presentationError("m", "$e", "`<label>`"),
+                presentationError("boolean", "$b", "`<label>`"),
+                presentationError("point", "$P", "`<shortDescription>`"),
+                `doenet-e0057: A \`<number>\` takes none of \`<label>\`, \`<description>\`, and an \`extend\` of \`$n\` is the same \`<number>\`, so it can't be given them. To show \`$n\` again, remove them.`,
+            ];
+            expect(d.diagnostics()).eqls(expected);
+            for (const name of ["x1", "x2", "x3", "x4", "x6", "x7", "x8"]) {
+                expect(await d.typeOf(name)).eq("_error");
+            }
+            expect(await d.text("p")).eq("＿");
+            await d.reload();
+            expect(d.diagnostics()).eqls(expected);
+        },
+    );
 
-    it("beside other children, the form suggested leaves out what the tag doesn't take", async () => {
-        const d = await load(`
+    it(
+        "beside other children, the form suggested leaves out what the tag doesn't take",
+        { tags: principle("REFERENCES-1.9") },
+        async () => {
+            const d = await load(`
 <point name="P">(1,2)</point>
 <point name="P2" extend="$P"><shortDescription>S</shortDescription>(3,4)</point>
 <point name="P3" extend="$P"><label>L</label>(3,4)</point>
 `);
-        expect(d.diagnostics()).eqls([
-            objectError("point", "$P", `<point copy="$P">(3,4)</point>`),
-            objectError(
-                "point",
-                "$P",
-                `<point copy="$P"><label>L</label>(3,4)</point>`,
-            ),
-        ]);
-    });
+            expect(d.diagnostics()).eqls([
+                objectError("point", "$P", `<point copy="$P">(3,4)</point>`),
+                objectError(
+                    "point",
+                    "$P",
+                    `<point copy="$P"><label>L</label>(3,4)</point>`,
+                ),
+            ]);
+        },
+    );
 
-    it("a label on a tag that takes none, in a case that isn't true, at load", async () => {
-        const d = await load(`
+    it(
+        "a label on a tag that takes none, in a case that isn't true, at load",
+        { tags: [...principle("REFERENCES-1.9"), "internal"] },
+        async () => {
+            const d = await load(`
 <booleanInput name="bi"/>
 <number name="n">2</number>
 <conditionalContent>
   <case condition="$bi"><number name="x" extend="$n"><label>L</label></number></case>
 </conditionalContent>
 `);
-        expect(d.diagnostics()).eqls([
-            presentationError("number", "$n", "`<label>`"),
-        ]);
-        await d.setBoolean("bi", true);
-        expect(await d.typeOf("x")).eq("_error");
-    });
+            expect(d.diagnostics()).eqls([
+                presentationError("number", "$n", "`<label>`"),
+            ]);
+            await d.setBoolean("bi", true);
+            expect(await d.typeOf("x")).eq("_error");
+        },
+    );
 });
 
-describe("What an extend of a value or an object may be given (D71, #2668) @group4", () => {
+describe("What an extend of a value or an object may be given (REFERENCES-1.9, #2668) @group4", () => {
     it("a label, a shortDescription or a description, where the tag takes one", async () => {
         const d = await load(`
 <point name="P">(1,2)</point>
@@ -364,12 +402,16 @@ describe("What an extend of a value or an object may be given (D71, #2668) @grou
 <point name="P">(1,2)</point>
 <point name="P2" extend="$P" styleNumber="2"/>
 `);
-        expect(d.diagnostics()).eqls([]);
+        // Drawn as text, `P2` isn't colored by its styleNumber: an info
+        // (INHERITANCE-1.5).
+        expect(d.diagnostics()).eqls([
+            'doenet-i0067: Outside a graph, this <point> is drawn as text, in the text color around it; its styleNumber colors it only in a graph. To color the text, wrap it in <text styleNumber="2">.',
+        ]);
         expect(await d.text("m2")).eq("x");
     });
 });
 
-describe("A copy with children stays allowed (D71, #2668), and they replace its content (D78 decision 2) @group4", () => {
+describe("A copy with children stays allowed (REFERENCES-1.9, #2668), and they replace its content (COPIES-1.10) @group4", () => {
     it("of a value and of an object", async () => {
         const d = await load(`
 <math name="m">x</math>
@@ -393,7 +435,7 @@ describe("A copy with children stays allowed (D71, #2668), and they replace its 
     });
 });
 
-describe("A container's extend may present more (D71, #2668) @group4", () => {
+describe("A container's extend may present more (REFERENCES-1.9, #2668) @group4", () => {
     it("a section, given a title and a paragraph", async () => {
         const d = await load(`
 <section name="s"><title>Old</title><p>a</p></section>
@@ -405,7 +447,7 @@ describe("A container's extend may present more (D71, #2668) @group4", () => {
         expect(await d.text("s2.added")).eq("b");
     });
 
-    it("a paragraph, a graph and a group", async () => {
+    it("a paragraph, a graph and a group", { tags: ["internal"] }, async () => {
         const d = await load(`
 <p name="p">a</p>
 <p name="p2" extend="$p">b</p>

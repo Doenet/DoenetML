@@ -1244,7 +1244,7 @@ fn replace_nodes_with_no_parent_but_index_resolutions() {
     );
 }
 
-/// The nested repeats of D27: `<repeat name="r">` whose first two iterations each hold one `<repeat name="q">`
+/// The nested repeats of NAMES-1.3: `<repeat name="r">` whose first two iterations each hold one `<repeat name="q">`
 /// (so the worker marks them with `_indexPassThrough`), a third iteration that holds two components
 /// and so is not marked, a fourth that holds one `<repeat name="q">` and the `<setup>` the worker can add,
 /// and the iterations of the first `q`, which are not marked either.
@@ -1913,11 +1913,11 @@ fn a_group_made_by_a_copy_is_decided_from_its_content() {
     );
 }
 
-/// A `<conditionalContent>` and a one-pick `<select>` are not collections (D72): an index after
+/// A `<conditionalContent>` and a one-pick `<select>` are not collections (CHOICES-1.8): an index after
 /// one passes to what it shows, its one replacement, the `<group>` of the case or the pick,
 /// which passes it on to its one component. `$cc[2]` of a case holding `<m>` is `<m>` with the
 /// index left for it; `$cc[1]` never names the case itself. With nothing shown the index stays
-/// at the container, and a case of several components names nothing (D27).
+/// at the container, and a case of several components names nothing (NAMES-1.3).
 #[test]
 fn an_index_after_a_one_shown_thing_passes_to_what_it_shows() {
     for (container, numbered) in [

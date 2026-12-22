@@ -1705,9 +1705,12 @@ describe("ChoiceInput tag tests @group4", async () => {
 
     // verify fixed bug where shuffle order was recalculated
     // causing a copy with no link to have a different shuffle order
-    it("shuffleOrder is not recalculated when copy with no link", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "shuffleOrder is not recalculated when copy with no link",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <variantControl uniqueVariants="false" />
 
     <group name="g">
@@ -1722,19 +1725,23 @@ describe("ChoiceInput tag tests @group4", async () => {
     
     <group copyWithState="$g" name="g2" />
     `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
 
-        let choiceOrder =
-            stateVariables[await resolvePathToNodeIdx("g.ci")].stateValues
-                .choiceOrder;
-        let choiceOrder2 =
-            stateVariables[await resolvePathToNodeIdx("g2.ci")].stateValues
-                .choiceOrder;
+            let choiceOrder =
+                stateVariables[await resolvePathToNodeIdx("g.ci")].stateValues
+                    .choiceOrder;
+            let choiceOrder2 =
+                stateVariables[await resolvePathToNodeIdx("g2.ci")].stateValues
+                    .choiceOrder;
 
-        expect(choiceOrder2).eqls(choiceOrder);
-    });
+            expect(choiceOrder2).eqls(choiceOrder);
+        },
+    );
 
     it("math choices", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
@@ -1803,8 +1810,11 @@ describe("ChoiceInput tag tests @group4", async () => {
         }
     });
 
-    it("consistent order for n elements for given variant", async () => {
-        const doenetML = `
+    it(
+        "consistent order for n elements for given variant",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `
   <p>m: <mathInput prefill="1" name="m" /></p>
   <p>n: <mathInput prefill="6" name="n" /></p>
   <choiceInput name="ci" shuffleOrder>
@@ -1814,175 +1824,179 @@ describe("ChoiceInput tag tests @group4", async () => {
   </choiceInput>
   `;
 
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML,
-            requestedVariantIndex: 1,
-        });
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML,
+                requestedVariantIndex: 1,
+            });
 
-        let orders: Record<string, any> = {};
+            let orders: Record<string, any> = {};
 
-        let m = 1,
+            let m = 1,
+                n = 6;
+
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            let choiceOrder =
+                stateVariables[await resolvePathToNodeIdx("ci")].stateValues
+                    .choiceOrder;
+
+            expect([...choiceOrder].sort((a, b) => a - b)).eqls(
+                [...Array(n - m + 1).keys()].map((x) => x + m),
+            );
+
+            orders[`${m},${n}`] = choiceOrder;
+
+            // switch n to 8
+
+            await updateMathInputValue({
+                latex: "8",
+                componentIdx: await resolvePathToNodeIdx("n"),
+                core,
+            });
+
+            m = 1;
+            n = 8;
+
+            stateVariables = await core.returnAllStateVariables(false, true);
+            choiceOrder =
+                stateVariables[await resolvePathToNodeIdx("ci")].stateValues
+                    .choiceOrder;
+
+            expect([...choiceOrder].sort((a, b) => a - b)).eqls(
+                [...Array(n - m + 1).keys()].map((x) => x + m),
+            );
+
+            orders[`${m},${n}`] = choiceOrder;
+
+            // get another list of length 6 by setting m to 3
+
+            await updateMathInputValue({
+                latex: "3",
+                componentIdx: await resolvePathToNodeIdx("m"),
+                core,
+            });
+
+            m = 3;
+            n = 8;
+
+            stateVariables = await core.returnAllStateVariables(false, true);
+            choiceOrder =
+                stateVariables[await resolvePathToNodeIdx("ci")].stateValues
+                    .choiceOrder;
+
+            expect(choiceOrder).eqls(orders[`1,6`]);
+
+            orders[`${m},${n}`] = choiceOrder;
+
+            // get another list of length 8 by setting n to 10
+
+            await updateMathInputValue({
+                latex: "10",
+                componentIdx: await resolvePathToNodeIdx("n"),
+                core,
+            });
+
+            m = 3;
+            n = 10;
+
+            stateVariables = await core.returnAllStateVariables(false, true);
+            choiceOrder =
+                stateVariables[await resolvePathToNodeIdx("ci")].stateValues
+                    .choiceOrder;
+
+            expect(choiceOrder).eqls(orders[`1,8`]);
+
+            orders[`${m},${n}`] = choiceOrder;
+
+            // values change with another variant
+
+            ({ resolvePathToNodeIdx, core } = await createTestCore({
+                doenetML,
+                requestedVariantIndex: 2,
+            }));
+
+            m = 1;
             n = 6;
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        let choiceOrder =
-            stateVariables[await resolvePathToNodeIdx("ci")].stateValues
-                .choiceOrder;
+            stateVariables = await core.returnAllStateVariables(false, true);
+            choiceOrder =
+                stateVariables[await resolvePathToNodeIdx("ci")].stateValues
+                    .choiceOrder;
 
-        expect([...choiceOrder].sort((a, b) => a - b)).eqls(
-            [...Array(n - m + 1).keys()].map((x) => x + m),
-        );
+            expect(choiceOrder).not.eqls(orders[`${m},${n}`]);
 
-        orders[`${m},${n}`] = choiceOrder;
+            expect([...choiceOrder].sort((a, b) => a - b)).eqls(
+                [...Array(n - m + 1).keys()].map((x) => x + m),
+            );
 
-        // switch n to 8
+            orders[`${m},${n}`] = choiceOrder;
 
-        await updateMathInputValue({
-            latex: "8",
-            componentIdx: await resolvePathToNodeIdx("n"),
-            core,
-        });
+            // switch n to 8
 
-        m = 1;
-        n = 8;
+            await updateMathInputValue({
+                latex: "8",
+                componentIdx: await resolvePathToNodeIdx("n"),
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        choiceOrder =
-            stateVariables[await resolvePathToNodeIdx("ci")].stateValues
-                .choiceOrder;
+            m = 1;
+            n = 8;
 
-        expect([...choiceOrder].sort((a, b) => a - b)).eqls(
-            [...Array(n - m + 1).keys()].map((x) => x + m),
-        );
+            stateVariables = await core.returnAllStateVariables(false, true);
+            choiceOrder =
+                stateVariables[await resolvePathToNodeIdx("ci")].stateValues
+                    .choiceOrder;
+            expect(choiceOrder).not.eqls(orders[`${m},${n}`]);
 
-        orders[`${m},${n}`] = choiceOrder;
+            expect([...choiceOrder].sort((a, b) => a - b)).eqls(
+                [...Array(n - m + 1).keys()].map((x) => x + m),
+            );
 
-        // get another list of length 6 by setting m to 3
+            orders[`${m},${n}`] = choiceOrder;
 
-        await updateMathInputValue({
-            latex: "3",
-            componentIdx: await resolvePathToNodeIdx("m"),
-            core,
-        });
+            // get another list of length 6 by setting m to 3
 
-        m = 3;
-        n = 8;
+            await updateMathInputValue({
+                latex: "3",
+                componentIdx: await resolvePathToNodeIdx("m"),
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        choiceOrder =
-            stateVariables[await resolvePathToNodeIdx("ci")].stateValues
-                .choiceOrder;
+            m = 3;
+            n = 8;
 
-        expect(choiceOrder).eqls(orders[`1,6`]);
+            stateVariables = await core.returnAllStateVariables(false, true);
+            choiceOrder =
+                stateVariables[await resolvePathToNodeIdx("ci")].stateValues
+                    .choiceOrder;
 
-        orders[`${m},${n}`] = choiceOrder;
+            expect(choiceOrder).eqls(orders[`1,6`]);
 
-        // get another list of length 8 by setting n to 10
+            orders[`${m},${n}`] = choiceOrder;
 
-        await updateMathInputValue({
-            latex: "10",
-            componentIdx: await resolvePathToNodeIdx("n"),
-            core,
-        });
+            // get another list of length 8 by setting n to 10
 
-        m = 3;
-        n = 10;
+            await updateMathInputValue({
+                latex: "10",
+                componentIdx: await resolvePathToNodeIdx("n"),
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        choiceOrder =
-            stateVariables[await resolvePathToNodeIdx("ci")].stateValues
-                .choiceOrder;
+            m = 3;
+            n = 10;
 
-        expect(choiceOrder).eqls(orders[`1,8`]);
+            stateVariables = await core.returnAllStateVariables(false, true);
+            choiceOrder =
+                stateVariables[await resolvePathToNodeIdx("ci")].stateValues
+                    .choiceOrder;
 
-        orders[`${m},${n}`] = choiceOrder;
+            expect(choiceOrder).eqls(orders[`1,8`]);
 
-        // values change with another variant
-
-        ({ resolvePathToNodeIdx, core } = await createTestCore({
-            doenetML,
-            requestedVariantIndex: 2,
-        }));
-
-        m = 1;
-        n = 6;
-
-        stateVariables = await core.returnAllStateVariables(false, true);
-        choiceOrder =
-            stateVariables[await resolvePathToNodeIdx("ci")].stateValues
-                .choiceOrder;
-
-        expect(choiceOrder).not.eqls(orders[`${m},${n}`]);
-
-        expect([...choiceOrder].sort((a, b) => a - b)).eqls(
-            [...Array(n - m + 1).keys()].map((x) => x + m),
-        );
-
-        orders[`${m},${n}`] = choiceOrder;
-
-        // switch n to 8
-
-        await updateMathInputValue({
-            latex: "8",
-            componentIdx: await resolvePathToNodeIdx("n"),
-            core,
-        });
-
-        m = 1;
-        n = 8;
-
-        stateVariables = await core.returnAllStateVariables(false, true);
-        choiceOrder =
-            stateVariables[await resolvePathToNodeIdx("ci")].stateValues
-                .choiceOrder;
-        expect(choiceOrder).not.eqls(orders[`${m},${n}`]);
-
-        expect([...choiceOrder].sort((a, b) => a - b)).eqls(
-            [...Array(n - m + 1).keys()].map((x) => x + m),
-        );
-
-        orders[`${m},${n}`] = choiceOrder;
-
-        // get another list of length 6 by setting m to 3
-
-        await updateMathInputValue({
-            latex: "3",
-            componentIdx: await resolvePathToNodeIdx("m"),
-            core,
-        });
-
-        m = 3;
-        n = 8;
-
-        stateVariables = await core.returnAllStateVariables(false, true);
-        choiceOrder =
-            stateVariables[await resolvePathToNodeIdx("ci")].stateValues
-                .choiceOrder;
-
-        expect(choiceOrder).eqls(orders[`1,6`]);
-
-        orders[`${m},${n}`] = choiceOrder;
-
-        // get another list of length 8 by setting n to 10
-
-        await updateMathInputValue({
-            latex: "10",
-            componentIdx: await resolvePathToNodeIdx("n"),
-            core,
-        });
-
-        m = 3;
-        n = 10;
-
-        stateVariables = await core.returnAllStateVariables(false, true);
-        choiceOrder =
-            stateVariables[await resolvePathToNodeIdx("ci")].stateValues
-                .choiceOrder;
-
-        expect(choiceOrder).eqls(orders[`1,8`]);
-
-        orders[`${m},${n}`] = choiceOrder;
-    });
+            orders[`${m},${n}`] = choiceOrder;
+        },
+    );
 
     it("shuffle all but last choice", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
@@ -4035,7 +4049,7 @@ ${tagLine}
         );
     });
 
-    it("with description", async () => {
+    it("with description", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <p><choiceInput name="ci">
@@ -4067,7 +4081,7 @@ ${tagLine}
         ).eq("description");
     });
 
-    it("with description, inline", async () => {
+    it("with description, inline", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <p><choiceInput name="ci" inline>

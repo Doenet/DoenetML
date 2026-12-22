@@ -1,6 +1,6 @@
 /**
- * Which coordinates of a `<point>` or `<vector>` its content gives (D49,
- * D67, VAL-5).
+ * Which coordinates of a `<point>` or `<vector>` its content gives (VALUES-2.6,
+ * VALUES-1.2).
  *
  * A point's value takes each coordinate from `x`, `y` or `z` first, then
  * from `coords` or a written `xs`, then from its content
@@ -69,7 +69,7 @@ export function holdsOneTuple(children: any[]): boolean {
  * that names nothing, or a point or vector child) counts as two, as a point
  * given only `x` is a point in the plane: so `<point x="3">$nothing</point>`
  * takes its `y` from the content, and `<point x="3" y="4">$nothing</point>`
- * takes nothing from it (D49).
+ * takes nothing from it (VALUES-2.6).
  */
 export function contentGivesACoordinate(
     written: boolean[],
@@ -118,7 +118,7 @@ export function nonTupleContentDimensions(children: any[]): number | undefined {
 /**
  * What `text` holds between `open` and `close`, when the whole of it is one
  * group in those brackets: `⟨5,6⟩`, but not `⟨1,2⟩+⟨3,4⟩`. Any closer
- * closes any opener, as in VAL-12 (D53 item 2).
+ * closes any opener, as in LISTS-1.6.
  */
 function innerOfOneBracketGroup(
     text: string,
@@ -145,11 +145,10 @@ function innerOfOneBracketGroup(
 /**
  * The attributes a `<point>`'s or `<vector>`'s sugar adds beside its
  * content: with `attributeName`, where the content is (`displacement` or
- * `xs`), so a message can name it as written (DIAG-3, a vector's
+ * `xs`), so a message can name it as written (DIAGNOSTICS-2.3, a vector's
  * `doenet-w0008`); and whether how many coordinates it gives is decided
  * only by its value (`<point x="3">$ml[$i]</point>`), so whether `x`, `y`
- * and `z` override it entirely is decided as the value changes (D49
- * decision 3), with `doenet-w0202` (`contentDiagnosticsFromValue`). A
+ * and `z` override it entirely is decided as the value changes (VALUES-2.6), with `doenet-w0202` (`contentDiagnosticsFromValue`). A
  * point adds only what it needs, so that a point in a `<repeat>` can still
  * be a list of points (`utils/dast/repeatLists.ts`).
  */
@@ -182,18 +181,18 @@ export function contentAttributes({
 
 /**
  * The diagnostics of the content of a `<point>` or `<vector>` that are
- * decided as its value is (D49 decision 3, DIAG-2), from `value`, the math
+ * decided as its value is (VALUES-2.6, DIAGNOSTICS-2.2), from `value`, the math
  * the content gives now, `written`, whether `x`, `y` and `z` are written,
  * and `level`, `info` when the content can change and `warning` when the
  * DoenetML decides it:
  * - an array (`[5, 6]`), a set (`{5, 6}`) or an interval (`(5, 6]`),
- *   which isn't coordinates (D82: `( )` make a tuple and `⟨ ⟩` a vector):
+ *   which isn't coordinates (LISTS-2.9: `( )` make a tuple and `⟨ ⟩` a vector):
  *   its coordinate is blank, with `doenet-i0053` (`notCoordinatesKind`);
  * - with `sizeFromValue`, content of as few coordinates as `x`, `y` and
  *   `z` override entirely (`<point x="3">$ml[$i]</point>` while the entry
  *   is `5`): `doenet-w0202`, as it is at load for `<point x="3">5</point>`.
  *   Content that names nothing has no coordinates to override: the point is
- *   missing (D49 decision 1).
+ *   missing (VALUES-2.6).
  */
 export function contentDiagnosticsFromValue({
     componentType,
@@ -215,13 +214,13 @@ export function contentDiagnosticsFromValue({
     isCopy?: boolean;
     /**
      * an entry written in a list (`[3,4]` in `endpoints="[3,4] (1,2)"`),
-     * not a tag of its own: the message names the list (DIAG-3)
+     * not a tag of its own: the message names the list (DIAGNOSTICS-2.3)
      */
     entryOfList?: boolean;
     /**
      * the attribute of another component that the author wrote it as
      * (`endpoint="[3,4]"` of a `<ray>`), not a tag of its own: the message
-     * names the attribute (DIAG-3)
+     * names the attribute (DIAGNOSTICS-2.3)
      */
     attribute?: string;
     level: "warning" | "info";
@@ -269,7 +268,7 @@ export function contentDiagnosticsFromValue({
 
 /**
  * What `value`, what a point's or vector's content or `coords` gives, is
- * when it isn't coordinates (D82: `[ ]` make an array, `{ }` a set, `( ]`
+ * when it isn't coordinates (LISTS-2.9: `[ ]` make an array, `{ }` a set, `( ]`
  * or `[ )` an interval, while `( )` make a tuple and `⟨ ⟩` a vector):
  * `array`, `set` or `interval`, or `undefined` for anything else. The
  * coordinate it gives is blank (`＿`), with `doenet-i0053`
@@ -296,7 +295,7 @@ export function notCoordinatesKind(
  * `shadowSource` and `unlinkedCopySource`, each asked for `numDimensions`)
  * say it is a copy, linked or not, of one whose pieces already disagree in
  * dimension: the source reports that (`doenet-w0008`, `doenet-w0006`), so
- * the copy doesn't again at its own place (DIAG-4, #2778). A copy whose own
+ * the copy doesn't again at its own place (DIAGNOSTICS-2.4, #2778). A copy whose own
  * written attributes disagree, its source agreeing, reports it.
  */
 export function copyOfMismatch(dependencyValues: any): boolean {
@@ -345,7 +344,7 @@ export function contentHoldsMoreThanErrors(children: any[]): boolean {
 
 /**
  * The warning that the content of a `<point>` or `<vector>` isn't used,
- * since its attributes give its whole value (D49, D67): `reason` `coords`,
+ * since its attributes give its whole value (VALUES-2.6): `reason` `coords`,
  * `displacement` or `xs`, the attribute that does, or `coordinates`, for
  * `x`, `y` and `z` giving every coordinate the content would.
  */
@@ -358,7 +357,7 @@ export function contentUnusedDiagnostic({
     componentType: string;
     reason: "coords" | "displacement" | "xs" | "coordinates";
     written?: boolean[];
-    /** `info` when a value that can change decides it (DIAG-2) */
+    /** `info` when a value that can change decides it (DIAGNOSTICS-2.2) */
     type?: "warning" | "info";
 }) {
     // `x`; `x` and `z`; `x`, `y` and `z`

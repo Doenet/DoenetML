@@ -12,9 +12,11 @@ import JXG from "jsxgraph";
 import useDoenetRenderer, {
     UseDoenetRendererProps,
 } from "../useDoenetRenderer";
-import { MathField } from "./mathquill/types";
-import { EditableMathField } from "./mathquill/EditableMathField";
-import "./mathquill/mathquill.css";
+import {
+    EditableMathField,
+    type MathField,
+} from "@doenet/ui-components/mathquill";
+import "@doenet/ui-components/mathquill.css";
 import {
     DEFAULT_MATH_INPUT_FUNCTION_NAMES,
     hasCoarsePrimaryPointer,
@@ -67,8 +69,9 @@ const PARSE_ERROR_PLACEHOLDER_LATEX = "\uff3f";
  * entirely \u2014 we hand MathQuill a single sentinel that satisfies the
  * validator but can never match user input.
  *
- * `Letter.autoUnItalicize` (mathquill.js around line 7859) builds
- * candidate match strings from runs of contiguous `Letter` nodes only,
+ * `Letter.autoUnItalicize` (`ui-components/src/mathquill/mathquill.js`,
+ * around line 7859) builds candidate match strings from runs of contiguous
+ * `Letter` nodes only,
  * so a token containing a dash cannot match anything the author types.
  * We use `"a-"` (length 2, the minimum) instead of a long descriptive
  * string so MathQuill's computed `autoOperatorNames._maxLength` stays

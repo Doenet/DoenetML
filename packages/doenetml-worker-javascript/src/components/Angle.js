@@ -18,6 +18,9 @@ import { levelFromSource } from "../utils/decidedByDoenetML";
 
 export default class Angle extends GraphicalComponent {
     static componentType = "angle";
+    // Drawn as text outside a graph, in its container's text color
+    // (INHERITANCE-1.5).
+    static drawnAsTextOutsideGraph = true;
     static missingWhenEntriesMissing = ["through"];
     static styleOverrideCategories = ["fill"];
 
@@ -339,7 +342,7 @@ export default class Angle extends GraphicalComponent {
                     },
                     // whether the points are written in the DoenetML, so one
                     // that is not a point is a warning, or come from values
-                    // that can change, so it is an info (DIAG-2)
+                    // that can change, so it is an info (DIAGNOSTICS-2.2)
                     throughDecidedByDoenetML: {
                         dependencyType: "decidedByDoenetML",
                         attributeNames: ["through"],
@@ -496,7 +499,7 @@ export default class Angle extends GraphicalComponent {
                         } else {
                             // Nothing gives the measure and one line does
                             // not determine it, so it is blank, not a right
-                            // angle (D40, #2324).
+                            // angle (VALUES-2.3, #2324).
                             points["2,0"] = me.fromAst("\uff3f");
                             points["2,1"] = me.fromAst("\uff3f");
                             return { setValue: { points } };
@@ -671,7 +674,7 @@ export default class Angle extends GraphicalComponent {
                     } else {
                         // Nothing gives the measure and fewer than three
                         // points do not determine it, so it is blank, not a
-                        // right angle (D40, #2324): `<angle/>`, `<angle
+                        // right angle (VALUES-2.3, #2324): `<angle/>`, `<angle
                         // through="$A"/>`, `<angle through="$A $B"/>`.
                         points["2,0"] = me.fromAst("\uff3f");
                         points["2,1"] = me.fromAst("\uff3f");
@@ -830,7 +833,7 @@ export default class Angle extends GraphicalComponent {
             },
             // An edit reaches what gives the measure: the `radians` or
             // `degrees` written, or the value the angle is made from (an
-            // angle made from a math is that math, D69.3, INT-1). One
+            // angle made from a math is that math, REFERENCES-2.2, INTERACTION-1.1). One
             // measured from three points or two lines is not changed.
             inverseDefinition({
                 desiredStateVariableValues,

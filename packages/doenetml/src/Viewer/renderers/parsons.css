@@ -1,0 +1,188 @@
+.parsons-container {
+    /* Outlines of the places blocks go, mixed from the theme's own text and
+       canvas colours so they stay strong in both themes: about 7:1 against
+       white and 8:1 against the dark canvas (WCAG 1.4.11 asks for 3:1).
+       The plain grey is the fallback where color-mix is unsupported; it is
+       4.5:1 on white and 4.1:1 on #121212. */
+    --parsons-outline: #767676;
+    --parsons-slot-fill: transparent;
+}
+
+@supports (color: color-mix(in srgb, black, white)) {
+    .parsons-container {
+        --parsons-outline: color-mix(
+            in srgb,
+            var(--canvasText) 65%,
+            var(--canvas)
+        );
+        /* a light tint, so an empty slot reads as a shape, not just a line */
+        --parsons-slot-fill: color-mix(
+            in srgb,
+            var(--canvasText) 10%,
+            var(--canvas)
+        );
+    }
+}
+
+.parsons {
+    display: grid;
+    /* two equal columns that stack on narrow screens; rows stretch so the
+       solution column is always as tall as the full block list */
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 16px;
+    margin: 12px 0;
+}
+
+/* horizontal layout: the two lists are stacked, and blocks flow in rows */
+.parsons.parsons-horizontal {
+    grid-template-columns: 1fr;
+}
+
+.parsons-column-wrapper {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.parsons-column {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-height: 160px;
+    margin: 0;
+    padding: 8px 8px 48px 8px; /* extra bottom room to drop below the last block */
+    list-style: none;
+    border: 2px dashed var(--parsons-outline);
+    border-radius: var(--mainBorderRadius);
+    background: var(--canvas);
+}
+
+.parsons-horizontal .parsons-column {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    align-content: flex-start;
+    min-height: 64px;
+}
+
+.parsons-horizontal .parsons-column,
+.parsons-horizontal .parsons-column.parsons-solution {
+    padding: 8px;
+}
+
+.parsons-column.parsons-solution {
+    border-style: solid;
+    /* room to drop a block well below the last one, leaving empty rows */
+    padding-bottom: 130px;
+    /* indent guides, one per indent level */
+    background-image: repeating-linear-gradient(
+        to right,
+        transparent 0 calc(var(--parsons-indent) - 1px),
+        var(--parsons-outline) calc(var(--parsons-indent) - 1px)
+            var(--parsons-indent)
+    );
+    background-size: calc(
+            var(--parsons-indent) * (var(--parsons-max-indent) + 1)
+        )
+        100%;
+    background-repeat: no-repeat;
+    background-position: 8px 0;
+}
+
+.parsons-column.parsons-no-indent {
+    background-image: none;
+}
+
+.parsons-heading {
+    font-weight: bold;
+    margin: 0 0 4px 0;
+}
+
+.parsons-block {
+    box-sizing: border-box;
+    padding: 6px 10px;
+    border: 1px solid var(--canvasText);
+    border-radius: var(--mainBorderRadius);
+    background: var(--canvas);
+    color: var(--canvasText);
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+}
+
+/* code is marked up with <c>; its margin is for running text, not a block */
+.parsons-block code {
+    margin: 0 !important;
+}
+
+/* a long block wraps inside the row instead of overflowing it */
+.parsons-horizontal .parsons-block {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+}
+
+/* the space a block leaves in the source list once it is in the solution */
+.parsons-gap {
+    box-sizing: border-box;
+    min-height: 2em;
+    border: 2px dashed var(--parsons-outline);
+    border-radius: var(--mainBorderRadius);
+    background: var(--parsons-slot-fill);
+}
+
+/* a row of the solution the student left empty, as spacing */
+.parsons-blank {
+    box-sizing: border-box;
+    height: 36px;
+    border: 2px dashed var(--parsons-outline);
+    border-radius: var(--mainBorderRadius);
+    background: var(--parsons-slot-fill);
+    cursor: pointer;
+}
+
+.parsons-blank:hover {
+    border-style: solid;
+    border-color: var(--canvasText);
+}
+
+.parsons-block:focus-visible {
+    /* the text colour contrasts with the canvas in every theme; --mainBlue is
+       only 2.6:1 against the dark canvas */
+    outline: 3px solid var(--canvasText);
+    outline-offset: 2px;
+}
+
+.parsons-block.parsons-dragging {
+    cursor: grabbing;
+    position: relative;
+    z-index: 10;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+    opacity: 0.9;
+}
+
+.parsons.parsons-disabled .parsons-block {
+    cursor: not-allowed;
+    opacity: 0.6;
+}
+
+.parsons-controls {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 12px;
+}
+
+/* check-work stays on the left; reset sits at the right edge */
+.parsons-reset {
+    margin-left: auto;
+}
+
+.parsons-sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+}

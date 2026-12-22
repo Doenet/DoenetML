@@ -4,7 +4,7 @@ import { kindOfComponentType } from "../../utils/componentKinds";
 import { listTypeNamed } from "../../utils/listTypes";
 
 /**
- * Every author tag is of one kind (D46, `utils/componentKinds.ts`): a value,
+ * Every author tag is of one kind (LISTS-2.5, `utils/componentKinds.ts`): a value,
  * of its value's type; an object, of its tag, with the tags built on it; or
  * content, all one type. A new component has to be placed here. Composites
  * and lists aren't items: a `<sort>` or `<shuffle>` reads what they hold.
@@ -96,11 +96,11 @@ const OBJECTS: Record<string, string[]> = {
     attractToGrid: ["attractToGrid"],
     award: ["award"],
     bezierControls: ["bezierControls"],
+    block: ["block"],
     callAction: ["callAction"],
     case: ["case", "else"],
     cellBlock: ["cellBlock"],
     choice: ["choice"],
-    col: ["col"],
     considerAsResponses: ["considerAsResponses"],
     constrainTo: ["constrainTo"],
     constrainToGraph: ["constrainToGraph"],
@@ -127,6 +127,7 @@ const OBJECTS: Record<string, string[]> = {
     odeSystem: ["odeSystem"],
     option: ["option"],
     orbitalDiagram: ["orbitalDiagram", "orbitalDiagramInput"],
+    parsons: ["parsons"],
     pegboard: ["pegboard"],
     periodicSet: ["periodicSet"],
     point: ["endpoint", "equilibriumPoint", "point"],
@@ -169,6 +170,8 @@ const CONTENT = [
     "br",
     "c",
     "caption",
+    "card",
+    "cardSort",
     "cascade",
     "cascadeMessage",
     "cell",
@@ -201,6 +204,7 @@ const CONTENT = [
     "lq",
     "lsq",
     "m",
+    "matching",
     "md",
     "mdash",
     "mdn",
@@ -219,6 +223,7 @@ const CONTENT = [
     "paragraphs",
     "part",
     "pre",
+    "premise",
     "pretzel",
     "problem",
     "problems",
@@ -226,6 +231,7 @@ const CONTENT = [
     "q",
     "question",
     "ref",
+    "response",
     "row",
     "rq",
     "rsq",
@@ -258,13 +264,16 @@ const CONTENT = [
 
 /** Composites, which stand for what they hold. */
 const COMPOSITES = [
+    "anyOrder",
     "collect",
     "conditionalContent",
     "group",
     "intersection",
     "lorem",
+    "match",
     "module",
     "moduleAttributes",
+    "pile",
     "repeat",
     "repeatForSequence",
     "select",
@@ -278,7 +287,6 @@ const COMPOSITES = [
 /** Lists, whose items are their entries. */
 const LISTS = [
     "binCounts",
-    "booleanList",
     "controlVectors",
     "cumulativeMax",
     "cumulativeMin",
@@ -287,11 +295,7 @@ const LISTS = [
     "differences",
     "functionIterates",
     "indexOf",
-    "intervalList",
     "list",
-    "mathList",
-    "numberList",
-    "pointList",
     "sampleMultivariateRandomNumber",
     "samplePrimeNumbers",
     "sampleRandomNumbers",
@@ -302,6 +306,19 @@ const LISTS = [
     "sequence",
     "sortIndices",
     "tally",
+];
+
+/**
+ * The typed list classes, which are no longer author tags: the parser
+ * rewrites `<mathList>` and the rest to a `<list type>`. They are still
+ * lists, as the implementation of `<list>`.
+ */
+const TYPED_LIST_CLASSES = [
+    "booleanList",
+    "intervalList",
+    "mathList",
+    "numberList",
+    "pointList",
     "textList",
     "tupleList",
     "vectorList",
@@ -310,6 +327,7 @@ const LISTS = [
 /** Tags that render their children but aren't content: inputs and objects. */
 const RENDER_CHILDREN_NOT_CONTENT = [
     "answer",
+    "block",
     "booleanInput",
     "callAction",
     "choice",
@@ -319,6 +337,7 @@ const RENDER_CHILDREN_NOT_CONTENT = [
     "mathInput",
     "matrixInput",
     "orbitalDiagramInput",
+    "parsons",
     "slider",
     "subsetOfRealsInput",
     "textInput",
@@ -342,7 +361,7 @@ const CONTENT_NOT_RENDER_CHILDREN = [
     "rsq",
 ];
 
-describe("every author tag has a kind (D46) @group4", () => {
+describe("every author tag has a kind (LISTS-2.5) @group4", () => {
     const componentInfoObjects = createComponentInfoObjects() as any;
     const classes = componentInfoObjects.allComponentClasses as Record<
         string,
@@ -367,45 +386,53 @@ describe("every author tag has a kind (D46) @group4", () => {
         expect(new Set(listed).size).eq(listed.length);
     });
 
-    it("each tag is of the kind and type listed", () => {
-        const found: Record<string, string> = {};
-        const expected: Record<string, string> = {};
-        for (const [type, tags] of Object.entries(VALUES)) {
-            for (const tag of tags) {
-                expected[tag] = `value ${type}`;
+    it(
+        "each tag is of the kind and type listed",
+        { tags: ["internal"] },
+        () => {
+            const found: Record<string, string> = {};
+            const expected: Record<string, string> = {};
+            for (const [type, tags] of Object.entries(VALUES)) {
+                for (const tag of tags) {
+                    expected[tag] = `value ${type}`;
+                }
             }
-        }
-        for (const [type, tags] of Object.entries(OBJECTS)) {
-            for (const tag of tags) {
-                expected[tag] = `object ${type}`;
+            for (const [type, tags] of Object.entries(OBJECTS)) {
+                for (const tag of tags) {
+                    expected[tag] = `object ${type}`;
+                }
             }
-        }
-        for (const tag of CONTENT) {
-            expected[tag] = "content content";
-        }
-        for (const tag of VALUE_TYPE_DECIDED_AS_IT_RUNS) {
-            expected[tag] = "undecided";
-        }
-        for (const tag of Object.keys(expected)) {
-            const kind = kindOfComponentType(tag, componentInfoObjects);
-            found[tag] = kind ? `${kind.kind} ${kind.type}` : "undecided";
-        }
-        expect(found).eqls(expected);
-        for (const tag of VALUE_TYPE_DECIDED_AS_IT_RUNS) {
-            expect(classes[tag].isValue, tag).eq(true);
-        }
-        for (const tag of [...COMPOSITES, ...LISTS]) {
-            expect(
-                componentInfoObjects.isCompositeComponent({
-                    componentType: tag,
-                    includeNonStandard: true,
-                }) ||
-                    classes[tag].listEntryComponentType !== undefined ||
-                    classes[tag].listEntryTypeAttribute !== undefined,
-                tag,
-            ).eq(true);
-        }
-    });
+            for (const tag of CONTENT) {
+                expected[tag] = "content content";
+            }
+            for (const tag of VALUE_TYPE_DECIDED_AS_IT_RUNS) {
+                expected[tag] = "undecided";
+            }
+            for (const tag of Object.keys(expected)) {
+                const kind = kindOfComponentType(tag, componentInfoObjects);
+                found[tag] = kind ? `${kind.kind} ${kind.type}` : "undecided";
+            }
+            expect(found).eqls(expected);
+            for (const tag of VALUE_TYPE_DECIDED_AS_IT_RUNS) {
+                expect(classes[tag].isValue, tag).eq(true);
+            }
+            for (const tag of [
+                ...COMPOSITES,
+                ...LISTS,
+                ...TYPED_LIST_CLASSES,
+            ]) {
+                expect(
+                    componentInfoObjects.isCompositeComponent({
+                        componentType: tag,
+                        includeNonStandard: true,
+                    }) ||
+                        classes[tag].listEntryComponentType !== undefined ||
+                        classes[tag].listEntryTypeAttribute !== undefined,
+                    tag,
+                ).eq(true);
+            }
+        },
+    );
 
     it("content is what renders its children, but for inputs and some objects", () => {
         // `renderChildren` comes close to content, so a drift between the two
@@ -422,49 +449,58 @@ describe("every author tag has a kind (D46) @group4", () => {
         );
     });
 
-    it("a list's type names a value type, an object tag or content, by these kinds (D83)", () => {
-        const named = (tag: string) => listTypeNamed(tag, componentInfoObjects);
-        for (const type of ["math", "number", "text", "boolean"]) {
-            expect(named(type), type).eqls({ kind: "value", type });
-        }
-        expect(named("content")).eqls({ kind: "content" });
-        expect(named("integer")).eqls({ kind: "none", suggestion: "number" });
-        // every object but an input, which is a value written as a tag
-        const inputs = ["orbitalDiagramInput", "subsetOfRealsInput"];
-        for (const tag of Object.values(OBJECTS).flat()) {
-            expect(named(tag), tag).eqls(
-                inputs.includes(tag)
-                    ? { kind: "none" }
-                    : { kind: "object", tag },
-            );
-        }
-        for (const tag of CONTENT) {
-            expect(named(tag), tag).eqls({
+    it(
+        "a list's type names a value type, an object tag or content, by these kinds (LISTS-2.8)",
+        { tags: ["internal"] },
+        () => {
+            const named = (tag: string) =>
+                listTypeNamed(tag, componentInfoObjects);
+            for (const type of ["math", "number", "text", "boolean"]) {
+                expect(named(type), type).eqls({ kind: "value", type });
+            }
+            expect(named("content")).eqls({ kind: "content" });
+            expect(named("integer")).eqls({
                 kind: "none",
-                suggestion: "content",
+                suggestion: "number",
             });
-        }
-        for (const tag of [
-            ...Object.values(VALUES)
-                .flat()
-                .filter(
-                    (tag) =>
-                        ![
-                            "math",
-                            "number",
-                            "text",
-                            "boolean",
-                            "integer",
-                        ].includes(tag),
-                ),
-            ...VALUE_TYPE_DECIDED_AS_IT_RUNS,
-            ...COMPOSITES,
-            ...LISTS,
-            "_base",
-            "banana",
-            "Point",
-        ]) {
-            expect(named(tag), tag).eqls({ kind: "none" });
-        }
-    });
+            // every object but an input, which is a value written as a tag
+            const inputs = ["orbitalDiagramInput", "subsetOfRealsInput"];
+            for (const tag of Object.values(OBJECTS).flat()) {
+                expect(named(tag), tag).eqls(
+                    inputs.includes(tag)
+                        ? { kind: "none" }
+                        : { kind: "object", tag },
+                );
+            }
+            for (const tag of CONTENT) {
+                expect(named(tag), tag).eqls({
+                    kind: "none",
+                    suggestion: "content",
+                });
+            }
+            for (const tag of [
+                ...Object.values(VALUES)
+                    .flat()
+                    .filter(
+                        (tag) =>
+                            ![
+                                "math",
+                                "number",
+                                "text",
+                                "boolean",
+                                "integer",
+                            ].includes(tag),
+                    ),
+                ...VALUE_TYPE_DECIDED_AS_IT_RUNS,
+                ...COMPOSITES,
+                ...LISTS,
+                ...TYPED_LIST_CLASSES,
+                "_base",
+                "banana",
+                "Point",
+            ]) {
+                expect(named(tag), tag).eqls({ kind: "none" });
+            }
+        },
+    );
 });

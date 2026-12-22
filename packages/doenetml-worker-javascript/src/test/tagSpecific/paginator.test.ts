@@ -12,7 +12,7 @@ vi.stubGlobal("postMessage", Mock);
 vi.mock("hyperformula");
 
 describe("Paginator tag tests @group1", async () => {
-    it("Multiple sections in paginator", async () => {
+    it("Multiple sections in paginator", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <paginatorControls paginator="$pgn" name="pcontrols" />
@@ -353,9 +353,12 @@ describe("Paginator tag tests @group1", async () => {
         ).eq(0.75);
     });
 
-    it("Set page action ignores read only flag", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "Set page action ignores read only flag",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <paginatorControls paginator="$pgn" name="pcontrols" />
   
     <paginator name="pgn">
@@ -370,63 +373,67 @@ describe("Paginator tag tests @group1", async () => {
     </paginator>
     <p>Credit achieved: <number extend="$_document1.creditAchieved" name="ca" /></p>
     `,
-            flags: { readOnly: true },
-        });
+                flags: { readOnly: true },
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("pgn")].stateValues
-                .numPages,
-        ).eq(2);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("pgn")].stateValues
-                .currentPage,
-        ).eq(1);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("pcontrols")].stateValues
-                .numPages,
-        ).eq(2);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("pcontrols")].stateValues
-                .currentPage,
-        ).eq(1);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("pgn")].stateValues
+                    .numPages,
+            ).eq(2);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("pgn")].stateValues
+                    .currentPage,
+            ).eq(1);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("pcontrols")]
+                    .stateValues.numPages,
+            ).eq(2);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("pcontrols")]
+                    .stateValues.currentPage,
+            ).eq(1);
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("pgn")].stateValues
-                .childIndicesToRender,
-        ).eqls([0]);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("pgn")].stateValues
+                    .childIndicesToRender,
+            ).eqls([0]);
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("ti1")].stateValues
-                .disabled,
-        ).eq(true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("ti2")].stateValues
-                .disabled,
-        ).eq(true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("ti1")].stateValues
+                    .disabled,
+            ).eq(true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("ti2")].stateValues
+                    .disabled,
+            ).eq(true);
 
-        await core.requestAction({
-            componentIdx: await resolvePathToNodeIdx("pgn"),
-            actionName: "setPage",
-            args: { number: 2 },
-        });
-        stateVariables = await core.returnAllStateVariables(false, true);
+            await core.requestAction({
+                componentIdx: await resolvePathToNodeIdx("pgn"),
+                actionName: "setPage",
+                args: { number: 2 },
+            });
+            stateVariables = await core.returnAllStateVariables(false, true);
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("pgn")].stateValues
-                .currentPage,
-        ).eq(2);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("pcontrols")].stateValues
-                .currentPage,
-        ).eq(2);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("pgn")].stateValues
+                    .currentPage,
+            ).eq(2);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("pcontrols")]
+                    .stateValues.currentPage,
+            ).eq(2);
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("pgn")].stateValues
-                .childIndicesToRender,
-        ).eqls([1]);
-    });
+            expect(
+                stateVariables[await resolvePathToNodeIdx("pgn")].stateValues
+                    .childIndicesToRender,
+            ).eqls([1]);
+        },
+    );
 
     it("Paginator controls can handle bad paginator attribute", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({

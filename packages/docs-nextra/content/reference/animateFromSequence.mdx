@@ -26,6 +26,13 @@ that renders an animation of a changing component over a specified interval of u
 />
 ```
 
+```yaml expect
+expect: { shows: "n = 1" }
+steps:
+    - { do: wait, ms: 1000, expect: { shows: "n = 2" } }
+    - { do: wait, ms: 18000, expect: { shows: "n = 20" } }
+```
+
 The `<animateFromSequence/>{:dn}` component is used to animate a `<number>{:dn}` over a sequence of values from 1 to 20.
 
 
@@ -33,7 +40,7 @@ The `<animateFromSequence/>{:dn}` component is used to animate a `<number>{:dn}`
 
 ### Example: Animation with start/stop button
 ```doenet-editor-horiz
-<callAction actionName="toggleAnimation" target="$countUp">
+<callAction name="toggle" actionName="toggleAnimation" target="$countUp">
   <label>Start/Stop</label>
 </callAction>
 
@@ -46,6 +53,18 @@ The `<animateFromSequence/>{:dn}` component is used to animate a `<number>{:dn}`
   animationOn="false" 
   animationInterval="100"
 />
+```
+
+```yaml expect
+expect:
+    shows: "Start/Stop n = 1"
+    references:
+        - { ref: $countUp.animationOn, value: false }
+steps:
+    - { do: click, name: toggle, expect: { references: [{ ref: $countUp.animationOn, value: true }] } }
+    - { do: wait, ms: 300, expect: { shows: "Start/Stop n = 4" } }
+    - { do: click, name: toggle, expect: { references: [{ ref: $countUp.animationOn, value: false }] } }
+    - { do: wait, ms: 300, expect: { shows: "Start/Stop n = 4" } }
 ```
 
 A `<callAction>{:dn}` component references a named `<animateFromSequence />{:dn}` with 
@@ -69,6 +88,13 @@ the `actionName` set to `toggleAnimation`.
   animationInterval="200" 
   animationOn="true"
 />
+```
+
+```yaml expect
+expect:
+    shows: "[graph: circle] r = 0"
+steps:
+    - { do: wait, ms: 600, expect: { shows: "[graph: circle] r = 3" } }
 ```
 
 The `<animateFromSequence />{:dn}` component is used to animate the radius of a `<circle>{:dn}` where 
@@ -111,6 +137,15 @@ The $y$-coordinate of the point is defined with the function evaluation referenc
 <animateFromSequence target="$P.x" from="-10"to="10" animationInterval="100" animationOn="true"/>
 ```
 
+```yaml expect
+expect:
+    shows: "[graph: point]"
+    renders:
+        P: { coords: [-10, 0] }
+steps:
+    - { do: wait, ms: 300, expect: { renders: { P: { coords: [-7, 0] } } } }
+```
+
 The `target` attribute is used to specify the value to animate. Since points have a 
 numerical property corresponding to their $x$-coordinate, this value can be animated directly 
 without having to define a separate `<number/>{:dn}`.
@@ -121,9 +156,17 @@ A `target` that is a `<group>{:dn}` holding one component animates that componen
 
 ### Attribute Example: animationOn
 ```doenet-example
-<slider name="s">0</slider>
+<slider name="s" from="0" to="10"/>
 <booleanInput name="switch"><label>Click to animate</label></booleanInput> $switch
-<animateFromSequence target="$s" from="0" to="10" animationInterval="200" animationOn="$switch"/>
+<animateFromSequence name="anim" target="$s" from="0" to="10" animationInterval="200" animationOn="$switch"/>
+```
+
+```yaml expect
+expect:
+    references:
+        - { ref: $anim.animationOn, value: false }
+steps:
+    - { do: setBoolean, name: switch, value: true, expect: { references: [{ ref: $anim.animationOn, value: true }] } }
 ```
 
 The `animationOn` attribute is used to specify the current state of the animation. 
@@ -145,6 +188,7 @@ the boolean value is specified by the user with a `<booleanInput/>{:dn}`.
 </booleanInput>
 
 <animateFromSequence 
+  name="anim"
   target="$P.x" 
   from="-10" 
   to="10" 
@@ -152,6 +196,14 @@ the boolean value is specified by the user with a `<booleanInput/>{:dn}`.
   animationOn="$switch" 
   animationMode="$userMode.text"
 />
+```
+
+```yaml expect
+expect:
+    references:
+        - { ref: $anim.animationMode, value: increase }
+steps:
+    - { do: typeText, name: userMode, value: oscillate, expect: { references: [{ ref: $anim.animationMode, value: oscillate }] } }
 ```
 
 The `animationMode` attribute is used to specify the directional behavior of the animation. 
@@ -168,6 +220,7 @@ The default value is `increase`.
 </p>
 
 <animateFromSequence 
+  name="animA"
   target="$A.y" 
   from="-8" 
   to="10" 
@@ -177,6 +230,7 @@ The default value is `increase`.
 />
 
 <animateFromSequence 
+  name="animB"
   target="$B.y" 
   from="-8" 
   to="10" 
@@ -201,10 +255,20 @@ The default value is `increase`.
 </sideBySide>
 ```
 
+```yaml expect
+expect:
+    references:
+        - { ref: $animA.animationInterval, value: 500 }
+        - { ref: $animB.animationInterval, value: 800 }
+steps:
+    - { do: typeMath, name: miA, value: "300", expect: { references: [{ ref: $animA.animationInterval, value: 300 }] } }
+```
+
 The $y$-coordinate of two points are both animated with the `<animateFromSequence />{:dn}` component, 
 and the user must specify the input value for the `animationInterval` attribute for each point. 
 The length of the `animationInterval` governs the amount of time elapsed between successive steps 
-of the animation sequence. The default value is 1000 ms. 
+of the animation sequence. The default value is 1000 ms. The interval must be greater than 0: one of 0 or less is read as the default, 
+and is an error when it is written in the document. If the interval changes while the animation runs, the new one applies from the next step.
 
 
 ---
@@ -217,6 +281,7 @@ of the animation sequence. The default value is 1000 ms.
 </booleanInput></p>
 
 <animateFromSequence 
+    name="anim"
     target="$letter" 
     from="a" 
     to="z" 
@@ -225,6 +290,13 @@ of the animation sequence. The default value is 1000 ms.
     animationOn="$switch" 
     animationMode="increase once"
     />    
+```
+
+```yaml expect
+expect:
+    shows: "a [false]"
+    references:
+        - { ref: $anim.value, value: a }
 ```
 
 The `type` attribute takes either "letters" or "number" as a text input. 
@@ -347,6 +419,10 @@ The `exclude` attribute specifies values to exclude in the animation sequence.
 <p><c>animationInterval</c> = $counting.animationInterval</p>
 ```
 
+```yaml expect
+expect: { shows: "1 [false] animationOn = false animationMode = oscillate animationInterval = 600" }
+```
+
 The above listed `<animateFromSequence/>{:dn}` attributes are also accessible as properties.
 
 ---
@@ -363,6 +439,10 @@ n = <number name="n">1</number>
 />
     
 <p><c>value</c> = $countingAnimation.value</p>
+```
+
+```yaml expect
+expect: { shows: "n = 1 value = 1" }
 ```
 
 The `value` property of the `<animateFromSequence/>{:dn}` component 
@@ -385,6 +465,10 @@ n = <number name="n">0</number>
     <p><c>currentAnimationDirection</c> = $countingAnimation.currentAnimationDirection</p>
 ```
 
+```yaml expect
+expect: { shows: "n = 0 currentAnimationDirection = increase" }
+```
+
 The `currentAnimationDirection` property of the `<animateFromSequence/>{:dn}` component 
 renders the current direction of the animation; i.e. whether the sequence values are increasing or decreasing.
 
@@ -403,6 +487,14 @@ n = <number name="n">0</number>
       animationMode="increase"
       />
     <p><c>selectedIndex</c> = $countingAnimation.selectedIndex</p>
+```
+
+```yaml expect
+expect:
+    references:
+        - { ref: $countingAnimation.selectedIndex, value: 1 }
+steps:
+    - { do: wait, ms: 2000, expect: { references: [{ ref: $countingAnimation.selectedIndex, value: 3 }] } }
 ```
 
 The `selectedIndex` property returns the index number of the current sequence value.

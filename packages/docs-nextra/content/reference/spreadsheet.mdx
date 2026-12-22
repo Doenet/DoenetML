@@ -27,7 +27,14 @@ spreadsheet, so what is added through it is added to the spreadsheet it extends.
 
 
 ```doenet-editor-horiz
-<spreadsheet/>      
+<spreadsheet name="s"/>
+```
+
+```yaml expect
+expect:
+    references:
+        - { ref: $s.numRows, value: 4 }
+        - { ref: $s.numColumns, value: 4 }
 ```
 
 
@@ -57,6 +64,11 @@ Without any additional attributes, the default `<spreadsheet>{:dn}` is $4$ rows 
 <p>foods.cellA2 = $foods.cellA2</p>
 ```
 
+```yaml expect
+expect:
+    shows: "foods.cellA2 = broccoli"
+```
+
 
 Values stored within individual cells of a `<spreadsheet>{:dn}` can be accessed using the following
 notation: `spreadsheetName.cell##` where `##` is the column letter and row number of the cell. 
@@ -71,7 +83,7 @@ For example, `$foods.cellA2` refers to the cell in the first column and second r
 
 
 ```doenet-editor-horiz
-<spreadsheet>   
+<spreadsheet name="s">
   <cell>first</cell>
   <cell>second</cell>
   <cell colNum="C" rowNum="3">hello</cell>
@@ -79,6 +91,17 @@ For example, `$foods.cellA2` refers to the cell in the first column and second r
   <cell colNum="B">before</cell>
   <cell rowNum="2">above</cell>
 </spreadsheet>
+```
+
+```yaml expect
+expect:
+    references:
+        - { ref: $s.cellA1.text, value: first }
+        - { ref: $s.cellB1.text, value: second }
+        - { ref: $s.cellC3.text, value: hello }
+        - { ref: $s.cellD3.text, value: bye }
+        - { ref: $s.cellB3.text, value: before }
+        - { ref: $s.cellB2.text, value: above }
 ```
 
 
@@ -178,8 +201,8 @@ individual `<cell>{:dn}` children.
 
 ```doenet-editor-horiz
 <spreadsheet columnHeaders="false" rowHeaders="false" minNumColumns="2">
-  <col width="35%" />
-  <col width="65%" />
+  <column width="35%" />
+  <column width="65%" />
   <row><cell fixed>Candidates:</cell></row>
   <row><cell fixed>Voters:</cell></row>
   <row><cell fixed>Outcome:</cell></row>
@@ -189,13 +212,14 @@ individual `<cell>{:dn}` children.
 
 
 Without widths, each column is sized to fit its contents, so a column left
-empty for students to type into is drawn narrow. A [`<col>{:dn}`](col) per
-column sets the widths, exactly as it does in a [`<tabular>{:dn}`](tabular):
-the `<col>{:dn}` components apply to the columns in order, and each `width` is
-a percentage of the width of the spreadsheet (beside the row numbers, when they
-are shown). A column that is already written out as a
-[`<column>{:dn}`](column_table) can instead take the same `width` attribute
-itself. The spreadsheet still has at least `minNumColumns` columns, $4$ by
+empty for students to type into is drawn narrow. A
+[`<column>{:dn}`](column_table) per column sets the widths, exactly as it does
+in a [`<tabular>{:dn}`](tabular): each `<column>{:dn}` without a `colNum` lands
+one column past the previous one, and each `width` is a percentage of the width
+of the spreadsheet (beside the row numbers, when they are shown). A
+`<column>{:dn}` sets only the width of its column, whether or not it holds
+cells: its `hAlign`, `topBorder` and `endBorder` have no effect in a
+spreadsheet. The spreadsheet still has at least `minNumColumns` columns, $4$ by
 default, so set `minNumColumns` when the widths are meant to share the
 spreadsheet among fewer columns; otherwise the extra columns are added beyond
 the widths and the spreadsheet scrolls sideways.
@@ -208,7 +232,7 @@ the widths and the spreadsheet scrolls sideways.
 
 
 ```doenet-editor-horiz
-<spreadsheet minNumRows="3" minNumColumns="3">
+<spreadsheet name="s" minNumRows="3" minNumColumns="3">
   <row>
     <cell>2</cell>
     <cell>2</cell>
@@ -227,6 +251,17 @@ the widths and the spreadsheet scrolls sideways.
 </spreadsheet>
 ```
 
+```yaml expect
+expect:
+    renders:
+        s:
+            kind: spreadsheet
+            rows:
+                - ["2", "2", "4"]
+                - ["4", "5", "20"]
+                - ["0.5", "", "24"]
+```
+
 
 
 Spreadsheet computation formulas can be entered directly into an individual `<cell>{:dn}` component. 
@@ -242,7 +277,7 @@ Try directly entering a formula into cell B3 that references one or more of the 
 
 
 ```doenet-editor-horiz
-<spreadsheet minNumRows="4" minNumColumns="3">
+<spreadsheet name="s" minNumRows="4" minNumColumns="3">
   <row header>
     <cell>Name</cell>
     <cell>Species</cell>
@@ -266,6 +301,21 @@ Try directly entering a formula into cell B3 that references one or more of the 
 </spreadsheet>
 ```
 
+```yaml expect
+expect:
+    renders:
+        s:
+            kind: spreadsheet
+            rows:
+                - [Name, Species, Home]
+                - [Gandalf, wizard, Valinor]
+                - [Legolas, elf, Mirkwood]
+                - [Frodo, hobbit, the Shire]
+            headerCells: [A1, B1, C1]
+            editable: true
+            fixedCells: []
+```
+
 
 
 Add `header` to a `<row>{:dn}` and its cells are drawn in bold. A header row can still be edited
@@ -280,7 +330,7 @@ screen reader as headers for the columns beneath them.
 
 
 ```doenet-editor-horiz
-<spreadsheet minNumRows="4" minNumColumns="4">
+<spreadsheet name="s" minNumRows="4" minNumColumns="4">
   <row header>
     <cell>Trial</cell>
     <cell>Time</cell>
@@ -302,12 +352,27 @@ screen reader as headers for the columns beneath them.
 </spreadsheet>
 ```
 
+```yaml expect
+expect:
+    renders:
+        s:
+            kind: spreadsheet
+            rows:
+                - [Trial, Time, Distance, Speed]
+                - ["1", "2", "10", "5"]
+                - ["2", "4", "18", "4.5"]
+                - ["", "", "", ""]
+            editable: true
+            fixedCells: [A2, D2, A3, D3]
+```
+
 
 
 Add `fixed` to a `<cell>{:dn}` and the user cannot change it: the cell is greyed and clicking it
 opens no editor, though it can still be selected and copied. Use it to protect labels and computed
-results while leaving the data cells open. Adding `fixed` to a `<row>{:dn}` fixes every cell of
-that row, and adding it to the `<spreadsheet>{:dn}` itself makes the whole grid read-only.
+results while leaving the data cells open. Adding `fixed` to a `<row>{:dn}`, a `<column>{:dn}` or
+a `<cellBlock>{:dn}` fixes the cells written inside it, and adding it to the `<spreadsheet>{:dn}`
+itself makes the whole grid read-only.
 
 
 
@@ -317,7 +382,14 @@ that row, and adding it to the `<spreadsheet>{:dn}` itself makes the whole grid 
 
 
 ```doenet-example
-<spreadsheet minNumRows="2" minNumColumns="6"/>     
+<spreadsheet name="s" minNumRows="2" minNumColumns="6"/>
+```
+
+```yaml expect
+expect:
+    references:
+        - { ref: $s.numRows, value: 2 }
+        - { ref: $s.numColumns, value: 6 }
 ```
 
 
@@ -333,8 +405,15 @@ the `minNumRows` and the `minNumColumns` attributes.
 
 
 ```doenet-example
-<spreadsheet/>
-<spreadsheet width="50%"/>    
+<spreadsheet name="s"/>
+<spreadsheet name="t" width="50%"/>    
+```
+
+```yaml expect
+expect:
+    renders:
+        s: { kind: spreadsheet, width: 100%, numRows: 4, numColumns: 4 }
+        t: { kind: spreadsheet, width: 50%, numRows: 4, numColumns: 4 }
 ```
 
 
@@ -354,7 +433,16 @@ physical measurement (`6in`); a `height` takes those same absolute sizes. See
 
 
 ```doenet-example
-<spreadsheet rowHeaders="false" columnHeaders="false"/> 
+<spreadsheet name="s" rowHeaders="false" columnHeaders="false"/>
+```
+
+```yaml expect
+expect:
+    references:
+        - { ref: $s.rowHeaders, value: false }
+        - { ref: $s.columnHeaders, value: false }
+    renders:
+        s: { kind: spreadsheet, rowHeaders: null, columnHeaders: null }
 ```
 
 
@@ -369,7 +457,24 @@ In this example, the `rowHeaders` and `columnHeaders` are suppressed by setting 
 
 
 ```doenet-example
-<spreadsheet hiddenRows="2 4" hiddenColumns="1 3"/>
+<spreadsheet name="s" hiddenRows="2 4" hiddenColumns="1 3"/>
+```
+
+```yaml expect
+expect:
+    references:
+        - { ref: "$s.hiddenRows[1]", value: 2 }
+        - { ref: "$s.hiddenRows[2]", value: 4 }
+        - { ref: "$s.hiddenColumns[1]", value: 1 }
+        - { ref: "$s.hiddenColumns[2]", value: 3 }
+    renders:
+        s:
+            kind: spreadsheet
+            rows: [["", ""], ["", ""]]
+            rowHeaders: ["1", "3"]
+            columnHeaders: [B, D]
+            hiddenRows: [2, 4]
+            hiddenColumns: [1, 3]
 ```
 
 
@@ -384,7 +489,16 @@ Individual rows and columns may be hidden using the `hiddenRows` and `hiddenColu
 
 
 ```doenet-example
-<spreadsheet fixedRowsTop="2" fixedColumnsLeft="2" minNumRows="20" minNumColumns="20"/>
+<spreadsheet name="s" fixedRowsTop="2" fixedColumnsLeft="2" minNumRows="20" minNumColumns="20"/>
+```
+
+```yaml expect
+expect:
+    references:
+        - { ref: $s.fixedRowsTop, value: 2 }
+        - { ref: $s.fixedColumnsLeft, value: 2 }
+    renders:
+        s: { kind: spreadsheet, fixedRowsTop: 2, fixedColumnsLeft: 2 }
 ```
 
 

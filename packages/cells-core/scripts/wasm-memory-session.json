@@ -1,0 +1,21 @@
+{
+    "comment": [
+        "What `node scripts/wasm-memory.mjs --session --check` (Doenet/DoenetML#3022)",
+        "checks of a long session in one wasm instance of the release build.",
+        "budget.max_pages is a ceiling on its linear memory, in 64 KiB pages,",
+        "at the end of the session, its peak: it moves only by a decision, in a",
+        "PR that says why. recorded.keystroke_string_bytes, the bytes of text the",
+        "keystrokes leave (interned, and typed, ADR 0121), must be equal; it is",
+        "recorded again (SPEC_UPDATE=1) in the change that moves it. Page counts",
+        "between drives are not compared: the allocator's placement moves them",
+        "with nothing left behind (fragmentation, #3865). The leak check, in the",
+        "test build with a counted allocator, requires every freed core to leave",
+        "exactly nothing behind."
+    ],
+    "budget": {
+        "max_pages": 90
+    },
+    "recorded": {
+        "keystroke_string_bytes": 9999
+    }
+}

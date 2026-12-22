@@ -54,7 +54,7 @@ export function reorderedValueListClass(Base) {
 
         static listEntriesShownAsSources = true;
 
-        // It takes no write as a whole (D85 item 3).
+        // It takes no write as a whole (ACTIONS-1.4).
         static listTakesWholeWrite = false;
 
         // Its class is chosen by the type of its entries, and a list of
@@ -107,14 +107,14 @@ export function reorderedValueListClass(Base) {
         }
 
         // The composite this is the list form of (`<sort>` or `<shuffle>`),
-        // whose properties of its own are the list's (COMP-4, COLL-2): a
+        // whose properties of its own are the list's (LISTS-2.2, LISTS-2.3): a
         // subclass gives it.
         static get collectionCompositeClass() {
             return undefined;
         }
 
         // Built as a list, it keeps none of the attributes of the authored
-        // list it is built on as properties, as the composite (COMP-4).
+        // list it is built on as properties, as the composite (LISTS-2.2).
         static attributePropertiesKept = [];
 
         static get listOwnProperties() {

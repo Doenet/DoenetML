@@ -7,16 +7,32 @@ import { ComponentDisplay, AttrPropDisplay } from "../../components"
 
 <ComponentDisplay name='column'/>
 
-`<column>{:dn}` is a container for a column of [`<cell>{:dn}`](cell) children
-inside a [`<spreadsheet>{:dn}`](spreadsheet). It is the column-oriented
-counterpart to [`<row>{:dn}`](row_table): each child `<cell>{:dn}` populates
-the next row of the same column.
+`<column>{:dn}` describes one column of a [`<tabular>{:dn}`](tabular) or a
+[`<spreadsheet>{:dn}`](spreadsheet): its width, the alignment of its cells, and
+the borders along it. In a `<spreadsheet>{:dn}` it can also hold the
+[`<cell>{:dn}`](cell) components of the column, each filling the next row, as
+the column-oriented counterpart to [`<row>{:dn}`](row_table).
 
-Unlike [`<row>{:dn}`](row_table), which is also accepted inside a
-[`<tabular>{:dn}`](tabular), `<column>{:dn}` is only valid as a child of
-[`<spreadsheet>{:dn}`](spreadsheet) in non-matrix contexts. For
-column-by-column construction of a matrix, see
-[`<column>{:dn}` (in a matrix)](column_matrix).
+A `<column>{:dn}` lands at the column named by its `colNum`. Without a
+`colNum`, it lands one column past the previous `<column>{:dn}`, and the first
+lands in the first column. So a list of `<column>{:dn}` components with no
+`colNum` describes the columns from left to right, and an empty
+`<column />{:dn}` is a placeholder that holds a column's place without
+changing it. When two `<column>{:dn}` components land in the same column, the
+settings of both apply, and where both set the same attribute the later one
+wins.
+
+A `<tabular>{:dn}` is built row by row, from its [`<row>{:dn}`](row_table)
+components. A `<column>{:dn}` there sets only the width, alignment, and borders
+of its column; any `<cell>{:dn}` inside it is ignored, with a warning.
+
+In a `<spreadsheet>{:dn}`, only the `width` of a `<column>{:dn}` applies: the
+spreadsheet draws its own alignment and borders, so `hAlign`, `topBorder`, and
+`endBorder` are accepted there but have no effect. A `<column>{:dn}` makes its
+column part of the spreadsheet even when the column has no cells yet.
+
+A `<column>{:dn}` inside a [`<matrix>{:dn}`](matrix) is instead a column of
+the matrix; see [`<column>{:dn}` (in a matrix)](column_matrix).
 
 
 <AttrPropDisplay name='column'/>
@@ -24,7 +40,70 @@ column-by-column construction of a matrix, see
 
 ## Examples
 
-### Example: Build a spreadsheet column-by-column
+### Example: giving each column of a tabular its own width
+
+
+```doenet-editor-horiz
+<table>
+  <tabular topBorder="minor" bottomBorder="minor">
+    <column width="30%" />
+    <column width="15%" />
+    <column width="55%" />
+    <row header>
+      <cell>State</cell>
+      <cell>Votes</cell>
+      <cell>Context</cell>
+    </row>
+    <row>
+      <cell>Pennsylvania</cell>
+      <cell>19</cell>
+      <cell>Highest-value Rust Belt battleground state</cell>
+    </row>
+    <row>
+      <cell>Nevada</cell>
+      <cell>6</cell>
+      <cell>Low-allocation swing state heavily influenced by labor politics</cell>
+    </row>
+  </tabular>
+</table>
+```
+
+
+
+Without any `<column>{:dn}`, the columns of a `<tabular>{:dn}` divide its
+width evenly, so a column of two-digit numbers is drawn as wide as a column of
+sentences. One `<column width="…">{:dn}` per column fixes that.
+
+
+
+---
+
+### Example: fewer `<column>{:dn}` components than columns
+
+
+```doenet-editor-horiz
+<table>
+  <tabular topBorder="minor" bottomBorder="minor">
+    <column width="20%" />
+    <row>
+      <cell>Term</cell>
+      <cell>A definition long enough to want the room</cell>
+      <cell>And another one</cell>
+    </row>
+  </tabular>
+</table>
+```
+
+
+
+A column that no `<column>{:dn}` lands in is left alone, and the columns with
+no width of their own share out whatever width remains.
+
+
+
+---
+
+### Example: build a spreadsheet column by column
 
 
 ```doenet-editor-horiz
@@ -45,7 +124,7 @@ column-by-column construction of a matrix, see
 ```
 
 
-Two `<column>{:dn}` children populate the spreadsheet column by column.
+Two `<column>{:dn}` components populate the spreadsheet column by column.
 Compare with [`<row>{:dn}`](row_table), which populates row by row.
 
 
@@ -64,11 +143,29 @@ Compare with [`<row>{:dn}`](row_table), which populates row by row.
     <cell>3</cell>
   </column>
 </spreadsheet>
+
+<table>
+  <tabular topBorder="minor" bottomBorder="minor">
+    <column colNum="3" hAlign="end" />
+    <row>
+      <cell>Pennsylvania</cell>
+      <cell>Rust Belt</cell>
+      <cell>19</cell>
+    </row>
+    <row>
+      <cell>Nevada</cell>
+      <cell>Southwest</cell>
+      <cell>6</cell>
+    </row>
+  </tabular>
+</table>
 ```
 
 
-Setting `colNum` anchors the column to a specific column letter (or number).
-Without it, columns fill from the left in the order they appear.
+Setting `colNum` places the column at a specific column letter (or number),
+counting from 1. In the spreadsheet, the cells of the `<column>{:dn}` fill
+column C. In the tabular, `colNum="3"` right-aligns the third column without
+any placeholders for the first two.
 
 
 
@@ -78,6 +175,17 @@ Without it, columns fill from the left in the order they appear.
 
 
 ```doenet-editor-horiz
+<table>
+  <tabular topBorder="minor" bottomBorder="minor">
+    <column width="70%" />
+    <column width="30%" />
+    <row>
+      <cell>wide</cell>
+      <cell>narrow</cell>
+    </row>
+  </tabular>
+</table>
+
 <spreadsheet columnHeaders="false" rowHeaders="false" minNumColumns="2">
   <column>
     <cell fixed>Candidates:</cell>
@@ -88,10 +196,126 @@ Without it, columns fill from the left in the order they appear.
 ```
 
 
-The `width` attribute sets the width of the column as a percentage of the width
-of the spreadsheet; the columns without one share out the rest. It is the same
-attribute, with the same values, as the `width` of a [`<col>{:dn}`](col), so
-the width of a column is written the same way whether or not it has a
-`<column>{:dn}` of its own. As with `<col>{:dn}`, express it as a percentage
-rather than as a number of pixels: a percentage is what survives conversion of
-the document to PreTeXt, so a printed spreadsheet keeps its column widths.
+
+The `width` attribute sets the width of the column as a percentage of the
+width of the `<tabular>{:dn}` or `<spreadsheet>{:dn}`; the columns without one
+share out the rest. In the spreadsheet, the second `<column>{:dn}` has no cells,
+but the column is still drawn at its width, ready for a student to type in.
+
+Express the width as a percentage rather than as a number of pixels: a
+percentage is what survives conversion of the document to PreTeXt. In the
+converted document the widths are adjusted slightly, to leave room for the
+space printing puts around each column, so that the printed table keeps the
+proportions it has on screen.
+
+
+
+---
+
+### Attribute Example: hAlign
+
+
+```doenet-editor-horiz
+<table>
+  <tabular topBorder="minor" bottomBorder="minor">
+    <column />
+    <column hAlign="end" />
+    <row>
+      <cell>Pennsylvania</cell>
+      <cell>19</cell>
+    </row>
+    <row>
+      <cell>New Hampshire</cell>
+      <cell>4</cell>
+    </row>
+    <row>
+      <cell>Total</cell>
+      <cell hAlign="center">23</cell>
+    </row>
+  </tabular>
+</table>
+```
+
+
+
+The `hAlign` attribute sets the horizontal alignment of every `<cell>{:dn}` in
+the column of a `<tabular>{:dn}`, which is the usual way to right-align a
+column of numbers. The available options are `start`, `center`, `end`, and
+`justify`; `start` and `end` follow the writing direction, so `end` is the
+right edge in a left-to-right document and the left edge in a right-to-left
+one. Here the empty `<column />{:dn}` holds the first column's place so that
+`hAlign="end"` lands on the second.
+
+A `<column>{:dn}` is the third of four places an alignment can come from. A
+`<cell>{:dn}` uses its own `hAlign` if it has one, then its `<row>{:dn}`'s,
+then its column's, then the `<tabular>{:dn}`'s — so the `<cell hAlign="center">{:dn}`
+in the last row above outranks the column, and a `<row hAlign="…">{:dn}` would
+too.
+
+
+
+---
+
+### Attribute Example: topBorder/endBorder
+
+
+```doenet-editor-horiz
+<table>
+  <tabular>
+    <column endBorder="medium" />
+    <column topBorder="major" />
+    <row>
+      <cell>a</cell>
+      <cell>b</cell>
+    </row>
+    <row>
+      <cell>c</cell>
+      <cell>d</cell>
+    </row>
+  </tabular>
+</table>
+```
+
+
+
+In a `<tabular>{:dn}`, `endBorder` draws a dividing line down the trailing edge
+of the column — its right edge in a left-to-right document — and `topBorder`
+draws one across the top of it. Both accept `none` (default), `minor`,
+`medium`, and `major`. As with `hAlign`, a `<cell endBorder="…">{:dn}` of its
+own takes precedence over the column's, including `endBorder="none"` to leave a
+gap in the line.
+
+A `<cell colSpan="…">{:dn}` covers more than one column, so it follows two of
+them: it aligns with the first column it covers, where its content begins, and
+takes its `endBorder` from the last, where its trailing edge falls. The
+`endBorder` of a column that the cell swallows whole is not drawn, because
+there is no cell edge in the middle of the span to draw it on.
+
+
+
+## Property Examples
+
+### Property Example: Attributes as properties
+
+
+```doenet-editor-horiz
+<table>
+  <tabular>
+    <column name="col1" width="40%" hAlign="end" endBorder="minor" />
+    <column />
+    <row>
+      <cell>1</cell>
+      <cell>2</cell>
+    </row>
+  </tabular>
+</table>
+
+<p><c>width</c> = $col1.width</p>
+<p><c>hAlign</c> = $col1.hAlign</p>
+<p><c>endBorder</c> = $col1.endBorder</p>
+```
+
+
+
+The attributes of the `<column>{:dn}` component are also accessible as
+properties.

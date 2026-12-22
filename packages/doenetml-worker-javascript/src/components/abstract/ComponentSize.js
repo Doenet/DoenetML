@@ -16,7 +16,7 @@ import {
 } from "../../utils/componentSizeUnits";
 
 // A size is read the same way whether it is written out or comes from a
-// reference (VAL-3, #1788), by `readComponentSize` (`componentSizeUnits.ts`):
+// reference (VALUES-1.1, #1788), by `readComponentSize` (`componentSizeUnits.ts`):
 // the units it reads, in any case; a value with no number, a unit it doesn't
 // read and a negative size are read as no size (`null`), which the component
 // with the attribute reads as if the attribute weren't written (its
@@ -175,7 +175,7 @@ export class ComponentSize extends InlineComponent {
             {
                 // `width="$m"`, with `m` a `<math>`: its value is read as the
                 // size, as when written out, so `50%` is half the space
-                // (VAL-3)
+                // (VALUES-1.1)
                 group: "maths",
                 componentTypes: ["math"],
             },

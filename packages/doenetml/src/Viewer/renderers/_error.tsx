@@ -33,7 +33,7 @@ export interface ErrorMessage {
 
 /**
  * The box an error is shown in. A `<graph>` shows the errors its points and
- * the graphs in it left out (DIAG-5) in the same box, below its board.
+ * the graphs in it left out (DIAGNOSTICS-2.5) in the same box, below its board.
  */
 export function ErrorMessageBox({ error }: { error: ErrorMessage }) {
     const t = useT();

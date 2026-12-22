@@ -210,7 +210,7 @@ export default class Award extends BaseComponent {
         // Set by the `<answer>` sugar, not by authors, on an `<award copy>`
         // in an answer with no response, so that the references its copied
         // children hold are potential responses, as those of the award
-        // written out are (ANS-2, CPY-1, `Answer.js`).
+        // written out are (ANSWERS-1.2, COPIES-1.1, `Answer.js`).
         attributes._referencesArePotentialResponses = {
             createPrimitiveOfType: "boolean",
             excludeFromSchema: true,
@@ -220,7 +220,7 @@ export default class Award extends BaseComponent {
         // `<answer>` this award belongs to, for an award that is not a child
         // of the answer as written (one held by a composite in the answer, or
         // an `<award copy>`), so that its plain text is read as the answer's
-        // type, as that of an award written in the answer is (ANS-4, D55;
+        // type, as that of an award written in the answer is (ANSWERS-1.3;
         // #1874, #2657 item 5). The answer's sugar also sets it on the awards
         // of an `<answer copy>`, written or made, whose own attributes may
         // not carry the type (#2657 item 9).
@@ -231,7 +231,7 @@ export default class Award extends BaseComponent {
 
         // Set by `answerTypesAtLoad.ts`, not by authors, as `_answerType`
         // is: the `<answer>` this award belongs to compares a list of maths
-        // (D81 item 4, Doenet/DoenetML#2710), so plain text with a comma
+        // (ANSWERS-1.8, Doenet/DoenetML#2710), so plain text with a comma
         // outside brackets is a `<mathList>`.
         attributes._listAnswer = {
             createPrimitiveOfType: "boolean",
@@ -347,7 +347,7 @@ export default class Award extends BaseComponent {
             }
 
             // The answer's type, decided at load from its input or its
-            // awards' typed content (D55, `answerTypesAtLoad.ts`), so that
+            // awards' typed content (ANSWERS-1.3, `answerTypesAtLoad.ts`), so that
             // plain text in every award is read as one type: written on the
             // answer, or on an award that isn't its child as written.
             let type;
@@ -378,7 +378,7 @@ export default class Award extends BaseComponent {
 
             // In an answer that compares a list of maths, content with a
             // comma outside brackets (`<award>2, -5</award>`) is a list of
-            // maths, one entry between each comma (D81 items 2 and 4), not
+            // maths, one entry between each comma (LISTS-1.7, ANSWERS-1.8), not
             // a math holding a list.
             const listAnswer = (
                 componentAttributes._listAnswer ?? parentAttributes._listAnswer
@@ -691,7 +691,7 @@ export default class Award extends BaseComponent {
 
                 // An answer with nothing entered (every response wholly blank,
                 // `Answer.nothingEntered`) earns no credit unless blanks are
-                // matched (D88 item 2). Otherwise an award credits exactly
+                // matched (ANSWERS-1.9). Otherwise an award credits exactly
                 // when its condition is true, the value it shows anywhere
                 // else: `<when>$mi != 1</when>` doesn't credit an empty `mi`,
                 // but credits `x + ＿`, or an empty `mi` beside a filled
@@ -1067,7 +1067,7 @@ function evaluateLogicDirectlyFromChildren({ dependencyValues, usedDefault }) {
  * An `<award copy>` holds its source's content as the source's sugar read it:
  * plain text wrapped in the type of the source's answer, or a math outside
  * one. A copy in an answer of another type reads that plain text as its own
- * answer's type instead, as the award written out there would (CPY-1, ANS-4;
+ * answer's type instead, as the award written out there would (COPIES-1.1, ANSWERS-1.3;
  * #2657 item 5). Only a wrapper the sugar made is changed, never a tag the
  * author wrote (which `doenet-w0205` reports).
  */
@@ -1095,7 +1095,7 @@ function addResponsesToDescendantsWithReference(components, reference) {
         // A reference that names nothing gets the placeholder resolution every
         // unresolvable reference shares. It is a blank, which equals nothing,
         // so it marks no reference as a response, not even another one that
-        // names nothing (VAL-5, D37; #1853).
+        // names nothing (VALUES-1.2; #1853).
         return;
     }
     for (let component of components) {

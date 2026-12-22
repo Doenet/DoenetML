@@ -1,7 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 import { principle } from "../principles/principle";
 import { createTestCore } from "../utils/test-core";
-import { getDiagnosticsByType } from "../utils/diagnostics";
+import {
+    besideTypedListTagDeprecations,
+    getDiagnosticsByType,
+} from "../utils/diagnostics";
 import {
     updateBooleanInputValue,
     updateMathInputValue,
@@ -13,12 +16,12 @@ vi.stubGlobal("postMessage", Mock);
 vi.mock("hyperformula");
 
 /**
- * Which value a tag may be made from (REF-5): a text is never read as a
- * boolean (D68), a component becomes only what it stands in as (D69), an
- * angle is a math both ways (D66 decision 17), a value that doesn't convert
+ * Which value a tag may be made from (REFERENCES-2.2): a text is never read as a
+ * boolean (VALUES-1.4), a component becomes only what it stands in as (REFERENCES-2.2), an
+ * angle is a math both ways (REFERENCES-2.2), a value that doesn't convert
  * is missing with an info, and an input made from a value suggests the
- * input holding it (D65 decision 6). Each is decided when the document
- * loads, so the diagnostics are the same after a reload (DIAG-6, DIAG-7).
+ * input holding it (INTERACTION-1.1). Each is decided when the document
+ * loads, so the diagnostics are the same after a reload (DIAGNOSTICS-2.6, DIAGNOSTICS-1.1).
  */
 async function load(doenetML: string) {
     let { core, resolvePathToNodeIdx, scoreState } = await createTestCore({
@@ -28,17 +31,21 @@ async function load(doenetML: string) {
     /** Every diagnostic, as `code: message`, errors first. */
     function diagnostics() {
         const all = getDiagnosticsByType(core);
-        return [...all.errors, ...all.warnings, ...all.infos].map(
-            (d: any) => `${d.code}: ${d.message}`,
-        );
+        // the deprecation of each typed list tag written is checked apart
+        return besideTypedListTagDeprecations(
+            [...all.errors, ...all.warnings, ...all.infos],
+            doenetML,
+        ).map((d: any) => `${d.code}: ${d.message}`);
     }
 
     /** The codes of every diagnostic, errors first. */
     function codes() {
         const all = getDiagnosticsByType(core);
-        return [...all.errors, ...all.warnings, ...all.infos].map(
-            (d: any) => d.code,
-        );
+        // the deprecation of each typed list tag written is checked apart
+        return besideTypedListTagDeprecations(
+            [...all.errors, ...all.warnings, ...all.infos],
+            doenetML,
+        ).map((d: any) => d.code);
     }
 
     /** The type of the component `name` names, `_error` for an error. */
@@ -105,7 +112,7 @@ async function load(doenetML: string) {
     };
 }
 
-describe("A text is never read as a boolean (D68, #2659) @group4", () => {
+describe("A text is never read as a boolean (VALUES-1.4, #2659) @group4", () => {
     const fromText: [string, string, string][] = [
         ["a text", `<text name="t">true</text>`, "text"],
         ["a label", `<label name="t">true</label>`, "label"],
@@ -117,16 +124,22 @@ describe("A text is never read as a boolean (D68, #2659) @group4", () => {
         ],
     ];
     for (const [what, source, sourceType] of fromText) {
-        it(`<boolean extend> of ${what} is e0065, suggesting a comparison`, async () => {
-            const d = await load(`${source}<boolean name="b" extend="$t"/>`);
-            const expected = [
-                `doenet-e0065: A \`<boolean>\` can't be made from \`$t\`, which gives a \`<${sourceType}>\`: a text is not true or false. To test it, write a comparison such as \`<boolean>$t = true</boolean>\`.`,
-            ];
-            expect(d.diagnostics()).eqls(expected);
-            expect(await d.typeOf("b")).eq("_error");
-            await d.reload();
-            expect(d.diagnostics()).eqls(expected);
-        });
+        it(
+            `<boolean extend> of ${what} is e0065, suggesting a comparison`,
+            { tags: ["internal"] },
+            async () => {
+                const d = await load(
+                    `${source}<boolean name="b" extend="$t"/>`,
+                );
+                const expected = [
+                    `doenet-e0065: A \`<boolean>\` can't be made from \`$t\`, which gives a \`<${sourceType}>\`: a text is not true or false. To test it, write a comparison such as \`<boolean>$t = true</boolean>\`.`,
+                ];
+                expect(d.diagnostics()).eqls(expected);
+                expect(await d.typeOf("b")).eq("_error");
+                await d.reload();
+                expect(d.diagnostics()).eqls(expected);
+            },
+        );
     }
 
     it("<boolean copy> of a text is e0065 too", async () => {
@@ -165,12 +178,12 @@ describe("A text is never read as a boolean (D68, #2659) @group4", () => {
     ];
     for (const [what, doenetML, message] of blanks) {
         it(
-            `${what} is a blank with w0203, so the boolean is false (VAL-5, D88)`,
-            { tags: [...principle("VAL-5"), "changed:D88"] },
+            `${what} is a blank with w0203, so the boolean is false (VALUES-1.2, VALUES-1.3)`,
+            { tags: [...principle("VALUES-1.2"), "changed"] },
             async () => {
                 const d = await load(doenetML);
                 expect(d.diagnostics()).eqls([`doenet-w0203: ${message}`]);
-                // a boolean is never blank (D88)
+                // a boolean is never blank (VALUES-1.3)
                 expect(await d.stateValue("b", "value")).eq(false);
                 await d.reload();
                 expect(d.diagnostics()).eqls([`doenet-w0203: ${message}`]);
@@ -250,7 +263,7 @@ describe("A text is never read as a boolean (D68, #2659) @group4", () => {
     });
 });
 
-describe("A component becomes only what it stands in as (D69, #2659) @group4", () => {
+describe("A component becomes only what it stands in as (REFERENCES-2.2, #2659) @group4", () => {
     const line = `<line name="l" through="(0,0) (1,1)"/>`;
 
     const allowed: [string, string, string][] = [
@@ -366,13 +379,17 @@ describe("A component becomes only what it stands in as (D69, #2659) @group4", (
         ],
     ];
     for (const [what, doenetML, message] of errors) {
-        it(`${what} is e0065, naming what to write`, async () => {
-            const d = await load(doenetML);
-            expect(d.diagnostics()).eqls([`doenet-e0065: ${message}`]);
-            expect(await d.typeOf("x")).eq("_error");
-            await d.reload();
-            expect(d.diagnostics()).eqls([`doenet-e0065: ${message}`]);
-        });
+        it(
+            `${what} is e0065, naming what to write`,
+            { tags: ["internal"] },
+            async () => {
+                const d = await load(doenetML);
+                expect(d.diagnostics()).eqls([`doenet-e0065: ${message}`]);
+                expect(await d.typeOf("x")).eq("_error");
+                await d.reload();
+                expect(d.diagnostics()).eqls([`doenet-e0065: ${message}`]);
+            },
+        );
     }
 
     it("each suggested form works", async () => {
@@ -436,12 +453,12 @@ ${line}
     ];
     for (const [what, doenetML, message] of inContent) {
         it(
-            `${what} is a blank with w0203, naming the property (VAL-5, D88)`,
-            { tags: [...principle("VAL-5"), "changed:D88", "internal"] },
+            `${what} is a blank with w0203, naming the property (VALUES-1.2)`,
+            { tags: [...principle("VALUES-1.2"), "changed", "internal"] },
             async () => {
                 const d = await load(doenetML);
                 expect(d.diagnostics()).eqls([`doenet-w0203: ${message}`]);
-                // a boolean holding a blank is false, never blank (D88)
+                // a boolean holding a blank is false, never blank (VALUES-1.3)
                 expect(
                     (await d.stateValue("x", "valueMissing")) === true ||
                         (await d.text("x")) === "＿" ||
@@ -482,7 +499,7 @@ ${line}
     });
 });
 
-describe("An angle is a math, both ways (D66 decision 17, #478) @group4", () => {
+describe("An angle is a math, both ways (REFERENCES-2.2, #478) @group4", () => {
     it("<angle extend> of a math, a number and a text", async () => {
         const d = await load(`
 <math name="m">pi/2</math>
@@ -513,14 +530,17 @@ describe("An angle is a math, both ways (D66 decision 17, #478) @group4", () => 
     });
 });
 
-describe("An angle is made only from a value (user decision on D66 decision 17, 2026-11-24) @group4", () => {
+describe("An angle is made only from a value (user decision on REFERENCES-2.2, 2026-11-24) @group4", () => {
     /** The error for an angle made from what is no measure. */
     function notAMeasure(source: string, sourceType: string) {
         return `doenet-e0065: A \`<angle>\` can't be made from \`${source}\`, which gives a \`<${sourceType}>\`: an angle is made only from its measure, a math, a number or a text. To show it as it is, write \`${source}\`.`;
     }
 
-    it("from a point, a vector, a coords, a matrix or a line is an error at load", async () => {
-        const d = await load(`
+    it(
+        "from a point, a vector, a coords, a matrix or a line is an error at load",
+        { tags: ["internal"] },
+        async () => {
+            const d = await load(`
 <point name="P">(1,2)</point>
 <vector name="v">(1,2)</vector>
 <coords name="c">(1,2)</coords>
@@ -534,39 +554,47 @@ describe("An angle is made only from a value (user decision on D66 decision 17, 
 <angle name="a6" extend="$l"/>
 <math name="r1">$a1</math>
 `);
-        const expected = [
-            notAMeasure("$P", "point"),
-            notAMeasure("$P", "point"),
-            notAMeasure("$v", "vector"),
-            notAMeasure("$c", "coords"),
-            notAMeasure("$M", "matrix"),
-            notAMeasure("$l", "line"),
-        ];
-        expect(d.diagnostics()).eqls(expected);
-        for (const name of ["a1", "a2", "a3", "a4", "a5", "a6"]) {
-            expect(await d.typeOf(name)).eq("_error");
-        }
-        expect(await d.text("r1")).eq("＿");
-        await d.reload();
-        expect(d.diagnostics()).eqls(expected);
-    });
+            const expected = [
+                notAMeasure("$P", "point"),
+                notAMeasure("$P", "point"),
+                notAMeasure("$v", "vector"),
+                notAMeasure("$c", "coords"),
+                notAMeasure("$M", "matrix"),
+                notAMeasure("$l", "line"),
+            ];
+            expect(d.diagnostics()).eqls(expected);
+            for (const name of ["a1", "a2", "a3", "a4", "a5", "a6"]) {
+                expect(await d.typeOf(name)).eq("_error");
+            }
+            expect(await d.text("r1")).eq("＿");
+            await d.reload();
+            expect(d.diagnostics()).eqls(expected);
+        },
+    );
 
-    it("in a case that isn't true, at load", async () => {
-        const d = await load(`
+    it(
+        "in a case that isn't true, at load",
+        { tags: ["internal"] },
+        async () => {
+            const d = await load(`
 <booleanInput name="bi"/>
 <point name="P">(1,2)</point>
 <conditionalContent>
   <case condition="$bi"><angle name="a" extend="$P"/></case>
 </conditionalContent>
 `);
-        expect(d.diagnostics()).eqls([notAMeasure("$P", "point")]);
-        await d.setBoolean("bi", true);
-        expect(d.diagnostics()).eqls([notAMeasure("$P", "point")]);
-        expect(await d.typeOf("a")).eq("_error");
-    });
+            expect(d.diagnostics()).eqls([notAMeasure("$P", "point")]);
+            await d.setBoolean("bi", true);
+            expect(d.diagnostics()).eqls([notAMeasure("$P", "point")]);
+            expect(await d.typeOf("a")).eq("_error");
+        },
+    );
 
-    it("from a math that is a tuple is missing with an info, and follows the math", async () => {
-        const d = await load(`
+    it(
+        "from a math that is a tuple is missing with an info, and follows the math",
+        { tags: ["internal"] },
+        async () => {
+            const d = await load(`
 <mathInput name="mi" prefill="1"/>
 <math name="m">$mi</math>
 <angle name="a" extend="$m"/>
@@ -574,32 +602,36 @@ describe("An angle is made only from a value (user decision on D66 decision 17, 
 <math name="r" extend="$a.radians"/>
 <p name="p">$a</p>
 `);
-        expect(d.diagnostics()).eqls([]);
-        expect(await d.text("r")).eq("1");
+            expect(d.diagnostics()).eqls([]);
+            expect(await d.text("r")).eq("1");
 
-        await d.setMath("mi", "(1,2)");
-        expect(d.diagnostics()).eqls([
-            "doenet-i0053: A `<angle>` can't be made from `$m` while its value, (1, 2), isn't the measure of an angle, so it is missing until it is.",
-            "doenet-i0053: A `<angle>` can't be made from `$mi` while its value, (1, 2), isn't the measure of an angle, so it is missing until it is.",
-        ]);
-        expect(await d.stateValue("a", "valueMissing")).eq(true);
-        expect(await d.stateValue("a2", "valueMissing")).eq(true);
-        expect(await d.text("p")).eq("＿");
+            await d.setMath("mi", "(1,2)");
+            expect(d.diagnostics()).eqls([
+                "doenet-i0053: A `<angle>` can't be made from `$m` while its value, (1, 2), isn't the measure of an angle, so it is missing until it is.",
+                "doenet-i0053: A `<angle>` can't be made from `$mi` while its value, (1, 2), isn't the measure of an angle, so it is missing until it is.",
+            ]);
+            expect(await d.stateValue("a", "valueMissing")).eq(true);
+            expect(await d.stateValue("a2", "valueMissing")).eq(true);
+            expect(await d.text("p")).eq("＿");
 
-        await d.reload();
-        expect(d.codes()).eqls(["doenet-i0053", "doenet-i0053"]);
-        expect(await d.stateValue("a", "valueMissing")).eq(true);
+            await d.reload();
+            expect(d.codes()).eqls(["doenet-i0053", "doenet-i0053"]);
+            expect(await d.stateValue("a", "valueMissing")).eq(true);
 
-        await d.setMath("mi", "2");
-        expect(d.diagnostics()).eqls([]);
-        expect(await d.stateValue("a", "valueMissing")).eq(false);
-        expect(await d.text("r")).eq("2");
-    });
+            await d.setMath("mi", "2");
+            expect(d.diagnostics()).eqls([]);
+            expect(await d.stateValue("a", "valueMissing")).eq(false);
+            expect(await d.text("r")).eq("2");
+        },
+    );
 
     // (a `<math>` written `1,2` is `doenet-e0098` since a math is one value,
-    // D81; the tuple stands in for it)
-    it("from a math that is a vector, a tuple or an interval is missing with an info", async () => {
-        const d = await load(`
+    // LISTS-1.7; the tuple stands in for it)
+    it(
+        "from a math that is a vector, a tuple or an interval is missing with an info",
+        { tags: ["internal"] },
+        async () => {
+            const d = await load(`
 <math name="m1">⟨1,2⟩</math>
 <math name="m2">(1,2)</math>
 <math name="m3">(1,2]</math>
@@ -607,18 +639,22 @@ describe("An angle is made only from a value (user decision on D66 decision 17, 
 <angle name="a2" extend="$m2"/>
 <angle name="a3" extend="$m3"/>
 `);
-        expect(d.codes()).eqls([
-            "doenet-i0053",
-            "doenet-i0053",
-            "doenet-i0053",
-        ]);
-        for (const name of ["a1", "a2", "a3"]) {
-            expect(await d.stateValue(name, "valueMissing")).eq(true);
-        }
-    });
+            expect(d.codes()).eqls([
+                "doenet-i0053",
+                "doenet-i0053",
+                "doenet-i0053",
+            ]);
+            for (const name of ["a1", "a2", "a3"]) {
+                expect(await d.stateValue(name, "valueMissing")).eq(true);
+            }
+        },
+    );
 
-    it("from a text, reads it as a math (D78 decision 3), missing with an info only while that is no measure", async () => {
-        const d = await load(`
+    it(
+        "from a text, reads it as a math (REFERENCES-2.2), missing with an info only while that is no measure",
+        { tags: ["internal"] },
+        async () => {
+            const d = await load(`
 <textInput name="ti" prefill="(1,2)"/>
 <angle name="a" extend="$ti"/>
 <text name="t">x</text>
@@ -629,31 +665,32 @@ describe("An angle is made only from a value (user decision on D66 decision 17, 
 <math name="r" extend="$a.radians"/>
 <math name="r2" extend="$a2.radians"/>
 `);
-        // a text `x` makes the angle a math `x` makes, as `<angle
-        // extend="$m"/>` of a math `x` does; it was missing, as a text was
-        // read as a number
-        expect(d.diagnostics()).eqls([
-            "doenet-i0053: A `<angle>` can't be made from `$ti` while its value, (1,2), isn't the measure of an angle, so it is missing until it is.",
-        ]);
-        expect(await d.stateValue("a", "valueMissing")).eq(true);
-        expect(await d.stateValue("a2", "valueMissing")).eq(false);
-        expect(await d.text("r2")).eq("x");
-        // `hello` makes what `<math extend="$t"/>` makes
-        expect(await d.stateValue("a3", "valueMissing")).eq(false);
-        expect(
-            (await d.stateValue("a3", "radians")).equals(
-                await d.stateValue("m3", "value"),
-            ),
-        ).eq(true);
+            // a text `x` makes the angle a math `x` makes, as `<angle
+            // extend="$m"/>` of a math `x` does; it was missing, as a text was
+            // read as a number
+            expect(d.diagnostics()).eqls([
+                "doenet-i0053: A `<angle>` can't be made from `$ti` while its value, (1,2), isn't the measure of an angle, so it is missing until it is.",
+            ]);
+            expect(await d.stateValue("a", "valueMissing")).eq(true);
+            expect(await d.stateValue("a2", "valueMissing")).eq(false);
+            expect(await d.text("r2")).eq("x");
+            // `hello` makes what `<math extend="$t"/>` makes
+            expect(await d.stateValue("a3", "valueMissing")).eq(false);
+            expect(
+                (await d.stateValue("a3", "radians")).equals(
+                    await d.stateValue("m3", "value"),
+                ),
+            ).eq(true);
 
-        await d.reload();
-        expect(d.codes()).eqls(["doenet-i0053"]);
+            await d.reload();
+            expect(d.codes()).eqls(["doenet-i0053"]);
 
-        await d.setText("ti", "1");
-        expect(d.codes()).eqls([]);
-        expect(await d.stateValue("a", "valueMissing")).eq(false);
-        expect(await d.text("r")).eq("1");
-    });
+            await d.setText("ti", "1");
+            expect(d.codes()).eqls([]);
+            expect(await d.stateValue("a", "valueMissing")).eq(false);
+            expect(await d.text("r")).eq("1");
+        },
+    );
 
     it("from a measure, a property, an angle, or given children, is unchanged", async () => {
         const d = await load(`
@@ -681,59 +718,73 @@ describe("An angle is made only from a value (user decision on D66 decision 17, 
     });
 });
 
-describe("A value that doesn't convert is missing, with an info (REF-5, #2659) @group4", () => {
-    it("<number extend> of a text that isn't a number", async () => {
-        const d = await load(`
+describe(
+    "A value that doesn't convert is missing, with an info (REFERENCES-2.2, #2659) @group4",
+    { tags: principle("REFERENCES-2.2") },
+    () => {
+        it(
+            "<number extend> of a text that isn't a number",
+            { tags: ["internal"] },
+            async () => {
+                const d = await load(`
 <textInput name="ti" prefill="hello"/>
 <number name="n" extend="$ti"/>
 <p name="p">$n</p>
 `);
-        expect(d.diagnostics()).eqls([
-            "doenet-i0053: A `<number>` can't be made from `$ti` while its value, “hello”, isn't a number, so it is missing until it is.",
-        ]);
-        expect(await d.stateValue("n", "valueMissing")).eq(true);
-        expect(await d.text("p")).eq("＿");
-        await d.reload();
-        expect(d.codes()).eqls(["doenet-i0053"]);
+                expect(d.diagnostics()).eqls([
+                    "doenet-i0053: A `<number>` can't be made from `$ti` while its value, “hello”, isn't a number, so it is missing until it is.",
+                ]);
+                expect(await d.stateValue("n", "valueMissing")).eq(true);
+                expect(await d.text("p")).eq("＿");
+                await d.reload();
+                expect(d.codes()).eqls(["doenet-i0053"]);
 
-        await d.setText("ti", "7");
-        expect(d.codes()).eqls([]);
-        expect(await d.text("n")).eq("7");
-    });
+                await d.setText("ti", "7");
+                expect(d.codes()).eqls([]);
+                expect(await d.text("n")).eq("7");
+            },
+        );
 
-    // `Number()` reads `1e3` and a blank as numbers, but a `<number>` reads a
-    // text through its math, where they are not: the check follows the
-    // `<number>`, so these are missing with the info, not a silent `NaN`.
-    for (const value of ["1e3", "   ", "0x10"]) {
-        it(`<number extend> of a text holding “${value}”`, async () => {
-            const d = await load(`
+        // `Number()` reads `1e3` and a blank as numbers, but a `<number>` reads a
+        // text through its math, where they are not: the check follows the
+        // `<number>`, so these are missing with the info, not a silent `NaN`.
+        for (const value of ["1e3", "   ", "0x10"]) {
+            it(
+                `<number extend> of a text holding “${value}”`,
+                { tags: ["internal"] },
+                async () => {
+                    const d = await load(`
 <text name="t">${value}</text>
 <number name="n" extend="$t"/>
 <textInput name="ti" prefill="${value}"/>
 <number name="m" extend="$ti"/>
 `);
-            expect(d.codes()).eqls(["doenet-i0053", "doenet-i0053"]);
-            expect(await d.stateValue("n", "valueMissing")).eq(true);
-            expect(await d.stateValue("m", "valueMissing")).eq(true);
-        });
-    }
+                    expect(d.codes()).eqls(["doenet-i0053", "doenet-i0053"]);
+                    expect(await d.stateValue("n", "valueMissing")).eq(true);
+                    expect(await d.stateValue("m", "valueMissing")).eq(true);
+                },
+            );
+        }
 
-    it("<number extend> of a text that is a number has no info", async () => {
-        const d = await load(
-            `<text name="t">3</text><number name="n" extend="$t"/>
+        it("<number extend> of a text that is a number has no info", async () => {
+            const d = await load(
+                `<text name="t">3</text><number name="n" extend="$t"/>
 <text name="t2">3+4i</text><number name="n2" extend="$t2"/>
 <text name="t3">Infinity</text><number name="n3" extend="$t3"/>`,
-        );
-        expect(d.diagnostics()).eqls([]);
-        expect(await d.text("n")).eq("3");
-        expect(await d.text("n2")).eq("3 + 4 i");
-        expect(await d.text("n3")).eq("∞");
-    });
+            );
+            expect(d.diagnostics()).eqls([]);
+            expect(await d.text("n")).eq("3");
+            expect(await d.text("n2")).eq("3 + 4 i");
+            expect(await d.text("n3")).eq("∞");
+        });
 
-    // A `<number>` reads a text that is LaTeX (`isLatex`, a `<latex>`, a
-    // math's `latex`) as LaTeX, and so does the check.
-    it("<number extend> of a LaTeX text reads it as LaTeX", async () => {
-        const d = await load(`
+        // A `<number>` reads a text that is LaTeX (`isLatex`, a `<latex>`, a
+        // math's `latex`) as LaTeX, and so does the check.
+        it(
+            "<number extend> of a LaTeX text reads it as LaTeX",
+            { tags: [...principle("VALUES-2.7"), "internal"] },
+            async () => {
+                const d = await load(`
 <text name="t" isLatex>\\frac{1}{2}</text><number name="n" extend="$t"/>
 <latex name="lx">2^{3}</latex><number name="n2" extend="$lx"/>
 <math name="m">1/4</math><number name="n3" extend="$m.latex"/>
@@ -745,28 +796,35 @@ describe("A value that doesn't convert is missing, with an info (REF-5, #2659) @
 <number name="n4" extend="$cc"/>
 <latex name="lx5">hello</latex><number name="n5" extend="$lx5"/>
 `);
-        expect(d.diagnostics()).eqls([
-            "doenet-i0053: A `<number>` can't be made from `$lx5` while its value, “hello”, isn't a number, so it is missing until it is.",
-        ]);
-        expect(await d.stateValue("n", "value")).eq(0.5);
-        expect(await d.stateValue("n2", "value")).eq(8);
-        expect(await d.stateValue("n3", "value")).eq(0.25);
-        expect(await d.stateValue("n4", "value")).closeTo(Math.PI, 1e-12);
-        expect(await d.stateValue("n5", "valueMissing")).eq(true);
+                expect(d.diagnostics()).eqls([
+                    "doenet-i0053: A `<number>` can't be made from `$lx5` while its value, “hello”, isn't a number, so it is missing until it is.",
+                ]);
+                expect(await d.stateValue("n", "value")).eq(0.5);
+                expect(await d.stateValue("n2", "value")).eq(8);
+                expect(await d.stateValue("n3", "value")).eq(0.25);
+                expect(await d.stateValue("n4", "value")).closeTo(
+                    Math.PI,
+                    1e-12,
+                );
+                expect(await d.stateValue("n5", "valueMissing")).eq(true);
 
-        await d.setText("c", "b");
-        expect(d.codes()).eqls(["doenet-i0053", "doenet-i0053"]);
-        expect(await d.stateValue("n4", "valueMissing")).eq(true);
-        await d.reload();
-        expect(d.codes()).eqls(["doenet-i0053", "doenet-i0053"]);
-        expect(await d.stateValue("n", "value")).eq(0.5);
-    });
+                await d.setText("c", "b");
+                expect(d.codes()).eqls(["doenet-i0053", "doenet-i0053"]);
+                expect(await d.stateValue("n4", "valueMissing")).eq(true);
+                await d.reload();
+                expect(d.codes()).eqls(["doenet-i0053", "doenet-i0053"]);
+                expect(await d.stateValue("n", "value")).eq(0.5);
+            },
+        );
 
-    // The check is made again as the text changes, also the text a
-    // composite holds or a list's one entry, and as whether it is LaTeX
-    // changes.
-    it("<number extend> follows the text it is made from", async () => {
-        const d = await load(`
+        // The check is made again as the text changes, also the text a
+        // composite holds or a list's one entry, and as whether it is LaTeX
+        // changes.
+        it(
+            "<number extend> follows the text it is made from",
+            { tags: ["internal"] },
+            async () => {
+                const d = await load(`
 <textInput name="ti" prefill="hello"/>
 <conditionalContent name="cc"><else><text>$ti</text></else></conditionalContent>
 <number name="n1" extend="$cc"/>
@@ -780,85 +838,127 @@ describe("A value that doesn't convert is missing, with an info (REF-5, #2659) @
 <group name="g2"><text isLatex="$c = yes">\\frac{1}{4}</text></group>
 <number name="n5" extend="$g2"/>
 `);
-        const names = ["n1", "n2", "n3", "n4", "n5"];
-        async function missing() {
-            const result: boolean[] = [];
-            for (const name of names) {
-                result.push(await d.stateValue(name, "valueMissing"));
-            }
-            return result;
+                const names = ["n1", "n2", "n3", "n4", "n5"];
+                async function missing() {
+                    const result: boolean[] = [];
+                    for (const name of names) {
+                        result.push(await d.stateValue(name, "valueMissing"));
+                    }
+                    return result;
+                }
+                expect(d.codes()).eqls(Array(5).fill("doenet-i0053"));
+                expect(await missing()).eqls([true, true, true, true, true]);
+
+                await d.setText("ti", "5");
+                await d.setText("c", "yes");
+                expect(d.codes()).eqls([]);
+                expect(await missing()).eqls([
+                    false,
+                    false,
+                    false,
+                    false,
+                    false,
+                ]);
+                expect(await d.text("n1")).eq("5");
+                expect(await d.text("n2")).eq("5");
+                expect(await d.text("n3")).eq("5");
+                expect(await d.stateValue("n4", "value")).eq(0.5);
+                expect(await d.stateValue("n5", "value")).eq(0.25);
+
+                await d.setText("ti", "hi");
+                await d.setText("c", "no");
+                expect(d.codes()).eqls(Array(5).fill("doenet-i0053"));
+                expect(await missing()).eqls([true, true, true, true, true]);
+
+                await d.setText("ti", "7");
+                await d.reload();
+                expect(d.codes()).eqls(["doenet-i0053", "doenet-i0053"]);
+                expect(await d.text("n1")).eq("7");
+                expect(await d.text("n3")).eq("7");
+            },
+        );
+    },
+);
+
+describe(
+    "A list tag made from a list of a type it can't be made from is an error at load (REFERENCES-2.2, #2649) @group4",
+    { tags: principle("REFERENCES-2.2") },
+    () => {
+        for (const [what, doenetML, written, sourceType] of [
+            [
+                "<booleanList> of a textList",
+                `<textList name="s">true</textList><booleanList name="x" copy="$s"/>`,
+                "list",
+                "textList",
+            ],
+        ]) {
+            it(what, { tags: principle("DIAGNOSTICS-2.6") }, async () => {
+                const d = await load(doenetML);
+                const expected = [
+                    `doenet-e0065: A \`<${written}>\` can't be made from \`$s\`, which gives a \`<${sourceType}>\`. To show it as it is, write \`$s\`.`,
+                ];
+                expect(d.diagnostics()).eqls(expected);
+                await d.reload();
+                expect(d.diagnostics()).eqls(expected);
+            });
         }
-        expect(d.codes()).eqls(Array(5).fill("doenet-i0053"));
-        expect(await missing()).eqls([true, true, true, true, true]);
 
-        await d.setText("ti", "5");
-        await d.setText("c", "yes");
-        expect(d.codes()).eqls([]);
-        expect(await missing()).eqls([false, false, false, false, false]);
-        expect(await d.text("n1")).eq("5");
-        expect(await d.text("n2")).eq("5");
-        expect(await d.text("n3")).eq("5");
-        expect(await d.stateValue("n4", "value")).eq(0.5);
-        expect(await d.stateValue("n5", "value")).eq(0.25);
+        // A typed list tag with `extend` is a `<list extend>`, which takes
+        // its type from its source (REFERENCES-1.9), so it is no error: it
+        // is the list it extends.
+        for (const [what, doenetML, variable, entries] of [
+            [
+                "<booleanList> of a mathList",
+                `<mathList name="s">1 2</mathList><booleanList name="x" extend="$s"/>`,
+                "maths",
+                [1, 2],
+            ],
+            [
+                "<mathList> of a booleanList",
+                `<booleanList name="s">true</booleanList><mathList name="x" extend="$s"/>`,
+                "booleans",
+                [true],
+            ],
+        ]) {
+            const entriesOf = async (
+                d: Awaited<ReturnType<typeof load>>,
+                variable: string,
+            ) =>
+                ((await d.stateValue("x", variable)) as any[]).map(
+                    (entry: any) => entry?.tree ?? entry,
+                );
+            it(
+                what as string,
+                { tags: principle("DIAGNOSTICS-2.6") },
+                async () => {
+                    const d = await load(doenetML as string);
+                    expect(d.diagnostics()).eqls([]);
+                    expect(await entriesOf(d, variable as string)).eqls(
+                        entries,
+                    );
+                    await d.reload();
+                    expect(d.diagnostics()).eqls([]);
+                    expect(await entriesOf(d, variable as string)).eqls(
+                        entries,
+                    );
+                },
+            );
+        }
 
-        await d.setText("ti", "hi");
-        await d.setText("c", "no");
-        expect(d.codes()).eqls(Array(5).fill("doenet-i0053"));
-        expect(await missing()).eqls([true, true, true, true, true]);
-
-        await d.setText("ti", "7");
-        await d.reload();
-        expect(d.codes()).eqls(["doenet-i0053", "doenet-i0053"]);
-        expect(await d.text("n1")).eq("7");
-        expect(await d.text("n3")).eq("7");
-    });
-});
-
-describe("A list tag made from a list of a type it can't be made from is an error at load (REF-5, #2649) @group4", () => {
-    for (const [what, doenetML, written, sourceType] of [
-        [
-            "<booleanList> of a mathList",
-            `<mathList name="s">1 2</mathList><booleanList name="x" extend="$s"/>`,
-            "booleanList",
-            "mathList",
-        ],
-        [
-            "<mathList> of a booleanList",
-            `<booleanList name="s">true</booleanList><mathList name="x" extend="$s"/>`,
-            "mathList",
-            "booleanList",
-        ],
-        [
-            "<booleanList> of a textList",
-            `<textList name="s">true</textList><booleanList name="x" copy="$s"/>`,
-            "booleanList",
-            "textList",
-        ],
-    ]) {
-        it(what, async () => {
-            const d = await load(doenetML);
-            const expected = [
-                `doenet-e0065: A \`<${written}>\` can't be made from \`$s\`, which gives a \`<${sourceType}>\`. To show it as it is, write \`$s\`.`,
-            ];
-            expect(d.diagnostics()).eqls(expected);
-            await d.reload();
-            expect(d.diagnostics()).eqls(expected);
-        });
-    }
-
-    it("list pairs that convert stay allowed", async () => {
-        const d = await load(`
+        it("list pairs that convert stay allowed", async () => {
+            const d = await load(`
 <mathList name="ml">1 2</mathList>
 <textList name="tl">a b</textList>
 <numberList name="x1" extend="$ml"/>
 <textList name="x2" extend="$ml"/>
 <mathList name="x3" extend="$tl"/>
 `);
-        expect(d.diagnostics()).eqls([]);
-    });
-});
+            expect(d.diagnostics()).eqls([]);
+        });
+    },
+);
 
-describe("An input made from a value suggests the input holding it (D65 decision 6) @group4", () => {
+describe("An input made from a value suggests the input holding it (INTERACTION-1.1) @group4", () => {
     it("<mathInput extend> of a math", async () => {
         const d = await load(
             `<math name="m">x</math><mathInput name="x" extend="$m"/>`,
@@ -878,7 +978,7 @@ describe("An input made from a value suggests the input holding it (D65 decision
     });
 
     // An input whose value would be a type mix with the source's can't
-    // edit it either way (D47, D68), so the input that can is named.
+    // edit it either way (VALUES-1.4), so the input that can is named.
     for (const [written, source, sourceType, reason, fitting] of [
         [
             "booleanInput",

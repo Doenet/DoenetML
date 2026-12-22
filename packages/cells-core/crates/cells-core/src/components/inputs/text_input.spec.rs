@@ -1,0 +1,51 @@
+//! `<textInput>`: text a student types, starting at its `prefill`; bound
+//! by `bindValueTo` or a reference child to the text it names.
+
+use crate::spec;
+
+spec! {
+    text_input;
+
+    case "starts at its prefill" {
+        doenet r#"<textInput name="ti" prefill="hello"><label>t</label></textInput>"#;
+        expect { "ti.value" = "hello" }
+        request { "ti.value" = "bye" }
+        expect { "ti.value" = "bye" }
+    }
+
+    case "without a prefill it starts empty" {
+        doenet r#"<textInput name="ti"><label>t</label></textInput>"#;
+        expect { "ti.value" = "" }
+        request { "ti.value" = "bye" }
+        expect { "ti.value" = "bye" }
+    }
+
+    case "bindValueTo writes through to the text" {
+        doenet r#"<text name="t1">hello</text>
+                  <textInput name="ti" bindValueTo="$t1"><label>t</label></textInput>
+                  <text name="copy">$ti</text>"#;
+        expect { "ti.value" = "hello", "copy.value" = "hello" }
+        request { "ti.value" = "bye" }
+        expect { "t1.value" = "bye", "copy.value" = "bye" }
+    }
+
+    case "a reference child binds it as bindValueTo does" {
+        doenet r#"<text name="t1">a</text><textInput name="ti">$t1<label>t</label></textInput>"#;
+        expect { "ti.value" = "a" }
+        request { "ti.value" = "b" }
+        expect { "t1.value" = "b" }
+    }
+
+    case "a reference child wins over bindValueTo" {
+        doenet r#"<text name="t1">hello</text><text name="ignored">ignore me</text>
+                  <textInput name="ti" bindValueTo="$ignored">$t1<label>t</label></textInput>"#;
+        expect { "ti.value" = "hello" }
+        request { "ti.value" = "bye" }
+        expect { "t1.value" = "bye", "ignored.value" = "ignore me" }
+    }
+
+    case "content other than one reference is refused" {
+        doenet r#"<textInput name="ti">hello</textInput>"#;
+        diagnostics["cells-unsupported"]
+    }
+}

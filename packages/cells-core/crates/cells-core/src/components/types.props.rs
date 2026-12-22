@@ -1,0 +1,1271 @@
+//! Each prop's author type (ADR 0076 §7): what `$x.prop` is, in words an
+//! author would use, declared for every single-cell prop, combined prop
+//! (`coords`) and list prop (`vertices`) of every type.
+//!
+//! A name that means one thing on every type (`hide`, `anchorX`,
+//! `numComponents`) is declared once, in [`COMMON`]; the rest per type, in
+//! one exhaustive match ([`ComponentType::declared_props`]). A list type's
+//! list and its items are typed by its [`TypeDecl::ListOf`]. Like the type
+//! declarations, these sit beside today's flags (`PropDef::text`,
+//! `expr_of`, [`TextKind`](crate::components::TextKind), ...) until planners read them.
+
+use super::{ComponentType, TypeDecl};
+
+/// What a prop is to an author.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PropType {
+    /// A value of this type: a number, a math, a point.
+    Is(ComponentType),
+    /// Any number of entries of this type.
+    ListOf(ComponentType),
+    /// Given by the element's written attributes and children: a `<sort>`'s
+    /// values by its items, an answer's response by its input (ANSWERS-1.3).
+    ByElement,
+    /// A number the core reads, where an author would name something else
+    /// (a curve's kind, which the current core reads as a text; a section's
+    /// tag): no author type until it is held as one.
+    Code,
+}
+
+use ComponentType as C;
+use PropType::*;
+
+/// The names that mean the same on every type that has them. A type's own
+/// declaration of a name takes its place.
+pub const COMMON: &[(&str, PropType)] = &[
+    ("hide", Is(C::Boolean)),
+    ("anchorX", Is(C::Number)),
+    ("anchorY", Is(C::Number)),
+    // How a number shows (ADR 0058).
+    ("displayDigits", Is(C::Integer)),
+    ("displayDecimals", Is(C::Integer)),
+    ("displaySmallAsZero", Is(C::Number)),
+    ("padZeros", Is(C::Boolean)),
+    ("avoidScientificNotation", Is(C::Boolean)),
+    ("displayBlanks", Is(C::Boolean)),
+    // Counts.
+    ("numComponents", Is(C::Integer)),
+    ("numVertices", Is(C::Integer)),
+    ("numPoints", Is(C::Integer)),
+    ("numDimensions", Is(C::Integer)),
+    ("numRows", Is(C::Integer)),
+    ("numColumns", Is(C::Integer)),
+    ("numMinima", Is(C::Integer)),
+    ("numMaxima", Is(C::Integer)),
+    ("numExtrema", Is(C::Integer)),
+    ("count", Is(C::Integer)),
+    // A repeat's or a list's count, as the current core names it.
+    ("numItems", Is(C::Integer)),
+    // The most entries a list keeps.
+    ("maxNumber", Is(C::Number)),
+    // A section's own place among its siblings.
+    ("ownNumber", Is(C::Integer)),
+    ("number", Is(C::Integer)),
+    ("matrixSize", ListOf(C::Integer)),
+    // A value's text, an expression.
+    ("text", Is(C::Text)),
+    ("expr", Is(C::Math)),
+    // The flags that hold it, which every type has (ADR 0087).
+    ("fixed", Is(C::Boolean)),
+    ("fixLocation", Is(C::Boolean)),
+    // Whether a drag may move it (ADR 0070).
+    ("draggable", Is(C::Boolean)),
+    ("verticesDraggable", Is(C::Boolean)),
+    ("endpointsDraggable", Is(C::Boolean)),
+    // Whether a point's constraints moved it (ADR 0080).
+    ("constraintUsed", Is(C::Boolean)),
+    // A graph's view, a function's or a curve's range.
+    ("xmin", Is(C::Number)),
+    ("xmax", Is(C::Number)),
+    ("ymin", Is(C::Number)),
+    ("ymax", Is(C::Number)),
+    ("xscale", Is(C::Number)),
+    ("yscale", Is(C::Number)),
+    // A function's.
+    ("variable", Is(C::Math)),
+    ("domainMin", Is(C::Number)),
+    ("domainMax", Is(C::Number)),
+    ("domainMinClosed", Is(C::Boolean)),
+    ("domainMaxClosed", Is(C::Boolean)),
+    ("minima", Is(C::Math)),
+    ("maxima", Is(C::Math)),
+    ("extrema", Is(C::Math)),
+    ("globalMinimum", Is(C::Math)),
+    ("globalInfimum", Is(C::Math)),
+    ("globalMaximum", Is(C::Math)),
+    ("globalSupremum", Is(C::Math)),
+    // A renderer's run of sampled values, read together.
+    ("curve", Code),
+    ("samples", Code),
+    ("samplesX", Code),
+    // Coordinates and measures of a shape.
+    ("x", Is(C::Number)),
+    ("y", Is(C::Number)),
+    ("x1", Is(C::Number)),
+    ("y1", Is(C::Number)),
+    ("x2", Is(C::Number)),
+    ("y2", Is(C::Number)),
+    ("x3", Is(C::Number)),
+    ("y3", Is(C::Number)),
+    ("cx", Is(C::Number)),
+    ("cy", Is(C::Number)),
+    ("coords", Is(C::Point)),
+    ("center", Is(C::Point)),
+    ("slope", Is(C::Number)),
+    ("xintercept", Is(C::Number)),
+    ("yintercept", Is(C::Number)),
+    ("coeffvar1", Is(C::Number)),
+    ("coeffvar2", Is(C::Number)),
+    ("coeff0", Is(C::Number)),
+    ("length", Is(C::Number)),
+    ("area", Is(C::Number)),
+    ("perimeter", Is(C::Number)),
+    ("stable", Is(C::Boolean)),
+    // Bounds an operator holds a value between.
+    ("lowerValue", Is(C::Number)),
+    ("upperValue", Is(C::Number)),
+    // Scoring (ADR 0044's aggregates).
+    ("credit", Is(C::Number)),
+    ("weight", Is(C::Number)),
+    ("creditAchieved", Is(C::Number)),
+    // Where a label sits, a setting written as a text (ADR 0089).
+    ("labelPosition", Is(C::Text)),
+    ("percentCreditAchieved", Is(C::Number)),
+    ("creditAchievedForProgress", Is(C::Number)),
+    // Numbering and presentation of a division (ADR 0054).
+    ("includeParentNumber", Is(C::Boolean)),
+    ("aggregateScores", Is(C::Boolean)),
+    ("asList", Is(C::Boolean)),
+    ("open", Is(C::Boolean)),
+    // A random draw's parameters.
+    ("mean", Is(C::Number)),
+    ("variance", Is(C::Number)),
+    ("standardDeviation", Is(C::Number)),
+    // An action's condition.
+    ("triggerWhen", Is(C::Boolean)),
+    // A matrix input's.
+    ("prefill", Is(C::Math)),
+    ("defaultEntry", Is(C::Math)),
+    ("bound", Is(C::Math)),
+    // Section-wide check work (ADR 0097): a container's and an answer's.
+    ("sectionWideCheckWork", Is(C::Boolean)),
+    ("numSubmissions", Is(C::Integer)),
+    ("maxNumAttempts", Is(C::Number)),
+    ("numAttemptsLeft", Is(C::Number)),
+    ("suppressAnswerSubmitButtons", Is(C::Boolean)),
+    ("createSubmitAllButton", Is(C::Boolean)),
+    ("justSubmitted", Is(C::Boolean)),
+    ("disabled", Is(C::Boolean)),
+    ("delegateCheckWork", Is(C::Boolean)),
+    ("delegateCheckWorkToAncestor", Is(C::Boolean)),
+    ("delegateCheckWorkToInput", Is(C::Boolean)),
+    ("creditAchievedForCheckWork", Is(C::Number)),
+];
+
+/// The type of `name` in [`COMMON`].
+fn common(name: &str) -> Option<PropType> {
+    COMMON.iter().find(|(n, _)| *n == name).map(|&(_, t)| t)
+}
+
+impl ComponentType {
+    /// The type of the prop `name` (any spelling a reference accepts): the
+    /// type's own declaration, its list's, then [`COMMON`]'s. `None` for a
+    /// name the type has no declaration of.
+    pub fn prop_type(self, name: &str) -> Option<PropType> {
+        let name = self.canonical_prop(name);
+        if let Some(&(_, t)) = self.declared_props().iter().find(|(n, _)| *n == name) {
+            return Some(t);
+        }
+        if let Some(list) = self.list() {
+            let of_list = || match self.type_decl() {
+                TypeDecl::ListOf(entry) => Some(ListOf(entry)),
+                TypeDecl::ByElement => Some(ByElement),
+                _ => None,
+            };
+            if list.names.contains(&name) {
+                return of_list();
+            }
+            // An item (`vertex3`) is an entry of the list.
+            if name
+                .strip_prefix(list.item)
+                .is_some_and(|k| !k.is_empty() && k.bytes().all(|b| b.is_ascii_digit()))
+            {
+                let names = list.names.iter();
+                let declared = names
+                    .filter_map(|n| self.declared_props().iter().find(|(d, _)| d == n))
+                    .map(|&(_, t)| t)
+                    .next();
+                return match declared.or_else(of_list) {
+                    Some(ListOf(entry)) => Some(Is(entry)),
+                    Some(ByElement) => Some(ByElement),
+                    _ => None,
+                };
+            }
+        }
+        common(name)
+    }
+
+    /// The types of the type's own props, where [`COMMON`] does not say or
+    /// says otherwise.
+    pub const fn declared_props(self) -> &'static [(&'static str, PropType)] {
+        use ComponentType::*;
+        match self {
+            Document
+            | P
+            | Error
+            | Hint
+            | Setup
+            | StyleDefinition
+            | FeedbackDefinition
+            | Module
+            | ModuleAttributes
+            | StylePalette
+            | StyleDefinitions
+            | VariantControl
+            | List
+            | ListItem
+            | InlineMath
+            | DisplayMath
+            | NumberedDisplayMath
+            | SideBySide
+            | Stack
+            | Tabular
+            | Spreadsheet
+            | Row
+            | Legend
+            | Em
+            | Alert
+            | Term
+            | Q
+            | Sq
+            | C
+            | Attr
+            | Span
+            | Tag
+            | Tagc
+            | Tage
+            | Ndash
+            | Mdash
+            | Nbsp
+            | Ellipsis
+            | Lq
+            | Rq
+            | Lsq
+            | Rsq
+            | Br
+            | Hr
+            | Div
+            | Pre
+            | BlockQuote
+            | Ol
+            | Solution
+            // markup-text group
+            | Delete
+            | Insert
+            | GivenAnswer
+            | Description
+            | Annotations
+            | CellBlock
+            | Introduction
+            | Conclusion
+            | Statement
+            | Figure
+            | Caption
+            | Footnote
+            | PostponeRenderContainer
+            | Table
+            | SbsGroup
+            | AsList
+            | Latex
+            | Pretext
+            | Article
+            | Book
+            | AxisLabel
+            | Col
+            | Page
+            | CascadeMessage
+            | Group
+            | Select
+            | RepeatFor
+            | RepeatForTypedSequence
+            | Point
+            | Endpoint
+            | EquilibriumPoint
+            | ConstrainTo
+            | ConstrainToGrid
+            | AttractTo
+            | AttractToGrid
+            | ConstrainToGraph
+            | ConstrainToInterior
+            | BezierControls
+            | ControlVectors => &[],
+            // parsons group
+            Parsons => &[
+                ("numBlocks", Is(Integer)),
+                ("numBlocksNeeded", Is(Integer)),
+                ("numBlocksInSolution", Is(Integer)),
+                ("shuffle", Is(Boolean)),
+                ("layout", Is(Text)),
+                ("horizontalAlign", Is(Text)),
+                ("indentationGraded", Is(Boolean)),
+                ("maxIndent", Is(Integer)),
+                ("solutionTooShort", Is(Boolean)),
+                ("solutionTooLong", Is(Boolean)),
+                ("correct", Is(Boolean)),
+                ("partialCredit", Is(Number)),
+                ("valueChanged", Is(Boolean)),
+                ("initialOrder", ListOf(Integer)),
+                ("solutionOrder", ListOf(Integer)),
+                ("solutionIndents", ListOf(Integer)),
+            ],
+            Block => &[
+                ("indent", Is(Integer)),
+                ("distractor", Is(Boolean)),
+                ("solutionRow", Is(Integer)),
+                ("solutionIndent", Is(Integer)),
+            ],
+            AnyOrder => &[],
+            Pretzel => &[
+                ("numProblems", Is(Integer)),
+                ("mode", Is(Text)),
+                ("maxNumColumns", Is(Integer)),
+                ("creditAchievedIfSubmit", Is(Number)),
+                ("numIncorrectSubmissions", Is(Integer)),
+                ("responseHasBeenSubmitted", Is(Boolean)),
+                ("handGraded", Is(Boolean)),
+                ("responded", Is(Boolean)),
+                ("problemOrder", ListOf(Integer)),
+                ("answerProblems", ListOf(Integer)),
+                ("currentResponses", ListOf(Text)),
+                ("submittedResponses", ListOf(Text)),
+            ],
+            PretzelArranger => &[("mode", Is(Text))],
+            PretzelProblem => &[("isDistractor", Is(Boolean)), ("response", Is(Text))],
+            PretzelResponse => &[("value", Is(Text))],
+            Image => &[
+                ("size", Is(Text)),
+                ("width", Is(Number)),
+                ("horizontalAlign", Is(Text)),
+                ("displayMode", Is(Text)),
+                ("decorative", Is(Boolean)),
+                ("rotate", Is(Number)),
+                ("source", Is(Text)),
+                ("aspectRatio", Is(Number)),
+            ],
+            Video => &[
+                ("size", Is(Text)),
+                ("width", Is(Number)),
+                ("horizontalAlign", Is(Text)),
+                ("displayMode", Is(Text)),
+                ("youtube", Is(Text)),
+                ("source", Is(Text)),
+            ],
+
+            Graph => &[
+                // Settings written as a text (ADR 0089, ADR 0100).
+                ("xLabelPosition", Is(Text)),
+                ("yLabelPosition", Is(Text)),
+                ("yLabelAlignment", Is(Text)),
+                ("grid", Is(Text)),
+                ("xScale", Is(Number)),
+                ("yScale", Is(Number)),
+                ("aspectRatio", Is(Number)),
+                ("size", Is(Text)),
+                ("width", Is(Number)),
+                ("horizontalAlign", Is(Text)),
+                ("displayMode", Is(Text)),
+                ("displayXAxis", Is(Boolean)),
+                ("displayYAxis", Is(Boolean)),
+                ("displayXAxisTicks", Is(Boolean)),
+                ("displayYAxisTicks", Is(Boolean)),
+                ("displayXAxisTickLabels", Is(Boolean)),
+                ("displayYAxisTickLabels", Is(Boolean)),
+                ("showNavigation", Is(Boolean)),
+                ("showBorder", Is(Boolean)),
+                ("fixAxes", Is(Boolean)),
+                // A grid's two spacings (ADR 0100).
+                ("xGridSpacing", Is(Number)),
+                ("yGridSpacing", Is(Number)),
+            ],
+            StickyGroup => &[
+                ("threshold", Is(Number)),
+                ("relativeToGraphScales", Is(Boolean)),
+            ],
+            Section => &[
+                // Its tag's index among the section tags, which names its
+                // title's word.
+                ("label", Code),
+                ("listItem", Is(Boolean)),
+                ("sectionNumber", Is(Text)),
+                ("title", Is(Text)),
+                ("collapsible", Is(Boolean)),
+                ("openState", Is(Boolean)),
+                ("notCollapsible", Is(Boolean)),
+            ],
+            Aside => &[
+                ("label", Code),
+                ("collapsible", Is(Boolean)),
+                ("openState", Is(Boolean)),
+                ("notCollapsible", Is(Boolean)),
+            ],
+            Proof => &[
+                ("collapsible", Is(Boolean)),
+                ("openState", Is(Boolean)),
+                ("notCollapsible", Is(Boolean)),
+                // Always the missing value: a proof takes no number.
+                ("sectionNumber", Is(Text)),
+            ],
+            Cascade => &[
+                ("numCompleted", Is(Integer)),
+                ("revealAll", Is(Boolean)),
+                ("hideFutureSections", Is(Boolean)),
+            ],
+            Label | ShortDescription => &[("value", Is(Text))],
+            // markup-text group (ADR 0119).
+            Annotation => &[
+                ("speech", Is(Text)),
+                ("sonify", Is(Boolean)),
+                ("circular", Is(Boolean)),
+            ],
+            DisplayDoenetML => &[("value", Is(Text))],
+            Lorem => &[
+                ("minSentencesPerParagraph", Is(Number)),
+                ("maxSentencesPerParagraph", Is(Number)),
+                ("minWordsPerSentence", Is(Number)),
+                ("maxWordsPerSentence", Is(Number)),
+                ("generateParagraphs", Is(Number)),
+                ("generateSentences", Is(Number)),
+                ("generateWords", Is(Number)),
+                // 0 a word, 1 a sentence, 2 a paragraph.
+                ("unit", Code),
+                ("seed", Code),
+            ],
+            Title => &[("value", Is(Text))],
+            // Its content read as math, and whether its row is a header.
+            Cell => &[("math", Is(Math)), ("inHeader", Is(Boolean))],
+            // Where a link goes and what it shows.
+            Ref => &[
+                ("url", Is(Text)),
+                ("linkText", Is(Text)),
+                ("activityId", Is(Text)),
+                ("activityUrlPostfix", Is(Text)),
+            ],
+
+            // The values.
+            Number => &[("value", Is(Number))],
+            Integer => &[("valuePreRound", Is(Number)), ("value", Is(Integer))],
+            IntComma => &[("value", Is(Integer))],
+            // A math written as a tuple's entries (ADR 0064 §1).
+            Math | Coords => &[
+                ("value", Is(Math)),
+                ("entries", ListOf(Math)),
+                // Whether it compares in any order (ADR 0104).
+                ("unordered", Is(Boolean)),
+            ],
+            Interval => &[("value", Is(Math))],
+            // inputs-ode group
+            RightHandSide => &[
+                ("value", Is(Math)),
+                ("entries", ListOf(Math)),
+                ("unordered", Is(Boolean)),
+            ],
+            CodeEditor => &[
+                ("value", Is(Text)),
+                ("immediateValue", Is(Text)),
+                ("valueChanged", Is(Boolean)),
+                ("immediateValueChanged", Is(Boolean)),
+                ("resultsLocation", Is(Text)),
+                ("initialOpenTab", Is(Text)),
+                ("prefill", Is(Text)),
+            ],
+            SubsetOfRealsInput => &[
+                ("subsetValue", Is(SubsetOfReals)),
+                ("subsetEntered", Is(Math)),
+                ("points", Is(Math)),
+                ("pointsClosed", Is(Math)),
+                ("intervals", Is(Math)),
+                ("isolatedPoints", Is(Math)),
+                ("additionalPoints", Is(Math)),
+                ("xMin", Is(Number)),
+                ("xMax", Is(Number)),
+                ("dx", Is(Number)),
+            ],
+            OdeSystem => &[
+                ("independentVariable", Is(Math)),
+                ("initialIndependentVariableValue", Is(Number)),
+                ("chunkSize", Is(Number)),
+                ("tolerance", Is(Number)),
+                ("maxIterations", Is(Number)),
+                ("hideInitialCondition", Is(Boolean)),
+                ("numericalSolution", Is(Math)),
+                ("rhs", Is(Math)),
+                ("initialCondition", Is(Math)),
+                ("latex", Is(Text)),
+                ("numericalSolutions", ListOf(Math)),
+                ("rhss", ListOf(Math)),
+                ("initialConditions", ListOf(Math)),
+                ("variables", ListOf(Math)),
+            ],
+            Text => &[("value", Is(Text))],
+            Boolean | When => &[("value", Is(Boolean))],
+            Pluralize => &[("value", Is(Text)), ("basedOnNumber", Is(Number))],
+            // A part of a math and its top operator (ADR 0104).
+            ExtractMath => &[
+                ("value", Is(Math)),
+                ("operandNumber", Is(Number)),
+                ("argumentNumber", Is(Number)),
+            ],
+            ExtractMathOperator => &[("value", Is(Text))],
+            // math-operators group
+            SolveEquations => &[
+                ("solutions", Is(Math)),
+                ("numSolutions", Is(Integer)),
+                ("minVar", Is(Number)),
+                ("maxVar", Is(Number)),
+                ("numDiscretizationPoints", Is(Number)),
+            ],
+            EigenDecomposition => &[
+                ("eigenvalues", Is(Math)),
+                ("eigenvectors", Is(Math)),
+                ("numEigenvectors", Is(Integer)),
+            ],
+            HasSameFactoring => &[("value", Is(Boolean))],
+            Substitute => &[("value", Is(Math))],
+            SubstituteText => &[("value", Is(Text))],
+            MatchesPattern => &[
+                ("value", Is(Boolean)),
+                ("patternMatches", Is(Math)),
+                ("numMatches", Is(Integer)),
+            ],
+            ConvertSetToList => &[("value", Is(Math)), ("unordered", Is(Boolean))],
+            Split => &[("original", Is(Text)), ("by", Is(Number))],
+            Series => &[
+                ("values", ListOf(Number)),
+                ("numbers", ListOf(Number)),
+                ("styleNumber", Is(Integer)),
+                ("minimum", Is(Number)),
+                ("quartile1", Is(Number)),
+                ("median", Is(Number)),
+                ("quartile3", Is(Number)),
+                ("maximum", Is(Number)),
+            ],
+            Evaluate => &[
+                ("function", Is(Function)),
+                ("input", Is(Math)),
+                ("value", Is(Math)),
+            ],
+            ClampNumber => &[
+                ("unclamped", Is(Number)),
+                ("atLeastLower", Is(Number)),
+                ("value", Is(Number)),
+            ],
+            WrapNumberPeriodic => &[("operand", Is(Number)), ("value", Is(Number))],
+            Abs | Sign | Floor | Ceil => &[("operand", Is(Math)), ("value", Is(Math))],
+            Round => &[
+                ("operand", Is(Math)),
+                ("numDecimals", Is(Integer)),
+                ("numDigits", Is(Integer)),
+                ("value", Is(Math)),
+            ],
+            SetSmallToZero => &[
+                ("operand", Is(Math)),
+                ("threshold", Is(Number)),
+                ("value", Is(Math)),
+            ],
+            Sum | Product | Mean | Median | Min | Max | Mod | Gcd | Lcm | Count => {
+                &[("value", Is(Math))]
+            }
+            Variance | StandardDeviation => &[("population", Is(Boolean)), ("value", Is(Math))],
+            And | Or | Xor | Iff | Implies => &[("value", Is(Boolean))],
+            Not => &[("operand", Is(Boolean)), ("value", Is(Boolean))],
+            IsInteger => &[("operand", Is(Number)), ("value", Is(Boolean))],
+            IsBlank => &[("value", Is(Boolean))],
+            IsNumber => &[("operand", Is(Math)), ("value", Is(Boolean))],
+            IsBetween => &[
+                ("operand", Is(Number)),
+                ("strict", Is(Boolean)),
+                ("value", Is(Boolean)),
+            ],
+            ArgMin | ArgMax | IndexOf | SearchSorted => &[("value", Is(Integer))],
+            Matrix => &[("value", Is(Math))],
+            SubsetOfReals => &[
+                ("value", Is(Math)),
+                ("points", Is(Math)),
+                ("pointsClosed", Is(Math)),
+                ("intervals", Is(Math)),
+                ("isolatedPoints", Is(Math)),
+            ],
+            // A math held as a tuple (ADR 0064 §1).
+            Tuple => &[
+                ("n", Is(Integer)),
+                ("x4", Is(Number)),
+                ("x5", Is(Number)),
+                ("x6", Is(Number)),
+                ("x7", Is(Number)),
+                ("x8", Is(Number)),
+                ("coords", Is(Math)),
+                ("value", Is(Math)),
+            ],
+            MathValue => &[("value", Is(Math))],
+            OverValueMathList | OverValueNumberList | OverValuePointList => &[("value", Is(Math))],
+
+            // The inputs.
+            NumberInput => &[("value", Is(Number))],
+            Slider => &[
+                ("from", Is(Number)),
+                ("to", Is(Number)),
+                ("step", Is(Number)),
+                ("preliminaryValue", Is(Number)),
+                ("span", Is(Number)),
+                ("spanSteps", Is(Number)),
+                ("spanStepsEps", Is(Number)),
+                ("maxIndex", Is(Integer)),
+                ("offset", Is(Number)),
+                ("rawIndex", Is(Number)),
+                ("roundedIndex", Is(Integer)),
+                ("nonNegIndex", Is(Integer)),
+                ("clampedIndex", Is(Integer)),
+                ("index", Is(Integer)),
+                ("scaled", Is(Number)),
+                ("value", Is(Number)),
+            ],
+            // Whether a student changed it (ADR 0094).
+            BooleanInput => &[("value", Is(Boolean)), ("valueChanged", Is(Boolean))],
+            TextInput => &[
+                ("value", Is(Text)),
+                ("immediateValue", Is(Text)),
+                ("valueChanged", Is(Boolean)),
+                ("immediateValueChanged", Is(Boolean)),
+            ],
+            MathInput => &[
+                ("value", Is(Math)),
+                ("immediateValue", Is(Math)),
+                ("valueChanged", Is(Boolean)),
+                ("immediateValueChanged", Is(Boolean)),
+            ],
+            MatrixInputCell | FractionInputPart => &[("value", Is(Math))],
+            FractionInput => &[
+                ("value", Is(Math)),
+                ("numerator", Is(Math)),
+                ("denominator", Is(Math)),
+                ("valueChanged", Is(Boolean)),
+            ],
+            MatrixInput | BoundMatrixInput => &[("value", Is(Math)), ("valueChanged", Is(Boolean))],
+            MatrixInputRow => &[],
+            BoundMatrixInputRow => &[("rowIndex", Is(Integer))],
+            ChoiceInput => &[
+                ("choiceOrder", ListOf(Integer)),
+                ("preliminaryIndex", Is(Integer)),
+                ("selectedIndex", Is(Integer)),
+                ("selectedChoice", Is(Integer)),
+                ("selectedValue", Is(Text)),
+                ("valueChanged", Is(Boolean)),
+                ("selectMultiple", Is(Boolean)),
+                ("numSelectedIndices", Is(Integer)),
+                ("selectedIndices", ListOf(Integer)),
+                ("selectedValues", ListOf(Text)),
+            ],
+            Choice => &[("selected", Is(Boolean)), ("selectedRank", Is(Integer))],
+            Angle => &[
+                ("radians", Is(Math)),
+                ("degrees", Is(Math)),
+                ("radiansExpr", Is(Math)),
+                ("degreesExpr", Is(Math)),
+                ("points", ListOf(Point)),
+                // Its arc's radius and whether a right angle shows as a
+                // square (ADR 0107).
+                ("radius", Is(Math)),
+                ("radiusExpr", Is(Math)),
+                ("emphasizeRightAngle", Is(Boolean)),
+            ],
+
+            // Answers and actions.
+            Answer => &[
+                // What the answer's input decides (ANSWERS-1.3).
+                ("response", ByElement),
+                ("correct", ByElement),
+                ("submitted", ByElement),
+                // A hand-graded answer's flag and whether it was answered
+                // (ADR 0098).
+                ("handGraded", Is(Boolean)),
+                ("responded", Is(Boolean)),
+                ("responseHasBeenSubmitted", Is(Boolean)),
+                // Whether it colors each input by its own credit (ADR 0077).
+                ("colorInputsSeparately", Is(Boolean)),
+                // A list response, live and as submitted: the places a
+                // `<choiceInput selectMultiple>` chose (ADR 0077, amended).
+                ("responseIndices", ListOf(Integer)),
+                ("submittedIndices", ListOf(Integer)),
+                // Its awards' feedbacks (the structure-pages group).
+                ("feedback", Is(Text)),
+                ("numFeedbacks", Is(Integer)),
+            ],
+            Response => &[
+                ("response", ByElement),
+                ("submitted", ByElement),
+                ("value", ByElement),
+            ],
+            Award => &[
+                ("awarded", Is(Boolean)),
+                ("fractionSatisfied", Is(Number)),
+                // Its feedbacks (the structure-pages group).
+                ("feedback", Is(Text)),
+                ("feedbackText", Is(Text)),
+                ("numFeedbacks", Is(Integer)),
+            ],
+            UpdateValue => &[
+                // The reference it writes, and a value of its type (ACTIONS-1.3).
+                ("target", Code),
+                ("newValue", ByElement),
+                ("targetExpr", Code),
+            ],
+            TriggerSet | CallAction => &[],
+
+            // Shapes.
+            Circle => &[
+                ("radius", Is(Number)),
+                ("diameter", Is(Number)),
+                ("circumference", Is(Number)),
+                ("centerX", Is(Number)),
+                ("centerY", Is(Number)),
+                ("numThroughPoints", Is(Integer)),
+                ("numericalCenter", Is(Point)),
+                ("throughPoints", ListOf(Point)),
+            ],
+            BestFitLine => &[("points", ListOf(Point))],
+            Line | EquilibriumLine => &[
+                ("basedOnDirection", Is(Boolean)),
+                // Its equation (REFERENCES-2.2).
+                ("equation", Is(Math)),
+                ("points", ListOf(Point)),
+                ("endpoints", ListOf(Point)),
+            ],
+            LineSegment => &[
+                ("mx", Is(Number)),
+                ("my", Is(Number)),
+                ("basedOnSlopeOrMidpoint", Is(Boolean)),
+                ("midpoint", Is(Point)),
+                ("endpoint1", Is(Point)),
+                ("endpoint2", Is(Point)),
+                ("points", ListOf(Point)),
+                ("endpoints", ListOf(Point)),
+            ],
+            Ray => &[
+                ("endpointX", Is(Number)),
+                ("endpointY", Is(Number)),
+                ("throughX", Is(Number)),
+                ("throughY", Is(Number)),
+                ("directionX", Is(Number)),
+                ("directionY", Is(Number)),
+                ("endpoint", Is(Point)),
+                ("through", Is(Point)),
+                ("direction", Is(Vector)),
+            ],
+            Vector => &[
+                // What a drag may move (ADR 0070).
+                ("headDraggable", Is(Boolean)),
+                ("tailDraggable", Is(Boolean)),
+                ("tailX", Is(Number)),
+                ("tailY", Is(Number)),
+                ("headX", Is(Number)),
+                ("headY", Is(Number)),
+                ("magnitude", Is(Number)),
+                ("tail", Is(Point)),
+                ("head", Is(Point)),
+                ("displacement", Is(Vector)),
+            ],
+            Polygon | Polyline | Triangle => &[
+                ("vertices", ListOf(Point)),
+                ("allowReflection", Is(Boolean)),
+            ],
+            // Its vertices are the iterations' points (ADR 0075).
+            PolylineOverIterations | PolygonOverIterations | PointListOverIterations => &[],
+            ConsiderAsResponses => &[("numResponses", Is(Integer))],
+            Rectangle => &[
+                ("width", Is(Number)),
+                ("height", Is(Number)),
+                ("vertices", ListOf(Point)),
+            ],
+            // Its vertices are its iterations' points (ADR 0091); its
+            // center and first vertex the frame they turn in.
+            RegularPolygon => &[
+                ("circumradius", Is(Number)),
+                ("inradius", Is(Number)),
+                ("sideLength", Is(Number)),
+                ("firstVertexX", Is(Number)),
+                ("firstVertexY", Is(Number)),
+            ],
+            Parabola => &[
+                ("a", Is(Number)),
+                ("b", Is(Number)),
+                ("c", Is(Number)),
+                ("vertexX", Is(Number)),
+                ("vertexY", Is(Number)),
+                ("vertex", Is(Point)),
+                ("equation", Is(Math)),
+            ],
+            Curve | EquilibriumCurve => &[
+                // 0, 1 or 2 for a function's graph, a parametric curve or a
+                // Bézier spline, which the current core reads as a text.
+                ("curveType", Code),
+                ("parMin", Is(Number)),
+                ("parMax", Is(Number)),
+                ("parametric", Is(Boolean)),
+                // A function's graph's expression (ADR 0087).
+                ("functionExpr", Is(Math)),
+                // Whether its graph is flipped, the variable its children
+                // take, a parametric curve's second coordinate's function
+                // (ADR 0092).
+                ("flipFunction", Is(Boolean)),
+                ("variableForChild", Is(Math)),
+                // A spline's form and tension, as written (ADR 0100).
+                ("splineForm", Is(Text)),
+                ("splineTension", Is(Number)),
+                ("functionExpr2", Is(Math)),
+                ("variable2", Is(Math)),
+                ("domainMin2", Is(Number)),
+                ("domainMax2", Is(Number)),
+                ("domainMinClosed2", Is(Boolean)),
+                ("domainMaxClosed2", Is(Boolean)),
+                ("throughPoints", ListOf(Point)),
+                ("through", ListOf(Point)),
+                // Its points' control directions (a code, as `curveType`),
+                // control vectors and control points (ADR 0091).
+                ("vectorControlDirections", Code),
+                ("previousControls", ListOf(Point)),
+                ("nextControls", ListOf(Point)),
+                ("previousControlPoints", ListOf(Point)),
+                ("nextControlPoints", ListOf(Point)),
+            ],
+            PointListEntry => &[],
+            ClampFunction | WrapFunctionPeriodic | PiecewiseFunction => &[],
+            // A field's function and lattice (ADR 0092).
+            SlopeField | VectorField => &[
+                ("haveFunction", Is(Boolean)),
+                ("variablesExpr", Code),
+                ("numInputs", Is(Integer)),
+                ("numOutputs", Is(Integer)),
+                ("dx", Is(Number)),
+                ("dy", Is(Number)),
+                ("xoffset", Is(Number)),
+                ("yoffset", Is(Number)),
+                ("markLength", Is(Number)),
+                ("maxMarks", Is(Integer)),
+                ("normalize", Is(Boolean)),
+            ],
+            Function | Derivative => &[
+                // An interpolated function's pieces as one value, for a
+                // reader.
+                ("pieces", Code),
+                // How it evaluates (ADR 0081).
+                ("symbolic", Is(Boolean)),
+                ("symbolicExpr", Code),
+                ("substitutePost", Code),
+                ("evalExpr", Code),
+                ("numInputs", Is(Integer)),
+                ("numOutputs", Is(Integer)),
+                ("variablesExpr", Code),
+                ("multiExpr", Code),
+                ("domainsExpr", Code),
+            ],
+
+            // Lists and structure.
+            ConditionalContent => &[("choice", Is(Integer))],
+            Collect => &[],
+            Case => &[("active", Is(Boolean))],
+            RepeatForSequence => &[
+                ("from", Is(Number)),
+                ("to", Is(Number)),
+                ("step", Is(Number)),
+                ("maxNumber", Is(Integer)),
+                ("span", Is(Number)),
+                ("spanSteps", Is(Number)),
+                ("spanStepsEps", Is(Number)),
+                ("lengthFromTo", Is(Integer)),
+                ("lengthFloor", Is(Integer)),
+                ("lengthNonNeg", Is(Integer)),
+            ],
+            FunctionIterates => &[
+                ("numIterates", Is(Integer)),
+                ("numIteratesFloor", Is(Integer)),
+                ("numIteratesClamped", Is(Integer)),
+                ("initialValue", Is(Math)),
+                ("initialEntry1", Is(Number)),
+                ("initialEntry2", Is(Number)),
+                ("initialEntry3", Is(Number)),
+                ("initialEntry4", Is(Number)),
+                ("initialEntry5", Is(Number)),
+                ("initialEntry6", Is(Number)),
+                ("initialEntry7", Is(Number)),
+                ("initialEntry8", Is(Number)),
+                // Its lists of iterates, each a math holding a list.
+                ("iterates", Is(Math)),
+                ("allIteratesWithInitial", Is(Math)),
+                ("numItemsWithInitial", Is(Integer)),
+                ("finalIterate", Is(Math)),
+            ],
+            StructuralSequence | StructuralLetterSequence => &[
+                // Numbers, letters or maths, by its `type` (ADR 0074).
+                ("from", ByElement),
+                ("step", ByElement),
+                ("exclude1", ByElement),
+                ("exclude2", ByElement),
+                ("exclude3", ByElement),
+                ("exclude4", ByElement),
+                ("exclude5", ByElement),
+                ("exclude6", ByElement),
+                ("exclude7", ByElement),
+                ("exclude8", ByElement),
+                ("exclude9", ByElement),
+                ("exclude10", ByElement),
+                ("lowercase", Is(Boolean)),
+            ],
+            SelectFromSequence => &[("value", ByElement)],
+            // The order its items are shown in (ADR 0053).
+            Sort | Shuffle => &[
+                ("componentOrder", ListOf(Integer)),
+                ("inOrderOfComponents", Is(Boolean)),
+            ],
+            Intersection => &[],
+            Sequence | NumberList | TextList | BooleanList | MathList | PointList
+            | CumulativeSum | CumulativeProduct | CumulativeMin | CumulativeMax | Differences
+            | SelectPrimeNumbers | SamplePrimeNumbers | IntervalList | MatrixRow | MatrixColumn
+            | UntypedList => &[],
+            SortIndices | BinCounts => &[],
+            // Its number among the document's equations, as text (ADR
+            // 0044, amended), and whether a row is numbered.
+            NumberedEquation => &[("equationNumber", Is(Integer)), ("equationTag", Is(Text))],
+            MathRow => &[
+                ("numbered", Is(Boolean)),
+                ("equationNumber", Is(Integer)),
+                ("equationTag", Is(Text)),
+            ],
+            // How many items it holds (LISTS-2.5): `numItems`, as COMMON.
+            ItemList => &[],
+            // What it counts into, of its `type` (ADR 0078).
+            Tally => &[("categories", ByElement)],
+            SampleMultivariateRandomNumber => &[
+                // Each category's mean and variance (ADR 0086).
+                ("means", ListOf(Number)),
+                ("variances", ListOf(Number)),
+                ("numCategories", Is(Integer)),
+                ("numTotal", Is(Integer)),
+                ("numDraws", Is(Integer)),
+            ],
+            SummaryStatistics => &[
+                ("stdev", Is(Number)),
+                ("stderr", Is(Number)),
+                ("minimum", Is(Number)),
+                ("quartile1", Is(Number)),
+                ("median", Is(Number)),
+                ("quartile3", Is(Number)),
+                ("maximum", Is(Number)),
+                ("range", Is(Number)),
+                ("sum", Is(Number)),
+                // Which statistics it shows, as bits.
+                ("statisticsShown", Code),
+            ],
+            // The parameters of the distribution it draws from, those it
+            // has (ADR 0079).
+            SelectRandomNumbers | SampleRandomNumbers => &[
+                ("logMean", Is(Number)),
+                ("logStandardDeviation", Is(Number)),
+                ("logVariance", Is(Number)),
+                ("numTotal", Is(Integer)),
+                ("numSuccesses", Is(Integer)),
+                ("numDraws", Is(Integer)),
+                ("numTrials", Is(Integer)),
+                ("probability", Is(Number)),
+            ],
+
+            // chemistry group
+            Atom => &[
+                ("atomicNumber", Is(Integer)),
+                ("symbol", Is(Text)),
+                ("name", Is(Text)),
+                ("group", Is(Integer)),
+                ("atomicMass", Is(Number)),
+                ("phaseAtSTP", Is(Text)),
+                ("chargeOfCommonIon", Is(Integer)),
+                ("metalCategory", Is(Text)),
+                ("groupName", Is(Text)),
+                ("period", Is(Integer)),
+                ("ionizationEnergy", Is(Number)),
+                ("meltingPoint", Is(Number)),
+                ("boilingPoint", Is(Number)),
+                ("atomicRadius", Is(Integer)),
+                ("density", Is(Number)),
+                ("electronegativity", Is(Number)),
+                ("electronConfiguration", Is(ElectronConfiguration)),
+                ("orbitalDiagram", Is(OrbitalDiagram)),
+                ("math", Is(Math)),
+                ("latex", Is(Text)),
+            ],
+            Ion => &[
+                ("atomicNumber", Is(Integer)),
+                ("charge", Is(Integer)),
+                ("symbol", Is(Text)),
+                ("name", Is(Text)),
+                ("group", Is(Integer)),
+                ("metalCategory", Is(Text)),
+                ("groupName", Is(Text)),
+                ("period", Is(Integer)),
+                ("math", Is(Math)),
+                ("latex", Is(Text)),
+            ],
+            IonicCompound => &[("math", Is(Math)), ("latex", Is(Text))],
+            ElectronConfiguration => &[("value", Is(Math)), ("latex", Is(Text))],
+            OrbitalDiagram => &[("value", Is(Text))],
+            OrbitalDiagramInput => &[
+                ("value", Is(OrbitalDiagram)),
+                ("rows", Is(OrbitalDiagram)),
+                ("selectedRowIndex", Is(Integer)),
+                ("selectedBoxIndex", Is(Integer)),
+                // What it holds, rows of a label and packed boxes.
+                ("grid", Code),
+            ],
+            // structure-pages group
+            Paginator => &[
+                ("numPages", Is(Integer)),
+                ("currentPage", Is(Integer)),
+                ("pageStored", Is(Number)),
+                ("atMostLast", Is(Number)),
+            ],
+            PaginatorControls => &[("numPages", Is(Integer)), ("currentPage", Is(Integer))],
+            AnimateFromSequence => &[
+                ("value", ByElement),
+                ("selectedIndex", Is(Integer)),
+                ("numValues", Is(Integer)),
+                ("animationOn", Is(Boolean)),
+                ("animationInterval", Is(Number)),
+                ("lastStepAt", Is(Number)),
+                ("allowAdjustmentsWhileRunning", Is(Boolean)),
+                ("target", Code),
+                ("from", Is(Number)),
+                ("step", Is(Number)),
+                ("exclude1", Is(Number)),
+                ("exclude2", Is(Number)),
+                ("exclude3", Is(Number)),
+                ("exclude4", Is(Number)),
+                ("exclude5", Is(Number)),
+                ("exclude6", Is(Number)),
+                ("exclude7", Is(Number)),
+                ("exclude8", Is(Number)),
+                ("exclude9", Is(Number)),
+                ("exclude10", Is(Number)),
+                ("indexStored", Is(Number)),
+                ("zeroBased", Is(Number)),
+                ("quotient", Is(Number)),
+                ("laps", Is(Number)),
+                ("multiple", Is(Number)),
+                ("entry", Is(Number)),
+                ("letters", Is(Boolean)),
+                ("lowercase", Is(Boolean)),
+                ("hasTarget", Is(Boolean)),
+                ("mode", Code),
+                ("direction", Code),
+            ],
+            // regions-geometry group
+            AttractToConstraint | ConstraintUnion => &[],
+            RegionBetweenCurves => &[
+                ("boundaryValue1", Is(Number)),
+                ("boundaryValue2", Is(Number)),
+                ("boundaryValues", ListOf(Number)),
+                ("function1", Code),
+                ("variable1", Code),
+                ("domainMin1", Is(Number)),
+                ("domainMax1", Is(Number)),
+                ("domainMinClosed1", Is(Boolean)),
+                ("domainMaxClosed1", Is(Boolean)),
+                ("flipFunctions", Is(Boolean)),
+                ("haveFunctions", Is(Boolean)),
+                ("function2", Code),
+                ("variable2", Code),
+                ("domainMin2", Is(Number)),
+                ("domainMax2", Is(Number)),
+                ("domainMinClosed2", Is(Boolean)),
+                ("domainMaxClosed2", Is(Boolean)),
+                // A renderer's run of sampled values, read together.
+                ("samples1", Code),
+                ("samples2", Code),
+            ],
+            RegionBetweenCurveXAxis => &[
+                ("boundaryValue1", Is(Number)),
+                ("boundaryValue2", Is(Number)),
+                ("boundaryValues", ListOf(Number)),
+                ("function1", Code),
+                ("variable1", Code),
+                ("domainMin1", Is(Number)),
+                ("domainMax1", Is(Number)),
+                ("domainMinClosed1", Is(Boolean)),
+                ("domainMaxClosed1", Is(Boolean)),
+                ("haveFunction", Is(Boolean)),
+                // A renderer's run of sampled values, read together.
+                ("samples1", Code),
+            ],
+            RegionHalfPlane => &[
+                ("horizontal", Is(Boolean)),
+                ("boundaryValue", Is(Number)),
+                ("greaterThan", Is(Boolean)),
+            ],
+            PeriodicSet => &[
+                ("value", Is(Math)),
+                ("offsets", Is(Math)),
+                ("numOffsets", Is(Integer)),
+                ("period", Is(Math)),
+                ("minIndex", Is(Number)),
+                ("maxIndex", Is(Number)),
+                ("redundantOffsets", Is(Boolean)),
+                ("asList", Is(Math)),
+                ("minIndexAsList", Is(Integer)),
+                ("maxIndexAsList", Is(Integer)),
+            ],
+            Chart => &[
+                ("values", ListOf(Number)),
+                ("numValues", Is(Integer)),
+                ("type", Is(Text)),
+                ("numSeries", Is(Integer)),
+            ],
+            CobwebPolyline => &[
+                ("vertices", ListOf(Point)),
+                ("attractThreshold", Is(Number)),
+                ("lockToSolution", Is(Boolean)),
+                ("numIterationsRequired", Is(Integer)),
+                ("initialPointX1", Is(Number)),
+                ("initialPointX2", Is(Number)),
+                ("initialPoint", Is(Point)),
+                ("numGradedVertices", Is(Integer)),
+                ("numCorrectVertices", Is(Integer)),
+                ("fractionCorrectVertices", Is(Number)),
+                ("numGradedVerticesAdjusted", Is(Integer)),
+                ("fractionCorrectVerticesAdjusted", Is(Number)),
+                ("numIterateValues", Is(Integer)),
+                ("correctVertices", ListOf(Boolean)),
+                ("iterateValues", ListOf(Number)),
+            ],
+            Pegboard => &[
+                ("dx", Is(Number)),
+                ("dy", Is(Number)),
+                ("xOffset", Is(Number)),
+                ("yOffset", Is(Number)),
+            ],
+
+            #[cfg(test)]
+            TestValue => &[("value", Is(Number)), ("double", Is(Number))],
+            #[cfg(test)]
+            TestShape => &[("a", Is(Number)), ("b", Is(Number)), ("sum", Is(Number))],
+            #[cfg(test)]
+            TestList => &[("points", ListOf(Point))],
+        }
+    }
+}
+
+impl PropType {
+    /// Whether a value of this type is a number (an integer is one): what
+    /// reads a text as the number it writes (REFERENCES-2.2; ADR 0064 §3).
+    pub(crate) fn is_number(self) -> bool {
+        matches!(self, Is(t) if super::is_a(t, C::Number))
+    }
+
+    /// The type of `[k]` on a value of this type (ADR 0076 §6): an entry of
+    /// a list; a coordinate of a point or a vector; an entry of a math,
+    /// itself a math. `None` for a type with no entries (a scalar index is
+    /// an error at load, DIAGNOSTICS-2.7).
+    pub fn entry(self) -> Option<PropType> {
+        match self {
+            ListOf(t) => Some(Is(t)),
+            ByElement => Some(ByElement),
+            Code => None,
+            Is(t) if super::is_a(t, C::Point) || super::is_a(t, C::Vector) => Some(Is(C::Number)),
+            Is(t) if super::is_a(t, C::Math) && !super::is_a(t, C::Number) => Some(Is(C::Math)),
+            Is(_) => None,
+        }
+    }
+
+    /// Whether planning's reading of a reference of this type
+    /// (`ValueKind`, read off how the prop is held) is one the type allows
+    /// (ADR 0076 §9): a text held as text; a math, a number or a boolean
+    /// in a number cell or as an expression; a point or a vector as its
+    /// coordinates; a list as a list. A code, and a type the element
+    /// decides, may be held as anything.
+    pub(crate) fn allows(self, kind: crate::compile::api::ValueKind) -> bool {
+        use super::is_a;
+        use crate::compile::api::ValueKind as K;
+        match self {
+            Code | ByElement => true,
+            ListOf(_) => matches!(kind, K::List | K::Point),
+            Is(t) => match kind {
+                K::Text => is_a(t, C::Text),
+                K::Boolean => is_a(t, C::Boolean),
+                K::Math => is_a(t, C::Math),
+                // A number cell: a number, a math held as one, a boolean
+                // held as 0 or 1.
+                K::Number => is_a(t, C::Math) || is_a(t, C::Boolean),
+                K::Point => is_a(t, C::Point) || is_a(t, C::Vector),
+                K::List => false,
+            },
+        }
+    }
+}
+
+impl crate::components::EntryKind {
+    /// The type of an entry of this kind, when the kind is one type.
+    pub fn author_type(self) -> Option<PropType> {
+        use crate::components::EntryKind as E;
+        match self {
+            E::Number => Some(Is(C::Number)),
+            E::Text => Some(Is(C::Text)),
+            E::Boolean => Some(Is(C::Boolean)),
+            E::Math => Some(Is(C::Math)),
+            E::Point => Some(Is(C::Point)),
+            E::Any => None,
+        }
+    }
+}
+
+impl ComponentType {
+    /// The type of the prop `sel` selects on the type: by its name, or a
+    /// coordinate of an item of its list.
+    pub fn sel_type(self, sel: crate::components::PropSel) -> Option<PropType> {
+        use crate::components::{PropAt, PropSel};
+        match sel {
+            PropSel::At(PropAt::Coord(..)) => Some(Is(C::Number)),
+            _ => self.prop_type(&self.sel_name(sel)),
+        }
+    }
+}
+
+impl PropType {
+    /// What planning reads a reference of this type as (`ValueKind`), from
+    /// the type alone (ADR 0076, Migration step 5): a text, a boolean, a
+    /// point or vector's coordinates, a number, a math, a list. `None` for
+    /// an object, and for a type the element decides.
+    pub(crate) fn value_kind(self) -> Option<crate::compile::api::ValueKind> {
+        use super::is_a;
+        use crate::compile::api::ValueKind as K;
+        match self {
+            Is(t) if is_a(t, C::Text) => Some(K::Text),
+            Is(t) if is_a(t, C::Boolean) => Some(K::Boolean),
+            Is(t) if is_a(t, C::Point) || is_a(t, C::Vector) => Some(K::Point),
+            Is(t) if is_a(t, C::Number) => Some(K::Number),
+            Is(t) if is_a(t, C::Math) => Some(K::Math),
+            Is(_) | ByElement => None,
+            ListOf(_) => Some(K::List),
+            Code => Some(K::Number),
+        }
+    }
+}
+
+impl PropType {
+    /// Whether a value of this type is held as a string id (ADR 0076 §9,
+    /// each type's representations): `Some(true)` for a text,
+    /// `Some(false)` for every other type an author names, `None` for a
+    /// code or a type the element decides, which may be held either way.
+    pub fn held_as_text(self) -> Option<bool> {
+        match self {
+            Is(t) => Some(super::is_a(t, C::Text)),
+            ListOf(t) => Some(super::is_a(t, C::Text)),
+            ByElement | Code => None,
+        }
+    }
+}

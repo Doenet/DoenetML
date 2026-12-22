@@ -65,23 +65,30 @@ describe("Parameterized curve tag tests @group4", async () => {
         }
     }
 
-    it("sugar a parameterization in terms of x", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "sugar a parameterization in terms of x",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <graph>
     <curve name="c">
     (5x^3, 3x^5)
     </curve>
     </graph>
     `,
-        });
+            });
 
-        await test_curve({ core, resolvePathToNodeIdx });
-    });
+            await test_curve({ core, resolvePathToNodeIdx });
+        },
+    );
 
-    it("sugar a parameterization in terms of x, with strings and macros", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "sugar a parameterization in terms of x, with strings and macros",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <graph>
     <curve name="c">
     ($b x^$a, $a x^$b)
@@ -90,14 +97,18 @@ describe("Parameterized curve tag tests @group4", async () => {
     <number name="a">3</number>
     <math name="b">5</math>
     `,
-        });
+            });
 
-        await test_curve({ core, resolvePathToNodeIdx });
-    });
+            await test_curve({ core, resolvePathToNodeIdx });
+        },
+    );
 
-    it("sugar a parameterization in terms of x, with strings and macros, label with math", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "sugar a parameterization in terms of x, with strings and macros, label with math",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <graph>
     <curve name="c">
       ($b x^$a, $a x^$b)
@@ -107,28 +118,36 @@ describe("Parameterized curve tag tests @group4", async () => {
     <number name="a">3</number>
     <math name="b">5</math>
     `,
-        });
+            });
 
-        await test_curve({ core, resolvePathToNodeIdx, hasLabel: true });
-    });
+            await test_curve({ core, resolvePathToNodeIdx, hasLabel: true });
+        },
+    );
 
-    it("sugar a parameterization in terms of t", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "sugar a parameterization in terms of t",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <graph>
     <curve name="c" variable="t">
     (5t^3, 3t^5)
     </curve>
     </graph>
     `,
-        });
+            });
 
-        await test_curve({ core, resolvePathToNodeIdx, variable: "t" });
-    });
+            await test_curve({ core, resolvePathToNodeIdx, variable: "t" });
+        },
+    );
 
-    it("sugar a parameterization in terms of t, with strings and macro", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "sugar a parameterization in terms of t, with strings and macro",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <graph>
     <curve name="c" variable="$var">
     (5$var^3, 3$var^5)
@@ -136,12 +155,13 @@ describe("Parameterized curve tag tests @group4", async () => {
     </graph>
     <math name="var">t</math>
     `,
-        });
+            });
 
-        await test_curve({ core, resolvePathToNodeIdx, variable: "t" });
-    });
+            await test_curve({ core, resolvePathToNodeIdx, variable: "t" });
+        },
+    );
 
-    it("a parameterization, no sugar", async () => {
+    it("a parameterization, no sugar", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <graph>
@@ -156,39 +176,50 @@ describe("Parameterized curve tag tests @group4", async () => {
         await test_curve({ core, resolvePathToNodeIdx });
     });
 
-    it("a parameterization, from vector-valued function", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "a parameterization, from vector-valued function",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <graph>
     <curve name="c">
     <function variables="q">(5q^3, 3q^5)</function>
     </curve>
     </graph>
     `,
-        });
+            });
 
-        await test_curve({ core, resolvePathToNodeIdx });
-    });
+            await test_curve({ core, resolvePathToNodeIdx });
+        },
+    );
 
-    it("a parameterization, adapted from vector-valued function", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "a parameterization, adapted from vector-valued function",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <graph name="g">
     <function variables="q">(5q^3, 3q^5)</function>
     </graph>
     `,
-        });
+            });
 
-        await test_curve({
-            core,
-            resolvePathToNodeIdx,
-            nameFromGraphChild: true,
-        });
-    });
+            await test_curve({
+                core,
+                resolvePathToNodeIdx,
+                nameFromGraphChild: true,
+            });
+        },
+    );
 
-    it("a parameterization, no sugar, label with math", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "a parameterization, no sugar, label with math",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <graph>
     <curve name="c">
     <function variables="q">5q^3</function>
@@ -197,14 +228,18 @@ describe("Parameterized curve tag tests @group4", async () => {
     </curve>
     </graph>
     `,
-        });
+            });
 
-        await test_curve({ core, resolvePathToNodeIdx, hasLabel: true });
-    });
+            await test_curve({ core, resolvePathToNodeIdx, hasLabel: true });
+        },
+    );
 
-    it("a parameterization, change par limits", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "a parameterization, change par limits",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <graph>
     <curve name="c" parMin="-1" parMax="0.5">
       <function variables="t">5t^3</function>
@@ -212,19 +247,23 @@ describe("Parameterized curve tag tests @group4", async () => {
     </curve>
     </graph>
     `,
-        });
+            });
 
-        await test_curve({
-            core,
-            resolvePathToNodeIdx,
-            parMin: -1,
-            parMax: 0.5,
-        });
-    });
+            await test_curve({
+                core,
+                resolvePathToNodeIdx,
+                parMin: -1,
+                parMax: 0.5,
+            });
+        },
+    );
 
-    it("a parameterization, extend and overwrite par limits", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "a parameterization, extend and overwrite par limits",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <graph>
     <curve name="c1" parMin="-1" parMax="0.5">
       <function variables="t">5t^3</function>
@@ -235,27 +274,31 @@ describe("Parameterized curve tag tests @group4", async () => {
       <curve extend="$c1" parMin="-4" parMax="0" name="c2" />
     </graph>
     `,
-        });
+            });
 
-        await test_curve({
-            core,
-            resolvePathToNodeIdx,
-            name: "c1",
-            parMin: -1,
-            parMax: 0.5,
-        });
-        await test_curve({
-            core,
-            resolvePathToNodeIdx,
-            name: "c2",
-            parMin: -4,
-            parMax: 0,
-        });
-    });
+            await test_curve({
+                core,
+                resolvePathToNodeIdx,
+                name: "c1",
+                parMin: -1,
+                parMax: 0.5,
+            });
+            await test_curve({
+                core,
+                resolvePathToNodeIdx,
+                name: "c2",
+                parMin: -4,
+                parMax: 0,
+            });
+        },
+    );
 
-    it("a parameterization with dynamic parameter", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "a parameterization with dynamic parameter",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <mathInput name="mi" prefill="2"/>
     <graph>
     <curve name="c">
@@ -264,27 +307,28 @@ describe("Parameterized curve tag tests @group4", async () => {
     </curve>
     </graph>
     `,
-        });
+            });
 
-        await test_curve({
-            core,
-            resolvePathToNodeIdx,
-            f1: (x) => 2 * x + 1,
-            f2: (x) => x ** 3 - 2,
-        });
+            await test_curve({
+                core,
+                resolvePathToNodeIdx,
+                f1: (x) => 2 * x + 1,
+                f2: (x) => x ** 3 - 2,
+            });
 
-        await updateMathInputValue({
-            latex: "-3",
-            componentIdx: await resolvePathToNodeIdx("mi"),
-            core,
-        });
-        await test_curve({
-            core,
-            resolvePathToNodeIdx,
-            f1: (x) => -3 * x + 1,
-            f2: (x) => x ** 3 + 3,
-        });
-    });
+            await updateMathInputValue({
+                latex: "-3",
+                componentIdx: await resolvePathToNodeIdx("mi"),
+                core,
+            });
+            await test_curve({
+                core,
+                resolvePathToNodeIdx,
+                f1: (x) => -3 * x + 1,
+                f2: (x) => x ** 3 + 3,
+            });
+        },
+    );
 
     async function test_constrain_to_curve(
         core: PublicDoenetMLCore,

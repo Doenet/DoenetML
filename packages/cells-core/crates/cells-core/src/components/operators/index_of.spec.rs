@@ -1,0 +1,99 @@
+//! `<argMin>`, `<argMax>`, `<indexOf>` and `<searchSorted>`: a position
+//! among their operands, as the current core's index operators give it
+//! (`listoperators.test.ts`).
+
+use crate::spec;
+
+spec! {
+    index_of;
+
+    case "the least and the greatest, the first of equal ones" {
+        doenet r#"<argMin name="lo">3 1 4 1 5 9 2 6</argMin>
+                  <argMax name="hi">3 1 4 1 5 9 2 9</argMax>
+                  <argMin name="none"></argMin>"#;
+        diagnostics["doenet-i0049"]
+        expect { "lo.value" = 2, "hi.value" = 6, "none.value" = 0 }
+    }
+
+    case "the first equal to the target, or 0" {
+        doenet r#"<indexOf name="i" target="20">10 20 30 20</indexOf>
+                  <indexOf name="j" target="99">10 20 30</indexOf>"#;
+        expect { "i.value" = 2, "j.value" = 0 }
+    }
+
+    case "a target from an input follows it" {
+        doenet r#"<numberInput name="t" value="1"><label>t</label></numberInput>
+                  <indexOf name="i" target="$t">10 20 30</indexOf>"#;
+        expect { "i.value" = 0 }
+        request { "t.value" = 30 }
+        expect { "i.value" = 3 }
+    }
+
+    case "where the target goes among sorted values, before or after equal ones" {
+        doenet r#"<searchSorted name="mid" target="25">10 20 30</searchSorted>
+                  <searchSorted name="left" target="20">10 20 20 30</searchSorted>
+                  <searchSorted name="right" target="20" side="right">10 20 20 30</searchSorted>
+                  <searchSorted name="past" target="99">10 20 30</searchSorted>
+                  <searchSorted name="empty" target="5"></searchSorted>"#;
+        diagnostics["doenet-i0049"]
+        expect {
+            "mid.value" = 3, "left.value" = 2, "right.value" = 4,
+            "past.value" = 4, "empty.value" = 0,
+        }
+    }
+
+    case "unsorted values get 0, unless allowUnsorted" {
+        doenet r#"<searchSorted name="no" target="25">30 10 20</searchSorted>
+                  <searchSorted name="yes" target="25" allowUnsorted>30 10 20</searchSorted>"#;
+        diagnostics["doenet-w0164"]
+        expect { "no.value" = 0, "yes.value" = 3 }
+    }
+
+    // No position, as the current core's `listoperators.test.ts` has it.
+    case "no target is a warning, and no position" {
+        doenet r#"<indexOf name="i">10 20 30</indexOf>
+                  <searchSorted name="s">10 20 30</searchSorted>"#;
+        diagnostics["doenet-w0134", "doenet-w0134"]
+        expect { "i.value" = 0, "s.value" = 0 }
+    }
+
+    // An operator with no operands written is reported, as an info.
+    case "no values to look through is an info, and no position" {
+        doenet r#"<argMin name="a"></argMin>
+                  <searchSorted name="s" target="5"></searchSorted>"#;
+        diagnostics["doenet-i0049", "doenet-i0049"]
+        expect { "a.value" = 0, "s.value" = 0 }
+    }
+
+    // Texts compare as text (ADR 0108), as the current core's do.
+    case "texts compare as text, a referenced text list too" {
+        doenet r#"<list type="text" name="tl">pear apple</list>
+                  <text name="t">apple</text>
+                  <argMin name="a">$tl</argMin>
+                  <argMax name="b" type="text">pear apple fig</argMax>
+                  <indexOf name="c" target="$t">pear apple fig</indexOf>
+                  <searchSorted name="d" type="text" target="b">a c d</searchSorted>
+                  <searchSorted name="e" type="text" target="cherry" allowUnsorted>pear apple cherry</searchSorted>"#;
+        expect { "a.value" = 2, "b.value" = 1, "c.value" = 2, "d.value" = 2, "e.value" = 2 }
+    }
+
+    // Sortedness is judged by the comparison the search uses: `2 10` is
+    // out of order as text.
+    case "text values out of text order are warned of" {
+        doenet r#"<searchSorted name="s" type="text" target="b">2 10</searchSorted>"#;
+        diagnostics["doenet-w0164"]
+        expect { "s.value" = 0 }
+    }
+
+    case "booleans compare false before true" {
+        doenet r#"<argMin name="a" type="boolean">true false true</argMin>
+                  <argMax name="b" type="boolean">false true false</argMax>
+                  <indexOf name="c" type="boolean" target="true">false true false</indexOf>"#;
+        expect { "a.value" = 2, "b.value" = 2, "c.value" = 2 }
+    }
+
+    case "a target on argMin is refused" {
+        doenet r#"<argMin name="a" target="2">1 2</argMin>"#;
+        diagnostics["cells-unsupported"]
+    }
+}

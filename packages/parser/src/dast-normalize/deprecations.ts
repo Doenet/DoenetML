@@ -3,6 +3,12 @@ import { DastElement, DastError, DastRoot } from "../types";
 import { codedDastError } from "../coded-dast-error";
 import { visitIncludingPathIndices } from "../pretty-printer/normalize/utils/visit";
 import { isDastElement } from "../types-util";
+import {
+    TYPED_LIST_TAGS,
+    isTypedListTag,
+    typedListTagDeprecation,
+    extendSourceText,
+} from "../typed-list-tags";
 
 /**
  * A rule names the attributes it is about rather than carrying a finished
@@ -251,7 +257,7 @@ const SCORED_SECTION_COLORING_RENAMES = renamedScoredSectionAttribute(
 );
 
 /**
- * `submitLabelNoCorrectness` is retired (D66 decision 15, #349): one
+ * `submitLabelNoCorrectness` is retired (#349): one
  * `submitLabel`, whose default depends on `showCorrectness`, labels the button
  * whether or not correctness is shown. On `<answer>` and on every scored
  * section, which take the same pair of attributes: those listed, and the
@@ -534,6 +540,7 @@ export const pluginApplyDeprecations: Plugin<[], DastRoot, DastRoot> = () => {
                 return;
             }
 
+            applyTypedListTagRewrite(node, warnings);
             applyAttributeRenames(node, warnings);
             applyAttributeRemovals(node, warnings);
             applyAttributeValueRenames(node, warnings);
@@ -676,6 +683,56 @@ function applyAttributeValueRenames(node: DastElement, warnings: DastError[]) {
             }),
         );
     }
+}
+
+/**
+ * Rewrite a typed list tag (`<mathList>`, `<pointList>`, …) to the `<list>`
+ * of its type, with a deprecation warning at the tag (`doenet-w0267`), so
+ * that no core receives a typed tag (#2678).
+ *
+ * `<mathList>` becomes `<list type="math">`, and a `copy` of one
+ * `<list type="math" copy="…">`. An extend takes its type from its source
+ * and can't be given one (REFERENCES-1.9: `type` on an extend is
+ * `doenet-e0056`), so `<mathList extend="$ml">` becomes
+ * `<list extend="$ml">` with no `type`. A `type` the author wrote on the
+ * typed tag, which it never took, is replaced by the tag's own.
+ */
+function applyTypedListTagRewrite(node: DastElement, warnings: DastError[]) {
+    if (!isTypedListTag(node.name)) {
+        return;
+    }
+    const tag = node.name;
+    const type = TYPED_LIST_TAGS[tag];
+    const extendKey = findAttributeKey(node, "extend");
+    const isExtend = extendKey !== undefined;
+    const extendSource = isExtend
+        ? extendSourceText(node.attributes[extendKey])
+        : undefined;
+
+    const typeKey = findAttributeKey(node, "type");
+    if (typeKey !== undefined) {
+        delete node.attributes[typeKey];
+    }
+    node.name = "list";
+    if (!isExtend) {
+        // `type` first, where an author writes it
+        node.attributes = {
+            type: {
+                type: "attribute",
+                name: "type",
+                children: [{ type: "text", value: type }],
+            },
+            ...node.attributes,
+        };
+    }
+
+    warnings.push(
+        deprecationWarning({
+            ...typedListTagDeprecation(tag, extendSource),
+            position: node.position,
+            source_doc: node.source_doc,
+        }),
+    );
 }
 
 /**

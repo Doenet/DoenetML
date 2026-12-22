@@ -1,0 +1,15 @@
+from and to, by every name and by index: cells 17 · essential 0 · constant 17 · instrs 0 · components 8
+nothing given: one to ten: cells 27 · essential 0 · constant 27 · instrs 0 · components 12
+from, step and length: cells 14 · essential 0 · constant 14 · instrs 0 · components 5
+to alone counts from 1: cells 15 · essential 0 · constant 15 · instrs 0 · components 6
+to and length end at to: cells 14 · essential 0 · constant 14 · instrs 0 · components 5
+from, to and length give the step: cells 17 · essential 0 · constant 17 · instrs 0 · components 7
+a negative step, stopping before to: cells 14 · essential 0 · constant 14 · instrs 0 · components 5
+excluded values are left out: cells 15 · essential 0 · constant 15 · instrs 0 · components 6
+an empty sequence: cells 6 · essential 0 · constant 6 · instrs 0 · components 2
+a count that follows a reference is a structural sequence: cells 19 · essential 0 · constant 19 · instrs 0 · components 7
+its entries among a list's and an operator's children: cells 19 · essential 0 · constant 19 · instrs 0 · components 11
+a sequence of math steps symbolically (ADR 0074): cells 21 · essential 0 · constant 21 · instrs 0 · components 10
+a sequence of letters counts its letters (ADR 0074): cells 34 · essential 0 · constant 34 · instrs 0 · components 12
+letters as the current core counts them (ADR 0074): cells 95 · essential 0 · constant 95 · instrs 0 · components 46
+math from numbers steps as math: cells 34 · essential 0 · constant 34 · instrs 0 · components 16

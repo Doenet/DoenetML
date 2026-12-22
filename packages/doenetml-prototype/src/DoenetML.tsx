@@ -1,14 +1,27 @@
-import React, { useRef } from "react";
-import { MathJaxContext } from "better-react-mathjax";
+import React from "react";
+// `@doenet/utils`'s context, as `DoenetViewer`'s, so a viewer inside the
+// editor, or on a page with MathJax of its own, shares the page's MathJax
+// rather than loading a second. It provides `better-react-mathjax`'s
+// context, which the renderers' `MathJax` reads.
+import { MathJaxContext } from "@doenet/utils/mathjax";
+import { mathjaxConfig } from "@doenet/utils";
+import type { DiagnosticRecord, ReaderStyleOverrides } from "@doenet/utils";
 import { PageViewer } from "./viewer/page-viewer";
 import { Provider } from "react-redux";
-import { store } from "./state/store";
-import type { CoreType } from "./state/redux-slices/core/slice";
+import type { DoenetStore } from "./state/store";
+import { useDoenetStore } from "./state/use-doenet-store";
+import type {
+    DocumentStructure,
+    GeneratedVariant,
+} from "@doenet/doenetml-worker";
+import type { StateReport } from "./host";
+import type { LocaleData } from "@doenet/i18n";
 
 export type DoenetMLFlags = {
     showCorrectness: boolean;
     readOnly: boolean;
-    solutionDisplayMode: string;
+    solutionDisplayMode:
+        "button" | "buttonRequirePermission" | "displayed" | "none";
     showFeedback: boolean;
     showHints: boolean;
     allowLoadState: boolean;
@@ -18,6 +31,8 @@ export type DoenetMLFlags = {
     allowSaveEvents: boolean;
     messageParent: boolean;
     autoSubmit: boolean;
+    /** A cap on how many times each answer can be submitted; `null`, none. */
+    maxNumAttempts: number | null;
 };
 
 type DoenetMLFlagsSubset = Partial<DoenetMLFlags>;
@@ -35,35 +50,175 @@ export const defaultFlags: DoenetMLFlags = {
     allowSaveEvents: true,
     messageParent: false,
     autoSubmit: false,
+    maxNumAttempts: null,
 };
 
-export function DoenetML({
-    doenetML,
-    flags: specifiedFlags = {},
-    requestedVariantIndex,
-    apiURLs,
-    darkMode,
-    coreType = "rust",
-}: {
+/** A range in the DoenetML source, as `DocViewer`'s `SourcePosition`. */
+export type SourcePosition = {
+    start: { line: number; column: number; offset: number };
+    end: { line: number; column: number; offset: number };
+};
+
+/**
+ * The props a host passes, with the names and types of `DoenetViewer`'s
+ * (`packages/doenetml/src/doenetml.tsx`) and `DocViewer`'s, so that the
+ * editor can mount `DoenetML` as its `viewerComponent`
+ * (`EditorEmbeddedViewerProps`, which `test/viewer-props.test.ts` checks
+ * this against). The README's table says which of them this takes and
+ * what each does with each core; those it says are accepted and inactive
+ * are taken and not read.
+ */
+export type DoenetMLProps = {
     doenetML: string;
     flags?: DoenetMLFlagsSubset;
+    activityId?: string;
+    docId?: string;
+    userId?: string;
+    attemptNumber?: number;
     requestedVariantIndex?: number;
-    apiURLs?: {};
+    /** The last state the host saved from a `reportScoreAndStateCallback`
+     * for this attempt, which the load restores. */
+    initialState?: Record<string, any> | null;
+    reportScoreAndStateCallback?: (data: StateReport) => void;
+    setIsInErrorState?: (isInErrorState: boolean) => void;
+    generatedVariantCallback?: (data: GeneratedVariant) => void;
+    documentStructureCallback?: (data: DocumentStructure) => void;
+    initializedCallback?: (data: { activityId: string; docId: string }) => void;
     darkMode?: string;
-    coreType?: CoreType;
-}) {
-    const variantIndex = useRef(0);
+    apiURLs?: {};
+    /** The language of the document's words ("Problema 2"), unless its
+     * `<document lang>` names another (#2945). */
+    documentLocale?: string | null;
+    /** FTL catalogs by locale, as `DoenetViewer` takes them; the prototype
+     * loads none of its own, so a language without its catalog here
+     * shows English. */
+    localeResources?: Record<string, string> | null;
+    /** Called after each load with its diagnostics (`[]` for none) and the
+     * source they are of, and again when an action changes them. */
+    setDiagnosticsCallback?: (
+        diagnostics: DiagnosticRecord[],
+        source: string,
+    ) => void;
+    /** Called with `{ activityId, docId }`, at most once a load, when a
+     * load fails and the document will not be initialized. */
+    coreStartFailedCallback?: Function;
+    /** Called with the document's root element (`.doenet-document`) when
+     * it is mounted. */
+    onInit?: (element: HTMLElement) => void;
+    /** The MathJax script to load when the page has none, and whether to
+     * wait for the page's own, as `DoenetViewer`'s. */
+    mathjaxUrl?: string;
+    useExistingMathjax?: boolean;
 
+    // Accepted, inactive (the README's table).
+    prefixForIds?: string;
+    doenetViewerUrl?: string;
+    doenetImagesUrl?: string;
+    uiLocale?: string | null;
+    resolvedUiLocaleCallback?: (uiLocale: string) => void;
+    styleOverrides?: ReaderStyleOverrides | null;
+    showAnswerResponseButton?: boolean;
+    answerResponseCounts?: Record<string, number>;
+    fetchExternalDoenetML?: (arg: string) => Promise<string>;
+    requestScrollTo?: (offset: number) => void;
+    onSourcePositionClick?: (position: SourcePosition) => void;
+    scrollToSourceOffset?: number | null;
+    addVirtualKeyboard?: boolean;
+};
+
+/**
+ * The locale and catalogs the worker renders the document's words with:
+ * none when the host names neither, for English. The worker resolves the
+ * locale against a `<document lang>` (`resolveDocumentLocale`).
+ */
+export function localeDataFor(
+    documentLocale?: string | null,
+    localeResources?: Record<string, string> | null,
+): LocaleData | undefined {
+    const locale = documentLocale?.trim() ?? "";
+    if (locale === "" && !localeResources) return undefined;
+    return { locale: locale || "en", resources: localeResources ?? {} };
+}
+
+/**
+ * Show a document. Each `DoenetML` has its own store, host settings and
+ * core worker (`createDoenetStore`), so several can share a page; its
+ * worker is ended when it unmounts.
+ */
+export function DoenetML(props: DoenetMLProps) {
+    return <DoenetMLWithStore {...props} />;
+}
+
+/**
+ * `DoenetML`, showing its document from `store` when one is given (as
+ * `EditorViewer` does, to list the diagnostics of the same document), else
+ * from a store of its own.
+ */
+export function DoenetMLWithStore({
+    store: givenStore,
+    doenetML,
+    flags: specifiedFlags = {},
+    activityId = "a",
+    docId = "1",
+    userId,
+    attemptNumber = 1,
+    requestedVariantIndex,
+    initialState,
+    reportScoreAndStateCallback,
+    setIsInErrorState,
+    generatedVariantCallback,
+    documentStructureCallback,
+    initializedCallback,
+    setDiagnosticsCallback,
+    coreStartFailedCallback,
+    onInit,
+    mathjaxUrl,
+    useExistingMathjax = false,
+    darkMode,
+    documentLocale,
+    localeResources,
+}: DoenetMLProps & { store?: DoenetStore }) {
+    const store = useDoenetStore(givenStore);
     const flags: DoenetMLFlags = { ...defaultFlags, ...specifiedFlags };
 
     return (
         <Provider store={store}>
-            <MathJaxContext>
+            <MathJaxContext
+                config={mathjaxConfig}
+                version={4}
+                src={mathjaxUrl}
+                useExistingMathJax={useExistingMathjax}
+            >
                 <PageViewer
                     source={doenetML}
                     flags={flags}
                     darkMode={darkMode || "auto"}
-                    coreType={coreType}
+                    attempt={{
+                        activityId,
+                        docId,
+                        attemptNumber,
+                        requestedVariantIndex,
+                        initialState,
+                        localeData: localeDataFor(
+                            documentLocale,
+                            localeResources,
+                        ),
+                    }}
+                    host={{
+                        activityId,
+                        docId,
+                        attemptNumber,
+                        userId,
+                        messageParent: flags.messageParent,
+                        reportScoreAndStateCallback,
+                        setIsInErrorState,
+                        generatedVariantCallback,
+                        documentStructureCallback,
+                        initializedCallback,
+                        setDiagnosticsCallback,
+                        coreStartFailedCallback,
+                        onInit,
+                    }}
                 />
             </MathJaxContext>
         </Provider>

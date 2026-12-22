@@ -49,14 +49,14 @@ export type ReferentDescription = {
      * For such an entry, the entries of the list's arrays holding `fixed`
      * and `fixLocation` of each entry's source (`listEntryContextArrays`)
      * that are its own (`entryFixed3`), where the list holds them entry by
-     * entry (`listEntryVariablesByEntry`, D79).
+     * entry (`listEntryVariablesByEntry`, NAMES-1.7).
      */
     listEntryContextVariables?: Record<string, string>;
     /**
      * Whether the variable holds `null` for having no value (`nullIsMissing`,
      * as `maxNumber` of a `<collect>` with no limit, or an `<award>`'s
      * `feedbackText` with none), so that a reference reading `null` from it
-     * is missing (D37, D40). Every variable but one that opts out
+     * is missing (VALUES-1.2, VALUES-2.3). Every variable but one that opts out
      * (`nullMeansMissing`).
      */
     nullIsMissing?: boolean;
@@ -264,7 +264,7 @@ function sameEntryOfArray(
 
 /**
  * Whether a variable holding `null` has no value, so a reference reading
- * `null` from it is missing, `＿` (D40, VAL-5, #2460): `null` is never shown
+ * `null` from it is missing, `＿` (VALUES-2.3, VALUES-1.2, #2460): `null` is never shown
  * to an author, and where it means "no value" the value is missing. #2483's
  * `nullIsMissing`, once an opt-in for `maxNumber` alone, is the rule: it
  * holds for every variable but one whose definition sets it to `false`.

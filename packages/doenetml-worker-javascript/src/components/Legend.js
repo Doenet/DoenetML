@@ -3,6 +3,11 @@ import GraphicalComponent from "./abstract/GraphicalComponent";
 export default class Legend extends GraphicalComponent {
     static componentType = "legend";
 
+    // A legend draws text and a box in the page's colors, not lines or
+    // markers in a style's: with no style it is style 0, the page's text, as
+    // text is (its swatches are in their objects' styles, INHERITANCE-1.5).
+    static drawsInStyleColors = false;
+
     // Only a `<graph>` reads it: placed where it is taken only as any component
     // (`<section>`), it does nothing, and is an invalid child there
     // (`doenet-w0107`, `placedWhereNoParentUsesIt` in `ChildMatcher.ts`).

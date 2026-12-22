@@ -57,7 +57,7 @@ export default class MatchesPattern extends BooleanComponent {
 
     /**
      * It tests its first `<math>` child, so of one written on its copy and
-     * the source's, the last written wins (REF-4a, #2486).
+     * the source's, the last written wins (REFERENCES-1.7, #2486).
      */
     static childGroupsReadOnce = ["maths"];
 
@@ -216,7 +216,7 @@ export default class MatchesPattern extends BooleanComponent {
                 },
                 // whether the pattern and parameters are written in the
                 // DoenetML, so a parameter the pattern lacks is a warning, or
-                // come from values that can change, so it is an info (DIAG-2)
+                // come from values that can change, so it is an info (DIAGNOSTICS-2.2)
                 patternDecidedByDoenetML: {
                     dependencyType: "decidedByDoenetML",
                     attributeNames: ["pattern", "parameters"],

@@ -13,6 +13,7 @@ The **parser** (`packages/parser`) converts DoenetML XML into a **DAST** (Docume
 The **worker** (`packages/doenetml-worker`) runs in a Web Worker and manages document state and computation. It combines:
 - **JavaScript logic** (`packages/doenetml-worker-javascript`) for component evaluation, dependency tracking, and state updates
 - **Rust/WASM logic** (`packages/doenetml-worker-rust/lib-js-wasm-binding`). Reference-resolution paths run in Rust today; the rest of the worker is slowly being transitioned over.
+- **Cells core** (`packages/cells-core`, behind the prototype's renderers as its `"cells"` core type, through the core API (`packages/doenetml-core`, its bridge in `src/cells/bridge`), which runs in a worker of its own, `cells-worker.js`, built into `packages/doenetml-worker/dist-cells/` so the published packages do not carry it): a candidate replacement core organized around a flat array of cells, Rust compiled to wasm. Its own `ARCHITECTURE.md`, `GLOSSARY.md` and `docs/adr/` describe it; `npm run adr-index -w @doenet/cells-core` prints the ADRs with their statuses.
 
 Communication between main thread and worker uses structured messages. The worker is responsible for evaluating components, tracking dependencies (DAG), and managing variants.
 
@@ -94,6 +95,10 @@ Two extra traps:
 
 Commonly edited packages that others consume: `utils`, `parser`, `i18n`, `static-assets`, `lsp-tools`, `doenetml-worker-javascript`, `ui-components`. When in doubt about the graph, `npm run build:all` is the blunt instrument.
 
+### What tests exist
+
+[docs/TEST_INVENTORY.md](docs/TEST_INVENTORY.md) lists every kind of test, benchmark and check, grouped by what it guards. The page is edited by hand, and CI reads its tables: it fails when a test file belongs to no kind there. Before adding a new kind of test, check that page's Overlaps; to add one, add a row to the right table and run `npm run check:test-inventory`.
+
 ### Running the tests
 
 Read [TEST_RUN_INSTRUCTIONS_FOR_AGENTS.md](TEST_RUN_INSTRUCTIONS_FOR_AGENTS.md) before running tests. Highlights:
@@ -109,6 +114,7 @@ Read [TEST_RUN_INSTRUCTIONS_FOR_AGENTS.md](TEST_RUN_INSTRUCTIONS_FOR_AGENTS.md) 
 
 - **Vitest** for unit tests, component logic, and utility functions (files: `*.test.ts`, `*.test.tsx`)
 - **Cypress** for e2e tests, user interactions, and full rendering (files: `cypress/e2e/*.cy.js`)
+- **Cargo** for the cells core in `packages/cells-core` (`npm test -w @doenet/cells-core` builds the parser first, since the tests shell out to it; `npm run lint` there is the fmt and clippy gate CI runs)
 - **Cargo** for the Rust core in `packages/doenetml-worker-rust` — reference resolution, the flattener, the resolver and the name maps (files: `lib-doenetml-core/src/**/*.test.rs`, `lib-doenetml-core/tests/`)
 - **Rust-core parity**: `npm run parity -w @doenet/rust-parity` runs the worker's Vitest suite on the Rust core (`DOENET_TEST_CORE=rust`) and writes a dashboard of what the Rust core is missing to `packages/rust-parity/out/`. See that package's README.
 - **Performance harness** (`packages/doenetml-worker-javascript/src/test/perf/`): a component census of twelve one-construct documents, snapshotted in the ordinary test groups, and an opt-in bench (`PERFBENCH_RESULT=<path>`) over the slow-document fixtures, with drag timing on a 50-point dot plot, that CI writes to the `Perf Bench` job summary. A change to what a reference, attribute or repeat creates shows up as a snapshot change: update it deliberately and paste the before/after bench rows in the PR. See the README there.
@@ -116,29 +122,47 @@ Read [TEST_RUN_INSTRUCTIONS_FOR_AGENTS.md](TEST_RUN_INSTRUCTIONS_FOR_AGENTS.md) 
 
 ### Tagging tests by principle
 
-The principles in [`docs/principles/`](docs/principles/README.md) each have an id (`INT-4`, `VAL-7`) and a tier. In `doenetml-worker-javascript`, a Vitest test that checks a principle carries its id as a native Vitest tag, so the suite can be run, and a new core judged, principle by principle ([`testing-principles.md`](docs/principles/testing-principles.md) §2.2). **Tag each test you add or change:**
+The principles in [`docs/principles/`](docs/principles/README.md) each have an id `FAMILY-t.n` (`INTERACTION-1.4`, `ATTRIBUTES-2.2`): the family, the tier `t` (1 or 2; Tier 3 notes have no id), and its number in that family and tier. In `doenetml-worker-javascript`, a Vitest test that checks a principle carries its id as a native Vitest tag, so the suite can be run, and a new core judged, principle by principle ([`testing-principles.md`](docs/principles/testing-principles.md) §2.2). **Tag each test you add or change:**
 
 ```ts
 import { principle } from "../principles/principle";
 
-it("drags a polygon rigidly", { tags: principle("INT-4") }, async () => { … });
+it("drags a polygon rigidly", { tags: principle("INTERACTION-1.4") }, async () => { … });
 ```
 
-- `principle("INT-4")` gives `["INT-4", "tier1"]`: the id and its tier, read from `src/test/principles/registry.ts`. Several ids give all of them and the lowest tier: `principle("ANS-5", "DIAG-4")`.
+- `principle("INTERACTION-1.4")` gives `["INTERACTION-1.4", "tier1"]`: the id and its tier, read from `src/test/principles/registry.ts`. Several ids give all of them and the lowest tier: `principle("ANSWERS-1.5", "DIAGNOSTICS-2.4")`.
 - Tag what the test **checks**, not every id its name or comments mention in passing.
-- A split principle ("Tier 1 to read, Tier 2 to write") names its second-tier part: `principle("VAL-7", "write")` gives `["VAL-7", "VAL-7.write", "tier2"]`. The parts are in `registry.ts`.
-- A test that reads private state (`core.core`, `componentInfoObjects`, a state variable that is not a public property in the schema, census counts) also gets `internal`: `{ tags: [...principle("ANS-5"), "internal"] }`, or `{ tags: ["internal"] }` alone.
-- A test of behavior a decision deliberately changed gets `changed:D88`; add the decision to `changedDecisions` in `registry.ts` first. A `D…` decision is never a principle tag: tag the principle it serves.
-- Tags are strict: an unknown id or part throws when the file loads.
-- A changed principle in `docs/principles/`, heading or bold bullet (a new id, a new statement, a new tier), needs the same change in `registry.ts`; `src/test/principles/registry.test.ts` fails until they agree, and prints how many `principle()` calls name each id.
+- A test that depends on private state also gets `internal`: `{ tags: [...principle("ANSWERS-1.5"), "internal"] }`, or `{ tags: ["internal"] }` alone. An alternative core runs `--tags-filter '!internal'`. The tag is decided by what the test does when it runs, not by its text. `npm run trace:internal -w @doenet/doenetml-worker-javascript` runs the suite with each test's core wrapped (`src/test/utils/trace-internal-reads.ts`) and records, per test, every:
+  - read of a `stateValues` name that no component in `packages/static-assets/src/generated/doenet-schema.json` lists as a property;
+  - read of an entry's `activeChildren`, `replacements` or `sharedParameters`;
+  - read or write of `core.core.<anything>` (`componentInfoObjects` included), other than `core.core.diagnostics` and `core.core.saveImmediately`, which stand for a public diagnostics list and a save;
+  - call of `takeErrorsReportedAfterLoad`, which reads the core's `DiagnosticsManager`;
+  - use of `rustCore`, the JavaScript core's name resolver, which `createTestCore` returns beside the core.
+
+  A read made by an action helper of `utils/actions.ts` doesn't count: those read `activeChildren` only to find an input's cell, the driver layer an alternative core supplies. A test with a recorded read is `internal`; one without is not, except for what the run can't see, which is tagged by hand:
+  - a test that calls a module of the JavaScript core directly instead of loading a document (`utils/validCombinations.test.ts`; `diagnostics/errorsAfterLoad.test.ts`, which unit-tests `DiagnosticsManager`): another core won't have the module;
+  - a test that spies on a core's internals (`vi.spyOn(RustCore.prototype, …)`, `vi.spyOn(Copy, …)`; a spy on `console` is not);
+  - a `describe` whose `beforeAll` reads private state for its tests (the collections conformance matrix, which reads its cells' text through `core.core.components`; the run records such a read with no test);
+  - the `describe.skipIf(DOENET_TEST_CORE === "rust")` blocks.
+
+  The run writes `out/trace-internal/report.json` and prints how many tests read private state without the tag, and how many have the tag without a recorded read (the matrix and the hand-tagged tests above are among them). Tag a new test by what it does, and re-run the check when in doubt (for a few files, see the header of `scripts/trace-internal-report.ts`). A test that only uses a JavaScript helper to compute its expected values (`latexToText`, `latexToMathFactory`), or switches a build flag (`setListFormsEnabled`), reads nothing private and is not `internal`.
+- A test of a Tier 3 note, which has no id, is tagged `{ tags: ["tier3"] }`.
+- A test of behavior that was deliberately changed from what the JavaScript core did before (an older core fails it by design) also gets `changed`. A `D…` decision is never a tag: tag the principle that states the behavior now.
+- Tags are strict: an unknown id throws when the file loads.
+- The EDITOR principles are tested in `packages/lsp-tools` (`test/editor-principles.test.ts`), tagged the same way with `principle` from `test/principle.ts`; its `vite.config.ts` registers the same tags.
+- The registry is read from the headings of `docs/principles/*.md`, `### FAMILY-t.n: statement`, so a principle added, renamed or re-tiered there is a tag at once. The tag specs' statements, `### tag.slug: statement` in `docs/tags/<tag>.md` (`point.coordinates`, under `##` group headings that carry no id), are read the same way and tagged the same way: `principle("point.coordinates")`. A tag statement has no tier, so naming only tag statements adds no `tierN` tag ([`docs/tags/README.md`](docs/tags/README.md)). `src/test/principles/registry.test.ts` checks the headings (each principle id once, numbered 1, 2, 3, … per family and tier; each tag statement id once, in its tag's file) and every `principle()` call in a test file, and prints how many calls name each id.
 
 Run by tag with `--tags-filter`, which takes `!`, `&&`, `||` and `*`:
 
 ```bash
 npm run test -w @doenet/doenetml-worker-javascript -- --run --tags-filter tier1
-npm run test -w @doenet/doenetml-worker-javascript -- --run --tags-filter INT-4
-npm run test -w @doenet/doenetml-worker-javascript -- --run --tags-filter 'VAL-* && !internal'
+npm run test -w @doenet/doenetml-worker-javascript -- --run --tags-filter INTERACTION-1.4
+npm run test -w @doenet/doenetml-worker-javascript -- --run --tags-filter 'VALUES-* && !internal'
 ```
+
+A tag statement has no tier, so `tier1` and `tier2` select only tests that name a principle; select a tag's tests by its statements, `--tags-filter 'point.*'`.
+
+The parity dashboard (`packages/rust-parity`) has a table "by principle and tier": for each id, how many of its tests hold on the Rust core (`npm run parity -w @doenet/rust-parity`) and on the JavaScript core (`npm run parity:js-tests -w @doenet/rust-parity`, then `npm run parity:report -w @doenet/rust-parity`), with untagged tests as "unclassified".
 
 ### Common Test Commands
 
@@ -220,7 +244,7 @@ When an agent posts a PR comment, opens an issue, or comments on an issue, end t
 
 Match the footer to the agent that authored the content (and update the link/label accordingly for any other agent system).
 
-This includes review-comment replies posted via `gh api ... /replies`, full reviews (their summary body and any inline comments) posted via `gh api ... /reviews`, top-level PR comments, and any `gh issue create` / `gh issue comment` invocations. PR and issue *descriptions* created via `gh pr create` / `gh issue create` already get the footer through their templated body — this rule is the catch for the smaller surfaces where it's easy to forget. A PR description written with `gh api` (creating a PR, or editing one with `gh api -X PATCH repos/<owner>/<repo>/pulls/<number> -F body=@<file>`, the one PATCH the safety hook allows) needs the footer too.
+This includes review-comment replies posted via `gh api ... /replies`, full reviews (their summary body and any inline comments) posted via `gh api ... /reviews`, top-level PR comments, and any `gh issue create` / `gh issue comment` invocations. PR and issue *descriptions* created via `gh pr create` / `gh issue create` already get the footer through their templated body — this rule is the catch for the smaller surfaces where it's easy to forget. A PR description written with `gh api` (creating a PR, or editing one with `gh api -X PATCH repos/<owner>/<repo>/pulls/<number> -F body=@<file>`, the one kind of PATCH the safety hook allows, which also works on `.../issues/<number>`) needs the footer too, and so does an issue opened with `gh api repos/<owner>/<repo>/issues`, which is how cloud sessions open issues, since they cannot run `gh issue create`. Cloud sessions may also see a second footer, `_Generated by [Claude Code](https://claude.ai/code)_`, appended to what they post; that is added by the hosting environment, not by this rule. On issues and comments it is added after the footer above; on pull request descriptions the environment removes the footer above and leaves only its own. Neither can be prevented from the repository, so include the footer above anyway and don't try to remove the second one.
 
 ## Agent Skills
 

@@ -1,0 +1,15 @@
+[package]
+name = "cells-gate"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+description = "The cells core's CI performance gate and the synthetic shapes it measures, against the core as shipped (no `testing`)"
+
+# The core as the wasm binding ships it, plus only the DAST builder the
+# shapes are written with: `testing` (its hooks, its counters) must not be
+# in what the gate measures, so nothing here, dev-dependencies included,
+# turns it on. Build the gate on its own (`-p cells-gate`), or a workspace
+# build that includes a crate enabling `testing` unifies it in.
+[dependencies]
+cells-core = { path = "../cells-core", features = ["dast-builder"] }
+serde_json.workspace = true

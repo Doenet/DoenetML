@@ -7,6 +7,7 @@ import {
     getEffectiveComponentIdx,
 } from "../utils/resolver";
 import { holderReference, referenceContentOf } from "../utils/indexInstances";
+import { isPropertyChainReplacements } from "../utils/propertyChain";
 
 /**
  * Adapter to the external (Rust) name resolver. Translates Core's
@@ -90,7 +91,7 @@ export async function addReplacementsToResolver({
     // as its replacement, and the range (0..1) was past the end of that
     // group's index resolutions, so none were added when the iteration
     // appeared: an index passing through it named nothing until a reload
-    // (REF-7, SAVE-1, #2478).
+    // (REFERENCES-1.9, SAVING-2.1, #2478).
     const indexResolution =
         fragmentParent &&
         placedIndexResolution.ReplaceRange?.parent === parentIdx
@@ -101,7 +102,7 @@ export async function addReplacementsToResolver({
     // How many of the fragment's children are the whole content of its parent,
     // when that is a `<group>` a copy or an extend made
     // (`FlatFragment.parentContent`): the resolver decides from them whether an
-    // index after the group passes to its one component (NAME-2), as for any
+    // index after the group passes to its one component (NAMES-1.3), as for any
     // group. Its attribute components follow them.
     let parentContent: number | undefined;
     if (fragmentParent) {
@@ -111,6 +112,11 @@ export async function addReplacementsToResolver({
         if (fragmentParent.componentType === "group") {
             parentContent = fragmentChildren.length;
         }
+        // the `<setup>` of a deep property chain's first step, beside the
+        // reference to its rest (`replacementActingAsFragmentParent`)
+        const besideParent = serializedReplacements.filter(
+            (replacement) => replacement !== fragmentParent,
+        );
         for (const attrName in fragmentParent.attributes) {
             const attribute = fragmentParent.attributes[attrName];
             if (attribute.type === "component") {
@@ -119,6 +125,7 @@ export async function addReplacementsToResolver({
                 fragmentChildren.push(...attribute.references);
             }
         }
+        fragmentChildren.push(...besideParent);
 
         // if the replacement that is the fragment parent has a source sequence,
         // then add that as the `parentSourceSequence` of the flat fragment
@@ -177,7 +184,7 @@ export async function addReplacementsToResolver({
         copiedContent: component.componentType === "_copy",
         // A `<select>` a copy or an extend made that picks one, as decided
         // at load (`markOnePickChoosers`, also without a `numToSelect` of
-        // its own), which the resolver can't tell from the tag (D72).
+        // its own), which the resolver can't tell from the tag (CHOICES-1.8).
         parentPicksOne:
             fragmentParent?.componentType === "select" &&
             fragmentParent.doenetAttributes?.onePick === true,
@@ -275,6 +282,13 @@ async function indexParentReferenceOf({
  * different number of replacements -- none, or several, as a reference to a
  * repeat iteration whose body has more than one child does -- no replacement
  * carries the index and there is no fragment parent among them.
+ *
+ * The one exception is a deep property chain (`propertyChain.js`): beside the
+ * `<setup>` of its first step, the reference to its rest is given the index.
+ * That reference is then the fragment parent, and the `<setup>` is among its
+ * children, so the node at the index is not made its own child: a parent
+ * cycle that hung the resolver's search from it when an index in the chain
+ * changed (PROPERTIES-1.3).
  */
 function replacementActingAsFragmentParent(
     serializedReplacements: any[],
@@ -283,21 +297,29 @@ function replacementActingAsFragmentParent(
     const createComponentIdx =
         component.attributes._createComponentIdx?.primitive?.value;
 
-    if (createComponentIdx == null || serializedReplacements.length !== 1) {
+    if (createComponentIdx == null) {
         return null;
     }
 
-    const replacement = serializedReplacements[0];
+    const takingIndex = serializedReplacements.filter(
+        (replacement) =>
+            typeof replacement === "object" &&
+            replacement !== null &&
+            getEffectiveComponentIdx(replacement) === createComponentIdx,
+    );
 
     if (
-        typeof replacement !== "object" ||
-        replacement === null ||
-        getEffectiveComponentIdx(replacement) !== createComponentIdx
+        takingIndex.length !== 1 ||
+        (serializedReplacements.length !== 1 &&
+            !(
+                isPropertyChainReplacements(serializedReplacements) &&
+                takingIndex[0] === serializedReplacements[1]
+            ))
     ) {
         return null;
     }
 
-    return replacement;
+    return takingIndex[0];
 }
 
 export async function determineParentAndIndexResolutionForResolver({
@@ -355,7 +377,7 @@ export async function determineParentAndIndexResolutionForResolver({
         // (`<mathList name="c2" copy="$c1"/>` of `<mathList name="c1"
         // copy="$l"/>`). Its names then belong to the list that `_copy`
         // fills, which has the copy's name, so `$c2.h` reaches the copy of
-        // `l.h` as `$c1.h` does (NAME-2, NAME-3).
+        // `l.h` as `$c1.h` does (NAMES-1.3, NAMES-1.4).
         let filledList = core._components[parentIdx];
         while (
             filledList?.replacementOf?.doenetAttributes?.forList !==
@@ -552,9 +574,9 @@ export function gatherDiagnosticsAndAssignDoenetMLRange({
         overwriteDoenetMLRange,
     );
     // A diagnostic is marked where the composite is written, except one
-    // already marked inside it (an attribute of it, or a tag in it, DIAG-4),
+    // already marked inside it (an attribute of it, or a tag in it, DIAGNOSTICS-2.4),
     // which keeps its place: `e0004` at a `<module>`'s undeclared attribute
-    // (D76 decision 5), `w0075` at the `<moduleAttributes>`' child.
+    // (DIAGNOSTICS-2.8), `w0075` at the `<moduleAttributes>`' child.
     const inside = diagnostics.filter((diagnostic) =>
         isWithin(diagnostic, position, sourceDoc),
     );

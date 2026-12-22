@@ -1,0 +1,3 @@
+numbered in document order, its tag the number as text: cells 29 · essential 1 · constant 28 · instrs 0 · components 11
+a repeat's equations count as its count changes: cells 23 · essential 1 · constant 16 · instrs 4 · components 16
+a case's equations count while it is active: cells 17 · essential 2 · constant 10 · instrs 5 · components 7

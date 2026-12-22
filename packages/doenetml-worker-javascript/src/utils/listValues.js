@@ -69,7 +69,7 @@ export function extractComparableValue({
                 numericalValue: component.stateValues.value,
                 textValue: String(component.stateValues.value),
                 // A number with no value (`NaN`: `<number>x</number>`, or one
-                // made from a missing value) is a blank in comparisons (D10):
+                // made from a missing value) is a blank in comparisons (VALUES-1.2):
                 // it equals nothing and is placed last, as a blank math is.
                 ...numberBlankMark(component.stateValues.value),
             },
@@ -134,7 +134,7 @@ export function extractComparableValue({
         };
     }
 
-    // An input stands for what it holds (D46): its value, compared as a
+    // An input stands for what it holds (LISTS-2.5): its value, compared as a
     // component of that type is.
     const inputValue = valueOfInput(component, componentInfoObjects);
     if (inputValue !== undefined) {
@@ -200,7 +200,7 @@ export function extractComparableValue({
  * (`treeContainsBlank`): a math left blank, a math whose text does not parse
  * (`x²`), or one with a blank among other terms (`x + ＿`). It is what
  * `<math>`'s own equality tests when `matchBlanks` is false, and such a math
- * equals nothing, itself and other blanks included (D37 rule 1, D10, VAL-5).
+ * equals nothing, itself and other blanks included (VALUES-1.2).
  */
 export function isBlankMath(math) {
     return treeContainsBlank(math.tree);
@@ -216,7 +216,7 @@ function blankMark(math) {
 
 /**
  * `{ blank: true }` for a number that has no value (`NaN`), which is a blank
- * in comparisons (D10), and `{}` otherwise.
+ * in comparisons (VALUES-1.2), and `{}` otherwise.
  */
 export function numberBlankMark(number) {
     return Number.isNaN(number) ? { blank: true } : {};
@@ -266,11 +266,10 @@ function hasRealNumericalValue(value) {
  * (`numeric`), as `compareExtractedValues` compares. Otherwise the values
  * with a numerical value come first, ordered by it, and those with none
  * after them, ordered by their text: so the maths `10 9 x` are `9, 10, x`
- * (D46 part 1 item 8, amended December 2026), not `10, 9, x` as text. Texts
- * and booleans have no numerical value, so they are ordered by their text
- * alone, as before.
+ * (LISTS-2.5), not `10, 9, x` as text. Texts and booleans have no numerical
+ * value, so they are ordered by their text alone, as before.
  *
- * A blank math (`isBlankMath`), and a number with no value (`NaN`, D10), is
+ * A blank math (`isBlankMath`), and a number with no value (`NaN`, VALUES-1.2), is
  * placed after every other value.
  *
  * Two values are equal (`<indexOf>`, `<tally>`) exactly when this places
@@ -302,13 +301,13 @@ export function compareForOrdering(a, b, numeric) {
  * value (`<indexOf>`, `<tally>`'s counts and categories): exactly when
  * `compareForOrdering` places them together. So equality is decided pair by
  * pair, as the order is, and one item cannot change how the others compare
- * (D46 part 1 item 8): two values that both have a numerical value are equal
+ * (LISTS-2.5): two values that both have a numerical value are equal
  * by it (`<indexOf target="0.5">1/2 x</indexOf>` is `1`, as it is without
  * the `x`); a value with one and a value without one differ (the math `2`
  * and the text `2`); two values without one are compared by their text.
  *
- * A blank math (`isBlankMath`), or a number with no value (`NaN`, D10),
- * equals nothing, another blank and itself included (D37 rule 1), as `<math>` compares without `matchBlanks`: so
+ * A blank math (`isBlankMath`), or a number with no value (`NaN`, VALUES-1.2),
+ * equals nothing, another blank and itself included (VALUES-1.2), as `<math>` compares without `matchBlanks`: so
  * `<indexOf target="x²">x² y</indexOf>` is 0 and `<tally>` counts no blank.
  */
 export function valuesAreEqual(a, b, numeric) {
@@ -320,7 +319,7 @@ export function valuesAreEqual(a, b, numeric) {
 
 /**
  * Whether `value` has no value to be placed by: a blank (`missing`, a
- * reference that names nothing, VAL-5, or a math holding a blank, `blank`)
+ * reference that names nothing, VALUES-1.2, or a math holding a blank, `blank`)
  * or, compared by number, a value that
  * is not one (`NaN`, as a `<number>` whose content does not parse is).
  */
@@ -378,7 +377,7 @@ export function compareForSorting(a, b, numeric) {
  * nothing, `_missing`, or a tag of something missing) and a blank entry of
  * a list among them, as a value marked `missing`, rather than leaving it
  * out: `<sort>` and `<sortIndices>` place it last (`compareForSorting`,
- * VAL-5).
+ * VALUES-1.2).
  */
 export function returnListValueStateVariableDefinitions({
     componentName,
@@ -497,7 +496,7 @@ export function returnListValueStateVariableDefinitions({
                         variableName: item.valuesVariable,
                     };
                     if (keepMissing) {
-                        // which of its entries are blank (D40)
+                        // which of its entries are blank (VALUES-2.3)
                         dependencies[`listMissing${item.componentIdx}`] = {
                             dependencyType: "stateVariable",
                             componentIdx: item.componentIdx,
@@ -559,7 +558,7 @@ export function returnListValueStateVariableDefinitions({
                         componentIdx: cIdx,
                         variableNames: [
                             "value",
-                            // a `<choiceInput>`'s value (D46)
+                            // a `<choiceInput>`'s value (LISTS-2.5)
                             "selectedValues",
                             `x${sortByComponent}`,
                             `tailX${sortByComponent}`,
@@ -686,7 +685,7 @@ export function returnListValueStateVariableDefinitions({
 
 /**
  * Whether the child `component` for `item`, one of
- * `componentIndicesForValues`, is missing (VAL-5): a `_missing` (a reference
+ * `componentIndicesForValues`, is missing (VALUES-1.2): a `_missing` (a reference
  * that names nothing), a tag of something missing (`valueMissing`), a math
  * holding only missing children (`contentMissing`), or, for an entry of a
  * list, a blank entry (`entriesMissing`).
@@ -841,7 +840,7 @@ function typeOfComponents(children, componentInfoObjects) {
                         baseComponentType: base,
                     }),
             ) ??
-            // an input, which stands for what it holds (D46)
+            // an input, which stands for what it holds (LISTS-2.5)
             inputValueType(child.componentType, componentInfoObjects);
         if (kind === undefined) {
             return undefined;
@@ -859,7 +858,7 @@ function typeOfComponents(children, componentInfoObjects) {
 
 /**
  * The type of the value an input of `componentType` stands for (`math`,
- * `text` or `boolean`; D46, `utils/componentKinds.ts`), or `undefined` for a
+ * `text` or `boolean`; LISTS-2.5, `utils/componentKinds.ts`), or `undefined` for a
  * component that isn't an input, an input holding an object (a
  * `<subsetOfRealsInput>`), or one whose value's type isn't known at load.
  */
@@ -869,7 +868,7 @@ function inputValueType(componentType, componentInfoObjects) {
 }
 
 /**
- * The value the input `component` stands for (D46), and the type it is
+ * The value the input `component` stands for (LISTS-2.5), and the type it is
  * compared as: the type of its value known at load (`inputValueType`), or,
  * for an input whose value's type is decided as it runs (a `<slider>`, or a
  * `<choiceInput>`, whose values are texts), the type of the value it has.
@@ -906,7 +905,7 @@ function valueOfInput(component, componentInfoObjects) {
  * `true` or `false`, as a `<booleanList>` reads its text. Any text reads as a
  * number, math or text. Text that doesn't is an item of a type of its own,
  * a math, as text with no `type` is, so that the `<sort>` or `<shuffle>`
- * holding it is an error (`doenet-e0076`, COLL-4).
+ * holding it is an error (`doenet-e0076`, LISTS-2.5).
  */
 function textReadsAsType(text, type) {
     if (type === "boolean") {
@@ -938,9 +937,9 @@ function textReadsAsType(text, type) {
  * lists (commas if there is one, spaces otherwise) and wrapped in the
  * component type named by the `type` attribute.
  *
- * Without a `type` the pieces of text are maths (D46 part 1 item 8, amended
- * December 2026), as they are in a `<list>`, a `<repeat>`'s `for`,
- * `<select>` and `<answer>`: one rule for text pieces everywhere.
+ * Without a `type` the pieces of text are maths (TYPES-2.6), as they are in a
+ * `<list>`, a `<repeat>`'s `for`, `<select>` and `<answer>`: one rule for text
+ * pieces everywhere.
  * `<sort>10 9 x</sort>` is the maths `9, 10, x`, `<sort>(3,4) (1,2)</sort>`
  * two tuples, and `<sort>banana apple</sort>` the maths `a p p l e` and
  * `b a n a n a`: words are texts only with `type="text"`. A number is not
@@ -1014,7 +1013,7 @@ export function returnBreakStringsIntoTypeSugarInstruction(
             // an authored list reads it (`<sort><math>d</math> a</sort>`
             // reads `a` as a math, `<sort><number>$x</number> 3 1</sort>`
             // reads numbers), rather than as a math, which would mix two
-            // types (COLL-4). A piece that doesn't read as that type (`3`
+            // types (LISTS-2.5). A piece that doesn't read as that type (`3`
             // beside `<point>`s) is a math, as text with no `type` is.
             type = typeOfComponentsBeside = typeOfComponents(
                 matchedChildren,
@@ -1033,7 +1032,7 @@ export function returnBreakStringsIntoTypeSugarInstruction(
             ) {
                 return { success: false, diagnostics };
             }
-            // Pieces of text are maths (D46 part 1 item 8).
+            // Pieces of text are maths (TYPES-2.6).
             type = "math";
         }
 

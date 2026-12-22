@@ -363,7 +363,7 @@ describe("countDiagnosticConstructions", () => {
     });
 
     it("counts a coded call whose level is chosen by `levelFromSource`, so it nets out", () => {
-        // A warning or an info by where the condition comes from (DIAG-2).
+        // A warning or an info by where the condition comes from (DIAGNOSTICS-2.2).
         const counts = countDiagnosticConstructions(
             `codedDiagnostic({ type: levelFromSource(decided), code: "doenet-w0001" });`,
         );

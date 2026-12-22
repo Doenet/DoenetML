@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { createTestCore } from "../utils/test-core";
+import { principle } from "../principles/principle";
 import { getDiagnosticsByType } from "../utils/diagnostics";
 import {
     movePoint,
@@ -855,9 +856,17 @@ describe("Warning Tests @group4", async () => {
         expect(diagnosticsByType.warnings[0].position.end.column).eq(50);
     });
 
-    it("Invalid collect source errors", async () => {
-        let { core } = await createTestCore({
-            doenetML: `
+    it(
+        "Invalid collect source errors (DIAGNOSTICS-2.1, DIAGNOSTICS-2.5)",
+        {
+            tags: [
+                ...principle("DIAGNOSTICS-2.1", "DIAGNOSTICS-2.5"),
+                "changed",
+            ],
+        },
+        async () => {
+            let { core } = await createTestCore({
+                doenetML: `
 
 
     <collect componentType="math" from />
@@ -865,38 +874,43 @@ describe("Warning Tests @group4", async () => {
 
 
     `,
-        });
+            });
 
-        let diagnosticsByType = getDiagnosticsByType(core);
+            let diagnosticsByType = getDiagnosticsByType(core);
 
-        expect(diagnosticsByType.errors.length).eq(0);
-        expect(diagnosticsByType.warnings.length).eq(3);
-        expect(diagnosticsByType.infos.length).eq(0);
+            // `$__s` names nothing, decided by the DoenetML: the error at the
+            // reference (DIAGNOSTICS-2.7), a blank in its place in the attribute, so the
+            // collect is made, with no source, as the first (DIAGNOSTICS-2.8,
+            // DIAGNOSTICS-2.5)
+            expect(diagnosticsByType.errors.length).eq(1);
+            expect(diagnosticsByType.warnings.length).eq(2);
+            expect(diagnosticsByType.infos.length).eq(0);
 
-        expect(diagnosticsByType.warnings[0].message).contain(
-            "No referent found for reference: `$__s`",
-        );
-        expect(diagnosticsByType.warnings[0].position.start.line).eq(5);
-        expect(diagnosticsByType.warnings[0].position.start.column).eq(41);
-        expect(diagnosticsByType.warnings[0].position.end.line).eq(5);
-        expect(diagnosticsByType.warnings[0].position.end.column).eq(45);
+            expect(diagnosticsByType.errors[0].message).contain(
+                "`$__s` names nothing",
+            );
+            expect(diagnosticsByType.errors[0].position.start.line).eq(5);
+            expect(diagnosticsByType.errors[0].position.start.column).eq(41);
+            expect(diagnosticsByType.errors[0].position.end.line).eq(5);
+            expect(diagnosticsByType.errors[0].position.end.column).eq(45);
 
-        expect(diagnosticsByType.warnings[1].message).contain(
-            "No source found for collect",
-        );
-        expect(diagnosticsByType.warnings[1].position.start.line).eq(4);
-        expect(diagnosticsByType.warnings[1].position.start.column).eq(5);
-        expect(diagnosticsByType.warnings[1].position.end.line).eq(4);
-        expect(diagnosticsByType.warnings[1].position.end.column).eq(42);
+            expect(diagnosticsByType.warnings[0].message).contain(
+                "No source found for collect",
+            );
+            expect(diagnosticsByType.warnings[0].position.start.line).eq(4);
+            expect(diagnosticsByType.warnings[0].position.start.column).eq(5);
+            expect(diagnosticsByType.warnings[0].position.end.line).eq(4);
+            expect(diagnosticsByType.warnings[0].position.end.column).eq(42);
 
-        expect(diagnosticsByType.warnings[2].message).contain(
-            "No source found for collect",
-        );
-        expect(diagnosticsByType.warnings[2].position.start.line).eq(5);
-        expect(diagnosticsByType.warnings[2].position.start.column).eq(5);
-        expect(diagnosticsByType.warnings[2].position.end.line).eq(5);
-        expect(diagnosticsByType.warnings[2].position.end.column).eq(49);
-    });
+            expect(diagnosticsByType.warnings[1].message).contain(
+                "No source found for collect",
+            );
+            expect(diagnosticsByType.warnings[1].position.start.line).eq(5);
+            expect(diagnosticsByType.warnings[1].position.start.column).eq(5);
+            expect(diagnosticsByType.warnings[1].position.end.line).eq(5);
+            expect(diagnosticsByType.warnings[1].position.end.column).eq(49);
+        },
+    );
 
     it("Evaluate function with invalid domain", async () => {
         let { core } = await createTestCore({
@@ -928,10 +942,10 @@ describe("Warning Tests @group4", async () => {
         // Note: since extending with an index, the reference cannot be resolved in the first pass before core is initialized.
         // Instead, the diagnostic is generated after core can determine what replacements the composite has.
         // This tests that the correct text is used for the reference in that case, where the text has to be rebuilt from the source and position info.
-        // A tag always makes that tag (D36): while its index names nothing,
+        // A tag always makes that tag (REFERENCES-1.1): while its index names nothing,
         // it is `<text/>`, with an info. The composite is a
         // `<conditionalContent>` showing no case: an index after a `<group>`
-        // names nothing by a warning of its own (D27).
+        // names nothing by a warning of its own (NAMES-1.3).
         let { core } = await createTestCore({
             doenetML: `
 <conditionalContent name="g" condition="false"><text>a</text></conditionalContent>

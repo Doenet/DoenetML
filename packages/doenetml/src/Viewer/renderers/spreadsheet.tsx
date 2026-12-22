@@ -105,7 +105,7 @@ export default React.memo(function SpreadsheetRenderer(
      * The width in pixels an author gave physical column `col`, or `undefined`
      * if they gave none. A percentage is of the width Handsontable has for
      * the data columns, which excludes the row headers — the counterpart of a
-     * `<col width="…%">` being a percentage of its `<tabular>`.
+     * `<column width="…%">` being a percentage of its `<tabular>`.
      *
      * It also excludes a vertical scrollbar, which `getViewportWidth` counts.
      * A narrow column wraps its text, the taller rows can outgrow the

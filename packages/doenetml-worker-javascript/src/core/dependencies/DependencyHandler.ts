@@ -1166,7 +1166,7 @@ export class DependencyHandler {
      * stops short of the path. That never matters: a cycle's throw is a
      * `CircularDependencyError`, which no guard swallows, and it ends this
      * core's work whether it is raised during load (the load is abandoned and
-     * the document built again by a new core, D57) or by an update (the
+     * the document built again by a new core, DIAGNOSTICS-2.5) or by an update (the
      * document stops), so no check runs after it.
      */
     resetCircularCheckPassed(componentIdx: ComponentIdx, varName: string) {

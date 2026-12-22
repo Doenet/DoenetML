@@ -160,7 +160,7 @@ export class SectioningComponent extends BlockComponent {
     }
 
     static componentType = "_sectioningComponent";
-    // Content, one type with all content (COLL-4, D46; `utils/componentKinds.ts`).
+    // Content, one type with all content (LISTS-2.5; `utils/componentKinds.ts`).
     static isContent = true;
     static renderChildren = true;
 
@@ -1844,7 +1844,7 @@ export class SectioningComponentNumberWithSiblings extends SectioningComponent {
                     setValue: {
                         enumeration,
                         sectionNumber: enumeration.join("."),
-                        // its own number, without its parent's (D56)
+                        // its own number, without its parent's (PROPERTIES-1.4)
                         ownNumber: enumeration[enumeration.length - 1],
                     },
                 };
@@ -1861,7 +1861,7 @@ export class UnnumberedSectioningComponent extends SectioningComponent {
     // An unnumbered section (`<proof>`) has no number to include, so it
     // has no `includeAutoNumber` or `includeAutoNumberIfNoTitle`: written,
     // either is an attribute it doesn't have, `doenet-e0004`, rather than
-    // one silently ignored (D76, #164).
+    // one silently ignored (DIAGNOSTICS-2.8, #164).
     static createAttributesObject() {
         let attributes = super.createAttributesObject();
         delete attributes.includeAutoNumber;

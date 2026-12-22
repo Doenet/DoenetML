@@ -1,6 +1,6 @@
 /**
  * How many entries a list the author writes (`<mathList>1 2</mathList>`)
- * holds, as far as the DoenetML decides it (DIAG-7, D38, #2463). It decides
+ * holds, as far as the DoenetML decides it (DIAGNOSTICS-1.1, #2463). It decides
  * whether a scalar tag made from the list (`<math extend="$ml"/>`), which
  * needs it to hold one entry, is an error (`doenet-e0064`):
  *
@@ -12,7 +12,7 @@
  * - **by a value**: `maxNumber` is a value (`maxNumber="$n"`), which can
  *   change, on the list or on the list an extend of it extends, so a tag
  *   made from the list is missing, with an info, while the list does not
- *   hold one (DIAG-2), and never an error. The list is marked
+ *   hold one (DIAGNOSTICS-2.2), and never an error. The list is marked
  *   (`entryCountByValue`), which `typeChangeStatus` in `Copy.js` reads;
  * - otherwise, **not decided here** (a reference; an expression), and left
  *   to run time, as before.
@@ -50,7 +50,7 @@ export function isAuthoredListType(
 }
 
 /**
- * An attribute of `component`, matched exactly (NAME-0, D51): one written
+ * An attribute of `component`, matched exactly (NAMES-1.1): one written
  * in another case was given the component's spelling before the document
  * loads (`doenet-w0197`), or is an attribute the component doesn't have.
  */
@@ -244,7 +244,7 @@ export function listEntryCountAtLoad(
     // What is written in an extend or copy of a list beside the reference
     // to it that it holds (`forList`, as `<mathList copy="$ml">3</mathList>`)
     // is put together with that list's entries, and its `maxNumber`, as the
-    // document runs (now after them; D78.2 decides it replaces them), so
+    // document runs (now after them; COPIES-1.10 decides it replaces them), so
     // only an extend or copy with nothing written in it is counted here
     // (its reference, `referencedListCount`).
     const children = (list.children ?? []).filter(

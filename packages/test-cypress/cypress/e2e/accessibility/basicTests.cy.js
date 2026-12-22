@@ -1175,6 +1175,76 @@ describe("Basic accessibility tests", { tags: ["@group5"] }, function () {
         });
     });
 
+    it("matching", () => {
+        cy.window().then(async (win) => {
+            win.postMessage(
+                {
+                    doenetML: `
+    <matching name="m">
+        <label>Match each event with its year</label>
+        <match><premise>Louisiana Purchase</premise><response>1803</response></match>
+        <match><response>1776</response></match>
+    </matching>
+  `,
+                },
+                "*",
+            );
+        });
+
+        cy.get("#m").should("be.visible");
+
+        cy.checkAccessibility([".doenet-viewer"], {
+            onlyWarnImpacts: ["moderate", "minor"],
+        });
+    });
+
+    it("cardSort, with piles and Check this card marks showing", () => {
+        cy.window().then(async (win) => {
+            win.postMessage(
+                {
+                    doenetML: `
+    <cardSort name="s" shuffleOrder="false" matchPartial showItemFeedback showNumPiles>
+        <label>Sort the cards by kind</label>
+        <pile><card>apple</card><card>banana</card></pile>
+        <pile><card>carrot</card><card>potato</card></pile>
+        <card>granite</card>
+    </cardSort>
+  `,
+                },
+                "*",
+            );
+        });
+
+        cy.get("#s").should("be.visible");
+        cy.checkAccessibility([".doenet-viewer"], {
+            onlyWarnImpacts: ["moderate", "minor"],
+        });
+
+        // apple, banana and granite in one pile, carrot in another, potato
+        // left in the pool: after Check Work granite is marked and the pool
+        // notice shows.
+        for (const [slot, choice] of [
+            [1, "New pile"],
+            [2, "Pile 1: apple"],
+            [5, "Pile 1: apple and 1 more"],
+            [3, "New pile"],
+        ]) {
+            cy.get(
+                `#s [data-test="matching-premises"] [data-premise-slot="${slot}"] [data-test="matching-select"]`,
+            ).select(choice);
+            cy.get(
+                `#s [data-test="matching-premises"] [data-premise-slot="${slot}"] [data-test="matching-apply"]`,
+            ).click();
+        }
+        cy.get("#s_button").click();
+        cy.get('#s [data-test="matching-feedback"]').should("exist");
+        cy.get('#s [data-test="cardsort-not-placed"]').should("exist");
+
+        cy.checkAccessibility([".doenet-viewer"], {
+            onlyWarnImpacts: ["moderate", "minor"],
+        });
+    });
+
     it("feedback, solution, hint", () => {
         cy.window().then(async (win) => {
             win.postMessage(

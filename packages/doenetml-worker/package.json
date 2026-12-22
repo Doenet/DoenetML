@@ -22,22 +22,30 @@
         "./*": {
             "import": "./dist/*",
             "require": "./dist/*"
+        },
+        "./dist-cells/*": {
+            "import": "./dist-cells/*",
+            "require": "./dist-cells/*"
         }
     },
     "scripts": {
         "watch": "vite build --watch",
-        "test": "vitest run && echo 'tests complete (keep this message at the end of the tests)'",
-        "build": "wireit"
+        "test": "npm run build:rust:test -w @doenet/cells-core && vitest run && echo 'tests complete (keep this message at the end of the tests)'",
+        "build": "wireit",
+        "check:size": "node scripts/check-cells-size.mjs"
     },
     "wireit": {
         "build": {
-            "command": "vite build && vite build --config vite.esm.config.ts",
+            "command": "vite build && vite build --config vite.esm.config.ts && vite build --config vite.cells.config.ts",
             "files": [
                 "src/**/*.ts",
+                "../doenetml-core/src/**/*.ts",
                 "src/**/*.js",
                 "tsconfig.json",
                 "vite.config.ts",
                 "vite.esm.config.ts",
+                "vite.cells.config.ts",
+                "../../scripts/vite-plugins.ts",
                 "../standalone/package.json"
             ],
             "output": [
@@ -45,12 +53,14 @@
                 "dist/**/*.map",
                 "dist/**/*.d.ts",
                 "dist/**/*.json",
-                "dist/**/*.wasm*"
+                "dist/**/*.wasm*",
+                "dist-cells/**"
             ],
             "dependencies": [
                 "../utils:build",
                 "../doenetml-worker-javascript:build",
-                "../doenetml-worker-rust:build"
+                "../doenetml-worker-rust:build",
+                "../cells-core:build:rust"
             ]
         }
     },

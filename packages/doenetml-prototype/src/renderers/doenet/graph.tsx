@@ -1,4 +1,11 @@
 import React from "react";
+import { type DrawnLabel, syncAxisLabel } from "./jsxgraph/label";
+import {
+    type GraphDisplay,
+    displayOf,
+    noAxes,
+    syncAxes,
+} from "./jsxgraph/axes";
 import {
     VscChevronDown,
     VscChevronLeft,
@@ -25,6 +32,15 @@ import { arrayEq } from "../../utils/array";
 export const GraphContext = React.createContext<JSG.Board | null>(null);
 
 /**
+ * Where a graph's HTML controls go: the inputs placed in it, drawn over the
+ * board's corner until a core sends where each is anchored. Null on the
+ * server and before the graph mounts, when they are not drawn.
+ */
+export const GraphControlsContext = React.createContext<HTMLElement | null>(
+    null,
+);
+
+/**
  * Which layer each type of element is to be drawn on. These layers determine what shows up on top of what.
  *
  *  NOTE: there can be at most 10 different layer offsets,
@@ -40,18 +56,83 @@ export const LAYER_OFFSETS = {
     text: 6,
 };
 
-type GraphData = { props: GraphPropsInText };
+type GraphData = {
+    props: GraphPropsInText & GraphDisplay & GraphLayout & AxisLabels;
+};
+
+/** Its axes' labels (#3344): their text, `""` for none, whether it holds
+ * LaTeX, and where each sits; the current core's names. */
+type AxisLabels = {
+    xLabel?: string;
+    xLabelHasLatex?: boolean;
+    xLabelPosition?: string;
+    yLabel?: string;
+    yLabelHasLatex?: boolean;
+    yLabelPosition?: string;
+    yLabelAlignment?: string;
+};
+
+/** How a graph is laid out and what it lets a student do (#3345), as the
+ * graph sends it; a graph sent without them is laid out as before. */
+type GraphLayout = {
+    /** Its width: pixels when `isAbsolute`, else a percent of the line. */
+    width?: { size: number; isAbsolute: boolean };
+    /** Width over height. */
+    aspectRatio?: number;
+    /** `left`, `center` or `right`, when it is a block. */
+    horizontalAlign?: string;
+    /** `block`, or `inline` in the line of text. */
+    displayMode?: string;
+    showBorder?: boolean;
+    showNavigation?: boolean;
+    /** A pan or a zoom is refused. */
+    fixAxes?: boolean;
+};
+
+/** The style of a graph's box: its width, its ratio and its border. */
+export function graphBoxStyle(props: GraphLayout): React.CSSProperties {
+    const style: React.CSSProperties = {};
+    const width = props.width;
+    if (width && Number.isFinite(width.size) && width.size > 0) {
+        style.width = width.isAbsolute ? `${width.size}px` : `${width.size}%`;
+    }
+    if (
+        props.aspectRatio !== undefined &&
+        Number.isFinite(props.aspectRatio) &&
+        props.aspectRatio > 0
+    ) {
+        style.aspectRatio = String(props.aspectRatio);
+    }
+    if (props.showBorder === false) {
+        style.borderStyle = "none";
+    }
+    return style;
+}
+
+/** The class of the box around a graph: in the line of text, or a block
+ * aligned left, center or right. */
+export function graphPlacementClass(props: GraphLayout): string {
+    if (props.displayMode === "inline") {
+        return "graph-placement graph-inline";
+    }
+    const align = ["left", "center", "right"].includes(
+        props.horizontalAlign ?? "",
+    )
+        ? props.horizontalAlign
+        : "center";
+    return `graph-placement graph-block graph-${align}`;
+}
 type BoundingBox = [x1: number, y1: number, x2: number, y2: number];
 
-export const Graph: BasicComponent<GraphData> = ({ node }) => {
+export const Graph: BasicComponent<GraphData> = ({ node, htmlId }) => {
     const boardId = "jsxgraph-board-" + node.data.id;
     const boardRef = React.useRef<HTMLDivElement>(null);
     const [board, setBoard] = React.useState<JSG.Board | null>(null);
-    const [xaxis, setXaxis] = React.useState<JSG.Axis | null>(null);
-    const [yaxis, setYaxis] = React.useState<JSG.Axis | null>(null);
     const previousBoundingBox = React.useRef<BoundingBox | null>(null);
+    const [controls, setControls] = React.useState<HTMLDivElement | null>(null);
 
     const dispatch = useAppDispatch();
+    const fixAxes = Boolean(node.data.props.fixAxes);
 
     React.useLayoutEffect(() => {
         if (!boardRef.current) {
@@ -72,50 +153,14 @@ export const Graph: BasicComponent<GraphData> = ({ node }) => {
             showNavigation: false,
             showCopyright: false,
             boundingBox: boundingBox,
+            // A graph whose axes are fixed is neither panned nor zoomed.
+            pan: { enabled: !fixAxes, needShift: false },
+            zoom: { wheel: !fixAxes, needShift: true },
             // Sometimes needed to keep the board from continually expanding
             resize: { enabled: false, throttle: 100 },
             renderer: "svg",
         });
         board.options.text.display = "internal";
-
-        const xaxis = board.create(
-            "axis",
-            [
-                [0, 0],
-                [1, 0],
-            ],
-            {
-                ticks: {
-                    visible: true,
-                    majorHeight: 10,
-                    minorHeight: 5,
-                    strokeColor: "var(--canvasText)",
-                    strokeWidth: 1,
-                },
-                highlight: false,
-                strokeColor: "var(--canvasText)",
-            },
-        );
-        setXaxis(xaxis);
-        const yaxis = board.create(
-            "axis",
-            [
-                [0, 0],
-                [0, 1],
-            ],
-            {
-                ticks: {
-                    visible: true,
-                    majorHeight: 10,
-                    minorHeight: 5,
-                    strokeColor: "var(--canvasText)",
-                    strokeWidth: 1,
-                },
-                highlight: false,
-                strokeColor: "var(--canvasText)",
-            },
-        );
-        setYaxis(yaxis);
 
         board.on("boundingbox", () => {
             const newBoundingBox = board.getBoundingBox();
@@ -172,6 +217,70 @@ export const Graph: BasicComponent<GraphData> = ({ node }) => {
         previousBoundingBox.current = boundingBox;
     }
 
+    const props = node.data.props;
+
+    // Its axes and grid (#3345): each axis made, remade or removed as what
+    // it shows changes, and a grid of its own spacings.
+    const drawnAxes = React.useRef(noAxes());
+    const display = displayOf(props);
+    const displayKey = JSON.stringify(display);
+    // Its axes' labels, drawn on the axes as they are now, and drawn
+    // again on an axis made anew.
+    const xDrawn = React.useRef<DrawnLabel & { on?: unknown }>({ key: null });
+    const yDrawn = React.useRef<DrawnLabel & { on?: unknown }>({ key: null });
+    const labelsKey = JSON.stringify([
+        props.xLabel,
+        props.xLabelHasLatex,
+        props.xLabelPosition,
+        props.yLabel,
+        props.yLabelHasLatex,
+        props.yLabelPosition,
+        props.yLabelAlignment,
+    ]);
+    React.useEffect(() => {
+        if (!board) return;
+        syncAxes(board, drawnAxes.current, display);
+        const { x, y } = drawnAxes.current;
+        for (const [axis, drawn, label] of [
+            [
+                x,
+                xDrawn.current,
+                {
+                    text: props.xLabel ?? "",
+                    hasLatex: Boolean(props.xLabelHasLatex),
+                    position: props.xLabelPosition,
+                },
+            ],
+            [
+                y,
+                yDrawn.current,
+                {
+                    text: props.yLabel ?? "",
+                    hasLatex: Boolean(props.yLabelHasLatex),
+                    position: props.yLabelPosition,
+                    alignment: props.yLabelAlignment,
+                },
+            ],
+        ] as const) {
+            if (drawn.on !== axis) {
+                drawn.on = axis;
+                drawn.key = null;
+            }
+            if (axis) {
+                syncAxisLabel(axis, drawn, axis === x ? "x" : "y", label);
+            }
+        }
+        board.fullUpdate();
+    }, [board, displayKey, labelsKey]);
+
+    // Whether a pan or a zoom is refused, as it changes.
+    React.useEffect(() => {
+        if (!board) return;
+        const attr = (board as any).attr;
+        if (attr?.pan) attr.pan.enabled = !fixAxes;
+        if (attr?.zoom) attr.zoom.wheel = !fixAxes;
+    }, [board, fixAxes]);
+
     const elementChildrenIds = React.useMemo(
         () =>
             node.children
@@ -180,19 +289,31 @@ export const Graph: BasicComponent<GraphData> = ({ node }) => {
         [node.children],
     );
 
+    // Navigation buttons, unless they are turned off or the axes are fixed.
+    const showNavigation = (props.showNavigation ?? true) && !fixAxes;
+
     return (
-        <div className="graph-container">
+        <div className={graphPlacementClass(props)}>
             <div
-                className="jsxgraph-container"
-                id={boardId}
-                ref={boardRef}
-            ></div>
-            <GraphContext.Provider value={board}>
-                {elementChildrenIds.map((id) => (
-                    <Element key={id} id={id} constraint="graph" />
-                ))}
-            </GraphContext.Provider>
-            <NavButtons board={board} />
+                className="graph-container"
+                id={htmlId}
+                style={graphBoxStyle(props)}
+            >
+                <div
+                    className="jsxgraph-container"
+                    id={boardId}
+                    ref={boardRef}
+                ></div>
+                <div className="graph-controls" ref={setControls}></div>
+                <GraphContext.Provider value={board}>
+                    <GraphControlsContext.Provider value={controls}>
+                        {elementChildrenIds.map((id) => (
+                            <Element key={id} id={id} constraint="graph" />
+                        ))}
+                    </GraphControlsContext.Provider>
+                </GraphContext.Provider>
+                {showNavigation && <NavButtons board={board} />}
+            </div>
         </div>
     );
 };

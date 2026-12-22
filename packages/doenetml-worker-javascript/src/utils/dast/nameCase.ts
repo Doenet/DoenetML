@@ -1,7 +1,8 @@
+import { TYPED_LIST_TAGS, isTypedListTag } from "@doenet/parser";
 import { ComponentInfoObjects } from "../componentInfoObjects";
 
 /**
- * Names are matched exactly, as written (NAME-0, D51): a tag, an attribute
+ * Names are matched exactly, as written (NAMES-1.1): a tag, an attribute
  * and a property. This file holds what the places that report a name in
  * another case share, to suggest the name it differs from only in case.
  *
@@ -53,6 +54,34 @@ export function authoredComponentTypes(
 }
 
 /**
+ * The tag to suggest for `written`, a tag that names no component
+ * (`doenet-e0002`): the one it differs from only in case, if any. A typed
+ * list tag (`<mathList>`, …) is deprecated, read as the `<list>` of its type
+ * (#2678), so one in another case (`<mathlist>`) suggests that `<list>`,
+ * `list type="math"`, or `list` when it is an extend, which takes its type
+ * from its source (REFERENCES-1.9).
+ */
+export function tagDifferingOnlyInCase(
+    written: string,
+    componentInfoObjects: ComponentInfoObjects,
+    isExtend: boolean,
+): string | undefined {
+    const typedTag = nameDifferingOnlyInCase(
+        written,
+        Object.keys(TYPED_LIST_TAGS),
+    );
+    if (typedTag !== undefined) {
+        return isExtend ? "list" : `list type="${TYPED_LIST_TAGS[typedTag]}"`;
+    }
+    return nameDifferingOnlyInCase(
+        written,
+        authoredComponentTypes(componentInfoObjects).filter(
+            (componentType) => !isTypedListTag(componentType),
+        ),
+    );
+}
+
+/**
  * The arguments a message that can suggest a name takes: `suggestion` and
  * `hasSuggestion` (`true` or `false`, as Fluent selects on a string).
  */
@@ -68,8 +97,8 @@ export function suggestionArgs(suggestion: string | undefined): {
 /**
  * The property of one of `componentTypes` that `propName` names in another
  * case, as it should be written, to suggest when `propName` names nothing
- * (D51): a public property or alias in its own case (`X` → `x`), or an array
- * entry in the index form (NAME-2), as entries are reached by index
+ * (NAMES-1.1): a public property or alias in its own case (`X` → `x`), or an array
+ * entry in the index form (NAMES-1.3), as entries are reached by index
  * (`X1` → `xs[1]`, `Vertex2` → `vertices[2]`, `VertexX2_1` →
  * `vertices[2][1]`). An entry whose index form can't be written is suggested
  * by its name in its own case, as is every entry with `entriesByIndex`

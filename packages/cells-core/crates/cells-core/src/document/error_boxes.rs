@@ -1,0 +1,290 @@
+//! Where each error shows as a box in the rendered document (DIAGNOSTICS-1.2):
+//! every error does, so an author can't miss it. An element that could
+//! not be built already stands as an `_error` component where it was
+//! written; this places the box of every other error, decided from the
+//! source and the components the load made.
+
+use std::collections::HashMap;
+
+use serde::Serialize;
+
+use super::*;
+use crate::components::Role;
+use crate::dast::{Dast, NodeKind};
+use crate::diagnostics::Kind;
+
+/// Where an error's box goes: in place of a component, before it or
+/// after it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum BoxPlace {
+    /// Instead of the component: a reference that names nothing, in
+    /// prose (DIAGNOSTICS-2.7, DIAGNOSTICS-2.5).
+    Instead,
+    /// Before the component, which is shown as it is: content that isn't
+    /// shown now (a `<setup>`, a hidden component, a case not chosen),
+    /// whose place the box marks.
+    Before,
+    /// After the component: the tag with an attribute in error (DIAGNOSTICS-2.8),
+    /// or one that can't show a box inside it (a `<math>`, a graph).
+    After,
+}
+
+/// One error's box: the diagnostic it shows, by its index in
+/// [`Document::diagnostics`], and where it goes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct ErrorBox {
+    /// The error, by its index in the document's diagnostics.
+    pub diagnostic: usize,
+    /// The component the box goes in place of or after.
+    pub at: CompIdx,
+    /// In place of `at`, or after it.
+    pub place: BoxPlace,
+}
+
+/// Where a refused rebuild's error box goes (#3042): at the input whose
+/// change was refused, in the build the document kept. Unlike an
+/// [`ErrorBox`] it shows no diagnostic of [`Document::diagnostics`]: its
+/// diagnostic is the tick's `rebuild_failure`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct RebuildBox {
+    /// The component the error box goes before or after.
+    pub at: CompIdx,
+    /// Before `at` (an input not shown now), or after it.
+    pub place: BoxPlace,
+}
+
+impl Document {
+    /// Where the box of every error that no shown `_error` component
+    /// already stands for goes (DIAGNOSTICS-1.2), in the diagnostics' order: at the
+    /// nearest component the load made for its cause or an element around
+    /// it, moved out to the nearest place the document shows. An error
+    /// about the whole document (no node) has no box.
+    pub fn error_boxes(&self) -> Vec<ErrorBox> {
+        let chains = &self.loaded.error_chains;
+        if chains.is_empty() {
+            return Vec::new();
+        }
+        let n = self.n_components();
+        // Every component made from a node: one per iteration of a repeat
+        // around it, each of which shows the error (DIAGNOSTICS-1.2).
+        let mut by_node: HashMap<NodeId, Vec<CompIdx>> = HashMap::new();
+        for c in CompIdx::below(n) {
+            let node = self.components.dast_node[c.index()];
+            if node != NodeId::NONE {
+                by_node.entry(node).or_default().push(c);
+            }
+        }
+        let rendered = self.shown_components();
+        let shown_box = |node: NodeId| {
+            CompIdx::below(n).any(|c| {
+                self.components.dast_node[c.index()] == node
+                    && self.component_type(c).plays(Role::Refused)
+                    && rendered[c.index()]
+            })
+        };
+        let mut out = Vec::new();
+        for (i, chain, reference) in chains.iter() {
+            if chain.is_empty() {
+                continue;
+            }
+            // An error inside an element shown as a box (a reference on a
+            // cycle the element's box stands for, NAMES-1.7) is shown by
+            // that box.
+            if chain.iter().any(|&a| shown_box(a)) {
+                continue;
+            }
+            // The component made for the cause, else for the nearest
+            // element around it (an attribute's tag, a case not made).
+            let Some((k, cs)) = chain
+                .iter()
+                .enumerate()
+                .find_map(|(k, a)| by_node.get(a).map(|cs| (k, cs)))
+            else {
+                continue;
+            };
+            let place = if k == 0 && *reference {
+                BoxPlace::Instead
+            } else {
+                BoxPlace::After
+            };
+            for &c in cs {
+                let (at, place) = self.move_out(c, place, &rendered);
+                let error_box = ErrorBox {
+                    diagnostic: *i,
+                    at,
+                    place,
+                };
+                // Iterations a box moves out of to one place share it.
+                if !out.contains(&error_box) {
+                    out.push(error_box);
+                }
+            }
+        }
+        out
+    }
+
+    /// Where the error box of a rebuild refused at `input`, the input whose
+    /// change asked for it, goes (#3042): after the input, by the rules
+    /// [`Document::error_boxes`] places an error's box by (DIAGNOSTICS-1.2).
+    /// An input not shown now marks its place, and one in a graph is
+    /// followed by the outermost graph's error box. `input` is the
+    /// instance that was changed, so a repeat's error box follows the
+    /// iteration whose input it was.
+    pub(crate) fn rebuild_box(&self, input: CompIdx) -> RebuildBox {
+        let rendered = self.shown_components();
+        let (at, place) = self.move_out(input, BoxPlace::After, &rendered);
+        RebuildBox { at, place }
+    }
+
+    /// Whether each component is shown now: rendered, not hidden, and not
+    /// in a case not chosen.
+    fn shown_components(&self) -> Vec<bool> {
+        let n = self.n_components();
+        let placed = self.rendered_components();
+        let value_of = |c: CompIdx, prop: &str| {
+            self.prop_cells(c, prop)
+                .and_then(|v| v.first().map(|&cell| self.cells[cell.index()]))
+        };
+        CompIdx::below(n)
+            .map(|c| {
+                let mut at = Some(c);
+                while let Some(k) = at {
+                    let hidden = value_of(k, "hide").is_some_and(|h| h != 0.0 && !h.is_nan());
+                    let inactive = self.component_type(k).plays(Role::Case)
+                        && value_of(k, "active").is_some_and(|a| a != 1.0);
+                    if !placed[k.index()] || hidden || inactive {
+                        return false;
+                    }
+                    at = self.parent(k);
+                }
+                true
+            })
+            .collect()
+    }
+
+    /// An error box at `c`, `place`, moved out to where the document shows
+    /// one: after a list of values around an item it doesn't draw; before
+    /// the outermost component not shown around a component not shown;
+    /// and after the outermost graph around one in a graph, which shows no
+    /// error box among its objects.
+    fn move_out(
+        &self,
+        mut c: CompIdx,
+        mut place: BoxPlace,
+        rendered: &[bool],
+    ) -> (CompIdx, BoxPlace) {
+        // An item of a list of values, which draws its entries and not its
+        // children: after the list (LISTS-2.11).
+        if !rendered[c.index()]
+            && let Some(p) = self.parent(c)
+            && rendered[p.index()]
+            && self.component_type(p).list_entry().is_some()
+        {
+            c = p;
+            place = BoxPlace::After;
+        }
+        if !rendered[c.index()] {
+            while let Some(p) = self.parent(c) {
+                if rendered[p.index()] {
+                    break;
+                }
+                c = p;
+            }
+            place = BoxPlace::Before;
+            // A list of values shows its entries, not the children they
+            // are read from: the box of an error at an item follows the
+            // list (DIAGNOSTICS-2.5, LISTS-2.11).
+            if let Some(p) = self.parent(c)
+                && rendered[p.index()]
+                && self.component_type(p).list_entry().is_some()
+            {
+                c = p;
+                place = BoxPlace::After;
+            }
+        }
+        let mut up = self.parent(c);
+        while let Some(g) = up {
+            if self.component_type(g).graph_bounds().is_some() {
+                c = g;
+                place = BoxPlace::After;
+            }
+            up = self.parent(g);
+        }
+        (c, place)
+    }
+}
+
+/// For each error diagnostic about a node, by its index in `diagnostics`,
+/// the nodes from that node up to the root, and whether it is a
+/// reference: what [`Document::error_boxes`] places boxes by.
+pub(crate) fn error_chains(
+    dast: &Dast,
+    diagnostics: &[crate::Diagnostic],
+) -> Vec<(usize, Vec<NodeId>, bool)> {
+    if !diagnostics.iter().any(|d| d.kind == Kind::Error) {
+        return Vec::new();
+    }
+    let parents = node_parents(dast);
+    diagnostics
+        .iter()
+        .enumerate()
+        .filter(|(_, d)| d.kind == Kind::Error)
+        // An error in a `<variantControl>`'s attributes, which decide the
+        // variants before anything is shown, has no place among what is
+        // shown: no box (CHOICES-2.9's cases).
+        .filter(|(_, d)| {
+            !(d.attribute.is_some()
+                && d.node.is_some_and(|n| {
+                    dast.kind(n) == NodeKind::Element && dast.str(n) == "variantControl"
+                }))
+        })
+        .filter_map(|(i, d)| {
+            let node = d.node?;
+            let mut chain = vec![node];
+            let mut at = node;
+            while let Some(&p) = parents.get(at.index()) {
+                if p == NodeId::NONE {
+                    break;
+                }
+                chain.push(p);
+                at = p;
+            }
+            Some((i, chain, dast.kind(node) == NodeKind::Macro))
+        })
+        .collect()
+}
+
+/// Every node's parent in `dast`: an element's children and the value
+/// nodes of its attributes, and a macro's index nodes; `NONE` for the
+/// root.
+fn node_parents(dast: &Dast) -> Vec<NodeId> {
+    let mut parents = vec![NodeId::NONE; dast.len()];
+    let mut stack = vec![Dast::ROOT];
+    while let Some(n) = stack.pop() {
+        let mut add = |k: NodeId, stack: &mut Vec<NodeId>| {
+            if k.index() < parents.len() && parents[k.index()] == NodeId::NONE && k != Dast::ROOT {
+                parents[k.index()] = n;
+                stack.push(k);
+            }
+        };
+        for &k in dast.children(n) {
+            add(k, &mut stack);
+        }
+        for a in dast.attrs(n) {
+            for &k in dast.attr_children(a) {
+                add(k, &mut stack);
+            }
+        }
+        if dast.kind(n) == NodeKind::Macro {
+            for part in dast.macro_parts(n) {
+                for index in dast.part_indices(part) {
+                    for &k in index {
+                        add(k, &mut stack);
+                    }
+                }
+            }
+        }
+    }
+    parents
+}

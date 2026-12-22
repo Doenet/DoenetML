@@ -1,0 +1,37 @@
+{
+    "comment": [
+        "Size ceilings in bytes for the cells core's worker, `dist-cells/`,",
+        "enforced by `npm run check:size -w packages/doenetml-worker`",
+        "(`scripts/check-cells-size.mjs`), which CI runs after its build.",
+        "",
+        "`maxBytes` is the raw file, `maxBrotliBytes` the file at brotli",
+        "quality 11, what a host serves: both are checked. A ceiling sits 8%",
+        "above `observedBytes` (`observedBrotliBytes`), the size when it was",
+        "chosen, which is documentation only.",
+        "",
+        "Growth is fine; silent growth is not. Raise a ceiling in the commit",
+        "that causes the growth, with the new observation, so the increase is",
+        "in the diff where a reviewer can ask about it. The wasm's size",
+        "depends on the binaryen wasm-pack runs (its wasm-opt `-O`): CI's is",
+        "the 117 wasm-pack 0.15 downloads, so observe with that one. The",
+        "observations are CI's build (its Build job's log, which gives",
+        "tenths of a kB, so they are rounded to 100 bytes); a local build",
+        "with another rustc can differ by about 1%."
+    ],
+    "files": {
+        "dist-cells/cells_wasm_bg.wasm": {
+            "maxBytes": 6983400,
+            "observedBytes": 6466100,
+            "maxBrotliBytes": 1881400,
+            "observedBrotliBytes": 1742000,
+            "note": "The cells core, Rust compiled to wasm with link-time optimization and wasm-opt -O (packages/cells-core/crates/cells-wasm). Fetched by the worker beside its script, never inlined."
+        },
+        "dist-cells/cells-worker.js": {
+            "maxBytes": 248800,
+            "observedBytes": 230400,
+            "maxBrotliBytes": 57400,
+            "observedBrotliBytes": 53100,
+            "note": "The worker: a consumer of the core API's document (ADR 0120, migration step 6), with the cells bridge that translates renderer actions (src/cells), each component type's properties as a table generated with the schema (@doenet/static-assets/component-properties, not the whole schema), the wasm's JavaScript glue, and the Fluent runtime that renders the document's words in its language (#2945). Raised from 174.7 / 39.8 kB when it became the API's consumer (user-approved). A megabyte here means the wasm, a math core, the parser or a locale's catalogs got inlined (vite.cells.config.ts keeps the wasm and the locale loaders out)."
+        }
+    }
+}

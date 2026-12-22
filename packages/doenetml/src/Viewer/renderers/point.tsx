@@ -24,7 +24,7 @@ import { usePointerDragState } from "./utils/pointerDragState";
 import { useBoardPointerTracking } from "./utils/useBoardPointerTracking";
 import { useRerenderOnBoundingBoxChange } from "./utils/useRerenderOnBoundingBoxChange";
 import { pointerEventToUserCoords } from "./utils/pointerToBoardCoords";
-import { resolveMarkerColor } from "./utils/styleColors";
+import { resolveMarkerColor, resolveLabelTextColor } from "./utils/styleColors";
 import {
     removeJXGEventHandlers,
     syncLabelMaskCssStyle,
@@ -48,6 +48,12 @@ interface PointSVs extends DraggableGraphicalSVs {
     hideOffGraphIndicator: boolean;
     showCoordsWhenDragging: boolean;
     latex: string;
+    /** Whether a reader can drag it, computed by the core from
+     * `draggable`, `fixLocation` and `fixed`. */
+    movable: boolean;
+    /** Whether it takes a click, a focus or a switch (it isn't `fixed`),
+     * computed by the core. */
+    interactive: boolean;
 }
 
 export default React.memo(function Point(props: UseDoenetRendererProps) {
@@ -87,9 +93,12 @@ export default React.memo(function Point(props: UseDoenetRendererProps) {
     let fixLocation = useRef(false);
     let switchable = useRef(false);
 
-    fixed.current = SVs.fixed;
-    fixLocation.current = !SVs.draggable || SVs.fixLocation || SVs.fixed;
-    switchable.current = SVs.switchable && !SVs.fixed;
+    // The core computes what can be done with the point (`movable`,
+    // `interactive`), so the renderer doesn't combine `draggable`,
+    // `fixLocation` and `fixed` itself.
+    fixed.current = !SVs.interactive;
+    fixLocation.current = !SVs.movable;
+    switchable.current = SVs.switchable && SVs.interactive;
 
     const { darkMode = undefined } = useContext(DocContext);
     const sourceNavigation = useSourceNavigation(id);
@@ -217,7 +226,10 @@ export default React.memo(function Point(props: UseDoenetRendererProps) {
             if (SVs.applyStyleToLabel) {
                 jsxPointAttributes.label.strokeColor = markerColor;
             } else {
-                jsxPointAttributes.label.strokeColor = "var(--canvasText)";
+                jsxPointAttributes.label.strokeColor = resolveLabelTextColor(
+                    SVs.labelTextStyle,
+                    darkMode,
+                );
             }
         } else {
             jsxPointAttributes.label = {
@@ -575,7 +587,12 @@ export default React.memo(function Point(props: UseDoenetRendererProps) {
             if (pointJXG.current.hasLabel && pointJXG.current.label) {
                 const label = pointJXG.current.label;
                 label.needsUpdate = true;
-                syncLabelStrokeColor(label, SVs.applyStyleToLabel, markerColor);
+                syncLabelStrokeColor(
+                    label,
+                    SVs.applyStyleToLabel,
+                    markerColor,
+                    resolveLabelTextColor(SVs.labelTextStyle, darkMode),
+                );
                 // Keep the point's label mask (and its live `highlightcssstyle`,
                 // which `attachLabelHoverHighlight` reads on hover) in sync with
                 // the current layer, preserving an active hover highlight.
@@ -621,7 +638,11 @@ export default React.memo(function Point(props: UseDoenetRendererProps) {
 
     const mathJaxify = "\\(" + SVs.latex + "\\)";
     const style = !choiceInputInlineContext.inOption
-        ? textRendererStyle(darkMode ?? "light", SVs.selectedStyle)
+        ? textRendererStyle(
+              darkMode ?? "light",
+              // In its container's text color, not its own (INHERITANCE-1.5).
+              SVs.textStyleWhereDrawn ?? SVs.selectedStyle,
+          )
         : undefined;
     return (
         <span style={style} id={id}>

@@ -6,7 +6,7 @@ vi.stubGlobal("postMessage", Mock);
 vi.mock("hyperformula");
 
 describe("DoenetML text tests @group2", async () => {
-    it("doenetML state variable", async () => {
+    it("doenetML state variable", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
         <p name="theP">

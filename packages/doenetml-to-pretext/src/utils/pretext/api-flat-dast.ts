@@ -1,0 +1,77 @@
+import type { FlatDastRoot } from "@doenet/doenetml-worker";
+
+/** The flat DAST the core API gives (`@doenet/doenetml-core`'s
+ * `getFlatDast`, ADR 0120): its elements by id, each without
+ * `attributes`, with its `writable` props. Declared here so this package
+ * doesn't depend on the core. */
+export type ApiFlatDast = {
+    children: unknown[];
+    elements: Record<
+        number | string,
+        | {
+              type: "element";
+              name: string;
+              children: unknown[];
+              data: {
+                  id: number;
+                  props: Record<string, unknown>;
+                  [key: string]: unknown;
+              };
+          }
+        | { type: "error"; message: string; data: { id: number } }
+    >;
+};
+
+/** What of the core API (`@doenet/doenetml-core`'s `DoenetCore`, ADR
+ * 0120) the export uses, declared here so this package doesn't depend on
+ * the core: a document loaded from source with the viewer flags, and its
+ * flat DAST. */
+export type ApiCore = {
+    createDocument(): {
+        load(input: {
+            source: string;
+            variantIndex?: number;
+            flags?: Record<string, unknown>;
+        }): { ok: boolean; diagnostics?: { message: string }[] };
+        getFlatDast(): ApiFlatDast;
+        dispose(): void;
+    };
+};
+
+/**
+ * The core API's flat DAST as the PreTeXt renderers read one: its elements
+ * in an array by id, each with the (empty) `attributes` the current core's
+ * elements carry, and without the API's `writable`, which nothing printed
+ * reads. The renderers already read the element names and props the API
+ * sends (the prototype viewer's).
+ *
+ * An error box, which the API sends as an entry of type `error`, becomes
+ * the `_error` element the current core sends in its place, which the
+ * export prints where it stands (`<_error />`); an entry of type `error`
+ * would stop the whole export.
+ */
+export function fromApiFlatDast(flat: ApiFlatDast): FlatDastRoot {
+    const elements: unknown[] = [];
+    for (const [id, element] of Object.entries(flat.elements)) {
+        if (element.type === "element") {
+            const { writable: _writable, ...data } = element.data;
+            elements[Number(id)] = { ...element, attributes: {}, data };
+        } else {
+            elements[Number(id)] = {
+                type: "element",
+                name: "_error",
+                attributes: {},
+                children: [],
+                data: {
+                    id: element.data.id,
+                    props: { message: element.message },
+                },
+            };
+        }
+    }
+    return {
+        type: "root",
+        children: flat.children,
+        elements,
+    } as unknown as FlatDastRoot;
+}

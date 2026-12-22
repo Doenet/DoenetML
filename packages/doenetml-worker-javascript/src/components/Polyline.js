@@ -30,7 +30,7 @@ export default class Polyline extends GraphicalComponent {
     }
     static componentType = "polyline";
 
-    // missing while its content is only missing children (D40,
+    // missing while its content is only missing children (VALUES-2.3,
     // `BaseComponent.missingWhenContentMissing`)
     static missingWhenContentMissing = true;
     static styleOverrideCategories = ["line"];
@@ -788,7 +788,7 @@ export default class Polyline extends GraphicalComponent {
                 // The first coordinate's write, of the first vertex, lands
                 // last: the core keeps the write that lands last, so when two
                 // reach one value (`vertices="($x, $x+1) …"`), the first
-                // wins (D65 decision 2), as for a point.
+                // wins (INTERACTION-2.4), as for a point.
                 for (let arrayKey of arrayKeysInFirstWriteOrder(
                     desiredStateVariableValues.unconstrainedVertices,
                 )) {
@@ -2204,7 +2204,7 @@ export default class Polyline extends GraphicalComponent {
         // Nothing to reconcile when the drag asked for no vertex, or when it
         // changed how many vertices there are (a vertex reading a value that
         // decides how many points a repeat makes): the vertices asked for
-        // are not the vertices now (DIAG-5: no throw).
+        // are not the vertices now (DIAGNOSTICS-2.5: no throw).
         if (
             desiredUnconstrainedVertices.length === 0 ||
             desiredUnconstrainedVertices.length !== numVertices ||
@@ -2421,7 +2421,7 @@ export default class Polyline extends GraphicalComponent {
      * `allowDilation` and not past `minShrink`, a turn or scale only about
      * the chosen center unless it may also translate, and never a flip (the
      * reflect action, which flips, doesn't come here). `rigid` means it never
-     * ends a drag deformed (INT-4, #2781 decision 5).
+     * ends a drag deformed (INTERACTION-1.4, #2781 decision 5).
      *
      * If the drag ended in a move that isn't allowed (its constraints moved
      * some vertices differently, or its writes disagreed), try the allowed

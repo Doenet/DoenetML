@@ -532,7 +532,7 @@ export default class DiscreteGraph extends Polyline {
                         diagnostics.push(
                             codedDiagnostic({
                                 type: "warning",
-                                code: "doenet-w0267",
+                                code: "doenet-w0269",
                                 args: { edgeNumber: i + 1, numVertices },
                             }),
                         );

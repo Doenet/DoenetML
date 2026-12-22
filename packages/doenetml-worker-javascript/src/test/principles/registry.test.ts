@@ -1,16 +1,17 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { readDocPrinciples } from "./docHeadings";
 import {
-    principles,
-    principleTagDefinitions,
-    type PrincipleEntry,
-} from "./registry";
+    malformedIdHeadings,
+    malformedTagHeadings,
+    principleFamilies,
+    readDocPrinciples,
+    readTagStatements,
+} from "./docHeadings";
+import { principles, principleTagDefinitions } from "./registry";
 import { principle } from "./principle";
-
-const registry: Record<string, PrincipleEntry> = principles;
 
 // The worker's test files, `src/test/**`, except this directory.
 const testDir = path.resolve(
@@ -33,6 +34,12 @@ function testFiles(dir: string): string[] {
     return files;
 }
 
+// The editor's tests, which check the EDITOR principles (and tag them with
+// the same `principle()`, from `packages/lsp-tools/test/principle.ts`).
+const editorTestDirs = ["src", "test"].map((dir) =>
+    path.resolve(testDir, "../../../lsp-tools", dir),
+);
+
 /**
  * Every `principle(…)` call in a test file whose arguments are all string
  * literals, with its arguments. A call built from variables isn't seen here;
@@ -40,7 +47,7 @@ function testFiles(dir: string): string[] {
  */
 function principleCalls() {
     const calls: { file: string; args: string[] }[] = [];
-    for (const file of testFiles(testDir)) {
+    for (const file of [testDir, ...editorTestDirs].flatMap(testFiles)) {
         const source = readFileSync(file, "utf8");
         for (const match of source.matchAll(/\bprinciple\(([^()]*)\)/g)) {
             const args = [...match[1].matchAll(/"([^"]*)"|'([^']*)'/g)].map(
@@ -60,127 +67,175 @@ function principleCalls() {
 describe("The principle registry", () => {
     const docPrinciples = readDocPrinciples();
 
-    it("finds the principles in the docs", () => {
+    it("finds the principles in the docs, each id once", () => {
         // A guard on the parser: far fewer would mean a heading format it
         // no longer reads.
         expect(docPrinciples.length).toBeGreaterThan(100);
         const ids = docPrinciples.map((p) => p.id);
         expect(ids.filter((id, i) => ids.indexOf(id) !== i)).eqls([]);
+        expect(
+            Object.values(principles).filter((p) => p.kind === "principle")
+                .length,
+        ).eq(ids.length);
     });
 
-    it("has an entry for every principle in the docs, with its tiers, statement and file", () => {
-        for (const docPrinciple of docPrinciples) {
-            const where = `${docPrinciple.id} (${docPrinciple.doc}:${docPrinciple.line})`;
-            const entry = registry[docPrinciple.id];
-            expect(entry, `${where} has no entry in registry.ts`).toBeDefined();
-            expect(entry.statement, where).eq(docPrinciple.statement);
-            expect(entry.doc, where).eq(docPrinciple.doc);
-            expect(entry.family, where).eq(docPrinciple.id.split("-")[0]);
+    it("reads every heading that looks like an id", () => {
+        expect(malformedIdHeadings()).eqls([]);
+    });
 
-            if (docPrinciple.tiers.length === 0) {
-                // The heading names no tier: the entry says why it has one.
-                expect(entry.note, `${where} names no tier`).toBeTruthy();
-            } else {
-                expect(
-                    [entry.tier, ...Object.values(entry.parts ?? {})],
-                    `${where}: the tier, then the tiers of the parts`,
-                ).eqls(docPrinciple.tiers);
-            }
+    it("numbers each family's principles of each tier 1, 2, 3, … in one file", () => {
+        const families: readonly string[] = principleFamilies;
+        const numbers = new Map<string, number[]>();
+        const docs = new Map<string, Set<string>>();
+        for (const p of docPrinciples) {
+            expect(families, `${p.id} (${p.doc}:${p.line})`).toContain(
+                p.family,
+            );
+            const key = `${p.family}-${p.tier}`;
+            numbers.set(key, [...(numbers.get(key) ?? []), p.number]);
+            docs.set(p.family, (docs.get(p.family) ?? new Set()).add(p.doc));
+        }
+        for (const [key, list] of numbers) {
+            expect(
+                [...list].sort((a, b) => a - b),
+                `${key}.n`,
+            ).eqls(list.map((_, i) => i + 1));
+        }
+        for (const [family, files] of docs) {
+            expect([...files], family).toHaveLength(1);
         }
     });
 
-    it("has no entry that isn't a principle in the docs", () => {
-        const docIds = new Set(docPrinciples.map((p) => p.id));
-        expect(Object.keys(registry).filter((id) => !docIds.has(id))).eqls([]);
+    it("finds the tag statements in docs/tags, each id once, in the tag's own file", () => {
+        const statements = readTagStatements();
+        // A guard on the parser: none would mean a heading format it no
+        // longer reads.
+        expect(statements.length).toBeGreaterThan(10);
+        const ids = statements.map((s) => s.id);
+        expect(ids.filter((id, i) => ids.indexOf(id) !== i)).eqls([]);
+        // A tag statement's id is not a principle's.
+        for (const id of ids) {
+            expect(principles[id]?.kind, id).eq("tag");
+        }
+        expect(
+            Object.values(principles).filter((p) => p.kind === "tag").length,
+        ).eq(ids.length);
+        for (const s of statements) {
+            expect(s.doc, `${s.id} (${s.doc}:${s.line})`).eq(`${s.tag}.md`);
+        }
+        expect(malformedTagHeadings()).eqls([]);
+    });
+
+    it("reads a tag spec's headings, and only its statements' (a fixture)", () => {
+        const dir = mkdtempSync(path.join(os.tmpdir(), "tag-specs-"));
+        writeFileSync(
+            path.join(dir, "point.md"),
+            [
+                "# `<point>`",
+                "## Coordinates",
+                "### point.coordinates: a point's coordinates are one value",
+                "```yaml case",
+                "### point.fixed: inside a fence, not a heading",
+                "```",
+                "## Dragging",
+                "### point.drag-saved: a dragged point is saved",
+                "### Notes",
+                "### point.Drag: an uppercase slug",
+                "### point.drag_saved: an underscore",
+                "### point.drag-: a trailing hyphen",
+                "### point.drag: ",
+                "### POINT-1.2: an uppercase id",
+                // The numbered ids from before are not ids now.
+                "### point-2.9: a numbered id",
+                // Inline code, not a fence: the heading after it is read.
+                '  ```` ```doenet test="point.drag" ````, in a paragraph',
+                "### point.drag-2d: after inline code",
+                "~~~",
+                "### point.label: inside a fence of tildes",
+                "~~~",
+            ].join("\n"),
+        );
+        writeFileSync(path.join(dir, "README.md"), "### point.no: no\n");
+        expect(readTagStatements(dir).map((s) => [s.id, s.slug])).eqls([
+            ["point.coordinates", "coordinates"],
+            ["point.drag-saved", "drag-saved"],
+            ["point.drag-2d", "drag-2d"],
+        ]);
+        expect(malformedTagHeadings(dir)).eqls([
+            "point.md:10: ### point.Drag: an uppercase slug",
+            "point.md:11: ### point.drag_saved: an underscore",
+            "point.md:12: ### point.drag-: a trailing hyphen",
+            "point.md:13: ### point.drag: ",
+            "point.md:14: ### POINT-1.2: an uppercase id",
+            "point.md:15: ### point-2.9: a numbered id",
+        ]);
     });
 
     it("registers a tag for every tag principle() gives", () => {
         const registered = new Set(
             principleTagDefinitions().map((tag) => tag.name),
         );
-        for (const [id, entry] of Object.entries(registry)) {
+        for (const id of Object.keys(principles)) {
             for (const tag of principle(id as any)) {
                 expect(registered.has(tag), tag).eq(true);
             }
-            for (const part of Object.keys(entry.parts ?? {})) {
-                for (const tag of principle(id as any, part as any)) {
-                    expect(registered.has(tag), tag).eq(true);
-                }
-            }
         }
+        expect(registered.has("tier3")).eq(true);
+        expect(registered.has("changed")).eq(true);
+    });
+
+    it("principle() gives a tag statement's id and no tier, as it has none", () => {
+        const [id] = readTagStatements().map((s) => s.id);
+        expect(principle(id as any)).eqls([id]);
+        expect(principle(id as any, "INTERACTION-1.4")).eqls([
+            id,
+            "INTERACTION-1.4",
+            "tier1",
+        ]);
     });
 
     it("principle() gives the ids and the lowest tier", () => {
-        expect(principle("INT-4")).eqls(["INT-4", "tier1"]);
-        expect(principle("DIAG-2")).eqls(["DIAG-2", "tier2"]);
-        expect(principle("VAL-7", "write")).eqls([
-            "VAL-7",
-            "VAL-7.write",
-            "tier2",
-        ]);
-        expect(principle("VAL-7.write")).eqls([
-            "VAL-7",
-            "VAL-7.write",
-            "tier2",
-        ]);
-        expect(principle("NAME-7", "reporting")).eqls([
-            "NAME-7",
-            "NAME-7.reporting",
-            "tier3",
-        ]);
-        expect(principle("DIAG-2", "INT-4")).eqls(["DIAG-2", "INT-4", "tier1"]);
-        expect(principle("VAL-7", "write", "DIAG-2")).eqls([
-            "VAL-7",
-            "VAL-7.write",
-            "DIAG-2",
-            "tier2",
-        ]);
-        expect(principle("VAL-7", "write", "INT-4")).eqls([
-            "VAL-7",
-            "VAL-7.write",
-            "INT-4",
+        expect(principle("INTERACTION-1.4")).eqls(["INTERACTION-1.4", "tier1"]);
+        expect(principle("DIAGNOSTICS-2.2")).eqls(["DIAGNOSTICS-2.2", "tier2"]);
+        expect(principle("DIAGNOSTICS-2.2", "INTERACTION-1.4")).eqls([
+            "DIAGNOSTICS-2.2",
+            "INTERACTION-1.4",
             "tier1",
         ]);
-        // A principle and its part: the test checks both halves.
-        expect(principle("VAL-7", "VAL-7.write")).eqls([
-            "VAL-7",
-            "VAL-7.write",
-            "tier1",
+        expect(principle("ATTRIBUTES-2.2", "ATTRIBUTES-2.2")).eqls([
+            "ATTRIBUTES-2.2",
+            "tier2",
         ]);
     });
 
-    it("principle() refuses an id or part it doesn't know", () => {
-        expect(() => principle("INT-99" as any)).toThrow(
-            /"INT-99" is not a registered principle/,
+    it("principle() refuses an id the docs don't have", () => {
+        expect(() => principle("INTERACTION-1.99")).toThrow(
+            /"INTERACTION-1.99" is not a principle/,
         );
-        expect(() => principle("int-4" as any)).toThrow(
-            /not a registered principle/,
+        expect(() => principle("nosuchtag.slug")).toThrow(
+            /"nosuchtag.slug" is not a principle .* or a tag statement/,
         );
-        expect(() => principle("INT-4", "write" as any)).toThrow(
-            /INT-4 has no part "write"/,
+        expect(() => principle("point.nosuchstatement")).toThrow(
+            /"point.nosuchstatement" is not a principle .* or a tag statement/,
         );
-        expect(() => principle("VAL-7", "read" as any)).toThrow(
-            /VAL-7 has no part "read" \(its parts: write\)/,
+        // a tag statement's numbered id from before
+        expect(() => principle("point-2.9")).toThrow(
+            /"point-2.9" is not a principle .* or a tag statement/,
         );
-        expect(() => principle("VAL-7.write", "write" as any)).toThrow(
-            /not a registered principle/,
+        expect(() => principle("interaction-1.4" as any)).toThrow(
+            /not a principle/,
         );
-        expect(() => principle("D88" as any)).toThrow(
-            /not a registered principle/,
-        );
+        // the ids before December 2026's renaming
+        expect(() => principle("INT-4" as any)).toThrow(/not a principle/);
+        expect(() => principle("D88" as any)).toThrow(/not a principle/);
         expect(() => (principle as any)()).toThrow(/at least one principle/);
-        expect(() => principle("VAL-7", "constructor" as any)).toThrow(
-            /VAL-7 has no part "constructor"/,
-        );
-        expect(() => principle("VAL-7.toString" as any)).toThrow(
-            /VAL-7 has no part "toString"/,
-        );
+        expect(() => principle("toString" as any)).toThrow(/not a principle/);
     });
 
-    it("every principle() call in a test file names registered principles, and the count per id (report only)", () => {
+    it("every principle() call in a test file names principles in the docs, and the count per id (report only)", () => {
         const calls = principleCalls();
         const counts = new Map<string, number>(
-            Object.keys(registry).map((id) => [id, 0]),
+            Object.keys(principles).map((id) => [id, 0]),
         );
         for (const { file, args } of calls) {
             let tags: string[] = [];
@@ -199,10 +254,11 @@ describe("The principle registry", () => {
         // coverage gaps to fill next. These count `principle()` calls, not
         // tests: one on a `describe` tags every test in it.
         const lines: string[] = [];
-        for (const tier of [1, 2, 3]) {
-            const ids = [...counts.keys()].filter(
-                (id) => registry[id].tier === tier,
-            );
+        for (const tier of [1, 2]) {
+            const ids = [...counts.keys()].filter((id) => {
+                const entry = principles[id];
+                return entry.kind === "principle" && entry.tier === tier;
+            });
             const named = ids.filter((id) => counts.get(id)! > 0);
             const unnamed = ids.filter((id) => counts.get(id) === 0);
             lines.push(
@@ -220,6 +276,12 @@ describe("The principle registry", () => {
                 lines.push(`  none yet: ${unnamed.join(", ")}`);
             }
         }
+        const tagIds = [...counts.keys()].filter(
+            (id) => principles[id].kind === "tag",
+        );
+        lines.push(
+            `Tag statements: ${tagIds.filter((id) => counts.get(id)! > 0).length} of ${tagIds.length} named by a principle() call`,
+        );
         console.log(
             `principle() calls in ${new Set(calls.map((c) => c.file)).size} test files:\n` +
                 lines.join("\n"),

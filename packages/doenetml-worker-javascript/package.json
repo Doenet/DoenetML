@@ -31,8 +31,10 @@
         "test:group1": "npm run test:before && vitest -t '@group1'",
         "test:group2": "npm run test:before && vitest -t '@group2'",
         "test:group3": "npm run test:before && vitest -t '@group3'",
-        "test:group4": "npm run test:before && vitest -t '^(?!.*@(?:group1|group2|group3|docsExamples))'",
+        "test:group4": "npm run test:before && vitest -t '^(?!.*@(?:group1|group2|group3|docsExamples))' --exclude 'src/test/principles/**'",
+        "test:principles": "npm run test:before && vitest src/test/principles/",
         "test:docs-examples": "npm run test:before && vitest src/test/docsExamples/",
+        "trace:internal": "npm run test:before && rm -rf out/trace-internal && DOENET_TRACE_INTERNAL=out/trace-internal vitest run --exclude '**/*-bench.test.ts' --includeTaskLocation --reporter=dot; vite-node scripts/trace-internal-report.ts",
         "build": "wireit"
     },
     "wireit": {
@@ -40,7 +42,9 @@
             "dependencies": [
                 "build:deps",
                 "../debug-hooks:build",
-                "../doenetml-worker-rust:build:rust"
+                "../doenetml-worker-rust:build:rust",
+                "../cells-core:build:rust",
+                "../static-assets:build"
             ]
         },
         "build:deps": {
@@ -78,5 +82,7 @@
         "math-expressions": "file:../math",
         "suffix-thumb": "5.0.2"
     },
-    "devDependencies": {}
+    "devDependencies": {
+        "yaml": "^2.9.0"
+    }
 }

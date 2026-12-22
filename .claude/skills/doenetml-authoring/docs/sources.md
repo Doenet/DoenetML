@@ -9,7 +9,7 @@
 - packages/docs-nextra/content/reference/mathInput.mdx
 - packages/docs-nextra/content/reference/graph.mdx
 - packages/docs-nextra/content/reference/ref.mdx
-- packages/docs-nextra/content/reference/answer1.mdx
+- packages/docs-nextra/content/reference/answer.mdx
 - packages/docs-nextra/content/reference/award.mdx
 
 ## Notes

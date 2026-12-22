@@ -1,6 +1,6 @@
 /**
  * What a section's number waits for, decided at load from the DoenetML
- * (#2614 item 2, DIAG-5, NAME-7).
+ * (#2614 item 2, DIAGNOSTICS-2.5, NAMES-1.7).
  *
  * A section is numbered among the sections before it (`sequenceNumbering.js`).
  * A composite before it that has not expanded may make more, so the number
@@ -30,7 +30,7 @@
  *   Of what a composite reads to expand, only what decides how many
  *   components it makes is an edge, not what chooses which case it shows
  *   (a `condition`): such a cycle can only flip a case, so it is left to
- *   the run time and the load backstop (D61 decision 1, `countEdges` in
+ *   the run time and the load backstop (DIAGNOSTICS-2.5, `countEdges` in
  *   `referenceCycles.ts`).
  *
  * Both read the one mark, so what the numbering waits for when the document
@@ -332,7 +332,7 @@ export function markCompositesMakingNoSectioning({
         ) {
             return true;
         }
-        // a tag name, matched exactly (D62): one in another case was given
+        // a tag name, matched exactly (NAMES-1.1): one in another case was given
         // the tag's spelling before the document loads
         const collected = componentInfoObjects.componentTypeAsWritten(
             (written.children as string[]).join("").trim(),

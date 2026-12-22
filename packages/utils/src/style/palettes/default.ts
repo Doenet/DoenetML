@@ -14,16 +14,20 @@ import type { StylePalette } from "./types";
  * should author only what the derivation gets wrong — see the
  * {@link StylePalette} doc.
  *
- * Style 1 spreads `DEFAULT_STYLE_VALUES`, whose `textColor`/`textColorDarkMode`
- * are already the canvas text colors that expansion forces onto style 1; new
- * palettes should simply leave those keys off style 1.
+ * Style 1 spreads `DEFAULT_STYLE_VALUES` and states its own text color, its
+ * high-contrast blue; the base values carry the page's text colors. The
+ * page's text is style 0, which is not part of any palette.
  */
 export const defaultPalette: StylePalette = {
     name: "default",
     description:
         "The standard Doenet styles: blue, red, orange, purple, black, and gray.",
     styles: {
-        1: { ...DEFAULT_STYLE_VALUES },
+        1: {
+            ...DEFAULT_STYLE_VALUES,
+            textColor: "#2963FF",
+            textColorDarkMode: "#92B4FF",
+        },
         2: {
             lineColor: "#D4042D",
             lineColorDarkMode: "#F1466A",

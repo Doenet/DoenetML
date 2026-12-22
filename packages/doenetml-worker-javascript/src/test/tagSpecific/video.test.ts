@@ -313,28 +313,36 @@ describe("Video tag tests @group1", async () => {
             };
         }
 
-        it("is 1 after watching the whole video in one go", async () => {
-            // The player reports a start just after 0 and an end just before
-            // the duration. Both ends must snap, not only the start.
-            const { video, credit } = await watchSegments({
-                segments: [[0.3, 599.6]],
-            });
-            expect(video.segmentsWatched).eqls([[0, 600]]);
-            expect(video.fractionWatched).eq(1);
-            expect(credit).eq(1);
-        });
+        it(
+            "is 1 after watching the whole video in one go",
+            { tags: ["internal"] },
+            async () => {
+                // The player reports a start just after 0 and an end just before
+                // the duration. Both ends must snap, not only the start.
+                const { video, credit } = await watchSegments({
+                    segments: [[0.3, 599.6]],
+                });
+                expect(video.segmentsWatched).eqls([[0, 600]]);
+                expect(video.fractionWatched).eq(1);
+                expect(credit).eq(1);
+            },
+        );
 
-        it("is 1 after watching the whole video with a pause", async () => {
-            const { video, credit } = await watchSegments({
-                segments: [
-                    [0.3, 200],
-                    [200.4, 599.6],
-                ],
-            });
-            expect(video.segmentsWatched).eqls([[0, 600]]);
-            expect(video.fractionWatched).eq(1);
-            expect(credit).eq(1);
-        });
+        it(
+            "is 1 after watching the whole video with a pause",
+            { tags: ["internal"] },
+            async () => {
+                const { video, credit } = await watchSegments({
+                    segments: [
+                        [0.3, 200],
+                        [200.4, 599.6],
+                    ],
+                });
+                expect(video.segmentsWatched).eqls([[0, 600]]);
+                expect(video.fractionWatched).eq(1);
+                expect(credit).eq(1);
+            },
+        );
 
         it("is 1 when a small gap is left unwatched", async () => {
             // 1.5 seconds missing in the middle: within 2 seconds and 1% of
@@ -363,30 +371,34 @@ describe("Video tag tests @group1", async () => {
             expect(credit).closeTo(597.5 / 600, 1e-12);
         });
 
-        it("margin is at most 1% of a short video", async () => {
-            // For a 60-second video the margin is 0.6 seconds, not 2.
-            let { video } = await watchSegments({
-                readyDuration: 60,
-                segments: [
-                    [0, 30],
-                    [31.5, 60],
-                ],
-            });
-            expect(video.fractionWatched).closeTo(58.5 / 60, 1e-12);
+        it(
+            "margin is at most 1% of a short video",
+            { tags: ["internal"] },
+            async () => {
+                // For a 60-second video the margin is 0.6 seconds, not 2.
+                let { video } = await watchSegments({
+                    readyDuration: 60,
+                    segments: [
+                        [0, 30],
+                        [31.5, 60],
+                    ],
+                });
+                expect(video.fractionWatched).closeTo(58.5 / 60, 1e-12);
 
-            // The player's duration at ready time (60.4) is longer than the
-            // one it reports while playing (60), so the end snaps to 60 and
-            // 0.4 seconds, within 0.604, are left over.
-            ({ video } = await watchSegments({
-                readyDuration: 60.4,
-                playerDuration: 60,
-                segments: [[0.2, 59.8]],
-            }));
-            expect(video.segmentsWatched).eqls([[0, 60]]);
-            expect(video.fractionWatched).eq(1);
-        });
+                // The player's duration at ready time (60.4) is longer than the
+                // one it reports while playing (60), so the end snaps to 60 and
+                // 0.4 seconds, within 0.604, are left over.
+                ({ video } = await watchSegments({
+                    readyDuration: 60.4,
+                    playerDuration: 60,
+                    segments: [[0.2, 59.8]],
+                }));
+                expect(video.segmentsWatched).eqls([[0, 60]]);
+                expect(video.fractionWatched).eq(1);
+            },
+        );
 
-        it("partial viewing is unchanged", async () => {
+        it("partial viewing is unchanged", { tags: ["internal"] }, async () => {
             const { video, credit } = await watchSegments({
                 segments: [[10, 70]],
             });
@@ -531,17 +543,21 @@ describe("Video tag tests @group1", async () => {
             expect((await stateOf()).fractionWatched).closeTo(0.2, 1e-12);
         });
 
-        it("does not snap the end while the player reports no duration", async () => {
-            // Before its metadata loads, the player reports a duration of 0.
-            const { video } = await watchSegments({
-                readyDuration: null,
-                playerDuration: 0,
-                segments: [[0, 5]],
-            });
-            expect(video.segmentsWatched).eqls([[0, 5]]);
-            expect(video.secondsWatched).eq(5);
-            expect(video.fractionWatched).eq(0);
-        });
+        it(
+            "does not snap the end while the player reports no duration",
+            { tags: ["internal"] },
+            async () => {
+                // Before its metadata loads, the player reports a duration of 0.
+                const { video } = await watchSegments({
+                    readyDuration: null,
+                    playerDuration: 0,
+                    segments: [[0, 5]],
+                });
+                expect(video.segmentsWatched).eqls([[0, 5]]);
+                expect(video.secondsWatched).eq(5);
+                expect(video.fractionWatched).eq(0);
+            },
+        );
     });
 
     it("accessibility diagnostic if no short description specified", async () => {

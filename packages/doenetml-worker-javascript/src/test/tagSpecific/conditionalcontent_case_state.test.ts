@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { principle } from "../principles/principle";
 import { createTestCore } from "../utils/test-core";
 import {
     moveLine,
@@ -102,27 +103,35 @@ describe("Reader state in the cases of a conditionalContent @group2", async () =
     </conditionalContent>
     `;
 
-    it("keeps what was entered in a case once another case is active and back", async () => {
-        const h = await setup(caseElse);
-        await h.typeMath("cc.a", "5");
-        await h.setB(false);
-        expect(await h.math("cc.t")).eq(2);
-        await h.typeMath("cc.t", "6");
-        await h.setB(true);
-        expect(await h.math("cc.a")).eq(5);
-        await h.setB(false);
-        expect(await h.math("cc.t")).eq(6);
-    });
+    it(
+        "keeps what was entered in a case once another case is active and back",
+        { tags: principle("CHOICES-1.4") },
+        async () => {
+            const h = await setup(caseElse);
+            await h.typeMath("cc.a", "5");
+            await h.setB(false);
+            expect(await h.math("cc.t")).eq(2);
+            await h.typeMath("cc.t", "6");
+            await h.setB(true);
+            expect(await h.math("cc.a")).eq(5);
+            await h.setB(false);
+            expect(await h.math("cc.t")).eq(6);
+        },
+    );
 
-    it("keeps what was entered in an inactive case through a reload", async () => {
-        const h = await setup(caseElse);
-        await h.typeMath("cc.a", "5");
-        await h.setB(false);
-        await h.reload();
-        expect(await h.math("cc.t")).eq(2);
-        await h.setB(true);
-        expect(await h.math("cc.a")).eq(5);
-    });
+    it(
+        "keeps what was entered in an inactive case through a reload",
+        { tags: principle("CHOICES-1.4") },
+        async () => {
+            const h = await setup(caseElse);
+            await h.typeMath("cc.a", "5");
+            await h.setB(false);
+            await h.reload();
+            expect(await h.math("cc.t")).eq(2);
+            await h.setB(true);
+            expect(await h.math("cc.a")).eq(5);
+        },
+    );
 
     // An unlinked copy keeps the case it was made from, and a reload makes
     // it again from that case, whichever case is then active (#2441).
@@ -223,8 +232,11 @@ describe("Reader state in the cases of a conditionalContent @group2", async () =
         });
     }
 
-    it("keeps an answer's submission in a case once another case is active and back", async () => {
-        const h = await setup(`
+    it(
+        "keeps an answer's submission in a case once another case is active and back",
+        { tags: principle("CHOICES-1.4") },
+        async () => {
+            const h = await setup(`
     <booleanInput name="b" prefill="true" />
     <conditionalContent name="cc">
         <case condition="$b">
@@ -235,25 +247,26 @@ describe("Reader state in the cases of a conditionalContent @group2", async () =
         </else>
     </conditionalContent>
     `);
-        async function check(credit: number, justSubmitted: boolean) {
-            const ans = (await h.sv("cc.ans")).stateValues;
-            expect(ans.creditAchieved).eq(credit);
-            expect(ans.justSubmitted).eq(justSubmitted);
-            expect(ans.numSubmissions).eq(1);
-            expect((await h.sv("_document1")).stateValues.creditAchieved).eq(
-                credit,
-            );
-        }
-        await h.typeMath("cc.mi", "x");
-        await h.submit("cc.ans");
-        await check(1, true);
-        await h.setB(false);
-        expect((await h.sv("_document1")).stateValues.creditAchieved).eq(0);
-        await h.setB(true);
-        await check(1, true);
-        await h.reload();
-        await check(1, true);
-    });
+            async function check(credit: number, justSubmitted: boolean) {
+                const ans = (await h.sv("cc.ans")).stateValues;
+                expect(ans.creditAchieved).eq(credit);
+                expect(ans.justSubmitted).eq(justSubmitted);
+                expect(ans.numSubmissions).eq(1);
+                expect(
+                    (await h.sv("_document1")).stateValues.creditAchieved,
+                ).eq(credit);
+            }
+            await h.typeMath("cc.mi", "x");
+            await h.submit("cc.ans");
+            await check(1, true);
+            await h.setB(false);
+            expect((await h.sv("_document1")).stateValues.creditAchieved).eq(0);
+            await h.setB(true);
+            await check(1, true);
+            await h.reload();
+            await check(1, true);
+        },
+    );
 
     it("keeps a submission that makes another case active", async () => {
         // the case is switched by a trigger while the submission is still
@@ -379,7 +392,7 @@ describe("Reader state in the cases of a conditionalContent @group2", async () =
         // told apart by case. The copy is a `<group>` of the whole
         // `<conditionalContent>`, which may hold nothing: a
         // `<mathInput copyWithState="$cc.a"/>` is an error, as `a` is absent while no
-        // case is true (D36, #2450).
+        // case is true (REFERENCES-2.2, #2450).
         const h = await setup(`
     <booleanInput name="b" prefill="true" />
     <conditionalContent name="cc">
@@ -455,10 +468,13 @@ describe("Reader state in the cases of a conditionalContent @group2", async () =
         );
     });
 
-    it("forgets what a reload kept for a copy and an adapter once they are deleted", async () => {
-        // the copy's ids for the case not active, and the adapter's, are
-        // made as they run: under the copy's id and with `@@adapt`
-        const h = await setup(`
+    it(
+        "forgets what a reload kept for a copy and an adapter once they are deleted",
+        { tags: ["internal"] },
+        async () => {
+            // the copy's ids for the case not active, and the adapter's, are
+            // made as they run: under the copy's id and with `@@adapt`
+            const h = await setup(`
     <booleanInput name="b" prefill="true" />
     <p><mathInput name="ex" prefill="7" /></p>
     <repeatForSequence name="r" from="1" to="1" exclude="$ex">
@@ -472,23 +488,24 @@ describe("Reader state in the cases of a conditionalContent @group2", async () =
         <group copy="$cc" name="c" />
     </repeatForSequence>
     `);
-        await h.typeMath("r[1].c.mi", "3");
-        await h.moveAdapterOf("r[1].cc.bo", 7, -7);
-        await h.setB(false);
-        let saved = await h.reload();
-        const keys = Object.keys(saved);
-        expect(keys.some((key) => key.includes("|case0|"))).eq(true);
-        expect(keys.some((key) => key.includes("@@adapt"))).eq(true);
+            await h.typeMath("r[1].c.mi", "3");
+            await h.moveAdapterOf("r[1].cc.bo", 7, -7);
+            await h.setB(false);
+            let saved = await h.reload();
+            const keys = Object.keys(saved);
+            expect(keys.some((key) => key.includes("|case0|"))).eq(true);
+            expect(keys.some((key) => key.includes("@@adapt"))).eq(true);
 
-        await h.typeMath("ex", "8");
-        saved = await h.reload();
-        expect(Object.keys(saved).some((key) => key.includes("|case0|"))).eq(
-            false,
-        );
-        expect(Object.keys(saved).some((key) => key.includes("@@adapt"))).eq(
-            false,
-        );
-    });
+            await h.typeMath("ex", "8");
+            saved = await h.reload();
+            expect(
+                Object.keys(saved).some((key) => key.includes("|case0|")),
+            ).eq(false);
+            expect(
+                Object.keys(saved).some((key) => key.includes("@@adapt")),
+            ).eq(false);
+        },
+    );
 
     it("applies nothing kept of one case of an extend to another case", async () => {
         // The extend's answers are shadows of the cases' answers, made at the
@@ -520,10 +537,13 @@ describe("Reader state in the cases of a conditionalContent @group2", async () =
         await check(1, true);
     });
 
-    it("references from outside a case follow the active case", async () => {
-        // An `extend` of a component in a case is made again as a shadow of
-        // the active case's component, and takes nothing kept of the other's.
-        const h = await setup(`
+    it(
+        "references from outside a case follow the active case",
+        { tags: principle("CHOICES-1.5") },
+        async () => {
+            // An `extend` of a component in a case is made again as a shadow of
+            // the active case's component, and takes nothing kept of the other's.
+            const h = await setup(`
     <booleanInput name="b" prefill="true" />
     <conditionalContent name="cc">
         <case condition="$b"><mathInput name="a" prefill="1" /></case>
@@ -532,22 +552,23 @@ describe("Reader state in the cases of a conditionalContent @group2", async () =
     <mathInput extend="$cc.a" name="x" />
     <math name="y">$cc.a</math>
     `);
-        async function check(value: number) {
-            expect(await h.math("cc.a")).eq(value);
-            expect(await h.math("x")).eq(value);
-            expect(await h.math("y")).eq(value);
-        }
-        await h.typeMath("x", "5");
-        await check(5);
-        await h.setB(false);
-        await check(2);
-        await h.typeMath("x", "6");
-        await check(6);
-        await h.setB(true);
-        await check(5);
-        await h.reload();
-        await check(5);
-        await h.setB(false);
-        await check(6);
-    });
+            async function check(value: number) {
+                expect(await h.math("cc.a")).eq(value);
+                expect(await h.math("x")).eq(value);
+                expect(await h.math("y")).eq(value);
+            }
+            await h.typeMath("x", "5");
+            await check(5);
+            await h.setB(false);
+            await check(2);
+            await h.typeMath("x", "6");
+            await check(6);
+            await h.setB(true);
+            await check(5);
+            await h.reload();
+            await check(5);
+            await h.setB(false);
+            await check(6);
+        },
+    );
 });

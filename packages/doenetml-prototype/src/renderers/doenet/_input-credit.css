@@ -1,0 +1,32 @@
+/* The credit an input of a just-submitted answer shows (ADR 0077): a
+   text field's border, else an outline around the control. */
+.doenet-document {
+    .input-credit-correct {
+        --input-credit-color: #15803d;
+    }
+    .input-credit-partial {
+        --input-credit-color: #b45309;
+    }
+    .input-credit-incorrect {
+        --input-credit-color: #b91c1c;
+    }
+
+    .text-input:is(
+            .input-credit-correct,
+            .input-credit-partial,
+            .input-credit-incorrect
+        )
+        :is(input, textarea) {
+        border-color: var(--input-credit-color);
+    }
+
+    :is(.boolean-input, .choice-input, .fraction-input, .matrix-input):is(
+        .input-credit-correct,
+        .input-credit-partial,
+        .input-credit-incorrect
+    ) {
+        outline: 2px solid var(--input-credit-color);
+        outline-offset: 2px;
+        border-radius: 4px;
+    }
+}

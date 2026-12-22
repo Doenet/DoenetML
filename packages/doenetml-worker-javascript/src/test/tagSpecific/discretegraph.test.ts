@@ -158,7 +158,7 @@ describe("DiscreteGraph tag tests @group4", async () => {
             [3, 1],
         ]);
         const warnings = getDiagnosticsByType(core).warnings.filter(
-            (w: any) => w.code === "doenet-w0267",
+            (w: any) => w.code === "doenet-w0269",
         );
         expect(warnings.map((w: any) => w.message)).eqls(
             [2, 3, 4, 5].map(

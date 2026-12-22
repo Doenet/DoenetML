@@ -64,7 +64,7 @@ function wrapperUnits(ranges = []) {
 export default class Shuffle extends CompositeComponent {
     static componentType = "shuffle";
 
-    // A collection: its attributes are not properties (D41 decision 2).
+    // A collection: its attributes are not properties (LISTS-2.3).
     static attributesAreProperties = false;
 
     static componentDocs = {
@@ -79,7 +79,7 @@ export default class Shuffle extends CompositeComponent {
     // Adding a child (any component, `returnChildGroups`) to a
     // `copyWithState` of it is an error, as it would change the order
     // chosen, which a `copyWithState` keeps
-    // (`copyWithStateChangesChoicesErrors` in `Copy.js`, D33).
+    // (`copyWithStateChangesChoicesErrors` in `Copy.js`, COPIES-1.3).
     static choiceChildTypes = ["_base"];
     // Text added is also an error, as its pieces become children to shuffle
     // (`returnBreakStringsIntoTypeSugarInstruction`), as are those of its
@@ -150,7 +150,7 @@ export default class Shuffle extends CompositeComponent {
     static returnStateVariableDefinitions() {
         let stateVariableDefinitions = super.returnStateVariableDefinitions();
 
-        // A collection's settings are its own (COLL-2).
+        // A collection's settings are its own (LISTS-2.3).
         makeCollectionSettingsOwn(stateVariableDefinitions);
 
         stateVariableDefinitions.originalComponentIndices = {
@@ -172,7 +172,7 @@ export default class Shuffle extends CompositeComponent {
                 // A wrapper of several components (a `<group>`, an
                 // iteration, a pick, a case shown) is not flattened: it is
                 // moved as one item, and its components stay together
-                // (COLL-4, D41 decision 4). The outermost one, where they
+                // (LISTS-2.5). The outermost one, where they
                 // are nested.
                 const units = wrapperUnits(children.compositeReplacementRange);
                 for (let ind = 0; ind < children.length; ind++) {
@@ -437,7 +437,7 @@ export default class Shuffle extends CompositeComponent {
             },
         };
 
-        // The number of items, what it shuffles (COLL-2, D41 decision 2).
+        // The number of items, what it shuffles (LISTS-2.3).
         // Text it leaves out (`, ` between items, `doenet-w0015`) keeps an
         // empty place among `originalComponentIndices`, which the order
         // drawn for each variant counts, but it is not an item.
@@ -471,7 +471,7 @@ export default class Shuffle extends CompositeComponent {
         workspace,
         nComponents,
     }) {
-        // Items not of one type, decided at load (COLL-4): the error.
+        // Items not of one type, decided at load (LISTS-2.5): the error.
         const errorResult = reorderErrorReplacements({
             component,
             nComponents,
@@ -760,7 +760,7 @@ export default class Shuffle extends CompositeComponent {
                 child.componentType === "group" &&
                 !child.extending
             ) {
-                // A group of several components is one item (COLL-4). A
+                // A group of several components is one item (LISTS-2.5). A
                 // group of one stands for its component, which is left
                 // undecided here, as before.
                 const held = child.children.filter(

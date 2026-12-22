@@ -12,11 +12,11 @@ component that defines a symbolic or numerical math expression that can be rende
 
 A `<math>{:dn}` is one value, so a comma outside brackets in one, such as `<math>1, 2</math>{:dn}`, is an error. Several values are a [`<list>{:dn}`](list.mdx): `<list>1, 2</list>{:dn}`. Commas inside brackets are part of one value, so a tuple `(1, 2)`, an interval `[1, 2)`, a set `{1, 2}` and a function's arguments `f(1, 2)` are fine. The same holds for a math written in an attribute, such as `prefill` of a `<mathInput>{:dn}` (write `<mathInput list>{:dn}` for an input that takes a list).
 
-An index selects an entry of the value: `$m[2]{:dn}` is the second entry of a tuple or vector such as `(8, 9){:dn}`, and of a matrix it is the second row, as a 1×n matrix, with `$m[2][1]{:dn}` the entry in row 2 and column 1. A value that is a single expression, such as `5{:dn}`, has no entries, so an index into it names nothing and DoenetML reports it: a warning when the value can't change, as when it is written in the DoenetML, and an info when it can, as when it comes from an input, which goes away once the value is a tuple; a `copy` keeps the info it was made with (see [references](../concepts/references)).
+An index selects an entry of the value: `$m[2]{:dn}` is the second entry of a tuple or vector such as `(8, 9){:dn}`, and of a matrix it is the second row, as a vector, with `$m[2][1]{:dn}` the entry in row 2 and column 1. A value that is a single expression, such as `5{:dn}`, has no entries, so an index into it names nothing and DoenetML reports it: an error when the value can't change, as when it is written in the DoenetML, and an info when it can, as when it comes from an input, which goes away once the value is a tuple; a `copy` keeps the info it was made with (see [references](../concepts/references)).
 
 <AttrPropDisplay name='math'/>
 
-## Examples Page 1
+## Examples
 
 ### Example: Named `<math>{:dn}` for computations
 
@@ -29,6 +29,11 @@ An index selects an entry of the value: `$m[2]{:dn}` is the second entry of a tu
     = <math extend="$math2" simplify/>
   </m>
 </p>
+```
+
+```yaml expect
+expect:
+    shows: 'x^{2} + 3 x + 2 x^{2} + 3 x + 2 + x^{2} + 3 x + 2 = 2 x^{2} + 6 x + 4'
 ```
 
 
@@ -45,6 +50,11 @@ The `<math>{:dn}` component can be used to name and store symbolic math expressi
 ```doenet-editor-horiz
 <p><math name="math1">2 3 4</math></p>
 <p><math name="math2" simplify>2 3 4</math></p>
+```
+
+```yaml expect
+expect:
+    shows: "2 3 4 24"
 ```
 
 
@@ -118,6 +128,11 @@ Spaces between terms in a `<math>{:dn}` component are interpreted as multiplicat
 </ol>
 ```
 
+```yaml expect
+expect:
+    shows: 'e^{2 x + x} = e^{3 x} \sin(\frac{\pi}{2}) = 1 \cos(\pi) = -1 \tan(\frac{\pi}{4}) = 1 |-1| + |-1| = 2 \log(e) = 1 \ln(e) = 1 \log_{10}(10) = 1 \sqrt{4} = 2 4! = 24 \binom{5}{3} = 10'
+```
+
 
 
 Many mathematical functions such as $\sin(x)$ and $\log(x)$ are interpreted by 
@@ -147,6 +162,11 @@ see the <ref uri="https://www.doenet.org/course?tool=assignment&doenetId=__pXorG
   </m>
 ```
 
+```yaml expect
+expect:
+    shows: 'Part 1: With default format \frac{1}{2} + \frac{1}{3} = \frac{5}{6} Part 2: With latex format \frac{1}{2} + \frac{1}{3} = \frac{5}{6}'
+```
+
 
 
 The `format` attribute specifies how the enclosed math expression is entered, and 
@@ -173,6 +193,11 @@ expression in `latex` format and then evaluate it with the `simplify` attribute.
 <p><m><math name="math2">$math1 + 3x^2 - 2</math> = 
   <math extend="$math2" simplify/></m>
 </p>  
+```
+
+```yaml expect
+expect:
+    shows: '2 x^{2} + 4 x + x + x^{2} + 5 2 x^{2} + 4 x + x + x^{2} + 5 + 3 x^{2} - 2 = 6 x^{2} + 5 x + 3'
 ```
 
 
@@ -216,6 +241,11 @@ no simplification occurs (i.e. this is equivalent to specifying `simplify="none"
 </p>
 ```
 
+```yaml expect
+expect:
+    shows: '1 + 2 x^{2} + x^{2} + 5 + 3 = x^{2} + 2 x^{2} + 9'
+```
+
 
 
 When only numerical terms are to be combined, use the  `simplify="numbers"` 
@@ -238,6 +268,11 @@ may occur during simplification.
 </p>
 ```
 
+```yaml expect
+expect:
+    shows: '5 + 3 + 2 x^{2} + x^{2} + 1 = 8 + 2 x^{2} + x^{2} + 1'
+```
+
 
 
 When only numerical terms are to be combined and terms must 
@@ -258,6 +293,11 @@ inside the `<math>{:dn}` component.
     <math name="math2" simplify="normalizeOrder">$math1</math>
   </m>
 </p>
+```
+
+```yaml expect
+expect:
+    shows: '5 + 3 + 2 x^{2} + 0 x^{2} - y^{2} x 1 + 1 = 0 x^{2} + 2 x^{2} - 1 x y^{2} + 1 + 3 + 5'
 ```
 
 
@@ -290,6 +330,11 @@ inside the `<math>{:dn}` component.
 </p>
 ```
 
+```yaml expect
+expect:
+    shows: 'Factored expression: (2 x + 8) (x - 3) Expanded expression: 2 x^{2} + 2 x - 24 Factored expression: (\sin(x) - \cos(x)) (\sin(x) - \cos(x)) Expanded expression: \cos(x)^{2} + \sin(x)^{2} - 2 \cos(x) \sin(x)'
+```
+
 
 
 By default, a `<math>{:dn}` will not expand factored expressions.  
@@ -309,7 +354,7 @@ Specifying the `expand` attribute will expand the result.
 <p>Is this equivalent to <m>(1,2,3)</m> ?</p>
 
 <p>Default answer evaluation: 
-  <answer>
+  <answer name="ordered">
     <award>
       <when>
         $userTest = <math>(1, 2, 3)</math>
@@ -320,7 +365,7 @@ Specifying the `expand` attribute will expand the result.
 
 
 <p>Answer evaluation with <c>unordered="true"</c> attribute: 
-  <answer>
+  <answer name="unordered">
     <award>
       <when>
         $userTest = 
@@ -329,6 +374,26 @@ Specifying the `expand` attribute will expand the result.
     </award>
   </answer>
 </p>
+```
+
+```yaml expect
+expect:
+    shows: '[] Is this equivalent to (1,2,3) ? Default answer evaluation: [answer] Answer evaluation with unordered="true" attribute: [answer]'
+steps:
+    - do: typeMath
+      name: userTest
+      value: "(3,2,1)"
+      expect: { shows: '[(3,2,1)] Is this equivalent to (1,2,3) ? Default answer evaluation: [answer] Answer evaluation with unordered="true" attribute: [answer]' }
+    - do: submit
+      name: ordered
+      expect: { shows: '[(3,2,1)] Is this equivalent to (1,2,3) ? Default answer evaluation: [answer] Answer evaluation with unordered="true" attribute: [answer]' }
+    - do: submit
+      name: unordered
+      expect:
+          shows: '[(3,2,1)] Is this equivalent to (1,2,3) ? Default answer evaluation: [answer] Answer evaluation with unordered="true" attribute: [answer]'
+          references:
+              - { ref: $ordered.creditAchieved, value: 0 }
+              - { ref: $unordered.creditAchieved, value: 1 }
 ```
 
 
@@ -358,6 +423,16 @@ with the `unorderedCompare` attribute of `<answer>{:dn}`, `<award>{:dn}`, `<when
 <p>Holding a blank: <math valueOnBlank="0">$mi + 1</math></p>
 ```
 
+```yaml expect
+expect:
+    shows: "[] Plain: ＿ With valueOnBlank: 0 Holding a blank: ＿ + 1"
+steps:
+    - do: typeMath
+      name: mi
+      value: "x+"
+      expect: { shows: "[x+] Plain: x + ＿ With valueOnBlank: x + ＿ Holding a blank: x + ＿ + 1" }
+```
+
 
 
 While the input is empty, a plain `<math>{:dn}` of it is blank, `＿`. With
@@ -367,4 +442,552 @@ an ordinary value: shown, compared, and not blank to
 `$mi + 1` is `＿ + 1`, which holds a blank among other terms and is kept as
 it is, as is `x + ＿` from a student who typed `x +`. An input bound to the
 `<math>{:dn}` still changes what it is computed from.
+
+
+
+---
+
+### Attribute Example: functionSymbols
+
+
+```doenet-example
+<p>
+  <math>f(x) + g(x) - h(x)</math>
+</p>
+<p>
+  <math functionSymbols="f g h">
+    f(x) + g(x) - h(x)
+  </math>
+</p>
+```
+
+
+
+By default, Doenet considers $f$ and $g$ as symbols that represent functions 
+when they occur in mathematical expressions. To modify or override this default 
+behavior, or to include additional symbols representing functions, provide the 
+symbols as a space-separated list within the `functionSymbols` attribute specification.
+
+
+If a symbol is not specified as a function, then parentheses after the symbol are 
+interpreted as multiplication.
+
+
+
+---
+
+
+### Attribute Example: referencesAreFunctionSymbols
+
+
+```doenet-example
+<select name="f">g h k m n</select>
+<select name="x">s t u v w x y z</select>
+
+<p><alert>Without the attribute:</alert>
+  <math>$f($x)</math></p>
+
+<p><alert>With the attribute:</alert>
+  <math referencesAreFunctionSymbols="$f">
+    $f($x)
+  </math>
+</p>
+```
+
+
+
+By default, Doenet considers $f$ and $g$ as symbols that represent functions 
+when they occur in mathematical expressions. If the symbol itself is given by a 
+named reference using `$name`, the `referencesAreFunctionSymbols` attribute 
+alerts Doenet that the value stored in this reference is the function symbol. In the 
+example above, this could be any one of the five possible symbols that are assigned 
+in different variants to the reference `<select>{:dn}`.
+
+
+
+---
+
+### Attribute Example: splitSymbols
+
+
+```doenet-editor-horiz
+<p><math>xyz</math></p>
+<p><math splitSymbols="false">xyz</math></p>
+<p><math simplify>xyx</math></p>
+<p><math simplify splitSymbols="false">xyx</math></p>
+<p><math simplify>sqs</math></p>
+<p><math simplify splitSymbols="false">sqs</math></p>
+```
+
+
+
+By default, letters placed adjacent to one another in a `<math>{:dn}` component are separated by Doenet for computations, so `xyz` is interpreted as $x \cdot y \cdot z$, rather than a single variable composed of three letters. To override this default behavior, set the `splitSymbols` attribute to `false`.
+
+
+
+---
+
+### Attribute Example: displayBlanks
+
+
+```doenet-editor-horiz
+<p><math>2 + ()  = ()</math></p>
+<p>
+  <math displayBlanks="false">
+    2 + () = ()
+  </math>
+</p>
+```
+
+
+
+By default, Doenet inserts an underscore when there is a blank space (indicated by an empty set of parentheses in the DoenetML) within a `<math>{:dn}`. To override this default behavior, set the `displayBlanks` attribute to `false`.
+
+
+
+---
+
+### Attribute Example: displayDigits/displayDecimals
+
+
+```doenet-editor-horiz
+<p>By default, display three digits or two decimals places, whichever is greater.</p>
+<p><m>\frac{\pi}{2} \approx 
+  <math simplify>3.14159/2</math></m>
+</p> 
+<p><m>\frac{\sqrt{2}}{2} \approx 
+  <math simplify>1.41421/2</math></m>
+</p>
+
+<p>User specifies number of digits to display; default number of decimal places is ignored</p>
+<p><m>\frac{\pi}{2} \approx 
+  <math 
+    simplify 
+    displayDigits="2">
+      3.14159/2
+  </math>
+</m></p> 
+
+<p>User specifies number of digits to display; default number of decimal places is ignored</p>        
+<p><m>\frac{\sqrt{2}}{2} \approx 
+  <math 
+    simplify 
+    displayDigits="2">
+      1.41421/2
+  </math>
+</m></p>
+```
+
+
+
+By default, maths that are also numbers will be displayed as rounded to three digits or to two decimal places, whichever includes more digits.  The `displayDigits` attribute will change the number of digits, and the `displayDecimals` attribute will change the number of decimal places.
+
+
+Note: these display rounding settings do not affect the actual value of the numbers in the expression.  All 
+available digits will be used if the expression is used in another calculation unless one uses the `<round>{:dn}` 
+component to explicitly round numbers.
+
+
+**Disclaimer:** Using a `<math>{:dn}` component with inexact decimal values is only used in 
+this example for illustrative purposes; it is not good practice. Note that, in a `<math>{:dn}` or 
+a `<number>{:dn}` component, it is better enter the symbolic representation of the irrational 
+number (i.e., to use $\pi$, $\sqrt(2)$, $e$, etc.) In addition, if 
+the final desired result is a numerical value, it may also be better to use the `<number>{:dn}` component.
+
+
+
+---
+
+### Attribute Example: displaySmallAsZero
+
+
+```doenet-editor-horiz
+<p>The exact number is: <m>1 \times 10^{-21}</m></p>
+  <math name="m1" simplify>10.1^(-21)</math>
+
+<p>By default, small numbers (with absolute value 
+smaller than <m>10^{-14}</m>) 
+are displayed as zero.</p>
+  <math name="m1" simplify>10.1^(-21)</math>
+
+<p>Don't display small numbers as zero.</p>
+  <math name="m2" 
+    displaySmallAsZero="false" 
+    simplify>
+      10.1^(-21)
+  </math>
+
+<p>Display numbers smaller than <m>10^{-20}</m> 
+in absolute value as zero.</p>
+<p>
+  <math name="m3" 
+    displaySmallAsZero="10^(-20)" 
+    simplify>
+      10.1^(-19)
+  </math>
+</p>
+
+<p>
+  <math name="m4" 
+    displaySmallAsZero="10.1^(-20)" 
+    simplify>
+      10.1^(-21)
+  </math>
+</p>
+```
+
+
+
+The default value of the `displaySmallAsZero` attribute is $10^{-14}$, which means that maths which 
+are also numerical values smaller than that value will appear as zero.  This behavior can be altered 
+by changing the value of `displaySmallAsZero` to a different number, or even setting it to "false".
+
+
+**Disclaimer:** In the above example, if the final desired result is a numerical 
+value, it may be better practice to use the `<number>{:dn}` component.
+
+
+
+---
+
+### Attribute Example: padZeros
+
+
+```doenet-example
+<p><alert>Without the attribute:</alert>
+  <math displayDecimals="2" simplify>1/10.1</math>
+</p>
+
+<p><alert>With the attribute:</alert>
+  <math displayDecimals="2" padZeros simplify>1/10.1</math>
+</p>
+```
+
+
+
+If the `padZeros` is set, then maths which are also numbers will be displayed padded with 
+zeros so that all the digits from the combination of `displayDigits` and `displayDecimals` will be shown.
+
+
+**Disclaimer**: In the above example, if the final desired result is a numerical value, 
+it may be better practice to use the `<number>{:dn}` component.
+
+
+
+---
+
+### Attribute Example: Standard graphical attributes
+
+
+```doenet-editor-horiz
+<graph size="small">
+  <shortDescription>A circle of radius 5 with an editable equation label</shortDescription>
+  <math 
+    name="math1" 
+    anchor="$miAnchor" 
+    hide="$biHide" 
+    draggable="$biDraggable" 
+    styleNumber="$miStyleNumber" 
+    layer="2">
+      x^2 + y^2 = 25
+  </math>
+  <circle 
+    radius="5" 
+    styleNumber="5" 
+    filled 
+    fixed/>
+</graph>
+
+<p>Adjust attribute values:</p>
+  <p>
+    <mathInput name="miAnchor" prefill="(-3,3)"><label>anchor (x,y)</label></mathInput>
+  </p>
+
+  <p>
+    <booleanInput name="biHide"><label>hide (true/false)</label></booleanInput>
+  </p>
+
+  <p>
+    <booleanInput name="biDraggable" prefill="true"><label>draggable (true/false)</label></booleanInput>
+  </p>
+
+  <p>
+    <mathInput name="miStyleNumber" prefill="3"><label>styleNumber (1-6)</label></mathInput>
+  </p>
+
+  <p>
+    <mathInput name="miLayer" prefill="1"><label>layer (0,1,2,...)</label></mathInput>
+  </p>
+```
+
+
+
+In this example, the uses of the standard graphical 
+attributes, `anchor`, `hide`, `draggable`, `styleNumber`, and `layer` are 
+illustrated. Note that the default layer is $0$. Layers greater than $0$ will appear 
+in front of graphical elements on the default layer. Since default styleNumbers 
+are all somewhat transparent, this effect may not be clearly visible for default styles.
+
+
+
+## Property Examples
+
+### Property Example: Attributes as properties
+
+
+```doenet-editor-horiz
+<p><math name="math1" simplify="full">
+    (1/2)xx + y^2 = 5 - 1
+  </math></p>
+<p><c>format</c> = $math1.format</p>
+<p><c>simplify</c> = $math1.simplify</p>
+<p><c>splitSymbols</c> = $math1.splitSymbols</p> 
+<hr/>
+
+<p><math name="math2" expand>
+    f(x) = (x + 2)(x - 2)
+  </math></p>
+<p><c>expand</c> = $math2.expand</p>
+<p><c>functionSymbols</c> = $math2.functionSymbols</p>
+<hr/>
+
+<graph size="small">
+  <shortDescription>A graph displaying the math expression x^2</shortDescription>
+  <math name="math3" styleNumber="4" anchor="(4,4)">x^2</math>
+</graph>
+<p><c>draggable</c> = $math3.draggable</p>
+<p><c>layer</c> = $math3.layer</p>
+<p><c>anchor</c> = $math3.anchor</p>
+<p><c>hide</c> = $math3.hide</p>
+```
+
+
+
+The `<math>{:dn}` attributes listed above are also accessible as properties.
+
+
+
+---
+
+### Property Example: unordered
+
+
+```doenet-editor-horiz
+<p><m>
+  <math name="math1" unordered>(2,3,4)</math> 
+    = (4,3,2)</m>? 
+  <boolean>(4,3,2) = $math1</boolean>
+</p>
+
+<p><m>
+  <math name="math2">(2,3,4)</math> 
+    = (4,3,2)</m>? 
+  <boolean>(4,3,2) = $math2</boolean>
+</p>
+
+<p>Math 1: <c>unordered</c> = $math1.unordered</p>
+<p>Math 2: <c>unordered</c> = $math2.unordered</p>
+```
+
+
+
+The `unordered` property returns the boolean value `true` if the `<math>{:dn}` is 
+considered without regard to order for validation purposes.
+
+
+
+---
+
+### Property Example: number
+
+
+```doenet-example
+<math name="math1">pi</math>
+<p><c>number</c> = $math1.number</p>
+```
+
+
+
+If the value stored in the `<math>{:dn}` component can be parsed as 
+a `<number>{:dn}`, the `number` property returns this value.
+
+
+
+---
+
+### Property Example: isNumber/ isNumeric
+
+
+```doenet-example
+<math name="math1">3.14</math>
+<p><c>number</c> = $math1.number</p>
+<p><c>isNumber</c> = $math1.isNumber</p>
+<p><c>isNumeric</c> = $math1.isNumeric</p> 
+<math name="math2">pi/2 + 3</math>
+<p><c>number</c> = $math2.number</p>
+<p><c>isNumber</c> = $math2.isNumber</p>
+<p><c>isNumeric</c> = $math2.isNumeric</p>      
+```
+
+
+
+The `isNumber` property returns `true` if the `<math>{:dn}` is a number, without any simplification. This implies that the `number` property of the `<math>{:dn}` is equivalent to the `<math>{:dn}` itself. (Note, that simplification includes substituting the numerical value of the symbol for `pi`, so `pi` returns a `false` for `isNumber`.) 
+
+
+The `isNumeric` property returns `true` if the `<math>{:dn}` evaluates to a number, or simplifies to a number. This implies that the property `number` returns a value, rather than `NaN`.
+
+
+
+---
+
+### Property Example: latex
+
+
+```doenet-example
+<math name="math1">(3/4) sin(x)</math>
+<p><c>latex</c> = $math1.latex</p>
+```
+
+
+
+The `latex` property returns the LaTeX of the `<math>{:dn}` expression.
+
+
+
+---
+
+### Property Example: text
+
+
+```doenet-example
+<math name="math1">(3/4) sin(x)</math>
+<p><c>text</c> = $math1.text</p>
+```
+
+
+
+The `text` property returns the text value of the `<math>{:dn}` expression.
+
+
+
+---
+
+### Property Example: numDimensions
+
+
+```doenet-example
+<math name="math1">(1,2,3,4,5)</math>
+<p><c>numDimensions</c> = $math1.numDimensions</p>
+```
+
+
+
+The `numDimensions` property returns the number of dimensions of the `<math>{:dn}`.
+
+
+
+---
+
+### Property Example: vector
+
+
+```doenet-example
+<math name="math1">(3,4)</math>
+<math name="math2" format="latex">\begin{bmatrix}-5 \\ 7\end{bmatrix}</math>
+<graph size="small">
+  <shortDescription>A graph showing two vectors</shortDescription>
+  $math1.vector
+  $math2.vector
+</graph>
+```
+
+
+
+If the `<math>{:dn}` component is expressed in the form of a tuple, the `vector` property returns the vector value of the `<math>{:dn}`.  The `vector` will also convert a row or column matrix into a vector.
+
+
+
+---
+
+### Property Example: matrixSize
+
+
+```doenet-example
+<p><m>
+  <math name="math1">
+    <matrix>
+      <row>1 2</row>
+      <row>3 4</row>
+    </matrix>
+    <matrix>
+      <row>1</row>
+      <row>2</row>
+    </matrix>
+  </math> = 
+  <math name="math2" expand>$math1</math>
+</m></p>
+<p><c>matrixSize</c> = $math2.matrixSize</p>
+```
+
+
+
+When the `<math>{:dn}` component involves a matrix, the `matrixSize` attribute returns the dimensions of the matrix. In this example, `math1` involves multiplication of two matrices. This operation is carried out with the `expand` attribute in the definition of `math2`. The `matrixSize` property of `math2` returns `2,1` for the 2 rows x 1 column of the resultant matrix.
+
+
+
+---
+
+### Property Example: numRows/ numColumns
+
+
+```doenet-example
+<p><m>
+  <math name="math1">
+    <matrix>
+      <row>1 2</row>
+      <row>3 4</row>
+    </matrix> +
+    <matrix>
+      <row>5 6</row>
+      <row>7 8</row>
+    </matrix>
+  </math> = 
+  <math name="math2" expand>$math1</math>
+</m></p>
+<p><c>numRows</c> = $math2.numRows</p>
+<p><c>numColumns</c> = $math2.numColumns</p>
+```
+
+
+
+The `numRows` and `numCols` properties return the dimensions of a `<math>{:dn}` that takes the form of a matrix.
+
+
+
+---
+
+### Property Example: matrix
+
+
+```doenet-example
+<p><m>
+  <math name="math1">
+    x <matrix>
+      <row>1 2</row>
+      <row>3 4</row>
+    </matrix>
+  </math> = <math name="math2" expand>$math1</math>
+</m></p>
+<p><c>matrix</c> = $math2.matrix</p>
+<p><c>matrix[1][1]</c> = $math2.matrix[1][1]</p>
+<p><c>matrix[1][2]</c> = $math2.matrix[1][2]</p>
+<p><c>matrix[2][1]</c> = $math2.matrix[2][1]</p>
+<p><c>matrix[2][2]</c> = $math2.matrix[2][2]</p>
+<p><math name="m1">(a,b)</math> as a matrix: $m1.matrix</p>
+<p><math name="m2">(c,d)^T</math> as a matrix: $m2.matrix</p>
+```
+
+
+
+The `matrix` property can be used to render the value of a `<math>{:dn}` in matrix form, or it can be used with array notation to access a distinct entry within a matrix.  It can also be used to convert vectors into matrices.
 

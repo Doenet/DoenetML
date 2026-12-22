@@ -233,11 +233,25 @@ report is still printed); 2 for a usage or file problem or any other failure;
 The package depends only on the `HeadlessCore` interface (in `@doenet/utils`):
 create a core from a document, a variant, flags and an optional saved state;
 dispatch an action; resolve a path; read a component's children and
-properties; read the answers, the document credit and the diagnostics; read
-the variant count; serialize the state; optionally load a state into a running
-core (`loadState`, when `capabilities.loadState` is true); terminate. A
-`HeadlessCoreFactory` makes cores and says which `data_format_version` they
-read, so a state is checked before a core is made from it.
+properties (public properties only, what an author reads as `$c.name`; any
+other name is absent from the result); read the document as its renderers
+draw it, as flat DAST (`getFlatDast`, computed only when called; `setValue`
+calls it for a `<choiceInput>`, to read which choices are drawn disabled);
+read the answers, the document credit and the diagnostics; read the variant
+count; serialize the state; optionally load a state into a running core
+(`loadState`, when `capabilities.loadState` is true); terminate. A core that
+cannot grade says so with `capabilities.grading` false, and its `getAnswers`
+and `getDocumentCredit` reject. A core can also say what a reference shows and
+is, written where the document doesn't have it (`showReference(ref, at)`),
+without changing the document; one that cannot says so with
+`capabilities.showReference` false, and its `showReference` rejects. A core
+with a clock (`capabilities.clock`) has `advanceTime(ms)`, which lets that much
+time pass for the document, so its running animations take the steps due in it;
+time passes only then, so an animation stands still in a core whose caller never
+calls it. A
+`HeadlessCoreFactory` makes cores and says
+which `data_format_version` they read, so a state is checked before a core is
+made from it.
 
 The default is the current JavaScript core, over the resolver WASM that ships
 in this package beside its code (`lib_doenetml_worker_bg.wasm`, read from disk
@@ -245,7 +259,21 @@ when the first core is made). A host that keeps that file elsewhere names it
 with the `DOENET_HEADLESS_RESOLVER_WASM` environment variable. Another core
 plugs in by passing its factory as the `coreFactory` option of `createHeadlessCore`,
 `gradeState` or `check`; making it the default is a change to one file,
-`src/defaultCore.ts`.
+`src/defaultCore.ts`. The cells core through the core API has one that
+grades, `createCellsApiHeadlessCoreFactory` in `@doenet/doenetml-worker`
+(`src/cells/headless.ts`, a consumer of the core API), which the principle cases run on: `check`,
+`gradeState`, `setValue` and `submit` run on it (`test/cellsApi.test.ts`).
+Its answers' stable keys are their names where a name reaches one answer
+and nothing else; a key through a repeat or a named container is not formed
+yet, so such an answer has none. `gradeState` reads the variant of a saved state from
+`coreInfo`, where the JavaScript core records it in
+`generatedVariantString` and the cells core as `variantIndex`. `setValue` sends the JavaScript core's
+actions, which the adapter translates into requests, except a point's
+`movePoint` (the adapter takes the renderer's `move`); it refuses a disabled
+input or choice by reading what the cells core does not have (an input's
+`disabled` property, a `<choice disabled>` drawn disabled in its flat DAST).
+On the cells core it sets a text, math, boolean or choice input, and does not
+refuse a disabled one.
 
 The JavaScript core computes in English, even for a document that declares
 another language with `lang` or that a viewer shows with a non-English

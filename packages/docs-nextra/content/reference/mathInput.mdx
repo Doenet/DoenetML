@@ -13,7 +13,7 @@ When referenced, a named `<mathInput/>{:dn}` can be used in computations in the 
 as a `<math>{:dn}` component.
 An index selects an entry of the value entered, as for a [`<math>{:dn}`](math.mdx): `$x[2]{:dn}` is the second entry of a tuple, or the second row of a matrix.
 
-A `<mathInput/>{:dn}` takes one value, so what the reader enters with a comma outside brackets, such as `1, 2`, is refused as invalid input. A point or other tuple is one value: `(1, 2)`. To take several values, a list, write `<mathInput list/>{:dn}` (see [list](#attribute-example-list) below).
+A `<mathInput/>{:dn}` takes one value, so what the reader enters with a comma outside brackets, such as `1, 2`, is a blank, `＿`: the box keeps what was typed, and the document reports an info at the input. A point or other tuple is one value: `(1, 2)`. To take several values, a list, write `<mathInput list/>{:dn}` (see [list](#attribute-example-list) below).
 
 <AttrPropDisplay name='mathInput'/>
 
@@ -29,6 +29,17 @@ A `<mathInput/>{:dn}` takes one value, so what the reader enters with a comma ou
   </mathInput>
 </p>
 <p>You've typed: $userExpression</p>
+```
+
+```yaml expect
+expect:
+    shows: "[] You've typed: ＿"
+steps:
+    - do: typeMath
+      name: userExpression
+      value: 'x^2+\sqrt{4}-\frac{1}{y}'
+      expect:
+          shows: '[x^2+\sqrt{4}-\frac{1}{y}] You''ve typed: x^{2} + \sqrt{4} - \frac{1}{y}'
 ```
 
 
@@ -54,6 +65,16 @@ A `<mathInput/>{:dn}` renders an input field for storing and naming user-provide
 </p>
 ```
 
+```yaml expect
+expect: {}
+steps:
+    - do: typeMath
+      name: userAngle
+      value: '\frac{\pi}{4}'
+      expect:
+          shows: '[\frac{\pi}{4}] \sin(\frac{\pi}{4}) = 0.707'
+```
+
 
 
 A named `<mathInput/>{:dn}` can be referenced within a `<math>{:dn}` for computations.
@@ -75,6 +96,11 @@ A named `<mathInput/>{:dn}` can be referenced within a `<math>{:dn}` for computa
       <award>1/5</award>
     </answer>
   <p>You answered $userFraction</p>
+```
+
+```yaml expect
+expect:
+    shows: 'Simplify. \frac{2}{10} = [answer] You answered \frac{＿}{＿}'
 ```
 
 
@@ -102,6 +128,11 @@ A `<mathInput/>{:dn}` can incorporate a `prefill` with shaded blanks.
   </mathInput>
   <regularPolygon numSides="5" sideLength="6" filled center="(-2,0)"/>
 </graph>
+```
+
+```yaml expect
+expect:
+    shows: "[(0, 0)] [graph: mathInput, regularPolygon]"
 ```
 
 
@@ -149,11 +180,17 @@ On the virtual keyboard, the `|` key on the `$%∞` palette types a bar, just as
 <p>You entered: $userInput</p>
 ```
 
+```yaml expect
+expect:
+    shows: '[x^{} \sin()] You entered: x^{＿} \sin(＿)'
+```
+
 
 
 The `prefill` attribute can be used to specify an initial value of 
 the `<mathInput/>{:dn}`, or a template for anticipated responses. Blank spaces, 
 if used, are rendered as grey input boxes. 
+A `prefill` that is a reference, such as `prefill="$a"{:dn}`, is followed until the user enters a value: if `a` changes first, the `<mathInput/>{:dn}` changes with it.
 
 
 
@@ -169,6 +206,11 @@ if used, are rendered as grey input boxes.
   </mathInput>
 </p>
 <p>You entered: <m>$userInput.rawRendererValue</m></p>
+```
+
+```yaml expect
+expect:
+    shows: '[\binom{n}{ }] You entered: \binom{n}{ }'
 ```
 
 
@@ -201,6 +243,21 @@ which is typically removed when LaTeX is parsed as a math component.
   <math name="sumOfFractions" simplify>$fraction1 + $fraction2</math></m></p>
 ```
 
+```yaml expect
+expect:
+    shows: '[\frac{}{}] [\frac{}{}] \frac{＿}{＿} + \frac{＿}{＿} = \frac{＿}{＿} + \frac{＿}{＿}'
+steps:
+    - do: typeMath
+      name: fraction1
+      value: '\frac{1}{2}'
+      expect: {}
+    - do: typeMath
+      name: fraction2
+      value: '\frac{1}{3}'
+      expect:
+          shows: '[\frac{1}{2}] [\frac{1}{3}] \frac{1}{2} + \frac{1}{3} = \frac{5}{6}'
+```
+
 
 
 The `format` attribute gives the option for prefilled `<mathInput/>{:dn}` components 
@@ -231,6 +288,21 @@ may be used in further computations.
 <p>You've entered $function2</p>
 ```
 
+```yaml expect
+expect:
+    shows: "[] You've entered ＿ [] You've entered ＿"
+steps:
+    - do: typeMath
+      name: function1
+      value: h(x)=x^2
+      expect: {}
+    - do: typeMath
+      name: function2
+      value: h(x)=x^2
+      expect:
+          shows: '[h(x)=x^2] You''ve entered h x = x^{2} [h(x)=x^2] You''ve entered h(x) = x^{2}'
+```
+
 
 
 The `functionSymbols` attribute is used to specify when a character is formatted as a 
@@ -259,6 +331,17 @@ considered functions symbols are `f` and `g`.
 </p>
 <p>Notice how adding spaces between the characters above will change this value.</p>   
 <p>The square of $mi2 is <math simplify>$mi2^2</math>.</p>   
+```
+
+```yaml expect
+expect:
+    shows: '[x y z] The square of x y z is x^{2} y^{2} z^{2}. ------------------------- [xyz] Notice how adding spaces between the characters above will change this value. The square of \operatorname{xyz} is \operatorname{xyz}^{2}.'
+steps:
+    - do: typeMath
+      name: mi2
+      value: x y z
+      expect:
+          shows: '[x y z] The square of x y z is x^{2} y^{2} z^{2}. ------------------------- [x y z] Notice how adding spaces between the characters above will change this value. The square of x y z is x^{2} y^{2} z^{2}.'
 ```
 
 
@@ -293,6 +376,30 @@ behavior by specifying `splitSymbols="false"`.
 
 ```
 
+```yaml expect
+expect:
+    showsOf:
+        - { name: n1, shows: "[]" }
+        - { name: n2, shows: "[]" }
+steps:
+    - do: typeMath
+      name: n1
+      value: "2"
+      expect: {}
+    - do: typeMath
+      name: n2
+      value: "3"
+      expect: {}
+    - do: submit
+      name: ans
+      expect:
+          showsOf:
+              - { name: n1, shows: "[2]" }
+              - { name: n2, shows: "[3]" }
+          references:
+              - { ref: $ans.creditAchieved, value: 1 }
+```
+
 Specifying the attribute `forAnswer` of a `<mathInput>` does two things:
 1. It colors the border of the math input based on the correctness of the response (assuming `colorCorrectness` is not set to `false`).
 2. It includes the value of the math input as a response of the answer.
@@ -314,7 +421,7 @@ Then, try changing the value in the input box.</p>
 </graph>
 
 <p>
-  <mathInput bindValueTo="$circ.radius">
+  <mathInput name="r" bindValueTo="$circ.radius">
     <label>Bound radius of the circle through the points $A, $B, and $C</label>
   </mathInput>
 </p>
@@ -325,6 +432,24 @@ Then, try changing the value in the input box.</p>
     $circ.radius
   </mathInput>
 </p>
+```
+
+```yaml expect
+expect:
+    shows: "First try dragging the points, and observe the input box. Then, try changing the value in the input box. [graph: point, point, point, circle] [4.204759208] Alternate way to access the bound radius: [4.204759208]"
+steps:
+    - do: drag
+      name: A
+      to: [5, 6]
+      expect:
+          shows: "First try dragging the points, and observe the input box. Then, try changing the value in the input box. [graph: point, point, point, circle] [6.600189391] Alternate way to access the bound radius: [6.600189391]"
+    - do: typeMath
+      name: r
+      value: "5"
+      expect:
+          shows: "First try dragging the points, and observe the input box. Then, try changing the value in the input box. [graph: point, point, point, circle] [5] Alternate way to access the bound radius: [5]"
+          references:
+              - { ref: $circ.radius, value: 5 }
 ```
 
 The `bindValueTo` attribute is used to create a bidirectional link between the 
@@ -354,12 +479,28 @@ and a `<textInput>{:dn}`.
 
 <list name="l">3 4</list>
 <p>
-  <mathInput list>
+  <mathInput name="li" list>
     <label>Change the items of the list</label>
     $l
   </mathInput>
 </p>
 <p>The list: $l</p>
+```
+
+```yaml expect
+expect:
+    shows: "[] You entered 0 roots: . The first is ＿, and their sum is ＿. 3, 4 [3, 4] The list: 3, 4"
+steps:
+    - do: typeMath
+      name: roots
+      value: 2,3
+      expect:
+          shows: "[2, 3] You entered 2 roots: 2, 3. The first is 2, and their sum is 5. 3, 4 [3, 4] The list: 3, 4"
+    - do: typeMath
+      name: li
+      value: 5,6,7
+      expect:
+          shows: "[2, 3] You entered 2 roots: 2, 3. The first is 2, and their sum is 5. 5, 6, 7 [5, 6, 7] The list: 5, 6, 7"
 ```
 
 With `list`, the reader enters a list of maths, items separated by commas, and the value of the
@@ -371,7 +512,7 @@ A `<mathInput list>{:dn}` can be bound to a list, as `$l{:dn}` is above: it show
 and what the reader enters is written back to the list. When the list's items are its own, written
 out in it as `3 4{:dn}` is above (or none), the reader can enter any number of items, and the list
 keeps them. A list that is only another list, such as `<list>$ml</list>{:dn}`, an `extend{:dn}` of
-another list, `<list><mathList>1 2</mathList></list>{:dn}`, or `<mathList>$mi</mathList>{:dn}` of
+another list, `<list><list>1 2</list></list>{:dn}`, or `<list>$mi</list>{:dn}` of
 another `<mathInput list>{:dn}`, passes the entry
 to that list, which takes it as it would: any number of items for a list of its own items or a list
 input. So does a list that is only a [`<conditionalContent>{:dn}`](conditionalContent.mdx), a
@@ -379,10 +520,13 @@ input. So does a list that is only a [`<conditionalContent>{:dn}`](conditionalCo
 `<list>$cc</list>{:dn}`: the entry goes to the list shown now. When its items come from elsewhere, such as `<list>$a $b</list>{:dn}`, `<list>1 $mi</list>{:dn}`
 or `$P.xs{:dn}`, an entry with the same number of items is written to each of them, and an entry with
 another number is not taken: the input goes back to the list's items. A
-[`<sequence>{:dn}`](sequence.mdx), a [`<collect>{:dn}`](collect.mdx) or a `fixed{:dn}` list takes no
-entry, nor does a list that is only one of them.
+[`<sequence>{:dn}`](sequence.mdx), a [`<collect>{:dn}`](collect.mdx), a [`<sort>{:dn}`](sort.mdx), a
+[`<shuffle>{:dn}`](shuffle.mdx) or a `fixed{:dn}` list takes no entry, nor does a list that is only
+one of them. Since nothing the reader enters can be written there, binding a `<mathInput list>{:dn}`
+to one of them gives a warning when the document loads, except to a `<sequence fixed="false">{:dn}`,
+whose items can each be changed on their own, though not by a list input.
 
-An [`<answer>{:dn}`](answer1.mdx) whose award is a list, such as `<answer>2, -5</answer>{:dn}` or
+An [`<answer>{:dn}`](answer) whose award is a list, such as `<answer>2, -5</answer>{:dn}` or
 `<answer><list>2 -5</list></answer>{:dn}`, adds a `<mathInput list>{:dn}` for the reader to enter it.
 An answer with an input written in it compares with that input, so to ask for a list there, write
 `list` on it.
@@ -411,6 +555,21 @@ in brackets, `<math>($roots)</math>{:dn}`, it is its items.
   </mathInput>
 </p>
 <p>Value interpreted as $noUnion, a product of three variables.</p>
+```
+
+```yaml expect
+expect:
+    shows: "[] Value interpreted as ＿. [] Value interpreted as ＿, a product of three variables."
+steps:
+    - do: typeMath
+      name: union
+      value: A U B
+      expect: {}
+    - do: typeMath
+      name: noUnion
+      value: A U B
+      expect:
+          shows: '[A U B] Value interpreted as A \cup B. [A U B] Value interpreted as A U B, a product of three variables.'
 ```
 
 
@@ -444,6 +603,11 @@ the bottom of the screen), and finding the $\cup$ symbol in the keyboard's Set m
 </p>
 ```
 
+```yaml expect
+expect:
+    shows: "[] = NaN [NaN] = NaN"
+```
+
 
 
 By default, the text NaN is suppressed within the `<mathInput/>{:dn}` box. To override this 
@@ -475,12 +639,27 @@ behavior, the `hideNaN` attribute may be set to false.
   <p>$mi1 of <m>50 = <math simplify>($mi2/100) 50 </math></m></p>
 ```
 
+```yaml expect
+expect:
+    shows: '[] = ＿ [] = ＿ Removing the string character allows the mathInput to be used in further calculations: ＿ of 50 = \frac{＿}{100} 50'
+steps:
+    - do: typeMath
+      name: mi1
+      value: '20\%'
+      expect: {}
+    - do: typeMath
+      name: mi2
+      value: '20\%'
+      expect:
+          shows: '[20\%] = 20 \% [20\%] = 20 Removing the string character allows the mathInput to be used in further calculations: 20 \% of 50 = 10'
+```
+
 
 
 The `removeStrings` attribute allows Doenet to ignore elements of a user's input which cannot be parsed into a math.
 
 The strings are also removed from a `prefillLatex`, which is still displayed in full: `prefillLatex="\$10,000" removeStrings="$ ,"{:dn}` shows `$10,000` with value `10000`.
-A `prefill` is parsed as math before `removeStrings` applies, so use `prefillLatex` for a prefill containing strings to remove.
+The same holds for a `prefill`, read as the box shows it: `prefill="$10" removeStrings="$"{:dn}` shows `$10` with value `10`.
 
 
 
@@ -512,9 +691,21 @@ A `prefill` is parsed as math before `removeStrings` applies, so use `prefillLat
 </p>
 ```
 
+```yaml expect
+expect:
+    references:
+        - { ref: $mi1.minWidth, value: 50px }
+        - { ref: $mi2.minWidth, value: 100px }
+        - { ref: $mi3.minWidth, value: 20px }
+    renders:
+        mi1: { minWidth: "50px" }
+        mi2: { minWidth: "100px" }
+        mi3: { minWidth: "20px" }
+```
 
 
-The `minWidth` attribute is set to 50 by default. Adjust this value for a longer or shorter input box.
+
+The `minWidth` attribute is set to 50 pixels by default. Adjust this value for a longer or shorter input box.
 
 
 
@@ -576,6 +767,11 @@ The `draggable` attribute can be set to false to prevent users from moving the `
 <p><c>format</c> = $mi2.format</p>
 ```
 
+```yaml expect
+expect:
+    shows: '[\frac{3}{4} x] prefill = \frac{3}{4} x format = text functionSymbols = f, g splitSymbols = true unionFromU = false hideNaN = true minWidth = 50px [( \frac{3}{4} ) x] prefillLatex = \left( \frac{3}{4} \right) x format = text'
+```
+
 
 
 The above-listed attributes of `<mathInput/>{:dn}` are also accessible as properties.
@@ -594,6 +790,17 @@ The above-listed attributes of `<mathInput/>{:dn}` are also accessible as proper
 = $mi1
 
 <p><c>value</c> = $mi1.value</p>
+```
+
+```yaml expect
+expect:
+    shows: "[] = ＿ value = ＿"
+steps:
+    - do: typeMath
+      name: mi1
+      value: x+1
+      expect:
+          shows: "[x + 1] = x + 1 value = x + 1"
 ```
 
 
@@ -615,6 +822,17 @@ clicked Enter (or mouse-clicked on another part of the screen).
 = $mi1
 
 <p><c>immediateValue</c> = $mi1.immediateValue</p>
+```
+
+```yaml expect
+expect:
+    shows: "[] = ＿ immediateValue = ＿"
+steps:
+    - do: editMath
+      name: mi1
+      value: x+1
+      expect:
+          shows: "[x + 1] = ＿ immediateValue = x + 1"
 ```
 
 
@@ -639,6 +857,17 @@ The `immediateValue` property contains the value the user enters into the input 
 <p><c>mi1</c> = $mi1</p> 
 ```
 
+```yaml expect
+expect:
+    shows: "[] text = ＿ mi1 = ＿"
+steps:
+    - do: typeMath
+      name: mi1
+      value: '\frac{x}{2}'
+      expect:
+          shows: '[\frac{x}{2}] text = x/2 mi1 = \frac{x}{2}'
+```
+
 
 
 The `text` property of a `<mathInput/>{:dn}` stores its content as a string.
@@ -659,6 +888,22 @@ The `text` property of a `<mathInput/>{:dn}` stores its content as a string.
 
 <p><c>latex</c> = $mi1.latex</p>
 <p><c>mi1</c> = $mi1</p> 
+```
+
+```yaml expect
+expect:
+    shows: "[] latex = mi1 = ＿"
+steps:
+    - do: editMath
+      name: mi1
+      value: '\frac{\sqrt{2}}{3}'
+      expect:
+          shows: '[\frac{\sqrt{2}}{3}] latex = mi1 = ＿'
+    - do: typeMath
+      name: mi1
+      value: '\frac{\sqrt{2}}{3}'
+      expect:
+          shows: '[\frac{\sqrt{2}}{3}] latex = \frac{\sqrt{2}}{3} mi1 = \frac{\sqrt{2}}{3}'
 ```
 
 
@@ -682,6 +927,17 @@ updated when the reader presses Enter or leaves the input.
 
 <p><c>rawRendererValue</c> = $mi1.rawRendererValue</p>
 <p><c>mi1</c> = $mi1</p> 
+```
+
+```yaml expect
+expect:
+    shows: "[] rawRendererValue = mi1 = ＿"
+steps:
+    - do: editMath
+      name: mi1
+      value: x+1
+      expect:
+          shows: "[x + 1] rawRendererValue = x+1 mi1 = ＿"
 ```
 
 

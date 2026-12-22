@@ -14,6 +14,8 @@ component that allows the user to define custom styles for an individual documen
 
 These new styles are assigned unique numbers that can be used locally in that document.
 
+A `<styleDefinition>{:dn}` restyles style numbers $1$ and up. Style $0$ is the page's text, the style of text that has no style number, and no style definition or palette changes it: a `<styleDefinition styleNumber="0">{:dn}` is an error.
+
 The styles a `<styleDefinition>{:dn}` starts from are those of the active **style palette** — $1$ to $6$ by default, but a different set, of a different size, wherever a [`<stylePalette>{:dn}`](stylePalette) is in effect. A `<styleDefinition>{:dn}` in the same section as a `<stylePalette>{:dn}`, or in a subsection of it, applies on top of the palette; one in an *ancestor* section does not carry into the palette's subtree.
 
 <AttrPropDisplay name='styleDefinition'/>
@@ -51,7 +53,14 @@ The styles a `<styleDefinition>{:dn}` starts from are those of the active **styl
 </graph>
 ```
 
-
+```yaml expect
+expect:
+    renders:
+        thickRedLine: { style: { lineColor: "#D4042D", lineWidth: 4 } }
+        defLine: { style: { lineColor: "#D4042D", lineWidth: 2 } }
+        redCircle: { style: { markerColor: "#D4042D", markerStyle: circle, markerSize: 6 } }
+        defPt: { style: { markerColor: "#D4042D", markerStyle: square } }
+```
 
 In this example, a custom style has been created and assigned a `styleNumber` of $10$. The custom 
 style is an adaptation of the default "red" `styleNumber` of $2$, generating a thicker line and a round rather than a square point. The

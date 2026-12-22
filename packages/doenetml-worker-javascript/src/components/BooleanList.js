@@ -2,6 +2,10 @@ import AuthoredValueList from "./abstract/AuthoredValueList";
 
 export default class BooleanList extends AuthoredValueList {
     static componentType = "booleanList";
+    // Not a tag: the parser rewrites `<booleanList>` to a `<list>` (#2678), and
+    // this class is what a `<list>` of its type is made when the document
+    // loads (`utils/dast/listTypesAtLoad.ts`).
+    static excludeFromSchema = true;
 
     static componentDocs = {
         summary: "A list of booleans",

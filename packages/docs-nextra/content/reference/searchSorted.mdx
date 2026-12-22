@@ -37,13 +37,19 @@ searched directly. The values themselves are left as they are.
 
 
 ```doenet-editor-horiz
-<numberList name="cutoffs">30 75 87 147</numberList>
+<list type="number" name="cutoffs">30 75 87 147</list>
 
 <p>Sorted values: $cutoffs</p>
 <p>1 belongs at position <searchSorted target="1">$cutoffs</searchSorted></p>
 <p>31 belongs at position <searchSorted target="31">$cutoffs</searchSorted></p>
 <p>200 belongs at position <searchSorted target="200">$cutoffs</searchSorted></p>
 ```
+
+```yaml expect
+expect:
+    shows: "30, 75, 87, 147 Sorted values: 30, 75, 87, 147 1 belongs at position 1 31 belongs at position 2 200 belongs at position 5"
+```
+
 
 
 
@@ -58,7 +64,7 @@ past the last index.
 
 
 ```doenet-editor-horiz
-<numberList name="scores">30 87 75 147</numberList>
+<list type="number" name="scores">30 87 75 147</list>
 
 <p>As written: <searchSorted target="80">$scores</searchSorted></p>
 
@@ -68,6 +74,14 @@ past the last index.
 
 <p>The same position in one step: <searchSorted allowUnsorted target="80">$scores</searchSorted></p>
 ```
+
+```yaml expect
+expect:
+    shows: "30, 87, 75, 147 As written: 0 30, 75, 87, 147 Sorted first: 30, 75, 87, 147 Position in the sorted list: 3 The same position in one step: 3"
+    diagnostics:
+        - { level: warning, marks: '<searchSorted target="80">$scores</searchSorted>' }
+```
+
 
 
 
@@ -96,7 +110,7 @@ inputs can be out of order while it is being filled in, and `<searchSorted>{:dn}
 
 ```doenet-editor-horiz
 <setup>
-  <numberList name="pop">30 45 12 60</numberList>
+  <list type="number" name="pop">30 45 12 60</list>
   <cumulativeSum name="cum">$pop</cumulativeSum>
   <number name="total"><sum>$pop</sum></number>
 </setup>
@@ -128,7 +142,7 @@ proportion to its size.
 
 ```doenet-editor-horiz
 <setup>
-  <numberList name="pop">30 45 12 60</numberList>
+  <list type="number" name="pop">30 45 12 60</list>
   <cumulativeSum name="cum">$pop</cumulativeSum>
   <number name="total"><sum>$pop</sum></number>
   <sampleRandomNumbers name="draws" type="discreteUniform"
@@ -161,12 +175,18 @@ interesting.
 
 
 ```doenet-editor-horiz
-<numberList name="nl">1 2 2 2 3</numberList>
+<list type="number" name="nl">1 2 2 2 3</list>
 
 <p>Values: $nl</p>
 <p>side="left": <searchSorted target="2" side="left">$nl</searchSorted></p>
 <p>side="right": <searchSorted target="2" side="right">$nl</searchSorted></p>
 ```
+
+```yaml expect
+expect:
+    shows: "1, 2, 2, 2, 3 Values: 1, 2, 2, 2, 3 side=\"left\": 2 side=\"right\": 5"
+```
+
 
 
 
@@ -181,12 +201,18 @@ When the target equals several entries, `side` chooses which end of that run to 
 
 
 ```doenet-editor-horiz
-<textList name="words">apple banana fig pear</textList>
+<list type="text" name="words">apple banana fig pear</list>
 
 <p>Words: $words</p>
 <p>"cherry" would be inserted at position
    <searchSorted type="text" target="cherry">$words</searchSorted>.</p>
 ```
+
+```yaml expect
+expect:
+    shows: "apple, banana, fig, pear Words: apple, banana, fig, pear \"cherry\" would be inserted at position 3."
+```
+
 
 
 
@@ -202,9 +228,9 @@ Only an ordering is needed, not arithmetic, so a sorted text list works the same
 
 
 ```doenet-editor-horiz
-<textList name="cities">
+<list name="cities">
   <text>Boston</text><text>Chicago</text><text>New York</text>
-</textList>
+</list>
 
 <text name="wanted">New York</text>
 
@@ -212,10 +238,16 @@ Only an ordering is needed, not arithmetic, so a sorted text list works the same
 <p>Referenced: <searchSorted type="text" target="$wanted">$cities</searchSorted></p>
 ```
 
+```yaml expect
+expect:
+    shows: "Boston, Chicago, New York New York Written out: 3, 4 Referenced: 3"
+```
+
+
 
 
 `target` is read the way bare children are: whitespace separates one target from the
 next, so `target="New York"` asks where two separate words belong and gets two answers.
 A value with a space in it is written as a `<text>{:dn}` of its own and referenced —
 which is also how the sorted list is built, since
-`<textList>Boston Chicago New York</textList>{:dn}` is four entries and not three.
+`<list type="text">Boston Chicago New York</list>{:dn}` is four entries and not three.

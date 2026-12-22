@@ -647,7 +647,7 @@ function forEachReference(
  * names (`_createComponentIdx`), or, for the placeholder a
  * `<repeatForSequence>` makes for its `valueName`, the repeat's `type`, and
  * for the one a `<repeat>` makes, with `typeRepeatValues`, the type its
- * `for` holds (COLL-5, `itemReader`'s `repeatValueType`).
+ * `for` holds (REPEATS-2.1, `itemReader`'s `repeatValueType`).
  */
 export function documentReferents({
     serializedComponents,
@@ -658,8 +658,8 @@ export function documentReferents({
     componentInfoObjects: ComponentInfoObjects;
     /**
      * Whether the value of a `<repeat>` has the type its `for` decides
-     * (COLL-5), for the checks at load of what a reference is made into
-     * (REF-5, COLL-4). The passes that make references into value
+     * (REPEATS-2.1), for the checks at load of what a reference is made into
+     * (REFERENCES-2.2, LISTS-2.5). The passes that make references into value
      * references or a repeat into a list read it as untyped, as it is made.
      */
     typeRepeatValues?: boolean;
@@ -744,7 +744,7 @@ export function documentReferents({
     }
 
     // The type of the value of each `<repeat>`, as its `for` decides it
-    // (COLL-5), by the repeat's index; `null` while it is being decided, so
+    // (REPEATS-2.1), by the repeat's index; `null` while it is being decided, so
     // that a `for` reaching its own value is not decided.
     const repeatValueTypes = new Map<number, string | undefined | null>();
     let reader: ReturnType<typeof itemReader> | undefined;

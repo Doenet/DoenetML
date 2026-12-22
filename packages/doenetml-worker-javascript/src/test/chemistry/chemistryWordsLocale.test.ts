@@ -87,45 +87,49 @@ describe("chemistry words follow the document locale @group4", () => {
             });
         });
 
-        it("names every element in the database, with the name it had", async () => {
-            // Two failures at once. An element with no word would silently
-            // keep its English name in every language; and a wrong English
-            // word anywhere in the vocabulary would silently change what a
-            // document that declares no language renders. Only a handful of
-            // these are spelled out above, so the rest are pinned here against
-            // the database column and the derivation the anion names replaced.
-            const covered = new Set(elementWordsCoverage());
-            const rows = atomDatabase as Record<string, string>[];
-            expect(rows.length).eq(118);
-            const unquoted = (value: string) => value.replace(/^"|"$/g, "");
-            expect(
-                rows
-                    .map((row) => unquoted(row.Symbol))
-                    .filter((symbol) => !covered.has(symbol)),
-            ).toEqual([]);
+        it(
+            "names every element in the database, with the name it had",
+            { tags: ["internal"] },
+            async () => {
+                // Two failures at once. An element with no word would silently
+                // keep its English name in every language; and a wrong English
+                // word anywhere in the vocabulary would silently change what a
+                // document that declares no language renders. Only a handful of
+                // these are spelled out above, so the rest are pinned here against
+                // the database column and the derivation the anion names replaced.
+                const covered = new Set(elementWordsCoverage());
+                const rows = atomDatabase as Record<string, string>[];
+                expect(rows.length).eq(118);
+                const unquoted = (value: string) => value.replace(/^"|"$/g, "");
+                expect(
+                    rows
+                        .map((row) => unquoted(row.Symbol))
+                        .filter((symbol) => !covered.has(symbol)),
+                ).toEqual([]);
 
-            const t = createTranslator([], {});
-            const wrongInEnglish = rows
-                .map((row) => {
-                    const symbol = unquoted(row.Symbol);
-                    const name = unquoted(row.Name);
-                    return {
-                        symbol,
-                        got: [
-                            elementName(t, symbol, "no fallback"),
-                            anionName(t, symbol, englishAnionName(name)),
-                        ],
-                        // What each printed before the words moved: the
-                        // database's own name, and the English "-ine" → "-ide"
-                        // derivation over it.
-                        expected: [name, englishAnionName(name)],
-                    };
-                })
-                .filter(({ got, expected }) =>
-                    got.some((word, ind) => word !== expected[ind]),
-                );
-            expect(wrongInEnglish).toEqual([]);
-        });
+                const t = createTranslator([], {});
+                const wrongInEnglish = rows
+                    .map((row) => {
+                        const symbol = unquoted(row.Symbol);
+                        const name = unquoted(row.Name);
+                        return {
+                            symbol,
+                            got: [
+                                elementName(t, symbol, "no fallback"),
+                                anionName(t, symbol, englishAnionName(name)),
+                            ],
+                            // What each printed before the words moved: the
+                            // database's own name, and the English "-ine" → "-ide"
+                            // derivation over it.
+                            expected: [name, englishAnionName(name)],
+                        };
+                    })
+                    .filter(({ got, expected }) =>
+                        got.some((word, ind) => word !== expected[ind]),
+                    );
+                expect(wrongInEnglish).toEqual([]);
+            },
+        );
     });
 
     // #1577. These three read as words, and were the ones held back when the

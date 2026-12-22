@@ -1,10 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 import { createTestCore } from "../utils/test-core";
+import { besideTypedListTagDeprecations } from "../utils/diagnostics";
 import {
     updateBooleanInputValue,
     updateMathInputValue,
 } from "../utils/actions";
 import { setListFormsEnabled } from "../../utils/dast/listForms";
+import { principle } from "../principles/principle";
 
 const Mock = vi.fn();
 vi.stubGlobal("postMessage", Mock);
@@ -12,14 +14,14 @@ vi.mock("hyperformula");
 
 /**
  * A name or a property after a collection is the collection's own, never
- * each item's (D59, COLL-1, COLL-2; reverting D41 decision 1 for
+ * each item's (LISTS-2.3, LISTS-1.3; reverting LISTS-2.3 for
  * collections): `numItems`, `hide`, `fixed`, `disabled` and the properties
  * the tag declares. Anything else names nothing, with `doenet-w0200` at load
  * suggesting an index (`$r.P` → `$r[1].P`), decided by the tag as written,
  * never by how many items it holds. A `<conditionalContent>` and a select
- * that picks one stand for what they show (COMP-11), and a `<group>` holding
- * one collection stands for it (COLL-3). Each document is loaded with and
- * without list forms (COMP-4), and again after a reload (DIAG-6).
+ * that picks one stand for what they show (CHOICES-1.5), and a `<group>` holding
+ * one collection stands for it (LISTS-2.4). Each document is loaded with and
+ * without list forms (LISTS-2.2), and again after a reload (DIAGNOSTICS-2.6).
  */
 
 type Result = { texts: Record<string, string>; diagnostics: string[] };
@@ -46,7 +48,10 @@ async function load(
                         .stateValues;
                 texts[name] = String(stateValues.text ?? stateValues.value);
             }
-            const diagnostics = core.core.diagnostics
+            const diagnostics = besideTypedListTagDeprecations(
+                core.core.diagnostics,
+                doenetML,
+            )
                 .filter((d: any) => !d.code?.startsWith("doenet-a"))
                 .map(
                     (d: any) =>
@@ -106,7 +111,7 @@ async function both(
     return expected;
 }
 
-describe("A name or a property after a collection names nothing (D59)", () => {
+describe("A name or a property after a collection names nothing (LISTS-2.3)", () => {
     it("after a repeat, a select that picks several, a collect and a list, with a suggestion", async () => {
         const { texts, diagnostics } = await both(
             `<repeat name="rmix" for="1 2" valueName="v"><point name="P">($v,3)</point><text name="t">a</text></repeat>
@@ -119,7 +124,7 @@ describe("A name or a property after a collection names nothing (D59)", () => {
             ["p1", "p2", "p3", "p4", "p5", "p6", "p7"],
             { withMessages: true },
         );
-        // Before (D41 decision 1): `(1, 3), (2, 3)`, `1, 2`, `a, a`, `1, 3`,
+        // Before (LISTS-2.3): `(1, 3), (2, 3)`, `1, 2`, `a, a`, `1, 3`,
         // `(5, 6), (7, 8)`, `1, 3`, and `$rmix.x` `w0193`.
         expect(texts).eqls({
             p1: "＿",
@@ -131,8 +136,8 @@ describe("A name or a property after a collection names nothing (D59)", () => {
             p7: "＿",
         });
         expect(diagnostics).eqls([
+            "error doenet-w0200: `$pl.x` names nothing: a `<list>` has no property `x` of its own, and a property after it does not reach into its items. To read it from one item, give its index, such as `$pl[1].x`.",
             "warning doenet-w0200: `$c.Q` names nothing: a name after a `<collect>` does not reach into its items. To read it from one item, give its index, such as `$c[1].Q`.",
-            "warning doenet-w0200: `$pl.x` names nothing: a `<pointList>` has no property `x` of its own, and a property after it does not reach into its items. To read it from one item, give its index, such as `$pl[1].x`.",
             "warning doenet-w0200: `$rmix.P.x` names nothing: a name after a `<repeat>` does not reach into its items. To read it from one item, give its index, such as `$rmix[1].P.x`.",
             "warning doenet-w0200: `$rmix.P` names nothing: a name after a `<repeat>` does not reach into its items. To read it from one item, give its index, such as `$rmix[1].P`.",
             "warning doenet-w0200: `$rmix.t` names nothing: a name after a `<repeat>` does not reach into its items. To read it from one item, give its index, such as `$rmix[1].t`.",
@@ -162,48 +167,65 @@ describe("A name or a property after a collection names nothing (D59)", () => {
         expect(diagnostics).eqls([]);
     });
 
-    it("after a collect, even for a name it holds once", async () => {
-        // Before: the collected `A` built as a composite, and a blank as a
-        // list form (COMP-4), with no diagnostic either way.
-        const { texts, diagnostics } = await both(
-            `<p name="src"><point name="A">(1,2)</point><point>(3,4)</point></p>
+    it(
+        "after a collect, even for a name it holds once",
+        { tags: principle("LISTS-2.3", "LISTS-2.2") },
+        async () => {
+            // Before: the collected `A` built as a composite, and a blank as a
+            // list form (LISTS-2.2), with no diagnostic either way.
+            const { texts, diagnostics } = await both(
+                `<p name="src"><point name="A">(1,2)</point><point>(3,4)</point></p>
 <collect name="c" from="$src" componentType="point"/>
 <p name="p1">$c.A</p><p name="p2">$c[1].x</p>`,
-            ["p1", "p2"],
-            { withMessages: true },
-        );
-        expect(texts).eqls({ p1: "＿", p2: "1" });
-        expect(diagnostics).eqls([
-            "warning doenet-w0200: `$c.A` names nothing: `A` is an item of the `<collect>`, and a name after it does not reach into its items. To read an item, give its index, such as `$c[1]`.",
-        ]);
-    });
+                ["p1", "p2"],
+                { withMessages: true },
+            );
+            expect(texts).eqls({ p1: "＿", p2: "1" });
+            expect(diagnostics).eqls([
+                "warning doenet-w0200: `$c.A` names nothing: `A` is an item of the `<collect>`, and a name after it does not reach into its items. To read an item, give its index, such as `$c[1]`.",
+            ]);
+        },
+    );
 
-    it("is decided by the tag as written, not by how many items it holds", async () => {
-        const { texts, diagnostics } = await both(
-            `<number name="n">1</number>
+    it(
+        "is decided by the tag as written, not by how many items it holds (DIAGNOSTICS-2.1)",
+        { tags: [...principle("DIAGNOSTICS-2.1"), "changed"] },
+        async () => {
+            const { texts, diagnostics } = await both(
+                `<number name="n">1</number>
 <repeat name="r" for="5" valueName="v"><point name="P">($v,3)</point></repeat>
 <mathList name="ml">x</mathList>
 <select name="s" numToSelect="$n"><option><point name="P">(1,2)</point></option><option><point name="P">(3,4)</point></option></select>
 <p name="p1">$r.P.x</p><p name="p2">$r.numItems</p><p name="p3">$ml.x</p><p name="p4">$s.P</p><p name="p5">$P</p>`,
-            ["p1", "p2", "p3", "p4", "p5"],
-        );
-        expect(texts).eqls({ p1: "＿", p2: "1", p3: "＿", p4: "＿", p5: "＿" });
-        expect(diagnostics).eqls([
-            // `numToSelect` that isn't a constant (the variants)
-            "info doenet-i0023",
-            "warning doenet-w0104",
-            "warning doenet-w0200",
-            "warning doenet-w0200",
-            "warning doenet-w0200",
-        ]);
-    });
+                ["p1", "p2", "p3", "p4", "p5"],
+            );
+            // `$P` names nothing that can be reached from where it is written,
+            // which the DoenetML alone decides: the error, in its place (DIAGNOSTICS-2.7)
+            expect(texts).eqls({
+                p1: "＿",
+                p2: "1",
+                p3: "＿",
+                p4: "＿",
+                p5: "",
+            });
+            expect(diagnostics).eqls([
+                "error doenet-e0104",
+                // after a list (`$ml.x`), `w0200` is an error
+                "error doenet-w0200",
+                // `numToSelect` that isn't a constant (the variants)
+                "info doenet-i0023",
+                "warning doenet-w0200",
+                "warning doenet-w0200",
+            ]);
+        },
+    );
 
     it("keeps the collection's own properties", async () => {
         const { texts, diagnostics } = await both(
             `<repeat name="r" for="1 2" valueName="v" hide><point>($v,3)</point></repeat>
 <select name="s" numToSelect="2" fixed><option><point>(1,2)</point></option><option><point>(3,4)</point></option></select>
 <pointList name="pl">(1,2) (3,4)</pointList>
-<p name="p1">$r.numItems $r.hide $r.fixed</p><p name="p2">$s.numItems $s.fixed $s.disabled</p><p name="p3">$pl.numItems $pl.numPoints</p>`,
+<p name="p1">$r.numItems $r.hide $r.fixed</p><p name="p2">$s.numItems $s.fixed $s.disabled</p><p name="p3">$pl.numItems $pl.numItems</p>`,
             ["p1", "p2", "p3"],
         );
         expect(texts).eqls({
@@ -258,15 +280,15 @@ describe("A name or a property after a collection names nothing (D59)", () => {
             p5: "＿",
         });
         expect(diagnostics).eqls([
+            "error doenet-w0200: `$pl.X1` names nothing: a `<list>` has no property `X1` of its own, and a property after it does not reach into its items. To read it from one item, give its index, such as `$pl[1].xs[1]`.",
             "warning doenet-w0200: `$c.X` names nothing: a `<collect>` has no property `X` of its own, and a property after it does not reach into its items. To read it from one item, give its index, such as `$c[1].x`.",
-            "warning doenet-w0200: `$pl.X1` names nothing: a `<pointList>` has no property `X1` of its own, and a property after it does not reach into its items. To read it from one item, give its index, such as `$pl[1].xs[1]`.",
             "warning doenet-w0200: `$r.X` names nothing: a `<repeat>` has no property `X` of its own, and a property after it does not reach into its items. To read it from one item, give its index, such as `$r[1].x`.",
             "warning doenet-w0200: `$r.p` names nothing: a `<repeat>` has no property `p` of its own, and a property after it does not reach into its items. To read it from one item, give its index, such as `$r[1].P`.",
             "warning doenet-w0200: `$s.Value` names nothing: a `<sequence>` has no property `Value` of its own, and a property after it does not reach into its items. To read it from one item, give its index, such as `$s[1].value`.",
         ]);
     });
 
-    it("but an own property in another case is left for its spelling (D51)", async () => {
+    it("but an own property in another case is left for its spelling (NAMES-1.1)", async () => {
         const { diagnostics } = await both(
             `<repeat name="r" for="1 2" valueName="v"><point>($v,3)</point></repeat><p name="p1">$r.numitems</p>`,
             ["p1"],
@@ -285,7 +307,7 @@ describe("A name or a property after a collection names nothing (D59)", () => {
         );
         expect(texts).eqls({ p1: "＿", p2: "＿" });
         expect(diagnostics).eqls([
-            "warning doenet-w0200: `$pl.x` names nothing: a `<pointList>` has no property `x` of its own, and a property after it does not reach into its items. To read it from one item, give its index, such as `$pl[1].x`.",
+            "error doenet-w0200: `$pl.x` names nothing: a `<list>` has no property `x` of its own, and a property after it does not reach into its items. To read it from one item, give its index, such as `$pl[1].x`.",
             "warning doenet-w0200: `$r.x` names nothing: a `<repeat>` has no property `x` of its own, and a property after it does not reach into its items. To read it from one item, give its index, such as `$r[1].x`.",
         ]);
     });
@@ -297,7 +319,7 @@ describe("A name or a property after a collection names nothing (D59)", () => {
 <p name="p1">$r.v</p><p name="p2">$r.i</p><p name="p3">$r[2].v</p><p name="p4">$r[1].i</p><p name="p5">$rs[2].v</p>`,
             ["p1", "p2", "p3", "p4", "p5"],
         );
-        // `$r.v` was `3, 5` (D41 decision 1).
+        // `$r.v` was `3, 5` (LISTS-2.3).
         expect(texts).eqls({ p1: "＿", p2: "＿", p3: "5", p4: "1", p5: "5" });
         expect(diagnostics).eqls([
             "warning doenet-w0200",
@@ -315,38 +337,42 @@ describe("A name or a property after a collection names nothing (D59)", () => {
         expect(diagnostics).eqls(["warning doenet-w0200"]);
     });
 
-    it("after a group holding only a collection, at any depth, as after the collection (COLL-3)", async () => {
-        const { texts, diagnostics } = await both(
-            `<repeat name="r" for="1 2 3" valueName="v"><point name="P">($v,3)</point></repeat>
+    it(
+        "after a group holding only a collection, at any depth, as after the collection (LISTS-2.4)",
+        { tags: principle("LISTS-2.3", "LISTS-2.4") },
+        async () => {
+            const { texts, diagnostics } = await both(
+                `<repeat name="r" for="1 2 3" valueName="v"><point name="P">($v,3)</point></repeat>
 <group name="g">$r</group>
 <group name="h"><group><group><repeat for="4 5" valueName="v"><point name="P">($v,3)</point></repeat></group></group></group>
 <group name="a">$r</group><group name="k">$a</group>
 <p name="p1">$g.x</p><p name="p2">$g.P.x</p><p name="p3">$g.numItems</p><p name="p4">$h.x</p><p name="p5">$h.numItems</p>
 <p name="p6">$k.x</p><p name="p7">$k.numItems</p><p name="p8">$g[2].P.x</p><p name="p9">$g</p>`,
-            ["p1", "p2", "p3", "p4", "p5", "p6", "p7", "p8", "p9"],
-        );
-        // `$g.x`, `$g.P.x`, `$h.x` and `$k.x` were each item's (D41).
-        expect(texts).eqls({
-            p1: "＿",
-            p2: "＿",
-            p3: "3",
-            p4: "＿",
-            p5: "2",
-            p6: "＿",
-            p7: "3",
-            p8: "2",
-            p9: "(1, 3), (2, 3), (3, 3)",
-        });
-        expect(diagnostics).eqls([
-            "warning doenet-w0200",
-            "warning doenet-w0200",
-            "warning doenet-w0200",
-            "warning doenet-w0200",
-        ]);
-    });
+                ["p1", "p2", "p3", "p4", "p5", "p6", "p7", "p8", "p9"],
+            );
+            // `$g.x`, `$g.P.x`, `$h.x` and `$k.x` were each item's (LISTS-1.3).
+            expect(texts).eqls({
+                p1: "＿",
+                p2: "＿",
+                p3: "3",
+                p4: "＿",
+                p5: "2",
+                p6: "＿",
+                p7: "3",
+                p8: "2",
+                p9: "(1, 3), (2, 3), (3, 3)",
+            });
+            expect(diagnostics).eqls([
+                "warning doenet-w0200",
+                "warning doenet-w0200",
+                "warning doenet-w0200",
+                "warning doenet-w0200",
+            ]);
+        },
+    );
 });
 
-describe("A collection reached through a branch or an item (D59, review cycle 4)", () => {
+describe("A collection reached through a branch or an item (LISTS-2.3, review cycle 4)", () => {
     it("names nothing after it, with the suggestion, whichever way it is reached", async () => {
         const { texts, diagnostics } = await both(
             `<conditionalContent name="cc"><case condition="true"><repeat name="r" for="1 2" valueName="v"><point name="P">($v,1)</point></repeat></case></conditionalContent>
@@ -359,7 +385,7 @@ describe("A collection reached through a branch or an item (D59, review cycle 4)
             ["p1", "p2", "p3", "p4", "p5", "p6", "p7", "i1", "i2", "i3", "i4"],
             { withMessages: true },
         );
-        // each was every item's on main (D41), and a blank with no warning
+        // each was every item's on main (LISTS-1.3), and a blank with no warning
         // before this was followed
         expect(texts).eqls({
             p1: "＿",
@@ -368,7 +394,7 @@ describe("A collection reached through a branch or an item (D59, review cycle 4)
             p4: "＿",
             p5: "＿",
             p6: "＿",
-            // an index after `dd` reaches into the list it shows (D72)
+            // an index after `dd` reaches into the list it shows (CHOICES-1.8)
             p7: "1",
             i1: "(2, 1)",
             i2: "(2, 3)",
@@ -378,10 +404,11 @@ describe("A collection reached through a branch or an item (D59, review cycle 4)
         const suggestions = diagnostics.map((d) =>
             d.replace(/^.*such as `([^`]*)`\.$/, "$1"),
         );
+        // after the list (`$dd.pl.x`, `$dd.x`), an error, which comes first
         expect(suggestions).eqls([
-            "$cc.r[1].P",
             "$dd.pl[1].x",
             "$dd[1].x",
+            "$cc.r[1].P",
             "$o[1].t[1].T",
             "$r[1].P",
             "$s.q[1].Q",
@@ -404,7 +431,7 @@ describe("A collection reached through a branch or an item (D59, review cycle 4)
             ["p1", "p2", "p3", "p4", "p5", "p6", "p7", "p8", "i1", "i2", "i3"],
             { withMessages: true },
         );
-        // each of p1–p7 was every item's on main (D41), and a blank with no
+        // each of p1–p7 was every item's on main (LISTS-1.3), and a blank with no
         // warning before this was followed
         expect(texts).eqls({
             p1: "＿",
@@ -415,109 +442,117 @@ describe("A collection reached through a branch or an item (D59, review cycle 4)
             p6: "＿",
             p7: "＿",
             // `w` is in one case of the inner conditionalContent only: an
-            // error at load, in the reference's place (D74)
+            // error at load, in the reference's place (CHOICES-1.5)
             p8: "",
             i1: "(2, 1)",
             i2: "(3, 1)",
             i3: "(2, 1)",
         });
         expect(diagnostics.map((d) => d.split(":")[0])).eqls([
-            // a name only some branches declare is left to `e0093` (D74)
+            // a name only some branches declare is left to `e0093` (CHOICES-1.5)
             "error doenet-e0093",
-            ...Array(7).fill("warning doenet-w0200"),
+            // after the list (`$pl.x`, `$ee.pl.x`), an error
+            ...Array(2).fill("error doenet-w0200"),
+            ...Array(5).fill("warning doenet-w0200"),
         ]);
         expect(
             diagnostics
                 .filter((d) => d.includes("w0200"))
                 .map((d) => d.replace(/^.*such as `([^`]*)`\.$/, "$1")),
         ).eqls([
+            "$ee.pl[1].x",
+            "$pl[1].x",
             "$cc.r[1].P",
             "$dd.q[1].Q",
-            "$ee.pl[1].x",
             "$o[1].u[1].U",
-            "$pl[1].x",
             "$r[1].P",
             "$s[1].t[1].T",
         ]);
     });
 });
 
-describe("A collection followed by the every-branch rule (D59, COMP-11)", () => {
-    it("through cases each holding a container holding a list, and a name of different tags in different cases", async () => {
-        const repeat = `<repeat name="r" for="1 2" valueName="v"><point name="P">($v,1)</point></repeat>`;
-        const { texts, diagnostics } = await both(
-            `<conditionalContent name="cc"><case condition="true"><conditionalContent><case condition="true"><pointList>(1,2) (3,4)</pointList></case></conditionalContent></case></conditionalContent>
+describe(
+    "A collection followed by the every-branch rule (LISTS-2.3, CHOICES-1.5)",
+    { tags: principle("CHOICES-1.5") },
+    () => {
+        it("through cases each holding a container holding a list, and a name of different tags in different cases", async () => {
+            const repeat = `<repeat name="r" for="1 2" valueName="v"><point name="P">($v,1)</point></repeat>`;
+            const { texts, diagnostics } = await both(
+                `<conditionalContent name="cc"><case condition="true"><conditionalContent><case condition="true"><pointList>(1,2) (3,4)</pointList></case></conditionalContent></case></conditionalContent>
 <conditionalContent name="d1"><case condition="true">${repeat}</case><else><math name="r">x</math></else></conditionalContent>
 <conditionalContent name="d2"><case condition="true"><math name="r">x</math></case><else>${repeat}</else></conditionalContent>
 <p name="p1">$cc.x</p><p name="p2">$cc[1].x</p><p name="p3">$d1.r.P</p><p name="p4">$d2.r.P</p>
 <p name="i1">$cc[2].x</p>`,
-            ["p1", "p2", "p3", "p4", "i1"],
-            { withMessages: true },
-        );
-        // `$cc.x` and `$cc[1].x` were each entry's (`1, 3`), with no warning.
-        // An index after `cc` now reaches through both conditionalContents
-        // into the list (D72), so `$cc[1].x` is its first entry's.
-        // `$d1.r.P` and `$d2.r.P` are errors at load, in the reference's
-        // place (D74).
-        expect(texts).eqls({ p1: "＿", p2: "1", p3: "", p4: "", i1: "3" });
-        // the suggestion reaches an entry through each container
-        expect(
-            diagnostics
-                .filter((d) => d.includes("w0200"))
-                .map((d) => d.replace(/^.*such as `([^`]*)`\.$/, "$1")),
-        ).eqls(["$cc[1].x"]);
-        // A name a `<repeat>` in one case and a `<math>` in the other: the
-        // every-branch rule decides it, whichever case comes first. A name
-        // after the repeat names nothing (D59), so neither branch has `P`:
-        // `r`'s type changes with the case, as for `$d1.r` (`e0094`, #2745
-        // item 2). It was `e0093`, reading `P` in the repeat's template.
-        expect(
-            diagnostics
-                .filter((d) => !d.includes("w0200"))
-                .map((d) => d.split(":")[0]),
-        ).eqls(["error doenet-e0094", "error doenet-e0094"]);
-    });
+                ["p1", "p2", "p3", "p4", "i1"],
+                { withMessages: true },
+            );
+            // `$cc.x` and `$cc[1].x` were each entry's (`1, 3`), with no warning.
+            // An index after `cc` now reaches through both conditionalContents
+            // into the list (CHOICES-1.8), so `$cc[1].x` is its first entry's.
+            // `$d1.r.P` and `$d2.r.P` are errors at load, in the reference's
+            // place (CHOICES-1.5).
+            expect(texts).eqls({ p1: "＿", p2: "1", p3: "", p4: "", i1: "3" });
+            // the suggestion reaches an entry through each container
+            expect(
+                diagnostics
+                    .filter((d) => d.includes("w0200"))
+                    .map((d) => d.replace(/^.*such as `([^`]*)`\.$/, "$1")),
+            ).eqls(["$cc[1].x"]);
+            // A name a `<repeat>` in one case and a `<math>` in the other: the
+            // every-branch rule decides it, whichever case comes first. A name
+            // after the repeat names nothing (LISTS-2.3), so neither branch has `P`:
+            // `r`'s type changes with the case, as for `$d1.r` (`e0094`, #2745
+            // item 2). It was `e0093`, reading `P` in the repeat's template.
+            expect(
+                diagnostics
+                    .filter((d) => !d.includes("w0200"))
+                    .map((d) => d.split(":")[0]),
+            ).eqls(["error doenet-e0094", "error doenet-e0094"]);
+        });
 
-    it("a repeat's value and index after an index, an item holding a list, and a collection in some cases only (review cycle 6)", async () => {
-        const { texts, diagnostics } = await both(
-            `<repeat name="o" for="(1,2) (3,4)" valueName="v" indexName="i"><pointList>(7,8) (9,10)</pointList></repeat>
+        it("a repeat's value and index after an index, an item holding a list, and a collection in some cases only (review cycle 6)", async () => {
+            const { texts, diagnostics } = await both(
+                `<repeat name="o" for="(1,2) (3,4)" valueName="v" indexName="i"><pointList>(7,8) (9,10)</pointList></repeat>
 <conditionalContent name="cc"><case condition="true"><repeat name="r" for="1 2" valueName="w"><point name="P">($w,1)</point></repeat></case><else><group name="r"><point name="P">(5,5)</point></group></else></conditionalContent>
 <conditionalContent name="dd"><case condition="true"><select name="s" numToSelect="2"><option><point>(1,1)</point></option><option><point>(2,2)</point></option></select></case><else><select name="s"><option><point>(3,3)</point></option></select></else></conditionalContent>
 <p name="v1">$o[1].v.x</p><p name="v2">$o[2].v</p><p name="v3">$o[2].i</p>
 <p name="p1">$o[1].x</p><p name="i1">$o[2][2].x</p>
 <p name="p2">$cc.r.P</p><p name="p3">$dd.s.x</p>`,
-            ["v1", "v2", "v3", "p1", "i1", "p2", "p3"],
-            { withMessages: true },
-        );
-        // The value and index of an item are its own, though the item holds
-        // only a list; `$cc.r.P` was a blank with no warning, and `$dd.s.x`
-        // each pick's `x` (`1, 2`) while the first case is active. `$dd.s`
-        // is a select of several points (a collection, COLL-1) in one case
-        // and a one-pick select of a point, which stands for the point
-        // (COLL-1, COLL-3), in the other: its type changes with the case
-        // shown, `doenet-e0094` (D74 item 1), as a select of several beside
-        // a `<point>` is. It was `w0200`, as after the collection, from
-        // comparing the two by their tag alone. `$cc.r.P` is `e0094` too:
-        // `r` is a `<repeat>` in one case and a point in the other, as for
-        // `$cc.r` (#2745 item 2; it was `w0200`, after the repeat).
-        expect(texts).eqls({
-            v1: "1",
-            v2: "(3, 4)",
-            v3: "2",
-            p1: "＿",
-            i1: "9",
-            p2: "",
-            p3: "",
+                ["v1", "v2", "v3", "p1", "i1", "p2", "p3"],
+                { withMessages: true },
+            );
+            // The value and index of an item are its own, though the item holds
+            // only a list; `$cc.r.P` was a blank with no warning, and `$dd.s.x`
+            // each pick's `x` (`1, 2`) while the first case is active. `$dd.s`
+            // is a select of several points (a collection, LISTS-1.3) in one case
+            // and a one-pick select of a point, which stands for the point
+            // (LISTS-1.3, LISTS-2.4), in the other: its type changes with the case
+            // shown, `doenet-e0094` (CHOICES-1.5), as a select of several beside
+            // a `<point>` is. It was `w0200`, as after the collection, from
+            // comparing the two by their tag alone. `$cc.r.P` is `e0094` too:
+            // `r` is a `<repeat>` in one case and a point in the other, as for
+            // `$cc.r` (#2745 item 2; it was `w0200`, after the repeat).
+            expect(texts).eqls({
+                v1: "1",
+                v2: "(3, 4)",
+                v3: "2",
+                p1: "＿",
+                i1: "9",
+                p2: "",
+                p3: "",
+            });
+            expect(
+                diagnostics.map((d) =>
+                    d
+                        .replace(/^.*such as `([^`]*)`\.$/, "$1")
+                        .replace(/:.*/, ""),
+                ),
+            ).eqls(["error doenet-e0094", "error doenet-e0094", "$o[1][1].x"]);
         });
-        expect(
-            diagnostics.map((d) =>
-                d.replace(/^.*such as `([^`]*)`\.$/, "$1").replace(/:.*/, ""),
-            ),
-        ).eqls(["error doenet-e0094", "error doenet-e0094", "$o[1][1].x"]);
-    });
-});
+    },
+);
 
-describe("A tag made from a name or a property after a collection (D59)", () => {
+describe("A tag made from a name or a property after a collection (LISTS-2.3)", () => {
     it("is missing, with the warning", async () => {
         for (const source of [
             `<select name="s" numToSelect="2"><option><point>(1,2)</point></option><option><point>(3,4)</point></option></select>`,
@@ -534,18 +569,20 @@ describe("A tag made from a name or a property after a collection (D59)", () => 
                 // `$s.x` on a tag was `e0064` (#2548 item 1); the tag of the
                 // collection itself still is.
                 expect(texts.p, source).eq("＿|＿|＿");
+                // after a list, `w0200` is an error
+                const level = source.startsWith("<pointList")
+                    ? "error"
+                    : "warning";
                 expect(diagnostics, source).eqls([
                     "error doenet-e0064",
-                    "warning doenet-w0200",
-                    "warning doenet-w0200",
-                    "warning doenet-w0200",
+                    ...Array(3).fill(`${level} doenet-w0200`),
                 ]);
             }
         }
     });
 });
 
-describe("A list's text, LaTeX and value are its entries', not its own (D59)", () => {
+describe("A list's text, LaTeX and value are its entries', not its own (LISTS-2.3)", () => {
     it("name nothing after a list, as any entry property does", async () => {
         const { texts, diagnostics } = await both(
             `<mathList name="ml">x 2y</mathList><sequence name="s" to="3"/>
@@ -554,7 +591,7 @@ describe("A list's text, LaTeX and value are its entries', not its own (D59)", (
 <p name="p6"><text>$ml</text></p><p name="p7">$ml[2].text</p>`,
             ["p1", "p2", "p3", "p4", "p5", "p6", "p7"],
         );
-        // were each entry's, read together (D41)
+        // were each entry's, read together (LISTS-1.3)
         expect(texts).eqls({
             p1: "＿",
             p2: "＿",
@@ -564,80 +601,89 @@ describe("A list's text, LaTeX and value are its entries', not its own (D59)", (
             p6: "x, 2 y",
             p7: "2 y",
         });
-        expect(diagnostics).eqls(Array(5).fill("warning doenet-w0200"));
+        // after the list, `w0200` is an error; after the sequence, a warning
+        expect(diagnostics).eqls([
+            ...Array(4).fill("error doenet-w0200"),
+            "warning doenet-w0200",
+        ]);
     });
 });
 
-describe("A one-shown-thing tag stands for what it shows (D59 rule 2, COMP-11)", () => {
-    it("a conditionalContent and a select that picks one", async () => {
-        const { texts, diagnostics } = await both(
-            `<select name="s"><option><point name="P">(1,2)</point></option><option><point name="P">(1,4)</point></option></select>
+describe(
+    "A one-shown-thing tag stands for what it shows (LISTS-2.3 rule 2, CHOICES-1.5)",
+    { tags: principle("CHOICES-1.5") },
+    () => {
+        it("a conditionalContent and a select that picks one", async () => {
+            const { texts, diagnostics } = await both(
+                `<select name="s"><option><point name="P">(1,2)</point></option><option><point name="P">(1,4)</point></option></select>
 <select name="s1" numToSelect="1"><option><point name="P">(1,2)</point></option></select>
 <conditionalContent name="cc"><case condition="true"><point name="P">(5,6)</point></case></conditionalContent>
 <math extend="$s.x" name="A"/><math extend="$cc.x" name="B"/>
 <p name="p">$A $B</p><p name="q">$s.P.x $s1.P.x $cc.P.x $cc.x $s.numItems</p>`,
-            ["p", "q"],
-        );
-        // A one-pick select has no `numItems` (D72).
-        expect(texts).eqls({ p: "1 5", q: "1 1 5 5 ＿" });
-        expect(diagnostics).eqls(["warning doenet-w0104"]);
-    });
+                ["p", "q"],
+            );
+            // A one-pick select has no `numItems` (CHOICES-1.8).
+            expect(texts).eqls({ p: "1 5", q: "1 1 5 5 ＿" });
+            expect(diagnostics).eqls(["warning doenet-w0104"]);
+        });
 
-    it("follows the case each item shows, read through an index", async () => {
-        // Both builds, live and after a reload.
-        const doenetML = `<booleanInput name="b" prefill="true"/>
+        it("follows the case each item shows, read through an index", async () => {
+            // Both builds, live and after a reload.
+            const doenetML = `<booleanInput name="b" prefill="true"/>
 <repeat name="r" for="1 2" valueName="v"><conditionalContent><case condition="$b"><point name="P">($v,1)</point></case><else><point name="P">($v,5)</point></else></conditionalContent></repeat>
 <p name="p1">$r[1].P.y</p><p name="p2">$r[2].P</p>`;
-        for (const asLists of [true, false]) {
-            setListFormsEnabled(asLists);
-            try {
-                const { core, resolvePathToNodeIdx, scoreState } =
-                    await createTestCore({ doenetML });
-                const read = async (core: any, resolve: any) => {
-                    const stateVariables = await core.returnAllStateVariables(
-                        false,
-                        true,
-                    );
-                    return Promise.all(
-                        ["p1", "p2"].map(
-                            async (name) =>
-                                stateVariables[await resolve(name)].stateValues
-                                    .text,
+            for (const asLists of [true, false]) {
+                setListFormsEnabled(asLists);
+                try {
+                    const { core, resolvePathToNodeIdx, scoreState } =
+                        await createTestCore({ doenetML });
+                    const read = async (core: any, resolve: any) => {
+                        const stateVariables =
+                            await core.returnAllStateVariables(false, true);
+                        return Promise.all(
+                            ["p1", "p2"].map(
+                                async (name) =>
+                                    stateVariables[await resolve(name)]
+                                        .stateValues.text,
+                            ),
+                        );
+                    };
+                    expect(await read(core, resolvePathToNodeIdx)).eqls([
+                        "1",
+                        "(2, 1)",
+                    ]);
+                    await updateBooleanInputValue({
+                        boolean: false,
+                        componentIdx: await resolvePathToNodeIdx("b"),
+                        core,
+                    });
+                    expect(await read(core, resolvePathToNodeIdx)).eqls([
+                        "5",
+                        "(2, 5)",
+                    ]);
+                    await core.saveImmediately();
+                    const reloaded = await createTestCore({
+                        doenetML,
+                        initialState: scoreState.state,
+                    });
+                    expect(
+                        await read(
+                            reloaded.core,
+                            reloaded.resolvePathToNodeIdx,
                         ),
-                    );
-                };
-                expect(await read(core, resolvePathToNodeIdx)).eqls([
-                    "1",
-                    "(2, 1)",
-                ]);
-                await updateBooleanInputValue({
-                    boolean: false,
-                    componentIdx: await resolvePathToNodeIdx("b"),
-                    core,
-                });
-                expect(await read(core, resolvePathToNodeIdx)).eqls([
-                    "5",
-                    "(2, 5)",
-                ]);
-                await core.saveImmediately();
-                const reloaded = await createTestCore({
-                    doenetML,
-                    initialState: scoreState.state,
-                });
-                expect(
-                    await read(reloaded.core, reloaded.resolvePathToNodeIdx),
-                ).eqls(await read(core, resolvePathToNodeIdx));
-                expect(
-                    core.core!.diagnostics.filter(
-                        (d: any) => !d.code?.startsWith("doenet-a"),
-                    ),
-                ).eqls([]);
-            } finally {
-                setListFormsEnabled(true);
+                    ).eqls(await read(core, resolvePathToNodeIdx));
+                    expect(
+                        core.core!.diagnostics.filter(
+                            (d: any) => !d.code?.startsWith("doenet-a"),
+                        ),
+                    ).eqls([]);
+                } finally {
+                    setListFormsEnabled(true);
+                }
             }
-        }
-    });
-});
+        });
+    },
+);
 
 describe("An index then a property past the items whose count follows an input (#2548 item 7)", () => {
     it("gives the same information live as after a reload", async () => {
@@ -684,7 +730,7 @@ describe("Names after collections, round 2 (#2638)", () => {
     it("two indices into an item holding a branch container that holds a list (item 1)", async () => {
         // Before: `$o3[1][1].x` read each point's `x`, `1, 3`, with no
         // warning. An index after an iteration holding a conditionalContent
-        // or a one-pick select passes into what it shows (D72), so these
+        // or a one-pick select passes into what it shows (CHOICES-1.8), so these
         // were `$o3[1][1].x`, `$o3[1][1][1].x`, … with an index for the case.
         const { texts, diagnostics } = await both(
             `<repeat name="o3" for="1 2" valueName="v"><conditionalContent><case condition="true"><pointList>(1,2) (3,4)</pointList></case><else><pointList>(5,6)</pointList></else></conditionalContent></repeat>
@@ -697,8 +743,8 @@ describe("Names after collections, round 2 (#2638)", () => {
         );
         expect(texts).eqls({ p1: "＿", p2: "1", p3: "2", p4: "＿", p5: "1" });
         expect(diagnostics).eqls([
-            "warning doenet-w0200: `$o3[1].x` names nothing: a `<pointList>` has no property `x` of its own, and a property after it does not reach into its items. To read it from one item, give its index, such as `$o3[1][1].x`.",
-            "warning doenet-w0200: `$o4[1].x` names nothing: a `<pointList>` has no property `x` of its own, and a property after it does not reach into its items. To read it from one item, give its index, such as `$o4[1][1].x`.",
+            "error doenet-w0200: `$o3[1].x` names nothing: a `<list>` has no property `x` of its own, and a property after it does not reach into its items. To read it from one item, give its index, such as `$o3[1][1].x`.",
+            "error doenet-w0200: `$o4[1].x` names nothing: a `<list>` has no property `x` of its own, and a property after it does not reach into its items. To read it from one item, give its index, such as `$o4[1][1].x`.",
         ]);
     });
 
@@ -754,42 +800,46 @@ describe("Names after collections, round 2 (#2638)", () => {
             p5: "＿",
         });
         expect(diagnostics).eqls([
-            "warning doenet-w0200: `$pl.P.x` names nothing: `P` is an item of the `<pointList>`, and a name after it does not reach into its items. To read an item, give its index, such as `$pl[1].x`.",
-            "warning doenet-w0200: `$pl.P` names nothing: `P` is an item of the `<pointList>`, and a name after it does not reach into its items. To read an item, give its index, such as `$pl[1]`.",
-            "warning doenet-w0200: `$tl.T` names nothing: `T` is an item of the `<textList>`, and a name after it does not reach into its items. To read an item, give its index, such as `$tl[1]`.",
+            "error doenet-w0200: `$pl.P.x` names nothing: `P` is an item of the `<list>`, and a name after it does not reach into its items. To read an item, give its index, such as `$pl[1].x`.",
+            "error doenet-w0200: `$pl.P` names nothing: `P` is an item of the `<list>`, and a name after it does not reach into its items. To read an item, give its index, such as `$pl[1]`.",
+            "error doenet-w0200: `$tl.T` names nothing: `T` is an item of the `<list>`, and a name after it does not reach into its items. To read an item, give its index, such as `$tl[1]`.",
         ]);
     });
 
-    it("reports nothing more of a reference into a component in error (item 4, DIAG-5)", async () => {
-        // Before: `w0180` "an index cannot select anything in this
-        // `<_error>`" for `$s[1]`, `w0104` for `$r[1].hidden`, and `w0200`
-        // beside the cycle's `e0005` for `$o[1].x`.
-        const { texts, diagnostics } = await both(
-            `<p name="q">x</p><select name="s" extend="$q"/>
+    it(
+        "reports nothing more of a reference into a component in error (item 4, DIAGNOSTICS-2.5)",
+        { tags: principle("DIAGNOSTICS-2.5") },
+        async () => {
+            // Before: `w0180` "an index cannot select anything in this
+            // `<_error>`" for `$s[1]`, `w0104` for `$r[1].hidden`, and `w0200`
+            // beside the cycle's `e0005` for `$o[1].x`.
+            const { texts, diagnostics } = await both(
+                `<p name="q">x</p><select name="s" extend="$q"/>
 <repeat name="r" for="1 2" valueName="v"><repeat extend="$r"/></repeat>
 <repeat name="o" for="1 2"><repeat copy="$o"/></repeat>
 <foo name="f"/><text name="t">a</text><point name="P" extend="$t"/>
 <p name="p1">$s[1].value</p><p name="p2">$s[1]</p><p name="p3">$r[1].hidden</p><p name="p4">$o[1].x</p>
 <p name="p5">$f[1]</p><p name="p6">$P[1]</p>`,
-            ["p1", "p2", "p3", "p4", "p5", "p6"],
-        );
-        expect(texts).eqls({
-            p1: "＿",
-            p2: "＿",
-            p3: "＿",
-            p4: "＿",
-            p5: "＿",
-            p6: "＿",
-        });
-        expect(diagnostics).eqls([
-            "error doenet-e0002",
-            "error doenet-e0005",
-            "error doenet-e0005",
-            "error doenet-e0065",
-            // a `<select>` made from a `<p>`: only from its own kind (D48)
-            "error doenet-e0071",
-        ]);
-    });
+                ["p1", "p2", "p3", "p4", "p5", "p6"],
+            );
+            expect(texts).eqls({
+                p1: "＿",
+                p2: "＿",
+                p3: "＿",
+                p4: "＿",
+                p5: "＿",
+                p6: "＿",
+            });
+            expect(diagnostics).eqls([
+                "error doenet-e0002",
+                "error doenet-e0005",
+                "error doenet-e0005",
+                "error doenet-e0065",
+                // a `<select>` made from a `<p>`: only from its own kind (COPIES-2.4)
+                "error doenet-e0071",
+            ]);
+        },
+    );
 
     it("a name written in a list, after a group standing for it, is that component (item 5)", async () => {
         // Before: `$g.P` was a blank with no message, and `$g2.P` and

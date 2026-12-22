@@ -122,7 +122,7 @@ type PerformUpdateArgs = {
      * A graphical object's rigid-translation follow-up sets it: when the
      * writes that would move the rest of the object along disagree, the move
      * can't be rigid, and the object keeps what the drag's own writes gave
-     * (INT-4, #2781 decision 5). The renderers of the update's targets are
+     * (INTERACTION-1.4, #2781 decision 5). The renderers of the update's targets are
      * sent core's values.
      */
     cancelIfWritesDisagree?: boolean;
@@ -131,7 +131,7 @@ type PerformUpdateArgs = {
 
 /**
  * What `performUpdate` tells its caller: whether two of its writes gave one
- * value different values (the first won, D65 decision 2), and whether it
+ * value different values (the first won, INTERACTION-2.4), and whether it
  * then left everything as it was (`cancelIfWritesDisagree`).
  */
 export type PerformUpdateResult = {
@@ -168,7 +168,7 @@ export class UpdateExecutor {
      * of each update, and before each save (`StatePersistence.saveState`),
      * so that values a definition drew at random, such as a sampler's, are
      * saved even when no update has come since they were drawn, as when a
-     * reader reloads a document they have only looked at (COMP-8, #2477).
+     * reader reloads a document they have only looked at (CHOICES-1.1, #2477).
      */
     mergeEssentialValuesSavedInDefinition() {
         if (
@@ -587,7 +587,7 @@ export class UpdateExecutor {
                 instruction.updateType === "setComponentNeedingUpdateValue"
             ) {
                 // the input the reader is editing, whose edit is not
-                // committed when it is made (D50, `commitUnenteredEdits`)
+                // committed when it is made (SAVING-2.4, `commitUnenteredEdits`)
                 this.core.componentBeingEdited = instruction.componentIdx!;
             } else if (
                 instruction.updateType === "unsetComponentNeedingUpdateValue"

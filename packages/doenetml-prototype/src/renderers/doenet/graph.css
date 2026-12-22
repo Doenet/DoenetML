@@ -66,3 +66,53 @@
         grid-area: center;
     }
 }
+
+/* The inputs placed in a graph, over its top-left corner. */
+.doenet-document .graph-controls {
+    @apply absolute top-2 left-2 flex flex-col items-start gap-1 text-sm;
+    z-index: 10;
+}
+
+.doenet-document .graph-controls:empty {
+    display: none;
+}
+
+.doenet-document .graph-control {
+    @apply px-1 rounded-sm;
+    background-color: var(--canvas);
+}
+
+.doenet-document .graph-legend {
+    @apply absolute top-2 right-2 text-sm px-2 py-1 border rounded-sm;
+    background-color: var(--canvas);
+    border-color: var(--canvasText);
+    z-index: 10;
+}
+
+.doenet-document .graph-legend-entry {
+    @apply flex items-center gap-1.5;
+}
+
+/* A graph in the flow (#3345): in the line of text, or a block aligned
+   left, center or right, as `DoenetViewer`'s `GraphFrame` places it. */
+.doenet-document .graph-inline {
+    display: inline-block;
+    vertical-align: middle;
+}
+
+.doenet-document .graph-block {
+    display: flex;
+    max-width: 100%;
+}
+
+.doenet-document .graph-left {
+    justify-content: flex-start;
+}
+
+.doenet-document .graph-center {
+    justify-content: center;
+}
+
+.doenet-document .graph-right {
+    justify-content: flex-end;
+}

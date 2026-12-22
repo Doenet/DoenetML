@@ -144,9 +144,17 @@ export class RendererInstructionBuilder {
     /**
      * Whether the renderer of each list entry, by its renderer index, draws
      * it as a blank, as an entry for a reference that names nothing is
-     * (D40, `entriesMissing`).
+     * (VALUES-2.3, `entriesMissing`).
      */
     listEntryDrawnMissing: Map<number, boolean>;
+    /**
+     * The random renderer ids given to unnamed components whose `_id_<index>`
+     * would give away the order they were written in (see `getRendererId`),
+     * by component index.
+     */
+    opaqueRendererIds: Map<number, string>;
+    /** The values of `opaqueRendererIds`, to keep each one unique. */
+    opaqueRendererIdsTaken: Set<string>;
 
     constructor({ core }: { core: Core }) {
         this.core = core;
@@ -166,6 +174,8 @@ export class RendererInstructionBuilder {
         this.listEntryNodesInResolver = new Set();
         this.listEntryIndexContent = new Map();
         this.listEntryDrawnMissing = new Map();
+        this.opaqueRendererIds = new Map();
+        this.opaqueRendererIdsTaken = new Set();
     }
 
     /**
@@ -183,6 +193,8 @@ export class RendererInstructionBuilder {
         this.listEntryNodesInResolver = new Set();
         this.listEntryIndexContent = new Map();
         this.listEntryDrawnMissing = new Map();
+        this.opaqueRendererIds = new Map();
+        this.opaqueRendererIdsTaken = new Set();
     }
 
     /**
@@ -343,7 +355,7 @@ export class RendererInstructionBuilder {
                         )
                     ).items.entries()) {
                         if (item.listEntry) {
-                            // and whether the entry is drawn as a blank (D40)
+                            // and whether the entry is drawn as a blank (VALUES-2.3)
                             currentChildIdentifiers.push(
                                 `nameType:${this.rendererIdxForListEntry(
                                     item.listEntry.list,
@@ -359,7 +371,7 @@ export class RendererInstructionBuilder {
                         } else if (item.child.rendererType) {
                             // a value reference as the type it is drawn as,
                             // which its instruction records, and whether it
-                            // is drawn as a blank (D37)
+                            // is drawn as a blank (VALUES-1.2)
                             currentChildIdentifiers.push(
                                 `nameType:${item.child.componentIdx};${
                                     item.child.presentedComponentType ??
@@ -670,7 +682,7 @@ export class RendererInstructionBuilder {
             id: this.getRendererId(component),
             // The name the core reports the component by on events, such as
             // an answer's `submitted` event: its `rootName`, or else its
-            // `stateId`, the same on every load (D30, D65 decision 3). The
+            // `stateId`, the same on every load (SAVING-2.5). The
             // DOM `id` above falls back to the index instead, so a renderer
             // that names the component to the host (an answer's response
             // button) uses this.
@@ -717,7 +729,7 @@ export class RendererInstructionBuilder {
         const stateValues: Record<string, any> = {};
         let alwaysUpdate = false;
         if (component.rendererConstants && component.drawnMissing) {
-            // A reference drawn as a blank (D37, `updateDrawnMissing`), whose
+            // A reference drawn as a blank (VALUES-1.2, `updateDrawnMissing`), whose
             // renderer reads only whether it is hidden: the rest of what the
             // type it presents as draws is not calculated while it is. It is
             // drawn anew, with all of it, once it has something to read
@@ -747,6 +759,16 @@ export class RendererInstructionBuilder {
             }
             return { stateValues, alwaysUpdate };
         }
+        // What the renderer reads that the component makes on demand, only
+        // where it is drawn that way (`textStyleWhereDrawn` of an object
+        // drawn as text outside a graph, `utils/defaultStyleNumber.ts`).
+        if (component.rendererVariablesOnDemand?.length) {
+            addOnDemandStateVariables({
+                core: this.core,
+                component,
+                stateVariables: component.rendererVariablesOnDemand,
+            });
+        }
         for (let stateVariable in component.state) {
             if (component.state[stateVariable].forRenderer) {
                 stateValues[stateVariable] = removeFunctionsMathExpressionClass(
@@ -754,6 +776,26 @@ export class RendererInstructionBuilder {
                 );
                 if (component.state[stateVariable].alwaysUpdateRenderer) {
                     alwaysUpdate = true;
+                }
+            }
+        }
+        // What the renderer reads that the component makes on demand, given
+        // the values above (`labelTextStyle` of a graphical object with a
+        // label to draw). Made when that is so, and sent from then on.
+        const onDemandGiven = (
+            component.rendererVariablesOnDemandGiven?.(stateValues) ?? []
+        ).filter((name: string) => !(name in stateValues));
+        if (onDemandGiven.length > 0) {
+            addOnDemandStateVariables({
+                core: this.core,
+                component,
+                stateVariables: onDemandGiven,
+            });
+            for (const name of onDemandGiven) {
+                if (name in component.state) {
+                    stateValues[name] = removeFunctionsMathExpressionClass(
+                        await component.state[name].value,
+                    );
                 }
             }
         }
@@ -783,7 +825,7 @@ export class RendererInstructionBuilder {
                 const numEntries = await child.stateValues.numEntries;
                 const entriesHidden = await this.listEntriesHidden(child);
                 // an entry for a reference that names nothing is drawn as a
-                // blank (D40, `entriesMissing`)
+                // blank (VALUES-2.3, `entriesMissing`)
                 const entriesMissing =
                     "entriesMissing" in child.state
                         ? await child.stateValues.entriesMissing
@@ -863,11 +905,11 @@ export class RendererInstructionBuilder {
     /**
      * Record on `child`, when it is a drawn value reference, whether it has
      * nothing to read now (`valueMissing`), so it is
-     * drawn as a blank while it has nothing (D37, `ValueRef.rendererType`).
+     * drawn as a blank while it has nothing (VALUES-1.2, `ValueRef.rendererType`).
      * Its `hidden` reads `valueMissing`, so a change to it updates the
      * children its parent renders, which calls this again. So too for a
      * component that can be missing for a while
-     * (`BaseComponent.canBecomeMissing`, D40): `<number>$l[$i]</number>` while
+     * (`BaseComponent.canBecomeMissing`, VALUES-2.3): `<number>$l[$i]</number>` while
      * `i` is past the end of `l`. Once its `valueMissing` is marked stale,
      * its parent redraws its children only if it changed
      * (`checkDrawnMissing`).
@@ -961,7 +1003,7 @@ export class RendererInstructionBuilder {
      * authored list, whose entry is hidden by its source's own `hide`);
      * `undefined` for another list, whose entries are hidden only with the
      * list. A hidden entry is not drawn, as a hidden component is not
-     * (`returnActiveChildrenIndicesToRender`; D29).
+     * (`returnActiveChildrenIndicesToRender`; LISTS-1.5).
      */
     async listEntriesHidden(list: any): Promise<boolean[] | undefined> {
         const listClass = list.constructor;
@@ -1055,9 +1097,16 @@ export class RendererInstructionBuilder {
     ): Promise<Record<string, any>> {
         const listClass = list.constructor;
         const stateValues: Record<string, any> = {};
-        // An entry drawn as a blank (D40) is sent only whether it is hidden,
+        if (!missing && list.rendererVariablesOnDemand?.length) {
+            addOnDemandStateVariables({
+                core: this.core,
+                component: list,
+                stateVariables: list.rendererVariablesOnDemand,
+            });
+        }
+        // An entry drawn as a blank (VALUES-2.3) is sent only whether it is hidden,
         // as a value reference drawn as one is (`rendererStateValuesOf`).
-        for (const name of missing
+        const names = missing
             ? ["hidden"]
             : [
                   ...Object.keys(
@@ -1066,7 +1115,8 @@ export class RendererInstructionBuilder {
                       ],
                   ),
                   ...listClass.listEntryAdditionalRendererVariables,
-              ]) {
+              ];
+        for (const name of names) {
             const listVariable = listClass.listEntryStateVariables[name];
             if (listVariable === undefined || !(listVariable in list.state)) {
                 continue;
@@ -1077,6 +1127,16 @@ export class RendererInstructionBuilder {
                     ? value?.[entryIndex]
                     : value,
             );
+        }
+        // What the entry's renderer reads that its type computes from other
+        // variables (a point's `movable`), computed from the entry's values
+        // of those.
+        const derived: Record<
+            string,
+            (values: Record<string, any>) => unknown
+        > = listClass.listEntryDerivedRendererVariables ?? {};
+        for (const name of names) {
+            if (name in derived) stateValues[name] = derived[name](stateValues);
         }
         return stateValues;
     }
@@ -1108,7 +1168,7 @@ export class RendererInstructionBuilder {
         this.componentsToRender[entryIdx] = { children: [] };
 
         // a blank takes no action: it is not drawn in a graph, and can't be
-        // dragged or clicked (VAL-5)
+        // dragged or clicked (VALUES-1.2)
         const actions: Record<string, any> = {};
         for (const actionName of missing
             ? []
@@ -1168,12 +1228,36 @@ export class RendererInstructionBuilder {
      * If a component was adapted from another component,
      * then the `renderedId` of the original component is used instead,
      * as that corresponds to the component that was authored.
+     *
+     * Component indices count up in the order the components were written,
+     * so an unnamed component's `_id_<index>` tells anyone reading the page
+     * which of two components came first. Where that order is the answer to
+     * a question (the premises and responses of a `<matching>`), the
+     * component class sets `hidesAuthoredOrder`, and an unnamed component
+     * of that class, or inside one, gets a random id instead, the same for as
+     * long as the document runs. A component the author named keeps its
+     * name. A root name with an index in it (`r:2:1`, the first item made
+     * by the second pass of `<repeat name="r">`) counts in the order written
+     * just as an index does, so there too the id is random.
      */
     getRendererId(component: any): string {
-        return (
-            this.core.rootNames?.[component.componentOrAdaptedIdx] ??
-            `_id_${component.componentOrAdaptedIdx.toString()}`
-        );
+        const idx = component.componentOrAdaptedIdx;
+        const rootName = this.core.rootNames?.[idx];
+        if (rootName != null && !/:\d/.test(rootName)) {
+            return rootName;
+        }
+        if (hidesAuthoredOrder(component)) {
+            let id = this.opaqueRendererIds.get(idx);
+            if (id === undefined) {
+                do {
+                    id = `_oid_${randomHex(12)}`;
+                } while (this.opaqueRendererIdsTaken.has(id));
+                this.opaqueRendererIds.set(idx, id);
+                this.opaqueRendererIdsTaken.add(id);
+            }
+            return id;
+        }
+        return rootName ?? `_id_${idx.toString()}`;
     }
 
     /**
@@ -1758,11 +1842,39 @@ export class RendererInstructionBuilder {
 
 /**
  * What the identifier of a rendered child adds for a child drawn as a blank
- * (D37), so a value reference that comes to have nothing to read, or comes
+ * (VALUES-1.2), so a value reference that comes to have nothing to read, or comes
  * to have something again, is drawn anew.
  */
 function blankSuffix(rendererType: string | undefined): string {
     return rendererType === BLANK_RENDERER_TYPE
         ? `;${BLANK_RENDERER_TYPE}`
         : "";
+}
+
+/**
+ * Whether `component`, or one of its ancestors, is of a class whose
+ * components' authored order must not be readable from the page.
+ */
+function hidesAuthoredOrder(component: any): boolean {
+    if (component.constructor?.hidesAuthoredOrder) {
+        return true;
+    }
+    return (component.ancestors ?? []).some(
+        (ancestor: any) => ancestor.componentClass?.hidesAuthoredOrder,
+    );
+}
+
+/** `numChars` random lowercase hexadecimal digits. */
+function randomHex(numChars: number): string {
+    const bytes = new Uint8Array(Math.ceil(numChars / 2));
+    if (globalThis.crypto?.getRandomValues) {
+        globalThis.crypto.getRandomValues(bytes);
+    } else {
+        for (let i = 0; i < bytes.length; i++) {
+            bytes[i] = Math.floor(Math.random() * 256);
+        }
+    }
+    return Array.from(bytes, (b) => b.toString(16).padStart(2, "0"))
+        .join("")
+        .slice(0, numChars);
 }

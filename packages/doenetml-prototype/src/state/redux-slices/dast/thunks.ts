@@ -5,16 +5,28 @@ import {
 } from "@doenet/parser";
 import { createLoggingAsyncThunk } from "../../hooks";
 import { _dastReducerActions } from "./slice";
-import { coreThunks, getWorker } from "../core/thunks";
+import { coreThunks, failLoad, leaveErrorState } from "../core/thunks";
+import type { Attempt } from "../core/thunks";
 import { DoenetMLFlags } from "../../../DoenetML";
-import { _coreReducerActions } from "../core";
-import type { CoreType } from "../core/slice";
+import { selfSelector as coreSelector } from "../core";
+import { isStaleLoad } from "../../instance";
 import { initMathWasm } from "math-expressions";
 
 export const dastThunks = {
     setSource: createLoggingAsyncThunk(
         "dast/setSource",
-        async (source: string, { dispatch, getState }) => {
+        async (
+            {
+                source,
+                generation,
+            }: {
+                source: string;
+                /** The load's (`DoenetInstance.loadGeneration`). */
+                generation?: number;
+            },
+            { dispatch, extra: instance },
+        ) => {
+            if (isStaleLoad(instance, generation)) return;
             dispatch(_dastReducerActions._setSource(source));
 
             // `@doenet/math` cannot compile its WASM core synchronously on the
@@ -36,23 +48,32 @@ export const dastThunks = {
             const newDast = normalizeDocumentDast(lezerToDast(source));
             dispatch(_dastReducerActions._setDastFromSource(newDast));
 
-            const errors = extractDastErrors(newDast);
+            // Only an error stops the document: a warning or a note from
+            // the parser (a deprecated attribute, say) still lets it load,
+            // as in `DoenetViewer`.
+            const errors = extractDastErrors(newDast).filter(
+                (error) =>
+                    error.error_type !== "warning" &&
+                    error.error_type !== "info",
+            );
             dispatch(_dastReducerActions._setDastErrors(errors));
 
             await dispatch(coreThunks._loadWorker());
 
-            const worker = getWorker(getState());
+            const worker = instance.worker;
             if (worker == null) {
+                failLoad(dispatch, instance, generation);
                 throw new Error("No worker loaded");
             }
 
             await mathWasmReady;
+            if (isStaleLoad(instance, generation)) return;
 
             try {
                 await worker.setSource({ source, dast: newDast });
             } catch (e) {
                 console.error("Error when setting source in Core.", e);
-                dispatch(_coreReducerActions._setInErrorState(true));
+                failLoad(dispatch, instance, generation);
             }
         },
     ),
@@ -62,16 +83,30 @@ export const dastThunks = {
             {
                 source,
                 flags,
-                coreType = "rust",
-            }: { source: string; flags: DoenetMLFlags; coreType?: CoreType },
-            { dispatch },
+                attempt = {},
+            }: {
+                source: string;
+                flags: DoenetMLFlags;
+                attempt?: Attempt;
+            },
+            { dispatch, getState, extra: instance },
         ) => {
-            // Set the core type before `setSource` starts the worker, since
-            // `_loadWorker` reads it from the store to call `setCoreType`.
-            dispatch(_coreReducerActions._setCoreType(coreType));
-            await dispatch(dastThunks.setSource(source));
-            await dispatch(coreThunks.setFlags(flags));
-            await dispatch(coreThunks.retrieveDast());
+            // A load started after this one makes this one stale: it calls
+            // the worker no more, and what it gets back is dropped
+            // (`DoenetInstance.loadGeneration`).
+            const generation = ++instance.loadGeneration;
+            instance.diagnosticsSent = undefined;
+            leaveErrorState(dispatch, getState(), instance);
+            // Each step stops the load when it fails, or when another load
+            // has started.
+            const goOn = () =>
+                !isStaleLoad(instance, generation) &&
+                !coreSelector(getState()).inErrorState;
+            await dispatch(dastThunks.setSource({ source, generation }));
+            if (!goOn()) return;
+            await dispatch(coreThunks.setFlags({ flags, attempt, generation }));
+            if (!goOn()) return;
+            await dispatch(coreThunks.retrieveDast({ generation }));
         },
     ),
 };

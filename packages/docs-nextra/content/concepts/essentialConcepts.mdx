@@ -94,8 +94,7 @@ When you need to access the value of the named component or one of its stored pr
 <a id="lists"></a>
 ## Writing a list
 
-Many components take a list written as text: a list like
-`<mathList>{:dn}` or `<numberList>{:dn}`, the options of a `<select>{:dn}`,
+Many components take a list written as text: a `<list>{:dn}`, the options of a `<select>{:dn}`,
 the values a `<repeat>{:dn}` repeats `for`, the numbers a `<sum>{:dn}` or
 `<sort>{:dn}` works on, and attributes such as `vertices` or `variables`. All
 of them separate the entries by the same rule:
@@ -122,18 +121,17 @@ of them separate the entries by the same rule:
 * **A space beside a reference counts.** Outside those operators, in a list
   separated by spaces, a reference written with no space beside text or
   another reference is part of the same entry:
-  `<mathList>2$a</mathList>{:dn}` is one entry, 2 times the value of `$a`,
-  while `<mathList>2 $a</mathList>{:dn}` is two. In `<mathList>{:dn}` and the
-  other list tags, the editor points out such an entry with a hint.
+  `<list>2$a</list>{:dn}` is one entry, 2 times the value of `$a`,
+  while `<list>2 $a</list>{:dn}` is two. In a `<list>{:dn}`, the editor points out such an entry with a hint.
 
 Adding one comma changes how the rest of the list is read: `x y, z` is the
 two entries `xy` (the product) and `z`. In a list written between tags,
 anything the rule can't express can be written as children, one per entry.
 
 ```doenet-editor
-<p>Spaces: <mathList name="spaces">x y z</mathList></p>
-<p>Commas: <mathList name="commas">x + 1, y, f(x, y)</mathList></p>
-<p>Intervals: <intervalList>(1, 2], [3, 4)</intervalList></p>
+<p>Spaces: <list name="spaces">x y z</list></p>
+<p>Commas: <list name="commas">x + 1, y, f(x, y)</list></p>
+<p>Intervals: <list type="interval">(1, 2], [3, 4)</list></p>
 <p>The second entry with commas is $commas[2].</p>
 ```
 
@@ -158,10 +156,30 @@ size. You can also write the size in physical units:
 | `450pt` | 450 points, or 600 pixels |
 | `15cm` | 15 centimeters, or about 567 pixels; also spelled `centimeter` or `centimeters` |
 | `150mm` | 150 millimeters, the same size; also spelled `millimeter` or `millimeters` |
+| `20em` | 20 times the font size, as in CSS |
 
 A unit may be written in any case: `6IN` is `6in`. The number may be written in
 scientific notation, as in CSS: `1e2px` is 100 pixels. A `height` takes one of
 these sizes. A `width` takes them too, and may instead be written as a percentage.
+
+```doenet-example
+<p>
+  <textInput name="a" width="600"/> <textInput name="b" width="600 pixels"/>
+  <textInput name="c" width="6IN"/> <textInput name="d" width="450pt"/>
+  <textInput name="e" width="1e2px"/>
+</p>
+```
+
+```yaml expect
+expect:
+    shows: "[] [] [] [] []"
+    renders:
+        a: { width: "600px" }
+        b: { width: "600px" }
+        c: { width: "576px" }
+        d: { width: "600px" }
+        e: { width: "100px" }
+```
 
 ### Relative sizes
 
@@ -185,24 +203,111 @@ Give a word-sized input an absolute width.
 A percentage is a share of the space there is, so one past `100%` is read as
 `100%`, with a warning. (An entry of `widths` or `margins` is read as written.)
 
-<Callout type="warning">
-**`em` is not a font-relative size here.** Unlike in CSS, DoenetML reads `em` as
-a multiple of 100%, so `width="0.5em"` means 50% and `width="2em"` means 200%
-(read as 100%). A size written in `em` gets a warning saying so: write the
-percentage you mean instead.
-</Callout>
+```doenet-example
+<p><textInput name="wide" expanded width="150%"/></p>
+```
+
+```yaml expect
+expect:
+    shows: "[]"
+    renders:
+        wide: { width: "100%" }
+    diagnostics:
+        - { level: warning, marks: width="150%" }
+```
+
+A size in `em` is a multiple of the font size, as in CSS, so it grows with the
+text: `width="20em"` is twenty times the font size, whatever the column.
+
+```doenet-example
+<p><textInput name="essay" expanded width="20em" height="6em"/></p>
+```
+
+```yaml expect
+expect:
+    shows: "[]"
+    renders:
+        essay: { width: "20em", height: "6em" }
+```
 
 <Callout type="info">
-A size DoenetML can't read is ignored, with a warning, and the component keeps
-its default size: a unit it does not recognize (`width="300 furlongs"`), a
-value that does not begin with a number (`width="wide"`), and a negative size.
-On a component written with `copy`, `copyWithState` or `extend`, such a size is
-read as if it weren't written, so the component keeps the size of what it is
-made from. A size that comes from a reference (`width="$w px"`, or `width="$m"`
-of a `<math>{:dn}` holding `50%`) is read as its value written there, as its
-value changes too: past `100%` it is `100%`, and one DoenetML can't read gives
-the default size. The warnings are given only where a size is written out.
+A size DoenetML can't read is an error at the attribute, and the component is
+made as if the attribute weren't written, so it keeps its default size: a unit
+it does not recognize (`width="300 furlongs"`), a value that does not begin with
+a number (`width="wide"`), and a negative size. On a component written with
+`copy`, `copyWithState` or `extend`, such a size is read as if it weren't
+written, so the component keeps the size of what it is made from. A size that
+comes from a reference (`width="$w px"`, or `width="$m"` of a `<math>{:dn}`
+holding `150%`) is read as its value written there, as its value changes too:
+past `100%` it is `100%`, and one DoenetML can't read is read as if it weren't
+written. Each is a warning, not an error: an error comes only from what is
+written, never from a value. Where the value is one that can change, such as
+what is typed in an input, each is an info instead.
 </Callout>
+
+```doenet-example expect-error
+<p>
+  <textInput name="far" width="300 furlongs"/> <textInput name="word" width="wide"/>
+  <textInput name="neg" width="-50px"/>
+</p>
+<p>
+  <textInput name="src" width="250px"/> <textInput name="cp" extend="$src" width="huge"/>
+</p>
+<p>
+  <math name="m">150%</math> <text name="s">wide</text>
+  <textInput name="q" expanded width="$m"/> <textInput name="t" width="$s"/>
+</p>
+<p>
+  <mathInput name="w" prefill="300"/> <textInput name="r" width="$w px"/>
+</p>
+```
+
+```yaml expect
+expect:
+    renders:
+        far: { width: "100px" }
+        word: { width: "100px" }
+        neg: { width: "100px" }
+        cp: { width: "250px" }
+        q: { width: "100%" }
+        t: { width: "100px" }
+        r: { width: "300px" }
+    diagnostics:
+        - { level: error, marks: width="300 furlongs" }
+        - { level: error, marks: width="wide" }
+        - { level: error, marks: width="-50px" }
+        - { level: error, marks: width="huge" }
+        - { level: warning, marks: width="$m" }
+        - { level: warning, marks: width="$s" }
+steps:
+    - do: typeMath
+      name: w
+      value: "abc"
+      expect:
+          renders:
+              r: { width: "100px" }
+          diagnostics:
+              - { level: error, marks: width="300 furlongs" }
+              - { level: error, marks: width="wide" }
+              - { level: error, marks: width="-50px" }
+              - { level: error, marks: width="huge" }
+              - { level: warning, marks: width="$m" }
+              - { level: warning, marks: width="$s" }
+              - { level: info, marks: width="$w px" }
+    - do: typeMath
+      name: w
+      value: "200"
+      expect:
+          renders:
+              r: { width: "200px" }
+          diagnostics:
+              - { level: error, marks: width="300 furlongs" }
+              - { level: error, marks: width="wide" }
+              - { level: error, marks: width="-50px" }
+              - { level: error, marks: width="huge" }
+              - { level: warning, marks: width="$m" }
+              - { level: warning, marks: width="$s" }
+```
 
 ### Sizes that snap to a preset
 

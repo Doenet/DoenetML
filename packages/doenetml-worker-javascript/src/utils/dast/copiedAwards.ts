@@ -2,7 +2,7 @@
  * What an `<award copy="$aw"/>` will hold, for the sugar of the `<answer>`
  * holding it (`Answer.js`), which decides from an award's children whether
  * the answer needs an input, and of which type. A copy is its source's
- * DoenetML written in place (CPY-1), so the answer must decide as it does for
+ * DoenetML written in place (COPIES-1.1), so the answer must decide as it does for
  * the award written out. But the sugar runs on what is written, and a copy is
  * made only later, with no children until then: without this, every copied
  * award looked like one that needs an input, and the answer added a
@@ -17,7 +17,7 @@
  * unmarked, and the sugar decides as before. The marks are removed after the
  * sugar (`removeCopiedAwardMarks`).
  *
- * An `extend` or a `copyWithState` of an award is an error (D42,
+ * An `extend` or a `copyWithState` of an award is an error (ANSWERS-2.2,
  * `extendErrorsAtLoad.ts`), so only a `copy` is marked.
  */
 import type { ComponentInfoObjects } from "../componentInfoObjects";

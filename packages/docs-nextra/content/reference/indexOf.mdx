@@ -24,12 +24,18 @@ whether it is there at all, use [`<searchSorted>{:dn}`](searchSorted).
 
 
 ```doenet-editor-horiz
-<numberList name="nl">10 20 30 20</numberList>
+<list type="number" name="nl">10 20 30 20</list>
 
 <p>Values: $nl</p>
 <p>First position of 20: <indexOf target="20">$nl</indexOf></p>
 <p>Position of 25: <indexOf target="25">$nl</indexOf></p>
 ```
+
+```yaml expect
+expect:
+    shows: "10, 20, 30, 20 Values: 10, 20, 30, 20 First position of 20: 2 Position of 25: 0"
+```
+
 
 
 
@@ -44,12 +50,18 @@ gives 0, which is a position no list entry has.
 
 
 ```doenet-editor-horiz
-<textList name="names">Ann Bob Cal Dee</textList>
+<list type="text" name="names">Ann Bob Cal Dee</list>
 
 <p>Names: $names</p>
 <p>Cal is in position <indexOf type="text" target="Cal">$names</indexOf>.</p>
 <p>Eve is in position <indexOf type="text" target="Eve">$names</indexOf>.</p>
 ```
+
+```yaml expect
+expect:
+    shows: "Ann, Bob, Cal, Dee Names: Ann, Bob, Cal, Dee Cal is in position 3. Eve is in position 0."
+```
+
 
 
 
@@ -64,13 +76,19 @@ math, as it reads any text written in it.
 
 
 ```doenet-editor-horiz
-<textList name="names">Ann Bob Cal Dee</textList>
-<textList name="wanted">Cal Ann Eve</textList>
+<list type="text" name="names">Ann Bob Cal Dee</list>
+<list type="text" name="wanted">Cal Ann Eve</list>
 
 <p>Roster: $names</p>
 <p>Looking for: $wanted</p>
 <p>Positions: <indexOf type="text" target="$wanted">$names</indexOf></p>
 ```
+
+```yaml expect
+expect:
+    shows: "Ann, Bob, Cal, Dee Cal, Ann, Eve Roster: Ann, Bob, Cal, Dee Looking for: Cal, Ann, Eve Positions: 3, 1, 0"
+```
+
 
 
 
@@ -86,14 +104,20 @@ roster, so her slot is 0 while the others keep their positions.
 
 ```doenet-editor-horiz
 <setup>
-  <textList name="symbols">H He Li Be</textList>
-  <numberList name="masses">1.008 4.003 6.94 9.012</numberList>
+  <list type="text" name="symbols">H He Li Be</list>
+  <list type="number" name="masses">1.008 4.003 6.94 9.012</list>
 </setup>
 
 <indexOf name="which" type="text" target="Li">$symbols</indexOf>
 
 <p>The atomic mass of Li is $masses[$which].</p>
 ```
+
+```yaml expect
+expect:
+    shows: "3 The atomic mass of Li is 6.94."
+```
+
 
 
 
@@ -108,14 +132,20 @@ want `<indexOf>{:dn}` rather than a test for membership.
 
 ```doenet-editor-horiz
 <setup>
-  <textList name="symbols">H He Li Be</textList>
-  <numberList name="masses">1.008 4.003 6.94 9.012</numberList>
-  <pointList name="sites">(0,0) (1,0) (0,1) (1,1)</pointList>
+  <list type="text" name="symbols">H He Li Be</list>
+  <list type="number" name="masses">1.008 4.003 6.94 9.012</list>
+  <list type="point" name="sites">(0,0) (1,0) (0,1) (1,1)</list>
 </setup>
 
 <p>The atomic mass of Li is $masses[<indexOf type="text" target="Li">$symbols</indexOf>].</p>
 <p>Its site is at x = $sites[<indexOf type="text" target="Li">$symbols</indexOf>].x.</p>
 ```
+
+```yaml expect
+expect:
+    shows: "The atomic mass of Li is 6.94. Its site is at x = 0."
+```
+
 
 
 
@@ -139,9 +169,9 @@ index.
 
 
 ```doenet-editor-horiz
-<textList name="cities">
+<list name="cities">
   <text>Boston</text><text>New York</text><text>Chicago</text>
-</textList>
+</list>
 
 <text name="wanted">New York</text>
 
@@ -149,10 +179,16 @@ index.
 <p>Referenced: <indexOf type="text" target="$wanted">$cities</indexOf></p>
 ```
 
+```yaml expect
+expect:
+    shows: "Boston, New York, Chicago New York Written out: 0, 0 Referenced: 2"
+```
+
+
 
 
 `target` is read the way bare children are: whitespace separates one target from the
 next, so `target="New York"` asks for two of them and neither is on the list. A value
 with a space in it is written as a `<text>{:dn}` of its own and referenced — which is
-also how the list holding it is built, since `<textList>Boston New York</textList>{:dn}`
+also how the list holding it is built, since `<list type="text">Boston New York</list>{:dn}`
 is three cities and not two.

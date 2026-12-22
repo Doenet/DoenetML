@@ -56,8 +56,7 @@
             "command": "node scripts/build-wasm.mjs",
             "files": [
                 "scripts/build-wasm.mjs",
-                "node_modules/math-expressions/vendor/wasm-web/**",
-                "../../node_modules/math-expressions/vendor/wasm-web/**"
+                "node_modules/math-expressions/vendor/wasm-web/**"
             ],
             "output": [
                 "src/generated/**"
@@ -71,7 +70,6 @@
                 "vite.config.ts",
                 "tsconfig.json",
                 "node_modules/math-expressions/dist/**",
-                "../../node_modules/math-expressions/dist/**",
                 "src/generated/**"
             ],
             "output": [

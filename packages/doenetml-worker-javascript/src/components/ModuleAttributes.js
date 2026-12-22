@@ -125,7 +125,7 @@ export default class ModuleAttributes extends CompositeComponent {
             await component.state.serializedChildren.value,
         );
 
-        // Matched exactly (NAME-0, D51): an attribute written on the
+        // Matched exactly (NAMES-1.1): an attribute written on the
         // `<module>` sets the module attribute of its name. For one release,
         // one written in another case (`A` for a declared `a`) still sets it,
         // with `doenet-w0197`, as for any other attribute. A declared name
@@ -267,7 +267,7 @@ export default class ModuleAttributes extends CompositeComponent {
             // What the earlier sugar made of the original children (a
             // point's `xs` from `(1,2)`) is replaced with them: left, it
             // would read as an attribute the author wrote, which comes
-            // before the new children (a written `xs`, D67).
+            // before the new children (a written `xs`, VALUES-2.6).
             child.attributes = { ...child.attributes };
             for (const attrName of child.doenetAttributes
                 ?.attributesFromSugar ?? []) {
@@ -275,8 +275,8 @@ export default class ModuleAttributes extends CompositeComponent {
             }
             // The default's attributes that give what its content gives (a
             // point's `x`, `y`, `z`, `xs` and `coords`) are its value too,
-            // which the value passed replaces (COMP-13, as a copy's written
-            // children replace them, D78 decision 2): `P="(3,4)"` for
+            // which the value passed replaces (PLACEMENT-1.3, as a copy's written
+            // children replace them, COPIES-1.10): `P="(3,4)"` for
             // `<point name="P" xs="1 2"/>` is (3,4).
             for (const attrName of componentInfoObjects.allComponentClasses[
                 child.componentType

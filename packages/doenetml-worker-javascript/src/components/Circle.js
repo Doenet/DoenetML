@@ -29,7 +29,7 @@ export default class Circle extends Curve {
     }
     static componentType = "circle";
 
-    // Missing while its center is a missing point (D40, VAL-5;
+    // Missing while its center is a missing point (VALUES-2.3, VALUES-1.2;
     // `BaseComponent.missingWhenPointsMissing`).
     static missingWhenPointsMissing = ["center"];
 
@@ -433,7 +433,7 @@ export default class Circle extends Curve {
 
                 let instructions = [];
                 // the first coordinate (of the first point) lands last, and wins
-                // when two reach one value (D65 decision 2)
+                // when two reach one value (INTERACTION-2.4)
                 for (let arrayKey of arrayKeysInFirstWriteOrder(
                     desiredStateVariableValues.throughPoints,
                 )) {
@@ -945,7 +945,7 @@ export default class Circle extends Curve {
             definition: function ({ dependencyValues }) {
                 if (dependencyValues.haveNonNumericalThroughPoints) {
                     // a warning for points written so, an info for points
-                    // from values that can change, as a blank input (DIAG-2)
+                    // from values that can change, as a blank input (DIAGNOSTICS-2.2)
                     let diagnostic = codedDiagnostic({
                         type: levelFromSource(
                             dependencyValues.throughDecidedByDoenetML,
@@ -1500,7 +1500,7 @@ export default class Circle extends Curve {
                     // whether the radius and the points are written in the
                     // DoenetML, so a circle they don't determine is a
                     // warning, or come from values that can change, so it is
-                    // an info (DIAG-2)
+                    // an info (DIAGNOSTICS-2.2)
                     radiusThroughDecidedByDoenetML: {
                         dependencyType: "decidedByDoenetML",
                         attributeNames: ["radius", "through"],
@@ -2003,7 +2003,7 @@ export default class Circle extends Curve {
                     // whether what determines the circle is written in the
                     // DoenetML, so a radius it can't be changed to is a
                     // warning, or comes from values that can change, so it is
-                    // an info (DIAG-2)
+                    // an info (DIAGNOSTICS-2.2)
                     decidedByDoenetML: {
                         dependencyType: "decidedByDoenetML",
                         attributeNames: ["through", "center", "radius"],
@@ -2348,7 +2348,7 @@ export default class Circle extends Curve {
                     // whether the radius and the points are written in the
                     // DoenetML, so a circle they don't determine is a
                     // warning, or come from values that can change, so it is
-                    // an info (DIAG-2)
+                    // an info (DIAGNOSTICS-2.2)
                     radiusThroughDecidedByDoenetML: {
                         dependencyType: "decidedByDoenetML",
                         attributeNames: ["radius", "through"],
@@ -2884,7 +2884,7 @@ export default class Circle extends Curve {
 
         // The center's write, if it has one, goes last (below): it is the
         // circle's first point, so it wins when it and a point the circle
-        // passes through reach one value (D65 decision 2).
+        // passes through reach one value (INTERACTION-2.4).
         let centerInstruction = null;
         if (numThroughPoints <= 1 || numericalPrescribedCenter.length > 0) {
             centerInstruction = {

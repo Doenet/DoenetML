@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { principle } from "../principles/principle";
 import { createTestCore } from "../utils/test-core";
 import { getDiagnosticsByType } from "../utils/diagnostics";
 import { updateMathInputValue, updateTextInputValue } from "../utils/actions";
@@ -27,41 +28,47 @@ async function load(doenetML: string) {
 }
 
 /**
- * D76 (#2675 item 3): an attribute the tag has that does nothing as written,
+ * DIAGNOSTICS-2.8 (#2675 item 3): an attribute the tag has that does nothing as written,
  * because the mode written doesn't read it, is a warning at the attribute,
  * saying why (`doenet-w0217`).
  */
 describe("An attribute the mode written doesn't read @group4", () => {
-    it("is a warning at the attribute, naming the modes that read it", async () => {
-        const doenetML = `<sampleRandomNumbers name="s1" type="uniform" mean="3" variance="2" from="1" to="2"/>
+    it(
+        "is a warning at the attribute, naming the modes that read it",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `<sampleRandomNumbers name="s1" type="uniform" mean="3" variance="2" from="1" to="2"/>
 <sampleRandomNumbers name="s2" type="gaussian" from="3" to="5" mean="1"/>
 <sampleRandomNumbers name="s3" mean="3"/>
 <selectRandomNumbers name="s4" type="discreteUniform" from="1" to="5" exclude="2" variance="3"/>`;
-        const { errors, warnings, infos, marked, stateOf } =
-            await load(doenetML);
-        expect(errors).eqls([]);
-        expect(infos).eqls([]);
-        expect(warnings.map((w) => w.code)).eqls(Array(6).fill("doenet-w0217"));
-        expect(marked(warnings)).eqls([
-            `mean="3"`,
-            `variance="2"`,
-            `from="3"`,
-            `to="5"`,
-            `mean="3"`,
-            `variance="3"`,
-        ]);
-        expect(warnings.map((w) => w.message)).eqls([
-            "The `mean` attribute is ignored: a `<sampleRandomNumbers>` reads it only when `type` is `gaussian` or `poisson`, and here `type` is `uniform`.",
-            "The `variance` attribute is ignored: a `<sampleRandomNumbers>` reads it only when `type` is `gaussian`, and here `type` is `uniform`.",
-            "The `from` attribute is ignored: a `<sampleRandomNumbers>` reads it only when `type` is `uniform` or `discreteUniform`, and here `type` is `gaussian`.",
-            "The `to` attribute is ignored: a `<sampleRandomNumbers>` reads it only when `type` is `uniform` or `discreteUniform`, and here `type` is `gaussian`.",
-            "The `mean` attribute is ignored: a `<sampleRandomNumbers>` reads it only when `type` is `gaussian` or `poisson`, and here `type` is `uniform` (the default).",
-            "The `variance` attribute is ignored: a `<selectRandomNumbers>` reads it only when `type` is `gaussian`, and here `type` is `discreteUniform`.",
-        ]);
-        // the sample is made as written, the ignored attribute aside
-        const s1 = (await stateOf("s1")).stateValues.sampledValues[0];
-        expect(s1).within(1, 2);
-    });
+            const { errors, warnings, infos, marked, stateOf } =
+                await load(doenetML);
+            expect(errors).eqls([]);
+            expect(infos).eqls([]);
+            expect(warnings.map((w) => w.code)).eqls(
+                Array(6).fill("doenet-w0217"),
+            );
+            expect(marked(warnings)).eqls([
+                `mean="3"`,
+                `variance="2"`,
+                `from="3"`,
+                `to="5"`,
+                `mean="3"`,
+                `variance="3"`,
+            ]);
+            expect(warnings.map((w) => w.message)).eqls([
+                "The `mean` attribute is ignored: a `<sampleRandomNumbers>` reads it only when `type` is `gaussian` or `poisson`, and here `type` is `uniform`.",
+                "The `variance` attribute is ignored: a `<sampleRandomNumbers>` reads it only when `type` is `gaussian`, and here `type` is `uniform`.",
+                "The `from` attribute is ignored: a `<sampleRandomNumbers>` reads it only when `type` is `uniform` or `discreteUniform`, and here `type` is `gaussian`.",
+                "The `to` attribute is ignored: a `<sampleRandomNumbers>` reads it only when `type` is `uniform` or `discreteUniform`, and here `type` is `gaussian`.",
+                "The `mean` attribute is ignored: a `<sampleRandomNumbers>` reads it only when `type` is `gaussian` or `poisson`, and here `type` is `uniform` (the default).",
+                "The `variance` attribute is ignored: a `<selectRandomNumbers>` reads it only when `type` is `gaussian`, and here `type` is `discreteUniform`.",
+            ]);
+            // the sample is made as written, the ignored attribute aside
+            const s1 = (await stateOf("s1")).stateValues.sampledValues[0];
+            expect(s1).within(1, 2);
+        },
+    );
 
     it("is not reported where the mode reads it, nor where the DoenetML doesn't give the mode", async () => {
         const { errors, warnings, infos } = await load(
@@ -138,28 +145,33 @@ describe("An attribute the mode written doesn't read @group4", () => {
 });
 
 /**
- * #164 (D76 item 3): an attribute that does nothing on any tag is removed,
+ * #164 (DIAGNOSTICS-2.8): an attribute that does nothing on any tag is removed,
  * so it is an attribute the tag doesn't have.
  */
 describe("A <proof> has no number to include @group4", () => {
-    it("includeAutoNumber and includeAutoNumberIfNoTitle are e0004", async () => {
-        for (const attribute of [
-            "includeAutoNumber",
-            "includeAutoNumberIfNoTitle",
-        ]) {
-            const doenetML = `<proof name="pr" ${attribute}><p>a</p></proof>`;
-            const { errors, warnings, marked, stateOf } = await load(doenetML);
-            expect(warnings).eqls([]);
-            expect(errors.map((e) => e.code)).eqls(["doenet-e0004"]);
-            expect(errors[0].message).eq(
-                `Invalid attribute "${attribute}" for a component of type \`<proof>\`.`,
-            );
-            // marked at the attribute, and the proof is made without it
-            // (D76 decision 5)
-            expect(marked(errors)).eqls([attribute]);
-            expect((await stateOf("pr")).componentType).eq("proof");
-        }
-    });
+    it(
+        "includeAutoNumber and includeAutoNumberIfNoTitle are e0004",
+        { tags: principle("DIAGNOSTICS-2.8") },
+        async () => {
+            for (const attribute of [
+                "includeAutoNumber",
+                "includeAutoNumberIfNoTitle",
+            ]) {
+                const doenetML = `<proof name="pr" ${attribute}><p>a</p></proof>`;
+                const { errors, warnings, marked, stateOf } =
+                    await load(doenetML);
+                expect(warnings).eqls([]);
+                expect(errors.map((e) => e.code)).eqls(["doenet-e0004"]);
+                expect(errors[0].message).eq(
+                    `Invalid attribute "${attribute}" for a component of type \`<proof>\`.`,
+                );
+                // marked at the attribute, and the proof is made without it
+                // (DIAGNOSTICS-2.8)
+                expect(marked(errors)).eqls([attribute]);
+                expect((await stateOf("pr")).componentType).eq("proof");
+            }
+        },
+    );
 
     it("a proof is still titled without a number", async () => {
         const { stateOf, errors, warnings } = await load(
@@ -172,7 +184,7 @@ describe("A <proof> has no number to include @group4", () => {
 });
 
 /**
- * #1886 (D66 decision 4): a tag that only some parents use, placed where it
+ * #1886 (DIAGNOSTICS-2.1): a tag that only some parents use, placed where it
  * is taken only as any component, does nothing, and is an invalid child
  * (`doenet-w0107`), also when a composite put it there.
  */
@@ -227,7 +239,7 @@ describe("A tag placed where no parent uses it @group4", () => {
         }
     });
 
-    it("is not reported where it is defined to be used where it is referenced (D42)", async () => {
+    it("is not reported where it is defined to be used where it is referenced (ANSWERS-2.2)", async () => {
         for (const doenetML of [
             `<award name="aw"><when>$mi=x</when></award><answer><mathInput name="mi"/><award copy="$aw"/></answer>`,
             `<section><award name="aw"><when>$mi=x</when></award></section><answer><mathInput name="mi"/><award copy="$aw"/></answer>`,
@@ -374,45 +386,52 @@ describe("A size it can't read as written @group4", () => {
         );
     });
 
-    it("a size written back through a math referenced as a size is a percentage or a number (#2738 item 5)", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `<math name="m">50%</math>
+    it(
+        "a size written back through a math referenced as a size is a percentage or a number (#2738 item 5)",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `<math name="m">50%</math>
 <math name="n">120</math>
 <codeEditor name="c1" width="$m"/>
 <codeEditor name="c2" width="$n"/>`,
-        });
-        const components = (core as any).core._components;
-        for (const [name, componentSize] of [
-            ["c1", { size: 30, isAbsolute: false }],
-            ["c2", { size: 200, isAbsolute: true }],
-        ] as const) {
-            const editor = components[await resolvePathToNodeIdx(name)];
-            await (core as any).core.performUpdate({
-                updateInstructions: [
-                    {
-                        updateType: "updateValue",
-                        componentIdx:
-                            editor.attributes.width.component.componentIdx,
-                        stateVariable: "componentSize",
-                        value: componentSize,
-                    },
-                ],
             });
-        }
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        const valueOf = async (name: string) =>
-            stateVariables[await resolvePathToNodeIdx(name)].stateValues;
-        expect((await valueOf("m")).value.tree).eqls(["unit", 30, "%"]);
-        expect((await valueOf("n")).value.tree).eqls(200);
-        expect((await valueOf("c1")).width).eqls({
-            size: 30,
-            isAbsolute: false,
-        });
-        expect((await valueOf("c2")).width).eqls({
-            size: 200,
-            isAbsolute: true,
-        });
-    });
+            const components = (core as any).core._components;
+            for (const [name, componentSize] of [
+                ["c1", { size: 30, isAbsolute: false }],
+                ["c2", { size: 200, isAbsolute: true }],
+            ] as const) {
+                const editor = components[await resolvePathToNodeIdx(name)];
+                await (core as any).core.performUpdate({
+                    updateInstructions: [
+                        {
+                            updateType: "updateValue",
+                            componentIdx:
+                                editor.attributes.width.component.componentIdx,
+                            stateVariable: "componentSize",
+                            value: componentSize,
+                        },
+                    ],
+                });
+            }
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const valueOf = async (name: string) =>
+                stateVariables[await resolvePathToNodeIdx(name)].stateValues;
+            expect((await valueOf("m")).value.tree).eqls(["unit", 30, "%"]);
+            expect((await valueOf("n")).value.tree).eqls(200);
+            expect((await valueOf("c1")).width).eqls({
+                size: 30,
+                isAbsolute: false,
+            });
+            expect((await valueOf("c2")).width).eqls({
+                size: 200,
+                isAbsolute: true,
+            });
+        },
+    );
 
     it("an unknown unit, no number and a negative size are ignored, with a warning, and the default used", async () => {
         const doenetML = `<codeEditor name="c1" width="300 furlongs"/>
@@ -481,7 +500,7 @@ describe("A size it can't read as written @group4", () => {
     });
 
     it("a unit is read in any case", async () => {
-        // a unit is a keyword in the value (D51 decision 3)
+        // a unit is a keyword in the value (ATTRIBUTES-1.1)
         const doenetML = `<codeEditor name="c1" width="5 PX" height="1 In"/>
 <codeEditor name="c2" width="50 %" height="2 CM"/>
 <codeEditor name="c3" width="0.5 EM"/>`;
@@ -527,10 +546,13 @@ describe("A size it can't read as written @group4", () => {
         ).eqls({ size: 50, isAbsolute: false });
     });
 
-    it("a size from a reference is read as the same size written out, as it changes too", async () => {
-        // VAL-3: each written size beside the same size from a reference;
-        // only the written one is warned of
-        const doenetML = `<mathInput name="mi" prefill="6"/>
+    it(
+        "a size from a reference is read as the same size written out, as it changes too",
+        { tags: principle("VALUES-1.1") },
+        async () => {
+            // VALUES-1.1: each written size beside the same size from a reference;
+            // only the written one is warned of
+            const doenetML = `<mathInput name="mi" prefill="6"/>
 <textInput name="ti" prefill="5px"/>
 <codeEditor name="cDefault"/>
 <codeEditor name="cEmW" width="6em"/>
@@ -546,123 +568,124 @@ describe("A size it can't read as written @group4", () => {
 <image name="iDefault" source="a.png"/>
 <image name="iNegW" source="a.png" width="-20px"/>
 <image name="iR" source="a.png" width="$mi px"/>`;
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML,
-        });
-        const { warnings, errors } = getDiagnosticsByType(core);
-        expect(errors).eqls([]);
-        expect(warnings.map((w) => w.code)).eqls([
-            "doenet-w0220",
-            "doenet-w0220",
-            "doenet-w0218",
-            "doenet-w0218",
-            "doenet-w0218",
-        ]);
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML,
+            });
+            const { warnings, errors } = getDiagnosticsByType(core);
+            expect(errors).eqls([]);
+            expect(warnings.map((w) => w.code)).eqls([
+                "doenet-w0220",
+                "doenet-w0220",
+                "doenet-w0218",
+                "doenet-w0218",
+                "doenet-w0218",
+            ]);
 
-        async function sizes() {
-            const sv = await core.returnAllStateVariables(false, true);
-            const of = async (name: string) =>
-                sv[await resolvePathToNodeIdx(name)].stateValues;
-            const ce = async (name: string) => {
-                const { width, height } = await of(name);
-                return { width, height };
-            };
-            const im = async (name: string) => {
-                const { size, width } = await of(name);
-                return { size, width };
-            };
-            return {
-                default: await ce("cDefault"),
-                emW: await ce("cEmW"),
-                emR: await ce("cEmR"),
-                pctW: await ce("cPctW"),
-                pctR: await ce("cPctR"),
-                pxW: await ce("cPxW"),
-                pxR: await ce("cPxR"),
-                unitW: await ce("cUnitW"),
-                unitR: await ce("cUnitR"),
-                textW: await ce("cTextW"),
-                textR: await ce("cTextR"),
-                imageDefault: await im("iDefault"),
-                imageNegW: await im("iNegW"),
-                imageR: await im("iR"),
-            };
-        }
+            async function sizes() {
+                const sv = await core.returnAllStateVariables(false, true);
+                const of = async (name: string) =>
+                    sv[await resolvePathToNodeIdx(name)].stateValues;
+                const ce = async (name: string) => {
+                    const { width, height } = await of(name);
+                    return { width, height };
+                };
+                const im = async (name: string) => {
+                    const { size, width } = await of(name);
+                    return { size, width };
+                };
+                return {
+                    default: await ce("cDefault"),
+                    emW: await ce("cEmW"),
+                    emR: await ce("cEmR"),
+                    pctW: await ce("cPctW"),
+                    pctR: await ce("cPctR"),
+                    pxW: await ce("cPxW"),
+                    pxR: await ce("cPxR"),
+                    unitW: await ce("cUnitW"),
+                    unitR: await ce("cUnitR"),
+                    textW: await ce("cTextW"),
+                    textR: await ce("cTextR"),
+                    imageDefault: await im("iDefault"),
+                    imageNegW: await im("iNegW"),
+                    imageR: await im("iR"),
+                };
+            }
 
-        // at load: 6em and 6% past 100% are 100%; a negative size, and a
-        // unit it doesn't read, are as if not written
-        let s = await sizes();
-        const full = { size: 100, isAbsolute: false };
-        expect(s.emW.width).eqls(full);
-        expect(s.emR.width).eqls(full);
-        expect(s.pctW.width).eqls(full);
-        expect(s.pctR.width).eqls({ size: 6, isAbsolute: false });
-        expect(s.pxW.width).eqls({ size: 6, isAbsolute: true });
-        expect(s.pxR.width).eqls({ size: 6, isAbsolute: true });
-        expect(s.pxW.height).eqls(s.default.height);
-        expect(s.unitW.width).eqls(s.default.width);
-        expect(s.unitR.width).eqls(s.default.width);
-        expect(s.textW.width).eqls({ size: 5, isAbsolute: true });
-        expect(s.textR.width).eqls({ size: 5, isAbsolute: true });
-        expect(s.imageR.size).eq("tiny");
+            // at load: 6em and 6% past 100% are 100%; a negative size, and a
+            // unit it doesn't read, are as if not written
+            let s = await sizes();
+            const full = { size: 100, isAbsolute: false };
+            expect(s.emW.width).eqls(full);
+            expect(s.emR.width).eqls(full);
+            expect(s.pctW.width).eqls(full);
+            expect(s.pctR.width).eqls({ size: 6, isAbsolute: false });
+            expect(s.pxW.width).eqls({ size: 6, isAbsolute: true });
+            expect(s.pxR.width).eqls({ size: 6, isAbsolute: true });
+            expect(s.pxW.height).eqls(s.default.height);
+            expect(s.unitW.width).eqls(s.default.width);
+            expect(s.unitR.width).eqls(s.default.width);
+            expect(s.textW.width).eqls({ size: 5, isAbsolute: true });
+            expect(s.textR.width).eqls({ size: 5, isAbsolute: true });
+            expect(s.imageR.size).eq("tiny");
 
-        // 150 is past 100%, as 150% written is
-        await updateMathInputValue({
-            latex: "150",
-            componentIdx: await resolvePathToNodeIdx("mi"),
-            core,
-        });
-        s = await sizes();
-        expect(s.pctR.width).eqls(s.pctW.width);
-        expect(s.emR.width).eqls(full);
+            // 150 is past 100%, as 150% written is
+            await updateMathInputValue({
+                latex: "150",
+                componentIdx: await resolvePathToNodeIdx("mi"),
+                core,
+            });
+            s = await sizes();
+            expect(s.pctR.width).eqls(s.pctW.width);
+            expect(s.emR.width).eqls(full);
 
-        // a negative size is as if not written, as -20px written is
-        await updateMathInputValue({
-            latex: "-20",
-            componentIdx: await resolvePathToNodeIdx("mi"),
-            core,
-        });
-        s = await sizes();
-        expect(s.pxR.width).eqls(s.default.width);
-        expect(s.pxR.height).eqls(s.default.height);
-        expect(s.pxR.height).eqls(s.pxW.height);
-        expect(s.emR.width).eqls(s.default.width);
-        expect(s.pctR.width).eqls(s.default.width);
-        expect(s.imageR).eqls(s.imageDefault);
-        expect(s.imageNegW).eqls(s.imageDefault);
-        expect(s.imageDefault.size).eq("medium");
+            // a negative size is as if not written, as -20px written is
+            await updateMathInputValue({
+                latex: "-20",
+                componentIdx: await resolvePathToNodeIdx("mi"),
+                core,
+            });
+            s = await sizes();
+            expect(s.pxR.width).eqls(s.default.width);
+            expect(s.pxR.height).eqls(s.default.height);
+            expect(s.pxR.height).eqls(s.pxW.height);
+            expect(s.emR.width).eqls(s.default.width);
+            expect(s.pctR.width).eqls(s.default.width);
+            expect(s.imageR).eqls(s.imageDefault);
+            expect(s.imageNegW).eqls(s.imageDefault);
+            expect(s.imageDefault.size).eq("medium");
 
-        // and back to a size it reads
-        await updateMathInputValue({
-            latex: "0.5",
-            componentIdx: await resolvePathToNodeIdx("mi"),
-            core,
-        });
-        s = await sizes();
-        expect(s.emR.width).eqls({ size: 50, isAbsolute: false });
-        expect(s.pxR.height).eqls({ size: 0.5, isAbsolute: true });
+            // and back to a size it reads
+            await updateMathInputValue({
+                latex: "0.5",
+                componentIdx: await resolvePathToNodeIdx("mi"),
+                core,
+            });
+            s = await sizes();
+            expect(s.emR.width).eqls({ size: 50, isAbsolute: false });
+            expect(s.pxR.height).eqls({ size: 0.5, isAbsolute: true });
 
-        // text that isn't a size is as if not written; one that is, is read
-        await updateTextInputValue({
-            text: "wide",
-            componentIdx: await resolvePathToNodeIdx("ti"),
-            core,
-        });
-        s = await sizes();
-        expect(s.textR.width).eqls(s.default.width);
-        await updateTextInputValue({
-            text: "2em",
-            componentIdx: await resolvePathToNodeIdx("ti"),
-            core,
-        });
-        s = await sizes();
-        expect(s.textR.width).eqls(full);
+            // text that isn't a size is as if not written; one that is, is read
+            await updateTextInputValue({
+                text: "wide",
+                componentIdx: await resolvePathToNodeIdx("ti"),
+                core,
+            });
+            s = await sizes();
+            expect(s.textR.width).eqls(s.default.width);
+            await updateTextInputValue({
+                text: "2em",
+                componentIdx: await resolvePathToNodeIdx("ti"),
+                core,
+            });
+            s = await sizes();
+            expect(s.textR.width).eqls(full);
 
-        // none of the referenced sizes is warned of
-        expect(
-            getDiagnosticsByType(core).warnings.map((w) => w.code),
-        ).toHaveLength(5);
-    });
+            // none of the referenced sizes is warned of
+            expect(
+                getDiagnosticsByType(core).warnings.map((w) => w.code),
+            ).toHaveLength(5);
+        },
+    );
 
     it("a size from a reference it can't read is the default where the component reads the size itself", async () => {
         const doenetML = `<number name="neg">-20</number>
@@ -776,19 +799,25 @@ describe("A size it can't read as written @group4", () => {
  * `<column>` no longer declare the matrix row's attributes.
  */
 describe("A row or column in a matrix, and in a table @group4", () => {
-    it("functionSymbols on a table's row or column is e0004", async () => {
-        for (const doenetML of [
-            `<tabular><row functionSymbols="h"><cell>a</cell></row></tabular>`,
-            `<tabular><column functionSymbols="h"><cell>a</cell></column></tabular>`,
-        ]) {
-            const { errors, marked } = await load(doenetML);
-            expect(
-                errors.map((e) => e.code),
-                doenetML,
-            ).eqls(["doenet-e0004"]);
-            expect(marked(errors)[0], doenetML).contain(`functionSymbols="h"`);
-        }
-    });
+    it(
+        "functionSymbols on a table's row or column is e0004",
+        { tags: principle("DIAGNOSTICS-2.8") },
+        async () => {
+            for (const doenetML of [
+                `<tabular><row functionSymbols="h"><cell>a</cell></row></tabular>`,
+                `<tabular><column functionSymbols="h"><cell>a</cell></column></tabular>`,
+            ]) {
+                const { errors, marked } = await load(doenetML);
+                expect(
+                    errors.map((e) => e.code),
+                    doenetML,
+                ).eqls(["doenet-e0004"]);
+                expect(marked(errors)[0], doenetML).contain(
+                    `functionSymbols="h"`,
+                );
+            }
+        },
+    );
 
     it("in a matrix, a row's attributes are a matrix row's, and one it doesn't have names <row>", async () => {
         const doenetML = `<matrix name="A"><row functionSymbols="h">h(x) 2</row><row>3 4</row></matrix>

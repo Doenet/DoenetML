@@ -10,11 +10,11 @@ import { codedDiagnostic } from "../utils/diagnostics";
 export default class ConditionalContent extends CompositeComponent {
     static componentType = "conditionalContent";
 
-    // Not a collection (D72), but, as for one, its attributes are not
-    // properties (D41 decision 2).
+    // Not a collection (CHOICES-1.8), but, as for one, its attributes are not
+    // properties (LISTS-2.3).
     static attributesAreProperties = false;
 
-    // An index reaches into what the shown case holds (D72, COLL-1).
+    // An index reaches into what the shown case holds (CHOICES-1.8, LISTS-1.3).
     static takesIndex = true;
 
     static componentDocs = {
@@ -60,7 +60,7 @@ export default class ConditionalContent extends CompositeComponent {
     static returnStateVariableDefinitions() {
         let stateVariableDefinitions = super.returnStateVariableDefinitions();
 
-        // Its settings are its own, as a collection's are (COLL-2).
+        // Its settings are its own, as a collection's are (LISTS-2.3).
         makeCollectionSettingsOwn(stateVariableDefinitions);
 
         stateVariableDefinitions.warnIfCondition = {
@@ -278,7 +278,7 @@ export default class ConditionalContent extends CompositeComponent {
                 components[selectedChildComponentIdx].doenetAttributes,
             );
             // Names the group in the warning for an index that selects one
-            // of its children (D27)
+            // of its children (NAMES-1.3)
             serializedChild.attributes = {
                 ...serializedChild.attributes,
                 _instanceOf: instanceOfAttribute(component.componentType),

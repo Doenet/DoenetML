@@ -2,8 +2,8 @@
 # Enforce the Claude Code footer on agent-authored GitHub text.
 # See AGENTS.md → "Agent-Authored GitHub Activity": gh issue/pr create &
 # comment bodies, gh api posts to /comments, /replies, or /reviews, and a PR
-# description written with gh api (creating or editing a PR), must end with
-# the footer so reviewers can see the text was generated.
+# or issue description written with gh api (creating or editing one), must end
+# with the footer so reviewers can see the text was generated.
 #
 # Reads the PreToolUse hook JSON on stdin, inspects the Bash command, and
 # exits 2 (blocking the tool call) when a matching gh command lacks the footer.
@@ -33,12 +33,15 @@ if printf '%s' "$cmd" | grep -q 'gh api' &&
     is_posting=1
 fi
 
-# gh api write of a pull request's description: creating a PR
-# (POST repos/<o>/<r>/pulls) or editing one (PATCH repos/<o>/<r>/pulls/<n>)
-# with a `body` field.
+# gh api write of a pull request's or issue's description: creating one
+# (POST repos/<o>/<r>/pulls or /issues) or editing one (PATCH .../<n>) with a
+# `body` field (also when the field is quoted, `-f "body=..."`) or a JSON
+# payload from --input. Cloud sessions refuse gh porcelain such as
+# `gh issue create`, so agents there open issues this way, and it must be
+# gated too.
 if printf '%s' "$cmd" | grep -q 'gh api' &&
-    printf '%s' "$cmd" | grep -qE '/pulls(/[0-9]+)?([?[:space:]"'\'']|$)' &&
-    printf '%s' "$cmd" | grep -qE '[[:space:]](-f|-F|--field|--raw-field)[ =]body='; then
+    printf '%s' "$cmd" | grep -qE '/(pulls|issues)(/[0-9]+)?([?[:space:]"'\'']|$)' &&
+    printf '%s' "$cmd" | grep -qE '[[:space:]]((-f|-F|--field|--raw-field)[ =]["'\'']?body=|--input[ =])'; then
     is_posting=1
 fi
 
@@ -54,8 +57,8 @@ esac
 #    file(s) for the footer. A "-" path (stdin) is not a file, so it is skipped.
 if printf '%s' "$cmd" | grep -q 'gh api'; then
     paths=$(printf '%s' "$cmd" |
-        grep -oE -- '(--input[ =]|(-F|--field)[ =]body=@)[^[:space:]]+' |
-        sed -E 's/^(--input[ =]|(-F|--field)[ =]body=@)//')
+        grep -oE -- '(--input[ =]|(-F|--field)[ =]["'\'']?body=@)[^[:space:]]+' |
+        sed -E 's/^(--input[ =]|(-F|--field)[ =]["'\'']?body=@)//')
 else
     paths=$(printf '%s' "$cmd" |
         grep -oE -- '(--body-file[ =]|-F[ =])[^[:space:]]+' |
@@ -76,11 +79,11 @@ Blocked: Claude Code footer missing from this gh command.
 
 AGENTS.md ("Agent-Authored GitHub Activity") requires that gh issue/pr
 create & comment bodies, gh api posts to /comments, /replies, or
-/reviews, and PR descriptions written with gh api, end with:
+/reviews, and PR or issue descriptions written with gh api, end with:
 
 🤖 Generated with [Claude Code]($FOOTER_URL)
 
-Add that line to the --body / -f body= / --body-file / -F body=@file
-content and re-run.
+Add that line to the --body / -f body= / --body-file / -F body=@file /
+--input file content and re-run.
 EOF
 exit 2

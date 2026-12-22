@@ -2,7 +2,11 @@ import { describe, expect, it, vi } from "vitest";
 import { createTestCore, ResolvePathToNodeIdx } from "../utils/test-core";
 import { updateMathInputValue } from "../utils/actions";
 import { PublicDoenetMLCore } from "../../CoreWorker";
-import { getDiagnosticsByType } from "../utils/diagnostics";
+import {
+    besideTypedListTagDeprecations,
+    getDiagnosticsByType,
+} from "../utils/diagnostics";
+import { principle } from "../principles/principle";
 
 const Mock = vi.fn();
 vi.stubGlobal("postMessage", Mock);
@@ -31,7 +35,10 @@ describe("Counting operator tag tests @group4", async () => {
         await core.returnAllStateVariables(false, true);
         const d = getDiagnosticsByType(core);
         return {
-            warnings: d.warnings.map((w) => w.message),
+            // the deprecation of each typed list tag written is checked apart
+            warnings: besideTypedListTagDeprecations(d.warnings, doenetML).map(
+                (w) => w.message,
+            ),
             infos: d.infos.map((i) => i.message),
         };
     }
@@ -106,9 +113,12 @@ describe("Counting operator tag tests @group4", async () => {
             });
         });
 
-        it("the result is an ordinary list", async () => {
-            let { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: `
+        it(
+            "the result is an ordinary list",
+            { tags: ["internal"] },
+            async () => {
+                let { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML: `
     <numberList name="which">1 4 1 2 2 2 4</numberList>
     <tally name="t" categories="1 2 3 4">$which</tally>
     <p name="pSecond">$t[2]</p>
@@ -116,38 +126,39 @@ describe("Counting operator tag tests @group4", async () => {
     <numberList name="asNumbers">$t</numberList>
     <p name="pMax"><max>$t</max></p>
     `,
-            });
+                });
 
-            await expectText({
-                core,
-                resolvePathToNodeIdx,
-                name: "pSecond",
-                text: "3",
-            });
-            // Every value is counted exactly once, so the counts sum to the
-            // size of the sample.
-            await expectText({
-                core,
-                resolvePathToNodeIdx,
-                name: "pSum",
-                text: "7",
-            });
-            await expectText({
-                core,
-                resolvePathToNodeIdx,
-                name: "pMax",
-                text: "3",
-            });
+                await expectText({
+                    core,
+                    resolvePathToNodeIdx,
+                    name: "pSecond",
+                    text: "3",
+                });
+                // Every value is counted exactly once, so the counts sum to the
+                // size of the sample.
+                await expectText({
+                    core,
+                    resolvePathToNodeIdx,
+                    name: "pSum",
+                    text: "7",
+                });
+                await expectText({
+                    core,
+                    resolvePathToNodeIdx,
+                    name: "pMax",
+                    text: "3",
+                });
 
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            expect(
-                stateVariables[await resolvePathToNodeIdx("asNumbers")]
-                    .stateValues.numbers,
-            ).eqls([2, 3, 0, 2]);
-        });
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("asNumbers")]
+                        .stateValues.numbers,
+                ).eqls([2, 3, 0, 2]);
+            },
+        );
 
         it("counts booleans, ordered false before true", async () => {
             let { core, resolvePathToNodeIdx } = await createTestCore({
@@ -293,7 +304,7 @@ describe("Counting operator tag tests @group4", async () => {
         });
 
         it("bare string children are maths, and words with type text", async () => {
-            // Text is maths with no `type` (D46 part 1 item 8), so numbers
+            // Text is maths with no `type` (TYPES-2.6), so numbers
             // count by value; words need `type="text"`, as in a `<list>`.
             // Both of these used to warn and count nothing.
             let { core, resolvePathToNodeIdx } = await createTestCore({
@@ -476,7 +487,7 @@ describe("Counting operator tag tests @group4", async () => {
 
         it("an explicit type reaches the categories however it is spelled", async () => {
             // An attribute in another case is still applied, under the
-            // component's spelling, with a warning (D51, for one release), so
+            // component's spelling, with a warning (NAMES-1.1, for one release), so
             // the two routes `type` reaches `categories` by have to agree. The
             // type the categories are *wrapped* with is copied down from the
             // attribute, while the type they are *read back* as resolves
@@ -487,13 +498,14 @@ describe("Counting operator tag tests @group4", async () => {
             // spurious repeated-category warning, and counts that no longer
             // describe the data.
             for (const spelling of ["type", "Type", "TYPE"]) {
-                let { core, resolvePathToNodeIdx } = await createTestCore({
-                    doenetML: `
+                const doenetML = `
     <booleanList name="b">true false true</booleanList>
     <tally name="t" ${spelling}="boolean" categories="true false">$b</tally>
     <p name="pCounts">$t</p>
     <p name="pCategories">$t.categories</p>
-    `,
+    `;
+                let { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML,
                 });
 
                 await expectText({
@@ -509,7 +521,10 @@ describe("Counting operator tag tests @group4", async () => {
                     text: "true, false",
                 });
                 expect(
-                    getDiagnosticsByType(core).warnings.map((w) => w.code),
+                    besideTypedListTagDeprecations(
+                        getDiagnosticsByType(core).warnings,
+                        doenetML,
+                    ).map((w) => w.code),
                 ).eqls(spelling === "type" ? [] : ["doenet-w0197"]);
             }
         });
@@ -1233,37 +1248,42 @@ describe("Counting operator tag tests @group4", async () => {
     });
 
     describe("malformed numbers and boundary bins", async () => {
-        it("a number beside a text is an error at load, so no list of them is compared as text (D45 decision 6)", async () => {
-            // `<number>x</number>` is numeric by type but `NaN` by value.
-            // Beside a `<text>`, it once survived as the text `NaN` in a list
-            // compared as text. Numbers and texts by tag are now an error at
-            // load, as in a `<sort>`, so the tally is that error.
-            let { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: `
+        it(
+            "a number beside a text is an error at load, so no list of them is compared as text (TYPES-2.6)",
+            { tags: [...principle("TYPES-2.6"), "internal"] },
+            async () => {
+                // `<number>x</number>` is numeric by type but `NaN` by value.
+                // Beside a `<text>`, it once survived as the text `NaN` in a list
+                // compared as text. Numbers and texts by tag are now an error at
+                // load, as in a `<sort>`, so the tally is that error.
+                let { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML: `
     <p name="p"><tally type="text"><number>x</number><text>fig</text><text>fig</text></tally></p>
     `,
-            });
+                });
 
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            const p = stateVariables[await resolvePathToNodeIdx("p")];
-            expect(
-                stateVariables[p.activeChildren[0].componentIdx].componentType,
-            ).eq("_error");
-            expect(
-                getDiagnosticsByType(core).errors.map((e) => [
-                    e.code,
-                    e.message,
-                ]),
-            ).eqls([
-                [
-                    "doenet-e0076",
-                    "`<tally>` takes items of one type, but it has a `<number>` and a `<text>`. Give each type a `<tally>` of its own.",
-                ],
-            ]);
-        });
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                const p = stateVariables[await resolvePathToNodeIdx("p")];
+                expect(
+                    stateVariables[p.activeChildren[0].componentIdx]
+                        .componentType,
+                ).eq("_error");
+                expect(
+                    getDiagnosticsByType(core).errors.map((e) => [
+                        e.code,
+                        e.message,
+                    ]),
+                ).eqls([
+                    [
+                        "doenet-e0076",
+                        "`<tally>` takes items of one type, but it has a `<number>` and a `<text>`. Give each type a `<tally>` of its own.",
+                    ],
+                ]);
+            },
+        );
 
         it("a declared category spelled NaN does not catch a malformed number", async () => {
             let { core, resolvePathToNodeIdx } = await createTestCore({
@@ -1338,32 +1358,44 @@ describe("Counting operator tag tests @group4", async () => {
     });
 
     describe("counts are numbers", async () => {
-        it("tally declares the number renderer with no children", async () => {
-            // An operator has to declare the renderer its counts will need
-            // before it has any, or an empty list that later fills in would
-            // render nothing.
-            let { core } = await createTestCore({
-                doenetML: `
+        it(
+            "tally declares the number renderer with no children",
+            { tags: ["internal"] },
+            async () => {
+                // An operator has to declare the renderer its counts will need
+                // before it has any, or an empty list that later fills in would
+                // render nothing.
+                let { core } = await createTestCore({
+                    doenetML: `
     <textList name="tl" />
     <tally type="text">$tl</tally>
     `,
-            });
+                });
 
-            expect(core.core!.rendererTypesInDocument).toContain("number");
-            expect(core.core!.rendererTypesInDocument).not.toContain("math");
-        });
+                expect(core.core!.rendererTypesInDocument).toContain("number");
+                expect(core.core!.rendererTypesInDocument).not.toContain(
+                    "math",
+                );
+            },
+        );
 
-        it("binCounts declares the number renderer with no children", async () => {
-            let { core } = await createTestCore({
-                doenetML: `
+        it(
+            "binCounts declares the number renderer with no children",
+            { tags: ["internal"] },
+            async () => {
+                let { core } = await createTestCore({
+                    doenetML: `
     <numberList name="nl" />
     <binCounts bins="0 1 2">$nl</binCounts>
     `,
-            });
+                });
 
-            expect(core.core!.rendererTypesInDocument).toContain("number");
-            expect(core.core!.rendererTypesInDocument).not.toContain("math");
-        });
+                expect(core.core!.rendererTypesInDocument).toContain("number");
+                expect(core.core!.rendererTypesInDocument).not.toContain(
+                    "math",
+                );
+            },
+        );
 
         it("a count indexes a list, so it is usable as a path index", async () => {
             let { core, resolvePathToNodeIdx } = await createTestCore({

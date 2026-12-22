@@ -1,13 +1,15 @@
 import { describe, expect, it, vi } from "vitest";
 import { createTestCore } from "../utils/test-core";
+import { besideTypedListTagDeprecations } from "../utils/diagnostics";
 import { updateMathInputValue, updateValue } from "../utils/actions";
+import { principle } from "../principles/principle";
 
 const Mock = vi.fn();
 vi.stubGlobal("postMessage", Mock);
 vi.mock("hyperformula");
 
 /**
- * `<updateValue>` sets a list as a whole (D85, Doenet/DoenetML#2689):
+ * `<updateValue>` sets a list as a whole (ACTIONS-1.4, Doenet/DoenetML#2689):
  *
  * - a list target (`$l`) is the list itself, and `newValue` is read as a
  *   list of its entry type, split and flattened as the list's own content is
@@ -35,9 +37,13 @@ describe("updateValue sets a list as a whole @group1", async () => {
             return stateVariables[await resolvePathToNodeIdx(name)].stateValues;
         }
         const text = async (name: string) => (await sv(name)).text;
+        // the deprecation of each typed list tag written is checked apart
         const diagnostics = () =>
-            core
-                .core!.diagnostics.filter(
+            besideTypedListTagDeprecations(
+                core.core!.diagnostics as any[],
+                doenetML,
+            )
+                .filter(
                     (diagnostic: any) => diagnostic.type !== "accessibility",
                 )
                 .map((diagnostic: any) => ({
@@ -100,57 +106,68 @@ describe("updateValue sets a list as a whole @group1", async () => {
         ],
         ["an empty <list>", `<list name="myList" type="number"/>`],
     ]) {
-        it(`every button on ${description}, live and after a reload`, async () => {
-            const doenetML = list + buttons("myList");
-            let loaded = await load(doenetML);
-            const before = await loaded.text("myListText");
+        it(
+            `every button on ${description}, live and after a reload`,
+            { tags: principle("ACTIONS-1.4") },
+            async () => {
+                const doenetML = list + buttons("myList");
+                let loaded = await load(doenetML);
+                const before = await loaded.text("myListText");
 
-            // `$myList, 3` appends 3; an empty list contributes nothing
-            await loaded.click("myListAddComma");
-            expect(await loaded.text("myListText")).eq(
-                before === "" ? "3" : `${before}, 3`,
-            );
-            await loaded.click("myListOne");
-            expect(await loaded.text("myListText")).eq("1");
-            expect(await loaded.text("myListCount")).eq("1");
-            await loaded.click("myListComma");
-            expect(await loaded.text("myListText")).eq("1, 2");
-            await loaded.click("myListSpace");
-            expect(await loaded.text("myListText")).eq("1, 3");
-            await loaded.click("myListAddComma");
-            expect(await loaded.text("myListText")).eq("1, 3, 3");
-            await loaded.click("myListAddSpace");
-            expect(await loaded.text("myListText")).eq("1, 3, 3, 4");
-            expect(await loaded.text("myListCount")).eq("4");
-            expect(loaded.diagnostics()).eqls([]);
+                // `$myList, 3` appends 3; an empty list contributes nothing
+                await loaded.click("myListAddComma");
+                expect(await loaded.text("myListText")).eq(
+                    before === "" ? "3" : `${before}, 3`,
+                );
+                await loaded.click("myListOne");
+                expect(await loaded.text("myListText")).eq("1");
+                expect(await loaded.text("myListCount")).eq("1");
+                await loaded.click("myListComma");
+                expect(await loaded.text("myListText")).eq("1, 2");
+                await loaded.click("myListSpace");
+                expect(await loaded.text("myListText")).eq("1, 3");
+                await loaded.click("myListAddComma");
+                expect(await loaded.text("myListText")).eq("1, 3, 3");
+                await loaded.click("myListAddSpace");
+                expect(await loaded.text("myListText")).eq("1, 3, 3, 4");
+                expect(await loaded.text("myListCount")).eq("4");
+                expect(loaded.diagnostics()).eqls([]);
 
-            // kept through a reload, and still takes another count after it
-            loaded = await loaded.reload();
-            expect(await loaded.text("myListText")).eq("1, 3, 3, 4");
-            expect(await loaded.text("myListCount")).eq("4");
-            await loaded.click("myListAddSpace");
-            expect(await loaded.text("myListText")).eq("1, 3, 3, 4, 4");
-            await loaded.click("myListOne");
-            expect(await loaded.text("myListText")).eq("1");
-            loaded = await loaded.reload();
-            expect(await loaded.text("myListText")).eq("1");
-            expect(loaded.diagnostics()).eqls([]);
-        });
+                // kept through a reload, and still takes another count after it
+                loaded = await loaded.reload();
+                expect(await loaded.text("myListText")).eq("1, 3, 3, 4");
+                expect(await loaded.text("myListCount")).eq("4");
+                await loaded.click("myListAddSpace");
+                expect(await loaded.text("myListText")).eq("1, 3, 3, 4, 4");
+                await loaded.click("myListOne");
+                expect(await loaded.text("myListText")).eq("1");
+                loaded = await loaded.reload();
+                expect(await loaded.text("myListText")).eq("1");
+                expect(loaded.diagnostics()).eqls([]);
+            },
+        );
     }
 
-    it("the first click appending to an empty list gives one entry", async () => {
-        const { text, click, diagnostics } = await load(
-            `<numberList name="myList"/>` + buttons("myList"),
-        );
-        await click("myListAddSpace");
-        expect(await text("myListText")).eq("4");
-        await click("myListAddSpace");
-        expect(await text("myListText")).eq("4, 4");
-        expect(diagnostics()).eqls([]);
-    });
+    it(
+        "the first click appending to an empty list gives one entry",
+        { tags: principle("ACTIONS-1.4") },
+        async () => {
+            const { text, click, diagnostics } = await load(
+                `<numberList name="myList"/>` + buttons("myList"),
+            );
+            await click("myListAddSpace");
+            expect(await text("myListText")).eq("4");
+            await click("myListAddSpace");
+            expect(await text("myListText")).eq("4, 4");
+            expect(diagnostics()).eqls([]);
+        },
+    );
 
-    it("entries from references: the same count writes back, another is refused with a warning", async () => {
-        const doenetML = `
+    it(
+        "entries from references: the same count writes back, another is refused with a warning",
+        { tags: principle("ACTIONS-1.4") },
+        async () => {
+            const doenetML = `
     <math name="a">1</math>
     <math name="b">2</math>
     <list name="refs">$a $b</list>
@@ -172,56 +189,60 @@ describe("updateValue sets a list as a whole @group1", async () => {
     <p name="pwritten">$written</p>
     <p name="pxs">$xs</p>
     `;
-        let loaded = await load(doenetML);
+            let loaded = await load(doenetML);
 
-        await loaded.click("refsSame");
-        expect(await loaded.text("a")).eq("x");
-        expect(await loaded.text("b")).eq("y");
-        expect(await loaded.text("prefs")).eq("x, y");
-        await loaded.click("mixSame");
-        expect(await loaded.text("pmix")).eq("5, z");
-        expect(await loaded.text("a")).eq("z");
-        await loaded.click("writtenSame");
-        expect(await loaded.text("pwritten")).eq("8, 9");
-        expect(await loaded.text("c")).eq("8");
-        await loaded.click("xsSame");
-        expect(await loaded.text("pP")).eq("(3, 4)");
-        expect(loaded.diagnostics()).eqls([]);
+            await loaded.click("refsSame");
+            expect(await loaded.text("a")).eq("x");
+            expect(await loaded.text("b")).eq("y");
+            expect(await loaded.text("prefs")).eq("x, y");
+            await loaded.click("mixSame");
+            expect(await loaded.text("pmix")).eq("5, z");
+            expect(await loaded.text("a")).eq("z");
+            await loaded.click("writtenSame");
+            expect(await loaded.text("pwritten")).eq("8, 9");
+            expect(await loaded.text("c")).eq("8");
+            await loaded.click("xsSame");
+            expect(await loaded.text("pP")).eq("(3, 4)");
+            expect(loaded.diagnostics()).eqls([]);
 
-        // another count is refused, and the list is unchanged
-        await loaded.click("refsMore");
-        expect(await loaded.text("prefs")).eq("z, y");
-        await loaded.click("mixFewer");
-        expect(await loaded.text("pmix")).eq("5, z");
-        await loaded.click("writtenMore");
-        expect(await loaded.text("pwritten")).eq("8, 9");
-        await loaded.click("xsMore");
-        expect(await loaded.text("pxs")).eq("3, 4");
-        expect(loaded.diagnostics()).eqls([
-            // `$refs, 3` holds a reference, so its count can change: an info
-            { type: "info", code: "doenet-w0223" },
-            { type: "warning", code: "doenet-w0223" },
-            { type: "warning", code: "doenet-w0223" },
-            { type: "warning", code: "doenet-w0223" },
-        ]);
-        const advice =
-            'Give the new value that many entries, or, to add entries, write a list of its own in it (`<list name="more"/>`) and set that list.';
-        expect(loaded.messages("doenet-w0223")).eqls([
-            `This \`<updateValue>\` can't set \`$refs\`: its entries come from \`$a\` and \`$b\`, so it can't change how many it has (2), and the new value has 3. ${advice}`,
-            `This \`<updateValue>\` can't set \`$mix\`: its entries come from \`$a\`, so it can't change how many it has (2), and the new value has 1. ${advice}`,
-            `This \`<updateValue>\` can't set \`$written\`: its entries come from \`$c\` and \`<math>\`, so it can't change how many it has (2), and the new value has 3. ${advice}`,
-            `This \`<updateValue>\` can't set \`$xs\`: its entries come from \`$P.xs\`, so it can't change how many it has (2), and the new value has 3. ${advice}`,
-        ]);
+            // another count is refused, and the list is unchanged
+            await loaded.click("refsMore");
+            expect(await loaded.text("prefs")).eq("z, y");
+            await loaded.click("mixFewer");
+            expect(await loaded.text("pmix")).eq("5, z");
+            await loaded.click("writtenMore");
+            expect(await loaded.text("pwritten")).eq("8, 9");
+            await loaded.click("xsMore");
+            expect(await loaded.text("pxs")).eq("3, 4");
+            expect(loaded.diagnostics()).eqls([
+                // `$refs, 3` holds a reference, so its count can change: an info
+                { type: "info", code: "doenet-w0223" },
+                { type: "warning", code: "doenet-w0223" },
+                { type: "warning", code: "doenet-w0223" },
+                { type: "warning", code: "doenet-w0223" },
+            ]);
+            const advice =
+                'Give the new value that many entries, or, to add entries, write a list of its own in it (`<list name="more"/>`) and set that list.';
+            expect(loaded.messages("doenet-w0223")).eqls([
+                `This \`<updateValue>\` can't set \`$refs\`: its entries come from \`$a\` and \`$b\`, so it can't change how many it has (2), and the new value has 3. ${advice}`,
+                `This \`<updateValue>\` can't set \`$mix\`: its entries come from \`$a\`, so it can't change how many it has (2), and the new value has 1. ${advice}`,
+                `This \`<updateValue>\` can't set \`$written\`: its entries come from \`$c\` and \`<math>\`, so it can't change how many it has (2), and the new value has 3. ${advice}`,
+                `This \`<updateValue>\` can't set \`$xs\`: its entries come from \`$P.xs\`, so it can't change how many it has (2), and the new value has 3. ${advice}`,
+            ]);
 
-        // what was written back is kept through a reload
-        loaded = await loaded.reload();
-        expect(await loaded.text("prefs")).eq("z, y");
-        expect(await loaded.text("pwritten")).eq("8, 9");
-        expect(await loaded.text("pxs")).eq("3, 4");
-    });
+            // what was written back is kept through a reload
+            loaded = await loaded.reload();
+            expect(await loaded.text("prefs")).eq("z, y");
+            expect(await loaded.text("pwritten")).eq("8, 9");
+            expect(await loaded.text("pxs")).eq("3, 4");
+        },
+    );
 
-    it("a list whose whole content is one list passes the write to it", async () => {
-        const doenetML = `
+    it(
+        "a list whose whole content is one list passes the write to it",
+        { tags: principle("ACTIONS-1.4") },
+        async () => {
+            const doenetML = `
     <mathList name="ml">1 2</mathList>
     <list name="ext" extend="$ml" />
     <mathList name="ml2">1 2</mathList>
@@ -233,22 +254,26 @@ describe("updateValue sets a list as a whole @group1", async () => {
     <p name="pml2">$ml2</p>
     <p name="pinside">$inside</p>
     `;
-        let loaded = await load(doenetML);
-        await loaded.click("extMore");
-        expect(await loaded.text("pml")).eq("3, 4, 5");
-        expect(await loaded.text("pext")).eq("3, 4, 5");
-        await loaded.click("insideOne");
-        expect(await loaded.text("pml2")).eq("6");
-        expect(await loaded.text("pinside")).eq("6");
-        expect(loaded.diagnostics()).eqls([]);
+            let loaded = await load(doenetML);
+            await loaded.click("extMore");
+            expect(await loaded.text("pml")).eq("3, 4, 5");
+            expect(await loaded.text("pext")).eq("3, 4, 5");
+            await loaded.click("insideOne");
+            expect(await loaded.text("pml2")).eq("6");
+            expect(await loaded.text("pinside")).eq("6");
+            expect(loaded.diagnostics()).eqls([]);
 
-        loaded = await loaded.reload();
-        expect(await loaded.text("pext")).eq("3, 4, 5");
-        expect(await loaded.text("pinside")).eq("6");
-    });
+            loaded = await loaded.reload();
+            expect(await loaded.text("pext")).eq("3, 4, 5");
+            expect(await loaded.text("pinside")).eq("6");
+        },
+    );
 
-    it("a sequence, a collect, a sort, a shuffle and a fixed list take no write, with a warning", async () => {
-        const { text, click, diagnostics, messages } = await load(`
+    it(
+        "a sequence, a collect, a sort, a shuffle and a fixed list take no write, with a warning",
+        { tags: principle("ACTIONS-1.4") },
+        async () => {
+            const { text, click, diagnostics, messages } = await load(`
     <sequence name="s" length="2" />
     <group name="g"><math>1</math><math>2</math></group>
     <collect name="c" componentType="math" from="$g" />
@@ -269,49 +294,59 @@ describe("updateValue sets a list as a whole @group1", async () => {
     <p name="pf">$f</p>
     <p name="pls">$ls</p>
     `);
-        for (const name of ["us", "uc", "uso", "ush", "uf", "uls"]) {
-            await click(name);
-        }
-        expect(await text("ps")).eq("1, 2");
-        expect(await text("pc")).eq("1, 2");
-        expect(await text("pso")).eq("1, 3");
-        expect(await text("psh")).eq("5");
-        expect(await text("pf")).eq("3, 4");
-        expect(await text("pls")).eq("1, 2");
-        expect(diagnostics()).eqls(
-            Array(6).fill({ type: "warning", code: "doenet-w0223" }),
-        );
-        const computed =
-            "its entries are computed from other values, as a `<sequence>`, `<collect>`, `<sort>` or `<shuffle>` computes them, so it takes no new value.";
-        expect(messages("doenet-w0223")).eqls([
-            `This \`<updateValue>\` can't set \`$s\`: ${computed}`,
-            `This \`<updateValue>\` can't set \`$c\`: ${computed}`,
-            `This \`<updateValue>\` can't set \`$so\`: ${computed}`,
-            `This \`<updateValue>\` can't set \`$sh\`: ${computed}`,
-            "This `<updateValue>` can't set `$f`: it is fixed.",
-            `This \`<updateValue>\` can't set \`$ls\`: ${computed}`,
-        ]);
-    });
+            for (const name of ["us", "uc", "uso", "ush", "uf", "uls"]) {
+                await click(name);
+            }
+            expect(await text("ps")).eq("1, 2");
+            expect(await text("pc")).eq("1, 2");
+            expect(await text("pso")).eq("1, 3");
+            expect(await text("psh")).eq("5");
+            expect(await text("pf")).eq("3, 4");
+            expect(await text("pls")).eq("1, 2");
+            expect(diagnostics()).eqls(
+                Array(6).fill({ type: "warning", code: "doenet-w0223" }),
+            );
+            const computed =
+                "its entries are computed from other values, as a `<sequence>`, `<collect>`, `<sort>` or `<shuffle>` computes them, so it takes no new value.";
+            expect(messages("doenet-w0223")).eqls([
+                `This \`<updateValue>\` can't set \`$s\`: ${computed}`,
+                `This \`<updateValue>\` can't set \`$c\`: ${computed}`,
+                `This \`<updateValue>\` can't set \`$so\`: ${computed}`,
+                `This \`<updateValue>\` can't set \`$sh\`: ${computed}`,
+                "This `<updateValue>` can't set `$f`: it is fixed.",
+                `This \`<updateValue>\` can't set \`$ls\`: ${computed}`,
+            ]);
+        },
+    );
 
-    it("more entries than maxNumber are refused, with a warning", async () => {
-        const { text, click, diagnostics, messages } = await load(`
+    it(
+        "more entries than maxNumber are refused, with a warning",
+        { tags: principle("ACTIONS-1.4") },
+        async () => {
+            const { text, click, diagnostics, messages } = await load(`
     <numberList name="m" maxNumber="2">5 6</numberList>
     <updateValue name="three" target="$m" newValue="7 8 9" />
     <updateValue name="one" target="$m" newValue="7" />
     <p name="pm">$m</p>
     `);
-        await click("three");
-        expect(await text("pm")).eq("5, 6");
-        await click("one");
-        expect(await text("pm")).eq("7");
-        expect(diagnostics()).eqls([{ type: "warning", code: "doenet-w0223" }]);
-        expect(messages("doenet-w0223")).eqls([
-            "This `<updateValue>` can't set `$m`: it holds at most 2 entries (`maxNumber`), and the new value has 3.",
-        ]);
-    });
+            await click("three");
+            expect(await text("pm")).eq("5, 6");
+            await click("one");
+            expect(await text("pm")).eq("7");
+            expect(diagnostics()).eqls([
+                { type: "warning", code: "doenet-w0223" },
+            ]);
+            expect(messages("doenet-w0223")).eqls([
+                "This `<updateValue>` can't set `$m`: it holds at most 2 entries (`maxNumber`), and the new value has 3.",
+            ]);
+        },
+    );
 
-    it("an entry that can't be written refuses the whole write, never half of it, also from a bound mathInput list", async () => {
-        const { text, click, type, diagnostics, messages } = await load(`
+    it(
+        "an entry that can't be written refuses the whole write, never half of it, also from a bound mathInput list",
+        { tags: principle("INTERACTION-1.7", "ACTIONS-1.4") },
+        async () => {
+            const { text, click, type, diagnostics, messages } = await load(`
     <math name="a">1</math>
     <math name="b" fixed>2</math>
     <sequence name="s" from="5" to="5" />
@@ -339,41 +374,42 @@ describe("updateValue sets a list as a whole @group1", async () => {
     <p name="ppl">$pl</p>
     <p name="plc">$lc</p>
     `);
-        for (const name of ["ub", "us", "ulit", "upl"]) {
-            await click(name);
-        }
-        // nothing written, `$a` included
-        expect(await text("plb")).eq("1, 2");
-        expect(await text("pls")).eq("1, 5");
-        expect(await text("plit")).eq("1, 2");
-        expect(await text("ppl")).eq("(1, 2), (3, 4)");
-        expect(await text("a")).eq("1");
-        const entryFixed =
-            "some of its entries come from a component that is fixed or fixed in place (`fixLocation`), or from a `<sequence>`, and can't be written, so none of them are.";
-        expect(diagnostics()).eqls(
-            Array(4).fill({ type: "warning", code: "doenet-w0223" }),
-        );
-        expect(messages("doenet-w0223")).eqls([
-            `This \`<updateValue>\` can't set \`$lb\`: ${entryFixed}`,
-            `This \`<updateValue>\` can't set \`$ls\`: ${entryFixed}`,
-            `This \`<updateValue>\` can't set \`$lit\`: ${entryFixed}`,
-            `This \`<updateValue>\` can't set \`$pl\`: ${entryFixed}`,
-        ]);
+            for (const name of ["ub", "us", "ulit", "upl"]) {
+                await click(name);
+            }
+            // nothing written, `$a` included
+            expect(await text("plb")).eq("1, 2");
+            expect(await text("pls")).eq("1, 5");
+            expect(await text("plit")).eq("1, 2");
+            expect(await text("ppl")).eq("(1, 2), (3, 4)");
+            expect(await text("a")).eq("1");
+            const entryFixed =
+                "some of its entries come from a component that is fixed or fixed in place (`fixLocation`), or from a `<sequence>`, and can't be written, so none of them are.";
+            expect(diagnostics()).eqls(
+                Array(4).fill({ type: "warning", code: "doenet-w0223" }),
+            );
+            expect(messages("doenet-w0223")).eqls([
+                `This \`<updateValue>\` can't set \`$lb\`: ${entryFixed}`,
+                `This \`<updateValue>\` can't set \`$ls\`: ${entryFixed}`,
+                `This \`<updateValue>\` can't set \`$lit\`: ${entryFixed}`,
+                `This \`<updateValue>\` can't set \`$pl\`: ${entryFixed}`,
+            ]);
 
-        // the bound input snaps back, with no diagnostic (INT-1)
-        await type("mib", "11, 12");
-        expect(await text("plb")).eq("1, 2");
-        expect(await text("a")).eq("1");
-        expect(diagnostics().length).eq(4);
+            // the bound input snaps back, with no diagnostic (INTERACTION-1.7)
+            await type("mib", "11, 12");
+            expect(await text("plb")).eq("1, 2");
+            expect(await text("a")).eq("1");
+            expect(diagnostics().length).eq(4);
 
-        // a sequence written `fixed="false"` takes it, and a value's
-        // `fixLocation` keeps where it is drawn, not its value
-        await click("usw");
-        expect(await text("plsw")).eq("8, 9");
-        await click("ulc");
-        expect(await text("plc")).eq("6, 7");
-        expect(diagnostics().length).eq(4);
-    });
+            // a sequence written `fixed="false"` takes it, and a value's
+            // `fixLocation` keeps where it is drawn, not its value
+            await click("usw");
+            expect(await text("plsw")).eq("8, 9");
+            await click("ulc");
+            expect(await text("plc")).eq("6, 7");
+            expect(diagnostics().length).eq(4);
+        },
+    );
 
     it("a list showing a fixed list says so, not that it is fixed itself", async () => {
         const { click, messages } = await load(`
@@ -445,46 +481,57 @@ describe("updateValue sets a list as a whole @group1", async () => {
         expect(loaded.diagnostics()).eqls([]);
     });
 
-    it("to append to a list of references, target a list of its own written in it, untyped (D85's idiom)", async () => {
-        // the empty `<list>` takes the type of the list it is written in
-        // (D46.16 amendment, #2735)
-        const doenetML = `
+    it(
+        "to append to a list of references, target a list of its own written in it, untyped (ACTIONS-1.4's idiom)",
+        { tags: principle("ACTIONS-1.4") },
+        async () => {
+            // the empty `<list>` takes the type of the list it is written in
+            // (LISTS-1.8, #2735)
+            const doenetML = `
     <text name="a">x</text>
     <text name="b">y</text>
     <list name="l">$a $b <list name="l2"/></list>
     <updateValue name="add" target="$l2" newValue="$l2 z" />
     <p name="pl">$l</p>
     `;
-        let loaded = await load(doenetML);
-        await loaded.click("add");
-        expect(await loaded.text("pl")).eq("x, y, z");
-        await loaded.click("add");
-        expect(await loaded.text("pl")).eq("x, y, z, z");
-        expect(loaded.diagnostics()).eqls([]);
-        loaded = await loaded.reload();
-        expect(await loaded.text("pl")).eq("x, y, z, z");
-    });
+            let loaded = await load(doenetML);
+            await loaded.click("add");
+            expect(await loaded.text("pl")).eq("x, y, z");
+            await loaded.click("add");
+            expect(await loaded.text("pl")).eq("x, y, z, z");
+            expect(loaded.diagnostics()).eqls([]);
+            loaded = await loaded.reload();
+            expect(await loaded.text("pl")).eq("x, y, z, z");
+        },
+    );
 
-    it("to append to a list of references, target a list of its own written in it, with type", async () => {
-        const doenetML = `
+    it(
+        "to append to a list of references, target a list of its own written in it, with type",
+        { tags: principle("ACTIONS-1.4") },
+        async () => {
+            const doenetML = `
     <text name="a">x</text>
     <text name="b">y</text>
     <list name="l" type="text">$a $b <list name="l2" type="text"/></list>
     <updateValue name="add" target="$l2" newValue="$l2 z" />
     <p name="pl">$l</p>
     `;
-        let loaded = await load(doenetML);
-        await loaded.click("add");
-        expect(await loaded.text("pl")).eq("x, y, z");
-        await loaded.click("add");
-        expect(await loaded.text("pl")).eq("x, y, z, z");
-        expect(loaded.diagnostics()).eqls([]);
-        loaded = await loaded.reload();
-        expect(await loaded.text("pl")).eq("x, y, z, z");
-    });
+            let loaded = await load(doenetML);
+            await loaded.click("add");
+            expect(await loaded.text("pl")).eq("x, y, z");
+            await loaded.click("add");
+            expect(await loaded.text("pl")).eq("x, y, z, z");
+            expect(loaded.diagnostics()).eqls([]);
+            loaded = await loaded.reload();
+            expect(await loaded.text("pl")).eq("x, y, z, z");
+        },
+    );
 
-    it("the examples of the reference page: append, clear, and append through a list of its own", async () => {
-        const { text, click, diagnostics } = await load(`
+    it(
+        "the examples of the reference page: append, clear, and append through a list of its own",
+        { tags: principle("ACTIONS-1.4") },
+        async () => {
+            const { text, click, diagnostics } = await load(`
     <numberList name="scores"/>
     <updateValue name="add" target="$scores" newValue="$scores 5" />
     <updateValue name="first" target="$scores[1]" newValue="$scores[1] + 1" />
@@ -496,21 +543,25 @@ describe("updateValue sets a list as a whole @group1", async () => {
     <updateValue name="addMore" target="$more" newValue="$more 5" />
     <p name="pl">$l</p>
     `);
-        await click("add");
-        await click("add");
-        await click("first");
-        expect(await text("p")).eq("6, 5");
-        await click("clear");
-        expect(await text("p")).eq("");
-        await click("addMore");
-        expect(await text("pl")).eq("1, 2, 5");
-        expect(diagnostics()).eqls([]);
-    });
+            await click("add");
+            await click("add");
+            await click("first");
+            expect(await text("p")).eq("6, 5");
+            await click("clear");
+            expect(await text("p")).eq("");
+            await click("addMore");
+            expect(await text("pl")).eq("1, 2, 5");
+            expect(diagnostics()).eqls([]);
+        },
+    );
 
-    it("an index past the end of what the target has now changes nothing, and says so", async () => {
-        // ACT-2a: never silent. An info, since a list a reader can set
-        // (here, as a whole) can come to have the entry (DIAG-2).
-        const { text, click, diagnostics } = await load(`
+    it(
+        "an index past the end of what the target has now changes nothing, and says so",
+        { tags: principle("DIAGNOSTICS-2.2") },
+        async () => {
+            // ACTIONS-1.3: never silent. An info, since a list a reader can set
+            // (here, as a whole) can come to have the entry (DIAGNOSTICS-2.2).
+            const { text, click, diagnostics } = await load(`
     <numberList name="scores"/>
     <updateValue name="add" target="$scores" newValue="$scores 5" />
     <updateValue name="first" target="$scores[1]" newValue="$scores[1] + 1" />
@@ -522,27 +573,31 @@ describe("updateValue sets a list as a whole @group1", async () => {
     <p name="ptwo">$two</p>
     <p name="pP">$P</p>
     `);
-        await click("first");
-        expect(await text("p")).eq("");
-        await click("third");
-        expect(await text("ptwo")).eq("1, 2");
-        await click("pz");
-        expect(await text("pP")).eq("(1, 2)");
-        expect(diagnostics()).eqls(
-            Array(3).fill({ type: "info", code: "doenet-w0043" }),
-        );
+            await click("first");
+            expect(await text("p")).eq("");
+            await click("third");
+            expect(await text("ptwo")).eq("1, 2");
+            await click("pz");
+            expect(await text("pP")).eq("(1, 2)");
+            expect(diagnostics()).eqls(
+                Array(3).fill({ type: "info", code: "doenet-w0043" }),
+            );
 
-        // once the entry is there, it is set
-        await click("add");
-        await click("first");
-        expect(await text("p")).eq("6");
-        expect(diagnostics().length).eq(3);
-    });
+            // once the entry is there, it is set
+            await click("add");
+            await click("first");
+            expect(await text("p")).eq("6");
+            expect(diagnostics().length).eq(3);
+        },
+    );
 
-    it("a refusal for a fixed that comes from a value is an info", async () => {
-        // DIAG-2: `fixed="$bi"` is decided by the input, not the DoenetML;
-        // the same written `fixed` is a warning (above)
-        const { click, diagnostics } = await load(`
+    it(
+        "a refusal for a fixed that comes from a value is an info",
+        { tags: principle("DIAGNOSTICS-2.2") },
+        async () => {
+            // DIAGNOSTICS-2.2: `fixed="$bi"` is decided by the input, not the DoenetML;
+            // the same written `fixed` is a warning (above)
+            const { click, diagnostics } = await load(`
     <booleanInput name="bi" prefill="true" />
     <numberList name="l1" fixed="$bi">1 2</numberList>
     <math name="a">1</math>
@@ -570,21 +625,22 @@ describe("updateValue sets a list as a whole @group1", async () => {
     <updateValue name="uw3" target="$w3" newValue="(5, 6) (7, 8)" />
     <updateValue name="uw4" target="$w4" newValue="5 6" />
     `);
-        for (const name of ["u1", "u2", "u3", "u4", "u5"]) {
-            await click(name);
-        }
-        // what refuses is written `fixed`, though something else nearby is
-        // fixed by a value: a list's own `fixed` decides over what it sits
-        // in, a list's `fixed` over its entries, and an entry fixed by a
-        // value that is false now (`d`) fixes nothing
-        for (const name of ["uw", "uw2", "uw3", "uw4"]) {
-            await click(name);
-        }
-        expect(diagnostics()).eqls([
-            ...Array(5).fill({ type: "info", code: "doenet-w0223" }),
-            ...Array(4).fill({ type: "warning", code: "doenet-w0223" }),
-        ]);
-    });
+            for (const name of ["u1", "u2", "u3", "u4", "u5"]) {
+                await click(name);
+            }
+            // what refuses is written `fixed`, though something else nearby is
+            // fixed by a value: a list's own `fixed` decides over what it sits
+            // in, a list's `fixed` over its entries, and an entry fixed by a
+            // value that is false now (`d`) fixes nothing
+            for (const name of ["uw", "uw2", "uw3", "uw4"]) {
+                await click(name);
+            }
+            expect(diagnostics()).eqls([
+                ...Array(5).fill({ type: "info", code: "doenet-w0223" }),
+                ...Array(4).fill({ type: "warning", code: "doenet-w0223" }),
+            ]);
+        },
+    );
 
     it("a bound mathInput list follows the update", async () => {
         const { text, sv, click, type, diagnostics } = await load(`
@@ -615,18 +671,27 @@ describe("updateValue sets a list as a whole @group1", async () => {
         expect(diagnostics()).eqls([]);
     });
 
-    it("a property after the whole list is the list's own, not each entry's", async () => {
-        const { text, click, diagnostics } = await load(`
+    it(
+        "a property after the whole list is the list's own, not each entry's",
+        { tags: principle("LISTS-2.3") },
+        async () => {
+            const { text, click, diagnostics } = await load(`
     <pointList name="pl">(1,2) (3,4)</pointList>
     <updateValue name="u" target="$pl.x" newValue="7" />
     <p name="p">$pl</p>
     `);
-        // names nothing, reported at load (D59, COLL-2)
-        expect(diagnostics()).eqls([{ type: "warning", code: "doenet-w0200" }]);
-        await click("u");
-        expect(await text("p")).eq("(1, 2), (3, 4)");
-        expect(diagnostics()).eqls([{ type: "warning", code: "doenet-w0200" }]);
-    });
+            // names nothing, reported at load (LISTS-2.3); after a list, an
+            // error
+            expect(diagnostics()).eqls([
+                { type: "error", code: "doenet-w0200" },
+            ]);
+            await click("u");
+            expect(await text("p")).eq("(1, 2), (3, 4)");
+            expect(diagnostics()).eqls([
+                { type: "error", code: "doenet-w0200" },
+            ]);
+        },
+    );
 
     it("a point list written as a whole keeps every coordinate, from a mathInput list too", async () => {
         const { text, type, diagnostics } = await load(`
@@ -639,8 +704,11 @@ describe("updateValue sets a list as a whole @group1", async () => {
         expect(diagnostics()).eqls([]);
     });
 
-    it("one entry is still one target", async () => {
-        const { text, click, diagnostics } = await load(`
+    it(
+        "one entry is still one target",
+        { tags: principle("ACTIONS-1.4") },
+        async () => {
+            const { text, click, diagnostics } = await load(`
     <numberList name="myList">1 2 3</numberList>
     <pointList name="pl">(1,2) (3,4)</pointList>
     <updateValue name="second" target="$myList[2]" newValue="9" />
@@ -648,10 +716,11 @@ describe("updateValue sets a list as a whole @group1", async () => {
     <p name="p">$myList</p>
     <p name="ppl">$pl</p>
     `);
-        await click("second");
-        expect(await text("p")).eq("1, 9, 3");
-        await click("x");
-        expect(await text("ppl")).eq("(1, 2), (7, 4)");
-        expect(diagnostics()).eqls([]);
-    });
+            await click("second");
+            expect(await text("p")).eq("1, 9, 3");
+            await click("x");
+            expect(await text("ppl")).eq("(1, 2), (7, 4)");
+            expect(diagnostics()).eqls([]);
+        },
+    );
 });

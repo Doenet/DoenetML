@@ -19,6 +19,10 @@ import {
     isNotCoordinates,
 } from "../../utils/coordinateContent";
 import { levelFromSource } from "../../utils/decidedByDoenetML";
+import {
+    whereDrawnRendererVariablesOnDemand,
+    whereDrawnStateVariablesOnDemand,
+} from "../../utils/defaultStyleNumber";
 
 /**
  * Base class for the lists of graphical objects an author writes out:
@@ -30,7 +34,7 @@ import { levelFromSource } from "../../utils/decidedByDoenetML";
  *
  * The list's number of dimensions is the largest among the entries
  * (`numDimensions`). Each entry, a point or a vector, keeps its own beside
- * entries of another dimension (D53 item 1): its value, its text and what a
+ * entries of another dimension (LISTS-2.2): its value, its text and what a
  * reference to it gets have its own coordinates, and its renderer draws
  * it with them. A coordinate it does not have is 0 only in the array of
  * coordinates by entry and coordinate (`points`, `vectors`).
@@ -48,6 +52,43 @@ import { levelFromSource } from "../../utils/decidedByDoenetML";
  */
 export default class GraphicalValueList extends AuthoredValueList {
     static componentType = "_graphicalValueList";
+    // Its entries are graphical objects, style 1 with no style
+    // (INHERITANCE-1.5).
+    static drawsInStyleColors = true;
+    // Outside a graph its entries are drawn as text, in its container's text
+    // color, as a point there is (INHERITANCE-1.5): it makes
+    // `textStyleWhereDrawn` then, and only then (`utils/defaultStyleNumber.ts`).
+    static entriesDrawnAsTextOutsideGraph = true;
+
+    createOnDemandStateVariableDefinitions({ stateVariable }) {
+        return whereDrawnStateVariablesOnDemand(
+            this.constructor,
+            stateVariable,
+        );
+    }
+
+    get rendererVariablesOnDemand() {
+        return whereDrawnRendererVariablesOnDemand(this);
+    }
+
+    // An entry drawn as text reads its list's `textStyleWhereDrawn`, which
+    // the class of its entries doesn't list among its renderer variables
+    // since it, too, makes it on demand.
+    static listEntryAdditionalRendererVariables = ["textStyleWhereDrawn"];
+
+    /**
+     * The variables an entry's renderer reads that its type computes from
+     * others, computed from the entry's values of those
+     * (`RendererInstructionBuilder.listEntryRendererState`), as a point
+     * computes them (`Point.js`): whether a reader can drag the entry, and
+     * whether it takes a click at all. Sent only to a renderer that reads
+     * them.
+     */
+    static listEntryDerivedRendererVariables = {
+        movable: (values) =>
+            Boolean(values.draggable && !values.fixLocation && !values.fixed),
+        interactive: (values) => !values.fixed,
+    };
 
     // The values a parent reads are the coordinates, held as one math per
     // entry, which a parent that takes maths reads as it reads a point.
@@ -168,6 +209,9 @@ export default class GraphicalValueList extends AuthoredValueList {
             variables[name] = entryVariableName(name);
         }
         variables.fixed = "entryFixed";
+        // Drawn as text outside a graph, an entry is in its list's
+        // container's text color, as a point there is (INHERITANCE-1.5).
+        variables.textStyleWhereDrawn = "textStyleWhereDrawn";
         return variables;
     }
 
@@ -345,7 +389,7 @@ export default class GraphicalValueList extends AuthoredValueList {
                 dependencyType: "stateVariable",
                 variableName: "listValuesShadow",
             },
-            // the entries written as a whole (D85)
+            // the entries written as a whole (ACTIONS-1.4)
             written: {
                 dependencyType: "stateVariable",
                 variableName: "entriesWritten",
@@ -355,15 +399,10 @@ export default class GraphicalValueList extends AuthoredValueList {
         // The largest number of dimensions among the entries, 2 when there
         // are none, read from where each entry comes from, as the entries
         // are, so that it does not depend on their values (an entry written
-        // as a whole, D85, from the value written).
+        // as a whole, ACTIONS-1.4, from the value written). Not a property
+        // of a `<list>` (LISTS-2.3): `$l.numDimensions` names nothing, and
+        // an entry's is `$l[1].numDimensions`.
         stateVariableDefinitions.numDimensions = {
-            description:
-                "The number of dimensions of the items, the largest among them.",
-            public: true,
-            shadowVariable: true,
-            shadowingInstructions: {
-                createComponentOfType: "integer",
-            },
             returnDependencies: entryNumDimensionsDependencies,
             definition({ dependencyValues }) {
                 let numDimensions = Math.max(
@@ -381,7 +420,7 @@ export default class GraphicalValueList extends AuthoredValueList {
         };
 
         // The number of dimensions of each entry, its own, read from where
-        // it comes from (D53 item 1), which an edit through the entry keeps
+        // it comes from (LISTS-2.2), which an edit through the entry keeps
         stateVariableDefinitions.entryNumDimensions = {
             returnDependencies: entryNumDimensionsDependencies,
             definition: ({ dependencyValues }) => ({
@@ -392,7 +431,7 @@ export default class GraphicalValueList extends AuthoredValueList {
             }),
         };
 
-        // Each entry has its own dimension (D53 item 1). A subclass adjusts the
+        // Each entry has its own dimension (LISTS-2.2). A subclass adjusts the
         // values further, as computed and as written (`adjustEntryValues`).
         // The values are the entries' locations (`isLocation`), as are
         // `points` below and a vector list's tails and heads, so
@@ -589,7 +628,7 @@ export default class GraphicalValueList extends AuthoredValueList {
                 const instructions = [];
                 const written = {};
                 // the first coordinate of the first entry lands last, and
-                // wins when two reach one value (D65 decision 2)
+                // wins when two reach one value (INTERACTION-2.4)
                 for (const arrayKey of arrayKeysInFirstWriteOrder(
                     desiredStateVariableValues[coordinatesArrayName],
                 )) {
@@ -603,7 +642,7 @@ export default class GraphicalValueList extends AuthoredValueList {
                     }
                     if (dependencyValues.child) {
                         // a blank coordinate of a math child that isn't
-                        // coordinates takes no write (INT-1, #2778)
+                        // coordinates takes no write (INTERACTION-1.1, #2778)
                         if (
                             dependencyValues.child.length === 1 &&
                             !childNotCoordinates(
@@ -953,7 +992,7 @@ export default class GraphicalValueList extends AuthoredValueList {
 
 /**
  * The array of values `baseValues` of a list of graphical objects, each
- * entry the math of its own coordinates (D53 item 1), adjusted further by
+ * entry the math of its own coordinates (LISTS-2.2), adjusted further by
  * the list class (`adjustEntryValues`), as computed and as written. The
  * values are the entries' locations
  * (`isLocation`), so `fixLocation` keeps them from being written, as it
@@ -969,7 +1008,7 @@ export function graphicalEntryValuesDefinition({ listClass, baseValues }) {
             dependencies.globalDependencies = {
                 ...dependencies.globalDependencies,
                 // whether the children are written in the DoenetML, for the
-                // level of `doenet-i0053` (DIAG-2)
+                // level of `doenet-i0053` (DIAGNOSTICS-2.2)
                 childrenDecidedByDoenetML: {
                     dependencyType: "decidedByDoenetML",
                     childGroups: listClass.listChildGroups.map((x) => x.group),
@@ -1046,7 +1085,7 @@ export function graphicalEntryValuesDefinition({ listClass, baseValues }) {
                     return { success: false };
                 }
                 // an entry that is blank as it isn't coordinates (a math
-                // holding an array) takes no write (INT-1, #2778)
+                // holding an array) takes no write (INTERACTION-1.1, #2778)
                 if (
                     mathEntryNotCoordinates(
                         args,
@@ -1059,10 +1098,10 @@ export function graphicalEntryValuesDefinition({ listClass, baseValues }) {
                 }
                 const before = (await args.stateValues[arrayName])[arrayKey];
                 const current = written[arrayKey] ?? before;
-                // An edit can't change an entry's dimension (INT-1, D85
-                // item 6): more or fewer coordinates snap back, rather than
+                // An edit can't change an entry's dimension (INTERACTION-1.6):
+                // more or fewer coordinates snap back, rather than
                 // keeping the first ones or filling in zeros. An entry's
-                // dimension is its own (D53 item 1).
+                // dimension is its own (LISTS-2.2).
                 let entry = coordinatesValue(
                     coordinatesValueOf(convertValueToMathExpression(value)),
                 );
@@ -1097,7 +1136,7 @@ export function graphicalEntryValuesDefinition({ listClass, baseValues }) {
 
 /**
  * Whether `listClass` is a list of points or vectors (`<pointList>`,
- * `<vectorList>`), whose entries each keep their own dimension (D53 item 1).
+ * `<vectorList>`), whose entries each keep their own dimension (LISTS-2.2).
  */
 export function isGraphicalValueListClass(listClass) {
     return listClass?.coordinatesArrayName !== undefined;
@@ -1247,7 +1286,7 @@ const ADAPTED_VALUE_NAMES = ["coordsShadow", "displacementShadow"];
  * array, a set or an interval: `$m` of `[3,4]` in `<line through="$m
  * (1,2)">`): its first coordinate, which would be the whole value. The
  * entry is blank, with `doenet-i0053` (`mathEntryNotCoordinates`), and so
- * is its coordinate here, which takes no write (INT-1, #2778).
+ * is its coordinate here, which takes no write (INTERACTION-1.1, #2778).
  */
 export function childNotCoordinates(dependencyValues, dim) {
     const child = dependencyValues.child?.[0];

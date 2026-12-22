@@ -110,13 +110,13 @@ import AttractToAngles from "./components/AttractToAngles";
 import ConditionalContent from "./components/ConditionalContent";
 import AsList from "./components/AsList";
 import DiscreteGraph from "./components/DiscreteGraph";
+import * as Parsons from "./components/Parsons";
 import Spreadsheet from "./components/Spreadsheet";
 import DiscreteSimulationResultList from "./components/DiscreteSimulationResultList";
 import DiscreteSimulationResultPolyline from "./components/DiscreteSimulationResultPolyline";
 import Cell from "./components/Cell";
 import Row from "./components/Row";
 import Column from "./components/Column";
-import Col from "./components/Col";
 import CellBlock from "./components/CellBlock";
 import Tabular from "./components/Tabular";
 import Table from "./components/Table";
@@ -189,6 +189,14 @@ import Description from "./components/Description";
 import StickyGroup from "./components/StickyGroup";
 import Pretzel from "./components/Pretzel";
 import PretzelArranger from "./components/PretzelArranger";
+import Matching from "./components/Matching";
+import MatchingItem from "./components/MatchingItem";
+import Premise from "./components/Premise";
+import Response from "./components/Response";
+import Match from "./components/Match";
+import CardSort from "./components/CardSort";
+import Card from "./components/Card";
+import Pile from "./components/Pile";
 import Cascade from "./components/Cascade";
 import Page from "./components/Page";
 import DynamicChildren from "./components/DynamicChildren";
@@ -317,7 +325,6 @@ const componentTypeArray = [
     Cell,
     Row,
     Column,
-    Col,
     CellBlock,
     Tabular,
     Table,
@@ -345,6 +352,7 @@ const componentTypeArray = [
     ConditionalContent,
     AsList,
     DiscreteGraph,
+    ...Object.values(Parsons),
     VariantControl,
     TextListFromString,
     SelectFromSequence,
@@ -413,6 +421,14 @@ const componentTypeArray = [
     StickyGroup,
     Pretzel,
     PretzelArranger,
+    Matching,
+    MatchingItem,
+    Premise,
+    Response,
+    Match,
+    CardSort,
+    Card,
+    Pile,
     Cascade,
     Page,
     DynamicChildren,

@@ -5,6 +5,8 @@ import {
     formatComponentSize,
     isComponentSizeValue,
     isMathDefaultValue,
+    typeLabel,
+    typeLabelIsDescription,
 } from "@doenet/static-assets/schema";
 import { isMacPlatform } from "@doenet/utils";
 import type {
@@ -626,7 +628,7 @@ export function ContextHelpPanel({
                                 {t("help-type", undefined, "Type:")}
                             </span>
                             <span className="help-detail-value">
-                                {`<${leafType}>`}
+                                {shownType(leafType)}
                             </span>
                         </div>
                     )}
@@ -685,7 +687,7 @@ export function ContextHelpPanel({
                                 {t("help-type", undefined, "Type:")}
                             </span>
                             <span className="help-detail-value">
-                                {`<${type}>`}
+                                {shownType(type)}
                                 {isArray ? "[]" : ""}
                             </span>
                         </div>
@@ -1021,4 +1023,12 @@ export function resolveCssVariables(value: string): string {
         const resolved = rootStyle.getPropertyValue(varName).trim();
         return resolved || match;
     });
+}
+
+/**
+ * A type as the panel shows it: a tag, `<math>`, or, for a typed list, what
+ * it is, `list of points`, since authors write every list as `<list>`.
+ */
+function shownType(type: string): string {
+    return typeLabelIsDescription(type) ? typeLabel(type) : `<${type}>`;
 }

@@ -27,7 +27,7 @@ export default class Label extends InlineComponent {
         });
     }
     static componentType = "label";
-    // Content, one type with all content (COLL-4, D46; `utils/componentKinds.ts`).
+    // Content, one type with all content (LISTS-2.5; `utils/componentKinds.ts`).
     static isContent = true;
 
     static componentDocs = {
@@ -46,6 +46,17 @@ export default class Label extends InlineComponent {
 
     static createAttributesObject() {
         let attributes = super.createAttributesObject();
+
+        // A label is its object's child, so it takes its object's style,
+        // written or the object's default: a label on an unstyled point is
+        // style 1, as the point is. Its own `styleNumber` wins
+        // (INHERITANCE-1.5, #2695).
+        attributes.styleNumber = {
+            ...attributes.styleNumber,
+            fallBackToParentDefault: true,
+            description:
+                "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text. With none written on the label, it takes the style of the component it labels.",
+        };
 
         attributes.for = {
             createReferences: true,
@@ -205,7 +216,7 @@ export default class Label extends InlineComponent {
                 for (let comp of dependencyValues.inlineChildren) {
                     if (typeof comp !== "object") {
                     } else if (comp.stateValues.valueMissing) {
-                        // a missing child is the plain blank `＿` (D37)
+                        // a missing child is the plain blank `＿` (VALUES-1.2)
                     } else if (
                         typeof comp.stateValues.hasLatex === "boolean" &&
                         typeof comp.stateValues.value === "string" &&
@@ -287,7 +298,7 @@ export default class Label extends InlineComponent {
                         // A child is left out when it has a `hide` of its
                         // own, not when it is hidden only with the label, or
                         // with what the label labels: a hidden point's
-                        // `<label>` is still its label (CTX-11, #571), and
+                        // `<label>` is still its label (INHERITANCE-1.9, #571), and
                         // `hidden` would ask where the label is drawn (#1463).
                         "hiddenIgnoreParent",
                         "valueMissing",
@@ -327,7 +338,7 @@ export default class Label extends InlineComponent {
                     } else if (comp.stateValues.hiddenIgnoreParent) {
                         return "";
                     } else if (comp.stateValues.valueMissing) {
-                        // A missing child reads as a blank (D37), as in a
+                        // A missing child reads as a blank (VALUES-1.2), as in a
                         // `<text>` (`textFromComponent`), not as the value of
                         // `<T/>` it holds.
                         return MISSING_TEXT;
@@ -999,7 +1010,7 @@ export default class Label extends InlineComponent {
 
     /**
      * The property a message suggests in place of a type change this label
-     * doesn't stand in as (D69, `valuePropertyFor`): its text, which a
+     * doesn't stand in as (REFERENCES-2.2, `valuePropertyFor`): its text, which a
      * `<math>` or a `<number>` reads.
      */
     static valueProperties = { math: "text", number: "text" };

@@ -68,7 +68,7 @@ export function returnListTypeAttribute({ readsTarget = false } = {}) {
  *
  * Omitting `target` is one such: nothing about that document can ever produce
  * an answer, so it is a warning. A target from a reference that names nothing
- * now is an info (DIAG-2). Having no values at all is another, and is only
+ * now is an info (DIAGNOSTICS-2.2). Having no values at all is another, and is only
  * info, since a list driven by an input can legitimately be empty for a
  * while.
  *
@@ -78,7 +78,7 @@ export function returnListTypeAttribute({ readsTarget = false } = {}) {
  * absent `target` does. A warning when the values and target are written in
  * the DoenetML, and an info when one comes from a value that can change: a
  * `<cumulativeSum>` over numbers a student is midway through typing goes in
- * and out of order (DIAG-2).
+ * and out of order (DIAGNOSTICS-2.2).
  *
  * The messages name no offending position or value, so a diagnostic is the
  * same one however the values are rearranged. Every message here is static
@@ -153,7 +153,7 @@ export function returnTargetAttribute(description) {
     return {
         createComponentOfType: "_componentListWithSelectableType",
         // Read as the operator's text pieces are: maths, unless its `type`
-        // says otherwise (D46 part 1 item 8), so `<indexOf target="b">a b
+        // says otherwise (TYPES-2.6), so `<indexOf target="b">a b
         // c</indexOf>` compares a math with maths. A `type` written on the
         // operator is copied down, so it still wins.
         attributesForCreatedComponent: { type: "math" },

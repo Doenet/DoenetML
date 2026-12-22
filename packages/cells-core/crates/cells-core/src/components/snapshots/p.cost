@@ -1,0 +1,4 @@
+hide is a flag, not given unless written: cells 16 · essential 0 · constant 16 · instrs 0 · components 4
+hide given by a reference follows it: cells 12 · essential 2 · constant 10 · instrs 0 · components 4
+a value in a paragraph follows its source: cells 15 · essential 1 · constant 13 · instrs 1 · components 6
+an attribute nothing reads is an error, and the tag is made without it: cells 11 · essential 0 · constant 11 · instrs 0 · components 4

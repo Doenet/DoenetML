@@ -1,17 +1,19 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createTestCore } from "../utils/test-core";
 import { setListFormsEnabled } from "../../utils/dast/listForms";
-import { getDiagnosticsByType } from "../utils/diagnostics";
+import {
+    getDiagnosticsBesideTypedListTagDeprecations,
+    getDiagnosticsByType,
+} from "../utils/diagnostics";
 
 const Mock = vi.fn();
 vi.stubGlobal("postMessage", Mock);
 vi.mock("hyperformula");
 
 /**
- * Pieces of text are maths unless `type` says otherwise (D46 part 1 item 8,
- * amended December 2026) in every tag that reads its text through
- * `returnBreakStringsIntoTypeSugarInstruction`: `<sort>`, `<shuffle>`,
- * `<sortIndices>`, `<tally>`, and `<indexOf>`, `<argMin>`, `<argMax>` and
+ * Pieces of text are maths unless `type` says otherwise (TYPES-2.6) in every
+ * tag that reads its text through `returnBreakStringsIntoTypeSugarInstruction`:
+ * `<sort>`, `<shuffle>`, `<sortIndices>`, `<tally>`, and `<indexOf>`, `<argMin>`, `<argMax>` and
  * `<searchSorted>`. They were read as numbers when every piece named one,
  * and as texts otherwise. Maths with no numerical value are ordered by their
  * text, after those with one.
@@ -50,7 +52,11 @@ describe("text pieces are maths in sort, shuffle and the list operators @group4"
             }
             const componentTypeOf = async (name: string) =>
                 stateVariables[await resolvePathToNodeIdx(name)].componentType;
-            const diagnostics = getDiagnosticsByType(core);
+            // the deprecation of each typed list tag written is checked apart
+            const diagnostics = getDiagnosticsBesideTypedListTagDeprecations(
+                core,
+                doenetML,
+            );
             await core.saveImmediately();
             return {
                 texts,
@@ -323,7 +329,7 @@ describe("text pieces are maths in sort, shuffle and the list operators @group4"
                 p7: "2, 1",
                 p8: "1",
                 // text that does not parse is a blank, as the piece is, and
-                // a blank equals nothing (D37)
+                // a blank equals nothing (VALUES-1.2)
                 p9: "0",
             },
         );
@@ -361,7 +367,7 @@ describe("text pieces are maths in sort, shuffle and the list operators @group4"
         }
     });
 
-    it("a blank equals nothing, another blank and itself included (D37)", async () => {
+    it("a blank equals nothing, another blank and itself included (VALUES-1.2)", async () => {
         // A math holding a blank (`＿`, text that does not parse such as
         // `x²`, a blank among other terms) is never equal to anything, as
         // `<math>` compares without `matchBlanks`. It is in no category, and
@@ -425,9 +431,9 @@ describe("text pieces are maths in sort, shuffle and the list operators @group4"
         );
     });
 
-    it("a number with no value is a blank (D10)", async () => {
+    it("a number with no value is a blank (VALUES-1.2)", async () => {
         // A `<number>` whose value is `NaN` (content that is not a number,
-        // or a missing value) is a blank in comparisons (D10): it equals
+        // or a missing value) is a blank in comparisons (VALUES-1.2): it equals
         // nothing, itself included, and is placed after every other value,
         // blanks in written order, as `<tally>` already counted it in no
         // category.
@@ -463,9 +469,12 @@ describe("text pieces are maths in sort, shuffle and the list operators @group4"
             },
         );
 
-        // made from a reference that names nothing, which warns (w0104)
+        // made from a reference that names nothing now (an index past the
+        // end, from a value, DIAGNOSTICS-2.7), which warns (w0104)
         const doenetML = `
-<number name="m">$nothing</number>
+<numberList name="l">7</numberList>
+<number name="z">0</number>
+<number name="m">$l[$z]</number>
 <p name="i1"><indexOf target="$m">$m y</indexOf></p>
 <p name="o1"><sort>$m 2 1</sort></p>
 `;
@@ -496,8 +505,11 @@ describe("text pieces are maths in sort, shuffle and the list operators @group4"
         );
     });
 
-    it("<tally>: categories keep the values' type, after a reload too", async () => {
-        const doenetML = `
+    it(
+        "<tally>: categories keep the values' type, after a reload too",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `
 <tally name="t1">1 10 2 1</tally>
 <p name="p1">$t1.categories</p>
 <p name="q1"><sort>$t1.categories</sort></p>
@@ -510,47 +522,49 @@ describe("text pieces are maths in sort, shuffle and the list operators @group4"
 <tally name="t5" type="text">b a</tally>
 <p name="p5">$t5.categories</p>
 `;
-        const expected = {
-            p1: ["1, 2, 10", "mathList"],
-            p2: ["1/2, x", "mathList"],
-            p3: ["1, x", "mathList"],
-            p4: ["1, 2", "numberList"],
-            p5: ["a, b", "textList"],
-        };
-        for (const asLists of [true, false]) {
-            let initialState: string | undefined = undefined;
-            for (const pass of ["first", "reloaded"]) {
-                setListFormsEnabled(asLists);
-                try {
-                    const { core, resolvePathToNodeIdx, scoreState } =
-                        await createTestCore({ doenetML, initialState });
-                    const stateVariables = await core.returnAllStateVariables(
-                        false,
-                        true,
-                    );
-                    for (const [name, [text, type]] of Object.entries(
-                        expected,
-                    )) {
-                        const p =
-                            stateVariables[await resolvePathToNodeIdx(name)];
-                        const label = `${name}, asLists ${asLists}, ${pass}`;
-                        expect(p.stateValues.text, label).eq(text);
-                        const child = p.activeChildren[0];
+            const expected = {
+                p1: ["1, 2, 10", "mathList"],
+                p2: ["1/2, x", "mathList"],
+                p3: ["1, x", "mathList"],
+                p4: ["1, 2", "numberList"],
+                p5: ["a, b", "textList"],
+            };
+            for (const asLists of [true, false]) {
+                let initialState: string | undefined = undefined;
+                for (const pass of ["first", "reloaded"]) {
+                    setListFormsEnabled(asLists);
+                    try {
+                        const { core, resolvePathToNodeIdx, scoreState } =
+                            await createTestCore({ doenetML, initialState });
+                        const stateVariables =
+                            await core.returnAllStateVariables(false, true);
+                        for (const [name, [text, type]] of Object.entries(
+                            expected,
+                        )) {
+                            const p =
+                                stateVariables[
+                                    await resolvePathToNodeIdx(name)
+                                ];
+                            const label = `${name}, asLists ${asLists}, ${pass}`;
+                            expect(p.stateValues.text, label).eq(text);
+                            const child = p.activeChildren[0];
+                            expect(
+                                stateVariables[child.componentIdx]
+                                    .componentType,
+                                label,
+                            ).eq(type);
+                        }
                         expect(
-                            stateVariables[child.componentIdx].componentType,
-                            label,
-                        ).eq(type);
+                            stateVariables[await resolvePathToNodeIdx("q1")]
+                                .stateValues.text,
+                        ).eq("1, 2, 10");
+                        await core.saveImmediately();
+                        initialState = scoreState.state;
+                    } finally {
+                        setListFormsEnabled(true);
                     }
-                    expect(
-                        stateVariables[await resolvePathToNodeIdx("q1")]
-                            .stateValues.text,
-                    ).eq("1, 2, 10");
-                    await core.saveImmediately();
-                    initialState = scoreState.state;
-                } finally {
-                    setListFormsEnabled(true);
                 }
             }
-        }
-    });
+        },
+    );
 });

@@ -39,8 +39,8 @@ const MATH_RESPONSE_TYPES = ["math", "point", "vector", "matrix", "angle"];
 
 /**
  * The `set` of `submittedResponses`: an entry written to it, as the value of
- * its type, the one the DoenetML decides (`propertyTypes`, TYPE-2). A saved
- * type never decides it (TYPE-4), and none is saved.
+ * its type, the one the DoenetML decides (`propertyTypes`, TYPES-2.2). A saved
+ * type never decides it (TYPES-2.4), and none is saved.
  *
  * A save holds a math-expression as its tree
  * (`removeFunctionsMathExpressionClass`), so an entry restored from one is a
@@ -59,7 +59,7 @@ function submittedResponseOfItsType(value, context) {
 
 /**
  * The `set` of `_submittedResponseFields`, as `submittedResponseOfItsType`,
- * with the type of each field slot (D84).
+ * with the type of each field slot (ANSWERS-1.2).
  */
 function submittedFieldOfItsType(value, context) {
     return responseOfItsType(value, context, "_submittedResponseFields");
@@ -68,7 +68,7 @@ function submittedFieldOfItsType(value, context) {
 /**
  * An entry written to the array `variableName` of the `<answer>`
  * `component`, as the value of its type (`submittedResponseOfItsType`). A
- * response of a list type (a `<mathList>`, D84) is the list of its
+ * response of a list type (a `<mathList>`, ANSWERS-1.2) is the list of its
  * entries, each of the list's entry type.
  */
 function responseOfItsType(value, { arrayKey, component }, variableName) {
@@ -79,7 +79,7 @@ function responseOfItsType(value, { arrayKey, component }, variableName) {
         component.componentInfoObjects.allComponentClasses[componentType]
             ?.listEntryComponentType;
     if (entryType !== undefined) {
-        // A value that isn't a list (one saved before D84, when a
+        // A value that isn't a list (one saved before ANSWERS-1.2, when a
         // `<choiceInput selectMultiple>` was several responses and a
         // `<mathInput list>` one math) is a list of that one value, so
         // the document loads.
@@ -130,8 +130,8 @@ function valueOfType(value, componentType, componentInfoObjects) {
 /**
  * What an entry of `variableName` (`submittedResponses`, or its field
  * slots) of the `<answer>` whose state variable is `stateVarObj` holds
- * before anything is submitted: a missing value of the entry's type (D52
- * decision 1), an empty list for a response of a list type (D84), and the
+ * before anything is submitted: a missing value of the entry's type
+ * (TYPES-2.2), an empty list for a response of a list type (ANSWERS-1.2), and the
  * blank `＿` when the type isn't known.
  */
 function noSubmittedResponse(stateVarObj, arrayKey, variableName) {
@@ -147,7 +147,7 @@ function noSubmittedResponse(stateVarObj, arrayKey, variableName) {
 
 /**
  * The types of `numEntries` responses decided from the DoenetML when the
- * document loaded (`propertyTypes`, `propertyTypesAtLoad.ts`, TYPE-2): the
+ * document loaded (`propertyTypes`, `propertyTypesAtLoad.ts`, TYPES-2.2): the
  * one type they share, or the type of each when they are as many as it
  * decided. `undefined` when it decided none, or for another number of them.
  */
@@ -163,7 +163,7 @@ function responseTypesAtLoad(atLoad, numEntries) {
 
 /**
  * Whether `response`, one of an `<answer>`'s responses, is wholly blank, as
- * `<isBlank>` tests a value (D88 items 5, 8 and 10): a math that is `＿` (an
+ * `<isBlank>` tests a value (VALUES-2.5, VALUES-2.4): a math that is `＿` (an
  * input left empty, a response not yet given), a text that is empty or `＿`,
  * a number with no value (`NaN`, as a missing number response is recorded),
  * or a list none of whose entries is given (a `<choiceInput selectMultiple>`
@@ -188,7 +188,7 @@ function responseIsBlank(response) {
 
 /**
  * The responses `components` give, in order, as an `<answer>` records them
- * (`responsesWithSources`), with the index of each one's source (D84): the
+ * (`responsesWithSources`), with the index of each one's source (ANSWERS-1.2): the
  * component itself, or what a value reference to a whole component (`$mi`)
  * reads; `null` for a reference to a property (`$P.x`), which has none.
  *
@@ -200,9 +200,9 @@ function responseIsBlank(response) {
  *   holding the list of them.
  * - A component with several values (a `<choiceInput selectMultiple>`, a
  *   `<mathInput list>`, a list) is one response holding the list of them
- *   (D84 item 1).
- * - A missing component (D37) is one missing value of its type (D52
- *   decision 1).
+ *   (ANSWERS-1.2).
+ * - A missing component (VALUES-1.2) is one missing value of its type
+ *   (TYPES-2.2).
  */
 function responsesOfComponents(
     components,
@@ -210,7 +210,7 @@ function responsesOfComponents(
 ) {
     const values = [];
     const sources = [];
-    // the responses that are missing (D37), by place
+    // the responses that are missing (VALUES-1.2), by place
     const missingAt = [];
     const inherits = (componentType, baseComponentType) =>
         componentType !== undefined &&
@@ -292,9 +292,9 @@ function responsesOfComponents(
         sources.push(component.componentIdx);
 
         if (stateValues.valueMissing) {
-            // A missing component (D37), such as
+            // A missing component (REFERENCES-1.1), such as
             // `<boolean extend="$nothing"/>`, is recorded as one missing
-            // value of its type (D52 decision 1), as a value reference with
+            // value of its type (TYPES-2.2), as a value reference with
             // nothing to read is: its own, else, with no value, a math for a
             // function and an empty text for anything else.
             const missingType =
@@ -340,10 +340,10 @@ function responsesOfComponents(
     }
 
     // Each response's type is decided from the DoenetML when the document
-    // loads (TYPE-2, `propertyTypesAtLoad.ts`), and a reference to them
+    // loads (TYPES-2.2, `propertyTypesAtLoad.ts`), and a reference to them
     // makes components of those types (`StateVariableInitializer.ts`); none
     // is worked out here. A missing response is a missing value of the type
-    // the DoenetML gives it (D52 decision 1), which a reference with nothing
+    // the DoenetML gives it (TYPES-2.2), which a reference with nothing
     // to read may not know (`$ci` of a `<choiceInput>` with nothing
     // selected).
     const types = responseTypesAtLoad(typesAtLoad, values.length);
@@ -387,7 +387,7 @@ function implicitEntryPosition(referent, componentInfoObjects) {
 }
 
 /**
- * A missing value of `componentType` (D52 decision 1): of a list type (a
+ * A missing value of `componentType` (TYPES-2.2): of a list type (a
  * `<mathList>`), an empty list.
  */
 function missingValueOfType(componentType, componentInfoObjects) {
@@ -404,7 +404,7 @@ function missingValueOfType(componentType, componentInfoObjects) {
 /**
  * The type of each of `responses`, for the `submitted` event, which a host
  * reads to show them (the editor's responses tab, `formatResponse`): those
- * decided from the DoenetML when the document loaded (TYPE-2), one per
+ * decided from the DoenetML when the document loaded (TYPES-2.2), one per
  * entry. Where the DoenetML doesn't decide them (no reference may read them,
  * `doenet-e0091`), each is named by the kind of value it holds, only to show
  * it: a math-expression a `math`, else a `text`, `number` or `boolean`.
@@ -511,13 +511,12 @@ export default class Answer extends InlineComponent {
     static componentType = "answer";
     // Its children are a set of like things it holds (its awards and inputs), so a
     // `copy` given children adds them after its source's, as a container's
-    // does (D78 decision 2, `copyChildrenReplaceContent` in `Copy.js`).
+    // does (COPIES-1.10, `copyChildrenReplaceContent` in `Copy.js`).
     static holdsItems = true;
 
     static componentDocs = {
         summary:
             "Assigns credit to student responses based on matches or logical rules",
-        docsSlug: "answer1",
     };
     // Include children that can be added due to sugar
     static additionalSchemaChildren = [
@@ -745,8 +744,8 @@ export default class Answer extends InlineComponent {
         };
 
         // Set by `answerTypesAtLoad.ts`, not by authors: the answer compares
-        // a list of maths (D81 item 4, Doenet/DoenetML#2710), decided from
-        // the DoenetML when it loads (TYPE-1), so the input its sugar adds
+        // a list of maths (ANSWERS-1.8, Doenet/DoenetML#2710), decided from
+        // the DoenetML when it loads (TYPES-2.1), so the input its sugar adds
         // is a `<mathInput list>`, and an award's plain text with a comma
         // outside brackets is a `<mathList>` (`Award.js`).
         attributes._listAnswer = {
@@ -893,7 +892,7 @@ export default class Answer extends InlineComponent {
                 for (let component of components) {
                     if (component?.attributes) {
                         for (const attr in component.attributes) {
-                            // Matched exactly (D51), also on a composite such
+                            // Matched exactly (NAMES-1.1), also on a composite such
                             // as a copy, which accepts any attribute: one
                             // written in another case was given its spelling
                             // before the core read it (`attribute-name-case.ts`).
@@ -963,7 +962,7 @@ export default class Answer extends InlineComponent {
              * expands to, written in it, at any depth through composites and
              * the options and cases of a `<select>` or
              * `<conditionalContent>`. A composite's content is shown as if
-             * written in its place (COMP-1, #1874), so these are the
+             * written in its place (PLACEMENT-1.1, #1874), so these are the
              * answer's awards. A `<setup>` shows nothing, so holds none.
              * (`answerTypesAtLoad.ts` reads the same awards, by tag.)
              */
@@ -1034,7 +1033,7 @@ export default class Answer extends InlineComponent {
                 foundText = false,
                 foundBoolean = false;
             // a list of maths or numbers compared: the input added takes a
-            // list (`<mathInput list>`, D81 items 3 and 4), as a plain one
+            // list (`<mathInput list>`, LISTS-1.7, ANSWERS-1.8), as a plain one
             // takes one value. Decided at load for the answer's content and
             // awards as written (`_listAnswer`, `answerTypesAtLoad.ts`, which
             // an `<answer copy>` copies); a `<mathList>` or `<numberList>`
@@ -1100,7 +1099,7 @@ export default class Answer extends InlineComponent {
             function examineAward(award) {
                 foundAward = true;
                 // An `<award copy>` is decided as its source written
-                // out (CPY-1), from the children it will hold
+                // out (COPIES-1.1), from the children it will hold
                 // (`copiedAwards.ts`).
                 const copiedAward = award.doenetAttributes?.copiedAward;
                 if (
@@ -1214,7 +1213,7 @@ export default class Answer extends InlineComponent {
                     childIsWrappable.push(false);
                     examineAward(child);
                 } else if (awardsInComposite(child).length > 0) {
-                    // A composite holding awards expands to them (COMP-1,
+                    // A composite holding awards expands to them (PLACEMENT-1.1,
                     // #1874): they are the answer's awards, not content.
                     childIsWrappable.push(false);
                     for (const award of awardsInComposite(child)) {
@@ -1420,7 +1419,7 @@ export default class Answer extends InlineComponent {
                     }
                     // A `type` that names no type is reported at load, at
                     // the attribute (`doenet-w0078`, `answerTypesAtLoad.ts`;
-                    // D67 decision 5).
+                    // ANSWERS-1.3).
                     type = "math";
                 }
             } else if (
@@ -1429,7 +1428,7 @@ export default class Answer extends InlineComponent {
                     componentIsSpecifiedType(inputFromSource, inputType),
                 )
             ) {
-                // An `<answer copy>`'s type is its source's input's (ANS-4).
+                // An `<answer copy>`'s type is its source's input's (ANSWERS-1.3).
                 type = componentIsSpecifiedType(inputFromSource, "textInput")
                     ? "text"
                     : "boolean";
@@ -1493,7 +1492,7 @@ export default class Answer extends InlineComponent {
                         state: {},
                         // where the content it wraps is written, so that
                         // what is reported of it is located there rather
-                        // than at the whole answer (DIAG-4, #2657 item 13)
+                        // than at the whole answer (DIAGNOSTICS-2.4, #2657 item 13)
                         ...wrappedContentPosition({
                             children: childrenAsWritten,
                             // the unwrapped children before it, after the
@@ -2191,11 +2190,11 @@ export default class Answer extends InlineComponent {
         };
 
         // The responses, in order, each with the component it comes from
-        // (its source, D84), as the answer reads them from its inputs, its
+        // (its source, ANSWERS-1.2), as the answer reads them from its inputs, its
         // awards and its `<considerAsResponses>`. A component with several
         // values (a `<choiceInput selectMultiple>`, a `<mathInput list>`, a
         // list) is one response holding a list of them, not several
-        // responses (D84 item 1).
+        // responses (ANSWERS-1.2).
         stateVariableDefinitions.responsesWithSources = {
             additionalStateVariablesDefined: ["usePotentialResponses"],
             stateVariablesDeterminingDependencies: [
@@ -2211,7 +2210,7 @@ export default class Answer extends InlineComponent {
                     // a `<choiceInput>` selecting several
                     "selectMultiple",
                     "componentType",
-                    // a missing input (D37)
+                    // a missing input (VALUES-1.2)
                     "valueMissing",
                 ];
                 let dependencies = {
@@ -2225,7 +2224,7 @@ export default class Answer extends InlineComponent {
                         dependencyType: "value",
                         value: stateValues.inputsForAnswer.length,
                     },
-                    // the types decided when the document loaded (TYPE-2)
+                    // the types decided when the document loaded (TYPES-2.2)
                     propertyTypes: {
                         dependencyType: "doenetAttribute",
                         attributeName: "propertyTypes",
@@ -2272,7 +2271,7 @@ export default class Answer extends InlineComponent {
                                 "componentTypeAsResponse",
                                 "referentInfo",
                                 "responseMadeBy",
-                                // a missing component (D37)
+                                // a missing component (VALUES-1.2)
                                 "valueMissing",
                                 // a subset of the reals, whose value is this
                                 "subsetValue",
@@ -2415,7 +2414,7 @@ export default class Answer extends InlineComponent {
 
         // Whether nothing is entered: the answer has responses and every one
         // is wholly blank (`responseIsBlank`). An award with credit then
-        // earns none, unless blanks are matched (`Award`, D88 item 2).
+        // earns none, unless blanks are matched (`Award`, ANSWERS-1.9).
         stateVariableDefinitions.nothingEntered = {
             // Read by an award's credit, so `creditAchievedDependencies`
             // reaches it; it is hashed as the boolean it is, and the
@@ -2445,7 +2444,7 @@ export default class Answer extends InlineComponent {
             description:
                 "The current (unsubmitted) responses from this answer's inputs: a record, whose fields are reached by the path, from the answer, to each response's source (`$a.currentResponses.mi`, `$a.currentResponses.sec1.m`).",
             public: true,
-            // the types decided when the document loads (TYPE-2, TYPE-4,
+            // the types decided when the document loads (TYPES-2.2, TYPES-2.4,
             // `propertyTypesAtLoad.ts`)
             shadowingInstructions: {
                 addAttributeComponentsShadowingStateVariables: {
@@ -2487,11 +2486,52 @@ export default class Answer extends InlineComponent {
             },
         };
 
+        // The one response itself, not an alias of the record's first entry:
+        // an index after it selects the entries of its value (NAMES-1.3), as after
+        // `submittedResponse`, not a response by position (ANSWERS-1.2).
         stateVariableDefinitions.currentResponse = {
-            isAlias: true,
-            targetVariableName: "currentResponse1",
             description:
                 "The current (unsubmitted) response, of an answer that has one response.",
+            public: true,
+            shadowingInstructions: {
+                addAttributeComponentsShadowingStateVariables: {
+                    displayDigits: {
+                        stateVariableToShadow: "displayDigitsForResponses",
+                    },
+                },
+            },
+            returnDependencies: () => ({
+                currentResponses: {
+                    dependencyType: "stateVariable",
+                    variableName: "currentResponses",
+                },
+                propertyTypes: {
+                    dependencyType: "doenetAttribute",
+                    attributeName: "propertyTypes",
+                },
+            }),
+            definition({ dependencyValues, componentInfoObjects }) {
+                if (dependencyValues.currentResponses.length > 0) {
+                    return {
+                        setValue: {
+                            currentResponse:
+                                dependencyValues.currentResponses[0],
+                        },
+                    };
+                }
+                const atLoad = dependencyValues.propertyTypes?.currentResponse;
+                return {
+                    setValue: {
+                        currentResponse:
+                            typeof atLoad === "string"
+                                ? missingValueOfType(
+                                      atLoad,
+                                      componentInfoObjects,
+                                  )
+                                : "\uFF3F",
+                    },
+                };
+            },
         };
 
         stateVariableDefinitions.numSubmittedResponses = {
@@ -2526,7 +2566,7 @@ export default class Answer extends InlineComponent {
             description:
                 "The responses from the most recent submission: a record, whose fields are reached as those of `currentResponses` (`$a.submittedResponses.mi`).",
             public: true,
-            // the types decided when the document loads (TYPE-2, TYPE-4,
+            // the types decided when the document loads (TYPES-2.2, TYPES-2.4,
             // `propertyTypesAtLoad.ts`)
             shadowingInstructions: {
                 addAttributeComponentsShadowingStateVariables: {
@@ -2617,7 +2657,7 @@ export default class Answer extends InlineComponent {
         // Not an alias of the entry `submittedResponse1`, which isn't there
         // before the first submission: the response, and before it the
         // blank of its type, as `$a` and the fields of
-        // `$a.submittedResponses` are (D88). Its type is the response's,
+        // `$a.submittedResponses` are (ANSWERS-1.2). Its type is the response's,
         // decided when the document loads (`propertyTypesAtLoad.ts`).
         stateVariableDefinitions.submittedResponse = {
             description:
@@ -2666,7 +2706,7 @@ export default class Answer extends InlineComponent {
         };
 
         // The paths of the fields of the record of responses the document
-        // reads (`$a.submittedResponses.mi`, D84), one slot each, decided
+        // reads (`$a.submittedResponses.mi`, ANSWERS-1.2), one slot each, decided
         // when the document loaded (`responseRecordAtLoad.ts`): each the
         // path, from the answer, that reaches a response's source.
         stateVariableDefinitions.responseFieldPaths = {
@@ -2724,7 +2764,7 @@ export default class Answer extends InlineComponent {
         };
 
         // `$a.currentResponses.mi`: the current response whose source is
-        // what a field slot's path reaches (D84), as the document loaded
+        // what a field slot's path reaches (ANSWERS-1.2), as the document loaded
         // made the reference read (`responseRecordAtLoad.ts`); a missing
         // value of the field's type when that is none of the responses'
         // sources now. Not for authors, who write the field's path.
@@ -2810,7 +2850,7 @@ export default class Answer extends InlineComponent {
         };
 
         // `$a.submittedResponses.mi`: each field slot's current response as
-        // it was at the most recent submission (D84), saved by slot.
+        // it was at the most recent submission (ANSWERS-1.2), saved by slot.
         stateVariableDefinitions._submittedResponseFields = {
             public: true,
             excludeFromSchema: true,
@@ -3454,7 +3494,7 @@ export default class Answer extends InlineComponent {
             value: currentResponses,
         });
 
-        // and the fields of the record the document reads (D84)
+        // and the fields of the record the document reads (ANSWERS-1.2)
         const currentFields = await this.stateValues._currentResponseFields;
         if (currentFields.length > 0) {
             instructions.push({
@@ -3465,7 +3505,7 @@ export default class Answer extends InlineComponent {
             });
         }
 
-        // The path of each response's source, from the answer (D84 item 6):
+        // The path of each response's source, from the answer (ANSWERS-1.2):
         // what an author writes after `submittedResponses.` to reach it.
         const { sources } = await this.stateValues.responsesWithSources;
         const responseSources = sources.map((source) =>
@@ -3547,7 +3587,7 @@ export default class Answer extends InlineComponent {
         const responseText = [];
         for (const response of currentResponses) {
             if (Array.isArray(response)) {
-                // a list response (D84)
+                // a list response (ANSWERS-1.2)
                 responseText.push(
                     response
                         .map((entry) => {

@@ -30,12 +30,12 @@ import {
 export default class Repeat extends CompositeComponent {
     static componentType = "repeat";
 
-    // A collection: its attributes are not properties (D41 decision 2).
+    // A collection: its attributes are not properties (LISTS-2.3).
     static attributesAreProperties = false;
 
     // Its replacements are a list, whatever its `asList`, which says only
     // how they are shown: in a `<math>` its iterations are separate entries
-    // (D82, COMP-2).
+    // (LISTS-2.9, LISTS-1.1).
     static replacementsAreAList = true;
 
     static componentDocs = {
@@ -119,7 +119,7 @@ export default class Repeat extends CompositeComponent {
     static returnStateVariableDefinitions() {
         let stateVariableDefinitions = super.returnStateVariableDefinitions();
 
-        // A collection's settings are its own (COLL-2).
+        // A collection's settings are its own (LISTS-2.3).
         makeCollectionSettingsOwn(stateVariableDefinitions);
 
         stateVariableDefinitions.sourcesComponentIdx = {
@@ -151,7 +151,7 @@ export default class Repeat extends CompositeComponent {
                             recurseNonStandardComposites: true,
                             // A wrapper holding several components (a
                             // `<group>`, an iteration, a pick, a case) is one
-                            // item; one holding one stands for it (COLL-5).
+                            // item; one holding one stands for it (REPEATS-2.1).
                             wrappersOfSeveralAsItems: true,
                             // how many entries a list component among the
                             // sources has (`ValueListComponent`)
@@ -325,7 +325,7 @@ export default class Repeat extends CompositeComponent {
             },
         };
 
-        // The number of items, its iterations (COLL-2, D41 decision 2).
+        // The number of items, its iterations (LISTS-2.3).
         stateVariableDefinitions.numItems = numItemsDefinition({
             variableName: "numIterates",
             count: (numIterates) => numIterates ?? 0,
@@ -346,7 +346,7 @@ export default class Repeat extends CompositeComponent {
 
         let diagnostics = [];
 
-        // A `for` not of one type, decided at load (COLL-5): the error, in
+        // A `for` not of one type, decided at load (REPEATS-2.1): the error, in
         // place of the iterations.
         const errorResult = reorderErrorReplacements({
             component,
@@ -470,14 +470,14 @@ export default class Repeat extends CompositeComponent {
         // What made the iteration, for the warning of an index after it. An
         // index after the iteration passes to its content when that is one
         // component, and otherwise names nothing, as the resolver decides
-        // from its children (D27, NAME-2, `IndexKind::of_content`).
+        // from its children (NAMES-1.3, `IndexKind::of_content`).
         replacements[0].attributes._instanceOf = instanceOfAttribute(
             component.componentType,
         );
         nComponents = aliasResult.nComponents;
 
         // only for a `copyWithState`: a `copy` makes its iterations as
-        // written, with its own random choices (D33)
+        // written, with its own random choices (COPIES-1.1)
         if (
             component.unlinkedCopySource &&
             !component.unlinkedCopyWithoutReaderState &&
@@ -844,7 +844,7 @@ export default class Repeat extends CompositeComponent {
 }
 
 // If a repeat is a `copyWithState` of another repeat (an unlinked copy that
-// carries its source's state; a `copy` does not, D33),
+// carries its source's state; a `copy` does not, COPIES-1.2),
 // then when its replacements are created,
 // they should be initialized with the current state
 // of the original repeat's replacements.
@@ -861,7 +861,7 @@ export async function copyStateFromUnlinkedSource({
     // A safeguard: the source may not be made now, as a repeat in a case
     // not shown when a saved document is loaded again. A `copyWithState` of
     // a repeat reached through a case is an error when the document loads
-    // (D78.1), so no document is known to reach this now.
+    // (REFERENCES-2.2), so no document is known to reach this now.
     let sourceGroup =
         components[component.unlinkedCopySource]?.replacements?.[iterateNumber];
 
@@ -944,7 +944,7 @@ async function copyStateFromUnlinkedSourceSub({
             repl.state = src.state;
             // with what the source was made with, so that a `copy` of the
             // replacement starts as the source was written, not with the
-            // state carried (`initialEssentialState`, D33)
+            // state carried (`initialEssentialState`, COPIES-1.1)
             for (const field of [
                 "initialEssentialState",
                 "authoredPrimitiveChildren",
@@ -1024,7 +1024,7 @@ async function copyStateFromUnlinkedSourceSub({
                     // as text is not: the component kept a write in its text
                     // child, not its state.
                     // What the author wrote is kept (`authored`), for a
-                    // `copy` of the replacement (D33).
+                    // `copy` of the replacement (COPIES-1.1).
                     repl.attributes[attrName] = {
                         ...literalWithValue(
                             repl.attributes[attrName],
@@ -1095,11 +1095,11 @@ async function addAndLinkAliasComponents(
 ) {
     let sourcesComponentIdx = await component.stateValues.sourcesComponentIdx;
     const sourcesChildIndices = await component.stateValues.sourcesChildIndices;
-    // An item that is a wrapper of several components (COLL-5) is not
+    // An item that is a wrapper of several components (REPEATS-2.1) is not
     // copied: the value's references name the wrapper itself, the
     // `<group>` (an iteration, a pick and a case are groups too) or the one
     // a reference to it stands for, so that a name after the value is
-    // resolved in it (`$d.P`, D44 decision 6).
+    // resolved in it (`$d.P`, REPEATS-2.1).
     const sourceIdx = sourcesChildIndices[iter];
     const wrapperIdx =
         typeof sourceIdx === "number"
@@ -1113,7 +1113,7 @@ async function addAndLinkAliasComponents(
         componentIdx: nComponents++,
         stateId: `${stateIdInfo.prefix}${stateIdInfo.num++}`,
         attributes: {},
-        // Not written by the author (NAME-3), so an index never reaches it:
+        // Not written by the author (NAMES-1.4), so an index never reaches it:
         // the resolver is told so (`_iterationAliases`, `addNodesToFlatFragment`)
         doenetAttributes: { iterationAliases: true },
         state: {},
@@ -1177,7 +1177,7 @@ async function addAndLinkAliasComponents(
         }
         const valueComponentIdx = nComponents++;
         valueComponentIdxByName[name] = valueComponentIdx;
-        // `type`, when written, types every item (D44 decision 4): a
+        // `type`, when written, types every item (REPEATS-2.1): a
         // `<number>` item of `type="math"` is a math, as `<math
         // extend="$n"/>` is, and a math of `type="number"` a number.
         const madeAs = valueTypeWritten(component, components, sourceIdx);
@@ -1328,7 +1328,7 @@ const NUMERIC_TYPES = ["math", "number", "integer"];
  * The tag the value of the item `sourceIdx` of the `<repeat>` `component`
  * is made as, when its `type` is written as `math` or `number` and the
  * item is a value of another of the types integer, number and math (one
- * type, D44 decision 3): `type` types every item (D44 decision 4).
+ * type, LISTS-2.5): `type` types every item (REPEATS-2.1).
  * `undefined` otherwise, when the item is copied as it is.
  */
 function valueTypeWritten(component, components, sourceIdx) {
@@ -1610,7 +1610,7 @@ function remapRefResolutionForIteration(
 
     if (namelessTargets?.has(refResolution.nodeIdx)) {
         // The value is the wrapper itself (an item of several components,
-        // COLL-5), which is resolved from with no name, so that a name after
+        // REPEATS-2.1), which is resolved from with no name, so that a name after
         // it is one it holds (`$d.P`).
         const [first, ...rest] = newRefResolution.originalPath;
         newRefResolution.originalPath = [{ ...first, name: "" }, ...rest];

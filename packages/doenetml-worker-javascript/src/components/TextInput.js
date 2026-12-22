@@ -29,7 +29,7 @@ export default class Textinput extends Input {
     static componentType = "textInput";
     // An edit not yet entered (`immediateValue`) is committed when the input
     // is made, or shown again, unless it is the input the reader is editing
-    // (`Core.commitUnenteredEdits`, D50).
+    // (`Core.commitUnenteredEdits`, SAVING-2.4).
     static holdsUnenteredEdit = true;
 
     static componentDocs = {
@@ -304,7 +304,7 @@ export default class Textinput extends Input {
                 // A text input holds text. A value of another type, such as
                 // the math an `<updateValue>` without `type="text"` sends,
                 // is refused rather than stored, where reading it as text
-                // would throw (DIAG-5, #2607).
+                // would throw (DIAGNOSTICS-2.5, #2607).
                 if (typeof desiredStateVariableValues.value !== "string") {
                     return { success: false };
                 }

@@ -173,7 +173,7 @@ impl PublicDoenetMLCore {
             .replace_index_resolutions_in_resolver(&components.content, index_resolution);
     }
 
-    /// Save a copy of the resolver before the document loads (D57).
+    /// Save a copy of the resolver before the document loads (DIAGNOSTICS-2.5).
     pub fn save_resolver(&mut self) {
         self.core.save_resolver();
     }

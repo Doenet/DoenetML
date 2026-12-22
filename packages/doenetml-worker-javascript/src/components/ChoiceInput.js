@@ -26,7 +26,7 @@ export default class Choiceinput extends Input {
     static componentType = "choiceInput";
     // Its children are a set of like things it holds (its choices), so a
     // `copy` given children adds them after its source's, as a container's
-    // does (D78 decision 2, `copyChildrenReplaceContent` in `Copy.js`).
+    // does (COPIES-1.10, `copyChildrenReplaceContent` in `Copy.js`).
     static holdsItems = true;
 
     static componentDocs = {
@@ -47,11 +47,11 @@ export default class Choiceinput extends Input {
 
     // Writing one of these on a `copyWithState` is an error, as it would
     // change what is chosen, which a `copyWithState` keeps
-    // (`copyWithStateChangesChoicesErrors` in `Copy.js`, D33).
+    // (`copyWithStateChangesChoicesErrors` in `Copy.js`, COPIES-1.3).
     static attributesDeterminingChoices = ["shuffleOrder"];
     // Adding a `<choice>` to a `copyWithState` of one that shuffles its
     // choices is an error, as it would change the order chosen
-    // (`copyWithStateChangesChoicesErrors` in `Copy.js`, D33). Another
+    // (`copyWithStateChangesChoicesErrors` in `Copy.js`, COPIES-1.3). Another
     // child, as a `<label>`, is allowed.
     static choiceChildTypes = ["choice"];
     static choiceChildrenOnlyWhenShuffled = true;
@@ -77,7 +77,7 @@ export default class Choiceinput extends Input {
             description:
                 "Whether to award partial credit when only some correct choices are selected.",
         };
-        // Literal, read when the document loads (REF-1a): whether the input
+        // Literal, read when the document loads (REFERENCES-1.3): whether the input
         // is a dropdown or a list of choices is part of what it is, and
         // decides whether a choice may hold an input (`doenet-e0100`). A
         // reference there is `doenet-e0090`.
@@ -699,12 +699,12 @@ export default class Choiceinput extends Input {
         };
 
         // The type of its values, decided from what is written when the
-        // document loaded (TYPE, D45, `propertyTypesAtLoad.ts`): a math when
+        // document loaded (TYPES-1.1, `propertyTypesAtLoad.ts`): a math when
         // every choice holds one math, else a text. Where the DoenetML
         // doesn't decide it, it is worked out from the choices only for the
         // values it holds and records as a response: no reference reads it
         // as a type, as one that reads its values is an error at load
-        // (TYPE-3, `doenet-e0091`), and its `selectedValues` declare none.
+        // (TYPES-2.3, `doenet-e0091`), and its `selectedValues` declare none.
         stateVariableDefinitions.componentType = {
             returnDependencies: () => ({
                 propertyTypes: {
@@ -1114,7 +1114,7 @@ export default class Choiceinput extends Input {
             description: "Text values of the currently selected choices.",
             public: true,
             // a math when every choice holds one math, else a text, decided
-            // when the document loads (TYPE, D45, `propertyTypesAtLoad.ts`)
+            // when the document loads (TYPES-1.1, `propertyTypesAtLoad.ts`)
             shadowingInstructions: {},
             isArray: true,
             allowExtraArrayKeysInInverse: true,

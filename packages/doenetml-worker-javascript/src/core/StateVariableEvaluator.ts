@@ -827,7 +827,7 @@ export class StateVariableEvaluator {
      * Report the diagnostics a definition gives on a condition of values that
      * can change (`result.conditionDiagnostics`): those it gives now, replacing
      * what it gave the last time it ran, so they go away when the definition
-     * runs again and gives none (B33, DIAG-2). Unlike `sendDiagnostics`, which
+     * runs again and gives none (B33, DIAGNOSTICS-2.2). Unlike `sendDiagnostics`, which
      * stay once added. A definition that returns nothing, as when nothing it
      * depends on changed (`noChanges`), leaves them as they are.
      *

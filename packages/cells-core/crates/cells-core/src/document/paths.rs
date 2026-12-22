@@ -1,0 +1,558 @@
+//! Dotted paths as the current core's tests write them (`g.Ps[2]`,
+//! `r[3].p`), resolved against the built component table: for tests, the
+//! golden dump and the wasm test adapter.
+
+use std::collections::HashSet;
+
+use super::*;
+
+/// How a walk looks names up: which components it may find, whether a
+/// case that is not the active one hides what it holds, and, when a walk
+/// looks up many names (`root_names`), an index of the components by name
+/// made for it. Without one, a name is found by a scan of the table, and
+/// the build keeps no index.
+#[derive(Clone, Copy)]
+struct Lookup<'a> {
+    keep: &'a dyn Fn(CompIdx) -> bool,
+    gates: bool,
+    index: Option<&'a HashMap<&'a str, Vec<CompIdx>>>,
+    /// Whether a name visible nowhere falls back to the first component of
+    /// that name inside a repeat, as a test's path reaches into one
+    /// (`resolve_path`). A root name does not: what a repeat makes is
+    /// reached only through it (NAMES-1.2), as `$path` resolves.
+    into_repeats: bool,
+}
+
+/// What a path as a test or a reference writes it is looked up with.
+const PLAIN: Lookup<'static> = Lookup {
+    keep: &|_| true,
+    gates: true,
+    index: None,
+    into_repeats: true,
+};
+
+/// Where a path has led: the component it names, and the iteration of a
+/// repeat or a pick of a select a following step picks from.
+#[derive(Debug, Clone, Copy)]
+struct Walk {
+    cur: Option<CompIdx>,
+    iteration: Option<ScopeId>,
+}
+
+/// Paths, for tests: dotted paths (`g.Ps[2]`, `r[3].p`) resolved against the
+/// component table.
+impl Built {
+    /// Resolve a dotted path as the current core's tests write it
+    /// (`"g.Ps[2]"`, `"circle1"`, `"r[3].p"`): a name is visible from the
+    /// scope of its nearest named ancestor outward; `[k]` picks the k-th
+    /// iteration of a repeat or the k-th child of a collect or point list.
+    pub fn resolve_path(&self, path: &str) -> Option<CompIdx> {
+        self.resolve_path_from(path, None)
+    }
+
+    /// Resolve a dotted path as [`resolve_path`](Self::resolve_path) does,
+    /// but its first name as the component `origin` sees it, as the
+    /// current core resolves a reference from where it is written (#2947):
+    /// the nearest of `origin` and its ancestors under which the name is
+    /// visible, and inside a repeat (or a select's pick) the iteration
+    /// `origin` is in, so a `<ref>` in an iteration names its own
+    /// iteration's section. With no `origin`, or where nothing around it
+    /// holds the name, the name is resolved from the document.
+    pub fn resolve_path_from(&self, path: &str, origin: Option<CompIdx>) -> Option<CompIdx> {
+        let at = self.walk(path, origin, PLAIN)?;
+        self.walk_end(at)
+    }
+
+    /// Each component's root name: one of the shortest paths from the
+    /// document that resolves to it, as `$path` would, with `:k` for an
+    /// index so it is a valid HTML id (`a.b[2].c` is `a.b:2.c`). The
+    /// paths are found breadth first, a level's names before its indices,
+    /// so a name is preferred to an index. None for a component no path
+    /// names alone. Only components `keep` keeps are named, or count when
+    /// a name is unique. A case that is not the active one hides nothing,
+    /// so the names are those of the build, whatever a tick switches.
+    pub fn root_names(&self, keep: &dyn Fn(CompIdx) -> bool) -> Vec<Option<String>> {
+        // Many names are looked up: an index of them, for this search only.
+        let mut index: HashMap<&str, Vec<CompIdx>> = HashMap::new();
+        for c in CompIdx::below(self.components.len()) {
+            if let Some(n) = self.name(c) {
+                index.entry(n).or_default().push(c);
+            }
+        }
+        let look = Lookup {
+            keep,
+            gates: false,
+            index: Some(&index),
+            into_repeats: false,
+        };
+        let mut names: Vec<Option<String>> = vec![None; self.components.len()];
+        let mut iterations: HashSet<(CompIdx, ScopeId)> = HashSet::new();
+        let mut level: Vec<(String, Walk)> = vec![(
+            String::new(),
+            Walk {
+                cur: None,
+                iteration: None,
+            },
+        )];
+        while !level.is_empty() {
+            let mut next = Vec::new();
+            for by_name in [true, false] {
+                for (path, at) in &level {
+                    let steps: Vec<String> = if by_name {
+                        self.step_names(*at, look)
+                            .into_iter()
+                            .map(|n| {
+                                if path.is_empty() {
+                                    n
+                                } else {
+                                    format!("{path}.{n}")
+                                }
+                            })
+                            .collect()
+                    } else {
+                        (1..=self.step_count(*at, look))
+                            .map(|k| format!("{path}[{k}]"))
+                            .collect()
+                    };
+                    for step in steps {
+                        let Some(to) = self.walk(&step, None, look) else {
+                            continue;
+                        };
+                        match self.walk_end(to) {
+                            Some(c) if (look.keep)(c) => {
+                                if let Some(slot) = names.get_mut(c.index())
+                                    && slot.is_none()
+                                {
+                                    *slot = Some(step.replace('[', ":").replace(']', ""));
+                                    next.push((step, to));
+                                }
+                            }
+                            // An iteration of several: a later step picks.
+                            None => {
+                                if let (Some(c), Some(scope)) = (to.cur, to.iteration)
+                                    && iterations.insert((c, scope))
+                                {
+                                    next.push((step, to));
+                                }
+                            }
+                            Some(_) => {}
+                        }
+                    }
+                }
+            }
+            level = next;
+        }
+        names
+    }
+
+    /// The names a step from `at` may take, in document order: of the
+    /// components below it (of its iteration's, after `r[3]`).
+    fn step_names(&self, at: Walk, look: Lookup<'_>) -> Vec<String> {
+        let tops: Vec<CompIdx> = match at {
+            Walk {
+                cur: Some(c),
+                iteration: Some(scope),
+            } => self.iteration(c, scope, look),
+            Walk { cur: Some(c), .. } => self.component_children(c),
+            Walk { cur: None, .. } => vec![self.root],
+        };
+        let mut out: Vec<String> = Vec::new();
+        let mut seen: HashSet<&str> = HashSet::new();
+        let mut stack: Vec<CompIdx> = tops.into_iter().rev().collect();
+        while let Some(c) = stack.pop() {
+            if (look.keep)(c)
+                && let Some(n) = self.name(c)
+                && seen.insert(n)
+            {
+                out.push(n.to_string());
+            }
+            let mut kids = self.component_children(c);
+            kids.reverse();
+            stack.extend(kids);
+        }
+        out
+    }
+
+    /// How many indices a step from `at` may take: an iteration's
+    /// components, a repeat's iterations, a select's picks, or the
+    /// component children.
+    fn step_count(&self, at: Walk, look: Lookup<'_>) -> usize {
+        match at {
+            Walk {
+                cur: Some(c),
+                iteration: Some(scope),
+            } => self.iteration(c, scope, look).len(),
+            Walk { cur: Some(c), .. } => {
+                let ct = self.component_type(c);
+                if ct.count_prop().is_some() {
+                    self.structure
+                        .repeats
+                        .iter()
+                        .find(|r| r.comp == c)
+                        .map_or(0, |r| r.iter_scopes.len())
+                } else if ct.chooses_at_load() {
+                    self.picks(c).len()
+                } else {
+                    self.component_children(c)
+                        .into_iter()
+                        .filter(|&k| (look.keep)(k))
+                        .count()
+                }
+            }
+            Walk { cur: None, .. } => 0,
+        }
+    }
+
+    /// The component children of `c`.
+    fn component_children(&self, c: CompIdx) -> Vec<CompIdx> {
+        self.children(c)
+            .filter_map(|ch| match ch {
+                Child::Component(k) => Some(k),
+                Child::Text(_) => None,
+            })
+            .collect()
+    }
+
+    /// Where `path` leads from `origin` (None: the document): the
+    /// component it names, and, after `r[3]` on a repeat or a select, the
+    /// iteration a following name or index picks from. Only components
+    /// `keep` keeps are found; with `gates` false, a case that is not the
+    /// active one hides nothing.
+    fn walk(&self, path: &str, origin: Option<CompIdx>, look: Lookup<'_>) -> Option<Walk> {
+        let mut cur: Option<CompIdx> = None;
+        let mut first = true;
+        // After `r[3]` on a repeat: the iteration a following name picks from.
+        let mut iteration: Option<ScopeId> = None;
+        for part in path.split('.') {
+            let (name, indices) = match part.find('[') {
+                Some(i) => (&part[..i], &part[i..]),
+                None => (part, ""),
+            };
+            if first
+                && !name.is_empty()
+                && let Some(o) = origin
+            {
+                first = false;
+                cur = Some(self.find_from(o, name, look)?);
+            } else if !name.is_empty() {
+                first = false;
+                cur = Some(match (cur, iteration.take()) {
+                    // A component of the iteration by its name, or one
+                    // named inside one of them (`r[1].ans` of an answer in
+                    // the iteration's `<p>`).
+                    (Some(repeat), Some(scope)) => {
+                        let comps = self.iteration(repeat, scope, look);
+                        comps
+                            .iter()
+                            .copied()
+                            .find(|&c| self.name(c) == Some(name))
+                            .or_else(|| {
+                                comps
+                                    .iter()
+                                    .find_map(|&c| self.find_in_scope(Some(c), name, look))
+                            })?
+                    }
+                    (scope, None) => self.find_in_scope(scope, name, look)?,
+                    (None, Some(_)) => unreachable!("an iteration always follows a repeat"),
+                });
+            }
+            for idx in indices
+                .trim_end_matches(']')
+                .split(']')
+                .filter(|s| !s.is_empty())
+            {
+                let k: usize = idx.trim_start_matches('[').parse().ok()?;
+                let c = cur?;
+                // `s[1][2]`: the second component of the first pick.
+                if let Some(scope) = iteration.take() {
+                    cur = Some(
+                        self.iteration(c, scope, look)
+                            .into_iter()
+                            .nth(k.checked_sub(1)?)?,
+                    );
+                    continue;
+                }
+                match self.component_type(c) {
+                    ct if ct.count_prop().is_some() => {
+                        let r = self.structure.repeats.iter().find(|r| r.comp == c)?;
+                        iteration = Some(*r.iter_scopes.get(k.checked_sub(1)?)?);
+                    }
+                    ct if ct.chooses_at_load() => {
+                        iteration = Some(*self.picks(c).get(k.checked_sub(1)?)?);
+                    }
+                    // A capped list names no entry past its live length
+                    // (ADR 0041, decision 2).
+                    ct if ct
+                        .live_len()
+                        .and_then(|pi| self.comp_cells(c).get(pi).copied())
+                        .is_some_and(|cell| {
+                            self.cells[cell.index()].is_nan() || k as f64 > self.cells[cell.index()]
+                        }) =>
+                    {
+                        return None;
+                    }
+                    // An element built as an error (a boxed repeat) has no
+                    // iterations or entries to index.
+                    ct if ct.plays(Role::Refused) => return None,
+                    _ => {
+                        cur = self
+                            .children(c)
+                            .filter_map(|ch| match ch {
+                                Child::Component(cc) if (look.keep)(cc) => Some(cc),
+                                _ => None,
+                            })
+                            .nth(k.checked_sub(1)?);
+                    }
+                }
+            }
+        }
+        Some(Walk { cur, iteration })
+    }
+
+    /// The component a walk ends at: a path ending at `r[3]` names the
+    /// iteration's single component.
+    fn walk_end(&self, at: Walk) -> Option<CompIdx> {
+        match at {
+            Walk {
+                cur: Some(repeat),
+                iteration: Some(scope),
+            } => match self.iteration(repeat, scope, PLAIN).as_slice() {
+                [c] => Some(*c),
+                _ => None,
+            },
+            Walk { cur, .. } => cur,
+        }
+    }
+
+    /// The picks of a select, by the scope of each.
+    fn picks(&self, c: CompIdx) -> Vec<ScopeId> {
+        let mut picks: Vec<ScopeId> = Vec::new();
+        for ch in self.children(c) {
+            if let Child::Component(x) = ch
+                && !picks.contains(&self.components.scope[x.index()])
+            {
+                picks.push(self.components.scope[x.index()]);
+            }
+        }
+        picks
+    }
+
+    /// The components given the name `name`, in table order: from the
+    /// lookup's index, else by a scan of the table.
+    fn named(&self, name: &str, look: Lookup<'_>) -> Vec<CompIdx> {
+        match look.index {
+            Some(index) => index.get(name).cloned().unwrap_or_default(),
+            None => CompIdx::below(self.components.len())
+                .filter(|&c| self.name(c) == Some(name))
+                .collect(),
+        }
+    }
+
+    /// The component named `name` that `origin` sees: the nearest of
+    /// `origin` and its ancestors under which the name is visible
+    /// ([`find_in_scope`](Self::find_in_scope)); at a repeat, or a select,
+    /// among the components of the iteration the walk came up through;
+    /// else from the document.
+    fn find_from(&self, origin: CompIdx, name: &str, look: Lookup<'_>) -> Option<CompIdx> {
+        let mut at = Some(origin);
+        while let Some(a) = at {
+            if let Some(c) = self.find_in_scope(Some(a), name, look) {
+                return Some(c);
+            }
+            let parent = self.parent(a);
+            if let Some(p) = parent
+                && (self.component_type(p).count_prop().is_some()
+                    || self.component_type(p).chooses_at_load())
+            {
+                let comps = self.iteration(p, self.components.scope[a.index()], look);
+                let found = comps
+                    .iter()
+                    .copied()
+                    .find(|&c| self.name(c) == Some(name))
+                    .or_else(|| {
+                        comps
+                            .iter()
+                            .find_map(|&c| self.find_in_scope(Some(c), name, look))
+                    });
+                if found.is_some() {
+                    return found;
+                }
+            }
+            at = parent;
+        }
+        self.find_in_scope(None, name, look)
+    }
+
+    /// The components one iteration of a repeat (or one pick of a select)
+    /// contributes.
+    fn iteration(&self, repeat: CompIdx, scope: ScopeId, look: Lookup<'_>) -> Vec<CompIdx> {
+        self.children(repeat)
+            .filter_map(|ch| match ch {
+                Child::Component(c)
+                    if self.components.scope[c.index()] == scope && (look.keep)(c) =>
+                {
+                    Some(c)
+                }
+                _ => None,
+            })
+            .collect()
+    }
+
+    /// The unique component named `name` visible from `scope` (None: the
+    /// document): a descendant not hidden inside a repeat, or `scope`
+    /// itself. Several visible matches are ambiguous and resolve to nothing,
+    /// except that repeat iterations fall back to the first in document
+    /// order.
+    fn find_in_scope(
+        &self,
+        scope: Option<CompIdx>,
+        name: &str,
+        look: Lookup<'_>,
+    ) -> Option<CompIdx> {
+        if let Some(sc) = scope
+            && self.name(sc) == Some(name)
+        {
+            return Some(sc);
+        }
+        // A name after a repeat with no index reaches nothing it makes:
+        // `$r[2].x`, never `$r.x` (REPEATS-1.2), as `$path` resolves.
+        if !look.into_repeats
+            && scope.is_some_and(|sc| self.component_type(sc).count_prop().is_some())
+        {
+            return None;
+        }
+        let named = self.named(name, look);
+        let matches: Vec<CompIdx> = named
+            .iter()
+            .copied()
+            .filter(|&c| (look.keep)(c) && self.visible_from(scope, c, look.gates))
+            .collect();
+        match matches.as_slice() {
+            [c] => Some(*c),
+            [] => named
+                .iter()
+                .copied()
+                .find(|&c| look.into_repeats && (look.keep)(c) && self.is_descendant(scope, c))
+                .or_else(|| self.collected_named(scope?, name)),
+            many => {
+                // Children of a container copy are reached through the copy's
+                // name; among bare matches only originals count.
+                let originals: Vec<CompIdx> = many
+                    .iter()
+                    .copied()
+                    .filter(|&c| !self.inside_copy(scope, c))
+                    .collect();
+                if originals.len() == 1 {
+                    Some(originals[0])
+                } else {
+                    None
+                }
+            }
+        }
+    }
+
+    /// A collect's copy of the component named `name` (`c.A` of a
+    /// collect that gathered `A`), as the current core names its
+    /// replacements.
+    fn collected_named(&self, collect: CompIdx, name: &str) -> Option<CompIdx> {
+        if self.component_type(collect).def().machinery
+            != Some(crate::components::Machinery::Collect)
+        {
+            return None;
+        }
+        self.children(collect).find_map(|ch| match ch {
+            Child::Component(c)
+                if self
+                    .components
+                    .referent(c)
+                    .is_some_and(|r| self.name(r) == Some(name)) =>
+            {
+                Some(c)
+            }
+            _ => None,
+        })
+    }
+
+    /// Whether `c` is below `scope` with no repeat strictly between them.
+    fn visible_from(&self, scope: Option<CompIdx>, c: CompIdx, gates: bool) -> bool {
+        let mut p = self.parent(c);
+        while let Some(pc) = p {
+            if Some(pc) == scope {
+                return true;
+            }
+            if self.component_type(pc).count_prop().is_some() {
+                return false;
+            }
+            // A built case that is not the active one is not there.
+            if gates
+                && let Some(active) = self.component_type(pc).gate_prop()
+                && self.cells[self.comp_cells(pc)[active].index()] != 1.0
+            {
+                return false;
+            }
+            p = self.parent(pc);
+        }
+        scope.is_none()
+    }
+
+    /// Whether `c` is inside a copy below `scope`: a component made from
+    /// none written, or a clone in a container copy, which is a copy
+    /// written with `extend` or a clone of one. A clone of an original
+    /// that is no copy is where its original is, and so is a child written
+    /// inside a copy: in a copy of a container holding a container copy,
+    /// the clone of that copy's referent and of its own children are
+    /// reached bare, the clones of its clones through its name.
+    fn inside_copy(&self, scope: Option<CompIdx>, c: CompIdx) -> bool {
+        let made = |x: CompIdx| {
+            self.components.dast_node[x.index()] == NodeId::NONE
+                && !self.component_type(x).plays(Role::Root)
+        };
+        let mut below: Option<CompIdx> = None;
+        let mut cur = Some(c);
+        while let Some(x) = cur {
+            if Some(x) == scope {
+                return false;
+            }
+            if made(x) && self.components.referent(x).is_none() {
+                return true;
+            }
+            if below.is_some_and(made) && self.is_copy(x) {
+                return true;
+            }
+            below = Some(x);
+            cur = self.parent(x);
+        }
+        false
+    }
+
+    /// Whether `x` is a copy whose children are its referent's clones: an
+    /// element written as an extend, a copy a bare reference makes, or a
+    /// clone of either. A clone of an original that is no copy, which
+    /// stands inside a copy, is none.
+    fn is_copy(&self, x: CompIdx) -> bool {
+        self.copy_flags(x).0
+    }
+
+    /// Whether `y` is a copy, and whether it is a copy or a clone inside
+    /// one: each read once per ancestor.
+    fn copy_flags(&self, y: CompIdx) -> (bool, bool) {
+        let Some(r) = self.components.referent(y) else {
+            return (false, false);
+        };
+        let written = self.components.dast_node[y.index()] != NodeId::NONE;
+        let parent_in_copy = self.parent(y).is_some_and(|p| self.copy_flags(p).1);
+        let copy = written || !parent_in_copy || self.is_copy(r);
+        (copy, copy || (!written && parent_in_copy))
+    }
+
+    fn is_descendant(&self, scope: Option<CompIdx>, c: CompIdx) -> bool {
+        let mut p = self.parent(c);
+        while let Some(pc) = p {
+            if Some(pc) == scope {
+                return true;
+            }
+            p = self.parent(pc);
+        }
+        scope.is_none()
+    }
+}

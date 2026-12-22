@@ -47,9 +47,9 @@ const derivingChildResultsInProgress: WeakMap<
  * The references, as written and quoted (`` `$r1` ``), of the children a
  * `<matrix>` does not take when each is a `<tabular>`'s `<row>` it names, or
  * `undefined` otherwise. A `<row>` is a tabular's row by where it is written
- * (TYPE-1), as in a `<setup>`, so a matrix that references it drops it; its
+ * (TYPES-2.1), as in a `<setup>`, so a matrix that references it drops it; its
  * message says so and how to write a row of a matrix there (#2781
- * decision 3, DIAG-3).
+ * decision 3, DIAGNOSTICS-2.3).
  */
 function tabularRowsReferenced(
     parent: any,
@@ -493,7 +493,7 @@ export async function matchChildrenToChildGroups({
  * (a `<series>` is read by a `<chart>`), matched here only as any component
  * (`_base`) by a parent that takes anything (`<section>`), where it does
  * nothing. Such a tag is placed where no parent uses it: the core warns of it
- * as an invalid child (`doenet-w0107`, D66 decision 4, #1886), also when a
+ * as an invalid child (`doenet-w0107`, DIAGNOSTICS-2.1, #1886), also when a
  * composite (`<group>`, `<repeat>`) put it there.
  *
  * Those tags are the components that render nothing of their own and are
@@ -559,7 +559,7 @@ function placedWhereNoParentUsesIt({
  * (`<group name="g"><when>…</when></group>`), is referenced whole elsewhere
  * (`<award copy="$aw"/>`, `<award>$g</award>`). Then it is a definition, used
  * where it is referenced: an `<award>` or `<option>` defined outside where it
- * is used and copied there gets no warning, as in a `<setup>` (D42: nothing
+ * is used and copied there gets no warning, as in a `<setup>` (ANSWERS-2.2: nothing
  * is required to be in a `<setup>`).
  */
 function definedToBeReferenced({
@@ -581,7 +581,7 @@ function definedToBeReferenced({
             return true;
         }
         // `$r[1].aw` names, in an iteration of `r`, the tag `aw` placed by
-        // it, or a composite placing it (D79, D27)
+        // it, or a composite placing it (NAMES-1.7, NAMES-1.3)
         if (
             names.some((name) =>
                 core.componentsReferencedWhole.has(
@@ -672,9 +672,9 @@ export function noteReferencedWhole(
         }
         // A name after an index (`$r[1].aw`, or `$r[1].q[2].aw` through a
         // repeat `q` in it) can name a tag in the item the index names, or a
-        // property of it, which is known only as the document runs (D27);
+        // property of it, which is known only as the document runs (NAMES-1.3);
         // read as a name, it uses the tag it names there, if one has it
-        // (D79's reading of a name after an index).
+        // (NAMES-1.7's reading of a name after an index).
         const last = path[path.length - 1];
         if (
             path.length >= 2 &&
@@ -702,12 +702,12 @@ const INPUTS_NOT_ON_INPUT = [
 ];
 
 /**
- * A reference to an input reads as the input's value (REF-1a): `$mi` in a
+ * A reference to an input reads as the input's value (REFERENCES-1.3): `$mi` in a
  * `<text>` is mi's math, shown as text. So does an input that a reference
  * to a wrapper holding it alone brings (`$g` of a `<group>` holding one
  * `<mathInput>`, `<group extend="$g"/>`, each iteration of `$r` of a
  * `<repeat>`, `$r[1]`, `$cc`: a wrapper of one stands for its component,
- * COLL-3, REF-1a as amended for #2727), in a tag that reads its children
+ * LISTS-2.4, REFERENCES-1.3 as amended for #2727), in a tag that reads its children
  * rather than shows them: one whose class does not
  * render its children (a `<text>`, a `<number>`, a `<math>`, a `<sum>`, a
  * `<point>`, …). Most of these take an input already, through its adapter
@@ -722,7 +722,7 @@ const INPUTS_NOT_ON_INPUT = [
  * Only an input made by a reference (a shadow) is read this way: one
  * written in such a tag is an error at load (`doenet-e0100`). A tag that
  * shows its children (a `<p>`, a `<label>`) takes the input itself, which a
- * reference to a wrapper holding it shows there, linked (REF-1a). Nor an
+ * reference to a wrapper holding it shows there, linked (REFERENCES-1.3). Nor an
  * input whose value is an array (a `<choiceInput>`'s `selectedValues`),
  * which has no one component type.
  *
@@ -748,7 +748,7 @@ async function substituteValueOfReferencedInput({
     ) {
         return undefined;
     }
-    // a wrapper of one stands for its component (COLL-3); a wrapper of
+    // a wrapper of one stands for its component (LISTS-2.4); a wrapper of
     // several is content, read as is (`<text>$g</text>` of a group holding
     // an input and more stays the type mismatch it was). What it holds is
     // its active replacements: those past `replacementsToWithhold` are
@@ -802,7 +802,7 @@ async function substituteValueOfReferencedInput({
         componentInfoObjects.publicStateVariableInfo[child.componentType]
             ?.stateVariableDescriptions[variable];
     // a `<slider>`'s `value` is of its `type`, decided when the document
-    // loads (`doenetAttributes.propertyTypes`, TYPE, D45)
+    // loads (`doenetAttributes.propertyTypes`, TYPES-1.1)
     const valueType =
         description?.createComponentOfType ??
         child.doenetAttributes?.propertyTypes?.[variable];
@@ -1242,7 +1242,7 @@ export async function substituteAdapter({
             valueAdapter !== undefined
                 ? `${originalChild.stateId}@@value`
                 : `${originalChild.stateId}@@adapt${adapterIndUsed}`;
-        // An adapter of a missing component is missing too (D37): what a
+        // An adapter of a missing component is missing too (VALUES-1.2): what a
         // `<p>` draws of a missing `<point>` is its missing `<coords>`.
         if (originalChild.isMissing) {
             newSerializedChild.doenetAttributes = {
@@ -1251,7 +1251,7 @@ export async function substituteAdapter({
             };
         } else if (originalChild.canBecomeMissing) {
             // and missing while it is, for one that can be missing for a
-            // while (`<number>$l[$i]</number>`, D40)
+            // while (`<number>$l[$i]</number>`, VALUES-2.3)
             newSerializedChild.doenetAttributes = {
                 ...newSerializedChild.doenetAttributes,
                 missingWhileAdaptedMissing: true,

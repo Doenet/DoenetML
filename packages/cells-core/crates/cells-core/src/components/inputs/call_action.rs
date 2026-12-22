@@ -1,0 +1,120 @@
+//! `<callAction>`: a button that calls another component's action.
+
+use crate::compile::api::*;
+use crate::components::ComponentType;
+use crate::components::define::*;
+use crate::document::ActionView;
+use crate::error::Result;
+use crate::tick::Request;
+
+component! {
+    /// `<callAction target="$ans" actionName="submitAnswer">`: a button
+    /// whose press calls the action `actionName` of the component `target`
+    /// names (ADR 0040). Its `<label>` is the button's text; hidden when
+    /// something else presses it (ADR 0042). An action
+    /// that would change which components exist or draw again
+    /// (`addChildren`, `deleteChildren`, `resample`) is not one the core
+    /// has (ADR 0037).
+    tags: ["callAction"],
+    triggers { when: triggerWhen }
+    props {
+        // Read by the core when a tick settles (ADR 0042).
+        triggerWhen: by_planner { read_by_action },
+        hide: by_planner { rendered },
+        // The number it passes its target's action (a paginator's page).
+        number: by_planner { read_by_action },
+    }
+    attributes {
+        target: Component,
+        number: Scalar,
+        actionName: Text,
+        triggerWhen: Content,
+        triggerWith: After(Act),
+        triggerWhenObjectsClicked: After(Click),
+        triggerWhenObjectsFocused: After(Focus),
+        hide: Flag(false),
+    }
+    actions { trigger: call, callAction: call }
+    children: None,
+    planner: Plan(plan),
+}
+
+/// The diagnostic code of an `actionName` its target's type does not list:
+/// the registry's component-action-unavailable.
+const NO_SUCH_ACTION: &str = "doenet-w0102";
+/// The diagnostic code of an action that would change which components
+/// exist, or draw a sample again.
+const UNSUPPORTED_ACTION: &str = "cells-action-unsupported";
+/// The current core's actions that add, delete or redraw components: the
+/// cells core keeps the components and their draws fixed (ADR 0037).
+const CHANGES_COMPONENTS: &[&str] = &["addChildren", "deleteChildren", "resample"];
+
+/// Warns of an `actionName` its target's type does not list, when the
+/// target is an element of this scope.
+pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+    let attrs = Attrs::of(ctx.record());
+    if let (Some(target), Some(name)) = (attrs.target, &attrs.actionName)
+        && let Some(ty) = ctx.reference_type(target)?
+    {
+        let name = name.trim();
+        if CHANGES_COMPONENTS
+            .iter()
+            .any(|a| a.eq_ignore_ascii_case(name))
+        {
+            let _ = ctx.warn(
+                UNSUPPORTED_ACTION,
+                &format!(
+                    "<callAction actionName=\"{name}\">: the components of a document and \
+                     its random draws are fixed, so the button does nothing"
+                ),
+            );
+        } else if !ty
+            .def()
+            .actions
+            .iter()
+            .any(|a| a.name.eq_ignore_ascii_case(name))
+        {
+            // Named as the author wrote the target, as the current core's
+            // warning names it.
+            let reference = ctx.ref_shown(target);
+            let _ = ctx.warn_with(
+                NO_SUCH_ACTION,
+                &format!("Cannot call {name} on component `{reference}`"),
+                &[("action", name.to_string()), ("reference", reference)],
+            );
+        }
+    }
+    let mut wiring = ElemWiring::of(ComponentType::CallAction);
+    let pressed_otherwise = super::in_trigger_set(ctx)
+        || attrs.triggerWhen.is_some()
+        || attrs.triggerWith
+        || attrs.triggerWhenObjectsClicked
+        || attrs.triggerWhenObjectsFocused;
+    let when = super::trigger_when(ctx, attrs.triggerWhen, &mut wiring)?;
+    wiring.set_planned(Planned {
+        triggerWhen: when,
+        hide: if pressed_otherwise {
+            Wire::constant(1.0)
+        } else {
+            Wire::scalar(attrs.hide, GivenId::Attr(attr::hide, 0))
+        },
+        number: Wire::attr(attr::number, attrs.number).unwrap_or(Wire::absent()),
+    });
+    Ok(wiring)
+}
+
+/// `trigger` (and the current core's `callAction`): the requests of the
+/// target's action `actionName`, passed its `number` when it has one;
+/// none without a target, or one whose type lists no such action.
+fn call(view: &ActionView<'_>, _args: &[f64]) -> Vec<Request> {
+    let number = view.value(Props::AT.number);
+    let args: &[f64] = if number.is_nan() { &[] } else { &[number] };
+    match (view.target(), view.attr_text("actionName")) {
+        (Some(target), Some(name)) => view.act_with(target, name.trim(), args),
+        _ => Vec::new(),
+    }
+}
+
+#[cfg(all(test, feature = "testing"))]
+#[path = "call_action.spec.rs"]
+mod spec;

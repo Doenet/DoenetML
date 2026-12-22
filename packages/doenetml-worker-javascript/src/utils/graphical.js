@@ -257,9 +257,9 @@ export async function moveGraphicalObjectWithAnchorAction({
  * a point of one dimension, as a 1D vector's ends) is finite. A
  * move of a whole object (a line, segment, polygon, polyline, ray,
  * rectangle, vector or circle) whose points aren't all numbers is refused,
- * and the object snaps back (INT-1): a point it holds fixed that isn't
+ * and the object snaps back (INTERACTION-1.1): a point it holds fixed that isn't
  * numerical (`(x, 0)`, a blank) leaves no relative position for the others
- * to keep (INT-4), which would otherwise be moved to `NaN`.
+ * to keep (INTERACTION-1.4), which would otherwise be moved to `NaN`.
  */
 export function allFinite(points) {
     return points.every((point) =>

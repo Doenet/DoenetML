@@ -33,20 +33,24 @@ function compositeWhoseExpansionThrows(error: Error) {
 }
 
 describe("expandCompositeComponent @group1", () => {
-    it("a composite whose expansion throws is no longer marked as being expanded (#2554 item 4)", async () => {
-        const { core, component } = compositeWhoseExpansionThrows(
-            Error("expansion failed"),
-        );
+    it(
+        "a composite whose expansion throws is no longer marked as being expanded (#2554 item 4)",
+        { tags: ["internal"] },
+        async () => {
+            const { core, component } = compositeWhoseExpansionThrows(
+                Error("expansion failed"),
+            );
 
-        await expect(
-            expandCompositeComponent({ core, component }),
-        ).rejects.toThrow("expansion failed");
-        expect(core.updateInfo.compositesBeingExpanded).eqls([]);
+            await expect(
+                expandCompositeComponent({ core, component }),
+            ).rejects.toThrow("expansion failed");
+            expect(core.updateInfo.compositesBeingExpanded).eqls([]);
 
-        // So expanding it again is not taken for a cycle: it fails as it did.
-        await expect(
-            expandCompositeComponent({ core, component }),
-        ).rejects.toThrow("expansion failed");
-        expect(core.updateInfo.compositesBeingExpanded).eqls([]);
-    });
+            // So expanding it again is not taken for a cycle: it fails as it did.
+            await expect(
+                expandCompositeComponent({ core, component }),
+            ).rejects.toThrow("expansion failed");
+            expect(core.updateInfo.compositesBeingExpanded).eqls([]);
+        },
+    );
 });

@@ -4,6 +4,10 @@ import { numberFromString } from "../utils/valueFunctions/number";
 
 export default class NumberList extends AuthoredValueList {
     static componentType = "numberList";
+    // Not a tag: the parser rewrites `<numberList>` to a `<list>` (#2678), and
+    // this class is what a `<list>` of its type is made when the document
+    // loads (`utils/dast/listTypesAtLoad.ts`).
+    static excludeFromSchema = true;
 
     static componentDocs = {
         summary: "A list of numbers",

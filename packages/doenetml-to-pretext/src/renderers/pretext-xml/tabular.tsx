@@ -2,6 +2,7 @@ import React from "react";
 import { BasicComponentWithPassthroughChildren } from "../types";
 import { useAppSelector } from "../../state/hooks";
 import { elementsArraySelector } from "../../state/redux-slices/dast";
+import { shallowEqual } from "react-redux";
 import { printedColumnWidths } from "./column-widths";
 
 /**
@@ -23,9 +24,9 @@ import { printedColumnWidths } from "./column-widths";
  *    PreTeXt has no writing-direction-relative alignment, so this assumes a
  *    left-to-right document — the same assumption the rest of the PreTeXt
  *    export already makes.
- *  - **Columns.** DoenetML's `<col>` children have no renderer of their own;
- *    the `<tabular>` carries their settings in `columnSpecs`, and the `<col>`
- *    elements are written back out here, ahead of the rows, which is where
+ *  - **Columns.** DoenetML's `<column>` children have no renderer of their
+ *    own; the `<tabular>` carries their settings in `columnSpecs`, and PreTeXt
+ *    `<col>` elements are written out here, one per column, ahead of the rows, which is where
  *    PreTeXt's schema wants them. Their widths are rescaled for print, and
  *    the cells in columns with widths are set as paragraphs, so that PreTeXt
  *    applies them (see `Tabular` and `Cell`).
@@ -98,6 +99,11 @@ type TableSettings = {
      * against the row and ignores its column.
      */
     rowOverridesColumnHalign: boolean;
+    /**
+     * The column each cell of the enclosing `<row>` starts in, by element
+     * id, for cells that do not send their `columnIndex` (the core API's).
+     */
+    columnIndexOf: Map<number, number>;
 };
 
 /** What a `<tabular>` resolves to when the author sets nothing. */
@@ -110,6 +116,7 @@ const DEFAULT_TABLE_SETTINGS: TableSettings = {
     columnSpecs: [],
     printedWidths: [],
     rowOverridesColumnHalign: false,
+    columnIndexOf: new Map(),
 };
 
 const TableSettingsContext = React.createContext<TableSettings>(
@@ -148,6 +155,70 @@ function halignIfChanged(
     return changed === undefined ? undefined : HALIGN_TO_PRETEXT[changed];
 }
 
+/** The value most of `values` share (the first such, on a tie), or
+ * `undefined` for none. */
+function mostCommon(values: (string | undefined)[]): string | undefined {
+    const counts = new Map<string, number>();
+    let best: string | undefined;
+    for (const value of values) {
+        if (value === undefined) continue;
+        const count = (counts.get(value) ?? 0) + 1;
+        counts.set(value, count);
+        if (best === undefined || count > counts.get(best)!) best = value;
+    }
+    return best;
+}
+
+/** The value all of `values` share, or `undefined` when they differ. */
+function shared(values: (string | undefined)[]): string | undefined {
+    return values.length > 0 && values.every((value) => value === values[0])
+        ? values[0]
+        : undefined;
+}
+
+type ElementsArray = ReturnType<typeof elementsArraySelector>;
+
+/** The elements among `children`, skipping text. */
+function childElements(
+    children: (string | { id: number })[],
+    elementsArray: ElementsArray,
+) {
+    return children.flatMap((child) =>
+        typeof child === "string" || !elementsArray[child.id]
+            ? []
+            : [elementsArray[child.id]!],
+    );
+}
+
+/** A string prop of an element. */
+function stringProp(
+    element: { data: { props: unknown } },
+    name: string,
+): string | undefined {
+    const value = (element.data.props as Record<string, unknown>)[name];
+    return typeof value === "string" ? value : undefined;
+}
+
+/**
+ * The settings a `<tabular>` or `<row>` leaves to its cells, worked out
+ * from the cells when it does not send them itself.
+ *
+ * The current core sends each level's own settings (a `<tabular
+ * bottomBorder>`, a `<row hAlign>`); the core API sends only what each
+ * cell ends up with, resolved, plus a row's `startBorder` and `vAlign`
+ * and a tabular's `topBorder`. Writing every cell's resolved setting would
+ * bury the author's one attribute under dozens, so the setting most cells
+ * share is taken as the tabular's, and one all of a row's cells share as
+ * the row's: each cell then writes only where it differs, as before.
+ */
+function cellSettings(cells: { data: { props: unknown } }[]) {
+    return {
+        hAlign: cells.map((cell) => stringProp(cell, "hAlign")),
+        bottomBorder: cells.map((cell) => stringProp(cell, "bottomBorder")),
+        endBorder: cells.map((cell) => stringProp(cell, "endBorder")),
+    };
+}
+
 type TabularData = {
     props: {
         width?: { size: number; isAbsolute: boolean } | null;
@@ -166,6 +237,28 @@ export const Tabular: BasicComponentWithPassthroughChildren<TabularData> = ({
     children,
 }) => {
     const props = node.data.props;
+    const derived = useAppSelector((state) => {
+        const elementsArray = elementsArraySelector(state);
+        const rows = childElements(node.children, elementsArray).filter(
+            (row) => row.name === "row",
+        );
+        const cells = cellSettings(
+            rows.flatMap((row) =>
+                childElements(row.children, elementsArray).filter(
+                    (cell) => cell.name === "cell",
+                ),
+            ),
+        );
+        return {
+            hAlign: mostCommon(cells.hAlign),
+            vAlign: mostCommon(rows.map((row) => stringProp(row, "vAlign"))),
+            bottomBorder: mostCommon(cells.bottomBorder),
+            startBorder: mostCommon(
+                rows.map((row) => stringProp(row, "startBorder")),
+            ),
+            endBorder: mostCommon(cells.endBorder),
+        };
+    }, shallowEqual);
 
     const columnSpecs = props.columnSpecs ?? [];
 
@@ -190,11 +283,23 @@ export const Tabular: BasicComponentWithPassthroughChildren<TabularData> = ({
         : percents;
 
     const settings: TableSettings = {
-        halign: props.hAlign ?? DEFAULT_TABLE_SETTINGS.halign,
-        valign: props.vAlign ?? DEFAULT_TABLE_SETTINGS.valign,
-        bottomBorder: props.bottomBorder ?? DEFAULT_TABLE_SETTINGS.bottomBorder,
-        startBorder: props.startBorder ?? DEFAULT_TABLE_SETTINGS.startBorder,
-        endBorder: props.endBorder ?? DEFAULT_TABLE_SETTINGS.endBorder,
+        halign: props.hAlign ?? derived.hAlign ?? DEFAULT_TABLE_SETTINGS.halign,
+        valign:
+            pretextValign(props.vAlign ?? derived.vAlign) ??
+            DEFAULT_TABLE_SETTINGS.valign,
+        bottomBorder:
+            props.bottomBorder ??
+            derived.bottomBorder ??
+            DEFAULT_TABLE_SETTINGS.bottomBorder,
+        startBorder:
+            props.startBorder ??
+            derived.startBorder ??
+            DEFAULT_TABLE_SETTINGS.startBorder,
+        endBorder:
+            props.endBorder ??
+            derived.endBorder ??
+            DEFAULT_TABLE_SETTINGS.endBorder,
+        columnIndexOf: new Map(),
         columnSpecs,
         printedWidths,
         rowOverridesColumnHalign: false,
@@ -246,6 +351,12 @@ export const Tabular: BasicComponentWithPassthroughChildren<TabularData> = ({
     );
 };
 
+/** A vertical alignment as PreTeXt spells it: the core API sends the
+ * viewer's `center` for the middle. */
+function pretextValign(valign: string | undefined): string | undefined {
+    return valign === "center" ? "middle" : valign;
+}
+
 type RowData = {
     props: {
         header?: boolean;
@@ -262,20 +373,63 @@ export const Row: BasicComponentWithPassthroughChildren<RowData> = ({
 }) => {
     const props = node.data.props;
     const inherited = React.useContext(TableSettingsContext);
+    // A header row: the current core says so on the row, the core API on
+    // each of its cells (`header`, as the viewer draws it).
+    const cellsInHeader = useAppSelector((state) => {
+        const elementsArray = elementsArraySelector(state);
+        const cells = node.children.flatMap((child) =>
+            typeof child === "string" ? [] : [elementsArray[child.id]],
+        );
+        return (
+            cells.length > 0 &&
+            cells.every(
+                (cell) =>
+                    cell?.name === "cell" &&
+                    (cell.data.props as { header?: boolean }).header === true,
+            )
+        );
+    });
+    const header = props.header ?? cellsInHeader;
+    // What the row's cells share, and the column each starts in, for a row
+    // whose cells come from the core API (see `cellSettings`).
+    const fromCells = useAppSelector((state) => {
+        const cells = childElements(
+            node.children,
+            elementsArraySelector(state),
+        ).filter((cell) => cell.name === "cell");
+        const settings = cellSettings(cells);
+        let column = 0;
+        const columns: [number, number][] = [];
+        for (const cell of cells) {
+            columns.push([cell.data.id, column]);
+            const cellProps = cell.data.props as { colspan?: number };
+            column += effectiveColSpan(cellProps.colspan);
+        }
+        return {
+            hAlign: shared(settings.hAlign),
+            bottomBorder: shared(settings.bottomBorder),
+            columns: JSON.stringify(columns),
+        };
+    }, shallowEqual);
 
-    const halign = halignIfChanged(props.hAlign, inherited.halign);
+    const rowHalign = props.hAlign ?? fromCells.hAlign;
+    const halign = halignIfChanged(rowHalign, inherited.halign);
     const settings: TableSettings = {
         ...inherited,
-        halign: props.hAlign ?? inherited.halign,
-        valign: props.vAlign ?? inherited.valign,
+        halign: rowHalign ?? inherited.halign,
+        valign: pretextValign(props.vAlign) ?? inherited.valign,
         startBorder: props.startBorder ?? inherited.startBorder,
-        bottomBorder: props.bottomBorder ?? inherited.bottomBorder,
+        bottomBorder:
+            props.bottomBorder ??
+            fromCells.bottomBorder ??
+            inherited.bottomBorder,
         rowOverridesColumnHalign: halign !== undefined,
+        columnIndexOf: new Map(JSON.parse(fromCells.columns)),
     };
 
     return (
         <row
-            header={props.header ? "yes" : undefined}
+            header={header ? "yes" : undefined}
             halign={halign}
             valign={ifChanged(settings.valign, inherited.valign)}
             bottom={ifChanged(settings.bottomBorder, inherited.bottomBorder)}
@@ -291,6 +445,8 @@ export const Row: BasicComponentWithPassthroughChildren<RowData> = ({
 type CellData = {
     props: {
         colSpan?: number;
+        /** The core API's spelling of `colSpan`. */
+        colspan?: number;
         columnIndex?: number | null;
         hAlign?: string;
         bottomBorder?: string;
@@ -303,8 +459,14 @@ export const Cell: BasicComponentWithPassthroughChildren<CellData> = ({
     node,
     children,
 }) => {
-    const props = node.data.props;
+    const { colspan, ...ownProps } = node.data.props;
     const inherited = React.useContext(TableSettingsContext);
+    const props = {
+        ...ownProps,
+        colSpan: ownProps.colSpan ?? colspan,
+        columnIndex:
+            ownProps.columnIndex ?? inherited.columnIndexOf.get(node.data.id),
+    };
 
     // What this cell would align and border as if it said nothing itself,
     // which is what its own props have to differ from to be worth writing.

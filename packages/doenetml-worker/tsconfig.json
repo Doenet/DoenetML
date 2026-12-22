@@ -4,5 +4,14 @@
         "rootDir": "./src",
         "outDir": "./dist/"
     },
-    "exclude": ["vite*.config.ts", "dist/**/*"]
+    "exclude": [
+        "vite*.config.ts",
+        "dist/**/*",
+        "dist-cells/**/*",
+        "scripts/**/*",
+        "test/**/*",
+        // The cells worker imports the core API's source: a project of its
+        // own (`src/cells/tsconfig.json`).
+        "src/cells/**/*"
+    ]
 }

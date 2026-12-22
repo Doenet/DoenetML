@@ -1,10 +1,10 @@
 /**
  * A reference to a `<variantControl>` names nothing, with a warning that says
- * why (DIAG-3, #2623 item 7).
+ * why (DIAGNOSTICS-2.3, #2623 item 7).
  *
  * A `<variantControl>` only sets how the variants of the document or section
  * it is written in are chosen, and that is decided before anything in the
- * document is made (D47 decision 1). It shows nothing, and nothing can be read from it:
+ * document is made (CHOICES-2.9). It shows nothing, and nothing can be read from it:
  * its settings are attributes, and the properties every component has
  * (`hidden`, `disabled`) say nothing about it. So `$vc` and `$vc.numVariants` have nothing to
  * show. They used to say something else was wrong:
@@ -16,11 +16,11 @@
  *   nothing reads, silently.
  *
  * Each is now `doenet-w0199` at the reference, which names nothing (a blank,
- * D37). So is a tag made from a property of one
+ * REFERENCES-1.1). So is a tag made from a property of one
  * (`<number extend="$vc.numVariants"/>`), which is then missing. A
  * `<variantControl>` written with `extend`, `copy` or `copyWithState` is
  * `doenet-e0088` (`convertToCopy.ts`), and another tag made from one itself
- * (`<text extend="$vc"/>`) is decided by the type checks (REF-5).
+ * (`<text extend="$vc"/>`) is decided by the type checks (REFERENCES-2.2).
  */
 import type { DiagnosticRecord } from "@doenet/utils";
 import type { ComponentInfoObjects } from "../componentInfoObjects";
@@ -101,7 +101,7 @@ export function markReferencesToVariantControls({
         if (sourceKey !== "Ref" && !(ref.unresolvedPath?.length > 0)) {
             // a tag made from the `<variantControl>` itself: a
             // `<variantControl>` is `doenet-e0088`, another tag a type
-            // change (REF-5)
+            // change (REFERENCES-2.2)
             continue;
         }
         const isAttribute =
@@ -122,7 +122,7 @@ export function markReferencesToVariantControls({
                 sourceDoc: copy.sourceDoc,
             }),
         );
-        // a blank, as a reference that names nothing is (D37, `Copy.js`)
+        // a blank, as a reference that names nothing is (VALUES-1.2, `Copy.js`)
         copy.extending = {
             [sourceKey]: {
                 ...ref,

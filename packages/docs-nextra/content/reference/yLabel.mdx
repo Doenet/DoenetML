@@ -65,6 +65,12 @@ attribute within the `<graph>{:dn}` definition.
 </graph>
 ```
 
+```yaml expect
+expect:
+    renders:
+        g: { yLabel: '\(y\)', yLabelAlignment: right }
+```
+
 Use the `yLabelAlignment` attribute within the `<graph>{:dn}` definition to 
 choose between a left alignment and a right alignment for the `<yLabel>{:dn}`. The 
 default position is `left`, which means the label appears to the `left` of the vertical axis.
