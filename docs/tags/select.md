@@ -791,16 +791,6 @@ doenetML: |
     <select type="text" numToSelect="2" name="sel">lorem  ipsum</select>
     <p><boolean>$sel[1] = $l or $sel[2] = $l</boolean> <boolean>$sel[1] = $i or $sel[2] = $i</boolean></p>
 expect: { shows: "«a», «b» true true" }
-expectedFailures:
-    cells:
-        ref: "#3895"
-        reason: 'a pick of a type text select compared with a text in a <boolean> is refused, read as a number'
-        fails:
-            - "after the load (variant 1): shows"
-            - "after the load (variant 2): shows"
-            - "after the load (variant 3): shows"
-            - 'unexpected error cells-unsupported at "<boolean>$sel[1] = $l'
-            - 'unexpected error cells-unsupported at "<boolean>$sel[1] = $i'
 ```
 
 ```yaml case

@@ -26,7 +26,7 @@ component! {
     /// may read any value no student can change (ADR 0037), which the
     /// check makes sure of, with every draw possible; a `numToSelect` that
     /// is no literal makes it a capped list whose live length is the count
-    /// (ADR 0128). A copy draws what its referent drew unless it gives a
+    /// (ADR 0129). A copy draws what its referent drew unless it gives a
     /// parameter of its own (ADR 0059). `type="letters"` and `type="math"`
     /// draw among the values a `<sequence>` of that type lists, counted
     /// when the document is compiled, which a draw of their places picks
@@ -205,7 +205,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         coprime = false;
     }
     // With a count read from elsewhere, whether its values can be
-    // coprime is the check's, by every count it can take (ADR 0128).
+    // coprime is the check's, by every count it can take (ADR 0129).
     let avoid = if coprime && live.is_some() {
         Avoid::Factor
     } else {

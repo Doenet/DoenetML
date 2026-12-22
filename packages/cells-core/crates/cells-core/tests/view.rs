@@ -2410,6 +2410,72 @@ fn an_input_in_an_m_is_drawn_over_a_slot_of_its_expression() {
     assert_eq!(children("c"), [ci]);
 }
 
+/// An input written in a display is drawn over a slot of it, as in an
+/// `<m>` (#3960): an `<me>` sends a `latexTemplate` and its inputs as its
+/// only children; an `<md>` sends one template of its rows, tagged as its
+/// `latex` is, and the rows that hold an input as its children, each with
+/// its inputs alone and `typesetByParent`. A display with no input sends
+/// neither, and no children.
+#[test]
+fn an_input_in_a_display_is_drawn_over_a_slot_of_it() {
+    let doc = load(
+        r#"<me name="e">x = <mathInput name="a" /></me>
+<md name="d"><mrow name="r1">x = <mathInput name="b" /></mrow><mrow name="r2">y = 2</mrow></md>
+<md name="plain"><mrow>z = 1</mrow></md>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let id = |n: &str| v.id_of(doc.resolve_path(n).unwrap()).unwrap();
+    let children = |n: &str| -> Vec<u32> {
+        match element(&root, &v, &doc, n) {
+            FlatDastElement::Element { children, .. } => children
+                .iter()
+                .map(|c| match c {
+                    FlatDastContent::Element(e) => e.id,
+                    FlatDastContent::Text(t) => panic!("{n} sends the text {t:?}"),
+                })
+                .collect(),
+            FlatDastElement::Error { .. } => panic!("an error box"),
+        }
+    };
+    let (a, b) = (id("a"), id("b"));
+    let e = props(element(&root, &v, &doc, "e"));
+    assert_eq!(
+        e["latexTemplate"],
+        Value::from(format!("x = \\doenetInputSlot{{{a}}}"))
+    );
+    assert_eq!(e["embeddedInputs"], serde_json::json!([a]));
+    assert_eq!(children("e"), [a]);
+
+    let d = props(element(&root, &v, &doc, "d"));
+    assert_eq!(
+        d["latexTemplate"],
+        Value::from(format!(
+            "\\notag x = \\doenetInputSlot{{{b}}}\\\\\\notag y = 2"
+        ))
+    );
+    assert_eq!(d["embeddedInputs"], serde_json::json!([b]));
+    assert_eq!(children("d"), [id("r1")]);
+    assert_eq!(
+        props(element(&root, &v, &doc, "r1"))["typesetByParent"],
+        Value::Bool(true)
+    );
+    assert_eq!(children("r1"), [b]);
+
+    let plain = props(element(&root, &v, &doc, "plain"));
+    assert!(!plain.contains_key("latexTemplate"));
+    assert_eq!(children("plain"), Vec::<u32>::new());
+
+    // An answer written in a display adds nothing to it, its input's blank
+    // included, as in the current core.
+    let doc =
+        load(r#"<me name="q">x = <answer><mathInput /><award>1</award></answer></me>"#).unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let q = props(element(&root, &v, &doc, "q"));
+    assert_eq!(q["latex"], Value::from("x ="));
+    assert!(!q.contains_key("latexTemplate"));
+}
+
 #[test]
 fn an_input_labelled_by_its_answer_names_the_answers_label_element() {
     let doc = load(
