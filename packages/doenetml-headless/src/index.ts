@@ -22,8 +22,13 @@ export {
     type ValueToSet,
 } from "./setValue";
 export { HeadlessError, type HeadlessErrorCode } from "./errors";
-export { defaultCoreFactory } from "./defaultCore";
+export {
+    CORE_ENV,
+    javascriptCoreFactory,
+    loadDefaultCoreFactory,
+} from "./defaultCore";
 export { RESOLVER_WASM_ENV } from "./resolverWasm";
+export { CELLS_WASM_ENV } from "./cellsWasm";
 export type {
     HeadlessAction,
     HeadlessActionResult,

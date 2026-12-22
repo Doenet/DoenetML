@@ -167,7 +167,7 @@ expectedFailures:
         fails:
             - "after the load: shows"
     cells:
-        ref: "#3163"
+        ref: "#3471"
         reason: "a <math> with a <number> written inside shows its simplified value, 4, not 3 + 1"
         fails:
             - "after the load: shows"
@@ -184,7 +184,7 @@ expectedFailures:
         fails:
             - "after the load: shows"
     cells:
-        ref: "#3163"
+        ref: "#3471"
         reason: "a <math> with a <number> written inside shows its simplified value, 4, not 3 + 1"
         fails:
             - "after the load: shows"
@@ -213,7 +213,7 @@ expectedFailures:
         fails:
             - "after the load: shows"
     cells:
-        ref: "#3163"
+        ref: "#3471"
         reason: "a <math> with a <number> written inside shows its simplified value, 4, not 3 + 1"
         fails:
             - "after the load: shows"
@@ -225,7 +225,7 @@ doenetML: <math><number name="k">3</number>+1</math><p>$k</p>
 expect: { shows: 3 + 1 3 }
 expectedFailures:
     cells:
-        ref: "#3163"
+        ref: "#3471"
         reason: "a <math> with a <number> written inside shows its simplified value, 4, not 3 + 1"
         fails:
             - "after the load: shows"
@@ -1988,11 +1988,6 @@ expectedFailures:
         reason: "all three are false, silently"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#1326"
-        reason: "all three are false, silently"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -2020,11 +2015,6 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: unexpected warning doenet-w0203 at "<boolean>isNumber(3)</boolean>"'
             - 'after the load: unexpected warning doenet-w0203 at "<boolean>IsInteger(3)</boolean>"'
-    cells:
-        ref: "#3163"
-        reason: "both false: the tests aren't read"
-        fails:
-            - "after the load: shows"
 ```
 
 ### VALUES-2.8: a `<number>` reads text as a `<math>` does
@@ -2126,11 +2116,6 @@ expectedFailures:
     js:
         ref: "#1797"
         reason: "isnumber(x-x) is true: it simplifies first"
-        fails:
-            - "after the load: shows"
-    cells:
-        ref: "#3163"
-        reason: "isnumber() is false for both"
         fails:
             - "after the load: shows"
 ```

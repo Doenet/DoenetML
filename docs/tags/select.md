@@ -923,9 +923,9 @@ expectedFailures:
             - 'unexpected error doenet-e0002 at "<option name=\"o1\"><math>x</math></option>"'
             - 'unexpected error cells-unsupported-attribute at "<option copy=\"$o1\"/>"'
             - "after the load (variant 1): shows"
-            - 'after the load (variant 1): unexpected error cells-unsupported at "<boolean>$s = x or $s = y</boolean>'
+            - 'after the load (variant 1): unexpected error cells-unsupported at "<boolean>$s = x or $s ='
             - "after step 1 (load) (variant 1): shows"
-            - 'after step 1 (load) (variant 1): unexpected error cells-unsupported at "<boolean>$s = x or $s = y</boolean>'
+            - 'after step 1 (load) (variant 1): unexpected error cells-unsupported at "<boolean>$s = x or'
 ```
 
 ```yaml case
@@ -939,20 +939,17 @@ expect: { shows: "«a» «b» true" }
 expectedFailures:
     cells:
         ref: "#3900"
-        reason: "<option copy> is refused, and the document does not load (a build after the load finds an error the load did not report)"
+        reason: "<option copy> is refused, and a comparison with `$s`, which names the whole pick, is refused"
         fails:
             - "after the load (variant 1): shows"
-            - 'after the load (variant 1): unexpected error cells-unsupported-attribute at "<option copy=\"$s1.a\"/>'
-            - 'after the load (variant 1): unexpected error cells-unsupported-attribute at "<option copy=\"$s1.b\"/>'
-            - 'after the load (variant 1): unexpected error cells-unsupported at "<boolean>$s = x or $s = y or $s = z</boolean>'
+            - 'after the load (variant 1): unexpected error cells-unsupported-attribute at "<option copy='
+            - 'after the load (variant 1): unexpected error cells-unsupported at "<boolean>$s = x or $s ='
             - "after the load (variant 2): shows"
-            - 'after the load (variant 2): unexpected error cells-unsupported-attribute at "<option copy=\"$s1.a\"/>'
-            - 'after the load (variant 2): unexpected error cells-unsupported-attribute at "<option copy=\"$s1.b\"/>'
-            - 'after the load (variant 2): unexpected error cells-unsupported at "<boolean>$s = x or $s = y or $s = z</boolean>'
+            - 'after the load (variant 2): unexpected error cells-unsupported-attribute at "<option copy='
+            - 'after the load (variant 2): unexpected error cells-unsupported at "<boolean>$s = x or $s ='
             - "after the load (variant 3): shows"
-            - 'after the load (variant 3): unexpected error cells-unsupported-attribute at "<option copy=\"$s1.a\"/>'
-            - 'after the load (variant 3): unexpected error cells-unsupported-attribute at "<option copy=\"$s1.b\"/>'
-            - 'after the load (variant 3): unexpected error cells-unsupported at "<boolean>$s = x or $s = y or $s = z</boolean>'
+            - 'after the load (variant 3): unexpected error cells-unsupported-attribute at "<option copy='
+            - 'after the load (variant 3): unexpected error cells-unsupported at "<boolean>$s = x or $s ='
 ```
 
 ```yaml case
