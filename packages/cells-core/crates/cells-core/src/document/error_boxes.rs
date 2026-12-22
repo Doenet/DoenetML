@@ -239,6 +239,13 @@ pub(crate) fn error_chains(
                     dast.kind(n) == NodeKind::Element && dast.str(n) == "variantControl"
                 }))
         })
+        // An answer's `type` that disagrees with its input is ignored, and
+        // the answer built as its input decides (ANSWERS-1.3): no box.
+        .filter(|(_, d)| {
+            !(d.attribute.as_deref() == Some("type")
+                && d.node
+                    .is_some_and(|n| dast.kind(n) == NodeKind::Element && dast.str(n) == "answer"))
+        })
         .filter_map(|(i, d)| {
             let node = d.node?;
             let mut chain = vec![node];

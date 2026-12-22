@@ -1,9 +1,11 @@
 {
     "reference/textInput.mdx#00e043c9cb": {
         "ref": "#2995",
-        "reason": "expanded is an unsupported attribute: an error box beside the input",
+        "reason": "expanded is an unsupported attribute: an error box beside the input, and no size is sent",
         "fails": [
             "after the load: shows",
+            "after the load: renders longText: width is not sent",
+            "after the load: renders longText: height is not sent",
             "after the load: unexpected error cells-unsupported-attribute at \"<textInput name=\\\"longText\\\" expanded>",
             "after step 1 (typeText): shows",
             "after step 1 (typeText): unexpected error cells-unsupported-attribute at \"<textInput name=\\\"longText\\\" expanded>"
@@ -15,6 +17,7 @@
         "fails": [
             "after the load: $ti.prefill is",
             "after the load: $ti.expanded is",
+            "after the load: $ti.width is",
             "after the load: $ti.labelIsName is",
             "after the load: $ti.draggable is",
             "after the load: unexpected error cells-unsupported-attribute at \"<textInput",
@@ -70,5 +73,55 @@
             "after step 2 (typeText): unexpected error cells-unsupported at \"<answer name=\\\"ans\\\" matchPartial caseInsensitiveMatch>",
             "after step 3 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
         ]
+    },
+    "reference/textInput.mdx#8cf4932ce3": {
+        "ref": "#2995",
+        "reason": "width is an unsupported attribute: error boxes beside the inputs, and no width is sent",
+        "fails": [
+            "after the load: shows",
+            "after the load: renders wide: width is not sent",
+            "after the load: renders narrow: width is not sent",
+            "after the load: renders bare: width is not sent",
+            "after the load: renders inches: width is not sent",
+            "after the load: unexpected error cells-unsupported-attribute at \"<textInput name=\\\"wide\\\" width=",
+            "after the load: unexpected error cells-unsupported-attribute at \"<textInput name=\\\"narrow\\\" width=",
+            "after the load: unexpected error cells-unsupported-attribute at \"<textInput name=\\\"bare\\\" width=",
+            "after the load: unexpected error cells-unsupported-attribute at \"<textInput name=\\\"inches\\\" width="
+        ]
+    },
+    "reference/textInput.mdx#a45c55c7de": {
+        "ref": "#2995",
+        "reason": "expanded is an unsupported attribute: an error box beside the input, and no size is sent",
+        "fails": [
+            "after the load: shows",
+            "after the load: renders essay: width is not sent",
+            "after the load: renders essay: height is not sent",
+            "after the load: unexpected error cells-unsupported-attribute at \"<textInput name=\\\"essay\\\" expanded>"
+        ]
+    },
+    "reference/textInput.mdx#ae49782d14": {
+        "ref": "#2995",
+        "reason": "expanded and width are unsupported attributes: error boxes beside the input, and no width is sent",
+        "fails": [
+            "after the load: shows",
+            "after the load: renders half: width is not sent",
+            "after the load: unexpected error cells-unsupported-attribute at \"<textInput name=\\\"half\\\" expanded width="
+        ]
+    },
+    "reference/textInput.mdx#c13fa36a1f": {
+        "ref": "#2995",
+        "reason": "expanded and height are unsupported attributes: error boxes beside the inputs, and no height is sent",
+        "fails": [
+            "after the load: shows",
+            "after the load: renders tall: height is not sent",
+            "after the load: renders tallInches: height is not sent",
+            "after the load: unexpected error cells-unsupported-attribute at \"<textInput name=\\\"tall\\\" height=",
+            "after the load: unexpected error cells-unsupported-attribute at \"<textInput name=\\\"tallInches\\\" height="
+        ]
+    },
+    "reference/textInput.mdx#cea2e59abe": {
+        "ref": "#2995",
+        "reason": "a text input's width is not sent",
+        "fails": ["after the load: renders userText: width is not sent"]
     }
 }

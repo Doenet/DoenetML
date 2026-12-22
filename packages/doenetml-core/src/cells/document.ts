@@ -12,11 +12,7 @@
  */
 import { Core } from "@doenet/cells-core/pkg/cells_wasm.js";
 import type { DastElement, DastNodes, DastRoot } from "@doenet/parser";
-import { savedStateMismatch } from "@doenet/utils/saved-state";
-// The flags' source alone: the package's index brings a math engine, which
-// the cells worker, which takes this document, must not carry.
-import { defaultFlags } from "../../../utils/src/flags/flags";
-import type { DiagnosticRecord as UtilsDiagnosticRecord } from "@doenet/utils";
+import { savedStateMismatch } from "./bridge/savedState";
 import { CellsBridge } from "./bridge/bridge";
 import { parseView } from "./bridge/viewJson";
 import { cellsDiagnosticRecords } from "./bridge/diagnostics";
@@ -77,8 +73,11 @@ import type {
 import type { CellsCoreHandle } from "./handle";
 
 /** The flags a document loads with when its input sets none: the viewer's
- * defaults, so every consumer loads alike. */
-const DEFAULT_FLAGS: Required<
+ * defaults (`defaultFlags` of `@doenet/utils`), so every consumer loads
+ * alike. They are written out here, as the API depends on cells-core and
+ * the parser alone; a test of the worker's (`flags.test.ts`) holds them
+ * equal. */
+export const DEFAULT_FLAGS: Required<
     Pick<
         Flags,
         | "showCorrectness"
@@ -88,11 +87,11 @@ const DEFAULT_FLAGS: Required<
         | "readOnly"
     >
 > = {
-    showCorrectness: defaultFlags.showCorrectness,
-    showFeedback: defaultFlags.showFeedback,
-    showHints: defaultFlags.showHints,
-    solutionDisplayMode: defaultFlags.solutionDisplayMode,
-    readOnly: defaultFlags.readOnly,
+    showCorrectness: true,
+    showFeedback: true,
+    showHints: true,
+    solutionDisplayMode: "button",
+    readOnly: false,
 };
 
 /** Source text as the viewer parses it: normalized, with each external
@@ -1327,6 +1326,9 @@ export class CellsDocument implements DoenetDocument {
             prune: this._prune && this._references.sites.length === 0,
             words: words.core,
             sites: this._references.sites,
+            // A change of it is a new load (`setFlags`): the planners read
+            // it (answer.show-correctness).
+            showCorrectness: this._display().showCorrectness !== false,
         };
         this._unrestorable = undefined;
         const memory = this._core.memory();
@@ -1594,7 +1596,7 @@ export class CellsDocument implements DoenetDocument {
             ],
             this._dast,
             this._source,
-        ).map(toApiDiagnostic);
+        );
     }
 
     _loaded(): CellsBridge {
@@ -1836,11 +1838,6 @@ function latexOf(value: unknown): string | undefined {
     const keys = Object.keys(value);
     const { latex } = value as { latex?: unknown };
     return keys.length === 1 && typeof latex === "string" ? latex : undefined;
-}
-
-/** A `@doenet/utils` record as the API's: the same fields. */
-function toApiDiagnostic(record: UtilsDiagnosticRecord): DiagnosticRecord {
-    return record as unknown as DiagnosticRecord;
 }
 
 function stripUndefined<T extends object>(o: T): Partial<T> {

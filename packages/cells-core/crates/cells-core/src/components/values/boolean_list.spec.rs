@@ -10,6 +10,12 @@ spec! {
         expect { "l.booleans" = [1, 0, 1, 0], "l.numComponents" = 4 }
     }
 
+    case "a value of another type is false, with a warning, as in a <boolean> (VALUES-1.3)" {
+        doenet r#"<setup><point name="P">(1,2)</point></setup><list type="boolean" name="l">$P true</list>"#;
+        diagnostics["doenet-w0203"]
+        expect { "l.booleans" = [0, 1] }
+    }
+
     case "an entry by a cell, and a reference as an entry" {
         doenet r#"<numberInput name="k" value="1"><label>k</label></numberInput>
                   <booleanInput name="b"><label>b</label></booleanInput>

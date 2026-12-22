@@ -1,0 +1,11 @@
+<!-- from tags/answer.md:7365 -->
+<answer name="a" colorInputsSeparately>
+  <mathInput name="mi"/>
+  <award credit="2" referencesAreResponses="$mi"><when>$mi = x</when></award>
+  <award credit="0.5" referencesAreResponses="$mi"><when>$mi = y</when></award>
+</answer>
+<answer name="b" colorInputsSeparately>
+  <mathInput name="mj1"/>
+  <mathInput name="mj2"/>
+  <award credit="2" matchPartial><when>$mj1 = x and $mj2 = y</when></award>
+</answer>

@@ -68,6 +68,25 @@ component! {
         // they show, and the first.
         numFeedbacks: by_planner,
         feedback: by_planner,
+        // Whether it shows correctness and colors its inputs
+        // (answer.show-correctness, answer.color-correctness): its own,
+        // else its container's (INHERITANCE-1.5), and the `colorCorrectness`
+        // written, its own or its container's, which applies only while
+        // correctness is shown.
+        showCorrectness: by_planner { rendered, boolean },
+        colorCorrectness: by_planner { rendered, boolean },
+        colorCorrectnessWritten: by_planner { private, boolean },
+        // Whether one of its inputs has focus: the core follows no focus,
+        // so never.
+        focused: by_planner { boolean },
+        // How many responses its last submission recorded: each of its
+        // responses once it was submitted, else none.
+        numSubmittedResponses: by_planner,
+        // How many responses it records (#3706).
+        numResponses: by_planner,
+        // What its button says: the `submitLabel` written, else as
+        // correctness is shown (answer.submit-label).
+        submitLabel: by_planner { text, rendered },
     }
     alternate_names {
         // The current core's name for `credit`, so `$ans.creditAchieved`
@@ -79,13 +98,18 @@ component! {
     // How it shows its correctness and its check-work button, which a
     // renderer reads (the current core's answer attributes).
     presentation {
-        showCorrectness,
-        colorCorrectness,
         colorInputsSeparately,
-        submitLabel,
         submitLabelNoCorrectness,
+        // A text answer's input taking several lines.
+        expanded,
         forceFullCheckWorkButton,
         forceSmallCheckWorkButton
+    }
+    attributes {
+        showCorrectness: OptFlag,
+        colorCorrectness: OptFlag,
+        // Read by its planner as its `submitLabel` (answer.submit-label).
+        submitLabel: Text,
     }
     actions { submitAnswer: submit }
     machinery: Answer,
@@ -119,22 +143,6 @@ fn submit(view: &ActionView<'_>, _args: &[f64]) -> Vec<Request> {
 const RESPONSE_INDICES: usize = 0;
 /// The named sequence of a list response's submitted entries.
 const SUBMITTED_INDICES: usize = 1;
-
-/// The position of `response`: the live response a submit takes.
-pub const RESPONSE: usize = Props::AT.response;
-/// The position of `correct`: what the response is compared with.
-pub const CORRECT: usize = Props::AT.correct;
-/// The position of `submitted`: the response as last submitted.
-pub const SUBMITTED: usize = Props::AT.submitted;
-/// The position of `credit`: the credit the submitted response earns.
-pub const CREDIT: usize = Props::AT.credit;
-/// The position of `weight`: how much its credit counts in an aggregate.
-pub const WEIGHT: usize = Props::AT.weight;
-/// The position of `numSubmissions`: how many submits there have been.
-pub const NUM_SUBMISSIONS: usize = Props::AT.numSubmissions;
-/// The position of `justSubmitted`: 1 from its submit until a change of
-/// what its credit depends on (ADR 0097).
-pub const JUST_SUBMITTED: usize = Props::AT.justSubmitted;
 
 #[cfg(all(test, feature = "testing"))]
 #[path = "answer.spec.rs"]

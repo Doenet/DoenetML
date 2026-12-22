@@ -1,0 +1,4 @@
+<!-- from cypress/prototype/layoutParagraphmarkup.cy.js:56 -->
+
+  <p><delete name="delete1">This is struck through</delete></p>
+  

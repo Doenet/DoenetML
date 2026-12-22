@@ -418,12 +418,6 @@ doenetML: <repeat name="r" for="1 2" valueName="v" hide fixed><math>$v</math></r
 expect:
     shows: "[true] [true]"
     diagnostics: []
-expectedFailures:
-    cells:
-        ref: "#3852"
-        reason: "a repeat's hide reads as a number: $r.hide shows 1"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -1877,9 +1871,7 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error cells-unsupported at "<answer name=\"a\"><award><when><repeat'
-            - 'after the load: unexpected error cells-unknown-prop at "$a.numSubmittedResponses"'
             - "after step 1 (typeMath): shows"
             - 'after step 1 (typeMath): unexpected error cells-unsupported at "<answer'
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$a.numSubmittedResponses"'
             - "after step 2 (submit): Error"
 ```

@@ -950,13 +950,11 @@ steps:
 expectedFailures:
     cells:
         ref: "#2993"
-        reason: "an award has no feedbacks, and a bare $aw.feedback with none is empty, not missing"
+        reason: "a bare $aw.feedback with none is empty, not missing"
         fails:
             - "after the load: shows"
-            - 'unexpected error cells-unknown-prop at "$aw2.feedbacks"'
             - "after step 2 (submit): shows"
             - "after step 3 (reload): shows"
-            - "after step 5 (submit): shows"
 ```
 
 ```yaml case
@@ -1037,15 +1035,6 @@ steps:
     - { do: submit, name: ans, expect: { shows: "[answer] Simplify further. 0 true" } }
     - { do: typeMath, name: mi, value: 1/2, expect: {} }
     - { do: submit, name: ans, expect: { shows: "[answer] 1 false" } }
-expectedFailures:
-    cells:
-        ref: "#2993, #3718"
-        reason: "an award has no feedbacks, and one of credit 0 isn't awarded"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unknown-prop at "$nf.feedbacks"'
-            - "after step 2 (submit): shows"
-            - "after step 4 (submit): shows"
 ```
 
 ```yaml case
@@ -1073,7 +1062,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'unexpected error cells-unsupported-attribute at "<choice name=\"ch\" credit=\"1\" feedbackText=\"Nice.\" '
-            - 'unexpected error cells-unknown-prop at "$aw.feedbacks"'
             - 'unexpected error cells-unknown-prop at "$c.feedbacks"'
             - "after step 4 (submit): shows"
 ```
@@ -1181,18 +1169,6 @@ steps:
     - { do: submit, name: ans, expect: { shows: "[answer] Close, but wrong trigonometric function" } }
     - { do: typeMath, name: mi, value: "\\sin(x)", expect: {} }
     - { do: submit, name: ans, expect: { shows: "[answer] You lost pi" } }
-expectedFailures:
-    cells:
-        ref: "#2993"
-        reason: "an award has no feedbacks"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unknown-prop at "$award1.feedbacks"'
-            - 'unexpected error cells-unknown-prop at "$award2.feedbacks"'
-            - 'unexpected error cells-unknown-prop at "$award3.feedbacks"'
-            - "after step 2 (submit): shows"
-            - "after step 4 (submit): shows"
-            - "after step 6 (submit): shows"
 ```
 
 ```yaml case
@@ -1217,17 +1193,6 @@ steps:
       name: a3
       expect:
           shows: "[answer] [answer] [answer] Good job! Credit reduced because numbers in your answer weren't quite right.  Did you round too much? | Credit reduced because it appears that you made a sign error. Credit reduced because it appears that you made two sign errors. | You lost pi"
-expectedFailures:
-    cells:
-        ref: "#2993"
-        reason: "an award has no feedbacks"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unknown-prop at "$w1.feedbacks"'
-            - 'unexpected error cells-unknown-prop at "$w2.feedbacks"'
-            - 'unexpected error cells-unknown-prop at "$w3.feedbacks"'
-            - "after step 2 (submit): shows"
-            - "after step 6 (submit): shows"
 ```
 
 ```yaml case
@@ -1251,16 +1216,6 @@ steps:
     - { do: submit, name: a1, expect: { shows: "[answer] [answer] Close |" } }
     - { do: typeMath, name: m2, value: x, expect: {} }
     - { do: submit, name: a2, expect: { shows: "[answer] [answer] Close | typo here Well done" } }
-expectedFailures:
-    cells:
-        ref: "#2993"
-        reason: "an award has no feedbacks"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unknown-prop at "$w1.feedbacks"'
-            - 'unexpected error cells-unknown-prop at "$w2.feedbacks"'
-            - "after step 2 (submit): shows"
-            - "after step 4 (submit): shows"
 ```
 
 ```yaml case
@@ -1292,14 +1247,10 @@ expectedFailures:
             - 'after the load: no warning at "feedbackCodes=\"lostpiBAD goodJob\""'
             - 'after step 2 (submit): no warning at "feedbackCodes=\"lostpiBAD goodJob\""'
     cells:
-        ref: "#3769, #2993"
-        reason: "a code naming no text gets no warning, and an award has no feedbacks"
+        ref: "#3769"
+        reason: "the warning at feedbackCodes is there after step 1 too, where the case lists no diagnostics"
         fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "feedbackCodes=\"lostpiBAD goodJob\""'
-            - 'unexpected error cells-unknown-prop at "$aw.feedbacks"'
-            - "after step 2 (submit): shows"
-            - 'after step 2 (submit): no warning at "feedbackCodes=\"lostpiBAD goodJob\""'
+            - 'unexpected warning cells-unknown-feedback-code at "feedbackCodes=\"lostpiBAD goodJob\""'
 ```
 
 ### feedback.choice-feedback: a submitted choice's `feedbackText` and codes are the answer's feedback

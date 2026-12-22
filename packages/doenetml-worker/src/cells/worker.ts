@@ -20,6 +20,7 @@ import type {
     CoreInitializeOptions,
     CoreType,
     DoenetCoreWorker,
+    LoadedVariant,
 } from "../coreWorkerInterface";
 import { CellsSession } from "./session";
 import type { DisplayFlags } from "../../../doenetml-core/src/cells/bridge/bridge";
@@ -27,7 +28,7 @@ import {
     type CellsEvent,
     type EventBody,
     eventPayload,
-    interactedEvent,
+    actionEvent,
 } from "../../../doenetml-core/src/cells/bridge/events";
 import type {
     CallResult,
@@ -311,6 +312,24 @@ export class CellsCoreWorker implements DoenetCoreWorker {
     }
 
     /**
+     * The variant the document loaded as: its index and name, and every
+     * variant it may be. `null` before a load and for a load at a seed.
+     * Unlike `generatedVariant`, there whatever the document holds, since
+     * it does not say what each variant component picked.
+     */
+    variant(): Promise<LoadedVariant | null> {
+        return this._run(() => {
+            const variant = this._cells.variant();
+            if (!variant) return null;
+            return {
+                index: variant.index,
+                name: variant.name,
+                allPossibleVariants: variant.allPossibleVariants,
+            };
+        });
+    }
+
+    /**
      * Send every report of state and score to `reporter`: a function the
      * main thread passes as a `Comlink.proxy`. A report follows the ticks
      * that change the state, `STATE_REPORT_DELAY_MS` after the last of them,
@@ -376,8 +395,8 @@ export class CellsCoreWorker implements DoenetCoreWorker {
             const submitted = this._recordSubmissions(result);
             this._afterTick(submitted);
             if (current()) {
-                const interacted = interactedEvent(action);
-                if (interacted) this._recordEvent(interacted);
+                const event = actionEvent(action);
+                if (event) this._recordEvent(event);
             }
             return response;
         });
@@ -386,7 +405,8 @@ export class CellsCoreWorker implements DoenetCoreWorker {
     /**
      * Send every event the document records to `send`, as the viewer's
      * `sendEvent` (a `Comlink.proxy` from the main thread): an
-     * `interacted` for each move of a point, a `submitted` for each answer
+     * `interacted` for each move of a point, a video's `played`, `watched`,
+     * `paused`, `skipped` and `completed`, a `submitted` for each answer
      * submitted (by its button, a check work, `autoSubmit` or
      * `submitAllAnswers`), a `viewed` for a solution opened, in the
      * current core's payload. None under `allowSaveEvents` false, nor for

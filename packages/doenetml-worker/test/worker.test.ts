@@ -1032,6 +1032,81 @@ describe("events for a host", () => {
         ]);
     });
 
+    it("routes a video's player actions, changing nothing, and records the JavaScript core's events for them", async () => {
+        const { worker, id, parsed } = await recording(
+            `<video name="v" youtube="tJ4ypc5L6uU" />`,
+        );
+        const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+        try {
+            const send = (actionName: string, args: Record<string, unknown>) =>
+                worker.dispatchAction({
+                    component: "video",
+                    actionName,
+                    componentIdx: id("video"),
+                    args,
+                });
+            await send("recordVideoReady", { duration: 60 });
+            await send("recordVideoStarted", {
+                beginTime: 0,
+                duration: 60,
+                rate: 1,
+            });
+            await send("recordVideoWatched", {
+                beginTime: 0,
+                endTime: 10,
+                duration: 60,
+                rates: [{ startingPoint: 0, rate: 1 }],
+            });
+            await send("recordVideoPaused", { endTime: 10, duration: 60 });
+            await send("recordVideoSkipped", {
+                beginTime: 10,
+                endTime: 30,
+                duration: 60,
+            });
+            await send("recordVideoCompleted", { duration: 60 });
+            await send("recordVideoSourceChanged", {});
+            await send("setTime", { time: 5 });
+            // Every one is routed: none is an action the cells document
+            // does not know.
+            expect(
+                warn.mock.calls.filter(([m]) =>
+                    String(m).includes("no renderer action"),
+                ),
+            ).toEqual([]);
+        } finally {
+            warn.mockRestore();
+        }
+        const object = {
+            componentIdx: id("video"),
+            componentType: "video",
+            duration: 60,
+        };
+        expect(parsed()).toMatchObject([
+            {
+                verb: "played",
+                object,
+                result: {},
+                context: { startingPoint: 0, rate: 1 },
+            },
+            {
+                verb: "watched",
+                object,
+                context: {
+                    startingPoint: 0,
+                    endingPoint: 10,
+                    rates: [{ startingPoint: 0, rate: 1 }],
+                },
+            },
+            { verb: "paused", object, context: { endingPoint: 10 } },
+            {
+                verb: "skipped",
+                object,
+                context: { startingPoint: 10, endingPoint: 30 },
+            },
+            { verb: "completed", object, context: {} },
+        ]);
+    });
+
     it("records no drag for a move a newer one superseded", async () => {
         const { worker, id, parsed } = await recording(
             `<graph><point name="P">(1,2)</point></graph>`,
