@@ -443,6 +443,37 @@ expectedFailures:
 ```
 
 ```yaml case
+name: closing the source of an extended section leaves the extend open
+doenetML: <section name="s" collapsible><title>C</title><p>x</p></section><section name="t" extend="$s"/>
+expect:
+    shows: C x C x
+steps:
+    - { do: close, name: s, expect: { shows: C C x, renders: { s: { open: false }, t: { open: true } } } }
+expectedFailures:
+    js:
+        ref: "#4132"
+        reason: "the extend shares its source's open: closing s closes t"
+        fails:
+            - "after step 1 (close): shows"
+            - "after step 1 (close): renders t: open"
+    cells:
+        ref: "#4084"
+        reason: "a collapsible section can't be opened or closed"
+        fails:
+            - "after step 1 (close): Error: the cells bridge has no renderer action"
+```
+
+```yaml case
+name: an extend starts as its source is written to start
+doenetML: <section name="s" collapsible startOpen="false"><title>C</title><p>x</p></section><section name="t" extend="$s"/>
+expect:
+    shows: C C
+    renders:
+        s: { open: false }
+        t: { open: false }
+```
+
+```yaml case
 name: startOpen on the extend applies to it, through clicks on either
 doenetML: <section name="s" collapsible><title>C</title><p>x</p></section><section name="t" extend="$s" startOpen="false"/>
 expect:

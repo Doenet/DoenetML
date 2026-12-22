@@ -1,7 +1,7 @@
 /**
  * The `<description>` a component is given, as the cases check it
  * (`renders` in `docs/tags/README.md`): `description`, the text of the
- * description an image, a video, a graph, an input or an answer is drawn
+ * description an image, a video, a graph, a chart or an input is drawn
  * with, read as `shows` reads text; `""` when it has none (for an input,
  * no field at all). Both cores send a
  * description as a `description` element among the component's children

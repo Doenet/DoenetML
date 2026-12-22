@@ -92,6 +92,8 @@ expect:
 steps:
     - { do: open, name: t, expect: { shows: x end, renders: { s: { open: false }, t: { open: true } } } }
     - { do: reload, expect: { shows: x end, renders: { s: { open: false }, t: { open: true } } } }
+    - { do: close, name: t, expect: { shows: end, renders: { s: { open: false }, t: { open: false } } } }
+    - { do: open, name: s, expect: { shows: x end, renders: { s: { open: true }, t: { open: false } } } }
 expectedFailures:
     js:
         ref: "#4132"
@@ -101,6 +103,8 @@ expectedFailures:
             - "after step 1 (open): renders s: open"
             - "after step 2 (reload): shows"
             - "after step 2 (reload): renders s: open"
+            - "after step 4 (open): shows"
+            - "after step 4 (open): renders t: open"
     cells:
         ref: "#4133"
         reason: "the extend shares its source's open: opening t opens s"
@@ -109,4 +113,6 @@ expectedFailures:
             - "after step 1 (open): renders s: open"
             - "after step 2 (reload): shows"
             - "after step 2 (reload): renders s: open"
+            - "after step 4 (open): shows"
+            - "after step 4 (open): renders t: open"
 ```

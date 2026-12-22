@@ -641,6 +641,8 @@ An `expect` has any of:
       line tall: a check of its `height` fails saying so). A `<mathInput>`'s `minWidth`, the least
       width of its box. A size a core doesn't send fails the check as not sent
       (`width is not sent, expected "300px"`).
+    - An image's, a video's, a graph's, a chart's and an input's `description`, the text of the
+      `<description>` it is drawn with (`descriptions.ts`).
     - A list item's (`kind: li`) `marker`, the text before it: `1.`, `b.`, `ii.` in an `<ol>`, by
       its style and its place among the items drawn; `•`, `◦`, `▪` in a `<ul>` (`listItems.ts`).
     - A boxed or collapsible container's title, drawn in a bar: `titleColor` and
@@ -691,7 +693,7 @@ An `expect` has any of:
 
 The rendered document as one line of text, in document order:
 
-- Text is as written. **Whitespace is ignored** when comparing, so `1, 2, 3 [0] ＿` is
+- Text is as written. **Whitespace is ignored** when comparing (but a no-break space), so `1, 2, 3 [0] ＿` is
   `1,2,3[0]＿`: how a math spaces its terms is not what these cases check. **Commas are
   compared**: the commas between a list's entries are part of what it shows, so `1, 2, 3` is not
   `1 2 3`, and `(1, 23)` is not `(12, 3)`. A list the JavaScript core sends as one element, around
@@ -729,7 +731,8 @@ The rendered document as one line of text, in document order:
   `<solution>` shows its content only while it is open, its heading not at all.
 - A character entity shows the character both viewers draw: `<mdash/>` `—`, `<ndash/>` `–`,
   `<ellipsis/>` `…`, `<lq/>` `“`, `<rq/>` `”`, `<lsq/>` `‘`, `<rsq/>` `’`, `<nbsp/>` a no-break
-  space, `<br/>` a line break (both compared as whitespace is). A `<q>` shows its content between
+  space (kept when compared, unlike other whitespace), `<br/>` a line break (compared as
+  whitespace is). A `<q>` shows its content between
   `“` and `”`, an `<sq>` between `‘` and `’`.
 - A blank in typeset math shows as `＿`, whether a core writes `＿` or the line the JavaScript core
   draws for an empty input written there (`\underline{\hspace{2em}}`).

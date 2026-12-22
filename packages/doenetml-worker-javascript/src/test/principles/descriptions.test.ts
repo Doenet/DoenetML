@@ -38,6 +38,13 @@ describe("a component's description", () => {
         }
     });
 
+    it("is no field of an input with none, so an input's other checks are unchanged", () => {
+        const d = dast([["mathInput", {}]]);
+        expect(
+            describeCorrectness(d, (d.elements as any)[0]),
+        ).not.toHaveProperty("description");
+    });
+
     it("is empty when none is sent", () => {
         const d = dast([["image", {}]]);
         expect(describeCorrectness(d, (d.elements as any)[0])).toEqual({

@@ -12,8 +12,7 @@ PROPERTIES-2.2's, and checked there.
 
 ### div.content: a div draws its content as a block
 
-**Statement.** A `<div>` draws what it holds, paragraphs, lists and other blocks, in order, with no
-heading of its own.
+**Statement.** A `<div>` draws what it holds, paragraphs, lists and other blocks, in order.
 
 ```yaml case
 name: a div draws its content

@@ -71,6 +71,10 @@ describe("a list item's marker", () => {
         expect(marker(ul({}), 1)).toBe("•");
         expect(marker(ul({ level: 2 }), 1)).toBe("◦");
         expect(marker(ul({ marker: "square" }), 1)).toBe("▪");
+        expect(marker(ul({ marker: "SQUARE" }), 1)).toBe("▪");
+        // Around again after the last style of a level.
+        expect(marker(ol({ level: 6 }), 1)).toBe("1.");
+        expect(marker(ul({ level: 4 }), 1)).toBe("•");
     });
 
     it("takes no place for text or another element between items, reads a decorated marker by its first character, and falls back for a marker that is no bullet", () => {

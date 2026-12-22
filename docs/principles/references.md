@@ -1361,7 +1361,8 @@ expect:
 
 ### REFERENCES-1.9: an extend is the same thing again; it can't change what a tag makes
 
-**Rule.** An `extend` shares its source's content and state. It can have its own name and look
+**Rule.** An `extend` shares its source's content and state, but for being open (a container's
+bullet below). It can have its own name and look
 different, but it can't change what the component makes or what its state can hold. Trying to is an
 error at load at the extend, which shows the error box in place of its content; the rest renders, and a
 reference to the extend in error is a blank (DIAGNOSTICS-2.5). The message names the tag, what it
@@ -1435,7 +1436,8 @@ PLACEMENT-1.3, ANSWERS-2.2, DIAGNOSTICS-2.5.
 
 **Status.** Known violations: #2764 (`list="false"` on an extend), #2686 (an extend of a tag that
 makes its content, through a copy or an index into what a case shows), #3075 (the cells core: `type`
-on a `<list>`'s extend is no error).
+on a `<list>`'s extend is no error), #4132 (the JavaScript core: an extended solution or collapsible
+section shares its source's `open`), #4133 (the cells core: an extended hint or solution shares it).
 
 **Cases.**
 

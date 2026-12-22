@@ -3,7 +3,7 @@
 What a `<description>` does where nothing takes it: written there, or referenced there, it isn't
 drawn, and it is a warning. Written in a `<setup>`, it gives no warning, and a reference to it, or an
 extend of it, where a description is taken acts as a description written there. What a description
-inside an input, a graph, a figure or an image says about that tag is that tag's statement. This is a tag spec ([README](README.md)): each statement has an id from what it says,
+inside an input, a graph or an image says about that tag is that tag's statement. This is a tag spec ([README](README.md)): each statement has an id from what it says,
 `description.stray`, and under it the cases that check it, run on the JavaScript core and the cells
 core.
 
@@ -113,8 +113,8 @@ expectedFailures:
         ref: "#4134"
         reason: "the reference among the choices is refused: an error in the input's place"
         fails:
-            - "after the load: renders ci:"
-            - 'after the load: unexpected error cells-unsupported at'
+            - "after the load: renders ci: it is not drawn"
+            - 'after the load: unexpected error cells-unsupported at "<choiceInput name=\"ci\">'
 ```
 
 ```yaml case
@@ -134,5 +134,5 @@ expectedFailures:
         reason: "no description is sent for the image or the input"
         fails:
             - "after the load: renders i: description"
-            - "after the load: renders mi:"
+            - "after the load: renders mi: it is drawn as a mathInput, which has no description"
 ```

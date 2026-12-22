@@ -79,16 +79,17 @@ for it (REFERENCES-1.7).
 
 ```yaml case
 name: opening an extended hint leaves its source closed, and a reload keeps each
-doenetML: <hint name="h"><title>A</title><p>x</p></hint><hint name="g" extend="$h"/>
+doenetML: <hint name="h"><title>A</title><p>x</p></hint><hint name="g" extend="$h"><title>B</title></hint>
 expect:
-    shows: A A
+    shows: A B
     renders:
-        h: { open: false }
-        g: { open: false }
+        h: { heading: A, open: false }
+        g: { heading: B, open: false }
 steps:
-    - { do: open, name: g, expect: { shows: A A x, renders: { h: { open: false }, g: { open: true } } } }
-    - { do: reload, expect: { shows: A A x, renders: { h: { open: false }, g: { open: true } } } }
-    - { do: open, name: h, expect: { shows: A x A x, renders: { h: { open: true }, g: { open: true } } } }
+    - { do: open, name: g, expect: { shows: A B x, renders: { h: { open: false }, g: { open: true } } } }
+    - { do: reload, expect: { shows: A B x, renders: { h: { open: false }, g: { open: true } } } }
+    - { do: close, name: g, expect: { shows: A B, renders: { h: { open: false }, g: { open: false } } } }
+    - { do: open, name: h, expect: { shows: A x B, renders: { h: { open: true }, g: { open: false } } } }
 expectedFailures:
     cells:
         ref: "#4133"
@@ -98,5 +99,6 @@ expectedFailures:
             - "after step 1 (open): renders h: open"
             - "after step 2 (reload): shows"
             - "after step 2 (reload): renders h: open"
-            - "after step 3 (open): Error: can't open"
+            - "after step 4 (open): shows"
+            - "after step 4 (open): renders g: open"
 ```

@@ -110,6 +110,25 @@ expectedFailures:
 ```
 
 ```yaml case
+name: a list in a part starts at the second level, and a bulleted list in a numbered one counts its depth
+doenetML: |
+    <problem><part><ol><li name="p">x</li></ol></part></problem>
+    <ol><li>a<ul><li name="u">b</li></ul></li></ol>
+expect:
+    shows: x a b
+    renders:
+        p: { marker: a. }
+        u: { marker: "◦" }
+expectedFailures:
+    cells:
+        ref: "#4126"
+        reason: "every list is marked as at the first level"
+        fails:
+            - "after the load: renders p: marker"
+            - "after the load: renders u: marker"
+```
+
+```yaml case
 name: a hidden item takes no number
 doenetML: <ol><li>a</li><li hide>b</li><li name="c">c</li></ol>
 expect:
@@ -147,7 +166,8 @@ expectedFailures:
 
 ### ol.content: an ordered list holds list items
 
-**Statement.** An `<ol>` holds `<li>`s. Anything else written directly in it is a misplaced child,
+**Statement.** An `<ol>` holds `<li>`s, written or made by a composite (LISTS-1.1). Anything else
+written directly in it is a misplaced child,
 with a warning at the list (DIAGNOSTICS-2.1). (Whether such a child is still drawn isn't decided:
 the case doesn't check it.) An `<ol>` may be written in a
 `<p>`, and is drawn there.

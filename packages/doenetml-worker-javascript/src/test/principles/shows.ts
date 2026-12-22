@@ -173,7 +173,14 @@ const CHARACTERS = new Map<string, string>([
 /** The components drawn through this reading's own path (not as a value,
  * an input or a graph) that take a `<description>`, which they draw
  * closed. */
-const TAKES_DESCRIPTION = new Set(["image", "video", "chart"]);
+const TAKES_DESCRIPTION = new Set([
+    "image",
+    "video",
+    "chart",
+    "cardSort",
+    "matching",
+    "parsons",
+]);
 
 /** The marks both viewers draw around an element's content (`q.tsx`,
  * `sq.tsx` in each). */

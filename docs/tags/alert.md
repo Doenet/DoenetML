@@ -10,7 +10,7 @@ How it is styled is the viewer's; the spec checks that its content is drawn, in 
 
 ### alert.content: a `<alert>` draws its content inline, in its place
 
-**Statement.** A `<alert>` draws what it holds, text, markup and values, inline where it is written.
+**Statement.** A `<alert>` draws what it holds, text and values, inline where it is written.
 
 ```yaml case
 name: its content is drawn in its place

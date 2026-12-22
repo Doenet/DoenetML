@@ -191,6 +191,15 @@ steps:
     - { do: open, name: sol, expect: { renders: { sol: { heading: Solution, open: true } } } }
 ```
 
+An image's, a video's, a graph's, a chart's and an input's description has its `description`, the
+text of the `<description>` it is drawn with, read as `shows` reads text, `""` when it has none (an
+input with none has no such field) (`src/test/principles/descriptions.ts`):
+
+```yaml
+renders:
+    i: { description: A long description }
+```
+
 An input's description also says how it is presented, each size as the CSS length its renderer
 draws it at: a `<textInput>`'s `expanded`, its `width` and, when it is expanded, its `height`
 (`300px`, `50%`, `10em`); a `<mathInput>`'s `minWidth` (`120px`). A size a core doesn't send fails the
@@ -262,8 +271,8 @@ source.
   a list property with no value of its own (the JavaScript core's `$P.xs`) is checked through
   its entries (`$P.xs[1]`, `$P.xs[2]`), or by what it shows.
 - Outside a graph, `renders` checks only how a submission's correctness is shown, how a text
-  input and a math input are presented, a list item's marker, and what a division, a solution
-  and a hint draw around their content. In a graph, what is rendered is checked, through `renders`, only for a `<point>`, a `<vector>`, a `<line>`, a
+  input and a math input are presented, a list item's marker, what a division, a solution
+  and a hint draw around their content, and the description a component is drawn with. In a graph, what is rendered is checked, through `renders`, only for a `<point>`, a `<vector>`, a `<line>`, a
   `<lineSegment>`, a `<ray>`, a `<circle>`, a `<polygon>` (with a `<triangle>`, a `<rectangle>`
   and a `<regularPolygon>`) and a `<polyline>`: another graphical object (a curve, a function, an
   angle, a label, the graph itself) has no description yet, and an off-graph indicator isn't
