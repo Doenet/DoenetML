@@ -293,12 +293,18 @@ impl<'a> Planning<'a> {
             }
             (other, _) => other,
         };
+        // What a copy's source writes, through the extends it stands on,
+        // is the copy's, ahead of its container's (INHERITANCE-1.7).
+        let source_writes = !cloned
+            && copy.unlinked()
+            && referent.is_some_and(|p| self.referent_writes(t, p, name));
         Ok(match (around, of_referent) {
             (Some(c), None) => c,
             // A component inside a copied one sits in the copy in place of
             // its original: what the copy sets decides, its original's
             // only where nothing does.
             (Some(c), Some(_)) if cloned => c,
+            (Some(_), Some(r)) if source_writes => r,
             (None, Some(r)) => r,
             (Some(c), Some(r)) if is_constant(&c, 0.0) => r,
             (Some(c), Some(r)) => match (as_arg(&c), as_arg(&r)) {
@@ -463,6 +469,12 @@ impl<'a> Planning<'a> {
     /// itself; an entry, an item or a pick (`$c[1]`) is read through what
     /// it names, as a list's entries are, so it counts as written.
     fn referent_writes(&self, t: TemplateId, p: RefId, name: &str) -> bool {
+        self.referent_writes_at(t, p, name, 0)
+    }
+
+    /// [`Self::referent_writes`], `depth` extends deep: what a linked
+    /// extend writes nothing of is written where it extends (#3844).
+    fn referent_writes_at(&self, t: TemplateId, p: RefId, name: &str, depth: u32) -> bool {
         let plan = &self.ar.refs[p.index()];
         if !plan.entries.is_empty() || plan.steps.iter().any(|s| matches!(s, Step::Item(..))) {
             return true;
@@ -470,8 +482,16 @@ impl<'a> Planning<'a> {
         let Some((rt, re)) = self.rd.static_target(&self.ar, t, p) else {
             return true;
         };
-        let node = self.rd.referent_row(rt, re).node;
-        node == NodeId::NONE || self.rd.dast.attr(node, name).is_some()
+        let row = self.rd.referent_row(rt, re);
+        if row.node == NodeId::NONE || self.rd.dast.attr(row.node, name).is_some() {
+            return true;
+        }
+        match row.extend {
+            Some(q) if row.copy == CopyKind::Extend && depth < 16 => {
+                self.referent_writes_at(rt, q, name, depth + 1)
+            }
+            _ => false,
+        }
     }
 
     /// Flag `k` of element `e` of template `t` when the source decides it
