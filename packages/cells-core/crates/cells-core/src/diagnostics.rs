@@ -248,20 +248,16 @@ impl Error {
             Error::NoSuchAction {
                 action, reference, ..
             } => BTreeMap::from([("action", action.clone()), ("reference", reference.clone())]),
-            Error::ChoiceNotConstant {
-                tag,
-                attr,
-                reference,
-                changeable: Some(changeable),
-                sampler,
-                ..
-            } => BTreeMap::from([
-                ("attribute", attr.clone()),
-                ("componentType", tag.clone()),
-                ("reference", reference.clone()),
-                ("changeableType", changeable.clone()),
-                ("kind", if *sampler { "sampler" } else { "other" }.into()),
-            ]),
+            Error::ChoiceNotConstant(c) => match &c.changeable {
+                Some(changeable) => BTreeMap::from([
+                    ("attribute", c.attr.clone()),
+                    ("componentType", c.tag.clone()),
+                    ("reference", c.reference.clone()),
+                    ("changeableType", changeable.clone()),
+                    ("kind", if c.sampler { "sampler" } else { "other" }.into()),
+                ]),
+                None => BTreeMap::new(),
+            },
             _ => BTreeMap::new(),
         }
     }
@@ -372,11 +368,8 @@ impl Error {
             NameMissingInBranch { .. } => "doenet-e0093",
             // reference-name-type-changes-with-branch
             NameTypeChangesWithBranch { .. } => "doenet-e0094",
-            ChoiceNotConstant {
-                changeable: Some(_),
-                ..
-            } => "doenet-e0070",
-            ChoiceNotConstant { .. } => "cells-choice-not-constant",
+            ChoiceNotConstant(c) if c.changeable.is_some() => "doenet-e0070",
+            ChoiceNotConstant(_) => "cells-choice-not-constant",
             ChoiceDomain { .. } => "cells-choice-domain",
             UnusableParameters { code, .. } => code,
             AttributeIgnored { .. } => "cells-attribute-ignored",

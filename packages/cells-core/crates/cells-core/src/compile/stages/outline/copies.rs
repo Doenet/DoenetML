@@ -347,28 +347,14 @@ impl Outlining<'_> {
 
     /// The body of clone `ne` of a repeat whose items follow its table
     /// alone (ADR 0091): its declared item, as outlining gives the
-    /// original. Its iterations are keyed by the copy it is in (the
-    /// build's `repeat_node`), so a copy holding two is refused, as two
-    /// shapes over a repeat's points are (ADR 0075).
-    fn clone_item_body(&mut self, t: TemplateId, ne: ElemId) -> Result<()> {
+    /// original. Its iterations are keyed by its own element key (the
+    /// build's `repeat_node`, `owner_node`), so a copy may hold several.
+    pub(super) fn clone_item_body(&mut self, t: TemplateId, ne: ElemId) -> Result<()> {
         let ty = self.outlined(t).elems[ne.index()].component_type;
         let item = ty
             .def()
             .item
             .expect("a repeat with derived items has an item");
-        let mut copy = ne;
-        while self.outlined(t).elems[copy.index()].cloned {
-            let up = self.outlined(t).elems[copy.index()].name_scope;
-            if up == ROOT_SCOPE || up == copy {
-                break;
-            }
-            copy = up;
-        }
-        if !self.derived_clones.insert((t, copy)) {
-            return Err(Error::UncopyableType(
-                "two repeat-like shapes inside one copied container".into(),
-            ));
-        }
         let sub = self.push_template(Some((t, ne)));
         let it = self.add_synthetic(sub, item.ty, StrId::NONE);
         self.outlined_mut(sub).children = vec![Child::Elem(it)];
