@@ -1,5 +1,4 @@
 import React, { useEffect, useRef, useState, ReactNode } from "react";
-import type { Action } from "@doenet/doenetml-worker";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
     faCircleExclamation,
@@ -9,15 +8,13 @@ import {
 } from "@fortawesome/free-solid-svg-icons";
 import { BasicComponent } from "../types";
 import { Element } from "../element";
-import { useAppDispatch, useAppSelector } from "../../state/hooks";
+import { useAppSelector } from "../../state/hooks";
 import { renderingOnServerSelector } from "../../state/redux-slices/global";
-import { coreActions } from "../../state/redux-slices/core";
-import { extendAncestorChain, suffixedId } from "../utils";
+import { extendAncestorChain, suffixedId, useElementId } from "../utils";
 import {
     CheckWorkButton,
     useSubmitWithPending,
     validationState,
-    type ValidationState,
 } from "./_check-work";
 import { processLabelWithMath } from "./_labeled-input";
 import { DescriptionPopover } from "./_description";
@@ -31,9 +28,11 @@ import {
     pileNameOf,
     pileOfSlots,
     submitMessage,
-    type Translate,
 } from "./_matching-open-sort";
+import { withValidationState } from "./_input-credit";
+import { useT } from "../../i18n";
 import "./matching.css";
+import { useCoreAction } from "./_core-action";
 
 /** What a dragged item would be dropped on. */
 type DropTarget =
@@ -99,30 +98,6 @@ export function letterFor(n: number): string {
  * viewer's `POINTER_DRAG_THRESHOLD`. */
 const POINTER_DRAG_THRESHOLD = 1;
 
-/** The prototype's words are English for now: a message's English, which
- * the current viewer's `useT()` falls back to. */
-const t: Translate = (key, _args, fallback) => fallback ?? key;
-
-/** A short description with the verdict of its last submission, as the
- * current viewer's `addValidationStateToShortDescription`. */
-function addValidationStateToShortDescription(
-    state: ValidationState,
-    shortDescription: string | undefined,
-) {
-    const suffix =
-        state === "correct"
-            ? "(Correct)"
-            : state === "incorrect"
-              ? "(Incorrect)"
-              : state === "partialcorrect"
-                ? "(Partially correct)"
-                : null;
-    if (suffix === null) {
-        return shortDescription;
-    }
-    return (shortDescription ? shortDescription + " " : "") + suffix;
-}
-
 type MatchingData = { props: MatchingSVs };
 
 /**
@@ -182,23 +157,12 @@ export const Matching: BasicComponent<MatchingData> = ({
     annotation,
 }) => {
     const SVs = withDefaults(node.data.props);
-    const dispatch = useAppDispatch();
+    const t = useT();
     const onServer = useAppSelector(renderingOnServerSelector);
-    const id = htmlId ?? `matching-${node.data.id}`;
+    const id = useElementId(htmlId);
     const inner = extendAncestorChain(ancestors, node.data.id, annotation);
 
-    const callAction = React.useCallback(
-        (actionName: string, args?: Record<string, unknown>) => {
-            const action: Action = {
-                component: node.name,
-                componentIdx: node.data.id,
-                actionName,
-                args: args ?? {},
-            };
-            return dispatch(coreActions.dispatchAction(action));
-        },
-        [dispatch, node.name, node.data.id],
-    );
+    const callAction = useCoreAction(node.name, node.data.id);
 
     /** The child at `index` of the element's children, drawn. */
     function child(index: number | undefined): ReactNode {
@@ -1666,9 +1630,10 @@ export const Matching: BasicComponent<MatchingData> = ({
         (openSort
             ? t("cardsort-default-name", undefined, "Sort the cards")
             : t("matching-default-name", undefined, "Match the items"));
-    const describedName = addValidationStateToShortDescription(
-        checkState,
+    const describedName = withValidationState(
         hasLabel ? SVs.shortDescription || undefined : baseName,
+        checkState,
+        t,
     );
 
     const descriptionChild =

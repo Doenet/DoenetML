@@ -1,5 +1,6 @@
 import React from "react";
-import { useT } from "../../i18n";
+import { useChromeLangDir, useT } from "../../i18n";
+import { useMathJaxOutOfTabOrder } from "@doenet/doenetml/mathjax-tab-order.js";
 
 /**
  * The control that opens and closes a disclosure (a collapsible section or
@@ -26,27 +27,7 @@ export function DisclosureButton({
 > &
     Record<`data-${string}`, string>) {
     const ref = React.useRef<HTMLButtonElement>(null);
-    React.useEffect(() => {
-        const root = ref.current;
-        if (!root) return;
-        const untab = () =>
-            root
-                .querySelectorAll('[tabindex]:not([tabindex="-1"])')
-                .forEach((node) => {
-                    if (node.tagName.startsWith("MJX-")) {
-                        node.setAttribute("tabindex", "-1");
-                    }
-                });
-        untab();
-        const observer = new MutationObserver(untab);
-        observer.observe(root, {
-            childList: true,
-            subtree: true,
-            attributes: true,
-            attributeFilter: ["tabindex"],
-        });
-        return () => observer.disconnect();
-    }, []);
+    useMathJaxOutOfTabOrder(ref);
     return (
         <button
             ref={ref}
@@ -75,8 +56,11 @@ export function ClickToToggle({
     inName?: boolean;
 }) {
     const t = useT();
+    // The reader's language, re-declared where its direction differs
+    // from the document's (#2930), as `DoenetViewer`'s does.
+    const chromeLangDir = useChromeLangDir();
     return (
-        <span aria-hidden={inName ? undefined : "true"}>
+        <span {...chromeLangDir} aria-hidden={inName ? undefined : "true"}>
             {open
                 ? t("collapsible-click-to-close", undefined, "(click to close)")
                 : t("collapsible-click-to-open", undefined, "(click to open)")}

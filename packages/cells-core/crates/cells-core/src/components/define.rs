@@ -248,7 +248,10 @@ pub(super) const fn aggregate(name: &'static str, op: AggOp, over: Collection) -
                 Collection::ScoredItems
             ) | (
                 AggOp::Count,
-                Collection::SectionsThrough | Collection::Gathered | Collection::Equations
+                Collection::SectionsThrough
+                    | Collection::Gathered
+                    | Collection::Equations
+                    | Collection::Figures
             ) | (AggOp::ProgressCredit, Collection::ScoredItems)
                 | (AggOp::Completed, Collection::Steps)
                 | (AggOp::JustSubmitted, Collection::ScoredItems)
@@ -448,6 +451,7 @@ pub(super) const fn definition(
             style_palette: false,
             collapsible: false,
             no_num_values: false,
+            lends_owned: false,
             derived_items: false,
             rebuilt_on_copy: false,
             warns_when_dropped: false,
@@ -789,6 +793,11 @@ impl ComponentDef {
     /// `numValues` does not name its `numComponents` ([`super::Flags::no_num_values`]).
     pub(super) const fn no_num_values(mut self) -> Self {
         self.flags.no_num_values = true;
+        self
+    }
+    /// Lends its items its owned children ([`super::Flags::lends_owned`]).
+    pub(super) const fn lends_owned(mut self) -> Self {
+        self.flags.lends_owned = true;
         self
     }
     /// Its value is a matrix ([`super::Flags::matrix`]).

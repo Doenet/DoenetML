@@ -827,6 +827,54 @@ spec! {
         expect { "a.credit" = 0.9, "a.numSubmittedResponses" = 1 }
     }
 
+    // A `<when>` beside other content is content, which beside several
+    // inputs is compared with none of them: a warning at the award, and
+    // no credit (answer.when-condition, #3667).
+    case "a when beside other content is content, compared with neither of two inputs" {
+        doenet r#"<answer name="a"><mathInput name="mi"/><mathInput/><award><when>$mi = x</when> y</award></answer>"#;
+        diagnostics["doenet-w0206"]
+        request { "mi.expr" = "x" }
+        act("a", "submitAnswer")
+        expect { "a.credit" = 0 }
+    }
+
+    // Content beside a `<considerAsResponses>` of a `forAnswer` input, with
+    // no award, is compared with no input: a warning that says so (#3667).
+    case "content beside considerAsResponses of a forAnswer input is compared with none" {
+        doenet r#"<mathInput name="mi2" forAnswer="$b"/>
+                  <answer name="b"><considerAsResponses>$mi2</considerAsResponses>1</answer>"#;
+        diagnostics["doenet-w0207"]
+        request { "mi2.expr" = "1" }
+        act("b", "submitAnswer")
+        expect { "b.credit" = 0 }
+    }
+
+    // Beside several inputs, an award holding one reference to an
+    // iteration of a repeat of whens has that when as its condition
+    // (answer.when-condition, #3667).
+    case "an indexed reference to a repeat of whens is a condition" {
+        doenet r#"<repeat name="r" for="1 2" valueName="v"><when>$mi1 = $v</when></repeat>
+                  <answer name="a"><mathInput name="mi1"/><mathInput/><award>$r[1]</award></answer>"#;
+        request { "mi1.expr" = "1" }
+        act("a", "submitAnswer")
+        expect { "a.credit" = 1 }
+    }
+
+    // `forAnswer` is read on a text input; content beside it is compared
+    // with a text input the answer adds, a warning (#3667). (A text
+    // answer whose only response is a `forAnswer` input, read by a when,
+    // still takes its own blank input as its response: no credit yet.)
+    case "content beside a forAnswer text input is compared with a text input the answer adds" {
+        doenet r#"<textInput name="ti" forAnswer="$a"/>
+                  <answer name="a">hello</answer>
+                  <textInput name="ti3" forAnswer="$c"/>
+                  <answer name="c"><award><text>hello</text></award></answer>"#;
+        diagnostics["doenet-w0207", "doenet-w0207"]
+        request { "a[1].value" = "hello" }
+        act("a", "submitAnswer")
+        expect { "a.credit" = 1 }
+    }
+
     case "refused: referencesAreResponses naming an index into a group" {
         doenet r#"<group name="g"><point/></group><mathInput name="mi"/>
                   <answer><award referencesAreResponses="$g[1]"><when>$mi = 1</when></award></answer>"#;
@@ -1145,11 +1193,12 @@ spec! {
         expect { "a.creditAchieved" = 1 }
     }
 
-    case "refused: considerAsResponses naming an entry" {
+    case "considerAsResponses naming an entry records it (#3680)" {
         doenet r#"<number name="n">3</number><list type="number" name="l">5 6</list>
-                  <answer><considerAsResponses>$n $l[2]</considerAsResponses>
+                  <answer name="a"><considerAsResponses>$n $l[2]</considerAsResponses>
                     <award><when>$n = 3</when></award></answer>"#;
-        diagnostics["cells-unsupported"]
+        act("a", "submitAnswer")
+        expect { "a.numResponses" = 2, "a.credit" = 1 }
     }
 
     case "considerAsResponses naming a text records it (ANSWERS-2.1)" {

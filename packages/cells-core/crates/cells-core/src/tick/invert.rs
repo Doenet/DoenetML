@@ -672,6 +672,42 @@ impl RequestEngine<'_> {
                         None => false,
                     }
                 }
+                // A math's text or LaTeX (#2987): the text written, read as
+                // math as a `<math>`'s text or LaTeX is, to its expression;
+                // dropped when it reads as no math.
+                Op::Sym(_, _, s, start)
+                    if matches!(
+                        self.program.syms[s.index()].kind,
+                        SymKind::MathText { number: false, .. }
+                    ) =>
+                {
+                    let SymKind::MathText { latex, .. } = self.program.syms[s.index()].kind else {
+                        unreachable!("matched above")
+                    };
+                    let input = self.program.operands_at(start, 1)[0];
+                    let d = desired[0].expect("the first output is asked: checked above");
+                    let text = self
+                        .sym
+                        .texts
+                        .as_ref()
+                        .and_then(|t| t.get(d))
+                        .map(str::to_string);
+                    match text {
+                        Some(text) => {
+                            let engine = &mut *self.sym.engine;
+                            let h = if latex {
+                                engine.math_of_latex(&text)
+                            } else {
+                                engine.math_of_text(
+                                    &crate::sym::display::unicode_to_super_subscripts(&text),
+                                )
+                            };
+                            produced.write(input, h.to_value());
+                            true
+                        }
+                        None => false,
+                    }
+                }
                 // A bound fraction input's box: the value it is bound to
                 // with that part replaced (the blank's parts are blank),
                 // to what it reads; a blank box written blank.

@@ -1081,6 +1081,8 @@ impl SymKind {
             } => 0b11,
             SymKind::MatrixSize { .. } | SymKind::FractionPart { .. } => 1,
             SymKind::Substitute { .. } => 1,
+            // A math's text or LaTeX writes its expression (#2987).
+            SymKind::MathText { number: false, .. } => 1,
             // The text or the math at the place asked, to what it reads.
             SymKind::TextPlace { .. } | SymKind::MathPlace { .. } | SymKind::NumberPlace { .. } => {
                 1

@@ -474,16 +474,12 @@ steps:
 expectedFailures:
     cells:
         ref: "#3680"
-        reason: "a considerAsResponses naming a choice input or list entries is refused, and isResponse too (#2982)"
+        reason: "a text or a point is not made from an answer's one response of that kind (the response is typed a math), and a number isResponse shows the blank, not NaN (#2982)"
         fails:
-            - 'unexpected error cells-unsupported at "<answer name=\"a3\"><award><when>true</when><'
-            - 'unexpected error cells-unsupported at "<answer name=\"a4\"><award><when>true</when><'
-            - 'unexpected error cells-unsupported at "<answer name=\"a5\"><award><when>true</when><'
-            - 'unexpected error cells-boxed-referent at "<text extend=\"$a3.submittedResponse\"/>'
-            - 'unexpected error cells-boxed-referent at "<point extend=\"$a4.submittedResponse\"/>'
-            - 'unexpected error cells-boxed-referent at "<math extend=\"$a5.submittedResponse\"/>'
             - 'unexpected error cells-value-does-not-fit at "<text extend=\"$a1.submittedResponse\"/>"'
-            - 'after step 3 (submit): Error: the cells bridge has no renderer action _error.submitAnswer '
+            - 'unexpected error cells-value-does-not-fit at "<text extend=\"$a3.submittedResponse\"/>"'
+            - 'unexpected error cells-arity-mismatch at "<point extend=\"$a4.submittedResponse\"/>'
+            - "after step 5 (submit): shows"
 ```
 
 ```yaml case
@@ -658,7 +654,7 @@ steps:
 (`<collect componentType>`, `<dataFrame columnTypes>`), which property to read
 (`<sort sortByProp>`), whether a value is one value or a list (`<choiceInput selectMultiple>`,
 `<mathInput list>`), or how a `<math>` reads its content (`format`, `splitSymbols`,
-`functionSymbols`), a `<mathInput>` its entry (`splitSymbols`, `functionSymbols`,
+`functionSymbols`, `parseScientificNotation`), a `<mathInput>` its entry (`splitSymbols`, `functionSymbols`,
 `parseScientificNotation`, `unionFromU`), and an `<answer>` or an `<award>` its content and the
 input the answer adds (`splitSymbols`, `parseScientificNotation`), is read when the document loads,
 before any reference. A reference there is an error at the
@@ -689,7 +685,7 @@ type is named.
 
 **Status.** Known violations: #2647 (`<collect componentType>` and `<dataFrame columnTypes>` take
 a reference; a type in another case is `w0145` and read as no type), #2756 (`selectMultiple`
-takes a reference), #3482 (a `<math>`'s `format`, `splitSymbols` and `functionSymbols`, and an
+takes a reference), #3482 (a `<math>`'s `format`, `splitSymbols`, `functionSymbols` and `parseScientificNotation`, and an
 `<answer>`'s or an `<award>`'s `splitSymbols` and `parseScientificNotation`, take a reference), #3629 (a `<mathInput>`'s reading
 settings take a reference).
 
@@ -787,6 +783,26 @@ expectedFailures:
         fails:
             - 'after the load: no error at "<point extend=\"$s\"/>"'
             - 'after the load: unexpected info doenet-i0053 at "$s"'
+```
+
+```yaml case
+name: a math's parseScientificNotation written with a reference is an error at the attribute
+doenetML: <boolean name="b">true</boolean><p name="p"><math parseScientificNotation="$b">2E3</math></p>
+expect:
+    showsOf: [{ name: p, shows: '2 \operatorname{E3} ⟦⟧' }]
+    diagnostics: [{ level: error, marks: parseScientificNotation="$b" }]
+expectedFailures:
+    js:
+        ref: "#3482"
+        reason: "the attribute follows its reference, with no error"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no error at "parseScientificNotation=\"$b\""'
+    cells:
+        ref: "#3482"
+        reason: "the math isn't made: its error box stands in its place"
+        fails:
+            - "after the load: p shows"
 ```
 
 ### TYPES-2.6: plain text in a list is maths unless `type` says otherwise, typed at load

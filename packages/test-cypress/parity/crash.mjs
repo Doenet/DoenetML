@@ -25,7 +25,9 @@
  * that saved state reloads to the same document: it keeps the state the
  * page reports, as a host does, loads the document in a fresh page with it
  * as `initialState`, and flags any difference in what is drawn or in a
- * control's value, and a state that does not load. `--unentered` also
+ * control's value, and a state that does not load. A page that changes
+ * by itself (an animation) is listed apart (`unstable`). `--recheck FILE`
+ * scans only the documents an earlier result flagged. `--unentered` also
  * types into each field last, with no Enter or blur. `--local` keeps the
  * state in IndexedDB (`allowLocalState`) instead of through the host.
  */
@@ -45,6 +47,7 @@ function parseArgs(argv) {
         roundtrip: false,
         unentered: false,
         local: false,
+        recheck: null,
         harsh: false,
         sources: ["docs", "spec", "cypress"],
         sample: 0,
@@ -73,6 +76,7 @@ function parseArgs(argv) {
         else if (a === "--sample") o.sample = Number(v());
         else if (a === "--seed") o.seed = Number(v());
         else if (a === "--only") o.only = v();
+        else if (a === "--recheck") o.recheck = v();
         else if (a === "--jobs") o.jobs = Number(v());
         else if (a === "--url") o.url = v();
         else if (a === "--dist") o.dist = path.resolve(v());
@@ -145,6 +149,17 @@ const extractSource = fs.readFileSync(
  * dropdown's choice, a MathQuill field's LaTeX.
  */
 async function snapshot(page) {
+    // Math still being typeset shows its LaTeX: wait for it (4 s at most).
+    await page
+        .waitForFunction(
+            () =>
+                !/\\\(|\\\[/.test(
+                    document.querySelector(".doenet-document")?.innerText ?? "",
+                ),
+            null,
+            { timeout: 4000 },
+        )
+        .catch(() => {});
     const { nodes } = await page.evaluate(
         `(${extractSource.replace(/^[\s\S]*?(function extractDocument)/, "$1")})(${JSON.stringify({ unwrapComposites: false })})`,
     );
@@ -152,8 +167,14 @@ async function snapshot(page) {
         const D = document.querySelector(".doenet-document");
         if (!D) return [];
         const out = [];
+        // An id React's `useId` made differs from one load to the next:
+        // such a control is named by its place instead.
+        const stable = (id) => (id && !/^_r_|^:r|^«r/.test(id) ? id : null);
+        let place = 0;
         const name = (el) =>
-            el.id || el.closest("[id]")?.id || el.tagName.toLowerCase();
+            stable(el.id) ||
+            stable(el.closest("[id]")?.id) ||
+            `${el.tagName.toLowerCase()}#${place++}`;
         for (const el of D.querySelectorAll("input, textarea, select")) {
             if (el.closest(".mq-editable-field")) continue;
             const v =
@@ -489,7 +510,8 @@ async function scanOne(context, base, doc, opts) {
                 await page.waitForTimeout(2200);
             } else {
                 state = await flushedState(page);
-                if (!state) note("nostate", "the page reported no state");
+                // None is fine where nothing changed: the reload then
+                // starts afresh, and a difference shows below.
             }
             // Then the page as a reload should draw it: with nothing being
             // edited, and an edit not entered entered (SAVING-2.4, "an
@@ -498,6 +520,12 @@ async function scanOne(context, base, doc, opts) {
             await page.evaluate(() => document.activeElement?.blur?.());
             await page.waitForTimeout(700);
             const before = await snapshot(page);
+            // A page that changes by itself (an animation) can't be
+            // compared with another: it is listed apart.
+            await page.waitForTimeout(1000);
+            if (snapshotDiff(before, await snapshot(page))) {
+                return { issues, steps, blank, unstable: true };
+            }
             const again = await context.newPage();
             listen(again);
             steps.push("restore");
@@ -558,6 +586,14 @@ async function main() {
     }
     docs = sampleCorpus(docs, opts.sample, opts.seed);
     if (opts.fixtures) docs.push(...FIXTURES);
+    if (opts.recheck) {
+        const earlier = new Set(
+            JSON.parse(fs.readFileSync(opts.recheck, "utf8")).flagged.map(
+                (f) => f.origin,
+            ),
+        );
+        docs = docs.filter((d) => earlier.has(d.origin));
+    }
     if (opts.only) {
         docs = docs.filter(
             (d) =>
@@ -574,6 +610,8 @@ async function main() {
     // Drew nothing: not a crash by itself (an invalid `<sequence>` draws
     // nothing and says why in a diagnostic), but worth a look.
     const blank = [];
+    // Changed by itself between two looks (an animation): not compared.
+    const unstable = [];
     const counts = {};
     let next = 0;
     let done = 0;
@@ -585,7 +623,9 @@ async function main() {
                     issues,
                     steps,
                     blank: drewNothing,
+                    unstable: moving,
                 } = await scanOne(context, base, doc, opts);
+                if (moving) unstable.push(doc.origin);
                 for (const s of steps) {
                     const k = s.split("#")[0];
                     counts[k] = (counts[k] ?? 0) + 1;
@@ -609,13 +649,20 @@ async function main() {
     fs.writeFileSync(
         opts.out,
         JSON.stringify(
-            { documents: docs.length, actions: counts, flagged, blank },
+            {
+                documents: docs.length,
+                actions: counts,
+                flagged,
+                blank,
+                unstable,
+            },
             null,
             1,
         ),
     );
     console.log(
         `Crash scan: ${docs.length} documents, ${flagged.length} flagged, ${blank.length} blank` +
+            (opts.roundtrip ? `, ${unstable.length} unstable` : "") +
             (opts.interact ? `; actions ${JSON.stringify(counts)}` : "") +
             `. Written to ${opts.out}.`,
     );

@@ -1,9 +1,4 @@
 {
-    "reference/polyline.mdx#1e65e574bc": {
-        "ref": "#3447",
-        "reason": "vertices gives one coordinate, not points",
-        "fails": ["after the load: shows"]
-    },
     "reference/polyline.mdx#2fc4cff209": {
         "ref": "#2983",
         "reason": "the style descriptions are unknown properties",

@@ -13,7 +13,7 @@
 import { Core } from "@doenet/cells-core/pkg/cells_wasm.js";
 import type { DastElement, DastNodes, DastRoot } from "@doenet/parser";
 import { savedStateMismatch } from "./bridge/savedState";
-import { CellsBridge } from "./bridge/bridge";
+import { CellsBridge, type ForceFlags } from "./bridge/bridge";
 import { parseView } from "./bridge/viewJson";
 import {
     cellsDiagnosticRecord,
@@ -171,6 +171,8 @@ const CLICKED = new Map(
 /** The types whose `open` only `revealSolution` sets: a request may close
  * them, never open them. */
 const SOLUTIONS = new Set(["solution", "givenAnswer"]);
+/** Divisions a reader opens and closes, even in a read-only document. */
+const NAVIGATED_DIVISIONS = new Set(["section", "aside", "proof", "hint"]);
 
 /** A call refused before it reached the core, with why. */
 function refused(message: string): CallResult {
@@ -198,6 +200,9 @@ export class CellsDocument implements DoenetDocument {
     _dast: DastRoot | undefined;
     _source: string | undefined;
     _flags: Flags = {};
+    /** The JavaScript viewer's `force*` props, which the host's viewer
+     * gives apart from the API's flags (`setForceFlags`). */
+    _force: ForceFlags = {};
     _attempt: Attempt = {};
     _locale: LocaleData | undefined;
     _variantIndex = DEFAULT_VARIANT;
@@ -384,11 +389,24 @@ export class CellsDocument implements DoenetDocument {
         return result;
     }
 
-    setFlags(flags: Flags): CallResult {
+    /** Draw by the JavaScript viewer's `force*` props (`ForceFlags`) from
+     * the next load on: before a load, which takes no flags of theirs. A
+     * loaded document takes them with `setFlags`. */
+    setForceFlags(force: ForceFlags) {
+        this._force = { ...force };
+    }
+
+    /** Set flags, and the JavaScript viewer's `force*` props (`force`,
+     * each left out keeping its value). A change of what the document
+     * draws by is one new load, at the state the document is in. */
+    setFlags(flags: Flags, force?: ForceFlags): CallResult {
         if (this._fatal) return this._fatal;
         const bridge = this._loaded();
         const before = JSON.stringify([this._display(), this._drawFlags()]);
         this._flags = { ...this._flags, ...stripUndefined(flags) };
+        if (force) {
+            this._force = { ...this._force, ...stripUndefined(force) };
+        }
         if (JSON.stringify([this._display(), this._drawFlags()]) !== before) {
             // The bridge withholds what the display flags hide as it
             // computes each element, so a change of them is a new load, at
@@ -1077,10 +1095,14 @@ export class CellsDocument implements DoenetDocument {
         | { act: { action: string; args: () => number[] } }
         | { actions: string[]; arg: () => number }
         | { reason: RefusalReason } {
-        if (this._readOnly()) return { reason: "readOnly" };
         const c = bridge._componentById.get(component);
-        if (c === undefined || c === NONE) return { reason: "notWritable" };
+        if (c === undefined || c === NONE) {
+            return { reason: this._readOnly() ? "readOnly" : "notWritable" };
+        }
         const type = bridge.table.componentType(c);
+        if (this._readOnly() && !this._navigation(type, prop)) {
+            return { reason: "readOnly" };
+        }
         const widget = widgetOf(type, prop);
         if (widget !== undefined) {
             if (index !== undefined) return { reason: "notWritable" };
@@ -1172,14 +1194,24 @@ export class CellsDocument implements DoenetDocument {
         }
         // An array of points, `[[x, y], …]`, is its coordinates in order.
         const flat = Array.isArray(value) ? value.flat() : undefined;
-        const values =
-            cells.length === 1 &&
-            item === undefined &&
-            !isArrayProperty(property)
-                ? [value]
-                : flat !== undefined && flat.length === cells.length
-                  ? flat
-                  : undefined;
+        // One point in the plane, `[x, y]` as a drag gives it, written to a
+        // point of one or three coordinates: its first alone, or its first
+        // two with its third kept, as the current core's movePoint (#2989).
+        const planar =
+            flat !== undefined &&
+            flat.length === 2 &&
+            (cells.length === 1 || cells.length === 3) &&
+            core.is_coords_prop(c, target);
+        if (planar) cells.splice(2);
+        const values = planar
+            ? flat.slice(0, cells.length)
+            : cells.length === 1 &&
+                item === undefined &&
+                !isArrayProperty(property)
+              ? [value]
+              : flat !== undefined && flat.length === cells.length
+                ? flat
+                : undefined;
         if (values === undefined) return { reason: "invalidValue" };
         const pairs: [number, number][] = [];
         for (let i = 0; i < cells.length; i++) {
@@ -1220,6 +1252,17 @@ export class CellsDocument implements DoenetDocument {
         return this._flags.readOnly ?? DEFAULT_FLAGS.readOnly;
     }
 
+    /** Whether `prop` of a `type` is a reader's navigation, which a
+     * read-only document still takes (CORE-REQUESTS row 78, the
+     * JavaScript core's `overrideReadOnly`): a paginator's page, a
+     * division's or a hint's open state. */
+    _navigation(type: string, prop: string): boolean {
+        return (
+            (type === "paginator" && prop === "currentPage") ||
+            (NAVIGATED_DIVISIONS.has(type) && prop === "open")
+        );
+    }
+
     /** The props of component `c` a consumer may request now: its type's
      * public props whose cells are all interactive and none held, and
      * whose drag flags let them move; none on a read-only document. Of a
@@ -1250,7 +1293,17 @@ export class CellsDocument implements DoenetDocument {
     }
 
     _writable(bridge: CellsBridge, c: number): WritableProp[] {
-        if (this._readOnly()) return [];
+        if (this._readOnly()) {
+            // Only a reader's navigation (CORE-REQUESTS row 78).
+            const type = bridge.table.componentType(c);
+            return widgetsOf(type)
+                .filter(
+                    ([name, widget]) =>
+                        this._navigation(type, name) &&
+                        this._widgetRefusal(bridge, c, widget) === undefined,
+                )
+                .map(([name]) => ({ prop: name }));
+        }
         const core = bridge.core;
         if (core.comp_disabled(c)) return [];
         const candidates = this._writableCandidates(bridge, c);
@@ -1546,14 +1599,22 @@ export class CellsDocument implements DoenetDocument {
         bridge.display = this._display();
     }
 
-    /** The display flags the bridge applies. */
+    /** The display flags the bridge applies: the JavaScript viewer's
+     * `forceShowCorrectness` shows correctness, and its
+     * `forceShowSolution` shows the solutions `"none"` withholds. */
     _display() {
         const flags = { ...DEFAULT_FLAGS, ...stripUndefined(this._flags) };
         return {
-            showCorrectness: flags.showCorrectness,
+            showCorrectness:
+                flags.showCorrectness ||
+                this._force.forceShowCorrectness === true,
             showFeedback: flags.showFeedback,
             showHints: flags.showHints,
-            solutionDisplayMode: flags.solutionDisplayMode,
+            solutionDisplayMode:
+                flags.solutionDisplayMode === "none" &&
+                this._force.forceShowSolution === true
+                    ? "button"
+                    : flags.solutionDisplayMode,
         };
     }
 
@@ -1564,6 +1625,16 @@ export class CellsDocument implements DoenetDocument {
         return {
             graphRenderer: this._flags.graphRenderer ?? null,
             revealCascades: this._flags.revealCascades ?? false,
+            // `readOnly` draws everything disabled (INHERITANCE, the
+            // implementation notes), as the JavaScript viewer does.
+            forceDisable:
+                this._force.forceDisable === true ||
+                (this._flags.readOnly ?? DEFAULT_FLAGS.readOnly),
+            forceShowCorrectness: this._force.forceShowCorrectness ?? false,
+            // But a reader still turns pages (CORE-REQUESTS row 78).
+            keepNavigation:
+                this._force.forceDisable !== true &&
+                (this._flags.readOnly ?? DEFAULT_FLAGS.readOnly),
         };
     }
 
@@ -1926,15 +1997,40 @@ function targetProp(
  * with `graphRenderer`, every `<graph>` drawn by that renderer, whatever
  * its `renderer` attribute says; with `revealCascades`, every `<cascade>`
  * showing every step (`revealAll`). A copy; `dast` itself is unchanged.
- * PreTeXt export sets both, in place of rewriting the source. */
+ * PreTeXt export sets both, in place of rewriting the source.
+ *
+ * The JavaScript viewer's `force*` props, which it applies to what its
+ * renderers are given and never to the core (`forceRendererState`):
+ * `forceDisable`, everything disabled; `forceShowCorrectness`, every
+ * `showCorrectness` true (and the flag, `_display`). This core takes no
+ * `suppressCheckWork` and no `hide` on a solution (an error at each), so
+ * check work and solutions are shown already: `forceUnsuppressCheckWork`
+ * draws nothing differently, and `forceShowSolution` only shows the
+ * solutions `solutionDisplayMode` `"none"` withholds (`_display`). */
 function drawnAs(
     dast: DastRoot,
     {
         graphRenderer,
         revealCascades,
-    }: { graphRenderer: string | null; revealCascades: boolean },
+        forceDisable = false,
+        forceShowCorrectness = false,
+        keepNavigation = false,
+    }: {
+        graphRenderer: string | null;
+        revealCascades: boolean;
+        forceDisable?: boolean;
+        forceShowCorrectness?: boolean;
+        keepNavigation?: boolean;
+    },
 ): DastRoot {
-    if (graphRenderer === null && !revealCascades) return dast;
+    if (
+        graphRenderer === null &&
+        !revealCascades &&
+        !forceDisable &&
+        !forceShowCorrectness
+    ) {
+        return dast;
+    }
     const set = (node: DastElement, name: string, value: string) => {
         node.attributes[name] = {
             type: "attribute",
@@ -1952,6 +2048,35 @@ function drawnAs(
                 set(node, "renderer", graphRenderer);
             } else if (node.name === "cascade" && revealCascades) {
                 set(node, "revealAll", "true");
+            }
+            // An attribute's name is matched in any case, as written.
+            const named = (name: string) =>
+                Object.keys(node.attributes).filter(
+                    (k) => k.toLowerCase() === name.toLowerCase(),
+                );
+            // Disabled from the document down (INHERITANCE-1.5), and
+            // wherever a `disabled` is written: only what takes it is given
+            // it (INHERITANCE-1.4).
+            if (
+                forceDisable &&
+                keepNavigation &&
+                node.name === "paginatorControls"
+            ) {
+                // Its buttons only turn pages: as written, else enabled.
+                if (named("disabled").length === 0) {
+                    set(node, "disabled", "false");
+                }
+            } else if (forceDisable) {
+                const written = named("disabled");
+                for (const k of written) set(node, k, "true");
+                if (node.name === "document" && written.length === 0) {
+                    set(node, "disabled", "true");
+                }
+            }
+            if (forceShowCorrectness) {
+                for (const k of named("showCorrectness")) {
+                    set(node, k, "true");
+                }
             }
             walk(node.children);
         }

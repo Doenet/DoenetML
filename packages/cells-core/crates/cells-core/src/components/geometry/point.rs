@@ -44,6 +44,8 @@ component! {
     combined_props {
         // Its first `numDimensions` (`TextKind::Coords`).
         coords: [x, y, z],
+        // The same, as a list (#2989).
+        xs: [x, y, z],
     }
     // The current core's names of its coordinates.
     alternate_names {
@@ -279,10 +281,24 @@ pub(super) fn plan_as(
     // element's own or, when it has none, its referent's. They are made for
     // two coordinates: a point of one keeps its coordinate, and a point of
     // three its third (#2989).
+    // Angles about a center are of a point in the plane: a point of
+    // three isn't constrained by them (#2962).
+    let constraints: Vec<Member> = attrs
+        .constraints
+        .iter()
+        .filter(|c| {
+            n != 3
+                || !matches!(
+                    c.component_type,
+                    ComponentType::ConstrainToAngles | ComponentType::AttractToAngles
+                )
+        })
+        .cloned()
+        .collect();
     let [x, y, constraint_used] = if n == 1 {
         [x, y, Wire::constant(0.0)]
     } else {
-        constrain(ctx, &mut wiring, [x, y], &attrs.constraints)?
+        constrain(ctx, &mut wiring, [x, y], &constraints)?
     };
     let own = Props {
         x,
@@ -333,7 +349,7 @@ pub(super) fn given_coords(coords: Vec<Source>, id: impl Fn(usize) -> GivenId) -
 /// outputs, every constraint applied in order, a request on them writing
 /// the raw ports constrained. A point that rides a function's graph is the
 /// one constraint that is no such operator: it stands alone.
-fn constrain(
+pub(crate) fn constrain(
     ctx: &mut PlanCtx<'_, '_>,
     wiring: &mut ElemWiring,
     [x, y]: [Wire; 2],
@@ -344,16 +360,38 @@ fn constrain(
     }
     let raw_x = wiring.hidden_wire(x);
     let raw_y = wiring.hidden_wire(y);
-    if let [c] = constraints
-        && let Some(on_graph) = ride_graph(ctx, wiring, [raw_x, raw_y], c)?
-    {
-        return Ok(on_graph);
+    // A constraint with nothing it can use (no object, or one that is no
+    // object) is an error at it, and the point is made without it
+    // (DIAGNOSTICS-2.5, #4240).
+    let dropped = |ctx: &mut PlanCtx<'_, '_>, c: &Member, error: Error| match error {
+        Error::Internal(_) => Err(error),
+        error => {
+            ctx.error_at_member(c, &error);
+            Ok(())
+        }
+    };
+    if let [c] = constraints {
+        match ride_graph(ctx, wiring, [raw_x, raw_y], c) {
+            Ok(Some(on_graph)) => return Ok(on_graph),
+            Ok(None) => {}
+            Err(error) => {
+                dropped(ctx, c, error)?;
+                return Ok([Wire::own(raw_x), Wire::own(raw_y), Wire::constant(0.0)]);
+            }
+        }
     }
     let mut program = Program {
         args: vec![Arg::Own(raw_x), Arg::Own(raw_y)],
     };
     for c in constraints {
-        program.push(ctx, wiring, c)?;
+        let at = program.args.len();
+        if let Err(error) = program.push(ctx, wiring, c) {
+            program.args.truncate(at);
+            dropped(ctx, c, error)?;
+        }
+    }
+    if program.args.len() == 2 {
+        return Ok([Wire::own(raw_x), Wire::own(raw_y), Wire::constant(0.0)]);
     }
     let n_in = program.args.len();
     if n_in > crate::limits::MAX_WIDE_VEC_IN {
@@ -468,7 +506,7 @@ impl Program {
                         let a = super::attract_to_angles::Attrs::of(&c.record);
                         (a.center, a.children, Some(a.threshold))
                     };
-                let angles = angles(ctx, wiring, children, c.component_type.tag())?;
+                let angles = angles(ctx, wiring, children, c)?;
                 self.code(code::ANGLES);
                 // The origin unless given; one that is no number holds
                 // nothing, as in the current core.
@@ -581,6 +619,12 @@ impl Program {
         }
         let mut resolved = Vec::with_capacity(targets.len());
         for &p in targets {
+            // A group of one object, or a choice's case of one, stands in
+            // as that object (ADR 0076 §5).
+            let p = match ctx.constrain_target(p) {
+                Err(Error::Unsupported(_)) => ctx.stand_in(p).unwrap_or(p),
+                _ => p,
+            };
             match ctx.constrain_target(p) {
                 Ok(target) => resolved.push(Resolved::Target(p, target)),
                 Err(error @ Error::Unsupported(_)) => {
@@ -684,8 +728,9 @@ fn angles(
     ctx: &mut PlanCtx<'_, '_>,
     wiring: &mut ElemWiring,
     children: Vec<ListPiece>,
-    tag: &str,
+    member: &Member,
 ) -> Result<Vec<Arg>> {
+    let tag = member.component_type.tag();
     let mut out = Vec::new();
     let mut dropped = Vec::new();
     for entry in ctx.list_entries(children, f64::INFINITY)? {
@@ -715,7 +760,8 @@ fn angles(
             "{} {verb}, so the `<{tag}>` ignores {one}. Angles written as text are separated by commas, or by spaces when there is no comma, so write one angle without spaces, such as `3pi/4` or `45deg`, separate angles with commas, or write an angle as an `<angle>` or a `<math>`.",
             dropped.join(", ")
         );
-        ctx.warn_with(
+        ctx.warn_at_member(
+            member,
             "doenet-w0222",
             &message,
             &[
@@ -736,11 +782,15 @@ fn angles(
 fn targets(ctx: &mut PlanCtx<'_, '_>, children: &ValueChildren, tag: &str) -> Result<Vec<RefId>> {
     let unsupported = || Error::Unsupported(format!("<{tag}> without a reference"));
     match children.value {
-        ChildValue::Reference(p) => Ok(vec![p]),
-        // Elements alone, each a target, as the references would be.
-        ChildValue::Math if children.element.is_some() && children.references == 0 => {
-            ctx.element_refs(&children.nodes)
-        }
+        ChildValue::Blank => Err(Error::NoConstraintObject(tag.to_string())),
+        // One element or reference (an element is read as a reference
+        // to it, ADR 0113), unless it is a `<group>`, looked through
+        // (PLACEMENT-1.2).
+        ChildValue::Reference(p) => Ok(ctx.object_refs(&children.nodes, true)?.unwrap_or(vec![p])),
+        // Elements and references, each a target, and those in a group.
+        ChildValue::Math if children.element.is_some() => ctx
+            .object_refs(&children.nodes, false)?
+            .ok_or_else(unsupported),
         ChildValue::Math if children.element.is_none() && children.references > 1 => {
             let (toks, _) = ctx.math_tokens(&children.nodes)?;
             toks.iter()

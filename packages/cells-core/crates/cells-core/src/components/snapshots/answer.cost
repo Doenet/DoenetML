@@ -60,6 +60,10 @@ referencesAreResponses may name a point: cells 43 · essential 13 · constant 17
 referencesAreResponses names an indexed reference a when reads: cells 88 · essential 27 · constant 25 · instrs 34 · components 23
 referencesAreResponses names a reference through an index from an input: cells 60 · essential 14 · constant 34 · instrs 11 · components 13
 referencesAreResponses names an input a math extend in a when reads: cells 46 · essential 11 · constant 18 · instrs 16 · components 9
+a when beside other content is content, compared with neither of two inputs: cells 43 · essential 15 · constant 15 · instrs 12 · components 6
+content beside considerAsResponses of a forAnswer input is compared with none: cells 38 · essential 11 · constant 14 · instrs 12 · components 5
+an indexed reference to a repeat of whens is a condition: cells 54 · essential 15 · constant 20 · instrs 18 · components 10
+content beside a forAnswer text input is compared with a text input the answer adds: cells 82 · essential 30 · constant 20 · instrs 30 · components 9
 refused: referencesAreResponses naming an index into a group: cells 24 · essential 7 · constant 13 · instrs 4 · components 5
 a hand-graded answer types into an input and earns nothing: cells 78 · essential 30 · constant 23 · instrs 23 · components 7
 refused: a text answer with nothing to check: cells 6 · essential 0 · constant 6 · instrs 0 · components 2
@@ -83,7 +87,7 @@ points named as responses are recorded as tuples: cells 53 · essential 19 · co
 considerAsResponses records a point, and the when reads live values: cells 51 · essential 14 · constant 24 · instrs 12 · components 10
 considerAsResponses names inputs: cells 53 · essential 16 · constant 14 · instrs 22 · components 9
 a value considered a response beside an input: cells 38 · essential 11 · constant 15 · instrs 11 · components 9
-refused: considerAsResponses naming an entry: cells 13 · essential 0 · constant 13 · instrs 0 · components 6
+considerAsResponses naming an entry records it (#3680): cells 33 · essential 7 · constant 19 · instrs 6 · components 11
 considerAsResponses naming a text records it (ANSWERS-2.1): cells 27 · essential 6 · constant 16 · instrs 4 · components 8
 an award of credit 0 that holds is awarded: cells 45 · essential 10 · constant 18 · instrs 16 · components 5
 of two awards that hold, only the one used is awarded: cells 44 · essential 10 · constant 18 · instrs 15 · components 5

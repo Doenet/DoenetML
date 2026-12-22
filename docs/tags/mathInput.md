@@ -46,7 +46,8 @@ LaTeX read as one math, as `<math format="latex">` reads its content (math.forma
 braces takes the one character after it (`3^25` is `3^2 · 5`), and with braces the group
 (`3^{25}`). A part left empty is a blank in its place (`a^{ }` is `a^＿`), as in a math
 (math.display-blanks), with no diagnostic: the reader's entry decided it. The words `and` and `or`
-written apart are the logical operators (`x=1 or u=x`), and inside a word they are letters. A
+written apart, or beside a bracket, are the logical operators (`x=1 or u=x`), `and` joining before
+`or`, and inside a word they are letters. A
 character typed in Unicode is read as the symbol it is: a Greek letter (`α` is `alpha`), `−` as a
 minus, `·`, `⋅` and `×` as a product, `∪` a union and `∩` an intersection, `µ` and `μ` mu, `∞` infinity, and `′` a prime. The input's own
 reading settings apply (mathInput.reading-settings).
@@ -216,6 +217,25 @@ steps:
               - { name: p, shows: 'A \cap B|\mu|\mu' }
 ```
 
+```yaml case
+name: Greek letters, an integral as a factor, and LaTeX's space
+doenetML: <mathInput name="mi"/><mathInput name="mj" prefillLatex="hello\ there (a)(b)"/><p name="p">$mi|$mj</p>
+expect: { showsOf: [{ name: p, shows: "＿|h e l l o t h e r e a b" }] }
+steps:
+    - { do: typeMath, name: mi, value: '\alpha\beta', expect: { showsOf: [{ name: p, shows: '\alpha \beta|h e l l o t h e r e a b' }] } }
+    - { do: typeMath, name: mi, value: '\frac{a}{b} \int_a^b f(x) dx', expect: { showsOf: [{ name: p, shows: '\frac{a}{b} (\int_{a}^{b} f(x) dx)|h e l l o t h e r e a b' }] } }
+```
+
+```yaml case
+name: and beside brackets is the logical operator, and binds tighter than or
+doenetML: <mathInput name="mi"/>
+expect: { shows: "[]" }
+steps:
+    - { do: typeMath, name: mi, value: 'x>3 and x \le 5', expect: { references: [{ ref: $mi, value: "x>3 and x<=5" }] } }
+    - { do: typeMath, name: mi, value: "(A)and B or(C)", expect: { references: [{ ref: $mi, value: "(A and B) or C" }] } }
+    - { do: typeMath, name: mi, value: "(A)or B and(C)", expect: { references: [{ ref: $mi, value: "A or (B and C)" }] } }
+```
+
 ### mathInput.invalid: an entry that can't be read is a blank, and the box keeps it
 
 **Statement.** An entry that can't be read as a math (`a@`, `x~`, an unknown command such as
@@ -281,6 +301,27 @@ expectedFailures:
             - "after step 1 (typeMath): shows"
 ```
 
+```yaml case
+name: an edit that can't be read is a blank as an immediate value only, in an extend's box too
+principle: SAVING-2.2
+doenetML: <mathInput name="mi" prefill="x-y"/><mathInput name="mi2" extend="$mi"/><p name="p">$mi|$mi.immediateValue|$mi2.immediateValue</p>
+expect: { showsOf: [{ name: p, shows: "x - y|x - y|x - y" }] }
+steps:
+    - { do: editMath, name: mi2, value: "x-y@", expect: { showsOf: [{ name: mi, shows: "[x-y@]" }, { name: mi2, shows: "[x-y@]" }, { name: p, shows: "x - y|＿|＿" }] } }
+    - { do: typeMath, name: mi2, value: "x-y@", expect: { showsOf: [{ name: mi, shows: "[x-y@]" }, { name: mi2, shows: "[x-y@]" }, { name: p, shows: "＿|＿|＿" }] } }
+    - { do: editMath, name: mi, value: "x-yz", expect: { showsOf: [{ name: mi2, shows: "[x-yz]" }, { name: p, shows: "＿|x - y z|x - y z" }] } }
+expectedFailures:
+    cells:
+        ref: "#3630, #3627"
+        reason: "the box doesn't hold an edit, or an entry that can't be read"
+        fails:
+            - "after step 1 (editMath): mi shows"
+            - "after step 1 (editMath): mi2 shows"
+            - "after step 2 (typeMath): mi shows"
+            - "after step 2 (typeMath): mi2 shows"
+            - "after step 3 (editMath): mi2 shows"
+```
+
 ### mathInput.reading-settings: `splitSymbols`, `functionSymbols` and `parseScientificNotation` read the entry
 
 **Statement.** An entry is read with the input's `splitSymbols` (math.split-symbols),
@@ -320,12 +361,6 @@ steps:
       expect:
           showsOf:
               - { name: p, shows: '\operatorname{xy0}|\operatorname{xy}' }
-expectedFailures:
-    cells:
-        ref: "#3598"
-        reason: "after a reload, the unsplit entry is read split"
-        fails:
-            - "after step 4 (reload): p shows"
 ```
 
 ```yaml case
@@ -357,13 +392,6 @@ steps:
       expect:
           showsOf:
               - { name: p, shows: "h q|h(q)" }
-expectedFailures:
-    cells:
-        ref: "#2996"
-        reason: "a saved expression is read back with the default reading after a reload, not with the input's functionSymbols"
-        fails:
-            - "after a save and reload: <document> (the document's child 1)'s child 2 is"
-            - "after a save and reload: it saves"
 ```
 
 ```yaml case
@@ -437,6 +465,31 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - "after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue that the core API's adapter translates"
+```
+
+```yaml case
+name: g is a function by default, and a word in braces is a subscript split or whole
+doenetML: <mathInput name="a"/><mathInput name="b" splitSymbols="false"/><p name="p">$a|$b</p>
+expect: { showsOf: [{ name: p, shows: "＿|＿" }] }
+steps:
+    - { do: typeMath, name: a, value: "g(x)", expect: { showsOf: [{ name: p, shows: "g(x)|＿" }] } }
+    - { do: typeMath, name: a, value: "xy_{uv}", expect: { showsOf: [{ name: p, shows: "x y_{u v}|＿" }] } }
+    - { do: typeMath, name: b, value: "xy_{uv}", expect: { showsOf: [{ name: p, shows: 'x y_{u v}|\operatorname{xy}_{\operatorname{uv}}' }] } }
+```
+
+```yaml case
+name: the box keeps scientific notation as typed
+principle: mathInput.box
+doenetML: <mathInput name="mi" parseScientificNotation/><p name="p">$mi</p>
+expect: { showsOf: [{ name: p, shows: "＿" }] }
+steps:
+    - { do: typeMath, name: mi, value: "2x-3E+2", expect: { showsOf: [{ name: mi, shows: "[2x-3E+2]" }, { name: p, shows: "2 x - 300" }] } }
+expectedFailures:
+    cells:
+        ref: "#2996"
+        reason: "parseScientificNotation is an unsupported attribute"
+        fails:
+            - "after step 1 (typeMath): mi shows"
 ```
 
 ### mathInput.union-from-u: `unionFromU` reads a `U` standing apart as a union
@@ -639,6 +692,13 @@ expectedFailures:
             - "after step 1 (typeMath): shows"
             - "after step 1 (typeMath): p shows"
             - "after step 2 (typeMath): Error"
+```
+
+```yaml case
+name: an unescaped dollar sign in a prefillLatex is removed too
+principle: mathInput.prefill
+doenetML: <mathInput name="mi" prefillLatex="$10,000" removeStrings="$ ,"/>
+expect: { references: [{ ref: $mi, value: 10000 }] }
 ```
 
 ## What it holds
@@ -845,8 +905,6 @@ expectedFailures:
             - "after the load: p shows"
             - 'unexpected error cells-unknown-prop at "$mi.matrix"'
             - 'unexpected error cells-unknown-prop at "$mi.matrixSize"'
-            - 'unexpected error cells-unknown-prop at "$mi.numRows"'
-            - 'unexpected error cells-unknown-prop at "$mi.numColumns"'
             - 'unexpected error cells-unknown-prop at "$mi.matrix[$i]"'
             - "after step 1 (typeMath): p shows"
             - 'after the load: unexpected info doenet-i0054 at "$mi.vector[$i]"'
@@ -878,6 +936,254 @@ expectedFailures:
             - 'after step 1 (editMath): shows'
 ```
 
+```yaml case
+name: an extend of an input bound to a formula shares its box and its value, and an entry in it lands on what the formula reads
+principle: [INTERACTION-1.1, SAVING-2.2]
+doenetML: |
+    <math name="m" simplify>1+<math name="k">3x</math></math><mathInput name="mi" bindValueTo="$m" prefill="x^2"/><mathInput name="mi2" extend="$mi"/><mathInput name="mc" prefill="x^2">$m</mathInput><mathInput name="mc2" extend="$mc"/>
+    <p name="p">$m|$k|$mi|$mi2|$mc2</p>
+expect: { showsOf: [{ name: p, shows: "3 x + 1|3 x|3 x + 1|3 x + 1|3 x + 1" }, { name: mi, shows: "[3x + 1]" }, { name: mi2, shows: "[3x + 1]" }, { name: mc2, shows: "[3x + 1]" }] }
+steps:
+    - { do: editMath, name: mi, value: "xy", expect: { showsOf: [{ name: mi, shows: "[xy]" }, { name: mi2, shows: "[xy]" }, { name: mc, shows: "[3x + 1]" }, { name: p, shows: "3 x + 1|3 x|3 x + 1|3 x + 1|3 x + 1" }] } }
+    - { do: typeMath, name: mi2, value: "qr", expect: { showsOf: [{ name: mi, shows: "[q r]" }, { name: mi2, shows: "[q r]" }, { name: mc, shows: "[q r]" }, { name: p, shows: "q r|q r - 1|q r|q r|q r" }] } }
+    - { do: typeMath, name: mc2, value: "xy", expect: { showsOf: [{ name: mi, shows: "[x y]" }, { name: mc, shows: "[x y]" }, { name: p, shows: "x y|x y - 1|x y|x y|x y" }] } }
+expectedFailures:
+    cells:
+        ref: "#3821, #3627"
+        reason: "an entry doesn't reach a math nested in the bound one, and the box doesn't hold an edit"
+        fails:
+            - "after step 1 (editMath): mi shows"
+            - "after step 1 (editMath): mi2 shows"
+            - "after step 2 (typeMath): mi shows"
+            - "after step 2 (typeMath): mi2 shows"
+            - "after step 2 (typeMath): mc shows"
+            - "after step 2 (typeMath): p shows"
+            - "after step 3 (typeMath): mi shows"
+            - "after step 3 (typeMath): mc shows"
+            - "after step 3 (typeMath): p shows"
+```
+
+```yaml case
+name: an edit in an input bound to another's immediate value isn't written until it is entered
+principle: INTERACTION-1.8
+doenetML: <mathInput name="mi1" prefill="x+1"/><mathInput name="mi2">$mi1.immediateValue</mathInput><p name="p">$mi1|$mi1.immediateValue|$mi2|$mi2.immediateValue</p>
+expect: { showsOf: [{ name: p, shows: "x + 1|x + 1|x + 1|x + 1" }] }
+steps:
+    - { do: editMath, name: mi1, value: "x+12", expect: { showsOf: [{ name: p, shows: "x + 1|x + 12|x + 12|x + 12" }] } }
+    - { do: typeMath, name: mi1, value: "x+12", expect: { showsOf: [{ name: p, shows: "x + 12|x + 12|x + 12|x + 12" }] } }
+    - { do: editMath, name: mi2, value: "x+123", expect: { showsOf: [{ name: mi1, shows: "[x+12]" }, { name: p, shows: "x + 12|x + 12|x + 12|x + 123" }] } }
+    - { do: typeMath, name: mi2, value: "x+123", expect: { showsOf: [{ name: p, shows: "x + 123|x + 123|x + 123|x + 123" }] } }
+```
+
+```yaml case
+name: an input bound to a fixed math holds what is typed until it is entered, and then snaps back, an emptied one too
+principle: [INTERACTION-1.1, INTERACTION-1.8]
+doenetML: |
+    <math name="f" fixed>1</math><mathInput name="mf">$f</mathInput><mathInput name="mg" bindValueTo="$f"/><mathInput name="mx" extend="$mf"/><p name="p">$mf|$mf.immediateValue|$mg.immediateValue</p>
+expect:
+    showsOf: [{ name: p, shows: "1|1|1" }]
+    diagnostics:
+        - { level: warning, marks: '<mathInput name="mf">$f</mathInput>', quotes: ["$f"] }
+        - { level: warning, marks: '<mathInput name="mg" bindValueTo="$f"/>', quotes: ["$f"] }
+steps:
+    - do: editMath
+      name: mf
+      value: ""
+      expect:
+          showsOf: [{ name: mf, shows: "[]" }, { name: mx, shows: "[]" }, { name: p, shows: "1|＿|1" }]
+          diagnostics:
+              - { level: warning, marks: '<mathInput name="mf">$f</mathInput>', quotes: ["$f"] }
+              - { level: warning, marks: '<mathInput name="mg" bindValueTo="$f"/>', quotes: ["$f"] }
+    - do: typeMath
+      name: mf
+      value: ""
+      expect:
+          showsOf: [{ name: mf, shows: "[1]" }, { name: mx, shows: "[1]" }, { name: p, shows: "1|1|1" }]
+          diagnostics:
+              - { level: warning, marks: '<mathInput name="mf">$f</mathInput>', quotes: ["$f"] }
+              - { level: warning, marks: '<mathInput name="mg" bindValueTo="$f"/>', quotes: ["$f"] }
+    - do: editMath
+      name: mx
+      value: "12"
+      expect:
+          showsOf: [{ name: mf, shows: "[12]" }, { name: mx, shows: "[12]" }, { name: p, shows: "1|12|1" }]
+          diagnostics:
+              - { level: warning, marks: '<mathInput name="mf">$f</mathInput>', quotes: ["$f"] }
+              - { level: warning, marks: '<mathInput name="mg" bindValueTo="$f"/>', quotes: ["$f"] }
+    - do: typeMath
+      name: mx
+      value: "12"
+      expect:
+          showsOf: [{ name: mf, shows: "[1]" }, { name: mx, shows: "[1]" }, { name: p, shows: "1|1|1" }]
+          diagnostics:
+              - { level: warning, marks: '<mathInput name="mf">$f</mathInput>', quotes: ["$f"] }
+              - { level: warning, marks: '<mathInput name="mg" bindValueTo="$f"/>', quotes: ["$f"] }
+    - do: editMath
+      name: mg
+      value: ""
+      expect:
+          showsOf: [{ name: mg, shows: "[]" }, { name: p, shows: "1|1|＿" }]
+          diagnostics:
+              - { level: warning, marks: '<mathInput name="mf">$f</mathInput>', quotes: ["$f"] }
+              - { level: warning, marks: '<mathInput name="mg" bindValueTo="$f"/>', quotes: ["$f"] }
+    - do: typeMath
+      name: mg
+      value: ""
+      expect:
+          showsOf: [{ name: mg, shows: "[1]" }, { name: p, shows: "1|1|1" }]
+          diagnostics:
+              - { level: warning, marks: '<mathInput name="mf">$f</mathInput>', quotes: ["$f"] }
+              - { level: warning, marks: '<mathInput name="mg" bindValueTo="$f"/>', quotes: ["$f"] }
+expectedFailures:
+    js:
+        ref: "#3178"
+        reason: "no warning at the bindings"
+        fails:
+            - 'after the load: no warning at "<mathInput name=\"mf\">$f</mathInput>" quoting ["$f"]'
+            - 'after the load: no warning at "<mathInput name=\"mg\" bindValueTo=\"$f\"/>" quoting ["$f"]'
+            - 'after step 1 (editMath): no warning at "<mathInput name=\"mf\">$f</mathInput>" quoting ["$f"]'
+            - 'after step 1 (editMath): no warning at "<mathInput name=\"mg\" bindValueTo=\"$f\"/>" quoting ["$f"]'
+            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mf\">$f</mathInput>" quoting ["$f"]'
+            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mg\" bindValueTo=\"$f\"/>" quoting ["$f"]'
+            - 'after step 3 (editMath): no warning at "<mathInput name=\"mf\">$f</mathInput>" quoting ["$f"]'
+            - 'after step 3 (editMath): no warning at "<mathInput name=\"mg\" bindValueTo=\"$f\"/>" quoting ["$f"]'
+            - 'after step 4 (typeMath): no warning at "<mathInput name=\"mf\">$f</mathInput>" quoting ["$f"]'
+            - 'after step 4 (typeMath): no warning at "<mathInput name=\"mg\" bindValueTo=\"$f\"/>" quoting ["$f"]'
+            - 'after step 5 (editMath): no warning at "<mathInput name=\"mf\">$f</mathInput>" quoting ["$f"]'
+            - 'after step 5 (editMath): no warning at "<mathInput name=\"mg\" bindValueTo=\"$f\"/>" quoting ["$f"]'
+            - 'after step 6 (typeMath): no warning at "<mathInput name=\"mf\">$f</mathInput>" quoting ["$f"]'
+            - 'after step 6 (typeMath): no warning at "<mathInput name=\"mg\" bindValueTo=\"$f\"/>" quoting ["$f"]'
+    cells:
+        ref: "#3178, #4329, #3627"
+        reason: "no warning at the bindValueTo; the immediate value is a blank, and the box doesn't hold an edit"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no warning at "<mathInput name=\"mg\" bindValueTo=\"$f\"/>" quoting ["$f"]'
+            - "after step 1 (editMath): mf shows"
+            - "after step 1 (editMath): mx shows"
+            - "after step 1 (editMath): p shows"
+            - 'after step 1 (editMath): no warning at "<mathInput name=\"mg\" bindValueTo=\"$f\"/>" quoting ["$f"]'
+            - "after step 2 (typeMath): p shows"
+            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mg\" bindValueTo=\"$f\"/>" quoting ["$f"]'
+            - "after step 3 (editMath): mf shows"
+            - "after step 3 (editMath): mx shows"
+            - "after step 3 (editMath): p shows"
+            - 'after step 3 (editMath): no warning at "<mathInput name=\"mg\" bindValueTo=\"$f\"/>" quoting ["$f"]'
+            - "after step 4 (typeMath): p shows"
+            - 'after step 4 (typeMath): no warning at "<mathInput name=\"mg\" bindValueTo=\"$f\"/>" quoting ["$f"]'
+            - "after step 5 (editMath): mg shows"
+            - "after step 5 (editMath): p shows"
+            - 'after step 5 (editMath): no warning at "<mathInput name=\"mg\" bindValueTo=\"$f\"/>" quoting ["$f"]'
+            - "after step 6 (typeMath): p shows"
+            - 'after step 6 (typeMath): no warning at "<mathInput name=\"mg\" bindValueTo=\"$f\"/>" quoting ["$f"]'
+```
+
+```yaml case
+name: an input bound to a formula of two changeable maths holds what is typed until it is entered, and then snaps back
+principle: [INTERACTION-2.2, INTERACTION-1.8]
+doenetML: |
+    <math name="m">1+<math>2x</math><math>z</math></math><mathInput name="mi" bindValueTo="$m"/><mathInput name="mi2" extend="$mi"/><p name="p">$m|$mi.immediateValue</p>
+expect:
+    showsOf: [{ name: p, shows: "1 + 2 x z|1 + 2 x z" }]
+    diagnostics:
+        - { level: warning, marks: '<mathInput name="mi" bindValueTo="$m"/>', quotes: ["$m"] }
+steps:
+    - do: editMath
+      name: mi
+      value: "xy"
+      expect:
+          showsOf: [{ name: mi, shows: "[xy]" }, { name: mi2, shows: "[xy]" }, { name: p, shows: "1 + 2 x z|x y" }]
+          diagnostics:
+              - { level: warning, marks: '<mathInput name="mi" bindValueTo="$m"/>', quotes: ["$m"] }
+    - do: typeMath
+      name: mi
+      value: "xy"
+      expect:
+          showsOf: [{ name: mi, shows: "[1 + 2 x z]" }, { name: mi2, shows: "[1 + 2 x z]" }, { name: p, shows: "1 + 2 x z|1 + 2 x z" }]
+          diagnostics:
+              - { level: warning, marks: '<mathInput name="mi" bindValueTo="$m"/>', quotes: ["$m"] }
+    - do: typeMath
+      name: mi2
+      value: "q"
+      expect:
+          showsOf: [{ name: mi, shows: "[1 + 2 x z]" }, { name: mi2, shows: "[1 + 2 x z]" }, { name: p, shows: "1 + 2 x z|1 + 2 x z" }]
+          diagnostics:
+              - { level: warning, marks: '<mathInput name="mi" bindValueTo="$m"/>', quotes: ["$m"] }
+expectedFailures:
+    js:
+        ref: "#3178"
+        reason: "no warning at the binding"
+        fails:
+            - 'after the load: no warning at "<mathInput name=\"mi\" bindValueTo=\"$m\"/>" quoting ["$m"]'
+            - 'after step 1 (editMath): no warning at "<mathInput name=\"mi\" bindValueTo=\"$m\"/>" quoting ["$m"]'
+            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\" bindValueTo=\"$m\"/>" quoting ["$m"]'
+            - 'after step 3 (typeMath): no warning at "<mathInput name=\"mi\" bindValueTo=\"$m\"/>" quoting ["$m"]'
+    cells:
+        ref: "#3178, #3627"
+        reason: "no warning at the binding, and the box doesn't hold an edit"
+        fails:
+            - 'after the load: no warning at "<mathInput name=\"mi\" bindValueTo=\"$m\"/>" quoting ["$m"]'
+            - "after step 1 (editMath): mi shows"
+            - "after step 1 (editMath): mi2 shows"
+            - "after step 1 (editMath): p shows"
+            - 'after step 1 (editMath): no warning at "<mathInput name=\"mi\" bindValueTo=\"$m\"/>" quoting ["$m"]'
+            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\" bindValueTo=\"$m\"/>" quoting ["$m"]'
+            - 'after step 3 (typeMath): no warning at "<mathInput name=\"mi\" bindValueTo=\"$m\"/>" quoting ["$m"]'
+```
+
+```yaml case
+name: an input bound to a math of one word holds it as one symbol, and writes one
+principle: INTERACTION-1.1
+doenetML: <math name="w">x2</math><math name="m" splitSymbols="false">xyz</math><mathInput name="a" bindValueTo="$w"/><mathInput name="b" splitSymbols="false" bindValueTo="$m"/><p name="p">$w|$a|$m|$b</p>
+expect: { showsOf: [{ name: p, shows: '\operatorname{x2}|\operatorname{x2}|\operatorname{xyz}|\operatorname{xyz}' }] }
+steps:
+    - { do: typeMath, name: a, value: "xu9j", expect: { showsOf: [{ name: p, shows: '\operatorname{xu9j}|\operatorname{xu9j}|\operatorname{xyz}|\operatorname{xyz}' }] } }
+    - { do: typeMath, name: b, value: "xyuv", expect: { showsOf: [{ name: p, shows: '\operatorname{xu9j}|\operatorname{xu9j}|\operatorname{xyuv}|\operatorname{xyuv}' }] } }
+```
+
+```yaml case
+name: an action an entry triggers reads the math entered
+principle: ACTIONS-1.1
+doenetML: <mathInput name="mi"/><p name="p"><math simplify name="x">x</math></p><updateValue triggerWith="$mi" target="$x" newValue="$x+$mi"/>
+expect: { showsOf: [{ name: p, shows: "x" }] }
+steps:
+    - { do: editMath, name: mi, value: "x", expect: { showsOf: [{ name: p, shows: "x" }] } }
+    - { do: typeMath, name: mi, value: "x", expect: { showsOf: [{ name: p, shows: "2 x" }] } }
+    - { do: typeMath, name: mi, value: "y+x", expect: { showsOf: [{ name: p, shows: "3 x + y" }] } }
+expectedFailures:
+    cells:
+        ref: "#4325"
+        reason: "the action runs at each edit, and three times at an entry"
+        fails:
+            - "after step 2 (typeMath): p shows"
+            - "after step 3 (typeMath): p shows"
+```
+
+```yaml case
+name: a mathList and a numberList made from a math input's list follow the entry
+principle: list.typed-tags
+doenetML: <mathInput name="mi" prefill="(x,4)"/><p name="p"><mathList>$mi.list</mathList>|<numberList>$mi.list</numberList></p>
+expect:
+    showsOf: [{ name: p, shows: "x, 4|NaN, 4" }]
+    diagnostics: [{ level: warning, marks: <mathList>$mi.list</mathList> }, { level: warning, marks: <numberList>$mi.list</numberList> }]
+steps:
+    - do: typeMath
+      name: mi
+      value: "(5,y,7)"
+      expect:
+          showsOf: [{ name: p, shows: "5, y, 7|5, NaN, 7" }]
+          diagnostics: [{ level: warning, marks: <mathList>$mi.list</mathList> }, { level: warning, marks: <numberList>$mi.list</numberList> }]
+expectedFailures:
+    cells:
+        ref: "#2996"
+        reason: "a math input has no list property"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: unexpected error cells-unknown-prop at "$mi.list"'
+            - "after step 1 (typeMath): p shows"
+            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$mi.list"'
+```
+
 ### mathInput.display: 10 significant digits by default; its display settings pass to its value, which keeps every digit
 
 **Statement.** A math input has a math's display settings (`displayDigits`, `displayDecimals`,
@@ -907,12 +1213,6 @@ steps:
               - { name: p, shows: "2.43|2.43|2.4296|0 x" }
           references:
               - { ref: $c, value: 0.0000000000000004x }
-expectedFailures:
-    cells:
-        ref: "#3630"
-        reason: "after a reload the edit's small number shows as 4 · 10^-16 x, not 0 x: displaySmallAsZero no longer applies to it"
-        fails:
-            - "after a save and reload: <p>"
 ```
 
 ```yaml case
@@ -936,12 +1236,79 @@ steps:
 expectedFailures:
     cells:
         ref: "#3630"
-        reason: "a math's default rounding, and displaySmallAsZero on; the box isn't rounded; after a reload the small number shows 4.74 · 10^-17, not 0"
+        reason: "a math's default rounding, and displaySmallAsZero on; the box isn't rounded"
         fails:
             - "after the load: shows"
             - "after step 1 (typeMath): shows"
             - "after step 2 (typeMath): p shows"
-            - "after a save and reload: <p>"
+```
+
+```yaml case
+name: an input bound to a math rounds by its own settings, and writes every digit of an entry
+principle: INTERACTION-1.1
+doenetML: |
+    <p name="q"><math name="b" displayDigits="10">5</math></p><mathInput name="b2" bindValueTo="$b" displayDigits="3"/><mathInput name="b3" bindValueTo="$b" displayDecimals="4"/><p name="p">$b2|$b3</p><graph><point name="P">($b2, 1)</point></graph>
+    <math name="s" displaySmallAsZero="false">x</math><mathInput name="s2" bindValueTo="$s" displaySmallAsZero displayDigits="3"/><p name="r">$s|$s2</p>
+expect: { showsOf: [{ name: q, shows: "5" }, { name: p, shows: "5|5" }] }
+steps:
+    - do: typeMath
+      name: b2
+      value: "9.3935596792746"
+      expect:
+          showsOf: [{ name: q, shows: "9.393559679" }, { name: b2, shows: "[9.39]" }, { name: b3, shows: "[9.3936]" }, { name: p, shows: "9.39|9.3936" }]
+          references: [{ ref: $b, value: 9.3935596792746 }]
+          renders: { P: { coords: [9.3935596792746, 1] } }
+    - do: drag
+      name: P
+      to: [2.142218345836, 1]
+      expect:
+          showsOf: [{ name: q, shows: "2.142218346" }, { name: b2, shows: "[2.14]" }, { name: b3, shows: "[2.1422]" }, { name: p, shows: "2.14|2.1422" }]
+          references: [{ ref: $b, value: 2.142218345836 }]
+    - do: typeMath
+      name: s2
+      value: "0.0000000000000004x+2"
+      expect: { showsOf: [{ name: s2, shows: "[0 x + 2]" }, { name: r, shows: '4 10^{-16} x + 2|0 x + 2' }] }
+expectedFailures:
+    cells:
+        ref: "#3630"
+        reason: "the box isn't rounded"
+        fails:
+            - "after step 1 (typeMath): b2 shows"
+            - "after step 1 (typeMath): b3 shows"
+            - "after step 2 (drag): b2 shows"
+            - "after step 2 (drag): b3 shows"
+            - "after step 3 (typeMath): s2 shows"
+```
+
+```yaml case
+name: displayDecimals on an input rounds its box and its value, which keeps every digit
+doenetML: <mathInput name="a" displayDecimals="2" prefill="3"/><p name="p">$a|$a.immediateValue</p><graph><point name="P">($a, 1)</point></graph>
+expect: { showsOf: [{ name: p, shows: "3|3" }] }
+steps:
+    - { do: typeMath, name: a, value: "345.15389319", expect: { showsOf: [{ name: a, shows: "[345.15]" }, { name: p, shows: "345.15|345.15" }], references: [{ ref: $a, value: 345.15389319 }] } }
+    - { do: drag, name: P, to: [7.936497798143, 1], expect: { showsOf: [{ name: a, shows: "[7.94]" }, { name: p, shows: "7.94|7.94" }], references: [{ ref: $a, value: 7.936497798143 }] } }
+expectedFailures:
+    cells:
+        ref: "#3630, #3603"
+        reason: "the box and the immediate value aren't rounded"
+        fails:
+            - "after step 1 (typeMath): a shows"
+            - "after step 2 (drag): a shows"
+```
+
+```yaml case
+name: the box shows a rounded small number in scientific notation
+principle: mathInput.box
+doenetML: <mathInput name="a" displayDigits="5" displaySmallAsZero="false"/>
+expect: { shows: "[]" }
+steps:
+    - { do: typeMath, name: a, value: "0.00000000000000047295382519x", expect: { shows: '[4.7295 10^{-16} x]' } }
+expectedFailures:
+    cells:
+        ref: "#3630"
+        reason: "the box isn't rounded"
+        fails:
+            - "after step 1 (typeMath): shows"
 ```
 
 ### mathInput.box: the box keeps what was typed, its numbers rounded, and shows a value that changes from elsewhere
@@ -1035,12 +1402,10 @@ steps:
 expectedFailures:
     cells:
         ref: "#2996"
-        reason: "a math input has no props rawRendererValue and text"
+        reason: "a math input has no prop rawRendererValue: the LaTeX its box holds never reaches the core, which receives the expression parsed; and a typed 0.0000000007 reloads as 7 * 10^-10, a product, so its text is in scientific notation after a reload"
         fails:
             - "after the load: shows"
             - 'unexpected error cells-unknown-prop at "$mi.rawRendererValue"'
-            - 'unexpected error cells-unknown-prop at "$mi.text"'
-            - 'unexpected error cells-unknown-prop at "$mj.text"'
             - "after step 1 (editMath): p shows"
             - "after step 2 (typeMath): p shows"
             - "after step 3 (typeMath): p shows"
@@ -1059,15 +1424,6 @@ steps:
       expect:
           showsOf:
               - { name: p, shows: '\frac{1}{3} + 1.23 y|1/3 + 1.23 y' }
-expectedFailures:
-    cells:
-        ref: "#2996"
-        reason: "a math input has no props latex and text"
-        fails:
-            - "after the load: p shows"
-            - 'unexpected error cells-unknown-prop at "$mi.latex"'
-            - 'unexpected error cells-unknown-prop at "$mi.text"'
-            - "after step 1 (typeMath): p shows"
 ```
 
 ```yaml case
@@ -1090,6 +1446,41 @@ expectedFailures:
         reason: "the box isn't rounded by the input's display settings"
         fails:
             - "after step 1 (drag): shows"
+```
+
+```yaml case
+name: the box is not rounded while the reader types; the immediate value is shown rounded
+principle: mathInput.display
+doenetML: <mathInput name="a" displayDigits="5" prefill="2x"/><p name="p">$a|$a.immediateValue|<math extend="$a.immediateValue" displayDigits="16"/></p>
+expect: { showsOf: [{ name: p, shows: "2 x|2 x|2 x" }] }
+steps:
+    - { do: editMath, name: a, value: "345.15389319x", expect: { showsOf: [{ name: a, shows: "[345.15389319x]" }, { name: p, shows: "2 x|345.15 x|345.15389319 x" }] } }
+    - { do: typeMath, name: a, value: "345.15389319x", expect: { showsOf: [{ name: a, shows: "[345.15x]" }, { name: p, shows: "345.15 x|345.15 x|345.15389319 x" }] } }
+expectedFailures:
+    cells:
+        ref: "#3603, #3630, #3627"
+        reason: "the immediate value isn't rounded, the box doesn't hold an edit, and it isn't rounded after an entry"
+        fails:
+            - "after step 1 (editMath): a shows"
+            - "after step 2 (typeMath): a shows"
+```
+
+```yaml case
+name: padZeros and avoidScientificNotation reach the value and the immediate value, not the box, and a small number's text is in scientific notation
+principle: mathInput.display
+doenetML: <mathInput name="mi"/><mathInput name="mj" padZeros avoidScientificNotation/><p name="p">$mj|$mj.value|$mj.immediateValue|$mi.text</p>
+expect: { showsOf: [{ name: p, shows: "＿|＿|＿|＿" }] }
+steps:
+    - { do: typeMath, name: mj, value: "0.0000000007", expect: { showsOf: [{ name: mj, shows: "[0.0000000007]" }, { name: p, shows: "0.0000000007000000000|0.0000000007000000000|0.0000000007000000000|＿" }] } }
+    - { do: typeMath, name: mi, value: "0.0000000007", expect: { showsOf: [{ name: mi, shows: "[0.0000000007]" }, { name: p, shows: "0.0000000007000000000|0.0000000007000000000|0.0000000007000000000|7 * 10^(-10)" }] } }
+expectedFailures:
+    cells:
+        ref: "#3603, #3630, #2996"
+        reason: "value and immediateValue drop the settings, the box shows scientific notation, and the input has no text property"
+        fails:
+            - "after step 1 (typeMath): mj shows"
+            - "after step 2 (typeMath): mi shows"
+            - "after step 2 (typeMath): p shows"
 ```
 
 ### mathInput.hide-nan: a value that is `NaN` shows an empty box, unless `hideNaN="false"`
@@ -1243,6 +1634,49 @@ expectedFailures:
             - "after step 3 (typeMath): shows"
 ```
 
+```yaml case
+name: prefillLatex is read with the input's splitSymbols and functionSymbols, and a reference as its math reads it
+principle: mathInput.reading-settings
+doenetML: |
+    <setup><math name="n" splitSymbols="false">xy</math><math name="t">A union B</math></setup>
+    <mathInput name="a" prefillLatex="xy"/><mathInput name="b" prefillLatex="xy" splitSymbols="false"/><mathInput name="c" prefillLatex="h(x)"/><mathInput name="d" prefillLatex="h(x)" functionSymbols="h"/><mathInput name="e" prefill="$n"/><mathInput name="f" prefill="$t" format="latex"/>
+    <p name="p">$a|$b|$c|$d|$e|$f</p>
+expect: { showsOf: [{ name: c, shows: "[h(x)]" }, { name: p, shows: 'x y|\operatorname{xy}|h x|h(x)|\operatorname{xy}|A \cup B' }] }
+expectedFailures:
+    cells:
+        ref: "#2996, #3602"
+        reason: "prefillLatex and functionSymbols are unsupported attributes, and a prefill can't name a computed math"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: unexpected error cells-unsupported at "<mathInput name=\"e\" prefill=\"$n\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<mathInput name=\"f\"'
+```
+
+```yaml case
+name: doubled subscripts in a prefillLatex are one, and the box keeps them
+doenetML: <mathInput name="mj" prefillLatex="y_{_{3}}"/><p name="p">$mj</p>
+expect: { showsOf: [{ name: mj, shows: "[y_{_{3}}]" }, { name: p, shows: "y_{3}" }] }
+expectedFailures:
+    cells:
+        ref: "#2996"
+        reason: "prefillLatex is an unsupported attribute"
+        fails:
+            - "after the load: p shows"
+```
+
+```yaml case
+name: a prefillLatex that is an <m> that can't be read is a blank, and the box shows its LaTeX
+doenetML: <setup><m name="h">\frac{a}{b} \hat{f}(x)</m></setup><mathInput name="mi" prefillLatex="$h"/><p name="p">$mi</p>
+expect: { showsOf: [{ name: mi, shows: '[\frac{a}{b} \hat{f}(x)]' }, { name: p, shows: ＿ }] }
+expectedFailures:
+    cells:
+        ref: "#2996"
+        reason: "prefillLatex written with a reference is refused (doenet-e0090), so the box shows a blank, not the <m>'s LaTeX"
+        fails:
+            - "after the load: mi shows"
+            - "after the load: unexpected error doenet-e0090 at \"prefillLatex=\\\"$h\\\"\""
+```
+
 ## Bound to a value
 
 ### mathInput.bound-number: bound to a number, an entry is the number it evaluates to
@@ -1308,6 +1742,65 @@ expectedFailures:
         reason: "an entry that is a formula is refused"
         fails:
             - "after step 1 (typeMath): $mi is"
+```
+
+```yaml case
+name: a clamped integer written as the content takes an entry rounded and clamped, and refuses one that isn't a number
+principle: [INTERACTION-1.1, INTERACTION-2.3]
+doenetML: <mathInput name="mi"><clampNumber lowerValue="1" upperValue="Infinity"><integer/></clampNumber></mathInput><p name="p">$mi</p>
+expect: { showsOf: [{ name: mi, shows: "[]" }] }
+steps:
+    - { do: typeMath, name: mi, value: '\pi', expect: { showsOf: [{ name: mi, shows: "[3]" }, { name: p, shows: "3" }] } }
+    - { do: typeMath, name: mi, value: "-4", expect: { showsOf: [{ name: mi, shows: "[1]" }, { name: p, shows: "1" }] } }
+    - { do: typeMath, name: mi, value: "x", expect: { showsOf: [{ name: mi, shows: "[1]" }, { name: p, shows: "1" }] } }
+expectedFailures:
+    js:
+        ref: "#3202"
+        reason: "the entry isn't refused: the integer is NaN"
+        fails:
+            - "after step 3 (typeMath): mi shows"
+            - "after step 3 (typeMath): p shows"
+    cells:
+        ref: "#3600"
+        reason: "an entry that is a formula, or pi, is refused"
+        fails:
+            - "after step 1 (typeMath): mi shows"
+            - "after step 1 (typeMath): p shows"
+```
+
+```yaml case
+name: an empty number written as the content takes an entry evaluated, and refuses one that isn't a number
+principle: [INTERACTION-1.1, mathInput.hide-nan, number.value-on-nan]
+doenetML: <mathInput name="a"><number/></mathInput><mathInput name="b" hideNaN="false"><number/></mathInput><mathInput name="c"><number valueOnNaN="0"/></mathInput><p name="p">$a</p>
+expect: { showsOf: [{ name: a, shows: "[]" }, { name: b, shows: "[NaN]" }, { name: c, shows: "[0]" }] }
+steps:
+    - { do: typeMath, name: a, value: "2/4", expect: { showsOf: [{ name: a, shows: "[0.5]" }, { name: p, shows: "0.5" }] } }
+    - { do: typeMath, name: b, value: "2/4", expect: { showsOf: [{ name: b, shows: "[0.5]" }] } }
+    - { do: typeMath, name: c, value: "2/4", expect: { showsOf: [{ name: c, shows: "[0.5]" }] } }
+    - { do: typeMath, name: a, value: "x", expect: { showsOf: [{ name: a, shows: "[0.5]" }, { name: p, shows: "0.5" }] } }
+    - { do: typeMath, name: b, value: "x", expect: { showsOf: [{ name: b, shows: "[0.5]" }] } }
+    - { do: typeMath, name: c, value: "x", expect: { showsOf: [{ name: c, shows: "[0.5]" }] } }
+expectedFailures:
+    js:
+        ref: "#3202"
+        reason: "the entry isn't refused: the number is NaN"
+        fails:
+            - "after step 4 (typeMath): a shows"
+            - "after step 4 (typeMath): p shows"
+            - "after step 5 (typeMath): b shows"
+            - "after step 6 (typeMath): c shows"
+    cells:
+        ref: "#3600, #2996, #2987"
+        reason: "an entry that is a formula is refused, and hideNaN and valueOnNaN are unsupported attributes"
+        fails:
+            - "after step 1 (typeMath): a shows"
+            - "after step 1 (typeMath): p shows"
+            - "after step 2 (typeMath): b shows"
+            - "after step 3 (typeMath): c shows"
+            - "after step 4 (typeMath): a shows"
+            - "after step 4 (typeMath): p shows"
+            - "after step 5 (typeMath): b shows"
+            - "after step 6 (typeMath): c shows"
 ```
 
 ### mathInput.child-formula: content mixing text and references is a formula the input is bound to
@@ -1607,6 +2100,41 @@ steps:
       expect:
           showsOf:
               - { name: p, shows: "false 10" }
+```
+
+```yaml case
+name: a prefill entered again with a LaTeX space before it is no change
+doenetML: <mathInput name="mi" prefillLatex="\$10" removeStrings="$"/><p name="p">$mi.valueChanged $mi</p>
+expect: { showsOf: [{ name: p, shows: "false 10" }] }
+steps:
+    - { do: typeMath, name: mi, value: '\ \$10', expect: { showsOf: [{ name: p, shows: "false 10" }] } }
+    - { do: typeMath, name: mi, value: '\$11', expect: { showsOf: [{ name: p, shows: "true 11" }] } }
+```
+
+```yaml case
+name: an entry in an input bound to another's immediate value changes that input alone
+principle: INTERACTION-1.8
+doenetML: <mathInput name="a" prefill="x"/><mathInput name="b">$a.immediateValue</mathInput><p name="p">$b.valueChanged $b.immediateValueChanged|$a.valueChanged $a.immediateValueChanged</p>
+expect: { showsOf: [{ name: p, shows: "false false|false false" }] }
+steps:
+    - { do: editMath, name: b, value: "c", expect: { showsOf: [{ name: p, shows: "false true|false false" }] } }
+    - { do: typeMath, name: b, value: "c", expect: { showsOf: [{ name: p, shows: "true true|false false" }] } }
+expectedFailures:
+    js:
+        ref: "#3631"
+        reason: "the input an entry is written back to becomes changed"
+        fails:
+            - "after step 2 (typeMath): p shows"
+```
+
+```yaml case
+name: an edit in an input leaves one bound to its immediate value unchanged
+principle: INTERACTION-1.8
+doenetML: <mathInput name="a" prefill="x"/><mathInput name="b">$a.immediateValue</mathInput><p name="p">$b.valueChanged $b.immediateValueChanged|$a.valueChanged $a.immediateValueChanged</p>
+expect: { showsOf: [{ name: p, shows: "false false|false false" }] }
+steps:
+    - { do: editMath, name: a, value: "z", expect: { showsOf: [{ name: p, shows: "false false|false true" }] } }
+    - { do: typeMath, name: a, value: "z", expect: { showsOf: [{ name: p, shows: "false false|true true" }] } }
 ```
 
 ### mathInput.function-names: the editor's function names, with a warning at an entry that isn't one

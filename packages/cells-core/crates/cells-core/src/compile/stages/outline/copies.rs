@@ -188,10 +188,11 @@ impl Outlining<'_> {
                         Body::Choice(cid) => Some(self.settled.choices[cid.index()].reactive),
                         _ => None,
                     };
-                    if (repeat && !rebuilt)
-                        || choice == Some(false)
-                        || component_type.def().machinery == Some(Machinery::Collect)
-                    {
+                    // A collect is made again where its clone stands,
+                    // gathering from what its `from` names there (#3868).
+                    let collect = component_type.def().machinery == Some(Machinery::Collect);
+                    let collect_body = el.body.clone();
+                    if (repeat && !rebuilt) || choice == Some(false) {
                         return Err(Error::UncopyableType(format!(
                             "{} inside a copied container",
                             component_type.tag()
@@ -267,6 +268,20 @@ impl Outlining<'_> {
                         self.work.clones.of.remove(&(t, ne));
                         self.work.clones.rebuilt.insert((t, ne), root);
                         self.rebuild_repeat(t, ne)?;
+                        self.work.to_plan.push((t, ne));
+                        out.push(Child::Elem(ne));
+                        continue;
+                    }
+                    if collect {
+                        let source = self.source_node(ft, c);
+                        {
+                            let el = &mut self.outlined_mut(t).elems[ne.index()];
+                            el.cloned = false;
+                            el.source = source;
+                            el.body = collect_body;
+                        }
+                        self.work.clones.of.remove(&(t, ne));
+                        self.work.clones.rebuilt.insert((t, ne), root);
                         self.work.to_plan.push((t, ne));
                         out.push(Child::Elem(ne));
                         continue;
@@ -570,8 +585,22 @@ impl Outlining<'_> {
             if !plan.entries.is_empty() || plan.names_nothing() {
                 return None;
             }
-            let r = self.rd().plan_elem_target(&self.ar, t, p)?;
-            let el = &self.outlined(t).elems[r.index()];
+            // One outside the branches it is written in (a `$g` in a
+            // case) is reached through its path, as a written container
+            // copy's is.
+            if plan.prop.is_some() {
+                return None;
+            }
+            let mut b = t;
+            for _ in 0..plan.hops {
+                let (pt, pe) = self.outlined(b).parent?;
+                if !matches!(self.outlined(pt).elems[pe.index()].body, Body::Choice(_)) {
+                    return None;
+                }
+                b = pt;
+            }
+            let (rt, r) = self.rd().static_target(&self.ar, t, p)?;
+            let el = &self.outlined(rt).elems[r.index()];
             let ty = el.component_type;
             // A `<group>` written where its owner shows its children is
             // copied as a container is, its body being its children
@@ -589,7 +618,7 @@ impl Outlining<'_> {
                 && !ty.copyable()
                 && (ty.structure_kind().is_none() || group_shown)
                 && ty.def().machinery.is_none()
-                && !self.tables[t.index()].is_box(r))
+                && !self.tables[rt.index()].is_box(r))
             .then_some((p, ty))
         });
         let Some((p, component_type)) = target else {

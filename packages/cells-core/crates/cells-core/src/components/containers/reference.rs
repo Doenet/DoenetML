@@ -27,6 +27,8 @@ component! {
         activityUrlPostfix: by_planner { text },
         // Attributes read back as the current core shows them (ADR 0124).
         textType: echo("type-global"),
+        // Shown or not, a display setting (ADR 0071, #2982).
+        hide: display,
     }
     // Drawn as a button rather than a link (#3350).
     presentation { createButton }
@@ -69,8 +71,17 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let link_text = match (children, target) {
         (Some(joined), _) if !no_children => Wire::from(joined),
         (None, _) => Wire::absent(),
-        (_, Some(p)) => match ctx.ref_prop(p, "title") {
-            Some(title) => Source::reference(title).into(),
+        // A titled section whose heading shows its name and its number
+        // before its title shows them, "Section 2" (ref.text, #4150).
+        (_, Some(p)) if let Some(name) = named_and_numbered(ctx, &mut wiring, p) => name.into(),
+        // A figure or a table shows its name, "Figure 1", even with a
+        // title (#3001).
+        (_, Some(p)) => match ctx
+            .ref_prop(p, "figureName")
+            .or_else(|| ctx.ref_prop(p, "tableName"))
+            .or_else(|| ctx.ref_prop(p, "title"))
+        {
+            Some(name) => Source::reference(name).into(),
             None => match ctx.ref_prop(p, "equationTag") {
                 // A numbered equation's tag, in parentheses (ADR 0044,
                 // amended): "(1)".
@@ -103,6 +114,48 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         activityUrlPostfix: text(ctx, &postfix),
     });
     Ok(wiring)
+}
+
+/// The text of a ref to a division whose heading writes both its name and
+/// its number (`includeAutoName` and `includeAutoNumber` on, as literals):
+/// its name, in English, and its number, "Section 2" (ref.text, #4150).
+/// None for any other target, a division renamed (`renameTo`) or written
+/// as a `<division>` among them.
+fn named_and_numbered(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    p: RefId,
+) -> Option<Source> {
+    let tag = match ctx.ref_written_tag(p)? {
+        "division" => ctx.ref_written_text(p, "type")?,
+        tag => tag.to_string(),
+    };
+    // Only these take a `renameTo`, which the name would then follow.
+    if matches!(tag.as_str(), "problems" | "exercises") {
+        return None;
+    }
+    let word = super::section::SECTION_TAGS
+        .iter()
+        .find(|s| s.tag == tag)?
+        .title;
+    let on = |ctx: &PlanCtx<'_, '_>, name| {
+        ctx.ref_written_text(p, name)
+            .is_some_and(|t| t.is_empty() || t.eq_ignore_ascii_case("true"))
+    };
+    if !on(ctx, "includeAutoName") || !on(ctx, "includeAutoNumber") {
+        return None;
+    }
+    let number = ctx.ref_prop(p, "sectionNumber")?;
+    let word = wiring.hidden(Source::Leaf(Leaf::GivenText(Some(ctx.intern(word)))));
+    let number = wiring.hidden(Source::reference(number));
+    Some(Source::computed(
+        OpSpec::Sym(SymKind::JoinWith {
+            n: 2,
+            kinds: 0,
+            sep: Sep::Space,
+        }),
+        vec![word, number],
+    ))
 }
 
 /// The text of a ref with no content whose target shows nothing a link

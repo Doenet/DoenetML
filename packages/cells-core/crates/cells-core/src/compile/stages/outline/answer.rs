@@ -196,7 +196,7 @@ impl Outlining<'_> {
                 || el.cloned
                 || !matches!(
                     el.component_type.response(),
-                    Some(ResponseKind::Math(_) | ResponseKind::Boolean(_))
+                    Some(ResponseKind::Math(_) | ResponseKind::Boolean(_) | ResponseKind::Text(_))
                 )
             {
                 continue;
@@ -314,13 +314,19 @@ impl Outlining<'_> {
         // Its inputs' kind (ANSWERS-1.3) is the typing stage's once outlining is
         // done; here, an answer with no `type` whose inputs written in it
         // are all `<textInput>`s is a text answer as it will be.
+        // Its `forAnswer` inputs (ADR 0094) are among them (#3667).
         let inputs_are_text = {
-            let kinds: Vec<_> = self
+            let mut kinds: Vec<_> = self
                 .rd()
                 .elem_children(t, e)
                 .into_iter()
                 .filter_map(|k| self.outlined(t).elems[k.index()].component_type.response())
                 .collect();
+            if let Some(for_answer) = self.settled.for_answer.get(&(t, e)) {
+                kinds.extend(for_answer.iter().filter_map(|&((_, x), _)| {
+                    self.outlined(t).elems[x.index()].component_type.response()
+                }));
+            }
             !kinds.is_empty() && kinds.iter().all(|k| matches!(k, ResponseKind::Text(_)))
         };
         let text_answer = inputs_are_text || self.rd().answer_is_text(t, e, el)?;
@@ -458,7 +464,7 @@ impl Outlining<'_> {
         // `<considerAsResponses>` name (ADR 0098): an input, or a value
         // it records at submit.
         let mut also = Vec::new();
-        let mut named: Vec<(ValueKey, RefId)> = Vec::new();
+        let mut named: Vec<(ValueKey, RefId, bool)> = Vec::new();
         let mut names: Vec<(ElemId, NodeId)> = Vec::new();
         for form in &forms {
             if let Some(a) = form
@@ -532,7 +538,7 @@ impl Outlining<'_> {
             if let Some((key, _)) = self.rd().input_named(&self.ar, t, p) {
                 also.push(key);
             } else if let Some(key) = self.value_key(t, p) {
-                named.push((key, p));
+                named.push((key, p, considered.contains(&scope)));
             }
         }
         // The references its whens read, each planned once.
@@ -603,7 +609,7 @@ impl Outlining<'_> {
             let Some(key) = self.value_key(t, p) else {
                 continue;
             };
-            if any_response && !named.iter().any(|(k, _)| *k == key) {
+            if any_response && !named.iter().any(|(k, _, _)| *k == key) {
                 continue;
             }
             let r = match values.iter().find(|(k, _)| *k == key) {
@@ -633,9 +639,13 @@ impl Outlining<'_> {
                 .push((key, r));
         }
         // A reference through an index that no when reads is no response
-        // (ANSWERS-2.1, #3679).
-        for (key, p) in named {
-            if values.iter().any(|(k, _)| *k == key) || matches!(key, ValueKey::Path(_)) {
+        // (ANSWERS-2.1, #3679), but where `<considerAsResponses>` names it:
+        // an entry of a list there is one, missing past the list's end
+        // (#3680).
+        for (key, p, considered) in named {
+            if values.iter().any(|(k, _)| *k == key)
+                || (matches!(key, ValueKey::Path(_)) && !considered)
+            {
                 continue;
             }
             let r = self.add_value_response(t, e, p);

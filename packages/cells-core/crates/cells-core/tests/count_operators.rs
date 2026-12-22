@@ -6,10 +6,7 @@ mod common;
 use cells_core::Document;
 use cells_core::testing::reference;
 use cells_core::testing::test_utils::load;
-
-fn text(doc: &Document, name: &str) -> String {
-    doc.rendered_text(doc.resolve_path(name).unwrap())
-}
+use common::text;
 
 /// The text of each cell of `name`'s prop `prop`.
 fn texts(doc: &Document, name: &str, prop: &str) -> Vec<String> {

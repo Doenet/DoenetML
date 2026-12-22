@@ -315,11 +315,9 @@ expect:
 expectedFailures:
     cells:
         ref: "#3292"
-        reason: "forObject is refused, with error boxes, and every swatch is a line with no style"
+        reason: "forObject does not choose an entry's object: the entries follow the graph's objects in order"
         fails:
             - "after the load: renders lg: entry 1: swatch"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<label forObject=\"$P\">pt</label>"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<label forObject=\"$l\">ln</label>"'
             - 'after the load: renders lg: entry 2: swatch is "marker", expected "line"'
             - "after the load: renders lg: entry 2: its swatch is a marker, whose style has no lineColor"
 ```
@@ -344,10 +342,8 @@ expect:
 expectedFailures:
     cells:
         ref: "#3292"
-        reason: "forObject is refused, with error boxes, and every swatch is a line with no style"
+        reason: "forObject does not choose an entry's object: the entries follow the graph's objects in order"
         fails:
-            - 'after the load: unexpected error cells-unsupported-attribute at "<label forObject=\"$Q\">Q</label>"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<label forObject=\"$p\">p</label>"'
             - 'after the load: renders lg: entry 1: style.markerColor is "#1f5dff", expected "#D4042D"'
             - 'after the load: renders lg: entry 2: style.markerColor is "#D4042D", expected "#1f5dff"'
 ```

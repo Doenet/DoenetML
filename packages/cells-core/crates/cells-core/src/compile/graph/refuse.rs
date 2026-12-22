@@ -149,6 +149,13 @@ impl Graph for Cells<'_> {
 
     /// A flag that is a constant and set holds the cell for good, as the
     /// program has it: a given value no input writes among them.
+    fn joint(&self, node: GraphNode) -> bool {
+        matches!(
+            &self.g.defs[node.index()],
+            Def::Op(op, _) if matches!(**op, GraphOp::Spec(OpSpec::Vec(crate::program::VecOp::Constrain { .. })))
+        )
+    }
+
     fn held_always(&self, cell: GraphNode) -> bool {
         self.d
             .flags(cell)

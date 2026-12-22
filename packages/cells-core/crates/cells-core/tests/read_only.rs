@@ -62,3 +62,37 @@ fn a_read_only_document_refuses_an_action_without_a_warning() {
     assert!(t.warnings.is_empty(), "{:?}", t.warnings);
     assert_eq!(doc.value("n", "value"), Some(1.0));
 }
+
+/// A reader may still turn a read-only document's pages and open its
+/// divisions, which changes no work (CORE-REQUESTS row 78, the current
+/// core's `overrideReadOnly`), from the paginator or its controls, even
+/// with the document drawn disabled.
+#[test]
+fn a_read_only_document_still_turns_pages_and_opens_divisions() {
+    let mut doc = load(
+        r#"<document disabled><paginator name="pgn"><p>one</p><p>two</p><p>three</p></paginator>
+        <paginatorControls name="pc" paginator="$pgn"/>
+        <section name="s" collapsible><title>S</title><p>in</p></section>
+        <hint name="h"><title>Hello</title><p>Content</p></hint>
+        <booleanInput name="bi"/></document>"#,
+    )
+    .unwrap();
+    doc.set_read_only(true);
+    let pgn = doc.resolve_path("pgn").unwrap();
+    let pc = doc.resolve_path("pc").unwrap();
+    let t = doc.act(pgn, "setPage", &[2.0]);
+    assert!(t.dropped.is_empty(), "{t:?}");
+    assert_eq!(doc.value("pgn", "currentPage"), Some(2.0));
+    doc.act(pc, "setPage", &[3.0]);
+    assert_eq!(doc.value("pgn", "currentPage"), Some(3.0));
+    assert_eq!(doc.value("s", "openState"), Some(1.0));
+    let t = set(&mut doc, "s", "openState", 0.0);
+    assert!(t.dropped.is_empty(), "{t:?}");
+    assert_eq!(doc.value("s", "openState"), Some(0.0));
+    let t = set(&mut doc, "h", "open", 1.0);
+    assert!(t.dropped.is_empty(), "{t:?}");
+    assert_eq!(doc.value("h", "open"), Some(1.0));
+    // Work is still refused.
+    let t = set(&mut doc, "bi", "value", 1.0);
+    assert_eq!(t.dropped.len(), 1);
+}

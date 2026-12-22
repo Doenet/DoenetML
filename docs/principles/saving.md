@@ -272,6 +272,40 @@ steps:
 ```
 
 ```yaml case
+name: a function's curve and the iterates computed from typed values reload as they were
+doenetML: |
+    <mathInput name="a" prefill="1"/>
+    <mathInput name="n" prefill="2"/>
+    <graph><function name="f">$a x</function></graph>
+    <setup><functionIterates name="fi" function="$f" initialValue="1" numIterates="$n"/></setup>
+    <p name="p">[$fi.iterates] $$f(5)</p>
+expect:
+    showsOf:
+        - { name: p, shows: "[1, 1] 5" }
+steps:
+    - do: typeMath
+      name: a
+      value: "2"
+      expect:
+          showsOf:
+              - { name: p, shows: "[2, 4] 10" }
+    - do: typeMath
+      name: n
+      value: "3"
+      expect:
+          showsOf:
+              - { name: p, shows: "[2, 4, 8] 10" }
+          renders:
+              f: { passesThrough: [[1, 2], [3, 6]] }
+    - do: reload
+      expect:
+          showsOf:
+              - { name: p, shows: "[2, 4, 8] 10" }
+          renders:
+              f: { passesThrough: [[1, 2], [3, 6]] }
+```
+
+```yaml case
 name: a math with no content, changed through an input, reloads changed
 doenetML: |
     <math name="m"/>
@@ -523,8 +557,8 @@ steps:
 the input can't be the one being edited: when it is shown again after being withheld, when it
 becomes hidden or disabled, and at a reload, after which nothing is being edited. A `copyWithState` of an
 input with such an edit starts with it entered. It is entered as leaving the input would enter it, and counts as the reader's answer.
-Under `readOnly`, the edit is entered so the input shows its value, and nothing is saved or
-reported.
+Under `readOnly` no edit can be made (INHERITANCE-1.4); one made before the document became
+read-only is entered so the input shows its value, and nothing is saved or reported.
 
 **Examples.**
 | Written | Result |

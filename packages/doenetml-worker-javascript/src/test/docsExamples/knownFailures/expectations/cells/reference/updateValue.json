@@ -15,11 +15,6 @@
             "after step 3 (click): unexpected warning doenet-w0223 at \"<updateValue name=\\\"uv\\\""
         ]
     },
-    "reference/updateValue.mdx#366c5148eb": {
-        "ref": "#3461",
-        "reason": "the emptied list saves as a blank, and reloads as one blank item: the round trip changes it",
-        "fails": ["after a save and reload:"]
-    },
     "reference/updateValue.mdx#60dbc1e541": {
         "ref": "#4102",
         "reason": "a line's equation has no value, and the updateValue warns that it can never take a change",

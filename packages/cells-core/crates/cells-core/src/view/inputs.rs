@@ -109,6 +109,10 @@ pub(crate) fn slider_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         ("value", r.num(c, "value").into()),
     ]);
     presentation(r, c, &mut out);
+    // Its value as written beside it, rounded by its display settings.
+    let display = r.display(c);
+    let value = r.num(c, "value");
+    out.insert("valueForDisplay".into(), display.round_number(value).into());
     // How it is drawn (#3348): ticks and their labels, previous and next
     // buttons, and its value beside it, by the current core's defaults.
     for (name, fallback) in [
@@ -121,6 +125,18 @@ pub(crate) fn slider_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
             super::graph::flag_or(r.doc, c, name, fallback).into(),
         );
     }
+    // Its width as its renderer draws it (`sizeToCSS`), 300 pixels unless
+    // written as a length or a percentage (slider.drawn).
+    let width = r
+        .doc
+        .attr_through(c, "width")
+        .and_then(|text| crate::components::inputs::text_input::read_size(&text))
+        .filter(|&(_, unit)| unit != "em")
+        .unwrap_or((300.0, "px"));
+    out.insert(
+        "width".into(),
+        serde_json::json!({ "size": width.0, "isAbsolute": width.1 == "px" }),
+    );
     out
 }
 

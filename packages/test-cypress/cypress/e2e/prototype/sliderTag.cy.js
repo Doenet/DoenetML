@@ -13,8 +13,7 @@
  * input bound to a slider goes back to the slider's value after an entry it
  * refuses", so the rest of its case runs apart from it.
  *
- * Not ported here: "sizes an authored percentage width against the column"
- * (layout, family 6).
+ * Every case of the original is ported.
  */
 import { knownFailure, loadPrototype } from "./prototype";
 
@@ -337,4 +336,35 @@ describe("Prototype slider tag Tests", { tags: ["@group1"] }, function () {
             cy.get("#vText").should("have.text", "q");
         },
     );
+
+    it("sizes an authored percentage width against the column", () => {
+        // A slider's authored percentage width is a share of the column
+        // it is in, not of its own content.
+        loadPrototype(`
+  <slider name="sPx" from="0" to="10" />
+  <slider name="sPct" from="0" to="10" width="50%" />
+  <p name="ready">ready</p>
+    `);
+
+        cy.get("#ready").should("have.text", "ready");
+
+        // A few px of slack: the range input's thumb overhangs its track.
+        cy.get("#sPx_input").should(($el) => {
+            expect($el[0].getBoundingClientRect().width).to.be.closeTo(300, 4);
+        });
+
+        cy.get(".doenet-document").then(($doc) => {
+            const style = getComputedStyle($doc[0]);
+            const columnWidth =
+                $doc[0].getBoundingClientRect().width -
+                parseFloat(style.paddingInlineStart) -
+                parseFloat(style.paddingInlineEnd);
+            cy.get("#sPct_input").should(($el) => {
+                expect($el[0].getBoundingClientRect().width).to.be.closeTo(
+                    columnWidth / 2,
+                    4,
+                );
+            });
+        });
+    });
 });

@@ -125,6 +125,53 @@ function dataAttributes(container: Element): Record<string, any> {
     return attrs;
 }
 
+/**
+ * A container's `data-doenet-*` attributes (`dataAttributes`) sorted as
+ * `@doenet/standalone` sorts them: the viewer props among them, whether to
+ * send resize events, and the rest, which are flags (`maxNumAttempts` as a
+ * number, or `null` for none).
+ */
+export function viewerAttributes(attrs: Record<string, any>): {
+    props: {
+        addVirtualKeyboard?: boolean;
+        mathjaxUrl?: string;
+        useExistingMathjax?: boolean;
+        documentLocale?: string;
+        uiLocale?: string;
+    };
+    flags: Record<string, any>;
+    sendResizeEvents?: boolean;
+} {
+    const {
+        addVirtualKeyboard,
+        sendResizeEvents,
+        mathjaxUrl,
+        useExistingMathjax,
+        documentLocale,
+        uiLocale,
+        ...flags
+    } = attrs;
+    if (typeof flags.maxNumAttempts === "string") {
+        const cap = Number(flags.maxNumAttempts);
+        flags.maxNumAttempts =
+            flags.maxNumAttempts.trim() === "" || Number.isNaN(cap)
+                ? null
+                : cap;
+    }
+    // Only the attributes the container has, so a prop's own default holds
+    // for the rest.
+    const props = Object.fromEntries(
+        Object.entries({
+            addVirtualKeyboard,
+            mathjaxUrl,
+            useExistingMathjax,
+            documentLocale,
+            uiLocale,
+        }).filter(([, value]) => value !== undefined),
+    );
+    return { props, flags, sendResizeEvents };
+}
+
 const roots = new WeakMap<Element, ReactDOM.Root>();
 const resizeWatchers = new WeakMap<Element, ResizeWatcher>();
 
@@ -153,21 +200,10 @@ export function renderDoenetViewerToContainer(
 ) {
     const source = sourceOf(container, doenetMLSource);
     const {
-        addVirtualKeyboard: _addVirtualKeyboard,
+        props: attributeProps,
+        flags,
         sendResizeEvents,
-        mathjaxUrl: _mathjaxUrl,
-        useExistingMathjax: _useExistingMathjax,
-        documentLocale,
-        uiLocale: _uiLocale,
-        ...flags
-    } = dataAttributes(container);
-    if (typeof flags.maxNumAttempts === "string") {
-        const cap = Number(flags.maxNumAttempts);
-        flags.maxNumAttempts =
-            flags.maxNumAttempts.trim() === "" || Number.isNaN(cap)
-                ? null
-                : cap;
-    }
+    } = viewerAttributes(dataAttributes(container));
     const { flags: configFlags, initializedCallback, ...props } = config ?? {};
     Object.assign(flags, configFlags);
 
@@ -180,7 +216,7 @@ export function renderDoenetViewerToContainer(
 
     rootOf(container).render(
         <DoenetML
-            documentLocale={documentLocale}
+            {...attributeProps}
             {...props}
             doenetML={source}
             flags={flags}

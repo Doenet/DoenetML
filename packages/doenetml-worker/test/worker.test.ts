@@ -432,6 +432,52 @@ describe("the host's readOnly flag", () => {
     });
 });
 
+describe("the host's readOnly flag, for a reader's navigation", () => {
+    it("still turns a paginator's pages, from enabled controls", async () => {
+        const worker = await start(
+            `<paginator name="pgn"><section><p>One</p></section><section><p>Two</p></section></paginator>
+<paginatorControls name="pc" paginator="$pgn"/>`,
+        );
+        await worker.initialize({ flags: { ...FLAGS, readOnly: true } });
+        const root = await worker.returnDast();
+        const all = (name: string) =>
+            (root.elements as any[]).filter((e) => e?.name === name);
+        const controls = all("paginatorControls")[0];
+        const paginator = all("paginator")[0];
+        expect(controls.data.props.disabledDirectly ?? false).toBe(false);
+        expect(paginator.data.props.currentPage).toBe(1);
+        const response = await worker.dispatchAction({
+            component: "paginatorControls",
+            actionName: "setPage",
+            componentIdx: controls.data.id,
+            args: { number: 2 },
+        });
+        expect(response.payload[paginator.data.id]?.changedState).toMatchObject(
+            { currentPage: 2 },
+        );
+    });
+});
+
+describe("the host's readOnly flag, for a hint", () => {
+    it("still opens a hint", async () => {
+        const worker = await start(
+            `<hint name="h"><title>Hello</title><p>Content</p></hint>`,
+        );
+        await worker.initialize({ flags: { ...FLAGS, readOnly: true } });
+        const root = await worker.returnDast();
+        const hint = (root.elements as any[]).find((e) => e?.name === "hint");
+        const response = await worker.dispatchAction({
+            component: "hint",
+            actionName: "revealHint",
+            componentIdx: hint.data.id,
+            args: {},
+        });
+        expect(response.payload[hint.data.id]?.changedState).toMatchObject({
+            open: true,
+        });
+    });
+});
+
 describe("the host's behavior flags", () => {
     const SOURCE = `<booleanInput name="b"/>
 <answer name="a"><award><when>$b</when></award></answer>`;
@@ -1465,6 +1511,125 @@ describe("a failed rebuild, shown where the change was made", () => {
     });
 });
 
+// The JavaScript viewer's `force*` props (`forceRendererState`), which the
+// cells worker takes as flags: each draws the document as forced, and none
+// changes anything when left out.
+describe("the force flags", () => {
+    const SOURCE = `<answer name="a" showCorrectness="false"><mathInput name="mi"/><award>x</award></answer><p disabled="false"><textInput name="ti"/></p><graph><point>(1,2)</point></graph><updateValue name="u" target="$n" newValue="2"/><number name="n">1</number><solution name="s"><p>sol</p></solution>`;
+
+    async function drawn(flags: Record<string, unknown>) {
+        const worker = await start(SOURCE);
+        await worker.initialize({ flags: { ...FLAGS, ...flags } });
+        const root = await worker.returnDast();
+        const all = (name: string) =>
+            (root.elements as any[]).filter((e) => e?.name === name);
+        const errors = (root.elements as any[]).filter(
+            (e) => e?.type === "error",
+        );
+        return {
+            root,
+            all,
+            errors,
+            props: (name: string) => all(name)[0]?.data.props,
+        };
+    }
+
+    it("change nothing when left out or false", async () => {
+        const plain = await drawn({});
+        const off = await drawn({
+            forceDisable: false,
+            forceShowCorrectness: false,
+            forceShowSolution: false,
+            forceUnsuppressCheckWork: false,
+        });
+        expect(JSON.stringify(off.root)).toEqual(JSON.stringify(plain.root));
+        expect(plain.props("textInput").disabled).toBe(false);
+        expect(plain.props("answer").showCorrectness).toBe(false);
+        // This core shows check work and solutions already: these two
+        // draw nothing differently.
+        const both = await drawn({
+            forceShowSolution: true,
+            forceUnsuppressCheckWork: true,
+        });
+        expect(JSON.stringify(both.root)).toEqual(JSON.stringify(plain.root));
+    });
+
+    it("forceDisable disables every input, button and answer, over a written disabled false, with no error", async () => {
+        const plain = await drawn({});
+        const { props, errors } = await drawn({ forceDisable: true });
+        expect(props("textInput").disabled).toBe(true);
+        expect(props("mathInput").disabled).toBe(true);
+        expect(props("answer").disabled).toBe(true);
+        expect(props("updateValue").disabled).toBe(true);
+        expect(errors).toEqual(plain.errors);
+    });
+
+    it("readOnly draws every input disabled, as forceDisable does", async () => {
+        const plain = await drawn({});
+        const { props, errors } = await drawn({ readOnly: true });
+        expect(props("textInput").disabled).toBe(true);
+        expect(props("mathInput").disabled).toBe(true);
+        expect(errors).toEqual(plain.errors);
+    });
+
+    it("forceShowCorrectness shows correctness, over an answer's and the host's", async () => {
+        expect(
+            (await drawn({ forceShowCorrectness: true })).props("answer")
+                .showCorrectness,
+        ).toBe(true);
+        expect(
+            (
+                await drawn({
+                    showCorrectness: false,
+                    forceShowCorrectness: true,
+                })
+            ).props("answer").showCorrectness,
+        ).toBe(true);
+    });
+
+    it("take a change through setFlags: one new load, and a flag left out keeps its value", async () => {
+        const worker = await start(SOURCE);
+        await worker.initialize({ flags: FLAGS });
+        const root = await worker.returnDast();
+        const textInput = () =>
+            (root.elements as any[]).find((e) => e?.name === "textInput");
+        const disabled = (reply: any) =>
+            Object.values(reply.diff?.elements ?? {}).find(
+                (u: any) => u.newFlatDastElement?.name === "textInput",
+            ) as any;
+        expect(textInput().data.props.disabled).toBe(false);
+        const forced = await worker.setFlags({ forceDisable: true } as any);
+        expect(forced.ok).toBe(true);
+        expect(disabled(forced)?.newFlatDastElement.data.props.disabled).toBe(
+            true,
+        );
+        // Another flag alone leaves forceDisable as it was.
+        const again = await worker.setFlags({ showHints: false });
+        expect(
+            disabled(again)?.newFlatDastElement.data.props.disabled ?? true,
+        ).toBe(true);
+        const released = await worker.setFlags({ forceDisable: false } as any);
+        expect(disabled(released)?.newFlatDastElement.data.props.disabled).toBe(
+            false,
+        );
+    });
+
+    it("forceShowSolution shows the solutions solutionDisplayMode none withholds", async () => {
+        const button = await drawn({});
+        const none = await drawn({ solutionDisplayMode: "none" });
+        const forced = await drawn({
+            solutionDisplayMode: "none",
+            forceShowSolution: true,
+        });
+        expect(JSON.stringify(none.root)).not.toEqual(
+            JSON.stringify(button.root),
+        );
+        expect(JSON.stringify(forced.root)).toEqual(
+            JSON.stringify(button.root),
+        );
+    });
+});
+
 // The core API's calls (ADR 0120, migration step 6): what a viewer that
 // makes property requests and the verbs calls, each answered with the
 // viewer-facing part of its result.
@@ -1605,10 +1770,6 @@ describe("a student's work through a save and a reload", () => {
         },
         {
             kind: "matrix",
-            // The core saves the matrix's value as `[[1, 2]]` and reads it
-            // back as the list `[1, 2]`: the restored answer's credit is 0
-            // (https://github.com/Doenet/DoenetML/pull/4042#issuecomment-7950717344).
-            knownFailure: "a 1×2 matrix's value restored as a list",
             source: `<matrixInput name="m" numRows="1" numColumns="2"/><answer><award><when>$m = <matrix><row><cell>1</cell><cell>2</cell></row></matrix></when></award></answer>`,
             steps: [
                 // Its boxes are sent as math inputs.

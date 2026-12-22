@@ -335,11 +335,12 @@ fn an_index_into_a_later_collect_is_planned_as_an_earlier_one() {
     }
 }
 
-/// A container copy whose referent holds a `<collect>` is refused
-/// whichever comes first; the collect is known as one once planned.
+/// A container copy whose referent holds a `<collect>` gathers what it
+/// does, whichever comes first: its collect is made again where its clone
+/// stands (ADR 0128, #3868).
 #[test]
-fn a_copied_collect_is_refused_whichever_comes_first() {
-    let repeat = r#"<repeatForSequence name="r" length="2"><point/></repeatForSequence>"#;
+fn a_copied_collect_gathers_whichever_comes_first() {
+    let repeat = r#"<repeatForSequence name="r" length="2" valueName="v"><point x="$v"/></repeatForSequence>"#;
     let g = r#"<graph name="g"><collect name="c" from="$r" componentType="point"/></graph>"#;
     let copy = r#"<graph name="g2" extend="$g"/>"#;
     for source in [format!("{repeat}{g}{copy}"), format!("{repeat}{copy}{g}")] {
@@ -350,7 +351,8 @@ fn a_copied_collect_is_refused_whichever_comes_first() {
             .filter(|d| d.kind == DiagnosticKind::Error)
             .map(|d| d.code)
             .collect();
-        assert_eq!(codes, ["cells-uncopyable-type"], "{source}");
+        assert!(codes.is_empty(), "{source}: {codes:?}");
+        assert_eq!(v(&doc, "g2.c[2]", "x"), 2.0, "{source}");
     }
 }
 

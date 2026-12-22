@@ -380,11 +380,31 @@ impl<'a> SourceReader<'a> {
     ) -> Result<Option<(u32, ElemId)>> {
         let names = self.names();
         let Some(id) = names.id_of(self.dast, name) else {
-            return Ok(None);
+            return Ok(self.automatic_document_name(t, name));
         };
         let doc = crate::compile::ir::names::elem_doc(self.dast, &self.outlined(t).elems, from);
         self.lookup_id(t, from, id, doc)
             .map_err(|()| Error::AmbiguousName(self.dast.strings.get(name).trim().to_string()))
+    }
+
+    /// The document's automatic name, `_document1`, as the current core
+    /// names it, where no element writes it (CORE-REQUESTS row 51): the
+    /// document, from template `t`, as (hops, element). None for any
+    /// other name.
+    fn automatic_document_name(&self, t: TemplateId, name: StrId) -> Option<(u32, ElemId)> {
+        if self.dast.strings.get(name).trim() != "_document1" {
+            return None;
+        }
+        let root = TemplateId::new(0);
+        let Some(&Child::Elem(doc)) = self.outlined(root).children.first() else {
+            return None;
+        };
+        let (mut at, mut hops) = (t, 0u32);
+        while at != root {
+            at = self.outlined(at).parent?.0;
+            hops += 1;
+        }
+        Some((hops, doc))
     }
 
     /// [`Self::lookup`] for a reference written in source document `doc`
@@ -399,7 +419,7 @@ impl<'a> SourceReader<'a> {
     ) -> Result<Option<(u32, ElemId)>> {
         let names = self.names();
         let Some(id) = names.id_of(self.dast, name) else {
-            return Ok(None);
+            return Ok(self.automatic_document_name(t, name));
         };
         self.lookup_id(t, from, id, doc)
             .map_err(|()| Error::AmbiguousName(self.dast.strings.get(name).trim().to_string()))
@@ -2641,7 +2661,9 @@ impl SourceReader<'_> {
                 .get(&(t, e))
                 .map_or(&[], Vec::as_slice);
             return match (made, values) {
-                ([], []) => prop_of(e),
+                ([], []) => self
+                    .own_choice_text(t, e, submitted)
+                    .map_or_else(|| prop_of(e), Ok),
                 ([(_, r)], []) | ([], [(_, r)]) => prop_of(*r),
                 _ => Err(Error::SeveralResponses(display.to_string())),
             };
@@ -2693,9 +2715,42 @@ impl SourceReader<'_> {
                 .response()
                 .is_some()
         {
-            return prop_of(e);
+            return self
+                .own_choice_text(t, e, submitted)
+                .map_or_else(|| prop_of(e), Ok);
         }
         Err(none())
+    }
+
+    /// The text answer `e` of template `t` records of a choice input of
+    /// its own that selects one, its own response: the input's
+    /// `responseValue`, or the `submittedValue` its submit leaves, each the
+    /// choice's text, blank for none, as the current core's response. The answer's own
+    /// `submitted` is the place chosen, a number.
+    fn own_choice_text(
+        &self,
+        t: TemplateId,
+        e: ElemId,
+        submitted: bool,
+    ) -> Option<(ElemId, PropSel)> {
+        if self.records_list(t, e) {
+            return None;
+        }
+        let ci = self.elem_children(t, e).into_iter().find(|&k| {
+            matches!(
+                self.outlined(t).elems[k.index()].component_type.response(),
+                Some(crate::components::ResponseKind::Index(_))
+            )
+        })?;
+        let ty = self.outlined(t).elems[ci.index()].component_type;
+        let name = if submitted {
+            "submittedValue"
+        } else {
+            "responseValue"
+        };
+        // Private: read by position.
+        let pi = ty.prop_index(name)?;
+        Some((ci, PropSel::At(PropAt::Position(pi))))
     }
 }
 

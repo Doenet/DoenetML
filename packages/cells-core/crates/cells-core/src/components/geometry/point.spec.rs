@@ -11,6 +11,55 @@ use crate::spec;
 spec! {
     point;
 
+    // #2962: angles are of a point in the plane; a point of three isn't
+    // constrained by them. A piece of their text that is no number is
+    // dropped with a warning at the constraint.
+    case "angles leave a point of three alone, and warn at the constraint" {
+        doenet r#"<point name="T" x="3" y="4" z="2"><constrainToAngles>0</constrainToAngles></point>
+                  <graph><point name="P">(-3,4)<constrainToAngles>0 / pi</constrainToAngles></point></graph>"#;
+        diagnostics["doenet-w0222"]
+        expect { "T.x" = 3, "T.y" = 4, "T.z" = 2, "P.x" = -5, "P.y" = 0 }
+    }
+
+    // #4241: the point written whole, as an input bound to it writes it,
+    // is constrained: its coordinates invert together, once.
+    case "a constrained point written whole is constrained" {
+        doenet r#"<graph><point name="P">(1.2,2.9)<constrainToGrid dx="2" dy="2"/></point></graph>
+                  <mathInput name="mi" bindValueTo="$P"/>"#;
+        expect { "P.x" = 2, "P.y" = 2 }
+        request { "P.coords" = (3.4, 4.8) }
+        expect { "P.x" = 4, "P.y" = 4 }
+    }
+
+    // DIAGNOSTICS-2.5 (#4240): a constraint with no object it can use is
+    // an error at it, and the point is made, and dragged, without it.
+    case "a constraint with no object is an error at it, and the point is drawn without it" {
+        doenet r#"<graph><point name="P">(1.2,2.9)<constrainTo/></point>
+                  <point name="Q">(3,4)<constrainToGrid/><attractTo/></point></graph>"#;
+        diagnostics["cells-no-constraint-object", "cells-no-constraint-object"]
+        expect { "P.x" = 1.2, "P.y" = 2.9, "Q.x" = 3, "Q.y" = 4 }
+        request { "P.x" = -2.5, "P.y" = 7, "Q.x" = 1.4, "Q.y" = 2.6 }
+        expect { "P.x" = -2.5, "P.y" = 7, "Q.x" = 1, "Q.y" = 3 }
+    }
+
+    // PLACEMENT-1.2: an object of a constraint in a group is one of its
+    // objects.
+    case "an object in a group in the constraint" {
+        doenet r#"<graph><line name="l" through="(0,0) (1,0)"/><line name="k" through="(0,5) (1,5)"/>
+                  <point name="P">(1.2,2.9)<constrainTo><group>$l</group></constrainTo></point>
+                  <point name="Q">(1.2,2.9)<constrainTo><group>$l <group>$k</group></group></constrainTo></point></graph>"#;
+        expect { "P.x" = 1.2, "P.y" = 0, "Q.x" = 1.2, "Q.y" = 5 }
+    }
+
+    // PLACEMENT-1.2: a group puts its children in its parent's, a
+    // constraint among them.
+    case "a constraint in a group applies" {
+        doenet r#"<graph><point name="P">(1.2,2.9)<group><constrainToGrid/></group></point></graph>"#;
+        expect { "P.x" = 1, "P.y" = 3 }
+        request { "P.x" = -2.4, "P.y" = 7.1 }
+        expect { "P.x" = -2, "P.y" = 7 }
+    }
+
     // A target that stands for points (a repeat of them) constrains the
     // point to the nearest of its points.
     case "constrained to the points of a repeat, the nearest of them" {

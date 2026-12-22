@@ -466,3 +466,76 @@ fn a_copied_award_with_a_when_credits_from_its_own_answer() {
     doc.submit(a2);
     assert_eq!(credits(&doc), [1.0, 0.0, 0.5]);
 }
+
+/// An entry of a list that `<considerAsResponses>` names is a response,
+/// whether its index is written or read from a number, and one past the
+/// list's end is a missing one (#3680).
+#[test]
+fn a_list_entry_considered_as_a_response_is_recorded() {
+    let mut doc = cells_core::testing::test_utils::load_unpruned(
+        r#"<number name="five">5</number> <list name="ml">x y</list> <list name="tl" type="text">a b</list>
+        <answer name="a"><award><when>true</when></award><considerAsResponses>$tl[2]</considerAsResponses></answer>
+        <answer name="b"><award><when>true</when></award><considerAsResponses>$ml[$five]</considerAsResponses></answer>
+        <answer name="c"><award><when>true</when></award><considerAsResponses>$ml[1]</considerAsResponses></answer>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .all(|d| d.kind != cells_core::DiagnosticKind::Error),
+        "{:?}",
+        doc.diagnostics()
+    );
+    for a in ["a", "b", "c"] {
+        let x = doc.resolve_path(a).unwrap();
+        doc.submit(x);
+        assert_eq!(doc.value(a, "numSubmittedResponses"), Some(1.0), "{a}");
+    }
+}
+
+/// A response read from its answer, by reference or in a math made from
+/// it, shows the digits the answer's `displayDigitsForResponses` asks, 10
+/// without it (#2991).
+#[test]
+fn a_response_shows_the_digits_its_answer_asks() {
+    let mut doc = cells_core::testing::test_utils::load_unpruned(
+        r#"<answer name="d"><mathInput name="md"/>1.23456789</answer>
+        <answer name="s" displayDigitsForResponses="3"><mathInput name="ms"/>1.23456789</answer>
+        <p name="p"><math extend="$d.currentResponse"/> | <math extend="$s.currentResponse"/> $s.submittedResponse</p>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .all(|d| d.kind != cells_core::DiagnosticKind::Error),
+        "{:?}",
+        doc.diagnostics()
+    );
+    common::type_into(&mut doc, "md", "1.23456789");
+    common::type_into(&mut doc, "ms", "1.23456789");
+    let s = doc.resolve_path("s").unwrap();
+    doc.submit(s);
+    let p = doc.resolve_path("p").unwrap();
+    assert_eq!(doc.rendered_text(p), "1.23456789 | 1.23 1.23");
+}
+
+/// The response of an answer recording a choice input of its own that
+/// selects one is the choice's text, blank until one is chosen and
+/// submitted: what a reference shows, and what a `<text>` made from it
+/// holds (a text, never the place chosen, a number).
+#[test]
+fn a_choice_answers_response_is_the_choice_text() {
+    let mut doc = load(
+        r#"<answer name="a"><choiceInput name="ci"><choice credit="1">dog</choice><choice>cat</choice></choiceInput></answer>
+        <p name="p"><text extend="$a.submittedResponse"/>|<text extend="$a.currentResponse"/>|$a.submittedResponse</p>"#,
+    )
+    .unwrap();
+    let p = doc.resolve_path("p").unwrap();
+    assert_eq!(doc.rendered_text(p), "＿|＿|＿");
+    let cell = doc.cell("ci", "selectedIndex").unwrap();
+    doc.request(&[cells_core::Request { cell, value: 2.0 }]);
+    assert_eq!(doc.rendered_text(p), "＿|cat|＿");
+    let a = doc.resolve_path("a").unwrap();
+    doc.submit(a);
+    assert_eq!(doc.rendered_text(p), "cat|cat|cat");
+}

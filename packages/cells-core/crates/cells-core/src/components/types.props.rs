@@ -36,6 +36,8 @@ pub const COMMON: &[(&str, PropType)] = &[
     ("hide", Is(C::Boolean)),
     ("anchorX", Is(C::Number)),
     ("anchorY", Is(C::Number)),
+    // Where a value is drawn in a graph, both coordinates (#2987).
+    ("anchor", Is(C::Point)),
     // How a number shows (ADR 0058).
     ("displayDigits", Is(C::Integer)),
     ("displayDecimals", Is(C::Integer)),
@@ -250,6 +252,8 @@ pub const COMMON: &[(&str, PropType)] = &[
     ("cx", Is(C::Number)),
     ("cy", Is(C::Number)),
     ("coords", Is(C::Point)),
+    // A point's or a vector's coordinates, as a list (#2989).
+    ("xs", ListOf(C::Math)),
     ("center", Is(C::Point)),
     ("slope", Is(C::Number)),
     ("xIntercept", Is(C::Number)),
@@ -313,9 +317,21 @@ pub const COMMON: &[(&str, PropType)] = &[
     ("submitLabel", Is(C::Text)),
 ];
 
-/// The type of `name` in [`COMMON`].
+/// The type of `name` in [`COMMON`]: looked up in a sorted copy, as
+/// every reference's and planner's prop is (the table holds a few hundred).
 fn common(name: &str) -> Option<PropType> {
-    COMMON.iter().find(|(n, _)| *n == name).map(|&(_, t)| t)
+    static SORTED: std::sync::OnceLock<Vec<(&'static str, PropType)>> = std::sync::OnceLock::new();
+    let sorted = SORTED.get_or_init(|| {
+        let mut v = COMMON.to_vec();
+        // The first of a name, as `find` read it.
+        v.sort_by_key(|&(n, _)| n);
+        v.dedup_by_key(|&mut (n, _)| n);
+        v
+    });
+    sorted
+        .binary_search_by(|&(n, _)| n.cmp(name))
+        .ok()
+        .map(|i| sorted[i].1)
 }
 
 impl ComponentType {
@@ -421,11 +437,9 @@ impl ComponentType {
             | Introduction
             | Conclusion
             | Statement
-            | Figure
             | Caption
             | Footnote
             | PostponeRenderContainer
-            | Table
             | SbsGroup
             | Latex
             | Pretext
@@ -803,6 +817,9 @@ impl ComponentType {
                 ("index", Is(Integer)),
                 ("scaled", Is(Number)),
                 ("value", Is(Number)),
+                // Its sizes, as written (slider.drawn).
+                ("width", Is(Text)),
+                ("height", Is(Text)),
             ],
             // Whether a student changed it (ADR 0094).
             BooleanInput => &[("value", Is(Boolean)), ("valueChanged", Is(Boolean))],
@@ -833,6 +850,7 @@ impl ComponentType {
                 ("numerator", Is(Math)),
                 ("denominator", Is(Math)),
                 ("valueChanged", Is(Boolean)),
+                ("minComponentWidth", Is(Integer)),
             ],
             MatrixInput | BoundMatrixInput => &[("value", Is(Math)), ("valueChanged", Is(Boolean))],
             MatrixInputRow => &[],
@@ -1150,6 +1168,17 @@ impl ComponentType {
                 ("numbered", Is(Boolean)),
                 ("equationNumber", Is(Integer)),
                 ("equationTag", Is(Text)),
+            ],
+            // Its place among the figures and tables as text, and its
+            // name, "Figure 2" (#3001); a table's title.
+            Figure => &[
+                ("figureEnumeration", Is(Text)),
+                ("figureName", Is(Text)),
+            ],
+            Table => &[
+                ("tableEnumeration", Is(Text)),
+                ("tableName", Is(Text)),
+                ("title", Is(Text)),
             ],
             // How many items it holds (LISTS-2.5): `numItems`, as COMMON.
             ItemList => &[],

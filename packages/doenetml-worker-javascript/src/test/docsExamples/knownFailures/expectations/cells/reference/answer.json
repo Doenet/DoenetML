@@ -6,7 +6,6 @@
             "unexpected error cells-unsupported-attribute at \"<triggerSet anchor=",
             "unexpected error cells-unknown-prop at \"$fPrime.styleNumber",
             "unexpected error cells-unknown-prop at \"$f.styleNumber",
-            "unexpected error cells-unsupported-attribute at \"<label forObject=",
             "unexpected error cells-unsupported at \"<answer name=\\\"ans1\\\">",
             "after step 1 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
         ]
@@ -18,11 +17,7 @@
     },
     "reference/answer.mdx#58fdb52773": {
         "ref": "#2991",
-        "reason": "displayDigitsForResponses is refused, and a bare $ans is a copy of the answer",
-        "fails": [
-            "after the load: shows",
-            "after step 2 (submit): shows",
-            "unexpected error cells-unsupported-attribute at \"<answer name=\\\"ans\\\" "
-        ]
+        "reason": "a bare $ans is a copy of the answer",
+        "fails": ["after step 2 (submit): shows"]
     }
 }
