@@ -40,6 +40,7 @@ pub(crate) mod markup;
 pub(crate) mod media;
 pub(crate) mod reference;
 pub mod section;
+pub(crate) mod spreadsheet;
 pub(crate) mod title;
 pub(crate) mod video;
 
@@ -94,10 +95,6 @@ mod stack_spec;
 #[cfg(all(test, feature = "testing"))]
 #[path = "row.spec.rs"]
 mod row_spec;
-
-#[cfg(all(test, feature = "testing"))]
-#[path = "spreadsheet.spec.rs"]
-mod spreadsheet_spec;
 
 /// `<document>`: the root, and the credit of everything scored in it.
 pub mod document {
@@ -227,6 +224,16 @@ pub(crate) mod error {
     }
 }
 
+/// `revealHint`: opens a `<hint>`.
+fn reveal_hint(view: &crate::ActionView<'_>, _args: &[f64]) -> Vec<crate::Request> {
+    vec![view.request(hint::Props::AT.open, 1.0)]
+}
+
+/// `closeHint`: closes a `<hint>`.
+fn close_hint(view: &crate::ActionView<'_>, _args: &[f64]) -> Vec<crate::Request> {
+    vec![view.request(hint::Props::AT.open, 0.0)]
+}
+
 containers! {
     /// `<hint>`: a container the reader opens; `open` is its own state (0
     /// or 1).
@@ -236,6 +243,9 @@ containers! {
             // Shown or not, a display setting (ADR 0071, #2982).
             hide: display,
         }
+        // The current core's names for opening and closing it, which a
+        // `<callAction>` may name (#4367).
+        actions { revealHint: super::reveal_hint, closeHint: super::close_hint }
     };
 
     /// `<option>` outside a `<select>`: an unrendered container, what an
@@ -401,26 +411,6 @@ containers! {
 
     /// `<stack>`: its children one above the other.
     stack: ["stack"];
-
-    /// `<spreadsheet>`: a grid of `<row>`s and `<column>`s. The prototype
-    /// shows the cells' values and does not edit them. Its size, the
-    /// least rows and columns it shows, its headers, what stays in view
-    /// and what is hidden are presentation, as written (ADR 0089).
-    spreadsheet: ["spreadsheet"] {
-        list_item: Top,
-        presentation {
-            width,
-            height,
-            minNumRows,
-            minNumColumns,
-            columnHeaders,
-            rowHeaders,
-            fixedRowsTop,
-            fixedColumnsLeft,
-            hiddenColumns,
-            hiddenRows,
-        }
-    };
 
     /// `<legend>` of a graph: one `<label>` per curve, in the order the
     /// graph's curves appear.

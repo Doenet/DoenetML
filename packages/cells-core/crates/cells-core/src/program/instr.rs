@@ -646,6 +646,10 @@ pub enum SymKind {
     /// Input 0 a math: a set's distinct entries as a list, in order, as
     /// a `<convertSetToList>`; anything else as it is.
     SetToList,
+    /// Input 0 a math: a tuple's or a vector's entries as a list, a list
+    /// itself, anything else a list of it: a math input's `list` (#2996).
+    /// One-way.
+    EntriesList,
     /// Input 0 a math: the tuple of a numeric square matrix's eigenvalues
     /// and its eigenvectors, each a list ([`crate::sym::eigen`]), both
     /// empty for anything else: an `<eigenDecomposition>`.
@@ -1248,6 +1252,7 @@ impl SymKind {
                 | SymKind::SolveEquations
                 | SymKind::Substitute { .. }
                 | SymKind::SetToList
+                | SymKind::EntriesList
                 | SymKind::Eigen
                 // Its first output, the matches.
                 | SymKind::MatchPattern { .. }
@@ -1446,7 +1451,7 @@ impl OpSpec {
             // math-operators group
             OpSpec::Sym(SymKind::SolveEquations) => 5,
             OpSpec::Sym(SymKind::Substitute { .. } | SymKind::SubstituteText { .. }) => 3,
-            OpSpec::Sym(SymKind::SetToList | SymKind::Eigen) => 1,
+            OpSpec::Sym(SymKind::SetToList | SymKind::EntriesList | SymKind::Eigen) => 1,
             OpSpec::Sym(SymKind::MatchPattern { .. }) => 4,
             OpSpec::Sym(SymKind::SameFactoring { .. }) => 3,
             OpSpec::Sym(SymKind::SplitCount { .. }) => 1,
@@ -1760,6 +1765,7 @@ mod arity {
                 opts: crate::program::text_ops::ReplaceOpts::default(),
             }),
             OpSpec::Sym(SymKind::SetToList),
+            OpSpec::Sym(SymKind::EntriesList),
             OpSpec::Sym(SymKind::Eigen),
             OpSpec::Sym(SymKind::MatchPattern {
                 opts: crate::sym::PatternOpts::default(),
@@ -1956,12 +1962,13 @@ mod arity {
                     SymKind::MathPlace { .. } => 100,
                     SymKind::NumberPlace { .. } => 101,
                     SymKind::NotationText { .. } => 102,
+                    SymKind::EntriesList => 103,
                 }
             }
             _ => return None,
         })
     }
-    const N_TAGS: usize = 131;
+    const N_TAGS: usize = 132;
 
     // Each operator binds, evaluates and inverts at the arity it declares,
     // so an arity group that disagrees with the operator's arms (an input
