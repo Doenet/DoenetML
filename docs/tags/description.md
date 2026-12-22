@@ -64,7 +64,8 @@ expectedFailures:
 
 **Statement.** A `<description>` written in a `<setup>` gives no warning: an author writes it there
 to use it elsewhere. A reference to it, `$d`, written where a description is taken (in an `<image>`,
-a `<graph>`, an input), or a `<description extend="$d"/>` there, acts as a description written
+a `<graph>`, an input, a `<mathInput>` and a `<textInput>` included, where it is the input's
+description, not its value), or a `<description extend="$d"/>` there, acts as a description written
 there: the component is drawn with that description, its content included, with no diagnostic. Each
 place a description is drawn opens and closes on its own, as the reader's viewer keeps it: the core
 has no state for it, so no case checks it.
@@ -135,4 +136,75 @@ expectedFailures:
         fails:
             - "after the load: renders i: description"
             - "after the load: renders mi: it is drawn as a mathInput, which has no description"
+```
+
+```yaml case
+name: a reference to a description in a math input or a text input describes the input
+doenetML: <setup><description name="d"><p>Use m/s.</p></description></setup><mathInput name="mi">$d</mathInput><textInput name="ti">$d</textInput>
+expect:
+    shows: "[] []"
+    renders:
+        mi: { description: Use m/s. }
+        ti: { description: Use m/s. }
+expectedFailures:
+    js:
+        ref: "#4135"
+        reason: "the reference is read as the input's value: a warning at it, and no description"
+        fails:
+            - "after the load: renders mi: it is drawn as a mathInput, which has no description"
+            - "after the load: renders ti: it is drawn as a textInput, which has no description"
+            - 'after the load: unexpected warning doenet-w0107 at "$d"'
+    cells:
+        ref: "#4134"
+        reason: "the reference is refused as the input's value: an error in each input's place"
+        fails:
+            - "after the load: shows"
+            - "after the load: renders mi:"
+            - "after the load: renders ti:"
+            - "after the load: unexpected error cells-no-default-prop"
+            - "after the load: unexpected error cells-value-does-not-fit"
+```
+
+## Written
+
+### description.written: a description written in an answer or an input describes the input
+
+**Statement.** A `<description>` written in an `<answer>`, or directly in a `<mathInput>` or a
+`<textInput>`, describes the input the reader types in: it is drawn with that input, in a closed
+disclosure the reader opens, with no diagnostic. The input an answer makes is the one it describes.
+
+```yaml case
+name: a description written in an answer describes the input it makes
+doenetML: |
+    <answer name="a"><label>Speed</label><description><p>Use m/s.</p></description>x</answer>
+    <answer name="b" type="text"><label>Word</label><description><p>One word.</p></description>x</answer>
+expect:
+    shows: "[answer] [answer]"
+    renders:
+        a: { description: Use m/s. }
+        b: { description: One word. }
+expectedFailures:
+    cells:
+        ref: "#4134"
+        reason: "no description is sent"
+        fails:
+            - "after the load: renders a: it is drawn as an answer, which has no description"
+            - "after the load: renders b: it is drawn as an answer, which has no description"
+```
+
+```yaml case
+name: a description written in a math input or a text input describes it
+doenetML: <mathInput name="mi"><description><p>Use m/s.</p></description></mathInput><textInput name="ti"><description><p>One word.</p></description></textInput>
+expect:
+    shows: "[] []"
+    renders:
+        mi: { description: Use m/s. }
+        ti: { description: One word. }
+expectedFailures:
+    cells:
+        ref: "#4134"
+        reason: "no description is sent"
+        fails:
+            - "after the load: renders mi: it is drawn as a mathInput, which has no description"
+            - "after the load: renders ti: it is drawn as a textInput, which has no description"
 ```

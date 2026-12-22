@@ -98,7 +98,13 @@ export const INPUT_CORRECTNESS = new Set<string>([
     "none",
 ]);
 
-export type AnswerDescription = { kind: "answer"; checkWork: CheckWork | null };
+export type AnswerDescription = {
+    kind: "answer";
+    checkWork: CheckWork | null;
+    /** The text of its `<description>`, or its input's
+     * (`./descriptions.ts`); no field when it has none. */
+    description?: string;
+};
 export type InputDescription = {
     kind: string;
     correctness: InputCorrectness;
@@ -455,9 +461,20 @@ export function describeCorrectness(
 ): CorrectnessDescription | null {
     const props = propsOf(element);
     if (element.name === "answer") {
+        // An answer's description is drawn with the input it makes or
+        // holds (the JavaScript core moves it there), else with the answer.
+        let description = descriptionOf(flatDast, element, textOf);
+        for (const child of element.children ?? []) {
+            if (description !== "" || typeof child === "string") break;
+            const inner = (flatDast.elements as any)[child.id];
+            if (inner?.type === "element" && INPUTS.has(inner.name)) {
+                description = descriptionOf(flatDast, inner, textOf);
+            }
+        }
         return {
             kind: "answer",
             checkWork: answerCheckWork(flatDast, element),
+            ...(description === "" ? {} : { description }),
         };
     }
     if (INPUTS.has(element.name)) {

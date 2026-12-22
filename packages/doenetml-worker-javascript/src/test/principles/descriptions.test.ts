@@ -45,6 +45,22 @@ describe("a component's description", () => {
         ).not.toHaveProperty("description");
     });
 
+    it("is an answer's input's, where the JavaScript core moves it", () => {
+        const d = dast([
+            ["answer", {}, [1]],
+            ["mathInput", {}, [2]],
+            ["description", {}, ["Use m/s."]],
+        ]);
+        expect(describeCorrectness(d, (d.elements as any)[0])).toMatchObject({
+            kind: "answer",
+            description: "Use m/s.",
+        });
+        const none = dast([["answer", {}]]);
+        expect(
+            describeCorrectness(none, (none.elements as any)[0]),
+        ).not.toHaveProperty("description");
+    });
+
     it("is empty when none is sent", () => {
         const d = dast([["image", {}]]);
         expect(describeCorrectness(d, (d.elements as any)[0])).toEqual({

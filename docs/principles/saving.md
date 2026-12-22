@@ -301,7 +301,8 @@ state grows only with what the reader does.
 
 **Exceptions.** State a reference keeps for itself is saved for it: a shuffled choice's
 `submitted`, and whether a collapsible section's, a solution's or a hint's extend is open, which is
-the extend's own, so opening one doesn't open the other (REFERENCES-1.9). The content and the
+the extend's own, so opening one doesn't open the other (REFERENCES-1.9). So is a collapsible
+section, a solution or a hint shown again inside an extended container, at any depth. The content and the
 reader's work in it stay shared. A `copy` and a `copyWithState` are new components with
 their own state: COPIES-1.2.
 

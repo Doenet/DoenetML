@@ -80,7 +80,9 @@ expectedFailures:
 **Statement.** A `<label>` with no `for`, written where nothing it is in takes a label (in a `<p>` or
 a `<div>`), is drawn where it is written, with a warning at it that it labels
 nothing. One written in a `<setup>` isn't drawn and gives no warning: an author writes it there to
-reference it, and a reference to it shows its text.
+reference it. The warning is for a `<label>` written where nothing takes it, not for a reference to
+one: a reference to a label in a `<p>` shows its text, with its markup (INHERITANCE-1.9), with no
+warning.
 
 ```yaml case
 name: a label that labels nothing is drawn, with a warning
