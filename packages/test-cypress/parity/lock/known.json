@@ -218,6 +218,14 @@
                     "issue": 3960
                 },
                 {
+                    "diff": "style:document:margin-bottom",
+                    "issue": 3348
+                },
+                {
+                    "diff": "style:document:margin-top",
+                    "issue": 3348
+                },
+                {
                     "diff": "style:slider:margin-bottom",
                     "issue": 3348
                 },
@@ -1320,6 +1328,10 @@
                 {
                     "diff": "dom:(page)",
                     "issue": 3960
+                },
+                {
+                    "diff": "dom:choice",
+                    "issue": 3348
                 },
                 {
                     "diff": "dom:choiceInput",

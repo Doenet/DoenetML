@@ -122,48 +122,6 @@ export function LabeledInput({
     );
 }
 
-/**
- * A control inside its label, the label's text before it (or after it, as
- * `labelPosition` says): the prototype's own markup, which the slider
- * keeps until it is drawn as `DoenetViewer` draws it. The label names the
- * control even when the label is empty, by the text the control shows. On
- * a server it renders as `server`, with no control.
- */
-export function WrappedLabeledInput({
-    className,
-    htmlId,
-    labelProps,
-    server,
-    children,
-}: React.PropsWithChildren<{
-    className: string;
-    htmlId?: string;
-    labelProps: InputLabelProps;
-    server: React.ReactNode;
-}>) {
-    const onServer = useAppSelector(renderingOnServerSelector);
-    if (onServer) {
-        return (
-            <span className={className} id={htmlId}>
-                {server}
-            </span>
-        );
-    }
-    return (
-        <span className={`${className} input`} id={htmlId}>
-            <label className={`input-label-${labelProps.labelPosition}`}>
-                <span className="input-label">
-                    {processLabelWithMath(
-                        labelProps.label,
-                        labelProps.labelHasLatex,
-                    )}
-                </span>
-                {children}
-            </label>
-        </span>
-    );
-}
-
 /** The id of an input's label, as `DoenetViewer`'s text and math inputs
  * name it. */
 export function inputLabelId(htmlId: string | undefined) {
