@@ -335,7 +335,7 @@ impl<'a> Planning<'a> {
         let resolved = self.rd.resolve_math(&mut self.ar, c.t, c.scope, &mt);
         self.ar.booleans_in_math = was;
         let (toks, _) = resolved?;
-        let unordered = self.unordered_refs(c.t, &toks);
+        let (unordered, unordered_by_value) = self.unordered_refs(c.t, &toks);
         let kinds = self.ref_kinds(c.t, &toks);
         let mut p = CondParser {
             toks: &toks,
@@ -344,6 +344,7 @@ impl<'a> Planning<'a> {
             src: MathSrc(c.nodes),
             compare: c.compare,
             unordered,
+            unordered_by_value,
             kinds,
         };
         let port = p.or(self, wiring)?;
@@ -457,6 +458,7 @@ impl<'a> Planning<'a> {
             src,
             compare,
             unordered: Vec::new(),
+            unordered_by_value: Vec::new(),
             kinds,
         };
         let port = p.or(self, wiring)?;
@@ -483,7 +485,7 @@ impl<'a> Planning<'a> {
         }
         match self.condition_tokens(t, scope, nodes) {
             Ok((toks, src)) => {
-                let unordered = self.unordered_refs(t, &toks);
+                let (unordered, unordered_by_value) = self.unordered_refs(t, &toks);
                 let kinds = self.ref_kinds(t, &toks);
                 let mut p = CondParser {
                     toks: &toks,
@@ -492,6 +494,7 @@ impl<'a> Planning<'a> {
                     src,
                     compare,
                     unordered,
+                    unordered_by_value,
                     kinds,
                 };
                 let port = p.or(self, wiring)?;
@@ -589,18 +592,39 @@ impl<'a> Planning<'a> {
     /// a comparison with one of them alone on a side matches entries in
     /// any order (ADR 0041, decision 7: the flag is the comparison's, read
     /// from the source, never the value's).
-    fn unordered_refs(&self, t: TemplateId, toks: &[Token]) -> Vec<RefId> {
-        toks.iter()
-            .filter_map(|tok| match tok {
-                Token::Cell(p) => Some(*p),
-                _ => None,
-            })
-            .filter(|&p| {
-                self.rd
-                    .static_target(&self.ar, t, p)
-                    .is_some_and(|(tt, e)| self.written_unordered(tt, e))
-            })
-            .collect()
+    ///
+    /// Beside them, each reference to a math whose `unordered` is written
+    /// as a value, with a reference to that math's `unordered`: a
+    /// comparison with one alone on a side is planned both ways and
+    /// chooses by that value where it runs (ADR 0041, decision 7,
+    /// amended).
+    fn unordered_refs(
+        &mut self,
+        t: TemplateId,
+        toks: &[Token],
+    ) -> (Vec<RefId>, Vec<(RefId, RefId)>) {
+        let mut fixed = Vec::new();
+        let mut by_value = Vec::new();
+        for tok in toks {
+            let Token::Cell(p) = tok else { continue };
+            let Some((tt, e)) = self.rd.static_target(&self.ar, t, *p) else {
+                continue;
+            };
+            match self.unordered_as_written(tt, e) {
+                Some(true) => fixed.push(*p),
+                Some(false) => {}
+                None => {
+                    let ty = self.rd.referent_row(tt, e).component_type;
+                    if let Some(sel) = ty.resolve_prop("unordered") {
+                        let mut plan = self.ar.refs[p.index()].clone();
+                        plan.prop = Some(RefProp::of(ty, sel));
+                        let flag = self.ar.push_ref(plan);
+                        by_value.push((*p, flag));
+                    }
+                }
+            }
+        }
+        (fixed, by_value)
     }
 
     /// Whether content `nodes`, an award's or an answer's, is one value
@@ -641,43 +665,54 @@ impl<'a> Planning<'a> {
     /// `<math name="m">$u</math>` is unordered as `u` is, as its `unordered`
     /// prop follows a sole child's), read from the source, at most
     /// [`UNORDERED_DEPTH`] references deep.
-    fn written_unordered(&self, mut t: TemplateId, mut e: ElemId) -> bool {
+    fn written_unordered(&self, t: TemplateId, e: ElemId) -> bool {
+        self.unordered_as_written(t, e) == Some(true)
+    }
+
+    /// [`Self::written_unordered`], three ways: `Some` where the source
+    /// writes it literally (or not at all), `None` where it is written as a
+    /// value (`unordered="$b"`), which the comparison reads where it runs
+    /// (ADR 0041, decision 7, amended).
+    fn unordered_as_written(&self, mut t: TemplateId, mut e: ElemId) -> Option<bool> {
         let d = self.rd.dast;
         for _ in 0..UNORDERED_DEPTH {
             let row = self.rd.referent_row(t, e);
             let node = row.node;
             if node == NodeId::NONE {
-                return false;
+                return Some(false);
             }
-            if d.attr(node, "unordered").is_some() {
-                return self.rd.attr_on(node, "unordered");
+            if let Some(a) = d.attr(node, "unordered") {
+                return self
+                    .rd
+                    .attr_text(a)
+                    .map(|_| self.rd.attr_on(node, "unordered"));
             }
             // A type with the setting takes a sole child's (a `<math>`).
             if row.component_type.prop_index("unordered").is_none() {
-                return false;
+                return Some(false);
             }
             let mut sole = None;
             for &n in d.children(node) {
                 match d.kind(n) {
                     NodeKind::Text if d.str(n).trim().is_empty() => {}
                     NodeKind::Macro if sole.is_none() => sole = Some(n),
-                    _ => return false,
+                    _ => return Some(false),
                 }
             }
             let Some(m) = sole else {
-                return false;
+                return Some(false);
             };
             if d.macro_path(m).len() != 1 || d.macro_has_index(m) {
-                return false;
+                return Some(false);
             }
             let Ok(Some((hops, next))) = self.rd.lookup(t, row.name_scope, d.macro_path(m)[0])
             else {
-                return false;
+                return Some(false);
             };
             t = self.rd.template_up(t, hops);
             e = next;
         }
-        false
+        Some(false)
     }
 
     /// The content as the engine spells it: text as written, each `$ref`
@@ -724,6 +759,9 @@ struct CondParser<'t> {
     compare: Compare,
     /// References to a math written `unordered` (`Planning::unordered_refs`).
     unordered: Vec<RefId>,
+    /// References to a math whose `unordered` is written as a value, each
+    /// with a reference to that value (`Planning::unordered_refs`).
+    unordered_by_value: Vec<(RefId, RefId)>,
     /// What each reference reads, where the templates tell
     /// (`Planning::ref_kinds`): a boolean, or a value that is not one.
     kinds: Vec<RefKind>,
@@ -1196,40 +1234,85 @@ impl<'t> CondParser<'t> {
         };
         let mut compare = self.compare;
         compare.unordered |= unordered;
+        if !equality {
+            return Ok(match rel {
+                "<" => wiring.hidden(Source::computed(OpSpec::Lt, vec![a, b])),
+                "<=" => wiring.hidden(Source::computed(OpSpec::Le, vec![a, b])),
+                ">" => wiring.hidden(Source::computed(OpSpec::Lt, vec![b, a])),
+                _ => wiring.hidden(Source::computed(OpSpec::Le, vec![b, a])),
+            });
+        }
+        // A side that is one reference to a math whose `unordered` is
+        // written as a value (`unordered="$b"`): compared both ways, and
+        // the one its value chooses where it runs (ADR 0041, decision 7,
+        // amended).
+        let by_value = |o: &Operand| match &self.toks[o.span.clone()] {
+            [Token::Cell(p)] => self
+                .unordered_by_value
+                .iter()
+                .find(|(q, _)| q == p)
+                .map(|&(_, flag)| flag),
+            _ => None,
+        };
+        let flag = if compare.unordered {
+            None
+        } else {
+            by_value(&a_op).or_else(|| by_value(&b_op))
+        };
+        let eq = match flag {
+            None => self.equal(cp, wiring, (&a_op, &b_op), (a, b), in_engine, compare),
+            Some(flag) => {
+                let ordered = self.equal(cp, wiring, (&a_op, &b_op), (a, b), in_engine, compare);
+                let any = Compare {
+                    unordered: true,
+                    ..compare
+                };
+                let unordered = self.equal(cp, wiring, (&a_op, &b_op), (a, b), in_engine, any);
+                let flag = wiring.hidden(Source::reference(flag));
+                let on = wiring.hidden(Source::computed(OpSpec::Truthy, vec![flag]));
+                let pick = wiring.hidden(Source::computed_k(OpSpec::Add, on, 1.0));
+                wiring.hidden(Source::vector(
+                    VecOp::Choose { n: 2 },
+                    vec![pick, ordered, unordered],
+                ))
+            }
+        };
+        Ok(match rel {
+            "=" => eq,
+            _ => wiring.hidden(Source::computed(OpSpec::Not, vec![eq])),
+        })
+    }
+
+    /// Whether operands `a` and `b`, planned as `ports`, are equal as
+    /// `compare` says: in the engine where `in_engine`; else as numbers,
+    /// unless a reference among them stands for an expression, which the
+    /// type pass tells (`Flow::ValueOf`).
+    fn equal(
+        &self,
+        cp: &mut Planning,
+        wiring: &mut ElemWiring,
+        (a_op, b_op): (&Operand, &Operand),
+        (a, b): (Port, Port),
+        in_engine: bool,
+        compare: Compare,
+    ) -> Port {
         // Two numeric operands with a reference among them, `$a = $b`, may
         // stand for expressions, which the type pass tells: compared in
         // the engine if one does, else as numbers (`Flow::ValueOf`).
-        if equality
-            && !in_engine
-            && let Some(pair) = self.pair_expr(cp, &a_op, &b_op)
-        {
+        if !in_engine && let Some(pair) = self.pair_expr(cp, a_op, b_op) {
             let by_engine = wiring.hidden(Source::math_handle(
                 pair,
                 Post::ComparePair(compare.pair_opts()),
             ));
             let by_number = wiring.hidden(Source::computed(OpSpec::Eq, vec![a, b]));
-            let eq = wiring.hidden(Source::value_of(by_engine, by_number));
-            return Ok(match rel {
-                "=" => eq,
-                _ => wiring.hidden(Source::computed(OpSpec::Not, vec![eq])),
-            });
+            return wiring.hidden(Source::value_of(by_engine, by_number));
         }
         let eq = if in_engine {
             OpSpec::Sym(compare.equals())
         } else {
             OpSpec::Eq
         };
-        Ok(match rel {
-            "<" => wiring.hidden(Source::computed(OpSpec::Lt, vec![a, b])),
-            "<=" => wiring.hidden(Source::computed(OpSpec::Le, vec![a, b])),
-            ">" => wiring.hidden(Source::computed(OpSpec::Lt, vec![b, a])),
-            ">=" => wiring.hidden(Source::computed(OpSpec::Le, vec![b, a])),
-            "=" => wiring.hidden(Source::computed(eq, vec![a, b])),
-            _ => {
-                let eq = wiring.hidden(Source::computed(eq, vec![a, b]));
-                wiring.hidden(Source::computed(OpSpec::Not, vec![eq]))
-            }
-        })
+        wiring.hidden(Source::computed(eq, vec![a, b]))
     }
 
     /// Two numeric operands as one pair of math text for the engine, `((a),
