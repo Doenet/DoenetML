@@ -523,7 +523,7 @@ doenetML: <text name="tl" isLatex>\frac{x+1}{2}</text><math format="text">$tl</m
 expect: { shows: "\\frac{x+1}{2} \\frac{x + 1}{2}" }
 expectedFailures:
     cells:
-        ref: "#3163"
+        ref: "#4336"
         reason: "isLatex is unsupported on a <text>: an error, and the math is ＿"
         fails:
             - "after the load: shows"
@@ -1883,6 +1883,13 @@ steps:
       value: "3"
       expect:
           shows: "[3] false true"
+          diagnostics:
+              - { level: warning, marks: $mi, code: doenet-w0203 }
+    - do: typeMath
+      name: mi
+      value: "2x"
+      expect:
+          shows: "[2x] false true"
           diagnostics:
               - { level: warning, marks: $mi, code: doenet-w0203 }
 expectedFailures:

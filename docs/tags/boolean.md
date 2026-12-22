@@ -178,6 +178,10 @@ steps:
       name: i
       value: "-7"
       expect: { shows: "[-7] true|true|false|false" }
+    - do: typeMath
+      name: i
+      value: "0"
+      expect: { shows: "[0] false|false|true|true" }
 ```
 
 ```yaml case
@@ -193,6 +197,47 @@ name: booleans compare as booleans
 doenetML: |
     <p><boolean><boolean>true</boolean> = true</boolean>|<boolean><boolean>false</boolean> != true</boolean>|<boolean>true = false</boolean>|<boolean>true = true</boolean>|<boolean><boolean>false</boolean> = false</boolean></p>
 expect: { shows: "true|true|false|true|true" }
+```
+
+```yaml case
+name: a reference past the end of a list is a blank, which equals nothing, itself included
+principle: [VALUES-1.3, DIAGNOSTICS-2.7]
+doenetML: |
+    <list name="l">1</list><mathInput name="i" prefill="5"/>
+    <p><boolean>$l[$i] = $l[$i]</boolean>|<boolean>$l[$i] != $l[$i]</boolean>|<boolean>$l[$i] = $l[6]</boolean>|<boolean>$l[$i] != $l[6]</boolean></p>
+expect:
+    shows: "1 [5] false|true|false|true"
+    diagnostics:
+        - { level: info, marks: "$l[$i]" }
+        - { level: info, marks: "$l[$i]" }
+        - { level: info, marks: "$l[$i]" }
+        - { level: info, marks: "$l[$i]" }
+        - { level: info, marks: "$l[$i]" }
+        - { level: info, marks: "$l[$i]" }
+        - { level: error, marks: "$l[6]" }
+        - { level: error, marks: "$l[6]" }
+steps:
+    - do: typeMath
+      name: i
+      value: "1"
+      expect:
+          shows: "1 [1] true|false|false|true"
+          diagnostics:
+              - { level: error, marks: "$l[6]" }
+              - { level: error, marks: "$l[6]" }
+expectedFailures:
+    js:
+        ref: "#1499, #2674"
+        reason: "no info at an index past an end that can change, and no error at a literal index past a fixed end"
+        fails:
+            - 'no info at "$l[$i]"'
+            - 'no error at "$l[6]"'
+    cells:
+        ref: "#3075"
+        reason: "no info at an index past an end that can change, and a literal index past a fixed end is silent"
+        fails:
+            - 'no info at "$l[$i]"'
+            - 'no error at "$l[6]"'
 ```
 
 ### boolean.compare-text: a text compares as text, exactly
@@ -290,6 +335,19 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - "after the load: unexpected error cells-unsupported at"
+```
+
+```yaml case
+name: runs of spaces in a text or in plain text beside it are one space, and a text holding texts side by side is them joined
+doenetML: |
+    <p><boolean><text>hello there</text> = hello  there</boolean>|<boolean><text>hello  there</text> = hello there</boolean>|<boolean><text>hello  there</text> = hello  there</boolean>|<boolean><text>hellothere</text> = <text><text>hello</text><text>there</text></text></boolean>|<boolean><text>hello there</text> = <text><text>hello</text><text>there</text></text></boolean></p>
+expect: { shows: "true|true|true|true|false" }
+expectedFailures:
+    cells:
+        ref: "#21"
+        reason: "false|false|true|true|false: the spaces are kept"
+        fails:
+            - "after the load: shows"
 ```
 
 ```yaml case
@@ -471,14 +529,16 @@ expect: { shows: "true|true|false" }
 ```yaml case
 name: under symbolicEquality a reference is its value written there, signs included
 doenetML: |
-    <setup><math name="p5">5</math><math name="p5x">5x</math><math name="n5">-5</math><math name="n5b">-$p5</math><math name="nn5">-$n5</math><math name="nn5b">-$n5b</math><math name="n5x">-5x</math><math name="n5xb">-$p5x</math><math name="n5xc">$n5 x</math><math name="nn5x">-$n5x</math><math name="nn5xc">-$n5xc</math></setup>
+    <setup><math name="p5">5</math><math name="p5x">5x</math><math name="n5">-5</math><math name="n5b">-$p5</math><math name="nn5">-$n5</math><math name="nn5b">-$n5b</math><math name="n5x">-5x</math><math name="n5xb">-$p5x</math><math name="n5xc">$n5 x</math><math name="n5xd">$n5b x</math><math name="nn5x">-$n5x</math><math name="nn5xb">-$n5xb</math><math name="nn5xc">-$n5xc</math><math name="nn5xd">-$n5xd</math></setup>
     <p><boolean symbolicEquality>$n5 = -5</boolean>|<boolean symbolicEquality>$n5b = -5</boolean>|<boolean symbolicEquality>$n5 = $n5b</boolean>|<boolean symbolicEquality>$nn5 = $nn5b</boolean>|<boolean symbolicEquality>$n5xb = -5x</boolean>|<boolean symbolicEquality>$n5xc = -5x</boolean>|<boolean symbolicEquality>7-$p5-$p5x = 7-5-5x</boolean>|<boolean symbolicEquality>7+$n5+$n5x = 7-5-5x</boolean></p>
+    <p><boolean symbolicEquality>$n5x = -5x</boolean>|<boolean symbolicEquality>$n5xd = -5x</boolean>|<boolean symbolicEquality>$n5xb = $n5x</boolean>|<boolean symbolicEquality>$n5xc = $n5x</boolean>|<boolean symbolicEquality>$n5xd = $n5x</boolean>|<boolean symbolicEquality>$n5xc = $n5xb</boolean>|<boolean symbolicEquality>$n5xd = $n5xb</boolean>|<boolean symbolicEquality>$n5xd = $n5xc</boolean></p>
     <p><boolean symbolicEquality>$nn5 = 5</boolean>|<boolean symbolicEquality>$nn5 = $p5</boolean>|<boolean symbolicEquality>$nn5x = 5x</boolean>|<boolean symbolicEquality>$nn5xc = 5x</boolean>|<boolean symbolicEquality>7-$n5-$n5x = 7+5+5x</boolean>|<boolean symbolicEquality>7-$p5x-$p5 = 7-5-5x</boolean></p>
-expect: { shows: "true|true|true|true|true|true|true|true false|false|false|false|false|false" }
+    <p><boolean symbolicEquality>$nn5b = $p5</boolean>|<boolean symbolicEquality>$nn5b = 5</boolean>|<boolean symbolicEquality>$nn5x = $p5x</boolean>|<boolean symbolicEquality>$nn5xb = $p5x</boolean>|<boolean symbolicEquality>$nn5xc = $p5x</boolean>|<boolean symbolicEquality>$nn5xd = $p5x</boolean>|<boolean symbolicEquality>$nn5xb = 5x</boolean>|<boolean symbolicEquality>$nn5xd = 5x</boolean>|<boolean symbolicEquality>7+$n5x+$n5 = 7-5-5x</boolean></p>
+expect: { shows: "true|true|true|true|true|true|true|true true|true|true|true|true|true|true|true false|false|false|false|false|false false|false|false|false|false|false|false|false|false" }
 expectedFailures:
     cells:
         ref: "#3471"
-        reason: "-$n5 is the number 5, so $nn5 = 5 and $nn5 = $p5 hold"
+        reason: "-$n5 and -$n5b are the number 5, so $nn5 and $nn5b equal 5 and $p5"
         fails:
             - "after the load: shows"
 ```
@@ -553,6 +613,43 @@ expectedFailures:
             - 'after the load: no warning at "<boolean matchBlanks>/a = /a</boolean>"'
             - 'after the load: no warning at "<math>/b</math>"'
             - 'after the load: no warning at "<boolean matchBlanks symbolicEquality><math>/b</math> = /b</boolean>"'
+```
+
+```yaml case
+name: matchBlanks matches blanks written in maths, with and without symbolicEquality
+doenetML: |
+    <p><boolean><math>/a</math> = <math>/a</math></boolean>|<boolean matchBlanks><math>/a</math> = <math>/a</math></boolean>|<boolean><math>/a</math> = /a</boolean>|<boolean matchBlanks><math>/a</math> = /a</boolean>|<boolean><math>_6^14C</math> = <math>_6^14C</math></boolean>|<boolean matchBlanks><math>_6^14C</math> = <math>_6^14C</math></boolean></p>
+    <p><boolean symbolicEquality>/a = /a</boolean>|<boolean symbolicEquality matchBlanks>/a = /a</boolean>|<boolean symbolicEquality><math>/a</math> = <math>/a</math></boolean>|<boolean symbolicEquality matchBlanks><math>/a</math> = <math>/a</math></boolean>|<boolean symbolicEquality><math>/a</math> = /a</boolean>|<boolean symbolicEquality><math>_6^14C</math> = <math>_6^14C</math></boolean>|<boolean symbolicEquality matchBlanks><math>_6^14C</math> = <math>_6^14C</math></boolean></p>
+expect:
+    shows: "false|true|false|true|false|true false|true|false|true|false|false|true"
+    diagnostics:
+        - { level: warning, marks: <math>/a</math> }
+        - { level: warning, marks: <math>/a</math> }
+        - { level: warning, marks: <math>/a</math> }
+        - { level: warning, marks: <math>/a</math> }
+        - { level: warning, marks: <math>/a</math> }
+        - { level: warning, marks: <math>/a</math> }
+        - { level: warning, marks: <math>/a</math> }
+        - { level: warning, marks: <math>/a</math> }
+        - { level: warning, marks: <math>/a</math> }
+        - { level: warning, marks: <math>/a</math> }
+        - { level: warning, marks: <math>/a</math> }
+        - { level: warning, marks: <boolean><math>/a</math> = /a</boolean> }
+        - { level: warning, marks: <boolean matchBlanks><math>/a</math> = /a</boolean> }
+        - { level: warning, marks: <boolean symbolicEquality>/a = /a</boolean> }
+        - { level: warning, marks: <boolean symbolicEquality matchBlanks>/a = /a</boolean> }
+        - { level: warning, marks: <boolean symbolicEquality><math>/a</math> = /a</boolean> }
+expectedFailures:
+    js:
+        ref: "#3509"
+        reason: "no warning at a missing operand"
+        fails:
+            - 'after the load: no warning at "<math>/a</math>"'
+            - 'after the load: no warning at "<boolean><math>/a</math> = /a</boolean>"'
+            - 'after the load: no warning at "<boolean matchBlanks><math>/a</math> = /a</boolean>"'
+            - 'after the load: no warning at "<boolean symbolicEquality>/a = /a</boolean>"'
+            - 'after the load: no warning at "<boolean symbolicEquality matchBlanks>/a = /a</boolean>"'
+            - 'after the load: no warning at "<boolean symbolicEquality><math>/a</math> = /a</boolean>"'
 ```
 
 ### boolean.allowed-error: `allowedErrorInNumbers` lets numbers differ a little
@@ -958,6 +1055,62 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: unexpected error cells-value-does-not-fit at "<textInput name=\"ti\">$b</textInput>"'
             - "after step 1 (typeText): Error: the cells bridge has no renderer action"
+```
+
+```yaml case
+name: a text input bound to a boolean input takes true or false in any case and refuses any other, and a text shows the word
+doenetML: <booleanInput name="bi"/><text name="t">You are hungry. $bi</text><textInput name="ti" bindValueTo="$bi"/>
+expect: { shows: "[false] You are hungry. false [false]" }
+steps:
+    - do: setBoolean
+      name: bi
+      value: true
+      expect: { shows: "[true] You are hungry. true [true]" }
+    - do: typeText
+      name: ti
+      value: "false"
+      expect: { shows: "[false] You are hungry. false [false]" }
+    - do: typeText
+      name: ti
+      value: "tRuE"
+      expect: { shows: "[true] You are hungry. true [true]" }
+    - do: typeText
+      name: ti
+      value: "0"
+      expect: { shows: "[true] You are hungry. true [true]" }
+    - do: typeText
+      name: ti
+      value: "1=0"
+      expect: { shows: "[true] You are hungry. true [true]" }
+    - do: typeText
+      name: ti
+      value: "f"
+      expect: { shows: "[true] You are hungry. true [true]" }
+    - do: typeText
+      name: ti
+      value: "FALSE"
+      expect: { shows: "[false] You are hungry. false [false]" }
+    - do: typeText
+      name: ti
+      value: "1"
+      expect: { shows: "[false] You are hungry. false [false]" }
+    - do: typeText
+      name: ti
+      value: "t"
+      expect: { shows: "[false] You are hungry. false [false]" }
+    - do: setBoolean
+      name: bi
+      value: true
+      expect: { shows: "[true] You are hungry. true [true]" }
+expectedFailures:
+    cells:
+        ref: "#3552"
+        reason: "a boolean bound into a text input is not converted, so the input is refused"
+        fails:
+            - "after the load: shows"
+            - 'unexpected error cells-value-does-not-fit at "<textInput name=\"ti\" bindValueTo=\"$bi\"/>"'
+            - "after step 1 (setBoolean): shows"
+            - "after step 2 (typeText): Error: the cells bridge has no renderer action"
 ```
 
 ```yaml case

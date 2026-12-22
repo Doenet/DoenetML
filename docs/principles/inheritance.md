@@ -2549,6 +2549,9 @@ expect:
         - { ref: $a.textStyleDescription, value: black }
         - { ref: $f.textColor, value: green }
         - { ref: $f.backgroundColor, value: none }
+        - { ref: $f.textStyleDescription, value: green }
+        - { ref: $b.textColor, value: blue }
+        - { ref: $b.backgroundColor, value: none }
         - { ref: $b.textStyleDescription, value: blue }
 steps:
     - do: typeMath
@@ -2557,15 +2560,24 @@ steps:
       expect:
           references:
               - { ref: $a.textColor, value: black }
+              - { ref: $a.backgroundColor, value: none }
+              - { ref: $a.textStyleDescription, value: black }
               - { ref: $f.textColor, value: green }
+              - { ref: $f.backgroundColor, value: none }
+              - { ref: $f.textStyleDescription, value: green }
               - { ref: $b.textColor, value: green }
               - { ref: $b.backgroundColor, value: none }
+              - { ref: $b.textStyleDescription, value: green }
     - do: typeMath
       name: sn
       value: "3"
       expect:
           references:
+              - { ref: $a.textColor, value: black }
+              - { ref: $a.backgroundColor, value: none }
               - { ref: $a.textStyleDescription, value: black }
+              - { ref: $f.textColor, value: green }
+              - { ref: $f.backgroundColor, value: none }
               - { ref: $f.textStyleDescription, value: green }
               - { ref: $b.textColor, value: red }
               - { ref: $b.backgroundColor, value: blue }
@@ -2575,21 +2587,15 @@ expectedFailures:
         ref: "#2983"
         reason: "textColor, backgroundColor and textStyleDescription have no value"
         fails:
-            - "after the load: $a.textColor is"
-            - "after the load: $a.backgroundColor is"
-            - "after the load: $a.textStyleDescription is"
-            - "after the load: $f.textColor is"
-            - "after the load: $f.backgroundColor is"
-            - "after the load: $b.textStyleDescription is"
-            - "after step 1 (typeMath): $a.textColor is"
-            - "after step 1 (typeMath): $f.textColor is"
-            - "after step 1 (typeMath): $b.textColor is"
-            - "after step 1 (typeMath): $b.backgroundColor is"
-            - "after step 2 (typeMath): $a.textStyleDescription is"
-            - "after step 2 (typeMath): $f.textStyleDescription is"
-            - "after step 2 (typeMath): $b.textColor is"
-            - "after step 2 (typeMath): $b.backgroundColor is"
-            - "after step 2 (typeMath): $b.textStyleDescription is"
+            - "$a.textColor is"
+            - "$a.backgroundColor is"
+            - "$a.textStyleDescription is"
+            - "$f.textColor is"
+            - "$f.backgroundColor is"
+            - "$f.textStyleDescription is"
+            - "$b.textColor is"
+            - "$b.backgroundColor is"
+            - "$b.textStyleDescription is"
 ```
 
 ```yaml case
@@ -5705,6 +5711,22 @@ expectedFailures:
             - "after the load: shows"
             - "after the load: $roll_dice.label is"
             - "after the load: $go_now.label is"
+```
+
+```yaml case
+name: an updateValue's label child keeps its math
+doenetML: <boolean name="b"/><updateValue name="uv" target="$b" newValue="not $b"><label>we have <m>\prod_{i=1}^3 y_i</m></label></updateValue>
+expect:
+    shows: 'false we have \prod_{i=1}^3 y_i'
+    references:
+        - { ref: $uv.label, value: 'we have \(\prod_{i=1}^3 y_i\)' }
+expectedFailures:
+    cells:
+        ref: "#2984, #3993"
+        reason: "an updateValue has no label property, and a math in a button's label is shown as its LaTeX"
+        fails:
+            - "after the load: shows"
+            - "after the load: $uv.label is"
 ```
 
 ### INHERITANCE-1.10: an answer that takes no more submissions disables the inputs in it
