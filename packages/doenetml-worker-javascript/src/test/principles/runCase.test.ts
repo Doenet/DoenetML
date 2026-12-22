@@ -15,10 +15,12 @@ import type { CoreName } from "../utils/headless-cores";
 import { headlessFactory } from "../utils/headless-cores";
 import {
     cellPlace,
+    createCore,
     enterEdits,
     placesChosenIn,
     roundTrip,
     runCase,
+    setStyleOverrides,
     stepActions,
     wait,
     type RunnableCase,
@@ -100,6 +102,14 @@ function dragV(
 
 const credit = (value: number): Expectation => ({
     references: [{ ref: "$a.creditAchieved", value }],
+});
+
+/** A point `P` in style 1, which the author makes green. */
+const STYLED = `<setup><styleDefinition styleNumber="1" markerColor="green"/></setup>
+<graph><point name="P">(1,2)</point></graph>`;
+
+const marker = (color: string): Expectation => ({
+    renders: { P: { style: { markerColor: color } } },
 });
 
 /** Two animations, of `n` each 100 ms and of `m` each 300, started by
@@ -277,6 +287,110 @@ for (const core of ["js", "cells"] as CoreName[]) {
                 await expect(made.advanceTime!(1)).rejects.toThrow(
                     /terminated/,
                 );
+            });
+
+            it("a reader's style overrides: drawn from the load, given again at each reload and load, changed by a step", async () => {
+                const c = (afterClear: string): RunnableCase => ({
+                    doenetML: STYLED,
+                    styleOverrides: {
+                        styles: { 1: { markerColor: "purple" } },
+                    },
+                    expect: marker("purple"),
+                    steps: [
+                        { do: "reload", expect: marker("purple") },
+                        { do: "load", expect: marker("purple") },
+                        {
+                            do: "setStyleOverrides",
+                            styleOverrides: null,
+                            expect: marker(afterClear),
+                        },
+                        { do: "reload", expect: marker("green") },
+                        {
+                            do: "setStyleOverrides",
+                            styleOverrides: { palette: "grayscale" },
+                            expect: marker("#000000"),
+                        },
+                        { do: "reload", expect: marker("#000000") },
+                        { do: "load", expect: marker("#000000") },
+                    ],
+                });
+                if (core === "js") {
+                    expect(await failures(c("green"), core)).toBe("");
+                    expect(await failures(c("purple"), core)).toBe(
+                        'after step 3 (setStyleOverrides): renders P: style.markerColor is "green", expected "purple"',
+                    );
+                } else {
+                    expect(await failures(c("green"), core)).toBe(
+                        "does not load: Error: the cells core takes no reader's style overrides, so a case can't load with them",
+                    );
+                }
+            });
+
+            it("a reader's style overrides: a step on a case loaded with none", async () => {
+                const c: RunnableCase = {
+                    doenetML: STYLED,
+                    expect: marker("green"),
+                    steps: [
+                        {
+                            do: "setStyleOverrides",
+                            styleOverrides: {
+                                styles: { 1: { markerColor: "purple" } },
+                            },
+                            expect: marker("purple"),
+                        },
+                    ],
+                };
+                expect(await failures(c, core)).toBe(
+                    core === "js"
+                        ? ""
+                        : "after step 1 (setStyleOverrides): Error: the cells core takes no reader's style overrides, so a case can't change them",
+                );
+            });
+
+            it("a reader's style overrides: the core says whether it takes them, and they aren't in what it saves", async () => {
+                const factory = await headlessFactory(core);
+                const made = await factory.create({
+                    doenetML: STYLED,
+                    styleOverrides: {
+                        styles: { 1: { markerColor: "purple" } },
+                    },
+                });
+                expect(Boolean(made.capabilities.styleOverrides)).toBe(
+                    core === "js",
+                );
+                expect(made.setStyleOverrides === undefined).toBe(
+                    core === "cells",
+                );
+                const saved = await made.serializeState();
+                expect(JSON.stringify(saved)).not.toContain("purple");
+                await made.terminate();
+                if (core === "js") {
+                    const reloaded = await createCore(
+                        factory,
+                        core,
+                        { doenetML: STYLED, savedState: saved },
+                        undefined,
+                    );
+                    const P = await reloaded.resolvePath("P");
+                    if (P.status !== "resolved") throw Error("no P");
+                    expect(
+                        await reloaded.readProperties(
+                            P.component.componentIdx,
+                            ["styleDescription"],
+                        ),
+                    ).toEqual({ styleDescription: "green" });
+                    await reloaded.terminate();
+                    await expect(
+                        reloaded.setStyleOverrides!(null),
+                    ).rejects.toThrow(/terminated/);
+                } else {
+                    const { setStyleOverrides: _, ...rest } = made;
+                    await expect(
+                        setStyleOverrides(rest, core, null),
+                    ).rejects.toThrow(
+                        "the cells core takes no reader's style overrides",
+                    );
+                }
             });
 
             it("a dragged point: where it renders", async () => {
