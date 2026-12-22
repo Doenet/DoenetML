@@ -1,4 +1,5 @@
 from, to and step count the iterations and give each its value: cells 37 · essential 0 · constant 37 · instrs 0 · components 12
+a property of its items after it names nothing: cells 33 · essential 2 · constant 31 · instrs 0 · components 8
 from 1 by 1 by default: cells 29 · essential 0 · constant 29 · instrs 0 · components 8
 a length counts the iterations from from by step: cells 29 · essential 0 · constant 29 · instrs 0 · components 10
 an extend takes the length it is given: cells 55 · essential 1 · constant 21 · instrs 33 · components 16
