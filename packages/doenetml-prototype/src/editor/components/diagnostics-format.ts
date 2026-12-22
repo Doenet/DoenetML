@@ -5,9 +5,10 @@
  * a formatter (`@doenet/i18n`'s `createDiagnosticFormatter`) to render the
  * message in it; without one, the worker's English is shown.
  *
- * Only types come from `@doenet/i18n`: the prototype carries no copy of it,
- * so a page that also has `@doenet/doenetml` holds one, as its instance
- * check requires (`npm run check:i18n-instances`).
+ * Only types come from `@doenet/i18n` here. The prototype carries no copy
+ * of it (it is external to the build, `vite.config.ts`), so a page that
+ * also has `@doenet/doenetml` holds one, as its instance check requires
+ * (`npm run check:i18n-instances`).
  */
 import type { DiagnosticFormatter } from "@doenet/i18n";
 import type { DiagnosticRecord } from "@doenet/utils";
