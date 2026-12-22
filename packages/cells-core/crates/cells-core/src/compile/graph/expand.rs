@@ -148,6 +148,16 @@ impl<'c> Stamp<'c> {
                 self.made_point(m, &targets, &label);
             }
             (at, Some(prop)) => {
+                // A prop its element types (an answer's `submitted`), of an
+                // element planning decided reads as a boolean (#3706).
+                let boolean = match &at {
+                    At::Comp(Comp::Elem(rt_t, re)) => {
+                        prop.of.prop_by_element(prop.sel)
+                            && self.c.plans.templates[rt_t.index()].plan(*re).reads_as
+                                == Some(Role::BooleanValue.ty())
+                    }
+                    _ => false,
+                };
                 let (targets, label) = self.port_targets(p, at, Some(prop), label, t, Some(1));
                 // A prop that stands for an expression shows the expression
                 // where it holds one, as the build places it.
@@ -159,6 +169,7 @@ impl<'c> Stamp<'c> {
                 let held = target.map(|n| self.value_type(n));
                 let component_type = match prop.of.shows_as(prop.sel) {
                     Some(role) => role.ty(),
+                    None if boolean => Role::BooleanValue.ty(),
                     None if held == Some(PortType::Text) => Role::TextValue.ty(),
                     None if held == Some(PortType::Math) => Role::MathValue.ty(),
                     None => Role::Value.ty(),

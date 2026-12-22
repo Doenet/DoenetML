@@ -14,4 +14,4 @@ selectMultiple with a selectedIndex is refused: cells 6 · essential 0 · consta
 choices written inside an extend are an error: cells 19 · essential 2 · constant 15 · instrs 2 · components 5
 shuffleOrder on an extend is an error: cells 19 · essential 2 · constant 15 · instrs 2 · components 5
 an extend writing a label is no error: cells 19 · essential 2 · constant 15 · instrs 2 · components 6
-a choice is submitted once its answer submits it: cells 41 · essential 5 · constant 21 · instrs 14 · components 6
+a choice is submitted once its answer submits it: cells 42 · essential 6 · constant 21 · instrs 14 · components 6

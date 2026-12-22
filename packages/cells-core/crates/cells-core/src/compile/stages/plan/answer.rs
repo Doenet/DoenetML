@@ -548,6 +548,52 @@ impl<'a> Planning<'a> {
         })
     }
 
+    /// The factor `creditByAttempt` gives the credit (#3760): its entry
+    /// at the answer's count of incorrect submissions before the last, the
+    /// last entry past the list; 1 without it. A literal list of numbers:
+    /// one given by reference is refused.
+    fn credit_factor(&mut self, el: NodeId, wiring: &mut ElemWiring) -> Result<Port> {
+        let d = self.rd.dast;
+        let Some(a) = d.attr(el, "creditByAttempt") else {
+            return Ok(wiring.hidden(Source::constant(1.0)));
+        };
+        let Some(text) = self.rd.attr_text(a) else {
+            return Err(Error::Unsupported(
+                "'creditByAttempt' given by a reference".into(),
+            ));
+        };
+        let factors: Vec<f64> = text
+            .split(|c: char| c.is_whitespace() || c == ',')
+            .filter(|w| !w.is_empty())
+            .map(|w| w.parse::<f64>().unwrap_or(f64::NAN).clamp(0.0, 1.0))
+            .collect();
+        match factors[..] {
+            [] => Ok(wiring.hidden(Source::constant(1.0))),
+            [one] => Ok(wiring.hidden(Source::constant(one))),
+            _ if factors.len() >= crate::limits::MAX_VEC_IN => Err(Error::Unsupported(format!(
+                "'creditByAttempt' of more than {} factors",
+                crate::limits::MAX_VEC_IN - 1
+            ))),
+            _ => {
+                let ports = answer::Props::PORTS;
+                let last = (factors.len() - 1) as f64;
+                let at = wiring.hidden(Source::op(
+                    OpSpec::Min,
+                    vec![Arg::Own(ports.numIncorrectSubmissions), Arg::Const(last)],
+                ));
+                let pick = wiring.hidden(Source::computed_k(OpSpec::Add, at, 1.0));
+                let mut args = vec![pick];
+                args.extend(factors.iter().map(|&f| wiring.hidden(Source::constant(f))));
+                Ok(wiring.hidden(Source::computed(
+                    OpSpec::Vec(VecOp::Choose {
+                        n: byte(factors.len()),
+                    }),
+                    args,
+                )))
+            }
+        }
+    }
+
     fn answer_props(
         &mut self,
         t: TemplateId,
@@ -736,9 +782,22 @@ impl<'a> Planning<'a> {
         let responded = Source::own(responded_port);
         // No credit before the first submission (ANSWERS-1.9, #3009): a
         // credit is a record of a submission.
-        let credit = {
-            let credit = wiring.hidden(credit);
-            Source::computed(OpSpec::Mul, vec![credit, ever])
+        let raw = wiring.hidden(credit);
+        let factor = self.credit_factor(el, wiring)?;
+        // Whether the last submission earned less than full credit, which
+        // only `creditByAttempt` counts.
+        let last_incorrect = if d.attr(el, "creditByAttempt").is_some() {
+            Source::op(OpSpec::Lt, vec![Arg::Own(raw), Arg::Const(1.0)])
+        } else {
+            Source::constant(0.0)
+        };
+        // The factor only where `creditByAttempt` gives one: else the
+        // credit as before, with no instruction more.
+        let credit = if d.attr(el, "creditByAttempt").is_some() {
+            let credited = wiring.hidden(Source::computed(OpSpec::Mul, vec![raw, ever]));
+            Source::computed(OpSpec::Mul, vec![credited, factor])
+        } else {
+            Source::computed(OpSpec::Mul, vec![raw, ever])
         };
         let feedbacks = self.answer_feedback(t, e, wiring);
         let own = self
@@ -768,6 +827,9 @@ impl<'a> Planning<'a> {
                 0.0
             }),
             numSubmissions: Source::given(0.0),
+            numIncorrectSubmissions: Source::given(0.0),
+            creditFactorUsed: Source::own(factor),
+            lastIncorrect: last_incorrect,
             justSubmitted: Source::given(0.0),
             maxNumAttempts: max.unwrap_or(Source::constant(f64::INFINITY)),
             numAttemptsLeft: num_attempts_left,
