@@ -19,7 +19,7 @@ percentage, and `margins` one or two percentages, the margin before and after ea
 for both), the same for every panel. What is left of the width goes, in this order: to the panels
 with no width, shared equally; else, when no margins are written, to the margins; else to the gap
 between the panels (`gapWidth`), or with one panel to its trailing margin. When the widths and the
-margins add up to more than the width, a panel with no width gets none, and the rest are scaled
+margins add up to the width or more, a panel with no width gets none, and the rest are scaled
 down to fit. `vAlign` (or `vAligns`, one per panel) aligns the panels: `top`, `middle` or `bottom`;
 a panel `vAligns` leaves out is at the top.
 

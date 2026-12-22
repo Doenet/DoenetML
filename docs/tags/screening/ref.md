@@ -15,11 +15,10 @@ whatever it is sorted as, and `internal` for a test that reads private state
 ([AGENTS.md](../../../AGENTS.md), "Tagging tests by principle"). The suite is frozen, so a test's
 tags don't follow its category here.
 
-No tag spec states what a `<ref>` does. The tests read its `url` and `linkText`, which the schema
-lists and a case can read as `$ref.url` and `$ref.linkText`, beside `activityId` and
-`activityUrlPostfix`, which it doesn't list: so they are open, unstated, not internals. What a ref
-with no content shows is pending (#3250): on the JavaScript core its target's URL, on the cells
-core nothing.
+`ref.md` states a ref's link text: its content, else what the reader sees on its target. The tests
+also read its `url` and `linkText`, which the schema lists and a case can read as `$ref.url` and
+`$ref.linkText`, beside `activityId` and `activityUrlPostfix`, which it doesn't list: no statement
+says what `url` is, so those are open, unstated, not internals.
 
 ## [`ref.test.ts`](../../../packages/doenetml-worker-javascript/src/test/tagSpecific/ref.test.ts)
 
@@ -30,5 +29,5 @@ core nothing.
 | 70 | reference to external doenetml with hash | open: unstated, checkable now | | The test at line 40 with `#p` after the activity: the `url` keeps it, and `activityUrlPostfix`, which the schema doesn't list, is `#p`. | internal |
 | 103 | reference to external doenetml with parameters | open: unstated, checkable now | | The test at line 40 with `?cid=def` after the activity: the `url` keeps it, and `activityUrlPostfix` is `?cid=def`. | internal |
 | 136 | reference to url | open: unstated, checkable now | | A ref to `https://doenet.org` with content: its `url` is as written, its `linkText` its content, and it names no activity. | internal |
-| 166 | reference to url with no link text | open: pending a decision | #3250 | A ref to a URL with no content: its `linkText` is the URL on the JavaScript core; what a ref with no content shows waits on #3250 (on the cells core, nothing). | internal |
-| 204 | referencing refs | open: pending a decision | #3250 | Refs to a URL, a paragraph and an activity, each shown again by an extend (REFERENCES-1.5) and read as `$ref.url` and `$ref.linkText` in a paragraph. The ref to the URL has no content and shows the URL, which waits on #3250; the rest is unstated. | |
+| 166 | reference to url with no link text | tag spec case | `ref.text: a ref to a web address shows the address` | A ref to a URL with no content shows the URL, which the case checks (the cells core shows nothing, #4150). The test reads it as `linkText`. | internal |
+| 204 | referencing refs | open: unstated, checkable now | `ref.text: a ref to a web address shows the address`, `REFERENCES-1.5` | Refs to a URL, a paragraph and an activity, each shown again by an extend (REFERENCES-1.5) and read as `$ref.url` and `$ref.linkText` in a paragraph. The ref to the URL has no content and shows the URL, as `ref.text` says; what `url` is no statement says. | |

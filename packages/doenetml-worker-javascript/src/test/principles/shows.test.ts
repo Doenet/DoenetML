@@ -627,6 +627,19 @@ describe("shows", () => {
         expect(shows(untagged)).toBe("[*]");
     });
 
+    it("shows a ref's content, else its link text, else nothing", () => {
+        const withContent = flat({
+            name: "ref",
+            props: { linkText: "Section 1" },
+            children: ["see"],
+        });
+        expect(shows(withContent)).toBe("see");
+        const empty = flat({ name: "ref", props: { linkText: "Section 1" } });
+        expect(shows(empty)).toBe("Section 1");
+        const noText = flat({ name: "ref", props: {} });
+        expect(shows(noText)).toBe("");
+    });
+
     it("leaves a graph's description out of the kinds it draws", () => {
         const d = flat({
             name: "graph",

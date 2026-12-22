@@ -9,18 +9,18 @@ What a cascade shares with other tags is stated by the principles: a cascade rev
 without changing how the document is scored (ANSWERS-1.5); a reload restores what the reader saw
 (SAVING-2.1).
 
-`shows` leaves out the heading a section draws for itself, "Section 2" (`docs/tags/README.md`), so
+`shows` leaves out the heading a section draws for itself, "Section 2" (`docs/principles/README.md`), so
 a held-back untitled section shows nothing there; its heading is read with `renders`.
 
 ## Steps
 
 ### cascade.steps: a cascade shows its next step once the reader completes the one before
 
-**Statement.** Each child of a `<cascade>` is a step: a section, a problem, a paragraph, a nested
-cascade. A cascade shows its first step, and each next step once the one before is complete: its
-answers' credit, as last submitted, is full, or it has no answers to weigh. Until then, a step not
-yet reached that is a division (a section, a problem) or a cascade shows only its heading; any other
-step shows nothing. Steps of prose are complete when shown, so all of them show. A reload keeps
+**Statement.** Each child of a `<cascade>` but a `<title>`, a `<setup>` or a `<cascadeMessage>` is
+a step: a section, a problem, a paragraph, a nested cascade. A cascade shows its first step, and
+each next step once the one before is complete: its answers' credit, as last submitted, is full, or
+it has no answers to weigh. Until then, a step not yet reached that is a division (a section, a
+problem) shows only its heading, and any other step, a nested cascade included, shows nothing. Steps of prose are complete when shown, so all of them show. A reload keeps
 what was shown.
 
 ```yaml case
@@ -62,6 +62,15 @@ expect: { shows: "first [answer] T" }
 steps:
     - { do: typeMath, name: mi, value: x, expect: { shows: "first [answer] T" } }
     - { do: submit, name: q1, expect: { shows: "first [answer] second T third" } }
+```
+
+```yaml case
+name: a nested cascade not yet reached shows nothing
+doenetML: <cascade><section><p>first</p><answer name="q1"><mathInput name="mi"/><award>x</award></answer></section><cascade><section><title>In</title><p>inner</p></section></cascade></cascade>
+expect: { shows: "first [answer]" }
+steps:
+    - { do: typeMath, name: mi, value: x, expect: { shows: "first [answer]" } }
+    - { do: submit, name: q1, expect: { shows: "first [answer] In inner" } }
 ```
 
 ```yaml case

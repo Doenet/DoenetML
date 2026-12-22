@@ -413,6 +413,11 @@ function renderer(flatDast: HeadlessFlatDast) {
         if (el.name === "footnote") {
             return `[${typeof props.footnoteTag === "string" && props.footnoteTag !== "" ? props.footnoteTag : "*"}]`;
         }
+        // A ref with no content draws its link text (`ref.tsx` in the
+        // JavaScript viewer; the prototype's draws only its children).
+        if (el.name === "ref" && el.children.length === 0) {
+            return typeof props.linkText === "string" ? props.linkText : "";
+        }
         const character = CHARACTERS.get(el.name);
         if (character !== undefined) return character;
         const quotes = QUOTES.get(el.name);
