@@ -4,7 +4,6 @@ use crate::compile::api::*;
 use crate::components::ComponentType;
 use crate::components::define::*;
 use crate::error::{Error, Result};
-use crate::program::text_ops::SplitBy;
 use crate::program::{Post, SymKind};
 
 component! {
@@ -66,12 +65,9 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
 
 /// How many characters the text at port `value` has (#2988).
 pub(crate) fn num_characters(value: Port) -> Wire {
-    Wire::computed(
-        OpSpec::Sym(SymKind::SplitCount {
-            by: SplitBy::Character,
-        }),
-        vec![value],
-    )
+    // As a reader sees it: trimmed, each run of spaces and line breaks
+    // one space (VALUES-2.10).
+    Wire::computed(OpSpec::Sym(SymKind::TextLength), vec![value])
 }
 
 /// The wiring of a text and its value, before `valueOnBlank`.
