@@ -36,10 +36,5 @@
             "after the load: shows",
             "after the load: unexpected error cells-unsupported-attribute at"
         ]
-    },
-    "reference/vector.mdx#a1435fd05c": {
-        "ref": "#2982",
-        "reason": "hide is refused",
-        "fails": ["unexpected error cells-unsupported-attribute at"]
     }
 }

@@ -1795,13 +1795,6 @@ doenetML: |
     </graph>
 expect:
     shows: "[graph: vector, point, vector]"
-expectedFailures:
-    cells:
-        ref: "#2982"
-        reason: "hide on a vector is unsupported, so the vector is drawn"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-unsupported-attribute at'
 ```
 
 ### vector.not-numbers: a vector whose parts aren't numbers shows its math and isn't drawn

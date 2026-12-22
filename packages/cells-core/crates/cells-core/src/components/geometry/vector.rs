@@ -52,6 +52,8 @@ component! {
         // How many coordinates it has, 1 to 3, fixed at the load; the
         // blank when its pieces disagree (#2989).
         numDimensions: by_planner { rendered },
+        // Shown or not, a display setting (ADR 0071, #2982).
+        hide: display,
     }
     combined_props {
         // Each its first `numDimensions` (`TextKind::Coords`).
