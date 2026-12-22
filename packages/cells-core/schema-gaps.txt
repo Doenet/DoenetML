@@ -215,7 +215,6 @@ premise.text                       #3349
 *.hideOffGraphIndicator            #2866
 *.includeErrorInNumberExponents    #2866
 *.includeGridlines                 #2866
-*.inline                           #2866
 *.inRadius                         #2866
 *.isNumber                         #2866
 *.isNumeric                        #2866
@@ -601,7 +600,6 @@ chart.yMax                         #2866
 chart.yMin                         #2866
 choice.math                        #2866
 choice.styleNumber                 #2866
-choiceInput@bindValueTo            #2866
 choiceInput.styleNumber            #2866
 choiceInput.values                 #2866
 circle@flipFunction                #2866
