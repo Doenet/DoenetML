@@ -28,8 +28,11 @@ Every list is written with `<list>`. The typed list tags (`<mathList>`, `<number
 **Rule.** The items of a `<list>`, a `<sequence>`, a `<repeat>` or `<repeatForSequence>`, a
 selection of several, a `<collect>`, a `<sort>` or a `<shuffle>` are shown separated by commas: in
 text, on screen, inside a `<math>`, and inside `<m>`, `<me>` and `<md>`. `displayWithCommas="false"`
-shows them with spaces instead. It only changes how the items are shown, never what they are: in
-brackets a list is its items, with commas or without (LISTS-2.9).
+shows them with nothing between them instead, on screen and in a `<text>`'s value; inside `<m>`,
+`<me>` and `<md>` they keep spaces between them. What an item holds is its own and keeps its
+spaces (an iteration of `$v $v` shows `1 1`). It only changes how the items are shown, never what
+they are: in a `<math>`, in brackets a list is its items, with commas or without (LISTS-2.9), and
+outside brackets it is a type mismatch (LISTS-1.7).
 
 A `<group>` and a `<module>` are never lists. Their value is their content, so in a `<math>` the
 items of a `<group>` multiply. `displayWithCommas` on a group puts commas between its items when
@@ -69,7 +72,8 @@ means its content.
 
 **Status.** Known violations: #2845 (`displayWithCommas` is not a name yet: it is an error, and
 `asList` is read with no warning), #2747 (`asList` makes a `<group>` in a `<math>` a list), #4126
-(on the cells core, the `<li>`s a repeat makes in a list are drawn with commas and bullets).
+(on the cells core, the `<li>`s a repeat makes in a list are drawn with commas and bullets),
+#4311 (on the cells core, a `<text>` of a list with `displayWithCommas="false"` keeps the commas).
 
 **Cases.**
 
@@ -136,7 +140,7 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a collect's displayWithCommas="false", written asList before, shows its entries with spaces
+name: a collect's displayWithCommas="false", written asList before, shows its entries with nothing between them
 doenetML: |
     <p name="p">An <text>apple</text>, a <text>banana</text>.</p>
     <p><collect componentType="text" from="$p"/></p>
@@ -162,7 +166,7 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a repeat's iterations show with spaces under displayWithCommas="false"
+name: a repeat's iterations show with nothing between them under displayWithCommas="false"
 doenetML: |
     <p><repeat for="1 2 3" valueName="v"><number>$v^2</number></repeat></p>
     <p><repeat displayWithCommas="false" for="1 2 3" valueName="v"><number>$v^2</number></repeat></p>
@@ -177,7 +181,7 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a repeatForSequence shows commas, and spaces with displayWithCommas false
+name: a repeatForSequence shows commas, and nothing between its iterations with displayWithCommas false
 doenetML: |
     <p><repeatForSequence to="3" valueName="v"><number>$v^2</number>x</repeatForSequence></p>
     <p><repeatForSequence to="3" valueName="v" displayWithCommas="false"><number>$v^2</number>x</repeatForSequence></p>
@@ -189,6 +193,35 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error doenet-e0004 at "displayWithCommas=\"false\""'
+```
+
+```yaml case
+name: under displayWithCommas="false" a text holds the items with nothing between them
+doenetML: |
+    <p><list name="l" type="text" displayWithCommas="false">0x 2 A</list>|<sequence name="s" from="1" to="3" displayWithCommas="false"/></p>
+    <p><text name="t">$l</text>|<text name="u">$s</text></p>
+expect:
+    shows: "0x2A|123 0x2A|123"
+    # shows ignores spaces; the reference checks read each text exactly
+    references:
+        - { ref: $t.value, value: "0x2A" }
+        - { ref: $u.value, value: "123" }
+expectedFailures:
+    js:
+        ref: "#2845"
+        reason: "displayWithCommas is not a name yet: e0004, and the commas stay"
+        fails:
+            - "after the load: shows"
+            - "after the load: $t.value is"
+            - "after the load: $u.value is"
+            - 'after the load: unexpected error doenet-e0004 at "displayWithCommas=\"false\""'
+    cells:
+        ref: "#4311"
+        reason: "the page shows nothing between the items, but a text keeps the commas"
+        fails:
+            - "after the load: shows"
+            - "after the load: $t.value is"
+            - "after the load: $u.value is"
 ```
 
 ```yaml case
@@ -258,7 +291,7 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a select's picks show with spaces under displayWithCommas="false"
+name: a select's picks show with nothing between them under displayWithCommas="false"
 doenetML: <p><select numToSelect="2" type="number">5 5</select></p><p><select numToSelect="2" type="number" displayWithCommas="false">5 5</select></p>
 expect: { shows: "5, 5 5 5" }
 expectedFailures:
@@ -271,7 +304,7 @@ expectedFailures:
 ```
 
 ```yaml case
-name: an extend of a select of several with displayWithCommas false shows its picks with spaces
+name: an extend of a select of several with displayWithCommas false shows its picks with nothing between them
 variants: [1, 2]
 doenetML: |
     <p><select name="s" numToSelect="2" type="number">1 2 3 4 5 6 7</select></p>
@@ -322,7 +355,7 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a sampler's displayWithCommas="false", written asList before, shows its numbers with spaces
+name: a sampler's displayWithCommas="false", written asList before, shows its numbers with nothing between them
 doenetML: |
     <p><sampleMultivariateRandomNumber type="hypergeometric" numInCategories="5 3 2" numDraws="10"/></p>
     <p><sampleMultivariateRandomNumber type="hypergeometric" numInCategories="5 3 2" numDraws="10" displayWithCommas="false"/></p>
