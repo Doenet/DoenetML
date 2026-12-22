@@ -843,6 +843,12 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
                 _ => v(0),
             };
         }
+        SymKind::EntriesList => {
+            out[0] = match handle(v(0)) {
+                Some(h) => crate::sym::math_ops::entries_list(engine, h).to_value(),
+                None => v(0),
+            };
+        }
         SymKind::SetToList => {
             out[0] = match handle(v(0)) {
                 Some(h) => crate::sym::math_ops::set_to_list(engine, h).to_value(),

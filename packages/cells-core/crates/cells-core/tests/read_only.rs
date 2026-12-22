@@ -4,8 +4,8 @@
 
 mod common;
 
-use cells_core::testing::test_utils::load;
-use common::set;
+use cells_core::testing::test_utils::{load, load_unpruned};
+use common::{req, set};
 
 #[test]
 fn a_read_only_document_refuses_requests() {
@@ -69,7 +69,9 @@ fn a_read_only_document_refuses_an_action_without_a_warning() {
 /// with the document drawn disabled.
 #[test]
 fn a_read_only_document_still_turns_pages_and_opens_divisions() {
-    let mut doc = load(
+    // Unpruned, so the document's `disabled` reaches what it holds, as
+    // the core API draws a read-only document.
+    let mut doc = load_unpruned(
         r#"<document disabled><paginator name="pgn"><p>one</p><p>two</p><p>three</p></paginator>
         <paginatorControls name="pc" paginator="$pgn"/>
         <section name="s" collapsible><title>S</title><p>in</p></section>
@@ -78,6 +80,8 @@ fn a_read_only_document_still_turns_pages_and_opens_divisions() {
         <booleanInput name="bi"/></document>"#,
     )
     .unwrap();
+    let h = doc.resolve_path("h").unwrap();
+    assert!(doc.comp_disabled(h));
     doc.set_read_only(true);
     let pgn = doc.resolve_path("pgn").unwrap();
     let pc = doc.resolve_path("pc").unwrap();
@@ -93,6 +97,11 @@ fn a_read_only_document_still_turns_pages_and_opens_divisions() {
     let t = set(&mut doc, "h", "open", 1.0);
     assert!(t.dropped.is_empty(), "{t:?}");
     assert_eq!(doc.value("h", "open"), Some(1.0));
+    // From the hint itself, which the document's disabled reaches.
+    let r = req(&doc, "h", "open", 0.0);
+    let t = doc.request_from(h, &[r]);
+    assert!(t.dropped.is_empty(), "{t:?}");
+    assert_eq!(doc.value("h", "open"), Some(0.0));
     // What opening it triggers is work, and is not done.
     assert_eq!(doc.value("n", "value"), Some(1.0));
     // Work is still refused.

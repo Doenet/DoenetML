@@ -447,13 +447,21 @@ fn a_label_an_action_waits_on_is_a_click_target() {
 /// An image sends where it came from as written, as the current core
 /// sends it to its renderer (#2920): text, null when not written; the
 /// license codes it names, lower-cased; the license version, `4.0` unless
-/// written.
+/// written; each license's name and URL, side by side, of its codes or
+/// else of `licenseName` and `licenseUrl`. None of them is refused.
 #[test]
 fn an_image_sends_its_author_and_license() {
     let doc = load(
-        r#"<image name="a" source="a.png" authorName="Ann" authorUrl="https://a.example" imageName="Sun" originalUrl="https://o.example" licenseCodes="CC-BY-SA bogus mit" licenseVersion="3.0"/><image name="b" source="b.png"/>"#,
+        r#"<image name="a" source="a.png" authorName="Ann" authorUrl="https://a.example" imageName="Sun" originalUrl="https://o.example" licenseCodes="CC-BY-SA bogus mit" licenseVersion="3.0"/><image name="b" source="b.png"/><image name="c" source="c.png" licenseName="Custom License" licenseUrl="https://c.example"/>"#,
     )
     .unwrap();
+    assert!(
+        !doc.diagnostics()
+            .iter()
+            .any(|d| d.code == "cells-unsupported-attribute"),
+        "{:?}",
+        doc.diagnostics()
+    );
     let (v, root) = view(&doc, DisplayFlags::default());
     let a = props(element(&root, &v, &doc, "a"));
     assert_eq!(a["authorName"], "Ann");
@@ -462,10 +470,26 @@ fn an_image_sends_its_author_and_license() {
     assert_eq!(a["originalUrl"], "https://o.example");
     assert_eq!(a["licenseCodes"], serde_json::json!(["cc-by-sa", "mit"]));
     assert_eq!(a["licenseVersion"], "3.0");
+    assert_eq!(
+        a["licenseNames"],
+        serde_json::json!(["Creative Commons Attribution-ShareAlike", "MIT License"])
+    );
+    assert_eq!(
+        a["licenseUrls"],
+        serde_json::json!([
+            "https://creativecommons.org/licenses/by-sa/3.0/",
+            "https://opensource.org/license/mit"
+        ])
+    );
     let b = props(element(&root, &v, &doc, "b"));
     assert_eq!(b["authorName"], Value::Null);
     assert_eq!(b["licenseCodes"], Value::Null);
     assert_eq!(b["licenseVersion"], "4.0");
+    assert_eq!(b["licenseNames"], serde_json::json!([]));
+    assert_eq!(b["licenseUrls"], serde_json::json!([]));
+    let c = props(element(&root, &v, &doc, "c"));
+    assert_eq!(c["licenseNames"], serde_json::json!(["Custom License"]));
+    assert_eq!(c["licenseUrls"], serde_json::json!(["https://c.example"]));
 }
 
 /// A fraction input's boxes are described by the part each is, with no
@@ -3038,4 +3062,62 @@ fn a_matrix_row_or_column_in_text_is_its_entries() {
         panic!("the matrix");
     };
     assert_eq!(name, "math");
+}
+
+/// A reference to a component an action waits on a click of is a click
+/// target too, and a click on it is a click on what it refers to
+/// (CORE-REQUESTS 40), whatever type it is.
+#[test]
+fn a_reference_to_a_clicked_component_is_a_click_target() {
+    let mut doc = load(
+        r#"<setup><text name="t">copied</text><number name="n">3</number></setup><p name="p">$t $n</p><number name="k">0</number><updateValue target="$k" newValue="$k+1" triggerWhenObjectsClicked="$t" hide /><updateValue target="$k" newValue="$k+10" triggerWhenObjectsClicked="$n" hide />"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let copies: Vec<(String, bool, cells_core::CompIdx)> = match &root.elements
+        [&element_id(&root, &v, &doc, "p")]
+    {
+        FlatDastElement::Element { children, .. } => children
+            .iter()
+            .filter_map(|c| match c {
+                FlatDastContent::Element(e) => Some(e.id),
+                FlatDastContent::Text(_) => None,
+            })
+            .map(|id| match &root.elements[&id] {
+                FlatDastElement::Element { name, data, .. } => (
+                    name.clone(),
+                    data.props["clickTarget"] == true,
+                    v.component_of(id).unwrap(),
+                ),
+                FlatDastElement::Error { .. } => panic!("an error box"),
+            })
+            .collect(),
+        FlatDastElement::Error { .. } => panic!("an error box"),
+    };
+    let names: Vec<(&str, bool)> = copies.iter().map(|(n, t, _)| (n.as_str(), *t)).collect();
+    assert_eq!(names, [("text", true), ("number", true)]);
+    doc.act(copies[0].2, "textClicked", &[]);
+    doc.act(copies[1].2, "numberClicked", &[]);
+    assert_eq!(doc.value("k", "value"), Some(11.0));
+}
+
+/// A graph sends whether it is decorative, false unless written
+/// (CORE-REQUESTS 45), and a graph's or an image's short description
+/// written across lines is sent trimmed, as the current core sends it
+/// (CORE-REQUESTS 46).
+#[test]
+fn a_graph_says_if_it_is_decorative_and_a_description_is_trimmed() {
+    let doc = load(
+        "<graph name=\"g\"><shortDescription>\n   a  graph\n  </shortDescription><point>(1,2)</point></graph><graph name=\"d\" decorative><point>(1,2)</point></graph><image name=\"i\" source=\"a.png\"><shortDescription>\n  an image \n</shortDescription></image>",
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let g = props(element(&root, &v, &doc, "g"));
+    assert_eq!(g["shortDescription"], "a  graph");
+    assert_eq!(g["decorative"], false);
+    assert_eq!(props(element(&root, &v, &doc, "d"))["decorative"], true);
+    assert_eq!(
+        props(element(&root, &v, &doc, "i"))["shortDescription"],
+        "an image"
+    );
 }
