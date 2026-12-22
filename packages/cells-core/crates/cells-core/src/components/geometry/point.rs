@@ -581,6 +581,12 @@ impl Program {
         }
         let mut resolved = Vec::with_capacity(targets.len());
         for &p in targets {
+            // A group of one object, or a choice's case of one, stands in
+            // as that object (ADR 0076 §5).
+            let p = match ctx.constrain_target(p) {
+                Err(Error::Unsupported(_)) => ctx.stand_in(p).unwrap_or(p),
+                _ => p,
+            };
             match ctx.constrain_target(p) {
                 Ok(target) => resolved.push(Resolved::Target(p, target)),
                 Err(error @ Error::Unsupported(_)) => {
@@ -736,11 +742,14 @@ fn angles(
 fn targets(ctx: &mut PlanCtx<'_, '_>, children: &ValueChildren, tag: &str) -> Result<Vec<RefId>> {
     let unsupported = || Error::Unsupported(format!("<{tag}> without a reference"));
     match children.value {
-        ChildValue::Reference(p) => Ok(vec![p]),
-        // Elements alone, each a target, as the references would be.
-        ChildValue::Math if children.element.is_some() && children.references == 0 => {
-            ctx.element_refs(&children.nodes)
-        }
+        // One element or reference (an element is read as a reference
+        // to it, ADR 0113), unless it is a `<group>`, looked through
+        // (PLACEMENT-1.2).
+        ChildValue::Reference(p) => Ok(ctx.object_refs(&children.nodes, true)?.unwrap_or(vec![p])),
+        // Elements and references, each a target, and those in a group.
+        ChildValue::Math if children.element.is_some() => ctx
+            .object_refs(&children.nodes, false)?
+            .ok_or_else(unsupported),
         ChildValue::Math if children.element.is_none() && children.references > 1 => {
             let (toks, _) = ctx.math_tokens(&children.nodes)?;
             toks.iter()
