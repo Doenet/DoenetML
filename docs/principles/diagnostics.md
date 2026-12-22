@@ -555,13 +555,7 @@ expectedFailures:
         ref: "#3982"
         reason: "for is refused on a label: an error at each, and the inputs it names are reported"
         fails:
-            - 'after the load: unexpected error cells-unsupported-attribute at "<label for=\"$tiLabeled\">Your name</label>"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<label for=\"$ciLabeled\">Pick one</label>"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<label for=\"$miLabeled\">Matrix A</label>"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<label for=\"$tiInGraph\">A</label>"'
-            - 'after the load: unexpected accessibility level 1 doenet-a0003 at "<textInput"'
-            - 'after the load: unexpected accessibility level 1 doenet-a0003 at "<choiceInput"'
-            - 'after the load: unexpected accessibility level 1 doenet-a0003 at "<matrixInput"'
+            - 'after the load: no accessibility level 1 at "<textInput"'
 ```
 
 ```yaml case
@@ -578,7 +572,6 @@ expectedFailures:
         ref: "#3982"
         reason: "for is refused on a label (an error), and an answer's own input with no name isn't reported (#4246)"
         fails:
-            - 'after the load: unexpected error cells-unsupported-attribute at "<label for=\"$ansLabeled\">1+1=</label>"'
             - 'after the load: no accessibility level 1 at "<answer"'
 ```
 
@@ -599,8 +592,6 @@ expectedFailures:
         reason: "for is refused on a label: an error, and no warning; the answer is refused (two text inputs)"
         fails:
             - 'after the load: no warning at "<label for=\"$ans\">Prompt</label>"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<label for=\"$ans\">Prompt</label>"'
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"ans\" handGraded><textInput name=\"first\"/><textInput name=\"second\"/></answer>"'
 ```
 
 ```yaml case
