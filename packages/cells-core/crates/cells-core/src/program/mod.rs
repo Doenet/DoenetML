@@ -1458,7 +1458,12 @@ fn run_text(
             if let Some(x) = given(v(7)) {
                 d.show_blanks = x != 0.0;
             }
-            let shown = match handle(v(0)).filter(|_| !number) {
+            // A math lowered to numbers shows its text as written, its
+            // input 8 where it has one (#3471).
+            let written = (inputs.len() > 8 && !is_missing(v(1)))
+                .then(|| handle(v(8)))
+                .flatten();
+            let shown = match handle(v(0)).or(written).filter(|_| !number) {
                 Some(h) if latex => engine.display_latex(h, &d),
                 Some(h) => engine.display_text(h, &d),
                 None if is_missing(v(1)) || (v(1).is_nan() && is_missing(v(0))) => {
