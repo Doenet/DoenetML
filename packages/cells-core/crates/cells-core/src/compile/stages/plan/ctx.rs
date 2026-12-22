@@ -1026,6 +1026,15 @@ impl<'a> PlanCtx<'_, 'a> {
         }
     }
 
+    /// The element of the element's own template that reference `p`
+    /// names, if it names one.
+    pub(crate) fn target_elem(&self, p: RefId) -> Option<ElemId> {
+        match self.p.rd.static_target(&self.p.ar, self.t, p) {
+            Some((t, e)) if t == self.t => Some(e),
+            _ => None,
+        }
+    }
+
     /// What reference `p` reads, where the templates tell (a boolean, a
     /// number, a text, ...).
     pub(crate) fn ref_kind(&self, p: RefId) -> Option<ValueKind> {
@@ -1552,6 +1561,11 @@ pub(crate) struct Reached {
 }
 
 impl Inner {
+    /// Its element.
+    pub(crate) fn elem(self) -> ElemId {
+        self.0
+    }
+
     /// Its port `port`, read by the owner.
     pub(crate) fn port(self, port: Port) -> Source {
         Source::alias(Arg::Elem(self.0, port))

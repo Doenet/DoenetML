@@ -80,6 +80,7 @@ import {
     SubsetOfRealsInput,
     CodeEditor,
     // pretzel viewer group
+    Matching,
     Pretzel,
     PretzelResponse,
     // parsons viewer group
@@ -404,6 +405,9 @@ export const TEXT_MODE_COMPONENTS: RendererObject = {
     // inputs viewer group
     subsetOfRealsInput: { component: SubsetOfRealsInput },
     codeEditor: { component: CodeEditor },
+    // matching viewer group: a note until its interactive renderer
+    // lands (#3349).
+    matching: { component: Matching },
     // pretzel viewer group
     pretzel: { component: Pretzel },
     _pretzelResponse: { component: PretzelResponse },

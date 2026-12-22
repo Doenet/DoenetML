@@ -123,9 +123,26 @@ pub(crate) struct Elem {
     /// it, read as a reference to it is, and never among the children it
     /// draws.
     pub(crate) value: bool,
+    /// For a repeat rebuilt from another's DoenetML (COPIES-1.10: a copy of
+    /// a repeat, `copy="$r"` or a bare `$r`), that repeat's node: its body
+    /// is outlined from that node's children, and an attribute the element
+    /// does not write is read from it ([`Elem::attr_node`]). `NONE`
+    /// otherwise.
+    pub(crate) source: NodeId,
 }
 
 impl Elem {
+    /// The node attribute `attr` of the element is read from: its own,
+    /// unless it does not write it and it is rebuilt from a repeat's
+    /// DoenetML ([`Elem::source`]), then that repeat's.
+    pub(crate) fn attr_node(&self, dast: &Dast, attr: &str) -> NodeId {
+        if self.source != NodeId::NONE && dast.attr_peek(self.node, attr).is_none() {
+            self.source
+        } else {
+            self.node
+        }
+    }
+
     /// This element as its box: an `_error` element
     /// with its node and name, and no props, children, body or extend.
     pub(crate) fn as_box(&self) -> Elem {
@@ -138,6 +155,7 @@ impl Elem {
             extend: None,
             cloned: self.cloned,
             copy: self.copy,
+            source: self.source,
             planned_as: self.planned_as,
             body: Body::Plain,
             clones_pending: false,
