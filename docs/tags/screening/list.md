@@ -25,9 +25,10 @@ principles state (LISTS, INHERITANCE-1.8, COPIES); the cases in `list.md` write 
 and list the warning. Most tests read a `<p>`'s text, which a case reads as what the document
 shows; those tagged `internal` also read the list's `numbers`, `maths` or `texts`, which aren't
 public (a list's value is read as `$l`, LISTS-2.3), and are sorted by what they show. A `maxNumber`
-may follow a value that changes (`list.max-number`, as the maintainer decided for a `<collect>` and
-a list); the cells core refuses one written as a reference to an input that changes
-(`cells-banned`, #4284).
+may follow a value that changes, as the maintainer decided for a `<collect>` and a list; the rest
+of `list.max-number` (the first that many kept, a list written in it cut to its own before the join)
+states what both cores do. The cells core refuses a `maxNumber` written as a reference to an input
+that changes (`cells-banned`, #4284).
 
 ## [`numberlist.test.ts`](../../../packages/doenetml-worker-javascript/src/test/tagSpecific/numberlist.test.ts)
 

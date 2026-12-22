@@ -3658,10 +3658,10 @@ the item. The item shows `＿`, and the error box follows the list (DIAGNOSTICS-
 - a `<group>` of several components as an item of a list whose `type` converts its entries (a
   value type, `point`, `vector` or `interval`: LISTS-2.8). Read as one entry or as several, its
   meaning would change once a group is kept whole. In a list with no `type`, or with
-  `type="content"`, a group of several stays one content item. The same holds for a
-  `<conditionalContent>`, or a selection that picks one, with a case or option of several
-  components: it is one item too (LISTS-2.5), whichever case is shown, and the way to write it is
-  a `<conditionalContent>` around whole lists.
+  `type="content"`, a group of several stays one content item. A `<conditionalContent>` whose
+  case shows several components, as an item of a list whose `type` converts its entries, is an
+  error too: it is one item (LISTS-2.5), and the way to write it is a `<conditionalContent>`
+  around whole lists.
 
 The message says lists of lists aren't supported yet, and to write the list, or the values,
 without the `<group>`.

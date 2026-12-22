@@ -21,7 +21,7 @@ written in it, or the values an operator, a sampler or a repeat makes; its entri
 index, a computed one included, in a formula; `displayDecimals` and the other display settings reach
 its entries, and an entry's own win (LISTS-1.5); a `<math>` with a comma among its items is an error
 there, and the list shows the rest (LISTS-1.7, LISTS-2.1); a `<conditionalContent>` among its items
-stands for the case it shows (CHOICES-1.8), but one with a case of several components is one item
+stands for the case it shows (CHOICES-1.8), but one whose case shows several components is one item
 that isn't of the list's type, an error at load at the `<conditionalContent>`: the item shows `＿`
 and the box follows the list (LISTS-2.5, LISTS-2.11). Written instead around whole lists, a
 `<conditionalContent>` shows the list of the case it shows. `copy` and `copyWithState` copy a typed
@@ -425,9 +425,9 @@ expect:
 
 **Statement.** With `maxNumber`, a list keeps its first that many entries; with no `maxNumber`,
 there is no limit, and a `maxNumber` larger than the entries there are keeps them all. A list
-written in a list is joined with the entries it keeps by its own `maxNumber`. `maxNumber` may come
-from a value that can change, such as an input: the list follows it, keeping more entries or fewer,
-and so does an extend of it and what reads it (`numItems`).
+written in a list is cut to its own `maxNumber` before it is joined. `maxNumber` may come from a
+value that can change, such as an input: the list follows it, keeping more entries or fewer, and so
+does an extend of it and what reads it (`numItems`).
 
 ```yaml case
 name: maxNumber keeps the first entries, and a list written in it is joined with those it keeps
