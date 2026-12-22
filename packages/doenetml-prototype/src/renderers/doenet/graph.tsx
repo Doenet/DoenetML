@@ -1,4 +1,5 @@
 import React from "react";
+import { useDescription } from "./_description";
 import { createPortal } from "react-dom";
 import { type DrawnLabel, syncAxisLabel } from "./jsxgraph/label";
 import {
@@ -86,6 +87,8 @@ type GraphLayout = {
     fixAxes?: boolean;
     /** What it shows, for a screen reader, when a core sends it. */
     shortDescription?: string;
+    /** Its own `<description>` (`useDescription`, #2927). */
+    descriptionElementId?: number;
     /** Its controls panel (#3345): see `GraphControlsProps`. */
     addControls?: GraphControlsProps["addControls"];
     controlsPosition?: GraphControlsProps["controlsPosition"];
@@ -323,6 +326,12 @@ export const Graph: BasicComponent<GraphData> = ({ node, htmlId }) => {
         return addNavigationButtons(board);
     }, [board, showNavigation]);
     const inline = props.displayMode === "inline";
+    const { descriptionId, description } = useDescription(
+        props,
+        htmlId,
+        undefined,
+        !inline,
+    );
 
     // The box the inputs placed in it are drawn in (`InGraphControl`
     // portals them there), in the board once it is made, over what JSXGraph
@@ -394,6 +403,7 @@ export const Graph: BasicComponent<GraphData> = ({ node, htmlId }) => {
                     // Written out, as DoenetViewer's is (until `decorative`).
                     aria-hidden={false}
                     style={{ maxWidth: "100%" }}
+                    aria-details={descriptionId}
                 >
                     <GraphWithControls
                         htmlId={htmlId ?? boardId}
@@ -403,6 +413,7 @@ export const Graph: BasicComponent<GraphData> = ({ node, htmlId }) => {
                         {content}
                     </GraphWithControls>
                 </div>
+                {description}
             </div>
         </div>
     );

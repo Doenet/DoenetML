@@ -10,7 +10,7 @@ use crate::document::{CellIdx, Child, CompIdx, Document};
 use crate::program::SAMPLES;
 
 use super::elements::{Contract, Props};
-use super::inputs::{label, label_has_latex, label_value};
+use super::inputs::{description_element, label, label_has_latex, label_value};
 use super::kinds::{TRANSPARENT, is};
 use super::read::{BLANK, Reader, flag, hidden_by_hide, kept_child, prop_cell};
 use super::rest::short_description;
@@ -132,6 +132,43 @@ pub(crate) fn style_of(r: &mut Reader<'_>, c: CompIdx) -> Map<String, Value> {
         Ok(Value::Object(m)) => m,
         _ => Map::new(),
     }
+}
+
+/// The keys of a style that color text: what a value drawn in text reads
+/// of its `selectedStyle` (the renderers' `textRendererStyle`).
+const TEXT_STYLE_KEYS: [&str; 4] = [
+    "textColor",
+    "textColorDarkMode",
+    "backgroundColor",
+    "backgroundColorDarkMode",
+];
+
+/// Add `c`'s text colors to `out` as `selectedStyle` (those keys alone),
+/// as a value drawn in text colors its text, when a `styleNumber` is
+/// written on it, on what it refers to or around it. With none written its
+/// style is the page's text, which it inherits, so none is sent: inside a
+/// list the core resolves that default as style 1, the list's `marker`
+/// counting as graphical (#4042, comment 7939327234).
+pub(crate) fn insert_text_style(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
+    let doc = r.doc;
+    let mut at = Some(c);
+    let mut written = false;
+    while let Some(k) = at {
+        if doc.attr_through(k, "styleNumber").is_some() {
+            written = true;
+            break;
+        }
+        at = doc.parent(k);
+    }
+    if !written {
+        return;
+    }
+    let style = style_of(r, c);
+    let colors: Map<String, Value> = TEXT_STYLE_KEYS
+        .into_iter()
+        .filter_map(|key| Some((key.to_string(), style.get(key)?.clone())))
+        .collect();
+    out.insert("selectedStyle".into(), Value::Object(colors));
 }
 
 /// The text colors of `c`'s label (its last `<label>` child's style, else
@@ -617,6 +654,7 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                         "shortDescription".into(),
                         short_description(r.doc, c).into(),
                     );
+                    description_element(r, c, &mut out);
                     out
                 }),
                 ..Contract::default()
