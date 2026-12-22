@@ -17,9 +17,7 @@ import { JSXGraph } from "jsxgraph";
 import { BasicComponent } from "../types";
 import "./graph.css";
 import { Element } from "../element";
-import { Action, GraphPropsInText } from "@doenet/doenetml-worker";
-import { useAppDispatch } from "../../state/hooks";
-import { coreActions } from "../../state/redux-slices/core";
+import { GraphPropsInText } from "@doenet/doenetml-worker";
 import { arrayEq } from "../../utils/array";
 import {
     GraphWithControls,
@@ -27,6 +25,7 @@ import {
     hasGraphControls,
     useAvailableWidth,
 } from "./graph-controls/layout";
+import { useCoreAction } from "./_core-action";
 
 (window as any).JSG = JSG;
 
@@ -183,7 +182,7 @@ export const Graph: BasicComponent<GraphData> = ({ node, htmlId }) => {
     // when it starts.
     const [overBoard, setOverBoard] = React.useState<HTMLElement | null>(null);
 
-    const dispatch = useAppDispatch();
+    const send = useCoreAction("graph", node.data.id);
     const fixAxes = Boolean(node.data.props.fixAxes);
 
     React.useLayoutEffect(() => {
@@ -235,13 +234,7 @@ export const Graph: BasicComponent<GraphData> = ({ node, htmlId }) => {
             ) {
                 previousBoundingBox.current = newBoundingBox;
 
-                const action: Action = {
-                    component: "graph",
-                    actionName: "changeBoundingBox",
-                    componentIdx: node.data.id,
-                    args: { xMin, xMax, yMin, yMax },
-                };
-                dispatch(coreActions.dispatchAction(action));
+                send("changeBoundingBox", { xMin, xMax, yMin, yMax });
             }
         });
 

@@ -15,7 +15,6 @@ import {
     type StyleTargets,
 } from "./style";
 import { useAppSelector } from "../../../state/hooks";
-import { coreActions } from "../../../state/redux-slices/core";
 import { darkModeSelector } from "../../../state/redux-slices/global";
 
 /** The boards whose redraws are held until the end of the current task,
@@ -271,19 +270,8 @@ export function onClick(o: JSG.GeometryElement, handler: () => void) {
  * (`triggerWhenObjectsClicked`) acts. */
 export function sendClicked(
     o: JSG.GeometryElement,
-    dispatch: (action: any) => unknown,
-    componentIdx: number,
-    component: string,
+    send: (actionName: string) => unknown,
     actionName: string,
 ) {
-    onClick(o, () =>
-        dispatch(
-            coreActions.dispatchAction({
-                component,
-                actionName,
-                componentIdx,
-                args: {},
-            }),
-        ),
-    );
+    onClick(o, () => send(actionName));
 }

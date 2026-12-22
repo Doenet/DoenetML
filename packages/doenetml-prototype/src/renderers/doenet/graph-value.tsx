@@ -1,10 +1,7 @@
 import React from "react";
 import type * as JSG from "jsxgraph";
-import { Action } from "@doenet/doenetml-worker";
 import { BasicComponent } from "../types";
 import { GraphContext, LAYER_OFFSETS } from "./graph";
-import { useAppDispatch } from "../../state/hooks";
-import { coreActions } from "../../state/redux-slices/core";
 import {
     finite,
     isPoints,
@@ -13,6 +10,7 @@ import {
     setVisible,
     useGraphObjects,
 } from "./jsxgraph/use-graph-objects";
+import { useCoreAction } from "./_core-action";
 
 type ValueData = {
     props: {
@@ -125,7 +123,7 @@ export function inlineLatex(
  */
 export const ValueInGraph: BasicComponent<ValueData> = ({ node, htmlId }) => {
     const board = React.useContext(GraphContext);
-    const dispatch = useAppDispatch();
+    const send = useCoreAction(node.name, node.data.id);
     const id = node.data.id;
     const name = node.name;
 
@@ -153,17 +151,11 @@ export const ValueInGraph: BasicComponent<ValueData> = ({ node, htmlId }) => {
                 },
             );
             label.on("drag", () => {
-                const action: Action = {
-                    component: name,
-                    actionName: moveActionOf(name),
-                    componentIdx: id,
-                    args: { x: label.X(), y: label.Y() },
-                };
-                dispatch(coreActions.dispatchAction(action));
+                send(moveActionOf(name), { x: label.X(), y: label.Y() });
             });
             label.on("up", resync);
             if (CLICKED[name]) {
-                sendClicked(label, dispatch, id, name, CLICKED[name]);
+                sendClicked(label, send, CLICKED[name]);
             }
             return { objects: [label], label, shown: content(props) };
         },

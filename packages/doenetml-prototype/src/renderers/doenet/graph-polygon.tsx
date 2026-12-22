@@ -1,10 +1,7 @@
 import React from "react";
 import type * as JSG from "jsxgraph";
-import { Action } from "@doenet/doenetml-worker";
 import { BasicComponent } from "../types";
 import { GraphContext } from "./graph";
-import { useAppDispatch } from "../../state/hooks";
-import { coreActions } from "../../state/redux-slices/core";
 import {
     isPoints,
     refresh,
@@ -19,6 +16,7 @@ import {
 import { look, LINE_COLOR } from "./jsxgraph/look";
 import type { GraphLabelProps } from "./jsxgraph/label";
 import { isHeld, type StyleProps } from "./jsxgraph/style";
+import { useCoreAction } from "./_core-action";
 
 type PolygonData = {
     props: GraphLabelProps &
@@ -75,7 +73,7 @@ function Shape({
     actionName: "movePolygon" | "movePolyline";
 }) {
     const board = React.useContext(GraphContext);
-    const dispatch = useAppDispatch();
+    const send = useCoreAction(node.name, node.data.id);
     const id = node.data.id;
     const { numericalVertices } = node.data.props;
     // Read when a side is dragged, after the props the shape was made with.
@@ -107,13 +105,7 @@ function Shape({
                 borders[borders.length - 1]?.setAttribute({ visible: false });
             }
             const move = (pointCoords: Record<number, [number, number]>) => {
-                const action: Action = {
-                    component: node.name,
-                    actionName,
-                    componentIdx: id,
-                    args: { pointCoords },
-                };
-                dispatch(coreActions.dispatchAction(action));
+                send(actionName, { pointCoords });
             };
             polygon.on("drag", () =>
                 move(Object.fromEntries(vertices.map((v, i) => [i, xy(v)]))),
@@ -141,25 +133,14 @@ function Shape({
                 if (vertexHandlers) return;
                 vertexHandlers = true;
                 vertices.forEach((v, i) => {
-                    v.on("down", () =>
-                        dispatch(
-                            coreActions.dispatchAction({
-                                component: node.name,
-                                actionName: `${vertexType}Focused`,
-                                componentIdx: id,
-                                args: {},
-                            }),
-                        ),
-                    );
+                    v.on("down", () => send(`${vertexType}Focused`));
                     v.on("drag", () => move({ [i]: xy(v) }));
                     v.on("up", resync);
                 });
             };
             sendClicked(
                 polygon,
-                dispatch,
-                id,
-                node.name,
+                send,
                 closed ? "polygonClicked" : "polylineClicked",
             );
             const objects = [polygon, ...vertices];
