@@ -15,6 +15,9 @@ vi.hoisted(() => {
 // The prototype's entry first: its modules import one another in a cycle
 // that only resolves in the order the entry sets.
 import "../src/index";
+import { Provider } from "react-redux";
+import { _dastReducerActions } from "../src/state/redux-slices/dast";
+import { Element } from "../src/renderers";
 import React, { act } from "react";
 import { createRoot } from "react-dom/client";
 import { readFileSync } from "node:fs";
@@ -296,4 +299,192 @@ describe("a code editor's results", () => {
             container.remove();
         }
     }, 40_000);
+
+    it("lists the answers submitted in its viewer, which Reset clears", async () => {
+        const store = createDoenetStore();
+        const container = document.createElement("div");
+        document.body.append(container);
+        const root = createRoot(container);
+        try {
+            await act(async () =>
+                root.render(
+                    <DoenetMLWithStore
+                        store={store}
+                        doenetML={`<codeEditor name="ce" showResults prefill="&lt;p>a&lt;/p>"/>`}
+                    />,
+                ),
+            );
+            const count = () =>
+                container.querySelector(
+                    '[data-test="footer-tab-responses"] .diagnostic-tab-count',
+                )?.textContent;
+            await vi.waitFor(() => expect(count()).toBe("0"), {
+                timeout: 15_000,
+            });
+            const button = container.querySelector<HTMLButtonElement>(
+                '[data-test="Viewer Update Button"]',
+            )!;
+            expect(button.disabled).toBe(true);
+            // A submission in the viewer's document, as it sends one; and
+            // one of another document's, which is not the editor's.
+            const submitted = (activityId: string) =>
+                new MessageEvent("message", {
+                    data: {
+                        subject: "SPLICE.sendEvent",
+                        data: {
+                            activityId,
+                            verb: "submitted",
+                            object: JSON.stringify({ rootName: "a" }),
+                            result: JSON.stringify({
+                                response: ["hi"],
+                                componentTypes: ["text"],
+                                creditAchieved: 0.5,
+                            }),
+                        },
+                    },
+                });
+            await act(async () => {
+                window.dispatchEvent(submitted("ce"));
+                window.dispatchEvent(submitted("elsewhere"));
+            });
+            expect(count()).toBe("1");
+            expect(button.disabled).toBe(false);
+            expect(button.textContent?.trim()).toBe("Reset");
+            await act(async () =>
+                container
+                    .querySelector<HTMLButtonElement>(
+                        '[data-test="footer-tab-responses"]',
+                    )!
+                    .click(),
+            );
+            const cells = Array.from(
+                container.querySelectorAll(
+                    ".diagnostics-response-tabs-panels td",
+                ),
+            ).map((td) => td.textContent);
+            expect(cells.slice(0, 3)).toEqual(["a", "hi", "50%"]);
+            await act(async () => button.click());
+            expect(count()).toBe("0");
+            expect(button.disabled).toBe(true);
+        } finally {
+            await act(async () => root.unmount());
+            container.remove();
+        }
+    }, 40_000);
+
+    it("picks the variant its viewer draws", async () => {
+        const store = createDoenetStore();
+        const container = document.createElement("div");
+        document.body.append(container);
+        const root = createRoot(container);
+        try {
+            await act(async () =>
+                root.render(
+                    <DoenetMLWithStore
+                        store={store}
+                        doenetML={
+                            `<codeEditor name="ce" showResults prefill="` +
+                            `&lt;variantControl numVariants='3'/>` +
+                            `&lt;p name='p'>n: &lt;selectFromSequence from='1' to='3'/>&lt;/p>"/>`
+                        }
+                    />,
+                ),
+            );
+            const picked = () =>
+                container.querySelector("#ce-viewer-controls .select-button")
+                    ?.textContent;
+            await vi.waitFor(() => expect(picked()).toBe("a"), {
+                timeout: 15_000,
+            });
+            const text = () =>
+                container.querySelector('[id="ce::p"]')?.textContent;
+            const first = text();
+            await act(async () =>
+                container
+                    .querySelector<HTMLButtonElement>(
+                        '[data-test="Next Variant"]',
+                    )!
+                    .click(),
+            );
+            await vi.waitFor(() => expect(picked()).toBe("b"));
+            await vi.waitFor(() => expect(text()).not.toBe(first), {
+                timeout: 15_000,
+            });
+        } finally {
+            await act(async () => root.unmount());
+            container.remove();
+        }
+    }, 40_000);
+
+    it("opens on the tab initialOpenTab names, or closed for none", async () => {
+        for (const [tab, open] of [
+            ["warnings", "warnings"],
+            ["none", null],
+            ["first", "help"],
+            ["responses", "help"],
+        ] as const) {
+            const store = createDoenetStore();
+            store.dispatch(
+                _dastReducerActions._setFlatDastRoot({
+                    type: "root",
+                    children: [{ id: 0, annotation: "original" }],
+                    elements: [
+                        {
+                            type: "element",
+                            name: "codeEditor",
+                            attributes: {},
+                            children: [],
+                            data: {
+                                id: 0,
+                                htmlId: "ce",
+                                props: {
+                                    immediateValue: "",
+                                    value: "",
+                                    width: "100%",
+                                    height: "400px",
+                                    readOnly: false,
+                                    showResults: false,
+                                    showFormatter: true,
+                                    resultsLocation: "end",
+                                    initialOpenTab: tab,
+                                },
+                            },
+                        },
+                    ],
+                    warnings: [],
+                } as any),
+            );
+            const container = document.createElement("div");
+            document.body.append(container);
+            const root = createRoot(container);
+            try {
+                await act(async () =>
+                    root.render(
+                        <Provider store={store}>
+                            <Element
+                                id={0}
+                                ancestors=""
+                                annotation="original"
+                            />
+                        </Provider>,
+                    ),
+                );
+                const selected = container.querySelector(
+                    '.footer-icons [aria-selected="true"]',
+                );
+                const panels = container.querySelector(
+                    ".diagnostics-response-tabs-panels",
+                );
+                if (open === null) {
+                    expect(panels, tab).toBeNull();
+                } else {
+                    expect(panels, tab).not.toBeNull();
+                    expect(selected?.id, tab).toBe(open);
+                }
+            } finally {
+                await act(async () => root.unmount());
+                container.remove();
+            }
+        }
+    });
 });
