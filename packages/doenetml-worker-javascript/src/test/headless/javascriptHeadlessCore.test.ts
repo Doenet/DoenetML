@@ -521,7 +521,7 @@ describe("JavaScript headless core @group4", () => {
             });
         }
 
-        it("a step asked for by what showReference makes isn't taken", async () => {
+        it("asking about a running animation doesn't change its steps", async () => {
             const core = await create(animated('<number name="n">1</number>'));
             await start(core);
             await core.showReference("$a");
@@ -532,6 +532,21 @@ describe("JavaScript headless core @group4", () => {
             ).toBe(4);
             await core.terminate();
         });
+
+        it("rejects a time in which too many steps are due, and goes on from the last it took", async () => {
+            const core = await create(animated('<number name="n">1</number>'));
+            await start(core);
+            const n = await idx(core, "n");
+            const value = async () =>
+                (await core.readProperties(n, ["value"])).value;
+            await expect(core.advanceTime!(10_001)).rejects.toThrow(
+                /More than 10000 animation steps/,
+            );
+            expect(await value()).toBe(10_001);
+            await core.advanceTime!(2);
+            expect(await value()).toBe(10_003);
+            await core.terminate();
+        }, 120_000);
 
         it("what a step is refused isn't added to an action's result", async () => {
             const core = await create(

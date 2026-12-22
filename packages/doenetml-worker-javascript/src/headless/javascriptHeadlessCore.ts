@@ -569,15 +569,7 @@ export async function createJavascriptHeadlessCore({
             }
             // The references declared at load (`options.references`) are
             // not needed: a reference is resolved when asked.
-            // The scratch component it makes is gone after, and so is any
-            // step it asked for (a reference to a running animation's).
-            const waiting = frames;
-            frames = [...waiting];
-            try {
-                return await showReferenceInCore({ core, rustCore, ref, at });
-            } finally {
-                frames = waiting;
-            }
+            return showReferenceInCore({ core, rustCore, ref, at });
         },
 
         async advanceTime(ms) {

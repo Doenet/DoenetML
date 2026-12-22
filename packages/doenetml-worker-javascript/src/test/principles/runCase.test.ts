@@ -160,6 +160,32 @@ for (const core of ["js", "cells"] as CoreName[]) {
                 ).toBe("");
             });
 
+            it("a wait: started and stopped again and again, an animation takes one step an interval", async () => {
+                const click = (name: string): Step => ({
+                    do: "click",
+                    name,
+                    expect: {},
+                });
+                expect(
+                    await failures(
+                        {
+                            doenetML: ANIMATED,
+                            expect: {},
+                            steps: [
+                                click("start"),
+                                click("stop"),
+                                click("start"),
+                                click("stop"),
+                                click("start"),
+                                { do: "wait", ms: 100, expect: o("2 1") },
+                                { do: "wait", ms: 100, expect: o("3 1") },
+                            ],
+                        },
+                        core,
+                    ),
+                ).toBe("");
+            });
+
             it("a wait: an animation goes on after a reload, and a load starts afresh", async () => {
                 expect(
                     await failures(

@@ -146,8 +146,10 @@ export interface HeadlessCore {
      * only in this call, so an animation never steps in a core whose caller
      * doesn't make it, and the steps taken don't depend on how long anything
      * takes to compute. Present only on a core whose `capabilities.clock` is
-     * `true`. Rejects if `ms` is not a finite number at least 0, and, partway,
-     * if more steps are due in it than the core takes in one call (thousands).
+     * `true`. Rejects if `ms` is not a finite number at least 0, and then no
+     * time passes. Rejects partway if a step fails, or if more steps are due
+     * than the core takes in one call (thousands): the steps taken stand, and
+     * the time is the last one's.
      */
     advanceTime?(ms: number): Promise<void>;
 

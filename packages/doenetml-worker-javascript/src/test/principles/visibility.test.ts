@@ -303,7 +303,8 @@ async function leaks(source: Source): Promise<string[]> {
             ),
         );
         for (const [i, step] of (source.steps ?? []).entries()) {
-            // The bridge has no clock here, and a load makes a new one.
+            // This check doesn't move the document's clock, and a load
+            // makes a new bridge.
             if (
                 step.do === "load" ||
                 step.do === "reload" ||
