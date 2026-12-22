@@ -14,19 +14,6 @@
 
 use super::*;
 
-/// The operator computing the same value with its two inputs swapped, for
-/// the binary operators whose inverse writes their first input.
-fn swapped(spec: OpSpec) -> Option<OpSpec> {
-    Some(match spec {
-        OpSpec::Add | OpSpec::Mul | OpSpec::Min | OpSpec::Max => spec,
-        OpSpec::Sub => OpSpec::RSub,
-        OpSpec::RSub => OpSpec::Sub,
-        OpSpec::Div => OpSpec::RDiv,
-        OpSpec::RDiv => OpSpec::Div,
-        _ => return None,
-    })
-}
-
 /// Orientation: a binary operator lowered from the author's math turned round
 /// so its inverse writes the input that leads to state. Run by define, before
 /// the writable walk.
@@ -94,7 +81,7 @@ impl SlotCells {
             && let PlannedOp::Spec(spec) = **op
             && let start = *start
             && author[at.index()]
-            && let Some(turned) = swapped(spec)
+            && let Some(turned) = spec.swapped()
             && !leads_from(x.op_inputs[start.index()])
             && leads_from(x.op_inputs[start.index() + 1])
         {

@@ -1838,9 +1838,9 @@ steps:
 expectedFailures:
     cells:
         ref: "#3668"
-        reason: "a reference to a number in error is boxed, not missing, and the answer records no value"
+        reason: "the award's list beside a plain math input is warned of (doenet-w0221), which the case doesn't expect"
         fails:
-            - "after step 2 (submit): $a.submittedResponse is"
+            - 'unexpected warning doenet-w0221 at "<award><math>3, 4</math></award>"'
 ```
 
 ### DIAGNOSTICS-2.5: an error doesn't stop the rest of the document

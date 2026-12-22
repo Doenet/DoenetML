@@ -83,6 +83,16 @@
                 {
                     "diff": "pixels",
                     "issue": 3960
+                },
+                {
+                    "diff": "dom:document",
+                    "issue": 3960,
+                    "note": "prototype commits 16:54–19:03 (af1a089c0: a list or a composite in text is a span of its own); recorded so the checkpoint can merge"
+                },
+                {
+                    "diff": "dom:span",
+                    "issue": 3960,
+                    "note": "prototype commits 16:54–19:03 (af1a089c0: a list or a composite in text is a span of its own); recorded so the checkpoint can merge"
                 }
             ]
         },
@@ -144,6 +154,11 @@
                 {
                     "diff": "pixels",
                     "issue": 3960
+                },
+                {
+                    "diff": "dom:span",
+                    "issue": 3960,
+                    "note": "prototype commits 16:54–19:03 (af1a089c0: a list or a composite in text is a span of its own); recorded so the checkpoint can merge"
                 }
             ]
         },
@@ -224,6 +239,11 @@
                 {
                     "diff": "pixels",
                     "issue": 3960
+                },
+                {
+                    "diff": "dom:span",
+                    "issue": 3960,
+                    "note": "prototype commits 16:54–19:03 (af1a089c0: a list or a composite in text is a span of its own); recorded so the checkpoint can merge"
                 }
             ]
         },
@@ -479,6 +499,16 @@
                 {
                     "diff": "pixels",
                     "issue": 3960
+                },
+                {
+                    "diff": "dom:document",
+                    "issue": 3960,
+                    "note": "prototype commits 16:54–19:03 (af1a089c0: a list or a composite in text is a span of its own); recorded so the checkpoint can merge"
+                },
+                {
+                    "diff": "dom:span",
+                    "issue": 3960,
+                    "note": "prototype commits 16:54–19:03 (af1a089c0: a list or a composite in text is a span of its own); recorded so the checkpoint can merge"
                 }
             ]
         },
@@ -625,6 +655,11 @@
                 {
                     "diff": "pixels",
                     "issue": 3960
+                },
+                {
+                    "diff": "dom:span",
+                    "issue": 3960,
+                    "note": "prototype commits 16:54–19:03 (af1a089c0: a list or a composite in text is a span of its own); recorded so the checkpoint can merge"
                 }
             ]
         },
