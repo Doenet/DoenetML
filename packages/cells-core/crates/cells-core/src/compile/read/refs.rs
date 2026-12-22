@@ -586,6 +586,13 @@ impl<'a> SourceReader<'a> {
                 // The attributes a count follows: a repeat's, or what a
                 // type whose count is structural declares (a sequence's).
                 let length = match (&plan.steps[..], plan.entries.is_empty()) {
+                    // By an iteration's own position (a record item's
+                    // `$d.P`, CHOICES-1.5) it names something always.
+                    ([Step::Elem(_), Step::Iter(ip), ..], _)
+                        if ip.terms.iter().all(|t| matches!(t, IndexTerm::Iter(_))) =>
+                    {
+                        None
+                    }
                     ([Step::Elem(x), Step::Iter(_), ..], _) => {
                         self.length_from_input(rt, *x, REPEAT_COUNT_ATTRS)
                     }
@@ -713,6 +720,24 @@ impl<'a> SourceReader<'a> {
         let path = crate::trace::tally("path");
         let mut steps = vec![Step::Elem(e0)];
         let mut at = At::Elem(e0);
+        // A name after an item that is a record (`$d.P`) names that
+        // component of the iteration the item stands for (CHOICES-1.5).
+        let mut hops = hops;
+        if e0 == ElemId::new(0)
+            && let Some(record) = self.settled.records.get(&cur_t)
+        {
+            // Read whole it would be the iteration's components, which a
+            // reference doesn't copy yet.
+            if parts.len() == 1 || d.part_indices(parts[0]).next().is_some() {
+                return Err(Error::Unsupported(format!(
+                    "'${display}' reads whole an item that holds several components; name one, as $d.P"
+                )));
+            }
+            steps = record.steps.iter().map(|s| s.shifted(hops)).collect();
+            hops += record.hops;
+            cur_t = record.body;
+            at = At::Iteration;
+        }
         let mut prop = None;
         let mut entries = Vec::new();
         // Past an interface name only props follow, and names inside it,

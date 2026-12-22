@@ -869,10 +869,9 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0193 at "$w.x"'
     cells:
         ref: "#3825"
-        reason: "a repeat whose for is a repeatForSequence is cells-unsupported: one error box at the repeat"
+        reason: "the error is at $w.x, but the iterations of the repeatForSequence show as a list: 1( 1, 0 ), 2( 2, 0 )"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$Ps\"'
 ```
 
 ```yaml case
@@ -919,14 +918,6 @@ principle: CHOICES-1.5
 name: a property after a name after the value
 doenetML: <repeat name="data" for="1 2" valueName="k"><point name="P">($k, 0)</point><text name="L">P$k</text></repeat><p><repeat for="$data" valueName="d">$d.P.x</repeat></p>
 expect: { shows: "(1,0) P1, (2,0) P2 1, 2" }
-expectedFailures:
-    cells:
-        ref: "#3825"
-        reason: "a for that is another repeat is cells-unsupported, and $d.P.x is cells-path-too-deep: an error box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$data\"'
-            - 'after the load: unexpected error cells-path-too-deep at "$d.P.x"'
 ```
 
 ```yaml case
