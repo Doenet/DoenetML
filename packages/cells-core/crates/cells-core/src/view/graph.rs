@@ -905,12 +905,18 @@ fn legend_elements(r: &mut Reader<'_>, c: CompIdx) -> Vec<Value> {
     todo.reverse();
     while let Some(k) = todo.pop() {
         let ty = doc.component_type(k);
-        // Nor is what is hidden, or held in what is (a hidden repeat's).
-        if ty.tag() == "legend" || ty.tag() == "setup" || hidden_by_hide(r, k) {
+        if ty.tag() == "legend" || ty.tag() == "setup" {
             continue;
         }
+        let hidden = hidden_by_hide(r, k);
+        // A hidden object keeps its label, whose entry isn't drawn
+        // (legend.hidden-objects); what a hidden container holds (a
+        // hidden repeat's) is not drawn in the graph at all.
         if ty.is_graphical() {
-            objects.push(k);
+            objects.push((k, hidden));
+            continue;
+        }
+        if hidden {
             continue;
         }
         let mut kids: Vec<CompIdx> = doc
@@ -935,7 +941,7 @@ fn legend_elements(r: &mut Reader<'_>, c: CompIdx) -> Vec<Value> {
     labels_under(doc, c, &mut labels);
     for l in labels {
         let value = label_value(r, l);
-        let found = objects.iter().position(|&k| {
+        let found = objects.iter().position(|&(k, _)| {
             let (n, reads) = doc.style_number(k);
             for cell in reads {
                 r.cell(cell);
@@ -943,10 +949,13 @@ fn legend_elements(r: &mut Reader<'_>, c: CompIdx) -> Vec<Value> {
             !taken[usize::from(is_point(k))].contains(&n)
         });
         let Some(i) = found else { continue };
-        let k = objects.remove(i);
+        let (k, hidden) = objects.remove(i);
         let (n, _) = doc.style_number(k);
         let point = is_point(k);
         taken[usize::from(point)].push(n);
+        if hidden {
+            continue;
+        }
         let style = style_of(r, k);
         let pick = |keys: &[&str]| -> Map<String, Value> {
             keys.iter()
