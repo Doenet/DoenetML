@@ -23,6 +23,7 @@ export const Table: BasicComponentWithPassthroughChildren<TableData> = ({
     children,
     htmlId,
     ancestors,
+    visibilityRef,
 }) => {
     const titleElmId = node.data.props.title;
     const displayName = node.data.props.titlePrefix;
@@ -35,7 +36,11 @@ export const Table: BasicComponentWithPassthroughChildren<TableData> = ({
         );
 
     return (
-        <figure className={classNames("division", "table")} id={htmlId}>
+        <figure
+            className={classNames("division", "table")}
+            ref={visibilityRef}
+            id={htmlId}
+        >
             <Header depth={node.data.props.divisionDepth}>
                 {/* `titlePrefix` already ends in whatever separates it from
                     the title, in the document's language, so nothing is added

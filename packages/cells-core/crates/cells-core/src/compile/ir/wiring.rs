@@ -703,9 +703,15 @@ impl ElemWiring {
         &self.given
     }
 
-    /// Whether `port` is planned as a given value.
+    /// Whether `port` is planned as a given value: a number, or an
+    /// expression (a math input's typed one, which a copy shares or seeds).
+    /// A given text is not: a text setting a copy doesn't write (a
+    /// `<video>`'s `size`) follows the copy's own settings.
     pub(in crate::compile) fn is_given(&self, port: Port) -> bool {
-        matches!(self.props[port.index()], Some(Source::Leaf(Leaf::Given(_))))
+        matches!(
+            self.props[port.index()],
+            Some(Source::Leaf(Leaf::Given(_) | Leaf::GivenMath(_)))
+        )
     }
 
     /// Every port's source, by [`Port::index`], and how many points the list

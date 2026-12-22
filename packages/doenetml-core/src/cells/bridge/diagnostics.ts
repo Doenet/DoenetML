@@ -1,6 +1,7 @@
 /**
  * The cells core's diagnostics (ADR 0013, `Core::diagnostics_json`) as the
- * records a viewer reads (`DiagnosticRecord` of `@doenet/utils`): each one's
+ * records a viewer reads (the core API's `DiagnosticRecord`, the same
+ * fields as `@doenet/utils`'): each one's
  * `kind` as its `type`, its `code`, `level` and `args`, and the `position` of
  * the DAST node it names. They depend on the source alone (ADR 0013): the
  * same at every seed, count and state.
@@ -15,7 +16,10 @@
  * (`packages/benchmark/src/cells-adapter/cells-diagnostics.ts`), which builds
  * on it.
  */
-import type { DiagnosticRecord, Position } from "@doenet/utils";
+import type {
+    DiagnosticRecord,
+    Position,
+} from "@doenet/cells-core/pkg/cells_wasm.js";
 
 /** One entry of `diagnostics_json` (`cells-core/src/diagnostics.rs`). */
 export type CellsDiagnostic = {

@@ -189,7 +189,10 @@ pub mod choice {
         /// `selected` whether its input has it chosen (ADR 0077).
         tags: ["choice"],
         flags: [container],
+        // A bare reference is whether it was submitted (#3979).
+        reads_as: Boolean,
         roles: [Choice],
+        default_prop: submitted,
         props {
             credit: attr(0.0),
             text: by_planner { text, rendered },
@@ -197,6 +200,10 @@ pub mod choice {
             // its `selectedRank` is set; else whether its input's one
             // choice is it.
             selected: by_planner { boolean },
+            // Whether its answer's last submission chose it (#3755): of
+            // an input that selects one, whether the input's
+            // `submittedChoice` is it; false outside an answer.
+            submitted: by_planner { boolean },
             // Of a choice of a `selectMultiple` input, where it was chosen
             // among those chosen, from 1 (the order the student's
             // selection gave), 0 for not chosen: essential state its
@@ -247,6 +254,18 @@ pub mod choice {
             }
             _ => Wire::from(Source::constant(0.0)),
         };
+        let submitted_choice = ctx.ancestor_prop(
+            |ty| matches!(ty.response(), Some(ResponseKind::Index(_))),
+            "submittedChoice",
+        );
+        let submitted = match (submitted_choice, ctx.place_among(Role::Choice)) {
+            (Some(Some(sub)), Some(k)) if !multiple => {
+                let sub = wiring.hidden(sub);
+                let place = wiring.hidden(Source::constant(k as f64));
+                Wire::from(Source::computed(OpSpec::Eq, vec![sub, place]))
+            }
+            _ => Wire::from(Source::constant(0.0)),
+        };
         // Held from 0 to 1, as the current core caps a choice's credit.
         let given = wiring.hidden(attrs.credit.unwrap_or(Source::given(0.0)));
         let lo = wiring.hidden(Source::constant(0.0));
@@ -259,6 +278,7 @@ pub mod choice {
             credit: credit.into(),
             text,
             selected,
+            submitted,
             selectedRank: rank,
         });
         Ok(wiring)

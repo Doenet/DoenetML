@@ -29,6 +29,7 @@ import {
     Footnote,
     _Omit,
     _PassThroughWithTag,
+    _PassThroughWithLogging,
     Angle,
     Q,
     Tag,
@@ -68,6 +69,9 @@ import {
     SummaryStatistics,
     Image,
     Video,
+    Insert,
+    Delete,
+    Matching,
     // inputs viewer group
     SubsetOfRealsInput,
     CodeEditor,
@@ -88,23 +92,37 @@ import {
     Chart,
     OrbitalDiagramInput,
 } from "./doenet";
+export {
+    PRETEXT_TEXT_MODE_COMPONENTS,
+    PRETEXT_GRAPH_MODE_COMPONENTS,
+} from "@doenet/doenetml-to-pretext/pretext-xml";
 
+export type CommonProps = {
+    monitorVisibility?: boolean;
+};
 export type Component = {
     // At this point, we don't care about the type of the data prop
     // The component author should make sure it's correct.
     // TODO: Can we make this a union of all possible data props?
     component: BasicComponent<any>;
     passthroughChildren?: false;
-};
+} & CommonProps;
 export type ComponentWithPassthroughChildren = {
     component: BasicComponentWithPassthroughChildren<any>;
     passthroughChildren: true;
-};
+} & CommonProps;
 
 export type RendererObject = Record<
     string | symbol,
     Component | ComponentWithPassthroughChildren
 >;
+
+/**
+ * A key used to identify the fallback renderer in the renderer object.
+ * If a renderer is present with this key, it will be used in the case where no
+ * specific renderer is found for a given tag name.
+ */
+export const FALLBACK_RENDERER_KEY = Symbol("fallback");
 
 const NoProcessingConverter: ComponentWithPassthroughChildren = {
     component: _PassThroughWithTag,
@@ -117,6 +135,15 @@ const PassThroughWithoutTagConverter: ComponentWithPassthroughChildren = {
 const OmitElementConverter: Component = {
     component: _Omit,
 };
+/**
+ * Special converter only used for logging.
+ */
+const _DEBUG_PassThroughWithLoggingConverter: ComponentWithPassthroughChildren =
+    {
+        component: _PassThroughWithLogging,
+        passthroughChildren: true,
+    };
+
 /**
  * Pass through the element and all its children, but render it under a
  * different HTML tag name.
@@ -174,6 +201,7 @@ function showAttrOnly<T extends string>(
 const Section: ComponentWithPassthroughChildren = {
     component: Division,
     passthroughChildren: true,
+    monitorVisibility: true,
 };
 
 /**
@@ -228,6 +256,7 @@ export const TEXT_MODE_COMPONENTS: RendererObject = {
     division: {
         component: Division,
         passthroughChildren: true,
+        monitorVisibility: true,
     },
     div: passThroughWithRenamedTag("div"),
     document: { component: Document, passthroughChildren: true },
@@ -277,6 +306,19 @@ export const TEXT_MODE_COMPONENTS: RendererObject = {
     lsq: renderAs("‘"),
     m: { component: M, passthroughChildren: true },
     matchesPattern: { component: Boolean },
+    // Drawn by the current core's flat DAST (`flatDastFromJS`): the cells
+    // core has no matching or card sort yet (#3349).
+    matching: { component: Matching },
+    cardSort: { component: Matching },
+    // Its items, each a block of its content (the current core's
+    // `containerBlock`).
+    premise: passThroughWithRenamedTag("div"),
+    response: passThroughWithRenamedTag("div"),
+    card: passThroughWithRenamedTag("div"),
+    // A `<description>` its owner draws where it belongs (a video's
+    // disclosure, a matching's popover): a block of its content, as the
+    // current core's `containerBlock`.
+    description: passThroughWithRenamedTag("div"),
     math: { component: M },
     mathInput: { component: MathInput },
     matrixInput: { component: MatrixInput, passthroughChildren: true },
@@ -313,6 +355,7 @@ export const TEXT_MODE_COMPONENTS: RendererObject = {
     problem: {
         component: Problem,
         passthroughChildren: true,
+        monitorVisibility: true,
     },
     proof: Section,
     product: { component: M },
@@ -356,14 +399,14 @@ export const TEXT_MODE_COMPONENTS: RendererObject = {
     updateValue: { component: Button },
     variance: { component: M },
     vector: { component: M },
-    video: { component: Video },
+    video: { component: Video, passthroughChildren: true },
     wrapFunctionPeriodic: { component: M },
     wrapNumberPeriodic: { component: M },
     xor: { component: Boolean },
 
     // markup-text group
-    delete: passThroughWithRenamedTag("del"),
-    insert: passThroughWithRenamedTag("ins"),
+    delete: { component: Delete, passthroughChildren: true },
+    insert: { component: Insert, passthroughChildren: true },
     lorem: { component: Lorem, passthroughChildren: true },
 
     // inputs viewer group

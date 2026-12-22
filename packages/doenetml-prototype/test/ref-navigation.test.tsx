@@ -16,16 +16,25 @@ import { act } from "react";
 import { Provider } from "react-redux";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { lezerToDast, normalizeDocumentDast } from "@doenet/parser";
-import { store } from "../src/state/store";
+import { createDoenetStore } from "../src/state/store";
 import { _dastReducerActions } from "../src/state/redux-slices/dast";
 import { Element } from "../src/renderers";
 // The bridge is not exported from the worker's build; it is read from its
 // source, as the worker's own tests do.
 import { initCellsCore, loadCellsDocument } from "./cellsDocument";
 
+// This file's documents share one store, as one page's document does.
+const store = createDoenetStore();
+
 const packages = resolve(__dirname, "../..");
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+// jsdom has no IntersectionObserver, which the visibility sensor uses.
+(globalThis as any).IntersectionObserver ??= class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+};
 
 beforeAll(async () => {
     await initCellsCore(

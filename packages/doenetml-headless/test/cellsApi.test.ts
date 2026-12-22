@@ -9,7 +9,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import fs from "node:fs";
 import { fileURLToPath } from "node:url";
 import type { HeadlessCoreFactory } from "@doenet/utils";
-import { createCellsApiHeadlessCoreFactory } from "../../doenetml-core/src/headless";
+import { createCellsApiHeadlessCoreFactory } from "../../doenetml-worker/src/cells/headless";
 import {
     check,
     createHeadlessCore,

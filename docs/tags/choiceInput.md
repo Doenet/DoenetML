@@ -58,8 +58,10 @@ one; choosing another replaces it. `$ci` and `$ci.selectedValue` are the chosen 
 text (or its math, TYPES-2.1), and a blank `＿` while nothing is chosen (#3722). `$ci.selectedIndex`
 is its place among the choices as shown, from 1, and a blank while nothing is chosen.
 `$ci.selectedValues` and `$ci.selectedIndices` are the same as lists, of one entry or none, and
-`$c.selected` says whether the choice `c` is the one chosen. A reload keeps what was chosen
-(SAVING-2.1).
+`$c.selected` says whether the choice `c` is the one chosen. Inside an answer, `$c.submitted` says
+whether the answer's last submission chose `c`, false before a submission, and a bare `$c`, in text
+or in a condition such as `<feedback condition="$c">`, is `$c.submitted` (#3979, #3755). A reload
+keeps what was chosen (SAVING-2.1).
 
 ```yaml case
 name: the reader chooses one choice, and every reference follows

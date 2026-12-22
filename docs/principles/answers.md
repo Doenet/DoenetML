@@ -3694,14 +3694,6 @@ expect: { shows: "[answer] [answer] 0 0 false" }
 steps:
     - { do: choose, name: ci2, index: 2, expect: {} }
     - { do: submit, name: a2, expect: { shows: "[answer] [answer] 0 0.5 false" } }
-expectedFailures:
-    cells:
-        ref: "#3755"
-        reason: "a choice has no submitted property"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unknown-prop at "$cat.submitted'
-            - "after step 2 (submit): shows"
 ```
 
 ---

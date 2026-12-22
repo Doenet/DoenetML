@@ -1,5 +1,6 @@
 import type { FlatDastElement } from "@doenet/doenetml-worker";
 import {
+    FALLBACK_RENDERER_KEY,
     GRAPH_MODE_COMPONENTS,
     RendererObject,
     TEXT_MODE_COMPONENTS,
@@ -27,8 +28,14 @@ function makeNullComponentWithMessage(message: string) {
 export function getComponent(
     node: FlatDastElement,
     constraint?: ComponentConstraint,
+    renderers: {
+        textMode: RendererObject;
+        graphMode: RendererObject;
+    } = { textMode: TEXT_MODE_COMPONENTS, graphMode: GRAPH_MODE_COMPONENTS },
 ): RendererObject[keyof RendererObject] {
     constraint = constraint ?? "text";
+    const TEXT_MODE_COMPONENTS = renderers.textMode;
+    const GRAPH_MODE_COMPONENTS = renderers.graphMode;
 
     const componentLookup =
         constraint === "text"
@@ -37,7 +44,8 @@ export function getComponent(
               ? GRAPH_MODE_COMPONENTS
               : TEXT_MODE_COMPONENTS;
 
-    const component = componentLookup[node?.name];
+    const component =
+        componentLookup[node?.name] ?? componentLookup[FALLBACK_RENDERER_KEY];
     if (!component) {
         return {
             component: makeNullComponentWithMessage(

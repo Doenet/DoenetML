@@ -455,14 +455,6 @@ steps:
       expect: { shows: "«b» true 12 9 9 Resample" }
     - do: reload
       expect: { shows: "«b» true 12 9 9 Resample" }
-expectedFailures:
-    cells:
-        ref: "#3011"
-        reason: "a callAction's label is not in the text"
-        fails:
-            - 'after the load: shows'
-            - 'after step 1 (click): shows'
-            - 'after step 2 (reload): shows'
 ```
 
 ```yaml case

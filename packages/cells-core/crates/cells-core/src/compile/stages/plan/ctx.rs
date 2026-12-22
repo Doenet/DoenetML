@@ -526,6 +526,39 @@ impl<'a> PlanCtx<'_, 'a> {
         d.attr_peek(node, name).map(|a| d.attr_children(a).to_vec())
     }
 
+    /// How the number reference `p` names shows its digits, when the
+    /// element it names writes `displayDecimals` or `displayDigits` as a
+    /// literal (VALUES-2.1: a whole-content reference keeps its source's
+    /// display): the operator that rounds it so, and the count.
+    pub(crate) fn referent_rounding(&self, p: RefId) -> Option<(OpSpec, f64)> {
+        let plan = &self.p.ar.refs[p.index()];
+        if plan.prop.is_some() || !plan.entries.is_empty() {
+            return None;
+        }
+        let rd = &self.p.rd;
+        let (rt, re) = rd.static_target(&self.p.ar, self.t, p)?;
+        let node = rd.referent_row(rt, re).node;
+        if node == NodeId::NONE {
+            return None;
+        }
+        let literal = |name: &str| {
+            let text = rd
+                .dast
+                .attr_peek(node, name)
+                .and_then(|a| rd.attr_text(a))?;
+            text.trim()
+                .parse::<f64>()
+                .ok()
+                .filter(|n| n.fract() == 0.0 && *n >= 0.0)
+        };
+        if let Some(n) = literal("displayDecimals") {
+            return Some((OpSpec::RoundDecimals, n));
+        }
+        literal("displayDigits")
+            .filter(|&n| n >= 1.0)
+            .map(|n| (OpSpec::RoundDigits, n))
+    }
+
     /// The text attribute `name` holds as the element writes it, when it
     /// is text alone.
     pub(crate) fn written_attr_text(&self, name: &str) -> Option<String> {

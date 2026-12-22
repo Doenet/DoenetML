@@ -20,13 +20,72 @@
         }
     },
     "scripts": {
-        "dev": "vite",
+        "dev": "wireit",
         "build": "wireit",
+        "build:standalone": "wireit",
         "preview": "vite preview",
-        "test": "vitest",
+        "test:before": "npm run build:test2",
+        "build:test1": "wireit",
+        "build:test2": "wireit",
+        "test": "npm run build:test1 && vitest",
         "create-renderer-stub": "vite-node scripts/create-renderer-stub.ts"
     },
     "wireit": {
+        "build:standalone": {
+            "command": "vite build -c vite.standalone.config.ts",
+            "files": [
+                "src/**/*.ts",
+                "src/**/*.tsx",
+                "src/**/*.css",
+                "standalone/**/*.ts",
+                "standalone/**/*.tsx",
+                "../standalone/src/resize-watcher.ts",
+                "postcss.config.js",
+                "tailwind.config.js",
+                "vite.standalone.config.ts"
+            ],
+            "output": [
+                "dist-standalone/**"
+            ],
+            "dependencies": [
+                "../doenetml-worker:build",
+                "../doenetml-to-pretext:build",
+                "../parser:build",
+                "../codemirror:build",
+                "../math:build",
+                "../ui-components:build"
+            ]
+        },
+        "build:test1": {
+            "command": "cd test/utils && vite build -c vite.dast-to-flat-dast.config.ts",
+            "files": [
+                "test/utils/dast-to-flat-dast.ts",
+                "test/utils/flat-dast-filter.ts",
+                "test/utils/vite.dast-to-flat-dast.config.ts"
+            ],
+            "output": [
+                "test/utils/dist/dast-to-flat-dast/**/*.js",
+                "test/utils/dist/dast-to-flat-dast/**/*.map"
+            ],
+            "dependencies": [
+                "../doenetml-worker:build",
+                "../parser:build"
+            ]
+        },
+        "build:test2": {
+            "command": "cd test/utils && vite build -c vite.run.config.ts",
+            "files": [
+                "test/utils/run.ts",
+                "test/utils/vite.run.config.ts"
+            ],
+            "output": [
+                "test/utils/dist/run/**/*.js",
+                "test/utils/dist/run/**/*.map"
+            ],
+            "dependencies": [
+                "build:test1"
+            ]
+        },
         "build": {
             "command": "vite build",
             "files": [
@@ -49,7 +108,21 @@
                 "../parser:build",
                 "../codemirror:build",
                 "../math:build",
-                "../ui-components:build"
+                "../ui-components:build",
+                "../doenetml:build"
+            ]
+        },
+        "dev": {
+            "command": "vite",
+            "service": true,
+            "dependencies": [
+                "../doenetml-worker:build",
+                "../doenetml-to-pretext:build",
+                "../parser:build",
+                "../codemirror:build",
+                "../math:build",
+                "../ui-components:build",
+                "../doenetml:build"
             ]
         }
     },
@@ -76,6 +149,7 @@
         "tabWidth": 4
     },
     "dependencies": {
+        "@doenet/doenetml": "*",
         "math-expressions": "file:../math"
     }
 }

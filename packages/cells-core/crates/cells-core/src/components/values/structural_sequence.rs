@@ -22,7 +22,7 @@ component! {
     /// what `calculateSequenceParameters` gives from whichever are given;
     /// `exclude` holds at most [`MAX_EXCLUDE`] values, the rest missing.
     tags: ["sequence"],
-    flags: [internal],
+    flags: [internal, generated],
     structure: Repeat { count: numComponents },
     item: Number(item),
     props {

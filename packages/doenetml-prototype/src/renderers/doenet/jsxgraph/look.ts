@@ -40,14 +40,15 @@ export const look = {
     polygon: () => ({
         name: "",
         layer: LAYER_OFFSETS.line,
+        // Clear inside unless it is filled (`setFilled`), as DoenetViewer's.
         fillColor: LINE_COLOR,
-        fillOpacity: 0.1,
+        fillOpacity: 0,
         highlightFillColor: LINE_COLOR,
-        highlightFillOpacity: 0.05,
+        highlightFillOpacity: 0,
         borders: look.line(),
         vertices: { visible: false },
-        // Dragged by its area, not only its sides
-        hasInnerPoints: true,
+        // Dragged by its area only when filled.
+        hasInnerPoints: false,
     }),
 
     /** An angle: its arc and the sector inside it, tinted, unlabeled. */
@@ -98,7 +99,8 @@ export const look = {
         name: "",
         withLabel: false,
         ...stroke(POINT_COLOR),
-        layer: LAYER_OFFSETS.line,
+        // Above lines and their handles, as `DoenetViewer`'s.
+        layer: LAYER_OFFSETS.point,
     }),
 
     /** How a point is filled when it is drawn hollow (an open endpoint, an
