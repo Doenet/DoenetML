@@ -17,7 +17,8 @@ an `<updateValue>`; a statement here names the principle:
   load, with an error box in its place, and one `fixed` by a value that can change an info when
   clicked (ACTIONS-1.2);
 - `newValue` is read as the target's type, so `type` isn't needed; one written that disagrees is an
-  error, and is ignored; a literal `newValue` the target can't hold is an error at load (ACTIONS-1.3);
+  error, and is ignored; a literal `newValue` the target can't hold is an error at load, and one
+  from a value that can change an info when clicked (ACTIONS-1.3);
 - a list target is set as a whole, and an index sets one entry; what a list of entries from
   elsewhere, a sequence or a `maxNumber` refuses (ACTIONS-1.4);
 - a wrapper of one component stands for it, and a wrapper of several is no target (ACTIONS-1.6);
