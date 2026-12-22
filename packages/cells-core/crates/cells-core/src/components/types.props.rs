@@ -950,7 +950,12 @@ impl ComponentType {
             ],
 
             // Lists and structure.
-            ConditionalContent => &[("choice", Is(Integer))],
+            ConditionalContent => &[
+                ("choice", Is(Integer)),
+                ("notChosen", Is(Boolean)),
+                ("hideWritten", Is(Boolean)),
+                ("hidden", Is(Boolean)),
+            ],
             Collect => &[],
             Case => &[("active", Is(Boolean))],
             RepeatForSequence => &[

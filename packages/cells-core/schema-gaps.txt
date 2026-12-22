@@ -35,7 +35,6 @@ premise.text                       #3349
 # On every type: hide, disabled, isResponse; hidden, disabled, doenetML.
 *@disabled                         #2982
 *@hide                             #2982
-*@isResponse                       #2982
 *.disabled                         #2982
 *.doenetML                         #2982
 *.hidden                           #2982
