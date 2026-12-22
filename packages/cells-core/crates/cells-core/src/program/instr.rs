@@ -673,6 +673,15 @@ pub enum SymKind {
         /// Entries match only where they stand (`matchByExactPositions`).
         exact: bool,
     },
+    /// Input 0 a math read as a matrix, as a matrix input reads a value
+    /// ([`Engine::matrix_size`](crate::sym::Engine::matrix_size)): a
+    /// matrix itself, a tuple or vector a column, a transposed one a row,
+    /// anything else 1 by 1: a math input's `matrix` (#2996). One-way.
+    AsMatrix,
+    /// Input 0 a math: the list of how many rows and columns it has, read
+    /// as [`SymKind::AsMatrix`] reads it: a math input's `matrixSize`
+    /// (#2996). One-way.
+    MatrixSizeList,
     /// Input 0 a math: the tuple of a numeric square matrix's eigenvalues
     /// and its eigenvectors, each a list ([`crate::sym::eigen`]), both
     /// empty for anything else: an `<eigenDecomposition>`.
@@ -1277,6 +1286,8 @@ impl SymKind {
                 | SymKind::Substitute { .. }
                 | SymKind::SetToList
                 | SymKind::EntriesList
+                | SymKind::AsMatrix
+                | SymKind::MatrixSizeList
                 | SymKind::Eigen
                 // Its first output, the matches.
                 | SymKind::MatchPattern { .. }
@@ -1478,7 +1489,13 @@ impl OpSpec {
             // math-operators group
             OpSpec::Sym(SymKind::SolveEquations) => 5,
             OpSpec::Sym(SymKind::Substitute { .. } | SymKind::SubstituteText { .. }) => 3,
-            OpSpec::Sym(SymKind::SetToList | SymKind::EntriesList | SymKind::Eigen) => 1,
+            OpSpec::Sym(
+                SymKind::SetToList
+                | SymKind::EntriesList
+                | SymKind::AsMatrix
+                | SymKind::MatrixSizeList
+                | SymKind::Eigen,
+            ) => 1,
             OpSpec::Sym(SymKind::MatchPattern { .. }) => 4,
             OpSpec::Sym(SymKind::SameFactoring { .. }) => 3,
             OpSpec::Sym(SymKind::SplitCount { .. }) => 1,
@@ -1801,6 +1818,8 @@ mod arity {
             }),
             OpSpec::Sym(SymKind::SetToList),
             OpSpec::Sym(SymKind::EntriesList),
+            OpSpec::Sym(SymKind::AsMatrix),
+            OpSpec::Sym(SymKind::MatrixSizeList),
             OpSpec::Sym(SymKind::Eigen),
             OpSpec::Sym(SymKind::MatchPattern {
                 opts: crate::sym::PatternOpts::default(),
@@ -1998,13 +2017,15 @@ mod arity {
                     SymKind::NumberPlace { .. } => 101,
                     SymKind::NotationText { .. } => 102,
                     SymKind::EntriesList => 103,
-                    SymKind::TextListEquals { .. } => 104,
+                    SymKind::AsMatrix => 104,
+                    SymKind::MatrixSizeList => 105,
+                    SymKind::TextListEquals { .. } => 106,
                 }
             }
             _ => return None,
         })
     }
-    const N_TAGS: usize = 133;
+    const N_TAGS: usize = 135;
 
     // Each operator binds, evaluates and inverts at the arity it declares,
     // so an arity group that disagrees with the operator's arms (an input

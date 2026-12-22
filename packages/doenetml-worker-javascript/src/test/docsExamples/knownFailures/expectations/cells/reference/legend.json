@@ -1,13 +1,4 @@
 {
-    "reference/legend.mdx#344e11bb02": {
-        "ref": "#3292, #4068",
-        "reason": "forObject is refused, with error boxes (#3292), and the entries have no style (#4068)",
-        "fails": [
-            "after the load: renders lg: entry 1: style.lineColor",
-            "after the load: renders lg: entry 2: style.lineColor",
-            "after the load: renders lg: entry 3: style.lineColor"
-        ]
-    },
     "reference/legend.mdx#48d435470d": {
         "ref": "#3989",
         "reason": "position is refused, with error boxes, and every legend is drawn upper right",

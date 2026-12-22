@@ -89,16 +89,12 @@ expectedFailures:
             - 'after the load: no warning at "vertices='
     cells:
         ref: "#4070, #3441, #2989, #4072"
-        reason: "an error at the whole tag for the number and for the third coordinate, neither polyline made, and the symbol NaN with a warning at the whole tag"
+        reason: "the symbol is NaN with a warning at the whole tag, and the third coordinate an error at the whole tag, the polyline not made"
         fails:
-            - "after the load: renders a: it is not drawn"
-            - "after the load: $a.numVertices is"
             - "after the load: $b.vertices[2] is"
             - "after the load: $d.numDimensions is"
             - "after the load: $d.vertices[1][3] is"
-            - 'after the load: no error at "vertices='
             - 'after the load: no warning at "vertices='
-            - 'after the load: unexpected error cells-bad-math at "<polyline name=\"a\"'
             - 'after the load: unexpected warning cells-point-not-numerical at "<polyline name=\"b\"'
             - 'after the load: unexpected error cells-bad-math at "<polyline name=\"d\"'
 ```

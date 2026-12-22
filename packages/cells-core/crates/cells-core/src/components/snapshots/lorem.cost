@@ -5,4 +5,4 @@ a count that is no whole number from 1 makes none: cells 21 · essential 0 · co
 a sentence has as many words as its bounds allow: cells 17 · essential 0 · constant 17 · instrs 0 · components 3
 an extend and a clone in a copied paragraph have the same text: cells 31 · essential 0 · constant 31 · instrs 0 · components 12
 a parameter read from a section's number: cells 31 · essential 2 · constant 29 · instrs 0 · components 6
-a bare copy is refused, as a copy of any repeat is: cells 21 · essential 0 · constant 21 · instrs 0 · components 6
+a bare reference shows the same words, a clone of its table: cells 25 · essential 0 · constant 25 · instrs 0 · components 8
