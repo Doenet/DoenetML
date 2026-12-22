@@ -255,9 +255,11 @@ reported at the `<answer`. A `<video>` has no label and isn't `decorative`: only
 names it.
 
 An input written in an `<m>`, an `<me>` or an `<md>` (a `<mathInput>` or a `<textInput>`,
-`m.inputs`) is named by the equation it is in, so it isn't reported: the equation read as text,
-with `blank` where the input sits (`<m>x = <textInput/> + 3</m>` names it `x = blank + 3`, and
-`<m>\frac{<textInput/>}{2} = \sin(x)</m>` names it `blank/2 = sin(x)`). In an `<md>`, it is the
+`m.inputs`, or an `inline` `<choiceInput>`, though how one is drawn there is open) is named by the
+equation it is in, so it isn't reported: the equation read as text, with `blank` where the input
+sits (`<m>x = <textInput/> + 3</m>` names it `x = blank + 3`, `<m>\frac{<textInput/>}{2} =
+\sin(x)</m>` names it `blank/2 = sin(x)`, and an inline `<choiceInput>` in `<m>y = … x + 1</m>`
+names it `y = blank x + 1`). In an `<md>`, it is the
 input's row (`<mrow>`), without its alignment marker (`&` or `\amp`). With several inputs in the
 equation, the blank of the one named is numbered (`blank 1 of 2 + blank = 5` names the first of
 two). A short description or a label of its own (a `<label for>` too) names it instead.
@@ -663,6 +665,22 @@ expectedFailures:
 ```
 
 ```yaml case
+name: an inline choice input in an m is named by the equation too
+doenetML: <m>y = <choiceInput inline name="ci"><choice>2</choice><choice>3</choice></choiceInput> x + 1</m>
+expect:
+    renders:
+        ci: { shortDescription: y = blank x + 1 }
+    accessibility: []
+expectedFailures:
+    cells:
+        ref: "#4410"
+        reason: "an input in an equation isn't sent to the renderers, and is reported"
+        fails:
+            - "after the load: renders ci: it is not drawn"
+            - 'after the load: unexpected accessibility level 1 doenet-a0003 at "<choiceInput"'
+```
+
+```yaml case
 name: an input in a row of an md is named by that row, without its alignment marker
 doenetML: |
     <md>
@@ -949,7 +967,9 @@ open. A value tag leaving out a child it can't use is not covered here.
 
 Inside typeset math (an `<m>`, an `<me>`, or an `<mrow>` of an `<md>`), only what can be written in
 LaTeX is drawn. A block tag there, such as a `<p>` or a `<section>`, isn't drawn, and there is a
-warning at the tag that holds it (`m.block-tags`, decided on #3250).
+warning at the tag that holds it (`m.block-tags`, decided on #3250). An `<answer>` there isn't
+drawn either, with a warning that suggests an input in the math answered with `forAnswer`
+(`m.answer`).
 
 **Examples.**
 | Written | Result |

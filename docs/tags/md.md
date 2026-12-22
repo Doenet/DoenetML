@@ -1,7 +1,7 @@
 # `<md>`
 
 What an `<md>` does: it typesets several aligned equations, one `<mrow>` per line, displayed. What
-each row holds is read as an `<m>`'s is (`m.latex`, `m.block-tags`, `m.values`, `m.inputs`). An
+each row holds is read as an `<m>`'s is (`m.latex`, `m.block-tags`, `m.answer`, `m.values`, `m.inputs`). An
 `<mdn>` is an `<md>` whose rows are numbered. This is a tag spec ([README](README.md)): each
 statement has an id from what it says, `md.rows` or `md.number`, and under it the cases that check
 it, run on the JavaScript core and the cells core.
