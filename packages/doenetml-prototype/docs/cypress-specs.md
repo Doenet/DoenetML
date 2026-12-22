@@ -420,8 +420,10 @@ reload/host cases, which move to family 7.
      - `chemistry/atom.cy.js`
    - JSXGraph. **Ported** whole, in `prototype/`: `graphTag`, `legendTag`, `labelMaskTag`,
      `lineFamilyLabelsTag`, `slopeFieldTag`, `pegboardTag`, `polygonBordersTag` and
-     `lineSegmentTag` (`.cy.js`).
-     `vennMeasure.cy.js` is skipped in the original, so it isn't ported.
+     `lineSegmentTag` (`.cy.js`). `pointTag` and `circleTag` hold the cases that run as
+     written. Their reload cases drive the core with `callAction1` and saved state, so they
+     wait on family 7. `pointvectorlists.cy.js` moves every list with `callAction1`, so it
+     waits too. `vennMeasure.cy.js` is skipped in the original, so it isn't ported.
      - `tagSpecific/graph.cy.js`
      - `tagSpecific/legend.cy.js`
      - `tagSpecific/labelMask.cy.js`
