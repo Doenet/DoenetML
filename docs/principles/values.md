@@ -518,10 +518,9 @@ expect: { shows: "\\frac{x+1}{2} \\frac{x + 1}{2}" }
 expectedFailures:
     cells:
         ref: "#3163"
-        reason: "isLatex is unsupported on a <text>: an error, and the math is ＿"
+        reason: "a math reading a text with isLatex reads it as text notation: ＿"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<text name=\"tl\" isLatex>\\frac{x+1}{2'
 ```
 
 ```yaml case

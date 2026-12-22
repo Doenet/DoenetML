@@ -1396,6 +1396,11 @@ pub struct Flags {
     /// `extend` of it or a clone in a copied container, has the same
     /// items, so it may be copied (a `<regularPolygon>`).
     pub derived_items: bool,
+    /// A repeat whose body is written in its DoenetML (`<repeat>`,
+    /// `<repeatForSequence>`): a copy of it, `copy="$r"` or a bare `$r`,
+    /// is the repeat rebuilt from that DoenetML where the copy stands
+    /// (COPIES-1.10), sharing nothing with its iterations.
+    pub rebuilt_on_copy: bool,
     /// A press whose write its target can't take says so, a warning as
     /// the document runs (`doenet-w0223`, ACTIONS-1.4): an `<updateValue>`.
     pub warns_when_dropped: bool,

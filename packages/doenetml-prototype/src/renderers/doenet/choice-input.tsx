@@ -375,6 +375,10 @@ const SELECT_STYLES = (disabled: boolean): StylesConfig<Option, boolean> => ({
               ? "color-mix(in srgb, var(--canvasText) 10%, var(--canvas))"
               : "var(--canvas)",
         color: state.isSelected ? "#fff" : "var(--canvasText)",
+        // As `DoenetViewer`'s: a selected option's content drops its style
+        // colors, so its text stays white on the highlight (axe's
+        // color-contrast, #2927).
+        ...(state.isSelected ? { "& *": { color: "inherit !important" } } : {}),
     }),
 });
 

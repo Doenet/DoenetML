@@ -791,6 +791,52 @@ impl<'a> SourceReader<'a> {
             cur_t = record.body;
             at = At::Iteration;
         }
+        // A name after an item of several references that hold several
+        // components each (`$d.P`): every kind of item must declare it,
+        // with one type (CHOICES-1.5); reading it is not done yet.
+        if e0 == ElemId::new(0)
+            && matches!(at, At::Elem(_))
+            && let Some(set) = self.settled.record_sets.get(&cur_t)
+        {
+            if parts.len() == 1 || d.part_indices(parts[0]).next().is_some() {
+                return Err(Error::Unsupported(format!(
+                    "'${display}' reads whole an item that holds several components; name one, as $d.P"
+                )));
+            }
+            let name = d.strings.get(names[1]).trim();
+            let mut first: Option<ComponentType> = None;
+            for (k, &(st, se)) in set.sources.iter().enumerate() {
+                let Some(x) = self.child_named(st, se, names[1])? else {
+                    return Err(Error::NameMissingInBranch {
+                        choice: "the items of <repeat for>".into(),
+                        name: name.into(),
+                        reason: format!("the items of reference {} have no '{name}'", k + 1),
+                        mark: m,
+                    });
+                };
+                let ty = self.outlined(st).elems[x.index()].component_type;
+                match first {
+                    None => first = Some(ty),
+                    Some(f) if f != ty => {
+                        return Err(Error::NameTypeChangesWithBranch {
+                            choice: "the items of <repeat for>".into(),
+                            name: name.into(),
+                            reason: format!(
+                                "'{name}' is a <{}> in the items of reference 1 but a <{}> in those of reference {}",
+                                f.tag(),
+                                ty.tag(),
+                                k + 1
+                            ),
+                            mark: m,
+                        });
+                    }
+                    Some(_) => {}
+                }
+            }
+            return Err(Error::Unsupported(format!(
+                "'${display}': a name after an item of several references, each holding several components, is not read yet"
+            )));
+        }
         let mut prop = None;
         let mut entries = Vec::new();
         // Past an interface name only props follow, and names inside it,
@@ -2394,6 +2440,8 @@ fn is_names_nothing(e: &Error) -> bool {
             | Error::UnknownProp { .. }
             | Error::NotIndexable(_)
             | Error::PathTooDeep(_)
+            | Error::NameMissingInBranch { .. }
+            | Error::NameTypeChangesWithBranch { .. }
     )
 }
 

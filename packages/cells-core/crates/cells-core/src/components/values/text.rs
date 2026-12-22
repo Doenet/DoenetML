@@ -16,19 +16,30 @@ component! {
     value: Text,
     props {
         value: children { text, rendered },
-        // How many characters its value has (#2988).
-        numCharacters: by_planner,
         // Shown neither drawn nor in its parent's text; planned as a
         // display setting is (ADR 0071).
         hide: display,
+        // How many characters a reader sees, words and list items it has
+        // (text.characters, text.words, text.list; #2988).
+        numCharacters: by_planner,
+        numWords: by_planner,
+        numListItems: by_planner,
+        // The math its text is, read as LaTeX with `isLatex`, and that
+        // math's number (text.properties, #2988).
+        math: by_planner { expr_of: math },
+        number: by_planner,
+        isLatex: by_planner { boolean },
         ..anchor
     }
     alternate_names {
+        // `$t.text` is its value (text.properties).
         text: value,
     }
     attributes {
         // Its value when it would be `＿` or empty (VALUES-2.5, VALUES-2.4).
         valueOnBlank: Text,
+        // Whether its `math` reads it as LaTeX (VALUES-2.7).
+        isLatex: Bool(false),
     }
     // A click or a focus: what waits on it acts (ADR 0092).
     actions {
@@ -44,7 +55,8 @@ component! {
 /// elements are joined in the tick, each element built as a component of
 /// the text and read as it shows in text (ADR 0053, amended).
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
-    let on_blank = Attrs::of(ctx.record()).valueOnBlank;
+    let attrs = Attrs::of(ctx.record());
+    let (on_blank, is_latex) = (attrs.valueOnBlank, attrs.isLatex);
     let (mut wiring, value) = plan_value(ctx)?;
     let value = match on_blank {
         // `valueOnBlank` (VALUES-2.5, VALUES-2.4): its text when the value
@@ -57,21 +69,38 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         }
         None => value,
     };
-    wiring.set_planned(Planned {
-        value,
-        numCharacters: num_characters(Props::PORTS.value),
-    });
+    let mut planned = planned(value, is_latex);
+    // Its math's number, NaN where it has none (text.properties).
+    let number = wiring.hidden(Source::op(
+        OpSpec::Sym(SymKind::Evaluate),
+        vec![Arg::Own(Props::PORTS.math)],
+    ));
+    planned.number = Source::computed_k(OpSpec::BlankTo, number, NO_VALUE).into();
+    wiring.set_planned(planned);
     Ok(wiring)
 }
 
-/// How many characters the text at port `value` has (#2988).
-pub(crate) fn num_characters(value: Port) -> Wire {
-    Wire::computed(
-        OpSpec::Sym(SymKind::SplitCount {
-            by: SplitBy::Character,
-        }),
-        vec![value],
-    )
+/// A text's props from its value (a `<text>`'s, or an item made as one):
+/// what it reads as, from the value (#2988), its `math` read as LaTeX
+/// when `is_latex`.
+pub(crate) fn planned(value: Wire, is_latex: bool) -> Planned {
+    let at = Props::PORTS;
+    let count =
+        |by: SplitBy| Wire::computed(OpSpec::Sym(SymKind::SplitCount { by }), vec![at.value]);
+    let read = if is_latex {
+        SymKind::LatexAsMath
+    } else {
+        SymKind::TextAsMath
+    };
+    Planned {
+        value,
+        numCharacters: count(SplitBy::Character),
+        numWords: count(SplitBy::TextWord),
+        numListItems: count(SplitBy::ListItem),
+        math: Wire::computed(OpSpec::Sym(read), vec![at.value]),
+        number: Wire::computed(OpSpec::Sym(SymKind::Evaluate), vec![at.math]),
+        isLatex: Wire::constant(if is_latex { 1.0 } else { 0.0 }),
+    }
 }
 
 /// The wiring of a text and its value, before `valueOnBlank`.
