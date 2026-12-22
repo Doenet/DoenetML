@@ -265,12 +265,22 @@ A value tag leaving out a child it can't use is not covered here.
 - Which references are errors: DIAGNOSTICS-2.7. Which attributes: DIAGNOSTICS-2.8.
 - Accessibility diagnostics (`doenet-a…`) are a category of their own; this rule doesn't cover
   them.
+- Content a `<graph>` or a `<legend>` can't hold isn't drawn, though it means something on its
+  own: a `<p>`, a `<section>` or loose text in a graph, and a `<point>` or text in a legend, each
+  with a warning (`graph.children`, `legend.children`). Everything in a graph is placed by
+  coordinates, and a legend holds only labels, so neither has a place for other content (decided
+  on #3250).
+- A shape with no text of its own (a `<polygon>`, a `<rectangle>`, a `<polyline>`, a
+  `<lineSegment>`) outside a `<graph>` isn't drawn: at the document's top level it has no
+  diagnostic, and in a `<p>` or other container that holds text it is a warning (`w0107`). A
+  `<point>` or a `<line>` is shown there as its coordinates or its equation (decided on #3250).
 
 **Related.** DIAGNOSTICS-2.2, DIAGNOSTICS-2.7, DIAGNOSTICS-2.8.
 
 **Status.** Known violations: #3872 (the JavaScript core: a `<collect>` with
 no `componentType` is a warning, `w0252`, with no error box), #4035 (no warning for a `<cell>`
-outside a `<row>`, nor for a `<row>` at the top level).
+outside a `<row>`, nor for a `<row>` at the top level), #4061 (the cells core: no warning for a
+shape in a `<p>`).
 
 **Cases.**
 

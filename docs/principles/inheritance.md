@@ -4248,8 +4248,7 @@ with several children is refused: INTERACTION-2.2.
 
 **Related.** PROPERTIES-1.1, REFERENCES-1.8, INHERITANCE-1.7, INTERACTION-2.2.
 
-**Status.** Known violations: #3206 (`$P.label` of a point labelled by `labelIsName` shows nothing
-in a `<p>`), #2537 (a `<label for>` inside an extend labels the source's input); #3636 (the JavaScript core splits before every capital, and changes the case of some words: `ABCdef` is `A B Cdef`, `aBC` `a b c`, `x2Go` `x2 go`).
+**Status.** Known violations: #2537 (a `<label for>` inside an extend labels the source's input); #3636 (the JavaScript core splits before every capital, and changes the case of some words: `ABCdef` is `A B Cdef`, `aBC` `a b c`, `x2Go` `x2 go`).
 
 **Cases.**
 
@@ -4291,11 +4290,6 @@ name: a label from labelIsName in a p
 doenetML: <graph><point name="Pt" labelIsName/></graph><p>$Pt.label</p>
 expect: { shows: "[graph] Pt" }
 expectedFailures:
-    js:
-        ref: "#3206"
-        reason: "the <p> shows nothing"
-        fails:
-            - "after the load: shows"
     cells:
         ref: "#2984"
         reason: "label isn't a property: $Pt.label is an error"
