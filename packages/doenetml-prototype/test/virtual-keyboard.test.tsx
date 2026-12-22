@@ -86,7 +86,7 @@ async function mount({ submit }: { submit?: () => void } = {}) {
                     externalVirtualKeyboardProvided={true}
                 >
                     <AnswerSubmitContext.Provider value={submit ?? null}>
-                        <MathInput node={node} htmlId="mi" />
+                        <MathInput node={node} htmlId="mi" ancestors="" />
                     </AnswerSubmitContext.Provider>
                     <button id="elsewhere">elsewhere</button>
                 </WithVirtualKeyboard>
