@@ -309,30 +309,26 @@ describe("Prototype textInput UI Tests", { tags: ["@group1"] }, function () {
         },
     );
 
-    knownFailure(
-        "#3347",
-        "a text input placed in a graph",
-        "styles disabled graph textInput like other disabled text inputs",
-        () => {
-            function expectMatchingStyles() {
-                for (let property of [
-                    "background-color",
-                    "border-top-color",
-                    "cursor",
-                ]) {
-                    cy.get("@plainInput")
-                        .invoke("css", property)
-                        .then((plainValue) => {
-                            cy.get("@graphInput").should(
-                                "have.css",
-                                property,
-                                plainValue,
-                            );
-                        });
-                }
+    it("styles disabled graph textInput like other disabled text inputs", () => {
+        function expectMatchingStyles() {
+            for (let property of [
+                "background-color",
+                "border-top-color",
+                "cursor",
+            ]) {
+                cy.get("@plainInput")
+                    .invoke("css", property)
+                    .then((plainValue) => {
+                        cy.get("@graphInput").should(
+                            "have.css",
+                            property,
+                            plainValue,
+                        );
+                    });
             }
+        }
 
-            loadPrototype(`
+        loadPrototype(`
     <booleanInput name="toggleDisabled" prefill="true">
       <label>Disable graph input</label>
     </booleanInput>
@@ -342,29 +338,25 @@ describe("Prototype textInput UI Tests", { tags: ["@group1"] }, function () {
     </graph>
     `);
 
-            cy.get("#plain_input").as("plainInput");
-            cy.get("#g")
-                .find("input")
-                .should("have.length", 1)
-                .as("graphInput");
+        cy.get("#plain_input").as("plainInput");
+        cy.get("#g").find("input").should("have.length", 1).as("graphInput");
 
-            cy.get("@plainInput").should("be.disabled");
-            cy.get("@graphInput").should("be.disabled");
-            expectMatchingStyles();
+        cy.get("@plainInput").should("be.disabled");
+        cy.get("@graphInput").should("be.disabled");
+        expectMatchingStyles();
 
-            cy.get("#toggleDisabled_input").click({ force: true });
+        cy.get("#toggleDisabled_input").click({ force: true });
 
-            cy.get("@plainInput").should("not.be.disabled");
-            cy.get("@graphInput").should("not.be.disabled");
-            expectMatchingStyles();
+        cy.get("@plainInput").should("not.be.disabled");
+        cy.get("@graphInput").should("not.be.disabled");
+        expectMatchingStyles();
 
-            cy.get("#toggleDisabled_input").click({ force: true });
+        cy.get("#toggleDisabled_input").click({ force: true });
 
-            cy.get("@plainInput").should("be.disabled");
-            cy.get("@graphInput").should("be.disabled");
-            expectMatchingStyles();
-        },
-    );
+        cy.get("@plainInput").should("be.disabled");
+        cy.get("@graphInput").should("be.disabled");
+        expectMatchingStyles();
+    });
 
     knownFailure(
         "#3344",
@@ -472,12 +464,8 @@ describe("Prototype textInput UI Tests", { tags: ["@group1"] }, function () {
         cy.get("#ti_input").should("not.have.attr", "aria-details");
     });
 
-    knownFailure(
-        "#3348",
-        "the prototype has no labelPosition",
-        "labelPosition start and end",
-        () => {
-            loadPrototype(`
+    it("labelPosition start and end", () => {
+        loadPrototype(`
     <p>Start label:
     <textInput name="tl" labelPosition="start">
       <label>start</label>
@@ -491,19 +479,18 @@ describe("Prototype textInput UI Tests", { tags: ["@group1"] }, function () {
     </p>
                     `);
 
-            cy.log("Test start: label before input");
-            cy.get("#tl")
-                .children()
-                .eq(0)
-                .should("have.attr", "id", "tl-input-label");
+        cy.log("Test start: label before input");
+        cy.get("#tl")
+            .children()
+            .eq(0)
+            .should("have.attr", "id", "tl-input-label");
 
-            cy.log("Test end: label after input");
-            cy.get("#tr")
-                .children()
-                .last()
-                .should("have.attr", "id", "tr-input-label");
-        },
-    );
+        cy.log("Test end: label after input");
+        cy.get("#tr")
+            .children()
+            .last()
+            .should("have.attr", "id", "tr-input-label");
+    });
 
     knownFailure(
         "#3677",
