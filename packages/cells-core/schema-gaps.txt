@@ -1244,8 +1244,6 @@ mathInput@format                   #2866
 mathInput@positionFromAnchor       #2866
 mathInput.draggable                #2866
 mathInput.matrixSize               #2866
-mathInput.numColumns               #2866
-mathInput.numRows                  #2866
 mathInput.prefill                  #2866
 mathInput.rows                     #2866
 mathInput.styleNumber              #2866
@@ -1954,7 +1952,6 @@ text.draggable                     #2866
 text.styleNumber                   #2866
 textInput@anchor                   #2866
 textInput@draggable                #2866
-textInput@forAnswer                #2866
 textInput@positionFromAnchor       #2866
 textInput.draggable                #2866
 textInput.prefill                  #2866
