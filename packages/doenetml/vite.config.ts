@@ -51,7 +51,16 @@ export default defineConfig(({ mode }) => {
         plugins: [
             ignoreWireitCachesPlugin(),
             react(),
-            dts({ rollupTypes: false }),
+            dts({
+                rollupTypes: false,
+                // `@doenet/i18n` stays a package name in the declarations, so
+                // `dist/i18n.d.ts` re-exports it as `@doenet/i18n` rather than
+                // as a path into this repository (`../packages/i18n/dist`),
+                // which doesn't exist from `dist/` and leaves
+                // `@doenet/doenetml/i18n.js` with no exports for a library
+                // that reads its types there, the prototype among them.
+                aliasesExclude: ["@doenet/i18n"],
+            }),
             viteStaticCopy({
                 targets: [
                     {
