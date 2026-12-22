@@ -554,10 +554,6 @@
                 {
                     "diff": "pixels",
                     "issue": 3960
-                },
-                {
-                    "diff": "style:callAction:background-color",
-                    "issue": 3348
                 }
             ]
         },
@@ -1122,10 +1118,6 @@
                 {
                     "diff": "pixels",
                     "issue": 3960
-                },
-                {
-                    "diff": "style:callAction:background-color",
-                    "issue": 3348
                 }
             ]
         },

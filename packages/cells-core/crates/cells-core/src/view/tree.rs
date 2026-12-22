@@ -292,7 +292,14 @@ impl View {
         let doc = r.doc;
         let ty = doc.component_type(k);
         let tag = ty.tag();
-        if is(ty, OMITTED) && !(tag == "label" && labels_nothing(doc, owner)) {
+        // An image's or a video's `<description>` is drawn under it, in a
+        // disclosure, as the current viewer draws it (#2920); a label that
+        // labels nothing shows its text.
+        if is(ty, OMITTED)
+            && !(tag == "description"
+                && matches!(doc.component_type(owner).tag(), "image" | "video"))
+            && !(tag == "label" && labels_nothing(doc, owner))
+        {
             return;
         }
         if contract(doc.component_type(owner))
