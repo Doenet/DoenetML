@@ -163,7 +163,9 @@ async function compareRoutes(
                 flags: c.flags,
                 savedState,
                 references: segments[segment],
-                styleOverrides: overrides,
+                // Only when there are some, so a case with none is made
+                // as before.
+                ...(overrides ? { styleOverrides: overrides } : {}),
             });
         let cores = {
             plain: await make(doenetML),

@@ -591,8 +591,12 @@ describe("Spec-file cases", () => {
             'styleOverrides: styles: "-1" is not a style number',
         ]);
         expect(problems({ styles: { 1: { markerColor: ["red"] } } })).eqls([
-            "styleOverrides: styles.1.markerColor is not a number or a text",
+            "styleOverrides: styles.1.markerColor is not a number, a text or a boolean",
         ]);
+        // `markerFilled` is a reader's to give, and a boolean.
+        expect(
+            problems({ styles: { 1: { markerFilled: false, lineWidth: 4 } } }),
+        ).eqls([]);
         // A docs example is shown as an author sees it.
         expect(
             docsExpectationProblems({

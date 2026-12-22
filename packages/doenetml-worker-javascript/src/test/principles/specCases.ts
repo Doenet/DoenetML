@@ -194,13 +194,13 @@ export type CaseFile = { file: string; cases: Case[] };
 export type CaseFlag = number | string | boolean | null;
 
 /** A reader's style overrides, as YAML writes them: a palette's name, and
- * by style number (`1`, from 0) the values a style takes, each a number or
- * a text (`{ markerColor: purple }`). The shape `ReaderStyleOverrides`
+ * by style number (`1`, from 0) the values a style takes, each a number, a
+ * text or a boolean (`{ markerColor: purple }`, `{ markerFilled: false }`). The shape `ReaderStyleOverrides`
  * (`@doenet/utils`) has, with what the core ignores (an unknown palette or
  * key) left to the core. */
 export type CaseStyleOverrides = {
     palette?: string;
-    styles?: Record<string, Record<string, number | string>>;
+    styles?: Record<string, Record<string, number | string | boolean>>;
 };
 
 /** The info string of a fenced case in a spec file. */
@@ -643,9 +643,13 @@ function styleOverridesProblems(value: unknown, where: string): string[] {
                     continue;
                 }
                 for (const [key, v] of Object.entries(values)) {
-                    if (typeof v !== "number" && typeof v !== "string") {
+                    if (
+                        typeof v !== "number" &&
+                        typeof v !== "string" &&
+                        typeof v !== "boolean"
+                    ) {
                         problems.push(
-                            `${where}: styles.${number}.${key} is not a number or a text`,
+                            `${where}: styles.${number}.${key} is not a number, a text or a boolean`,
                         );
                     }
                 }

@@ -378,7 +378,7 @@ expectedFailures:
   are.
 - `styleOverrides` (optional): a reader's style overrides, as a host gives them to the viewer: a
   palette, by name, the whole document is drawn in (`palette: grayscale`), and values for a style
-  number, each a number or a text (`styles: { 1: { markerColor: purple } }`):
+  number, each a number, a text or a boolean (`styles: { 1: { markerColor: purple } }`):
   `styleOverrides: { palette: grayscale, styles: { 1: { markerColor: purple } } }`. They are the
   host's, not the document's: each core is created with them at the load and at every `reload`
   and `load` step, as they are then (a `setStyleOverrides` step changes them). A core that doesn't

@@ -486,9 +486,10 @@ The features of the case format a row may name, as `open: needs a format feature
   makes, so a case can't read a video's `time`, `duration`, `secondsWatched` or `fractionWatched`
   after it.
 
-The case format now has `a load with a reader's style overrides`: a case's `styleOverrides` and the
-`setStyleOverrides` step (`../principles/README.md`). It stays listed while screening records name
-it, until they are screened again.
+The case format now has both parts of `a load with a reader's style overrides`: a case's
+`styleOverrides` and the `setStyleOverrides` step (`../principles/README.md`), so the entry's "which
+no step does yet" no longer holds. It stays listed while screening records name it, until they are
+screened again.
 
 ### The check
 
