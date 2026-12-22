@@ -268,6 +268,10 @@ pub(crate) mod group {
         structure: Transparent,
         // `<group rendered="c">` is a conditional content with one case.
         rewrite { rendered: ConditionalContent }
+        props {
+            // Shown or not, a display setting (ADR 0071, #2982).
+            hide: display,
+        }
         presentation { asList }
         planner: Props,
     }

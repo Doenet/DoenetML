@@ -100,6 +100,10 @@ pub(in crate::compile) fn plan<'a>(
     // A coordinate read of a math holding its entries reads them (the math
     // entries plan, step 2).
     planning.coords_of_entries();
+    // No element holds more ports than a port index reaches: one planned
+    // past it (an answer's choice input with many choices, made or written
+    // there) is refused, never left to read port 255 for every port past it.
+    planning.refuse_past_max_ports();
     let Planning {
         tables,
         ar,
@@ -463,6 +467,44 @@ impl<'a> Planning<'a> {
         let hold = crate::trace::tally("hold").run(|| self.plan_hold(t, e))?;
         self.tables[t.index()].plans[e.index()].hold = hold;
         Ok(())
+    }
+
+    /// Every element planned with more ports than one holds
+    /// ([`crate::limits::MAX_PORTS`]), wherever it was planned, refused:
+    /// boxed at its answer, which reads its ports, or else at itself or
+    /// the nearest element written in the source around it.
+    fn refuse_past_max_ports(&mut self) {
+        let mut over = Vec::new();
+        for (t, tb) in self.tables.iter().enumerate() {
+            for (e, plan) in tb.plans.iter().enumerate() {
+                let e = ElemId::from_index(e);
+                if plan.props.len() > crate::limits::MAX_PORTS && !tb.is_box(e) {
+                    over.push((TemplateId::from_index(t), e));
+                }
+            }
+        }
+        for (t, e) in over {
+            if self.tables[t.index()].plans[e.index()].props.len() <= crate::limits::MAX_PORTS {
+                continue; // boxed with an answer already
+            }
+            let Err(error) = self.check_ports(t, e) else {
+                continue;
+            };
+            let (mut at, mut ae) = (t, e);
+            let mut target = (self.rd.own_row(t, e).node != NodeId::NONE).then_some((t, e));
+            while let Some((pt, pe, row)) = self.rd.enclosing_row(at, ae) {
+                if row.component_type.tag() == "answer" {
+                    target = Some((pt, pe));
+                    break;
+                }
+                if target.is_none() && row.node != NodeId::NONE {
+                    target = Some((pt, pe));
+                }
+                (at, ae) = (pt, pe);
+            }
+            let (bt, be) = target.unwrap_or((t, e));
+            self.box_in_place(bt, be, error);
+        }
     }
 
     /// Element `e` planned with no more ports than one holds

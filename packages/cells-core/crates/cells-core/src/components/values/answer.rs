@@ -35,6 +35,15 @@ component! {
         credit: by_planner { rendered, score },
         weight: attr(1.0),
         numSubmissions: attr(0.0) { written_by_action, rendered },
+        // `creditByAttempt` (#3760): how many submissions before the last
+        // earned less than full credit, which its submit counts; the
+        // factor of the attempt that makes (1 without `creditByAttempt`);
+        // and whether the last submission earned less than full credit
+        // before the factor, which its submit reads (always 0 without
+        // `creditByAttempt`, so nothing else it reads changes a submit).
+        numIncorrectSubmissions: by_planner { written_by_action, read_by_action },
+        creditFactorUsed: by_planner,
+        lastIncorrect: by_planner { private, read_by_action, boolean },
         // Section-wide check work (ADR 0097): whether it was just
         // submitted, which its submit sets and a change of what its credit
         // depends on clears (`Document::clear_just_submitted`); how many
@@ -142,6 +151,8 @@ component! {
         colorCorrectness: OptFlag,
         // Read by its planner as its `submitLabel` (answer.submit-label).
         submitLabel: Text,
+        // The factor of each attempt (#3760), read by its planner.
+        creditByAttempt: Text,
     }
     actions { submitAnswer: submit }
     machinery: Answer,
@@ -165,6 +176,13 @@ fn submit(view: &ActionView<'_>, _args: &[f64]) -> Vec<Request> {
     for r in view.responses_below() {
         requests.extend(view.act(r, "submit"));
     }
+    // The submission before this one counts as incorrect when it earned
+    // less than full credit before its factor (#3760).
+    let before = view.value(at.numSubmissions) > 0.0 && view.value(at.lastIncorrect) == 1.0;
+    requests.push(view.request(
+        at.numIncorrectSubmissions,
+        view.value(at.numIncorrectSubmissions) + f64::from(u8::from(before)),
+    ));
     requests.push(view.request(at.numSubmissions, view.value(at.numSubmissions) + 1.0));
     requests.push(view.request(at.justSubmitted, 1.0));
     requests

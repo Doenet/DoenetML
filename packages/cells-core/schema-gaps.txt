@@ -37,7 +37,6 @@ premise.text                       #3349
 # On every type: hide, disabled, isResponse; hidden, disabled, doenetML.
 *@disabled                         #2982
 *@hide                             #2982
-*@isResponse                       #2982
 *.disabled                         #2982
 *.doenetML                         #2982
 *.hidden                           #2982
@@ -60,7 +59,6 @@ premise.text                       #3349
 *@condition                        #2866
 *@controlOrder                     #2866
 *@controlsPosition                 #2866
-*@creditByAttempt                  #2866
 *@derivVariable                    #2866
 *@derivVariables                   #2866
 *@disableAfterCorrect              #2866

@@ -1,3 +1,4 @@
+import { useT } from "../../../../i18n";
 import React, { useEffect, useMemo, useState } from "react";
 import { useControlInputState } from "../hooks/useControlInputState";
 import { useLatestValues } from "../hooks/useLatestValues";
@@ -78,6 +79,7 @@ export default function PointControlCoordinator({
     formatCoordinate,
     onMovePointLike,
 }: PointControlCoordinatorProps) {
+    const t = useT();
     const {
         draftByKey,
         errorByKey,
@@ -298,7 +300,11 @@ export default function PointControlCoordinator({
             key,
             rawValue,
             parse: parseSingleMathNumber,
-            errorMessage: "Enter a valid number or numeric expression.",
+            errorMessage: t(
+                "graph-controls-invalid-number",
+                undefined,
+                "Enter a valid number or numeric expression.",
+            ),
             isUnchanged: (value) => value === currentValue,
             onParsed: async (value) => {
                 const nextCoordinates = {
@@ -328,8 +334,11 @@ export default function PointControlCoordinator({
             key: pairInputKey,
             rawValue,
             parse: parseOrderedPair,
-            errorMessage:
+            errorMessage: t(
+                "graph-controls-invalid-pair",
+                undefined,
                 "Enter an ordered pair like (x,y) with numeric values.",
+            ),
             isUnchanged: (value) => {
                 return (
                     value.x === currentCoordinates.x &&
@@ -361,7 +370,13 @@ export default function PointControlCoordinator({
             pairInput={{
                 value:
                     draftByKey[pairInputKey] ?? `(${formattedX},${formattedY})`,
-                ariaLabel: pairAriaLabel ?? `coordinates for ${labelForAria}`,
+                ariaLabel:
+                    pairAriaLabel ??
+                    t(
+                        "graph-controls-coordinates-for",
+                        { label: labelForAria },
+                        `coordinates for ${labelForAria}`,
+                    ),
                 error: errorByKey[pairInputKey],
                 errorId: makeInputErrorId(id, "point", pairInputKey),
                 onDraftChange: (value) => {
@@ -376,10 +391,20 @@ export default function PointControlCoordinator({
                 x: {
                     label: xAxisLabel,
                     sliderAriaLabel:
-                        xSliderAriaLabel ?? `x coordinate for ${labelForAria}`,
+                        xSliderAriaLabel ??
+                        t(
+                            "graph-controls-x-coordinate-for",
+                            { label: labelForAria },
+                            `x coordinate for ${labelForAria}`,
+                        ),
                     sliderAriaValueText: formattedX,
                     inputOnlyAriaLabel:
-                        xInputAriaLabel ?? `x input for ${labelForAria}`,
+                        xInputAriaLabel ??
+                        t(
+                            "graph-controls-x-input-for",
+                            { label: labelForAria },
+                            `x input for ${labelForAria}`,
+                        ),
                     displayValue: formattedX,
                     min: normalizedXMin,
                     max: normalizedXMax,
@@ -404,7 +429,11 @@ export default function PointControlCoordinator({
                         value: draftByKey[xInputKey] ?? formattedX,
                         ariaLabel:
                             xInputAriaLabel ??
-                            `x value input for ${labelForAria}`,
+                            t(
+                                "graph-controls-x-value-input-for",
+                                { label: labelForAria },
+                                `x value input for ${labelForAria}`,
+                            ),
                         error: errorByKey[xInputKey],
                         errorId: makeInputErrorId(id, "point", xInputKey),
                         onDraftChange: (value) => {
@@ -425,10 +454,20 @@ export default function PointControlCoordinator({
                 y: {
                     label: yAxisLabel,
                     sliderAriaLabel:
-                        ySliderAriaLabel ?? `y coordinate for ${labelForAria}`,
+                        ySliderAriaLabel ??
+                        t(
+                            "graph-controls-y-coordinate-for",
+                            { label: labelForAria },
+                            `y coordinate for ${labelForAria}`,
+                        ),
                     sliderAriaValueText: formattedY,
                     inputOnlyAriaLabel:
-                        yInputAriaLabel ?? `y input for ${labelForAria}`,
+                        yInputAriaLabel ??
+                        t(
+                            "graph-controls-y-input-for",
+                            { label: labelForAria },
+                            `y input for ${labelForAria}`,
+                        ),
                     displayValue: formattedY,
                     min: normalizedYMin,
                     max: normalizedYMax,
@@ -453,7 +492,11 @@ export default function PointControlCoordinator({
                         value: draftByKey[yInputKey] ?? formattedY,
                         ariaLabel:
                             yInputAriaLabel ??
-                            `y value input for ${labelForAria}`,
+                            t(
+                                "graph-controls-y-value-input-for",
+                                { label: labelForAria },
+                                `y value input for ${labelForAria}`,
+                            ),
                         error: errorByKey[yInputKey],
                         errorId: makeInputErrorId(id, "point", yInputKey),
                         onDraftChange: (value) => {

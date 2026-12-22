@@ -1472,14 +1472,6 @@ expectedFailures:
 name: a hidden group isn't drawn, nor what is in it, which is still computed
 doenetML: <p><group hide><text name="a">a</text></group><group hide="false"><text>b</text></group> c</p><p>$a.value</p>
 expect: { shows: "b c a" }
-expectedFailures:
-    cells:
-        ref: "#2982"
-        reason: "hide isn't supported on <group>, false included: an error box after each, which is still drawn"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<group hide>'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<group hide=\"false\">'
 ```
 
 ```yaml case
@@ -3194,13 +3186,6 @@ expect: { shows: a }
 name: a reference to a hidden group is hidden
 doenetML: <group name="g" hide><text>a</text></group><p>$g</p><p>b</p>
 expect: { shows: b }
-expectedFailures:
-    cells:
-        ref: "#2982"
-        reason: "hide isn't supported on <group>, and $g of a group can't be copied: errors"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<group name=\"g\" hide><text>a</text></'
 ```
 
 ```yaml case

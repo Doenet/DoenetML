@@ -95,6 +95,7 @@ impl View {
                 }
             }
             check_work_props(&mut r, c, &mut props);
+            lead_props(doc, c, &mut props);
             self.display_props(doc, c, &mut props);
             // A value in a graph is drawn at its anchor, whatever its type.
             if in_graph {
@@ -398,6 +399,11 @@ impl View {
             out.extend(shown.into_iter().map(Child::Component));
             return out;
         }
+        // A matching's premises and responses as shown, out of their
+        // `<match>`es (#3349).
+        if is_tag(doc, k, "matching") {
+            return super::matching::shown_children(r, k);
+        }
         if prop_cell(doc, k, "inOrderOfComponents").is_none()
             || r.num(k, "inOrderOfComponents") != 1.0
         {
@@ -649,5 +655,24 @@ fn trim_ends(out: &mut Vec<FlatDastContent>, start: usize) {
         if t.is_empty() {
             out.pop();
         }
+    }
+}
+
+/// How a component that can lead a list item leads one
+/// (`renderInlineForListItem`, `listItemInlineAlignment`), for a type whose
+/// contract does not send it: a paragraph, a `<div>`, a graph, an image, a
+/// choice input. Its renderer drops its top margin beside the item's
+/// number. Sent whether or not it leads, so an update that ends its lead
+/// says so.
+fn lead_props(doc: &Document, c: CompIdx, props: &mut Props) {
+    use crate::components::ListItemRole as R;
+    if !matches!(
+        doc.component_type(c).def().list_item,
+        Some(R::Top | R::Choices | R::Baseline | R::Wrapper | R::Panels)
+    ) {
+        return;
+    }
+    for (key, value) in super::layout::list_item_lead(doc, c) {
+        props.entry(key.to_string()).or_insert(value);
     }
 }

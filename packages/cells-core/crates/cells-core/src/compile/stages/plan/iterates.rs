@@ -328,6 +328,15 @@ impl<'a> Planning<'a> {
             if let Some(set) = self.rd.record_set(sub) {
                 return self.plan_record_items(t, e, el, sub, set, body);
             }
+            // Components of one object type: an item of that type.
+            if self.has_item(t, e)
+                && body[0]
+                    .component_type
+                    .typing()
+                    .is_some_and(|k| k.kind == crate::components::types::TypeKind::Object)
+            {
+                return self.plan_object_items(t, e, el, sub, body[0].component_type);
+            }
             let kind = self.item_kind(t, e)?;
             return self.plan_repeat_for_literal(t, e, kind);
         }
@@ -837,6 +846,70 @@ impl<'a> Planning<'a> {
             self.tables[sub.index()].plans[0].props = props;
         }
         Some(())
+    }
+
+    /// Repeat `e` of template `t` (element `el`, body `sub`) over the
+    /// components its `for`'s references name, each of type `it`
+    /// (REPEATS-2.1): as many iterations as references, its item of that
+    /// type, each prop chosen among theirs by the iteration's position,
+    /// a stand-in that reads them as a choice's does.
+    fn plan_object_items(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        el: NodeId,
+        sub: TemplateId,
+        it: ComponentType,
+    ) -> Result<()> {
+        let d = self.rd.dast;
+        d.attr(el, "for");
+        let scope = self.rd.own_row(t, e).name_scope;
+        let macros = super::repeat_literal::refs_for(d, el).expect("several references");
+        let n = macros.len();
+        let mut refs = Vec::with_capacity(n);
+        for m in macros {
+            let q = self.rd.plan_ref(&mut self.ar, t, scope, m)?;
+            crate::compile::read::record_read(&mut self.planned.reads, t, e, q);
+            refs.push(q);
+        }
+        let own_type = self.rd.own_row(t, e).component_type;
+        let mut wiring = ElemWiring::of(own_type);
+        wiring.set_public_sources(prop::repeat_for::Props {
+            count: Source::constant(n as f64),
+            numItems: Source::own(prop::repeat_for::Props::PORTS.count),
+            hide: self.repeat_hide(t, e),
+        });
+        self.tables[t.index()].plans[e.index()].props = wiring.finish().0;
+        let defs = it.prop_defs();
+        let n_table = defs.len();
+        let mut hidden = vec![Source::Leaf(Leaf::Scope(ScopeConst::IterIndex))];
+        let mut props = Vec::with_capacity(n_table);
+        for (i, def) in defs.iter().enumerate() {
+            if matches!(def.from, PropFrom::Hold) {
+                props.push(Source::absent());
+                continue;
+            }
+            let base = hidden.len();
+            for &q in &refs {
+                let mut r = self.ar.refs[q.index()].clone();
+                r.hops += 1;
+                r.steps = r.steps.iter().map(|s| s.shifted(1)).collect();
+                r.prop = Some(RefProp::of(it, PropSel::At(PropAt::Position(i))));
+                r.node = NodeId::NONE;
+                hidden.push(Source::reference(self.ar.push_ref(r)));
+            }
+            let mut args = vec![Arg::Own(Port::table(n_table))];
+            args.extend((0..n).map(|k| Arg::Own(Port::table(n_table + base + k))));
+            props.push(Source::op(
+                OpSpec::Vec(VecOp::Choose {
+                    n: crate::limits::byte(n),
+                }),
+                args,
+            ));
+        }
+        props.extend(hidden);
+        self.tables[sub.index()].plans[0].props = props;
+        Ok(())
     }
 
     /// Repeat `e` of template `t` (element `el`, body `sub` of rows

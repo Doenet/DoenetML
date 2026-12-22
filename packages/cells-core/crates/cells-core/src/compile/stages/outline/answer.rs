@@ -463,6 +463,54 @@ impl Outlining<'_> {
                 names.extend(d.attr_children(a).iter().map(|&n| (form.e, n)));
             }
         }
+        // A component written in an award's `<when>` with `isResponse`
+        // (`<math extend="$mi" isResponse/>`) names what it is made from:
+        // its extend's reference, else the references it holds (ADR 0098,
+        // #2982).
+        for form in &forms {
+            let Some((_, w_el)) = form.when else {
+                continue;
+            };
+            let mut stack = vec![w_el];
+            while let Some(n) = stack.pop() {
+                // What an element naming an iteration value holds reads
+                // that value, no reference of the document's.
+                let iterates = ["valueName", "indexName"]
+                    .iter()
+                    .any(|k| d.attr_peek(n, k).is_some());
+                if !iterates {
+                    for &c in d.children(n) {
+                        if d.kind(c) == NodeKind::Element {
+                            stack.push(c);
+                        }
+                    }
+                }
+                if n == w_el {
+                    continue;
+                }
+                let Some(a) = d.attr(n, "isResponse") else {
+                    continue;
+                };
+                let written: String = d
+                    .attr_children(a)
+                    .iter()
+                    .filter(|&&k| d.kind(k) == NodeKind::Text)
+                    .map(|&k| d.str(k))
+                    .collect();
+                if written.trim().eq_ignore_ascii_case("false") {
+                    continue;
+                }
+                let from = match d.attr_peek(n, "extend") {
+                    Some(e) => d.attr_children(e).to_vec(),
+                    None => d.children(n).to_vec(),
+                };
+                names.extend(
+                    from.into_iter()
+                        .filter(|&k| d.kind(k) == NodeKind::Macro)
+                        .map(|k| (form.e, k)),
+                );
+            }
+        }
         // With an award's `referencesAreResponses`, the references it names
         // are the responses its whens read, and no other (ANSWERS-2.1).
         let selects = !names.is_empty();

@@ -17,6 +17,8 @@ import ts from "typescript";
 const RENDERERS = path.join(__dirname, "../src/renderers/doenet");
 /** The prototype's own editor (`EditorViewer`) and its parts. */
 const EDITOR = path.join(__dirname, "../src/editor");
+/** The graph's controls panel (#3345) and its parts. */
+const GRAPH_CONTROLS = path.join(RENDERERS, "graph-controls");
 
 /** Attributes whose words a reader hears or sees. */
 const WORDED_ATTRIBUTES = new Set([
@@ -159,6 +161,20 @@ describe("the renderers' UI strings (#2930)", () => {
                 const file = path.join(EDITOR, name);
                 return hardCodedEnglish(
                     path.join("editor", name),
+                    fs.readFileSync(file, "utf-8"),
+                );
+            });
+        expect(found).toEqual([]);
+    });
+
+    it("leave none in the graph's controls panel", () => {
+        const found = fs
+            .readdirSync(GRAPH_CONTROLS, { recursive: true, encoding: "utf-8" })
+            .filter((name) => name.endsWith(".tsx"))
+            .flatMap((name) => {
+                const file = path.join(GRAPH_CONTROLS, name);
+                return hardCodedEnglish(
+                    path.join("graph-controls", name),
                     fs.readFileSync(file, "utf-8"),
                 );
             });
