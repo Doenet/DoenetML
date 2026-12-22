@@ -3570,17 +3570,23 @@ doenetML: |
     <answer><mathInput/><award><collect from="$g" componentType="math"/></award></answer>
     <answer><mathInput/><award>$s</award></answer>
     <answer><mathInput/><award><sequence length="2"/></award></answer>
+    <answer><mathInput/><award><list type="point">(1,2) (3,4)</list></award></answer>
     <answer><mathInput/><award><group><collect from="$g" componentType="math"/></group></award></answer>
     <answer><mathInput/><award><select><option><list>1 2</list></option></select></award></answer>
+    <answer><mathInput/><award><group><select><option><list>1 2</list></option></select></group></award></answer>
     <answer><mathInput/><award><collect from="$g"/></award></answer>
+    <answer><mathInput/><award><group><collect from="$g"/></group></award></answer>
 expect:
-    shows: "[answer] [answer] [answer] [answer] [answer] [answer]"
+    shows: "[answer] [answer] [answer] [answer] [answer] [answer] [answer] [answer] [answer]"
     diagnostics:
         - { level: warning, marks: <award><collect from="$g" componentType="math"/></award> }
         - { level: warning, marks: <award>$s</award> }
         - { level: warning, marks: <award><sequence length="2"/></award> }
+        - { level: warning, marks: '<award><list type="point">(1,2) (3,4)</list></award>' }
         - { level: warning, marks: <award><group><collect from="$g" componentType="math"/></group></award> }
         - { level: warning, marks: <award><select><option><list>1 2</list></option></select></award> }
+        - { level: warning, marks: <award><group><select><option><list>1 2</list></option></select></group></award> }
+        - { level: error, marks: <collect from="$g"/> }
         - { level: error, marks: <collect from="$g"/> }
 expectedFailures:
     js:
@@ -3591,17 +3597,20 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0252 at "<collect from=\"$g\"/>"'
     cells:
         ref: "#3668"
-        reason: "a <collect>, <select> or <group> in an award is cells-unsupported, and no w0221"
+        reason: "a <collect>, <select>, <group> or point list in an award is cells-unsupported, and no w0221"
         fails:
             - 'after the load: shows'
             - 'after the load: no warning at "<award><collect from=\"$g\"'
             - 'after the load: no warning at "<award>$s</award>"'
             - 'after the load: no warning at "<award><sequence length=\"2\"/></award>"'
+            - 'after the load: no warning at "<award><list type=\"point\">(1,2)'
             - 'after the load: no warning at "<award><group><collect from=\"$g\"'
             - 'after the load: no warning at "<award><select><option><list>1 2</list><'
+            - 'after the load: no warning at "<award><group><select><option><list>1 2</list><'
             - 'after the load: no error at "<collect from=\"$g\"/>"'
             - 'after the load: unexpected error cells-unsupported at "<answer><mathInput/><award><collect'
             - 'after the load: unexpected error cells-banned at "<answer><mathInput/><award>$s</award></'
+            - 'after the load: unexpected error cells-unsupported at "<answer><mathInput/><award><list type=\"point\">'
             - 'after the load: unexpected error cells-unsupported at "<answer><mathInput/><award><group><'
             - 'after the load: unexpected error cells-unsupported at "<answer><mathInput/><award><select><'
 ```
