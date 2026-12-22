@@ -621,13 +621,16 @@ An `expect` has any of:
     domain empty, or past an edge of the graph); and `passesThrough`, points `[x, y]` it is drawn through, compared to within
     1e-2 (1e-2 of `y`'s size, for a `y` larger than 1), `y` `null` where it isn't drawn at `x`.
     The JavaScript core draws a function through a curve of its own, with its formula; the cells
-    core sends 200 points along it (#3292), read between them on a line. The JavaScript core's
-    curve is found by the function's formula, and by its label among curves of one formula, and
-    among those by being drawn for its tag rather than for a reference (`$f` in another graph
-    draws it again): two functions drawn with one formula and one label can't be told apart,
-    which the check says. A
-    function not drawn (in a `<setup>`, in text, or hidden) is not drawn, whatever other
-    function's curve draws its formula.
+    core sends 200 points along it (#3292), read between them on a line. The JavaScript core
+    doesn't say which function a curve is drawn for, only where the DoenetML writes it (the
+    graph's `graphicalDescendants`): its curve is found by the function's formula; a curve
+    written as a tag without the function's name (when a tag has it) is another function's, and
+    one written as a reference that names the function (`$f`, which draws it again) is a copy's;
+    of those left, by its label, then by being written as the tag with its name. Two curves still
+    left (the functions of a `<repeat>`, or of a `<group>` and its copy, with one formula and
+    label) can't be told apart, which the check says. A function not drawn (in a `<setup>`, in
+    text, in a graph in a `<setup>`, or hidden) is not drawn, whatever other function's curve
+    draws its formula.
 
   A circle's and a polygon's `filled` is a field of its own, not of its `style` as a point's
   `filled` is: it says whether the shape is filled, which is written on it, not how a marker is

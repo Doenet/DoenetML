@@ -2258,18 +2258,82 @@ for (const core of ["js", "cells"] as CoreName[]) {
                 /renders f: extent is null, expected \[10,null\]/,
             );
         });
+        it("finds no curve for a function in a graph that isn't drawn, though a reference or another tag draws its formula", async () => {
+            for (const drawn of [
+                "$f",
+                "<group>$f</group>",
+                '<function name="g">x^2</function>',
+                "<function>x^2</function>",
+            ]) {
+                const got = await failures(
+                    {
+                        doenetML: `<setup><graph><function name="f">x^2</function></graph></setup><graph>${drawn}</graph>`,
+                        expect: { renders: { f: { kind: "curve" } } },
+                    },
+                    core,
+                );
+                expect(got).toMatch(/renders f: it is not drawn/);
+            }
+        });
+        it("describes each of two functions of one formula, an extend among them, in its own style", async () => {
+            const claim = (fColor: string, gColor: string) => ({
+                doenetML:
+                    '<graph><function name="f" styleNumber="2">x^2</function><function name="g" extend="$f" styleNumber="3"/><group>$f</group><function extend="$f"/></graph>',
+                expect: {
+                    renders: {
+                        f: { kind: "curve", style: { lineColor: fColor } },
+                        g: { kind: "curve", style: { lineColor: gColor } },
+                    },
+                },
+            });
+            expect(await failures(claim("#d4042d", "#a6510c"), core)).toBe("");
+            expect(await failures(claim("#a6510c", "#d4042d"), core)).toMatch(
+                /renders f: style.lineColor is "#d4042d", expected "#a6510c"\nafter the load: renders g: style.lineColor is "#a6510c", expected "#d4042d"$/i,
+            );
+        });
+        it("finds a function's curve after its formula changes to another function's", async () => {
+            const got = await failures(
+                {
+                    doenetML:
+                        '<mathInput name="m">1</mathInput><graph><function name="f" styleNumber="2">$m x</function><function name="g">2x</function></graph>',
+                    expect: {
+                        renders: { f: { passesThrough: [[1, 1]] } },
+                    },
+                    steps: [
+                        {
+                            do: "typeMath",
+                            name: "m",
+                            value: "2",
+                            expect: {
+                                renders: {
+                                    f: {
+                                        passesThrough: [[1, 2]],
+                                        style: { lineColor: "#d4042d" },
+                                    },
+                                    g: { style: { lineColor: "#1f5dff" } },
+                                },
+                            },
+                        },
+                    ],
+                },
+                core,
+            );
+            expect(got).toBe("");
+        });
         it("fails cleanly on two curves of one formula and label", async () => {
             const got = await failures(
                 {
                     doenetML:
-                        '<graph><function name="f">x^2</function><function name="g">x^2</function></graph>',
-                    expect: { renders: { f: { kind: "curve" } } },
+                        '<graph><repeat name="r" for="1 2"><function name="f">x^2</function></repeat></graph>',
+                    expect: { renders: { "r[1].f": { kind: "curve" } } },
                 },
                 core,
             );
-            // The cells core draws each function as its own element.
+            // Both written by one tag, with one name: the JavaScript core's
+            // curves can't be told apart. The cells core draws each
+            // function as its own element.
             if (core === "js") {
-                expect(got).toMatch(/renders f: several curves/);
+                expect(got).toMatch(/renders r\[1\]\.f: several curves/);
             } else {
                 expect(got).toBe("");
             }

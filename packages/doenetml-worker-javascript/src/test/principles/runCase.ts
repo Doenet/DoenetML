@@ -755,13 +755,13 @@ async function check(
             let place = placeInGraph(flatDast, idx);
             // A `<function>` the JavaScript core draws in a graph through a
             // curve of its own, whose id isn't the function's: the curve
-            // drawn for its formula (`curveDrawnForFunction`). That curve
-            // takes the function's place among the graph's children, so a
-            // function still among the document's children (in a `<setup>`,
-            // in text) is drawn by no curve, whatever curve draws the same
-            // formula. Nor is a hidden function, whose curve the flat DAST
-            // leaves out: another function's curve of the same formula
-            // isn't its.
+            // drawn for its formula, told from others by where the DoenetML
+            // writes it (`curveDrawnForFunction`). That curve takes the
+            // function's place among the graph's children, so a function
+            // still among the document's children (in a `<setup>`, in text)
+            // is drawn by no curve, whatever curve draws the same formula.
+            // Nor is a hidden function, whose curve the flat DAST leaves
+            // out: another function's curve of the same formula isn't its.
             if (
                 place === null &&
                 resolved.component.componentType === "function" &&
@@ -771,14 +771,29 @@ async function check(
                     idx,
                     ["formula", "label", "hidden"],
                 );
+                const last = path.split(".").pop() ?? "";
                 const curve =
                     hidden === true
                         ? null
-                        : curveDrawnForFunction(
+                        : await curveDrawnForFunction(
                               flatDast,
                               formula,
                               label,
                               doenetML,
+                              {
+                                  name: /^[A-Za-z_][\w-]*$/.test(last)
+                                      ? last
+                                      : undefined,
+                                  namesIt: async (written) => {
+                                      const r = await core
+                                          .resolvePath(written)
+                                          .catch(() => null);
+                                      return (
+                                          r?.status === "resolved" &&
+                                          r.component.componentIdx === idx
+                                      );
+                                  },
+                              },
                           );
                 if (curve === "several") {
                     failures.push(

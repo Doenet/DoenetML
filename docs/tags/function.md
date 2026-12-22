@@ -86,7 +86,8 @@ symbol of the formula that isn't its variable is a constant: `<function variable
 is `x^2` wherever it is evaluated. `variables` names several, one per input, and the function then
 takes that many arguments, in that order. A variable that isn't a symbol (`variables="2"`) is an
 error at `variables`, and the function is made as if it weren't written, its variable `x`
-(DIAGNOSTICS-2.8).
+(DIAGNOSTICS-2.8). So is an empty `variables=""`: a function has a variable, so an empty list isn't
+a value `variables` can have.
 
 ```yaml case
 name: the variable named by variables, and a symbol that isn't it is a constant
@@ -155,6 +156,29 @@ expectedFailures:
         fails:
             - 'after the load: no error at "variables=\"2\""'
             - 'after the load: unexpected warning cells-bad-variable at "<function name=\"f\"'
+```
+
+```yaml case
+name: an empty variables is an error at variables, and the variable is x
+doenetML: |
+    <setup><function name="f" variables="">x^2</function></setup>
+    <p name="p">$$f(3)</p>
+expect:
+    showsOf:
+        - { name: p, shows: "9" }
+    diagnostics:
+        - { level: error, marks: 'variables=""' }
+expectedFailures:
+    js:
+        ref: "#4292"
+        reason: "no diagnostic"
+        fails:
+            - 'after the load: no error at "variables=\"\""'
+    cells:
+        ref: "#4298"
+        reason: "no diagnostic"
+        fails:
+            - 'after the load: no error at "variables=\"\""'
 ```
 
 ### function.formula-follows: a formula written from a value follows it, and a reload keeps it
@@ -829,7 +853,6 @@ expectedFailures:
   `infinity`, `∞` or `oo`.
 - **A numerical function (`symbolic="false"`) at a number outside its domain**: not stated (open:
   needs a decision).
-- **`variables=""`**: not stated (open: needs a decision).
 - **An evaluation with no argument, `$$f()`**: not stated (open: needs a decision).
 - **A formula that doesn't parse** (`x^`), and `formula` written as an attribute: not stated yet.
 - **Dragging a function's curve**: not stated.

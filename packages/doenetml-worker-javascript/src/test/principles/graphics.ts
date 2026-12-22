@@ -1312,26 +1312,41 @@ export function elementInGraph(
     return placeInGraph(flatDast, componentIdx)?.element ?? null;
 }
 
+/** What the runner knows of the function a curve is looked for: the name
+ * the case calls it by (the last name in its path), and, for a reference
+ * written in a graph (`$f`), whether it names the function itself. */
+export type FunctionAsked = {
+    name?: string;
+    namesIt?: (path: string) => Promise<boolean>;
+};
+
 /** The curve a graph draws for a `<function>` that has no element of its
  * own: the JavaScript core draws a function in a graph through a `curve`
- * of its own (an adapter), whose id isn't the function's. It is found by
- * what it draws, the function's `formula` (as the core reads it,
- * `readProperties`), and, among the curves drawn for one formula, by its
- * `label`. Among curves alike in both, one drawn for a reference written
- * in a graph (`$f`, which draws a function again) is a copy's, not the
- * function's, when another is drawn for a tag: which a curve is drawn for
- * is read from the graph's `graphicalDescendants`, where it is written in
- * `source`, the DoenetML. `"several"` when more than one curve is left,
- * which can't be told apart; `null` when none draws the formula. */
-export function curveDrawnForFunction(
+ * of its own (an adapter), whose id isn't the function's, and its flat DAST
+ * doesn't say which function a curve is drawn for. The graph's
+ * `graphicalDescendants` say where the DoenetML (`source`) writes each
+ * curve's function: its tag, or a reference (`$f`) that draws a function
+ * again. Among the curves that draw the function's `formula` (as the core
+ * reads it, `readProperties`):
+ * - when a tag in the DoenetML has the function's name, a curve written as
+ *   a tag without that name (another name, or none) is another function's;
+ * - a curve written as a reference that names the function (`namesIt`) is
+ *   a copy's, drawn again, not the function's own;
+ * - of those left, the ones with the function's `label`, and of those, the
+ *   one written as a tag with the function's name.
+ * `"several"` when more than one curve is left, which can't be told apart;
+ * `null` when none is. */
+export async function curveDrawnForFunction(
     flatDast: HeadlessFlatDast,
     formula: unknown,
     label?: unknown,
     source?: string,
-):
+    asked: FunctionAsked = {},
+): Promise<
     | { element: HeadlessFlatDastElement; graph: HeadlessFlatDastElement }
     | "several"
-    | null {
+    | null
+> {
     if (formula === undefined) return null;
     const wanted = JSON.stringify(formula);
     const found = allInGraphs(flatDast, (el) => {
@@ -1344,26 +1359,65 @@ export function curveDrawnForFunction(
             JSON.stringify(props.fDefinitions[0]?.formula) === wanted
         );
     });
+    const name = asked.name;
+    const nameIsWritten =
+        source !== undefined &&
+        name !== undefined &&
+        tagsIn(source).some((tag) => nameOfTag(tag) === name);
+    const candidates: typeof found = [];
+    for (const place of found) {
+        const written =
+            source === undefined
+                ? undefined
+                : writtenFor(place.element, place.graph, source);
+        if (written?.startsWith("<")) {
+            if (nameIsWritten && nameOfTag(written) !== name) continue;
+        } else if (written?.startsWith("$") && asked.namesIt) {
+            const path = written.slice(1).replace(/^\((.*)\)$/, "$1");
+            if (await asked.namesIt(path)) continue;
+        }
+        candidates.push(place);
+    }
     const labeled =
-        found.length > 1 && typeof label === "string"
-            ? found.filter(
+        candidates.length > 1 && typeof label === "string"
+            ? candidates.filter(
                   ({ element }) => propsOf(element).labelForGraph === label,
               )
-            : found;
-    const own =
-        labeled.length > 1 && source !== undefined
-            ? labeled.filter(
-                  ({ element, graph }) =>
-                      writtenFor(element, graph, source)?.startsWith("$") !==
-                      true,
-              )
-            : labeled;
-    const left = own.length > 0 ? own : labeled;
-    if (left.length > 1 || (found.length > 1 && labeled.length === 0)) {
-        return "several";
-    }
+            : candidates;
+    if (candidates.length > 1 && labeled.length === 0) return "several";
+    const named =
+        labeled.length > 1 && source !== undefined && name !== undefined
+            ? labeled.filter(({ element, graph }) => {
+                  const written = writtenFor(element, graph, source);
+                  return (
+                      written?.startsWith("<") === true &&
+                      nameOfTag(written) === name
+                  );
+              })
+            : [];
+    const left = named.length === 1 ? named : labeled;
+    if (left.length > 1) return "several";
     return left[0] ?? null;
 }
+
+/** Each opening tag written in `source`, from its `<` to its `>`. */
+function tagsIn(source: string): string[] {
+    return source.match(OPENING_TAG_GLOBAL) ?? [];
+}
+
+/** The `name` attribute of the tag `source` starts with; `undefined` when
+ * it starts with none, or has no name. */
+function nameOfTag(source: string): string | undefined {
+    const tag = source.match(OPENING_TAG)?.[0];
+    if (tag === undefined) return undefined;
+    const attribute = tag.match(/\sname\s*=\s*(?:"([^"]*)"|'([^']*)')/i);
+    return attribute ? (attribute[1] ?? attribute[2]) : undefined;
+}
+
+const OPENING_TAG_SOURCE =
+    "<[A-Za-z_][\\w.-]*(?:\\s+[^\\s=/>]+(?:\\s*=\\s*(?:\"[^\"]*\"|'[^']*'|[^\\s>]+))?)*\\s*/?>";
+const OPENING_TAG = new RegExp(`^${OPENING_TAG_SOURCE}`);
+const OPENING_TAG_GLOBAL = new RegExp(OPENING_TAG_SOURCE, "g");
 
 /** What is written in `source` for the element `element` drawn in
  * `graph`, from the position the graph's `graphicalDescendants` (the

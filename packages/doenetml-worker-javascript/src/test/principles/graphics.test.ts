@@ -1833,36 +1833,41 @@ describe("curveDrawnForFunction", () => {
         ],
     };
 
-    it("finds the one curve drawn for a function's formula, with its graph", () => {
-        const found = curveDrawnForFunction(flatDast, ["^", "x", 2]);
+    it("finds the one curve drawn for a function's formula, with its graph", async () => {
+        const found = await curveDrawnForFunction(flatDast, ["^", "x", 2]);
         expect(found).not.toBe("several");
         expect(found && found !== "several" && found.element.data.id).toBe(1);
         expect(found && found !== "several" && found.graph.data.id).toBe(0);
     });
 
-    it("can't tell two curves of one formula apart, and finds none for another", () => {
-        expect(curveDrawnForFunction(flatDast, ["^", "x", 3])).toBe("several");
-        expect(curveDrawnForFunction(flatDast, ["^", "x", 3], "h")).toBe(
+    it("can't tell two curves of one formula apart, and finds none for another", async () => {
+        expect(await curveDrawnForFunction(flatDast, ["^", "x", 3])).toBe(
             "several",
         );
-        expect(curveDrawnForFunction(flatDast, "x")).toBe(null);
-        expect(curveDrawnForFunction(flatDast, undefined)).toBe(null);
+        expect(await curveDrawnForFunction(flatDast, ["^", "x", 3], "h")).toBe(
+            "several",
+        );
+        expect(await curveDrawnForFunction(flatDast, "x")).toBe(null);
+        expect(await curveDrawnForFunction(flatDast, undefined)).toBe(null);
     });
 
-    it("tells curves of one formula apart by their label", () => {
-        const found = curveDrawnForFunction(flatDast, ["^", "x", 3], "g");
+    it("tells curves of one formula apart by their label", async () => {
+        const found = await curveDrawnForFunction(flatDast, ["^", "x", 3], "g");
         expect(found && found !== "several" && found.element.data.id).toBe(4);
-        const unlabeled = curveDrawnForFunction(flatDast, ["^", "x", 3], "");
+        const unlabeled = await curveDrawnForFunction(
+            flatDast,
+            ["^", "x", 3],
+            "",
+        );
         expect(
             unlabeled && unlabeled !== "several" && unlabeled.element.data.id,
         ).toBe(2);
     });
 
-    it("prefers, among curves alike, the one drawn for a tag over one drawn for a reference", () => {
+    describe("by where the DoenetML writes each curve's function", () => {
         // The JavaScript core's graph lists each curve with where the
-        // DoenetML writes what it is drawn for.
-        const source =
-            '<graph><function name="f">x^2</function></graph><graph>$f</graph>';
+        // DoenetML writes what it is drawn for: two graphs, each drawing
+        // one curve of x^2, written at `first` and `second`.
         const at = (start: number, end: number) => ({
             start: { offset: start },
             end: { offset: end },
@@ -1893,29 +1898,134 @@ describe("curveDrawnForFunction", () => {
                 ],
             } as HeadlessFlatDast;
         }
-        const drawn = twoGraphs([7, 40], [55, 57]);
-        const found = curveDrawnForFunction(drawn, ["^", "x", 2], "", source);
-        expect(found && found !== "several" && found.graph.data.id).toBe(0);
-        // Without the source, or with both drawn for a tag, they can't be
-        // told apart.
-        expect(curveDrawnForFunction(drawn, ["^", "x", 2], "")).toBe("several");
-        expect(
-            curveDrawnForFunction(
-                twoGraphs([7, 40], [7, 40]),
-                ["^", "x", 2],
-                "",
-                source,
-            ),
-        ).toBe("several");
-        // Both drawn for a reference: neither is preferred.
-        expect(
-            curveDrawnForFunction(
-                twoGraphs([55, 57], [55, 57]),
-                ["^", "x", 2],
-                "",
-                source,
-            ),
-        ).toBe("several");
+        const graphOf = (
+            found: Awaited<ReturnType<typeof curveDrawnForFunction>>,
+        ) => (found && found !== "several" ? found.graph.data.id : found);
+        const f = {
+            name: "f",
+            namesIt: async (path: string) => path === "f",
+        };
+
+        it("leaves out a reference that draws the function again", async () => {
+            const source =
+                '<graph><function name="f">x^2</function></graph><graph>$f</graph>';
+            const drawn = twoGraphs([7, 40], [55, 57]);
+            expect(
+                graphOf(
+                    await curveDrawnForFunction(
+                        drawn,
+                        ["^", "x", 2],
+                        "",
+                        source,
+                        f,
+                    ),
+                ),
+            ).toBe(0);
+            // `$(f)` names it too.
+            const parenthesized =
+                '<graph><function name="f">x^2</function></graph><graph>$(f)</graph>';
+            expect(
+                graphOf(
+                    await curveDrawnForFunction(
+                        twoGraphs([7, 40], [55, 59]),
+                        ["^", "x", 2],
+                        "",
+                        parenthesized,
+                        f,
+                    ),
+                ),
+            ).toBe(0);
+            // Only references to it: it isn't drawn.
+            expect(
+                await curveDrawnForFunction(
+                    twoGraphs([55, 57], [55, 57]),
+                    ["^", "x", 2],
+                    "",
+                    source,
+                    f,
+                ),
+            ).toBe(null);
+            // Without the source, or knowing neither what the reference
+            // names nor the function's name, they can't be told apart.
+            expect(
+                await curveDrawnForFunction(
+                    drawn,
+                    ["^", "x", 2],
+                    "",
+                    undefined,
+                    f,
+                ),
+            ).toBe("several");
+            expect(
+                await curveDrawnForFunction(drawn, ["^", "x", 2], "", source),
+            ).toBe("several");
+        });
+
+        it("keeps a reference to another function, and prefers the tag with the function's name", async () => {
+            const source =
+                '<graph><function name="f">x^2</function></graph><graph>$g</graph>';
+            const drawn = twoGraphs([7, 40], [55, 57]);
+            expect(
+                graphOf(
+                    await curveDrawnForFunction(
+                        drawn,
+                        ["^", "x", 2],
+                        "",
+                        source,
+                        f,
+                    ),
+                ),
+            ).toBe(0);
+            // Without its name, a tag isn't preferred.
+            expect(
+                await curveDrawnForFunction(drawn, ["^", "x", 2], "", source, {
+                    namesIt: f.namesIt,
+                }),
+            ).toBe("several");
+        });
+
+        it("leaves out a tag without the function's name, when a tag has it", async () => {
+            // f's tag is at 14..47, inside a <setup>; g's (70..103) and an
+            // unnamed one's (118..142) are drawn.
+            const source =
+                '<setup><graph><function name="f">x^2</function></graph></setup><graph><function name="g">x^2</function></graph><graph><function>x^2</function></graph>';
+            expect(source.slice(14, 47)).toBe(
+                '<function name="f">x^2</function>',
+            );
+            expect(source.slice(70, 103)).toBe(
+                '<function name="g">x^2</function>',
+            );
+            expect(source.slice(118, 142)).toBe("<function>x^2</function>");
+            expect(
+                await curveDrawnForFunction(
+                    twoGraphs([70, 103], [118, 142]),
+                    ["^", "x", 2],
+                    "",
+                    source,
+                    f,
+                ),
+            ).toBe(null);
+            // A name no tag has (a property, say) leaves tags alone.
+            expect(
+                await curveDrawnForFunction(
+                    twoGraphs([70, 103], [118, 142]),
+                    ["^", "x", 2],
+                    "",
+                    source,
+                    { name: "function" },
+                ),
+            ).toBe("several");
+            // Two tags with its name (a `<repeat>`'s) can't be told apart.
+            expect(
+                await curveDrawnForFunction(
+                    twoGraphs([14, 47], [14, 47]),
+                    ["^", "x", 2],
+                    "",
+                    source,
+                    f,
+                ),
+            ).toBe("several");
+        });
     });
 
     it("finds a component's own element with the graph it is in", () => {
