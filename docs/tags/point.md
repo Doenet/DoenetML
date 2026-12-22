@@ -1534,13 +1534,6 @@ doenetML: |
 expect:
     showsOf: [{ name: p, shows: "(1, 2), (3, 4)" }]
     diagnostics: []
-expectedFailures:
-    cells:
-        ref: "#4255"
-        reason: "the constraint is left out of the list, with a warning: the points aren't constrained"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected warning doenet-w0107 at "<list type=\"point\" name=\"pl\"><constrainToGrid/>(1.2,2.1)'
 ```
 
 ```yaml case

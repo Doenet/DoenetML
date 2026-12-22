@@ -570,8 +570,22 @@ impl Outlining<'_> {
             if !plan.entries.is_empty() || plan.names_nothing() {
                 return None;
             }
-            let r = self.rd().plan_elem_target(&self.ar, t, p)?;
-            let el = &self.outlined(t).elems[r.index()];
+            // One outside the branches it is written in (a `$g` in a
+            // case) is reached through its path, as a written container
+            // copy's is.
+            if plan.prop.is_some() {
+                return None;
+            }
+            let mut b = t;
+            for _ in 0..plan.hops {
+                let (pt, pe) = self.outlined(b).parent?;
+                if !matches!(self.outlined(pt).elems[pe.index()].body, Body::Choice(_)) {
+                    return None;
+                }
+                b = pt;
+            }
+            let (rt, r) = self.rd().static_target(&self.ar, t, p)?;
+            let el = &self.outlined(rt).elems[r.index()];
             let ty = el.component_type;
             // A `<group>` written where its owner shows its children is
             // copied as a container is, its body being its children
@@ -589,7 +603,7 @@ impl Outlining<'_> {
                 && !ty.copyable()
                 && (ty.structure_kind().is_none() || group_shown)
                 && ty.def().machinery.is_none()
-                && !self.tables[t.index()].is_box(r))
+                && !self.tables[rt.index()].is_box(r))
             .then_some((p, ty))
         });
         let Some((p, component_type)) = target else {

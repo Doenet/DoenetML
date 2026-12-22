@@ -335,7 +335,7 @@ pub(super) fn given_coords(coords: Vec<Source>, id: impl Fn(usize) -> GivenId) -
 /// outputs, every constraint applied in order, a request on them writing
 /// the raw ports constrained. A point that rides a function's graph is the
 /// one constraint that is no such operator: it stands alone.
-fn constrain(
+pub(crate) fn constrain(
     ctx: &mut PlanCtx<'_, '_>,
     wiring: &mut ElemWiring,
     [x, y]: [Wire; 2],

@@ -5249,12 +5249,11 @@ steps:
 expectedFailures:
     cells:
         ref: "#2984"
-        reason: "an updateValue has no label property: $uv.label is an error, and the updateValue an error box"
+        reason: "a button's label with none written is a constant no updateValue can change (w0223), and the button doesn't show its label property"
         fails:
-            - "after the load: shows"
-            - "after the load: unexpected error cells-unknown-prop"
-            - "after the load: unexpected error cells-bad-math"
-            - "after step 1 (click): Error: no click for a <_error>"
+            - 'after step 1 (click): shows'
+            - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uv\" target=\"$uv.label\" newValue=\"Hello!\"/>"'
+            - 'after step 2 (reload): shows'
 ```
 
 ```yaml case
@@ -5273,12 +5272,10 @@ expect:
         - { ref: $go_now.label, value: go now }
 expectedFailures:
     cells:
-        ref: "#2984, #3993"
-        reason: "no label property from labelIsName, and a math in a button's label is shown as its LaTeX"
+        ref: "#3993"
+        reason: "a math in a button's label is shown as its LaTeX"
         fails:
             - "after the load: shows"
-            - "after the load: $roll_dice.label is"
-            - "after the load: $go_now.label is"
 ```
 
 ### INHERITANCE-1.10: an answer that takes no more submissions disables the inputs in it

@@ -1,6 +1,6 @@
 text alone is a list of maths, split at its commas: cells 11 · essential 0 · constant 11 · instrs 0 · components 6
 an empty entry between commas, and a reference beside text (LISTS-1.6): cells 19 · essential 0 · constant 19 · instrs 0 · components 11
-a constraint written in a list is left out, with a warning: cells 29 · essential 8 · constant 21 · instrs 0 · components 5
+a constraint written in a list of numbers is left out, with a warning: cells 23 · essential 4 · constant 19 · instrs 0 · components 5
 a module's list attribute replaced by a copy: cells 12 · essential 0 · constant 12 · instrs 0 · components 18
 a literal type names the entry type: cells 14 · essential 0 · constant 14 · instrs 0 · components 6
 points written in it make a list of points: cells 17 · essential 4 · constant 13 · instrs 0 · components 5
