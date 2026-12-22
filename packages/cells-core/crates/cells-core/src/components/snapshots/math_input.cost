@@ -1,3 +1,4 @@
+text and latex are the value, rounded by the input's settings: cells 33 · essential 10 · constant 12 · instrs 11 · components 6
 unbound: what is typed, its value the number it is: cells 21 · essential 5 · constant 10 · instrs 6 · components 4
 a numeric prefill is its value: cells 19 · essential 5 · constant 10 · instrs 4 · components 3
 a prefill reference seeds it without binding it: cells 22 · essential 5 · constant 13 · instrs 4 · components 7

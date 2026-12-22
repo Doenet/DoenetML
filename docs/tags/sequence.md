@@ -839,8 +839,9 @@ expectedFailures:
 **Statement.** A sequence's entries are shown rounded as a `<number>` is by default, so
 `from="0" to="1" step="0.1"` shows `0.3` for the value counted as 0.1 + 0.1 + 0.1, which keeps its
 value. `displayDigits`, `displayDecimals` and `padZeros` written on the sequence act on its entries,
-and pass to a reference to one (INHERITANCE-1.8). Its items show separated by commas, or by spaces
-with `displayWithCommas="false"`, which an extend may change (LISTS-1.1, REFERENCES-1.5).
+and pass to a reference to one (INHERITANCE-1.8). Its items show separated by commas, or with
+nothing between them with `displayWithCommas="false"`, which an extend may change (LISTS-1.1,
+REFERENCES-1.5).
 
 ```yaml case
 name: entries are rounded for display only

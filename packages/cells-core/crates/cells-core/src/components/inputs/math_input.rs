@@ -61,6 +61,24 @@ component! {
         z: by_planner { expr_of: z },
         vector: by_planner { expr_of: vector },
         numItems: by_planner,
+        // How its value shows in its text and LaTeX (ADR 0058), and those,
+        // rounded and written as these ask, as a math's (#2996).
+        displayDigits: display,
+        displayDecimals: display,
+        displaySmallAsZero: display,
+        padZeros: display,
+        avoidScientificNotation: display,
+        displayBlanks: display,
+        text: computed(
+            OpSpec::Sym(SymKind::MathText { latex: false, number: false }),
+            [expr, value, displayDigits, displayDecimals, displaySmallAsZero, padZeros,
+                avoidScientificNotation, displayBlanks]
+        ) { text, derived },
+        latex: computed(
+            OpSpec::Sym(SymKind::MathText { latex: true, number: false }),
+            [expr, value, displayDigits, displayDecimals, displaySmallAsZero, padZeros,
+                avoidScientificNotation, displayBlanks]
+        ) { text, derived },
         // Its label as text (INHERITANCE-1.9): planned after its planner
         // (`plan_label`), a reference reading a `<label>` child first.
         label: display { text },
@@ -128,6 +146,8 @@ pub const EXPR: usize = Props::AT.expr;
 /// A `prefill="$n"` is not a binding: the expression starts as `$n`'s
 /// value when the input is first built.
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+    let default_digits = ctx.written_attr_nodes("displayDigits").is_none()
+        && ctx.written_attr_nodes("displayDecimals").is_none();
     let at = Props::PORTS;
     let attrs = Attrs::of(ctx.record());
     let blank = matches!(attrs.children.value, ChildValue::Blank);
@@ -164,7 +184,13 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         let expr = ctx.operand_expr(&bound).map_or_else(Wire::absent, |id| {
             Source::Flow(Flow::MathHandle(id, Post::None)).into()
         });
-        planned(&mut wiring, min_width, evaluated().into(), expr);
+        planned(
+            &mut wiring,
+            min_width,
+            evaluated().into(),
+            expr,
+            default_digits,
+        );
         return Ok(wiring);
     }
     // Bound by its content, one reference (`<mathInput list>$m</mathInput>`),
@@ -182,7 +208,13 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             .reference_entries(p)
             .unwrap_or_else(|| vec![ListEntry::Ref(p)]);
         let expr = crate::components::values::list::entries_op(ctx, &mut wiring, &entries, true)?;
-        planned(&mut wiring, min_width, evaluated().into(), expr);
+        planned(
+            &mut wiring,
+            min_width,
+            evaluated().into(),
+            expr,
+            default_digits,
+        );
         return Ok(wiring);
     }
     if attrs.bindValueTo.is_none()
@@ -194,6 +226,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             min_width,
             evaluated().into(),
             Source::Leaf(Leaf::Scope(ScopeConst::Seed(*p))).into(),
+            default_digits,
         );
         return Ok(wiring);
     }
@@ -209,6 +242,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             min_width,
             evaluated().into(),
             Source::Flow(Flow::MathHandle(id, Post::None)).into(),
+            default_digits,
         );
         return Ok(wiring);
     }
@@ -235,6 +269,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             min_width,
             evaluated().into(),
             Wire::given_math(GivenId::Attr(attr::prefillLatex, 0), tree),
+            default_digits,
         );
         return Ok(wiring);
     }
@@ -261,7 +296,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             }
             _ => Wire::absent(),
         };
-        planned(&mut wiring, min_width, value.into(), expr);
+        planned(&mut wiring, min_width, value.into(), expr, default_digits);
         return Ok(wiring);
     }
     let text = match &text_of.value {
@@ -289,6 +324,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         min_width,
         evaluated().into(),
         Wire::given_math(given, tree),
+        default_digits,
     );
     Ok(wiring)
 }
@@ -364,15 +400,33 @@ mod spec;
 /// answer is planned with it (ADR 0067).
 pub(crate) fn wiring_of(min_width: crate::dast::StrId, value: Wire, expr: Wire) -> ElemWiring {
     let mut wiring = ElemWiring::of(ComponentType::MathInput);
-    planned(&mut wiring, min_width, value, expr);
+    planned(&mut wiring, min_width, value, expr, true);
     wiring
 }
 
 /// Sets the props a planner chose, `value` and `expr`, with the edit
 /// being typed beside them: `immediateValue` chooses the edit while
 /// `immediateBase` is `expr` (#3277).
-fn planned(wiring: &mut ElemWiring, min_width: crate::dast::StrId, value: Wire, expr: Wire) {
+/// With `default_digits`, its text and LaTeX show 10 digits, as the
+/// current core's math input, where it writes no `displayDigits` or
+/// `displayDecimals` (#2996).
+fn planned(
+    wiring: &mut ElemWiring,
+    min_width: crate::dast::StrId,
+    value: Wire,
+    expr: Wire,
+    default_digits: bool,
+) {
     let at = Props::PORTS;
+    // Only where the document reads a text or a LaTeX at all (ADR 0127).
+    let read = ComponentType::MathInput
+        .prop_defs()
+        .iter()
+        .filter(|d| matches!(d.name, "text" | "latex"))
+        .any(|d| !crate::compile::unread_derived(d));
+    if default_digits && read {
+        wiring.set_planned([(at.displayDigits, Wire::constant(10.0))]);
+    }
     // 2 (the edit) while it was typed over the current expression, else 1.
     let current = wiring.hidden(Source::computed(
         OpSpec::Eq,

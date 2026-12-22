@@ -1410,21 +1410,21 @@ impl Reduction {
             Reduction::ParsonsCredit { needed } => parsons_credit(needed, inp),
             Reduction::PretzelCredit { circuit } => pretzel_credit(circuit, inp),
             Reduction::MatchingCredit { partial } => matching_credit(partial, inp),
-            Reduction::AwardCredited { k, j } => match {
-                let (k, rest) = award_count(k, inp);
-                award_rank(k, j, rest)
-            } {
-                Some(true) => award_count(k, inp).1[usize::from(j)],
-                Some(false) => 0.0,
-                None => f64::NAN,
-            },
-            Reduction::AwardUsed { k, j } => match {
-                let (k, rest) = award_count(k, inp);
-                award_rank(k, j, rest)
-            } {
-                Some(used) => f64::from(u8::from(used)),
-                None => f64::NAN,
-            },
+            Reduction::AwardCredited { k, j } => {
+                let (n, rest) = award_count(k, inp);
+                match award_rank(n, j, rest) {
+                    Some(true) => award_count(k, inp).1[usize::from(j)],
+                    Some(false) => 0.0,
+                    None => f64::NAN,
+                }
+            }
+            Reduction::AwardUsed { k, j } => {
+                let (n, rest) = award_count(k, inp);
+                match award_rank(n, j, rest) {
+                    Some(used) => f64::from(u8::from(used)),
+                    None => f64::NAN,
+                }
+            }
             Reduction::Between => match *inp {
                 [x, l1, l2, strict] => {
                     let strict = strict != 0.0 && !strict.is_nan();

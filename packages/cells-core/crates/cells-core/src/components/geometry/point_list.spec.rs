@@ -14,6 +14,15 @@ spec! {
         }
     }
 
+    // #4255: a point's constraint written in a list of points constrains
+    // each of its points, as it would a point (ADR 0080).
+    case "a constraint in the list constrains each point" {
+        doenet r#"<graph><list type="point" name="pl"><constrainToGrid/>(1.2,2.1) (3.4,4.4)</list></graph>"#;
+        expect { "pl[1].x" = 1, "pl[1].y" = 2, "pl[2].x" = 3, "pl[2].y" = 4 }
+        request { "pl[2].x" = -2.6, "pl[2].y" = 5.3 }
+        expect { "pl[1].x" = 1, "pl[1].y" = 2, "pl[2].x" = -3, "pl[2].y" = 5 }
+    }
+
     case "a drag of an entry lands on the list's own piece" {
         doenet r#"<graph><list type="point" name="pl">(1,2) (3,4)</list></graph>"#;
         request { "pl[2].x" = -3, "pl[2].y" = -4 }

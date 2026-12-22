@@ -466,3 +466,29 @@ fn a_copied_award_with_a_when_credits_from_its_own_answer() {
     doc.submit(a2);
     assert_eq!(credits(&doc), [1.0, 0.0, 0.5]);
 }
+
+/// An entry of a list that `<considerAsResponses>` names is a response,
+/// whether its index is written or read from a number, and one past the
+/// list's end is a missing one (#3680).
+#[test]
+fn a_list_entry_considered_as_a_response_is_recorded() {
+    let mut doc = cells_core::testing::test_utils::load_unpruned(
+        r#"<number name="five">5</number> <list name="ml">x y</list> <list name="tl" type="text">a b</list>
+        <answer name="a"><award><when>true</when></award><considerAsResponses>$tl[2]</considerAsResponses></answer>
+        <answer name="b"><award><when>true</when></award><considerAsResponses>$ml[$five]</considerAsResponses></answer>
+        <answer name="c"><award><when>true</when></award><considerAsResponses>$ml[1]</considerAsResponses></answer>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .all(|d| d.kind != cells_core::DiagnosticKind::Error),
+        "{:?}",
+        doc.diagnostics()
+    );
+    for a in ["a", "b", "c"] {
+        let x = doc.resolve_path(a).unwrap();
+        doc.submit(x);
+        assert_eq!(doc.value(a, "numSubmittedResponses"), Some(1.0), "{a}");
+    }
+}

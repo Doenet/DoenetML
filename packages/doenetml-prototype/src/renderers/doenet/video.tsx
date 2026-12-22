@@ -2,12 +2,9 @@
 // based on Ximera's YouTube player
 // (https://github.com/XimeraProject/server/blob/master/public/javascripts/youtube.js).
 import React from "react";
-import type { Action } from "@doenet/doenetml-worker";
 import { BasicComponentWithPassthroughChildren } from "../types";
 import { DescriptionAsDetails, DescriptionPopover } from "./_description";
-import { useAppDispatch } from "../../state/hooks";
 import { useT } from "../../i18n";
-import { coreActions } from "../../state/redux-slices/core";
 import { useYouTubeApi } from "./_use-youtube-api";
 import {
     VideoWatchTracker,
@@ -16,6 +13,8 @@ import {
 } from "./_video-watch-tracker";
 import { blockLayout, inlineLayout } from "./_media-layout";
 import "./video.css";
+import { useCoreAction } from "./_core-action";
+import { useElementId } from "../utils";
 
 type VideoData = {
     props: {
@@ -70,22 +69,10 @@ export const Video: BasicComponentWithPassthroughChildren<VideoData> = ({
     children,
 }) => {
     const props = node.data.props;
-    const dispatch = useAppDispatch();
     const t = useT();
-    const id = htmlId ?? `video-${node.data.id}`;
+    const id = useElementId(htmlId);
 
-    const callAction = React.useCallback(
-        (actionName: string, args?: Record<string, unknown>) => {
-            const action: Action = {
-                component: node.name,
-                componentIdx: node.data.id,
-                actionName,
-                args: args ?? {},
-            };
-            dispatch(coreActions.dispatchAction(action));
-        },
-        [dispatch, node.name, node.data.id],
-    );
+    const callAction = useCoreAction(node.name, node.data.id);
     // The player's callbacks are made once, with the player: they reach
     // the current props and `callAction` through refs.
     const callActionRef = React.useRef(callAction);
