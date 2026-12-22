@@ -5746,7 +5746,7 @@ expectedFailures:
 
 ```yaml case
 name: an extend of an object labeled by its name shows the source's name, and so does a copy; labelIsName on an extend is its own name
-principle: graph.children
+principle: REFERENCES-1.5
 doenetML: |
     <graph name="g"><point name="P" labelIsName/><point name="C" copy="$P"/></graph><graph><point name="Q" extend="$P"/><point name="R" extend="$P" labelIsName="false"/><point name="S" extend="$P" labelIsName/><point name="T" extend="$S"/></graph>
     <graph name="g2" extend="$g"/><graph name="g3" copy="$g"/>
@@ -5767,8 +5767,8 @@ steps:
     - { do: typeText, name: td, value: Q, expect: { showsOf: [{ name: p, shows: "N N P Q P" }], renders: { D: { label: Q } } } }
 expectedFailures:
     cells:
-        ref: "#2984"
-        reason: "an extend's label isn't a property"
+        ref: "#2984, #3398"
+        reason: "an extend's label isn't a property, and a label drawn doesn't follow a change"
         fails:
             - "after the load: p shows"
             - 'after the load: unexpected error cells-unknown-prop at "$B.label"'
@@ -5802,8 +5802,8 @@ steps:
     - { do: typeText, name: ti, value: B, expect: { showsOf: [{ name: p, shows: "B B" }], renders: { P: { label: B } } } }
 expectedFailures:
     cells:
-        ref: "#2984"
-        reason: "an entry in an input bound to the label changes nothing"
+        ref: "#3398"
+        reason: "the label drawn doesn't follow the change"
         fails:
             - "after step 1 (typeText): renders P: label"
 ```
@@ -5838,7 +5838,7 @@ doenetML: <graph><line name="l" labelIsName through="(0,0) (1,1)"/><point name="
 expect: { showsOf: [{ name: p, shows: "[] []" }], renders: { l: { label: l }, P: { label: "" } } }
 expectedFailures:
     cells:
-        ref: "#2984"
+        ref: "#2984, #4358"
         reason: "a point's label isn't a property, and a copy of an entry of a property is refused"
         fails:
             - "after the load: p shows"

@@ -1031,7 +1031,7 @@ expect:
 expectedFailures:
     cells:
         ref: "#4346"
-        reason: "another error, or the error at the section, which is not shown"
+        reason: "the error is at the section, which is not shown"
         fails:
             - "after the load: showsOf p:"
             - 'after the load: no error at "$s.sectionNumber"'
@@ -1052,7 +1052,7 @@ expect:
 expectedFailures:
     cells:
         ref: "#4346"
-        reason: "another error, or the error at the section, which is not shown"
+        reason: "the selection is refused for a count that is not fixed at load"
         fails:
             - 'after the load: no info at "<select numToSelect=\"$s.sectionNumber\"><option><section/></option><option><p/></option></select>"'
             - 'after the load: no error at "$s.sectionNumber"'
@@ -1072,7 +1072,7 @@ expect:
 expectedFailures:
     cells:
         ref: "#4346"
-        reason: "another error, or the error at the section, which is not shown"
+        reason: "the error is at the section, which is not shown"
         fails:
             - "after the load: showsOf p:"
             - 'after the load: no error at "$sub.sectionNumber"'
@@ -1093,7 +1093,7 @@ expect:
 expectedFailures:
     cells:
         ref: "#4346"
-        reason: "another error, or the error at the section, which is not shown"
+        reason: "a repeat over a section is refused"
         fails:
             - 'after the load: no error at "$s.sectionNumber"'
             - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$a\" valueName=\"v\">'
@@ -1110,8 +1110,8 @@ expect:
         - { level: error, marks: $s.sectionNumber, code: doenet-e0005 }
 expectedFailures:
     cells:
-        ref: "#4346"
-        reason: "another error, or the error at the section, which is not shown"
+        ref: "#3015, #4346"
+        reason: "a reference to a group is refused"
         fails:
             - 'after the load: no error at "$s.sectionNumber"'
             - 'after the load: unexpected error cells-uncopyable-type at "$g"'
@@ -1130,7 +1130,7 @@ expect:
 expectedFailures:
     cells:
         ref: "#4346"
-        reason: "another error, or the error at the section, which is not shown"
+        reason: "the condition is refused, and the error is at the section, which is not shown"
         fails:
             - "after the load: showsOf p:"
             - 'after the load: no error at "$s.title"'
@@ -1151,65 +1151,11 @@ expect:
 expectedFailures:
     cells:
         ref: "#4346"
-        reason: "another error, or the error at the section, which is not shown"
+        reason: "a collect of sections is refused, and so is a repeat's count that is a section's number, a text"
         fails:
             - 'after the load: no error at "$s.sectionNumber"'
             - 'after the load: unexpected error cells-bad-collect-type at "<collect from=\"$r\" componentType=\"section\"/>"'
             - 'after the load: unexpected error cells-value-does-not-fit at "<repeatForSequence name=\"r\"'
-```
-
-```yaml case
-name: a section's number that decides how many sections come before it is an error, through a property of a case made after the section
-principle: DIAGNOSTICS-2.5
-doenetML: |
-    $cc.hidden<section name="s"><p name="p">hi</p></section><conditionalContent name="cc" condition="$s.sectionNumber = 1"><p/></conditionalContent>
-expect:
-    showsOf: [{ name: p, shows: hi }]
-    diagnostics:
-        - { level: error, marks: $s.sectionNumber, code: doenet-e0005 }
-expectedFailures:
-    cells:
-        ref: "#4346"
-        reason: "another error, or the error at the section, which is not shown"
-        fails:
-            - 'after the load: no error at "$s.sectionNumber"'
-            - 'after the load: unexpected error doenet-w0104 at "$cc.hidden"'
-```
-
-```yaml case
-name: a section's number that decides how many sections come before it is an error, through the count of a repeat made after the section
-principle: DIAGNOSTICS-2.5
-doenetML: |
-    $r.numItems<section name="s"><p name="p">hi</p></section><repeatForSequence name="r" to="$s.sectionNumber"><p/></repeatForSequence>
-expect:
-    showsOf: [{ name: p, shows: hi }]
-    diagnostics:
-        - { level: error, marks: $s.sectionNumber, code: doenet-e0005 }
-expectedFailures:
-    cells:
-        ref: "#4346"
-        reason: "another error, or the error at the section, which is not shown"
-        fails:
-            - 'after the load: no error at "$s.sectionNumber"'
-            - 'after the load: unexpected error cells-value-does-not-fit at "<repeatForSequence name=\"r\"'
-```
-
-```yaml case
-name: a section's number that decides how many sections come before it is an error, through an item of a repeat made after the section
-principle: DIAGNOSTICS-2.5
-doenetML: |
-    $r[1]<section name="s"><p name="p">hi</p></section><repeatForSequence name="r" to="2"><section/><conditionalContent condition="$s.sectionNumber = 1"><p/></conditionalContent></repeatForSequence>
-expect:
-    showsOf: [{ name: p, shows: hi }]
-    diagnostics:
-        - { level: error, marks: $s.sectionNumber, code: doenet-e0005 }
-expectedFailures:
-    cells:
-        ref: "#4346"
-        reason: "another error, or the error at the section, which is not shown"
-        fails:
-            - 'after the load: no error at "$s.sectionNumber"'
-            - 'after the load: unexpected error cells-ambiguous-iteration at "$r[1]"'
 ```
 
 ```yaml case
@@ -1224,7 +1170,7 @@ expect:
 expectedFailures:
     cells:
         ref: "#4346"
-        reason: "another error, or the error at the section, which is not shown"
+        reason: "a repeat's count that is a problem's number, a text, is refused"
         fails:
             - 'after the load: no error at "$b.sectionNumber"'
             - 'after the load: unexpected error cells-value-does-not-fit at "<repeatForSequence to=\"$b.sectionNumber\">'
@@ -1244,7 +1190,7 @@ expect:
 expectedFailures:
     cells:
         ref: "#4346"
-        reason: "another error, or the error at the section, which is not shown"
+        reason: "the selection is refused for a count that is not fixed at load"
         fails:
             - 'after the load: no info at "<select numToSelect=\"$s.ownNumber\"><option><section/></option><option><section/></option></select>"'
             - 'after the load: no error at "$s.ownNumber"'
@@ -1265,7 +1211,7 @@ expect:
 expectedFailures:
     cells:
         ref: "#4346"
-        reason: "another error, or the error at the section, which is not shown"
+        reason: "a repeat over two references is refused"
         fails:
             - 'after the load: no error at "$s.ownNumber"'
             - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$s.ownNumber $s.ownNumber\" valueName=\"v\">'

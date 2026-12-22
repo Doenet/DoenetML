@@ -1635,6 +1635,29 @@ expectedFailures:
             - 'after step 3 (typeText): unexpected warning doenet-w0119 at "<graph name=\"k\" grid=\"pi / 2, 1\"/>"'
 ```
 
+```yaml case
+name: spaces around a grid's spacings don't count, and a grid from an empty text is an info
+principle: [LISTS-1.6, DIAGNOSTICS-2.2]
+doenetML: <graph name="g" grid="  2   3  "/><textInput name="t"/><graph name="h" grid="$t"/>
+expect:
+    renders: { g: { grid: [2, 3] }, h: { grid: none } }
+    diagnostics: [{ level: info, marks: grid="$t" }]
+steps:
+    - { do: typeText, name: t, value: dense, expect: { renders: { h: { grid: dense } } } }
+expectedFailures:
+    js:
+        ref: "#3072"
+        reason: "the info is at the whole graph"
+        fails:
+            - 'after the load: no info at "grid=\"$t\""'
+            - 'after the load: unexpected info doenet-w0119 at "<graph name=\"h\" grid=\"$t\"/>"'
+    cells:
+        ref: "#3072"
+        reason: "no info"
+        fails:
+            - 'after the load: no info at "grid=\"$t\""'
+```
+
 ## Size
 
 ### graph.size: a graph is drawn at one of five widths, `medium` unless written, and at its aspect ratio
