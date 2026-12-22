@@ -21,11 +21,6 @@
         "reason": "the submitted point response shows a blank",
         "fails": ["after step 2 (submit): shows"]
     },
-    "reference/answer.mdx#5803827a7f": {
-        "ref": "#3668",
-        "reason": "an answer whose content is a list earns nothing",
-        "fails": [".creditAchieved is [0], expected 1"]
-    },
     "reference/answer.mdx#58fdb52773": {
         "ref": "#2991",
         "reason": "displayDigitsForResponses is refused, and a bare $ans is a copy of the answer",
@@ -69,14 +64,6 @@
             "after the load: shows",
             "unexpected error cells-unsupported-attribute at \"<answer name=\\\"ans\\\" displayDigitsForCreditAchieved=\\\"6\\\">",
             "after step 2 (submit): shows"
-        ]
-    },
-    "reference/answer.mdx#95ffae61c6": {
-        "ref": "#3668",
-        "reason": "a list written with commas as the content doesn't compare with the list typed: no credit",
-        "fails": [
-            "after step 6 (submit): $b.creditAchieved is",
-            "after step 8 (submit): $b.creditAchieved is"
         ]
     },
     "reference/answer.mdx#bdd73946bb": {

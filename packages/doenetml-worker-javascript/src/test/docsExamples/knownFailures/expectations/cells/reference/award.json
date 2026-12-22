@@ -18,19 +18,6 @@
             "after step 4 (submit): shows"
         ]
     },
-    "reference/award.mdx#af6f1b5780": {
-        "ref": "#3668",
-        "reason": "a list written with commas in an award doesn't compare with the list typed: no credit",
-        "fails": [
-            "after step 6 (submit): $b.creditAchieved is",
-            "after step 8 (submit): $b.creditAchieved is"
-        ]
-    },
-    "reference/award.mdx#d6386a438e": {
-        "ref": "#3668",
-        "reason": "an unordered list compared with matchPartial or a tuple earns nothing at some submits",
-        "fails": [".creditAchieved is [0], expected 1"]
-    },
     "reference/award.mdx#d92c804de9": {
         "ref": "#2993",
         "reason": "feedbackText is cells-unsupported-attribute, and the comparison attributes are no properties of an award",

@@ -78,6 +78,9 @@ pub(in crate::compile) struct Arenas {
     /// when directly inside a pair (LISTS-2.9): read where the reference
     /// names a list.
     pub(in crate::compile) list_brackets: HashMap<RefId, Bracketed>,
+    /// The answers whose implicit input takes a list, as their content
+    /// is one (ANSWERS-1.8), by node.
+    pub(in crate::compile) list_answers: Vec<NodeId>,
     /// Every string's canonical id, over the DAST table and then
     /// `extra_strings`; built when first needed. A cache.
     string_ids: Option<HashMap<String, StrId>>,

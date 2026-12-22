@@ -530,6 +530,7 @@ impl Compiler {
             sym_text,
             extra_strings,
             warnings,
+            list_answers,
             ..
         } = ar;
         let Settled {
@@ -560,6 +561,7 @@ impl Compiler {
             fold: false,
             expr_class: Vec::new(),
             variants: Arc::new(variants),
+            list_answers: list_answers.into(),
         };
         // Equal computations share one cell (ADR 0033), once every port's
         // type is known.
