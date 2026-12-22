@@ -376,7 +376,7 @@ function drag(
         if (
             !Array.isArray(path) ||
             path.length === 0 ||
-            path.some((at) => !isPoint(at))
+            path.some((at) => !isPoint(at) || at.length !== 2)
         ) {
             throw Error(
                 "a drag's path is a list of the places it passes through, [[x1, y1], [x2, y2], …]",

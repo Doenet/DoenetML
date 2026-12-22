@@ -12,8 +12,8 @@ document shows, and `＿` for a blank; an input shows its value in brackets, `[x
 as `[graph]`.
 A math shows its LaTeX (`\{1, 2\}`). "Type `x` in `mi`" is a reader entering `x` in the input
 `mi`. A diagnostic is given by its level and the text it marks; its code and words are today's
-(DIAGNOSTICS' Tier 3 note). The cases compare text without its commas and spaces, so where a
-result's commas are the point, the example states them and the case checks the rest.
+(DIAGNOSTICS' Tier 3 note). The cases compare text without its spaces, so where a
+result's spacing is the point, the example states it and the case checks the rest.
 
 Every list is written with `<list>`. The typed list tags (`<mathList>`, `<numberList>`,
 `<pointList>`, …) are being phased out; until they are removed, each acts as a `<list>` of its type
@@ -30,8 +30,9 @@ selection of several, a `<collect>`, a `<sort>` or a `<shuffle>` are shown separ
 text, on screen, inside a `<math>`, and inside `<m>`, `<me>` and `<md>`. `displayWithCommas="false"`
 shows them with nothing between them instead, on screen and in a `<text>`'s value; inside `<m>`,
 `<me>` and `<md>` they keep spaces between them. It only changes how the items are shown, never what
-they are: in a `<math>`, in brackets a list is its items, with commas or without (LISTS-2.9), and
-outside brackets it is a type mismatch (LISTS-1.7).
+they are, and in a `<math>` the separator never shows: in brackets a list is a tuple of its items,
+shown with commas whatever `displayWithCommas` says (LISTS-2.9), and outside brackets it is a type
+mismatch (LISTS-1.7).
 
 A `<group>` and a `<module>` are never lists. Their value is their content, so in a `<math>` the
 items of a `<group>` multiply. `displayWithCommas` on a group puts commas between its items when
@@ -52,6 +53,7 @@ warning, until the cells core. The `<asList>` tag is gone: write `<group display
 | `<math>(<repeat for="2 3" valueName="v">$v</repeat>)</math>`           | shows `(2, 3)`              |
 | `<math simplify>(<group><math>2</math><math>3</math></group>)</math>`  | shows `6`                   |
 | `<math>(<sequence from="2" to="3" displayWithCommas="false"/>)</math>` | shows `(2, 3)`              |
+| `<list type="text" displayWithCommas="false">0x 2 A</list>`            | shows `0x2A`                |
 | `<p><group displayWithCommas><text>a</text><text>b</text></group></p>` | shows `a, b`                |
 | `<list name="l">1 2 3</list><m>$l + 1</m>`                             | shows `1, 2, 3 1, 2, 3 + 1` |
 
@@ -538,10 +540,10 @@ expectedFailures:
 **Rule.** Any tag that reads a list reads one child per entry, whether the list is written, a
 `<sequence>`, or a `<collect>`, `<sort>` or `<shuffle>` of values. `$l[2]` is the second entry, and
 `$l.numItems` the number of entries. A change written to an entry goes to where the entry comes
-from: an input bound to `$s[1]` of `<sort>5 3 1</sort>` changes the `1`, and the sort sorts again.
-A drag stays with the point it started on: when one drag of a sorted point, from press to
-release, takes it past its neighbor, the point grabbed keeps moving and the neighbor doesn't; once
-it is let go, the sorted entries name the points in their new order.
+from: an input bound to `$s[1]` of `<sort>5 3 1</sort>` changes the `1`, and the sort sorts again. A
+drag stays with the point it started on: when one drag of a sorted point, from press to release,
+takes it past its neighbor, the point grabbed keeps moving and the neighbor doesn't; after it is let
+go, `$s[1]` names whichever point is now first.
 
 **Examples.**
 
