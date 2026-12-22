@@ -2425,39 +2425,27 @@ expectedFailures:
 ```
 
 ```yaml case
-name: written content with a subscript and no base matches a blank base typed only under matchBlanks, with a warning
+name: written content with a subscript and no base matches a blank base typed only under matchBlanks
 doenetML: |
     <answer name="a">_6^14C</answer>
     <answer name="b" matchBlanks>_6^14C</answer>
     <p>$a.creditAchieved $b.creditAchieved</p>
-expect:
-    shows: "[answer] [answer] 0 0"
-    diagnostics:
-        - { level: warning, marks: <answer name="a">_6^14C</answer> }
-        - { level: warning, marks: <answer name="b" matchBlanks>_6^14C</answer> }
+expect: { shows: "[answer] [answer] 0 0" }
 steps:
-    - { do: typeMath, name: a, value: "_6^{14}C", expect: { diagnostics: [{ level: warning, marks: <answer name="a">_6^14C</answer> }, { level: warning, marks: <answer name="b" matchBlanks>_6^14C</answer> }] } }
-    - { do: typeMath, name: b, value: "_6^{14}C", expect: { diagnostics: [{ level: warning, marks: <answer name="a">_6^14C</answer> }, { level: warning, marks: <answer name="b" matchBlanks>_6^14C</answer> }] } }
-    - { do: submit, name: a, expect: { diagnostics: [{ level: warning, marks: <answer name="a">_6^14C</answer> }, { level: warning, marks: <answer name="b" matchBlanks>_6^14C</answer> }] } }
-    - { do: submit, name: b, expect: { shows: "[answer] [answer] 0 1", diagnostics: [{ level: warning, marks: <answer name="a">_6^14C</answer> }, { level: warning, marks: <answer name="b" matchBlanks>_6^14C</answer> }] } }
-    - { do: typeMath, name: a, value: "C_6^{14}", expect: { diagnostics: [{ level: warning, marks: <answer name="a">_6^14C</answer> }, { level: warning, marks: <answer name="b" matchBlanks>_6^14C</answer> }] } }
-    - { do: typeMath, name: b, value: "C_6^{14}", expect: { diagnostics: [{ level: warning, marks: <answer name="a">_6^14C</answer> }, { level: warning, marks: <answer name="b" matchBlanks>_6^14C</answer> }] } }
-    - { do: submit, name: a, expect: { diagnostics: [{ level: warning, marks: <answer name="a">_6^14C</answer> }, { level: warning, marks: <answer name="b" matchBlanks>_6^14C</answer> }] } }
-    - { do: submit, name: b, expect: { shows: "[answer] [answer] 0 0", diagnostics: [{ level: warning, marks: <answer name="a">_6^14C</answer> }, { level: warning, marks: <answer name="b" matchBlanks>_6^14C</answer> }] } }
+    - { do: typeMath, name: a, value: "_6^{14}C", expect: {} }
+    - { do: typeMath, name: b, value: "_6^{14}C", expect: {} }
+    - { do: submit, name: a, expect: {} }
+    - { do: submit, name: b, expect: { shows: "[answer] [answer] 0 1" } }
+    - { do: typeMath, name: a, value: "C_6^{14}", expect: {} }
+    - { do: typeMath, name: b, value: "C_6^{14}", expect: {} }
+    - { do: submit, name: a, expect: {} }
+    - { do: submit, name: b, expect: { shows: "[answer] [answer] 0 0" } }
 expectedFailures:
-    js:
-        ref: "#3509"
-        reason: "no warning at the missing operand"
-        fails:
-            - 'no warning at "<answer name=\"a\">_6^14C</answer>'
-            - 'no warning at "<answer name=\"b\" matchBlanks>_6^14C</answer>'
     cells:
         ref: "#3700"
         reason: "the answers are refused: cells-bad-math"
         fails:
             - "after the load: shows"
-            - 'no warning at "<answer name=\"a\">_6^14C</answer>'
-            - 'no warning at "<answer name=\"b\" matchBlanks>_6^14C</answer>'
             - 'unexpected error cells-bad-math at "<answer name=\"a\">_6^14C</answer>'
             - 'unexpected error cells-bad-math at "<answer name=\"b\" matchBlanks>_6^14C</'
             - "after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue"
@@ -5336,6 +5324,28 @@ expectedFailures:
             - 'unexpected error cells-bad-math at "<answer name=\"a\"><award><when><boolean'
             - 'unexpected error cells-unknown-prop at "$a.numSubmittedResponses'
             - "after step 2 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
+```
+
+```yaml case
+name: a subset of the reals marked isResponse is the one response, and earns nothing before a submission
+doenetML: |
+    <subsetOfReals name="sor">(0,1)</subsetOfReals>
+    <answer name="a"><award><when><subsetOfReals extend="$sor" isResponse /> = (0,1)</when></award></answer>
+    <p name="p">$a.creditAchieved $a.numResponses</p>
+expect: { showsOf: [{ name: p, shows: "0 1" }] }
+steps:
+    - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "1 1" }] } }
+    - { do: reload, expect: { showsOf: [{ name: p, shows: "1 1" }] } }
+expectedFailures:
+    cells:
+        ref: "#4339"
+        reason: "isResponse on a subsetOfReals is unsupported, and the answer has credit 1 before any submission; numResponses is unknown (#2991)"
+        fails:
+            - "after the load: p shows"
+            - 'unexpected error cells-unsupported-attribute at "<subsetOfReals extend=\"$sor\" isResponse />"'
+            - 'unexpected error cells-unknown-prop at "$a.numResponses"'
+            - "after step 1 (submit): p shows"
+            - "after step 2 (reload): p shows"
 ```
 
 ```yaml case

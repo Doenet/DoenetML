@@ -799,11 +799,14 @@ A tag placed where no parent uses it is a warning, whether it is written there o
 decides. A `<cell>` outside a `<row>` and a `<row>` outside a `<tabular>` (a `<spreadsheet>` and a
 `<matrix>` aside) are warnings too. So are a `<table>`, a `<tabular>` and a
 `<spreadsheet>` in a `<p>`: a paragraph holds what is drawn within its lines, and a table is a block
-of its own (#3250). A `<slider>` is one too (`slider.placement`).
+of its own (#3250). A `<slider>` is one too (`slider.placement`). So is anything in a
+`<sideBySide>` but a block component, each of which is a panel: an `<answer>`, an input, a
+`<math>`, loose text (`sideBySide.panels`, #3250).
 
 Whether such a tag is still drawn depends on the tag: one that means something on its own is drawn
 where it is (a `<p>` written directly in an `<ol>`, a `<section>` in a `<p>`, a `<table>`, a
-`<tabular>`, a `<spreadsheet>` or a `<slider>` in a `<p>`, a `<label>` that labels nothing), and one that exists
+`<tabular>`, a `<spreadsheet>` or a `<slider>` in a `<p>`, an `<answer>`, an input, a `<math>` or
+loose text in a `<sideBySide>`, a `<label>` that labels nothing), and one that exists
 only to serve its parent isn't drawn (a `<description>`, a `<shortDescription>`, an `<xLabel>`, a
 `<yLabel>`, a `<constrainToGrid>`, a `<cascadeMessage>` anywhere but directly in a cascade or
 directly in a division step of one). Whether a `<row>` or a `<cell>` outside a table is drawn is
@@ -824,6 +827,7 @@ warning at the tag that holds it (`m.block-tags`, decided on #3250).
 | `<ol><li>a</li><p>b</p></ol>` | shows `a b`; warning `w0107` at the `<ol>`: the `<p>` means something on its own, so it is still drawn (`ol.content`) |
 | `<p>a <tabular><row><cell>1</cell></row></tabular> b</p>` | warning `w0107` at the `<p>`: a paragraph doesn't hold a tabular |
 | `<p>a <spreadsheet><cell>1</cell></spreadsheet> b</p>` | the spreadsheet is drawn; warning `w0107` at the `<p>`: a paragraph doesn't hold a spreadsheet |
+| `<sideBySide><p>a</p><answer>x</answer></sideBySide>` | shows `a [answer]`; warning `w0107` at the `<sideBySide>`: an answer is no panel, but means something on its own, so it is still drawn (`sideBySide.panels`) |
 | `<p>a <m>x <p>y</p></m> b</p>` | shows `a x b`; warning `w0107` at the `<m>`: a paragraph can't be typeset inside LaTeX (`m.block-tags`) |
 | `<list name="l">1 2 3</list><mathInput name="i"/><p>$l[$i]</p>` | shows `＿`; info `w0104` at `$l[$i]` |
 | `<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><section name="S"><math>x</math></section></case></conditionalContent><collect from="$cc.S" componentType="math"/>` | shows nothing; info `w0072` at the `<collect>` |
@@ -850,8 +854,9 @@ warning at the tag that holds it (`m.block-tags`, decided on #3250).
 **Status.** Known violations: #3872 (the JavaScript core: a `<collect>` with
 no `componentType` is a warning, `w0252`, with no error box), #4035 (no warning for a `<cell>`
 outside a `<row>`, nor for a `<row>` at the top level), #4061 (the cells core: no warning for a
-shape in a `<p>`), #4263 (the cells core: nor for a `<slider>` there), #4261 (a `<slider>` whose `from`
-is above its `to` is no error).
+shape in a `<p>`), #4263 (the cells core: nor for a `<slider>` there), #4359 (the cells core: nor
+for what a `<sideBySide>` takes as no panel), #4261 (a `<slider>` whose `from` is above its `to` is
+no error).
 
 **Cases.**
 
