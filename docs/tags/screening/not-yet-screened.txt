@@ -160,7 +160,6 @@ tagSpecific/functionTag.test.ts
 tagSpecific/functioniterates.test.ts
 tagSpecific/functionoperators.test.ts
 tagSpecific/graph.test.ts
-tagSpecific/graphicalListLeftovers.test.ts
 tagSpecific/indexAfterProperty.test.ts
 tagSpecific/intersection.test.ts
 tagSpecific/intervallist.test.ts
@@ -169,7 +168,6 @@ tagSpecific/labelOfHidden.test.ts
 tagSpecific/latex.test.ts
 tagSpecific/legend.test.ts
 tagSpecific/line.test.ts
-tagSpecific/linesegment.test.ts
 tagSpecific/list.test.ts
 tagSpecific/listEntryHide.test.ts
 tagSpecific/listEntryReadsOneEntry.test.ts
@@ -182,7 +180,6 @@ tagSpecific/listTypeDiagnostics.test.ts
 tagSpecific/listTypeNames.test.ts
 tagSpecific/listcomponentpointlists.test.ts
 tagSpecific/listcomponents.test.ts
-tagSpecific/listcomponentvaluelistgraphs.test.ts
 tagSpecific/listcomponentvaluelists.test.ts
 tagSpecific/listentrytargets.test.ts
 tagSpecific/listoperators.test.ts
@@ -207,13 +204,8 @@ tagSpecific/pegboard.test.ts
 tagSpecific/periodicset.test.ts
 tagSpecific/piecewisefunction.test.ts
 tagSpecific/pluralize.test.ts
-tagSpecific/polygon.test.ts
-tagSpecific/polygonTriangleCenter.test.ts
-tagSpecific/polyline.test.ts
 tagSpecific/pretzel.test.ts
 tagSpecific/ray.test.ts
-tagSpecific/rectangle-characterization.test.ts
-tagSpecific/rectangle.test.ts
 tagSpecific/regionBetweenCurves.test.ts
 tagSpecific/regularPolygon.test.ts
 tagSpecific/shuffle.test.ts

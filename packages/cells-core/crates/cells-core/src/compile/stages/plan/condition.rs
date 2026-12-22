@@ -1110,6 +1110,17 @@ impl<'t> CondParser<'t> {
                     if self.kind_of(*p).is_some_and(|k| k.kind == ValueKind::Boolean
                         && self.dast.kind(k.node) == NodeKind::Element
                         && self.dast.str(k.node) == "when"));
+            // A word, a symbol or a number written as an expression, with
+            // no reference in it, is no boolean: a type mix at the tag
+            // that holds it, false (VALUES-1.4, #3540, #3553).
+            if let Some(owner) = self.literal_not_boolean(&a) {
+                let written = render_tokens(&self.toks[a.span.clone()]);
+                let message = format!(
+                    "`{}` is not true or false: write `true` or `false`, or compare it",
+                    written.trim()
+                );
+                return Ok(two_valued(wiring, cp.ar.type_mix(owner, &message)));
+            }
             let a = self.number(cp, wiring, &a);
             if when_part {
                 return Ok(a);
@@ -1319,6 +1330,24 @@ impl<'t> CondParser<'t> {
         post: Post,
     ) -> Port {
         cp.sym_operand(wiring, render_tokens(&self.toks[a.span.clone()]), post)
+    }
+
+    /// The tag holding the condition, when operand `a`, standing alone
+    /// where a boolean is read, is written with no reference and is not
+    /// `true` or `false`: a word, a symbol or a number.
+    fn literal_not_boolean(&self, a: &Operand) -> Option<NodeId> {
+        let toks = &self.toks[a.span.clone()];
+        if toks.iter().any(|t| matches!(t, Token::Cell(_)))
+            || matches!(toks, [Token::Ident(w)]
+                if w.eq_ignore_ascii_case("true") || w.eq_ignore_ascii_case("false"))
+        {
+            return None;
+        }
+        let first = *self.src.0.first()?;
+        let d = self.dast;
+        NodeId::below(d.len()).find(|&k| {
+            d.kind(k) == NodeKind::Element && d.children(k).contains(&first)
+        })
     }
 
     /// Whether operand `a` is one reference to a list.
