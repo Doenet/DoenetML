@@ -317,6 +317,11 @@ impl Reader<'_> {
         if tag == "mathValue"
             && let Some(cell) = prop_cell(doc, c, "value")
         {
+            if doc.value_types.get(cell.index()) == Some(&ValueType::Text)
+                && !self.missing_cell(cell)
+            {
+                return self.text(c, "value");
+            }
             return self.held_latex(cell);
         }
         if matches!(tag, "function" | "piecewiseFunction") {
@@ -329,8 +334,10 @@ impl Reader<'_> {
             let display = self.display(c);
             return doc.display_latex(cell, &display);
         }
+        // A text goes into the LaTeX raw, as if its characters were
+        // written there, nothing escaped (VALUES-2.7, #4048).
         if matches!(tag, "pluralize" | "text" | "textInput") {
-            return format!("\\text{{{}}}", self.text(c, "value"));
+            return self.text(c, "value");
         }
         let is_list = match doc.attr_through(c, "asList") {
             Some(a) => !a.trim().eq_ignore_ascii_case("false"),
@@ -340,9 +347,37 @@ impl Reader<'_> {
     }
 
     /// The LaTeX of `c`'s children, each trimmed, the empty left out,
-    /// joined by `separator` (the bridge's `childrenLatex`).
+    /// joined by `separator` (the bridge's `childrenLatex`). Joined by a
+    /// space, as an `<m>`'s are, the text written around each value is
+    /// kept as written (`\text{$t}` is `\text{two words}`, VALUES-2.7),
+    /// two values side by side a space apart.
     pub(crate) fn children_latex(&mut self, c: CompIdx, separator: &str) -> String {
         let doc = self.doc;
+        if separator == " " {
+            let mut out = String::new();
+            let mut after_value = false;
+            for child in doc.children(c) {
+                match child {
+                    Child::Text(t) => {
+                        out.push_str(t);
+                        after_value = false;
+                    }
+                    Child::Component(k) => {
+                        let latex = self.value_latex(k);
+                        let latex = latex.trim();
+                        if latex.is_empty() {
+                            continue;
+                        }
+                        if after_value {
+                            out.push(' ');
+                        }
+                        out.push_str(latex);
+                        after_value = true;
+                    }
+                }
+            }
+            return out.trim().to_string();
+        }
         let pieces: Vec<String> = doc
             .children(c)
             .map(|child| match child {

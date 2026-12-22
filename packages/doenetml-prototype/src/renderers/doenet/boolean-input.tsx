@@ -4,6 +4,8 @@ import { BasicComponent } from "../types";
 import { useAppDispatch } from "../../state/hooks";
 import { coreActions } from "../../state/redux-slices/core";
 import { ToggleButton } from "@doenet/ui-components";
+// Its toggle button's own styles, which a host page may not load.
+import "@doenet/ui-components/style.css";
 import { useAppSelector } from "../../state/hooks";
 import { renderingOnServerSelector } from "../../state/redux-slices/global";
 import {
@@ -44,11 +46,17 @@ export const BooleanInput: BasicComponent<BooleanInputData> = ({
     const checkWork = useDelegatedCheckWork(htmlId);
     const inputRef = React.useRef<HTMLInputElement>(null);
     const {
-        immediateValue,
+        immediateValue: fromCore,
         asToggleButton,
         disabled = false,
         ...labelProps
     } = node.data.props;
+    // The value the reader toggled to, until the core has answered: the
+    // checkbox is controlled, so showing the core's old value meanwhile
+    // would uncheck it for a moment.
+    const [pending, setPending] = React.useState<boolean | null>(null);
+    const inFlight = React.useRef(0);
+    const immediateValue = pending ?? fromCore;
 
     if (onServer) {
         return (
@@ -65,7 +73,16 @@ export const BooleanInput: BasicComponent<BooleanInputData> = ({
             actionName: "updateBoolean",
             args: { boolean: !immediateValue },
         };
-        dispatch(coreActions.dispatchAction(action));
+        setPending(!immediateValue);
+        inFlight.current += 1;
+        Promise.resolve(dispatch(coreActions.dispatchAction(action)))
+            .catch((e) => console.warn("Boolean input action failed", e))
+            .finally(() => {
+                inFlight.current -= 1;
+                if (inFlight.current === 0) {
+                    setPending(null);
+                }
+            });
     };
     const inputId = suffixedId(htmlId, "_input");
     const label = processLabelWithMath(

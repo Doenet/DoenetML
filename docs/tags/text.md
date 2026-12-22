@@ -188,12 +188,6 @@ expect:
     references:
         - { ref: $t.value, value: "Hello there, friend!" }
         - { ref: $t.text, value: "Hello there, friend!" }
-expectedFailures:
-    cells:
-        ref: "#2988"
-        reason: "a text has no text property"
-        fails:
-            - "after the load: $t.text is"
 ```
 
 ```yaml case
@@ -252,15 +246,13 @@ expect:
 expectedFailures:
     cells:
         ref: "#2988"
-        reason: "a text has no numCharacters or characters property"
+        reason: "a text has no characters property"
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error cells-unknown-prop at "$t.characters"'
-            - "after the load: $t.numCharacters is"
             - "after the load: $t.characters[1] is"
             - "after the load: $t.characters[6] is"
             - "after the load: $t.characters[11] is"
-            - "after the load: $g.numCharacters is"
             - "after the load: $g.characters[1] is"
             - "after the load: $g.characters[2] is"
 ```

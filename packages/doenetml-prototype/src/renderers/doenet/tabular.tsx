@@ -29,6 +29,8 @@ type TabularData = {
         topBorder?: BorderStyle;
         /** How many columns the tabular has. */
         numColumns?: number;
+        /** Whether it leads a list item, beside the item's number. */
+        renderInlineForListItem?: boolean;
         /** One per column when the tabular has `<column>`s: each column's
          * width and top border (its alignment and end border reach the
          * cells). */
@@ -124,7 +126,15 @@ export const Tabular: BasicComponentWithPassthroughChildren<TabularData> = ({
         ) : null;
 
     return (
-        <div style={{ margin: "12px 0 12px 0" }}>
+        <div
+            style={{
+                // No top margin when it leads a list item, so the number
+                // lines up with its top.
+                margin: props.renderInlineForListItem
+                    ? "0 0 12px 0"
+                    : "12px 0 12px 0",
+            }}
+        >
             <table
                 id={htmlId}
                 data-tabular=""

@@ -13,7 +13,7 @@ use crate::document::{Child, CompIdx, Document};
 
 use super::inputs;
 use super::layout;
-use super::read::{Reader, children_of_type, flag, is_tag, prop_cell, shown_parent};
+use super::read::{Reader, flag, is_tag, kept_child, prop_cell, shown_parent, superseded};
 use super::values::js_number;
 
 /// An element's props, by name.
@@ -172,20 +172,9 @@ fn contracts() -> &'static [(&'static str, Contract)] {
                             ("title", title.map_or(Value::Null, Value::from)),
                         ])
                     }),
-                    // Of several titles, the last one written is drawn
+                    // Of several titles, the one it uses is drawn
                     // (REFERENCES-1.7), as the current core draws a hint.
-                    exclude_child: Some(|doc, k| {
-                        is_tag(doc, k, "title")
-                            && doc.parent(k).is_some_and(|p| {
-                                doc.children(p)
-                                    .filter_map(|ch| match ch {
-                                        Child::Component(t) if is_tag(doc, t, "title") => Some(t),
-                                        _ => None,
-                                    })
-                                    .last()
-                                    != Some(k)
-                            })
-                    }),
+                    exclude_child: Some(|doc, k| is_tag(doc, k, "title") && superseded(doc, k)),
                     ..Contract::default()
                 },
             ),
@@ -256,7 +245,14 @@ fn contracts() -> &'static [(&'static str, Contract)] {
                 },
             ),
             plain("pre"),
-            plain("blockQuote"),
+            // How it leads a list item, for its top margin.
+            (
+                "blockQuote",
+                Contract {
+                    props: Some(|r, c| props_of(layout::list_item_lead(r.doc, c).into())),
+                    ..Contract::default()
+                },
+            ),
             (
                 "proof",
                 Contract {
@@ -487,10 +483,10 @@ pub(crate) fn is_feedback(doc: &Document, c: CompIdx) -> bool {
     doc.written_tag(c) == Some("feedback")
 }
 
-/// The last `<title>` child: of several, the last one written is used, so
-/// one added inside an extend replaces the referent's.
+/// The `<title>` child it uses: of several, the last one written
+/// (REFERENCES-1.7), so one added inside an extend replaces the referent's.
 fn title_child(doc: &Document, c: CompIdx) -> Option<CompIdx> {
-    children_of_type(doc, c, "title").last().copied()
+    kept_child(doc, c, "title")
 }
 
 /// A section's full number ("2.1"), as the core composes it (ADR 0054).
@@ -706,7 +702,7 @@ fn props_of(entries: Vec<(&'static str, Value)>) -> Props {
 }
 
 fn figure_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
-    let caption = children_of_type(r.doc, c, "caption").first().copied();
+    let caption = kept_child(r.doc, c, "caption");
     let name = match r.counter(c) {
         Some(n) => format!("Figure {n}"),
         None => "Figure".into(),
@@ -733,6 +729,9 @@ fn figure_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
             flag(r.doc, c, "suppressFigureNameInCaption").into(),
         ),
     ])
+    .into_iter()
+    .chain(props_of(layout::list_item_lead(r.doc, c).into()))
+    .collect()
 }
 
 /// A list's props (#3350): its depth among the lists around it, its

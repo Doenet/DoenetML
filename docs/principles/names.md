@@ -293,13 +293,6 @@ attributes and in its content alike.
 name: an attribute sees its tag's children first
 doenetML: <p hide="$h">a<boolean name="h">true</boolean></p><boolean name="h">false</boolean>
 expect: { shows: "false" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "an attribute doesn't see its tag's children first: ambiguous"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error doenet-w0105 at "$h"'
 ```
 
 ```yaml case
@@ -469,11 +462,6 @@ expectedFailures:
         fails:
             - 'after the load: no error at "$P.x[2]"'
             - 'after the load: unexpected warning doenet-w0100 at "$P.x[2]"'
-    cells:
-        ref: "#3075"
-        reason: "a silent blank, no diagnostic"
-        fails:
-            - 'after the load: no error at "$P.x[2]"'
 ```
 
 ```yaml case
@@ -668,13 +656,6 @@ the document).
 name: an attribute on a copy sees the children written inside it
 doenetML: <boolean name="h">false</boolean><p name="orig">hi</p><p copy="$orig" hide="$h"><boolean name="h">true</boolean></p>
 expect: { shows: false hi }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "an attribute on a copy doesn't see the children written inside it first: ambiguous"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error doenet-w0105 at "$h"'
 ```
 
 ```yaml case
