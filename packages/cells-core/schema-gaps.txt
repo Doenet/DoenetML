@@ -1489,10 +1489,7 @@ not.styleNumber                    #2866
 not.text                           #2866
 note.styleNumber                   #2866
 number.draggable                   #2866
-number.latex                       #2866
-number.math                        #2866
 number.styleNumber                 #2866
-number.text                        #2866
 objectives.styleNumber             #2866
 odeSystem@number                   #2866
 odeSystem.equationTag              #2866

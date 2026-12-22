@@ -123,6 +123,9 @@ export const VALUES = new Set([
     "odeSystem",
     "rightHandSide",
     "tuple",
+    // A variable's name, as the JavaScript core sends each entry of a line's
+    // or a function's `variables` (its renderer is a math's).
+    "_variableName",
     // Chemistry, drawn as math notation.
     "atom",
     "ion",

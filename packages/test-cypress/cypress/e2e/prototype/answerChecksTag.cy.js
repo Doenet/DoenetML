@@ -354,8 +354,8 @@ describe("Prototype answer checks Tests", { tags: ["@group2"] }, function () {
     // written side by side rather than switched.
 
     knownFailure(
-        "#3960",
-        "a math in a paragraph shows its LaTeX, not its typeset text",
+        "#2928",
+        "a keystroke in a math input turns the button back to Check Work only once entered",
         "immediate value used for submit button",
         () => {
             loadPrototype(`
@@ -743,12 +743,8 @@ describe("Prototype answer checks Tests", { tags: ["@group2"] }, function () {
         },
     );
 
-    knownFailure(
-        "#3960",
-        "an input's border isn't DoenetViewer's gray",
-        "input's border color changes with correctness by default",
-        () => {
-            loadPrototype(`
+    it("input's border color changes with correctness by default", () => {
+        loadPrototype(`
     <answer name="ansMath">
         <shortDescription>What is x?</shortDescription>
         <award>x</award>
@@ -767,182 +763,165 @@ describe("Prototype answer checks Tests", { tags: ["@group2"] }, function () {
     </answer>
     `);
 
-            cy.window().then((win) => {
-                // Get CSS variable values from the root element
-                const correctColor = getCSSVariableAsRGB(win, "--mainGreen");
-                const incorrectColor = getCSSVariableAsRGB(win, "--mainRed");
+        cy.window().then((win) => {
+            // Get CSS variable values from the root element
+            const correctColor = getCSSVariableAsRGB(win, "--mainGreen");
+            const incorrectColor = getCSSVariableAsRGB(win, "--mainRed");
 
-                const defaultColor = "rgb(0, 0, 0)"; // black
-                const partialColor = getCSSVariableAsRGB(win, "--mainOrange");
+            const defaultColor = "rgb(0, 0, 0)"; // black
+            const partialColor = getCSSVariableAsRGB(win, "--mainOrange");
 
-                // Math answer
-                cy.get("#ansMath textarea").as("mathInput");
-                cy.get("#ansMath .mq-editable-field").as("mathInputField");
+            // Math answer
+            cy.get("#ansMath textarea").as("mathInput");
+            cy.get("#ansMath .mq-editable-field").as("mathInputField");
 
-                function checkMathInputLabelText(expectedText) {
-                    cy.get("@mathInput")
-                        .should("have.attr", "aria-labelledby")
-                        .then((ariaLabelledBy) => {
-                            const labelIds = ariaLabelledBy.split(" ");
-                            cy.document().then((doc) => {
-                                const hasExpectedLabel = labelIds.some(
-                                    (labelId) => {
-                                        const labelElement =
-                                            doc.getElementById(labelId);
-                                        return (
-                                            labelElement &&
-                                            labelElement.textContent.includes(
-                                                expectedText,
-                                            )
-                                        );
-                                    },
-                                );
-                                expect(hasExpectedLabel).eq(true);
-                            });
+            function checkMathInputLabelText(expectedText) {
+                cy.get("@mathInput")
+                    .should("have.attr", "aria-labelledby")
+                    .then((ariaLabelledBy) => {
+                        const labelIds = ariaLabelledBy.split(" ");
+                        cy.document().then((doc) => {
+                            const hasExpectedLabel = labelIds.some(
+                                (labelId) => {
+                                    const labelElement =
+                                        doc.getElementById(labelId);
+                                    return (
+                                        labelElement &&
+                                        labelElement.textContent.includes(
+                                            expectedText,
+                                        )
+                                    );
+                                },
+                            );
+                            expect(hasExpectedLabel).eq(true);
                         });
-                }
+                    });
+            }
 
-                cy.get("@mathInputField").should(
-                    "have.css",
-                    "border-color",
-                    defaultColor,
-                );
-                checkMathInputLabelText("What is x?");
+            cy.get("@mathInputField").should(
+                "have.css",
+                "border-color",
+                defaultColor,
+            );
+            checkMathInputLabelText("What is x?");
 
-                cy.get("@mathInput").type("x{enter}", { force: true });
-                cy.get("@mathInputField").should(
-                    "have.css",
-                    "border-color",
-                    correctColor,
-                );
-                checkMathInputLabelText("What is x? (Correct)");
+            cy.get("@mathInput").type("x{enter}", { force: true });
+            cy.get("@mathInputField").should(
+                "have.css",
+                "border-color",
+                correctColor,
+            );
+            checkMathInputLabelText("What is x? (Correct)");
 
-                cy.get("@mathInput").type("{backspace}y{enter}", {
-                    force: true,
-                });
-                cy.get("@mathInputField").should(
-                    "have.css",
-                    "border-color",
-                    partialColor,
-                );
-                checkMathInputLabelText("What is x? (Partially correct)");
-
-                cy.get("@mathInput").type("{backspace}z{enter}", {
-                    force: true,
-                });
-                cy.get("@mathInputField").should(
-                    "have.css",
-                    "border-color",
-                    incorrectColor,
-                );
-                checkMathInputLabelText("What is x? (Incorrect)");
-
-                // Text answer
-                cy.get("#ansText input").as("textInput");
-                cy.get("@textInput")
-                    .should("have.css", "border-color", defaultColor)
-                    .should("not.have.attr", "aria-label");
-                cy.get("@textInput")
-                    .type("hello{enter}", { force: true })
-                    .blur();
-                cy.get("@textInput")
-                    .should("have.css", "border-color", correctColor)
-                    .should("have.attr", "aria-description", "(Correct)");
-                cy.get("@textInput")
-                    .clear()
-                    .type("bye{enter}", { force: true });
-                cy.get("@textInput")
-                    .should("have.css", "border-color", partialColor)
-                    .should(
-                        "have.attr",
-                        "aria-description",
-                        "(Partially correct)",
-                    );
-                cy.get("@textInput").clear().type("hi{enter}", { force: true });
-                cy.get("@textInput")
-                    .should("have.css", "border-color", incorrectColor)
-                    .should("have.attr", "aria-description", "(Incorrect)");
-
-                // choice inline answer
-                cy.get("#ansChoiceInline .custom-select").as(
-                    "choiceInlineSelect",
-                );
-                cy.get("#ansChoiceInline .custom-select input").as(
-                    "choiceInlineSelectInput",
-                );
-                cy.get("@choiceInlineSelect").should(
-                    "have.css",
-                    "border-color",
-                    defaultColor,
-                );
-                cy.get("@choiceInlineSelectInput").should(
-                    "have.attr",
-                    "aria-label",
-                    "Pick the right color",
-                );
-
-                cy.get("#ansChoiceInline button").click(); // to submit without selection
-                cy.get("@choiceInlineSelect").should(
-                    "have.css",
-                    "border-color",
-                    incorrectColor,
-                );
-                cy.get("@choiceInlineSelectInput").should(
-                    "have.attr",
-                    "aria-label",
-                    "Pick the right color (Incorrect)",
-                );
-
-                cy.get("@choiceInlineSelect").click();
-                getOpenInlineChoiceMenu()
-                    .contains("red")
-                    .click({ force: true });
-                cy.get("#ansChoiceInline button").click();
-                cy.get("@choiceInlineSelect").should(
-                    "have.css",
-                    "border-color",
-                    correctColor,
-                );
-                cy.get("@choiceInlineSelectInput").should(
-                    "have.attr",
-                    "aria-label",
-                    "Pick the right color (Correct)",
-                );
-
-                cy.get("@choiceInlineSelect").click();
-                getOpenInlineChoiceMenu()
-                    .contains("green")
-                    .click({ force: true });
-                cy.get("#ansChoiceInline button").click();
-                cy.get("@choiceInlineSelect").should(
-                    "have.css",
-                    "border-color",
-                    incorrectColor,
-                );
-                cy.get("@choiceInlineSelectInput").should(
-                    "have.attr",
-                    "aria-label",
-                    "Pick the right color (Incorrect)",
-                );
-
-                cy.get("@choiceInlineSelect").click();
-                getOpenInlineChoiceMenu()
-                    .contains("blue")
-                    .click({ force: true });
-                cy.get("#ansChoiceInline button").click();
-                cy.get("@choiceInlineSelect").should(
-                    "have.css",
-                    "border-color",
-                    partialColor,
-                );
-                cy.get("@choiceInlineSelectInput").should(
-                    "have.attr",
-                    "aria-label",
-                    "Pick the right color (Partially correct)",
-                );
+            cy.get("@mathInput").type("{backspace}y{enter}", {
+                force: true,
             });
-        },
-    );
+            cy.get("@mathInputField").should(
+                "have.css",
+                "border-color",
+                partialColor,
+            );
+            checkMathInputLabelText("What is x? (Partially correct)");
+
+            cy.get("@mathInput").type("{backspace}z{enter}", {
+                force: true,
+            });
+            cy.get("@mathInputField").should(
+                "have.css",
+                "border-color",
+                incorrectColor,
+            );
+            checkMathInputLabelText("What is x? (Incorrect)");
+
+            // Text answer
+            cy.get("#ansText input").as("textInput");
+            cy.get("@textInput")
+                .should("have.css", "border-color", defaultColor)
+                .should("not.have.attr", "aria-label");
+            cy.get("@textInput").type("hello{enter}", { force: true }).blur();
+            cy.get("@textInput")
+                .should("have.css", "border-color", correctColor)
+                .should("have.attr", "aria-description", "(Correct)");
+            cy.get("@textInput").clear().type("bye{enter}", { force: true });
+            cy.get("@textInput")
+                .should("have.css", "border-color", partialColor)
+                .should("have.attr", "aria-description", "(Partially correct)");
+            cy.get("@textInput").clear().type("hi{enter}", { force: true });
+            cy.get("@textInput")
+                .should("have.css", "border-color", incorrectColor)
+                .should("have.attr", "aria-description", "(Incorrect)");
+
+            // choice inline answer
+            cy.get("#ansChoiceInline .custom-select").as("choiceInlineSelect");
+            cy.get("#ansChoiceInline .custom-select input").as(
+                "choiceInlineSelectInput",
+            );
+            cy.get("@choiceInlineSelect").should(
+                "have.css",
+                "border-color",
+                defaultColor,
+            );
+            cy.get("@choiceInlineSelectInput").should(
+                "have.attr",
+                "aria-label",
+                "Pick the right color",
+            );
+
+            cy.get("#ansChoiceInline button").click(); // to submit without selection
+            cy.get("@choiceInlineSelect").should(
+                "have.css",
+                "border-color",
+                incorrectColor,
+            );
+            cy.get("@choiceInlineSelectInput").should(
+                "have.attr",
+                "aria-label",
+                "Pick the right color (Incorrect)",
+            );
+
+            cy.get("@choiceInlineSelect").click();
+            getOpenInlineChoiceMenu().contains("red").click({ force: true });
+            cy.get("#ansChoiceInline button").click();
+            cy.get("@choiceInlineSelect").should(
+                "have.css",
+                "border-color",
+                correctColor,
+            );
+            cy.get("@choiceInlineSelectInput").should(
+                "have.attr",
+                "aria-label",
+                "Pick the right color (Correct)",
+            );
+
+            cy.get("@choiceInlineSelect").click();
+            getOpenInlineChoiceMenu().contains("green").click({ force: true });
+            cy.get("#ansChoiceInline button").click();
+            cy.get("@choiceInlineSelect").should(
+                "have.css",
+                "border-color",
+                incorrectColor,
+            );
+            cy.get("@choiceInlineSelectInput").should(
+                "have.attr",
+                "aria-label",
+                "Pick the right color (Incorrect)",
+            );
+
+            cy.get("@choiceInlineSelect").click();
+            getOpenInlineChoiceMenu().contains("blue").click({ force: true });
+            cy.get("#ansChoiceInline button").click();
+            cy.get("@choiceInlineSelect").should(
+                "have.css",
+                "border-color",
+                partialColor,
+            );
+            cy.get("@choiceInlineSelectInput").should(
+                "have.attr",
+                "aria-label",
+                "Pick the right color (Partially correct)",
+            );
+        });
+    });
 
     it("input's border color does not change if colorCorrectness is false", () => {
         loadPrototype(`
@@ -1126,8 +1105,8 @@ describe("Prototype answer checks Tests", { tags: ["@group2"] }, function () {
     });
 
     knownFailure(
-        "#3960",
-        "an input's border isn't DoenetViewer's gray",
+        "#4042",
+        "an answer's submittedResponses before a submission is empty on the cells core, where the JS core shows a blank (＿)",
         "mathInput with forAnswer colors border and determines response",
         () => {
             // Also test that bug where current responses was not rendering correctly.
