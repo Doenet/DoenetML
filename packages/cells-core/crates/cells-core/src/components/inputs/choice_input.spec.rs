@@ -140,6 +140,26 @@ spec! {
         diagnostics["cells-unsupported"]
     }
 
+    // REFERENCES-1.9: an extend shares its referent's selection, so it
+    // takes neither choices of its own nor shuffleOrder.
+    case "choices written inside an extend are an error" {
+        doenet r#"<choiceInput name="ci"><choice>a</choice><choice>b</choice></choiceInput><choiceInput extend="$ci"><choice>c</choice></choiceInput>"#;
+        diagnostics["doenet-e0058"]
+        expect { "ci.selectedIndex" = M }
+    }
+
+    case "shuffleOrder on an extend is an error" {
+        doenet r#"<choiceInput name="ci"><choice>a</choice><choice>b</choice></choiceInput><choiceInput extend="$ci" shuffleOrder/>"#;
+        diagnostics["doenet-e0059"]
+        expect { "ci.selectedIndex" = M }
+    }
+
+    case "an extend writing a label is no error" {
+        doenet r#"<choiceInput name="ci"><choice>a</choice><choice>b</choice></choiceInput><choiceInput name="e" extend="$ci"><label>again</label></choiceInput>"#;
+        act("e", "updateSelectedIndices", [2])
+        expect { "ci.selectedIndex" = 2 }
+    }
+
     // A choice is submitted when its answer's last submission chose it,
     // and a bare reference to it is that (#3755, #3979).
     case "a choice is submitted once its answer submits it" {

@@ -346,14 +346,14 @@ steps:
 expectedFailures:
     cells:
         ref: "#3075"
-        reason: "an error at the `<conditionalContent>`, where the principle says an info at the reference"
+        reason: "a collect from a section in a branch interface isn't supported: an error at the collect, where the principle says an info"
         fails:
             - "after the load: shows"
             - 'after the load: no info at "<collect from=\"$cc.S\" componentType='
-            - 'after the load: unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case'
-            - 'after step 1 (setBoolean): unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case'
+            - 'after the load: unexpected error cells-unsupported at "<collect from=\"$cc.S\" componentType='
+            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<collect from=\"$cc.S\" componentType='
             - 'after step 2 (setBoolean): no info at "<collect from=\"$cc.S\" componentType='
-            - 'after step 2 (setBoolean): unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case'
+            - 'after step 2 (setBoolean): unexpected error cells-unsupported at "<collect from=\"$cc.S\" componentType='
 ```
 
 ```yaml case
@@ -1183,12 +1183,6 @@ expectedFailures:
         reason: "no box after a tag with an attribute in error"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#3075"
-        reason: "the keyword's error is marked at the whole tag"
-        fails:
-            - 'after the load: no error at "type=\"banana\""'
-            - 'after the load: unexpected error doenet-e0099 at "<list type=\"banana\">1 2</list>"'
 ```
 
 ```yaml case

@@ -110,6 +110,19 @@ impl SourceReader<'_> {
                     Ok(None) => return NotFound,
                     Ok(Some((hops, e))) => at = Place::Elem(self.template_up(t, hops), e),
                 }
+                // A name a choice's branches declare is found at the choice
+                // (CHOICES-1.5), and taken from there as `$cc.x` is.
+                if let Place::Elem(ct, ce) = at
+                    && let Body::Choice(cid) = self.elem(ct, ce).body
+                    && self.elem(ct, ce).name != StrId::NONE
+                    && self.names().id_of(self.dast, self.elem(ct, ce).name) != Some(id)
+                {
+                    at = match self.branch_step(cid, name) {
+                        None => return NotFound,
+                        Some(Branch::Several) => return resolved(at, stop, i, None),
+                        Some(Branch::One(b, x)) => Place::Elem(b, x),
+                    };
+                }
             } else if !name.is_empty() {
                 match at {
                     Place::Elem(t, e) => {

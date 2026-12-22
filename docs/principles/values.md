@@ -506,8 +506,8 @@ notation means a value read and written back through the reference round-trips.
 **Related.** VALUES-1.1, ATTRIBUTES-2.4, INHERITANCE-1.8, LISTS-1.1.
 
 **Status.** Known violations: #2408 (`<math format="latex">` parses a text of unknown notation as
-plain text); #4048 (the cells core wraps a text in an `<m>`, `<me>` or `<md>` in `\text{}`); #4049
-(neither core applies a math's `splitSymbols` and `functionSymbols` to a text it reads).
+plain text); #4049 (neither core applies a math's `splitSymbols` and `functionSymbols` to a text
+it reads).
 
 **Cases.**
 
@@ -617,36 +617,18 @@ expectedFailures:
 name: a text in an m goes into its LaTeX raw
 doenetML: <setup><text name="t">x^2</text></setup><p><m>$t</m></p>
 expect: { shows: x^2 }
-expectedFailures:
-    cells:
-        ref: "#4048"
-        reason: "the text is wrapped in \\text{}: \\text{x^2}"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
 name: a text of letters in an m is not wrapped as words
 doenetML: <setup><text name="t">abc</text></setup><p><m>$t</m></p>
 expect: { shows: abc }
-expectedFailures:
-    cells:
-        ref: "#4048"
-        reason: "the text is wrapped in \\text{}: \\text{abc}"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
 name: a text in an me goes into its LaTeX raw
 doenetML: <setup><text name="t">x^2</text></setup><me>$t + 1</me>
 expect: { shows: x^2 + 1 }
-expectedFailures:
-    cells:
-        ref: "#4048"
-        reason: "the text is wrapped in \\text{}: \\text{x^2} + 1"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -672,24 +654,12 @@ expectedFailures:
 name: a text in an md goes into its LaTeX raw
 doenetML: <setup><text name="t">x^2</text></setup><md><mrow>$t</mrow></md>
 expect: { shows: "\\notag x^2" }
-expectedFailures:
-    cells:
-        ref: "#4048"
-        reason: "the text is wrapped in \\text{}: \\notag \\text{x^2}"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
 name: a text in an m is not escaped
 doenetML: <setup><text name="t">\frac{1}{2}</text></setup><p><m>$t</m></p>
 expect: { shows: "\\frac{1}{2}" }
-expectedFailures:
-    cells:
-        ref: "#4048"
-        reason: "the text is wrapped in \\text{}: \\text{\\frac{1}{2}}"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -715,12 +685,6 @@ expectedFailures:
 name: a text written in \text{} in an m shows as words
 doenetML: <setup><text name="t">two words</text></setup><p><m>\text{$t}</m></p>
 expect: { shows: "\\text{two words}" }
-expectedFailures:
-    cells:
-        ref: "#4048"
-        reason: "the text is wrapped in a second \\text{}: \\text{ \\text{two words} }"
-        fails:
-            - "after the load: shows"
 ```
 
 ---
@@ -2156,11 +2120,10 @@ expectedFailures:
         fails:
             - "after the load: shows"
     cells:
-        ref: "#2988"
-        reason: "a text has no numCharacters property"
+        ref: "#21"
+        reason: "the spaces are kept: it shows the text as written, and numCharacters is 9"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$t.numCharacters"'
 ```
 
 ```yaml case
