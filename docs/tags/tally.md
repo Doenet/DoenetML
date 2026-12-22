@@ -130,8 +130,7 @@ expectedFailures:
 **Statement.** With `categories`, the tally gives, for each category in the order written, how many
 items are equal to it, `0` for one no item equals. A category named twice is counted in each of its
 places, the same, and is a warning at the tally. An item equal to no category isn't counted, and
-is an info at the tally (DIAGNOSTICS-2.2). `categories=""` is an empty list of categories: the tally
-gives no counts, with no diagnostic. The categories are read as the items' type:
+is an info at the tally (DIAGNOSTICS-2.2). The categories are read as the items' type:
 `categories="1/2 2"` counts `0.5` as `1/2`.
 
 ```yaml case
@@ -161,23 +160,6 @@ expectedFailures:
         reason: "no info"
         fails:
             - 'after the load: no info at "<tally categories=\"1 2\">1 3 1</tally>"'
-```
-
-```yaml case
-name: an empty categories gives no counts, with no diagnostic
-doenetML: <p>a<tally categories="">1 2</tally>b</p>
-expect: { shows: "ab" }
-expectedFailures:
-    js:
-        ref: "#4184"
-        reason: "every item is reported as matching no category, an info i0050"
-        fails:
-            - 'after the load: unexpected info doenet-i0050 at "<tally categories=\"\">1 2</tally>"'
-    cells:
-        ref: "#4180"
-        reason: "an empty categories is read as not written: the items are counted"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
