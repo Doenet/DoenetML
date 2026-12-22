@@ -1496,9 +1496,14 @@ impl<'a> SourceReader<'a> {
                                     && crate::components::values::list::names_nothing(name))
                             });
                             let Some(sel) = sel else {
-                                return Err(Error::UnknownProp {
-                                    name: self.elem_label(cur_t, e),
-                                    prop: component_type.canonical_prop(name).into(),
+                                let (name, prop) = (
+                                    self.elem_label(cur_t, e),
+                                    component_type.canonical_prop(name).into(),
+                                );
+                                return Err(if component_type.lists_items() {
+                                    Error::CollectionHasNoProp { name, prop }
+                                } else {
+                                    Error::UnknownProp { name, prop }
                                 });
                             };
                             prop = Some(prop_of(sel));
