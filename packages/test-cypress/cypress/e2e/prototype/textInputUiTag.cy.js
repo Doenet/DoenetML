@@ -4,16 +4,23 @@
  * name (#3352). A case that fails for a recorded reason is a known failure
  * naming its issue (`knownFailure` in `./prototype.js`).
  *
- * Not ported here, by the reason the original can't run on the prototype
- * as written (state variables and internal ids, host flags, reload):
- * - "set value from immediateValue on reload": host flags
- * - "focused state variable is not saved to database (doNotSave)": host flags
- * - "keeps every key when core replies before the renderer update": unusual load
- * - "shows another action's change held back while an Enter that changes nothing was in flight": unusual load
- * - "an update still due from a replaced core does not hold back the next one's": unusual load
+ * A reload keeps the state in the local store (`allowLocalState`), as in
+ * the original.
+ *
+ * Not ported here: the three keystroke races ("keeps every key when core
+ * replies before the renderer update", "shows another action's change held
+ * back while an Enter that changes nothing was in flight", "an update still
+ * due from a replaced core does not hold back the next one's"). They hold
+ * back `DoenetViewer`'s Comlink messages (`controlCoreMessages`), which the
+ * prototype's cells worker doesn't use; its own races are covered by
+ * `doenetml-prototype/test/text-input.test.tsx`.
  */
-import { controlCoreMessages } from "../../support/coreMessages";
-import { knownFailure, loadPrototype, openInlineChoiceMenu } from "./prototype";
+import {
+    knownFailure,
+    loadPrototype,
+    openInlineChoiceMenu,
+    setRunnerFlag,
+} from "./prototype";
 
 const getOpenInlineChoiceMenu = openInlineChoiceMenu;
 
@@ -484,6 +491,65 @@ describe("Prototype textInput UI Tests", { tags: ["@group1"] }, function () {
 
             cy.log("Blur the input: focused becomes false");
             cy.get("#ti_input").blur();
+            cy.get("#fv").should("have.text", "focused: false");
+        },
+    );
+
+    it("set value from immediateValue on reload", () => {
+        const doenetML = `
+    <p><textInput name="ti" /></p>
+
+    <p name="pv">value: $ti</p>
+    <p name="piv">immediate value: $ti.immediateValue</p>
+    `;
+        setRunnerFlag("allowLocalState");
+        loadPrototype(doenetML);
+
+        cy.get("#ti_input").type("hello");
+        cy.get("#piv").should("have.text", "immediate value: hello");
+        cy.get("#pv").should("have.text", "value: ");
+
+        cy.wait(1500); // the local state is saved after a debounce
+
+        cy.reload();
+        loadPrototype(doenetML);
+
+        cy.get("#pv").should("have.text", "value: hello");
+        cy.get("#piv").should("have.text", "immediate value: hello");
+    });
+
+    knownFailure(
+        "#2934",
+        "a textInput has no focused prop on the cells core",
+        "focused state variable is not saved to database (doNotSave)",
+        () => {
+            const doenetML = `
+    <p><textInput name="ti">
+      <label>hello</label>
+    </textInput></p>
+    <p name="fv">focused: <boolean extend="$ti.focused" /></p>
+    <p name="piv">immediate value: <text extend="$ti.immediateValue" /></p>
+    `;
+            setRunnerFlag("allowLocalState");
+            loadPrototype(doenetML);
+
+            cy.get("#fv").should("have.text", "focused: false");
+            cy.get("#piv").should("have.text", "immediate value: ");
+
+            cy.get("#ti_input").focus();
+            cy.get("#fv").should("have.text", "focused: true");
+
+            cy.get("#ti_input").type("hello");
+            cy.get("#fv").should("have.text", "focused: true");
+            cy.get("#piv").should("have.text", "immediate value: hello");
+
+            cy.wait(1500); // the local state is saved after a debounce
+
+            cy.reload();
+            loadPrototype(doenetML);
+
+            // The immediate value is restored; whether it was focused is not.
+            cy.get("#piv").should("have.text", "immediate value: hello");
             cy.get("#fv").should("have.text", "focused: false");
         },
     );
