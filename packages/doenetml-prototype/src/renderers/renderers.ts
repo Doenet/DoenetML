@@ -13,6 +13,7 @@ import {
     Problem,
     Division,
     Text,
+    TextValue,
     TextInput,
     Number,
     Boolean,
@@ -180,20 +181,6 @@ function renderAs(
 }
 
 /**
- * Component that renders the value of `props[attr]` in a span that carries
- * the element's id. This can be used to render the `value` or `text` prop of
- * a component.
- */
-function showAttrOnly<T extends string>(
-    attr: T,
-): { component: BasicComponent<{ props: { [K in T]: string } }> } {
-    return {
-        component: ({ node, htmlId }) =>
-            React.createElement("span", { id: htmlId }, node.data.props[attr]),
-    };
-}
-
-/**
  * A sectioning component other than `section` itself, which the core sends
  * as `division`: drawn as a division under its own name.
  */
@@ -283,11 +270,11 @@ export const TEXT_MODE_COMPONENTS: RendererObject = {
     iff: { component: Boolean },
     implies: { component: Boolean },
     image: { component: Image },
-    intComma: showAttrOnly("text"),
+    intComma: { component: TextValue },
     // The operator of a math, as text (ADR 0104).
-    extractMathOperator: showAttrOnly("text"),
+    extractMathOperator: { component: TextValue },
     introduction: passThroughWithRenamedTag("div"),
-    integer: showAttrOnly("text"),
+    integer: { component: Number },
     interval: { component: M },
     ion: { component: M },
     ionicCompound: { component: M },
@@ -295,7 +282,7 @@ export const TEXT_MODE_COMPONENTS: RendererObject = {
     isBlank: { component: Boolean },
     isInteger: { component: Boolean },
     isNumber: { component: Boolean },
-    latex: showAttrOnly("text"),
+    latex: { component: TextValue },
     lcm: { component: M },
     legend: GraphOnly,
     li: { component: Li, passthroughChildren: true },
@@ -347,7 +334,7 @@ export const TEXT_MODE_COMPONENTS: RendererObject = {
     parabola: GraphOnly,
     piecewiseFunction: { component: M },
     paragraphs: Section,
-    pluralize: showAttrOnly("text"),
+    pluralize: { component: TextValue },
     point: { component: PointInText },
     polygon: GraphOnly,
     polyline: GraphOnly,

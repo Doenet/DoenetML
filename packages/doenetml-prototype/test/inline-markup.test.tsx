@@ -81,6 +81,36 @@ describe("inline values", () => {
     });
 });
 
+describe("text colors", () => {
+    it("colors a text, a number, a math and an m by their own style", async () => {
+        const doc = await render(
+            `<setup><styleDefinition styleNumber="7" textColor="green" backgroundColor="yellow" /></setup>
+<p><text name="t">hi</text> <text name="t7" styleNumber="7">styled</text> <number name="n7" styleNumber="7">4</number> <math name="x7" styleNumber="7">z</math> <intComma name="ic" styleNumber="7">12345</intComma></p>`,
+        );
+        for (const name of ["t7", "n7", "x7", "ic"]) {
+            const el = doc.querySelector(`#${name}`) as HTMLElement;
+            expect(el.style.color, name).toBe("green");
+            expect(el.style.backgroundColor, name).toBe("yellow");
+        }
+        const plain = doc.querySelector("#t") as HTMLElement;
+        expect(plain.style.color).not.toBe("");
+        expect(plain.style.backgroundColor).toBe("");
+    });
+
+    it("draws an integer as a number and an intComma as a text", async () => {
+        const doc = await render(
+            `<p><integer name="i">7</integer> <intComma name="ic">12345</intComma></p>`,
+        );
+        const i = doc.querySelector("#i")!;
+        expect(i.children).toHaveLength(1);
+        expect((i.children[0] as HTMLElement).style.display).toBe("inline");
+        expect(i.textContent).toBe("7");
+        const ic = doc.querySelector("#ic")!;
+        expect(ic.children).toHaveLength(0);
+        expect(ic.textContent).toBe("12,345");
+    });
+});
+
 describe("inline markup", () => {
     it("draws c and attr as code with a 12px block margin", async () => {
         const doc = await render(

@@ -134,6 +134,26 @@ pub(crate) fn style_of(r: &mut Reader<'_>, c: CompIdx) -> Map<String, Value> {
     }
 }
 
+/// The keys of a style that color text: what a text, a number or a math
+/// drawn in text reads of its `selectedStyle` (the renderers'
+/// `textRendererStyle`).
+const TEXT_STYLE_KEYS: [&str; 4] = [
+    "textColor",
+    "textColorDarkMode",
+    "backgroundColor",
+    "backgroundColorDarkMode",
+];
+
+/// The text colors of `c`'s own style, as a value drawn in text colors its
+/// text and background (`selectedStyle`, those keys alone).
+pub(crate) fn text_style_of(r: &mut Reader<'_>, c: CompIdx) -> Map<String, Value> {
+    let style = style_of(r, c);
+    TEXT_STYLE_KEYS
+        .into_iter()
+        .filter_map(|key| Some((key.to_string(), style.get(key)?.clone())))
+        .collect()
+}
+
 /// The text colors of `c`'s label (its last `<label>` child's style, else
 /// its own), as a renderer colors the label's text.
 fn label_text_style(r: &mut Reader<'_>, c: CompIdx) -> Map<String, Value> {

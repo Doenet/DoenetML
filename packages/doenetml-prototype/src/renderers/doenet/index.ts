@@ -63,6 +63,7 @@ export * from "./tabular";
 export * from "./tag";
 export * from "./tagc";
 export * from "./text";
+export * from "./text-value";
 export * from "./text-input";
 export * from "./point";
 export * from "./title";
