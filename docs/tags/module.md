@@ -20,11 +20,14 @@ here:
 
 ### module.attributes: each copy shows the module with its own attributes, the defaults where it sets none
 
-**Statement.** A `<module>` shows its content where it is written, with its declared defaults; one
-written in a `<setup>` shows nothing there. Each `<module copy>` shows the content again, with each
-declared attribute it sets, written literally or as a reference, and the default for the rest. A
-value given by a reference changes as what it names changes. Copies are independent of each other:
-an input in one copy is not the input in another. `$c.n` reads a copy's attribute `n`.
+**Statement.** A `<module>` shows its content where it is written, with each declared attribute it
+writes, and the declared default for the rest; one written in a `<setup>` shows nothing there. Each
+`<module copy>` shows the content again, with each declared attribute it writes, literally or as a
+reference, and its source's value for the rest: the default, the value written on the definition,
+or, for a copy of a copy, the earlier copy's. A value given by a reference changes as what it names
+changes. Copies are independent of each other: an input in one copy is not the input in another.
+`$c.n` reads a copy's attribute `n`. What a declared attribute named like one of `<module>`'s own
+attributes (`asList`) does is open.
 
 ```yaml case
 name: a copy shows the defaults, or the values it sets
@@ -55,6 +58,18 @@ steps:
 ```
 
 ```yaml case
+name: an attribute written on the definition replaces the default, for its copies too
+doenetML: <module name="g" xmin="5"><moduleAttributes><number name="xmin">-10</number></moduleAttributes><p>[$xmin]</p></module><module copy="$g"/>
+expect: { shows: "[5] [5]" }
+```
+
+```yaml case
+name: a copy of a copy keeps the earlier copy's attributes
+doenetML: <setup><module name="m"><moduleAttributes><number name="n">1</number><number name="k">2</number></moduleAttributes><p>[$n $k]</p></module></setup><module name="c" copy="$m" n="3"/><module copy="$c" k="4"/>
+expect: { shows: "[3 2] [3 4]" }
+```
+
+```yaml case
 name: a copy's attributes are read through its name
 doenetML: <setup><module name="m"><moduleAttributes><number name="n">1</number><boolean name="b">false</boolean></moduleAttributes><p>[$n $b]</p></module></setup><module name="c" copy="$m" n="4"/><p>{$c.n} {$c.b}</p>
 expect: { shows: "[4 false] {4} {false}" }
@@ -74,7 +89,8 @@ type (PLACEMENT-1.3, ATTRIBUTES-1.1):
   with no diagnostic;
 - a `<label>` is the label's text.
 
-What a `<number>` written empty (`n=""`) gives is open.
+A `<number>`, or another attribute that takes one value, written empty (`n=""`) is read as not
+written, with a warning at the attribute (PLACEMENT-1.3, which has its case).
 
 ```yaml case
 name: a boolean is true written with no value, or as written, or from a reference
