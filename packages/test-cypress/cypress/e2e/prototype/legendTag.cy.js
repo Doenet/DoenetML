@@ -144,8 +144,8 @@ describe("Prototype Legend Tag Tests", { tags: ["@group2"] }, function () {
     );
 
     knownFailure(
-        "#3345",
-        "the board div has no jxgbox class",
+        "#2921",
+        "the legend draws no box, swatches or labels as DoenetViewer's does",
         "legend swatches honor the layer attribute",
         () => {
             cy.window().then(async (win) => {
@@ -188,8 +188,8 @@ describe("Prototype Legend Tag Tests", { tags: ["@group2"] }, function () {
     );
 
     knownFailure(
-        "#3345",
-        "the board div has no jxgbox class",
+        "#2921",
+        "the legend draws no box, swatches or labels as DoenetViewer's does",
         "boxed legend is painted over what passes behind it",
         () => {
             cy.window().then(async (win) => {
@@ -235,8 +235,8 @@ describe("Prototype Legend Tag Tests", { tags: ["@group2"] }, function () {
     );
 
     knownFailure(
-        "#3345",
-        "the board div has no jxgbox class",
+        "#2921",
+        "the legend draws no box, swatches or labels as DoenetViewer's does",
         "boxed legend takes its background from a style definition",
         () => {
             cy.window().then(async (win) => {
@@ -266,8 +266,8 @@ describe("Prototype Legend Tag Tests", { tags: ["@group2"] }, function () {
     );
 
     knownFailure(
-        "#3345",
-        "the board div has no jxgbox class",
+        "#2921",
+        "the legend draws no box, swatches or labels as DoenetViewer's does",
         "marker and rectangle swatches honor the layer attribute",
         () => {
             cy.window().then(async (win) => {
@@ -339,8 +339,8 @@ describe("Prototype Legend Tag Tests", { tags: ["@group2"] }, function () {
     );
 
     knownFailure(
-        "#3345",
-        "the board div has no jxgbox class",
+        "#2921",
+        "the legend draws no box, swatches or labels as DoenetViewer's does",
         "a boxed legend fits a label that MathJax typesets",
         () => {
             cy.window().then(async (win) => {
@@ -378,8 +378,8 @@ describe("Prototype Legend Tag Tests", { tags: ["@group2"] }, function () {
     );
 
     knownFailure(
-        "#3345",
-        "the board div has no jxgbox class",
+        "#2921",
+        "the legend draws no box, swatches or labels as DoenetViewer's does",
         "a boxed legend follows the dark-mode background",
         () => {
             cy.window().then(async (win) => {
@@ -459,16 +459,12 @@ describe("Prototype Legend Tag Tests", { tags: ["@group2"] }, function () {
         },
     );
 
-    knownFailure(
-        "#3345",
-        "the board div has no jxgbox class",
-        "a legend keeps every label on one row",
-        () => {
-            cy.window().then(async (win) => {
-                win.postMessage(
-                    {
-                        usePrototype: true,
-                        doenetML: `
+    it("a legend keeps every label on one row", () => {
+        cy.window().then(async (win) => {
+            win.postMessage(
+                {
+                    usePrototype: true,
+                    doenetML: `
     <graph>
         <function name="f">x^2</function>
         <point name="P" styleNumber="2">(1,1)</point>
@@ -478,45 +474,39 @@ describe("Prototype Legend Tag Tests", { tags: ["@group2"] }, function () {
         </legend>
     </graph>
     `,
-                    },
-                    "*",
-                );
-            });
-
-            cy.contains(".jxgbox .JXGtext", "cannot possibly").should(
-                "be.visible",
+                },
+                "*",
             );
+        });
 
-            // A label is an absolutely positioned div, so one too long for the
-            // room beside it wraps — and the legend, which gives each entry a
-            // single row and draws its box around those rows, has no way to hold
-            // it. Both labels stay one line tall, and neither reaches the row the
-            // other is on.
-            cy.contains(".jxgbox .JXGtext", "short").then(($short) => {
-                const rowHeight = $short[0].getBoundingClientRect().height;
-                expect(
-                    rowHeight,
-                    "a one-line label's height",
-                ).to.be.greaterThan(0);
-                cy.contains(".jxgbox .JXGtext", "cannot possibly").should(
-                    ($long) => {
-                        const long = $long[0].getBoundingClientRect();
-                        expect(long.height, "the long label's height").to.eq(
-                            rowHeight,
-                        );
-                        expect(
-                            long.bottom,
-                            "the long label's bottom edge",
-                        ).to.be.lessThan($short[0].getBoundingClientRect().top);
-                    },
-                );
-            });
-        },
-    );
+        cy.contains(".jxgbox .JXGtext", "cannot possibly").should("be.visible");
+
+        // A label is an absolutely positioned div, so one too long for the
+        // room beside it wraps — and the legend, which gives each entry a
+        // single row and draws its box around those rows, has no way to hold
+        // it. Both labels stay one line tall, and neither reaches the row the
+        // other is on.
+        cy.contains(".jxgbox .JXGtext", "short").then(($short) => {
+            const rowHeight = $short[0].getBoundingClientRect().height;
+            expect(rowHeight, "a one-line label's height").to.be.greaterThan(0);
+            cy.contains(".jxgbox .JXGtext", "cannot possibly").should(
+                ($long) => {
+                    const long = $long[0].getBoundingClientRect();
+                    expect(long.height, "the long label's height").to.eq(
+                        rowHeight,
+                    );
+                    expect(
+                        long.bottom,
+                        "the long label's bottom edge",
+                    ).to.be.lessThan($short[0].getBoundingClientRect().top);
+                },
+            );
+        });
+    });
 
     knownFailure(
-        "#3345",
-        "the board div has no jxgbox class",
+        "#2921",
+        "the legend draws no box, swatches or labels as DoenetViewer's does",
         "a changed legend keeps its swatches and labels",
         () => {
             cy.window().then(async (win) => {
@@ -578,8 +568,8 @@ describe("Prototype Legend Tag Tests", { tags: ["@group2"] }, function () {
     );
 
     knownFailure(
-        "#3345",
-        "the board div has no jxgbox class",
+        "#2921",
+        "the legend draws no box, swatches or labels as DoenetViewer's does",
         "a latex label keeps its text object when it changes",
         () => {
             cy.window().then(async (win) => {
@@ -622,8 +612,8 @@ describe("Prototype Legend Tag Tests", { tags: ["@group2"] }, function () {
     );
 
     knownFailure(
-        "#3345",
-        "the board div has no jxgbox class",
+        "#2921",
+        "the legend draws no box, swatches or labels as DoenetViewer's does",
         "a legend lays out from a label's full width",
         () => {
             cy.window().then(async (win) => {
@@ -655,8 +645,8 @@ describe("Prototype Legend Tag Tests", { tags: ["@group2"] }, function () {
     );
 
     knownFailure(
-        "#3345",
-        "the board div has no jxgbox class",
+        "#2921",
+        "the legend draws no box, swatches or labels as DoenetViewer's does",
         "a legend follows a label that grows where it stands",
         () => {
             cy.window().then(async (win) => {
@@ -697,8 +687,8 @@ describe("Prototype Legend Tag Tests", { tags: ["@group2"] }, function () {
     );
 
     knownFailure(
-        "#3345",
-        "the board div has no jxgbox class",
+        "#2921",
+        "the legend draws no box, swatches or labels as DoenetViewer's does",
         "a legend follows a latex label that grows where it stands",
         () => {
             cy.window().then(async (win) => {
@@ -748,8 +738,8 @@ describe("Prototype Legend Tag Tests", { tags: ["@group2"] }, function () {
     );
 
     knownFailure(
-        "#3345",
-        "the board div has no jxgbox class",
+        "#2921",
+        "the legend draws no box, swatches or labels as DoenetViewer's does",
         "a legend can gain and lose its box while it is shown",
         () => {
             cy.window().then(async (win) => {
@@ -791,8 +781,8 @@ describe("Prototype Legend Tag Tests", { tags: ["@group2"] }, function () {
     );
 
     knownFailure(
-        "#3345",
-        "the board div has no jxgbox class",
+        "#2921",
+        "the legend draws no box, swatches or labels as DoenetViewer's does",
         "marker and rectangle swatches are restyled in place",
         () => {
             cy.window().then(async (win) => {
@@ -866,8 +856,8 @@ describe("Prototype Legend Tag Tests", { tags: ["@group2"] }, function () {
     );
 
     knownFailure(
-        "#3345",
-        "the board div has no jxgbox class",
+        "#2921",
+        "the legend draws no box, swatches or labels as DoenetViewer's does",
         "swatches agree with their objects in both themes",
         () => {
             cy.window().then(async (win) => {
@@ -952,8 +942,8 @@ describe("Prototype Legend Tag Tests", { tags: ["@group2"] }, function () {
     );
 
     knownFailure(
-        "#3345",
-        "the board div has no jxgbox class",
+        "#2921",
+        "the legend draws no box, swatches or labels as DoenetViewer's does",
         "a legend follows entries being added and removed",
         () => {
             cy.window().then(async (win) => {
@@ -1015,8 +1005,8 @@ describe("Prototype Legend Tag Tests", { tags: ["@group2"] }, function () {
     );
 
     knownFailure(
-        "#3345",
-        "the board div has no jxgbox class",
+        "#2921",
+        "the legend draws no box, swatches or labels as DoenetViewer's does",
         "a legend's labels follow a layer that changes",
         () => {
             cy.window().then(async (win) => {
@@ -1060,8 +1050,8 @@ describe("Prototype Legend Tag Tests", { tags: ["@group2"] }, function () {
     );
 
     knownFailure(
-        "#3345",
-        "the board div has no jxgbox class",
+        "#2921",
+        "the legend draws no box, swatches or labels as DoenetViewer's does",
         "an unboxed legend draws no box",
         () => {
             cy.window().then(async (win) => {
@@ -1093,8 +1083,8 @@ describe("Prototype Legend Tag Tests", { tags: ["@group2"] }, function () {
     );
 
     knownFailure(
-        "#3345",
-        "the board div has no jxgbox class",
+        "#2921",
+        "the legend draws no box, swatches or labels as DoenetViewer's does",
         "a hidden legend draws nothing",
         () => {
             cy.window().then(async (win) => {
@@ -1144,8 +1134,8 @@ describe("Prototype Legend Tag Tests", { tags: ["@group2"] }, function () {
     );
 
     knownFailure(
-        "#3345",
-        "the board div has no jxgbox class",
+        "#2921",
+        "the legend draws no box, swatches or labels as DoenetViewer's does",
         "a right-aligned legend stays against the right edge when the x range changes",
         () => {
             cy.window().then(async (win) => {
@@ -1189,8 +1179,8 @@ describe("Prototype Legend Tag Tests", { tags: ["@group2"] }, function () {
     );
 
     knownFailure(
-        "#3345",
-        "the board div has no jxgbox class",
+        "#2921",
+        "the legend draws no box, swatches or labels as DoenetViewer's does",
         "a right-aligned legend stays against the right edge when the graph is resized",
         () => {
             cy.window().then(async (win) => {
@@ -1244,8 +1234,8 @@ describe("Prototype Legend Tag Tests", { tags: ["@group2"] }, function () {
         },
     );
     knownFailure(
-        "#3345",
-        "the board div has no jxgbox class",
+        "#2921",
+        "the legend draws no box, swatches or labels as DoenetViewer's does",
         "a left-aligned boxed legend stays sized to its label when the x range changes or the graph is resized",
         () => {
             cy.window().then(async (win) => {

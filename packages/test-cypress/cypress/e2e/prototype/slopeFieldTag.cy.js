@@ -4,7 +4,6 @@
  * fails for a recorded reason is a known failure naming its issue
  * (`knownFailure` in `./prototype.js`).
  */
-import { knownFailure } from "./prototype";
 import { cesc } from "@doenet/utils";
 
 /**
@@ -79,118 +78,100 @@ describe(
             cy.visit("/");
         });
 
-        knownFailure(
-            "#3345",
-            "the board's container is a div inside the graph's element, not the element itself",
-            "slope field draws its whole lattice as one curve, at the authored slopes",
-            () => {
-                cy.window().then((win) => {
-                    win.postMessage(
-                        {
-                            usePrototype: true,
-                            doenetML: `
+        it("slope field draws its whole lattice as one curve, at the authored slopes", () => {
+            cy.window().then((win) => {
+                win.postMessage(
+                    {
+                        usePrototype: true,
+                        doenetML: `
     <graph name="g" xMin="-3" xMax="3" yMin="-3" yMax="3">
         <slopeField>y - x</slopeField>
     </graph>
     `,
-                        },
-                        "*",
-                    );
-                });
+                    },
+                    "*",
+                );
+            });
 
-                withFieldCurve("g", (curve) => {
-                    expect(curve.dataX.length % 3, "three entries per mark").eq(
-                        0,
-                    );
-                    const segs = segments(curve);
-                    expect(segs.length, "number of marks").greaterThan(20);
+            withFieldCurve("g", (curve) => {
+                expect(curve.dataX.length % 3, "three entries per mark").eq(0);
+                const segs = segments(curve);
+                expect(segs.length, "number of marks").greaterThan(20);
 
-                    // y' = y - x is 0 along y = x, so that mark must be horizontal.
-                    const flat = segmentNear(segs, 1, 1);
-                    expect(flat[1][1] - flat[0][1]).closeTo(0, 1e-9);
-                    expect(flat[1][0] - flat[0][0]).greaterThan(0);
+                // y' = y - x is 0 along y = x, so that mark must be horizontal.
+                const flat = segmentNear(segs, 1, 1);
+                expect(flat[1][1] - flat[0][1]).closeTo(0, 1e-9);
+                expect(flat[1][0] - flat[0][0]).greaterThan(0);
 
-                    // At (0, 2) the slope is 2. The mark is sized in pixels but its
-                    // direction in user units is still (1, slope).
-                    const steep = segmentNear(segs, 0, 2);
-                    expect(
-                        (steep[1][1] - steep[0][1]) /
-                            (steep[1][0] - steep[0][0]),
-                    ).closeTo(2, 1e-9);
-                });
-            },
-        );
+                // At (0, 2) the slope is 2. The mark is sized in pixels but its
+                // direction in user units is still (1, slope).
+                const steep = segmentNear(segs, 0, 2);
+                expect(
+                    (steep[1][1] - steep[0][1]) / (steep[1][0] - steep[0][0]),
+                ).closeTo(2, 1e-9);
+            });
+        });
 
-        knownFailure(
-            "#3345",
-            "the board's container is a div inside the graph's element, not the element itself",
-            "vector field draws a shaft and two barbs per arrow",
-            () => {
-                cy.window().then((win) => {
-                    win.postMessage(
-                        {
-                            usePrototype: true,
-                            doenetML: `
+        it("vector field draws a shaft and two barbs per arrow", () => {
+            cy.window().then((win) => {
+                win.postMessage(
+                    {
+                        usePrototype: true,
+                        doenetML: `
     <graph name="g" xMin="-3" xMax="3" yMin="-3" yMax="3">
         <vectorField normalize>(y, -x)</vectorField>
     </graph>
     `,
-                        },
-                        "*",
-                    );
-                });
+                    },
+                    "*",
+                );
+            });
 
-                withFieldCurve("g", (curve) => {
-                    expect(
-                        curve.dataX.length % 9,
-                        "shaft plus two barbs per arrow",
-                    ).eq(0);
-                    const segs = segments(curve);
-                    expect(segs.length / 3, "number of arrows").greaterThan(20);
+            withFieldCurve("g", (curve) => {
+                expect(
+                    curve.dataX.length % 9,
+                    "shaft plus two barbs per arrow",
+                ).eq(0);
+                const segs = segments(curve);
+                expect(segs.length / 3, "number of arrows").greaterThan(20);
 
-                    // (y, -x) at (0, 2) is (2, 0): the shaft starts at the lattice
-                    // point and points along +x from there.
-                    const shaft = segmentNear(segs, 0, 2, "tail");
-                    expect(shaft[0][0], "tail x").closeTo(0, 1e-9);
-                    expect(shaft[0][1], "tail y").closeTo(2, 1e-9);
-                    expect(shaft[1][1] - shaft[0][1]).closeTo(0, 1e-9);
-                    expect(shaft[1][0] - shaft[0][0]).greaterThan(0);
-                });
-            },
-        );
+                // (y, -x) at (0, 2) is (2, 0): the shaft starts at the lattice
+                // point and points along +x from there.
+                const shaft = segmentNear(segs, 0, 2, "tail");
+                expect(shaft[0][0], "tail x").closeTo(0, 1e-9);
+                expect(shaft[0][1], "tail y").closeTo(2, 1e-9);
+                expect(shaft[1][1] - shaft[0][1]).closeTo(0, 1e-9);
+                expect(shaft[1][0] - shaft[0][0]).greaterThan(0);
+            });
+        });
 
-        knownFailure(
-            "#3345",
-            "the board's container is a div inside the graph's element, not the element itself",
-            "draws a field from an expression in the variables the field names",
-            () => {
-                // The names reach the wrapping <function> because the parser's sugar
-                // moves the attribute onto it. If they did not arrive, `u` and `v`
-                // would be free symbols, every lattice point would be NaN, and the
-                // graph would come up blank — which is why this is checked end to end.
-                cy.window().then((win) => {
-                    win.postMessage(
-                        {
-                            usePrototype: true,
-                            doenetML: `
+        it("draws a field from an expression in the variables the field names", () => {
+            // The names reach the wrapping <function> because the parser's sugar
+            // moves the attribute onto it. If they did not arrive, `u` and `v`
+            // would be free symbols, every lattice point would be NaN, and the
+            // graph would come up blank — which is why this is checked end to end.
+            cy.window().then((win) => {
+                win.postMessage(
+                    {
+                        usePrototype: true,
+                        doenetML: `
     <graph name="g" xMin="-3" xMax="3" yMin="-3" yMax="3">
         <vectorField name="vf" variables="u v" normalize>(v, -u)</vectorField>
     </graph>
     `,
-                        },
-                        "*",
-                    );
-                });
+                    },
+                    "*",
+                );
+            });
 
-                withFieldCurve("g", (curve) => {
-                    const segs = segments(curve);
-                    expect(segs.length / 3, "number of arrows").greaterThan(20);
+            withFieldCurve("g", (curve) => {
+                const segs = segments(curve);
+                expect(segs.length / 3, "number of arrows").greaterThan(20);
 
-                    const shaft = segmentNear(segs, 0, 2, "tail");
-                    expect(shaft[1][1] - shaft[0][1]).closeTo(0, 1e-9);
-                    expect(shaft[1][0] - shaft[0][0]).greaterThan(0);
-                });
-            },
-        );
+                const shaft = segmentNear(segs, 0, 2, "tail");
+                expect(shaft[1][1] - shaft[0][1]).closeTo(0, 1e-9);
+                expect(shaft[1][0] - shaft[0][0]).greaterThan(0);
+            });
+        });
     },
 );

@@ -285,16 +285,12 @@ describe(
             cy.get("#bi_input").should("not.have.attr", "aria-details");
         });
 
-        knownFailure(
-            "#3348",
-            "the prototype's boolean input label has no `${id}-label` id",
-            "labelPosition start and end",
-            () => {
-                cy.window().then(async (win) => {
-                    win.postMessage(
-                        {
-                            usePrototype: true,
-                            doenetML: `
+        it("labelPosition start and end", () => {
+            cy.window().then(async (win) => {
+                win.postMessage(
+                    {
+                        usePrototype: true,
+                        doenetML: `
     <p>Start label:
     <booleanInput name="bl" labelPosition="start">
       <label>start</label>
@@ -307,26 +303,25 @@ describe(
     </booleanInput>
     </p>
                     `,
-                        },
-                        "*",
-                    );
-                });
-
-                cy.log("Test start: label before checkbox");
-                cy.get("#bl")
-                    .children()
-                    .eq(0)
-                    .should("have.attr", "id", "bl-label");
-
-                cy.log(
-                    "Test end: label after checkbox (and checkWork/description if present)",
+                    },
+                    "*",
                 );
-                cy.get("#br")
-                    .children()
-                    .last()
-                    .should("have.attr", "id", "br-label");
-            },
-        );
+            });
+
+            cy.log("Test start: label before checkbox");
+            cy.get("#bl")
+                .children()
+                .eq(0)
+                .should("have.attr", "id", "bl-label");
+
+            cy.log(
+                "Test end: label after checkbox (and checkWork/description if present)",
+            );
+            cy.get("#br")
+                .children()
+                .last()
+                .should("have.attr", "id", "br-label");
+        });
 
         knownFailure(
             "#3348",
@@ -388,16 +383,12 @@ describe(
             },
         );
 
-        knownFailure(
-            "#3348",
-            "the prototype's boolean input label has no `${id}-label` id",
-            "label lines up with plain text in a neighboring table cell",
-            () => {
-                cy.window().then(async (win) => {
-                    win.postMessage(
-                        {
-                            usePrototype: true,
-                            doenetML: `
+        it("label lines up with plain text in a neighboring table cell", () => {
+            cy.window().then(async (win) => {
+                win.postMessage(
+                    {
+                        usePrototype: true,
+                        doenetML: `
     <tabular>
       <row>
         <cell><text name="plain">plain</text></cell>
@@ -407,25 +398,24 @@ describe(
     </tabular>
     <p name="values">$be $bs</p>
                     `,
-                        },
-                        "*",
-                    );
-                });
+                    },
+                    "*",
+                );
+            });
 
-                cy.get("#values").should("have.text", "false false");
+            cy.get("#values").should("have.text", "false false");
 
-                cy.get("#plain").then((plain) => {
-                    const plainTop = plain[0].getBoundingClientRect().top;
-                    for (const labelId of ["#be-label", "#bs-label"]) {
-                        cy.get(labelId).then((label) => {
-                            expect(
-                                label[0].getBoundingClientRect().top,
-                            ).to.be.closeTo(plainTop, 0.5);
-                        });
-                    }
-                });
-            },
-        );
+            cy.get("#plain").then((plain) => {
+                const plainTop = plain[0].getBoundingClientRect().top;
+                for (const labelId of ["#be-label", "#bs-label"]) {
+                    cy.get(labelId).then((label) => {
+                        expect(
+                            label[0].getBoundingClientRect().top,
+                        ).to.be.closeTo(plainTop, 0.5);
+                    });
+                }
+            });
+        });
 
         knownFailure(
             "#3677",

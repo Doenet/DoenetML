@@ -13,16 +13,12 @@ describe("Prototype Graph Tag Tests", { tags: ["@group1"] }, function () {
         cy.visit("/");
     });
 
-    knownFailure(
-        "#3345",
-        "a graph has no navigation bar as DoenetViewer draws it",
-        "changing bounding box",
-        () => {
-            cy.window().then(async (win) => {
-                win.postMessage(
-                    {
-                        usePrototype: true,
-                        doenetML: `
+    it("changing bounding box", () => {
+        cy.window().then(async (win) => {
+            win.postMessage(
+                {
+                    usePrototype: true,
+                    doenetML: `
     <text name="a">a</text>
     <graph name="graph1"><point>(0,0)</point>
     </graph>
@@ -38,124 +34,123 @@ describe("Prototype Graph Tag Tests", { tags: ["@group1"] }, function () {
     <p>Change ymax: <mathInput name="ymaxInput" bindValueTo="$graph1.yMax" /></p>
     
     `,
-                    },
-                    "*",
-                );
+                },
+                "*",
+            );
+        });
+
+        cy.get("#a").should("have.text", "a"); //wait for page to load
+
+        function checkLimits(xmin, xmax, ymin, ymax) {
+            cy.get("#xmin").should("have.text", String(xmin));
+            cy.get("#xmax").should("have.text", String(xmax));
+            cy.get("#ymin").should("have.text", String(ymin));
+            cy.get("#ymax").should("have.text", String(ymax));
+        }
+
+        let xmin = -10,
+            xmax = 10,
+            ymin = -10,
+            ymax = 10;
+
+        checkLimits(xmin, xmax, ymin, ymax);
+
+        // TODO: since longer have pan buttons, cannot pan with navigation bar.
+        // Can we pan with the mouse in cypress?
+
+        // Zoom in
+        cy.get("#graph1_navigationbar" + " > :nth-child(3)")
+            .click()
+            .then((_) => {
+                let meanx = (xmax + xmin) / 2;
+                xmin = meanx + 0.8 * (xmin - meanx);
+                xmax = meanx + 0.8 * (xmax - meanx);
+                let meany = (ymax + ymin) / 2;
+                ymin = meany + 0.8 * (ymin - meany);
+                ymax = meany + 0.8 * (ymax - meany);
+                checkLimits(xmin, xmax, ymin, ymax);
             });
 
-            cy.get("#a").should("have.text", "a"); //wait for page to load
+        // Zoom in
+        cy.get("#graph1_navigationbar" + " > :nth-child(3)")
+            .click()
+            .then((_) => {
+                let meanx = (xmax + xmin) / 2;
+                xmin = meanx + 0.8 * (xmin - meanx);
+                xmax = meanx + 0.8 * (xmax - meanx);
+                let meany = (ymax + ymin) / 2;
+                ymin = meany + 0.8 * (ymin - meany);
+                ymax = meany + 0.8 * (ymax - meany);
+                checkLimits(xmin, xmax, ymin, ymax);
+            });
 
-            function checkLimits(xmin, xmax, ymin, ymax) {
-                cy.get("#xmin").should("have.text", String(xmin));
-                cy.get("#xmax").should("have.text", String(xmax));
-                cy.get("#ymin").should("have.text", String(ymin));
-                cy.get("#ymax").should("have.text", String(ymax));
-            }
+        // Zoom out
+        cy.get("#graph1_navigationbar" + " > :nth-child(1)")
+            .click()
+            .then((_) => {
+                let meanx = (xmax + xmin) / 2;
+                xmin = meanx + (xmin - meanx) / 0.8;
+                xmax = meanx + (xmax - meanx) / 0.8;
+                let meany = (ymax + ymin) / 2;
+                ymin = meany + (ymin - meany) / 0.8;
+                ymax = meany + (ymax - meany) / 0.8;
+                checkLimits(xmin, xmax, ymin, ymax);
+            });
 
-            let xmin = -10,
-                xmax = 10,
-                ymin = -10,
-                ymax = 10;
+        cy.get("#xminInput" + " textarea")
+            .type(`{end}{backspace}{backspace}-8{enter}`, { force: true })
+            .then((_) => {
+                xmin = -8;
+                checkLimits(xmin, xmax, ymin, ymax);
+            });
 
-            checkLimits(xmin, xmax, ymin, ymax);
+        cy.get("#xmaxInput" + " textarea")
+            .type(`{end}{backspace}{backspace}12{enter}`, { force: true })
+            .then((_) => {
+                xmax = 12;
+                checkLimits(xmin, xmax, ymin, ymax);
+            });
 
-            // TODO: since longer have pan buttons, cannot pan with navigation bar.
-            // Can we pan with the mouse in cypress?
+        cy.get("#yminInput" + " textarea")
+            .type(`{end}{backspace}{backspace}-4{enter}`, { force: true })
+            .then((_) => {
+                ymin = -4;
+                checkLimits(xmin, xmax, ymin, ymax);
+            });
 
-            // Zoom in
-            cy.get("#graph1_navigationbar" + " > :nth-child(3)")
-                .click()
-                .then((_) => {
-                    let meanx = (xmax + xmin) / 2;
-                    xmin = meanx + 0.8 * (xmin - meanx);
-                    xmax = meanx + 0.8 * (xmax - meanx);
-                    let meany = (ymax + ymin) / 2;
-                    ymin = meany + 0.8 * (ymin - meany);
-                    ymax = meany + 0.8 * (ymax - meany);
-                    checkLimits(xmin, xmax, ymin, ymax);
-                });
+        cy.get("#ymaxInput" + " textarea")
+            .type(`{end}{backspace}{backspace}16{enter}`, { force: true })
+            .then((_) => {
+                ymax = 16;
+                checkLimits(xmin, xmax, ymin, ymax);
+            });
 
-            // Zoom in
-            cy.get("#graph1_navigationbar" + " > :nth-child(3)")
-                .click()
-                .then((_) => {
-                    let meanx = (xmax + xmin) / 2;
-                    xmin = meanx + 0.8 * (xmin - meanx);
-                    xmax = meanx + 0.8 * (xmax - meanx);
-                    let meany = (ymax + ymin) / 2;
-                    ymin = meany + 0.8 * (ymin - meany);
-                    ymax = meany + 0.8 * (ymax - meany);
-                    checkLimits(xmin, xmax, ymin, ymax);
-                });
+        // Zoom out
+        cy.get("#graph1_navigationbar" + " > :nth-child(1)")
+            .click()
+            .then((_) => {
+                let meanx = (xmax + xmin) / 2;
+                xmin = meanx + (xmin - meanx) / 0.8;
+                xmax = meanx + (xmax - meanx) / 0.8;
+                let meany = (ymax + ymin) / 2;
+                ymin = meany + (ymin - meany) / 0.8;
+                ymax = meany + (ymax - meany) / 0.8;
+                checkLimits(xmin, xmax, ymin, ymax);
+            });
 
-            // Zoom out
-            cy.get("#graph1_navigationbar" + " > :nth-child(1)")
-                .click()
-                .then((_) => {
-                    let meanx = (xmax + xmin) / 2;
-                    xmin = meanx + (xmin - meanx) / 0.8;
-                    xmax = meanx + (xmax - meanx) / 0.8;
-                    let meany = (ymax + ymin) / 2;
-                    ymin = meany + (ymin - meany) / 0.8;
-                    ymax = meany + (ymax - meany) / 0.8;
-                    checkLimits(xmin, xmax, ymin, ymax);
-                });
-
-            cy.get("#xminInput" + " textarea")
-                .type(`{end}{backspace}{backspace}-8{enter}`, { force: true })
-                .then((_) => {
-                    xmin = -8;
-                    checkLimits(xmin, xmax, ymin, ymax);
-                });
-
-            cy.get("#xmaxInput" + " textarea")
-                .type(`{end}{backspace}{backspace}12{enter}`, { force: true })
-                .then((_) => {
-                    xmax = 12;
-                    checkLimits(xmin, xmax, ymin, ymax);
-                });
-
-            cy.get("#yminInput" + " textarea")
-                .type(`{end}{backspace}{backspace}-4{enter}`, { force: true })
-                .then((_) => {
-                    ymin = -4;
-                    checkLimits(xmin, xmax, ymin, ymax);
-                });
-
-            cy.get("#ymaxInput" + " textarea")
-                .type(`{end}{backspace}{backspace}16{enter}`, { force: true })
-                .then((_) => {
-                    ymax = 16;
-                    checkLimits(xmin, xmax, ymin, ymax);
-                });
-
-            // Zoom out
-            cy.get("#graph1_navigationbar" + " > :nth-child(1)")
-                .click()
-                .then((_) => {
-                    let meanx = (xmax + xmin) / 2;
-                    xmin = meanx + (xmin - meanx) / 0.8;
-                    xmax = meanx + (xmax - meanx) / 0.8;
-                    let meany = (ymax + ymin) / 2;
-                    ymin = meany + (ymin - meany) / 0.8;
-                    ymax = meany + (ymax - meany) / 0.8;
-                    checkLimits(xmin, xmax, ymin, ymax);
-                });
-
-            // Zoom in
-            cy.get("#graph1_navigationbar" + " > :nth-child(3)")
-                .click()
-                .then((_) => {
-                    let meanx = (xmax + xmin) / 2;
-                    xmin = meanx + 0.8 * (xmin - meanx);
-                    xmax = meanx + 0.8 * (xmax - meanx);
-                    let meany = (ymax + ymin) / 2;
-                    ymin = meany + 0.8 * (ymin - meany);
-                    ymax = meany + 0.8 * (ymax - meany);
-                    checkLimits(xmin, xmax, ymin, ymax);
-                });
-        },
-    );
+        // Zoom in
+        cy.get("#graph1_navigationbar" + " > :nth-child(3)")
+            .click()
+            .then((_) => {
+                let meanx = (xmax + xmin) / 2;
+                xmin = meanx + 0.8 * (xmin - meanx);
+                xmax = meanx + 0.8 * (xmax - meanx);
+                let meany = (ymax + ymin) / 2;
+                ymin = meany + 0.8 * (ymin - meany);
+                ymax = meany + 0.8 * (ymax - meany);
+                checkLimits(xmin, xmax, ymin, ymax);
+            });
+    });
 
     knownFailure(
         "#3345",
@@ -361,77 +356,70 @@ describe("Prototype Graph Tag Tests", { tags: ["@group1"] }, function () {
         },
     );
 
-    knownFailure(
-        "#3345",
-        "a graph's board isn't in `JXG.boards` under its name",
-        "display axis ticks and tick labels combinations",
-        () => {
-            function assertVisibleTickLabelCount(graphName, matcher) {
-                cy.get(cesc(`#${graphName}`)).should(($graph) => {
-                    const visibleLabels = [
-                        ...$graph[0].querySelectorAll(".JXGtext"),
-                    ].filter((label) => {
-                        const labelWindow = label.ownerDocument?.defaultView;
-                        const style = (labelWindow || window).getComputedStyle(
-                            label,
-                        );
-                        return (
-                            style.display !== "none" &&
-                            style.visibility !== "hidden"
-                        );
-                    });
-
-                    matcher(visibleLabels.length);
+    it("display axis ticks and tick labels combinations", () => {
+        function assertVisibleTickLabelCount(graphName, matcher) {
+            cy.get(cesc(`#${graphName}`)).should(($graph) => {
+                const visibleLabels = [
+                    ...$graph[0].querySelectorAll(".JXGtext"),
+                ].filter((label) => {
+                    const labelWindow = label.ownerDocument?.defaultView;
+                    const style = (labelWindow || window).getComputedStyle(
+                        label,
+                    );
+                    return (
+                        style.display !== "none" &&
+                        style.visibility !== "hidden"
+                    );
                 });
-            }
 
-            function assertAxisTickHeights(graphName, axis, matcher) {
-                cy.get(cesc(`#${graphName}`)).then(($graph) => {
-                    const graphElement = $graph[0];
-                    cy.window().should((win) => {
-                        const boardRegistry =
-                            win.JXG?.boards || win.JXG?.JSXGraph?.boards || {};
-                        const boards = Object.values(boardRegistry);
-                        const board = boards.find(
-                            (b) => b?.containerObj === graphElement,
-                        );
-                        expect(board, `board for ${graphName}`).to.exist;
+                matcher(visibleLabels.length);
+            });
+        }
 
-                        const axisObjects = Object.values(
-                            board.objects || {},
-                        ).filter(
-                            (obj) =>
-                                obj?.elType === "axis" && obj?.defaultTicks,
-                        );
-                        const axisObj = axisObjects.find((obj) => {
-                            const p1 = obj.point1?.coords?.usrCoords;
-                            const p2 = obj.point2?.coords?.usrCoords;
-                            if (!p1 || !p2) return false;
+        function assertAxisTickHeights(graphName, axis, matcher) {
+            cy.get(cesc(`#${graphName}`)).then(($graph) => {
+                const graphElement = $graph[0];
+                cy.window().should((win) => {
+                    const boardRegistry =
+                        win.JXG?.boards || win.JXG?.JSXGraph?.boards || {};
+                    const boards = Object.values(boardRegistry);
+                    const board = boards.find(
+                        (b) => b?.containerObj === graphElement,
+                    );
+                    expect(board, `board for ${graphName}`).to.exist;
 
-                            const dx = Math.abs(p2[1] - p1[1]);
-                            const dy = Math.abs(p2[2] - p1[2]);
-                            return axis === "x" ? dx > dy : dy > dx;
-                        });
-                        expect(axisObj, `${axis} axis for ${graphName}`).to
-                            .exist;
+                    const axisObjects = Object.values(
+                        board.objects || {},
+                    ).filter(
+                        (obj) => obj?.elType === "axis" && obj?.defaultTicks,
+                    );
+                    const axisObj = axisObjects.find((obj) => {
+                        const p1 = obj.point1?.coords?.usrCoords;
+                        const p2 = obj.point2?.coords?.usrCoords;
+                        if (!p1 || !p2) return false;
 
-                        const ticks = axisObj.defaultTicks;
-                        expect(ticks, `${axis} ticks for ${graphName}`).to
-                            .exist;
+                        const dx = Math.abs(p2[1] - p1[1]);
+                        const dy = Math.abs(p2[2] - p1[2]);
+                        return axis === "x" ? dx > dy : dy > dx;
+                    });
+                    expect(axisObj, `${axis} axis for ${graphName}`).to.exist;
 
-                        matcher({
-                            majorHeight: ticks.visProp.majorheight,
-                            minorHeight: ticks.visProp.minorheight,
-                        });
+                    const ticks = axisObj.defaultTicks;
+                    expect(ticks, `${axis} ticks for ${graphName}`).to.exist;
+
+                    matcher({
+                        majorHeight: ticks.visProp.majorheight,
+                        minorHeight: ticks.visProp.minorheight,
                     });
                 });
-            }
+            });
+        }
 
-            cy.window().then(async (win) => {
-                win.postMessage(
-                    {
-                        usePrototype: true,
-                        doenetML: `
+        cy.window().then(async (win) => {
+            win.postMessage(
+                {
+                    usePrototype: true,
+                    doenetML: `
     <text name="a">a</text>
     
     <graph name="g1" showNavigation="false" displayYAxis="false" displayXAxisTicks="true" displayXAxisTickLabels="true" xMin="-5" xMax="5" yMin="-5" yMax="5" />
@@ -446,138 +434,131 @@ describe("Prototype Graph Tag Tests", { tags: ["@group1"] }, function () {
     <booleanInput name="xLabels" prefill="true" />
     <graph name="dynamic" showNavigation="false" displayYAxis="false" displayXAxisTicks="$xTicks" displayXAxisTickLabels="$xLabels" xMin="-5" xMax="5" yMin="-5" yMax="5" />
     `,
-                    },
-                    "*",
-                );
-            });
-
-            cy.get("#a").should("have.text", "a"); //wait for page to load
-
-            // g1: ticks and labels both on - should have tick marks with labels
-            assertVisibleTickLabelCount("g1", (count) =>
-                expect(count).to.be.greaterThan(0),
+                },
+                "*",
             );
-            assertAxisTickHeights("g1", "x", ({ majorHeight, minorHeight }) => {
+        });
+
+        cy.get("#a").should("have.text", "a"); //wait for page to load
+
+        // g1: ticks and labels both on - should have tick marks with labels
+        assertVisibleTickLabelCount("g1", (count) =>
+            expect(count).to.be.greaterThan(0),
+        );
+        assertAxisTickHeights("g1", "x", ({ majorHeight, minorHeight }) => {
+            expect(majorHeight).to.equal(12);
+            expect(minorHeight).to.equal(10);
+        });
+
+        // g2: ticks on, labels off - should have tick marks but no labels
+        assertVisibleTickLabelCount("g2", (count) => expect(count).to.equal(0));
+        assertAxisTickHeights("g2", "x", ({ majorHeight, minorHeight }) => {
+            expect(majorHeight).to.equal(12);
+            expect(minorHeight).to.equal(10);
+        });
+
+        // g3: ticks off, labels on - should have labels but no tick marks
+        assertVisibleTickLabelCount("g3", (count) =>
+            expect(count).to.be.greaterThan(0),
+        );
+        assertAxisTickHeights("g3", "x", ({ majorHeight, minorHeight }) => {
+            expect(majorHeight).to.equal(0);
+            expect(minorHeight).to.equal(0);
+        });
+
+        // g4: ticks and labels both off - should have neither
+        assertVisibleTickLabelCount("g4", (count) => expect(count).to.equal(0));
+        assertAxisTickHeights("g4", "x", ({ majorHeight, minorHeight }) => {
+            expect(majorHeight).to.equal(0);
+            expect(minorHeight).to.equal(0);
+        });
+
+        // g5: Y-axis with ticks and labels on
+        assertVisibleTickLabelCount("g5", (count) =>
+            expect(count).to.be.greaterThan(0),
+        );
+        assertAxisTickHeights("g5", "y", ({ majorHeight, minorHeight }) => {
+            expect(majorHeight).to.equal(12);
+            expect(minorHeight).to.equal(10);
+        });
+
+        // g6: Y-axis with ticks and labels off
+        assertVisibleTickLabelCount("g6", (count) => expect(count).to.equal(0));
+        assertAxisTickHeights("g6", "y", ({ majorHeight, minorHeight }) => {
+            expect(majorHeight).to.equal(0);
+            expect(minorHeight).to.equal(0);
+        });
+
+        // Test dynamic toggling
+        // Initial: both on - should have labels and tick marks
+        assertVisibleTickLabelCount("dynamic", (count) =>
+            expect(count).to.be.greaterThan(0),
+        );
+        assertAxisTickHeights(
+            "dynamic",
+            "x",
+            ({ majorHeight, minorHeight }) => {
                 expect(majorHeight).to.equal(12);
                 expect(minorHeight).to.equal(10);
-            });
+            },
+        );
 
-            // g2: ticks on, labels off - should have tick marks but no labels
-            assertVisibleTickLabelCount("g2", (count) =>
-                expect(count).to.equal(0),
-            );
-            assertAxisTickHeights("g2", "x", ({ majorHeight, minorHeight }) => {
+        // Turn off labels
+        cy.get("#xLabels_input").click({ force: true });
+        assertVisibleTickLabelCount("dynamic", (count) =>
+            expect(count).to.equal(0),
+        );
+        assertAxisTickHeights(
+            "dynamic",
+            "x",
+            ({ majorHeight, minorHeight }) => {
                 expect(majorHeight).to.equal(12);
                 expect(minorHeight).to.equal(10);
-            });
+            },
+        );
 
-            // g3: ticks off, labels on - should have labels but no tick marks
-            assertVisibleTickLabelCount("g3", (count) =>
-                expect(count).to.be.greaterThan(0),
-            );
-            assertAxisTickHeights("g3", "x", ({ majorHeight, minorHeight }) => {
+        // Turn off ticks (labels are already off)
+        cy.get("#xTicks_input").click({ force: true });
+        assertVisibleTickLabelCount("dynamic", (count) =>
+            expect(count).to.equal(0),
+        );
+        assertAxisTickHeights(
+            "dynamic",
+            "x",
+            ({ majorHeight, minorHeight }) => {
                 expect(majorHeight).to.equal(0);
                 expect(minorHeight).to.equal(0);
-            });
+            },
+        );
 
-            // g4: ticks and labels both off - should have neither
-            assertVisibleTickLabelCount("g4", (count) =>
-                expect(count).to.equal(0),
-            );
-            assertAxisTickHeights("g4", "x", ({ majorHeight, minorHeight }) => {
+        // Turn on labels (ticks still off)
+        cy.get("#xLabels_input").click({ force: true });
+        assertVisibleTickLabelCount("dynamic", (count) =>
+            expect(count).to.be.greaterThan(0),
+        );
+        assertAxisTickHeights(
+            "dynamic",
+            "x",
+            ({ majorHeight, minorHeight }) => {
                 expect(majorHeight).to.equal(0);
                 expect(minorHeight).to.equal(0);
-            });
+            },
+        );
 
-            // g5: Y-axis with ticks and labels on
-            assertVisibleTickLabelCount("g5", (count) =>
-                expect(count).to.be.greaterThan(0),
-            );
-            assertAxisTickHeights("g5", "y", ({ majorHeight, minorHeight }) => {
+        // Turn on ticks (labels already on)
+        cy.get("#xTicks_input").click({ force: true });
+        assertVisibleTickLabelCount("dynamic", (count) =>
+            expect(count).to.be.greaterThan(0),
+        );
+        assertAxisTickHeights(
+            "dynamic",
+            "x",
+            ({ majorHeight, minorHeight }) => {
                 expect(majorHeight).to.equal(12);
                 expect(minorHeight).to.equal(10);
-            });
-
-            // g6: Y-axis with ticks and labels off
-            assertVisibleTickLabelCount("g6", (count) =>
-                expect(count).to.equal(0),
-            );
-            assertAxisTickHeights("g6", "y", ({ majorHeight, minorHeight }) => {
-                expect(majorHeight).to.equal(0);
-                expect(minorHeight).to.equal(0);
-            });
-
-            // Test dynamic toggling
-            // Initial: both on - should have labels and tick marks
-            assertVisibleTickLabelCount("dynamic", (count) =>
-                expect(count).to.be.greaterThan(0),
-            );
-            assertAxisTickHeights(
-                "dynamic",
-                "x",
-                ({ majorHeight, minorHeight }) => {
-                    expect(majorHeight).to.equal(12);
-                    expect(minorHeight).to.equal(10);
-                },
-            );
-
-            // Turn off labels
-            cy.get("#xLabels_input").click({ force: true });
-            assertVisibleTickLabelCount("dynamic", (count) =>
-                expect(count).to.equal(0),
-            );
-            assertAxisTickHeights(
-                "dynamic",
-                "x",
-                ({ majorHeight, minorHeight }) => {
-                    expect(majorHeight).to.equal(12);
-                    expect(minorHeight).to.equal(10);
-                },
-            );
-
-            // Turn off ticks (labels are already off)
-            cy.get("#xTicks_input").click({ force: true });
-            assertVisibleTickLabelCount("dynamic", (count) =>
-                expect(count).to.equal(0),
-            );
-            assertAxisTickHeights(
-                "dynamic",
-                "x",
-                ({ majorHeight, minorHeight }) => {
-                    expect(majorHeight).to.equal(0);
-                    expect(minorHeight).to.equal(0);
-                },
-            );
-
-            // Turn on labels (ticks still off)
-            cy.get("#xLabels_input").click({ force: true });
-            assertVisibleTickLabelCount("dynamic", (count) =>
-                expect(count).to.be.greaterThan(0),
-            );
-            assertAxisTickHeights(
-                "dynamic",
-                "x",
-                ({ majorHeight, minorHeight }) => {
-                    expect(majorHeight).to.equal(0);
-                    expect(minorHeight).to.equal(0);
-                },
-            );
-
-            // Turn on ticks (labels already on)
-            cy.get("#xTicks_input").click({ force: true });
-            assertVisibleTickLabelCount("dynamic", (count) =>
-                expect(count).to.be.greaterThan(0),
-            );
-            assertAxisTickHeights(
-                "dynamic",
-                "x",
-                ({ majorHeight, minorHeight }) => {
-                    expect(majorHeight).to.equal(12);
-                    expect(minorHeight).to.equal(10);
-                },
-            );
-        },
-    );
+            },
+        );
+    });
 
     it("changing show navigation", () => {
         cy.window().then(async (win) => {
@@ -604,40 +585,31 @@ describe("Prototype Graph Tag Tests", { tags: ["@group1"] }, function () {
         cy.get("#showControls2").should("have.text", "true");
     });
 
-    knownFailure(
-        "#3345",
-        "a graph has no `${id}-description` element carrying its role and name",
-        "graph short description is aria-label",
-        () => {
-            cy.window().then(async (win) => {
-                win.postMessage(
-                    {
-                        usePrototype: true,
-                        doenetML: `
+    it("graph short description is aria-label", () => {
+        cy.window().then(async (win) => {
+            win.postMessage(
+                {
+                    usePrototype: true,
+                    doenetML: `
     <graph name="g"><shortDescription>A blank graph</shortDescription></graph>
     `,
-                    },
-                    "*",
-                );
-            });
-            cy.get("#g-description").should(
-                "have.attr",
-                "aria-label",
-                "A blank graph",
+                },
+                "*",
             );
-        },
-    );
+        });
+        cy.get("#g-description").should(
+            "have.attr",
+            "aria-label",
+            "A blank graph",
+        );
+    });
 
-    knownFailure(
-        "#3345",
-        "a graph doesn't shrink to the width it is given",
-        "graph shrinks to fit",
-        () => {
-            cy.window().then(async (win) => {
-                win.postMessage(
-                    {
-                        usePrototype: true,
-                        doenetML: `
+    it("graph shrinks to fit", () => {
+        cy.window().then(async (win) => {
+            win.postMessage(
+                {
+                    usePrototype: true,
+                    doenetML: `
         <graph name="graph1" size="full" />
         <sideBySide>
             <graph name="graph2a" size="full" />
@@ -651,76 +623,75 @@ describe("Prototype Graph Tag Tests", { tags: ["@group1"] }, function () {
         </sideBySide>
 
     `,
-                    },
-                    "*",
-                );
-            });
+                },
+                "*",
+            );
+        });
 
-            const fullWidth = 850;
+        const fullWidth = 850;
 
-            cy.get("#graph1")
-                .invoke("css", "width")
-                .then((width) => parseInt(width))
-                .should("be.equal", fullWidth);
+        cy.get("#graph1")
+            .invoke("css", "width")
+            .then((width) => parseInt(width))
+            .should("be.equal", fullWidth);
 
-            cy.get("#graph1")
-                .invoke("css", "height")
-                .then((height) => parseInt(height))
-                .should("be.equal", fullWidth);
+        cy.get("#graph1")
+            .invoke("css", "height")
+            .then((height) => parseInt(height))
+            .should("be.equal", fullWidth);
 
-            cy.get("#graph2a")
-                .invoke("css", "width")
-                .then((width) => parseInt(width))
-                .should("be.equal", fullWidth / 2);
-            cy.get("#graph2b")
-                .invoke("css", "width")
-                .then((width) => parseInt(width))
-                .should("be.equal", fullWidth / 2);
+        cy.get("#graph2a")
+            .invoke("css", "width")
+            .then((width) => parseInt(width))
+            .should("be.equal", fullWidth / 2);
+        cy.get("#graph2b")
+            .invoke("css", "width")
+            .then((width) => parseInt(width))
+            .should("be.equal", fullWidth / 2);
 
-            cy.get("#graph2a")
-                .invoke("css", "height")
-                .then((height) => parseInt(height))
-                .should("be.equal", fullWidth / 2);
-            cy.get("#graph2b")
-                .invoke("css", "height")
-                .then((height) => parseInt(height))
-                .should("be.equal", fullWidth / 2);
+        cy.get("#graph2a")
+            .invoke("css", "height")
+            .then((height) => parseInt(height))
+            .should("be.equal", fullWidth / 2);
+        cy.get("#graph2b")
+            .invoke("css", "height")
+            .then((height) => parseInt(height))
+            .should("be.equal", fullWidth / 2);
 
-            cy.get("#graph3a")
-                .invoke("css", "width")
-                .then((width) => parseInt(width))
-                .should("be.equal", Math.floor(fullWidth / 4));
-            cy.get("#graph3b")
-                .invoke("css", "width")
-                .then((width) => parseInt(width))
-                .should("be.equal", Math.floor(fullWidth / 4));
-            cy.get("#graph3c")
-                .invoke("css", "width")
-                .then((width) => parseInt(width))
-                .should("be.equal", Math.floor(fullWidth / 4));
-            cy.get("#graph3d")
-                .invoke("css", "width")
-                .then((width) => parseInt(width))
-                .should("be.equal", Math.floor(fullWidth / 4));
+        cy.get("#graph3a")
+            .invoke("css", "width")
+            .then((width) => parseInt(width))
+            .should("be.equal", Math.floor(fullWidth / 4));
+        cy.get("#graph3b")
+            .invoke("css", "width")
+            .then((width) => parseInt(width))
+            .should("be.equal", Math.floor(fullWidth / 4));
+        cy.get("#graph3c")
+            .invoke("css", "width")
+            .then((width) => parseInt(width))
+            .should("be.equal", Math.floor(fullWidth / 4));
+        cy.get("#graph3d")
+            .invoke("css", "width")
+            .then((width) => parseInt(width))
+            .should("be.equal", Math.floor(fullWidth / 4));
 
-            cy.get("#graph3a")
-                .invoke("css", "height")
-                .then((height) => parseInt(height))
-                .should("be.equal", Math.floor(fullWidth / 4));
-            cy.get("#graph3b")
-                .invoke("css", "height")
-                .then((height) => parseInt(height))
-                .should("be.equal", Math.floor(fullWidth / 4));
-            cy.get("#graph3c")
-                .invoke("css", "height")
-                .then((height) => parseInt(height))
-                .should("be.equal", Math.floor(fullWidth / 4));
-            cy.get("#graph3d")
-                .invoke("css", "height")
-                .then((height) => parseInt(height))
-                .should("be.equal", Math.floor(fullWidth / 4));
-        },
-    );
+        cy.get("#graph3a")
+            .invoke("css", "height")
+            .then((height) => parseInt(height))
+            .should("be.equal", Math.floor(fullWidth / 4));
+        cy.get("#graph3b")
+            .invoke("css", "height")
+            .then((height) => parseInt(height))
+            .should("be.equal", Math.floor(fullWidth / 4));
+        cy.get("#graph3c")
+            .invoke("css", "height")
+            .then((height) => parseInt(height))
+            .should("be.equal", Math.floor(fullWidth / 4));
+        cy.get("#graph3d")
+            .invoke("css", "height")
+            .then((height) => parseInt(height))
+            .should("be.equal", Math.floor(fullWidth / 4));
+    });
 
     knownFailure(
         "#2927",
@@ -844,71 +815,55 @@ describe("Prototype Graph Tag Tests", { tags: ["@group1"] }, function () {
         },
     );
 
-    knownFailure(
-        "#3345",
-        "a graph has no `${id}-description` element carrying its role and name",
-        "without description",
-        () => {
-            cy.window().then(async (win) => {
-                win.postMessage(
-                    {
-                        usePrototype: true,
-                        doenetML: `
+    it("without description", () => {
+        cy.window().then(async (win) => {
+            win.postMessage(
+                {
+                    usePrototype: true,
+                    doenetML: `
     <graph name="graph">
         <shortDescription>A graph</shortDescription>
     </graph>
 
     `,
-                    },
-                    "*",
-                );
-            });
+                },
+                "*",
+            );
+        });
 
-            cy.get("#graph").should("be.visible");
-            cy.get("#graph-container [data-test='Description']").should(
-                "not.exist",
-            );
-            cy.get("#graph-container [data-test='Description Button']").should(
-                "not.exist",
-            );
-            cy.get("#graph-description").should(
-                "not.have.attr",
-                "aria-details",
-            );
-        },
-    );
+        cy.get("#graph").should("be.visible");
+        cy.get("#graph-container [data-test='Description']").should(
+            "not.exist",
+        );
+        cy.get("#graph-container [data-test='Description Button']").should(
+            "not.exist",
+        );
+        cy.get("#graph-description").should("not.have.attr", "aria-details");
+    });
 
-    knownFailure(
-        "#3345",
-        "a graph has no `${id}-description` element carrying its role and name",
-        "without description, inline",
-        () => {
-            cy.window().then(async (win) => {
-                win.postMessage(
-                    {
-                        usePrototype: true,
-                        doenetML: `
+    it("without description, inline", () => {
+        cy.window().then(async (win) => {
+            win.postMessage(
+                {
+                    usePrototype: true,
+                    doenetML: `
     <graph name="graph" displayMode="inline">
         <shortDescription>A graph</shortDescription>
     </graph>
 
     `,
-                    },
-                    "*",
-                );
-            });
+                },
+                "*",
+            );
+        });
 
-            cy.get("#graph").should("be.visible");
-            cy.get("#graph-container [data-test='Description']").should(
-                "not.exist",
-            );
-            cy.get("#graph-container [data-test='Description Button']").should(
-                "not.exist",
-            );
-            cy.get("#graph-description").should(
-                "not.have.attr",
-                "aria-details",
-            );
-        },
-    );
+        cy.get("#graph").should("be.visible");
+        cy.get("#graph-container [data-test='Description']").should(
+            "not.exist",
+        );
+        cy.get("#graph-container [data-test='Description Button']").should(
+            "not.exist",
+        );
+        cy.get("#graph-description").should("not.have.attr", "aria-details");
+    });
 });
