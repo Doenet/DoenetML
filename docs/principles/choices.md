@@ -840,27 +840,6 @@ steps:
     - { do: typeMath, name: n, value: "2", expect: { shows: "[2] |«a»/«x», |«b»/«y» |«a»/«x», |«b»/«y»" } }
     - { do: typeMath, name: n, value: "3", expect: { shows: "[3] |«a»/«x», |«b»/«y», |«c»/«z» |«a»/«x», |«b»/«y», |«c»/«z»" } }
     - { do: reload, expect: { shows: "[3] |«a»/«x», |«b»/«y», |«c»/«z» |«a»/«x», |«b»/«y», |«c»/«z»" } }
-expectedFailures:
-    cells:
-        ref: "#3015"
-        reason: "a bare reference to a repeat is refused: an error box in its place"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-uncopyable-type at "$r"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-uncopyable-type at "$r"'
-            - "after step 2 (typeMath): shows"
-            - 'after step 2 (typeMath): unexpected error cells-uncopyable-type at "$r"'
-            - "after step 3 (typeMath): shows"
-            - 'after step 3 (typeMath): unexpected error cells-uncopyable-type at "$r"'
-            - "after step 4 (typeMath): shows"
-            - 'after step 4 (typeMath): unexpected error cells-uncopyable-type at "$r"'
-            - "after step 5 (typeMath): shows"
-            - 'after step 5 (typeMath): unexpected error cells-uncopyable-type at "$r"'
-            - "after step 6 (typeMath): shows"
-            - 'after step 6 (typeMath): unexpected error cells-uncopyable-type at "$r"'
-            - "after step 7 (reload): shows"
-            - 'after step 7 (reload): unexpected error cells-uncopyable-type at "$r"'
 ```
 
 ```yaml case
@@ -1465,6 +1444,8 @@ expectedFailures:
         fails:
             - "after the load: $p.text is"
             - "after step 1 (setBoolean): $p.text is"
+            - 'after the load: unexpected warning cells-unsupported at "<p name=\"p\">[<conditionalContent condition=\"$b\">The $ani'
+            - 'after step 1 (setBoolean): unexpected warning cells-unsupported at "<p name=\"p\">[<conditionalContent condition=\"$b\">The $ani'
 ```
 
 ```yaml case
@@ -1503,13 +1484,13 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - "after the load: $p.text is"
-            - 'after the load: unexpected error cells-unknown-prop at "$p.text"'
             - "after step 1 (typeMath): shows"
             - "after step 1 (typeMath): $p.text is"
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$p.text"'
             - "after step 2 (typeMath): shows"
             - "after step 2 (typeMath): $p.text is"
-            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$p.text"'
+            - 'after the load: unexpected warning cells-unsupported at "<p name=\"p\"><conditionalContent>\n  <case condition=\"$n >'
+            - 'after step 1 (typeMath): unexpected warning cells-unsupported at "<p name=\"p\"><conditionalContent>\n  <case condition=\"$n >'
+            - 'after step 2 (typeMath): unexpected warning cells-unsupported at "<p name=\"p\"><conditionalContent>\n  <case condition=\"$n >'
 ```
 
 ```yaml case
@@ -2993,6 +2974,9 @@ expectedFailures:
             - "after step 2 (typeMath): $pa1.text is"
             - "after step 2 (typeMath): $pb1.text is"
             - 'after step 2 (typeMath): unexpected error cells-banned at "$cc"'
+            - 'after the load: unexpected warning cells-unsupported at "<p name=\"pa\">a: <conditionalContent name=\"cc\"><case cond'
+            - 'after step 1 (typeMath): unexpected warning cells-unsupported at "<p name=\"pa\">a: <conditionalContent name=\"cc\"><case cond'
+            - 'after step 2 (typeMath): unexpected warning cells-unsupported at "<p name=\"pa\">a: <conditionalContent name=\"cc\"><case cond'
 ```
 
 ```yaml case

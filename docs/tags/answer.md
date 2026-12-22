@@ -8412,6 +8412,10 @@ expectedFailures:
             - "after step 3 (submit): renders mi1: correctness"
             - "after step 3 (submit): renders mi2: correctness"
             - "after step 4 (typeMath): renders mi1: correctness"
+            - "after the load: renders ans1: it draws a check-work button (unsubmitted), expected none"
+            - "after the load: renders ans2: it draws a check-work button (unsubmitted), expected none"
+            - "after step 3 (submit): renders ans1: it draws a check-work button (correct), expected none"
+            - "after step 3 (submit): renders ans2: it draws a check-work button (incorrect), expected none"
 ```
 
 ```yaml case

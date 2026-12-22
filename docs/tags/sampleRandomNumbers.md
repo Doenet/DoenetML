@@ -621,12 +621,6 @@ expectedFailures:
             - 'after the load: no error at "variance=\"-1\""'
             - 'after the load: no error at "numTrials=\"-1\""'
             - 'after the load: no error at "logVariance=\"-1\""'
-            - 'after the load: unexpected error cells-bad-attribute-value at "<sampleRandomNumbers name=\"a\"'
-            - 'after the load: unexpected error cells-bad-attribute-value at "<sampleRandomNumbers name=\"b\"'
-            - 'after the load: unexpected error cells-bad-attribute-value at "<sampleRandomNumbers name=\"c\"'
-            - 'after the load: unexpected error cells-bad-attribute-value at "<sampleRandomNumbers name=\"d\"'
-            - 'after the load: unexpected error cells-bad-attribute-value at "<sampleRandomNumbers name=\"e\"'
-            - 'after the load: unexpected error cells-bad-attribute-value at "<sampleRandomNumbers name=\"f\"'
             - 'after the load: unexpected error cells-boxed-referent at "<callAction name=\"again\"'
             - "after step 1 (click): Error: no click for a <_error>"
             - 'after the load: unexpected error cells-bad-attribute-value at "numSamples=\"1.4\""'
@@ -904,31 +898,6 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0165 at "<sampleRandomNumbers name=\"h\"'
             - 'after the load: unexpected warning doenet-w0126 at "<sampleRandomNumbers name=\"i\"'
             - 'after the load: unexpected warning doenet-w0165 at "<sampleRandomNumbers name=\"j\"'
-    cells:
-        ref: "#3938, #3074"
-        reason: "a warning at the tag, not an error at the attribute, and NaN for each value and moment"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "variance=\"-1\""'
-            - 'after the load: no error at "standardDeviation=\"-2\""'
-            - 'after the load: no error at "standardDeviation=\"Infinity\""'
-            - 'after the load: no error at "mean=\"Infinity\""'
-            - 'after the load: no error at "logVariance=\"-1\""'
-            - 'after the load: no error at "logStandardDeviation=\"-2\""'
-            - 'after the load: no error at "logVariance=\"Infinity\""'
-            - 'after the load: no error at "logMean=\"Infinity\""'
-            - 'after the load: no error at "variance=\"Infinity\""'
-            - 'after the load: no error at "logStandardDeviation=\"Infinity\""'
-            - 'after the load: unexpected warning doenet-w0126 at "<sampleRandomNumbers name=\"a\"'
-            - 'after the load: unexpected warning doenet-w0126 at "<sampleRandomNumbers name=\"b\"'
-            - 'after the load: unexpected warning doenet-w0126 at "<sampleRandomNumbers name=\"c\"'
-            - 'after the load: unexpected warning doenet-w0126 at "<sampleRandomNumbers name=\"d\"'
-            - 'after the load: unexpected warning doenet-w0165 at "<sampleRandomNumbers name=\"e\"'
-            - 'after the load: unexpected warning doenet-w0165 at "<sampleRandomNumbers name=\"f\"'
-            - 'after the load: unexpected warning doenet-w0165 at "<sampleRandomNumbers name=\"g\"'
-            - 'after the load: unexpected warning doenet-w0165 at "<sampleRandomNumbers name=\"h\"'
-            - 'after the load: unexpected warning doenet-w0126 at "<sampleRandomNumbers name=\"i\"'
-            - 'after the load: unexpected warning doenet-w0165 at "<sampleRandomNumbers name=\"j\"'
 ```
 
 ```yaml case
@@ -1064,16 +1033,9 @@ expectedFailures:
         reason: "an error at the tag, an error box with no blanks, NaN draws for an infinite from, and an exclude holding x refused at the tag"
         fails:
             - "after the load: shows"
-            - 'after the load: no error at "to=\"-3\""'
-            - 'after the load: no error at "step=\"0\""'
-            - 'after the load: no error at "from=\"1/0\""'
             - 'after the load: no error at "step=\"x\""'
-            - 'after the load: unexpected error cells-choice-domain at "<sampleRandomNumbers name=\"a\"'
-            - 'after the load: unexpected error cells-choice-domain at "<sampleRandomNumbers name=\"b\"'
-            - 'after the load: unexpected error cells-choice-domain at "<sampleRandomNumbers name=\"c\"'
-            - 'after the load: unexpected error cells-choice-domain at "<sampleRandomNumbers name=\"e\"'
-            - 'after the load: unexpected error cells-bad-attribute-value at "<sampleRandomNumbers name=\"f\"'
-            - 'after the load: unexpected error cells-bad-attribute-value at "<sampleRandomNumbers name=\"g\"'
+            - 'after the load: unexpected error cells-bad-attribute-value at "exclude=\"1 x\"'
+            - 'after the load: unexpected error cells-bad-attribute-value at "exclude=\"x\"'
 ```
 
 ```yaml case
@@ -1220,7 +1182,6 @@ expectedFailures:
             - 'after the load: no error at "numTotal=\"1e16\""'
             - 'after the load: no error at "numTrials=\"1e16\""'
             - 'after the load: no error at "numTotal=\"1e308\""'
-            - 'after the load: unexpected warning doenet-w0127 at "<sampleRandomNumbers name=\"e\"'
 ```
 
 ## Resampling and variants
@@ -1301,39 +1262,6 @@ steps:
               - { name: pp, shows: "«p2»" }
               - { name: pt, shows: "«t2»" }
               - { name: ok, shows: "true true 10 10 10 5" }
-expectedFailures:
-    cells:
-        ref: "#3011"
-        reason: "resample is refused: a warning at each callAction, and the buttons draw nothing new"
-        fails:
-            - 'after the load: unexpected warning cells-action-unsupported at "<callAction name=\"rh\"'
-            - 'after the load: unexpected warning cells-action-unsupported at "<callAction name=\"rb\"'
-            - 'after the load: unexpected warning cells-action-unsupported at "<callAction name=\"rp\"'
-            - 'after the load: unexpected warning cells-action-unsupported at "<callAction name=\"rt\"'
-            - "after step 1 (click): ph shows"
-            - 'after step 1 (click): unexpected warning cells-action-unsupported at "<callAction name=\"rh\"'
-            - 'after step 1 (click): unexpected warning cells-action-unsupported at "<callAction name=\"rb\"'
-            - 'after step 1 (click): unexpected warning cells-action-unsupported at "<callAction name=\"rp\"'
-            - 'after step 1 (click): unexpected warning cells-action-unsupported at "<callAction name=\"rt\"'
-            - "after step 2 (click): pb shows"
-            - 'after step 2 (click): unexpected warning cells-action-unsupported at "<callAction name=\"rh\"'
-            - 'after step 2 (click): unexpected warning cells-action-unsupported at "<callAction name=\"rb\"'
-            - 'after step 2 (click): unexpected warning cells-action-unsupported at "<callAction name=\"rp\"'
-            - 'after step 2 (click): unexpected warning cells-action-unsupported at "<callAction name=\"rt\"'
-            - "after step 3 (click): pp shows"
-            - 'after step 3 (click): unexpected warning cells-action-unsupported at "<callAction name=\"rh\"'
-            - 'after step 3 (click): unexpected warning cells-action-unsupported at "<callAction name=\"rb\"'
-            - 'after step 3 (click): unexpected warning cells-action-unsupported at "<callAction name=\"rp\"'
-            - 'after step 3 (click): unexpected warning cells-action-unsupported at "<callAction name=\"rt\"'
-            - "after step 4 (click): pt shows"
-            - 'after step 4 (click): unexpected warning cells-action-unsupported at "<callAction name=\"rh\"'
-            - 'after step 4 (click): unexpected warning cells-action-unsupported at "<callAction name=\"rb\"'
-            - 'after step 4 (click): unexpected warning cells-action-unsupported at "<callAction name=\"rp\"'
-            - 'after step 4 (click): unexpected warning cells-action-unsupported at "<callAction name=\"rt\"'
-            - 'after step 5 (reload): unexpected warning cells-action-unsupported at "<callAction name=\"rh\"'
-            - 'after step 5 (reload): unexpected warning cells-action-unsupported at "<callAction name=\"rb\"'
-            - 'after step 5 (reload): unexpected warning cells-action-unsupported at "<callAction name=\"rp\"'
-            - 'after step 5 (reload): unexpected warning cells-action-unsupported at "<callAction name=\"rt\"'
 ```
 
 ```yaml case

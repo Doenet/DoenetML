@@ -685,7 +685,17 @@ expectedFailures:
         ref: "#3015"
         reason: "a bare reference to a group, and a group written there or extended, is an error"
         fails:
-            - "does not load: Error: a build after the load found an error the load did not report, which the core must never let happen: 'g' has no default prop, so a bare reference to it cannot supply a value"
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-no-default-prop at "<text>a $t b</text>'
+            - 'after the load: unexpected warning doenet-w0203 at "$g'
+            - 'after the load: unexpected error cells-unsupported at "<text>a <group extend=\"$t\"/> b</text>'
+            - 'after the load: unexpected error cells-no-default-prop at "<boolean>$n = 12</boolean>'
+            - 'after the load: unexpected error cells-no-default-prop at "<boolean>$g = xy</boolean>'
+            - 'after the load: unexpected error cells-no-default-prop at "<boolean>$b</boolean>'
+            - 'after the load: unexpected error cells-no-default-prop at "<boolean>not ($b)</boolean>'
+            - 'after the load: unexpected error cells-unsupported at "<boolean><group extend=\"$n\"/> = 12</boolean>'
+            - 'after the load: unexpected error cells-unsupported at "<boolean><group><number>3</number><number>4</number></group>'
+            - 'after the load: unexpected error cells-unsupported at "<text>a <group><text>ab</text> <text>cd</text></group> b</te'
 ```
 
 ```yaml case
@@ -2525,6 +2535,7 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after step 1 (click): Error: "grp2.cc.uv" does not resolve'
+            - 'after the load: unexpected error cells-unsupported at "<group extend=\"$grp\" name=\"grp2\"/>'
 ```
 
 ---

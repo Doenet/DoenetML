@@ -1161,10 +1161,10 @@ expectedFailures:
         ref: "#3981"
         reason: "an object in a case of a conditionalContent in the constraint removes its point"
         fails:
-            - "after the load: renders Q: it is"
-            - 'after the load: unexpected error cells-unsupported at "<point name=\"Q\"'
-            - "after step 1 (setBoolean): renders Q: it is"
-            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<point name=\"Q\"'
+            - "after the load: renders Q: coords is [1.2,2.9], expected [0,2.9]"
+            - 'after the load: unexpected error cells-unsupported at "<constrainTo><conditionalContent><case condition=\"$b\">$l</'
+            - "after step 1 (setBoolean): renders Q: coords is [1.2,2.9], expected [1.2,0]"
+            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<constrainTo><conditionalContent><case condition=\"$b\">$l</'
 ```
 
 ```yaml case
