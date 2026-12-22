@@ -2243,25 +2243,17 @@ describe("a typeCell step", () => {
         expect(got).toBe("");
     });
 
-    it("refuses what isn't a spreadsheet, and a spreadsheet or a cell drawn as one a reader can't type into", async () => {
-        const run = (doenetML: string, cell = "A1") =>
-            failures({ doenetML, expect: {}, steps: [step(cell, "4")] }, "js");
-        expect(await run('<p name="s">x</p>')).toMatch(
+    it("refuses what isn't a spreadsheet, and sends an edit to a fixed cell, which the core refuses", async () => {
+        const run = (doenetML: string, steps: Step[]) =>
+            failures({ doenetML, expect: {}, steps }, "js");
+        expect(await run('<p name="s">x</p>', [step("A1", "4")])).toMatch(
             /can't type into a cell of "s": a <p> is not a spreadsheet/,
         );
         expect(
             await run(
-                '<spreadsheet name="s" fixed minNumRows="1" minNumColumns="1"/>',
+                '<spreadsheet name="s" minNumRows="1" minNumColumns="1"><cell name="c" fixed>a</cell></spreadsheet><p>[$c.text]</p>',
+                [{ ...step("A1", "4"), expect: { shows: "[a]" } } as Step],
             ),
-        ).toMatch(
-            /can't type into A1 of "s": the spreadsheet is drawn as one a reader can't type into/,
-        );
-        expect(
-            await run(
-                '<spreadsheet name="s" minNumRows="1" minNumColumns="2"><cell fixed>a</cell></spreadsheet>',
-            ),
-        ).toMatch(
-            /can't type into A1 of "s": the cell is drawn as one a reader can't type into/,
-        );
+        ).toBe("");
     });
 });

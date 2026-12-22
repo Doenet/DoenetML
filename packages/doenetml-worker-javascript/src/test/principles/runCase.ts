@@ -1129,16 +1129,15 @@ export async function answersOwnInput(
     return inputs[0];
 }
 
-/** Throw unless a reader could type into the cell `cell` of what
- * `componentIdx` draws now: a spreadsheet drawn as one a reader can type
- * into (not `fixed` or `disabled`), the cell not drawn as fixed
- * (the JavaScript viewer's `spreadsheet.tsx`, `readOnly`). */
+/** Throw unless `componentIdx` is a spreadsheet drawn now, whose cells a
+ * reader could type into. Whether the core takes an edit to a cell drawn
+ * fixed is the core's to decide, as a drag of a fixed point is: the step
+ * sends it, and the case checks what is drawn after it. */
 async function checkTypeable(
     core: HeadlessCore,
     componentIdx: number,
     componentType: string,
     name: string,
-    cell: string,
 ): Promise<void> {
     if (componentType !== "spreadsheet") {
         throw Error(
@@ -1150,20 +1149,9 @@ async function checkTypeable(
     if (element === null) {
         throw Error(`can't type into "${name}": it isn't drawn`);
     }
-    const drawn = describeSpreadsheet(flatDast, element);
-    if (drawn === null) {
+    if (describeSpreadsheet(flatDast, element) === null) {
         throw Error(
             `can't type into "${name}": it isn't drawn as a spreadsheet`,
-        );
-    }
-    if (!drawn.editable) {
-        throw Error(
-            `can't type into ${cell} of "${name}": the spreadsheet is drawn as one a reader can't type into`,
-        );
-    }
-    if (drawn.fixedCells.includes(cell)) {
-        throw Error(
-            `can't type into ${cell} of "${name}": the cell is drawn as one a reader can't type into`,
         );
     }
 }
@@ -1217,10 +1205,10 @@ async function checkDisclosable(
  * `load` or a `wait`), on `core`, as `coreName`'s renderer would. With `checkDrag`,
  * a drag of a whole vector or shape must be one its renderer can send
  * (`checkRigid`, `checkTranslation`), and a drag of one vertex must name
- * a vertex drawn (`checkVertex`), and a typed cell must be one drawn as a
- * reader can type into (`checkTypeable`); a run leaves them out once the
- * core has drawn something the case didn't claim, from which the case's
- * step isn't one a reader can make. */
+ * a vertex drawn (`checkVertex`), and a typed cell must be in a drawn
+ * spreadsheet (`checkTypeable`); a run leaves them out once the core has
+ * drawn something the case didn't claim, from which the case's step isn't
+ * one a reader can make. */
 export async function takeStep(
     core: HeadlessCore,
     coreName: CoreName,
@@ -1260,7 +1248,7 @@ export async function takeStep(
         await checkDisclosable(core, idx, step.do, step.name);
     }
     if (checkDrag && step.do === "typeCell") {
-        await checkTypeable(core, idx, componentType, step.name, step.cell);
+        await checkTypeable(core, idx, componentType, step.name);
     }
     const places =
         step.do === "choose"
