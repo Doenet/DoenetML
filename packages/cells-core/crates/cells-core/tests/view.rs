@@ -1582,6 +1582,37 @@ fn a_math_input_is_sent_back_the_latex_being_typed() {
     assert_eq!(p["text"], "1/2");
 }
 
+/// Where a math input shows a preview, LaTeX typed that does not parse is
+/// sent with why (`errorMessageRawRenderer`); null once it parses, and not
+/// sent without a preview (CORE-REQUESTS row 37).
+#[test]
+fn a_math_input_with_a_preview_is_sent_why_the_latex_typed_does_not_parse() {
+    let mut doc = load(r#"<mathInput name="mi" showPreview/><mathInput name="no"/>"#).unwrap();
+    let (mut v, _) = view(&doc, DisplayFlags::default());
+    let error = |v: &mut View, doc: &Document, name: &str| {
+        let root = v.flat_dast(doc);
+        props(element(&root, v, doc, name))
+            .get("errorMessageRawRenderer")
+            .cloned()
+    };
+    for name in ["mi", "no"] {
+        let c = doc.resolve_path(name).unwrap();
+        let why = doc.parse_math_latex_for(c, "x@").unwrap_err();
+        v.type_latex(c, Some(("x@".into(), f64::NAN, f64::NAN)));
+        v.type_latex_error(c, Some(why));
+    }
+    let got = error(&mut v, &doc, "mi").unwrap();
+    assert!(
+        got.as_str().unwrap().contains("Invalid symbol '@'"),
+        "{got}"
+    );
+    assert_eq!(error(&mut v, &doc, "no"), None);
+    let mi = doc.resolve_path("mi").unwrap();
+    let x = doc.parse_math_latex_for(mi, "x").unwrap();
+    v.type_latex(mi, Some(("x".into(), x, f64::NAN)));
+    assert_eq!(error(&mut v, &doc, "mi"), Some(Value::Null));
+}
+
 /// A math and a text `<substitute>` in one document load, each keyed apart
 /// (two types of one tag), and each shows its own result.
 #[test]
@@ -2008,11 +2039,11 @@ fn a_spreadsheet_sends_its_grid_of_cells_as_the_current_core_places_them() {
     .unwrap();
     let (v, root) = view(&doc, DisplayFlags::default());
     let s = props(element(&root, &v, &doc, "s"));
-    // Drawn as a table, as before.
+    // Drawn as a grid, as the current core's spreadsheet is.
     let FlatDastElement::Element { name, .. } = element(&root, &v, &doc, "s") else {
         panic!("not an element");
     };
-    assert_eq!(name, "tabular");
+    assert_eq!(name, "spreadsheet");
     assert_eq!(
         s["cells"],
         serde_json::json!([["p", "", "", ""], ["", "x", "y", ""], ["", "1", "", "2"],])
@@ -2069,6 +2100,41 @@ fn a_spreadsheet_sends_its_height_and_what_stays_fixed() {
         serde_json::json!({ "size": 200.0, "isAbsolute": true })
     );
     assert_eq!(t["fixedRowsTop"], serde_json::json!(0));
+}
+
+/// A spreadsheet's extend that writes nothing of its own shares its
+/// source's grid (ADR 0133): it draws the same cells, typed text included,
+/// and the same fixed ones.
+#[test]
+fn a_spreadsheets_extend_draws_its_sources_cells() {
+    let mut doc = load(
+        r#"<spreadsheet name="s" minNumRows="2" minNumColumns="2">
+  <row><cell fixed>a</cell><cell>b</cell></row>
+</spreadsheet>
+<spreadsheet name="t" extend="$s" />"#,
+    )
+    .unwrap();
+    let s = doc.resolve_path("s").unwrap();
+    let z = doc.typed_text("z");
+    doc.act(s, "onChange", &[1.0, 1.0, z]);
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let t = props(element(&root, &v, &doc, "t"));
+    assert_eq!(t["cells"], serde_json::json!([["a", "b"], ["", "z"]]));
+    // What is typed into the extend is typed into the source.
+    let t_idx = doc.resolve_path("t").unwrap();
+    let y = doc.typed_text("y");
+    doc.act(t_idx, "onChange", &[1.0, 0.0, y]);
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let s_props = props(element(&root, &v, &doc, "s"));
+    assert_eq!(
+        s_props["cells"],
+        serde_json::json!([["a", "b"], ["y", "z"]])
+    );
+    let t = props(element(&root, &v, &doc, "t"));
+    assert_eq!(
+        t["cellsFixed"],
+        serde_json::json!([[true, false], [false, false]])
+    );
 }
 
 /// A cascade's message is drawn as a paragraph, as the current core's
@@ -2607,6 +2673,82 @@ fn a_math_inputs_min_width_is_sent() {
     let (view, root) = view(&doc, DisplayFlags::default());
     assert_eq!(props(element(&root, &view, &doc, "a"))["minWidth"], 15.0);
     assert_eq!(props(element(&root, &view, &doc, "b"))["minWidth"], 50.0);
+}
+
+/// A math input's `showPreview` is its own written flag, else its
+/// parent's, an answer's, else false (CORE-REQUESTS row 36).
+#[test]
+fn a_math_inputs_show_preview_is_its_own_else_its_answers() {
+    let doc = load(
+        r#"<p><mathInput name="a" showPreview/><mathInput name="b"/></p>
+           <answer showPreview><mathInput name="c"/>x</answer>
+           <answer showPreview><mathInput name="d" showPreview="false"/>x</answer>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .all(|d| d.kind != cells_core::DiagnosticKind::Error),
+        "{:?}",
+        doc.diagnostics()
+    );
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let preview = |name: &str| props(element(&root, &view, &doc, name))["showPreview"].clone();
+    assert_eq!(preview("a"), true);
+    assert_eq!(preview("b"), false);
+    assert_eq!(preview("c"), true);
+    assert_eq!(preview("d"), false);
+}
+
+/// The names a math input's editor shows as functions: the defaults with
+/// `removedFunctionNames` taken out and `additionalFunctionNames` added,
+/// `resetFunctionNames` alone when written, and not sent where none is
+/// written (CORE-REQUESTS row 38).
+#[test]
+fn a_math_inputs_function_names_are_sent() {
+    let doc = load(
+        r#"<p><mathInput name="a" additionalFunctionNames="erf g" removedFunctionNames="sin"/>
+           <mathInput name="b" resetFunctionNames="erf sin erf"/><mathInput name="c"/></p>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let names = |name: &str| {
+        props(element(&root, &view, &doc, name))
+            .get("effectiveFunctionNames")
+            .cloned()
+    };
+    let a = names("a").unwrap();
+    let a: Vec<&str> = a
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|v| v.as_str().unwrap())
+        .collect();
+    assert!(a.contains(&"erf") && a.contains(&"cos") && !a.contains(&"sin") && !a.contains(&"g"));
+    assert_eq!(names("b"), Some(serde_json::json!(["erf", "sin"])));
+    assert_eq!(names("c"), None);
+}
+
+/// A choice its `hide` hides is sent hidden among its input's choices, in
+/// the order they are shown (CORE-REQUESTS row 15).
+#[test]
+fn a_hidden_choice_is_sent_hidden() {
+    let doc = load(
+        r#"<choiceInput name="ci"><choice>a</choice><choice hide>b</choice><choice hide="false">c</choice></choiceInput>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .all(|d| d.kind != cells_core::DiagnosticKind::Error),
+        "{:?}",
+        doc.diagnostics()
+    );
+    let (view, root) = view(&doc, DisplayFlags::default());
+    assert_eq!(
+        props(element(&root, &view, &doc, "ci"))["choicesHidden"],
+        serde_json::json!([false, true, false])
+    );
 }
 
 /// `inline` on an answer of choices draws the choice input it makes

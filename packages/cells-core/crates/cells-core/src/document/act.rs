@@ -166,6 +166,22 @@ impl ActionView<'_> {
         self.doc.component_type(comp)
     }
 
+    /// The component acting.
+    pub fn comp(&self) -> CompIdx {
+        self.comp
+    }
+
+    /// The component the component is a reference to or an extend of, if
+    /// any.
+    pub fn referent(&self) -> Option<CompIdx> {
+        self.doc.components.referent(self.comp)
+    }
+
+    /// The component `comp` is a reference to or an extend of, if any.
+    pub fn referent_of(&self, comp: CompIdx) -> Option<CompIdx> {
+        self.doc.components.referent(comp)
+    }
+
     /// The current values of named sequence `i` of the component
     /// ([`crate::components::ComponentType::sequence_slots`]).
     pub fn sequence(&self, i: usize) -> Vec<f64> {
@@ -315,6 +331,12 @@ impl ActionView<'_> {
     /// `actionName`); none for a copy, or one holding a reference.
     pub fn attr_text(&self, name: &str) -> Option<String> {
         self.doc.attr_text(self.comp, name)
+    }
+
+    /// Attribute `name` of component `comp` as written, else as the
+    /// nearest of its referents writes it ([`Document::attr_through`]).
+    pub fn attr_through_of(&self, comp: CompIdx, name: &str) -> Option<String> {
+        self.doc.attr_through(comp, name)
     }
 }
 
@@ -554,11 +576,6 @@ impl Document {
             let Some(c) = self.pressed.iter().copied().find(|&c| self.key(c) == key) else {
                 continue;
             };
-            // A read-only document's navigation presses nothing but more
-            // navigation: what a button does is work (CORE-REQUESTS row 78).
-            if self.read_only && self.pressed_in_turn(c, "trigger").is_some() {
-                continue;
-            }
             if let Some(children) = self.pressed_in_turn(c, "trigger") {
                 let before = self.conditions();
                 let tick = self.press_in_turn(c, children);
@@ -573,7 +590,12 @@ impl Document {
             }
             let before = self.conditions();
             let (acted, math): Collected = Default::default();
-            let Some(requests) = self.run_action(c, "trigger", &[], 0, true, (&acted, &math))
+            // A read-only document, drawn disabled throughout, presses a
+            // button its navigation triggers only for more navigation: an
+            // action that opens a hint acts, and what changes work is not
+            // done (CORE-REQUESTS row 78, #4367).
+            let checked = !self.read_only;
+            let Some(requests) = self.run_action(c, "trigger", &[], 0, checked, (&acted, &math))
             else {
                 continue;
             };
@@ -624,12 +646,16 @@ impl Document {
     fn press_in_turn(&mut self, comp: CompIdx, children: Vec<Key>) -> TickOutcome {
         let own = self.key(comp);
         let mut out = TickOutcome::default();
-        if self.comp_disabled(comp) {
+        // A read-only document is drawn disabled throughout: each child's
+        // press is then dropped unless it is a reader's navigation
+        // (`tick_and_follow`, CORE-REQUESTS row 78).
+        let disabled = |c: CompIdx| !self.read_only && self.comp_disabled(c);
+        if disabled(comp) {
             return out;
         }
         let enabled: Vec<Key> = children
             .into_iter()
-            .filter(|&key| self.find_key(key).is_some_and(|c| !self.comp_disabled(c)))
+            .filter(|&key| self.find_key(key).is_some_and(|c| !disabled(c)))
             .collect();
         for key in enabled {
             let Some(c) = self.find_key(key) else {

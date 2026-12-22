@@ -194,6 +194,8 @@ pub const COMMON: &[(&str, PropType)] = &[
     ("count", Is(C::Integer)),
     // A repeat's or a list's count, as the current core names it.
     ("numItems", Is(C::Integer)),
+    // A math input's entries (#2996).
+    ("list", ListOf(C::Math)),
     // How many characters a text has.
     ("numCharacters", Is(C::Integer)),
     // The most entries a list keeps.
@@ -398,7 +400,6 @@ impl ComponentType {
             | SideBySide
             | Stack
             | Tabular
-            | Spreadsheet
             | Row
             | Legend
             | Em
@@ -618,7 +619,22 @@ impl ComponentType {
             ],
             Title => &[("value", Is(Text))],
             // Its content read as math, and whether its row is a header.
-            Cell => &[("math", Is(Math)), ("inHeader", Is(Boolean))],
+            Cell => &[
+                ("math", Is(Math)),
+                ("number", Is(Number)),
+                ("inHeader", Is(Boolean)),
+            ],
+            // Its grid's size, as written and as placed, and its layout
+            // (ADR 0133).
+            Spreadsheet => &[
+                ("minNumRows", Is(Integer)),
+                ("minNumColumns", Is(Integer)),
+                ("width", Is(Text)),
+                ("rowHeaders", Is(Boolean)),
+                ("columnHeaders", Is(Boolean)),
+                ("fixedRowsTop", Is(Integer)),
+                ("fixedColumnsLeft", Is(Integer)),
+            ],
             // Where a link goes and what it shows.
             Ref => &[
                 ("url", Is(Text)),
@@ -869,7 +885,9 @@ impl ComponentType {
                 ("minComponentWidth", Is(Integer)),
             ],
             MatrixInput | BoundMatrixInput => &[("value", Is(Math)), ("valueChanged", Is(Boolean))],
-            MatrixInputRow => &[],
+            MatrixInputRow | SpreadsheetGrid | SpreadsheetRow => &[],
+            // A place of a spreadsheet's grid, read as a cell (ADR 0133).
+            SpreadsheetPlace => &[("math", Is(Math)), ("number", Is(Number))],
             BoundMatrixInputRow => &[("rowIndex", Is(Integer))],
             ChoiceInput => &[
                 ("choiceOrder", ListOf(Integer)),
