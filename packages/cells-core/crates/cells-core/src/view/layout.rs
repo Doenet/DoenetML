@@ -874,7 +874,10 @@ pub(crate) fn spreadsheet_props(
         in_header[row][col] = parent_of_type(doc, cell, "row")
             .is_some_and(|row| row_header(doc, row))
             .into();
-        fixed[row][col] = flag(doc, cell, "fixed").into();
+        // Fixed as written on the cell or its row (INHERITANCE-1.1).
+        fixed[row][col] = (flag(doc, cell, "fixed")
+            || parent_of_type(doc, cell, "row").is_some_and(|row| flag(doc, row, "fixed")))
+        .into();
     }
     // How many rows and columns stay in view as it scrolls: a whole
     // number, 0 or more, 0 unless written (the current core's integer,

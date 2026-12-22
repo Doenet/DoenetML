@@ -77,6 +77,37 @@ function standaloneCdnPathsPlugin(): Plugin {
     };
 }
 
+/**
+ * Build `prototype-inline-worker.html` beside `index.html`: a page drawn
+ * with the prototype's single-file build, for
+ * `e2e/prototype/inlineWorker.cy.js`. Not when the config is used for a
+ * library build: `cypress-vite` bundles each spec file with this config and
+ * a `build.lib` of its own, which takes no second input.
+ */
+function secondPagePlugin(): Plugin {
+    return {
+        name: "prototype-inline-worker-page",
+        config(config) {
+            if (config.build?.lib) {
+                return;
+            }
+            return {
+                build: {
+                    rollupOptions: {
+                        input: {
+                            main: path.resolve(__dirname, "index.html"),
+                            prototypeInlineWorker: path.resolve(
+                                __dirname,
+                                "prototype-inline-worker.html",
+                            ),
+                        },
+                    },
+                },
+            };
+        },
+    };
+}
+
 // https://vitejs.dev/config/
 export default defineConfig({
     base: "./",
@@ -84,6 +115,7 @@ export default defineConfig({
         ignoreWireitCachesPlugin(),
         react(),
         standaloneCdnPathsPlugin(),
+        secondPagePlugin(),
         viteStaticCopy({
             targets: [
                 {

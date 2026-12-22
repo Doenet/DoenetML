@@ -1188,14 +1188,24 @@ export class CellsDocument implements DoenetDocument {
         }
         // An array of points, `[[x, y], …]`, is its coordinates in order.
         const flat = Array.isArray(value) ? value.flat() : undefined;
-        const values =
-            cells.length === 1 &&
-            item === undefined &&
-            !isArrayProperty(property)
-                ? [value]
-                : flat !== undefined && flat.length === cells.length
-                  ? flat
-                  : undefined;
+        // One point in the plane, `[x, y]` as a drag gives it, written to a
+        // point of one or three coordinates: its first alone, or its first
+        // two with its third kept, as the current core's movePoint (#2989).
+        const planar =
+            flat !== undefined &&
+            flat.length === 2 &&
+            (cells.length === 1 || cells.length === 3) &&
+            core.is_coords_prop(c, target);
+        if (planar) cells.splice(2);
+        const values = planar
+            ? flat.slice(0, cells.length)
+            : cells.length === 1 &&
+                item === undefined &&
+                !isArrayProperty(property)
+              ? [value]
+              : flat !== undefined && flat.length === cells.length
+                ? flat
+                : undefined;
         if (values === undefined) return { reason: "invalidValue" };
         const pairs: [number, number][] = [];
         for (let i = 0; i < cells.length; i++) {
