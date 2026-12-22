@@ -653,7 +653,7 @@ steps:
     - { do: typeMath, name: "gc[3]", value: "z", expect: { shows: "[3] [x], [], [z] [x], [], [z] [x], [], [z] v: x, ＿, z" } }
     - { do: typeMath, name: "col[2]", value: "y", expect: { shows: "[3] [x], [y], [z] [x], [y], [z] [x], [y], [z] v: x, y, z" } }
     - { do: typeMath, name: n, value: "0", expect: { shows: "[0] v:" } }
-    - { do: typeMath, name: n, value: "2", expect: {} }
+    - { do: typeMath, name: n, value: "2", expect: { shows: "[2] [x], [y] [x], [y] [x], [y] v: x, y" } }
     - do: typeMath
       name: "gc[1]"
       value: "u"

@@ -4459,6 +4459,7 @@ expect:
         g3.A: { coords: [1, 2], movable: false }
     references:
         - { ref: $g3.A.fixed, value: true }
+        - { ref: $g3.fixed, value: true }
 steps:
     - do: drag
       name: g3.A
@@ -4481,6 +4482,7 @@ expectedFailures:
         fails:
             - "after the load: renders g3.A: movable"
             - "after the load: $g3.A.fixed is"
+            - "after the load: $g3.fixed is"
             - "after step 1 (drag): renders A: coords"
             - "after step 1 (drag): renders g3.A: coords"
     cells:
@@ -4489,6 +4491,7 @@ expectedFailures:
         fails:
             - "after the load: renders g3.A: movable"
             - "after the load: $g3.A.fixed is"
+            - "after the load: $g3.fixed is"
 ```
 
 ```yaml case
