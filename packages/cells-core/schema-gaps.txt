@@ -74,7 +74,6 @@ premise.text                       #3349
 *@includeErrorInNumberExponents    #2866
 *@isDistractor                     #2866
 *@isLatex                          #2866
-*@lang                             #2866
 *@legend                           #2866
 *@legendPosition                   #2866
 *@level                            #2866
@@ -144,7 +143,6 @@ premise.text                       #3349
 *.coeffVar2                        #2866
 *.colNum                           #2866
 *.colorCorrectness                 #2866
-*.columnHeaders                    #2866
 *.columns                          #2866
 *.completedColorRequiresCredit     #2866
 *.conditionSatisfied               #2866
@@ -181,8 +179,6 @@ premise.text                       #3349
 *.f                                #2866
 *.feedbackCodes                    #2866
 *.fillStyleDescription             #2866
-*.fixedColumnsLeft                 #2866
-*.fixedRowsTop                     #2866
 *.focused                          #2866
 *.footnoteTag                      #2866
 *.forceNumeric                     #2866
@@ -213,7 +209,6 @@ premise.text                       #3349
 *.licenseUrls                      #2866
 *.limits                           #2866
 *.list                             #2866
-*.locale                           #2866
 *.margins                          #2866
 *.maskLabel                        #2866
 *.matchBlanks                      #2866
@@ -224,8 +219,6 @@ premise.text                       #3349
 *.maxNumber                        #2866
 *.minimumLocations                 #2866
 *.minimumValues                    #2866
-*.minNumColumns                    #2866
-*.minNumRows                       #2866
 *.nextLabel                        #2866
 *.number                           #2866
 *.numCharacters                    #2866
@@ -266,7 +259,6 @@ premise.text                       #3349
 *.resetFunctionNames               #2866
 *.rightHandSides                   #2866
 *.rigid                            #2866
-*.rowHeaders                       #2866
 *.rowNum                           #2866
 *.secondsWatched                   #2866
 *.shortDescription                 #2866
@@ -956,7 +948,6 @@ gcd.text                           #2866
 gcd.unordered                      #2866
 gcd.x                              #2866
 gcd.y                              #2866
-graph@decorative                   #2866
 graph.avoidScientificNotation      #2866
 graph.displayDecimals              #2866
 graph.displayDigits                #2866
@@ -1579,10 +1570,7 @@ sortIndices.displaySmallAsZero     #2866
 sortIndices.numItems               #2866
 sortIndices.padZeros               #2866
 spreadsheet.height                 #2866
-spreadsheet.numColumns             #2866
-spreadsheet.numRows                #2866
 spreadsheet.rows                   #2866
-spreadsheet.width                  #2866
 sq.text                            #2866
 standardDeviation@assumptions      #2866
 standardDeviation@createIntervals  #2866
@@ -1809,7 +1797,6 @@ xLabel@positionFromAnchor          #2866
 xLabel.draggable                   #2866
 xLabel.latex                       #2866
 xLabel.text                        #2866
-xLabel.value                       #2866
 xor.text                           #2866
 yLabel@anchor                      #2866
 yLabel@draggable                   #2866
@@ -1817,4 +1804,3 @@ yLabel@positionFromAnchor          #2866
 yLabel.draggable                   #2866
 yLabel.latex                       #2866
 yLabel.text                        #2866
-yLabel.value                       #2866

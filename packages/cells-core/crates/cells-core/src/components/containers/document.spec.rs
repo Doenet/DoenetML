@@ -101,7 +101,7 @@ spec! {
     }
 
     case "an attribute nothing reads warns, and the document loads" {
-        doenet r#"<document name="d" lang="es"><number name="n">3</number><answer>x</answer></document>"#;
+        doenet r#"<document name="d" bogus="es"><number name="n">3</number><answer>x</answer></document>"#;
         expect { "n.value" = 3, "d.creditAchieved" = 0 }
         diagnostics["cells-unsupported-attribute"]
     }
@@ -134,5 +134,17 @@ spec! {
         request { "m1.expr" = "1" }
         act("a1", "submitAnswer")
         expect { "d.creditAchieved" = 0.5 }
+    }
+
+    // Its language: its `lang` (with no host locale), else English
+    // (CORE-REQUESTS 55).
+    case "its locale is its lang, else en" {
+        doenet r#"<document name="doc" lang=" fr "><p name="loc">$doc.locale</p><text name="t">$doc.locale</text></document>"#;
+        expect { "doc.locale" = "fr", "t.value" = "fr" }
+    }
+
+    case "with no lang its locale is en" {
+        doenet r#"<document name="doc"><p name="loc">$doc.locale</p></document>"#;
+        expect { "doc.locale" = "en" }
     }
 }

@@ -663,3 +663,22 @@ fn a_list_marked_is_response_is_one_response() {
     doc.submit(a);
     assert_eq!(doc.rendered_text(p), "1 1 x + y, z");
 }
+
+/// The bare record of an answer's several responses (`$a.submittedResponses`)
+/// shows their values joined, the submitted ones nothing before the first
+/// submission, as the current core shows its list; the one response of
+/// several stays an error (ANSWERS-1.2, CORE-REQUESTS row 100).
+#[test]
+fn the_bare_record_of_several_responses_lists_them() {
+    let mut doc = load(
+        r#"<graph><point name="P">(-1,-1)</point></graph>
+        <answer name="a"><award><when>$P.x > 0 and $P.y > 0</when></award></answer>
+        <p name="p">$a.submittedResponses|$a.currentResponses</p>"#,
+    )
+    .unwrap();
+    let p = doc.resolve_path("p").unwrap();
+    assert_eq!(doc.rendered_text(p), "|-1, -1");
+    let a = doc.resolve_path("a").unwrap();
+    doc.submit(a);
+    assert_eq!(doc.rendered_text(p), "-1, -1|-1, -1");
+}

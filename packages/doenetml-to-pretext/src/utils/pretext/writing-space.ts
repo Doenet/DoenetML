@@ -20,7 +20,7 @@ import type {
 const PRINTOUTS = new Set(["worksheet", "handout"]);
 
 /** A `componentSize`, as the height of an input is reported. */
-type ComponentSize = { size: number; isAbsolute: boolean };
+type ComponentSize = { size: number; isAbsolute: boolean; unit?: string };
 
 /** An absolute `componentSize` is measured in pixels. */
 const PIXELS_PER_INCH = 96;
@@ -245,12 +245,16 @@ function isExpandedTextInput(element: FlatDastElement | undefined) {
 
 /**
  * How much space the input asks for. A height relative to the page (`height="50%"`) says
- * nothing about a printed page, so it falls back to the default height.
+ * nothing about a printed page, so it falls back to the default height, as does one the
+ * core sends in a unit of its own (`em`, a multiple of the font size), as the JavaScript
+ * core reads it.
  */
 function heightInInches(input: FlatDastElement) {
     const height = propsOf(input).height as ComponentSize | undefined;
     const pixels =
-        height?.isAbsolute && height.size > 0
+        height?.isAbsolute &&
+        (height.unit === undefined || height.unit === "px") &&
+        height.size > 0
             ? height.size
             : DEFAULT_HEIGHT_IN_PIXELS;
     return pixels / PIXELS_PER_INCH;

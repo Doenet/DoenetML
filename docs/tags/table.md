@@ -254,11 +254,10 @@ expectedFailures:
         fails:
             - "after the load: p shows"
     cells:
-        ref: "#3001"
-        reason: "the name is English: lang is not read on a document (#3537)"
+        ref: "#4027"
+        reason: "the name stays English: no catalog for the language a document declares is loaded where the case runs, and a table's word is not among the words the core takes"
         fails:
             - "after the load: p shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<document lang=\"es\">'
 ```
 
 ```yaml case

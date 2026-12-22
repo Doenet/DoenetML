@@ -12,7 +12,7 @@ mod elements;
 mod graph;
 mod ids;
 mod inputs;
-mod kinds;
+pub(crate) mod kinds;
 mod layout;
 mod matching;
 mod math;

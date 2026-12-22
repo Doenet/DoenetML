@@ -1046,6 +1046,18 @@ impl<'a> Planning<'a> {
             !self.ar.refs[p.index()].names_nothing()
                 || !(component_type.container() || self.writes_own(el))
         });
+        // A place of a spreadsheet's grid (`$s.cellB3`) has a cell's text
+        // but none of what else a `<cell>` holds: an extend of one is not
+        // modelled yet (ADR 0133), and is refused rather than read wrong.
+        if let Some(p) = extend
+            && self.ar.refs[p.index()].prop.is_none()
+            && let Ok((Some(ty), _)) = self.rd.ref_target(&self.ar, t, p)
+            && crate::components::containers::spreadsheet::placement::is_place(ty)
+        {
+            return Err(Error::Unsupported(
+                "an extend of a spreadsheet's cell by its address ($s.cellB3): reference its text instead ($s.cellB3.text)".into(),
+            ));
+        }
         if let Some(p) = extend
             && component_type.container()
             && self.ar.refs[p.index()].prop.is_none()

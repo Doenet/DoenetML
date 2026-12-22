@@ -2843,16 +2843,6 @@ expect: { shows: "1, 2 | 1, 2" }
 steps:
     - { do: click, name: uv, expect: { shows: "3, 4, 5 | 3, 4, 5" } }
     - { do: reload, expect: { shows: "3, 4, 5 | 3, 4, 5" } }
-expectedFailures:
-    cells:
-        ref: "#4106"
-        reason: "the extend can never take a change: a warning at load, and nothing is written"
-        fails:
-            - 'after the load: unexpected warning doenet-w0223 at "<updateValue name=\"uv\"'
-            - "after step 1 (click): shows"
-            - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uv\"'
-            - "after step 2 (reload): shows"
-            - 'after step 2 (reload): unexpected warning doenet-w0223 at "<updateValue name=\"uv\"'
 ```
 
 ```yaml case
