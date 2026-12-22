@@ -50,6 +50,7 @@ import {
 import { CHECK_WORK_STATES, INPUT_CORRECTNESS } from "./correctness";
 import { TABLE_RENDERS_FIELDS, tableFieldProblems } from "./tables";
 import { failsProblem, type NamedFailure } from "./namedFailures";
+import { isSpreadsheetCheck, spreadsheetFieldsProblems } from "./spreadsheets";
 
 type Level = "error" | "warning" | "info";
 
@@ -516,6 +517,15 @@ function rendersProblems(renders: unknown, where: string): string[] {
     for (const [name, fields] of Object.entries(renders)) {
         if (!isMapping(fields)) {
             problems.push(`${where}: renders ${name} is not a mapping`);
+            continue;
+        }
+        // A spreadsheet's fields (`./spreadsheets.ts`).
+        if (isSpreadsheetCheck(fields)) {
+            problems.push(
+                ...spreadsheetFieldsProblems(fields).map(
+                    (p) => `${where}: renders ${name}: ${p}`,
+                ),
+            );
             continue;
         }
         for (const [field, value] of Object.entries(fields)) {
