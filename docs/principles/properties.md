@@ -253,6 +253,24 @@ steps:
       expect: { shows: "( q, y ) ( q, y ) ( q, y ) [q]" }
 ```
 
+```yaml case
+name: a change to a cell's math changes what the cell holds
+doenetML: |
+    <tabular><row><cell name="c"><math>3</math></cell><cell name="d">5</cell></row></tabular>
+    <mathInput name="mi" bindValueTo="$c.math"/><mathInput name="mj" bindValueTo="$d.math"/>
+expect: { shows: "3 5 [3] [5]" }
+steps:
+    - { do: typeMath, name: mi, value: "4", expect: { shows: "4 5 [4] [5]" } }
+    - { do: typeMath, name: mj, value: "6", expect: { shows: "4 6 [4] [6]" } }
+expectedFailures:
+    cells:
+        ref: "#4026"
+        reason: "a change to a cell's math lands nowhere, and the input goes back"
+        fails:
+            - "after step 1 (typeMath): shows"
+            - "after step 2 (typeMath): shows"
+```
+
 ### PROPERTIES-1.3: a property after a property is a property of the value so far
 
 **Rule.** Each step after a property reads a property of the value the reference has reached:
@@ -577,7 +595,7 @@ come after `2.9`.
 | Written | Result |
 |---|---|
 | `<section name="a"/><section name="b"><section name="b1"/><section name="b2"/></section><p>$b2.sectionNumber $b2.ownNumber $b.ownNumber</p>` | shows `2.2 2 2` |
-| `<section name="b"><proof name="pr">x</proof></section><p>[$pr.ownNumber] [$pr.sectionNumber]</p>` | shows `x [＿] [＿]` |
+| `<section name="b"><proof name="pr">x</proof></section><p>[$pr.ownNumber] [$pr.sectionNumber]</p>` | shows `[＿] [＿]`: the proof starts closed |
 | `<section name="s1"/><section name="s2"/><section name="s3"><section name="t1"/><section name="t2"/></section><p><boolean>$t2.ownNumber > 1</boolean> <boolean>$t2.ownNumber < $s3.ownNumber</boolean></p>` | shows `true true` |
 | `<section name="s"/><section name="t"/><p><number>$t.ownNumber + 1</number></p>` | shows `3` |
 | `<section name="s"/><section name="t"/><p><boolean>$t.sectionNumber > 1</boolean></p>` | shows `false`, with a warning at `$t.sectionNumber` that suggests `$t.ownNumber` |
@@ -604,7 +622,7 @@ expect: { shows: 2.2 2 2 }
 ```yaml case
 name: a component that shows no number has neither number
 doenetML: <section name="b"><proof name="pr">x</proof></section><p>[$pr.ownNumber] [$pr.sectionNumber]</p>
-expect: { shows: "x [＿] [＿]" }
+expect: { shows: "[＿] [＿]" }
 ```
 
 ```yaml case

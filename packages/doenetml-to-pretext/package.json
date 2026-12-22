@@ -58,7 +58,8 @@
                 "src/**/*.ts",
                 "src/**/*.tsx",
                 "test/utils/dast-to-flat-dast.ts",
-                "test/utils/vite.dast-to-flat-dast.config.ts"
+                "test/utils/vite.dast-to-flat-dast.config.ts",
+                "../doenetml-core/src/**/*.ts"
             ],
             "output": [
                 "test/utils/dist/dast-to-flat-dast/**/*.js",
@@ -66,7 +67,8 @@
             ],
             "dependencies": [
                 "../doenetml-worker:build",
-                "../parser:build"
+                "../parser:build",
+                "../cells-core:build:rust"
             ]
         },
         "build:test2": {
@@ -90,7 +92,8 @@
                 "src/**/*.tsx",
                 "src/**/*.css",
                 "tsconfig.json",
-                "vite.config.ts"
+                "vite.config.ts",
+                "../doenetml-core/src/**/*.ts"
             ],
             "output": [
                 "dist/**/*.js",
@@ -103,7 +106,8 @@
                 "../doenetml-worker:build",
                 "../parser:build",
                 "../codemirror:build",
-                "../math:build"
+                "../math:build",
+                "../cells-core:build:rust"
             ]
         }
     },

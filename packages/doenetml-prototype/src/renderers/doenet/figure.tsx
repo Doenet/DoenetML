@@ -12,6 +12,8 @@ type FigureData = {
         figureName: string;
         figureNamePrefix: string;
         suppressFigureNameInCaption: boolean;
+        /** Whether it leads a list item, beside the item's number. */
+        renderInlineForListItem?: boolean;
     };
 };
 
@@ -50,6 +52,7 @@ export const Figure: BasicComponentWithPassthroughChildren<FigureData> = ({
         figureName,
         figureNamePrefix,
         suppressFigureNameInCaption,
+        renderInlineForListItem,
     } = node.data.props;
     const captionId = htmlId ? `${htmlId}_caption` : undefined;
 
@@ -89,7 +92,11 @@ export const Figure: BasicComponentWithPassthroughChildren<FigureData> = ({
     return (
         <figure
             id={htmlId}
-            style={{ margin: "12px 0 12px 0" }}
+            style={{
+                margin: renderInlineForListItem
+                    ? "0 0 12px 0"
+                    : "12px 0 12px 0",
+            }}
             aria-labelledby={captionId}
         >
             {children}
