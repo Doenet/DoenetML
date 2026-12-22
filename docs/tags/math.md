@@ -161,9 +161,14 @@ math.function-symbols and how words split into letters by math.split-symbols; `p
 `±` (`a ± b`, `±sqrt(x)`); the relations `=`, `<` (followed by a space or a line break, or written
 `&lt;`), `<=`, `>` and `>=`; the units `$5`, `25%` and `60 deg`; the logical operators `not` (or
 `!`), `implies` (`⇒`, `⟹`), `impliedby` (`⇐`, `⟸`) and `iff` (`⇔`, `⟺`); the arrows `rightarrow`
-(`→`), `leftarrow` (`←`) and `leftrightarrow` (`↔`); `vec a`; `linesegment(A, B)`; `v perp u` and
+(`→`, `⟶`), `leftarrow` (`←`, `⟵`) and `leftrightarrow` (`↔`, `⟷`); `vec a`; `linesegment(A, B)`; `v perp u` and
 `v^perp`; `v parallel u`; and integrals, `int f(x) dx` and `int_a^b f(x) dx`. A tuple is written in parentheses, `(1, 2)`, a
 vector in angle brackets, `⟨1, 2⟩`, and a matrix in LaTeX (math.format).
+
+An ion's charge is a superscript: one sign (`Na^+`, `Cl^-`), or, in parentheses, signs or a number
+and a sign (`Ca^(++)`, `Ca^(2+)`, `SO_4^(2-)`); in LaTeX these are `Na^+`, `Ca^{++}` and
+`Ca^{2+}`. The charge is kept as written, so `Ca^(++)` isn't equal to `Ca^(2+)`, and it has no
+blank, so it gives no diagnostic (math.display-blanks).
 
 ```yaml case
 name: what text notation reads
@@ -179,16 +184,62 @@ expect:
     shows: '\pm \sqrt{x}|a \pm b|x < y|x < y|x \le y \$ 5|25 \%|60^{\circ}|\sin(90^{\circ}) \vec{a}|\overline{A B}|v \perp u|v^{\perp}|v \parallel u|\int_{a}^{b} f(x) dx \lnot a|\lnot a|a \implies b|a \impliedby b|a \iff b 4!|\langle 1, 2 \rangle|x = y|x > y|x \ge y|\int f(x) dx|x < y a \implies b|a \implies b|a \impliedby b|a \impliedby b|a \iff b|a \iff b|a \rightarrow b|a \rightarrow b|a \leftarrow b|a \leftarrow b|a \leftrightarrow b|a \leftrightarrow b'
 ```
 
+```yaml case
+name: the long arrows
+doenetML: <p><math>a ⟶ b</math>|<math>a ⟵ b</math>|<math>a ⟷ b</math></p>
+expect: { shows: 'a \rightarrow b|a \leftarrow b|a \leftrightarrow b' }
+```
+
+```yaml case
+name: an ion's charge is a superscript, in text and in LaTeX
+doenetML: |
+    <p><math>Na^+</math>|<math>Cl^-</math>|<math>Ca^(++)</math>|<math>Ca^(2+)</math>|<math>O^(--)</math>|<math>SO_4^(2-)</math></p>
+    <p><math format="latex">Na^+</math>|<math format="latex">Cl^-</math>|<math format="latex">Ca^{++}</math>|<math format="latex">Ca^{2+}</math>|<math format="latex">O^{--}</math>|<math format="latex">SO_4^{2-}</math></p>
+expect:
+    shows: 'N a^{+}|C l^{-}|C a^{\operatorname{++}}|C a^{\operatorname{2+}}|O^{\operatorname{--}}|S O_{4}^{\operatorname{2-}} N a^{+}|C l^{-}|C a^{\operatorname{++}}|C a^{\operatorname{2+}}|O^{\operatorname{--}}|S O_{4}^{\operatorname{2-}}'
+expectedFailures:
+    cells:
+        ref: "#4323"
+        reason: "a warning of a missing operand at each math in text notation"
+        fails:
+            - 'after the load: unexpected warning cells-missing-operand at "<math>Na^+</math>"'
+            - 'after the load: unexpected warning cells-missing-operand at "<math>Cl^-</math>"'
+            - 'after the load: unexpected warning cells-missing-operand at "<math>Ca^(++)</math>"'
+            - 'after the load: unexpected warning cells-missing-operand at "<math>Ca^(2+)</math>"'
+            - 'after the load: unexpected warning cells-missing-operand at "<math>O^(--)</math>"'
+            - 'after the load: unexpected warning cells-missing-operand at "<math>SO_4^(2-)</math>"'
+```
+
+```yaml case
+name: an ion in text equals the same ion in LaTeX, and not one written with another charge
+doenetML: |
+    <setup><math name="a">Ca^(++)</math><math name="b" format="latex">Ca^{++}</math><math name="c">Ca^(2+)</math><math name="d" format="latex">Ca^{2+}</math><math name="e">Na^+</math><math name="f" format="latex">Na^+</math><math name="g">Na^-</math></setup>
+    <p><boolean>$a = $b</boolean>|<boolean>$c = $d</boolean>|<boolean>$e = $f</boolean>|<boolean>$a = $c</boolean>|<boolean>$e = $g</boolean></p>
+expect: { shows: "true|true|true|false|false" }
+expectedFailures:
+    cells:
+        ref: "#4323"
+        reason: "a warning of a missing operand at each math in text notation"
+        fails:
+            - 'after the load: unexpected warning cells-missing-operand at "<math name=\"a\">Ca^(++)</math>"'
+            - 'after the load: unexpected warning cells-missing-operand at "<math name=\"c\">Ca^(2+)</math>"'
+            - 'after the load: unexpected warning cells-missing-operand at "<math name=\"e\">Na^+</math>"'
+            - 'after the load: unexpected warning cells-missing-operand at "<math name=\"g\">Na^-</math>"'
+```
+
 ### math.format: `format="latex"` reads the content as LaTeX
 
 **Statement.** `format` is `text`, the default (math.notation), or `latex`, written in any case.
 With `latex`, the content is read as LaTeX: `\frac{x}{z}` is `x/z`, and `\pm`, `\lt` (or `<`),
 `\le`, `\$` (or `$`), `\%` (or `%`), `^{\circ}`, `\vec`, `\overline`, `\perp`, `\parallel`,
-`\int`, `\lnot` (or `\neg`), `\implies` (or `\Rightarrow`), `\impliedby` (or `\Leftarrow`),
-`\iff` (or `\Leftrightarrow`), `\to` (or `\rightarrow`), `\gets` (or `\leftarrow`) and
-`\leftrightarrow` read as the text notation's `±`, `<`, `<=`, `$`, `%`, `deg`, `vec`, `linesegment`,
+`\int`, `\lnot` (or `\neg`, or `!` before a letter), `\implies` (or `\Rightarrow` or
+`\Longrightarrow`), `\impliedby` (or `\Leftarrow` or `\Longleftarrow`), `\iff` (or
+`\Leftrightarrow` or `\Longleftrightarrow`), `\to` (or `\rightarrow` or `\longrightarrow`),
+`\gets` (or `\leftarrow` or `\longleftarrow`) and `\leftrightarrow` (or `\longleftrightarrow`)
+read as the text notation's `±`, `<`, `<=`, `$`, `%`, `deg`, `vec`, `linesegment`,
 `perp`, `parallel`, `int`, `not`, `implies`, `impliedby`, `iff`, `rightarrow`, `leftarrow` and
-`leftrightarrow`; a matrix is written `\begin{bmatrix} … \end{bmatrix}`. Each math
+`leftrightarrow`; a matrix is written `\begin{bmatrix} … \end{bmatrix}`, or with `pmatrix`, which is the same
+matrix, shown in square brackets too. Each math
 reads its own content in its own format, so a math written inside one of the other format is read
 in its own (INHERITANCE-1.8). `format` is written literally: a reference there is an error at the
 attribute, and the math is made without it (TYPES-2.5).
@@ -250,6 +301,16 @@ doenetML: <math format="latex">\int_a^b f(x) dx</math>
 expect: { shows: '\int_{a}^{b} f(x) dx' }
 ```
 
+```yaml case
+name: LaTeX's long arrows, ! before a letter, and a pmatrix
+doenetML: |
+    <setup><math name="p" format="latex">\begin{pmatrix}a & b\\c & d\end{pmatrix}</math><math name="b" format="latex">\begin{bmatrix}a & b\\c & d\end{bmatrix}</math></setup>
+    <p><math format="latex">!a</math>|<math format="latex">a \Longrightarrow b</math>|<math format="latex">a \Longleftarrow b</math>|<math format="latex">a \Longleftrightarrow b</math>|<math format="latex">a \longrightarrow b</math>|<math format="latex">a \longleftarrow b</math>|<math format="latex">a \longleftrightarrow b</math></p>
+    <p>$p|<boolean>$p = $b</boolean></p>
+expect:
+    shows: '\lnot a|a \implies b|a \impliedby b|a \iff b|a \rightarrow b|a \leftarrow b|a \leftrightarrow b \begin{bmatrix} a & b \ c & d \end{bmatrix}|true'
+```
+
 ### math.split-symbols: a word is the product of its letters, unless `splitSymbols="false"`
 
 **Statement.** In text notation, a word of letters is the product of its letters (`xyz` is
@@ -257,7 +318,10 @@ expect: { shows: '\int_{a}^{b} f(x) dx' }
 first letter is one symbol (`x2y`, `x2`), and a number before letters multiplies them (`2x`). A
 subscript takes the letter just before it: `xy_uv` is `x y_u v`. `splitSymbols="false"` keeps every
 word one symbol (`xy_uv` is `xy_{uv}`), in LaTeX too (`<math format="latex"
-splitSymbols="false">xyx</math>` is one symbol). It is written literally (TYPES-2.5). A math written
+splitSymbols="false">xyx</math>` is one symbol). In LaTeX, a word in `\operatorname` is one symbol
+whatever `splitSymbols` says, and a subscript or superscript written with no braces is one
+character, as LaTeX reads it (`2x_x2` is `2 x_x 2`), or with `splitSymbols="false"` a whole word
+(`3^x2` is `3^{x2}`; a number is still one digit, so `x^23` is `x^2 3`). It is written literally (TYPES-2.5). A math written
 inside another takes the outer math's `splitSymbols` unless it writes its own (INHERITANCE-1.8), and
 a text a math reads takes that math's `splitSymbols` too (VALUES-2.7). (On an extend: REFERENCES-2.4.)
 
@@ -286,6 +350,22 @@ name: a word with a digit is a base or a subscript, and a number subscript stops
 doenetML: <p><math>x2_2x</math>|<math>2x_x2</math>|<math splitSymbols="false">x2_2x</math>|<math splitSymbols="false">2x_x2</math></p>
 expect:
     shows: '\operatorname{x2}_{2} x|2 x_{\operatorname{x2}}|\operatorname{x2}_{2} x|2 x_{\operatorname{x2}}'
+```
+
+```yaml case
+name: in LaTeX, \operatorname is one symbol, and a script with no braces is one character, or a whole word with splitSymbols false
+doenetML: |
+    <p><math format="latex">\operatorname{xyz}</math>|<math format="latex" splitSymbols="false">\operatorname{xyz}</math>|<math format="latex">\operatorname{xy}_\operatorname{uv}</math>|<math format="latex">2x_\operatorname{x2}</math></p>
+    <p><math format="latex">xy_uv</math>|<math format="latex">2x_x2</math>|<math format="latex">2x_{x2}</math>|<math format="latex">3^x2</math>|<math format="latex">x^23</math>|<math format="latex">x2_2x</math>|<math format="latex">xy x2y 2x</math></p>
+    <p><math format="latex" splitSymbols="false">xy_uv</math>|<math format="latex" splitSymbols="false">2x_x2</math>|<math format="latex" splitSymbols="false">3^x2</math>|<math format="latex" splitSymbols="false">x^23</math>|<math format="latex" splitSymbols="false">x2_2x</math>|<math format="latex" splitSymbols="false">xy x2y 2x</math></p>
+expect:
+    shows: '\operatorname{xyz}|\operatorname{xyz}|\operatorname{xy}_{\operatorname{uv}}|2 x_{\operatorname{x2}} x y_{u} v|2 x_{x} 2|2 x_{\operatorname{x2}}|3^{x} 2|x^{2} 3|\operatorname{x2}_{2} x|x y \operatorname{x2y} 2 x \operatorname{xy}_{\operatorname{uv}}|2 x_{\operatorname{x2}}|3^{\operatorname{x2}}|x^{2} 3|\operatorname{x2}_{2} x|\operatorname{xy} \operatorname{x2y} 2 x'
+expectedFailures:
+    cells:
+        ref: "#3481"
+        reason: "LaTeX is split into letters and digits, whatever splitSymbols says"
+        fails:
+            - "after the load: shows"
 ```
 
 ### math.function-symbols: which letters are functions
@@ -366,7 +446,8 @@ expectedFailures:
 **Statement.** In the content, `E` is a letter: `2E3` is `2` times the symbol `E3`. With
 `parseScientificNotation`, a number followed by `E` and a whole number is that power of ten: `2E3`
 is 2000, `2.5E3` is 2500 and `2E-3` is 0.002. A math written inside another takes the outer math's
-`parseScientificNotation` unless it writes its own (INHERITANCE-1.8). (Two of them in one sum:
+`parseScientificNotation` unless it writes its own (INHERITANCE-1.8). It is written literally
+(TYPES-2.5). (Two of them in one sum:
 #3491.)
 
 ```yaml case
@@ -426,7 +507,10 @@ how it adds, but they change what it means. A tuple written plainly, `(1,2)`, sa
 comparison it equals a vector or an interval. With `createVectors`, `(1,2)` is a vector; with
 `createIntervals`, `(1,2)` is an open interval and `[1,2]` a closed one; and a vector doesn't equal
 an interval. An interval is left as it is in arithmetic: an interval plus a tuple stays a sum, a
-number times an interval stays a product, and an interval plus itself is `2` times it.
+number times an interval stays a product, and an interval plus itself is `2` times it. With both
+attributes, `(1,2)` is a vector and `[1,2]` a closed interval. An interval has two ends, so a tuple
+of three or more entries is still a tuple with `createIntervals`. `(1,2]` and `[1,2)` are intervals
+with neither attribute. Both attributes reach a tuple written inside another.
 
 ```yaml case
 name: the levels of simplify
@@ -567,12 +651,35 @@ doenetML: <setup><math name="m1">-((q t)/(3 s))</math></setup><p><math name="m2"
 expect: { shows: '-\frac{q t}{3 s} true' }
 ```
 
+```yaml case
+name: createVectors and createIntervals together, a tuple of three, and tuples inside a tuple
+doenetML: |
+    <setup>
+        <math name="v" createVectors>(1,2)</math><math name="o" createIntervals>(1,2)</math><math name="c" createIntervals>[1,2]</math>
+        <math name="bv" createVectors createIntervals>(1,2)</math><math name="bc" createVectors createIntervals>[1,2]</math>
+        <math name="v3" createVectors>(1,2,3)</math><math name="i3" createIntervals>(1,2,3)</math>
+        <math name="h">(1,2]</math><math name="ih" createIntervals>(1,2]</math>
+        <math name="nv" createVectors>((1,2),3,4)</math><math name="ni" createIntervals>((1,2),3,4)</math><math name="nt">((1,2),3,4)</math>
+    </setup>
+    <p><boolean>$bv = $v</boolean>|<boolean>$bv = $o</boolean>|<boolean>$bc = $c</boolean>|<boolean>$bc = $v</boolean></p>
+    <p><boolean>$i3 = $v3</boolean>|<boolean>$h = $ih</boolean>|<boolean>$h = $v</boolean>|<boolean>$nv = $ni</boolean>|<boolean>$nt = $ni</boolean>|<boolean>$nt = $nv</boolean></p>
+    <p><math simplify createVectors createIntervals>2(1,2)</math>|<math simplify createVectors createIntervals>2[1,2]</math>|<math simplify createIntervals>2(1,2,3)</math></p>
+expect: { shows: "true|false|true|false true|true|false|false|true|true (2, 4)|2 [1, 2]|(2, 4, 6)" }
+expectedFailures:
+    cells:
+        ref: "#3483"
+        reason: "a vector equals an open interval: true"
+        fails:
+            - "after the load: shows"
+```
+
 ### math.expand: `expand` multiplies out
 
 **Statement.** `expand` multiplies out products and powers of sums, and simplifies the result as
 a full `simplify` does: `(x-3)(2x+4)` is `2x^2 - 2x - 12`. A matrix times a matrix, a tuple or a
 vector is multiplied out by the rules of matrix products, and a tuple or a vector times a matrix
-as a row: `(e, f)` times `[[a, b], [c, d]]` is `(a e + c f, b e + d f)`. Without `expand`, a product stays as
+as a row: `(e, f)` times `[[a, b], [c, d]]` is `(a e + c f, b e + d f)`. A row matrix times a column matrix
+is a matrix of one entry, and two whose sizes don't fit (a column times a column) stay a product. Without `expand`, a product stays as
 written.
 
 ```yaml case
@@ -616,6 +723,19 @@ expect:
     shows: '\begin{bmatrix} a e + b g & a f + b h \ c e + d g & c f + d h \end{bmatrix}|\begin{bmatrix} a e + c f & b e + d f \ a g + c h & b g + d h \end{bmatrix}|\begin{bmatrix} i m & i n \ j m & j n \end{bmatrix}|\begin{bmatrix} a i m + b j m & a i n + b j n \ c i m + d j m & c i n + d j n \end{bmatrix}|(a g + b h, c g + d h)|(a g + c h, b g + d h)'
 ```
 
+```yaml case
+name: matrices whose sizes don't fit stay a product, and a row times a column is a matrix of one entry
+doenetML: |
+    <setup>
+        <math name="M" format="latex">\begin{bmatrix}a & b\\c & d\end{bmatrix}</math>
+        <math name="col" format="latex">\begin{bmatrix}i\\j\end{bmatrix}</math>
+        <math name="row" format="latex">\begin{bmatrix}m & n\end{bmatrix}</math>
+    </setup>
+    <p><math expand>$col$col</math>|<math expand>$row$row</math>|<math expand>$M$row</math>|<math expand>$col$M</math>|<math expand>$M(e,f,g)</math>|<math expand>$row$col</math></p>
+expect:
+    shows: '\begin{bmatrix} i \ j \end{bmatrix} \begin{bmatrix} i \ j \end{bmatrix}|\begin{bmatrix} m & n \end{bmatrix} \begin{bmatrix} m & n \end{bmatrix}|\begin{bmatrix} a & b \ c & d \end{bmatrix} \begin{bmatrix} m & n \end{bmatrix}|\begin{bmatrix} i \ j \end{bmatrix} \begin{bmatrix} a & b \ c & d \end{bmatrix}|\begin{bmatrix} a & b \ c & d \end{bmatrix} (e, f, g)|\begin{bmatrix} i m + j n \end{bmatrix}'
+```
+
 ### math.assumptions: what a full simplify may assume
 
 **Statement.** `assumptions` lists what a full `simplify` may assume about the symbols: relations
@@ -623,6 +743,12 @@ expect:
 true only under an assumption isn't taken: `sqrt(x^2)` stays as it is; given `x > 0` it is `x`,
 and given that `x` is real, `|x|`. A cube root or another odd root of a power is taken back only
 under an assumption too.
+
+What can be taken out of a root is, with the rest left inside. A number is taken out with no
+assumption (`sqrt(32x)` is `4 sqrt(2x)`), and so is a minus sign from an odd root (`cbrt(-24x^6)`
+is `-2 cbrt(3x^6)`). A power of a symbol is taken out only under an assumption: given that `x` is
+real, `cbrt(-24x^6)` is `-2x^2 cbrt(3)`, and an odd power taken out of an even root is in absolute
+value (`nthroot(128x^6, 6)` is `2|x| nthroot(2, 6)`), which `x > 0` makes `x`.
 
 ```yaml case
 name: a square root of a square, under assumptions
@@ -632,6 +758,16 @@ doenetML: |
     <p><math simplify>cbrt(x^3)</math>|<math simplify assumptions="x elementof R">cbrt(x^3)</math>|<math simplify>nthroot(x^5, 5)</math>|<math simplify assumptions="x > 0">nthroot(x^5, 5)</math></p>
 expect:
     shows: '\sqrt{x^{2}} \sqrt{x^{2}}|x||x|||x||x y \sqrt[3]{x^{3}}|x|\sqrt[5]{x^{5}}|x'
+```
+
+```yaml case
+name: a number, and a sign of an odd root, are taken out of a root with no assumption, and a power only under one
+doenetML: |
+    <p><math simplify>sqrt(x^4)</math>|<math simplify>sqrt(32 x^2 y^5)</math>|<math simplify>cbrt(-24x^6)</math>|<math simplify>nthroot(128x^6, 6)</math>|<math simplify>nthroot(a^7 b^6 c^28, 5)</math></p>
+    <p><math simplify assumptions="x elementof R">sqrt(x^4)</math>|<math simplify assumptions="x elementof R and y elementof R">sqrt(32 x^2 y^5)</math>|<math simplify assumptions="x elementof R">cbrt(-24x^6)</math>|<math simplify assumptions="x elementof R and y elementof R">cbrt(32 x^2 y^5)</math>|<math simplify assumptions="x elementof R">nthroot(128x^6, 6)</math></p>
+    <p><math simplify assumptions="x > 0 and y > 0">sqrt(32 x^2 y^5)</math>|<math simplify assumptions="x > 0">nthroot(128x^6, 6)</math>|<math simplify assumptions="x > 0 and y > 0">nthroot(32 x^2 y^5, 4)</math>|<math simplify assumptions="a > 0 and b > 0 and c > 0">nthroot(a^7 b^6 c^28, 5)</math></p>
+expect:
+    shows: '\sqrt{x^{4}}|4 \sqrt{2 x^{2} y^{5}}|-2 \sqrt[3]{3 x^{6}}|2 \sqrt[6]{2 x^{6}}|\sqrt[5]{a^{7} b^{6} c^{28}} x^{2}|4 y^{2} |x| \sqrt{2 y}|-2 x^{2} \sqrt[3]{3}|2 y \sqrt[3]{4 x^{2} y^{2}}|2 |x| \sqrt[6]{2} 4 x y^{2} \sqrt{2 y}|2 x \sqrt[6]{2}|2 y \sqrt[4]{2 x^{2} y}|a b c^{5} \sqrt[5]{a^{2} b c^{3}}'
 ```
 
 ## How it is shown
