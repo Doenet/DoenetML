@@ -6183,8 +6183,8 @@ expect:
     diagnostics:
         - { level: warning, marks: forAnswer="$m" }
 steps:
-    - { do: typeMath, name: mi1, value: x, expect: {} }
-    - { do: typeMath, name: mi2, value: y, expect: {} }
+    - { do: typeMath, name: mi1, value: x, expect: { diagnostics: [{ level: warning, marks: forAnswer="$m" }] } }
+    - { do: typeMath, name: mi2, value: y, expect: { diagnostics: [{ level: warning, marks: forAnswer="$m" }] } }
     - do: submit
       name: a
       expect:
@@ -6197,12 +6197,16 @@ expectedFailures:
         reason: "no warning at forAnswer"
         fails:
             - 'after the load: no warning at "forAnswer=\"$m\"'
+            - 'after step 1 (typeMath): no warning at "forAnswer=\"$m\"'
+            - 'after step 2 (typeMath): no warning at "forAnswer=\"$m\"'
             - 'after step 3 (submit): no warning at "forAnswer=\"$m\"'
     cells:
         ref: "#3686"
         reason: "no warning at forAnswer"
         fails:
             - 'after the load: no warning at "forAnswer=\"$m\"'
+            - 'after step 1 (typeMath): no warning at "forAnswer=\"$m\"'
+            - 'after step 2 (typeMath): no warning at "forAnswer=\"$m\"'
             - 'after step 3 (submit): no warning at "forAnswer=\"$m\"'
 ```
 
@@ -7820,7 +7824,7 @@ expect:
     diagnostics:
         - { level: warning, marks: credit="abc" }
 steps:
-    - { do: choose, name: ans, text: A, expect: {} }
+    - { do: choose, name: ans, text: A, expect: { diagnostics: [{ level: warning, marks: credit="abc" }] } }
     - do: submit
       name: ans
       expect:
@@ -7992,8 +7996,8 @@ expect:
     diagnostics:
         - { level: warning, marks: credit="abc" }
 steps:
-    - { do: typeMath, name: mi1, value: y, expect: {} }
-    - { do: typeMath, name: mi2, value: w, expect: {} }
+    - { do: typeMath, name: mi1, value: y, expect: { diagnostics: [{ level: warning, marks: credit="abc" }] } }
+    - { do: typeMath, name: mi2, value: w, expect: { diagnostics: [{ level: warning, marks: credit="abc" }] } }
     - do: submit
       name: ans
       expect:
@@ -8001,12 +8005,17 @@ steps:
               ans: { checkWork: { state: partial, percent: 50 } }
               mi1: { correctness: correct }
               mi2: { correctness: incorrect }
+          diagnostics:
+              - { level: warning, marks: credit="abc" }
 expectedFailures:
     js:
         ref: "#3733"
         reason: "no warning at a credit that isn't a number"
         fails:
             - 'after the load: no warning at "credit=\"abc\"'
+            - 'after step 1 (typeMath): no warning at "credit=\"abc\"'
+            - 'after step 2 (typeMath): no warning at "credit=\"abc\"'
+            - 'after step 3 (submit): no warning at "credit=\"abc\"'
     cells:
         ref: "#3734"
         reason: "the answer with credit=\"abc\" is refused, so there is no input to type in"

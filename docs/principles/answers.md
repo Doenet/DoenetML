@@ -209,6 +209,8 @@ input, resolved as a reference is: `$a.submittedResponses.mi` for `<mathInput na
   response, can't be reached by name: name the input.
 - **`$a.numResponses`** is how many responses the answer has (ANSWERS-2.1), the same before a
   submission and after.
+- **An input is one response,** however many ways it is named: written in the answer or naming it
+  with `forAnswer`, and named in an award's `referencesAreResponses` too, it is still one response.
 - A host is sent each submission's responses, each with the path of its input.
 
 **Examples.**
@@ -233,8 +235,10 @@ TYPES-2.2.
 **Status.** Known violations: #2756 (an input in a repeat or case in the answer isn't a response,
 and the fields of an extended or copied answer with content of its own name nothing), #4330 (the
 JavaScript core: before the first submission, the record of one response shows nothing, and a
-boolean response `false`), #2991 (the cells core: no `numResponses`). Open: #3192. `numResponses`
-and a boolean response before a submission: decided on #3250.
+boolean response `false`), #4383 (the JavaScript core: an input named also by
+`referencesAreResponses` counts twice), #2991 (the cells core: no `numResponses`). Open: #3192.
+`numResponses`, a boolean response before a submission, and an input as one response: decided on
+#3250.
 
 **Cases.**
 
@@ -463,6 +467,45 @@ expectedFailures:
             - 'after step 14 (setBoolean): no warning at "forAnswer=\"$m\"'
             - "after step 15 (submit): n shows"
             - 'after step 15 (submit): no warning at "forAnswer=\"$m\"'
+```
+
+```yaml case
+name: an input named also by referencesAreResponses is one response
+doenetML: |
+    <mathInput name="r1" forAnswer="$r" />
+    <answer name="r"><award referencesAreResponses="$r1"><when>$r1 = x</when></award></answer>
+    <answer name="a"><mathInput name="mi"/><award referencesAreResponses="$mi"><when>$mi = x</when></award><award referencesAreResponses="$mi" credit="0.5"><when>$mi = y</when></award></answer>
+    <p name="n">$r.numResponses $a.numResponses</p>
+    <p name="s">$r.submittedResponse | $a.submittedResponse</p>
+expect:
+    showsOf: [{ name: n, shows: "1 1" }, { name: s, shows: "＿ | ＿" }]
+steps:
+    - { do: typeMath, name: r1, value: x, expect: {} }
+    - { do: typeMath, name: mi, value: y, expect: {} }
+    - { do: submit, name: r, expect: { showsOf: [{ name: s, shows: "x | ＿" }] } }
+    - do: submit
+      name: a
+      expect: { showsOf: [{ name: n, shows: "1 1" }, { name: s, shows: "x | y" }] }
+expectedFailures:
+    js:
+        ref: "#4383"
+        reason: "the input is counted once for each way it is named"
+        fails:
+            - "after the load: n shows"
+            - "after the load: s shows"
+            - 'unexpected error doenet-e0102 at "$r.submittedResponse"'
+            - 'unexpected error doenet-e0102 at "$a.submittedResponse"'
+            - "after step 3 (submit): s shows"
+            - "after step 4 (submit): n shows"
+            - "after step 4 (submit): s shows"
+    cells:
+        ref: "#2991"
+        reason: "numResponses is unknown"
+        fails:
+            - "after the load: n shows"
+            - 'unexpected error cells-unknown-prop at "$r.numResponses"'
+            - 'unexpected error cells-unknown-prop at "$a.numResponses"'
+            - "after step 4 (submit): n shows"
 ```
 
 ```yaml case
