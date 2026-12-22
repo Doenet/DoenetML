@@ -1467,16 +1467,16 @@ expectedFailures:
         ref: "#2970, #3868"
         reason: "a spreadsheet is drawn as a plain table of its cells in written order, with nothing fixed or typed into; so is its extend"
         fails:
-            - 'after the load: renders s: rows: 2 drawn, expected 3'
-            - 'after the load: renders s: editable is false, expected true'
+            - "after the load: renders s: rows: 2 drawn, expected 3"
+            - "after the load: renders s: editable is false, expected true"
             - 'after the load: renders s: fixedCells is [], expected ["A1","B1"]'
-            - 'after the load: renders t: rows: 2 drawn, expected 3'
-            - 'after the load: renders t: editable is false, expected true'
-            - 'after the load: renders t: fixedCells is [], expected ["A1","B1"]'
-            - 'after the load: renders u: rows: 1 drawn, expected 3'
-            - 'after the load: renders u: editable is false, expected true'
+            - "after the load: renders u: rows: 1 drawn, expected 3"
+            - "after the load: renders u: editable is false, expected true"
             - 'after the load: renders u: fixedCells is [], expected ["B1"]'
             - 'after the load: renders u: headerCells is ["A1"], expected ["C3"]'
+            - "after the load: renders t: rows: 2 drawn, expected 3"
+            - "after the load: renders t: editable is false, expected true"
+            - 'after the load: renders t: fixedCells is [], expected ["A1","B1"]'
 ```
 
 ## Copies
@@ -1527,8 +1527,8 @@ expectedFailures:
             - 'after the load: $t.cellA1.text is [null], expected "a"'
             - 'after the load: $t.cellC1.text is [null], expected "2"'
             - 'after the load: $t.cellA2.text is [null], expected "b"'
-            - 'after the load: $t.numRows is [null], expected 2'
-            - 'after the load: $t.numColumns is [null], expected 3'
+            - "after the load: $t.numRows is [null], expected 2"
+            - "after the load: $t.numColumns is [null], expected 3"
             - 'after the load: unexpected error cells-path-too-deep at "$t.cellA2.text"'
             - 'after step 1 (typeText): $t.cellA2.text is [null], expected "z"'
             - 'after step 1 (typeText): $s.cellA2.text is [null], expected "z"'
