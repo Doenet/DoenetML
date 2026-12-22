@@ -61,6 +61,22 @@ function childrenOf(element: {
 }
 
 /**
+ * An element's name, as the renderers read it. The API sends a spreadsheet
+ * as the `tabular` the viewer draws, with the spreadsheet's grid in its
+ * `cells` prop; the export prints a spreadsheet from that grid, so it gets
+ * the current core's `spreadsheet` name back.
+ */
+function nameOf(element: {
+    name: string;
+    data: { props: Record<string, unknown> };
+}): string {
+    if (element.name === "tabular" && Array.isArray(element.data.props.cells)) {
+        return "spreadsheet";
+    }
+    return element.name;
+}
+
+/**
  * The core API's flat DAST as the PreTeXt renderers read one: its elements
  * in an array by id, each with the (empty) `attributes` the current core's
  * elements carry, and without the API's `writable`, which nothing printed
@@ -79,6 +95,7 @@ export function fromApiFlatDast(flat: ApiFlatDast): FlatDastRoot {
             const { writable: _writable, ...data } = element.data;
             elements[Number(id)] = {
                 ...element,
+                name: nameOf(element),
                 attributes: {},
                 data,
                 children: childrenOf(element),
@@ -101,7 +118,8 @@ export function fromApiFlatDast(flat: ApiFlatDast): FlatDastRoot {
     // the front of its children, where the export reads it as the current
     // core sends it.
     for (const element of elements as any[]) {
-        const title = element?.name === "document" && element.data?.props?.title;
+        const title =
+            element?.name === "document" && element.data?.props?.title;
         if (typeof title !== "number") continue;
         const has = element.children.some(
             (c: unknown) => typeof c === "object" && (c as any)?.id === title,

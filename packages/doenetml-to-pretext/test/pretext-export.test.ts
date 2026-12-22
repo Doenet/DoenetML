@@ -1411,10 +1411,7 @@ describe("Pretext export", async () => {
         },
     );
 
-    failsOnCells(
-        "#2866",
-        "a spreadsheet's rows, header and column widths are not exported as on the JavaScript core",
-    )("spreadsheet renders at tabular", async () => {
+    it("spreadsheet renders at tabular", async () => {
         source = `<spreadsheet minNumRows="5" minNumColumns="5" hiddenRows="1 2" hiddenColumns="2">
   <cellBlock rowNum="2" colNum="B">
     <row>
@@ -1437,10 +1434,7 @@ describe("Pretext export", async () => {
         `);
     });
 
-    failsOnCells(
-        "#2866",
-        "a spreadsheet's rows, header and column widths are not exported as on the JavaScript core",
-    )("spreadsheet column widths become <col> widths", async () => {
+    it("spreadsheet column widths become <col> widths", async () => {
         // One `<col>` per drawn column: none for the hidden column C, an empty
         // one for the generated row-number column, and a percentage for each
         // column that has one. The pixel width of D has no PreTeXt spelling.
@@ -1463,10 +1457,7 @@ describe("Pretext export", async () => {
         );
     });
 
-    failsOnCells(
-        "#2866",
-        "a spreadsheet's rows, header and column widths are not exported as on the JavaScript core",
-    )("spreadsheet column widths print as they are drawn", async () => {
+    it("spreadsheet column widths print as they are drawn", async () => {
         // On screen the percentages are shares of the width beside a 50px
         // row-label strip, padding included. In print LaTeX pads each column
         // outside its width (3.65% of the default line), so the columns
@@ -1490,10 +1481,7 @@ describe("Pretext export", async () => {
         `);
     });
 
-    failsOnCells(
-        "#2866",
-        "a spreadsheet's rows, header and column widths are not exported as on the JavaScript core",
-    )("spreadsheet row numbers get the room they need in print", async () => {
+    it("spreadsheet row numbers get the room they need in print", async () => {
         // On a 1000px spreadsheet the 50px row-label strip is only 5%, less
         // than LaTeX needs for the number "10" and the padding around it, so
         // the row-number column gets what it needs instead.
@@ -1507,10 +1495,7 @@ describe("Pretext export", async () => {
         );
     });
 
-    failsOnCells(
-        "#2866",
-        "a spreadsheet's rows, header and column widths are not exported as on the JavaScript core",
-    )("spreadsheet widths over 100% are scaled to fit", async () => {
+    it("spreadsheet widths over 100% are scaled to fit", async () => {
         // PreTeXt refuses a tabular whose `<col>` widths add up to over 100%.
         source = `<spreadsheet minNumRows="1" minNumColumns="3" columnHeaders="false">
   <column width="60%" />
@@ -1525,29 +1510,20 @@ describe("Pretext export", async () => {
         );
     });
 
-    failsOnCells(
-        "#2866",
-        "a spreadsheet's rows, header and column widths are not exported as on the JavaScript core",
-    )(
-        "spreadsheet widths are dropped when padding alone fills the line",
-        async () => {
-            // Thirty columns with widths need 30 x 3.65% of the line for LaTeX's
-            // padding alone, leaving the widths nothing; they are written as
-            // plain columns rather than as zero or negative widths.
-            source = `<spreadsheet minNumRows="1" minNumColumns="30" columnHeaders="false" rowHeaders="false">
+    it("spreadsheet widths are dropped when padding alone fills the line", async () => {
+        // Thirty columns with widths need 30 x 3.65% of the line for LaTeX's
+        // padding alone, leaving the widths nothing; they are written as
+        // plain columns rather than as zero or negative widths.
+        source = `<spreadsheet minNumRows="1" minNumColumns="30" columnHeaders="false" rowHeaders="false">
   ${Array(30).fill('<column width="3%" />').join("")}
   <row><cell>a</cell></row>
 </spreadsheet>`;
-            const result = await coreRunner.processToFlatDastAsFragment(source);
-            expect(result).not.toMatch(/width=/);
-            expect(result).not.toMatch(/<p>/);
-        },
-    );
+        const result = await coreRunner.processToFlatDastAsFragment(source);
+        expect(result).not.toMatch(/width=/);
+        expect(result).not.toMatch(/<p>/);
+    });
 
-    failsOnCells(
-        "#2866",
-        "a spreadsheet's rows, header and column widths are not exported as on the JavaScript core",
-    )("spreadsheet without a percentage width writes no <col>", async () => {
+    it("spreadsheet without a percentage width writes no <col>", async () => {
         source = `<spreadsheet minNumRows="1" minNumColumns="2" columnHeaders="false" rowHeaders="false">
   <column width="80px" />
   <row><cell>a</cell></row>
@@ -1559,10 +1535,7 @@ describe("Pretext export", async () => {
         );
     });
 
-    failsOnCells(
-        "#2866",
-        "a spreadsheet's rows, header and column widths are not exported as on the JavaScript core",
-    )("spreadsheet header row is emphasized", async () => {
+    it("spreadsheet header row is emphasized", async () => {
         source = `<spreadsheet minNumRows="2" minNumColumns="2" columnHeaders="false" rowHeaders="false">
   <row header>
     <cell>name</cell>
@@ -1580,13 +1553,8 @@ describe("Pretext export", async () => {
         );
     });
 
-    failsOnCells(
-        "#2866",
-        "a spreadsheet's rows, header and column widths are not exported as on the JavaScript core",
-    )(
-        "spreadsheet header row is emphasized only where it has cells",
-        async () => {
-            source = `<spreadsheet minNumRows="2" minNumColumns="3" columnHeaders="false" rowHeaders="false">
+    it("spreadsheet header row is emphasized only where it has cells", async () => {
+        source = `<spreadsheet minNumRows="2" minNumColumns="3" columnHeaders="false" rowHeaders="false">
   <row header>
     <cell>name</cell>
   </row>
@@ -1595,25 +1563,19 @@ describe("Pretext export", async () => {
     <cell>1</cell>
   </row>
 </spreadsheet>`;
-            expect(
-                await coreRunner.processToFlatDastAsFragment(source),
-            ).toMatchInlineSnapshot(
-                `"<tabular><row header="yes" bottom="minor"><cell right="minor">name</cell><cell right="minor"></cell><cell right="minor"></cell></row><row bottom="minor"><cell right="minor">a</cell><cell right="minor">1</cell><cell right="minor"></cell></row></tabular>"`,
-            );
-        },
-    );
+        expect(
+            await coreRunner.processToFlatDastAsFragment(source),
+        ).toMatchInlineSnapshot(
+            `"<tabular><row header="yes" bottom="minor"><cell right="minor">name</cell><cell right="minor"></cell><cell right="minor"></cell></row><row bottom="minor"><cell right="minor">a</cell><cell right="minor">1</cell><cell right="minor"></cell></row></tabular>"`,
+        );
+    });
 
-    failsOnCells(
-        "#2866",
-        "a spreadsheet's rows, header and column widths are not exported as on the JavaScript core",
-    )(
-        "spreadsheet header row is emphasized under the generated row and column labels",
-        async () => {
-            // The default A/B/C strip and 1/2/3 column shift what each rendered
-            // row and cell stands for, and a hidden column shifts it again, so the
-            // emphasis has to be looked up by spreadsheet position, not by
-            // position in the rendered table.
-            source = `<spreadsheet minNumRows="3" minNumColumns="3" hiddenColumns="1">
+    it("spreadsheet header row is emphasized under the generated row and column labels", async () => {
+        // The default A/B/C strip and 1/2/3 column shift what each rendered
+        // row and cell stands for, and a hidden column shifts it again, so the
+        // emphasis has to be looked up by spreadsheet position, not by
+        // position in the rendered table.
+        source = `<spreadsheet minNumRows="3" minNumColumns="3" hiddenColumns="1">
   <row>
     <cell>x</cell>
     <cell>y</cell>
@@ -1625,13 +1587,12 @@ describe("Pretext export", async () => {
     <cell>note</cell>
   </row>
 </spreadsheet>`;
-            expect(
-                await coreRunner.processToFlatDastAsFragment(source),
-            ).toMatchInlineSnapshot(
-                `"<tabular><row header="yes" bottom="minor"><cell right="minor"><em></em></cell><cell right="minor">B</cell><cell right="minor">C</cell></row><row bottom="minor"><cell right="minor"><em>1</em></cell><cell right="minor">y</cell><cell right="minor">z</cell></row><row header="yes" bottom="minor"><cell right="minor"><em>2</em></cell><cell right="minor">value</cell><cell right="minor">note</cell></row><row bottom="minor"><cell right="minor"><em>3</em></cell><cell right="minor"></cell><cell right="minor"></cell></row></tabular>"`,
-            );
-        },
-    );
+        expect(
+            await coreRunner.processToFlatDastAsFragment(source),
+        ).toMatchInlineSnapshot(
+            `"<tabular><row header="yes" bottom="minor"><cell right="minor"><em></em></cell><cell right="minor">B</cell><cell right="minor">C</cell></row><row bottom="minor"><cell right="minor"><em>1</em></cell><cell right="minor">y</cell><cell right="minor">z</cell></row><row header="yes" bottom="minor"><cell right="minor"><em>2</em></cell><cell right="minor">value</cell><cell right="minor">note</cell></row><row bottom="minor"><cell right="minor"><em>3</em></cell><cell right="minor"></cell><cell right="minor"></cell></row></tabular>"`,
+        );
+    });
 
     // TODO: un-skip when direct <md> conversion behavior is finalized
     it.skip("<md> is rendered as numbered display math", async () => {
