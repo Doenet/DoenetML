@@ -510,16 +510,19 @@ export const RENDERER_ACTIONS: Record<string, Record<string, Resolver>> = {
         ),
         reflectPolygon: reflect,
     },
-    // The core snaps and clamps (ADR 0003): a slider of numbers written
-    // in it takes the value on what it is moved to, which its value is the
-    // nearest item to (`write_prop`, slider.items).
+    // The core snaps and clamps (ADR 0003): a slider of values written in
+    // it takes the value on what it is moved to, which its value is the
+    // nearest item to, or the text it is (`write_prop`, slider.items).
     slider: {
-        changeValue: (t, c, { value }) => ({
-            kind: "request",
-            pairs: [
-                [cellOf(t, c, t.core.write_prop(c, "value")), Number(value)],
-            ],
-        }),
+        changeValue: (t, c, { value }) => {
+            const cell = cellOf(t, c, t.core.write_prop(c, "value"));
+            // A slider of texts takes a text.
+            const written =
+                t.core.cell_holds(cell) === "text"
+                    ? t.core.typed_text(String(value))
+                    : Number(value);
+            return { kind: "request", pairs: [[cell, written]] };
+        },
     },
     numberInput: {
         updateValue: (t, c, { value }) => ({
