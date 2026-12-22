@@ -27,9 +27,9 @@ check is a reference's exact `value`, written at the end of the document without
 and it is drawn through them, closed, as a polygon is (polygon.vertices), as a `triangle`. With none
 written, its vertices are `(0,1)`, `(1,0)` and `(0,0)`, in that order. With one or two written, the
 rest are the last of those: one written is followed by `(1,0)` and `(0,0)`, two by `(0,0)`. An empty
-`vertices` (`vertices=""`) is a list of no points, which isn't the same as leaving `vertices` out.
-Whether it is a value a triangle takes, or one it can't use, with the diagnostic of any other list
-it can't use, is open (#4169), so no case checks it.
+`vertices` (`vertices=""`) is a list of no points, a value a triangle takes, with no diagnostic:
+the vertices it lacks come from the default, as for one or two written, so it is the default
+triangle.
 
 ```yaml case
 # Pinning: no principle decides a triangle's default vertices, nor which of them fill in for those
@@ -58,6 +58,16 @@ expect:
     references:
         - { ref: $d.numVertices, value: 3 }
         - { ref: $a.numVertices, value: 3 }
+```
+
+```yaml case
+# Pinning: what an empty list makes is decided on #3250 (a list of no points, with no diagnostic);
+# the vertices it lacks are the default's, pinned above. Both cores agree.
+name: an empty vertices is no points, with no diagnostic
+doenetML: <graph><triangle name="t" vertices=""/></graph>
+expect:
+    renders:
+        t: { vertices: [[0, 1], [1, 0], [0, 0]] }
 ```
 
 ```yaml case
@@ -151,6 +161,8 @@ expectedFailures:
 ```
 
 ```yaml case
+# Pinning: no principle decides whether three vertices in a line make a triangle or none; both
+# cores draw it, with area 0.
 name: three vertices in a line make a triangle with area 0
 doenetML: <graph><triangle name="t" vertices="(0,0) (1,1) (2,2)"/></graph>
 expect:

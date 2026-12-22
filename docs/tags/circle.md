@@ -328,13 +328,14 @@ expectedFailures:
             - 'after the load: no info at "through=\"$A $B $C\""'
 ```
 
-### circle.empty-attribute: an empty `center` or `radius` is as if not written
+### circle.empty-attribute: an empty `center` or `radius` is as if not written; an empty `through` is no points
 
 **Statement.** An empty `center` or `radius` (`center=""`) is read as not written, with a warning at
 it (DIAGNOSTICS-2.8): the center is the origin, the radius 1, or what the rest written makes. An
-empty `through` (`through=""`) is a list of no points, which isn't the same as leaving `through`
-out. Whether it is a value a circle takes, or one it can't use, with the diagnostic of any other
-list it can't use, is open (#4169), so no case checks it. A `center` or `radius` written as a
+empty `through` (`through=""`) is a list of no points, a value a circle takes, with no diagnostic:
+what it lacks comes from the defaults, as for any list too short to make the circle, so it is the
+circle written with no points, and a `center` and `radius` written beside it are used as written.
+A `center` or `radius` written as a
 reference that is blank for now (an empty input) is blank until it has a value: the circle isn't
 drawn, and once the value is there, it is drawn from it.
 
@@ -369,6 +370,21 @@ expectedFailures:
             - 'after the load: no warning at "center=\"\""'
             - 'after the load: no warning at "radius=\"\""'
             - 'after the load: unexpected warning doenet-w0033 at "<circle name=\"c\" center=\"\" radius=\"2\"/>"'
+```
+
+```yaml case
+# Pinning: what an empty list makes is decided on #3250 (a list of no points, with no diagnostic);
+# the center and radius it lacks are the defaults. Both cores agree.
+name: an empty through is no points, with no diagnostic
+doenetML: |
+    <graph>
+      <circle name="c" through=""/>
+      <circle name="d" through="" center="(1,2)" radius="3"/>
+    </graph>
+expect:
+    renders:
+        c: { center: [0, 0], radius: 1 }
+        d: { center: [1, 2], radius: 3 }
 ```
 
 ```yaml case

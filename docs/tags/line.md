@@ -536,13 +536,13 @@ expectedFailures:
             - 'after the load: unexpected error cells-bad-math at "<line name=\"b\"'
 ```
 
-### line.empty-attribute: an empty `slope` or `equation` is as if not written
+### line.empty-attribute: an empty `slope` or `equation` is as if not written; an empty `through` is no points
 
 **Statement.** An empty `slope` or `equation` (`slope=""`) is read as not written, with a warning at
 it (DIAGNOSTICS-2.8, whose cases have a line with only an empty `slope` or `equation`): the line is
 the one the rest of what is written makes. An empty `through` (`through=""`) is a list of no points,
-which isn't the same as leaving `through` out. Whether it is a value a line takes, or one it can't
-use, with the diagnostic of any other list it can't use, is open (#4169), so no case checks it. A
+a value a line takes, with no diagnostic: the points it lacks come from line.defaults, as for any
+list too short to make a line, so it is the line written with no points. A
 `slope` or `equation` written as a reference that is blank for now (an empty input) is blank until
 it has a value: the line isn't drawn, and once the value is there, the line is drawn from it.
 
@@ -578,6 +578,21 @@ expectedFailures:
             - 'after the load: no warning at "slope=\"\""'
             - 'after the load: no warning at "equation=\"\""'
             - 'after the load: unexpected error cells-bad-math at "<line name=\"m\"'
+```
+
+```yaml case
+# Pinning: what an empty list makes is decided on #3250 (a list of no points, with no diagnostic);
+# the points it lacks come from line.defaults, which is pinned there. Both cores agree.
+name: an empty through is no points, with no diagnostic
+doenetML: |
+    <graph>
+      <line name="l" through=""/>
+      <line name="m" through="" slope="2"/>
+    </graph>
+expect:
+    renders:
+        l: { points: [[1, 0], [0, 0]] }
+        m: { points: [[0, 0], [0.4472135954999579, 0.8944271909999159]] }
 ```
 
 ```yaml case

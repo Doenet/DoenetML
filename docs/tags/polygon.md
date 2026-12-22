@@ -25,7 +25,9 @@ to the first, and a handle at each vertex. A vertex may be a reference to a poin
 (ATTRIBUTES-1.2: a drag of the vertex moves the point, INTERACTION-1.2), or a vertex of another
 polygon; a list of points written as `vertices` gives one vertex per entry (LISTS-2.2). With
 nothing else written, a polygon isn't filled, has no label, and a reader can drag it whole and by
-each vertex. Outside a graph a polygon draws nothing, and its properties can still be read: at
+each vertex. An empty `vertices` (`vertices=""`) is a list of no points, a value a polygon takes,
+with no diagnostic: the polygon has no vertices, as with none written (polygon.properties). Outside
+a graph a polygon draws nothing, and its properties can still be read: at
 the document's top level with no diagnostic, and in a paragraph with a warning that it does
 nothing there (DIAGNOSTICS-2.1, whose cases have shapes among them).
 
@@ -249,6 +251,26 @@ expectedFailures:
 ```yaml case
 name: with no vertices the area and the perimeter are 0
 doenetML: <graph><polygon name="x"/></graph><p>$x.numVertices $x.area $x.perimeter</p>
+expect:
+    shows: "[graph] 0 0 0"
+    references:
+        - { ref: $x.area, value: 0 }
+        - { ref: $x.perimeter, value: 0 }
+expectedFailures:
+    cells:
+        ref: "#4140"
+        reason: "the area and the perimeter are NaN"
+        fails:
+            - "after the load: shows"
+            - "after the load: $x.area is"
+            - "after the load: $x.perimeter is"
+```
+
+```yaml case
+# Pinning: what an empty list makes is decided on #3250 (a list of no points, with no diagnostic,
+# what it lacks coming from the defaults). Both cores agree, but for the cells core's area and perimeter.
+name: an empty vertices is no vertices, with no diagnostic
+doenetML: <graph><polygon name="x" vertices=""/></graph><p>$x.numVertices $x.area $x.perimeter</p>
 expect:
     shows: "[graph] 0 0 0"
     references:
@@ -898,7 +920,7 @@ expectedFailures:
 ```
 
 ```yaml case
-name: with allowReflection from a value, a click while it is false does nothing, with an info
+name: with allowReflection from a value, a click while it is false does nothing, rigid or not, with an info
 principle: DIAGNOSTICS-2.2
 doenetML: |
     <booleanInput name="b"/>
@@ -918,6 +940,14 @@ steps:
               pg: { vertices: [[0, 0], [6, 0], [6, 2], [0, 6]] }
           diagnostics:
               - { level: info, marks: '<callAction name="flipP"' }
+    - do: click
+      name: flipR
+      expect:
+          renders:
+              r: { vertices: [[0, 0], [6, 0], [6, 2], [0, 6]] }
+          diagnostics:
+              - { level: info, marks: '<callAction name="flipP"' }
+              - { level: info, marks: '<callAction name="flipR"' }
     - do: setBoolean
       name: b
       value: true
@@ -935,9 +965,11 @@ steps:
 expectedFailures:
     js:
         ref: "#4139"
-        reason: "the click refused while allowReflection is false gives no info"
+        reason: "a click refused while allowReflection is false gives no info"
         fails:
             - 'after step 1 (click): no info at "<callAction name=\"flipP\""'
+            - 'after step 2 (click): no info at "<callAction name=\"flipP\""'
+            - 'after step 2 (click): no info at "<callAction name=\"flipR\""'
     cells:
         ref: "#4189"
         reason: "allowReflection written as a reference is an error at load: neither polygon is drawn, and each callAction is an error"
