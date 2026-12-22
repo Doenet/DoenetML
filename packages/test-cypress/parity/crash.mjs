@@ -480,6 +480,12 @@ async function scanOne(context, base, doc, opts) {
                 state = await flushedState(page);
                 if (!state) note("nostate", "the page reported no state");
             }
+            // Then the page as a reload should draw it: with nothing being
+            // edited, and an edit not entered entered (SAVING-2.4, "an
+            // input that isn't being edited shows its edit entered"). The
+            // state is already taken, so this changes only what is compared.
+            await page.evaluate(() => document.activeElement?.blur?.());
+            await page.waitForTimeout(700);
             const before = await snapshot(page);
             const again = await context.newPage();
             listen(again);
