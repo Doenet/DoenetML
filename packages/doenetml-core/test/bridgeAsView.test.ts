@@ -3716,8 +3716,13 @@ describe("values, chemistry, markup and math operators", () => {
             sectionName: "Answer",
             open: false,
         });
-        // Neither the description nor the annotations are drawn.
-        expect(graph).toEqual(["<graph>", "<point>"]);
+        // The description is drawn under the graph, in a disclosure, as the
+        // current viewer draws it (#3345); the annotations are not drawn.
+        expect(graph).toEqual([
+            "<graph>",
+            ["<description>", ["<p>", "long"]],
+            "<point>",
+        ]);
         expect(tabular).toEqual([
             "<tabular>",
             ["<row>", ["<cell>", "a"], ["<cell>", "b"]],

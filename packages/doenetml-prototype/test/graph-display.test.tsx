@@ -43,7 +43,10 @@ afterEach(() => {
 });
 
 const store = {
-    getState: () => ({ global: { renderingOnServer: false } }),
+    getState: () => ({
+        global: { renderingOnServer: false },
+        dast: { flatDastRoot: { elements: [] } },
+    }),
     subscribe: () => () => {},
     dispatch: () => Promise.resolve(),
 } as any;
