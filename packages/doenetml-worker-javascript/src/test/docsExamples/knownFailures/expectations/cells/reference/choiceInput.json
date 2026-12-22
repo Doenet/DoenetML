@@ -37,10 +37,5 @@
             "after step 1 (choose): shows",
             "after step 2 (choose): shows"
         ]
-    },
-    "reference/choiceInput.mdx#dc8339258e": {
-        "ref": "#2995",
-        "reason": "choiceTexts is not a property",
-        "fails": ["after the load: shows"]
     }
 }
