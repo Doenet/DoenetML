@@ -392,7 +392,7 @@ fn past_exact_powers(e: &Expr) -> bool {
                 if v == 0.0 || v == 1.0 || !v.is_finite() {
                     0.0
                 } else {
-                    v.log2().abs().max(1.0)
+                    crate::fmath::log2(v).abs().max(1.0)
                 }
             }
             _ => 64.0,
@@ -413,11 +413,11 @@ fn by_value(x: &Expr, y: &Expr, eq: &EqOptions) -> bool {
             if !(finite(a.re) && finite(a.im) && finite(b.re) && finite(b.im)) {
                 return false;
             }
-            let diff = ((a.re - b.re).powi(2) + (a.im - b.im).powi(2)).sqrt();
+            let diff = crate::fmath::hypot(a.re - b.re, a.im - b.im);
             let scale = if eq.allowed_error_is_absolute {
                 1.0
             } else {
-                (a.re.hypot(a.im)).max(b.re.hypot(b.im))
+                crate::fmath::hypot(a.re, a.im).max(crate::fmath::hypot(b.re, b.im))
             };
             let tol = eq.allowed_error_in_numbers.max(1e-12);
             diff <= tol * scale
