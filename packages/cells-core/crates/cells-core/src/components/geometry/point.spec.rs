@@ -11,6 +11,27 @@ use crate::spec;
 spec! {
     point;
 
+    // A target that stands for points (a repeat of them) constrains the
+    // point to the nearest of its points.
+    case "constrained to the points of a repeat, the nearest of them" {
+        doenet r#"<graph><repeatForSequence name="pts" from="1" to="3" valueName="k"><point>($k, 0)</point></repeatForSequence>
+                  <point name="P"><constrainTo>$pts</constrainTo>(2.2,0.4)</point></graph>"#;
+        expect { "P.x" = 2, "P.y" = 0 }
+        request { "P.x" = 2.9, "P.y" = 0.3 }
+        expect { "P.x" = 3, "P.y" = 0 }
+    }
+
+    // Constraints to many points read more than most operators do: a
+    // circle, then thirty points to attract to.
+    case "on a circle, attracted to the points of a long repeat" {
+        doenet r#"<graph><circle name="c" center="(0,0)" radius="10"/>
+                  <repeatForSequence name="pts" from="1" to="30" valueName="k"><point>($k, 0)</point></repeatForSequence>
+                  <point name="P"><constrainTo>$c</constrainTo><attractTo>$pts</attractTo>(9.8,0.3)</point></graph>"#;
+        expect { "P.x" = 10, "P.y" = 0 }
+        request { "P.x" = 0, "P.y" = 9 }
+        expect { "P.x" = 0, "P.y" = 10 }
+    }
+
     case "no attributes: the origin, free to drag" {
         doenet r#"<graph><point name="P"/></graph>"#;
         expect { "P.coords" = (0, 0), "P.constraintUsed" = 0, "P.draggable" = 1, "P.hide" = 0 }

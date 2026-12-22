@@ -6,7 +6,7 @@ use crate::compile::*;
 
 /// What tells apart the values an answer records (ADR 0098): the element
 /// a reference names, in its template, and the prop it reads; or, for a
-/// reference through an index, its path as [`Reader::value_key`] writes
+/// reference through an index, its path as `Reader::value_key` writes
 /// it (#3679).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(in crate::compile) enum ValueKey {
@@ -384,12 +384,17 @@ impl SourceReader<'_> {
     }
 
     /// How many of answer `el`'s awards are credited (`numAwardsCredited`,
-    /// 1 without one): a literal positive integer (ADR 0077).
+    /// 1 without one): a literal positive integer (ADR 0077), or 0 for one
+    /// given by a reference.
     pub(in crate::compile) fn num_awards_credited(&self, el: NodeId) -> Result<u8> {
         let Some(a) = self.dast.attr(el, "numAwardsCredited") else {
             return Ok(1);
         };
-        let text = self.attr_text(a).unwrap_or_default();
+        // Given by a reference: 0, the count the last submission took
+        // (#3760).
+        let Some(text) = self.attr_text(a) else {
+            return Ok(0);
+        };
         match text.trim().parse::<u8>() {
             Ok(n) if n >= 1 => Ok(n),
             _ => Err(Error::Unsupported(format!(
