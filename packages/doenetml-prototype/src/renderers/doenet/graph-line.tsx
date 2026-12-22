@@ -41,6 +41,7 @@ export const LineInGraph: BasicComponent<LineData> = ({ node, htmlId }) => {
     latest.current = node.data.props;
 
     useGraphObjects(board, node.data.props, {
+        source: node,
         ready: ({ numericalPoints }) => isPoints(numericalPoints, 2),
         create: (board, _props, resync) => {
             const line: JSG.Line = board.create(

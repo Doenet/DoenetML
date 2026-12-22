@@ -6,7 +6,9 @@ import {
     elementsArraySelector,
     flatDastSelector,
 } from "../state/redux-slices/dast";
+import { createPortal } from "react-dom";
 import { DastErrorComponent } from "./error";
+import { GraphErrorsContext } from "./doenet/_graph-errors";
 import { ComponentConstraint, getComponent } from "./get-component";
 import { VisibilitySensor } from "./visibility-sensor";
 import { RendererErrorBoundary } from "./renderer-error-boundary";
@@ -103,6 +105,14 @@ export const Element = React.memo(
         const renderMode = renderModeSelector(state);
         const idPrefix = React.useContext(IdPrefixContext);
         const sourceNodes = React.useContext(SourceNodesContext);
+        const graphErrors = React.useContext(GraphErrorsContext);
+        // An error in a graph is drawn after it, in a box the graph makes
+        // while it has one.
+        const isError = (value as any)?.type === "error";
+        const registerGraphError = graphErrors?.register;
+        React.useEffect(() => {
+            if (isError && registerGraphError) return registerGraphError();
+        }, [isError, registerGraphError]);
         // Rendered again once the PreTeXt renderers have loaded.
         const [, pretextLoaded] = React.useReducer((n: number) => n + 1, 0);
         const waitsForPretext = renderMode !== "doenet" && !pretextRenderers;
@@ -128,7 +138,7 @@ export const Element = React.memo(
             // children, which it shows after its message (its ADR 0096).
             // @ts-ignore
             const kept: FlatDastElementContent[] | undefined = value.children;
-            return (
+            const box = (
                 // @ts-ignore
                 <DastErrorComponent
                     htmlId={(() => {
@@ -160,6 +170,8 @@ export const Element = React.memo(
                         : null}
                 </DastErrorComponent>
             );
+            // One written in a graph is drawn after the graph.
+            return graphErrors?.box ? createPortal(box, graphErrors.box) : box;
         }
 
         if (ancestors == null) {

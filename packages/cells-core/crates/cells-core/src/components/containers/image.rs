@@ -25,6 +25,8 @@ component! {
         rotate: by_planner { rendered },
         source: by_planner { rendered },
         aspectRatio: by_planner { rendered },
+        // Shown or not, a display setting (ADR 0071, #2982).
+        hide: display,
         // Attributes read back as the current core shows them (ADR 0124).
         authorName: echo(""),
         authorUrl: echo(""),

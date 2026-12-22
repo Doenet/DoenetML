@@ -41,6 +41,7 @@ export const VectorInGraph: BasicComponent<VectorData> = ({ node, htmlId }) => {
     const id = node.data.id;
 
     useGraphObjects(board, node.data.props, {
+        source: node,
         ready: ({ numericalEndpoints }) => isPoints(numericalEndpoints, 2),
         create: (board, { headDraggable, tailDraggable }, resync) => {
             const tail: JSG.Point = board.create("point", [0, 0], {

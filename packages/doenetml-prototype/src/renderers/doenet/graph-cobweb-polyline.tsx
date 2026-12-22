@@ -49,6 +49,7 @@ export const CobwebPolylineInGraph: BasicComponent<CobwebData> = ({
     const { numericalVertices } = node.data.props;
 
     useGraphObjects(board, node.data.props, {
+        source: node,
         ready: ({ numericalVertices, numericalCurve }) =>
             isPoints(numericalVertices) && isPoints(numericalCurve),
         remake: isPoints(numericalVertices) ? numericalVertices.length : 0,

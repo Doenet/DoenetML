@@ -290,7 +290,6 @@ export function SubmitAllButton({
         createSubmitAllButton,
         justSubmitted,
         creditAchieved,
-        numSubmissions,
         numAttemptsLeft,
         submitLabel,
         submitLabelNoCorrectness,
@@ -304,8 +303,12 @@ export function SubmitAllButton({
     const button = (
         <CheckWorkButton
             id={suffixedId(htmlId, "_button")}
+            // As `DoenetViewer`'s `calculateValidationState`: a container's
+            // answers all just submitted validate its button, though it was
+            // never pressed (`documentWideCheckWork` turned on after they were
+            // submitted, CORE-REQUESTS row 53).
             state={validationState({
-                justSubmitted: justSubmitted && (numSubmissions ?? 0) > 0,
+                justSubmitted,
                 numAttemptsLeft,
                 creditAchieved,
             })}

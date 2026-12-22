@@ -147,6 +147,7 @@ function Curve({
     };
 
     useGraphObjects(board, node.data.props, {
+        source: node,
         ready: ({ numericalVertices }) => isPoints(numericalVertices),
         // A handle per through point: made anew when their number changes.
         remake: nThrough,

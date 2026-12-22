@@ -56,6 +56,7 @@ export const CircleInGraph: BasicComponent<CircleData> = ({ node, htmlId }) => {
     });
 
     useGraphObjects(board, node.data.props, {
+        source: node,
         ready: ({ numericalCenter, numericalRadius }) =>
             isPoints([numericalCenter]) && typeof numericalRadius === "number",
         create: (board, _props, resync) => {
