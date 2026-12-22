@@ -134,6 +134,8 @@ expect:
         - { name: p3, shows: "(＿,7)" }
     references:
         - { ref: $g3.pg.numVertices, value: 5 }
+    renders:
+        g1.pg: { vertices: [[1, 2], [-1, 5], [null, 7], [3, -5], [-4, -3]] }
 steps:
     - do: typeMath
       name: mi
@@ -158,6 +160,11 @@ expectedFailures:
             - "after step 1 (typeMath): p1 shows"
             - "after step 1 (typeMath): p2 shows"
             - "after step 1 (typeMath): p3 shows"
+    js:
+        ref: "#4408"
+        reason: "a vertex with a blank coordinate is sent with both coordinates null"
+        fails:
+            - "after the load: renders"
 ```
 
 ## Properties

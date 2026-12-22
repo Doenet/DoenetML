@@ -610,7 +610,7 @@ expect:
         - { level: error, marks: $nothing2 }
 expectedFailures:
     cells:
-        ref: "#4168, #2999"
+        ref: "#4409, #2999"
         reason: "the constant of a blank equation is NaN, not blank, and the coefficients of the variables are unknown properties"
         fails:
             - "after the load: shows"
@@ -1143,9 +1143,12 @@ expectedFailures:
 with `labelIsName`, by its name. `labelPosition` says where the label is drawn: `center` (the
 default), `upperRight`, `upperLeft`, `lowerRight`, `lowerLeft`, `top`, `bottom`, `left` or `right`,
 in any case, whether the line is written through points or as an equation. It may come from a
-reference, and the label moves when the reference changes. Another value is invalid, an error at
-`labelPosition`, and the label is drawn at the center (DIAGNOSTICS-2.8). A line has no `label`
-attribute: written, it is an attribute the tag doesn't have.
+reference, and the label moves when the reference changes. A reference that is blank for now (a
+choice input with nothing chosen) is read as not written: the label is drawn at the center, with
+an info at `labelPosition` while it is blank, which goes once it has a value (DIAGNOSTICS-2.8,
+DIAGNOSTICS-2.9). Another value written in the DoenetML is invalid, an error at `labelPosition`,
+and the label is drawn at the center (DIAGNOSTICS-2.8). A line has no `label` attribute: written,
+it is an attribute the tag doesn't have.
 
 ```yaml case
 name: the default and every position written
@@ -1242,6 +1245,38 @@ expectedFailures:
             - 'after step 2 (typeText): unexpected error cells-unsupported-attribute at "<choiceInput name=\"cpos\"'
             - 'after step 3 (choose): unexpected error cells-unsupported-attribute at "<choiceInput name=\"cpos\"'
             - 'after step 4 (choose): unexpected error cells-unsupported-attribute at "<choiceInput name=\"cpos\"'
+```
+
+```yaml case
+name: a labelPosition from a choice input with nothing chosen is read as not written, with an info until a choice is made
+doenetML: |
+    <choiceInput name="ci" inline><choice>left</choice><choice>right</choice></choiceInput>
+    <graph><line name="l" through="(0,0) (1,1)" labelPosition="$ci"><label>L</label></line></graph>
+expect:
+    renders:
+        l: { label: L, labelPosition: center }
+    diagnostics:
+        - { level: info, marks: labelPosition="$ci" }
+steps:
+    - do: choose
+      name: ci
+      text: right
+      expect:
+          renders:
+              l: { label: L, labelPosition: right }
+expectedFailures:
+    js:
+        ref: "#4210"
+        reason: "an info at the whole tag, not at the attribute, which stays once a choice is made"
+        fails:
+            - 'after the load: no info at "labelPosition=\"$ci\""'
+            - 'after the load: unexpected info doenet-i0048 at "<line name=\"l\"'
+            - 'after step 1 (choose): unexpected info doenet-i0048 at "<line name=\"l\"'
+    cells:
+        ref: "#4210"
+        reason: "no info while the reference is blank"
+        fails:
+            - 'after the load: no info at "labelPosition=\"$ci\""'
 ```
 
 ```yaml case

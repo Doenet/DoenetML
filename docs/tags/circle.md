@@ -661,8 +661,12 @@ an index reaching one point and a second index one coordinate (`$c.throughPoints
 to it (PROPERTIES-1.2), through an input bound to it, scales the circle about its center, moving
 the points it passes through, and the points they are written from; a circle through a single
 point with no `center` written keeps the point instead, its center moving. A negative radius
-written is 0, as a negative `radius` attribute is. Whether an area or
-a circumference worked out from numbers is written exactly (`9π`) or as a decimal is open (#4066),
+written is 0, as a negative `radius` attribute is. A center written to a circle whose center isn't
+written (through a point extending its `center`) moves it as a drag does (circle.drag): the points
+it passes through, and the points they are written from, move by the same amount, and the radius
+stays. Where one of those points is constrained to a grid, the circle moves whole, by where that
+point lands (point.drag-constrained), as a whole drag does (circle.drag). Whether an area or a
+circumference worked out from numbers is written exactly (`9π`) or as a decimal is open (#4066),
 so the cases check them as values compared as math, never as shown.
 
 ```yaml case
@@ -1801,6 +1805,19 @@ steps:
               - { ref: $ri, value: 5 }
               - { ref: $rn, value: 5 }
     - do: drag
+      name: C
+      to: [-6, -2]
+      expect:
+          renders:
+              c: { center: [-6, -2], radius: 5 }
+              g2.e: { center: [-6, -2], radius: 5 }
+              g3.e: { center: [-6, -2], radius: 5 }
+              T: { coords: [-6, 3] }
+              C: { coords: [-6, -2] }
+          references:
+              - { ref: $ri, value: 5 }
+              - { ref: $rn, value: 5 }
+    - do: drag
       name: g2.e
       to: [-7, 9]
       expect:
@@ -1936,6 +1953,20 @@ steps:
               - { ref: $rn, value: 7 }
               - { ref: $dr, value: 7 }
     - do: drag
+      name: C
+      to: [-6, -2]
+      expect:
+          renders:
+              c: { center: [-6, -2], radius: 7 }
+              g2.e: { center: [-6, -2], radius: 7 }
+              g3.e: { center: [-6, -2], radius: 7 }
+              T: { coords: [-6, 5] }
+              C: { coords: [-6, -2] }
+          references:
+              - { ref: $ri, value: 7 }
+              - { ref: $rn, value: 7 }
+              - { ref: $dr, value: 7 }
+    - do: drag
       name: g2.e
       to: [-7, 9]
       expect:
@@ -2043,16 +2074,30 @@ steps:
           references:
               - { ref: $rn, value: 2.23606797749979 }
     - do: drag
+      name: C
+      to: [8, -5]
+      expect:
+          renders:
+              c: { center: [8, -5], radius: 2.23606797749979 }
+              g2.e: { center: [8, -5], radius: 2.23606797749979 }
+              g3.e: { center: [8, -5], radius: 2.23606797749979 }
+              A: { coords: [6, -4] }
+              B: { coords: [10, -6] }
+              C: { coords: [8, -5] }
+              R: { coords: [2.23606797749979, 0] }
+          references:
+              - { ref: $rn, value: 2.23606797749979 }
+    - do: drag
       name: R
       to: [1.118033988749895, 0]
       expect:
           renders:
-              c: { center: [6, -2], radius: 1.118033988749895 }
-              g2.e: { center: [6, -2], radius: 1.118033988749895 }
-              g3.e: { center: [6, -2], radius: 1.118033988749895 }
-              A: { coords: [5, -1.5] }
-              B: { coords: [7, -2.5] }
-              C: { coords: [6, -2] }
+              c: { center: [8, -5], radius: 1.118033988749895 }
+              g2.e: { center: [8, -5], radius: 1.118033988749895 }
+              g3.e: { center: [8, -5], radius: 1.118033988749895 }
+              A: { coords: [7, -4.5] }
+              B: { coords: [9, -5.5] }
+              C: { coords: [8, -5] }
               R: { coords: [1.118033988749895, 0] }
           references:
               - { ref: $rn, value: 1.118033988749895 }
@@ -2330,7 +2375,7 @@ steps:
 
 ```yaml case
 name: two through points, one constrained to a grid, dragged whole and through the extends
-principle: [REFERENCES-1.4, circle.through]
+principle: [REFERENCES-1.4, circle.through, circle.properties]
 doenetML: |
     <graph><point name="A">(2,-3)<constrainToGrid dx="3" dy="2"/></point><point name="B">(3,4)</point><circle name="c" through="$A $B"/></graph>
     <graph><point name="C" extend="$c.center"/><point name="R" x="$c.radius" y="0"/></graph>
@@ -2419,11 +2464,40 @@ steps:
               R: { coords: [2.9154759474226504, 0] }
           references:
               - { ref: $rn, value: 2.9154759474226504 }
+    - do: drag
+      name: C
+      to: [-5.5, 7]
+      expect:
+          renders:
+              c: { center: [-6.5, 6.5], radius: 2.9154759474226504 }
+              g2.e: { center: [-6.5, 6.5], radius: 2.9154759474226504 }
+              g3.e: { center: [-6.5, 6.5], radius: 2.9154759474226504 }
+              A: { coords: [-9, 8] }
+              B: { coords: [-4, 5] }
+              C: { coords: [-6.5, 6.5] }
+              R: { coords: [2.9154759474226504, 0] }
+          references:
+              - { ref: $rn, value: 2.9154759474226504 }
+expectedFailures:
+    js:
+        ref: "#375"
+        reason: "a center written moves the free point the whole amount and snaps the constrained one, so the circle changes size"
+        fails:
+            - "after step 6 (drag): renders c: center"
+            - "after step 6 (drag): renders c: radius"
+            - "after step 6 (drag): renders g2.e: center"
+            - "after step 6 (drag): renders g2.e: radius"
+            - "after step 6 (drag): renders g3.e: center"
+            - "after step 6 (drag): renders g3.e: radius"
+            - "after step 6 (drag): renders B: coords"
+            - "after step 6 (drag): renders C: coords"
+            - "after step 6 (drag): renders R: coords"
+            - "after step 6 (drag): $rn is"
 ```
 
 ```yaml case
 name: three through points, one constrained to a grid, dragged whole and through the extends
-principle: [REFERENCES-1.4, circle.through]
+principle: [REFERENCES-1.4, circle.through, circle.properties]
 doenetML: |
     <graph><point name="A">(2,-3)</point><point name="B">(3,4)<constrainToGrid dx="3" dy="2"/></point><point name="D">(-3,4)</point><circle name="c" through="$A $B $D"/></graph>
     <graph><point name="C" extend="$c.center"/></graph>
@@ -2489,6 +2563,37 @@ steps:
           references:
               - { ref: $rn, value: 4.344830378784443 }
               - { ref: $dm, value: 8.689660757568886 }
+    - do: drag
+      name: C
+      to: [8.6, 2.6]
+      expect:
+          renders:
+              c: { center: [9, 2.857142857142857], radius: 4.344830378784443 }
+              g2.e: { center: [9, 2.857142857142857], radius: 4.344830378784443 }
+              g3.e: { center: [9, 2.857142857142857], radius: 4.344830378784443 }
+              A: { coords: [11, -1] }
+              B: { coords: [12, 6] }
+              D: { coords: [6, 6] }
+              C: { coords: [9, 2.857142857142857] }
+          references:
+              - { ref: $rn, value: 4.344830378784443 }
+              - { ref: $dm, value: 8.689660757568886 }
+expectedFailures:
+    js:
+        ref: "#375"
+        reason: "a center written moves the free points the whole amount and snaps the constrained one, so the circle changes size"
+        fails:
+            - "after step 4 (drag): renders c: center"
+            - "after step 4 (drag): renders c: radius"
+            - "after step 4 (drag): renders g2.e: center"
+            - "after step 4 (drag): renders g2.e: radius"
+            - "after step 4 (drag): renders g3.e: center"
+            - "after step 4 (drag): renders g3.e: radius"
+            - "after step 4 (drag): renders A: coords"
+            - "after step 4 (drag): renders D: coords"
+            - "after step 4 (drag): renders C: coords"
+            - "after step 4 (drag): $rn is"
+            - "after step 4 (drag): $dm is"
 ```
 
 ```yaml case

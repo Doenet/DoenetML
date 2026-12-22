@@ -186,7 +186,8 @@ at `vertices`; the polygon is still made, with that vertex blank: counted in `nu
 its place, and not drawn (DIAGNOSTICS-2.8, DIAGNOSTICS-2.5). One written as a symbol or another
 math that isn't a point (`vertices="(1,2) A (5,6)"`) keeps its math as the vertex, isn't drawn,
 and has no diagnostic, as a vector's part that isn't numbers (vector.not-numbers). A vertex with a
-coordinate that isn't a number (`(a,4)`) is checked by its value, not by what is drawn.
+coordinate that is blank or isn't a number (`(a,4)`) isn't drawn, and is given to the renderer with
+`null` for that coordinate and the other kept (`[null, 4]`); its value is checked with a reference.
 
 ```yaml case
 name: a vertex written as a number is an error at vertices, and the vertex is blank
@@ -259,6 +260,10 @@ expect:
         - { name: p1, shows: "＿ 7" }
         - { name: p2, shows: "＿ 7" }
         - { name: p3, shows: "＿ 7" }
+    renders:
+        g1.pg: { vertices: [[1, 2], [null, 7], [3, -5]] }
+        g2.pg: { vertices: [[1, 2], [null, 7], [3, -5]] }
+        g3.pg: { vertices: [[1, 2], [null, 7], [3, -5]] }
     references:
         - { ref: $g1.pg.numVertices, value: 3 }
         - { ref: $g2.pg.numVertices, value: 3 }
@@ -276,6 +281,36 @@ steps:
               g1.pg: { vertices: [[1, 2], [-2, 7], [3, -5]] }
               g2.pg: { vertices: [[1, 2], [-2, 7], [3, -5]] }
               g3.pg: { vertices: [[1, 2], [-2, 7], [3, -5]] }
+expectedFailures:
+    js:
+        ref: "#4408"
+        reason: "the vertex with a blank coordinate is given with both coordinates null"
+        fails:
+            - "after the load: renders g1.pg: vertices"
+            - "after the load: renders g2.pg: vertices"
+            - "after the load: renders g3.pg: vertices"
+```
+
+```yaml case
+name: a vertex with a coordinate that isn't a number keeps its math, and is drawn with that coordinate null
+doenetML: <graph><polygon name="pg" vertices="(1,2) (a,4) (5,6)"/></graph>
+expect:
+    renders:
+        pg: { vertices: [[1, 2], [null, 4], [5, 6]] }
+    references:
+        - { ref: $pg.numVertices, value: 3 }
+        - { ref: "$pg.vertices[2]", value: "(a,4)" }
+expectedFailures:
+    js:
+        ref: "#4408"
+        reason: "the vertex with a coordinate that isn't a number is given with both coordinates null"
+        fails:
+            - "after the load: renders pg: vertices"
+    cells:
+        ref: "#3441"
+        reason: "the coordinate that isn't a number is NaN"
+        fails:
+            - "after the load: $pg.vertices[2] is"
 ```
 
 ### polygon.dimensions: vertices of different dimensions are padded with 0, with a warning
