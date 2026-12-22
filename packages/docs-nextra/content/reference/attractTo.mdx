@@ -28,7 +28,7 @@ is used within a `<point>{:dn}` to attract it to a specified reference component
 ```
 
 A `<point>{:dn}` is attracted to a named `<circle>{:dn}` with a default threshold of attraction of 
-$2 \%$ of the graph axes.
+0.5, measured in the graph's coordinates.
 
 
 ---
@@ -56,7 +56,7 @@ $2 \%$ of the graph axes.
 ```
 
 A `<point>{:dn}` is attracted to a named `<intersection>{:dn}` with a default threshold of attraction of 
-$2 \%$ of the graph axes.
+0.5, measured in the graph's coordinates.
 
 
 
@@ -87,8 +87,7 @@ $2 \%$ of the graph axes.
 ```
 
 A `<point>{:dn}` is attracted to a named `<function>{:dn}` and a named `<point>{:dn}` at the 
-function's maximum with a default threshold of attraction of $2 \%$
-of the graph axes.
+function's maximum with a default threshold of attraction of 0.5, measured in the graph's coordinates.
 
 
 
@@ -107,7 +106,9 @@ of the graph axes.
   </graph>
 ```
 
-The `threshold` attribute allows customization of the the threshold of attraction.
+The `threshold` attribute sets how close the point must be to be attracted: 0.5 unless written, a
+distance in the graph's coordinates. With `relativeToGraphScales`, it is a fraction of the graph's
+width and height instead, 0.02 (2%) unless written.
 
 
 ## Property Examples
