@@ -12,6 +12,7 @@ dist
 dist-ssr
 dist-dev
 dist-cells
+dist-standalone
 *.local
 
 # Editor directories and files
