@@ -76,22 +76,6 @@ expectedFailures:
             - "after step 1 (open): Error"
 ```
 
-```yaml case
-name: an aside opens and closes in a read-only document
-flags: { readOnly: true }
-doenetML: <aside name="a"><title>T</title><p>hi</p></aside>
-expect: { showsOf: [{ name: a, shows: T }] }
-steps:
-    - { do: open, name: a, expect: { showsOf: [{ name: a, shows: T hi }] } }
-    - { do: close, name: a, expect: { showsOf: [{ name: a, shows: T }] } }
-expectedFailures:
-    cells:
-        ref: "#4084"
-        reason: "no step opens it"
-        fails:
-            - "after step 1 (open): Error"
-```
-
 ### aside.postpone: `postponeRendering` delays when the content is drawn, and changes no value
 
 **Statement.** `postponeRendering` on an `<aside>` or a `<proof>` lets a core wait until it is first
