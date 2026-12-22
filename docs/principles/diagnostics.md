@@ -523,10 +523,9 @@ expect:
     accessibility: []
 expectedFailures:
     cells:
-        ref: "#3000"
-        reason: "decorative is refused on a graph and a chart: an error at each"
+        ref: "#4220"
+        reason: "decorative is refused on a chart: an error at it"
         fails:
-            - 'after the load: unexpected error cells-unsupported-attribute at "<graph decorative/>"'
             - 'after the load: unexpected error cells-unsupported-attribute at "<chart type=\"bar\" decorative><number>1</number></chart>"'
 ```
 

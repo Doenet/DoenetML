@@ -778,13 +778,6 @@ expect:
     references:
         - { ref: $g.decorative, value: true }
         - { ref: $h.decorative, value: false }
-expectedFailures:
-    cells:
-        ref: "#3000"
-        reason: "decorative is refused on a graph: an error, and no decorative property"
-        fails:
-            - "after the load: renders g: decorative"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<graph name=\"g\" decorative/>"'
 ```
 
 ```yaml case

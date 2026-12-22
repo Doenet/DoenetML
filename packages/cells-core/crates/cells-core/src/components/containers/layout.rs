@@ -217,20 +217,43 @@ pub(crate) mod wrapper {
 }
 
 /// The definition of the axis labels.
-mod axis_label {
+pub(crate) mod axis_label {
+    use crate::compile::api::*;
     use crate::components::define::*;
 
     component! {
         /// `<xLabel>` and `<yLabel>`: a graph's axis labels, which the
-        /// prototype's graph does not draw.
+        /// graph's view draws. `value` is its children's text joined in
+        /// the tick, as a `<title>`'s is: what a reference to it shows,
+        /// and its graph's `xLabel` or `yLabel` (#3000).
         tags: ["xLabel", "yLabel"],
-        flags: [container],
+        // A bare reference reads its value, as a `<title>`'s does.
+        flags: [container, copyable],
         renders: Never,
+        reads_as: Text,
+        default_prop: value,
         props {
+            value: by_planner { text },
             // Shown or not, a display setting (ADR 0071, #2982).
             hide: display,
         }
-        planner: Props,
+        planner: Plan(plan),
+    }
+
+    /// The position of `value`, which its graph's `xLabel` or `yLabel`
+    /// reads.
+    pub(crate) const VALUE: Port = Props::PORTS.value;
+
+    /// Its value: its children's text joined, blank text when one has no
+    /// value to join (as a `<title>`'s).
+    fn plan(ctx: &mut PlanCtx<'_, '_>) -> crate::error::Result<ElemWiring> {
+        let mut wiring = ElemWiring::of(ctx.component_type());
+        let value = match ctx.children_joined(&mut wiring)? {
+            Some(source) => Wire::from(source),
+            None => Wire::from(Source::Leaf(Leaf::GivenText(None))),
+        };
+        wiring.set_planned(Planned { value });
+        Ok(wiring)
     }
 }
 
