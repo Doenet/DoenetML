@@ -1310,12 +1310,6 @@ expectedFailures:
         fails:
             - "after the load: renders P: coords"
             - "after the load: renders I: coords"
-    cells:
-        ref: "#4251"
-        reason: "the objects are compared by the distance in the graph's coordinates"
-        fails:
-            - "after the load: renders P: coords"
-            - "after the load: renders I: coords"
 ```
 
 ```yaml case
