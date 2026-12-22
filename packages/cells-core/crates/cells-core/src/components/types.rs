@@ -532,6 +532,7 @@ impl ComponentType {
             | Error
             | Hint
             | Setup
+            | LooseOption
             | StyleDefinition
             | StylePalette
             | StyleDefinitions
