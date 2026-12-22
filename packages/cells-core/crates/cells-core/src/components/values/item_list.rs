@@ -16,6 +16,8 @@ component! {
     roles: [ItemList],
     props {
         numItems: by_planner,
+        // Shown or not, a display setting (ADR 0071, #2982).
+        hide: display,
     }
     presentation { asList }
     planner: Plan(plan),

@@ -51,6 +51,8 @@ component! {
         // between.
         samples1: by_planner { rendered, sampled: curve },
         samples2: by_planner { rendered, sampled: curve },
+        // Shown or not, a display setting (ADR 0071, #2982).
+        hide: display,
     }
     combined_props {
         boundaryValues: [boundaryValue1, boundaryValue2],

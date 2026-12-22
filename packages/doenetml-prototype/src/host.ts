@@ -51,6 +51,10 @@ export type HostSettings = {
     /** Called with the document's root element (`.doenet-document`) when
      * it is mounted. */
     onInit?: (element: HTMLElement) => void;
+    /** Where the images of Doenet's media library are served, as
+     * `DoenetViewer`'s `doenetImagesUrl`; an image's `doenet:<id>`
+     * source is this and its id. */
+    doenetImagesUrl?: string;
 };
 
 /** A host's settings before `DoenetML` gives its own: its defaults. */
@@ -60,6 +64,19 @@ export const defaultHost: HostSettings = {
     attemptNumber: 1,
     messageParent: false,
 };
+
+/** `DoenetViewer`'s default for `doenetImagesUrl`. */
+export const DEFAULT_DOENET_IMAGES_URL = "https://doenet.org/api/media";
+
+/** The URL of the image of Doenet's media library with id `imageId`, as
+ * `DoenetViewer`'s `getUrlForImage` builds it. */
+export function doenetImageUrl(
+    host: HostSettings | undefined,
+    imageId: string,
+): string {
+    const base = host?.doenetImagesUrl || DEFAULT_DOENET_IMAGES_URL;
+    return base + (base.endsWith("/") ? "" : "/") + imageId;
+}
 
 function messageId() {
     return (

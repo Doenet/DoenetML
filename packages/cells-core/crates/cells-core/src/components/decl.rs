@@ -497,6 +497,15 @@ pub enum Role {
     Item,
     /// A point of a list given by an attribute (`<pointList from>`).
     ListPoint,
+    /// What a `$ref` child naming a list prop of numbers, maths, texts or
+    /// booleans shows as (`$s.values`): a value list of its entries.
+    NumberValues,
+    /// As [`Role::NumberValues`], of maths.
+    MathValues,
+    /// As [`Role::NumberValues`], of texts.
+    TextValues,
+    /// As [`Role::NumberValues`], of booleans.
+    BooleanValues,
     /// One built branch of a reactive choice.
     Case,
     /// An answer's record of one input's submitted value.
@@ -573,6 +582,10 @@ impl Role {
         Role::Index,
         Role::Item,
         Role::ListPoint,
+        Role::NumberValues,
+        Role::MathValues,
+        Role::TextValues,
+        Role::BooleanValues,
         Role::Case,
         Role::Response,
         Role::ImplicitInput,
@@ -724,6 +737,10 @@ pub enum TextKind {
     /// A tuple, `(1, 2, 3)`: as many entries as the first prop holds, from
     /// the second on, each as its cell holds it.
     Tuple(usize, usize),
+    /// A point's coordinates (#2989): as many as the first prop holds, of
+    /// the next three, rounded as [`TextKind::Pair`]'s; one alone is that
+    /// coordinate, `1`, and more a tuple, `(1, 2, 3)`.
+    Coords(usize, usize, usize, usize),
 }
 
 /// What a component changes about where its descendants are (ADR 0038):

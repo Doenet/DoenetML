@@ -165,25 +165,7 @@ impl<'a> Planning<'a> {
         let was = std::mem::replace(&mut self.ar.booleans_in_math, true);
         let r = self.rd.math_tokens(&mut self.ar, t, scope, nodes);
         self.ar.booleans_in_math = was;
-        let (toks, src) = r?;
-        // No element-wise operation on lists: a list written in a
-        // condition stays refused, where a reference to one is read as
-        // it always was (ADR 0113).
-        for tok in &toks {
-            if let Token::Cell(p) = tok {
-                let node = self.ar.refs[p.index()].node;
-                if node != NodeId::NONE
-                    && self.rd.dast.kind(node) == NodeKind::Element
-                    && self.rd.ref_value_kind(&self.ar, t, *p) == Some(ValueKind::List)
-                {
-                    return Err(Error::Unsupported(format!(
-                        "a <{}> inside a condition: a condition does not compare lists entry by entry",
-                        self.rd.dast.str(node)
-                    )));
-                }
-            }
-        }
-        Ok((toks, src))
+        r
     }
 
     /// What each reference among `toks` reads, where the templates tell.
@@ -198,6 +180,8 @@ impl<'a> Planning<'a> {
                     p,
                     kind: self.rd.ref_value_kind(&self.ar, t, p)?,
                     node: self.ar.refs[p.index()].node,
+                    list: self.rd.names_a_list(&self.ar, t, p)
+                        || self.rd.ref_value_kind(&self.ar, t, p) == Some(ValueKind::List),
                 })
             })
             .collect()
@@ -718,6 +702,8 @@ pub(super) struct RefKind {
     p: RefId,
     kind: ValueKind,
     node: NodeId,
+    /// Whether it names a list, whose entries only the engine compares.
+    list: bool,
 }
 
 /// One side of a comparison: the tokens it spans, and its source when it
@@ -1206,8 +1192,14 @@ impl<'t> CondParser<'t> {
             self.pos += 1;
         }
         let toks = &self.toks[start..self.pos];
+        // A list is compared in the engine, as a tuple of its entries is
+        // (#3668).
+        let names_list = toks
+            .iter()
+            .any(|tok| matches!(tok, Token::Cell(p) if self.kind_of(*p).is_some_and(|k| k.list)));
         let numeric = match toks {
             [] => return Err(self.err("expected a value".into())),
+            _ if names_list => None,
             [Token::Ident(w)] if w.eq_ignore_ascii_case("true") => Some(Source::constant(1.0)),
             [Token::Ident(w)] if w.eq_ignore_ascii_case("false") => Some(Source::constant(0.0)),
             _ => match crate::compile::ir::lower::parse(toks, &mut cp.ar.arena) {

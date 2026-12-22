@@ -23,12 +23,10 @@
     },
     "reference/answer.mdx#5803827a7f": {
         "ref": "#3668",
-        "reason": "an answer whose content is a list is refused",
+        "reason": "a list's unordered attribute is unsupported, so an unordered list compares in order",
         "fails": [
-            "unexpected error cells-unsupported at \"<answer name=\\\"a\\\">",
-            "unexpected error cells-unsupported at \"<answer name=\\\"b\\\" unorderedCompare>",
-            "unexpected error cells-unsupported at \"<answer name=\\\"c\\\">",
-            "after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue"
+            "unexpected error cells-unsupported-attribute at \"<list unordered>",
+            ".creditAchieved is [0], expected 1"
         ]
     },
     "reference/answer.mdx#58fdb52773": {
@@ -48,13 +46,6 @@
             "unexpected error cells-unknown-prop at",
             "after step 2 (submit): shows",
             "after step 4 (submit): shows"
-        ]
-    },
-    "reference/answer.mdx#6c9e2b18b1": {
-        "ref": "#3712, #2995",
-        "reason": "simplifyOnCompare isn't applied to an answer's content, so x^2+x+x+1 earns nothing; preselectChoice is an error",
-        "fails": [
-            "unexpected error cells-unsupported-attribute at \"<choiceInput name=\\\"simpOnComp\\\""
         ]
     },
     "reference/answer.mdx#72315f3549": {
