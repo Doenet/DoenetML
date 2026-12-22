@@ -177,22 +177,37 @@ fn size(ctx: &mut PlanCtx<'_, '_>, name: &str, written: Option<&str>, expanded: 
 /// ratios. None for one that can't be read or is negative.
 pub(crate) fn read_size(text: &str) -> Option<(f64, &'static str)> {
     let text = text.trim();
-    let end = text
-        .char_indices()
-        .find(|&(i, c)| !(c.is_ascii_digit() || c == '.' || (i == 0 && (c == '-' || c == '+'))))
-        .map_or(text.len(), |(i, _)| i);
+    let b = text.as_bytes();
+    // A number, in scientific notation too (`1e2px`), as in CSS.
+    let mut end = usize::from(matches!(b.first(), Some(b'-' | b'+')));
+    while end < b.len() && (b[end].is_ascii_digit() || b[end] == b'.') {
+        end += 1;
+    }
+    if end < b.len() && matches!(b[end], b'e' | b'E') {
+        let mut k = end + 1;
+        if k < b.len() && matches!(b[k], b'-' | b'+') {
+            k += 1;
+        }
+        if k < b.len() && b[k].is_ascii_digit() {
+            while k < b.len() && b[k].is_ascii_digit() {
+                k += 1;
+            }
+            end = k;
+        }
+    }
     let v: f64 = text[..end].parse().ok()?;
     if !v.is_finite() || v < 0.0 {
         return None;
     }
     let px = |k: f64| Some((v * k, "px"));
+    // A unit in any case, spelled short or out, after a space or not.
     match text[end..].trim().to_ascii_lowercase().as_str() {
-        "" | "px" => px(1.0),
+        "" | "px" | "pixel" | "pixels" => px(1.0),
         "%" => Some((v, "%")),
         "em" => Some((v, "em")),
-        "in" => px(96.0),
-        "cm" => px(96.0 / 2.54),
-        "mm" => px(96.0 / 25.4),
+        "in" | "inch" | "inches" => px(96.0),
+        "cm" | "centimeter" | "centimeters" => px(96.0 / 2.54),
+        "mm" | "millimeter" | "millimeters" => px(96.0 / 25.4),
         "pt" => px(96.0 / 72.0),
         _ => None,
     }
@@ -297,5 +312,9 @@ mod size_tests {
         assert_eq!(read_size("-20px"), None);
         assert_eq!(read_size("abc"), None);
         assert_eq!(read_size("3furlongs"), None);
+        assert_eq!(read_size("600 pixels"), Some((600.0, "px")));
+        assert_eq!(read_size("6IN"), Some((576.0, "px")));
+        assert_eq!(read_size("1e2px"), Some((100.0, "px")));
+        assert_eq!(read_size("wide"), None);
     }
 }
