@@ -118,3 +118,49 @@ it("draws a <label for> written apart as DoenetViewer's, naming a math input's t
     expect(new Set(ids).size).toBe(ids.length);
     await act(() => root.unmount());
 });
+
+/**
+ * A text input in an expression's slot that nothing else names is named by
+ * the expression it is a gap in, as `DoenetViewer`'s core names it
+ * (Input.js `describeAsMathBlank`) and as a mathInput in a slot is.
+ */
+it("names a text input in a slot by the expression it is a gap in, unless something else names it", async () => {
+    (process.env as any).browser = "1";
+    await import("../src/index");
+    const { createDoenetStore } = await import("../src/state/store");
+    const { _dastReducerActions } =
+        await import("../src/state/redux-slices/dast");
+    const { Element } = await import("../src/renderers");
+    await initCellsCore(
+        readFileSync(
+            resolve(__dirname, "../../cells-core/pkg/cells_wasm_bg.wasm"),
+        ),
+    );
+    const b = await loadCellsDocument(
+        normalizeDocumentDast(
+            lezerToDast(
+                `<me>x = <textInput name="t" /></me><me>y = <textInput name="u"><label>why</label></textInput></me><me>z = <textInput name="v" shortDescription="zed" /></me>`,
+            ),
+        ) as any,
+    );
+    const r = b.flatDast();
+    const store = createDoenetStore();
+    store.dispatch(_dastReducerActions._setFlatDastRoot(r as any));
+    const c = document.createElement("div");
+    const root = createRoot(c);
+    await act(() =>
+        root.render(
+            <Provider store={store}>
+                <Element id={0} ancestors="" annotation="original" />
+            </Provider>,
+        ),
+    );
+    await act(() => new Promise((res) => setTimeout(res, 50)));
+    expect(c.querySelector("#t_input")!.getAttribute("aria-label")).toBe(
+        "x = blank",
+    );
+    // Its label names it, or its own short description does.
+    expect(c.querySelector("#u_input")!.getAttribute("aria-label")).toBeNull();
+    expect(c.querySelector("#v_input")!.getAttribute("aria-label")).toBe("zed");
+    await act(() => root.unmount());
+});

@@ -142,6 +142,13 @@ const shown = (id: string) =>
         .querySelector('[class*="-control"] > div:first-child')!
         .textContent!.trim();
 
+/** The open menu's options: it is portaled to `document.body`, out of a
+ * viewer that may clip it, as `DoenetViewer`'s is. */
+const menuOptions = () =>
+    document.body.querySelectorAll<HTMLElement>(
+        '[id^="react-select-"][id$="-listbox"] [class*="-option"]',
+    );
+
 /** Open the dropdown and choose the option showing `text`. */
 async function choose(id: string, text: string) {
     await act(async () => {
@@ -150,9 +157,9 @@ async function choose(id: string, text: string) {
             new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }),
         );
     });
-    const option = [
-        ...select(id).querySelectorAll<HTMLElement>('[class*="-option"]'),
-    ].find((o) => o.textContent!.trim() === text);
+    const option = [...menuOptions()].find(
+        (o) => o.textContent!.trim() === text,
+    );
     expect(option, `option ${text}`).toBeDefined();
     await act(async () => {
         option!.click();
@@ -194,9 +201,7 @@ describe("an inline choice input", () => {
             )!.set!.call(field, "dark b");
             field.dispatchEvent(new Event("input", { bubbles: true }));
         });
-        const options = [
-            ...select("ci").querySelectorAll('[class*="-option"]'),
-        ].map((o) => o.textContent!.trim());
+        const options = [...menuOptions()].map((o) => o.textContent!.trim());
         expect(options).toEqual(["dark blue"]);
     });
 

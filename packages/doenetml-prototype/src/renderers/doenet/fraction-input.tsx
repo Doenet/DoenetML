@@ -1,7 +1,13 @@
 import React from "react";
 import { BasicComponentWithPassthroughChildren } from "../types";
 import { InputLabelProps, ownLabel } from "./_labeled-input";
-import { useDelegatedCheckWork } from "./_input-credit";
+import {
+    useDelegatedCheckWork,
+    useInputValidationState,
+    withValidationState,
+} from "./_input-credit";
+import { useElementHtmlId } from "./ref";
+import { useT } from "../../i18n";
 import { suffixedId } from "../utils";
 // `DoenetViewer`'s own stylesheets for the fraction and its boxes, so the
 // two can't drift.
@@ -20,12 +26,28 @@ type FractionInputData = { props: InputLabelProps };
 export const FractionInput: BasicComponentWithPassthroughChildren<
     FractionInputData
 > = ({ node, children, htmlId }) => {
-    const { label, labelPosition, shortDescription } = node.data.props;
+    const { label, labelPosition, creditAchieved } = node.data.props;
     const checkWork = useDelegatedCheckWork(htmlId);
+    const t = useT();
+    // As `DoenetViewer`'s: none when it has none, and the credit its
+    // answer shows appended (the view sends no credit where its answer
+    // colors none).
+    const shortDescription = withValidationState(
+        node.data.props.shortDescription,
+        useInputValidationState(creditAchieved),
+        t,
+    );
+    // Its own label, then a `<label for>` written apart from it.
+    const externalLabelHtmlId = useElementHtmlId(
+        node.data.props.externalLabelElementId,
+    );
     const boxes = React.Children.toArray(children);
     const labelId = suffixedId(htmlId, "-label");
     const hasLabel = !!label?.trim();
     const end = labelPosition === "end";
+    const labelledBy = [hasLabel ? labelId : null, externalLabelHtmlId]
+        .filter(Boolean)
+        .join(" ");
     // In the span `DoenetViewer`'s `<label>` component draws.
     const labelElement = hasLabel ? (
         <span
@@ -48,9 +70,9 @@ export const FractionInput: BasicComponentWithPassthroughChildren<
         >
             <div className="fraction-input" id={htmlId}>
                 <table
-                    aria-labelledby={hasLabel ? labelId : undefined}
-                    aria-label={hasLabel ? undefined : shortDescription}
-                    aria-description={hasLabel ? shortDescription : undefined}
+                    aria-labelledby={labelledBy || undefined}
+                    aria-label={labelledBy ? undefined : shortDescription}
+                    aria-description={labelledBy ? shortDescription : undefined}
                 >
                     <tbody>
                         <tr>
