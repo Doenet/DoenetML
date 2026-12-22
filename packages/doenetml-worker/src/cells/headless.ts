@@ -148,6 +148,12 @@ async function createCore(
     let now = 0;
     // Whether the clock is in the state: it has moved, here or before.
     let clockUsed = false;
+    // Whether the state was last changed by a submission: what a viewer's
+    // report of the state says (`onSubmission`), so a state this core
+    // writes says what the viewer's would. A core made from a saved state
+    // has made no report, so its state says false, as the JavaScript
+    // core's does.
+    let onSubmission = false;
     let saved: SavedState | undefined;
     if (savedState) {
         if (typeof savedState.coreState !== "string") {
@@ -318,6 +324,11 @@ async function createCore(
             }
             const result = runAction(doc, type, action, typedLatex);
             if (result && !result.ok) throw failed(result);
+            if (result?.stateChanged) {
+                onSubmission = (result.answers ?? []).some(
+                    (answer) => answer.submitted !== undefined,
+                );
+            }
             return {
                 refusedChanges: (result?.refusedChanges ?? []).flatMap(
                     ({ component, prop, reason }) =>
@@ -450,6 +461,7 @@ async function createCore(
                 coreInfo: JSON.stringify(coreInfo),
                 coreState: JSON.stringify(state),
                 attemptNumber,
+                onSubmission,
             };
         },
 
@@ -468,6 +480,7 @@ async function createCore(
             for (let steps = 0; ; steps++) {
                 const told = doc.setTime(now);
                 if (!told.ok) throw failed(told);
+                if (told.stateChanged) onSubmission = false;
                 if (told.nextWakeAt === undefined || told.nextWakeAt > end) {
                     break;
                 }
