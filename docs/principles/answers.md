@@ -266,7 +266,7 @@ expectedFailures:
 ```
 
 ```yaml case
-name: before the first submission, the record of one response and a bare $a are a blank, also made into a math or a text
+name: before the first submission, the record of one response is a blank, and so is an answer made into a math or a text; made into a boolean it is false
 doenetML: |
     <answer name="x"><mathInput name="mi"/>x</answer>
     <answer name="hello" type="text"><textInput name="ti"/>hello</answer>
@@ -2896,7 +2896,7 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a list tag of maths or of numbers, as the answer's content or an award's, earns per-entry credit under matchPartial, in order, for another count too
+name: a list tag of maths or of numbers, as the answer's content or an award's, earns per-entry credit under matchPartial, in order, also when the response has another number of entries
 doenetML: |
     <answer name="a" matchPartial><list>x+y z</list></answer>
     <answer name="b" matchPartial><award><list>x+y z</list></award></answer>
