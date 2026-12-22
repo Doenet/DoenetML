@@ -38,7 +38,9 @@ function render(props: Record<string, unknown>, doenetViewerUrl?: string) {
     return renderToString(
         <Provider store={store}>
             {doenetViewerUrl ? (
-                <HostUrlsProvider value={{ doenetViewerUrl }}>
+                <HostUrlsProvider
+                    value={{ doenetViewerUrl, doenetImagesUrl: "" }}
+                >
                     {ref}
                 </HostUrlsProvider>
             ) : (

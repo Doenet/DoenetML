@@ -21,6 +21,7 @@ import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
 import { lezerToDast, normalizeDocumentDast } from "@doenet/parser";
 import { createDoenetStore } from "../src/state/store";
 import { IdPrefixProvider } from "../src/viewer/id-prefix";
+import { imageUrl } from "../src/viewer/host-urls";
 import { _dastReducerActions } from "../src/state/redux-slices/dast";
 import { Element } from "../src/renderers";
 // The bridge is not exported from the worker's build; it is read from its
@@ -258,6 +259,21 @@ describe("the cells core rendered to HTML by the prototype's renderers", () => {
         expect(html).toContain('id="d1::p1"');
         expect(html).toMatch(/<a[^>]*href="#d1::p1"/);
         expect(html).not.toMatch(/id="(?!d1::)[^"]*"/);
+    });
+
+    test("an image from Doenet's media library is the host's doenetImagesUrl's (#3996)", async () => {
+        const html = await renderSource(
+            `<image name="i" source="doenet:abc123"><shortDescription>A</shortDescription></image>
+<image name="j" source="doenet:cid=abc"><shortDescription>B</shortDescription></image>`,
+        );
+        expect(html).toMatch(
+            /<img id="i" src="https:\/\/doenet.org\/api\/media\/abc123"/,
+        );
+        expect(html).toMatch(/<span id="j" class="media-placeholder"/);
+        expect(imageUrl("https://x.org/m/", "doenet:Q1")).toBe(
+            "https://x.org/m/Q1",
+        );
+        expect(imageUrl("https://x.org/m", "pic.png")).toBe("pic.png");
     });
 
     // Last: every document above has been rendered.

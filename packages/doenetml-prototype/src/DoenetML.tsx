@@ -27,6 +27,7 @@ import {
 } from "./i18n";
 import { useAppSelector } from "./state/hooks";
 import {
+    DEFAULT_DOENET_IMAGES_URL,
     DEFAULT_DOENET_VIEWER_URL,
     HostUrlsProvider,
 } from "./viewer/host-urls";
@@ -143,12 +144,14 @@ export type DoenetMLProps = {
     /** Called with the language the viewer's own words are in, once
      * resolved and after each change, as in `DoenetViewer`. */
     resolvedUiLocaleCallback?: (uiLocale: string) => void;
+    /** Where an image's `doenet:<id>` source is, as in `DoenetViewer`:
+     * `https://doenet.org/api/media` by default. */
+    doenetImagesUrl?: string;
     /** Put before the HTML id of each element the document draws, as in
      * `DoenetViewer`, so documents on one page can share names. */
     prefixForIds?: string;
 
     // Accepted, inactive (the README's table).
-    doenetImagesUrl?: string;
     styleOverrides?: ReaderStyleOverrides | null;
     showAnswerResponseButton?: boolean;
     answerResponseCounts?: Record<string, number>;
@@ -214,6 +217,7 @@ export function DoenetMLWithStore({
     externalVirtualKeyboardProvided = false,
     doenetViewerUrl = DEFAULT_DOENET_VIEWER_URL,
     prefixForIds = "",
+    doenetImagesUrl = DEFAULT_DOENET_IMAGES_URL,
     resolvedUiLocaleCallback,
 }: DoenetMLProps & { store?: DoenetStore }) {
     const store = useDoenetStore(givenStore);
@@ -221,8 +225,8 @@ export function DoenetMLWithStore({
     const hostUiLocale = resolveHostUiLocale(uiLocale, documentLocale);
     const chromeCatalogs = useLocaleCatalogs([hostUiLocale], localeResources);
     const hostUrls = React.useMemo(
-        () => ({ doenetViewerUrl }),
-        [doenetViewerUrl],
+        () => ({ doenetViewerUrl, doenetImagesUrl }),
+        [doenetViewerUrl, doenetImagesUrl],
     );
 
     return (

@@ -1,6 +1,7 @@
 import React from "react";
 import { BasicComponent } from "../types";
 import { useClickTarget } from "./_click-target";
+import { imageUrl, useHostUrls } from "../../viewer/host-urls";
 import "./media.css";
 
 /** What an image is laid out by in the flow (ADR 0078). */
@@ -17,8 +18,7 @@ type MediaLayout = {
 
 type ImageData = {
     props: MediaLayout & {
-        /** A URL, or a `doenet:` media reference, which this renderer
-         * cannot resolve. */
+        /** A URL, or a `doenet:` reference to the host's media library. */
         source: string;
         decorative: boolean;
         aspectRatio: number | null;
@@ -51,14 +51,15 @@ function MediaBox({
 /**
  * Image: the picture its source names, as wide as the core settled, with
  * its short description as its alternative text (none when decorative). A
- * `doenet:` source, which only a Doenet host resolves, is drawn as an
- * empty bordered box.
+ * `doenet:<id>` source is the host's `doenetImagesUrl`'s; another
+ * `doenet:` form is drawn as an empty bordered box, as in `DoenetViewer`.
  */
 export const Image: BasicComponent<ImageData> = ({ node, htmlId }) => {
     const props = node.data.props;
     const click = useClickTarget("image", node.data.id, props.clickTarget);
+    const { doenetImagesUrl } = useHostUrls();
     if (props.hidden) return null;
-    const url = /^\s*doenet:/i.test(props.source ?? "") ? "" : props.source;
+    const url = imageUrl(doenetImagesUrl, props.source ?? "");
     const style: React.CSSProperties = {
         maxWidth: "100%",
         width: widthCss(props.width),
