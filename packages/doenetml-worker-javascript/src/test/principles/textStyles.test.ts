@@ -295,6 +295,24 @@ describe("describeTextStyle, in the JavaScript core's form", () => {
         expect(describeTextStyle(d, 8)).toEqual(RED_DRAWN);
     });
 
+    it("reaches a division's title, sent apart from its children, as drawn inside the division", () => {
+        const d = dast([
+            ["document", {}, [1]],
+            ["label", { selectedStyle: RED }, [2]],
+            ["division", { title: 3 }, [4]],
+            ["title", {}, [5]],
+            ["p", {}],
+            ["text", { selectedStyle: sent("green", "#80ff80") }],
+        ]);
+        expect(describeTextStyle(d, 3)).toEqual(RED_DRAWN);
+        expect(describeTextStyle(d, 5)).toEqual({
+            ...PAGE,
+            textColor: "green",
+            textColorDarkMode: "#80ff80",
+        });
+        expect(describeTextStyle(d, 4)).toEqual(RED_DRAWN);
+    });
+
     it("reads a footnote's content as the page's, whatever encloses it", () => {
         const d = dast([
             ["document", {}, [1]],

@@ -2033,6 +2033,9 @@ doenetML: |
       <circle name="c" filled fillOpacity="half" center="(0,0)" radius="1"/>
       <point name="Q" markerFilled="maybe">(3,4)</point>
       <point name="R" styleNumber="2" markerStyle="diamond" markerSize="8">(5,6)</point>
+      <line name="n" lineStyle="dashed" lineWidth="1" through="(0,2) (1,3)"/>
+      <circle name="e" filled fillOpacity="0.5" center="(4,0)" radius="1"/>
+      <point name="S" markerFilled="false">(7,8)</point>
     </graph>
 expect:
     renders:
@@ -2041,6 +2044,9 @@ expect:
         c: { style: { fillOpacity: 0.3 } }
         Q: { style: { filled: true } }
         R: { style: { markerStyle: diamond, markerSize: 8 } }
+        n: { style: { lineStyle: dashed, lineWidth: 1 } }
+        e: { style: { fillOpacity: 0.5 } }
+        S: { style: { filled: false } }
     diagnostics:
         - { level: error, marks: markerStyle="blob" }
         - { level: error, marks: markerSize="big" }
@@ -2086,12 +2092,18 @@ doenetML: |
       <point name="P" styleNumber="2" markerStyle="" markerSize="">(1,2)</point>
       <line name="l" lineStyle="" lineWidth="" through="(0,0) (1,1)"/>
       <circle name="c" filled fillOpacity="" center="(0,0)" radius="1"/>
+      <point name="R" styleNumber="2" markerStyle="diamond" markerSize="8">(5,6)</point>
+      <line name="n" lineStyle="dashed" lineWidth="1" through="(0,2) (1,3)"/>
+      <circle name="e" filled fillOpacity="0.5" center="(4,0)" radius="1"/>
     </graph>
 expect:
     renders:
         P: { style: { markerColor: "#D4042D", markerStyle: square, markerSize: 5 } }
         l: { style: { lineStyle: solid, lineWidth: 4 } }
         c: { style: { fillOpacity: 0.3 } }
+        R: { style: { markerStyle: diamond, markerSize: 8 } }
+        n: { style: { lineStyle: dashed, lineWidth: 1 } }
+        e: { style: { fillOpacity: 0.5 } }
     diagnostics:
         - { level: warning, marks: markerStyle="" }
         - { level: warning, marks: markerSize="" }

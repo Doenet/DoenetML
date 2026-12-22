@@ -251,7 +251,10 @@ function propsOf(element: Element): Record<string, any> {
 }
 
 /** The elements from the root to the one drawn for `componentIdx`, through
- * what isn't hidden; `null` if none is drawn. */
+ * what isn't hidden; `null` if none is drawn. A title an element names by
+ * its element's id (`props.title`, a division's, which both cores send
+ * apart from its children) is drawn inside that element, as its renderer
+ * draws its heading (as `./shows.ts` reads it). */
 function pathTo(flatDast: HeadlessFlatDast, componentIdx: number) {
     function search(children: HeadlessFlatDastContent[]): Element[] | null {
         for (const child of children) {
@@ -260,7 +263,18 @@ function pathTo(flatDast: HeadlessFlatDast, componentIdx: number) {
             if (!element || element.type !== "element") continue;
             if (propsOf(element).hidden === true) continue;
             if (element.data?.id === componentIdx) return [element];
-            const inside = search(element.children ?? []);
+            const title = propsOf(element).title;
+            const titleApart =
+                typeof title === "number" &&
+                !(element.children ?? []).some(
+                    (c) => typeof c !== "string" && c.id === title,
+                );
+            const inside = search([
+                ...(titleApart
+                    ? [{ id: title, annotation: "original" as const }]
+                    : []),
+                ...(element.children ?? []),
+            ]);
             if (inside) return [element, ...inside];
         }
         return null;

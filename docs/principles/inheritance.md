@@ -2922,19 +2922,21 @@ expectedFailures:
 
 ```yaml case
 name: a division's style colors its heading, its words, its paragraphs and its list items
-doenetML: <section name="s" styleNumber="1"><title>T</title>words <p name="p">in p</p><ol><li name="li">item</li></ol></section>
+doenetML: <section name="s" styleNumber="1"><title name="ti">T</title>words <p name="p">in p</p><ol><li name="li">item</li></ol></section>
 expect:
     renders:
         s: { textColor: "#2963FF", textColorDarkMode: "#92B4FF" }
+        s.ti: { textColor: "#2963FF" }
         s.p: { textColor: "#2963FF" }
         s.li: { textColor: "#2963FF" }
 expectedFailures:
     js:
         ref: "#911"
-        reason: "a section, a <p> and an <li> are sent no style"
+        reason: "a section, its title, a <p> and an <li> are sent no style"
         fails:
             - "after the load: renders s: textColor"
             - "after the load: renders s: textColorDarkMode"
+            - "after the load: renders s.ti: textColor"
             - "after the load: renders s.p: textColor"
             - "after the load: renders s.li: textColor"
     cells:
@@ -2943,6 +2945,7 @@ expectedFailures:
         fails:
             - "after the load: renders s: textColor"
             - "after the load: renders s: textColorDarkMode"
+            - "after the load: renders s.ti: textColor"
             - "after the load: renders s.p: textColor"
             - "after the load: renders s.li: textColor"
 ```
@@ -2995,7 +2998,7 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a style definition's text and background colors, in both themes; a block fills its box, an inline container its words
+name: a style definition's text and background colors are drawn on a text and on block and inline containers, in both themes
 doenetML: |
     <setup><styleDefinition styleNumber="3" textColor="green" textColorDarkMode="lightgreen" backgroundColor="yellow" backgroundColorDarkMode="#333300"/></setup>
     <text name="x" styleNumber="3">a</text>
@@ -3047,8 +3050,10 @@ name: a style a definition adds with no text color draws its words in the page's
 doenetML: |
     <setup><styleDefinition styleNumber="20" lineColor="red"/></setup>
     <p><text name="t" styleNumber="20">a</text> <text name="u" styleNumber="1">b</text></p>
+    <graph><shortDescription>g</shortDescription><line name="l" styleNumber="20" through="(0,0) (1,1)"/></graph>
 expect:
     renders:
+        l: { style: { lineColor: red } }
         t: { textColor: black, textColorDarkMode: white }
         u: { textColor: "#2963FF", textColorDarkMode: "#92B4FF" }
 expectedFailures:
@@ -3217,18 +3222,18 @@ doenetML: |
     <setup>
       <styleDefinition styleNumber="2" markerColor="green"/>
       <styleDefinition styleNumber="3" markerColor="#c22047"/>
-      <styleDefinition styleNumber="4" markerColor="rgb(0,0,255)"/>
+      <styleDefinition styleNumber="4" markerColor="#808080"/>
       <styleDefinition styleNumber="5" markerColor="Teal"/>
-      <styleDefinition styleNumber="6" markerColor="#808080"/>
+      <styleDefinition styleNumber="6" markerColor="rgb(0,0,255)"/>
     </setup>
     <graph><point name="A" styleNumber="2"/><point name="B" styleNumber="3"/><point name="C" styleNumber="4"/><point name="D" styleNumber="5"/><point name="E" styleNumber="6"/></graph>
 expect:
     references:
         - { ref: $A.styleDescription, value: green }
         - { ref: $B.styleDescription, value: red }
-        - { ref: $C.styleDescription, value: blue }
+        - { ref: $C.styleDescription, value: gray }
         - { ref: $D.styleDescription, value: teal }
-        - { ref: $E.styleDescription, value: gray }
+        - { ref: $E.styleDescription, value: blue }
 expectedFailures:
     cells:
         ref: "#2983"
@@ -5278,7 +5283,8 @@ are in the styles of the objects it names.
 - What INHERITANCE-1.13 says of words `renders` can't reach: a point, a vector or a line drawn as
   text in prose on the JavaScript core (drawn by the math that stands for it, whose name isn't the
   object's), an entry of a list drawn in prose, the label of an input or a button, and words in a
-  link.
+  link; and whether a background fills a block container's box or only an inline one's words (the
+  renderer's layout, which `renders` doesn't read).
 - What INHERITANCE-1.11 says is drawn, for every graphical object but a point: `renders` describes
   only a point so far, so its cases are on points.
 - `disableAfterCorrect` with a `<choiceInput>`.
