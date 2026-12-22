@@ -173,11 +173,6 @@ expectedFailures:
         reason: "the hidden line's entry is drawn"
         fails:
             - "after the load: renders lg: entries has"
-    cells:
-        ref: "#2982, #4068"
-        reason: "hide is refused on a line, with an error box, and the entries have no style"
-        fails:
-            - 'after the load: renders lg: entry 1: label is "first", expected "second"'
 ```
 
 ### legend.unpaired-labels: a label with no style left to take isn't drawn, with a warning at it

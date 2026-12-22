@@ -235,6 +235,11 @@ pub(crate) fn point_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     if flag(doc, c, "applyStyleToLabel") {
         out.insert("applyStyleToLabel".into(), true.into());
     }
+    // Whether its coordinates show while it is dragged, true unless
+    // written false.
+    if !flag_or(doc, c, "showCoordsWhenDragging", true) {
+        out.insert("showCoordsWhenDragging".into(), false.into());
+    }
     let text = label(r, c);
     if !text.is_empty() {
         let text_style = label_text_style(r, c);
@@ -714,6 +719,11 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                 if flag_or(r.doc, c, "filled", false) {
                     out.insert("filled".into(), true.into());
                 }
+                // A circle written not draggable is drawn as one a reader
+                // can't drag.
+                if !flag_or(r.doc, c, "draggable", true) {
+                    out.insert("draggable".into(), false.into());
+                }
                 out
             }),
         ),
@@ -905,12 +915,18 @@ fn legend_elements(r: &mut Reader<'_>, c: CompIdx) -> Vec<Value> {
     todo.reverse();
     while let Some(k) = todo.pop() {
         let ty = doc.component_type(k);
-        // Nor is what is hidden, or held in what is (a hidden repeat's).
-        if ty.tag() == "legend" || ty.tag() == "setup" || hidden_by_hide(r, k) {
+        if ty.tag() == "legend" || ty.tag() == "setup" {
             continue;
         }
+        let hidden = hidden_by_hide(r, k);
+        // A hidden object keeps its label, whose entry isn't drawn
+        // (legend.hidden-objects); what a hidden container holds (a
+        // hidden repeat's) is not drawn in the graph at all.
         if ty.is_graphical() {
-            objects.push(k);
+            objects.push((k, hidden));
+            continue;
+        }
+        if hidden {
             continue;
         }
         let mut kids: Vec<CompIdx> = doc
@@ -935,7 +951,7 @@ fn legend_elements(r: &mut Reader<'_>, c: CompIdx) -> Vec<Value> {
     labels_under(doc, c, &mut labels);
     for l in labels {
         let value = label_value(r, l);
-        let found = objects.iter().position(|&k| {
+        let found = objects.iter().position(|&(k, _)| {
             let (n, reads) = doc.style_number(k);
             for cell in reads {
                 r.cell(cell);
@@ -943,10 +959,13 @@ fn legend_elements(r: &mut Reader<'_>, c: CompIdx) -> Vec<Value> {
             !taken[usize::from(is_point(k))].contains(&n)
         });
         let Some(i) = found else { continue };
-        let k = objects.remove(i);
+        let (k, hidden) = objects.remove(i);
         let (n, _) = doc.style_number(k);
         let point = is_point(k);
         taken[usize::from(point)].push(n);
+        if hidden {
+            continue;
+        }
         let style = style_of(r, k);
         let pick = |keys: &[&str]| -> Map<String, Value> {
             keys.iter()

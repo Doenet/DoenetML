@@ -201,6 +201,33 @@ describe("inputs written in math", () => {
             ).get(4),
         ).toBe("1/2 y₁ = blank");
         expect(describeSlotsAsBlanks("x", [], describe).size).toBe(0);
+        // A display's rows are read one by one, without `\notag`, a tag
+        // after its row, as the current core's `<md>` text.
+        expect(
+            describeSlotsAsBlanks(
+                "\\notag x = \\doenetInputSlot{5}\\\\\\tag{2}y = 1",
+                [5],
+                describe,
+            ).get(5),
+        ).toBe("x = blank\\\\\ny = 1 (2)");
+    });
+
+    it("draws the inputs of an me, and of an md's rows, in slots over the display", async () => {
+        const doc = await render(
+            `<me name="e">x = <mathInput name="a" /></me><md name="d"><mrow>x = <mathInput name="b" /></mrow><mrow>y = 2</mrow></md>`,
+        );
+        for (const [display, input] of [
+            ["e", "a"],
+            ["d", "b"],
+        ]) {
+            const root = doc.querySelector(`#${display}`)!;
+            expect(root.className).toBe("doenet-math-root");
+            const slots = root.querySelectorAll(
+                ":scope > .doenet-math-slot-layer .doenet-math-slot",
+            );
+            expect(slots).toHaveLength(1);
+            expect(slots[0].querySelector(`#${input}`)).not.toBeNull();
+        }
     });
 
     it("typesets each slot as a box of its input's size, with a spoken label", () => {

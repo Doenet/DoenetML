@@ -23,6 +23,11 @@ math input.  The $\text{floor}$ function returns the greatest integer less than 
 <m>\lfloor 4.8 \rfloor = <floor>4.8</floor></m>
 ```
 
+```yaml expect
+expect:
+    shows: '\lfloor 4.8 \rfloor = 4'
+```
+
 
 
 A `<floor>{:dn}` component returns the result of the $\text{floor}$ function evaluated at the enclosed `math`.
@@ -42,6 +47,17 @@ A `<floor>{:dn}` component returns the result of the $\text{floor}$ function eva
     <floor>$y</floor>
   </me>
 </p>
+```
+
+```yaml expect
+expect:
+    showsOf: [{ name: y, shows: "[]" }]
+steps:
+    - do: typeMath
+      name: y
+      value: "4.8"
+      expect:
+          shows: '[4.8] The \mathrm{floor} of y is: \lfloor y \rfloor = 4'
 ```
 
 

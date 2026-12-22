@@ -322,7 +322,8 @@ component written there is a default, and its name is an attribute of the module
   replaces its source's: the default's other attributes (`displayDigits`) stay. A reference in a
   supplied value means what it means where the copy is written (NAMES-1.5).
 - **A declared attribute reads as a built-in attribute of its type:** a boolean written with no
-  value is `true`, and a number left empty is an error.
+  value, or written empty (`b=""`), is `true`; a number written empty (`n=""`) is read as not
+  written, with a warning at the attribute, so the default is used.
 - **An extend can't set them.** It is the same module again, linked to its source, so a declared
   attribute written on it is an error, located on the extend, which shows the error box in place of its
   content. Like a group's extend, it can add children, a name or `hide`.
@@ -338,7 +339,7 @@ component written there is a default, and its name is an attribute of the module
 | `<module name="m"><moduleAttributes><text name="item">apple</text></moduleAttributes><p>$item</p></module><text name="fruit">pear</text><module copy="$m" item="$fruit"/>` | shows `apple pear pear` |
 | `<module name="m"><moduleAttributes><point name="P" xs="1 2" displayDigits="2"/></moduleAttributes><p>$P</p></module><module copy="$m" P="(3.14159,4)"/>` | shows `(1, 2) (3.1, 4)` |
 | `<module name="m"><moduleAttributes><boolean name="b">false</boolean></moduleAttributes><p>$b</p></module><module copy="$m" b/>` | shows `false true` |
-| `<module name="m"><moduleAttributes><number name="n">1</number></moduleAttributes><p>$n</p></module><module copy="$m" n=""/>` | error at `n=""`: shows `1 1`, then an error box |
+| `<module name="m"><moduleAttributes><number name="n">1</number></moduleAttributes><p>$n</p></module><module copy="$m" n=""/>` | shows `1 1`; a warning at `n=""` |
 | `<module name="m"><moduleAttributes><text name="item">apple</text></moduleAttributes><p>I like $item.</p></module><module extend="$m" item="banana"/>` | error at the extend (`e0060`): shows `I like apple.`, then an error box |
 | `<module name="m"><moduleAttributes><text name="item">apple</text></moduleAttributes><p>I like $item.</p></module><module extend="$m"><p>Me too.</p></module>` | shows `I like apple. I like apple. Me too.` |
 | `<setup><module name="m"><moduleAttributes><number name="k">2</number></moduleAttributes><p><selectFromSequence from="1" to="$k" numToSelect="$k" sort/></p></module></setup><module copy="$m" k="4"/><module copyWithState="$m" k="4"/>` | shows `1, 2, 3, 4 1, 2`; a warning at the `copyWithState` (`w0186`), and an info at the `<selectFromSequence>` (`i0023`, its unique variants can't be counted) |
@@ -350,8 +351,9 @@ component written there is a default, and its name is an attribute of the module
 
 **Related.** PLACEMENT-1.2, PLACEMENT-1.4, COPIES-1.12, REFERENCES-1.9, NAMES-1.5, ATTRIBUTES-1.1.
 
-**Status.** Known violation: #2013 (a declared boolean written with no value is `false`, and an
-empty number is `NaN`, with no diagnostic).
+**Status.** Known violations: #2013 (a declared boolean written with no value or empty is `false`,
+and an empty number is `NaN`, with no diagnostic), #4214 (the cells core: an empty number is an error at
+the whole tag, not a warning at the attribute).
 
 **Cases.**
 
@@ -386,25 +388,37 @@ expectedFailures:
 ```
 
 ```yaml case
-principle: DIAGNOSTICS-2.8
-name: a declared number left empty is an error
+name: a declared boolean written empty is true
+doenetML: <module name="m"><moduleAttributes><boolean name="b">false</boolean></moduleAttributes><p>$b</p></module><module copy="$m" b=""/>
+expect: { shows: false true }
+expectedFailures:
+    js:
+        ref: "#2013"
+        reason: "a boolean written empty is false"
+        fails:
+            - "after the load: shows"
+```
+
+```yaml case
+name: a declared number left empty is read as not written, with a warning
 doenetML: <module name="m"><moduleAttributes><number name="n">1</number></moduleAttributes><p>$n</p></module><module copy="$m" n=""/>
 expect:
-    shows: 1 1 ⟦⟧
+    shows: 1 1
     diagnostics:
-        - { level: error, marks: n="", code: doenet-e0072 }
+        - { level: warning, marks: n="" }
 expectedFailures:
     js:
         ref: "#2013"
         reason: "the empty number is NaN, with no diagnostic"
         fails:
             - "after the load: shows"
-            - 'after the load: no error at "n=\"\""'
+            - 'after the load: no warning at "n=\"\""'
     cells:
-        ref: "ADR 0021, #3075"
-        reason: "the attribute's error is marked at the whole tag"
+        ref: "#4214"
+        reason: "an error at the whole tag, with an error box, not a warning at the attribute"
         fails:
-            - 'after the load: no error at "n=\"\""'
+            - "after the load: shows"
+            - 'after the load: no warning at "n=\"\""'
             - 'after the load: unexpected error doenet-e0072 at "<module copy=\"$m\" n=\"\"/>"'
 ```
 
