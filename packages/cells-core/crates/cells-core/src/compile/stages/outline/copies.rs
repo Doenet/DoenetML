@@ -451,16 +451,10 @@ impl Outlining<'_> {
         Ok(Some(p))
     }
 
-    /// Whether choice `cid` is a reactive one whose every case, an else
-    /// among them, holds one element, the elements' types joining.
+    /// Whether choice `cid` stands in as the component of its case chosen
+    /// ([`SourceReader::one_component_cases`]).
     fn one_component_cases(&self, cid: ChoiceId) -> bool {
-        let rd = self.rd();
-        let def = rd.choice(cid);
-        def.reactive
-            && !def.branches.is_empty()
-            && def.conditions.last().is_some_and(|c| c.is_none())
-            && def.branches.iter().all(|&b| rd.one_elem(b).is_some())
-            && rd.branches_type(&def.branches).is_some()
+        self.rd().one_component_cases(cid)
     }
 
     /// Make each bare `$ref` child that names a container element of its

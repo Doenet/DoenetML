@@ -12,7 +12,7 @@ use crate::program::SAMPLES;
 use super::elements::{Contract, Props};
 use super::inputs::{label, label_has_latex};
 use super::kinds::{TRANSPARENT, is};
-use super::read::{BLANK, Reader, children_of_type, flag, prop_cell};
+use super::read::{BLANK, Reader, children_of_type, flag, kept_child, prop_cell};
 use super::rest::short_description;
 use super::values::{format_number_decimals, js_number, number_latex};
 
@@ -157,8 +157,8 @@ pub(crate) fn text_style_of(r: &mut Reader<'_>, c: CompIdx) -> Map<String, Value
 /// The text colors of `c`'s label (its last `<label>` child's style, else
 /// its own), as a renderer colors the label's text.
 fn label_text_style(r: &mut Reader<'_>, c: CompIdx) -> Map<String, Value> {
-    let labels = children_of_type(r.doc, c, "label");
-    let style = style_of(r, labels.last().copied().unwrap_or(c));
+    // The label it uses (REFERENCES-1.7): of several, the one not superseded.
+    let style = style_of(r, kept_child(r.doc, c, "label").unwrap_or(c));
     ["textColor", "textColorDarkMode"]
         .into_iter()
         .filter_map(|key| Some((key.to_string(), style.get(key)?.clone())))

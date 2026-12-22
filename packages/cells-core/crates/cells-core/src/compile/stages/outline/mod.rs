@@ -114,9 +114,25 @@ pub(in crate::compile) fn outline<'a>(
 impl<'a> Outlining<'a> {
     /// Outlining of `dast`, with what boxing records: nothing made yet.
     fn new(dast: &'a Dast, boxes: Boxes<'a>) -> Self {
+        let mut settled = Settled::default();
+        // The references written in attributes, by the element they are
+        // written on (NAMES-2.1).
+        for k in 0..dast.len() {
+            let n = NodeId::from_index(k);
+            if dast.kind(n) != NodeKind::Element {
+                continue;
+            }
+            for a in dast.attrs(n) {
+                for &c in dast.attr_children(a) {
+                    if dast.kind(c) == NodeKind::Macro {
+                        settled.attr_owner.insert(c, n);
+                    }
+                }
+            }
+        }
         Outlining {
             dast,
-            settled: Settled::default(),
+            settled,
             tables: Vec::new(),
             ar: Arenas::default(),
             boxes,
@@ -175,6 +191,10 @@ impl<'a> Outlining<'a> {
         };
         self.outlined_mut(TemplateId::new(0)).children = children;
         self.add_sites();
+        // What a reference reads of a child (`$s.title`) skips the ones
+        // superseded: marked once the written tree stands, and again once
+        // the clones and the answers' children are in place.
+        self.mark_superseded();
         crate::trace::span("lists").run(|| self.settle_lists());
         crate::trace::span("ordered refs").run(|| self.add_ordered_refs());
         crate::trace::span("container refs").run(|| self.make_container_refs());
@@ -215,6 +235,29 @@ impl<'a> Outlining<'a> {
             }
         }
         crate::trace::span("inner inputs").run(|| self.add_inner_inputs());
+        crate::trace::span("read once").run(|| self.mark_superseded());
+    }
+
+    /// Of each element's children of a type it uses only one of, the
+    /// earlier ones, superseded by the last (REFERENCES-1.7), in the order
+    /// they stand: a container copy's clones before its own children.
+    fn mark_superseded(&mut self) {
+        for tpl in &mut self.settled.templates {
+            let mut superseded = std::collections::HashSet::new();
+            for el in &tpl.elems {
+                if el.children.len() < 2 {
+                    continue;
+                }
+                let elems = tpl.elems.as_slice();
+                superseded.extend(el.component_type.superseded(el.children.iter().filter_map(
+                    |c| match *c {
+                        Child::Elem(k) => Some((k, elems[k.index()].component_type)),
+                        _ => None,
+                    },
+                )));
+            }
+            tpl.superseded = superseded;
+        }
     }
 
     /// The reference sites (a core API `showReference`, ADR 0120): each a
@@ -350,7 +393,10 @@ impl<'a> Outlining<'a> {
         let dast = self.dast;
         self.tables[t.index()].boxes.push(BoxState::Live);
         let Settled {
-            names, templates, ..
+            names,
+            templates,
+            elem_at,
+            ..
         } = &mut self.settled;
         let tpl = &mut templates[t.index()];
         let name_id = (name != StrId::NONE).then(|| {
@@ -372,6 +418,9 @@ impl<'a> Outlining<'a> {
             id
         });
         let e = tpl.elems.len();
+        if node != NodeId::NONE {
+            elem_at.entry((t, node)).or_insert(ElemId::from_index(e));
+        }
         tpl.elems.push(Elem {
             node,
             component_type,
@@ -1005,10 +1054,14 @@ impl<'a> Outlining<'a> {
                 return Ok(());
             }
             Some(Settle::CollectsByAttr(attr, _)) => {
-                let text = d
-                    .attr(el, attr)
-                    .and_then(|a| self.rd().attr_text(a))
-                    .ok_or(Error::BadCollect)?;
+                // Written with a reference, it is the attribute's error.
+                let text = match d.attr(el, attr) {
+                    Some(a) => self
+                        .rd()
+                        .attr_text(a)
+                        .ok_or_else(|| Error::BadCollect.at_attr(d.attr_name(a)))?,
+                    None => return Err(Error::BadCollect),
+                };
                 ComponentType::from_tag(text.trim())
                     .filter(|k| k.copyable())
                     .ok_or_else(|| Error::BadCollectType(text.trim().into()))?

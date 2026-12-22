@@ -3,6 +3,8 @@ an empty entry between commas, and a reference beside text (LISTS-1.6): cells 19
 a literal type names the entry type: cells 14 · essential 0 · constant 14 · instrs 0 · components 6
 points written in it make a list of points: cells 16 · essential 4 · constant 12 · instrs 0 · components 5
 a property of an entry written as a component is that component's (LISTS-1.5): cells 15 · essential 2 · constant 13 · instrs 0 · components 7
+every comma separates two entries (LISTS-1.6): cells 17 · essential 0 · constant 17 · instrs 0 · components 9
+a reference beside text is part of its entry; one with spaces around is its own (LISTS-1.6): cells 12 · essential 0 · constant 12 · instrs 0 · components 7
 entries inside its extend come after the source's (REFERENCES-1.6): cells 13 · essential 0 · constant 13 · instrs 0 · components 10
 its text is its entries joined: cells 18 · essential 0 · constant 18 · instrs 0 · components 8
 a list's text names nothing: cells 10 · essential 0 · constant 10 · instrs 0 · components 5

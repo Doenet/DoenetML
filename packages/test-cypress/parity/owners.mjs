@@ -5,8 +5,9 @@
  * differences (`lock/known.json`) default to the issue named here.
  *
  * Streams: V page layout and text, H inputs and answers, P graph layout and
- * interaction, G graph objects, W renderers the prototype lacks, Y tables
- * and layout containers, K keyboard and UI strings, Z accessibility.
+ * interaction, G graph objects, W renderers the prototype lacks, X inline
+ * values and text markup, Y tables, layout containers and sections, K
+ * keyboard and UI strings, Z accessibility.
  */
 
 const TABLE = [
@@ -17,8 +18,6 @@ const TABLE = [
             "mathInput",
             "textInput",
             "booleanInput",
-            "choiceInput",
-            "choice",
             "answer",
             "award",
             "feedback",
@@ -98,11 +97,62 @@ const TABLE = [
         ],
     ],
     ["W", 3349, ["matchTask", "cardSort"]],
+    // W: choice inputs, under the general look issue
+    ["W", 3960, ["choiceInput", "choice"]],
     // Y has no umbrella issue yet: the general look issue until it does
     [
         "Y",
         3960,
-        ["tabular", "table", "row", "cell", "sideBySide", "sbsGroup", "stack"],
+        [
+            "tabular",
+            "table",
+            "row",
+            "cell",
+            "sideBySide",
+            "sbsGroup",
+            "stack",
+            "figure",
+            "ul",
+            "ol",
+            "li",
+            "blockQuote",
+            // sections: the comparison names every sectioning tag `division`
+            "division",
+            "section",
+            "subsection",
+            "subsubsection",
+            "problem",
+            "exercise",
+            "example",
+            "aside",
+        ],
+    ],
+    // X: inline values and text markup, under the general look issue
+    [
+        "X",
+        3960,
+        [
+            "number",
+            "math",
+            "m",
+            "me",
+            "md",
+            "men",
+            "text",
+            "c",
+            "term",
+            "alert",
+            "em",
+            "strong",
+            "q",
+            "sq",
+            "code",
+            "tag",
+            "tage",
+            "tagc",
+            "attr",
+            "kbd",
+        ],
     ],
     ["V", 3350, ["hint", "footnote", "ref"]],
     ["V", 3998, ["_error", "_missing"]],
@@ -113,9 +163,8 @@ for (const [stream, issue, comps] of TABLE) {
     for (const c of comps) BY_COMPONENT.set(c, { stream, issue });
 }
 
-/** The page frame, base styles and every renderer of text, math and
- * structure (paragraphs, sections, lists, tables, inline values) are V's,
- * under #3960, as is any renderer the table doesn't name. */
+/** The page frame, base styles, the document, paragraphs, titles and
+ * headings, footnotes and errors are V's, under #3960, as is any renderer the table doesn't name. */
 const DEFAULT = { stream: "V", issue: 3960 };
 
 /** `{ stream, issue }` for a component type (or `(page)`, `document`). */

@@ -4,6 +4,7 @@ use crate::compile::api::*;
 use crate::components::ComponentType;
 use crate::components::define::*;
 use crate::error::{Error, Result};
+use crate::program::text_ops::SplitBy;
 use crate::program::{Post, SymKind};
 
 component! {
@@ -15,10 +16,15 @@ component! {
     value: Text,
     props {
         value: children { text, rendered },
+        // How many characters its value has (#2988).
+        numCharacters: by_planner,
         // Shown neither drawn nor in its parent's text; planned as a
         // display setting is (ADR 0071).
         hide: display,
         ..anchor
+    }
+    alternate_names {
+        text: value,
     }
     attributes {
         // Its value when it would be `＿` or empty (VALUES-2.5, VALUES-2.4).
@@ -51,8 +57,21 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         }
         None => value,
     };
-    wiring.set_planned(Planned { value });
+    wiring.set_planned(Planned {
+        value,
+        numCharacters: num_characters(Props::PORTS.value),
+    });
     Ok(wiring)
+}
+
+/// How many characters the text at port `value` has (#2988).
+pub(crate) fn num_characters(value: Port) -> Wire {
+    Wire::computed(
+        OpSpec::Sym(SymKind::SplitCount {
+            by: SplitBy::Character,
+        }),
+        vec![value],
+    )
 }
 
 /// The wiring of a text and its value, before `valueOnBlank`.
@@ -83,6 +102,25 @@ pub(crate) fn text_of_children(
     Ok(match children.value {
         ChildValue::Blank => literal(ctx.intern("")),
         ChildValue::Text { id: Some(id), .. } => literal(id),
+        // A reference to what has no value to alias (a `<group>`): what
+        // it stands in as, a group of one's component or a conditional's
+        // chosen one (ADR 0076 §5); else the blank, with a warning.
+        ChildValue::Reference(p)
+            if ctx
+                .reference_type(p)
+                .ok()
+                .flatten()
+                .is_some_and(|ty| ty.default_prop().is_none()) =>
+        {
+            match ctx.stand_in(p) {
+                Some(q) => of_reference(ctx, wiring, q),
+                // A group of other content: the blank, with
+                // `doenet-w0203`, as any other component with no value.
+                None => valueless_any(ctx, p)
+                    .unwrap_or_else(|| Source::reference(p))
+                    .into(),
+            }
+        }
         ChildValue::Reference(p) => of_reference(ctx, wiring, p),
         // Text, references and elements: their concatenation (ADR 0053),
         // as a text answer's content and a label's children are joined.
@@ -131,7 +169,18 @@ fn of_reference(
 /// no reference type tells.
 fn valueless(ctx: &mut PlanCtx<'_, '_>, p: RefId) -> Option<Source> {
     let ty = ctx.reference_type(p).ok().flatten()?;
-    if ty.default_prop().is_some() || ty.plays(crate::components::Role::Group) {
+    if ty.plays(crate::components::Role::Group) {
+        return None;
+    }
+    valueless_any(ctx, p)
+}
+
+/// [`valueless`], a group included: one that stands in as no component
+/// (a group of several, or of text only), which a `<text>` of it alone
+/// would otherwise alias, a value its type doesn't have.
+fn valueless_any(ctx: &mut PlanCtx<'_, '_>, p: RefId) -> Option<Source> {
+    let ty = ctx.reference_type(p).ok().flatten()?;
+    if ty.default_prop().is_some() {
         return None;
     }
     let shown = ctx.ref_shown(p);

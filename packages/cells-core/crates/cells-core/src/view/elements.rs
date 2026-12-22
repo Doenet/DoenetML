@@ -13,7 +13,7 @@ use crate::document::{Child, CompIdx, Document};
 
 use super::inputs;
 use super::layout;
-use super::read::{Reader, children_of_type, flag, is_tag, prop_cell, shown_parent};
+use super::read::{Reader, flag, is_tag, kept_child, prop_cell, shown_parent, superseded};
 use super::values::js_number;
 
 /// An element's props, by name.
@@ -176,20 +176,9 @@ fn contracts() -> &'static [(&'static str, Contract)] {
                             ("title", title.map_or(Value::Null, Value::from)),
                         ])
                     }),
-                    // Of several titles, the last one written is drawn
+                    // Of several titles, the one it uses is drawn
                     // (REFERENCES-1.7), as the current core draws a hint.
-                    exclude_child: Some(|doc, k| {
-                        is_tag(doc, k, "title")
-                            && doc.parent(k).is_some_and(|p| {
-                                doc.children(p)
-                                    .filter_map(|ch| match ch {
-                                        Child::Component(t) if is_tag(doc, t, "title") => Some(t),
-                                        _ => None,
-                                    })
-                                    .last()
-                                    != Some(k)
-                            })
-                    }),
+                    exclude_child: Some(|doc, k| is_tag(doc, k, "title") && superseded(doc, k)),
                     ..Contract::default()
                 },
             ),
@@ -210,7 +199,15 @@ fn contracts() -> &'static [(&'static str, Contract)] {
             (
                 "li",
                 Contract {
-                    props: Some(|r, c| props([("label", li_label(r.doc, c).into())])),
+                    props: Some(|r, c| {
+                        props([
+                            ("label", li_label(r.doc, c).into()),
+                            (
+                                "firstChildListItemAlignment",
+                                first_child_list_item_alignment(r.doc, c).into(),
+                            ),
+                        ])
+                    }),
                     ..Contract::default()
                 },
             ),
@@ -260,7 +257,14 @@ fn contracts() -> &'static [(&'static str, Contract)] {
                 },
             ),
             plain("pre"),
-            plain("blockQuote"),
+            // How it leads a list item, for its top margin.
+            (
+                "blockQuote",
+                Contract {
+                    props: Some(|r, c| props_of(layout::list_item_lead(r.doc, c).into())),
+                    ..Contract::default()
+                },
+            ),
             (
                 "proof",
                 Contract {
@@ -491,10 +495,10 @@ pub(crate) fn is_feedback(doc: &Document, c: CompIdx) -> bool {
     doc.written_tag(c) == Some("feedback")
 }
 
-/// The last `<title>` child: of several, the last one written is used, so
-/// one added inside an extend replaces the referent's.
+/// The `<title>` child it uses: of several, the last one written
+/// (REFERENCES-1.7), so one added inside an extend replaces the referent's.
 fn title_child(doc: &Document, c: CompIdx) -> Option<CompIdx> {
-    children_of_type(doc, c, "title").last().copied()
+    kept_child(doc, c, "title")
 }
 
 /// A section's full number ("2.1"), as the core composes it (ADR 0054).
@@ -562,6 +566,7 @@ fn division_props(
     let mut out = props([
         ("title", title.map_or(Value::Null, Value::from)),
         ("titlePrefix", "".into()),
+        ("containerTag", container_tag(division_type).into()),
         ("codeNumber", number.into()),
         ("divisionDepth", section_depth(r.doc, c).into()),
         ("divisionType", division_type.into()),
@@ -581,6 +586,18 @@ fn division_props(
         title_colors(r, c, &mut out);
     }
     out
+}
+
+/// The element `DoenetViewer` draws a division of type `division_type`
+/// in (its `containerTag`).
+fn container_tag(division_type: &str) -> &'static str {
+    match division_type {
+        "aside" => "aside",
+        "objectives" | "problem" | "exercise" | "question" | "activity" | "example"
+        | "definition" | "note" | "theorem" | "proof" => "article",
+        "part" | "task" => "div",
+        _ => "section",
+    }
 }
 
 /// The color of a boxed or collapsible division's heading (#3350), as
@@ -697,7 +714,7 @@ fn props_of(entries: Vec<(&'static str, Value)>) -> Props {
 }
 
 fn figure_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
-    let caption = children_of_type(r.doc, c, "caption").first().copied();
+    let caption = kept_child(r.doc, c, "caption");
     let name = match r.counter(c) {
         Some(n) => format!("Figure {n}"),
         None => "Figure".into(),
@@ -724,13 +741,16 @@ fn figure_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
             flag(r.doc, c, "suppressFigureNameInCaption").into(),
         ),
     ])
+    .into_iter()
+    .chain(props_of(layout::list_item_lead(r.doc, c).into()))
+    .collect()
 }
 
 /// A list's props (#3350): its depth among the lists around it, its
 /// `level` (written, else its depth, as the current core's), and its
 /// `marker` as written, which picks the marker over the level's.
 fn list_props(r: &mut Reader<'_>, c: CompIdx, kind: &str) -> Props {
-    let depth = list_depth(r.doc, c);
+    let depth = list_depth(r, c);
     let level = r
         .doc
         .attr_through(c, "level")
@@ -749,16 +769,34 @@ fn list_props(r: &mut Reader<'_>, c: CompIdx, kind: &str) -> Props {
     ])
 }
 
-fn list_depth(doc: &Document, c: CompIdx) -> usize {
+/// How deep a list is among the lists around it: itself, each `<ol>` or
+/// `<ul>` around it, and each division around it shown as a list
+/// (`asList`), as the current core counts its `level`.
+fn list_depth(r: &mut Reader<'_>, c: CompIdx) -> usize {
     let mut depth = 1;
-    let mut p = doc.parent(c);
+    let mut p = r.doc.parent(c);
     while let Some(at) = p {
-        if is_tag(doc, at, "ol") || is_tag(doc, at, "ul") {
+        if is_tag(r.doc, at, "ol")
+            || is_tag(r.doc, at, "ul")
+            || (is_tag(r.doc, at, "section") && r.num(at, "asList") == 1.0)
+        {
             depth += 1;
         }
-        p = doc.parent(at);
+        p = r.doc.parent(at);
     }
     depth
+}
+
+/// How an item's number lines up with what leads it
+/// (`firstChildListItemAlignment`): `flex-start` when its lead asks for its
+/// top, `baseline` for any other component lead, `none` when text or
+/// nothing leads it.
+fn first_child_list_item_alignment(doc: &Document, li: CompIdx) -> &'static str {
+    match doc.list_item_targets(li).first() {
+        Some(&k) if doc.list_item_inline_alignment(k) == "flex-start" => "flex-start",
+        Some(_) => "baseline",
+        None => "none",
+    }
 }
 
 /// An item's marker: its place among its `<ol>`'s items, or a bullet.

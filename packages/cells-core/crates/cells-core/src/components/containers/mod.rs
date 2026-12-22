@@ -282,11 +282,11 @@ pub(crate) mod group {
 #[path = "group.spec.rs"]
 mod group_spec;
 #[cfg(all(test, feature = "testing"))]
-#[path = "setup.spec.rs"]
-mod setup_spec;
-#[cfg(all(test, feature = "testing"))]
 #[path = "loose_option.spec.rs"]
 mod loose_option_spec;
+#[cfg(all(test, feature = "testing"))]
+#[path = "setup.spec.rs"]
+mod setup_spec;
 #[cfg(all(test, feature = "testing"))]
 #[path = "sticky_group.spec.rs"]
 mod sticky_group_spec;
@@ -394,6 +394,9 @@ containers! {
     /// graph's curves appear.
     legend: ["legend"] {
         renders: InGraph,
+        // A `<label>` per curve: of what describes it, only its title and
+        // short description are read once (REFERENCES-1.7).
+        read_once { Title, ShortDescription, Caption }
     };
 }
 

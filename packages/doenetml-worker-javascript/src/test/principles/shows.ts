@@ -26,6 +26,9 @@
  *   flat DAST does not name it; `canonicalShows` compares every box as `⟦⟧`.
  * - A box drawn inside a value, an input, a graph or an answer shows right
  *   after it, since none of them shows a box among its own content.
+ * - A `<table>` whose `title` prop names an element (the cells core's: its
+ *   renderer draws that element in its heading) shows it first, then its
+ *   content.
  * - A `<feedback>` shows its own text, the `feedbackText` its renderer
  *   draws before its children (a feedback made from an award's or a
  *   choice's `feedbackText` or `feedbackCodes`), then its children.
@@ -202,8 +205,15 @@ export function showsOf(
     return renderer(flatDast).component(componentIdx);
 }
 
-/** The `shows` of a flat DAST: of the whole document, or of one drawn
- * component. */
+/** What the element `id` of `flatDast` (its id in `elements`, not its
+ * component's) shows, read as the whole document is: what a tabular's
+ * cell or a table's title draws (`./tables.ts`). */
+export function showsOfElement(flatDast: HeadlessFlatDast, id: number): string {
+    return renderer(flatDast).element(id);
+}
+
+/** The `shows` of a flat DAST: of the whole document, of one drawn
+ * component, or of one element. */
 function renderer(flatDast: HeadlessFlatDast) {
     const elementOf = (child: HeadlessFlatDastContent): Element | null =>
         typeof child === "string"
@@ -314,6 +324,62 @@ function renderer(flatDast: HeadlessFlatDast) {
         // The prototype's `as-list.tsx` puts `, ` between every two
         // children, whatever each draws.
         if (el.name === "asList") return el.children.map(render).join(", ");
+        // A hint draws its title in its heading, and its content only
+        // while it is open (`hint.tsx`, in both viewers): closed, only its
+        // title, which both cores send as a child (the cells core names it
+        // by `title`, the JavaScript core by `titleChildName`).
+        if (el.name === "hint") {
+            // Drawn by neither viewer when the host hides hints.
+            if (props.showHints === false) return "";
+            const titleId =
+                typeof props.title === "number"
+                    ? props.title
+                    : typeof props.titleChildName === "number"
+                      ? props.titleChildName
+                      : null;
+            const title =
+                titleId === null
+                    ? ""
+                    : render({ id: titleId, annotation: "original" });
+            if (props.open !== true) return title;
+            // Open, its title in its heading first, then the rest.
+            return (
+                title +
+                el.children
+                    .filter((c) => typeof c === "string" || c.id !== titleId)
+                    .map(render)
+                    .join("")
+            );
+        }
+        // A solution draws its content only while it is open
+        // (`solution.tsx`, in both viewers), though a core may still send
+        // it after a close.
+        if (el.name === "solution" && props.open !== true) return "";
+        // A collapsible division draws its content only while it is open
+        // (`section.tsx`; the prototype's `division.tsx`, a `<details>`):
+        // closed, only its title.
+        if (props.collapsible === true && props.open === false) {
+            const titleId =
+                typeof props.title === "number"
+                    ? props.title
+                    : typeof props.titleChildName === "number"
+                      ? props.titleChildName
+                      : null;
+            return titleId === null
+                ? ""
+                : render({ id: titleId, annotation: "original" });
+        }
+        // A table's renderer draws the title element its `title` prop names
+        // in its heading, before its content.
+        if (
+            el.name === "table" &&
+            typeof props.title === "number" &&
+            flatDast.elements[props.title]
+        ) {
+            return (
+                render({ id: props.title }) + el.children.map(render).join("")
+            );
+        }
         // A feedback's renderer draws its `feedbackText` before its children.
         if (el.name === "feedback" && typeof props.feedbackText === "string") {
             return props.feedbackText + el.children.map(render).join("");
@@ -394,6 +460,7 @@ function renderer(flatDast: HeadlessFlatDast) {
 
     return {
         document: () => flatDast.children.map(render).join(""),
+        element: (id: number) => render({ id, annotation: "original" }),
         component(componentIdx: number): string | null {
             const id = drawnId(flatDast.children, componentIdx);
             return id === null ? null : render({ id });
