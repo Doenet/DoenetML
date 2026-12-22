@@ -1895,7 +1895,7 @@ expectedFailures:
             - "after step 3 (typeMath): p shows"
     cells:
         ref: "#3600"
-        reason: "an entry that is a formula, or \pi, is refused"
+        reason: "an entry that is a formula, or pi, is refused"
         fails:
             - "after step 1 (typeMath): mi shows"
             - "after step 1 (typeMath): p shows"
