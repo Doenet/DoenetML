@@ -563,9 +563,8 @@ expectedFailures:
 **Statement.** A `<number>` or an `<integer>` in a `<graph>` is drawn there, as text, at its
 `anchor`, the origin unless written, placed beside it as `positionFromAnchor` says, as a math is
 (math.anchor). `$n.anchor`, `$n.positionFromAnchor` and `$n.draggable` are those values; a reader
-can drag it unless `draggable="false"`, `fixed` or `fixLocation` holds it (INHERITANCE-1.3,
-INHERITANCE-1.1, INHERITANCE-1.2). How it is drawn and dragged is not checked yet (a format
-feature, `a drag of a drawn <math>`).
+can drag it unless `draggable="false"`, `fixed` or `fixLocation` holds it (graph.anchor, INHERITANCE-1.3,
+INHERITANCE-1.1, INHERITANCE-1.2).
 
 ```yaml case
 name: a number in a graph and its anchor

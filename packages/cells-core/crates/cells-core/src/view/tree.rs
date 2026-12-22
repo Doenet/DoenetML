@@ -348,7 +348,11 @@ impl View {
         // An image's or a video's `<description>` is drawn under it, in a
         // disclosure, as the current viewer draws it (#2920); a label that
         // labels nothing shows its text.
+        // A label written in a graph, labeling nothing, is drawn there at
+        // its anchor, as a text is.
+        let graph_label = tag == "label" && doc.component_type(owner).tag() == "graph";
         if is(ty, OMITTED)
+            && !graph_label
             && !(tag == "description"
                 && matches!(doc.component_type(owner).tag(), "image" | "video"))
             && !(tag == "label" && labels_nothing(doc, owner))
@@ -397,7 +401,10 @@ impl View {
         // A label that labels nothing is an element of its own, drawn
         // where it is written as DoenetViewer draws it: a span, or a
         // `<label for>` its target's field (#3982).
-        if is(ty, TRANSPARENT) && !feedback && !(tag == "label" && labels_nothing(doc, owner)) {
+        if is(ty, TRANSPARENT)
+            && !feedback
+            && !(tag == "label" && (graph_label || labels_nothing(doc, owner)))
+        {
             let start = out.len();
             if self.is_list(doc, k, owner) {
                 self.list_items(r, k, out, owner);

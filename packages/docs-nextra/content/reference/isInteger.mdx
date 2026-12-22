@@ -20,7 +20,18 @@ component that returns the boolean value of `true` or `false` depending on wheth
 ```doenet-editor-horiz
 <p><mathInput name="mi" prefill="4/2"><label>Enter an integer (or not)</label></mathInput></p>
 <p>This value is an integer: </p>
-<isInteger>$mi</isInteger>
+<isInteger name="int">$mi</isInteger>
+```
+
+```yaml expect
+expect:
+    showsOf: [{ name: int, shows: "true" }]
+steps:
+    - do: typeMath
+      name: mi
+      value: "2.5"
+      expect:
+          shows: "[2.5] This value is an integer: false"
 ```
 
 

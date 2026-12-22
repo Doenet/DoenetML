@@ -650,11 +650,11 @@ expect:
         - { level: error, marks: numToSelect="$n", code: doenet-e0070 }
 expectedFailures:
     cells:
-        ref: "#3004"
-        reason: "any numToSelect from a reference is refused, at the whole tag"
+        ref: "#3163"
+        reason: "the error marks the whole <selectRandomNumbers>, not numToSelect=\"$n\""
         fails:
             - 'after the load: no error at "numToSelect=\"$n\""'
-            - 'after the load: unexpected error cells-banned at "<selectRandomNumbers numToSelect=\"$n\"/>"'
+            - 'after the load: unexpected error cells-choice-not-constant at "<selectRandomNumbers numToSelect=\"$n\"/>"'
 ```
 
 ```yaml case
@@ -666,17 +666,6 @@ doenetML: |
     <p><boolean>$s.numItems = $n</boolean></p>
 variants: [1, 2, 3]
 expect: { shows: "«n» «s» true" }
-expectedFailures:
-    cells:
-        ref: "#3012"
-        reason: "a numToSelect read from another selection is refused (cells-banned): an error box"
-        fails:
-            - "after the load (variant 1): shows"
-            - 'after the load (variant 1): unexpected error cells-banned at "<selectFromSequence name=\"s\"'
-            - "after the load (variant 2): shows"
-            - 'after the load (variant 2): unexpected error cells-banned at "<selectFromSequence name=\"s\"'
-            - "after the load (variant 3): shows"
-            - 'after the load (variant 3): unexpected error cells-banned at "<selectFromSequence name=\"s\"'
 ```
 
 ```yaml case
@@ -701,13 +690,13 @@ expectedFailures:
             - 'after the load: no error at "numToSelect=\"$n\""'
     cells:
         ref: "#3896"
-        reason: "one error per selection, at the whole tag"
+        reason: "one error per selection, at the whole tag; a length with no to that is no number is unsupported"
         fails:
             - 'after the load: no error at "length=\"$m\""'
             - 'after the load: no error at "numToSelect=\"$n\""'
             - 'after the load: no error at "to=\"$m\""'
-            - 'after the load: unexpected error cells-banned at "<selectFromSequence withReplacement length='
-            - 'after the load: unexpected error cells-banned at "<selectPrimeNumbers to='
+            - 'after the load: unexpected error cells-unsupported at "<selectFromSequence withReplacement length=\"$m\" numToSelect=\"$n\"/>"'
+            - 'after the load: unexpected error cells-choice-not-constant at "<selectPrimeNumbers to=\"$m\" numToSelect=\"$n\"/>"'
 ```
 
 ### CHOICES-2.2: whether a selection exists may depend on the reader
@@ -1162,15 +1151,6 @@ doenetML: |
     <p>$s.numItems</p>
 variants: [1, 2]
 expect: { shows: "«s» 5" }
-expectedFailures:
-    cells:
-        ref: "#3012"
-        reason: "a numToSelect read from a math is refused (cells-banned): an error box"
-        fails:
-            - "after the load (variant 1): shows"
-            - 'after the load (variant 1): unexpected error cells-banned at "<selectPrimeNumbers'
-            - "after the load (variant 2): shows"
-            - 'after the load (variant 2): unexpected error cells-banned at "<selectPrimeNumbers'
 ```
 
 ### CHOICES-2.7: selections that read each other form an order, with no cycle
