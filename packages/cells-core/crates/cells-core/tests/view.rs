@@ -2446,3 +2446,25 @@ fn a_matrix_inputs_boxes_are_named_by_their_row_and_column() {
     .collect();
     assert_eq!(names, want);
 }
+
+/// A definition's value written as a reference to a `<text>` of literal
+/// text, the one element of its name, is that text, known at load
+/// (styleDefinition.reference).
+#[test]
+fn a_style_value_from_a_literal_text_is_its_text() {
+    let doc = load(
+        r#"<setup><text name="c">green</text><styleDefinition styleNumber="7" textColor="$c" /></setup>
+<p><text name="t7" styleNumber="7">styled</text></p>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .all(|d| d.code != "cells-unsupported"),
+        "{:?}",
+        doc.diagnostics()
+    );
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let s = props(element(&root, &view, &doc, "t7"))["selectedStyle"].clone();
+    assert_eq!(s["textColor"], "green");
+}
