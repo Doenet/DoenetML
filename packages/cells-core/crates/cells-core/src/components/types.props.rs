@@ -846,6 +846,7 @@ impl ComponentType {
             Choice => &[
                 ("selected", Is(Boolean)),
                 ("selectedRank", Is(Integer)),
+                ("submittedRank", Is(Integer)),
                 ("submitted", Is(Boolean)),
                 // Its feedbacks, while submitted (#2993).
                 ("feedbacks", Is(Text)),
