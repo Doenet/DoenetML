@@ -779,15 +779,13 @@ expect:
 expectedFailures:
     cells:
         ref: "#2999, #4102"
-        reason: "points, numDimensions, variables, the intercepts and the coefficients of the variables are unknown properties, coeff0 has the other sign, and the equation has no value"
+        reason: "numDimensions, variables, the intercepts and the coefficients of the variables are unknown properties, coeff0 has the other sign, and the equation has no value"
         fails:
-            - "after the load: pp shows"
             - "after the load: pv shows"
             - "after the load: $l.numDimensions is"
             - "after the load: $l.coeff0 is"
             - "after the load: $l.coeffVar1 is"
             - "after the load: $l.coeffVar2 is"
-            - 'after the load: unexpected error cells-unknown-prop at "$l.points"'
             - 'after the load: unexpected error cells-unknown-prop at "$l.variables"'
 ```
 

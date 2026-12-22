@@ -637,13 +637,6 @@ expect:
     references:
         - { ref: "$c.throughPoints[2]", value: "(2,0)" }
         - { ref: "$c.throughPoints[1][1]", value: -2 }
-expectedFailures:
-    cells:
-        ref: "#3447"
-        reason: "throughPoints gives one coordinate, not points"
-        fails:
-            - "after the load: p shows"
-            - "after the load: $c.throughPoints[2] is"
 ```
 
 ```yaml case
@@ -654,12 +647,6 @@ doenetML: |
     <p>after</p>
 expect:
     shows: "[graph: circle] after"
-expectedFailures:
-    cells:
-        ref: "#3913"
-        reason: "an empty throughPoints is shown as a blank, not as nothing"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -724,12 +711,6 @@ steps:
               e: { center: [0, 0], radius: 4 }
               A: { coords: [-4, 0] }
               B: { coords: [4, 0] }
-expectedFailures:
-    cells:
-        ref: "#3447"
-        reason: "throughPoints gives one coordinate, not points"
-        fails:
-            - "after step 3 (typeMath): $b.throughPoints[1] is"
 ```
 
 ### circle.attribute-properties: `filled` and `draggable` are properties
@@ -951,14 +932,6 @@ steps:
           renders:
               O: { coords: [3, 3] }
               d: { center: [2, 2], radius: 1 }
-expectedFailures:
-    cells:
-        ref: "#3447"
-        reason: "throughPoints gives one coordinate, not points"
-        fails:
-            - "after step 2 (drag): $b.throughPoints[1] is"
-            - "after step 3 (drag): $c.throughPoints[1] is"
-            - "after step 4 (drag): $d.throughPoints[3] is"
 ```
 
 ```yaml case
