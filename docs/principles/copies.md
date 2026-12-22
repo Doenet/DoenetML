@@ -999,9 +999,9 @@ expectedFailures:
         reason: "no `initialValue`: an unsupported attribute, and `x` is NaN"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<number name=\"x\" initialValue=\"$x0\"/>"'
             - "after step 1 (drag): shows"
-            - 'after step 1 (drag): unexpected error cells-unsupported-attribute at "<number name=\"x\" initialValue=\"$x0\"/>"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "initialValue=\"$x0\""'
+            - 'after step 1 (drag): unexpected error cells-unsupported-attribute at "initialValue=\"$x0\""'
 ```
 
 ```yaml case
@@ -1024,6 +1024,8 @@ expectedFailures:
         reason: "no `initialValue`: an unsupported-attribute error, and the number shows its content and a box"
         fails:
             - "after the load: shows"
+            - 'after the load: no error at "<number initialValue=\"$x0\">5</number>"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "initialValue=\"$x0\""'
 ```
 
 ## What a copy makes

@@ -112,13 +112,6 @@ expectedFailures:
             - "after the load: renders g: xMin"
             - "after the load: $g.xMin is"
             - 'after the load: no error at "xMin=\"abc\""'
-    cells:
-        ref: "#3075"
-        reason: "an error at the whole graph, which isn't drawn, and every bound is blank"
-        fails:
-            - "after the load: shows"
-            - "after the load: renders g: it is not drawn"
-            - "after the load: $g.xMin is"
 ```
 
 ```yaml case
@@ -1367,7 +1360,7 @@ expectedFailures:
         reason: "the grid is split at spaces only: no grid, with a warning"
         fails:
             - "after the load: renders g: grid"
-            - 'after the load: unexpected warning doenet-w0119 at "<graph name=\"g\" grid=\"1,2\"/>"'
+            - 'after the load: unexpected error cells-bad-keyword at "grid=\"1,2\""'
 ```
 
 ```yaml case
@@ -1432,17 +1425,6 @@ expect:
         - { level: error, marks: 'grid="0 1"' }
 expectedFailures:
     js:
-        ref: "#3072"
-        reason: "a warning at the whole graph, and no error box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "grid=\"foo\""'
-            - 'after the load: no error at "grid=\"1\""'
-            - 'after the load: no error at "grid=\"0 1\""'
-            - 'after the load: unexpected warning doenet-w0119 at "<graph name=\"g1\" grid=\"foo\"/>"'
-            - 'after the load: unexpected warning doenet-w0119 at "<graph name=\"g2\" grid=\"1\"/>"'
-            - 'after the load: unexpected warning doenet-w0119 at "<graph name=\"g3\" grid=\"0 1\"/>"'
-    cells:
         ref: "#3072"
         reason: "a warning at the whole graph, and no error box"
         fails:
@@ -1723,16 +1705,6 @@ expectedFailures:
             - 'after the load: no error at "size=\"bogus\""'
             - 'after the load: no error at "aspectRatio=\"x\""'
             - 'after the load: unexpected info doenet-i0048 at "<graph name=\"g1\" size=\"bogus\"/>"'
-    cells:
-        ref: "#3072"
-        reason: "a warning at the whole graph for size; aspectRatio is NaN, silently; no error box"
-        fails:
-            - "after the load: shows"
-            - "after the load: renders g2: aspectRatio"
-            - "after the load: $g2.aspectRatio is"
-            - 'after the load: no error at "size=\"bogus\""'
-            - 'after the load: no error at "aspectRatio=\"x\""'
-            - 'after the load: unexpected warning cells-invalid-attribute-value at "<graph name=\"g1\" size=\"bogus\"/>"'
 ```
 
 ```yaml case
@@ -1755,13 +1727,6 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: no error at "width=\"bad\""'
             - 'after the load: unexpected warning doenet-w0218 at "width=\"bad\""'
-    cells:
-        ref: "#3072"
-        reason: "a warning at the whole graph, and no error box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "width=\"bad\""'
-            - 'after the load: unexpected warning cells-invalid-attribute-value at "<graph name=\"g\" width=\"bad\"/>"'
 ```
 
 ### graph.identical-axis-scales: with `identicalAxisScales`, a unit is as long across as up
@@ -1952,7 +1917,7 @@ name: a displayMode or a horizontalAlign it can't read is an error at the attrib
 principle: DIAGNOSTICS-2.8
 doenetML: <graph name="g" displayMode="sideways" horizontalAlign="middle"/>
 expect:
-    shows: "[graph] ⟦⟧"
+    shows: "[graph] ⟦⟧⟦⟧"
     renders:
         g: { displayMode: block, horizontalAlign: center }
     references:
@@ -1970,14 +1935,6 @@ expectedFailures:
             - 'after the load: no error at "displayMode=\"sideways\""'
             - 'after the load: no error at "horizontalAlign=\"middle\""'
             - 'after the load: unexpected info doenet-i0048 at "<graph name=\"g\" displayMode=\"sideways\" horizontalAlign=\"middle\"/>"'
-    cells:
-        ref: "#3072"
-        reason: "a warning at the whole graph for each, and no error box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "displayMode=\"sideways\""'
-            - 'after the load: no error at "horizontalAlign=\"middle\""'
-            - 'after the load: unexpected warning cells-invalid-attribute-value at "<graph name=\"g\" displayMode=\"sideways\" horizontalAlign=\"middle\"/>"'
 ```
 
 ## Axis labels
@@ -2068,7 +2025,7 @@ doenetML: |
         <xLabel>x</xLabel><yLabel>y</yLabel>
     </graph>
 expect:
-    shows: "[graph] ⟦⟧"
+    shows: "[graph] ⟦⟧⟦⟧"
     references:
         - { ref: $g.xLabelPosition, value: right }
         - { ref: $g.yLabelAlignment, value: left }
@@ -2084,14 +2041,6 @@ expectedFailures:
             - 'after the load: no error at "xLabelPosition=\"top\""'
             - 'after the load: no error at "yLabelAlignment=\"center\""'
             - 'after the load: unexpected info doenet-i0048 at "<graph name=\"g\" xLabelPosition=\"top\" yLabelAlignment=\"center\">'
-    cells:
-        ref: "#3072"
-        reason: "a warning at the whole graph, and no error box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "xLabelPosition=\"top\""'
-            - 'after the load: no error at "yLabelAlignment=\"center\""'
-            - 'after the load: unexpected warning cells-invalid-attribute-value at "<graph name=\"g\" xLabelPosition=\"top\" yLabelAlignment=\"center\">'
 ```
 
 ## What a graph holds
@@ -2159,14 +2108,20 @@ expectedFailures:
             - "after the load: shows"
             - "after the load: $ti.anchor is"
             - "after the load: $mi.anchor is"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<textInput name=\"ti\"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<mathInput name=\"mi\"'
             - "after step 1 (typeText): shows"
-            - 'after step 1 (typeText): unexpected error cells-unsupported-attribute at "<textInput name=\"ti\"'
-            - 'after step 1 (typeText): unexpected error cells-unsupported-attribute at "<mathInput name=\"mi\"'
             - "after step 2 (typeMath): shows"
-            - 'after step 2 (typeMath): unexpected error cells-unsupported-attribute at "<textInput name=\"ti\"'
-            - 'after step 2 (typeMath): unexpected error cells-unsupported-attribute at "<mathInput name=\"mi\"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "anchor=\"(1,2)\""'
+            - 'after the load: unexpected error cells-unsupported-attribute at "positionFromAnchor=\"upperRight\""'
+            - 'after the load: unexpected error cells-unsupported-attribute at "anchor=\"(3,4)\""'
+            - 'after the load: unexpected error cells-unsupported-attribute at "positionFromAnchor=\"lowerLeft\""'
+            - 'after step 1 (typeText): unexpected error cells-unsupported-attribute at "anchor=\"(1,2)\""'
+            - 'after step 1 (typeText): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"upperRight\""'
+            - 'after step 1 (typeText): unexpected error cells-unsupported-attribute at "anchor=\"(3,4)\""'
+            - 'after step 1 (typeText): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"lowerLeft\""'
+            - 'after step 2 (typeMath): unexpected error cells-unsupported-attribute at "anchor=\"(1,2)\""'
+            - 'after step 2 (typeMath): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"upperRight\""'
+            - 'after step 2 (typeMath): unexpected error cells-unsupported-attribute at "anchor=\"(3,4)\""'
+            - 'after step 2 (typeMath): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"lowerLeft\""'
 ```
 
 ```yaml case
@@ -2191,9 +2146,9 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - "after the load: $uv.anchor is"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<updateValue name=\"uv\"'
             - "after step 1 (click): shows"
-            - 'after step 1 (click): unexpected error cells-unsupported-attribute at "<updateValue name=\"uv\"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "anchor=\"(1,1)\""'
+            - 'after step 1 (click): unexpected error cells-unsupported-attribute at "anchor=\"(1,1)\""'
 ```
 
 ```yaml case
@@ -2955,25 +2910,35 @@ expectedFailures:
             - "after the load: renders ti: it is"
             - "after the load: renders mi: it is"
             - "after the load: renders bi: it is"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<textInput name=\"ti\"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<mathInput name=\"mi\"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<booleanInput name=\"bi\"'
             - "after step 1 (drag): renders ti: it is"
-            - 'after step 1 (drag): unexpected error cells-unsupported-attribute at "<textInput name=\"ti\"'
-            - 'after step 1 (drag): unexpected error cells-unsupported-attribute at "<mathInput name=\"mi\"'
-            - 'after step 1 (drag): unexpected error cells-unsupported-attribute at "<booleanInput name=\"bi\"'
             - "after step 2 (drag): renders mi: it is"
-            - 'after step 2 (drag): unexpected error cells-unsupported-attribute at "<textInput name=\"ti\"'
-            - 'after step 2 (drag): unexpected error cells-unsupported-attribute at "<mathInput name=\"mi\"'
-            - 'after step 2 (drag): unexpected error cells-unsupported-attribute at "<booleanInput name=\"bi\"'
             - "after step 3 (drag): renders bi: it is"
-            - 'after step 3 (drag): unexpected error cells-unsupported-attribute at "<textInput name=\"ti\"'
-            - 'after step 3 (drag): unexpected error cells-unsupported-attribute at "<mathInput name=\"mi\"'
-            - 'after step 3 (drag): unexpected error cells-unsupported-attribute at "<booleanInput name=\"bi\"'
             - "after step 4 (typeText): renders ti: it is"
-            - 'after step 4 (typeText): unexpected error cells-unsupported-attribute at "<textInput name=\"ti\"'
-            - 'after step 4 (typeText): unexpected error cells-unsupported-attribute at "<mathInput name=\"mi\"'
-            - 'after step 4 (typeText): unexpected error cells-unsupported-attribute at "<booleanInput name=\"bi\"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "anchor=\"(3,4)\""'
+            - 'after the load: unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos\""'
+            - 'after the load: unexpected error cells-unsupported-attribute at "anchor=\"(1,2)\""'
+            - 'after the load: unexpected error cells-unsupported-attribute at "anchor=\"(5,6)\""'
+            - 'after the load: unexpected error cells-unsupported-attribute at "draggable=\"false\""'
+            - 'after step 1 (drag): unexpected error cells-unsupported-attribute at "anchor=\"(3,4)\""'
+            - 'after step 1 (drag): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos\""'
+            - 'after step 1 (drag): unexpected error cells-unsupported-attribute at "anchor=\"(1,2)\""'
+            - 'after step 1 (drag): unexpected error cells-unsupported-attribute at "anchor=\"(5,6)\""'
+            - 'after step 1 (drag): unexpected error cells-unsupported-attribute at "draggable=\"false\""'
+            - 'after step 2 (drag): unexpected error cells-unsupported-attribute at "anchor=\"(3,4)\""'
+            - 'after step 2 (drag): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos\""'
+            - 'after step 2 (drag): unexpected error cells-unsupported-attribute at "anchor=\"(1,2)\""'
+            - 'after step 2 (drag): unexpected error cells-unsupported-attribute at "anchor=\"(5,6)\""'
+            - 'after step 2 (drag): unexpected error cells-unsupported-attribute at "draggable=\"false\""'
+            - 'after step 3 (drag): unexpected error cells-unsupported-attribute at "anchor=\"(3,4)\""'
+            - 'after step 3 (drag): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos\""'
+            - 'after step 3 (drag): unexpected error cells-unsupported-attribute at "anchor=\"(1,2)\""'
+            - 'after step 3 (drag): unexpected error cells-unsupported-attribute at "anchor=\"(5,6)\""'
+            - 'after step 3 (drag): unexpected error cells-unsupported-attribute at "draggable=\"false\""'
+            - 'after step 4 (typeText): unexpected error cells-unsupported-attribute at "anchor=\"(3,4)\""'
+            - 'after step 4 (typeText): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"$pos\""'
+            - 'after step 4 (typeText): unexpected error cells-unsupported-attribute at "anchor=\"(1,2)\""'
+            - 'after step 4 (typeText): unexpected error cells-unsupported-attribute at "anchor=\"(5,6)\""'
+            - 'after step 4 (typeText): unexpected error cells-unsupported-attribute at "draggable=\"false\""'
 ```
 
 ```yaml case
@@ -3072,17 +3037,21 @@ expectedFailures:
             - "after the load: renders uv: it is"
             - "after the load: renders ca: it is"
             - "after the load: renders ts: it is"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<updateValue name=\"uv\"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<triggerSet name=\"ts\"'
             - "after step 1 (drag): renders uv: it is"
-            - 'after step 1 (drag): unexpected error cells-unsupported-attribute at "<updateValue name=\"uv\"'
-            - 'after step 1 (drag): unexpected error cells-unsupported-attribute at "<triggerSet name=\"ts\"'
             - "after step 2 (drag): renders ca: it is"
-            - 'after step 2 (drag): unexpected error cells-unsupported-attribute at "<updateValue name=\"uv\"'
-            - 'after step 2 (drag): unexpected error cells-unsupported-attribute at "<triggerSet name=\"ts\"'
             - "after step 3 (drag): renders ts: it is"
-            - 'after step 3 (drag): unexpected error cells-unsupported-attribute at "<updateValue name=\"uv\"'
-            - 'after step 3 (drag): unexpected error cells-unsupported-attribute at "<triggerSet name=\"ts\"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "anchor=\"(1,1)\""'
+            - 'after the load: unexpected error cells-unsupported-attribute at "positionFromAnchor=\"top\""'
+            - 'after the load: unexpected error cells-unsupported-attribute at "anchor=\"(2,1)\""'
+            - 'after step 1 (drag): unexpected error cells-unsupported-attribute at "anchor=\"(1,1)\""'
+            - 'after step 1 (drag): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"top\""'
+            - 'after step 1 (drag): unexpected error cells-unsupported-attribute at "anchor=\"(2,1)\""'
+            - 'after step 2 (drag): unexpected error cells-unsupported-attribute at "anchor=\"(1,1)\""'
+            - 'after step 2 (drag): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"top\""'
+            - 'after step 2 (drag): unexpected error cells-unsupported-attribute at "anchor=\"(2,1)\""'
+            - 'after step 3 (drag): unexpected error cells-unsupported-attribute at "anchor=\"(1,1)\""'
+            - 'after step 3 (drag): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"top\""'
+            - 'after step 3 (drag): unexpected error cells-unsupported-attribute at "anchor=\"(2,1)\""'
 ```
 
 ```yaml case
@@ -3116,11 +3085,14 @@ expectedFailures:
         fails:
             - "after the load: renders im: it is"
             - "after the load: renders k: it is"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<image name=\"im\"'
             - "after step 1 (drag): renders im: it is"
-            - 'after step 1 (drag): unexpected error cells-unsupported-attribute at "<image name=\"im\"'
             - "after step 2 (drag): renders k: it is"
-            - 'after step 2 (drag): unexpected error cells-unsupported-attribute at "<image name=\"im\"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "anchor=\"(1,2)\""'
+            - 'after the load: unexpected error cells-unsupported-attribute at "positionFromAnchor=\"lowerRight\""'
+            - 'after step 1 (drag): unexpected error cells-unsupported-attribute at "anchor=\"(1,2)\""'
+            - 'after step 1 (drag): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"lowerRight\""'
+            - 'after step 2 (drag): unexpected error cells-unsupported-attribute at "anchor=\"(1,2)\""'
+            - 'after step 2 (drag): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"lowerRight\""'
 ```
 
 ```yaml case

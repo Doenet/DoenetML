@@ -818,15 +818,15 @@ expectedFailures:
             - "after the load: q shows"
             - "after the load: renders s: value"
             - "after the load: renders t: it is"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<slider name=\"s\"'
             - 'after the load: unexpected error cells-bad-attribute-value at "initialValue=\"b\""'
             - 'after the load: unexpected error cells-unknown-prop at "$s.items"'
             - "after step 1 (slide): p shows"
             - "after step 1 (slide): renders s: value"
             - "after step 1 (slide): renders s: valueShown"
-            - 'after step 1 (slide): unexpected error cells-unsupported-attribute at "<slider name=\"s\"'
             - 'after step 1 (slide): unexpected error cells-bad-attribute-value at "initialValue=\"b\""'
             - 'after step 1 (slide): unexpected error cells-unknown-prop at "$s.items"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "type=\"text\""'
+            - 'after step 1 (slide): unexpected error cells-unsupported-attribute at "type=\"text\""'
 ```
 
 ```yaml case
@@ -848,7 +848,7 @@ expectedFailures:
             - 'after the load: no warning at "from=\"1\""'
             - 'after the load: no warning at "to=\"2\""'
             - 'after the load: no warning at "step=\"3\""'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<slider name=\"s\"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "type=\"text\""'
 ```
 
 ```yaml case
@@ -916,9 +916,9 @@ expectedFailures:
         reason: "a slider has no items, and takes no type"
         fails:
             - "after the load: p shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<slider name=\"st\"'
             - 'after the load: unexpected error cells-unknown-prop at "$sn.items"'
             - 'after the load: unexpected error cells-unknown-prop at "$st.items"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "type=\"text\""'
 ```
 
 ## What is drawn

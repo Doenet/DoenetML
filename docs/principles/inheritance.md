@@ -802,11 +802,11 @@ expectedFailures:
         reason: "draggable on a <graph> is an unsupported attribute: an error box, and P drags"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<graph draggable=\"false\"><point'
             - "after step 1 (drag): shows"
-            - 'after step 1 (drag): unexpected error cells-unsupported-attribute at "<graph draggable=\"false\"><point'
             - "after step 2 (drag): shows"
-            - 'after step 2 (drag): unexpected error cells-unsupported-attribute at "<graph draggable=\"false\"><point'
+            - 'after the load: unexpected error cells-unsupported-attribute at "draggable=\"false\""'
+            - 'after step 1 (drag): unexpected error cells-unsupported-attribute at "draggable=\"false\""'
+            - 'after step 2 (drag): unexpected error cells-unsupported-attribute at "draggable=\"false\""'
 ```
 
 ```yaml case
@@ -1202,12 +1202,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no error at "disabled"'
-    cells:
-        ref: "#3212"
-        reason: "an error, but at the whole tag, as cells marks an unsupported attribute (ADR 0021, #3075)"
-        fails:
-            - 'after the load: no error at "disabled"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<point name=\"P\" disabled>(1,2)</point'
 ```
 
 ```yaml case
@@ -2684,17 +2678,6 @@ expect:
         - { level: error, marks: markerOpacity="0.2" }
         - { level: error, marks: lineColor="green" }
         - { level: error, marks: lineOpacity="0.1" }
-expectedFailures:
-    cells:
-        ref: "#3080"
-        reason: "the errors mark the whole tag (cells-unsupported-attribute)"
-        fails:
-            - 'after the load: no error at "markerColor=\"green\""'
-            - 'after the load: no error at "markerOpacity=\"0.2\""'
-            - 'after the load: no error at "lineColor=\"green\""'
-            - 'after the load: no error at "lineOpacity=\"0.1\""'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<point name=\"P\"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<line name=\"l\" lineColor=\"'
 ```
 
 ```yaml case
@@ -3401,7 +3384,7 @@ expectedFailures:
             - "after the load: $P.styleDescription is"
             - "after the load: $P.styleDescriptionWithNoun is"
             - "after the load: $t.textColor is"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<document lang=\"es\">'
+            - 'after the load: unexpected error cells-unsupported-attribute at "lang=\"es\""'
 ```
 
 ```yaml case

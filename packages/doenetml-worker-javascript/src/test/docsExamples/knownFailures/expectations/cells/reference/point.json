@@ -6,7 +6,7 @@
             "after the load: shows",
             "after the load: $A.hideOffGraphIndicator is",
             "after the load: $B.hideOffGraphIndicator is",
-            "after the load: unexpected error cells-unsupported-attribute at \"<point name=\\\"A\\\" labelIsName"
+            "unexpected error cells-unsupported-attribute at \"hideOffGraphIndicator\""
         ]
     },
     "reference/point.mdx#1a85207c2b": {
@@ -52,9 +52,8 @@
             "after the load: shows",
             "after the load: $A.layer is",
             "after the load: $B.layer is",
-            "after the load: unexpected error cells-unsupported-attribute at \"<point ",
             "after step 1 (setBoolean): shows",
-            "after step 1 (setBoolean): unexpected error cells-unsupported-attribute at \"<point "
+            "unexpected error cells-unsupported-attribute at \"maskLabel=\\\"true\\\"\""
         ]
     },
     "reference/point.mdx#7bfc9eb9ef": {
@@ -76,13 +75,9 @@
         "ref": "#3000, #2985, #4157",
         "reason": "xTickScaleFactor on <graph> and anchor on <booleanInput> are errors; and the animation can't set a <number> written -4pi, so the point doesn't move",
         "fails": [
-            "after the load: unexpected error cells-unsupported-attribute at \"<booleanInput name=\\\"on\\\"",
-            "after the load: unexpected error cells-unsupported-attribute at \"<graph size=\\\"small\\\" xMin=\\\"-5pi\\\"",
-            "after step 1 (setBoolean): unexpected error cells-unsupported-attribute at \"<booleanInput name=\\\"on\\\"",
-            "after step 1 (setBoolean): unexpected error cells-unsupported-attribute at \"<graph size=\\\"small\\\" xMin=\\\"-5pi\\\"",
-            "after step 2 (wait): unexpected error cells-unsupported-attribute at \"<booleanInput name=\\\"on\\\"",
-            "after step 2 (wait): unexpected error cells-unsupported-attribute at \"<graph size=\\\"small\\\" xMin=\\\"-5pi\\\"",
-            "after step 2 (wait): renders p: coords is"
+            "after step 2 (wait): renders p: coords is",
+            "unexpected error cells-unsupported-attribute at \"xTickScaleFactor=\\\"pi\\\"\"",
+            "unexpected error cells-unsupported-attribute at \"anchor=\\\"(-3pi, 2)\\\"\""
         ]
     },
     "reference/point.mdx#da9a287185": {

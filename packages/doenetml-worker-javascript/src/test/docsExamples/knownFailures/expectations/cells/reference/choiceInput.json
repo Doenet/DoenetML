@@ -4,9 +4,8 @@
         "reason": "bindValueTo is an unsupported attribute: the choice input is bound to nothing",
         "fails": [
             "after the load: bound shows",
-            "after the load: unexpected error cells-unsupported-attribute at \"<choiceInput name=\\\"bound\\\" bindValueTo=\\\"$m\\\">",
             "after step 1 (choose): $m is",
-            "after step 1 (choose): unexpected error cells-unsupported-attribute at \"<choiceInput name=\\\"bound\\\" bindValueTo=\\\"$m\\\">"
+            "unexpected error cells-unsupported-attribute at \"bindValueTo=\\\"$m\\\"\""
         ]
     },
     "reference/choiceInput.mdx#7e027f2b58": {

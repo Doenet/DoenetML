@@ -86,8 +86,8 @@ expectedFailures:
         reason: "no tabular is made (the rows are drawn as the table's children), and a collect of tabulars is cells-bad-collect-type"
         fails:
             - "after the load: q shows"
-            - 'after the load: unexpected error cells-bad-collect-type at "<collect name=\"cl\"'
             - 'after the load: unexpected error cells-not-indexable at "$cl[1].numColumns"'
+            - 'after the load: unexpected error cells-bad-collect-type at "componentType=\"tabular\""'
 ```
 
 ```yaml case
@@ -283,7 +283,7 @@ expectedFailures:
             - "after the load: p shows"
             - 'after the load: unexpected error cells-unknown-prop at "$t.tableName"'
             - 'after the load: unexpected error cells-unknown-prop at "$t.tableEnumeration"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<document lang=\"es\">'
+            - 'after the load: unexpected error cells-unsupported-attribute at "lang=\"es\""'
 ```
 
 ```yaml case

@@ -774,19 +774,6 @@ expect:
     diagnostics:
         - { level: warning, marks: type="Text", code: doenet-w0197 }
         - { level: error, marks: <point extend="$s"/>, code: doenet-e0065 }
-expectedFailures:
-    js:
-        ref: "#2647"
-        reason: 'type="Text" is w0145 and read as no type, so the values are maths, and the point made from them is missing, with an info (i0053), not an error'
-        fails:
-            - 'after the load: no error at "<point extend=\"$s\"/>"'
-            - 'after the load: unexpected info doenet-i0053 at "<point extend=\"$s\"/>"'
-    cells:
-        ref: "#3163"
-        reason: 'type="Text" is w0145 and read as no type, so the values are maths, and the point made from them is missing, with an info (i0053), not an error'
-        fails:
-            - 'after the load: no error at "<point extend=\"$s\"/>"'
-            - 'after the load: unexpected info doenet-i0053 at "$s"'
 ```
 
 ### TYPES-2.6: plain text in a list is maths unless `type` says otherwise, typed at load

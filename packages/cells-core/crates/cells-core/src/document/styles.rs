@@ -3,47 +3,7 @@
 //! over it, as the JavaScript core's `styleNumber` and `selectedStyle`.
 
 use super::*;
-use crate::style::{Key, Scope, Style, StyleTables, parse_value};
-
-/// The style keys a component may set on itself (`STYLE_OVERRIDE_CATEGORIES`
-/// in `style.ts`): its marker, line and fill keys that are neither a
-/// color nor an opacity a contrast check reads. A type takes those of its
-/// categories as presentation attributes.
-const OVERRIDES: [Key; 8] = [
-    Key::MarkerStyle,
-    Key::MarkerSize,
-    Key::MarkerFilled,
-    Key::LineStyle,
-    Key::LineWidth,
-    Key::FillOpacity,
-    Key::FillPatternOpacity,
-    Key::FillStyle,
-];
-
-/// The values a keyword override takes, lowercased; another is ignored.
-fn valid(key: Key, value: &str) -> bool {
-    match key {
-        Key::MarkerStyle => matches!(
-            value,
-            "circle"
-                | "square"
-                | "triangle"
-                | "triangleup"
-                | "triangledown"
-                | "triangleleft"
-                | "triangleright"
-                | "diamond"
-                | "cross"
-                | "plus"
-        ),
-        Key::LineStyle => matches!(value, "solid" | "dashed" | "dotted"),
-        Key::FillStyle => matches!(
-            value,
-            "solid" | "horizontal" | "vertical" | "diagonal" | "backdiagonal" | "dots" | "diamonds"
-        ),
-        _ => true,
-    }
-}
+use crate::style::{OVERRIDES, Scope, Style, StyleTables, checked_value};
 
 /// Styles, as a reader resolves them.
 impl Document {
@@ -161,12 +121,12 @@ impl Document {
             let mut k = Some(c);
             while let Some(r) = k {
                 if let Some(text) = self.attr_text(r, key.name()) {
-                    let val = parse_value(key, &text, false);
-                    let ok = match &val {
-                        crate::style::Val::Str(s) => valid(key, s),
-                        _ => true,
-                    };
-                    if ok {
+                    // A value it can't take is an error at load, and the
+                    // style keeps its own (DIAGNOSTICS-2.8); one written
+                    // empty is read as not written.
+                    if !text.trim().is_empty()
+                        && let Ok(val) = checked_value(key, &text, false)
+                    {
                         over.set(key, val, None);
                     }
                     break;

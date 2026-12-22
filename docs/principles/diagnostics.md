@@ -191,12 +191,6 @@ expectedFailures:
         reason: "no box after a tag with an attribute in error"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "ADR 0021, #3075"
-        reason: "the attribute's error is marked at the whole tag"
-        fails:
-            - 'after the load: no error at "allowedErrorInNumber=\"0.00051\""'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<answer allowedErrorInNumber=\"0.00051'
 ```
 
 ```yaml case
@@ -374,12 +368,6 @@ doenetML: |
 expect:
     accessibility:
         - { level: 1, marks: "<textInput", code: doenet-a0003 }
-expectedFailures:
-    cells:
-        ref: "#4246"
-        reason: "a label holding a reference counts, whatever its value"
-        fails:
-            - 'after the load: no accessibility level 1 at "<textInput"'
 ```
 
 ```yaml case
@@ -397,13 +385,6 @@ steps:
           shows: "[x]"
           accessibility:
               - { level: 1, marks: "<textInput", code: doenet-a0003 }
-expectedFailures:
-    cells:
-        ref: "#4246"
-        reason: "a label holding a reference counts, whatever its value"
-        fails:
-            - 'after the load: no accessibility level 1 at "<textInput"'
-            - 'after step 1 (typeText): no accessibility level 1 at "<textInput"'
 ```
 
 ```yaml case
@@ -448,12 +429,6 @@ expect:
         - { level: 1, marks: "<answer", code: doenet-a0004 }
         - { level: 1, marks: "<answer", code: doenet-a0004 }
         - { level: 1, marks: "<answer", code: doenet-a0004 }
-expectedFailures:
-    cells:
-        ref: "#4246"
-        reason: "an answer's own input with no name isn't reported"
-        fails:
-            - 'after the load: no accessibility level 1 at "<answer"'
 ```
 
 ```yaml case
@@ -474,12 +449,6 @@ expect:
     shows: "Answer: [answer]"
     accessibility:
         - { level: 1, marks: "<answer", code: doenet-a0004 }
-expectedFailures:
-    cells:
-        ref: "#4246"
-        reason: "an answer's own input with no name isn't reported"
-        fails:
-            - 'after the load: no accessibility level 1 at "<answer"'
 ```
 
 ```yaml case
@@ -490,12 +459,6 @@ doenetML: |
 expect:
     accessibility:
         - { level: 1, marks: "<chart", code: doenet-a0001 }
-expectedFailures:
-    cells:
-        ref: "#4246"
-        reason: "a chart with no name isn't reported"
-        fails:
-            - 'after the load: no accessibility level 1 at "<chart"'
 ```
 
 ```yaml case
@@ -506,12 +469,6 @@ doenetML: |
 expect:
     accessibility:
         - { level: 1, marks: "<image", code: doenet-a0001 }
-expectedFailures:
-    cells:
-        ref: "#4246"
-        reason: "decorative written false counts as decorative"
-        fails:
-            - 'after the load: no accessibility level 1 at "<image"'
 ```
 
 ```yaml case
@@ -526,8 +483,7 @@ expectedFailures:
         ref: "#3000"
         reason: "decorative is refused on a graph and a chart: an error at each"
         fails:
-            - 'after the load: unexpected error cells-unsupported-attribute at "<graph decorative/>"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<chart type=\"bar\" decorative><number>1</number></chart>"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "decorative"'
 ```
 
 ```yaml case
@@ -868,13 +824,6 @@ expect:
     shows: (1, 1)
     diagnostics:
         - { level: warning, marks: 'head="(3,4)"', code: doenet-w0007 }
-expectedFailures:
-    cells:
-        ref: "#3075"
-        reason: "the warning is marked at the whole tag"
-        fails:
-            - 'after the load: no warning at "head=\"(3,4)\""'
-            - 'after the load: unexpected warning doenet-w0007 at "<vector tail=\"(1,2)\" head=\"(3,4)\"'
 ```
 
 ```yaml case
@@ -1733,12 +1682,6 @@ expectedFailures:
         reason: "no box after a tag with an attribute in error"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "ADR 0021, #3075"
-        reason: "the attribute's error is marked at the whole tag"
-        fails:
-            - 'after the load: no error at "foo=\"1\""'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<math foo=\"1\">x</math>"'
 ```
 
 ```yaml case
@@ -2410,12 +2353,6 @@ expectedFailures:
         reason: "no box after a tag with an attribute in error"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "ADR 0021, #3075"
-        reason: "the attribute's error is marked at the whole tag"
-        fails:
-            - 'after the load: no error at "foo=\"1\""'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<math copy=\"$m\" foo=\"1\"/>"'
 ```
 
 ```yaml case
@@ -2431,12 +2368,6 @@ expectedFailures:
         reason: "no box after a tag with an attribute in error"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "ADR 0021, #3075"
-        reason: "the attribute's error is marked at the whole tag"
-        fails:
-            - 'after the load: no error at "b=\"2\""'
-            - 'after the load: unexpected error doenet-e0004 at "<module extend=\"$m\" b=\"2\"/>"'
 ```
 
 ```yaml case
@@ -2555,18 +2486,6 @@ expectedFailures:
             - 'after the load: no error at "lineWidth=\"-1\""'
             - 'after the load: no error at "fillOpacity=\"1.5\""'
             - 'after the load: no error at "fillOpacity=\"-0.5\""'
-    cells:
-        ref: "#3072"
-        reason: "silent: the values are drawn as written"
-        fails:
-            - "after the load: renders P: style.markerSize"
-            - "after the load: renders l: style.lineWidth"
-            - "after the load: renders c: style.fillOpacity"
-            - "after the load: renders g: style.fillOpacity"
-            - 'after the load: no error at "markerSize=\"-3\""'
-            - 'after the load: no error at "lineWidth=\"-1\""'
-            - 'after the load: no error at "fillOpacity=\"1.5\""'
-            - 'after the load: no error at "fillOpacity=\"-0.5\""'
 ```
 
 ```yaml case
@@ -2609,19 +2528,6 @@ expectedFailures:
             - "after the load: renders l: style.lineWidth"
             - "after the load: renders c: style.fillOpacity"
             - "after the load: renders Q: style.filled"
-            - 'after the load: no error at "markerStyle=\"blob\""'
-            - 'after the load: no error at "markerSize=\"big\""'
-            - 'after the load: no error at "lineStyle=\"wavy\""'
-            - 'after the load: no error at "lineWidth=\"thick\""'
-            - 'after the load: no error at "fillOpacity=\"half\""'
-            - 'after the load: no error at "markerFilled=\"maybe\""'
-    cells:
-        ref: "#3072"
-        reason: "silent: sizes of null are drawn"
-        fails:
-            - "after the load: renders P: style.markerSize"
-            - "after the load: renders l: style.lineWidth"
-            - "after the load: renders c: style.fillOpacity"
             - 'after the load: no error at "markerStyle=\"blob\""'
             - 'after the load: no error at "markerSize=\"big\""'
             - 'after the load: no error at "lineStyle=\"wavy\""'
@@ -2673,9 +2579,6 @@ expectedFailures:
         ref: "#4229"
         reason: "silent: sizes of null are drawn"
         fails:
-            - "after the load: renders P: style.markerSize"
-            - "after the load: renders l: style.lineWidth"
-            - "after the load: renders c: style.fillOpacity"
             - 'after the load: no warning at "markerStyle=\"\""'
             - 'after the load: no warning at "markerSize=\"\""'
             - 'after the load: no warning at "lineStyle=\"\""'

@@ -129,7 +129,7 @@ expectedFailures:
         ref: "#3163"
         reason: "asList is read, with the deprecation warning the principle text names (doenet-w0108), which the case doesn't list"
         fails:
-            - 'after the load: unexpected warning doenet-w0108 at "<group asList><math>x</math><math>t</math></group>"'
+            - 'after the load: unexpected warning doenet-w0108 at "asList"'
 ```
 
 ```yaml case

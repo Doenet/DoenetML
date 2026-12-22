@@ -153,12 +153,6 @@ expectedFailures:
         reason: "no error box follows the graph"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#3075"
-        reason: "the error is marked at the whole graph"
-        fails:
-            - 'after the load: no error at "xLabel=\"x\""'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<graph name=\"g\" xLabel=\"x\"/>"'
 ```
 
 ### xLabel.hidden: a hidden `<xLabel>` isn't drawn, and the graph's `xLabel` still reads it

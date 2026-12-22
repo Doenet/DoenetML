@@ -2882,11 +2882,11 @@ expectedFailures:
         reason: "value is an unsupported attribute, and a list has no append (w0102)"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<callAction name=\"ca\" target=\"$l\"'
             - 'after the load: unexpected warning doenet-w0102 at "<callAction name=\"ca\" target=\"$l\"'
             - "after step 1 (click): shows"
-            - 'after step 1 (click): unexpected error cells-unsupported-attribute at "<callAction name=\"ca\" target=\"$l\"'
             - 'after step 1 (click): unexpected warning doenet-w0102 at "<callAction name=\"ca\" target=\"$l\"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "value=\"4 5\""'
+            - 'after step 1 (click): unexpected error cells-unsupported-attribute at "value=\"4 5\""'
 ```
 
 ```yaml case

@@ -1118,12 +1118,12 @@ expectedFailures:
         ref: "#3667"
         reason: "forAnswer on a <textInput> is unsupported, and no w0207"
         fails:
-            - 'after the load: shows'
+            - "after the load: shows"
             - 'after the load: no warning at "<answer name=\"a\">hello</answer>"'
             - 'after the load: no warning at "<award><text>hello</text></award>"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<textInput name=\"ti\" forAnswer=\"$a\"/'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<textInput name=\"ti2\" forAnswer=\"$b\"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<textInput name=\"ti3\" forAnswer=\"$c\"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "forAnswer=\"$a\""'
+            - 'after the load: unexpected error cells-unsupported-attribute at "forAnswer=\"$b\""'
+            - 'after the load: unexpected error cells-unsupported-attribute at "forAnswer=\"$c\""'
 ```
 
 ```yaml case
@@ -1639,15 +1639,15 @@ expectedFailures:
         reason: "disableAfterCorrect is cells-unsupported-attribute on <problem>, and the answer takes the next submission"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<problem disableAfterCorrect><answer'
             - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-unsupported-attribute at "<problem disableAfterCorrect><answer'
             - "after step 2 (submit): shows"
-            - 'after step 2 (submit): unexpected error cells-unsupported-attribute at "<problem disableAfterCorrect><answer'
             - "after step 3 (typeMath): shows"
-            - 'after step 3 (typeMath): unexpected error cells-unsupported-attribute at "<problem disableAfterCorrect><answer'
             - "after step 4 (submit): shows"
-            - 'after step 4 (submit): unexpected error cells-unsupported-attribute at "<problem disableAfterCorrect><answer'
+            - 'after the load: unexpected error cells-unsupported-attribute at "disableAfterCorrect"'
+            - 'after step 1 (typeMath): unexpected error cells-unsupported-attribute at "disableAfterCorrect"'
+            - 'after step 2 (submit): unexpected error cells-unsupported-attribute at "disableAfterCorrect"'
+            - 'after step 3 (typeMath): unexpected error cells-unsupported-attribute at "disableAfterCorrect"'
+            - 'after step 4 (submit): unexpected error cells-unsupported-attribute at "disableAfterCorrect"'
 ```
 
 ### ANSWERS-1.5: a part with nothing to weigh carries no weight
@@ -3219,8 +3219,8 @@ expectedFailures:
             - 'unexpected error cells-unsupported at "<answer name=\"a\"><award copy=\"$when\"/></'
             - 'unexpected error cells-unsupported at "<answer name=\"b\"><award copy=\"$src\"/></'
             - "after step 2 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<award name=\"src\" referencesAreResponses=\"$mi2\"'
-            - 'after step 1 (typeMath): unexpected error cells-unsupported-attribute at "<award name=\"src\" referencesAreResponses=\"$mi2\"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "referencesAreResponses=\"$mi2\""'
+            - 'after step 1 (typeMath): unexpected error cells-unsupported-attribute at "referencesAreResponses=\"$mi2\""'
 ```
 
 ```yaml case

@@ -108,7 +108,12 @@ component! {
 /// of its own.
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let at = Props::PORTS;
-    let a = Attrs::of(ctx.record());
+    let mut a = Attrs::of(ctx.record());
+    // A ratio written as text that is no number is an error at it, read
+    // as not written (DIAGNOSTICS-2.8, #3072).
+    if ctx.literal_not_a_number("aspectRatio") {
+        a.aspectRatio = None;
+    }
     let l = layout(ctx, a.size, a.width, attr::size, MEDIUM);
     // A setting given, else shown: nothing writes one not given.
     let given = |source: &Option<Source>, id: Attr| {

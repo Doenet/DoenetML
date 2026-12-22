@@ -127,7 +127,7 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no warning at "componentType=\"Point\""'
-            - 'after the load: unexpected error cells-bad-collect-type at "<collect componentType=\"Point\"'
+            - 'after the load: unexpected error cells-bad-collect-type at "componentType=\"Point\""'
 ```
 
 ### NAMES-2.2: a name made of several words is camelCase

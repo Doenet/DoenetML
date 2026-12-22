@@ -307,13 +307,6 @@ expect:
     shows: "[5] ⟦⟧"
     diagnostics:
         - { level: error, marks: 'numToSelect="$k"' }
-expectedFailures:
-    cells:
-        ref: "#3896"
-        reason: "the error is at the whole <select>, not at numToSelect"
-        fails:
-            - 'after the load: no error at "numToSelect=\"$k\""'
-            - 'after the load: unexpected error cells-choice-not-constant at "<select name=\"s\"'
 ```
 
 ### select.pick-paths: a pick, and what is in it, is reached by a path through the select
@@ -807,20 +800,10 @@ expect:
 expectedFailures:
     js:
         ref: "#3072"
-        reason: 'warning w0145 at type="nothing", not an error, and no error box'
+        reason: "the error box stands in place of the selected values, and the comparison is false"
         fails:
             - "after the load (variant 1): shows"
             - "after the load (variant 2): shows"
-            - 'no error at "type=\"nothing\""'
-            - 'unexpected warning doenet-w0145 at "type=\"nothing\""'
-    cells:
-        ref: "#3072"
-        reason: 'warning w0145 at type="nothing", not an error, and no error box'
-        fails:
-            - "after the load (variant 1): shows"
-            - "after the load (variant 2): shows"
-            - 'no error at "type=\"nothing\""'
-            - 'unexpected warning doenet-w0145 at "type=\"nothing\""'
 ```
 
 ### select.option-copy: an option may be written with `copy` of an option elsewhere

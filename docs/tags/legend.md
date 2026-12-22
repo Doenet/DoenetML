@@ -290,7 +290,7 @@ expectedFailures:
         fails:
             - "after the load: renders lg2: entry 2: swatch"
             - "after the load: renders lg2: entry 2: its swatch is a line, whose style has no filled"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<legend name=\"lg2\" displayClosedSwatches'
+            - 'after the load: unexpected error cells-unsupported-attribute at "displayClosedSwatches"'
 ```
 
 ### legend.for-object: a label with `forObject` is for that object
@@ -318,10 +318,10 @@ expectedFailures:
         reason: "forObject is refused, with error boxes, and every swatch is a line with no style"
         fails:
             - "after the load: renders lg: entry 1: swatch"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<label forObject=\"$P\">pt</label>"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<label forObject=\"$l\">ln</label>"'
             - 'after the load: renders lg: entry 2: swatch is "marker", expected "line"'
             - "after the load: renders lg: entry 2: its swatch is a marker, whose style has no lineColor"
+            - 'after the load: unexpected error cells-unsupported-attribute at "forObject=\"$P\""'
+            - 'after the load: unexpected error cells-unsupported-attribute at "forObject=\"$l\""'
 ```
 
 ```yaml case
@@ -346,10 +346,10 @@ expectedFailures:
         ref: "#3292"
         reason: "forObject is refused, with error boxes, and every swatch is a line with no style"
         fails:
-            - 'after the load: unexpected error cells-unsupported-attribute at "<label forObject=\"$Q\">Q</label>"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<label forObject=\"$p\">p</label>"'
             - 'after the load: renders lg: entry 1: style.markerColor is "#1f5dff", expected "#D4042D"'
             - 'after the load: renders lg: entry 2: style.markerColor is "#D4042D", expected "#1f5dff"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "forObject=\"$Q\""'
+            - 'after the load: unexpected error cells-unsupported-attribute at "forObject=\"$p\""'
 ```
 
 ## Placement
@@ -398,7 +398,8 @@ expectedFailures:
             - "after the load: renders lg: position"
             - "after the load: renders lg: boxed"
             - "after the load: $lg.position is"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<legend name=\"lg\" position=\"lowerLeft\" boxed>'
+            - 'after the load: unexpected error cells-unsupported-attribute at "position=\"lowerLeft\""'
+            - 'after the load: unexpected error cells-unsupported-attribute at "boxed"'
 ```
 
 ```yaml case
@@ -426,9 +427,9 @@ expectedFailures:
         reason: "position is refused, with an error box"
         fails:
             - "after the load: renders lg: position"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<legend name=\"lg\" position=\"$ti\">'
             - "after step 1 (typeText): renders lg: position"
-            - 'after step 1 (typeText): unexpected error cells-unsupported-attribute at "<legend name=\"lg\" position=\"$ti\">'
+            - 'after the load: unexpected error cells-unsupported-attribute at "position=\"$ti\""'
+            - 'after step 1 (typeText): unexpected error cells-unsupported-attribute at "position=\"$ti\""'
 ```
 
 ```yaml case
@@ -460,8 +461,6 @@ expectedFailures:
         reason: "position is refused, with an error box at the whole legend"
         fails:
             - "after the load: $lg.position is"
-            - 'after the load: no error at "position=\"middle\""'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<legend name=\"lg\" position=\"middle\"><label>a</label></legend>"'
 ```
 
 ## What a legend holds

@@ -80,12 +80,12 @@ expectedFailures:
         reason: "licenseCodes is refused and an image has no license properties: an error at each"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<image name=\"i\" source=\"a.png\" licenseCodes=\"CC-BY\"><shortDescription>d</shortDescription></image>"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<image name=\"j\" source=\"a.png\" licenseCodes=\"CC0\"><shortDescription>d</shortDescription></image>"'
             - 'after the load: unexpected error cells-unknown-prop at "$i.licenseNames"'
             - 'after the load: unexpected error cells-unknown-prop at "$i.licenseUrls"'
             - 'after the load: unexpected error cells-unknown-prop at "$j.licenseNames"'
             - 'after the load: unexpected error cells-unknown-prop at "$j.licenseUrls"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "licenseCodes=\"CC-BY\""'
+            - 'after the load: unexpected error cells-unsupported-attribute at "licenseCodes=\"CC0\""'
 ```
 
 ```yaml case
@@ -101,9 +101,10 @@ expectedFailures:
         reason: "licenseCodes and licenseVersion are refused and an image has no license properties"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<image name=\"i\" source=\"a.png\" licenseCodes=\"cc-By\" licenseVersion=\"3.0\"><shortDescription>d</shortDescription></image>"'
             - 'after the load: unexpected error cells-unknown-prop at "$i.licenseNames"'
             - 'after the load: unexpected error cells-unknown-prop at "$i.licenseUrls"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "licenseCodes=\"cc-By\""'
+            - 'after the load: unexpected error cells-unsupported-attribute at "licenseVersion=\"3.0\""'
 ```
 
 ```yaml case
@@ -128,7 +129,5 @@ expectedFailures:
         reason: "licenseCodes is refused for any value, with the error at the image, and an image has no license properties"
         fails:
             - "after the load: shows"
-            - 'after the load: no error at "licenseCodes=\"CC-BY bogus\""'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<image name=\"i\" source=\"a.png\" licenseCodes=\"CC-BY bogus\"><shortDescription>d</shortDescription></image>"'
             - 'after the load: unexpected error cells-unknown-prop at "$i.licenseNames"'
 ```

@@ -225,11 +225,16 @@ impl Error {
             Error::AttributeWrittenAsReference { attr }
             | Error::BadKeyword { attr, .. }
             | Error::BadSize { attr, .. }
+            | Error::BadNumber { attr, .. }
+            | Error::BadStyleValue { attr, .. }
             | Error::AtAttr { attr, .. }
             | Error::BadValue { attr, .. } => Some(attr),
             Error::RepeatForTypes { .. } => Some("for"),
             Error::UnusableParameters { attr, .. } => attr.as_deref(),
             Error::AttributeIgnored { attr, .. } => Some(attr),
+            Error::ChoiceNotConstant { attr, .. } => Some(attr),
+            Error::UnsupportedAttribute { attr, .. }
+            | Error::UndeclaredModuleAttribute { attr } => Some(attr),
             _ => None,
         }
     }
@@ -312,6 +317,8 @@ impl Error {
             BadValue { .. } => "cells-bad-attribute-value",
             BadKeyword { .. } => "cells-bad-keyword",
             BadSize { .. } => "cells-bad-size",
+            BadNumber { .. } => "cells-bad-number",
+            BadStyleValue { .. } => "cells-bad-style-value",
             // composite-circular-dependency
             Cycle(_) | CycleAt { .. } => "doenet-e0005",
             DynamicIndex(_) => "cells-dynamic-index",

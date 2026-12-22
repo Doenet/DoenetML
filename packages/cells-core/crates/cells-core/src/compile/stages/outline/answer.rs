@@ -5,8 +5,6 @@
 use super::Outlining;
 use crate::compile::*;
 
-
-
 /// Outlining, `<answer>`: its implicit `<mathInput>` and a `response` per input
 /// its whens read. Makes elements; plans nothing (ADR 0030).
 impl Outlining<'_> {

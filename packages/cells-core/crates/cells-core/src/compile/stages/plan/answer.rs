@@ -93,6 +93,25 @@ impl<'a> Planning<'a> {
                 "<choice>s beside other content in an <answer>".into(),
             ));
         }
+        // The input it makes for itself, which no name reaches, is
+        // reported at the answer (DIAGNOSTICS-1.3, #4246).
+        let makes_input = self.rd.elem_children(t, e).into_iter().any(|k| {
+            let row = self.rd.owned_row(t, e, k);
+            row.node == NodeId::NONE
+                && matches!(
+                    row.component_type.def().needs,
+                    Some(crate::components::Needs::Label)
+                )
+        });
+        if makes_input {
+            let labeled = self
+                .ar
+                .labeled_for
+                .get_or_insert_with(|| crate::compile::stages::lint::labeled_for(d));
+            if let Some(found) = crate::compile::stages::lint::answer_input(d, el, labeled) {
+                self.ar.report(found);
+            }
+        }
         let text_answer = self.rd.answer_is_text(t, e, el)?;
         for (code, message) in self.rd.answer_type_diagnostics(t, e, el) {
             self.ar.warn_at_attr(el, "type", code, &message);
@@ -1400,7 +1419,11 @@ impl<'a> Planning<'a> {
         let holds_input = || {
             self.rd.own_row(t, e).extend.is_some()
                 || kids.iter().any(|&k| {
-                    self.rd.owned_row(t, e, k).component_type.response().is_some()
+                    self.rd
+                        .owned_row(t, e, k)
+                        .component_type
+                        .response()
+                        .is_some()
                         || self
                             .rd
                             .inputs_inside(t, k)
@@ -2455,9 +2478,10 @@ impl<'a> Planning<'a> {
                             || self.rd.answer_response(t, answer_e, key).is_some()
                     });
                     let value = named.is_none()
-                        && self.rd.value_key(&self.ar, t, p).is_some_and(|v| {
-                            matches!(v, ValueKey::Path(_)) || values.contains(&v)
-                        });
+                        && self
+                            .rd
+                            .value_key(&self.ar, t, p)
+                            .is_some_and(|v| matches!(v, ValueKey::Path(_)) || values.contains(&v));
                     if !input && !value {
                         return Err(refused());
                     }

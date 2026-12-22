@@ -8,14 +8,10 @@
         "ref": "#4063",
         "reason": "rigid and preserveSimilarity are unsupported on a rectangle: a corner drag resizes it",
         "fails": [
-            "after the load: unexpected error cells-unsupported-attribute at \"<rectangle name=\\\"r\\\"",
-            "after the load: unexpected error cells-unsupported-attribute at \"<rectangle name=\\\"s\\\"",
             "after step 1 (drag): renders r: vertices",
-            "after step 1 (drag): unexpected error cells-unsupported-attribute at \"<rectangle name=\\\"r\\\"",
-            "after step 1 (drag): unexpected error cells-unsupported-attribute at \"<rectangle name=\\\"s\\\"",
             "after step 2 (drag): renders s: vertices",
-            "after step 2 (drag): unexpected error cells-unsupported-attribute at \"<rectangle name=\\\"r\\\"",
-            "after step 2 (drag): unexpected error cells-unsupported-attribute at \"<rectangle name=\\\"s\\\""
+            "unexpected error cells-unsupported-attribute at \"rigid\"",
+            "unexpected error cells-unsupported-attribute at \"preserveSimilarity\""
         ]
     },
     "reference/rectangle.mdx#ba75c28178": {

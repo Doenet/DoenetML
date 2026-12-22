@@ -58,7 +58,7 @@ fn shown_as_source(d: &Dast) -> std::collections::HashSet<NodeId> {
 
 /// The names a `<label for="$name">` written apart from its input names:
 /// that input is labeled (#2927), as the current core counts it.
-fn labeled_for(d: &Dast) -> std::collections::HashSet<String> {
+pub(crate) fn labeled_for(d: &Dast) -> std::collections::HashSet<String> {
     // A label placed in a graph is drawn there, at its anchor or its
     // point, and names no input (DIAGNOSTICS-1.3).
     let mut in_graph = std::collections::HashSet::new();
@@ -91,12 +91,10 @@ fn labeled_for(d: &Dast) -> std::collections::HashSet<String> {
         .collect()
 }
 
-fn accessibility(
-    d: &Dast,
-    el: NodeId,
-    component_type: ComponentType,
-    labeled: &std::collections::HashSet<String>,
-) -> Option<Diagnostic> {
+/// Whether element `el` is named for a reader by a child it writes: a
+/// `<shortDescription>` or a `<label>` (`label`) that is not blank, or
+/// `labelIsName` with a name the author wrote.
+fn named_by_children(d: &Dast, el: NodeId, label: bool) -> bool {
     // A child of the tag that is not blank: the last one, which is the one
     // the current core reads, with something other than whitespace in it.
     let has_child = |tag: &str| {
@@ -106,7 +104,6 @@ fn accessibility(
             .find(|&&n| d.kind(n) == NodeKind::Element && d.str(n) == tag)
             .is_some_and(|&n| !blank(d, n))
     };
-    let described = has_child("shortDescription");
     // `labelIsName` labels it with a name the author wrote (the
     // normalizer's own start with `_`), unless it is written false.
     let named = || {
@@ -117,8 +114,47 @@ fn accessibility(
                 !name.trim().is_empty() && !name.trim().starts_with('_')
             })
     };
+    has_child("shortDescription") || (label && (has_child("label") || named()))
+}
+
+/// The accessibility finding for the input an `<answer>` at `el` makes
+/// for itself, which no name reaches: reported at the answer
+/// (DIAGNOSTICS-1.3), unless its short description, its label,
+/// `labelIsName` or a `<label for>` written apart (in `labeled`, from
+/// [`labeled_for`]) names the input.
+pub(crate) fn answer_input(
+    d: &Dast,
+    el: NodeId,
+    labeled: &std::collections::HashSet<String>,
+) -> Option<Diagnostic> {
+    if named_by_children(d, el, true)
+        || d.attr_peek(el, "name")
+            .is_some_and(|a| labeled.contains(attr_text(d, a).trim()))
+    {
+        return None;
+    }
+    Some(Diagnostic::accessibility(
+        1,
+        "doenet-a0004",
+        el,
+        "For accessibility, an `<answer>` creating an input must have a short description or a label.".into(),
+        BTreeMap::new(),
+    ))
+}
+
+fn accessibility(
+    d: &Dast,
+    el: NodeId,
+    component_type: ComponentType,
+    labeled: &std::collections::HashSet<String>,
+) -> Option<Diagnostic> {
+    let described = named_by_children(d, el, false);
+    // `decorative`, unless it is written false.
+    let decorative = d
+        .attr_peek(el, "decorative")
+        .is_some_and(|a| !attr_text(d, a).trim().eq_ignore_ascii_case("false"));
     let (code, message) = match component_type.def().needs {
-        Some(Needs::Description) if !described && d.attr_peek(el, "decorative").is_none() => (
+        Some(Needs::Description) if !described && !decorative => (
             "doenet-a0001",
             "For accessibility, `<{tag}>` must either have a short description or be specified as decorative.",
         ),
@@ -127,15 +163,13 @@ fn accessibility(
             "For accessibility, `<{tag}>` must have a short description.",
         ),
         Some(Needs::Label)
-            if !described
-                && !has_child("label")
+            if !named_by_children(d, el, true)
                 && d.attr_peek(el, "label").is_none_or(|a| {
                     attr_text(d, a).trim().is_empty()
                         && d.attr_children(a)
                             .iter()
                             .all(|&n| d.kind(n) == NodeKind::Text)
                 })
-                && !named()
                 && !d
                     .attr_peek(el, "name")
                     .is_some_and(|a| labeled.contains(attr_text(d, a).trim())) =>
@@ -160,16 +194,49 @@ fn accessibility(
 }
 
 /// Whether element `n` holds nothing but whitespace: no text other than
-/// whitespace, no reference, and every element in it blank in turn (the
-/// `<m>   </m>` of a `<label>`). A reference is not blank, whatever it
+/// whitespace, every element in it blank in turn (the `<m>   </m>` of a
+/// `<label>`), and every reference one whose value is blank at load
+/// ([`blank_at_load`]). Another reference is not blank, whatever it
 /// names; the current core reads the text it makes when it runs.
 fn blank(d: &Dast, n: NodeId) -> bool {
     d.children(n).iter().all(|&c| match d.kind(c) {
         NodeKind::Text => d.str(c).trim().is_empty(),
         NodeKind::Element => blank(d, c),
-        NodeKind::Macro => false,
+        NodeKind::Macro => blank_at_load(d, c),
         NodeKind::Other => true,
     })
+}
+
+/// Whether reference `m` is blank at load as the DoenetML writes it: one
+/// name, no index and no prop, naming the one element of that name, an
+/// input of text or math with no `prefill` (or a blank one)
+/// (DIAGNOSTICS-1.3, #4246).
+fn blank_at_load(d: &Dast, m: NodeId) -> bool {
+    let &[name] = d.macro_path(m) else {
+        return false;
+    };
+    if d.macro_has_index(m) {
+        return false;
+    }
+    let name = d.strings.get(name);
+    let mut found = NodeId::below(d.len()).filter(|&k| {
+        d.kind(k) == NodeKind::Element
+            && d.attr_peek(k, "name")
+                .is_some_and(|a| attr_text(d, a).trim() == name)
+    });
+    let (Some(k), None) = (found.next(), found.next()) else {
+        return false;
+    };
+    matches!(d.str(k), "textInput" | "mathInput")
+        && d.attr_peek(k, "prefill").is_none_or(|a| {
+            attr_text(d, a).trim().is_empty()
+                && d.attr_children(a)
+                    .iter()
+                    .all(|&n| d.kind(n) == NodeKind::Text)
+        })
+        && d.attr_peek(k, "bindValueTo").is_none()
+        && d.attr_peek(k, "extend").is_none()
+        && d.attr_peek(k, "copy").is_none()
 }
 
 /// The literal text of attribute `a`: its text children, joined.

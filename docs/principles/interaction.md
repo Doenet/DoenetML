@@ -1215,13 +1215,13 @@ expectedFailures:
         reason: "bindValueTo is an unsupported attribute: the input is bound to nothing; valueChanged is 1 or 0 (#3696)"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<choiceInput name=\"b\" bindValueTo=\"$a.values\">'
             - "after step 1 (choose): shows"
-            - 'after step 1 (choose): unexpected error cells-unsupported-attribute at "<choiceInput name=\"b\" bindValueTo=\"$a.values\">'
             - "after step 2 (load): shows"
-            - 'after step 2 (load): unexpected error cells-unsupported-attribute at "<choiceInput name=\"b\" bindValueTo=\"$a.values\">'
             - "after step 3 (choose): shows"
-            - 'after step 3 (choose): unexpected error cells-unsupported-attribute at "<choiceInput name=\"b\" bindValueTo=\"$a.values\">'
+            - 'after the load: unexpected error cells-unsupported-attribute at "bindValueTo=\"$a.values\""'
+            - 'after step 1 (choose): unexpected error cells-unsupported-attribute at "bindValueTo=\"$a.values\""'
+            - 'after step 2 (load): unexpected error cells-unsupported-attribute at "bindValueTo=\"$a.values\""'
+            - 'after step 3 (choose): unexpected error cells-unsupported-attribute at "bindValueTo=\"$a.values\""'
 ```
 
 ### INTERACTION-1.7: an input bound to a list sets the list as a whole

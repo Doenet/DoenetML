@@ -284,6 +284,30 @@ pub enum Error {
         /// The keywords it takes.
         allowed: String,
     },
+    /// An attribute that takes a literal number holds text that is no
+    /// number: the element is made as if it were not written
+    /// (DIAGNOSTICS-2.8).
+    #[error("{attr}=\"{text}\" is not a number, so the tag is made as if {attr} were not written")]
+    BadNumber {
+        /// The attribute, as written.
+        attr: String,
+        /// Its text, as written.
+        text: String,
+    },
+    /// A style attribute holds a value it can't take (a marker shape
+    /// that is none, an opacity past 1, text that is no color): the
+    /// style keeps its own value (DIAGNOSTICS-2.8).
+    #[error(
+        "{attr}=\"{text}\" can't be read: {attr} takes {takes}, so the style's own {attr} is used"
+    )]
+    BadStyleValue {
+        /// The attribute, as written.
+        attr: String,
+        /// Its text, as written.
+        text: String,
+        /// What it takes.
+        takes: String,
+    },
     /// A size that can't be read or is negative (`width="abc"`): the
     /// element is made as if it were not written (textInput.size,
     /// DIAGNOSTICS-2.8).

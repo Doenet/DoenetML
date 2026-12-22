@@ -14,9 +14,8 @@
         "reason": "anchor on a text input is an unsupported attribute: the input has no anchor",
         "fails": [
             "after the load: $shape.anchor is",
-            "after the load: unexpected error cells-unsupported-attribute at \"<textInput name=\\\"shape\\\" anchor=",
             "after step 1 (typeMath): $shape.anchor is",
-            "after step 1 (typeMath): unexpected error cells-unsupported-attribute at \"<textInput name=\\\"shape\\\" anchor="
+            "unexpected error cells-unsupported-attribute at \"anchor=\\\"$userAnchor\\\"\""
         ]
     },
     "reference/textInput.mdx#55583f136f": {
@@ -33,18 +32,13 @@
         "fails": [
             "unexpected error doenet-e0102 at \"$ans.submittedResponses\"",
             "after the load: shows",
-            "after the load: unexpected error cells-unsupported-attribute at \"<textInput name=\\\"c1\\\" forAnswer=",
-            "after the load: unexpected error cells-unsupported-attribute at \"<textInput name=\\\"c2\\\" forAnswer=",
             "after the load: unexpected error cells-unsupported at \"<answer name=\\\"ans\\\" matchPartial caseInsensitiveMatch>",
             "after step 1 (typeText): shows",
-            "after step 1 (typeText): unexpected error cells-unsupported-attribute at \"<textInput name=\\\"c1\\\" forAnswer=",
-            "after step 1 (typeText): unexpected error cells-unsupported-attribute at \"<textInput name=\\\"c2\\\" forAnswer=",
             "after step 1 (typeText): unexpected error cells-unsupported at \"<answer name=\\\"ans\\\" matchPartial caseInsensitiveMatch>",
             "after step 2 (typeText): shows",
-            "after step 2 (typeText): unexpected error cells-unsupported-attribute at \"<textInput name=\\\"c1\\\" forAnswer=",
-            "after step 2 (typeText): unexpected error cells-unsupported-attribute at \"<textInput name=\\\"c2\\\" forAnswer=",
             "after step 2 (typeText): unexpected error cells-unsupported at \"<answer name=\\\"ans\\\" matchPartial caseInsensitiveMatch>",
-            "after step 3 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
+            "after step 3 (submit): Error: the cells bridge has no renderer action _error.submitAnswer",
+            "unexpected error cells-unsupported-attribute at \"forAnswer=\\\"$ans\\\"\""
         ]
     }
 }

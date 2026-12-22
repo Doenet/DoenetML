@@ -59,7 +59,7 @@ expectedFailures:
         reason: "English grouping only, and lang on <document> is unsupported, an error"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<document lang=\"es\"><p><intComma>25236501.35</intComma></p></document>"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "lang=\"es\""'
 ```
 
 ```yaml case
@@ -72,6 +72,6 @@ expectedFailures:
         reason: "English grouping only, and lang on <document> is unsupported, an error"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<document lang=\"hi\"><p><intComma>25236501.35</intComma></p></document>"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "lang=\"hi\""'
 ```
 

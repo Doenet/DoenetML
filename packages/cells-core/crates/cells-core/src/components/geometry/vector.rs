@@ -361,9 +361,10 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     Ok(wiring)
 }
 
-const OVERPRESCRIBED: (&str, &str) = (
+const OVERPRESCRIBED: (&str, &str, &str) = (
     "doenet-w0007",
     "Vector is prescribed by head, tail, and displacement.  Ignoring specified head.",
+    "head",
 );
 
 /// How a mismatch's message names the displacement: as its attribute, as
@@ -490,7 +491,12 @@ fn plan_dims(
     let (points, offset) = match (displacement, tail, head) {
         (Some(o), Some(s), end) => {
             if end.is_some() {
-                let _ = ctx.warn(OVERPRESCRIBED.0, OVERPRESCRIBED.1);
+                let (code, message, attr) = OVERPRESCRIBED;
+                let _ = if ctx.written_attr_nodes(attr).is_some() {
+                    ctx.warn_at_attribute(attr, code, message, &[])
+                } else {
+                    ctx.warn(code, message)
+                };
             }
             (pair(&mut wiring, s, PairBy::Offset), o)
         }

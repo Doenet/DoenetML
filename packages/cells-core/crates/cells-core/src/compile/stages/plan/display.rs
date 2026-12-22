@@ -506,7 +506,6 @@ impl Planning<'_> {
     ) -> Result<Source> {
         let Elem {
             node,
-            component_type,
             name_scope: scope,
             ..
         } = *self.rd.own_row(t, e);
@@ -530,14 +529,15 @@ impl Planning<'_> {
             let value = match picked {
                 Some(v) => v,
                 None => {
-                    let tag = component_type.tag();
-                    self.ar.warn(
+                    // An error at the attribute, read as not written
+                    // (DIAGNOSTICS-2.8, #3072).
+                    self.ar.error_at(
                         node,
-                        INVALID_VALUE,
-                        &format!(
-                            "Invalid {name} {} for <{tag}>: using {default}",
-                            text.trim()
-                        ),
+                        &Error::BadKeyword {
+                            attr: self.rd.dast.attr_name(a).to_string(),
+                            text: text.trim().to_string(),
+                            allowed: choices_allowed(choices),
+                        },
                     );
                     default
                 }
@@ -605,9 +605,6 @@ fn spacing_props(choices: &'static [&'static str]) -> Option<(&'static str, &'st
         .and_then(|names| names.split_once(','))
 }
 
-/// The current core's warning for a grid it cannot read.
-const GRID_INVALID: &str = "doenet-w0119";
-
 /// A piece of a value of numbers: literal text, or a reference.
 enum Piece<'s> {
     Text(&'s str),
@@ -617,7 +614,7 @@ enum Piece<'s> {
 /// The value of constant math text `text` (`2`, `pi/2`, `sqrt(2)`), as the
 /// current core's `me.fromText(..).evaluate_to_constant()` reads one
 /// piece of a grid; None when it is not constant math.
-fn constant_math(text: &str) -> Option<f64> {
+pub(crate) fn constant_math(text: &str) -> Option<f64> {
     let mut toks = Vec::new();
     ir::expr::tokenize(text, &mut toks).ok()?;
     let mut arena: Arena<RefId> = Arena::default();
@@ -646,7 +643,7 @@ fn constant_expr(arena: &Arena<RefId>, id: ExprId) -> Option<f64> {
     })
 }
 
-use crate::compile::ir::record::INVALID_VALUE;
+use crate::compile::ir::record::choices_allowed;
 
 /// The value a choice entry gives (`true=medium` gives `medium`).
 fn choice_value(entry: &'static str) -> &'static str {
@@ -748,14 +745,18 @@ impl Planning<'_> {
                     self.choice_text("")
                 }
                 None => {
-                    self.ar.warn(
+                    // An error at the attribute, and no grid is drawn
+                    // (DIAGNOSTICS-2.8, #3072).
+                    self.ar.error_at(
                         node,
-                        GRID_INVALID,
-                        &format!(
-                            "`<{}>`: cannot interpret {name}=\"{}\". It must be none, medium, dense, or two positive numbers separated by a space, such as {name}=\"1 0.5\". No grid is drawn.",
-                            component_type.tag(),
-                            text
-                        ),
+                        &Error::BadKeyword {
+                            attr: self.rd.dast.attr_name(a).to_string(),
+                            text: text.trim().to_string(),
+                            allowed: format!(
+                                "{}, or two positive numbers separated by a space, such as {name}=\"1 0.5\"",
+                                choices_allowed(choices)
+                            ),
+                        },
                     );
                     none(self)
                 }

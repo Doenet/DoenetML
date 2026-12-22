@@ -142,12 +142,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no warning at "asList=\"false\""'
-    cells:
-        ref: "#3075"
-        reason: "the deprecation warning is marked at the whole collect, not at the attribute"
-        fails:
-            - 'after the load: no warning at "asList=\"false\""'
-            - 'after the load: unexpected warning doenet-w0108 at "<collect componentType=\"text\" from=\"$p\" asList='
 ```
 
 ```yaml case
@@ -228,12 +222,6 @@ expectedFailures:
         reason: "asList is read with no warning"
         fails:
             - 'after the load: no warning at "asList=\"false\""'
-    cells:
-        ref: "#2957"
-        reason: "the deprecation warning marks the whole tag, not the attribute"
-        fails:
-            - 'after the load: no warning at "asList=\"false\""'
-            - 'after the load: unexpected warning doenet-w0108 at "<repeatForSequence to=\"3\"'
 ```
 
 ```yaml case
@@ -291,13 +279,6 @@ expectedFailures:
         reason: "asList is read with no warning"
         fails:
             - 'after the load: no warning at "asList=\"false\""'
-    cells:
-        ref: "#2957"
-        reason: "the deprecation warning marks the whole tag, not the attribute"
-        fails:
-            - 'after the load: no warning at "asList=\"false\""'
-            - 'after the load: unexpected warning doenet-w0108 at "<selectRandomNumbers extend=\"$s\"'
-            - 'after the load: unexpected warning doenet-w0108 at "<sampleRandomNumbers extend=\"$t\"'
 ```
 
 ```yaml case
@@ -318,12 +299,6 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: no warning at "asList=\"false\""'
             - 'after the load: unexpected error doenet-e0004 at "displayWithCommas=\"false\""'
-    cells:
-        ref: "#2957"
-        reason: "the deprecation warning marks the whole tag, not the attribute"
-        fails:
-            - 'after the load: no warning at "asList=\"false\""'
-            - 'after the load: unexpected warning doenet-w0108 at "<sampleMultivariateRandomNumber type=\"hypergeometric\" numInCategories=\"5 3 2\" numDraws=\"10\" asList='
 ```
 
 ```yaml case
@@ -348,14 +323,6 @@ expectedFailures:
         reason: "asList is read with no warning"
         fails:
             - 'after the load: no warning at "asList=\"false\""'
-    cells:
-        ref: "#3075"
-        reason: "the deprecation warning is marked at the whole tag, not at the attribute"
-        fails:
-            - 'after the load: no warning at "asList=\"false\""'
-            - 'after the load: unexpected warning doenet-w0108 at "<selectFromSequence extend='
-            - 'after the load: unexpected warning doenet-w0108 at "<selectPrimeNumbers extend='
-            - 'after the load: unexpected warning doenet-w0108 at "<samplePrimeNumbers extend='
 ```
 
 ### LISTS-2.1: in nested lists the innermost decides its commas, and each item of the outer list is one item
@@ -1483,7 +1450,8 @@ expectedFailures:
         reason: "splitSymbols and functionSymbols are unsupported on a list: errors at the list, and the maths are read without them"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<list name=\"ml\"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "splitSymbols=\"false\""'
+            - 'after the load: unexpected error cells-unsupported-attribute at "functionSymbols=\"g\""'
 ```
 
 ```yaml case
@@ -4228,8 +4196,8 @@ expectedFailures:
         ref: "#3846"
         reason: "componentType updateValue is refused: only some tags can be collected"
         fails:
-            - 'after the load: unexpected error cells-bad-collect-type at "<collect from=\"$s\" componentType=\"updateValue\"'
             - 'after step 1 (click): Error: "c[1]" does not resolve'
+            - 'after the load: unexpected error cells-bad-collect-type at "componentType=\"updateValue\""'
 ```
 
 ```yaml case

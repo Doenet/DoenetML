@@ -1710,8 +1710,16 @@ expectedFailures:
             - "after the load: shows"
             - 'no warning at "simplifyOnCompare'
             - 'no warning at "expandOnCompare'
-            - 'unexpected error cells-unsupported-attribute at "<answer name=\"b\" expandOnCompare=\"true\">x^2+2x+1</'
             - "after step 8 (submit): shows"
+            - 'after the load: unexpected error cells-unsupported-attribute at "expandOnCompare=\"true\""'
+            - 'after step 1 (typeMath): unexpected error cells-unsupported-attribute at "expandOnCompare=\"true\""'
+            - 'after step 2 (typeMath): unexpected error cells-unsupported-attribute at "expandOnCompare=\"true\""'
+            - 'after step 3 (typeMath): unexpected error cells-unsupported-attribute at "expandOnCompare=\"true\""'
+            - 'after step 4 (typeMath): unexpected error cells-unsupported-attribute at "expandOnCompare=\"true\""'
+            - 'after step 5 (submit): unexpected error cells-unsupported-attribute at "expandOnCompare=\"true\""'
+            - 'after step 6 (submit): unexpected error cells-unsupported-attribute at "expandOnCompare=\"true\""'
+            - 'after step 7 (submit): unexpected error cells-unsupported-attribute at "expandOnCompare=\"true\""'
+            - 'after step 8 (submit): unexpected error cells-unsupported-attribute at "expandOnCompare=\"true\""'
 ```
 
 ```yaml case
@@ -1971,8 +1979,10 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'unexpected error cells-unsupported at "<answer type=\"text\" name=\"c\"><award>'
-            - 'unexpected error cells-unsupported-attribute at "<when caseInsensitiveMatch>$ti = <text>Hello '
             - "after step 3 (typeText): Error: the cells bridge has no renderer action _error.updateImmediateValue"
+            - 'after the load: unexpected error cells-unsupported-attribute at "caseInsensitiveMatch"'
+            - 'after step 1 (typeText): unexpected error cells-unsupported-attribute at "caseInsensitiveMatch"'
+            - 'after step 2 (typeText): unexpected error cells-unsupported-attribute at "caseInsensitiveMatch"'
 ```
 
 ```yaml case
@@ -4134,9 +4144,17 @@ expectedFailures:
         reason: "a <math> written in an award is compared with the answer's splitSymbols, not its own; parseScientificNotation isn't read on an answer or a <mathInput> (#2986)"
         fails:
             - "after the load: shows"
-            - 'unexpected error cells-unsupported-attribute at "<answer name=\"f\" parseScientificNotation>'
             - "after step 4 (submit): shows"
             - "after step 8 (submit): shows"
+            - 'after the load: unexpected error cells-unsupported-attribute at "parseScientificNotation"'
+            - 'after step 1 (typeMath): unexpected error cells-unsupported-attribute at "parseScientificNotation"'
+            - 'after step 2 (typeMath): unexpected error cells-unsupported-attribute at "parseScientificNotation"'
+            - 'after step 3 (submit): unexpected error cells-unsupported-attribute at "parseScientificNotation"'
+            - 'after step 4 (submit): unexpected error cells-unsupported-attribute at "parseScientificNotation"'
+            - 'after step 5 (typeMath): unexpected error cells-unsupported-attribute at "parseScientificNotation"'
+            - 'after step 6 (typeMath): unexpected error cells-unsupported-attribute at "parseScientificNotation"'
+            - 'after step 7 (submit): unexpected error cells-unsupported-attribute at "parseScientificNotation"'
+            - 'after step 8 (submit): unexpected error cells-unsupported-attribute at "parseScientificNotation"'
 ```
 
 ```yaml case
@@ -4257,10 +4275,7 @@ expectedFailures:
         reason: "an award's splitSymbols is refused, and parseScientificNotation isn't read on an answer (#2986) or an award"
         fails:
             - "after the load: shows"
-            - 'no error at "parseScientificNotation=\"$sci\"'
             - 'no error at "splitSymbols=\"$split\"'
-            - 'unexpected error cells-unsupported-attribute at "<answer parseScientificNotation=\"$sci\" name=\"p\">'
-            - 'unexpected error cells-unsupported-attribute at "<award parseScientificNotation=\"$sci\">'
             - 'unexpected error cells-unsupported at "<answer name=\"d\"><award splitSymbols=\"$split\">'
             - "after step 3 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue"
 ```
@@ -4307,12 +4322,33 @@ expectedFailures:
         reason: "parseScientificNotation isn't read on an answer"
         fails:
             - "after the load: shows"
-            - 'unexpected error cells-unsupported-attribute at "<answer name=\"c\" parseScientificNotation>'
-            - 'unexpected error cells-unsupported-attribute at "<answer name=\"d\" parseScientificNotation>'
-            - 'unexpected error cells-unsupported-attribute at "<answer name=\"e\" parseScientificNotation>'
-            - 'unexpected error cells-unsupported-attribute at "<answer name=\"f\" parseScientificNotation>'
             - "after step 12 (submit): shows"
             - "after step 24 (submit): shows"
+            - 'after the load: unexpected error cells-unsupported-attribute at "parseScientificNotation"'
+            - 'after step 1 (typeMath): unexpected error cells-unsupported-attribute at "parseScientificNotation"'
+            - 'after step 2 (typeMath): unexpected error cells-unsupported-attribute at "parseScientificNotation"'
+            - 'after step 3 (typeMath): unexpected error cells-unsupported-attribute at "parseScientificNotation"'
+            - 'after step 4 (typeMath): unexpected error cells-unsupported-attribute at "parseScientificNotation"'
+            - 'after step 5 (typeMath): unexpected error cells-unsupported-attribute at "parseScientificNotation"'
+            - 'after step 6 (typeMath): unexpected error cells-unsupported-attribute at "parseScientificNotation"'
+            - 'after step 7 (submit): unexpected error cells-unsupported-attribute at "parseScientificNotation"'
+            - 'after step 8 (submit): unexpected error cells-unsupported-attribute at "parseScientificNotation"'
+            - 'after step 9 (submit): unexpected error cells-unsupported-attribute at "parseScientificNotation"'
+            - 'after step 10 (submit): unexpected error cells-unsupported-attribute at "parseScientificNotation"'
+            - 'after step 11 (submit): unexpected error cells-unsupported-attribute at "parseScientificNotation"'
+            - 'after step 12 (submit): unexpected error cells-unsupported-attribute at "parseScientificNotation"'
+            - 'after step 13 (typeMath): unexpected error cells-unsupported-attribute at "parseScientificNotation"'
+            - 'after step 14 (typeMath): unexpected error cells-unsupported-attribute at "parseScientificNotation"'
+            - 'after step 15 (typeMath): unexpected error cells-unsupported-attribute at "parseScientificNotation"'
+            - 'after step 16 (typeMath): unexpected error cells-unsupported-attribute at "parseScientificNotation"'
+            - 'after step 17 (typeMath): unexpected error cells-unsupported-attribute at "parseScientificNotation"'
+            - 'after step 18 (typeMath): unexpected error cells-unsupported-attribute at "parseScientificNotation"'
+            - 'after step 19 (submit): unexpected error cells-unsupported-attribute at "parseScientificNotation"'
+            - 'after step 20 (submit): unexpected error cells-unsupported-attribute at "parseScientificNotation"'
+            - 'after step 21 (submit): unexpected error cells-unsupported-attribute at "parseScientificNotation"'
+            - 'after step 22 (submit): unexpected error cells-unsupported-attribute at "parseScientificNotation"'
+            - 'after step 23 (submit): unexpected error cells-unsupported-attribute at "parseScientificNotation"'
+            - 'after step 24 (submit): unexpected error cells-unsupported-attribute at "parseScientificNotation"'
 ```
 
 ```yaml case
@@ -4338,8 +4374,8 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'unexpected error cells-unsupported at "<answer name=\"a\"><mathInput name=\"mi\" '
-            - 'unexpected error cells-unsupported-attribute at "<award parseScientificNotation>4E3</award>'
             - "after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue"
+            - 'after the load: unexpected error cells-unsupported-attribute at "parseScientificNotation"'
 ```
 
 ### answer.credit-formula: an award's `credit` may be computed from the responses
@@ -5747,9 +5783,13 @@ expectedFailures:
         reason: "displayDigitsForResponses is refused; a math made from a response shows a math's default digits"
         fails:
             - "after the load: shows"
-            - 'unexpected error cells-unsupported-attribute at "<answer name=\"s\" displayDigitsForResponses='
             - "after step 2 (typeMath): shows"
             - "after step 4 (submit): shows"
+            - 'after the load: unexpected error cells-unsupported-attribute at "displayDigitsForResponses=\"3\""'
+            - 'after step 1 (typeMath): unexpected error cells-unsupported-attribute at "displayDigitsForResponses=\"3\""'
+            - 'after step 2 (typeMath): unexpected error cells-unsupported-attribute at "displayDigitsForResponses=\"3\""'
+            - 'after step 3 (submit): unexpected error cells-unsupported-attribute at "displayDigitsForResponses=\"3\""'
+            - 'after step 4 (submit): unexpected error cells-unsupported-attribute at "displayDigitsForResponses=\"3\""'
 ```
 
 ### answer.extend-copy: an `extend` of an answer shares its submission; a `copy` is an answer of its own
@@ -6800,8 +6840,10 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'no warning at "credit=\"abc\"'
-            - 'unexpected error cells-bad-attribute-value at "<answer name=\"ans\" disableWrongChoices>'
-            - 'after step 1 (choose): Error: "ans"'
+            - 'after the load: unexpected error cells-bad-number at "credit=\"abc\""'
+            - 'after step 1 (choose): unexpected error cells-bad-number at "credit=\"abc\""'
+            - "after step 2 (submit): shows"
+            - 'after step 2 (submit): unexpected error cells-bad-number at "credit=\"abc\""'
 ```
 
 ### answer.color-inputs-separately: `colorInputsSeparately` colors each input by the awards that read it

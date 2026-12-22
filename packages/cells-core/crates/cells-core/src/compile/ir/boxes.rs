@@ -381,7 +381,6 @@ pub(in crate::compile) fn subtree(
 #[cfg(test)]
 mod tests {
     use crate::compile::*;
-    use crate::testing::dast::{document, el};
 
     /// Template and element of the element named `name`.
     fn find(compiled: &Compiled, name: &str) -> (TemplateId, ElemId) {
@@ -400,10 +399,13 @@ mod tests {
     /// while the build reads the box's row and makes nothing under it.
     #[test]
     fn a_box_keeps_what_outlining_made_of_it() {
-        let dast = document([el("graph")
-            .name("g")
-            .attr("xmin", "1+")
-            .child(el("point").name("a").attr("x", "1"))]);
+        // `size` is read as written, so a reference in it is refused and
+        // boxes the graph.
+        let json = crate::testing::test_utils::dast_json(
+            r#"<text name="b">small</text>
+               <graph name="g" size="$b"><point name="a" x="1"/></graph>"#,
+        );
+        let dast = crate::dast::load(json.as_bytes()).unwrap();
         let compiled = crate::testing::compile(&dast).unwrap();
         let (t, g) = find(&compiled, "g");
         let (_, a) = find(&compiled, "a");

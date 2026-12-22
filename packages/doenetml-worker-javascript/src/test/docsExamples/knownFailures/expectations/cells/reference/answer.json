@@ -3,12 +3,13 @@
         "ref": "#3679",
         "reason": "referencesAreResponses naming a property is refused, and a function has no styleNumber (#2983)",
         "fails": [
-            "unexpected error cells-unsupported-attribute at \"<triggerSet anchor=",
             "unexpected error cells-unknown-prop at \"$fPrime.styleNumber",
             "unexpected error cells-unknown-prop at \"$f.styleNumber",
-            "unexpected error cells-unsupported-attribute at \"<label forObject=",
             "unexpected error cells-unsupported at \"<answer name=\\\"ans1\\\">",
-            "after step 1 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
+            "after step 1 (submit): Error: the cells bridge has no renderer action _error.submitAnswer",
+            "unexpected error cells-unsupported-attribute at \"anchor=\\\"(-6,-6)\\\"\"",
+            "unexpected error cells-unsupported-attribute at \"forObject=\\\"$f\\\"\"",
+            "unexpected error cells-unsupported-attribute at \"forObject=\\\"$fPrime\\\"\""
         ]
     },
     "reference/answer.mdx#1bcfb88825": {
@@ -16,18 +17,13 @@
         "reason": "caseInsensitiveMatch on a math answer doesn't match maths without regard to case",
         "fails": ["after step 8 (submit): $c.creditAchieved is"]
     },
-    "reference/answer.mdx#44b9083d12": {
-        "ref": "#3706",
-        "reason": "the submitted point response shows a blank",
-        "fails": ["after step 2 (submit): shows"]
-    },
     "reference/answer.mdx#58fdb52773": {
         "ref": "#2991",
         "reason": "displayDigitsForResponses is refused, and a bare $ans is a copy of the answer",
         "fails": [
             "after the load: shows",
             "after step 2 (submit): shows",
-            "unexpected error cells-unsupported-attribute at \"<answer name=\\\"ans\\\" "
+            "unexpected error cells-unsupported-attribute at \"displayDigitsForResponses=\\\"5\\\"\""
         ]
     },
     "reference/answer.mdx#bdd73946bb": {
