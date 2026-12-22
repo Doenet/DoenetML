@@ -227,9 +227,7 @@ tagSpecific/split.test.ts
 tagSpecific/spreadsheet.test.ts
 tagSpecific/styleDescriptionLocale.test.ts
 tagSpecific/styleOverride.test.ts
-tagSpecific/stylePalette.test.ts
 tagSpecific/styleZero.test.ts
-tagSpecific/styledefinition.test.ts
 tagSpecific/subsetofreals.test.ts
 tagSpecific/substitute.test.ts
 tagSpecific/summarystatistics.test.ts
