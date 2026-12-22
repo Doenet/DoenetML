@@ -169,7 +169,7 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#2982",
         reason: "cells-unsupported-attribute: attribute 'hide' is not supported on <ref> in this core: nothing reads it, so the tag is made without it",
     },
-    "reference/callAction.mdx#2fa4ce0e89": {
+    "reference/callAction.mdx#e4de4b3763": {
         ref: "#3163",
         reason: "cells-unsupported-attribute: attribute 'anchor' is not supported on <callAction> in this core: nothing reads it, so the tag is made without it",
     },
@@ -889,11 +889,11 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#2982",
         reason: "cells-unsupported-attribute: attribute 'disabled' is not supported on <triggerSet> in this core: nothing reads it, so the tag is made without it",
     },
-    "reference/triggerSet.mdx#afff3512d2": {
+    "reference/triggerSet.mdx#c8f77e57e2": {
         ref: "#2983",
         reason: "cells-unknown-prop: component 'circ' has no prop 'styleNumber'",
     },
-    "reference/triggerSet.mdx#b168da38c0": {
+    "reference/triggerSet.mdx#98bc57658b": {
         ref: "#2982",
         reason: "cells-unsupported-attribute: attribute 'disabled' is not supported on <triggerSet> in this core: nothing reads it, so the tag is made without it",
     },
@@ -909,15 +909,15 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#3163",
         reason: "cells-unsupported-attribute: attribute 'level' is not supported on <ul> in this core: nothing reads it, so the tag is made without it",
     },
-    "reference/updateValue.mdx#26876ad457": {
+    "reference/updateValue.mdx#ce515f2b92": {
         ref: "#2982",
         reason: "cells-unsupported-attribute: attribute 'disabled' is not supported on <updateValue> in this core: nothing reads it, so the tag is made without it",
     },
-    "reference/updateValue.mdx#82bfcbc907": {
+    "reference/updateValue.mdx#b51a504d8d": {
         ref: "#2982",
         reason: "cells-unsupported-attribute: attribute 'disabled' is not supported on <updateValue> in this core: nothing reads it, so the tag is made without it",
     },
-    "reference/updateValue.mdx#b2e043f67a": {
+    "reference/updateValue.mdx#8c76c370c4": {
         ref: "#2983",
         reason: "cells-unknown-prop: component 'circ' has no prop 'styleNumber'",
     },
@@ -2027,7 +2027,7 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         reason: "cells-unsupported: unsupported: <award caseInsensitiveMatch>",
     },
     // error doenet-e0090: The attribute `…` can't be written with a reference: it is read when the document loads, before references are. Write its value as text. (2)
-    "reference/animateFromSequence.mdx#40eafafb42": {
+    "reference/animateFromSequence.mdx#ed1719db10": {
         ref: "#2977",
         reason: "doenet-e0002: unsupported tag <animateFromSequence>",
     },
