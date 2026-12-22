@@ -317,15 +317,15 @@ source.
   a list property with no value of its own (the JavaScript core's `$P.xs`) is checked through
   its entries (`$P.xs[1]`, `$P.xs[2]`), or by what it shows.
 - Outside a graph, `renders` checks only how a submission's correctness is shown, how a text input
-  and a math input are presented, how an input, or the one input in an answer, is labeled, a list
-  item's marker, what a division, a solution and a hint draw around their content, the description
+  and a math input are presented, how an input, or the one input in an answer, is labeled, what a
+  `<slider>` draws, a list item's marker, what a division, a solution and a hint draw around their content, the description
   a component is drawn with, a side by side's layout, an image's and a video's size, source and
   short description, and a `<graph>` itself (its `description` among its fields). In a graph, what
   is rendered is checked, through `renders`, only for a `<point>`, a `<vector>`, a `<line>`, a
   `<lineSegment>`, a `<ray>`, a `<circle>`, a `<polygon>` (with a `<triangle>`, a `<rectangle>` and
-  a `<regularPolygon>`), a `<polyline>`, a `<function>` (its curve) and a `<legend>`: another
-  graphical object (a `<curve>` not drawn from a function, an angle, a `<label>` placed in a graph)
-  has no description yet, a graph drawn in a
+  a `<regularPolygon>`), a `<polyline>`, a `<function>` (its curve), a `<legend>` and what is placed
+  at an anchor (a text, a math, a number, a label, an input, a button, an image): another graphical
+  object (a `<curve>` not drawn from a function, an angle) has no description yet, a graph drawn in a
   graph is described by its kind alone, and an off-graph indicator isn't described. A graph's tick
   scale factors, its controls (`addControls`) and its `shortDescription` aren't described. Grading
   isn't checked yet.
@@ -454,12 +454,7 @@ The features of the case format a row may name, as `open: needs a format feature
 - `a drag of an <endpoint> or <equilibriumPoint>`: a drag step for those tags, which today drags
   only a `<point>` and the other objects it lists.
 - `a renders field`: a field of a drawn component's description that `renders` doesn't compare yet.
-- `a drag of a drawn <math>`: a drag step for a `<math>` (or other text) drawn in a graph at its
-  anchor, which today drags only a `<point>` and the other objects it lists.
-- `a drag of an input in a graph`: a drag step for an input (a `<textInput>`, a `<booleanInput>`)
-  drawn in a graph at its anchor.
-- `a drag of a button in a graph`: a drag step for an action's button (a `<callAction>`, a
-  `<triggerSet>`) drawn in a graph at its anchor.
+- `a drag by one coordinate`: a move that gives only an `x` or only a `y`, which no renderer sends.
 - `a step that opens a hint`: opening a `<hint>`, as a reader does, which its `open` reports and a
   read-only document still allows.
 - `how a value is typeset`: whether a value is drawn as text or typeset as a math, which `shows`

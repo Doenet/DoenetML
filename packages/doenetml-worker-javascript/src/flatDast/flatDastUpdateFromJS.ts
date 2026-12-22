@@ -7,6 +7,7 @@ import {
 import {
     applyElementJsToRustFixups,
     childInstructionToContent,
+    setAdaptedFrom,
     type ComponentInstruction,
     type UpdateInstruction,
 } from "./flatDastFromJS";
@@ -140,7 +141,11 @@ export function seedInstructionMaps(
  * @param knownComponents The components the consumer already holds. One the
  *   action created (a solution's content on reveal) is not among them, and is
  *   shipped whole as `newFlatDastElement`, since there is no element to update.
- *   Omitted, every component is taken as known.
+ *   Omitted, every component is taken as known. A whole element records the
+ *   component it was adapted from (`data.adapted_from`), read from its child
+ *   instruction in these batches, as `flatDastFromJS` does; a known element
+ *   keeps the link it was first sent with, since a component's adapted-from
+ *   component does not change.
  */
 export function flatDastUpdateFromJS(
     updateInstructions: UpdateInstruction[],
@@ -149,6 +154,27 @@ export function flatDastUpdateFromJS(
     knownComponents?: Set<number>,
 ): Record<number, FlatDastElementUpdateFromJS> {
     const updates: Record<number, FlatDastElementUpdateFromJS> = {};
+
+    // Each component's child instruction in these batches, for the link to
+    // the component it was adapted from (`effectiveIdx`), which only the
+    // parent's child instruction carries.
+    const childInstructionByIdx = new Map<number, ComponentInstruction>();
+    for (const instruction of updateInstructions) {
+        for (const rendererState of instruction.rendererStatesToUpdate) {
+            for (const childInstruction of rendererState.childrenInstructions ??
+                []) {
+                if (
+                    childInstruction != null &&
+                    typeof childInstruction !== "string"
+                ) {
+                    childInstructionByIdx.set(
+                        childInstruction.componentIdx,
+                        childInstruction,
+                    );
+                }
+            }
+        }
+    }
 
     function mergeUpdate(idx: number, update: FlatDastElementUpdateFromJS) {
         const existing = updates[idx];
@@ -234,6 +260,11 @@ export function flatDastUpdateFromJS(
                 !knownComponents.has(componentIdx) &&
                 !updates[componentIdx]
             ) {
+                const childInstruction =
+                    childInstructionByIdx.get(componentIdx);
+                if (childInstruction) {
+                    setAdaptedFrom(element.data, childInstruction);
+                }
                 mergeUpdate(componentIdx, { newFlatDastElement: element });
             } else {
                 const update: FlatDastElementUpdateFromJS = {

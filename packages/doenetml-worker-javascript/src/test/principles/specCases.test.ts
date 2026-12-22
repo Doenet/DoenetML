@@ -255,6 +255,23 @@ describe("Spec-file cases", () => {
         ]);
     });
 
+    it("a slide gives where to, a number or a text", () => {
+        const slide = (to: unknown) =>
+            caseProblems({
+                name: "a",
+                doenetML: "a",
+                expect: {},
+                steps: [{ do: "slide", name: "s", to, expect: {} }],
+            });
+        expect(slide(3)).eqls([]);
+        expect(slide("banana")).eqls([]);
+        for (const to of [undefined, [1, 2], NaN]) {
+            expect(slide(to)).eqls([
+                "step 1 (slide): to is not a number, or a slider's text",
+            ]);
+        }
+    });
+
     it("takes a drag's part as a vector's part or a vertex's number, from 1", () => {
         const drag = (part: unknown, step: string = "drag") =>
             caseProblems({

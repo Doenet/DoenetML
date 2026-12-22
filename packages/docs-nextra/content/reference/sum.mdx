@@ -23,6 +23,11 @@ component that renders the sum of its arguments.
 <sum>0 2.5 1 4.1 3</sum>
 ```
 
+```yaml expect
+expect:
+    shows: "10.6"
+```
+
 
 
 `<sum>{:dn}` renders the sum of values in a list of numbers separated by spaces.
@@ -38,6 +43,11 @@ component that renders the sum of its arguments.
 <list type="number" name="numList">1.2 9.9 17.3</list>
 
 <p>Sum = <sum>$numList</sum></p> 
+```
+
+```yaml expect
+expect:
+    shows: "1.2, 9.9, 17.3 Sum = 28.4"
 ```
 
 
@@ -89,6 +99,11 @@ the `<selectRandomNumbers/>{:dn}` component.
 <p>Simplified = 
   <sum extend="$sumOfMaths" simplify/>
 </p> 
+```
+
+```yaml expect
+expect:
+    shows: "x, 3 y, 2 x^{2}, y, -3 x, x^{2} Sum = x + 3 y + 2 x^{2} + y - 3 x + x^{2} Simplified = 3 x^{2} - 2 x + 4 y"
 ```
 
 
