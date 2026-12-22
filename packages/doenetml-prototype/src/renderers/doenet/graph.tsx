@@ -1,3 +1,4 @@
+import { useElementId } from "../utils";
 import React from "react";
 import { useDescription } from "./_description";
 import { useMathJaxOutOfTabOrder } from "./_mathjax-tab-order";
@@ -151,7 +152,7 @@ type BoundingBox = [x1: number, y1: number, x2: number, y2: number];
 export const Graph: BasicComponent<GraphData> = ({ node, htmlId }) => {
     // The board is the element named as the graph, as `DoenetViewer`'s is,
     // so JSXGraph names its parts after it (`<id>_navigationbar`).
-    const boardId = htmlId ?? "jsxgraph-board-" + node.data.id;
+    const boardId = useElementId(htmlId);
     const boardRef = React.useRef<HTMLDivElement>(null);
     // Its labels' math is part of the picture, not a tab stop.
     useMathJaxOutOfTabOrder(boardRef);
@@ -433,7 +434,7 @@ export const Graph: BasicComponent<GraphData> = ({ node, htmlId }) => {
                     aria-details={descriptionId}
                 >
                     <GraphWithControls
-                        htmlId={htmlId ?? boardId}
+                        htmlId={boardId}
                         props={props}
                         availableWidth={availableWidth}
                     >

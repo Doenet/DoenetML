@@ -35,6 +35,7 @@ import VariantSelect from "./_variant-select";
 import { useT } from "../../i18n";
 import "./code-editor.css";
 import "./code-editor-help.css";
+import { useElementId } from "../utils";
 
 // The editor is loaded when a document first draws one, so a document
 // without one does not load it.
@@ -186,7 +187,10 @@ export const CodeEditor: BasicComponent<CodeEditorData> = ({
     const [documentInteracted, setDocumentInteracted] = React.useState(false);
     const [viewerResetNum, setViewerResetNum] = React.useState(0);
     const [responses, setResponses] = React.useState<SubmittedResponse[]>([]);
-    const activityId = `${htmlId ?? id}`;
+    // Its id, and its results document's: one of its own when it has no
+    // `htmlId`, so two editors' results don't share their ids or messages.
+    const elementId = useElementId(htmlId);
+    const activityId = elementId;
     React.useEffect(() => {
         function listener(event: MessageEvent) {
             if (event.data?.subject !== "SPLICE.sendEvent") return;
@@ -521,7 +525,7 @@ export const CodeEditor: BasicComponent<CodeEditorData> = ({
                         key={viewerResetNum}
                         doenetML={viewerSource}
                         activityId={activityId}
-                        prefixForIds={`${htmlId ?? `doenet-id-${id}`}::`}
+                        prefixForIds={`${elementId}::`}
                         darkMode={theme}
                         setDiagnosticsCallback={setDiagnostics}
                         requestedVariantIndex={variants.index}
