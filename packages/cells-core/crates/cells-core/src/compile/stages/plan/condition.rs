@@ -806,8 +806,10 @@ impl<'t> CondParser<'t> {
         self.toks.get(self.pos + k)
     }
 
+    /// Whether the next token is the operator word `w`, in any case
+    /// (VALUES-1.6).
     fn is_word(&self, w: &str) -> bool {
-        matches!(self.peek(0), Some(Token::Ident(s)) if s == w)
+        matches!(self.peek(0), Some(Token::Ident(s)) if s.eq_ignore_ascii_case(w))
     }
 
     fn is_op(&self, k: usize, c: char) -> bool {
@@ -1036,6 +1038,23 @@ impl<'t> CondParser<'t> {
                 let h = cp.sym_operand(wiring, render_tokens(inner), Post::None);
                 return Ok(wiring.hidden(Source::computed(OpSpec::Sym(SymKind::IsBlank), vec![h])));
             }
+            // `isnumber(v)` and `isinteger(v)`: whether `v`, read as
+            // written, is a finite number, or an integer (VALUES-2.9), the
+            // name in any case (VALUES-1.6): a free symbol is no number, so
+            // `isnumber(x-x)` is false.
+            for (name, op) in [
+                ("isnumber", OpSpec::IsFinite),
+                ("isinteger", OpSpec::IsInteger),
+            ] {
+                if let Some(span) = self.call_of(&a, name) {
+                    let inner = Operand {
+                        numeric: self.numeric_of(cp, span.clone())?,
+                        span,
+                    };
+                    let v = self.number(cp, wiring, &inner);
+                    return Ok(wiring.hidden(Source::computed(op, vec![v])));
+                }
+            }
             // A lone operand holds only when it is a boolean: a number, a
             // math or a text is a type mix (VALUES-1.4).
             if let Some(mix) = self.not_boolean(&a) {
@@ -1191,13 +1210,27 @@ impl<'t> CondParser<'t> {
             }
             self.pos += 1;
         }
-        let toks = &self.toks[start..self.pos];
+        let numeric = self.numeric_of(cp, start..self.pos)?;
+        Ok(Operand {
+            span: start..self.pos,
+            numeric,
+        })
+    }
+
+    /// The tokens in `span` as a lowered numeric source, `None` when the
+    /// engine reads them (a free symbol, a function it reads, or a list).
+    fn numeric_of(
+        &self,
+        cp: &mut Planning,
+        span: std::ops::Range<usize>,
+    ) -> Result<Option<Source>> {
+        let toks = &self.toks[span];
         // A list is compared in the engine, as a tuple of its entries is
         // (#3668).
         let names_list = toks
             .iter()
             .any(|tok| matches!(tok, Token::Cell(p) if self.kind_of(*p).is_some_and(|k| k.list)));
-        let numeric = match toks {
+        Ok(match toks {
             [] => return Err(self.err("expected a value".into())),
             _ if names_list => None,
             [Token::Ident(w)] if w.eq_ignore_ascii_case("true") => Some(Source::constant(1.0)),
@@ -1216,10 +1249,6 @@ impl<'t> CondParser<'t> {
                 // `cos`, `mod`) or `e` (ADR 0083): the engine's.
                 _ => None,
             },
-        };
-        Ok(Operand {
-            span: start..self.pos,
-            numeric,
         })
     }
 
@@ -1248,15 +1277,20 @@ impl<'t> CondParser<'t> {
 
     /// The argument of an operand that is one call `isblank(...)`.
     fn is_blank_call(&self, a: &Operand) -> Option<&'t [Token]> {
-        let toks: &'t [Token] = self.toks;
+        self.call_of(a, "isblank").map(|span| &self.toks[span])
+    }
+
+    /// The span of the argument of an operand that is one call `name(...)`,
+    /// the name in any case.
+    fn call_of(&self, a: &Operand, name: &str) -> Option<std::ops::Range<usize>> {
         let span = a.span.clone();
-        match &toks[span.clone()] {
+        match &self.toks[span.clone()] {
             [Token::Ident(w), Token::LParen, .., Token::RParen]
-                if w.eq_ignore_ascii_case("isblank")
+                if w.eq_ignore_ascii_case(name)
                     && self.matching(span.start + 1).ok() == Some(span.end - 1)
                     && span.end - span.start > 3 =>
             {
-                Some(&toks[span.start + 2..span.end - 1])
+                Some(span.start + 2..span.end - 1)
             }
             _ => None,
         }
@@ -1443,7 +1477,10 @@ fn is_condition_token(t: &Token) -> bool {
         Token::Eq => true,
         Token::Op(c) => matches!(c, '<' | '>' | '!' | '&' | '|'),
         Token::Ident(w) => {
-            matches!(w.as_str(), "and" | "or" | "xor" | "not") || set_relation(w).is_some()
+            ["and", "or", "xor", "not"]
+                .iter()
+                .any(|k| w.eq_ignore_ascii_case(k))
+                || set_relation(w).is_some()
         }
         _ => false,
     }
