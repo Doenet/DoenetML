@@ -1,3 +1,4 @@
+import { useT } from "../../../../i18n";
 import React from "react";
 import ControlsStack from "../primitives/ControlsStack";
 import ControlCard from "../primitives/ControlCard";
@@ -50,6 +51,7 @@ export default React.memo(function RegularPolygonControlsFamily({
     isGraphControlExpanded,
     toggleGraphControlExpanded,
 }: GraphControlsFamilyProps) {
+    const t = useT();
     const graphControlsMode = normalizeGraphControlsMode(SVs.addControls);
     if (graphControlsMode === "none") {
         return null;
@@ -158,7 +160,11 @@ export default React.memo(function RegularPolygonControlsFamily({
                 return null;
             }
 
-            const fallbackLabel = `Regular polygon ${regularPolygon.regularPolygonNumber}`;
+            const fallbackLabel = t(
+                "graph-controls-regular-polygon",
+                { number: regularPolygon.regularPolygonNumber },
+                `Regular polygon ${regularPolygon.regularPolygonNumber}`,
+            );
             const labelForAria = accessibleLabelText({
                 label: regularPolygon.label,
                 labelHasLatex: regularPolygon.labelHasLatex,
@@ -197,16 +203,44 @@ export default React.memo(function RegularPolygonControlsFamily({
                                 controlId={`regularPolygon-${regularPolygon.componentIdx}-center`}
                                 componentIdx={regularPolygon.componentIdx}
                                 pointRole="regularPolygon"
-                                sectionHeading="Center"
+                                sectionHeading={t(
+                                    "graph-controls-center",
+                                    undefined,
+                                    "Center",
+                                )}
                                 sectionHeadingHasDivider={
                                     section.sectionHeadingHasDivider
                                 }
-                                labelForAria={`center of ${labelForAria}`}
-                                pairAriaLabel={`center coordinates for ${labelForAria}`}
-                                xSliderAriaLabel={`center x coordinate for ${labelForAria}`}
-                                ySliderAriaLabel={`center y coordinate for ${labelForAria}`}
-                                xInputAriaLabel={`center x input for ${labelForAria}`}
-                                yInputAriaLabel={`center y input for ${labelForAria}`}
+                                labelForAria={t(
+                                    "graph-controls-center-of",
+                                    { label: labelForAria },
+                                    `center of ${labelForAria}`,
+                                )}
+                                pairAriaLabel={t(
+                                    "graph-controls-center-coordinates-for",
+                                    { label: labelForAria },
+                                    `center coordinates for ${labelForAria}`,
+                                )}
+                                xSliderAriaLabel={t(
+                                    "graph-controls-center-x-coordinate-for",
+                                    { label: labelForAria },
+                                    `center x coordinate for ${labelForAria}`,
+                                )}
+                                ySliderAriaLabel={t(
+                                    "graph-controls-center-y-coordinate-for",
+                                    { label: labelForAria },
+                                    `center y coordinate for ${labelForAria}`,
+                                )}
+                                xInputAriaLabel={t(
+                                    "graph-controls-center-x-input-for",
+                                    { label: labelForAria },
+                                    `center x input for ${labelForAria}`,
+                                )}
+                                yInputAriaLabel={t(
+                                    "graph-controls-center-y-input-for",
+                                    { label: labelForAria },
+                                    `center y input for ${labelForAria}`,
+                                )}
                                 graphControlsMode={graphControlsMode}
                                 pointControlsMode="both"
                                 x={regularPolygon.center.x}
@@ -230,11 +264,19 @@ export default React.memo(function RegularPolygonControlsFamily({
                                 controlId={`regularPolygon-${regularPolygon.componentIdx}-radius`}
                                 componentIdx={regularPolygon.componentIdx}
                                 scalarRole="radius"
-                                sectionHeading="Radius"
+                                sectionHeading={t(
+                                    "graph-controls-radius",
+                                    undefined,
+                                    "Radius",
+                                )}
                                 sectionHeadingHasDivider={
                                     section.sectionHeadingHasDivider
                                 }
-                                label="radius"
+                                label={t(
+                                    "graph-controls-radius-label",
+                                    undefined,
+                                    "radius",
+                                )}
                                 graphControlsMode={graphControlsMode}
                                 value={regularPolygon.radius}
                                 min={0}
@@ -248,8 +290,16 @@ export default React.memo(function RegularPolygonControlsFamily({
                                 }
                                 parseValue={parseSingleMathNumber}
                                 controlFamily="regularPolygon"
-                                sliderAriaLabel={`radius for ${labelForAria}`}
-                                inputAriaLabel={`radius input for ${labelForAria}`}
+                                sliderAriaLabel={t(
+                                    "graph-controls-radius-for",
+                                    { label: labelForAria },
+                                    `radius for ${labelForAria}`,
+                                )}
+                                inputAriaLabel={t(
+                                    "graph-controls-radius-input-for",
+                                    { label: labelForAria },
+                                    `radius input for ${labelForAria}`,
+                                )}
                                 commitErrorContext={`[graph-controls] failed to commit regular polygon ${regularPolygon.componentIdx} radius input`}
                                 onUpdateScalar={changeRegularPolygonRadius}
                             />
@@ -267,7 +317,11 @@ export default React.memo(function RegularPolygonControlsFamily({
     return (
         <ControlsStack
             id={`${id}-regularPolygons`}
-            ariaLabel="Regular polygon controls"
+            ariaLabel={t(
+                "graph-controls-regular-polygons",
+                undefined,
+                "Regular polygon controls",
+            )}
         >
             {cards}
         </ControlsStack>

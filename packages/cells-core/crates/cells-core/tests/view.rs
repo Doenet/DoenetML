@@ -299,6 +299,28 @@ fn a_division_shown_as_a_list_item_says_so() {
 }
 
 #[test]
+fn a_paragraph_div_graph_or_choice_input_that_leads_a_list_item_says_so() {
+    let doc = load(
+        r#"<ol><li><p name="p1">a</p><p name="p2">b</p></li><li><choiceInput name="ci"><choice>x</choice></choiceInput></li><li><div name="d"><graph name="g"/></div></li></ol><p name="out">c</p>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let p = |name: &str| props(element(&root, &v, &doc, name)).clone();
+    for (name, leads, alignment) in [
+        ("p1", true, "baseline"),
+        ("p2", false, "none"),
+        ("ci", true, "flex-start"),
+        // A wrapper leads, and passes the lead to its first child.
+        ("d", true, "flex-start"),
+        ("g", true, "flex-start"),
+        ("out", false, "none"),
+    ] {
+        assert_eq!(p(name)["renderInlineForListItem"], leads, "{name}");
+        assert_eq!(p(name)["listItemInlineAlignment"], alignment, "{name}");
+    }
+}
+
+#[test]
 fn a_list_is_separated_by_commas() {
     let doc =
         load(r#"<p name="p"><group displayWithCommas><em>a</em><em>b</em><em>c</em></group></p>"#)
