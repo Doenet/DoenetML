@@ -8239,17 +8239,6 @@ expect:
         bi: { label: "True?", labelPosition: end }
         ci: { label: "Pick:", labelPosition: start }
         a1: { label: 'Enter \(y\):', labelPosition: start }
-expectedFailures:
-    cells:
-        ref: "#4194"
-        reason: "the input written in the answer isn't given its label"
-        fails:
-            - 'after the load: renders mi: label is ""'
-            - 'after the load: renders mi: labelHasLatex is false'
-            - 'after the load: renders ti: label is ""'
-            - 'after the load: renders bi: label is ""'
-            - 'after the load: renders ci: label is ""'
-            - 'after the load: renders a1: label is ""'
 ```
 
 ### answer.focused: an answer is focused while one of its inputs is

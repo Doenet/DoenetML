@@ -861,8 +861,31 @@ export async function roundTrip(
  * reload may number them anew). */
 type Drawn = string | { element: string; props: unknown; children: Drawn[] };
 
+/** A prop that names another element by its id (`labelElementId`,
+ * `captionChild`, a division's `title`). */
+const ID_PROP = /(ElementId|Child|^title)$/;
+
 function drawnTree(flat: HeadlessFlatDast): Drawn[] {
     const seen = new Set<number>();
+    // An id in a prop is left out as the tree's are: the element it names
+    // is compared by its name instead.
+    const props = (p: unknown): unknown => {
+        if (!p || typeof p !== "object") return p;
+        return Object.fromEntries(
+            Object.entries(p as Record<string, unknown>).map(([k, v]) => {
+                const named =
+                    ID_PROP.test(k) && typeof v === "number"
+                        ? flat.elements[v]
+                        : undefined;
+                return [
+                    k,
+                    named
+                        ? `<${named.type === "error" ? "error" : named.name}>`
+                        : v,
+                ];
+            }),
+        );
+    };
     const walk = (children: unknown[]): Drawn[] =>
         children.flatMap((child): Drawn[] => {
             if (typeof child === "string") return [child];
@@ -877,7 +900,7 @@ function drawnTree(flat: HeadlessFlatDast): Drawn[] {
             return [
                 {
                     element: e.name,
-                    props: e.data.props,
+                    props: props(e.data.props),
                     children: walk(e.children ?? []),
                 },
             ];
