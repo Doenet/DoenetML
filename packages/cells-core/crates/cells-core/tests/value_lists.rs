@@ -8,11 +8,8 @@ mod common;
 use cells_core::Document;
 use cells_core::testing::reference;
 use cells_core::testing::test_utils::{load, load_error};
+use common::text;
 use common::*;
-
-fn text(doc: &Document, name: &str) -> String {
-    doc.rendered_text(doc.resolve_path(name).unwrap())
-}
 
 /// A piece is given state: a write through its entry lands on it, and a
 /// list reading it follows.

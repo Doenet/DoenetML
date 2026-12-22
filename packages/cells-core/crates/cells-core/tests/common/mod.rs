@@ -82,3 +82,8 @@ pub fn move_point(doc: &mut Document, name: &str, x: f64, y: f64) {
     assert!(t.dropped.is_empty(), "dropped {:?}", t.dropped);
     assert_eq!(reference::check(doc), None);
 }
+
+/// What component `name` shows, as text.
+pub fn text(doc: &Document, name: &str) -> String {
+    doc.rendered_text(doc.resolve_path(name).unwrap())
+}
