@@ -11,13 +11,12 @@ description shows nothing. What a component is named by is read with `renders`: 
 `shortDescription`, the text it is named by (`""` with none); a graph's, an image's and a chart's
 `decorative`; and a matrix input's and a fraction input's `boxesNamed`, whether each of its boxes
 has a name of its own ([README](README.md#checks-of-one-component)). An answer's is the input's it
-makes.
+makes. A `<slider>` drawn outside a graph is described by its `shortDescription` alone.
 
-**Not stated yet.** These wait on the maintainer, on #3250, and no case checks them: what a short
-description holding math (`<m>`, `<math>`, a reference to a math input) reads as; what an answer's
-short description does when the answer holds an input written in it; whether a `<slider>` takes a
-short description; and every accessibility diagnostic (`doenet-a…`), a missing short description's
-included.
+A component a reader would meet with no name, no short description, no label and not `decorative`,
+is reported at load by an accessibility diagnostic (DIAGNOSTICS-2.10), which a case checks with
+`accessibility`. An answer's short description goes to the one input written in it as its label
+does (ANSWERS-1.7).
 
 ## What it names
 
@@ -25,7 +24,7 @@ included.
 
 **Statement.** A `<shortDescription>` written in a `<graph>`, an `<image>`, a `<video>`, a
 `<chart>` or an input (a `<textInput>`, a `<mathInput>`, a `<booleanInput>`, a `<choiceInput>`, a
-`<matrixInput>`, a `<fractionInput>`) is that component's accessible name: what a screen reader
+`<matrixInput>`, a `<fractionInput>`, a `<slider>`: `shortDescription.slider`) is that component's accessible name: what a screen reader
 says for it where the reader meets it. Written in an `<answer>`, it names the input the answer
 makes. It isn't drawn with the document's content.
 
@@ -111,6 +110,41 @@ expect:
         a: { shortDescription: Speed }
         b: { shortDescription: Word }
         c: { shortDescription: Animal }
+```
+
+### shortDescription.slider: a slider takes a short description, as an input does
+
+**Statement.** A `<slider>` takes a `<shortDescription>`, as an input does: it is the slider's
+accessible name, what a screen reader says for it, with no warning. A slider with neither a short
+description nor a label is reported as any input is (DIAGNOSTICS-2.10).
+
+```yaml case
+name: a slider is named by its short description, and one with no name is reported
+principle: DIAGNOSTICS-2.10
+doenetML: |
+    <slider name="s" from="0" to="5"><shortDescription>Speed</shortDescription></slider>
+    <slider name="s2" from="0" to="5"/>
+    <slider name="s3" from="0" to="5"><label>Speed</label></slider>
+expect:
+    renders:
+        s: { shortDescription: Speed }
+        s2: { shortDescription: "" }
+    accessibility:
+        - { level: 1, marks: "<slider", code: doenet-a0003 }
+expectedFailures:
+    js:
+        ref: "#4248"
+        reason: "a slider takes no short description: a warning, none sent, and no diagnostic for one with no name"
+        fails:
+            - "after the load: renders s: shortDescription"
+            - "after the load: renders s2: shortDescription"
+            - 'after the load: unexpected warning doenet-w0107 at "<slider name=\"s\" from=\"0\" to=\"5\"><shortDescription>Speed</shortDescription></slider>"'
+            - 'after the load: no accessibility level 1 at "<slider"'
+    cells:
+        ref: "#2927"
+        reason: "the slider's own short description is sent empty"
+        fails:
+            - "after the load: renders s: shortDescription"
 ```
 
 ## What it holds
@@ -230,6 +264,67 @@ doenetML: |
 expect:
     renders:
         i: { shortDescription: "n is 3, a big cat" }
+```
+
+### shortDescription.math: math in a short description reads as plain text, with an advisory
+
+**Statement.** A short description holding math (an `<m>`, a `<math>`, or a reference to a math
+value, such as a math input or an `<interval>`) reads as plain text, each math as the text it shows
+(`y = x²`). `$c.shortDescription` is that same plain text (`Of x²`). Math written in one gets an
+accessibility advisory of level 2 at the `<shortDescription`, to spell the math out in words: a
+`<math>` inside a `<text>` and a `<number>` are text here, with none. The goal is #4218, which will
+change both: a screen reader is given the math read as words ("x squared"), and the advisory goes
+once both viewers do that. A later step there may show `$g.shortDescription` with its math typeset,
+as a reference to a label is; the plain text is what a text value of it reads.
+
+```yaml case
+name: math in a short description reads as plain text, with an advisory at the short description
+doenetML: |
+    <image name="i" source="a.png"><shortDescription>The graph of <m>y=x^2</m> and <math>x^3</math></shortDescription></image>
+    <graph name="g"><shortDescription>Of <m>x^2</m></shortDescription></graph>
+expect:
+    renders:
+        i: { shortDescription: "The graph of y = x² and x³" }
+    references:
+        - { ref: $g.shortDescription, value: "Of x²" }
+    accessibility:
+        - { level: 2, marks: "<shortDescription", code: doenet-a0005 }
+        - { level: 2, marks: "<shortDescription", code: doenet-a0005 }
+expectedFailures:
+    cells:
+        ref: "#4247"
+        reason: "an <m> reads as its LaTeX, $g.shortDescription is empty, and there is no advisory"
+        fails:
+            - "after the load: renders i: shortDescription"
+            - "after the load: $g.shortDescription is"
+            - 'after the load: no accessibility level 2 at "<shortDescription"'
+```
+
+```yaml case
+name: a math, an m, a reference to an interval or a math input get the advisory; a text and a number don't
+doenetML: |
+    <interval name="int">(3,4)</interval>
+    <math name="m1">4</math>
+    <mathInput name="mi" prefill="x"><label>M</label></mathInput>
+    <graph><shortDescription>Note that <math>y=x</math></shortDescription></graph>
+    <graph><shortDescription>Note that <m>y=x</m></shortDescription></graph>
+    <graph><shortDescription>Note that y=x</shortDescription></graph>
+    <graph><shortDescription>Note that <text><math>y=x</math></text></shortDescription></graph>
+    <graph><shortDescription>Note that $int</shortDescription></graph>
+    <graph><shortDescription>Note that <number displayDecimals="$m1">$m1</number></shortDescription></graph>
+    <image source="a.png"><shortDescription>Value $mi here</shortDescription></image>
+expect:
+    accessibility:
+        - { level: 2, marks: "<shortDescription", code: doenet-a0005 }
+        - { level: 2, marks: "<shortDescription", code: doenet-a0005 }
+        - { level: 2, marks: "<shortDescription", code: doenet-a0005 }
+        - { level: 2, marks: "<shortDescription", code: doenet-a0005 }
+expectedFailures:
+    cells:
+        ref: "#4247"
+        reason: "no advisory"
+        fails:
+            - 'after the load: no accessibility level 2 at "<shortDescription"'
 ```
 
 ## Several
@@ -705,6 +800,23 @@ expectedFailures:
             - 'after the load: no error at "shortDescription=\"image attr\""'
             - 'after the load: no error at "shortDescription=\"input attr\""'
             - 'after the load: no error at "shortDescription=\"answer attr\""'
+```
+
+### shortDescription.description-attribute: the old `description` attribute is a short description, with a warning
+
+**Statement.** The attribute `description="…"`, from an old version of DoenetML, is read as a
+short description written as a child, with a deprecation warning at the attribute: write a
+`<shortDescription>` child instead.
+
+```yaml case
+name: an image's description attribute is its short description, with a deprecation warning
+doenetML: <image name="i" source="a.png" description="A tree"/>
+expect:
+    renders:
+        i: { shortDescription: A tree }
+    diagnostics:
+        - { level: warning, marks: 'description="A tree"', code: doenet-w0120 }
+    accessibility: []
 ```
 
 ### shortDescription.decorative: a graph, an image or a chart can be decorative
