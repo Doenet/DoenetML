@@ -8,8 +8,9 @@
  * The math input preview's error case types the unparseable LaTeX the
  * original sent with `callAction1`.
  *
- * Not ported: the two DoenetEditor cases. The test runner draws the
- * prototype only as a viewer, not in its editor (#2919).
+ * The two DoenetEditor cases are known failures until the test runner draws the
+ * prototype's editor for showEditor (#2919); they also check that the editor
+ * is drawn, since the viewer alone passes axe.
  */
 import { knownFailure } from "./prototype";
 describe(
@@ -1530,6 +1531,91 @@ describe(
 
                 cy.checkAccessibility([".doenet-document"], {
                     onlyWarnImpacts: ["moderate", "minor"],
+                });
+            },
+        );
+
+        knownFailure(
+            "#2919",
+            "the runner draws the prototype only as a viewer: showEditor doesn't draw the prototype's DoenetEditor",
+            "DoenetEditor",
+            () => {
+                cy.get("#testRunner_toggleControls").click();
+                cy.get("#testRunner_showEditor").click();
+                cy.wait(100);
+                cy.get("#testRunner_toggleControls").click();
+
+                cy.window().then(async (win) => {
+                    win.postMessage(
+                        {
+                            usePrototype: true,
+                            doenetML: `
+        <title>Example Test Content</title>
+
+        <math name="x">5</math>
+        <p>The value of x is: $x.value </p>
+
+        <!-- Commented out -->
+
+        Invalid closing tag: </section>
+
+        Missing closing tag: <section>
+        <invalidTag />
+    `,
+                        },
+                        "*",
+                    );
+                });
+
+                cy.get("#x").should("be.visible");
+                // the editor beside the viewer
+                cy.get(".cm-editor").should("be.visible");
+
+                cy.checkAccessibility(null, {
+                    // onlyWarnImpacts: ["moderate", "minor"],
+                });
+            },
+        );
+
+        knownFailure(
+            "#2919",
+            "the runner draws the prototype only as a viewer: showEditor doesn't draw the prototype's DoenetEditor",
+            "DoenetEditor - read only",
+            () => {
+                cy.get("#testRunner_toggleControls").click();
+                cy.get("#testRunner_showEditor").click();
+                cy.get("#testRunner_readOnly").click();
+                cy.wait(100);
+                cy.get("#testRunner_toggleControls").click();
+
+                cy.window().then(async (win) => {
+                    win.postMessage(
+                        {
+                            usePrototype: true,
+                            doenetML: `
+        <title>Example Test Content</title>
+
+        <math name="x">5</math>
+        <p>The value of x is: $x.value </p>
+
+        <!-- Commented out -->
+
+        Invalid closing tag: </section>
+
+        Missing closing tag: <section>
+        <invalidTag />
+    `,
+                        },
+                        "*",
+                    );
+                });
+
+                cy.get("#x").should("be.visible");
+                // the editor beside the viewer
+                cy.get(".cm-editor").should("be.visible");
+
+                cy.checkAccessibility(null, {
+                    // onlyWarnImpacts: ["moderate", "minor"],
                 });
             },
         );
