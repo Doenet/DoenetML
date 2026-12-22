@@ -1,17 +1,14 @@
 import React from "react";
 import { BasicComponentWithPassthroughChildren } from "../types";
-import "./side-by-side.css";
 
 /**
- * Stack renders its children one above the other.
+ * Renders a `<stack>`, and an `<sbsGroup>`, as the JavaScript viewer does
+ * (`containerBlock.tsx` in `@doenet/doenetml`): a plain block, its children
+ * one above the other.
  */
 export const Stack: BasicComponentWithPassthroughChildren = ({
     children,
     htmlId,
 }) => {
-    return (
-        <div className="stack" id={htmlId}>
-            {children}
-        </div>
-    );
+    return <div id={htmlId}>{children}</div>;
 };

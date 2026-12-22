@@ -53,6 +53,8 @@ component! {
         radius: by_planner { rendered, expr_of: radiusExpr },
         radiusExpr: by_planner { expr_of: radiusExpr },
         emphasizeRightAngle: by_planner { rendered, boolean },
+        // Shown or not, a display setting (ADR 0071, #2982).
+        hide: display,
     }
     combined_props {
         points: [x1, y1, x2, y2, x3, y3],

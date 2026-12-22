@@ -25,6 +25,8 @@ component! {
     default_prop: points,
     props {
         numPoints: list_len { rendered },
+        // Shown or not, a display setting (ADR 0071, #2982).
+        hide: display,
     }
     list {
         names: [points],

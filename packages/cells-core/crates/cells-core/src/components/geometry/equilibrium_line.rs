@@ -29,6 +29,8 @@ component! {
         equation: by_planner { expr_of: equation },
         // A boolean in the current core; here a 0/1 cell.
         stable: by_planner { interactive, rendered },
+        // Shown or not, a display setting (ADR 0071, #2982).
+        hide: display,
     }
     list {
         names: [points, endpoints],
