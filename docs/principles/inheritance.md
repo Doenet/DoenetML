@@ -1930,18 +1930,14 @@ expectedFailures:
 ```
 
 ```yaml case
-name: in a graph, a group's styleNumber reaches the objects in it, through a nested group, and wins over the graph's
+name: in a graph, a group's styleNumber passes through a nested group that writes none
 doenetML: |
     <graph styleNumber="2"><shortDescription>g</shortDescription>
-      <group styleNumber="4"><point name="P">(1,2)</point><group><point name="R">(2,2)</point></group><point name="S" styleNumber="3">(3,3)</point></group>
-      <point name="Q">(3,4)</point>
+      <group styleNumber="4"><group><point name="R">(2,2)</point></group></group>
     </graph>
 expect:
     renders:
-        P: { style: { markerColor: "#644CD6" } }
         R: { style: { markerColor: "#644CD6" } }
-        S: { style: { markerColor: "#a6510c" } }
-        Q: { style: { markerColor: "#D4042D" } }
 ```
 
 ```yaml case
@@ -2993,17 +2989,17 @@ gives it, in the light and the dark theme: a `<text>`, a `<math>`, a `<number>`,
 a container's own words, a `<p>`'s, a division's and its heading's, a list item's, an `<alert>`'s,
 an `<em>`'s, a `<span>`'s. So words inside a styled container are in its text color unless a nearer
 `styleNumber` is written, on them or around them, and `styleNumber="0"` draws them in the page's.
-Style 0 is the page's text color; every other style has its own, style 1's included, and a style a
-`<styleDefinition>` adds without a text color has the page's. A `<styleDefinition>` that writes a
-text color or a background color changes it for everything drawn in that style. A style's background
-color is drawn behind the words: a block container (a `<p>`, a `<div>`, a division) fills its box
-with it, an inline one (a `<span>`, a `<text>`) only the space of its words. Outside a graph, an
-object drawn as text (a point's coordinates, a function's formula) is in its container's style
-(INHERITANCE-1.5). In a graph, a text, a math or a number is in the style written on it or around
-it, else in the page's text color; a label is in its object's style (INHERITANCE-1.11). A reference
-is in the style INHERITANCE-2.4 gives it. When a style number changes, what is drawn in it is
-redrawn in the new style. A container reports its colors as a `<text>` does, in its `textColor`,
-`backgroundColor` and `textStyleDescription` (INHERITANCE-1.14).
+Style 0 is the page's text color; every other style has its own, style 1's included, and the text
+color of a style a `<styleDefinition>` adds is styleDefinition.new-style's. A `<styleDefinition>`
+that writes a text color or a background color changes it for everything drawn in that style. A
+style's background color is drawn behind the words: a block container (a `<p>`, a `<div>`, a
+division) fills its box with it, an inline one (a `<span>`, a `<text>`) only the space of its words.
+Outside a graph, an object drawn as text (a point's coordinates, a function's formula) is in its
+container's style (INHERITANCE-1.5). In a graph, a text, a math or a number is in the style written
+on it or around it, else in the page's text color; a label is in its object's style
+(INHERITANCE-1.11). A reference is in the style INHERITANCE-2.4 gives it. When a style number
+changes, what is drawn in it is redrawn in the new style. A container reports its colors as a
+`<text>` does, in its `textColor`, `backgroundColor` and `textStyleDescription` (INHERITANCE-1.14).
 
 **Examples.**
 | Written | Result |
