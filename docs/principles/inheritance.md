@@ -1779,7 +1779,8 @@ they are attributes the tag doesn't have), #3218 (in the JavaScript core, a refe
 `styleNumber` written takes the source's default style, not the container it sits in), #3221
 (`maxNumAttempts` and `disableAfterCorrect` don't pass from a container to the answers inside), #3313 (in the JavaScript
 core, a copy whose `styleNumber` becomes 0 through a reference takes style 1, not its source's, and
-is drawn in it).
+is drawn in it), #4198 (on the cells core, `<styleDefinition styleNumber="0">` is no error, and
+restyles style 1).
 
 **Cases.**
 
@@ -1965,8 +1966,8 @@ expect:
         - { level: error, marks: styleNumber="0", code: doenet-e0107 }
 expectedFailures:
     cells:
-        ref: "#3163"
-        reason: "no error at styleNumber=\"0\", and textColor isn't a property: $t.textColor is an error"
+        ref: "#4198, #2983"
+        reason: "no error at styleNumber=\"0\" (#4198), and textColor isn't a property: $t.textColor is an error (#2983)"
         fails:
             - "after the load: shows"
             - 'after the load: no error at "styleNumber=\"0\""'
@@ -2580,9 +2581,14 @@ the dark theme, the shapes, sizes, widths and opacity that style gives each part
 such as a point's marker or a line's stroke. Its label is drawn in the style's text color
 (INHERITANCE-1.5), or, with `applyStyleToLabel`, in the color the object is drawn in. A
 `<styleDefinition>` in a `<setup>` changes what a style draws, for every object in that style. A
-style attribute written on the object (a point's `markerStyle`, `markerSize`, `markerColor`)
-overrides its style's, for that object alone. Which parts an object draws, and so which style
-attributes it has, is its own tag's.
+style number no style is defined for is drawn in the default style, style 1's look in the `default`
+palette; a style number that changes redraws the object in its new style. A `styleNumber` that isn't
+whole is rounded to the nearest (ATTRIBUTES-1.1), and a negative one is an error at the attribute,
+read as not written (DIAGNOSTICS-2.8). A style attribute written on the object (a point's
+`markerStyle`, `markerSize`, `markerFilled`, a line's `lineWidth`, `lineStyle`) overrides its
+style's, for that object alone. Colors, and the opacity of a line or a marker, are set by a style
+only: written on an object, they are attributes it doesn't have (DIAGNOSTICS-2.8). Which parts an
+object draws, and so which style attributes it has, is its own tag's.
 
 **Examples.**
 | Written | Result |
@@ -2597,7 +2603,11 @@ colored: INHERITANCE-1.5.
 
 **Related.** INHERITANCE-1.5, INHERITANCE-2.4.
 
-**Status.** Holds.
+**Status.** Known violations: #3314 (a negative `styleNumber` is no error, and the object is drawn
+in the default style, not the one it would have with none written), #3292 (on the cells core, a
+`styleNumber` from a reference, written on the object or on a group around it, is read as not
+written), #3080 (on the cells core, a color or an opacity written on an object is an error at the
+whole tag, not at the attribute).
 
 **Cases.**
 
@@ -2682,6 +2692,179 @@ expect:
         p:
             filled: false
             style: { lineColor: "#1f5dff", lineWidth: 4 }
+```
+
+```yaml case
+name: a style number no style is defined for is drawn in the default style
+doenetML: <graph><point name="P" styleNumber="7">(1,2)</point><line name="l" styleNumber="12" through="(0,0) (1,1)"/></graph>
+expect:
+    renders:
+        P:
+            style: { markerColor: "#1f5dff", markerColorDarkMode: "#648FFF", markerStyle: circle, markerSize: 5, markerOpacity: 0.7 }
+        l: { style: { lineColor: "#1f5dff", lineWidth: 4 } }
+```
+
+```yaml case
+principle: ATTRIBUTES-1.1
+name: a styleNumber that isn't whole is rounded to the nearest
+doenetML: <graph><point name="P" styleNumber="2.6">(1,2)</point><point name="Q" styleNumber="2.4">(3,4)</point></graph>
+expect:
+    renders:
+        P: { style: { markerColor: "#a6510c", markerStyle: triangle } }
+        Q: { style: { markerColor: "#D4042D", markerStyle: square } }
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.8
+name: a negative styleNumber is an error, read as not written
+doenetML: |
+    <stylePalette palette="okabeIto"/>
+    <graph><point name="P" styleNumber="-2">(1,2)</point><group styleNumber="3"><point name="Q" styleNumber="-1">(3,4)</point></group></graph>
+expect:
+    renders:
+        P: { style: { markerColor: "#0072b2" } }
+        Q: { style: { markerColor: "#009e73" } }
+    diagnostics:
+        - { level: error, marks: styleNumber="-2" }
+        - { level: error, marks: styleNumber="-1" }
+expectedFailures:
+    js:
+        ref: "#3314"
+        reason: "no error, and the point is drawn in the default style, not the style it would have with none written"
+        fails:
+            - "after the load: renders P: style.markerColor"
+            - "after the load: renders Q: style.markerColor"
+            - 'after the load: no error at "styleNumber=\"-2\""'
+            - 'after the load: no error at "styleNumber=\"-1\""'
+    cells:
+        ref: "#3314"
+        reason: "no error, and the point is drawn in the default style, not the style it would have with none written"
+        fails:
+            - "after the load: renders P: style.markerColor"
+            - "after the load: renders Q: style.markerColor"
+            - 'after the load: no error at "styleNumber=\"-2\""'
+            - 'after the load: no error at "styleNumber=\"-1\""'
+```
+
+```yaml case
+name: an object is redrawn as its styleNumber changes
+doenetML: |
+    <mathInput name="sn" prefill="2"/>
+    <graph><point name="P" styleNumber="$sn">(1,2)</point></graph>
+expect:
+    renders:
+        P: { style: { markerColor: "#D4042D", markerStyle: square } }
+steps:
+    - do: typeMath
+      name: sn
+      value: "3"
+      expect:
+          renders:
+              P: { style: { markerColor: "#a6510c", markerStyle: triangle } }
+expectedFailures:
+    cells:
+        ref: "#3292"
+        reason: "a styleNumber from a reference is read as not written: style 1 at the load and after the change"
+        fails:
+            - "after the load: renders P: style.markerColor"
+            - "after the load: renders P: style.markerStyle"
+            - "after step 1 (typeMath): renders P: style.markerColor"
+            - "after step 1 (typeMath): renders P: style.markerStyle"
+```
+
+```yaml case
+principle: REPEATS-1.1
+name: a repeat's value as the styleNumber of the object it repeats
+doenetML: <graph><repeatForSequence name="r" from="1" to="3" valueName="v"><point name="P" styleNumber="$v">($v,0)</point></repeatForSequence></graph>
+expect:
+    renders:
+        r[1].P: { style: { markerColor: "#1f5dff" } }
+        r[2].P: { style: { markerColor: "#D4042D" } }
+        r[3].P: { style: { markerColor: "#a6510c" } }
+expectedFailures:
+    cells:
+        ref: "#3292"
+        reason: "a styleNumber from a reference is read as not written: every point is style 1"
+        fails:
+            - "after the load: renders r[2].P: style.markerColor"
+            - "after the load: renders r[3].P: style.markerColor"
+```
+
+```yaml case
+principle: INHERITANCE-1.5
+name: a point is drawn in its graph's or group's style, the nearest winning, and in one that changes
+doenetML: |
+    <mathInput name="g" prefill="2"/>
+    <graph styleNumber="2"><point name="A">(1,2)</point><group styleNumber="3"><point name="B">(1,2)</point><point name="C" styleNumber="4">(1,2)</point></group></graph>
+    <graph><group styleNumber="$g"><point name="E">(1,2)</point></group></graph>
+expect:
+    renders:
+        A: { style: { markerColor: "#D4042D" } }
+        B: { style: { markerColor: "#a6510c" } }
+        C: { style: { markerColor: "#644CD6" } }
+        E: { style: { markerColor: "#D4042D" } }
+steps:
+    - do: typeMath
+      name: g
+      value: "3"
+      expect:
+          renders:
+              E: { style: { markerColor: "#a6510c" } }
+expectedFailures:
+    cells:
+        ref: "#3292"
+        reason: "a group's styleNumber from a reference is read as not written: E is style 1"
+        fails:
+            - "after the load: renders E: style.markerColor"
+            - "after step 1 (typeMath): renders E: style.markerColor"
+```
+
+```yaml case
+name: a style attribute written on a line, a circle or a polygon overrides its style's
+doenetML: |
+    <setup><styleDefinition styleNumber="3" lineWidth="5" lineStyle="dotted" fillOpacity="0.5"/></setup>
+    <graph>
+      <line name="l" styleNumber="3" lineWidth="1" lineStyle="dashed" through="(0,0) (1,1)"/>
+      <line name="m" styleNumber="3" through="(0,1) (1,2)"/>
+      <circle name="c" styleNumber="3" filled fillOpacity="0.2" center="(0,0)" radius="1"/>
+      <polygon name="p" styleNumber="3" filled fillOpacity="0.8" vertices="(0,0) (3,0) (1,2)"/>
+      <circle name="d" styleNumber="3" filled center="(4,0)" radius="1"/>
+      <point name="P" styleNumber="3" markerStyle="square">(1,2)</point>
+    </graph>
+expect:
+    renders:
+        l: { style: { lineWidth: 1, lineStyle: dashed, lineColor: "#a6510c" } }
+        m: { style: { lineWidth: 5, lineStyle: dotted } }
+        c: { style: { fillOpacity: 0.2, lineStyle: dotted } }
+        p: { style: { fillOpacity: 0.8 } }
+        d: { style: { fillOpacity: 0.5 } }
+        P: { style: { markerStyle: square, markerColor: "#a6510c" } }
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.8
+name: colors and line and marker opacities are a style's, not attributes of an object
+doenetML: <graph><point name="P" markerColor="green" markerOpacity="0.2">(1,2)</point><line name="l" lineColor="green" lineOpacity="0.1" through="(0,0) (1,1)"/></graph>
+expect:
+    renders:
+        P: { style: { markerColor: "#1f5dff", markerOpacity: 0.7 } }
+        l: { style: { lineColor: "#1f5dff", lineOpacity: 0.7 } }
+    diagnostics:
+        - { level: error, marks: markerColor="green" }
+        - { level: error, marks: markerOpacity="0.2" }
+        - { level: error, marks: lineColor="green" }
+        - { level: error, marks: lineOpacity="0.1" }
+expectedFailures:
+    cells:
+        ref: "#3080"
+        reason: "the errors mark the whole tag (cells-unsupported-attribute)"
+        fails:
+            - 'after the load: no error at "markerColor=\"green\""'
+            - 'after the load: no error at "markerOpacity=\"0.2\""'
+            - 'after the load: no error at "lineColor=\"green\""'
+            - 'after the load: no error at "lineOpacity=\"0.1\""'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<point name=\"P\"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<line name=\"l\" lineColor=\"'
 ```
 
 ```yaml case
