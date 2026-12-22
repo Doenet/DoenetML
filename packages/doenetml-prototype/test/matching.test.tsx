@@ -15,6 +15,7 @@ import { _dastReducerActions } from "../src/state/redux-slices/dast";
 import { coreActions } from "../src/state/redux-slices/core";
 import { Element } from "../src/renderers";
 import { MATCHING_ID, matchingDocument } from "./matching-fixtures";
+import { I18nProvider } from "../src/i18n";
 
 const store = createDoenetStore();
 
@@ -35,7 +36,10 @@ afterEach(() => {
 
 /** The document drawn; each renderer action goes to the stand-in core and
  * its updates back to the store. */
-async function draw(spec: Parameters<typeof matchingDocument>[0]) {
+async function draw(
+    spec: Parameters<typeof matchingDocument>[0],
+    locale = "en",
+) {
     const { flat, core } = matchingDocument(spec);
     store.dispatch(_dastReducerActions._setFlatDastRoot(flat as any));
     const sent: { actionName: string; args?: any }[] = [];
@@ -59,7 +63,13 @@ async function draw(spec: Parameters<typeof matchingDocument>[0]) {
     await act(async () =>
         root.render(
             <Provider store={store}>
-                <Element id={MATCHING_ID} ancestors="" annotation="original" />
+                <I18nProvider locale={locale}>
+                    <Element
+                        id={MATCHING_ID}
+                        ancestors=""
+                        annotation="original"
+                    />
+                </I18nProvider>
             </Provider>,
         ),
     );
@@ -86,6 +96,35 @@ async function click(element: HTMLElement) {
 }
 
 describe("matching and cardSort on hand-written flat DAST", () => {
+    it("a matching's own words are in the reader's language", async () => {
+        await draw({
+            matches: [
+                ["Louisiana Purchase", "1803"],
+                ["Battle of Gettysburg", "1863"],
+            ],
+        });
+        const english = $('[data-test="matching-root"]').getAttribute(
+            "aria-label",
+        );
+        expect(english).toBe("Match the items");
+        // The pseudo-locale rewrites every chrome message, so a word
+        // left in English would read as it was.
+        await draw(
+            {
+                matches: [
+                    ["Louisiana Purchase", "1803"],
+                    ["Battle of Gettysburg", "1863"],
+                ],
+            },
+            "en-XA",
+        );
+        const name = $('[data-test="matching-root"]').getAttribute(
+            "aria-label",
+        );
+        expect(name).toBeTruthy();
+        expect(name).not.toBe(english);
+    });
+
     it("a matching is the current viewer's two columns; Match places a premise under its response", async () => {
         const { sent } = await draw({
             label: "Match each event with its year",
