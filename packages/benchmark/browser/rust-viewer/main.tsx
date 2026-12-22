@@ -5,9 +5,12 @@
 // `window.__rust`: load a source, say when it has rendered, resolve a name,
 // dispatch an action as a renderer would. Imports the prototype's sources so
 // the store is the viewer's own.
-// The prototype's entry first: its modules import one another in a cycle
-// that only resolves in the order the entry sets.
-import "../../../doenetml-prototype/src/index";
+// The prototype's viewer first, as its entry imports it: its modules import
+// one another in a cycle that only resolves in that order. Not the entry
+// itself, which also exports the editor, which a page that only views a
+// document does not load.
+import "../../../doenetml-prototype/src/styles/index.css";
+import "../../../doenetml-prototype/src/DoenetML";
 import React from "react";
 import { createRoot } from "react-dom/client";
 import * as JSG from "jsxgraph";
