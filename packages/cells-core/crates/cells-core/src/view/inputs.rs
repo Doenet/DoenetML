@@ -33,6 +33,10 @@ pub(crate) fn answer_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         ("justSubmitted", r.bool(c, "justSubmitted").into()),
         ("numAttemptsLeft", r.num(c, "numAttemptsLeft").into()),
         ("disabled", r.bool(c, "disabled").into()),
+        // Whether it shows correctness and colors its inputs
+        // (answer.show-correctness, answer.color-correctness).
+        ("showCorrectness", r.bool(c, "showCorrectness").into()),
+        ("colorCorrectness", r.bool(c, "colorCorrectness").into()),
         ("delegateCheckWork", r.bool(c, "delegateCheckWork").into()),
         // Its button then sits with its one input, compact unless the
         // input takes a block of its own.
@@ -41,20 +45,10 @@ pub(crate) fn answer_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
             r.bool(c, "delegateCheckWorkToInput").into(),
         ),
         // Its button's labels and size, as written.
-        (
-            "submitLabel",
-            r.doc
-                .attr_text(c, "submitLabel")
-                .unwrap_or_else(|| "Check Work".into())
-                .into(),
-        ),
-        (
-            "submitLabelNoCorrectness",
-            r.doc
-                .attr_text(c, "submitLabelNoCorrectness")
-                .unwrap_or_else(|| "Submit Response".into())
-                .into(),
-        ),
+        // Its button's label (answer.submit-label), whether correctness
+        // is shown or not.
+        ("submitLabel", r.text(c, "submitLabel").into()),
+        ("submitLabelNoCorrectness", r.text(c, "submitLabel").into()),
         (
             "forceFullCheckWorkButton",
             flag(r.doc, c, "forceFullCheckWorkButton").into(),
@@ -217,12 +211,18 @@ fn selected_places(r: &mut Reader<'_>, c: CompIdx, n: usize) -> Vec<f64> {
 
 /// The credit an input shows of the answer that reads it: its own when
 /// the answer colors its inputs separately and gives one (ADR 0077), else
-/// the answer's.
+/// the answer's; and whether that answer was just submitted, so an input
+/// outside it (`forAnswer`) is colored as one inside it is (#3879).
 pub(crate) fn input_credit(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
     let doc = r.doc;
     let Some(a) = doc.input_answer(c) else {
         return;
     };
+    // Where the answer doesn't color its inputs, the input shows no credit
+    // (answer.color-correctness).
+    if prop_cell(doc, a, "colorCorrectness").is_some() && !r.bool(a, "colorCorrectness") {
+        return;
+    }
     let own = doc
         .answer_input_credit(a, c)
         .map_or(f64::NAN, |cell| r.cell(cell));
@@ -234,6 +234,10 @@ pub(crate) fn input_credit(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
     out.insert(
         "creditAchieved".into(),
         (if credit.is_nan() { 0.0 } else { credit }).into(),
+    );
+    out.insert(
+        "answerJustSubmitted".into(),
+        r.bool(a, "justSubmitted").into(),
     );
 }
 

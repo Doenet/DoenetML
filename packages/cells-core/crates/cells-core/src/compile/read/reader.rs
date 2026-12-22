@@ -74,6 +74,10 @@ pub(in crate::compile) struct Arenas {
     /// text binds nothing, `Some(None)` where it binds names the compile
     /// does not know (variables given by reference).
     pub(in crate::compile) formula_binds: Option<Option<Vec<String>>>,
+    /// Where each reference written in math text sits among brackets,
+    /// when directly inside a pair (LISTS-2.9): read where the reference
+    /// names a list.
+    pub(in crate::compile) list_brackets: HashMap<RefId, Bracketed>,
     /// Every string's canonical id, over the DAST table and then
     /// `extra_strings`; built when first needed. A cache.
     string_ids: Option<HashMap<String, StrId>>,
@@ -397,6 +401,27 @@ impl Arenas {
             .any(|w| w.node == d.node && w.code == d.code && w.message == d.message)
         {
             self.warnings.push(d);
+        }
+    }
+
+    /// A diagnostic at attribute `attr` of the element at `node`, which a
+    /// viewer marks (DIAGNOSTICS-2.3): a warning, or an error for a code of
+    /// the current core's errors (`doenet-e…`), as [`Self::warn`].
+    pub(in crate::compile) fn warn_at_attr(
+        &mut self,
+        node: NodeId,
+        attr: &str,
+        code: &'static str,
+        message: &str,
+    ) {
+        self.warn(node, code, message);
+        if let Some(d) = self
+            .warnings
+            .iter_mut()
+            .rev()
+            .find(|w| w.node == Some(node) && w.code == code && w.message == message)
+        {
+            d.attribute = Some(attr.to_string());
         }
     }
 

@@ -117,7 +117,6 @@ macro_rules! value_list {
                     rendered: true,
                 }
                 alternate_names {
-                    numValues: numComponents,
                     // A `<list>`'s count (LISTS-1.8).
                     numItems: numComponents,
                 }
@@ -293,9 +292,10 @@ fn entry_wire(
 
 /// Reference `p`, an entry of a value list whose entries are `kind`, when
 /// it names a value of another type (REFERENCES-2.2, ADR 0064 §3): shown as a text
-/// in a text list; a type mix, the missing value with a warning, where a
-/// boolean meets a number or a math (VALUES-1.4) or a number, a math, a text or
-/// a point meets a boolean (VALUES-1.4); in a number list, a text the
+/// in a text list; a type mix with a warning, the missing value where a
+/// boolean meets a number or a math (VALUES-1.4), and false where a number,
+/// a math, a text or a point meets a boolean (VALUES-1.4, VALUES-1.3); in a
+/// number list, a text the
 /// number it writes (`SymKind::TextAsNumber`). `None` for an entry of the
 /// list's type, for a text in a math list, whose entry reads it as the
 /// expression it writes, and for one the records don't type.
@@ -325,9 +325,12 @@ fn fit_entry(
         // entry's math reads as a text leaf (`SymKind::TextAsMath`).
         (EntryKind::Math, ValueKind::Text) => None,
         (EntryKind::Boolean, ValueKind::Boolean) => None,
+        // A boolean is never blank (VALUES-1.3): the mix is false, as in a
+        // `<boolean>`.
         (EntryKind::Boolean, other) => {
             let message = ctx.not_a_boolean(p, other);
-            Some(ctx.type_mix(Some(p), &message))
+            ctx.type_mix(Some(p), &message);
+            Some(Source::constant(0.0))
         }
         (EntryKind::Text, ValueKind::Text) => None,
         (EntryKind::Text, other) => text::shown(ctx, wiring, p, other),
@@ -349,6 +352,11 @@ pub(crate) fn joined(wiring: &mut ElemWiring, entries: Vec<ListEntry>, booleans:
     if ports.is_empty() {
         return Source::constant(crate::program::MISSING);
     }
+    join(ports, booleans)
+}
+
+/// `ports` joined into one text, as a list's text joins its entries.
+pub(crate) fn join(ports: Vec<crate::compile::api::Port>, booleans: bool) -> Source {
     let op = crate::program::OpSpec::Sym(SymKind::Join {
         n: crate::limits::byte(ports.len()),
         kinds: 0,
@@ -364,13 +372,7 @@ pub(crate) fn joined_entries(wiring: &ElemWiring, n: usize, booleans: bool) -> S
         // No entries: the missing value (ADR 0041 decision 5).
         return Source::constant(crate::program::MISSING);
     }
-    let ports: Vec<_> = (0..n).map(|k| wiring.entry(k)).collect();
-    let op = crate::program::OpSpec::Sym(SymKind::Join {
-        n: crate::limits::byte(n),
-        kinds: 0,
-        booleans,
-    });
-    Source::computed(op, ports)
+    join((0..n).map(|k| wiring.entry(k)).collect(), booleans)
 }
 
 /// `<number>`: a numeric value.
@@ -412,9 +414,6 @@ pub mod number {
         children: Value,
         planner: Props,
     }
-
-    /// The position of `value`: the number.
-    pub const VALUE: usize = Props::AT.value;
 }
 
 /// `mathValue`: a `$ref` child naming a math cell that stands for no
@@ -796,16 +795,6 @@ pub mod response {
         let at = Props::AT;
         vec![view.request(at.submitted, view.value(at.response))]
     }
-
-    /// The position of `response`: the input's live expression.
-    pub const RESPONSE: usize = Props::AT.response;
-    /// The position of `submitted`: the response as last submitted.
-    pub const SUBMITTED: usize = Props::AT.submitted;
-    /// The position of `value`: the submitted response, evaluated.
-    pub const VALUE: usize = Props::AT.value;
-    /// The position of `creditAchieved`: its input's own credit, when its
-    /// answer colors inputs separately.
-    pub const CREDIT_ACHIEVED: usize = Props::AT.creditAchieved;
 }
 
 pub(crate) mod clamp_number {
@@ -876,11 +865,6 @@ pub mod tuple {
         PROPS_LEN == 2 + MAX_TUPLE,
         "a tuple holds MAX_TUPLE entries"
     );
-
-    /// The position of `n`: how many entries the tuple has.
-    pub const N: usize = Props::AT.n;
-    /// The first entry; entry k (0-based) is at `X1 + k`.
-    pub const X1: usize = Props::AT.x1;
 
     /// A tuple's props: its entry count, its entries, and NaN in the
     /// entries past them.

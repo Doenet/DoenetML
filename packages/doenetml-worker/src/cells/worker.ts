@@ -28,7 +28,7 @@ import {
     type CellsEvent,
     type EventBody,
     eventPayload,
-    interactedEvent,
+    actionEvent,
 } from "../../../doenetml-core/src/cells/bridge/events";
 import type {
     CallResult,
@@ -395,8 +395,8 @@ export class CellsCoreWorker implements DoenetCoreWorker {
             const submitted = this._recordSubmissions(result);
             this._afterTick(submitted);
             if (current()) {
-                const interacted = interactedEvent(action);
-                if (interacted) this._recordEvent(interacted);
+                const event = actionEvent(action);
+                if (event) this._recordEvent(event);
             }
             return response;
         });
@@ -405,7 +405,8 @@ export class CellsCoreWorker implements DoenetCoreWorker {
     /**
      * Send every event the document records to `send`, as the viewer's
      * `sendEvent` (a `Comlink.proxy` from the main thread): an
-     * `interacted` for each move of a point, a `submitted` for each answer
+     * `interacted` for each move of a point, a video's `played`, `watched`,
+     * `paused`, `skipped` and `completed`, a `submitted` for each answer
      * submitted (by its button, a check work, `autoSubmit` or
      * `submitAllAnswers`), a `viewed` for a solution opened, in the
      * current core's payload. None under `allowSaveEvents` false, nor for

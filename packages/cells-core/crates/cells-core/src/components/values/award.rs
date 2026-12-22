@@ -29,15 +29,10 @@ component! {
         feedbackText: by_planner,
         numFeedbacks: by_planner,
         feedback: by_planner,
+        // Every feedback it shows, joined by a space.
+        feedbacks: by_planner,
     }
     // Of several `<when>`s, the last (REFERENCES-1.7).
     read_once { When }
     owner: Answer,
 }
-
-/// The position of `credit`: what the award gives when it holds.
-pub const CREDIT: usize = Props::AT.credit;
-/// The position of `fractionSatisfied`: how far the award holds.
-pub const FRACTION_SATISFIED: usize = Props::AT.fractionSatisfied;
-/// The position of `awarded`: whether the last submission used the award.
-pub const AWARDED: usize = Props::AT.awarded;

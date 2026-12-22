@@ -103,13 +103,6 @@ steps:
       expect: { shows: "5 x [5x] ＿" }
     - do: reload
       expect: { shows: "5 x [5x] ＿" }
-expectedFailures:
-    cells:
-        ref: "#3486"
-        reason: "the copy is another math with the same text, so it shares the value written to the source"
-        fails:
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (reload): shows"
 ```
 
 ```yaml case
@@ -434,13 +427,6 @@ steps:
       expect: { shows: "[5] [true] [5]" }
     - do: reload
       expect: { shows: "[5] [true] [5]" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a copyWithState shown later starts from the source's prefill, not the reader's value"
-        fails:
-            - "after step 2 (setBoolean): shows"
-            - "after step 3 (reload): shows"
 ```
 
 ```yaml case
@@ -467,12 +453,6 @@ steps:
       name: b
       value: true
       expect: { shows: "[graph] [true] (7, 8) (7, 8)" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a copyWithState shown later starts at (0, 0), not where the source was dragged"
-        fails:
-            - "after step 2 (setBoolean): shows"
 ```
 
 ```yaml case
@@ -488,12 +468,6 @@ steps:
       name: b
       value: true
       expect: { shows: "[graph] [true] (3, 8) (3, 8)" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a copyWithState shown later doesn't carry the dragged y"
-        fails:
-            - "after step 2 (setBoolean): shows"
 ```
 
 ```yaml case
@@ -530,12 +504,6 @@ expectedFailures:
     js:
         ref: "#3243"
         reason: "the reader's `fixed` isn't carried: `$Q.fixed` is false"
-        fails:
-            - "after step 2 (setBoolean): shows"
-            - "after step 3 (reload): shows"
-    cells:
-        ref: "#3163"
-        reason: "`fixed` is carried, but the copyWithState shown later is at (0, 0), not (1, 2)"
         fails:
             - "after step 2 (setBoolean): shows"
             - "after step 3 (reload): shows"

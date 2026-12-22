@@ -15,6 +15,11 @@ import "./code-editor.css";
 const CodeMirror = React.lazy(() =>
     import("@doenet/codemirror").then((m) => ({ default: m.CodeMirror })),
 );
+// The results are a document of their own, drawn by `DoenetML` in a store
+// of its own; loaded with the first code editor that shows them.
+const DoenetML = React.lazy(() =>
+    import("../../DoenetML").then((m) => ({ default: m.DoenetML })),
+);
 
 type CodeEditorData = {
     props: {
@@ -41,9 +46,10 @@ const COMMIT_DELAY_MS = 3000;
  * CodeEditor: a DoenetML editor (`@doenet/codemirror`). Each change is the
  * edit in progress (`updateImmediateValue`); it is committed
  * (`updateValue`) when the editor loses focus or typing pauses for three
- * seconds, as the current viewer does. The cells core runs no DoenetML it
- * holds, so where `showResults` asks for the results, a note says they are
- * not available.
+ * seconds, as the current viewer does. With `showResults`, the committed
+ * value is drawn beside it (`resultsLocation`) as a document of its own,
+ * with its own store and worker, its ids prefixed by the editor's
+ * (`<id>::`), as the current viewer's `EditorViewer` draws it.
  */
 export const CodeEditor: BasicComponent<CodeEditorData> = ({
     node,
@@ -54,6 +60,7 @@ export const CodeEditor: BasicComponent<CodeEditorData> = ({
     const darkMode = useAppSelector(darkModeSelector);
     const {
         immediateValue,
+        value,
         width,
         height,
         readOnly,
@@ -136,12 +143,19 @@ export const CodeEditor: BasicComponent<CodeEditorData> = ({
             />
         </React.Suspense>
     );
-    const results = showResults ? (
-        <div className="code-editor-results" role="note">
-            Results of this DoenetML are not available in this viewer: the cells
-            core does not run the DoenetML a code editor holds.
-        </div>
-    ) : null;
+    const results =
+        showResults && !onServer ? (
+            <div className="code-editor-results">
+                <React.Suspense fallback={null}>
+                    <DoenetML
+                        doenetML={value}
+                        activityId={`${htmlId ?? id}`}
+                        prefixForIds={`${htmlId ?? `doenet-id-${id}`}::`}
+                        darkMode={darkMode ? "dark" : "light"}
+                    />
+                </React.Suspense>
+            </div>
+        ) : null;
     const beside = showResults && resultsLocation !== "bottom";
 
     return (

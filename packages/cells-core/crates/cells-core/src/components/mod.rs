@@ -348,8 +348,8 @@ component_types! {
     ItemList => values::item_list::DEFINITION,
     StructuralSequence => values::structural_sequence::DEFINITION,
     Matrix => values::matrix::DEFINITION,
-    MatrixRow => values::matrix::row::DEFINITION,
-    MatrixColumn => values::matrix::column::DEFINITION,
+    MatrixRow => values::matrix::line::TAGS["matrixRow"],
+    MatrixColumn => values::matrix::line::TAGS["matrixColumn"],
     MatrixInput => inputs::matrix_input::DEFINITION,
     BoundMatrixInput => inputs::matrix_input::bound::DEFINITION,
     MatrixInputRow => inputs::matrix_input::row::DEFINITION,
@@ -681,6 +681,13 @@ impl ComponentType {
             || self.def().machinery == Some(Machinery::Collect)
     }
 
+    /// Whether a component of the type gathers components of their own (a
+    /// collect's copies): an entry of it is a component, held as its source
+    /// plans it, not as the gathering element is (#3292).
+    pub fn gathers_components(self) -> bool {
+        self.def().machinery == Some(Machinery::Collect)
+    }
+
     /// How many of the `n` components a gathering element of this type
     /// (a collect), planned with `props`, finds it gathers: at most its
     /// literal `maxNumber`, the first ones; all of them without one.
@@ -760,11 +767,20 @@ impl ComponentType {
 
     /// A prop name with the current core's spellings mapped to ours.
     pub fn canonical_prop(self, name: &str) -> &str {
-        self.def()
-            .alternate_names
-            .iter()
+        self.alternate_names()
             .find(|(from, _)| *from == name)
             .map_or(name, |(_, to)| to)
+    }
+
+    /// The current core's spellings of its props, each with ours: the
+    /// type's own, and `numValues` for a `numComponents` prop unless the
+    /// type opts out ([`Flags::no_num_values`]).
+    pub fn alternate_names(self) -> impl Iterator<Item = (&'static str, &'static str)> {
+        let def = self.def();
+        let num_values = (!def.flags.no_num_values
+            && self.prop_defs().iter().any(|p| p.name == "numComponents"))
+        .then_some(("numValues", "numComponents"));
+        def.alternate_names.iter().copied().chain(num_values)
     }
 
     /// A prop made of several single-cell props: one of the type's combined
@@ -825,8 +841,12 @@ impl ComponentType {
     /// and so is a prop declared to hold one (ADR 0077).
     pub fn shows_as(self, sel: PropSel) -> Option<Role> {
         match sel {
+            // A boolean flag, or a prop the type declares a boolean (a
+            // `<boolean>`'s `value`, #3544).
             PropSel::At(PropAt::Position(i))
-                if self.prop_defs().get(i).is_some_and(|d| d.boolean) =>
+                if self.prop_defs().get(i).is_some_and(|d| {
+                    d.boolean || self.prop_type(d.name).is_some_and(PropType::is_boolean)
+                }) =>
             {
                 Some(Role::BooleanValue)
             }
@@ -1994,7 +2014,12 @@ mod tests {
         // The constraints family (#2962) added `element_refs`: the elements
         // written in a point's constraint (`<constrainTo><line/>`), each read
         // as a reference to it.
-        const PLAN_CTX_METHODS: usize = 88;
+        // `correctness` is whether a container's answers show and color
+        // correctness, its own or its container's (INHERITANCE-1.5), and
+        // `submit_label` what its check-work button says.
+        // `referent_rounding` reads the digits a number reference's
+        // source shows, which its text keeps (VALUES-2.1).
+        const PLAN_CTX_METHODS: usize = 92;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

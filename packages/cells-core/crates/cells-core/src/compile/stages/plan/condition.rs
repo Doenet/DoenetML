@@ -198,6 +198,7 @@ impl<'a> Planning<'a> {
                     p,
                     kind: self.rd.ref_value_kind(&self.ar, t, p)?,
                     node: self.ar.refs[p.index()].node,
+                    list: self.rd.names_a_list(&self.ar, t, p),
                 })
             })
             .collect()
@@ -718,6 +719,8 @@ pub(super) struct RefKind {
     p: RefId,
     kind: ValueKind,
     node: NodeId,
+    /// Whether it names a list, whose entries only the engine compares.
+    list: bool,
 }
 
 /// One side of a comparison: the tokens it spans, and its source when it
@@ -829,7 +832,62 @@ impl<'t> CondParser<'t> {
     }
 
     fn or(&mut self, cp: &mut Planning, wiring: &mut ElemWiring) -> Result<Port> {
-        self.chain(cp, wiring, "or", '|', OpSpec::Max, Self::and)
+        self.chain(cp, wiring, "or", '|', OpSpec::Max, Self::xor)
+    }
+
+    /// `a xor b` (#3211), between `or` and `and`: true when exactly one
+    /// holds. A boolean reference xor a literal is the reference, or its
+    /// `not` when the literal is true, so it runs backward (#3208); two
+    /// changeable operands don't (their comparison has no inverse).
+    fn xor(&mut self, cp: &mut Planning, wiring: &mut ElemWiring) -> Result<Port> {
+        let start = self.pos;
+        let mut lhs = self.and(cp, wiring)?;
+        let mut lhs_span = start..self.pos;
+        while self.is_word("xor") {
+            self.pos += 1;
+            let rstart = self.pos;
+            let rhs = self.and(cp, wiring)?;
+            let rhs_span = rstart..self.pos;
+            let folded = match (self.lone(&lhs_span), self.lone(&rhs_span)) {
+                (Lone::Boolean(p), Lone::Literal(l)) | (Lone::Literal(l), Lone::Boolean(p)) => {
+                    let b = wiring.hidden(Source::reference(p));
+                    Some(if l {
+                        wiring.hidden(Source::computed(OpSpec::Not, vec![b]))
+                    } else {
+                        b
+                    })
+                }
+                _ => None,
+            };
+            lhs = match folded {
+                Some(port) => port,
+                None => {
+                    let a = wiring.hidden(Source::computed(OpSpec::Truthy, vec![lhs]));
+                    let b = wiring.hidden(Source::computed(OpSpec::Truthy, vec![rhs]));
+                    let same = wiring.hidden(Source::computed(OpSpec::Eq, vec![a, b]));
+                    wiring.hidden(Source::computed(OpSpec::Not, vec![same]))
+                }
+            };
+            lhs_span = start..self.pos;
+        }
+        Ok(lhs)
+    }
+
+    /// What the tokens of `span` are alone: one boolean reference, a
+    /// literal `true` or `false`, or anything else.
+    fn lone(&self, span: &std::ops::Range<usize>) -> Lone {
+        match &self.toks[span.clone()] {
+            [Token::Cell(p)]
+                if self
+                    .kind_of(*p)
+                    .is_some_and(|k| k.kind == ValueKind::Boolean) =>
+            {
+                Lone::Boolean(*p)
+            }
+            [Token::Ident(w)] if w.eq_ignore_ascii_case("true") => Lone::Literal(true),
+            [Token::Ident(w)] if w.eq_ignore_ascii_case("false") => Lone::Literal(false),
+            _ => Lone::Other,
+        }
     }
 
     /// With `matchPartial`, the mean of its operands, how far they hold
@@ -1151,8 +1209,14 @@ impl<'t> CondParser<'t> {
             self.pos += 1;
         }
         let toks = &self.toks[start..self.pos];
+        // A list is compared in the engine, as a tuple of its entries is
+        // (#3668).
+        let names_list = toks
+            .iter()
+            .any(|tok| matches!(tok, Token::Cell(p) if self.kind_of(*p).is_some_and(|k| k.list)));
         let numeric = match toks {
             [] => return Err(self.err("expected a value".into())),
+            _ if names_list => None,
             [Token::Ident(w)] if w.eq_ignore_ascii_case("true") => Some(Source::constant(1.0)),
             [Token::Ident(w)] if w.eq_ignore_ascii_case("false") => Some(Source::constant(0.0)),
             _ => match crate::compile::ir::lower::parse(toks, &mut cp.ar.arena) {
@@ -1395,7 +1459,9 @@ fn is_condition_token(t: &Token) -> bool {
     match t {
         Token::Eq => true,
         Token::Op(c) => matches!(c, '<' | '>' | '!' | '&' | '|'),
-        Token::Ident(w) => matches!(w.as_str(), "and" | "or" | "not") || set_relation(w).is_some(),
+        Token::Ident(w) => {
+            matches!(w.as_str(), "and" | "or" | "xor" | "not") || set_relation(w).is_some()
+        }
         _ => false,
     }
 }
@@ -1440,4 +1506,11 @@ fn render_tokens(toks: &[Token]) -> String {
         })
         .collect::<Vec<_>>()
         .join(" ")
+}
+
+/// What an operand of `xor` is alone ([`CondParser::lone`]).
+enum Lone {
+    Boolean(RefId),
+    Literal(bool),
+    Other,
 }

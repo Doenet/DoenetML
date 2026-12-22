@@ -17,7 +17,7 @@ component! {
     /// expression it names. `numRows`, `numColumns` and `matrixSize` are
     /// its size.
     tags: ["matrix"],
-    flags: [copyable, matrix],
+    flags: [copyable, no_num_values, matrix],
     text: Math(expr, value),
     child_types { row: MatrixRow, column: MatrixColumn }
     extend_value: Expr(extended),
@@ -45,53 +45,21 @@ component! {
     planner: Plan(plan),
 }
 
-/// One row of a matrix (`<row>` under a `<matrix>`): its entries, as a
-/// `<mathList>`'s.
-pub(crate) mod row {
+/// One row or column of a matrix (`<row>` or `<column>` under a
+/// `<matrix>`): its entries, as a `<mathList>`'s.
+pub(crate) mod line {
     use super::*;
 
     component! {
-        /// `<row>` under a `<matrix>`: a list of entries, one per piece
-        /// of its text and per reference, as a `<mathList>`'s.
-        tags: ["matrixRow"],
-        flags: [copyable, internal],
-        // A `<cell>` in it is one entry, a math, as in a tabular's row
-        // (#3241).
-        child_types { cell: Math }
-        default_prop: maths,
-        props {
-            numComponents: by_planner,
-            text: by_planner { text },
+        /// A list of entries, one per piece of its text and per
+        /// reference, as a `<mathList>`'s.
+        tags {
+            /// `<row>` under a `<matrix>`.
+            "matrixRow",
+            /// `<column>` under a `<matrix>`.
+            "matrixColumn",
         }
-        list {
-            names: [maths, values],
-            item: math,
-            values: math of Math, entries: children,
-        }
-        children: List,
-        planner: Plan(plan),
-    }
-
-    fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
-        let attrs = Attrs::of(ctx.record());
-        let (mut wiring, n) = super::super::plan_list(ctx, attrs.children, f64::INFINITY)?;
-        wiring.set_planned(Planned {
-            numComponents: Wire::constant(n as f64),
-            text: super::super::joined_entries(&wiring, n, false).into(),
-        });
-        Ok(wiring)
-    }
-}
-
-/// One column of a matrix (`<column>` under a `<matrix>`): its entries,
-/// as a `<mathList>`'s.
-pub(crate) mod column {
-    use super::*;
-
-    component! {
-        /// `<column>` under a `<matrix>`: a list of entries, as a row's.
-        tags: ["matrixColumn"],
-        flags: [copyable, internal],
+        flags: [copyable, internal, no_num_values],
         // A `<cell>` in it is one entry, a math, as in a tabular's row
         // (#3241).
         child_types { cell: Math }

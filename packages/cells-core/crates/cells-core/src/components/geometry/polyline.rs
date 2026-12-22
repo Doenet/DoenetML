@@ -29,6 +29,8 @@ component! {
         length: by_planner,
         // Whether its reflect action may reflect it (ADR 0107).
         allowReflection: by_planner { boolean },
+        // Shown or not, a display setting (ADR 0071, #2982).
+        hide: display,
     }
     combined_props {
         center: [cx, cy],
@@ -84,9 +86,6 @@ const _: () = assert!(
         && Props::AT.verticesDraggable == super::polygon::VERTICES_DRAGGABLE,
     "a polyline's props must be laid out as a polygon's"
 );
-
-/// The position of `numVertices`: how many vertices the polyline holds.
-pub const NUM_VERTICES: usize = Props::AT.numVertices;
 
 /// Plans a polyline as a polygon, then its length: the sum over its edges
 /// of `sqrt(dx^2 + dy^2)`, missing with no vertex.

@@ -20,6 +20,8 @@ component! {
         // Set by the builder from its children, as a math's are.
         expr: children { rendered, expr_of: expr },
         value: children { rendered, expr_of: expr },
+        // Shown or not, a display setting (ADR 0071, #2982).
+        hide: display,
         ..anchor
     }
     attributes {

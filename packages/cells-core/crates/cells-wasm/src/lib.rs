@@ -128,6 +128,7 @@ impl Core {
     /// the words of the document's language as JSON, an object from
     /// `@doenet/i18n` message id to the rendered message
     /// (`cells_core::words`); without it the document shows English.
+    /// `show_correctness` is the host's flag, true without it.
     #[wasm_bindgen(constructor)]
     #[allow(clippy::too_many_arguments)]
     pub fn new(
@@ -140,6 +141,7 @@ impl Core {
         auto_submit: Option<bool>,
         words: Option<String>,
         sites: Option<String>,
+        show_correctness: Option<bool>,
     ) -> Result<Core, JsError> {
         // The reference sites (a core API `showReference`, ADR 0120): a JSON
         // array of `[reference, at]`, each a DAST macro node, `at` null for
@@ -171,6 +173,7 @@ impl Core {
                 auto_submit: auto_submit.unwrap_or(false),
                 words,
                 sites,
+                show_correctness: show_correctness.unwrap_or(true),
                 ..Default::default()
             },
         )
@@ -1537,6 +1540,7 @@ mod tests {
         assert_eq!(err["kind"], "error");
         assert_eq!(err["code"], "doenet-w0104");
         assert!(err["message"].as_str().unwrap().contains("nope"));
-        assert!(err.get("level").is_none() && err.get("args").is_none());
+        assert!(err.get("level").is_none());
+        assert_eq!(err["args"]["reference"], "$nope");
     }
 }

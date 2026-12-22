@@ -22,7 +22,7 @@ component! {
     /// what `calculateSequenceParameters` gives from whichever are given;
     /// `exclude` holds at most [`MAX_EXCLUDE`] values, the rest missing.
     tags: ["sequence"],
-    flags: [internal],
+    flags: [internal, generated],
     structure: Repeat { count: numComponents },
     item: Number(item),
     props {
@@ -43,9 +43,6 @@ component! {
         hide: by_planner { rendered },
         // 1 when a sequence of letters shows them in lower case (ADR 0074).
         lowercase: by_planner,
-    }
-    alternate_names {
-        numValues: numComponents,
     }
     // Whether a renderer shows the entries separated by commas.
     presentation { asList }

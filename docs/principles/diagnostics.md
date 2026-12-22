@@ -487,13 +487,6 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: no error at "standardDeviation=\"-1\""'
             - 'after the load: unexpected warning doenet-w0126 at "<sampleRandomNumbers type=\"gaussian\" standardDeviation=\"-1\"/>"'
-    cells:
-        ref: "#3938, #3074"
-        reason: "a warning at the tag, not an error at the attribute, and the sample shows NaN"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "standardDeviation=\"-1\""'
-            - 'after the load: unexpected warning doenet-w0126 at "<sampleRandomNumbers type=\"gaussian\" standardDeviation=\"-1\"/>"'
 ```
 
 ```yaml case
@@ -513,9 +506,8 @@ expectedFailures:
             - "after the load: shows"
     cells:
         ref: "ADR 0037"
-        reason: "no info for parameters an input makes invalid, and the sample shows NaN, not a blank"
+        reason: "no info for parameters an input makes invalid"
         fails:
-            - 'after the load: shows'
             - 'after the load: no info at "<sampleRandomNumbers type=\"gaussian\" standardDeviation=\"$s\"/>"'
 ```
 

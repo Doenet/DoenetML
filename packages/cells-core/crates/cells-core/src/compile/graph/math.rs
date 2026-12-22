@@ -74,6 +74,12 @@ impl<'c> Stamp<'c> {
             self.label(number, target, &label);
             return (number, Label::new());
         }
+        // A math cell is the number its expression evaluates to (#3818).
+        if self.value_type(target) == PortType::Math {
+            let number = self.op(t, OpSpec::Sym(SymKind::Evaluate), vec![target]);
+            self.label(number, target, &label);
+            return (number, Label::new());
+        }
         (target, label)
     }
 
@@ -225,6 +231,14 @@ impl<'c> Stamp<'c> {
         self.check_sym_text(id);
         let mut plans = Vec::new();
         occurrences(&self.c.plans.arena, id, &mut plans);
+        // A condition's operand is text the compile spelled: its leaves are
+        // the references written in it, which a build binds all the same.
+        if let (Expr::Sym(_), Some(text)) =
+            (self.c.plans.arena.get(id), self.c.plans.sym_text.get(&id))
+            && plans.is_empty()
+        {
+            plans = text.plans();
+        }
         if plans.is_empty() {
             self.origin = Some(MathOrigin::Constant(id, post));
             return Def::Const(None);

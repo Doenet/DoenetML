@@ -1,0 +1,34 @@
+<!-- from docs/reference/lineSegment.mdx:181 -->
+<graph size="small">
+  <shortDescription>graph with a filled circle and two line segments demonstrating standard graphical attributes</shortDescription>
+  <circle styleNumber="5" filled radius="6" fixed/>
+  <lineSegment 
+    name="segment1" 
+    endpoints="(0,0) (6,6)" 
+    layer="1" 
+    styleNumber="2" 
+    hide="$hideSegmentA" 
+    fixLocation 
+    applyStyleToLabel 
+    labelIsName
+  />
+  <lineSegment 
+    name="segment2"  
+    endpoints="(-2,4) (5,-2)" 
+    styleNumber="3" 
+    applyStyleToLabel 
+    labelIsName
+  />
+</graph>
+
+<booleanInput name="hideSegmentA"><label>Hide segmentA</label></booleanInput>
+
+<p>Standard graphical attributes:</p>
+    <ul>
+      <li><attr>hide</attr></li>
+      <li><attr>fixLocation</attr></li>
+      <li><attr>layer</attr> (0) is default value.</li>
+      <li><attr>styleNumber</attr> 1 - 6</li>
+      <li><attr>applyStyleToLabel</attr></li>
+      <li><attr>labelIsName</attr></li>
+    </ul>

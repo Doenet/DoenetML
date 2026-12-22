@@ -55,9 +55,6 @@ component! {
     planner: Plan(plan),
 }
 
-/// The position of `value`: the string id of the entered text.
-pub const VALUE: usize = Props::AT.value;
-
 /// `value` aliases what a lone `$ref` child names, else what
 /// `bindValueTo` names (a child wins); otherwise it is an
 /// essential cell holding the id of its `prefill` text (or of "").

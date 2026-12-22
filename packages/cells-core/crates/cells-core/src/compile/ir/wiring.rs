@@ -563,8 +563,13 @@ impl ElemWiring {
     /// rectangle's two opposite corners).
     pub(crate) fn hidden_vector(&mut self, op: VecOp, args: Vec<Port>) -> Vec<Port> {
         let head = self.hidden(Source::vector(op, args));
+        self.outputs(head, op.n_out())
+    }
+    /// The `n` consecutive hidden ports of a multi-output instruction
+    /// headed at `head`: the head, then each output after it.
+    pub(crate) fn outputs(&mut self, head: Port, n: usize) -> Vec<Port> {
         let mut ports = vec![head];
-        for k in 1..op.n_out() {
+        for k in 1..n {
             ports.push(self.hidden(Source::Flow(Flow::VecOut(head, byte(k)))));
         }
         ports
@@ -573,11 +578,7 @@ impl ElemWiring {
     /// as well as own ports: a point's constraint program (ADR 0080).
     pub(crate) fn hidden_vector_args(&mut self, op: VecOp, args: Vec<Arg>) -> Vec<Port> {
         let head = self.hidden(Source::op(OpSpec::Vec(op), args));
-        let mut ports = vec![head];
-        for k in 1..op.n_out() {
-            ports.push(self.hidden(Source::Flow(Flow::VecOut(head, byte(k)))));
-        }
-        ports
+        self.outputs(head, op.n_out())
     }
     /// A hidden port holding parameter `param` at `value`.
     pub(crate) fn param(&mut self, param: Param, value: f64) -> Port {
@@ -702,9 +703,15 @@ impl ElemWiring {
         &self.given
     }
 
-    /// Whether `port` is planned as a given value.
+    /// Whether `port` is planned as a given value: a number, or an
+    /// expression (a math input's typed one, which a copy shares or seeds).
+    /// A given text is not: a text setting a copy doesn't write (a
+    /// `<video>`'s `size`) follows the copy's own settings.
     pub(in crate::compile) fn is_given(&self, port: Port) -> bool {
-        matches!(self.props[port.index()], Some(Source::Leaf(Leaf::Given(_))))
+        matches!(
+            self.props[port.index()],
+            Some(Source::Leaf(Leaf::Given(_) | Leaf::GivenMath(_)))
+        )
     }
 
     /// Every port's source, by [`Port::index`], and how many points the list
@@ -733,11 +740,23 @@ impl ElemWiring {
         } else {
             ListLen::None
         };
+        let defs = self.component_type.prop_defs();
         let props = self
             .props
             .into_iter()
             .enumerate()
-            .map(|(i, p)| p.unwrap_or_else(|| panic!("public prop {i} left unplanned")))
+            .map(|(i, p)| {
+                p.unwrap_or_else(|| {
+                    // A display setting (`hide`, `displayDigits`, ...) is
+                    // planned after the type's planner (`plan/display.rs`):
+                    // one the planner leaves unset is absent until then.
+                    if defs.get(i).is_some_and(|d| d.from == PropFrom::Display) {
+                        Source::absent()
+                    } else {
+                        panic!("public prop {i} left unplanned")
+                    }
+                })
+            })
             .collect();
         (props, list)
     }

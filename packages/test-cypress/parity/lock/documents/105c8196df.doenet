@@ -1,0 +1,2 @@
+<!-- from principles/lists.md:4518 -->
+<sequence name="s" from="1" to="2"/><p>$s[1].hide</p>

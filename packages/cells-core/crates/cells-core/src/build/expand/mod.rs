@@ -119,6 +119,8 @@ pub(in crate::build) enum Resolved {
 #[derive(Debug, Clone)]
 pub(in crate::build) struct ChoiceInst {
     pub(in crate::build) comp: CompIdx,
+    /// The choice it instantiates.
+    pub(in crate::build) cid: ChoiceId,
     /// The scope of each built branch (a select's picks in order; every
     /// case of a reactive choice).
     pub(in crate::build) scopes: Vec<ScopeId>,
@@ -1582,9 +1584,25 @@ impl<'c> Builder<'c> {
                         component_type.tag()
                     )));
                 }
+                // What a bare reference to it reads as: its type's, else
+                // what planning decided of it (an answer's submitted
+                // response, #4016).
+                let (reads_as, several) = match self.plan_of(referent) {
+                    Some(plan) => (
+                        component_type.reads_as().or(plan.reads_as),
+                        plan.several_responses,
+                    ),
+                    None => (component_type.reads_as(), false),
+                };
+                if several && !through_iteration {
+                    let name = self.components.name[referent.index()];
+                    return Err(Error::SeveralResponses(
+                        self.compiled.dast.strings.get(name).trim().to_string(),
+                    ));
+                }
                 // A type a bare reference reads as a value (an award's,
                 // whether it was awarded) is no copy of it.
-                let read_as_value = !through_iteration && component_type.reads_as().is_some();
+                let read_as_value = !through_iteration && reads_as.is_some();
                 if !component_type.copyable() && !read_as_value {
                     return Err(Error::UncopyableType(component_type.tag().into()));
                 }
@@ -1592,7 +1610,7 @@ impl<'c> Builder<'c> {
                 // `$mi` is a math, not a second input. Through an
                 // iteration (`$r[1]`) it is the input, as the current
                 // core has it (REFERENCES-1.3).
-                if let (false, Some(as_type)) = (through_iteration, component_type.reads_as()) {
+                if let (false, Some(as_type)) = (through_iteration, reads_as) {
                     self.value_copy_into(idx, referent, as_type);
                     return Ok(());
                 }
@@ -1602,6 +1620,17 @@ impl<'c> Builder<'c> {
             }
         }
         Ok(())
+    }
+
+    /// The plan of the template element component `c` was stamped from;
+    /// None for a component the build made itself.
+    fn plan_of(&self, c: CompIdx) -> Option<&crate::compile::ir::ElemPlan> {
+        let i = *self.comp_instance.get(c.index())?;
+        if i == InstanceId::NONE {
+            return None;
+        }
+        let inst = self.instances.get(i.index())?;
+        Some(self.compiled.plans.templates[inst.template.index()].plan(inst.elem))
     }
 
     /// Make `idx` an `as_type` holding `referent`'s value: each

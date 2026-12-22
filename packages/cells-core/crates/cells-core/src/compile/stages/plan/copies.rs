@@ -209,13 +209,7 @@ impl<'a> Planning<'a> {
             unreachable!("a type that reads an extended value as given plans by a function")
         };
         let wiring = plan(&mut PlanCtx::new(self, t, e, record, Vec::new(), None))?;
-        if !wiring.given().is_empty() {
-            self.planned.given.insert((t, e), wiring.given().clone());
-        }
-        let (props, list) = wiring.finish();
-        let plan = &mut self.tables[t.index()].plans[e.index()];
-        plan.props = props;
-        plan.list = list;
+        self.store_wiring(t, e, wiring);
         Ok(())
     }
 
@@ -251,6 +245,9 @@ impl<'a> Planning<'a> {
                 Some(Referent::Here(r)) => r == e,
                 Some(_) => false,
             };
+        // An extend of an action is a new button: what presses its referent
+        // does not press it (ACTIONS-1.1).
+        let when = self.own_trigger(t, e);
         // The flags that hold it are planned after, by name (ADR 0087).
         let mut props: Vec<Source> = component_type
             .prop_defs()
@@ -259,6 +256,7 @@ impl<'a> Planning<'a> {
             .map(|(i, d)| match d.from {
                 PropFrom::Hold => Source::absent(),
                 PropFrom::Display if d.choices.is_some() && of_prop => Source::absent(),
+                _ if when == Some(i) => Source::constant(0.0),
                 _ => Source::port_of(extend, i),
             })
             .collect();
@@ -268,6 +266,17 @@ impl<'a> Planning<'a> {
         if component_type.given_coords().is_some() {
             plan.list = ListLen::AsReferent;
         }
+    }
+
+    /// The prop whose rise presses element `e` of template `t`, an extend
+    /// written in the source (not a clone in a copied container), when its
+    /// type is pressed by one (`triggerWhen`, ADR 0042).
+    fn own_trigger(&self, t: TemplateId, e: ElemId) -> Option<usize> {
+        let row = self.rd.own_row(t, e);
+        if row.cloned || row.node == NodeId::NONE {
+            return None;
+        }
+        row.component_type.def().triggers.map(|tr| tr.when)
     }
 
     /// The referent of `extend` `p` of an element of template `t`, when
@@ -345,7 +354,16 @@ impl<'a> Planning<'a> {
                         self.ar.ref_display(self.rd.dast, p)
                     ))
                 })?;
-                let (record, inherited) = self.inherit(t, e, p, r, record)?;
+                let (mut record, inherited) = self.inherit(t, e, p, r, record)?;
+                // An extend of an action is a new button: the referent's
+                // `triggerWhen` is not its own (ACTIONS-1.1).
+                if let Some(when) = self.own_trigger(t, e) {
+                    let ty = self.rd.own_row(t, e).component_type;
+                    let name = ty.prop_defs()[when].name;
+                    if !own_attrs.iter().any(|o| o.eq_ignore_ascii_case(name)) {
+                        record = record.without(ty, &[name]);
+                    }
+                }
                 (record, Some(r), inherited)
             }
             None => (record, None, Inherited::default()),
@@ -429,13 +447,7 @@ impl<'a> Planning<'a> {
                 }
             }
         }
-        if !wiring.given().is_empty() {
-            self.planned.given.insert((t, e), wiring.given().clone());
-        }
-        let (props, list) = wiring.finish();
-        let plan = &mut self.tables[t.index()].plans[e.index()];
-        plan.props = props;
-        plan.list = list;
+        self.store_wiring(t, e, wiring);
         Ok(())
     }
 

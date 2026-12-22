@@ -3,7 +3,10 @@ import { DoenetMLFlags } from "../DoenetML";
 import { useAppDispatch, useAppSelector, useAppStore } from "../state/hooks";
 import { dastActions, flatDastSelector } from "../state/redux-slices/dast";
 import { Element } from "../renderers";
-import { globalActions } from "../state/redux-slices/global";
+import {
+    followDarkModeSetting,
+    globalActions,
+} from "../state/redux-slices/global";
 import type { Attempt } from "../state/redux-slices/core/thunks";
 import type { HostSettings } from "../host";
 
@@ -35,19 +38,9 @@ export function PageViewer({
     // it resolved from its own `darkMode`), and otherwise the system's,
     // followed as it changes.
     React.useEffect(() => {
-        if (darkMode === "dark" || darkMode === "light") {
-            dispatch(globalActions.setDarkMode(darkMode === "dark"));
-            return;
-        }
-        if (typeof window === "undefined" || !window.matchMedia) {
-            return;
-        }
-        const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
-        const listener = () =>
-            dispatch(globalActions.setDarkMode(mediaQuery.matches));
-        mediaQuery.addEventListener("change", listener);
-        listener();
-        return () => mediaQuery.removeEventListener("change", listener);
+        return followDarkModeSetting(darkMode, (dark) =>
+            dispatch(globalActions.setDarkMode(dark)),
+        );
     }, [darkMode, dispatch]);
 
     // The document's diagnostics, for tests in the page, as `DoenetViewer`

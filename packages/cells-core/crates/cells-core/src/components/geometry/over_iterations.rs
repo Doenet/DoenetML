@@ -50,6 +50,8 @@ macro_rules! over_iterations {
                     // (ADR 0070): the source's, where it has them.
                     draggable: by_planner { rendered, boolean },
                     verticesDraggable: by_planner { rendered, boolean },
+                    // Shown or not, a display setting (ADR 0071, #2982).
+                    hide: display,
                 }
                 children: None,
                 machinery: OverIterations,
@@ -102,6 +104,8 @@ pub(crate) mod point_list {
         props {
             // How many points: the source's count.
             numPoints: by_planner { rendered },
+            // Shown or not, a display setting (ADR 0071, #2982).
+            hide: display,
         }
         alternate_names {
             numComponents: numPoints,

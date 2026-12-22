@@ -743,8 +743,16 @@ impl<'a> Outlining<'a> {
             let grading = d.attrs(el).map(|a| d.attr_name(a)).find(|&n| {
                 !(n == "name"
                     || crate::dast::is_extend_attr(n)
-                    || component_type.def().presentation.contains(&n))
+                    || component_type.def().presentation.contains(&n)
+                    // Appearance settings planned as props
+                    // (answer.show-correctness, answer.submit-label).
+                    || matches!(n, "showCorrectness" | "colorCorrectness" | "submitLabel"))
             });
+            // Those it reads as the source's: the clone's are the
+            // source's settings (marked read, so not refused as unread).
+            for name in ["showCorrectness", "colorCorrectness", "submitLabel"] {
+                let _ = d.attr(el, name);
+            }
             let child = d.children(el).iter().any(|&n| match d.kind(n) {
                 NodeKind::Element => !self.rd().is_presentation_child(n),
                 NodeKind::Macro => true,

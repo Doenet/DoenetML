@@ -690,9 +690,9 @@ spec! {
         diagnostics["doenet-w0204"]
     }
 
-    case "refused: a type it does not have" {
+    case "a type that names no type is a warning, and the content decides (ANSWERS-1.3)" {
         doenet r#"<answer name="a" type="video">true</answer>"#;
-        diagnostics["cells-unsupported"]
+        diagnostics["doenet-w0078"]
     }
 
     case "refused: numAwardsCredited given by a reference" {
@@ -725,8 +725,13 @@ spec! {
         diagnostics["cells-unsupported"]
     }
 
+    case "a text in an award decides a text answer (ANSWERS-1.3)" {
+        doenet r#"<answer name="a"><award><text>x</text></award><award credit="0.5">y</award></answer>"#;
+        expect { "a.credit" = 0 }
+    }
+
     case "refused: a text in a math answer's award" {
-        doenet r#"<answer name="a"><award><text>x</text></award></answer>"#;
+        doenet r#"<answer name="a"><mathInput/><award><text>x</text></award></answer>"#;
         diagnostics["cells-unsupported"]
     }
 
@@ -815,13 +820,15 @@ spec! {
                   <mathInput name="mi6" forAnswer="$ans3"/>
                   <answer name="ans3">x+1</answer>"#;
         // An input naming no answer is ignored.
-        diagnostics["doenet-w0104"]
+        diagnostics["doenet-w0104", "doenet-w0207"]
         request { "mi1.expr" = "x", "mi2.expr" = "y" }
         act("ans1", "submitAnswer")
         expect { "ans1.credit" = 1 }
+        // Content beside a `forAnswer` input is compared with an input the
+        // answer adds, a warning at it (ANSWERS-1.3).
         request { "mi6.expr" = "x+1" }
         act("ans3", "submitAnswer")
-        expect { "ans3.credit" = 1 }
+        expect { "ans3.credit" = 0 }
     }
 
     // ANSWERS-1.3: what a `<when>` reads is not part of the answer's type, so its
@@ -1070,11 +1077,12 @@ spec! {
         diagnostics["cells-unsupported"]
     }
 
-    case "refused: considerAsResponses naming a text" {
+    case "considerAsResponses naming a text records it (ANSWERS-2.1)" {
         doenet r#"<number name="n">3</number><text name="t">hi</text>
-                  <answer><considerAsResponses>$t</considerAsResponses>
+                  <answer name="a"><considerAsResponses>$t</considerAsResponses>
                     <award><when>$n = 3</when></award></answer>"#;
-        diagnostics["cells-unsupported"]
+        act("a", "submitAnswer")
+        expect { "a.credit" = 1 }
     }
 
     // `answer.awards-credited`: an award with credit 0 that holds is used,

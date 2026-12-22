@@ -34,6 +34,8 @@ component! {
         area: by_planner,
         // Whether its reflect action may reflect it (ADR 0107).
         allowReflection: by_planner { boolean },
+        // Shown or not, a display setting (ADR 0071, #2982).
+        hide: display,
     }
     combined_props {
         center: [cx, cy],

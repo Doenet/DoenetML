@@ -150,13 +150,6 @@ steps:
     - do: click
       name: free
       expect: { shows: "[graph] 0 1" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "the click on the fixed point triggers the updateValue: 1"
-        fails:
-            - "after step 1 (click): shows"
-            - "after step 2 (click): shows"
 ```
 
 ```yaml case
@@ -927,12 +920,6 @@ expect: { shows: "y 4 c x + 1 3 a" }
 name: a hidden boolean isn't drawn, and its value is still read
 doenetML: <boolean name="b" hide>true</boolean><boolean hide="false">false</boolean><p>$b.value</p>
 expect: { shows: "false true" }
-expectedFailures:
-    cells:
-        ref: "#3544"
-        reason: "a boolean's value property shows as 1"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -944,14 +931,10 @@ doenetML: |
 expect: { shows: "[3, 4] x^{3} (1, 2) x^{2} 9" }
 expectedFailures:
     cells:
-        ref: "#2982"
-        reason: "hide isn't supported on <interval> or <function>, false included: an error box after each, which is still drawn"
+        ref: "#3163"
+        reason: "a shown function's formula is drawn as a blank"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<interval name=\"i\" hide>'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<function name=\"f\" hide>'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<interval hide=\"false\">'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<function hide=\"false\">'
 ```
 
 ```yaml case
@@ -991,20 +974,6 @@ expect:
         v2: { kind: vector }
         s2: { kind: lineSegment }
         pg2: { kind: polygon }
-expectedFailures:
-    cells:
-        ref: "#2982"
-        reason: "hide isn't supported on a circle, vector, line segment or polygon, false included: an error box after each, which is still drawn"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<circle name=\"c\" hide'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<vector name=\"v\" hide'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<lineSegment hide/>"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<polygon hide'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<circle name=\"c2\" hide=\"false\"/>"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<vector name=\"v2\" hide=\"false\"/>"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<lineSegment name=\"s2\" hide=\"false\"/>"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<polygon name=\"pg2\" hide=\"false\"'
 ```
 
 ```yaml case
@@ -2408,12 +2377,6 @@ expectedFailures:
 name: an extend of a sequence's entry is fixed
 doenetML: <sequence name="s" from="1" to="2"/><math name="m" extend="$s[1]"/><p>$m.fixed</p>
 expect: { shows: "1, 2 1 true" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "the extend of a sequence entry reports fixed false"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -2738,12 +2701,6 @@ steps:
       name: mi2
       value: "5"
       expect: { shows: "[5] [5]" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "an extend with an attribute of its own doesn't share its source's entry: typing 5 in mi2 leaves mi empty"
-        fails:
-            - "after step 1 (typeMath): shows"
 ```
 
 ```yaml case
@@ -2892,20 +2849,6 @@ steps:
       name: h
       value: false
       expect: { shows: "[false] 5 5" }
-expectedFailures:
-    cells:
-        ref: "#2982"
-        reason: "hide isn't supported on <selectPrimeNumbers>: an error box after each"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<selectPrimeNumbers name=\"c\"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<selectPrimeNumbers name=\"d\"'
-            - "after step 1 (setBoolean): shows"
-            - 'after step 1 (setBoolean): unexpected error cells-unsupported-attribute at "<selectPrimeNumbers name=\"c\"'
-            - 'after step 1 (setBoolean): unexpected error cells-unsupported-attribute at "<selectPrimeNumbers name=\"d\"'
-            - "after step 2 (setBoolean): shows"
-            - 'after step 2 (setBoolean): unexpected error cells-unsupported-attribute at "<selectPrimeNumbers name=\"c\"'
-            - 'after step 2 (setBoolean): unexpected error cells-unsupported-attribute at "<selectPrimeNumbers name=\"d\"'
 ```
 
 ### INHERITANCE-1.7: a copy takes the attributes written on its source, not those where the source sits

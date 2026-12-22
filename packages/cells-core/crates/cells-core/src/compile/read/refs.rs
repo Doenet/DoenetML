@@ -821,7 +821,7 @@ impl<'a> SourceReader<'a> {
                         responses_from = Some((cur_t, e, record.1, steps.len()));
                         continue;
                     }
-                    let (x, sel) = self.response_at(cur_t, e, record.1, field, display)?;
+                    let (x, sel) = self.response_at(ar, cur_t, e, record.1, field, display)?;
                     if x != e {
                         steps.push(Step::Elem(x));
                     }
@@ -2272,8 +2272,10 @@ impl<'a> SourceReader<'a> {
         if let Some(Step::Iface(cid, id)) = steps.last()
             && !id.is_empty()
             && let Some(ty) = self.iface_join(*cid, id)
-            // A group's is decided at sealing, by what it stands for.
+            // What a group or a select stands for, and whether that can be
+            // copied, is sealing's to decide.
             && !ty.plays(crate::components::Role::Group)
+            && !self.iface_is_choice(*cid, id)
             && (!ty.copyable() || ty.symbolic())
         {
             return Err(Error::Unsupported(format!(
@@ -2283,6 +2285,15 @@ impl<'a> SourceReader<'a> {
             )));
         }
         Ok(())
+    }
+
+    /// Whether interface name `id` of choice `cid` names a choice (a
+    /// `<select>`) in its first branch, which stands for what it picks.
+    fn iface_is_choice(&self, cid: ChoiceId, id: &[NameId]) -> bool {
+        self.choice(cid).branches.first().is_some_and(|&b| {
+            matches!(self.iface_hit(b, id), NameHit::One(x)
+                if matches!(self.outlined(b).elems[x.index()].body, Body::Choice(_)))
+        })
     }
 
     /// What interface path `path` of choice `cid` names in the first
@@ -2407,6 +2418,7 @@ impl SourceReader<'_> {
     /// naming no response of it, `doenet-e0102` for no field with several.
     fn response_at(
         &self,
+        ar: &Arenas,
         t: TemplateId,
         e: ElemId,
         submitted: bool,
@@ -2455,6 +2467,17 @@ impl SourceReader<'_> {
         }
         let key = (hops, x);
         if let Some(&(_, r)) = made.iter().find(|(k, _)| *k == key) {
+            return prop_of(r);
+        }
+        // A value it records (ADR 0098): the response made for it.
+        if let Some(&(_, r)) = self
+            .settled
+            .value_responses
+            .get(&(t, e))
+            .into_iter()
+            .flatten()
+            .find(|&&(p, _)| self.static_target(ar, t, p) == Some((xt, x)))
+        {
             return prop_of(r);
         }
         // An answer that reads its one input itself: its own response.

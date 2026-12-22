@@ -119,6 +119,11 @@ pub(in crate::compile) struct Settled {
     /// `forAnswer` (ADR 0094), in document order, each with a reference to
     /// it from the answer: its inputs, a response each.
     pub(in crate::compile) for_answer: HashMap<(TemplateId, ElemId), Vec<(InputKey, RefId)>>,
+    /// By (template, answer), what the references among its content and
+    /// its awards' content give, when they agree on a text or a boolean
+    /// and nothing else decides its type: its typed content then does
+    /// (ANSWERS-1.3).
+    pub(in crate::compile) answer_ref_kind: HashMap<(TemplateId, ElemId), ValueKind>,
     /// By (template, answer), the `response` outlining made for each value
     /// that is no input it records at submit (ADR 0098): one its awards'
     /// `referencesAreResponses` or its `<considerAsResponses>` names, or,

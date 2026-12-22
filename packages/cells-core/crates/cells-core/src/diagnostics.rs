@@ -227,6 +227,7 @@ impl Error {
             | Error::AtAttr { attr, .. }
             | Error::BadValue { attr, .. } => Some(attr),
             Error::RepeatForTypes { .. } => Some("for"),
+            Error::UnusableParameters { attr, .. } => attr.as_deref(),
             _ => None,
         }
     }
@@ -238,6 +239,10 @@ impl Error {
                 BTreeMap::from([("attribute", attr.clone())])
             }
             Error::AtAttr { error, .. } => error.args(),
+            Error::UnknownName(name) | Error::AmbiguousName(name) => {
+                BTreeMap::from([("reference", format!("${name}"))])
+            }
+            Error::UnsupportedTag(tag) => BTreeMap::from([("componentType", tag.clone())]),
             _ => BTreeMap::new(),
         }
     }
@@ -302,7 +307,6 @@ impl Error {
             ArityMismatch { .. } => "cells-arity-mismatch",
             BadValue { .. } => "cells-bad-attribute-value",
             BadKeyword { .. } => "cells-bad-keyword",
-            BadLiteralParam(_) => "cells-bad-literal-param",
             // composite-circular-dependency
             Cycle(_) | CycleAt { .. } => "doenet-e0005",
             DynamicIndex(_) => "cells-dynamic-index",
@@ -346,6 +350,7 @@ impl Error {
             NameTypeChangesWithBranch { .. } => "doenet-e0094",
             ChoiceNotConstant { .. } => "cells-choice-not-constant",
             ChoiceDomain { .. } => "cells-choice-domain",
+            UnusableParameters { code, .. } => code,
             CopyWithStateRedraws { .. } => "doenet-e0068",
             CopyWithStateAddsOptions { .. } => "doenet-e0069",
             TooLarge(_) => "cells-too-large",

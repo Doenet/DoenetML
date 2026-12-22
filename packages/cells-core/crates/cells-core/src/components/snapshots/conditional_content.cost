@@ -12,6 +12,8 @@ a math chosen may be symbolic: cells 24 · essential 2 · constant 13 · instrs 
 a name is typed over every branch: a text of a number in each is its text: cells 24 · essential 3 · constant 10 · instrs 11 · components 14
 a name of another type in another branch is an error at the reference (CHOICES-1.5): cells 16 · essential 1 · constant 11 · instrs 4 · components 8
 a name missing from a branch is an error at the reference (CHOICES-1.5): cells 13 · essential 1 · constant 8 · instrs 4 · components 8
+a one-pick select stands for the component it picks in a branch: cells 15 · essential 0 · constant 12 · instrs 3 · components 10
+a one-pick select of a text and one of a number differ: cells 16 · essential 0 · constant 16 · instrs 0 · components 11
 a group of one component stands for it in a branch: cells 15 · essential 0 · constant 12 · instrs 3 · components 11
 without an else, a name every case declares is missing while none is shown: cells 14 · essential 1 · constant 7 · instrs 6 · components 7
 a number in one case and a math in another are one type, a math: cells 30 · essential 2 · constant 12 · instrs 16 · components 9

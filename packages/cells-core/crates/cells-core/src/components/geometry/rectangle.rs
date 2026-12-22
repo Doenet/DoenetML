@@ -28,6 +28,8 @@ component! {
         // Whether a whole drag, and a vertex's, may move it (ADR 0070).
         draggable: by_planner { rendered, boolean },
         verticesDraggable: by_planner { rendered, boolean },
+        // Shown or not, a display setting (ADR 0071, #2982).
+        hide: display,
     }
     combined_props {
         center: [cx, cy],

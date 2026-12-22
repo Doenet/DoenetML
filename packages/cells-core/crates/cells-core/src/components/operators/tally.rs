@@ -52,9 +52,6 @@ component! {
         live: numComponents,
         sequences: [categories],
     }
-    alternate_names {
-        numValues: numComponents,
-    }
     // Whether a renderer shows the entries separated by commas.
     presentation { asList }
     attributes {
@@ -202,11 +199,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             }),
             args,
         ));
-        let mut ports = vec![head];
-        for j in 1..k {
-            ports.push(wiring.hidden(Source::Flow(Flow::VecOut(head, byte(j)))));
-        }
-        ports.into_iter().map(Wire::own).collect()
+        wiring.outputs(head, k).into_iter().map(Wire::own).collect()
     };
     wiring.set_entries(counts);
     wiring.set_sequence("categories", shown);

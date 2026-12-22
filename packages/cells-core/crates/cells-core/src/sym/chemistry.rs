@@ -516,8 +516,10 @@ pub(crate) fn diagram_rows(text: &str) -> Option<Vec<(String, Vec<String>)>> {
 /// `<orbitalDiagram>`'s children reads them, each piece of text one row
 /// (`(u,d, e, d) (e)`): a tuple of boxes or one box, each box `u`, `d`,
 /// `e` (empty) or a product of `u`s and `d`s (`ud`, `u d`, `u*d`), in any
-/// case; anything else an empty box. `labels` name the rows in order.
-pub(crate) fn diagram_of_sugar(pieces: &[String], labels: &[String]) -> String {
+/// case; anything else an empty box. `labels`, split at spaces, name
+/// the rows in order.
+pub(crate) fn diagram_of_sugar(pieces: &[String], labels: Option<&str>) -> String {
+    let labels: Vec<&str> = labels.unwrap_or("").split_whitespace().collect();
     let box_of = |entry: &str| -> String {
         let factors: String = entry
             .chars()
@@ -539,7 +541,7 @@ pub(crate) fn diagram_of_sugar(pieces: &[String], labels: &[String]) -> String {
                 .and_then(|p| p.strip_suffix(')'))
                 .unwrap_or(piece);
             let boxes: Vec<String> = inner.split(',').map(box_of).collect();
-            row_json(labels.get(k).map_or("", String::as_str), &boxes)
+            row_json(labels.get(k).copied().unwrap_or(""), &boxes)
         })
         .collect();
     if rows.is_empty() {

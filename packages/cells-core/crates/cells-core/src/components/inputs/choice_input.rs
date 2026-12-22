@@ -54,6 +54,9 @@ component! {
         // The place among its choices, from 1, of the one chosen (the one
         // `choiceOrder` names at `selectedIndex`), 0 for none (ADR 0077).
         selectedChoice: by_planner,
+        // The place among its choices, from 1, of the one its answer
+        // last submitted, 0 for none or outside an answer (#3755, #3979).
+        submittedChoice: by_planner,
         // The chosen choice's text, empty for none (ADR 0077).
         selectedValue: by_planner { text },
         // Whether a student changed it: the bridge writes 1 with a
@@ -90,10 +93,6 @@ component! {
     planner: Plan(plan),
 }
 
-/// The position of `selectedIndex`: the 1-based position of the chosen
-/// `<choice>` as shown, missing for none.
-pub const SELECTED_INDEX: usize = Props::AT.selectedIndex;
-
 /// `updateSelectedIndices`: a student's choice of the places `args` (as
 /// shown, from 1), in the order given, which marks the input changed (ADR
 /// 0094). Of an input that selects several, each `<choice>` child's
@@ -108,7 +107,7 @@ fn select(view: &ActionView<'_>, args: &[f64]) -> Vec<Request> {
     let changed = view.request(Props::AT.valueChanged, 1.0);
     if view.value(Props::AT.selectMultiple) != 1.0 {
         let first = args.first().copied().unwrap_or(0.0);
-        return vec![view.request(SELECTED_INDEX, first), changed];
+        return vec![view.request(Props::AT.selectedIndex, first), changed];
     }
     let choices: Vec<CompIdx> = view
         .children()
@@ -131,7 +130,7 @@ fn select(view: &ActionView<'_>, args: &[f64]) -> Vec<Request> {
     let mut out: Vec<Request> = choices
         .iter()
         .zip(rank)
-        .map(|(&k, r)| view.request_of(k, super::choice::SELECTED_RANK, r))
+        .map(|(&k, r)| view.request_of(k, super::choice::Props::AT.selectedRank, r))
         .collect();
     out.push(changed);
     out
@@ -375,6 +374,17 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     };
     let first_choice = choice_at(&mut wiring, first_place);
     let selected_choice = Source::computed_k(OpSpec::NanTo, first_choice, 0.0);
+    // The choice its answer last submitted, by its place among the
+    // choices, as `selectedChoice` reads `selectedIndex`; 0 for none, and
+    // outside an answer or of one choosing several (#3755).
+    let submitted_choice = match ctx.ancestor_prop(|ty| ty == ComponentType::Answer, "submitted") {
+        Some(Some(submitted)) if !multiple => {
+            let place = wiring.hidden(submitted);
+            let choice = choice_at(&mut wiring, place);
+            Source::computed_k(OpSpec::NanTo, choice, 0.0)
+        }
+        _ => Source::constant(0.0),
+    };
     // Its text, the empty text for none (the first branch).
     let selected_value = if texts.is_empty() {
         Source::absent()
@@ -412,6 +422,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         },
         selectedIndex: first,
         selectedChoice: selected_choice.into(),
+        submittedChoice: submitted_choice.into(),
         selectedValue: selected_value.into(),
         selectMultiple: Wire::constant(if multiple { 1.0 } else { 0.0 }),
         numSelectedIndices: count,

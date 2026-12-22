@@ -70,6 +70,14 @@ fn every_type(_: ComponentType) -> bool {
     true
 }
 
+/// Whether flag `k` of [`HOLD_PROPS`] is set by default on the entries of
+/// a component of `component_type`, whose values a tag generates rather
+/// than an author writes (INHERITANCE-2.3, `Flags::generated`): `fixed`,
+/// unless `false` is written on it or a container of it.
+fn generated(component_type: ComponentType, k: usize) -> bool {
+    k == 0 && component_type.def().flags.generated
+}
+
 fn no_type(_: ComponentType) -> bool {
     false
 }
@@ -197,8 +205,8 @@ impl<'a> Planning<'a> {
     fn plan_hold_flag(&mut self, t: TemplateId, e: ElemId, k: usize, pi: usize) -> Result<Source> {
         let name = HOLD_PROPS[k];
         let row = self.rd.own_row(t, e);
-        let (node, extend, cloned) = (row.node, row.extend, row.cloned);
-        let unlinked = row.copy.unlinked();
+        let (node, extend, cloned, copy) = (row.node, row.extend, row.cloned, row.copy);
+        let unlinked = copy.unlinked();
         if node != NodeId::NONE
             && let Some(attr) = self.rd.dast.attr(node, name)
         {
@@ -224,11 +232,13 @@ impl<'a> Planning<'a> {
             let own = self.giver_flag(own, name)?;
             // A reference is fixed when its source is: `false` written on
             // it can't unfix a fixed source (INHERITANCE-1.6). A copy's
-            // own decides (INHERITANCE-1.7).
+            // own decides (INHERITANCE-1.7), and so does a `disabled`
+            // written on an extend (INHERITANCE-1.5).
             let referent = self.tables[t.index()].plans[e.index()].extend.or(extend);
-            if let Some(p) = referent.filter(|_| !unlinked && !cloned)
+            if let Some(p) = referent.filter(|_| !unlinked && !cloned && k != DISABLED)
                 && !is_constant(&own, 1.0)
-                && let Some(of_referent) = self.referent_flag(t, p, name)?
+                && let Some(of_referent) =
+                    self.referent_flag(t, p, name, row.component_type.is_graphical())?
             {
                 if is_constant(&own, 0.0) {
                     return Ok(of_referent);
@@ -263,10 +273,25 @@ impl<'a> Planning<'a> {
             // only by its graph gives a copy that drags.
             Some(p) if unlinked => match self.written_flag(t, p, name)? {
                 Some(written) => written,
-                None => self.referent_flag(t, p, name)?,
+                None => self.referent_flag(t, p, name, row.component_type.is_graphical())?,
             },
-            Some(p) => self.referent_flag(t, p, name)?,
+            Some(p) => self.referent_flag(t, p, name, row.component_type.is_graphical())?,
             None => None,
+        };
+        // A copy is a new component with a flag of its own (ATTRIBUTES-2.4):
+        // what its source writes, a literal or a reference that stays live
+        // (LISTS-1.4), else a value of its own, which a copy with state
+        // starts at the source's.
+        let of_referent = match (of_referent, referent) {
+            (Some(Source::Flow(Flow::Alias(arg))), Some(p))
+                if copy.unlinked() && !self.referent_writes(t, p, name) =>
+            {
+                Some(match copy {
+                    CopyKind::CopyWithState => Source::Leaf(Leaf::Scope(ScopeConst::SeedOf(arg))),
+                    _ => Source::given(0.0),
+                })
+            }
+            (other, _) => other,
         };
         Ok(match (around, of_referent) {
             (Some(c), None) => c,
@@ -359,6 +384,7 @@ impl<'a> Planning<'a> {
         t: TemplateId,
         p: RefId,
         name: &'static str,
+        graphical: bool,
     ) -> Result<Option<Source>> {
         let plan = &self.ar.refs[p.index()];
         if plan.names_nothing() || names_a_flag(plan) {
@@ -366,26 +392,79 @@ impl<'a> Planning<'a> {
         }
         // What holds an entry, an item or a pick.
         let mut flag = self.ar.refs[p.index()].clone();
+        let entry = !flag.entries.is_empty();
         flag.entries.clear();
         flag.prop = None;
-        if let Some(i) = flag.steps.iter().position(|s| matches!(s, Step::Item(..))) {
+        let item = flag.steps.iter().position(|s| matches!(s, Step::Item(..)));
+        if let Some(i) = item {
             flag.steps.truncate(i);
         }
         flag.display = RefDisplay::Prop(Box::new(flag.display), name);
         let holder = self.ar.push_ref(flag);
+        // A collect's entry (`$cv[1]`) is a component of its own, held as
+        // its source plans it, not as the collect is, for what a graph
+        // draws as one a reader can't drag (#3292).
+        let whole = self.ar.refs[p.index()].clone();
+        if graphical
+            && (!whole.entries.is_empty()
+                || whole.steps.iter().any(|s| matches!(s, Step::Item(..))))
+            && let Some((ht, he)) = self.rd.static_target(&self.ar, t, holder)
+            && self.rd.own_row(ht, he).component_type.gathers_components()
+        {
+            let mut own = whole;
+            own.prop = None;
+            own.display = RefDisplay::Prop(Box::new(own.display), name);
+            let own = self.ar.push_ref(own);
+            if let Ok(Some(named)) = self.rd.prop_named(&self.ar, t, own, name) {
+                self.ar.ref_mut(own).prop = Some(named);
+                return Ok(Some(Source::reference(own)));
+            }
+        }
         // A referent whose flag the source decides is that constant: no
         // read, and no hold a constant would not make.
         let k = HOLD_PROPS.iter().position(|&n| n == name).expect("a flag");
-        if let Some((rt, re)) = self.rd.static_target(&self.ar, t, holder)
-            && let Some(v) = self.static_flag(rt, re, k, 0)
-        {
-            return Ok(Some(Source::constant(v)));
+        if let Some((rt, re)) = self.rd.static_target(&self.ar, t, holder) {
+            // An entry a tag generates is fixed unless `false` is written
+            // on the tag or a container of it (INHERITANCE-2.3), though
+            // the tag's own flag is its own (LISTS-2.3).
+            if (entry || item.is_some()) && self.generated_entries(rt, re, k) {
+                return Ok(Some(Source::constant(1.0)));
+            }
+            if let Some(v) = self.static_flag(rt, re, k, 0) {
+                return Ok(Some(Source::constant(v)));
+            }
         }
         let Ok(Some(named)) = self.rd.prop_named(&self.ar, t, holder, name) else {
             return Ok(None);
         };
         self.ar.ref_mut(holder).prop = Some(named);
         Ok(Some(Source::reference(holder)))
+    }
+
+    /// Whether flag `k` holds the entries of element `e` of template `t`
+    /// because its tag generates them (INHERITANCE-2.3,
+    /// `Flags::generated`): nothing written on it or around it says
+    /// otherwise.
+    fn generated_entries(&self, t: TemplateId, e: ElemId, k: usize) -> bool {
+        let row = self.rd.referent_row(t, e);
+        generated(row.component_type, k)
+            && (row.node == NodeId::NONE || self.rd.dast.attr(row.node, HOLD_PROPS[k]).is_none())
+            && self.rd.nearest_attr(t, e, HOLD_PROPS[k], true).is_none()
+    }
+
+    /// Whether the element reference `p` names writes attribute `name`
+    /// itself; an entry, an item or a pick (`$c[1]`) is read through what
+    /// it names, as a list's entries are, so it counts as written.
+    fn referent_writes(&self, t: TemplateId, p: RefId, name: &str) -> bool {
+        let plan = &self.ar.refs[p.index()];
+        if !plan.entries.is_empty() || plan.steps.iter().any(|s| matches!(s, Step::Item(..))) {
+            return true;
+        }
+        let Some((rt, re)) = self.rd.static_target(&self.ar, t, p) else {
+            return true;
+        };
+        let node = self.rd.referent_row(rt, re).node;
+        node == NodeId::NONE || self.rd.dast.attr(node, name).is_some()
     }
 
     /// Flag `k` of element `e` of template `t` when the source decides it
