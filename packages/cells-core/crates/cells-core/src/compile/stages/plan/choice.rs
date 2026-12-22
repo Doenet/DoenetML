@@ -30,6 +30,11 @@ impl<'a> Planning<'a> {
             component_type: own_type,
             ..
         } = *self.rd.own_row(t, e);
+        // One rebuilt in a copied container reads its source's (#3839).
+        let node = match node {
+            NodeId::NONE => self.rd.own_row(t, e).source,
+            node => node,
+        };
         let hide = match d.attr(node, "hide") {
             Some(a) if self.rd.attr_text(a).is_some() => {
                 Source::constant(if self.rd.attr_flag(node, "hide") {

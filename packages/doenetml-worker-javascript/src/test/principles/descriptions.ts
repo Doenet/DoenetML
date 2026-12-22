@@ -6,8 +6,9 @@
  * it has none (for an input or an answer, no field at all). The
  * JavaScript core sends a description as a `description` element among
  * the component's children (its viewer draws it in a closed disclosure the
- * reader opens, `utils/Description.tsx`); the cells core sends none
- * (#4134), which reads as `""`. A graph's is read into the rest of its
+ * reader opens, `utils/Description.tsx`); the cells core sends it as the
+ * element's `descriptionElementId`, an element no element holds, which
+ * the viewer draws beside it. A graph's is read into the rest of its
  * description (`./graphics.ts`'s `describeGraph`, called by `runCase`), so
  * a check names its bounds and its description alike.
  *
@@ -69,17 +70,29 @@ export function descriptionOf(
     element: HeadlessFlatDastElement,
     textOf: TextOf = plainText,
 ): string {
+    const textOfDescription = (inner: HeadlessFlatDastElement) =>
+        inner.children
+            .map((c) => (typeof c === "string" ? c : textOf(flatDast, c.id)))
+            .join("")
+            .replace(/[^\S\u00a0]+/g, " ")
+            .trim();
     for (const child of element.children ?? []) {
         if (typeof child === "string") continue;
         const inner = (flatDast.elements as any)[child.id] as
             HeadlessFlatDastElement | undefined;
         if (inner?.name === "description") {
-            const text = inner.children
-                .map((c) =>
-                    typeof c === "string" ? c : textOf(flatDast, c.id),
-                )
-                .join("");
-            return text.replace(/[^\S\u00a0]+/g, " ").trim();
+            return textOfDescription(inner);
+        }
+    }
+    // The cells core sends the element its description is as
+    // `descriptionElementId`, which the viewer draws beside it.
+    const id = (element.data?.props as Record<string, unknown> | undefined)
+        ?.descriptionElementId;
+    if (typeof id === "number") {
+        const inner = (flatDast.elements as any)[id] as
+            HeadlessFlatDastElement | undefined;
+        if (inner?.name === "description") {
+            return textOfDescription(inner);
         }
     }
     return "";

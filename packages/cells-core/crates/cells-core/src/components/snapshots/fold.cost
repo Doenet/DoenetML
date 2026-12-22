@@ -1,7 +1,7 @@
 text pieces: cells 21 · essential 0 · constant 21 · instrs 0 · components 9
 references, written apart or together, follow their sources: cells 27 · essential 5 · constant 12 · instrs 10 · components 8
 mod, gcd and lcm: cells 25 · essential 0 · constant 25 · instrs 0 · components 9
-no operands: no value, and a count of none: cells 6 · essential 0 · constant 6 · instrs 0 · components 4
+no operands: a sum of none is 0, a least the blank, and a count of none: cells 7 · essential 0 · constant 7 · instrs 0 · components 4
 a count counts any piece: cells 7 · essential 0 · constant 7 · instrs 0 · components 2
 a min or max of one operand writes it: cells 18 · essential 5 · constant 10 · instrs 3 · components 5
 of several operands, and a sum, a request cannot change it: cells 29 · essential 8 · constant 15 · instrs 6 · components 8
