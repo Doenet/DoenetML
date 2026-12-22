@@ -1159,12 +1159,12 @@ steps:
 expectedFailures:
     cells:
         ref: "#3981"
-        reason: "an object in a case of a conditionalContent in the constraint removes its point"
+        reason: "a conditionalContent in the constraint is refused (an error at the constrainTo), and the point isn't constrained"
         fails:
-            - "after the load: renders Q: it is"
-            - 'after the load: unexpected error cells-unsupported at "<point name=\"Q\"'
-            - "after step 1 (setBoolean): renders Q: it is"
-            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<point name=\"Q\"'
+            - "after the load: renders Q: coords"
+            - 'after the load: unexpected error cells-unsupported at "<constrainTo><conditionalContent>'
+            - "after step 1 (setBoolean): renders Q: coords"
+            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<constrainTo><conditionalContent>'
 ```
 
 ```yaml case
