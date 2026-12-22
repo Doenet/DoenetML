@@ -7,23 +7,5 @@
             "unexpected error cells-unsupported at \"<answer name=\\\"c\\\">",
             "after step 5 (typeText): Error: the cells bridge has no renderer action _error.updateImmediateValue"
         ]
-    },
-    "reference/award.mdx#d92c804de9": {
-        "ref": "#2993",
-        "reason": "feedbackText is cells-unsupported-attribute, and the comparison attributes are no properties of an award",
-        "fails": [
-            "unexpected error cells-unknown-prop at \"$aw.matchPartial\"",
-            "unexpected error cells-unknown-prop at \"$aw.symbolicEquality\"",
-            "unexpected error cells-unknown-prop at \"$aw.simplifyOnCompare\"",
-            "unexpected error cells-unknown-prop at \"$aw.expandOnCompare\"",
-            "unexpected error cells-unknown-prop at \"$aw.unorderedCompare\"",
-            "unexpected error cells-unknown-prop at \"$aw.matchByExactPositions\"",
-            "unexpected error cells-unknown-prop at \"$aw.allowedErrorInNumbers\"",
-            "unexpected error cells-unknown-prop at \"$aw.allowedErrorIsAbsolute\"",
-            "unexpected error cells-unknown-prop at \"$aw.numSignErrorsMatched\"",
-            "unexpected error cells-unknown-prop at \"$aw.numPeriodicSetMatchesRequired\"",
-            "unexpected error cells-unknown-prop at \"$aw.caseInsensitiveMatch\"",
-            "unexpected error cells-unknown-prop at \"$aw.matchBlanks\""
-        ]
     }
 }

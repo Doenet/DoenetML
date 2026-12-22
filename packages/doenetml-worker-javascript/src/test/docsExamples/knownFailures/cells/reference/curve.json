@@ -47,10 +47,6 @@
         "ref": "#3163",
         "reason": "doenet-w0104: unknown reference '$_curve1'"
     },
-    "reference/curve.mdx#ce103ea7bf": {
-        "ref": "#3163",
-        "reason": "cells-unknown-prop: component 'curve1' has no prop 'extrapolateForward'"
-    },
     "reference/curve.mdx#cf948b1098": {
         "ref": "#3163",
         "reason": "cells-unknown-prop: component 'curve1' has no prop 'curvatureChangePoints'"
