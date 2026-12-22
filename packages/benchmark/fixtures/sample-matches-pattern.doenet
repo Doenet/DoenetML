@@ -1,0 +1,23 @@
+<answer name="ans1">
+<mathInput name="mi"><label>Enter an equation in slope-intercept form, <m>y = mx + b</m>, where <m>b</m> must not be omitted</label></mathInput>
+  <award>
+      <when>
+        <matchesPattern 
+          pattern="y = m x + b" 
+          parameters="m b"
+          requireNumericMatches>
+            $mi
+        </matchesPattern> 
+      </when>
+  </award>
+  <award>
+    <when>
+      <matchesPattern 
+        pattern="y = x + b" 
+        parameters="b"
+        requireNumericMatches>
+          $mi
+      </matchesPattern>  
+    </when>
+  </award>
+</answer>

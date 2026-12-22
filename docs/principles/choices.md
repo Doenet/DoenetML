@@ -180,15 +180,19 @@ steps:
 expectedFailures:
     cells:
         ref: "#3015"
-        reason: 'the bare reference to the <repeat> shows, but the extend of the <p> holding it is refused (cells-uncopyable-type): an error box'
+        reason: "a bare reference to a repeat whose iterations draw is refused (cells-unsupported): rebuilt, it would draw again"
         fails:
-            - "after the load: shows"
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (typeMath): shows"
-            - "after step 3 (typeMath): shows"
+            - 'after the load: shows'
+            - 'after the load: unexpected error cells-unsupported at "$r"'
             - 'after the load: unexpected error cells-uncopyable-type at "<p extend=\"$p2\"/>"'
+            - 'after step 1 (typeMath): shows'
+            - 'after step 1 (typeMath): unexpected error cells-unsupported at "$r"'
             - 'after step 1 (typeMath): unexpected error cells-uncopyable-type at "<p extend=\"$p2\"/>"'
+            - 'after step 2 (typeMath): shows'
+            - 'after step 2 (typeMath): unexpected error cells-unsupported at "$r"'
             - 'after step 2 (typeMath): unexpected error cells-uncopyable-type at "<p extend=\"$p2\"/>"'
+            - 'after step 3 (typeMath): shows'
+            - 'after step 3 (typeMath): unexpected error cells-unsupported at "$r"'
             - 'after step 3 (typeMath): unexpected error cells-uncopyable-type at "<p extend=\"$p2\"/>"'
 ```
 
@@ -795,14 +799,24 @@ steps:
 expectedFailures:
     cells:
         ref: "#3015"
-        reason: "a bare reference to a repeatForSequence is refused: an error box in its place"
+        reason: "a bare reference to a repeat whose iterations draw is refused (cells-unsupported): rebuilt, it would draw again"
         fails:
-            - "after step 1 (typeMath): shows"
-            - "after step 3 (typeMath): shows"
-            - "after step 4 (typeMath): shows"
-            - "after step 5 (typeMath): shows"
-            - "after step 6 (typeMath): shows"
-            - "after step 7 (reload): shows"
+            - 'after the load: shows'
+            - 'after the load: unexpected error cells-unsupported at "$r"'
+            - 'after step 1 (typeMath): shows'
+            - 'after step 1 (typeMath): unexpected error cells-unsupported at "$r"'
+            - 'after step 2 (typeMath): shows'
+            - 'after step 2 (typeMath): unexpected error cells-unsupported at "$r"'
+            - 'after step 3 (typeMath): shows'
+            - 'after step 3 (typeMath): unexpected error cells-unsupported at "$r"'
+            - 'after step 4 (typeMath): shows'
+            - 'after step 4 (typeMath): unexpected error cells-unsupported at "$r"'
+            - 'after step 5 (typeMath): shows'
+            - 'after step 5 (typeMath): unexpected error cells-unsupported at "$r"'
+            - 'after step 6 (typeMath): shows'
+            - 'after step 6 (typeMath): unexpected error cells-unsupported at "$r"'
+            - 'after step 7 (reload): shows'
+            - 'after step 7 (reload): unexpected error cells-unsupported at "$r"'
 ```
 
 ```yaml case
@@ -824,14 +838,24 @@ steps:
 expectedFailures:
     cells:
         ref: "#3015"
-        reason: "a bare reference to a repeatForSequence is refused: an error box in its place"
+        reason: "a bare reference to a repeat whose iterations draw is refused (cells-unsupported): rebuilt, it would draw again"
         fails:
-            - "after step 1 (typeMath): shows"
-            - "after step 3 (typeMath): shows"
-            - "after step 4 (typeMath): shows"
-            - "after step 5 (typeMath): shows"
-            - "after step 6 (typeMath): shows"
-            - "after step 7 (reload): shows"
+            - 'after the load: shows'
+            - 'after the load: unexpected error cells-unsupported at "$r"'
+            - 'after step 1 (typeMath): shows'
+            - 'after step 1 (typeMath): unexpected error cells-unsupported at "$r"'
+            - 'after step 2 (typeMath): shows'
+            - 'after step 2 (typeMath): unexpected error cells-unsupported at "$r"'
+            - 'after step 3 (typeMath): shows'
+            - 'after step 3 (typeMath): unexpected error cells-unsupported at "$r"'
+            - 'after step 4 (typeMath): shows'
+            - 'after step 4 (typeMath): unexpected error cells-unsupported at "$r"'
+            - 'after step 5 (typeMath): shows'
+            - 'after step 5 (typeMath): unexpected error cells-unsupported at "$r"'
+            - 'after step 6 (typeMath): shows'
+            - 'after step 6 (typeMath): unexpected error cells-unsupported at "$r"'
+            - 'after step 7 (reload): shows'
+            - 'after step 7 (reload): unexpected error cells-unsupported at "$r"'
 ```
 
 ```yaml case
@@ -1073,12 +1097,9 @@ expect:
 expectedFailures:
     cells:
         ref: "#3799"
-        reason: "an entry of a math sequence read through a reference has no value, and the last value of from 0 to 0.3 by 0.1 is 0.3 plus round-off, not 0.3"
+        reason: "the last value of from 0 to 0.3 by 0.1 is 0.3 plus round-off, not 0.3"
         fails:
             - "after the load: shows"
-            - "after the load: $b[4] is"
-            - "after the load: $d[1] is"
-            - "after the load: $d[5] is"
 ```
 
 ### CHOICES-2.6: a selection's parameters are in a form the load can check

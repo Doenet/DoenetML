@@ -143,6 +143,8 @@ component! {
         submitLabelNoCorrectness,
         // A text answer's input taking several lines.
         expanded,
+        // A choice answer's input drawn inline, as a dropdown.
+        inline,
         forceFullCheckWorkButton,
         forceSmallCheckWorkButton
     }

@@ -30,23 +30,6 @@
             "unexpected error cells-unsupported-attribute at \"<answer name=\\\"ans\\\" "
         ]
     },
-    "reference/answer.mdx#72315f3549": {
-        "ref": "#3760, #2991",
-        "reason": "numAwardsCredited is no property, nor are the comparison and check-work attributes; disableAfterCorrect is cells-unsupported-attribute",
-        "fails": [
-            "after the load: $ans.numAwardsCredited is",
-            "unexpected error cells-unknown-prop at \"$ans.inline\"",
-            "unexpected error cells-unknown-prop at \"$ans.matchPartial\"",
-            "unexpected error cells-unknown-prop at \"$ans.symbolicEquality\"",
-            "unexpected error cells-unknown-prop at \"$ans.forceFullCheckWorkButton\"",
-            "unexpected error cells-unknown-prop at \"$ans.forceSmallCheckWorkButton\"",
-            "unexpected error cells-unknown-prop at \"$ans.simplifyOnCompare\"",
-            "unexpected error cells-unknown-prop at \"$ans.expandOnCompare\"",
-            "unexpected error cells-unknown-prop at \"$ans.unorderedCompare\"",
-            "unexpected error cells-unknown-prop at \"$ans.matchByExactPositions\"",
-            "unexpected error cells-unknown-prop at \"$ans.numAwardsCredited\""
-        ]
-    },
     "reference/answer.mdx#809bd81c43": {
         "ref": "#3760",
         "reason": "displayDigitsForCreditAchieved is cells-unsupported-attribute: the credit shows 0.333",
@@ -62,28 +45,6 @@
         "fails": [
             "unexpected error cells-unsupported at \"<answer name=\\\"a\\\" splitSymbols=\\\"false\\\">",
             "after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue"
-        ]
-    },
-    "reference/answer.mdx#e85e7d8e35": {
-        "ref": "#3760, #2995, #2991",
-        "reason": "selectMultiple, shuffleOrder, displayDigitsForCreditAchieved and the other attributes listed are no properties; disableAfterCorrect is cells-unsupported-attribute",
-        "fails": [
-            "after the load: $ans.selectMultiple is",
-            "after the load: $ans.shuffleOrder is",
-            "after the load: $ans.displayDigitsForCreditAchieved is",
-            "unexpected error cells-unknown-prop at \"$ans.allowedErrorInNumbers\"",
-            "unexpected error cells-unknown-prop at \"$ans.allowedErrorIsAbsolute\"",
-            "unexpected error cells-unknown-prop at \"$ans.numSignErrorsMatched\"",
-            "unexpected error cells-unknown-prop at \"$ans.numPeriodicSetMatchesRequired\"",
-            "unexpected error cells-unknown-prop at \"$ans.caseInsensitiveMatch\"",
-            "unexpected error cells-unknown-prop at \"$ans.matchBlanks\"",
-            "unexpected error cells-unknown-prop at \"$ans.disableAfterCorrect\"",
-            "unexpected error cells-unknown-prop at \"$ans.selectMultiple\"",
-            "unexpected error cells-unknown-prop at \"$ans.shuffleOrder\"",
-            "unexpected error cells-unknown-prop at \"$ans.splitSymbols\"",
-            "unexpected error cells-unknown-prop at \"$ans.expanded\"",
-            "unexpected error cells-unknown-prop at \"$ans.displayDigitsForResponses\"",
-            "unexpected error cells-unknown-prop at \"$ans.displayDigitsForCreditAchieved\""
         ]
     }
 }

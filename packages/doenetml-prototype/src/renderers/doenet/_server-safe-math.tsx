@@ -12,8 +12,10 @@ export const _ServerSafeMath: React.FC<
     React.PropsWithChildren<{
         latex?: string | null;
         renderMode?: "inline" | "display" | { numbered: string } | "align";
+        /** Called once MathJax has typeset it. */
+        onTypeset?: () => void;
     }>
-> = ({ children, latex, renderMode }) => {
+> = ({ children, latex, renderMode, onTypeset }) => {
     const onServer = useAppSelector(renderingOnServerSelector);
 
     const hasLatex = latex != null && latex !== "";
@@ -49,5 +51,7 @@ export const _ServerSafeMath: React.FC<
               ? children.join("")
               : String(children)
     }${mathEndMarker}`;
-    return <MathJaxWhenReady>{latexString}</MathJaxWhenReady>;
+    return (
+        <MathJaxWhenReady onTypeset={onTypeset}>{latexString}</MathJaxWhenReady>
+    );
 };

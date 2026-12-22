@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 use crate::document::{Child, CompIdx, Document};
 
 use super::kinds::{TRANSPARENT, is};
-use super::read::is_tag;
+use super::read::{flag, is_tag};
 
 /// A size as written: a number, and whether its unit is absolute.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -847,6 +847,7 @@ pub(crate) fn spreadsheet_props(
     let num_cols = least("minNumColumns").max(placed_cols).max(widths.len());
     let mut cells = vec![vec![Value::from(""); num_cols]; num_rows];
     let mut in_header = vec![vec![Value::Bool(false); num_cols]; num_rows];
+    let mut fixed = vec![vec![Value::Bool(false); num_cols]; num_rows];
     for (&(row, col), &cell) in &grid.at {
         let (row, col) = (row as usize, col as usize);
         super::inputs::record_all(r, cell);
@@ -859,7 +860,26 @@ pub(crate) fn spreadsheet_props(
         in_header[row][col] = parent_of_type(doc, cell, "row")
             .is_some_and(|row| row_header(doc, row))
             .into();
+        fixed[row][col] = flag(doc, cell, "fixed").into();
     }
+    // How many rows and columns stay in view as it scrolls: a whole
+    // number, 0 or more, 0 unless written (the current core's integer,
+    // clamped).
+    let pinned = |name: &str| {
+        doc.attr_through(s, name)
+            .and_then(|t| t.trim().parse::<f64>().ok())
+            .filter(|n| n.is_finite())
+            .map_or(0, |n| n.round().max(0.0) as usize)
+    };
+    // As tall as written, else 40px and 23px a row, as the current core's
+    // `Spreadsheet.js` sizes it.
+    let height = doc
+        .attr_through(s, "height")
+        .and_then(|h| parse_size(&h))
+        .unwrap_or(Size {
+            size: 40.0 + 23.0 * num_rows as f64,
+            is_absolute: true,
+        });
     let on = |name: &str| {
         doc.attr_through(s, name)
             .is_none_or(|t| !t.trim().eq_ignore_ascii_case("false"))
@@ -881,6 +901,17 @@ pub(crate) fn spreadsheet_props(
                 .collect::<Vec<_>>()
                 .into(),
         ),
+        (
+            "cellsFixed",
+            fixed
+                .into_iter()
+                .map(Value::from)
+                .collect::<Vec<_>>()
+                .into(),
+        ),
+        ("height", height.json()),
+        ("fixedRowsTop", pinned("fixedRowsTop").into()),
+        ("fixedColumnsLeft", pinned("fixedColumnsLeft").into()),
         ("columnHeaders", on("columnHeaders").into()),
         ("rowHeaders", on("rowHeaders").into()),
         (

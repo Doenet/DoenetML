@@ -4,7 +4,6 @@
         "reason": "a cell has no colSpan, hAlign, bottomBorder, endBorder or prefill property: cells-unknown-prop",
         "fails": [
             "after the load: shows",
-            "after the load: unexpected error cells-unknown-prop at \"$c1.colSpan\"",
             "after the load: unexpected error cells-unknown-prop at \"$c1.hAlign\"",
             "after the load: unexpected error cells-unknown-prop at \"$c1.bottomBorder\"",
             "after the load: unexpected error cells-unknown-prop at \"$c2.endBorder\"",

@@ -337,7 +337,7 @@ describe("Prototype textInput UI Tests", { tags: ["@group1"] }, function () {
 
     knownFailure(
         "#3344",
-        "a point label doesn't follow its text input",
+        "the cells core refuses a label that extends $A.label (reference path too deep), so #labelA is an error box",
         "shadowed textInput's update is not ignored",
         () => {
             // Check for a bug where the renderer of a shadowed text input did not update correctly

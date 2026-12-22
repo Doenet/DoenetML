@@ -2803,6 +2803,12 @@ impl<'a> Planning<'a> {
                         .rd
                         .plan_with_prop(&mut self.ar, t, p, "expr")
                         .unwrap_or(p),
+                    // A list is the text of its entries, as a text shows
+                    // it (a `<textList>`'s words, joined).
+                    _ if self.rd.names_a_list(&self.ar, t, p) => self
+                        .rd
+                        .plan_with_prop(&mut self.ar, t, p, "text")
+                        .unwrap_or(p),
                     _ => p,
                 };
                 Source::reference(p)

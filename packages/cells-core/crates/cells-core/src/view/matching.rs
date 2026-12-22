@@ -12,7 +12,7 @@ use crate::document::{Child, CompIdx, Document};
 
 use super::elements::Props;
 use super::inputs::presentation;
-use super::read::{Reader, hidden_by_hide, is_tag, prop_cell};
+use super::read::{Reader, flag, hidden_by_hide, is_tag, prop_cell};
 
 /// The premises and the responses of matching `c`, each in the order
 /// written: its own and its `<match>`es', as its planner reaches them.
@@ -222,5 +222,30 @@ pub(crate) fn matching_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     // Its `<description>` is sent as `descriptionElementId`
     // (`presentation`), not among its children.
     out.insert("descriptionChildInd".into(), (-1).into());
+    check_work(r, c, &mut out);
     out
+}
+
+/// A matching's own Check Work button, as the current core's `Matching`
+/// sends it: shown unless the document submits by itself (`autoSubmit`)
+/// or a container above it has a section-wide check work (ADR 0097,
+/// `under_check_work`); its labels and size as written.
+fn check_work(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
+    let doc = r.doc;
+    let shown = !doc.auto_submit() && !super::rest::under_check_work(r, c);
+    out.insert("showCheckWork".into(), shown.into());
+    for (name, fallback) in [
+        ("submitLabel", "Check Work"),
+        ("submitLabelNoCorrectness", "Submit Response"),
+    ] {
+        out.insert(
+            name.into(),
+            doc.attr_text(c, name)
+                .unwrap_or_else(|| fallback.into())
+                .into(),
+        );
+    }
+    for name in ["forceFullCheckWorkButton", "forceSmallCheckWorkButton"] {
+        out.insert(name.into(), flag(doc, c, name).into());
+    }
 }
