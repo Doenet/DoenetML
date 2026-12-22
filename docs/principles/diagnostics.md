@@ -234,7 +234,9 @@ A document with a warning has something to fix. A document waiting for its reade
 
 A tag placed where no parent uses it does nothing, so it is a warning, whether it is written there
 or put there by a `<group>` or a `<repeat>`; the editor's schema check is a hint, and the core's
-warning is what decides.
+warning is what decides. A `<cell>` outside a `<row>` and a `<row>` outside a `<tabular>` (a
+`<spreadsheet>` and a `<matrix>` aside) are such tags. So are a `<table>` and a `<tabular>` in a
+`<p>`: a paragraph holds what is drawn within its lines, and a table is a block of its own (#3250).
 
 **Examples.**
 | Written | Result |
@@ -244,6 +246,7 @@ warning is what decides.
 | `<vector tail="(1,2)" head="(3,4)" displacement="(1,1)"/>` | shows `(1, 1)`; warning `w0007` at `head="(3,4)"`: "The `head` attribute is ignored" |
 | `<math simplify simplify="none">x+x</math>` | shows `2 x`; warning `w0201` at `simplify="none"` |
 | `<section><constrainToGrid/></section><p>a</p>` | shows `a`; warning `w0107` at the `<section>`: a `<constrainToGrid>` does nothing there |
+| `<p>a <tabular><row><cell>1</cell></row></tabular> b</p>` | warning `w0107` at the `<p>`: a paragraph doesn't hold a tabular |
 | `<list name="l">1 2 3</list><mathInput name="i"/><p>$l[$i]</p>` | shows `＿`; info `w0104` at `$l[$i]` |
 | `<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><section name="S"><math>x</math></section></case></conditionalContent><collect from="$cc.S" componentType="math"/>` | shows nothing; info `w0072` at the `<collect>` |
 | `<graph name="g"><point>(1,2)</point></graph><p>\|<collect from="$g"/>\|</p>` | error at the `<collect>`: with no `componentType` it can't do what it is for; an error box in its place (`collect.no-component-type`) |
@@ -257,7 +260,8 @@ warning is what decides.
 **Related.** DIAGNOSTICS-2.2, DIAGNOSTICS-2.7, DIAGNOSTICS-2.8.
 
 **Status.** Known violations: #3872 (the JavaScript core: a `<collect>` with
-no `componentType` is a warning, `w0252`, with no error box).
+no `componentType` is a warning, `w0252`, with no error box), #4035 (no warning for a `<cell>`
+outside a `<row>`, nor for a `<row>` at the top level).
 
 **Cases.**
 
@@ -388,6 +392,79 @@ expectedFailures:
             - 'after the load: unexpected error cells-unsupported at "<constrainToGrid/>"'
 ```
 
+```yaml case
+name: text, a cell or a sequence where a tabular or a row uses none is a warning at it
+doenetML: |
+    <tabular>
+      <row>loose <cell>A</cell></row>
+      <row><sequence from="1" to="2"/></row>
+    </tabular>
+    <tabular>text<row><cell>B</cell></row></tabular>
+    <tabular><row><cell>B</cell></row><cell>C</cell></tabular>
+expect:
+    diagnostics:
+        - { level: warning, marks: "<row>loose <cell>A</cell></row>", code: doenet-w0107 }
+        - { level: warning, marks: '<row><sequence from="1" to="2"/></row>', code: doenet-w0107 }
+        - { level: warning, marks: "<tabular>text<row><cell>B</cell></row></tabular>", code: doenet-w0107 }
+        - { level: warning, marks: "<tabular><row><cell>B</cell></row><cell>C</cell></tabular>", code: doenet-w0107 }
+expectedFailures:
+    cells:
+        ref: "#4024"
+        reason: "no warning for a child a tabular or a row doesn't use"
+        fails:
+            - 'after the load: no warning at "<row>loose'
+            - 'after the load: no warning at "<row><sequence'
+            - 'after the load: no warning at "<tabular>text'
+            - 'after the load: no warning at "<tabular><row><cell>B</cell></row><cell>C'
+```
+
+```yaml case
+name: a cell outside a row, or a row outside a tabular, is a warning
+doenetML: <p>x <cell>A</cell> y</p><cell>B</cell><p>u <row><cell>C</cell></row> v</p><row><cell>D</cell></row>
+expect:
+    diagnostics:
+        - { level: warning, marks: "<p>x <cell>A</cell> y</p>" }
+        - { level: warning, marks: "<cell>B</cell>" }
+        - { level: warning, marks: "<p>u <row><cell>C</cell></row> v</p>", code: doenet-w0107 }
+        - { level: warning, marks: "<row><cell>D</cell></row>" }
+expectedFailures:
+    js:
+        ref: "#4035"
+        reason: "only the row in a paragraph is a warning"
+        fails:
+            - 'after the load: no warning at "<p>x <cell>A</cell> y</p>"'
+            - 'after the load: no warning at "<cell>B</cell>"'
+            - 'after the load: no warning at "<row><cell>D</cell></row>"'
+    cells:
+        ref: "#4036"
+        reason: "no warning for a cell or a row where no parent uses it"
+        fails:
+            - 'after the load: no warning at "<p>x <cell>A</cell> y</p>"'
+            - 'after the load: no warning at "<cell>B</cell>"'
+            - 'after the load: no warning at "<p>u <row><cell>C</cell></row> v</p>"'
+            - 'after the load: no warning at "<row><cell>D</cell></row>"'
+```
+
+```yaml case
+name: a table or a tabular in a paragraph is a warning at the paragraph
+doenetML: <p>a <table><tabular><row><cell>1</cell></row></tabular></table> b</p><p>c <tabular><row><cell>2</cell></row></tabular> d</p>
+expect:
+    diagnostics:
+        - level: warning
+          marks: <p>a <table><tabular><row><cell>1</cell></row></tabular></table> b</p>
+          code: doenet-w0107
+        - level: warning
+          marks: <p>c <tabular><row><cell>2</cell></row></tabular> d</p>
+          code: doenet-w0107
+expectedFailures:
+    cells:
+        ref: "#4036"
+        reason: "no warning for a table or a tabular in a paragraph"
+        fails:
+            - 'after the load: no warning at "<p>a <table>'
+            - 'after the load: no warning at "<p>c <tabular>'
+```
+
 ### DIAGNOSTICS-2.2: the level follows where the condition comes from
 
 **Rule.** The same condition can be reported at different levels, so the level is decided where
@@ -441,7 +518,8 @@ type has nothing to change, so its diagnostics are infos.
 
 **Status.** Known violations: #2506 (an attribute component written as a literal, warnings a
 component decides in content never made), #1499 (`w0181` past the end of a repeat), #3074 (a
-sampler that samples nothing shows `NaN`, not `＿`).
+sampler that samples nothing shows `NaN`, not `＿`), #4033 (the cells a `<conditionalContent>`
+makes in a tabular's `<column>` are a warning, not an info).
 
 **Cases.**
 
@@ -1093,7 +1171,9 @@ tag without it keeps what can still be shown (DIAGNOSTICS-2.5).
 **Status.** Known violations: #3072 (an invalid value is error `e0099` only on `<list type>`;
 `<sort type="banana">` is warning `w0145`, `<math simplify="banana">` and a sampler's or slider's
 `type` are warning `i0048` at the whole tag, and `displayDigits="abc"` and `draggable="maybe"` are
-silent), #2825 (no error box after a tag with an attribute in error).
+silent; so are an alignment or a border a table tag doesn't take, read as the default and not as
+not written), #2825 (no error box after a tag with an attribute in error), #4037 (`rowNum` and
+`colNum` on a row or a cell of a `<tabular>` are ignored with no warning).
 
 **Cases.**
 
