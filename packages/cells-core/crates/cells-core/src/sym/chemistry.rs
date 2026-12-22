@@ -224,8 +224,6 @@ pub enum Chem {
         /// The rows from the top, as drawn.
         reversed: bool,
     },
-    /// How many rows the diagram input 0's text holds.
-    DiagramNumRows,
 }
 
 /// What of an ion [`Chem::Ion`] computes.
@@ -256,11 +254,7 @@ impl Chem {
     /// How many inputs it reads.
     pub const fn arity(self) -> usize {
         match self {
-            Chem::NumberOfSymbol
-            | Chem::Datum(_)
-            | Chem::ConfigLatex
-            | Chem::ConfigText
-            | Chem::DiagramNumRows => 1,
+            Chem::NumberOfSymbol | Chem::Datum(_) | Chem::ConfigLatex | Chem::ConfigText => 1,
             Chem::Ion(_) => 2,
             Chem::Compound(_) => 4,
             Chem::DiagramRow => ROW_CELLS,
@@ -285,7 +279,7 @@ impl Chem {
             Chem::Ion(p) => !matches!(p, IonPart::Math),
             Chem::Compound(p) => !matches!(p, CompoundPart::Math),
             Chem::ConfigLatex | Chem::ConfigText | Chem::DiagramRow | Chem::Diagram { .. } => true,
-            Chem::NumberOfSymbol | Chem::DiagramNumRows => false,
+            Chem::NumberOfSymbol => false,
         }
     }
 
@@ -313,12 +307,6 @@ pub(crate) fn run(f: Chem, engine: &mut Engine, texts: Option<&mut Texts>, v: &[
     let made: Made = match f {
         Chem::NumberOfSymbol => {
             return text_of(&texts, v[0]).map_or(f64::NAN, |s| number_of_symbol(&s));
-        }
-        Chem::DiagramNumRows => {
-            return text_of(&texts, v[0])
-                .and_then(|s| serde_json::from_str::<Value>(&s).ok())
-                .and_then(|d| d.as_array().map(Vec::len))
-                .map_or(f64::NAN, |n| n as f64);
         }
         Chem::Datum(c) => datum(c, element(v[0])),
         Chem::Ion(p) => ion(p, element(v[0]), v[1]),
