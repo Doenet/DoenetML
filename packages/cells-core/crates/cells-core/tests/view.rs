@@ -397,6 +397,24 @@ fn a_graph_draws_what_is_in_it() {
     );
 }
 
+/// A graph sends its short description, its accessible name (#3345).
+#[test]
+fn a_graph_sends_its_short_description() {
+    let doc = load(
+        r#"<graph name="g"><shortDescription>Two labels</shortDescription></graph>
+<graph name="h"/>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let prop = |name: &str| {
+        props(element(&root, &view, &doc, name))
+            .get("shortDescription")
+            .cloned()
+    };
+    assert_eq!(prop("g"), Some("Two labels".into()));
+    assert_eq!(prop("h"), Some("".into()));
+}
+
 /// What is drawn in a graph sends its style and what holds it in place
 /// (#3292): a vector, a line, a circle and a polygon as a point does.
 #[test]

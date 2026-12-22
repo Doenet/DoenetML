@@ -31,7 +31,7 @@ fn input_with<const N: usize>(r: &mut Reader<'_>, c: CompIdx, more: [(&str, Valu
 
 /// A short description: the text of the last `<shortDescription>` child,
 /// else the `shortDescription` attribute.
-fn short_description(doc: &Document, c: CompIdx) -> String {
+pub(crate) fn short_description(doc: &Document, c: CompIdx) -> String {
     match children_of_type(doc, c, "shortDescription").last() {
         Some(&k) => doc.rendered_text(k),
         None => doc.attr_text(c, "shortDescription").unwrap_or_default(),
