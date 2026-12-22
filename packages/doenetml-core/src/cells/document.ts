@@ -15,7 +15,11 @@ import type { DastElement, DastNodes, DastRoot } from "@doenet/parser";
 import { savedStateMismatch } from "./bridge/savedState";
 import { CellsBridge } from "./bridge/bridge";
 import { parseView } from "./bridge/viewJson";
-import { cellsDiagnosticRecords, dastNodes } from "./bridge/diagnostics";
+import {
+    cellsDiagnosticRecord,
+    cellsDiagnosticRecords,
+    dastNodes,
+} from "./bridge/diagnostics";
 import {
     loadCellsDocumentNow,
     type CellsLoadOptions,
@@ -1266,7 +1270,30 @@ export class CellsDocument implements DoenetDocument {
         if (!this._render) throw new NotRenderedError();
         const json = bridge.core.view_flat_dast_json();
         if (!json) throw Error("The core's view is not enabled.");
-        return parseView(json) as FlatDastRoot;
+        const flat = parseView(json) as FlatDastRoot;
+        this._positionErrors(bridge, Object.values(flat.elements));
+        return flat;
+    }
+
+    /** Give each error box among `elements` the `position` the document's
+     * diagnostics give the diagnostic it shows (`getDiagnostics`), so a
+     * viewer can say where it was found though two share a message; the
+     * view's index of that diagnostic goes no further. */
+    _positionErrors(
+        bridge: CellsBridge,
+        elements: Iterable<FlatDastElement | undefined>,
+    ) {
+        let nodes: any[] | undefined;
+        for (const e of elements) {
+            if (e?.type !== "error") continue;
+            const i = e.data.diagnostic;
+            delete e.data.diagnostic;
+            const d = i === undefined ? undefined : bridge.diagnostics[i];
+            if (!d) continue;
+            nodes ??= this._dast ? dastNodes(this._dast) : [];
+            const { position } = cellsDiagnosticRecord(d, nodes, this._source);
+            if (position) e.data.position = position;
+        }
     }
 
     /** `e` with the props a request may change, which the core's view
@@ -1602,6 +1629,10 @@ export class CellsDocument implements DoenetDocument {
         const diff: FlatDastDiff = json
             ? (parseView(json) as FlatDastDiff)
             : { elements: {} };
+        this._positionErrors(
+            bridge,
+            Object.values(diff.elements).map((u) => u.newFlatDastElement),
+        );
         if (diff.root) {
             const root = JSON.stringify(diff.root);
             if (root === this._sentRoot) delete diff.root;
