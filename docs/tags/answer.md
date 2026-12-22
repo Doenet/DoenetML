@@ -2830,12 +2830,6 @@ steps:
     - { do: submit, name: ansW, expect: {} }
     - { do: submit, name: ansF, expect: {} }
     - { do: submit, name: ansN, expect: { showsOf: [{ name: cr, shows: "1 1 1" }] } }
-expectedFailures:
-    cells:
-        ref: "#3667"
-        reason: "a <when> inside a <when> is refused (a <when> outside an <award>)"
-        fails:
-            - "after step 15 (submit): cr shows"
 ```
 
 ```yaml case

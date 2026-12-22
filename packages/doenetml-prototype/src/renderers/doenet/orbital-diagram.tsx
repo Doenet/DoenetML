@@ -1,5 +1,6 @@
 import React from "react";
 import { BasicComponent } from "../types";
+import { useT, type Translator } from "../../i18n";
 
 /**
  * A box's arrows, first to last: each `U` (spin up) or `D` (spin down), up

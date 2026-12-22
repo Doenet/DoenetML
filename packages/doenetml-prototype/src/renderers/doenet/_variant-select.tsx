@@ -1,12 +1,12 @@
 /**
  * The variant picker beside a `codeEditor` viewer's Update button: a copy
- * of the current viewer's `VariantSelect`, its text the English it falls
- * back to (`./_english`), its stylesheet a copy of `variant-select.css`.
+ * of the current viewer's `VariantSelect`, its text through the
+ * prototype's catalogs (`useT`), its stylesheet a copy of `variant-select.css`.
  */
 import * as Ariakit from "@ariakit/react";
 import React, { useEffect, useState } from "react";
 import { BsCaretDownFill, BsCaretUpFill } from "react-icons/bs";
-import { useT } from "./_english";
+import { useT } from "../../i18n";
 import "./code-editor-variant-select.css";
 
 export default function VariantSelect({

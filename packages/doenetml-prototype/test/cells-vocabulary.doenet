@@ -355,6 +355,14 @@
     <problem isDistractor><statement>2+2</statement><answer>5</answer></problem>
 </pretzel>
 
+<!-- matching viewer group -->
+<matching>
+    <label>Match each to its square.</label>
+    <match><premise>2</premise><response>4</response></match>
+    <match><premise>3</premise><response>9</response></match>
+    <match><response>8</response></match>
+</matching>
+
 <!-- parsons viewer group -->
 <parsons name="pz"><block>a</block><anyOrder><block indent="1">b</block><block indent="1">c</block></anyOrder><block distractor>d</block></parsons>
 <answer><award><when>$pz.correct</when></award></answer>

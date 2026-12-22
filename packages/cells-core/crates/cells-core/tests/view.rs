@@ -506,6 +506,51 @@ fn a_graph_object_sends_its_style_and_what_holds_it() {
     assert_eq!(prop("P", "movable"), Some(false.into()));
 }
 
+/// An input whose answer doesn't show or color its correctness is drawn
+/// uncolored (`colorCorrectness` false), as DoenetViewer draws it; one
+/// whose answer does, or that is in none, sends no such flag.
+#[test]
+fn an_input_sends_whether_it_colors_its_correctness() {
+    let doc = load(
+        r#"<answer handGraded><textInput name="hg" /></answer>
+<answer colorCorrectness="false"><textInput name="nc" /><award><when>$nc = "a"</when></award></answer>
+<answer><textInput name="ok" /><award><when>$ok = "a"</when></award></answer>
+<textInput name="free" />"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let prop = |name: &str, p: &str| props(element(&root, &view, &doc, name)).get(p).cloned();
+    assert_eq!(
+        prop("hg", "colorCorrectness"),
+        Some(false.into()),
+        "hand graded"
+    );
+    assert_eq!(prop("nc", "colorCorrectness"), Some(false.into()));
+    assert_eq!(prop("nc", "creditAchieved"), None);
+    assert_eq!(prop("ok", "colorCorrectness"), None);
+    assert!(prop("ok", "creditAchieved").is_some());
+    assert_eq!(prop("free", "colorCorrectness"), None);
+}
+
+/// An image's or a video's description is drawn under it (#2920); an
+/// input's is its accessible description, not drawn.
+#[test]
+fn an_image_or_a_video_sends_its_description() {
+    let doc = load(
+        r#"<image name="i" source="a.png"><description><p>A palm.</p></description></image>
+<video name="v" youtube="x"><description><p>A talk.</p></description></video>
+<mathInput name="m"><description>Type x.</description></mathInput>"#,
+    )
+    .unwrap();
+    let (_v, root) = view(&doc, DisplayFlags::default());
+    let names = shown(&root);
+    assert_eq!(
+        names.iter().filter(|n| *n == "description").count(),
+        2,
+        "{names:?}"
+    );
+}
+
 /// An equilibrium curve and line are named for their own types in a graph,
 /// as DoenetViewer's renderers are; out of one, the line is a line's
 /// equation.
@@ -648,6 +693,8 @@ fn lists_sliders_refs_and_boxed_sections_send_how_they_are_drawn() {
 <slider name="s" showTicks="false" showControls />
 <slider name="s2" />
 <ref name="r" to="https://doenet.org" createButton>go</ref>
+<ref name="ra" to="doenet:abc?cid=def">there</ref>
+<answer name="ans">1</answer><answer>2</answer>
 <section name="sec" boxed><answer>1</answer></section>"#,
     )
     .unwrap();
@@ -664,6 +711,11 @@ fn lists_sliders_refs_and_boxed_sections_send_how_they_are_drawn() {
     assert_eq!(prop("s2", "showValue"), Some(true.into()));
     assert_eq!(prop("s2", "showControls"), Some(false.into()));
     assert_eq!(prop("r", "createButton"), Some(true.into()));
+    assert_eq!(prop("r", "activityId"), None, "a web address");
+    assert_eq!(prop("ra", "activityId"), Some("abc".into()));
+    assert_eq!(prop("ra", "activityUrlPostfix"), Some("?cid=def".into()));
+    // The id the answer's submitted event carries (#3996).
+    assert_eq!(prop("ans", "rootName"), Some("ans".into()));
     assert_eq!(
         prop("sec", "titleColor"),
         Some("var(--mainGray)".into()),
@@ -1063,6 +1115,102 @@ fn a_list_in_an_m_shows_its_items() {
     );
 }
 
+/// The props of the only element named `name` the view sends.
+fn only_element<'a>(
+    root: &'a FlatDastRoot,
+    name: &str,
+) -> &'a std::collections::BTreeMap<String, Value> {
+    let found: Vec<_> = root
+        .elements
+        .values()
+        .filter(|e| matches!(e, FlatDastElement::Element { name: n, .. } if n == name))
+        .collect();
+    assert_eq!(found.len(), 1, "one <{name}>");
+    props(found[0])
+}
+
+#[test]
+fn the_input_an_expanded_answer_makes_is_expanded() {
+    // A hand-graded text answer written with no input: the input it makes
+    // takes several lines when the answer says so (`expanded`, which the
+    // answer accepts for it).
+    let doc = load(r#"<answer type="text" handGraded expanded />"#).unwrap();
+    let (_, root) = view(&doc, DisplayFlags::default());
+    assert_eq!(
+        only_element(&root, "textInput")["expanded"],
+        Value::Bool(true)
+    );
+
+    let doc = load(r#"<answer type="text" handGraded />"#).unwrap();
+    let (_, root) = view(&doc, DisplayFlags::default());
+    assert_eq!(
+        only_element(&root, "textInput")["expanded"],
+        Value::Bool(false)
+    );
+
+    // An input written in the answer is expanded too, unless it says
+    // otherwise (textInput.expanded).
+    let doc = load(
+        r#"<answer expanded><textInput name="t"/><award><when>$t = hi</when></award></answer>
+           <answer expanded><textInput name="u" expanded="false"/><award><when>$u = hi</when></award></answer>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    assert_eq!(
+        props(element(&root, &v, &doc, "t"))["expanded"],
+        Value::Bool(true)
+    );
+    assert_eq!(
+        props(element(&root, &v, &doc, "u"))["expanded"],
+        Value::Bool(false)
+    );
+}
+
+#[test]
+fn a_ref_to_another_activity_sends_the_activity_and_what_follows_it() {
+    let doc = load(
+        r#"<ref name="a" to="doenet:abc123">A</ref><ref name="b" to="doenet:abc?x=1#sec">B</ref><ref name="w" to="https://example.com">W</ref>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let a = props(element(&root, &v, &doc, "a"));
+    assert_eq!(a["activityId"], Value::from("abc123"));
+    assert_eq!(a["activityUrlPostfix"], Value::from(""));
+    assert_eq!(a["url"], Value::Null);
+    let b = props(element(&root, &v, &doc, "b"));
+    assert_eq!(b["activityId"], Value::from("abc"));
+    assert_eq!(b["activityUrlPostfix"], Value::from("?x=1#sec"));
+    let w = props(element(&root, &v, &doc, "w"));
+    assert!(!w.contains_key("activityId"));
+    assert_eq!(w["url"], Value::from("https://example.com"));
+}
+
+#[test]
+fn a_tabular_and_its_rows_send_their_own_alignment_and_borders() {
+    let doc = load(
+        r#"<tabular name="t" hAlign="end" topBorder="major" bottomBorder="medium" endBorder="minor">
+  <row name="h" header vAlign="top" bottomBorder="major"><cell>Name</cell></row>
+  <row name="r" startBorder="major"><cell>x</cell></row>
+</tabular>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let t = props(element(&root, &v, &doc, "t"));
+    assert_eq!(t["hAlign"], Value::from("end"));
+    assert_eq!(t["vAlign"], Value::from("middle"));
+    assert_eq!(t["bottomBorder"], Value::from("medium"));
+    assert_eq!(t["endBorder"], Value::from("minor"));
+    assert_eq!(t["startBorder"], Value::from("none"));
+    let h = props(element(&root, &v, &doc, "h"));
+    assert_eq!(h["header"], Value::Bool(true));
+    assert_eq!(h["bottomBorder"], Value::from("major"));
+    assert_eq!(h["hAlign"], Value::from("end"));
+    let r = props(element(&root, &v, &doc, "r"));
+    assert_eq!(r["header"], Value::Bool(false));
+    // Not written on the row: its tabular's.
+    assert_eq!(r["bottomBorder"], Value::from("medium"));
+}
+
 #[test]
 fn an_item_says_how_its_number_lines_up_with_its_lead() {
     let doc = load(
@@ -1166,4 +1314,70 @@ fn values_in_text_send_their_text_colors() {
             "{name}'s own style"
         );
     }
+}
+
+#[test]
+fn a_label_that_labels_nothing_shows_its_text_where_it_is_written() {
+    let text_at_top = |source: &str| {
+        let doc = load(source).unwrap();
+        let (_, root) = view(&doc, DisplayFlags::default());
+        let mut text = String::new();
+        for c in &root.children {
+            match c {
+                FlatDastContent::Text(t) => text.push_str(t),
+                FlatDastContent::Element(e) => text.push_str(&text_of(&root, e.id)),
+            }
+        }
+        text
+    };
+    assert!(text_at_top("<label>My label text</label>").contains("My label text"));
+    assert!(text_at_top("<p><label>In a <em>p</em></label></p>").contains("In a p"));
+    // An input reads its label: it is not drawn again where it is written.
+    assert!(!text_at_top("<p><mathInput><label>Mine</label></mathInput></p>").contains("Mine"));
+}
+
+#[test]
+fn an_inputs_and_an_answers_own_label_is_sent_as_an_element_with_its_markup() {
+    let doc = load(
+        r#"<p><mathInput name="mi"><label>Enter <em>y</em>:</label></mathInput></p>
+<p><answer name="a"><label>Say <m>x</m></label>x</answer></p>
+<p><mathInput name="plain" label="plain" /></p>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    for (name, text) in [("mi", "Enter y:"), ("a", "Say ")] {
+        let p = props(element(&root, &v, &doc, name));
+        let id = p["labelElementId"].as_u64().expect("a label element") as u32;
+        let FlatDastElement::Element { name: tag, .. } = &root.elements[&id] else {
+            panic!("not an element");
+        };
+        assert_eq!(tag, "label");
+        assert!(
+            text_of(&root, id).starts_with(text),
+            "{name}: {}",
+            text_of(&root, id)
+        );
+        // It is no element's child: nothing draws it twice.
+        assert!(!shown(&root).iter().any(|n| n == "label"));
+    }
+    assert_eq!(
+        props(element(&root, &v, &doc, "a"))["label"],
+        Value::from("Say \\(x\\)")
+    );
+    assert!(!props(element(&root, &v, &doc, "plain")).contains_key("labelElementId"));
+}
+
+#[test]
+fn a_cell_with_no_children_sends_the_text_it_is_prefilled_with() {
+    let doc = load(
+        r#"<tabular><row><cell name="p" prefill="hi" /><cell name="e" /><cell name="c" prefill="no">own</cell></row></tabular>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    assert_eq!(
+        props(element(&root, &v, &doc, "p"))["text"],
+        Value::from("hi")
+    );
+    assert!(!props(element(&root, &v, &doc, "e")).contains_key("text"));
+    assert!(!props(element(&root, &v, &doc, "c")).contains_key("text"));
 }

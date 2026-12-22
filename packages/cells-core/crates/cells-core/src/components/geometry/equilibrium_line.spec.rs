@@ -11,14 +11,14 @@ spec! {
         expect { "A.point1" = (1, 2), "A.point2" = (3, 4), "A.slope" = 1, "A.stable" = 1 }
         // A whole-line drag moves both points.
         request { "A.point1" = (2, 2), "A.point2" = (4, 4) }
-        expect { "A.yintercept" = 0, "A.stable" = 1 }
+        expect { "A.yIntercept" = 0, "A.stable" = 1 }
         request { "A.stable" = 0 }
         expect { "A.stable" = 0, "A.point1" = (2, 2) }
     }
 
     case "not stable, from an equation" {
         doenet r#"<graph><equilibriumLine name="B" stable="false">y = 2x + 1</equilibriumLine></graph>"#;
-        expect { "B.stable" = 0, "B.slope" = 2, "B.yintercept" = 1 }
+        expect { "B.stable" = 0, "B.slope" = 2, "B.yIntercept" = 1 }
     }
 
     case "stable from an input, which the switch writes" {

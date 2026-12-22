@@ -319,14 +319,9 @@ fn letters_item(ctx: &mut ItemCtx<'_>) -> Vec<(Port, Wire)> {
     let number = entry(ctx);
     let lowercase = ctx.owner(Props::PORTS.lowercase);
     let value = ctx.computed(OpSpec::Sym(SymKind::Letters), vec![number, lowercase]);
-    prop::text::Planned {
-        value: Wire::own(value),
-        numCharacters: crate::components::values::text::num_characters(
-            prop::text::Props::PORTS.value,
-        ),
-    }
-    .into_iter()
-    .collect()
+    super::text::planned(Wire::own(value), false)
+        .into_iter()
+        .collect()
 }
 
 /// The `k`-th number left (`VecOp::SequenceEntry`), from the sequence's

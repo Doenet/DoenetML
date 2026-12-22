@@ -16,8 +16,6 @@ const TABLE = [
         3348,
         [
             "mathInput",
-            "textInput",
-            "booleanInput",
             "answer",
             "award",
             "feedback",
@@ -31,6 +29,9 @@ const TABLE = [
         ],
     ],
     ["P", 3345, ["graph", "board"]],
+    // G: text and boolean inputs (Cells: textInput, choiceInput and
+    // booleanInput, the full attribute and prop set)
+    ["G", 2995, ["textInput", "booleanInput"]],
     [
         "G",
         2921,
@@ -155,6 +156,8 @@ const TABLE = [
         ],
     ],
     ["V", 3350, ["hint", "footnote", "ref"]],
+    // a description the cells core never sends to its image, graph or input
+    ["V", 4134, ["description"]],
     ["V", 3998, ["_error", "_missing"]],
 ];
 

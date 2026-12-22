@@ -543,6 +543,14 @@ fn under_check_work(r: &mut Reader<'_>, c: CompIdx) -> bool {
 /// that names nothing.
 fn ref_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     let to = r.doc.attr_text(c, "to");
+    // A link to another activity, `doenet:<id>` and what follows it (a
+    // query or a fragment), as the current core sends it: the host turns
+    // it into an address (its `doenetViewerUrl`), so no `url` is sent.
+    let activity = to
+        .as_deref()
+        .and_then(|t| t.strip_prefix("doenet:"))
+        .map(|rest| rest.split_at(rest.find(['?', '#']).unwrap_or(rest.len())))
+        .map(|(id, postfix)| (id.to_string(), postfix.to_string()));
     let url = to
         .filter(|t| t.starts_with("http:") || t.starts_with("https:"))
         .map_or(Value::Null, Value::from);
@@ -552,7 +560,7 @@ fn ref_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         .link_target(c)
         .and_then(|t| r.id_of(t))
         .map_or(Value::Null, Value::from);
-    props([
+    let mut out = props([
         ("url", url),
         ("targetId", target),
         // Drawn as a button (#3350).
@@ -560,7 +568,12 @@ fn ref_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
             "createButton",
             super::graph::flag_or(r.doc, c, "createButton", false).into(),
         ),
-    ])
+    ]);
+    if let Some((id, postfix)) = activity {
+        out.insert("activityId".into(), id.into());
+        out.insert("activityUrlPostfix".into(), postfix.into());
+    }
+    out
 }
 
 /// The contracts of the rest of the types, by tag.
@@ -878,6 +891,7 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
             "pretzel",
             bare_with(|r, c| {
                 props([
+                    ("rootName", super::inputs::root_name(r, c)),
                     ("places", pretzel_places(r, c)),
                     ("mode", r.text(c, "mode").into()),
                     ("maxNumColumns", r.num(c, "maxNumColumns").into()),

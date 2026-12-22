@@ -115,8 +115,8 @@ pub const COMMON: &[(&str, PropType)] = &[
     ("coords", Is(C::Point)),
     ("center", Is(C::Point)),
     ("slope", Is(C::Number)),
-    ("xintercept", Is(C::Number)),
-    ("yintercept", Is(C::Number)),
+    ("xIntercept", Is(C::Number)),
+    ("yIntercept", Is(C::Number)),
     ("coeffvar1", Is(C::Number)),
     ("coeffvar2", Is(C::Number)),
     ("coeff0", Is(C::Number)),
@@ -355,6 +355,27 @@ impl ComponentType {
                 ("currentResponses", ListOf(Text)),
                 ("submittedResponses", ListOf(Text)),
             ],
+            Matching => &[
+                ("numPremises", Is(Integer)),
+                ("numResponses", Is(Integer)),
+                ("responseOrder", Is(Math)),
+                ("allowMultipleMatches", Is(Boolean)),
+                ("shuffleOrder", Is(Boolean)),
+                ("matchPartial", Is(Boolean)),
+                ("showItemFeedback", Is(Boolean)),
+                ("premisesLabel", Is(Text)),
+                ("responsesLabel", Is(Text)),
+                ("creditAchievedIfSubmit", Is(Number)),
+                ("numIncorrectSubmissions", Is(Integer)),
+                ("responseHasBeenSubmitted", Is(Boolean)),
+                ("handGraded", Is(Boolean)),
+                ("responded", Is(Boolean)),
+                ("premiseOrder", ListOf(Integer)),
+                ("matchState", ListOf(Integer)),
+                ("currentResponses", ListOf(Math)),
+                ("submittedResponses", ListOf(Math)),
+            ],
+            Premise | MatchResponse | Match => &[],
             PretzelArranger => &[("mode", Is(Text))],
             PretzelProblem => &[("isDistractor", Is(Boolean)), ("response", Is(Text))],
             PretzelResponse => &[("value", Is(Text))],
@@ -522,7 +543,16 @@ impl ComponentType {
                 ("initialConditions", ListOf(Math)),
                 ("variables", ListOf(Math)),
             ],
-            Text => &[("value", Is(Text))],
+            Text => &[
+                ("value", Is(Text)),
+                // What it reads as (#2988): its characters, words and list
+                // items counted, and the math it is.
+                ("numWords", Is(Integer)),
+                ("numListItems", Is(Integer)),
+                ("math", Is(Math)),
+                ("number", Is(Number)),
+                ("isLatex", Is(Boolean)),
+            ],
             Boolean | When => &[("value", Is(Boolean))],
             Pluralize => &[("value", Is(Text)), ("basedOnNumber", Is(Number))],
             // A part of a math and its top operator (ADR 0104).
@@ -652,6 +682,12 @@ impl ComponentType {
                 ("immediateValue", Is(Text)),
                 ("valueChanged", Is(Boolean)),
                 ("immediateValueChanged", Is(Boolean)),
+                // What its value reads as (#2988).
+                ("numWords", Is(Integer)),
+                ("numListItems", Is(Integer)),
+                ("expanded", Is(Boolean)),
+                ("width", Is(Text)),
+                ("height", Is(Text)),
             ],
             MathInput => &[
                 ("value", Is(Math)),
@@ -969,7 +1005,9 @@ impl ComponentType {
                 ("inOrderOfComponents", Is(Boolean)),
             ],
             Intersection => &[],
-            Sequence | NumberList | TextList | BooleanList | MathList | PointList
+            // Whether it compares in any order (LISTS-2.3).
+            NumberList | TextList | BooleanList | MathList => &[("unordered", Is(Boolean))],
+            Sequence | PointList
             | CumulativeSum | CumulativeProduct | CumulativeMin | CumulativeMax | Differences
             | SelectPrimeNumbers | SamplePrimeNumbers | IntervalList | MatrixRow | MatrixColumn
             | UntypedList => &[],

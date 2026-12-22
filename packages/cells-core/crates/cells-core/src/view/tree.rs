@@ -292,7 +292,14 @@ impl View {
         let doc = r.doc;
         let ty = doc.component_type(k);
         let tag = ty.tag();
-        if is(ty, OMITTED) {
+        // An image's or a video's `<description>` is drawn under it, in a
+        // disclosure, as the current viewer draws it (#2920); a label that
+        // labels nothing shows its text.
+        if is(ty, OMITTED)
+            && !(tag == "description"
+                && matches!(doc.component_type(owner).tag(), "image" | "video"))
+            && !(tag == "label" && labels_nothing(doc, owner))
+        {
             return;
         }
         if contract(doc.component_type(owner))
@@ -571,4 +578,32 @@ fn is_list_item(doc: &Document, k: CompIdx) -> bool {
     ]
     .iter()
     .any(|tag| is_tag(doc, k, tag))
+}
+
+/// Whether `owner` takes no label, so a `<label>` written in it labels
+/// nothing and shows its text where it is written, as the current core
+/// draws it: the document, a list item, a text or a block container. An
+/// input, an answer, a button or a graphical object reads its label
+/// instead, and the label is drawn with it (or not at all).
+fn labels_nothing(doc: &Document, owner: CompIdx) -> bool {
+    let ty = doc.component_type(owner);
+    let tag = ty.tag();
+    if matches!(
+        tag,
+        "document" | "li" | "span" | "em" | "alert" | "q" | "sq" | "term" | "footnote"
+    ) {
+        return true;
+    }
+    is(ty, BLOCK)
+        && !matches!(
+            tag,
+            "graph"
+                | "subsetOfRealsInput"
+                | "codeEditor"
+                | "odeSystem"
+                | "chart"
+                | "spreadsheet"
+                | "tabular"
+                | "row"
+        )
 }

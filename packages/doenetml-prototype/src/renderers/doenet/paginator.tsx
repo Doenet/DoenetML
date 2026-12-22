@@ -7,6 +7,7 @@ import {
 import { useAppDispatch } from "../../state/hooks";
 import { coreActions } from "../../state/redux-slices/core";
 import { Button as UiButton } from "@doenet/ui-components";
+import { useContentT } from "../../i18n";
 
 type PaginatorData = {
     props: {
@@ -52,6 +53,10 @@ export const PaginatorControls: BasicComponent<PaginatorControlsData> = ({
     node,
     htmlId,
 }) => {
+    // The document's words, as the core would write them: the labels are
+    // the author's, in the document's language (`paginator-*` in the
+    // `content` catalogs), so the words around them are too.
+    const t = useContentT();
     const dispatch = useAppDispatch();
     const {
         currentPage,
@@ -89,16 +94,28 @@ export const PaginatorControls: BasicComponent<PaginatorControlsData> = ({
                     id={htmlId ? `${htmlId}_previous` : undefined}
                     onClick={() => setPage(currentPage - 1)}
                     disabled={disabled || !(currentPage > 1)}
-                    value={previousLabel ?? "Previous"}
+                    value={
+                        previousLabel ??
+                        t("paginator-previous", undefined, "Previous")
+                    }
                 />
             </div>
-            {` ${pageLabel ?? "Page"} ${currentPage} of ${numPages} `}
+            {` ${t(
+                "paginator-page-status",
+                {
+                    pageLabel:
+                        pageLabel ?? t("paginator-page", undefined, "Page"),
+                    currentPage,
+                    numPages,
+                },
+                `${pageLabel ?? "Page"} ${currentPage} of ${numPages}`,
+            )} `}
             <div style={buttonBox}>
                 <UiButton
                     id={htmlId ? `${htmlId}_next` : undefined}
                     onClick={() => setPage(currentPage + 1)}
                     disabled={disabled || !(currentPage < numPages)}
-                    value={nextLabel ?? "Next"}
+                    value={nextLabel ?? t("paginator-next", undefined, "Next")}
                 />
             </div>
         </div>
