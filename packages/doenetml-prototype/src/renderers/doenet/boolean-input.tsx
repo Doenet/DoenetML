@@ -4,6 +4,8 @@ import { BasicComponent } from "../types";
 import { useAppDispatch } from "../../state/hooks";
 import { coreActions } from "../../state/redux-slices/core";
 import { ToggleButton } from "@doenet/ui-components";
+// Its toggle button's own styles, which a host page may not load.
+import "@doenet/ui-components/style.css";
 import { useAppSelector } from "../../state/hooks";
 import { renderingOnServerSelector } from "../../state/redux-slices/global";
 import {

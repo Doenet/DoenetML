@@ -979,7 +979,15 @@
                     "issue": 3960
                 },
                 {
+                    "diff": "style:callAction:background-color",
+                    "issue": 3348
+                },
+                {
                     "diff": "style:callAction:display",
+                    "issue": 3348
+                },
+                {
+                    "diff": "style:document:display",
                     "issue": 3348
                 },
                 {
@@ -1802,6 +1810,10 @@
                 {
                     "diff": "style:aside:margin-top",
                     "issue": 3960
+                },
+                {
+                    "diff": "style:callAction:background-color",
+                    "issue": 3348
                 }
             ]
         },

@@ -3,6 +3,8 @@ import type { Action } from "@doenet/doenetml-worker";
 import { BasicComponent } from "../types";
 import { coreActions } from "../../state/redux-slices/core";
 import { ActionButton, ActionButtonGroup } from "@doenet/ui-components";
+// Its buttons' own styles, which a host page may not load.
+import "@doenet/ui-components/style.css";
 import { useAppDispatch, useAppSelector } from "../../state/hooks";
 import { renderingOnServerSelector } from "../../state/redux-slices/global";
 import {
