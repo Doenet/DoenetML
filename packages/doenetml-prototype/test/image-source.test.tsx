@@ -74,7 +74,8 @@ test("a doenet: source is an image of Doenet's media library", async () => {
         "https://doenet.org/api/media/abc123",
     );
     expect(container.querySelector("img#legacy")).toBeNull();
-    expect(container.querySelector("#legacy.media-placeholder")).not.toBeNull();
+    // As the current viewer: a box holding its short description.
+    expect(container.querySelector("div#legacy")?.textContent).toBe("Legacy");
     expect(container.querySelector("img#web")?.getAttribute("src")).toBe(
         "https://example.com/x.png",
     );
