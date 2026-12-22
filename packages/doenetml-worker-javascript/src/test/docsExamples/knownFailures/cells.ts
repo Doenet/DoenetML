@@ -2130,4 +2130,45 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#3163",
         reason: 'doenet-e0099: type="content" names no type of list; the type is decided from the items',
     },
+    // error doenet-e0002: unsupported tag <binaryTree> (10)
+    "reference/binaryTree.mdx#1d490cfdfd": {
+        ref: "#2865",
+        reason: "doenet-e0002: unsupported tag <binaryTree>",
+    },
+    "reference/binaryTree.mdx#2566299577": {
+        ref: "#2865",
+        reason: "doenet-e0002: unsupported tag <binaryTree>",
+    },
+    "reference/binaryTree.mdx#25eefd4439": {
+        ref: "#2865",
+        reason: "doenet-e0002: unsupported tag <binaryTree>",
+    },
+    "reference/binaryTree.mdx#8abd84afdd": {
+        ref: "#2865",
+        reason: "doenet-e0002: unsupported tag <binaryTree>",
+    },
+    "reference/binaryTree.mdx#9cbffbfb6a": {
+        ref: "#2865",
+        reason: "doenet-e0002: unsupported tag <binaryTree>",
+    },
+    "reference/binaryTree.mdx#a0084659dc": {
+        ref: "#2865",
+        reason: "doenet-e0002: unsupported tag <binaryTree>",
+    },
+    "reference/binaryTree.mdx#a9ce894a67": {
+        ref: "#2865",
+        reason: "doenet-e0002: unsupported tag <binaryTree>",
+    },
+    "reference/binaryTree.mdx#bb4746fc47": {
+        ref: "#2865",
+        reason: "doenet-e0002: unsupported tag <binaryTree>",
+    },
+    "reference/binaryTree.mdx#ca435cb2f4": {
+        ref: "#2865",
+        reason: "doenet-e0002: unsupported tag <binaryTree>",
+    },
+    "reference/binaryTree.mdx#e811bc5ee8": {
+        ref: "#2865",
+        reason: "doenet-e0002: unsupported tag <binaryTree>",
+    },
 };

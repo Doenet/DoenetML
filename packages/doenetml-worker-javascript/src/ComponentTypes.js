@@ -109,6 +109,7 @@ import ConstrainToAngles from "./components/ConstrainToAngles";
 import AttractToAngles from "./components/AttractToAngles";
 import ConditionalContent from "./components/ConditionalContent";
 import AsList from "./components/AsList";
+import BinaryTree from "./components/BinaryTree";
 import * as Parsons from "./components/Parsons";
 import Spreadsheet from "./components/Spreadsheet";
 import DiscreteSimulationResultList from "./components/DiscreteSimulationResultList";
@@ -350,6 +351,7 @@ const componentTypeArray = [
     AttractToAngles,
     ConditionalContent,
     AsList,
+    BinaryTree,
     ...Object.values(Parsons),
     VariantControl,
     TextListFromString,

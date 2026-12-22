@@ -22,6 +22,7 @@ export default {
     award: { title: "award" },
     bestFitLine: { title: "bestFitLine" },
     bezierControls: { title: "bezierControls" },
+    binaryTree: { title: "binaryTree" },
     binCounts: { title: "binCounts" },
     blockQuote: { title: "blockQuote" },
     boolean: { title: "boolean" },

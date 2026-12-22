@@ -398,3 +398,25 @@ parsons-reset-done = All blocks returned to the unused blocks
 # tooltip on such a row, and the announcement after clicking it.
 parsons-remove-empty-row = Empty row (click to remove)
 parsons-empty-row-removed = Empty row removed
+
+## Binary trees — `<binaryTree>`.
+
+# Read by a screen reader for each node. $parent is the parent node's own
+# value, which is never translated.
+binary-tree-root = Root
+binary-tree-left-child = Left child of { $parent }
+binary-tree-right-child = Right child of { $parent }
+
+# Button that puts the tree back the way the activity started it.
+binary-tree-reset = Reset tree
+
+# The small × on a node with no children, and what is announced after it.
+# $value is the node's own value, which is never translated.
+binary-tree-delete = Delete { $value }
+binary-tree-deleted = Deleted { $value }
+binary-tree-has-children = { $value } has children, so it can't be deleted. Delete its children first.
+
+# Zoom controls under the tree.
+binary-tree-zoom-in = Zoom in
+binary-tree-zoom-out = Zoom out
+binary-tree-zoom-fit = Fit

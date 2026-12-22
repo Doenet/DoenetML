@@ -14,6 +14,7 @@
 
 
 # Tags.
+<binaryTree>                       #2865
 <card>                             #3349  matching and cardSort
 <cardSort>                         #3349  matching and cardSort
 <else>                             #3052  a branch its parent reads: the export lists types

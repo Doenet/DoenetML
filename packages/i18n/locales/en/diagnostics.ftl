@@ -3790,3 +3790,9 @@ parsons-duplicate-blocks =
 
 tabular-column-cells-ignored =
     The `<cell>`s of a `<column>` in a `<tabular>` are ignored, because a `<tabular>` is built row by row. Put the cells in `<row>`s, and use the `<column>` only for its width, alignment and borders.
+
+## `<binaryTree>`
+
+# Translators: `<binaryTree>` and `_` are DoenetML syntax and stay in English.
+binary-tree-disconnected =
+    This `<binaryTree>` has a value below an empty slot (`_`), so that part of the tree is not connected to the root. Fill in the empty slot, or move the value up.

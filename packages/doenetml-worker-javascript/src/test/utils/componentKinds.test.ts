@@ -96,6 +96,7 @@ const OBJECTS: Record<string, string[]> = {
     attractToGrid: ["attractToGrid"],
     award: ["award"],
     bezierControls: ["bezierControls"],
+    binaryTree: ["binaryTree"],
     block: ["block"],
     callAction: ["callAction"],
     case: ["case", "else"],

@@ -548,6 +548,7 @@ describe("Compound names are camelCase (NAMES-2.2) @group4", async () => {
         "dx",
         "dy",
         "dz",
+        "editable",
         "eigenvalue",
         "eigenvalues",
         "eigenvector",

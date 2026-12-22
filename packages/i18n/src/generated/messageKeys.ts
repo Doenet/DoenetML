@@ -140,6 +140,16 @@ export type MessageKey =
     | "parsons-reset-done"
     | "parsons-remove-empty-row"
     | "parsons-empty-row-removed"
+    | "binary-tree-root"
+    | "binary-tree-left-child"
+    | "binary-tree-right-child"
+    | "binary-tree-reset"
+    | "binary-tree-delete"
+    | "binary-tree-deleted"
+    | "binary-tree-has-children"
+    | "binary-tree-zoom-in"
+    | "binary-tree-zoom-out"
+    | "binary-tree-zoom-fit"
     | "color.black"
     | "color.white"
     | "color.gray"
@@ -795,6 +805,7 @@ export type MessageKey =
     | "parsons-empty-block"
     | "parsons-duplicate-blocks"
     | "tabular-column-cells-ignored"
+    | "binary-tree-disconnected"
     | "editor-update-viewer"
     | "editor-update-viewer-title"
     | "editor-variant"
@@ -1001,6 +1012,16 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "parsons-reset-done",
     "parsons-remove-empty-row",
     "parsons-empty-row-removed",
+    "binary-tree-root",
+    "binary-tree-left-child",
+    "binary-tree-right-child",
+    "binary-tree-reset",
+    "binary-tree-delete",
+    "binary-tree-deleted",
+    "binary-tree-has-children",
+    "binary-tree-zoom-in",
+    "binary-tree-zoom-out",
+    "binary-tree-zoom-fit",
     "color.black",
     "color.white",
     "color.gray",
@@ -1656,6 +1677,7 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "parsons-empty-block",
     "parsons-duplicate-blocks",
     "tabular-column-cells-ignored",
+    "binary-tree-disconnected",
     "editor-update-viewer",
     "editor-update-viewer-title",
     "editor-variant",
