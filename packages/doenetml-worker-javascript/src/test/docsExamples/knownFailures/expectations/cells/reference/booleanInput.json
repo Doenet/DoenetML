@@ -44,9 +44,7 @@
     "reference/booleanInput.mdx#b44ef20e69": {
         "ref": "#2984",
         "reason": "no label property from labelIsName",
-        "fails": [
-            "after the load: $CheckMe.label is"
-        ]
+        "fails": ["after the load: $CheckMe.label is"]
     },
     "reference/booleanInput.mdx#ca83a4bd1b": {
         "ref": "#3611",

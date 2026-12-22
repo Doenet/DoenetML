@@ -149,6 +149,17 @@ export class CellsBridge {
         return false;
     }
 
+    /** What a submitted event and a result name answer `c` by: its
+     * element's html id, as the view gives it (`s.P`, `r:2:1`, `_id_<n>`),
+     * which every answer has and no two share (#3996). Without a view, its
+     * name, else `_id_<n>` with `n` its element id, as the view would. */
+    rootName(c: number): string {
+        return (
+            this.core.view_html_id(c) ??
+            (this.table.name(c) || `_id_${this._idByComponent.get(c) ?? c}`)
+        );
+    }
+
     /** The element id a dotted name resolves to, or -1: from the
      * document, or, with `origin` (an element id), as the component there
      * sees it, as a reference written there resolves (#2947). */
