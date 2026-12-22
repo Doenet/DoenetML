@@ -20,11 +20,11 @@
     ],
     "files": {
         "dist-cells/cells_wasm_bg.wasm": {
-            "maxBytes": 6983400,
-            "observedBytes": 6466100,
-            "maxBrotliBytes": 1881400,
-            "observedBrotliBytes": 1742000,
-            "note": "The cells core, Rust compiled to wasm with link-time optimization and wasm-opt -O (packages/cells-core/crates/cells-wasm). Fetched by the worker beside its script, never inlined."
+            "maxBytes": 7406600,
+            "observedBytes": 7190800,
+            "maxBrotliBytes": 1977200,
+            "observedBrotliBytes": 1919500,
+            "note": "The cells core, Rust compiled to wasm with link-time optimization and wasm-opt -O (packages/cells-core/crates/cells-wasm). Fetched by the worker beside its script, never inlined. Raised (user-authorized, 3% margin this time) from 6983.4 / 1881.4 kB at 0422a06869: +116.4 kB br since e800b35f6c: the view +12.7 (prototype parity: view props for headings, lists, labels, errors, graphs), the core +103.8 (new attributes and features). Tighten once either is trimmed."
         },
         "dist-cells/cells-worker.js": {
             "maxBytes": 248800,
