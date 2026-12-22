@@ -493,6 +493,13 @@ reload/host cases, which move to family 7.
        math reload case passes.
    - Errors: `errorsAndWarnings/errors.cy.js`
    - Text-only rendering specs (port only as smoke tests, since Vitest covers them):
+   - **Ported** whole in `prototype/`: `listsamplersTag`, `collectsortshuffleTag` and
+     `repeatTag` (`.cy.js`). The repeat cases name the document (`<document name="doc">`),
+     where the original read it as `#_id_0`: the prototype gives an unnamed document no
+     id. Known failures, on gaps sent to L: a math sequence whose count follows a value,
+     the wording of selectFromSequence's error, a bare copy of a collect, and a value
+     written to a sorted entry. collectsortshuffle's last two are their own cases, so the
+     rest of its case still runs.
      - `baseComponent/renderCommas.cy.js`
      - `tagSpecific/valuelists.cy.js`
      - `tagSpecific/listsamplers.cy.js`
@@ -546,7 +553,9 @@ reload/host cases, which move to family 7.
      - `variants/specifysinglevariant.cy.js`
      - `tagSpecific/sampleprimenumbers.cy.js`
      - `tagSpecific/samplerandomnumbers.cy.js`
-     - `tagSpecific/selectfromsequence.cy.js`
+     - `tagSpecific/selectfromsequence.cy.js` (as `selectfromsequenceTag.cy.js`)
+     - `tagSpecific/subsetofrealsinput.cy.js` (as `subsetofrealsinputTag.cy.js`, its
+       second case beside the prototype's editor)
      - `tagSpecific/pretzel.cy.js`
    - **Ported** whole in `prototype/`: `pretzelTag.cy.js` (the problem order the original
      read from state variables is read from the statements drawn), `sampleprimenumbersTag`
