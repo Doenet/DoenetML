@@ -224,6 +224,7 @@ impl Error {
         match self {
             Error::AttributeWrittenAsReference { attr }
             | Error::BadKeyword { attr, .. }
+            | Error::BadSize { attr, .. }
             | Error::AtAttr { attr, .. }
             | Error::BadValue { attr, .. } => Some(attr),
             Error::RepeatForTypes { .. } => Some("for"),
@@ -308,6 +309,7 @@ impl Error {
             ArityMismatch { .. } => "cells-arity-mismatch",
             BadValue { .. } => "cells-bad-attribute-value",
             BadKeyword { .. } => "cells-bad-keyword",
+            BadSize { .. } => "cells-bad-size",
             // composite-circular-dependency
             Cycle(_) | CycleAt { .. } => "doenet-e0005",
             DynamicIndex(_) => "cells-dynamic-index",

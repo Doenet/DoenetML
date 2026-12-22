@@ -15,6 +15,7 @@ import { useAppDispatch, useAppSelector } from "../../state/hooks";
 import { renderingOnServerSelector } from "../../state/redux-slices/global";
 import { coreActions } from "../../state/redux-slices/core";
 import { suffixedId } from "../utils";
+import { useContentT, type Translator } from "../../i18n";
 // `DoenetViewer`'s own stylesheet for the button, so the two can't drift.
 import "../../../../doenetml/src/Viewer/renderers/utils/checkWork.css";
 
@@ -144,6 +145,10 @@ export function CheckWorkButton({
     pending: boolean;
     onSubmit: () => void;
 }) {
+    // The document's language, not the reader's: the button's resting label
+    // is the document's word (`submitLabel`), and what it says afterwards
+    // answers to the same language, as in `DoenetViewer` (`useContentT`).
+    const t = useContentT();
     const buttonDisabled = Boolean(disabled) || noAttemptsLeft(numAttemptsLeft);
 
     let kind: string;
@@ -156,8 +161,12 @@ export function CheckWorkButton({
     if (pending) {
         kind = "pending";
         icon = <FontAwesomeIcon icon={faSpinner as IconProp} spin={true} />;
-        text = showCorrectness ? "Checking..." : "Submitting...";
-        liveLabel = showCorrectness ? "Checking answer" : "Submitting answer";
+        text = showCorrectness
+            ? t("answer-checking", undefined, "Checking...")
+            : t("answer-submitting", undefined, "Submitting...");
+        liveLabel = showCorrectness
+            ? t("answer-checking-status", undefined, "Checking answer")
+            : t("answer-submitting-status", undefined, "Submitting answer");
     } else if (state === "unvalidated") {
         kind = "unvalidated";
         icon = (
@@ -171,31 +180,43 @@ export function CheckWorkButton({
         otherLabel = label;
     } else if (!showCorrectness) {
         kind = "response-saved";
-        text = liveLabel = "Response Saved";
+        text = liveLabel = t(
+            "answer-response-saved",
+            undefined,
+            "Response Saved",
+        );
         icon = <FontAwesomeIcon icon={faCloud as IconProp} title={text} />;
     } else if (state === "correct") {
         kind = "correct";
-        text = liveLabel = "Correct";
+        text = liveLabel = t("answer-correct", undefined, "Correct");
         icon = <FontAwesomeIcon icon={faCheck as IconProp} title={text} />;
     } else if (state === "incorrect") {
         kind = "incorrect";
-        text = liveLabel = "Incorrect";
+        text = liveLabel = t("answer-incorrect", undefined, "Incorrect");
         icon = <FontAwesomeIcon icon={faTimes as IconProp} title={text} />;
     } else {
         kind = "partialcorrect";
         const percent = Math.round(creditOf(creditAchieved) * 100);
         icon = null;
-        text = liveLabel = `${percent}% Correct`;
+        text = liveLabel = t(
+            "answer-percent-correct",
+            { percent },
+            `${percent}% Correct`,
+        );
         if (!showText) {
-            text = `${percent} %`;
+            text = t("answer-percent-short", { percent }, `${percent} %`);
         }
     }
 
     const attempts = noAttemptsLeft(numAttemptsLeft)
-        ? "no attempts remaining"
+        ? t("attempts-remaining", { count: 0 }, "no attempts remaining")
         : typeof numAttemptsLeft === "number" &&
             Number.isFinite(numAttemptsLeft)
-          ? `${numAttemptsLeft} attempt${numAttemptsLeft === 1 ? "" : "s"} remaining`
+          ? t(
+                "attempts-remaining",
+                { count: numAttemptsLeft },
+                `${numAttemptsLeft} attempt${numAttemptsLeft === 1 ? "" : "s"} remaining`,
+            )
           : null;
 
     return (
@@ -237,6 +258,20 @@ export function CheckWorkButton({
 }
 
 /**
+ * A check-work button's label when the core sent none: the document's word
+ * (`answer-submit-label*` in the `content` catalogs). Pass the document's
+ * translator (`useContentT`).
+ */
+export function defaultSubmitLabel(
+    t: Translator,
+    showCorrectness: boolean,
+): string {
+    return showCorrectness
+        ? t("answer-submit-label", undefined, "Check Work")
+        : t("answer-submit-label-no-correctness", undefined, "Submit Response");
+}
+
+/**
  * A container's button submitting every answer it holds (section-wide
  * check work, ADR 0097), and the credit they earned once they were just
  * submitted. Nothing for a container with no button of its own: one
@@ -256,6 +291,7 @@ export function SubmitAllButton({
 }) {
     const onServer = useAppSelector(renderingOnServerSelector);
     const dispatch = useAppDispatch();
+    const tContent = useContentT();
     const {
         createSubmitAllButton,
         justSubmitted,
@@ -291,7 +327,7 @@ export function SubmitAllButton({
             showCorrectness={showCorrectness}
             label={
                 (showCorrectness ? submitLabel : submitLabelNoCorrectness) ??
-                (showCorrectness ? "Check Work" : "Submit Response")
+                defaultSubmitLabel(tContent, showCorrectness)
             }
             showText={true}
             numAttemptsLeft={numAttemptsLeft}

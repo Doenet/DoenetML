@@ -2,6 +2,7 @@ import React from "react";
 import { BasicComponentWithPassthroughChildren } from "../types";
 import { useAppSelector } from "../../state/hooks";
 import { elementsArraySelector } from "../../state/redux-slices/dast";
+import { activityUrl, useHostUrls } from "../../viewer/host-urls";
 import { IdPrefixContext } from "../utils";
 import "./_button.css";
 
@@ -15,6 +16,11 @@ type RefData = {
         targetId?: number | null;
         /** Drawn as a button rather than a link (#3350). */
         createButton?: boolean;
+        /** The activity a `doenet:` address names, and what follows it
+         * (`doenet:abc?x` is `abc` and `?x`); empty or absent for none.
+         * The cells core's view sends them (#3996). */
+        activityId?: string;
+        activityUrlPostfix?: string;
     };
 };
 
@@ -35,11 +41,21 @@ export function useElementHtmlId(id: number | null | undefined) {
 }
 
 /** Scroll the element `target` names into view, without changing the
- * page's address, which a host may own; false when there is none. */
-function scrollTo(target: string): boolean {
+ * page's address, which a host may own; false when there is none. A host
+ * that scrolls for the document (`requestScrollTo`, as the editor's
+ * viewer pane, or a page around an iframe) is asked to, with the
+ * element's offset, as `DoenetViewer`'s ref does. */
+function scrollTo(
+    target: string,
+    requestScrollTo?: (offset: number) => void,
+): boolean {
     const element = document.getElementById(target);
     if (!element) return false;
-    element.scrollIntoView({ block: "start" });
+    if (requestScrollTo) {
+        requestScrollTo(element.offsetTop);
+    } else {
+        element.scrollIntoView({ block: "start" });
+    }
     return true;
 }
 
@@ -54,8 +70,20 @@ export const Ref: BasicComponentWithPassthroughChildren<RefData> = ({
     children,
     htmlId,
 }) => {
-    const { url, targetId, createButton } = node.data.props;
+    const {
+        url: webUrl,
+        targetId,
+        createButton,
+        activityId,
+        activityUrlPostfix,
+    } = node.data.props;
     const target = useElementHtmlId(targetId);
+    const { doenetViewerUrl, requestScrollTo } = useHostUrls();
+    // Another activity's link goes to the host's viewer, in a new tab, as
+    // in `DoenetViewer`.
+    const url = activityId
+        ? activityUrl(doenetViewerUrl, activityId, activityUrlPostfix)
+        : webUrl;
     if (createButton) {
         return (
             <span id={htmlId}>
@@ -65,7 +93,7 @@ export const Ref: BasicComponentWithPassthroughChildren<RefData> = ({
                     id={`${htmlId}_button`}
                     onClick={() => {
                         if (target != null) {
-                            scrollTo(target);
+                            scrollTo(target, requestScrollTo);
                         } else if (url) {
                             window.open(url, "_blank");
                         }
@@ -83,7 +111,7 @@ export const Ref: BasicComponentWithPassthroughChildren<RefData> = ({
                 id={htmlId}
                 href={`#${target}`}
                 onClick={(e) => {
-                    if (scrollTo(target)) e.preventDefault();
+                    if (scrollTo(target, requestScrollTo)) e.preventDefault();
                 }}
             >
                 {children}
@@ -91,7 +119,12 @@ export const Ref: BasicComponentWithPassthroughChildren<RefData> = ({
         );
     }
     return (
-        <a className="ref" id={htmlId} href={url ?? undefined}>
+        <a
+            className="ref"
+            id={htmlId}
+            href={url ?? undefined}
+            target={activityId ? "_blank" : undefined}
+        >
             {children}
         </a>
     );

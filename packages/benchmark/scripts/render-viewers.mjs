@@ -2,7 +2,7 @@
 // real documents (src/viewers.mjs), for criterion 6 of
 // packages/cells-core/docs/exit-criteria.md. Also printed by
 // scripts/viewer-check.mjs, which CI runs.
-import { NEW, OLD, compareViewers, summarize } from "../src/viewers.mjs";
+import { NEW, OLD, compareViewers, drawn, summarize } from "../src/viewers.mjs";
 import { coreName, header, table } from "./page.mjs";
 
 function ms(x) {
@@ -60,6 +60,29 @@ export function viewerTables(records, bundle = []) {
         ),
         "",
     );
+    const draws = drawn(records);
+    if (draws.length)
+        out.push(
+            "## What each viewer drew",
+            "",
+            "The settled page's elements, and the cells viewer's error boxes (a gap in the core, drawn in its element's place): a time compares only where both viewers drew the document.",
+            "",
+            table(
+                [
+                    "Document",
+                    `${coreName(OLD)} elements`,
+                    "cells elements",
+                    "cells error boxes",
+                ],
+                draws.map((d) => [
+                    d.fixture,
+                    d.old_nodes ?? "",
+                    d.new_nodes ?? "",
+                    d.new_errors ?? "",
+                ]),
+            ),
+            "",
+        );
     if (failures.length)
         out.push(
             "## What did not finish",
@@ -78,7 +101,7 @@ export function viewerTables(records, bundle = []) {
             "",
         );
     const sets = bundle.filter((b) =>
-        /^(javascript \(eager set\)|cells \(prototype viewer page\))$/.test(
+        /^(javascript \(eager set\)|cells \(prototype (viewer page|standalone)\))$/.test(
             b.set,
         ),
     );

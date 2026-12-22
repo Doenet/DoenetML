@@ -398,3 +398,25 @@ parsons-reset-done = All blocks returned to the unused blocks
 # tooltip on such a row, and the announcement after clicking it.
 parsons-remove-empty-row = Empty row (click to remove)
 parsons-empty-row-removed = Empty row removed
+
+## The prototype viewer's controls (`packages/doenetml-prototype`) that the
+## main viewer draws differently or not at all.
+
+# Beside a matrix input's size buttons: how many rows or columns it has.
+matrix-num-rows =
+    { $count ->
+        [one] { $count } row
+       *[other] { $count } rows
+    }
+matrix-num-columns =
+    { $count ->
+        [one] { $count } column
+       *[other] { $count } columns
+    }
+
+# Shown inside a video player by a browser that cannot play it.
+video-not-supported = Your browser does not support the <video> tag.
+
+# Accessible name of a pretzel exercise's field, where the student types the
+# answer's place in the sequence, or X for a distractor.
+pretzel-response-label = Enter number in sequence for this answer or X if it is a distractor

@@ -1,0 +1,16 @@
+{
+    "reference/updateValue.mdx#21a22ebcd7": {
+        "ref": "#3940",
+        "reason": "what is chained to an action whose target isn't shown doesn't run",
+        "fails": ["after step 3 (click): clicks shows"]
+    },
+    "reference/updateValue.mdx#b93a82a703": {
+        "ref": "#4120",
+        "reason": "a warning at load (w0203), not an error: the updateValue is a button",
+        "fails": [
+            "after the load: shows",
+            "after the load: no error at \"<updateValue name=\\\"uv\\\"",
+            "after the load: unexpected warning doenet-w0203 at \"<updateValue name=\\\"uv\\\""
+        ]
+    }
+}

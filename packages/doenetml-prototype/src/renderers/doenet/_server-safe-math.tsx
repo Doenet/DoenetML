@@ -1,5 +1,5 @@
 import React from "react";
-import { MathJax } from "better-react-mathjax";
+import { MathJaxWhenReady } from "./_mathjax-when-ready";
 import { useAppSelector } from "../../state/hooks";
 import { renderingOnServerSelector } from "../../state/redux-slices/global";
 
@@ -49,9 +49,5 @@ export const _ServerSafeMath: React.FC<
               ? children.join("")
               : String(children)
     }${mathEndMarker}`;
-    return (
-        <MathJax inline dynamic>
-            {latexString}
-        </MathJax>
-    );
+    return <MathJaxWhenReady>{latexString}</MathJaxWhenReady>;
 };

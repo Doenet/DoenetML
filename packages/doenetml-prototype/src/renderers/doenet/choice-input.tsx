@@ -23,6 +23,7 @@ import {
 import "../../../../doenetml/src/Viewer/renderers/choiceInput.css";
 import { suffixedId } from "../utils";
 import { ChoiceOptionContext } from "../../utils/choice-option-context";
+import { useT, type Translator } from "../../i18n";
 
 type ChoiceInputData = {
     props: {
@@ -88,12 +89,17 @@ function Option(props: OptionProps<Option, boolean>) {
 }
 
 function MultiValueRemove(props: MultiValueRemoveProps<Option, boolean>) {
+    const t = useT();
     return (
         <components.MultiValueRemove
             {...props}
             innerProps={{
                 ...props.innerProps,
-                "aria-label": `Remove ${props.data.label}`,
+                "aria-label": t(
+                    "choice-input-remove-choice",
+                    { choice: String(props.data.label) },
+                    `Remove ${props.data.label}`,
+                ),
             }}
         />
     );
@@ -101,10 +107,13 @@ function MultiValueRemove(props: MultiValueRemoveProps<Option, boolean>) {
 
 /** What a screen reader adds to an inline choice input's name for the
  * credit it shows, as `DoenetViewer`'s. */
-const CREDIT_SUFFIX: Record<string, string> = {
-    "input-credit-correct": "(Correct)",
-    "input-credit-incorrect": "(Incorrect)",
-    "input-credit-partial": "(Partially correct)",
+const CREDIT_SUFFIX: Record<string, (t: Translator) => string> = {
+    "input-credit-correct": (t) =>
+        t("validation-correct", undefined, "(Correct)"),
+    "input-credit-incorrect": (t) =>
+        t("validation-incorrect", undefined, "(Incorrect)"),
+    "input-credit-partial": (t) =>
+        t("validation-partially-correct", undefined, "(Partially correct)"),
 };
 
 type OrderedChoice = {
@@ -421,7 +430,8 @@ function InlineChoiceInput({
 }) {
     const inputId = suffixedId(htmlId, "_input");
     const labelId = suffixedId(htmlId, "_label");
-    const suffix = creditClass ? CREDIT_SUFFIX[creditClass] : undefined;
+    const t = useT();
+    const suffix = creditClass ? CREDIT_SUFFIX[creditClass]?.(t) : undefined;
     // Its name without a label of its own: a `<label for>` written apart
     // from it, else its short description (#2927), with the credit shown.
     const named = accessibleName({
