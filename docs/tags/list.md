@@ -401,8 +401,8 @@ expectedFailures:
         ref: "#3462"
         reason: "the entries typed in are saved, but lost on reload: the list shows 2 and 6 again"
         fails:
-            - "after a save and reload: <p>"
             - "after a save and reload: it saves"
+            - "after a save and reload: <span>"
 ```
 
 ```yaml case
