@@ -35,6 +35,41 @@ function described(d: HeadlessFlatDast, id: number) {
     return describeCorrectness(d, (d.elements as any)[id]);
 }
 
+describe("a slider", () => {
+    const js = {
+        label: "a",
+        labelHasLatex: false,
+        value: 1 / 3,
+        valueForDisplay: 0.333,
+        showValue: true,
+        showTicks: true,
+        width: { size: 50, isAbsolute: false },
+    };
+
+    it("is described by its value, how that is shown, its label, ticks and width", () => {
+        expect(described(dast([["slider", js]]), 0)).toEqual({
+            kind: "slider",
+            label: "a",
+            labelHasLatex: false,
+            value: 1 / 3,
+            valueShown: "0.333",
+            ticks: true,
+            width: "50%",
+        });
+    });
+
+    it("shows no value when showValue is off, and what isn't sent is undefined", () => {
+        expect(
+            described(dast([["slider", { ...js, showValue: false }]]), 0),
+        ).toMatchObject({ valueShown: "" });
+        const cells = described(dast([["slider", { value: 2 }]]), 0)!;
+        expect(cells).toMatchObject({ value: 2 });
+        expect(rendersDifferences({ valueShown: "2" }, cells)).toEqual([
+            'valueShown is not sent, expected "2"',
+        ]);
+    });
+});
+
 /** The JavaScript core's props for an answer or input, as sent. */
 const jsProps = {
     showCheckWork: false,

@@ -301,6 +301,72 @@ for (const core of ["js", "cells"] as CoreName[]) {
                 ).toMatch(/^after step 1 \(drag\): renders P: coords is /);
             });
 
+            it("a slider's handle, moved", async () => {
+                const slid = (value: number): RunnableCase => ({
+                    name: "a slide",
+                    doenetML:
+                        '<slider name="s"/><slider name="f" fixed initialValue="2"/>',
+                    expect: { renders: { s: { kind: "slider", value: 0 } } },
+                    steps: [
+                        { do: "slide", name: "f", to: 7, expect: {} },
+                        {
+                            do: "slide",
+                            name: "s",
+                            to: 3.8,
+                            expect: {
+                                renders: { s: { value }, f: { value: 2 } },
+                            },
+                        },
+                    ],
+                });
+                expect(await failures(slid(4), core)).eq("");
+                expect(await failures(slid(0), core)).toMatch(
+                    /^after step 2 \(slide\): renders s: value is /,
+                );
+                expect(
+                    await failures(
+                        {
+                            name: "no handle",
+                            doenetML: '<textInput name="t"/>',
+                            expect: {},
+                            steps: [
+                                { do: "slide", name: "t", to: 1, expect: {} },
+                            ],
+                        },
+                        core,
+                    ),
+                ).toMatch(/a <textInput> has no handle to slide/);
+            });
+
+            it("what a graph places at an anchor, dragged by it", async () => {
+                const dragged = (anchor: number[]): RunnableCase => ({
+                    name: "a drag by an anchor",
+                    doenetML:
+                        '<graph><text name="t" anchor="(1,2)">a</text><math name="m">x</math><number name="n" fixed>5</number></graph>',
+                    expect: { renders: { t: { anchor: [1, 2], text: "a" } } },
+                    steps: [
+                        { do: "drag", name: "t", to: [3, 4], expect: {} },
+                        { do: "drag", name: "m", to: [5, 6], expect: {} },
+                        {
+                            do: "drag",
+                            name: "n",
+                            to: [7, 8],
+                            expect: {
+                                renders: {
+                                    t: { anchor },
+                                    m: { anchor: [5, 6] },
+                                    n: { anchor: [0, 0] },
+                                },
+                            },
+                        },
+                    ],
+                });
+                expect(await failures(dragged([3, 4]), core)).eq("");
+                expect(await failures(dragged([1, 2]), core)).toMatch(
+                    /^after step 3 \(drag\): renders t: anchor is /,
+                );
+            });
+
             it("a dragged point: what a reference to it is", async () => {
                 const ref = (x: number, y: number) =>
                     dragP({
