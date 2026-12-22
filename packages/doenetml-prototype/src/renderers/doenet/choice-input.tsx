@@ -33,7 +33,11 @@ import { suffixedId } from "../utils";
 import { useDescription } from "./_description";
 import { ChoiceOptionContext } from "../../utils/choice-option-context";
 import { useT, type Translator } from "../../i18n";
-import { useInMathSlot, useMathSlotEditing } from "./_math-slots";
+import {
+    useInMathSlot,
+    usePlacementDescription,
+    useMathSlotEditing,
+} from "./_math-slots";
 
 type ChoiceInputData = {
     props: {
@@ -486,9 +490,13 @@ function InlineChoiceInput({
     const suffix = creditClass ? CREDIT_SUFFIX[creditClass]?.(t) : undefined;
     // Its name without a label of its own: a `<label for>` written apart
     // from it, else its short description (#2927), with the credit shown.
+    // In an expression, one nothing else names is described by its place in
+    // it ("x = blank"), as in `DoenetViewer`; undefined outside a slot.
+    const placement = usePlacementDescription();
     const named = accessibleName({
         label: "",
-        shortDescription,
+        shortDescription:
+            shortDescription || (!label && !externalLabel ? placement : ""),
         externalLabel,
     });
     const base = named.name ?? "";
