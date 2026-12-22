@@ -29,13 +29,6 @@
             "after step 3 (typeText): $ans.creditAchieved is"
         ]
     },
-    "reference/textInput.mdx#56c274d99f": {
-        "ref": "#3616",
-        "reason": "filled on a regular polygon is an unsupported attribute",
-        "fails": [
-            "after the load: unexpected error cells-unsupported-attribute at \"<regularPolygon numSides=\\\"3\\\""
-        ]
-    },
     "reference/textInput.mdx#6cc66ec05f": {
         "ref": "#2995, #3640",
         "reason": "forAnswer on a text input and caseInsensitiveMatch on an answer are unsupported: error boxes, and no submission",
