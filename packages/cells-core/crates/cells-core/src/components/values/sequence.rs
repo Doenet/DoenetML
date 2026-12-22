@@ -187,6 +187,9 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             wiring
         }
         Values::Letters(run) => {
+            if let Some(e) = &run.ignored {
+                ctx.error_not_boxing(e);
+            }
             let numbers = run.interned(ctx)?;
             let mut wiring =
                 ElemWiring::with_entries(ctx.component_type(), numbers.len(), EntryKind::Text);

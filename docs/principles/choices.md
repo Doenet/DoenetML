@@ -1061,12 +1061,6 @@ expect:
     shows: |
         1000, 1000.1, 1000.2, 1000.3 1000, 1000.1, 1000.2, 1000.3 127.33, 127.67, 128, 128.33
         1000, 1000.1, 1000.2, 1000.3 0.1, 0.2, 0.3 1, 2, 3, 4, 5, 6, 7, 8 1, 2, 3, 4, 5, 6, 7, 8
-expectedFailures:
-    cells:
-        ref: "#3799"
-        reason: "from 1000 to 1000.3 by 0.1 has three values, ending at 1000.2"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
