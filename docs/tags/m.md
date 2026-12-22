@@ -1,0 +1,161 @@
+# `<m>`
+
+What an `<m>` does: it typesets the LaTeX written in it, inline, in the line of text around it. What
+it holds is LaTeX: it computes nothing, but a reference, a value or an input written in it puts its
+value in the LaTeX. This is a tag spec ([README](README.md)): each statement has an id from what it
+says, `m.latex`, `m.values`, `m.inputs` or `m.as-value`, and under it the cases that check it, run
+on the JavaScript core and the cells core.
+
+A result reads as the principle cases do: `shows` reads an `<m>` as text from its LaTeX
+(`docs/principles/README.md`): `\times` and `\cdot` read as spaces, `\left` and `\right` are
+dropped, and a blank is `＿`; other commands stay as written. The LaTeX itself is read through
+`$m.latex`. A list in an `<m>` is LISTS'; a `<shortDescription>`'s own rules and how an embedded
+input is named for a screen reader are #4259's; the text style of an `<m>` is #4258's; how the
+prototype viewer draws an embedded input is #3351's.
+
+## LaTeX
+
+### m.latex: an `<m>` draws the LaTeX written in it, and `$m.latex` is that LaTeX
+
+**Statement.** An `<m>` draws the LaTeX written in it as written: its commands (`\times`,
+`\cdot`, `\frac`, `\%`, `\approx`, `\mathrm`, `\left(` `\right)`, `\text{}`, `\{ \}`), and
+its commas, which in an `<m>` are LaTeX, not lists (`<intComma>` included). `$m.latex` is the LaTeX
+it draws, and `$m.text` its text, for LaTeX that reads as a math. What `$m.text` is for LaTeX that
+doesn't read as a math is open.
+
+```yaml case
+name: an m draws its LaTeX commands and commas as written
+doenetML: <p><m>3 \times 4 \cdot 5 \div 2</m>, <m>\frac{1}{2} \approx 0.5</m>, <m>50\% \mathrm{kg}</m>, <m>\left(x\right) \text{ cm}</m>, <m>1,000 + (1,2)</m>, <m><intComma>25236501.35</intComma></m></p>
+expect: { shows: "3 4 5 \\div 2, \\frac{1}{2} \\approx 0.5, 50\\% \\mathrm{kg}, (x) \\text{ cm}, 1,000 + (1,2), 25,236,501.35" }
+```
+
+```yaml case
+name: latex is the LaTeX drawn, and text its text
+doenetML: <m name="a">\frac{1}{2} \cdot 50\%</m><m name="b">x^2+y</m><p>{$a.latex} {$b.latex} {$b.text}</p>
+expect: { shows: "\\frac{1}{2} 50\\% x^2+y {\\frac{1}{2} \\cdot 50\\%} {x^2+y} {x² + y}" }
+expectedFailures:
+    cells:
+        ref: "#4266"
+        reason: "an m has no latex or text property: an error box at each reference"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: unexpected error cells-unknown-prop at "$a.latex"'
+            - 'after the load: unexpected error cells-unknown-prop at "$b.latex"'
+            - 'after the load: unexpected error cells-unknown-prop at "$b.text"'
+```
+
+## Values
+
+### m.values: a reference, a value or a text written in an `<m>` puts its value in the LaTeX
+
+**Statement.** A reference in an `<m>` puts the value it names in the LaTeX, and follows it as it
+changes. A `<math>` or a `<number>` written in it puts its value, typeset; a `<boolean>` its
+`true` or `false`; a `<text>` its characters, raw, as if written there (#3250, VALUES-2.7).
+
+```yaml case
+name: a reference puts its value in, and follows it
+doenetML: <number name="n">3</number><mathInput name="mi" prefill="y"/><m name="a">x = $n + $mi^2</m>
+expect: { shows: "3 [y] x = 3 + y ^2" }
+steps:
+    - { do: typeMath, name: mi, value: "z", expect: { shows: "3 [z] x = 3 + z ^2" } }
+```
+
+```yaml case
+name: a math and a number written in it are typeset
+doenetML: <m>x = <number>3</number> + <math>y^2</math></m>
+expect: { shows: "x = 3 + y^{2}" }
+```
+
+```yaml case
+name: a boolean and a text written in it go in as their values
+doenetML: <m>a <boolean>true</boolean> <text>hi</text></m>
+expect: { shows: "a true hi" }
+expectedFailures:
+    cells:
+        ref: "#4030"
+        reason: "the boolean shows nothing, and the text is wrapped in \\text{} (#4048)"
+        fails:
+            - "after the load: shows"
+```
+
+## Inputs
+
+### m.inputs: an input written in an `<m>` is a blank until filled, then its value
+
+**Statement.** An input written in an `<m>` is drawn in the math: while it is empty, the LaTeX has a
+blank in its place, and once it is filled, its value. A hidden input contributes nothing
+(INHERITANCE-1.12). A `<shortDescription>` in the input changes nothing drawn.
+
+```yaml case
+name: an empty input is a blank, and a filled one its value
+doenetML: <m name="a">x = <mathInput name="mi"/></m>
+expect: { shows: "x = ＿" }
+steps:
+    - { do: typeMath, name: mi, value: "5", expect: { shows: "x = 5" } }
+```
+
+```yaml case
+name: the latex holds the blank, then the value
+doenetML: <m name="a">x = <mathInput name="mi"><shortDescription>value of x</shortDescription></mathInput></m><p>{$a.latex}</p>
+expect: { shows: "x = ＿ {x = \\underline{\\hspace{2em}}}" }
+steps:
+    - { do: typeMath, name: mi, value: "5", expect: { shows: "x = 5 {x = 5}" } }
+expectedFailures:
+    cells:
+        ref: "#4266"
+        reason: "an m has no latex property: an error box at the reference"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unknown-prop at "$a.latex"'
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$a.latex"'
+```
+
+```yaml case
+name: a hidden input contributes nothing
+doenetML: <m>x = <mathInput name="mi" hide/></m>
+expect: { shows: "x =" }
+expectedFailures:
+    cells:
+        ref: "#4268"
+        reason: "a blank is drawn for the hidden input"
+        fails:
+            - "after the load: shows"
+```
+
+## As a value
+
+### m.as-value: an `<m>` read as a math is its math, and an input bound to it writes back
+
+**Statement.** An `<m>` read where a math is read is its math, as in a `<math>` (LISTS): `$m` in a
+`<math>` is the math of its LaTeX. An input bound to an `<m>` shows that math, and what is typed
+writes back to the `<m>` (REFERENCES-1.4). What an `<m>` read as a text is is open.
+
+```yaml case
+name: an m read as a math is its math
+doenetML: <m name="m">x^2+y</m><math name="b">$m + 1</math>
+expect: { shows: "x^2+y x^{2} + y + 1" }
+expectedFailures:
+    cells:
+        ref: "#4267"
+        reason: "an m has no value a math can read: an error at the math"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-no-default-prop at "<math name=\"b\">$m + 1</math>"'
+```
+
+```yaml case
+name: an input bound to an m writes back to it
+doenetML: <m name="m">x^2+y</m><mathInput name="mi">$m</mathInput>
+expect: { shows: "x^2+y [x^{2} + y]" }
+steps:
+    - { do: typeMath, name: mi, value: "x^2 y", expect: { shows: "x^{2} y [x^2 y]" } }
+expectedFailures:
+    cells:
+        ref: "#4267"
+        reason: "an m has no value an input can read: an error at the input, and typing fails"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-no-default-prop at "<mathInput name=\"mi\">$m</mathInput>"'
+            - "after step 1 (typeMath)"
+```
