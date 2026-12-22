@@ -2174,8 +2174,8 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
             ],
         },
         "reference/callAction.mdx#d9af29b099": {
-            ref: "#3013, #2983",
-            reason: "addChildren is refused, and a circle has no styleNumber property, so changeColor refuses its write and its disabled is an error box",
+            ref: "#3013, #2983, #2982",
+            reason: "addChildren is refused (the rectangle it adds is no tag: its attributes are unsupported), a circle has no styleNumber property, so changeColor refuses its write, and disabled is an unsupported attribute on an updateValue",
             fails: [
                 "after the load: shows",
                 'after the load: unexpected error cells-unsupported-attribute at "<updateValue \\n  name=\\"changeColor\\"',
@@ -2227,7 +2227,7 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
         },
         "reference/callAction.mdx#456453a272": {
             ref: "#3013, #2983",
-            reason: "addChildren is refused, and styleDescriptionWithNoun is no property (an error box)",
+            reason: "addChildren is refused (the circle it adds is no tag: its radius is unsupported), and styleDescriptionWithNoun is no property (an error box)",
             fails: [
                 "after the load: shows",
                 'after the load: unexpected error cells-unknown-prop at "$p.styleDescriptionWithNoun"',
@@ -2251,8 +2251,8 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
             ],
         },
         "reference/triggerSet.mdx#c8f77e57e2": {
-            ref: "#2983, #4110",
-            reason: "a circle has no styleNumber property (error boxes), and a button has no anchor property",
+            ref: "#2983, #4110, #2982",
+            reason: "a circle has no styleNumber property (error boxes), a button has no anchor property, and disabled is an unsupported attribute on a triggerSet",
             fails: [
                 "after the load: shows",
                 "after the load: $go.anchor is",
@@ -2279,8 +2279,8 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
             ],
         },
         "reference/triggerSet.mdx#fd2c036658": {
-            ref: "#2983",
-            reason: "a circle has no styleNumber property: error boxes at the disabled condition and the write",
+            ref: "#2983, #4110, #2982",
+            reason: "a circle has no styleNumber property: error boxes at the disabled condition and the write; anchor and disabled are unsupported attributes on a triggerSet",
             fails: [
                 "after the load: shows",
                 'after the load: unexpected error cells-unsupported-attribute at "<triggerSet \\n    anchor=\\"(-5,5)\\"',
@@ -2294,8 +2294,8 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
             ],
         },
         "reference/triggerSet.mdx#ce15d44aab": {
-            ref: "#2983, #4110",
-            reason: "a circle has no styleNumber property, and a button has no anchor property: error boxes",
+            ref: "#2983, #4110, #2982",
+            reason: "a circle has no styleNumber property, a button has no anchor property, and disabled is an unsupported attribute on a triggerSet: error boxes",
             fails: [
                 "after the load: shows",
                 'after the load: unexpected error cells-unsupported-attribute at "<triggerSet \\n    name=\\"trigger\\"',
@@ -2304,8 +2304,8 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
             ],
         },
         "reference/triggerSet.mdx#46aa0b040a": {
-            ref: "#2984",
-            reason: "no label property from labelIsName",
+            ref: "#2984, #2982",
+            reason: "no label property from labelIsName, and disabled is an unsupported attribute on a triggerSet",
             fails: [
                 "after the load: $changeStuff.label is",
                 'after the load: unexpected error cells-unsupported-attribute at "<triggerSet \\n  name=\\"changeStuff\\"',

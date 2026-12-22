@@ -1672,7 +1672,7 @@ expectedFailures:
 name: "an updateValue that would change a vector's dimension, or its head's or tail's, is an error at load"
 doenetML: |
     <vector name="v" tail="(1,1)">(1,2)</vector>
-    <p name="btn"><updateValue name="uvd" target="$v" newValue="(4,5,6)"/><updateValue name="uvh" target="$v.head" newValue="(4,5,6)"/><updateValue name="uvt" target="$v.tail" newValue="(4,5,6)"/></p>
+    <p name="btn"><updateValue name="uvd" target="$v" newValue="(4,5,6)"/><updateValue name="uvh" target="$v.head" newValue="(4,5,6)"/><updateValue name="uvt" target="$v.tail" newValue="(4,5,6)"/><updateValue name="ok" target="$v.head" newValue="(4,5)"/></p>
 expect:
     showsOf:
         - { name: btn, shows: "⟦⟧ ⟦⟧ ⟦⟧" }
@@ -1683,6 +1683,19 @@ expect:
         - { level: error, marks: '<updateValue name="uvd" target="$v" newValue="(4,5,6)"/>' }
         - { level: error, marks: '<updateValue name="uvh" target="$v.head" newValue="(4,5,6)"/>' }
         - { level: error, marks: '<updateValue name="uvt" target="$v.tail" newValue="(4,5,6)"/>' }
+steps:
+    - do: click
+      name: ok
+      expect:
+          showsOf:
+              - { name: btn, shows: "⟦⟧ ⟦⟧ ⟦⟧" }
+          references:
+              - { ref: $v.head, value: "(4,5)" }
+              - { ref: $v.tail, value: "(1,1)" }
+          diagnostics:
+              - { level: error, marks: '<updateValue name="uvd" target="$v" newValue="(4,5,6)"/>' }
+              - { level: error, marks: '<updateValue name="uvh" target="$v.head" newValue="(4,5,6)"/>' }
+              - { level: error, marks: '<updateValue name="uvt" target="$v.tail" newValue="(4,5,6)"/>' }
 expectedFailures:
     js:
         ref: "#4120"
@@ -1692,6 +1705,10 @@ expectedFailures:
             - 'after the load: no error at "<updateValue name=\"uvd\"'
             - 'after the load: no error at "<updateValue name=\"uvh\"'
             - 'after the load: no error at "<updateValue name=\"uvt\"'
+            - "after step 1 (click): btn shows"
+            - 'after step 1 (click): no error at "<updateValue name=\"uvd\"'
+            - 'after step 1 (click): no error at "<updateValue name=\"uvh\"'
+            - 'after step 1 (click): no error at "<updateValue name=\"uvt\"'
     cells:
         ref: "#4120"
         reason: "no error at load: each click is refused with a warning"
@@ -1700,6 +1717,10 @@ expectedFailures:
             - 'after the load: no error at "<updateValue name=\"uvd\"'
             - 'after the load: no error at "<updateValue name=\"uvh\"'
             - 'after the load: no error at "<updateValue name=\"uvt\"'
+            - "after step 1 (click): btn shows"
+            - 'after step 1 (click): no error at "<updateValue name=\"uvd\"'
+            - 'after step 1 (click): no error at "<updateValue name=\"uvh\"'
+            - 'after step 1 (click): no error at "<updateValue name=\"uvt\"'
 ```
 
 ```yaml case

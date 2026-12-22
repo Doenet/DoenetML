@@ -735,6 +735,97 @@ steps:
               - { level: error, marks: '<updateValue name="uw2" target="$w2" newValue="5 6"/>' }
               - { level: error, marks: '<updateValue name="uw3" target="$w3" newValue="(5, 6) (7, 8)"/>' }
               - { level: error, marks: '<updateValue name="uw4" target="$w4" newValue="5 6"/>' }
+    - do: setBoolean
+      name: bi
+      value: false
+      expect:
+          showsOf:
+              - { name: v, shows: "1, 2 | 1 2 | 1, 2 | 1, 2 | 1, 2 | 1, 2 | 1 2" }
+          diagnostics:
+              - { level: info, marks: '<updateValue name="u1" target="$l1" newValue="5 6"/>' }
+              - { level: info, marks: '<updateValue name="u2" target="$l2" newValue="5 6"/>' }
+              - { level: info, marks: '<updateValue name="u3" target="$l3" newValue="5 6"/>' }
+              - { level: info, marks: '<updateValue name="u4" target="$l4" newValue="5 6"/>' }
+              - { level: info, marks: '<updateValue name="u5" target="$l5" newValue="(5, 6) (7, 8)"/>' }
+              - { level: error, marks: '<updateValue name="uw" target="$w" newValue="5 6"/>' }
+              - { level: error, marks: '<updateValue name="uw2" target="$w2" newValue="5 6"/>' }
+              - { level: error, marks: '<updateValue name="uw3" target="$w3" newValue="(5, 6) (7, 8)"/>' }
+              - { level: error, marks: '<updateValue name="uw4" target="$w4" newValue="5 6"/>' }
+    - do: click
+      name: u1
+      expect:
+          showsOf:
+              - { name: v, shows: "5, 6 | 1 2 | 1, 2 | 1, 2 | 1, 2 | 1, 2 | 1 2" }
+          diagnostics:
+              - { level: info, marks: '<updateValue name="u1" target="$l1" newValue="5 6"/>' }
+              - { level: info, marks: '<updateValue name="u2" target="$l2" newValue="5 6"/>' }
+              - { level: info, marks: '<updateValue name="u3" target="$l3" newValue="5 6"/>' }
+              - { level: info, marks: '<updateValue name="u4" target="$l4" newValue="5 6"/>' }
+              - { level: info, marks: '<updateValue name="u5" target="$l5" newValue="(5, 6) (7, 8)"/>' }
+              - { level: error, marks: '<updateValue name="uw" target="$w" newValue="5 6"/>' }
+              - { level: error, marks: '<updateValue name="uw2" target="$w2" newValue="5 6"/>' }
+              - { level: error, marks: '<updateValue name="uw3" target="$w3" newValue="(5, 6) (7, 8)"/>' }
+              - { level: error, marks: '<updateValue name="uw4" target="$w4" newValue="5 6"/>' }
+    - do: click
+      name: u2
+      expect:
+          showsOf:
+              - { name: v, shows: "5, 6 | 5 6 | 1, 2 | 1, 2 | 1, 2 | 1, 2 | 1 2" }
+          diagnostics:
+              - { level: info, marks: '<updateValue name="u1" target="$l1" newValue="5 6"/>' }
+              - { level: info, marks: '<updateValue name="u2" target="$l2" newValue="5 6"/>' }
+              - { level: info, marks: '<updateValue name="u3" target="$l3" newValue="5 6"/>' }
+              - { level: info, marks: '<updateValue name="u4" target="$l4" newValue="5 6"/>' }
+              - { level: info, marks: '<updateValue name="u5" target="$l5" newValue="(5, 6) (7, 8)"/>' }
+              - { level: error, marks: '<updateValue name="uw" target="$w" newValue="5 6"/>' }
+              - { level: error, marks: '<updateValue name="uw2" target="$w2" newValue="5 6"/>' }
+              - { level: error, marks: '<updateValue name="uw3" target="$w3" newValue="(5, 6) (7, 8)"/>' }
+              - { level: error, marks: '<updateValue name="uw4" target="$w4" newValue="5 6"/>' }
+    - do: click
+      name: u3
+      expect:
+          showsOf:
+              - { name: v, shows: "5, 6 | 5 6 | 5, 6 | 1, 2 | 1, 2 | 1, 2 | 1 2" }
+          diagnostics:
+              - { level: info, marks: '<updateValue name="u1" target="$l1" newValue="5 6"/>' }
+              - { level: info, marks: '<updateValue name="u2" target="$l2" newValue="5 6"/>' }
+              - { level: info, marks: '<updateValue name="u3" target="$l3" newValue="5 6"/>' }
+              - { level: info, marks: '<updateValue name="u4" target="$l4" newValue="5 6"/>' }
+              - { level: info, marks: '<updateValue name="u5" target="$l5" newValue="(5, 6) (7, 8)"/>' }
+              - { level: error, marks: '<updateValue name="uw" target="$w" newValue="5 6"/>' }
+              - { level: error, marks: '<updateValue name="uw2" target="$w2" newValue="5 6"/>' }
+              - { level: error, marks: '<updateValue name="uw3" target="$w3" newValue="(5, 6) (7, 8)"/>' }
+              - { level: error, marks: '<updateValue name="uw4" target="$w4" newValue="5 6"/>' }
+    - do: click
+      name: u4
+      expect:
+          showsOf:
+              - { name: v, shows: "5, 6 | 5 6 | 5, 6 | 5, 6 | 1, 2 | 1, 2 | 1 2" }
+          diagnostics:
+              - { level: info, marks: '<updateValue name="u1" target="$l1" newValue="5 6"/>' }
+              - { level: info, marks: '<updateValue name="u2" target="$l2" newValue="5 6"/>' }
+              - { level: info, marks: '<updateValue name="u3" target="$l3" newValue="5 6"/>' }
+              - { level: info, marks: '<updateValue name="u4" target="$l4" newValue="5 6"/>' }
+              - { level: info, marks: '<updateValue name="u5" target="$l5" newValue="(5, 6) (7, 8)"/>' }
+              - { level: error, marks: '<updateValue name="uw" target="$w" newValue="5 6"/>' }
+              - { level: error, marks: '<updateValue name="uw2" target="$w2" newValue="5 6"/>' }
+              - { level: error, marks: '<updateValue name="uw3" target="$w3" newValue="(5, 6) (7, 8)"/>' }
+              - { level: error, marks: '<updateValue name="uw4" target="$w4" newValue="5 6"/>' }
+    - do: click
+      name: u5
+      expect:
+          showsOf:
+              - { name: pts, shows: "(5, 6), (7, 8) | (3, 4), (7, 8)" }
+          diagnostics:
+              - { level: info, marks: '<updateValue name="u1" target="$l1" newValue="5 6"/>' }
+              - { level: info, marks: '<updateValue name="u2" target="$l2" newValue="5 6"/>' }
+              - { level: info, marks: '<updateValue name="u3" target="$l3" newValue="5 6"/>' }
+              - { level: info, marks: '<updateValue name="u4" target="$l4" newValue="5 6"/>' }
+              - { level: info, marks: '<updateValue name="u5" target="$l5" newValue="(5, 6) (7, 8)"/>' }
+              - { level: error, marks: '<updateValue name="uw" target="$w" newValue="5 6"/>' }
+              - { level: error, marks: '<updateValue name="uw2" target="$w2" newValue="5 6"/>' }
+              - { level: error, marks: '<updateValue name="uw3" target="$w3" newValue="(5, 6) (7, 8)"/>' }
+              - { level: error, marks: '<updateValue name="uw4" target="$w4" newValue="5 6"/>' }
 expectedFailures:
     js:
         ref: "#3178"
@@ -765,6 +856,30 @@ expectedFailures:
             - 'after step 5 (click): no error at "<updateValue name=\"uw2\"'
             - 'after step 5 (click): no error at "<updateValue name=\"uw3\"'
             - 'after step 5 (click): no error at "<updateValue name=\"uw4\"'
+            - 'after step 6 (setBoolean): no error at "<updateValue name=\"uw\"'
+            - 'after step 6 (setBoolean): no error at "<updateValue name=\"uw2\"'
+            - 'after step 6 (setBoolean): no error at "<updateValue name=\"uw3\"'
+            - 'after step 6 (setBoolean): no error at "<updateValue name=\"uw4\"'
+            - 'after step 7 (click): no error at "<updateValue name=\"uw\"'
+            - 'after step 7 (click): no error at "<updateValue name=\"uw2\"'
+            - 'after step 7 (click): no error at "<updateValue name=\"uw3\"'
+            - 'after step 7 (click): no error at "<updateValue name=\"uw4\"'
+            - 'after step 8 (click): no error at "<updateValue name=\"uw\"'
+            - 'after step 8 (click): no error at "<updateValue name=\"uw2\"'
+            - 'after step 8 (click): no error at "<updateValue name=\"uw3\"'
+            - 'after step 8 (click): no error at "<updateValue name=\"uw4\"'
+            - 'after step 9 (click): no error at "<updateValue name=\"uw\"'
+            - 'after step 9 (click): no error at "<updateValue name=\"uw2\"'
+            - 'after step 9 (click): no error at "<updateValue name=\"uw3\"'
+            - 'after step 9 (click): no error at "<updateValue name=\"uw4\"'
+            - 'after step 10 (click): no error at "<updateValue name=\"uw\"'
+            - 'after step 10 (click): no error at "<updateValue name=\"uw2\"'
+            - 'after step 10 (click): no error at "<updateValue name=\"uw3\"'
+            - 'after step 10 (click): no error at "<updateValue name=\"uw4\"'
+            - 'after step 11 (click): no error at "<updateValue name=\"uw\"'
+            - 'after step 11 (click): no error at "<updateValue name=\"uw2\"'
+            - 'after step 11 (click): no error at "<updateValue name=\"uw3\"'
+            - 'after step 11 (click): no error at "<updateValue name=\"uw4\"'
     cells:
         ref: "#4101, #4106"
         reason: "warnings, never an info or an error; two lists of references warn at load, and a list of points as a target is an arity error"

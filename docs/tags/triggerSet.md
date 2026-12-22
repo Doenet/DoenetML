@@ -67,32 +67,35 @@ expectedFailures:
 name: the triggers of an action in it are ignored, so it runs only with the set
 doenetML: |
     <booleanInput name="b"/>
-    <p name="v"><number name="n">0</number> <number name="m">0</number> <number name="k">0</number></p>
+    <p name="v"><number name="n">0</number> <number name="m">0</number> <number name="k">0</number> <number name="i">0</number> <number name="j">0</number></p>
+    <setup><updateValue name="uvi" target="$i" newValue="$i+1"/><updateValue name="uvj" target="$j" newValue="$j+1"/></setup>
     <updateValue name="a" target="$k" newValue="$k+1"/>
     <triggerSet name="ts">
       <updateValue target="$n" newValue="$n+1" triggerWhen="$b"/>
       <updateValue target="$m" newValue="$m+1" triggerWith="$a"/>
+      <callAction target="$uvi" actionName="updateValue" triggerWhen="$b"/>
+      <callAction target="$uvj" actionName="updateValue" triggerWith="$a"/>
     </triggerSet>
 expect:
     showsOf:
-        - { name: v, shows: "0 0 0" }
+        - { name: v, shows: "0 0 0 0 0" }
 steps:
     - do: setBoolean
       name: b
       value: true
       expect:
           showsOf:
-              - { name: v, shows: "0 0 0" }
+              - { name: v, shows: "0 0 0 0 0" }
     - do: click
       name: a
       expect:
           showsOf:
-              - { name: v, shows: "0 0 1" }
+              - { name: v, shows: "0 0 1 0 0" }
     - do: click
       name: ts
       expect:
           showsOf:
-              - { name: v, shows: "1 1 1" }
+              - { name: v, shows: "1 1 1 1 1" }
 ```
 
 ```yaml case

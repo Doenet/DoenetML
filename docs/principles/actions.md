@@ -2180,52 +2180,71 @@ doenetML: |
     <updateValue name="mixFewer" target="$mix" newValue="5"/>
     <updateValue name="writtenSame" target="$written" newValue="8 9"/>
     <updateValue name="writtenMore" target="$written" newValue="8 9 10"/>
-expect: { shows: "1 1, 1 1, 2" }
+expect:
+    shows: "1 1, 1 1, 2 ⟦⟧ ⟦⟧"
+    diagnostics:
+        - { level: error, marks: '<updateValue name="mixFewer" target="$mix" newValue="5"/>', quotes: [$mix] }
+        - { level: error, marks: '<updateValue name="writtenMore" target="$written" newValue="8 9 10"/>', quotes: [$written] }
 steps:
-    - { do: click, name: mixSame, expect: { shows: "z 5, z 1, 2" } }
-    - { do: click, name: writtenSame, expect: { shows: "z 5, z 8, 9" } }
     - do: click
-      name: mixFewer
+      name: mixSame
       expect:
-          shows: "z 5, z 8, 9"
+          shows: "z 5, z 1, 2 ⟦⟧ ⟦⟧"
           diagnostics:
-              - { level: warning, marks: '<updateValue name="mixFewer" target="$mix" newValue="5"/>', quotes: [$mix], code: doenet-w0223 }
+              - { level: error, marks: '<updateValue name="mixFewer" target="$mix" newValue="5"/>', quotes: [$mix] }
+              - { level: error, marks: '<updateValue name="writtenMore" target="$written" newValue="8 9 10"/>', quotes: [$written] }
     - do: click
-      name: writtenMore
+      name: writtenSame
       expect:
-          shows: "z 5, z 8, 9"
+          shows: "z 5, z 8, 9 ⟦⟧ ⟦⟧"
           diagnostics:
-              - { level: warning, marks: '<updateValue name="mixFewer" target="$mix" newValue="5"/>', quotes: [$mix], code: doenet-w0223 }
-              - { level: warning, marks: '<updateValue name="writtenMore" target="$written" newValue="8 9 10"/>', quotes: [$written], code: doenet-w0223 }
+              - { level: error, marks: '<updateValue name="mixFewer" target="$mix" newValue="5"/>', quotes: [$mix] }
+              - { level: error, marks: '<updateValue name="writtenMore" target="$written" newValue="8 9 10"/>', quotes: [$written] }
     - do: reload
       expect:
-          shows: "z 5, z 8, 9"
+          shows: "z 5, z 8, 9 ⟦⟧ ⟦⟧"
+          diagnostics:
+              - { level: error, marks: '<updateValue name="mixFewer" target="$mix" newValue="5"/>', quotes: [$mix] }
+              - { level: error, marks: '<updateValue name="writtenMore" target="$written" newValue="8 9 10"/>', quotes: [$written] }
 expectedFailures:
-    cells:
-        ref: "#4106"
-        reason: "a list of components written in it can never take a change (a warning at load), a mix refuses the same count, and neither refusal quotes the target"
+    js:
+        ref: "#4112"
+        reason: "no error at load: mixFewer and writtenMore are buttons, whose clicks are refused with a warning"
         fails:
+            - "after the load: shows"
+            - 'after the load: no error at "<updateValue name=\"mixFewer\"'
+            - 'after the load: no error at "<updateValue name=\"writtenMore\"'
+            - "after step 1 (click): shows"
+            - 'after step 1 (click): no error at "<updateValue name=\"mixFewer\"'
+            - 'after step 1 (click): no error at "<updateValue name=\"writtenMore\"'
+            - "after step 2 (click): shows"
+            - 'after step 2 (click): no error at "<updateValue name=\"mixFewer\"'
+            - 'after step 2 (click): no error at "<updateValue name=\"writtenMore\"'
+            - "after step 3 (reload): shows"
+            - 'after step 3 (reload): no error at "<updateValue name=\"mixFewer\"'
+            - 'after step 3 (reload): no error at "<updateValue name=\"writtenMore\"'
+    cells:
+        ref: "#4112, #4106"
+        reason: "no error at load; a list of components written in it can never take a change (a warning at load), and a mix refuses the same count"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "<updateValue name=\"mixFewer\"'
+            - 'after the load: no error at "<updateValue name=\"writtenMore\"'
             - 'after the load: unexpected warning doenet-w0223 at "<updateValue name=\"writtenSame\"'
             - "after step 1 (click): shows"
+            - 'after step 1 (click): no error at "<updateValue name=\"mixFewer\"'
+            - 'after step 1 (click): no error at "<updateValue name=\"writtenMore\"'
             - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"mixSame\"'
             - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"writtenSame\"'
             - "after step 2 (click): shows"
+            - 'after step 2 (click): no error at "<updateValue name=\"mixFewer\"'
+            - 'after step 2 (click): no error at "<updateValue name=\"writtenMore\"'
             - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue name=\"mixSame\"'
             - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue name=\"writtenSame\"'
-            - "after step 3 (click): shows"
-            - 'after step 3 (click): no warning at "<updateValue name=\"mixFewer\"'
-            - 'after step 3 (click): unexpected warning doenet-w0223 at "<updateValue name=\"mixSame\"'
-            - 'after step 3 (click): unexpected warning doenet-w0223 at "<updateValue name=\"mixFewer\"'
-            - 'after step 3 (click): unexpected warning doenet-w0223 at "<updateValue name=\"writtenSame\"'
-            - "after step 4 (click): shows"
-            - 'after step 4 (click): no warning at "<updateValue name=\"mixFewer\"'
-            - 'after step 4 (click): no warning at "<updateValue name=\"writtenMore\"'
-            - 'after step 4 (click): unexpected warning doenet-w0223 at "<updateValue name=\"mixSame\"'
-            - 'after step 4 (click): unexpected warning doenet-w0223 at "<updateValue name=\"mixFewer\"'
-            - 'after step 4 (click): unexpected warning doenet-w0223 at "<updateValue name=\"writtenSame\"'
-            - 'after step 4 (click): unexpected warning doenet-w0223 at "<updateValue name=\"writtenMore\"'
-            - "after step 5 (reload): shows"
-            - 'after step 5 (reload): unexpected warning doenet-w0223 at "<updateValue name=\"writtenSame\"'
+            - "after step 3 (reload): shows"
+            - 'after step 3 (reload): no error at "<updateValue name=\"mixFewer\"'
+            - 'after step 3 (reload): no error at "<updateValue name=\"writtenMore\"'
+            - 'after step 3 (reload): unexpected warning doenet-w0223 at "<updateValue name=\"writtenSame\"'
 ```
 
 ```yaml case
@@ -2236,42 +2255,56 @@ doenetML: |
     <updateValue name="xsSame" target="$xs" newValue="3 4"/>
     <updateValue name="xsMore" target="$xs" newValue="3 4 5"/>
 expect:
-    shows: "[graph: point] 6, 7"
+    shows: "[graph: point] 6, 7 ⟦⟧"
     renders:
         P: { coords: [6, 7] }
+    diagnostics:
+        - { level: error, marks: '<updateValue name="xsMore" target="$xs" newValue="3 4 5"/>', quotes: [$xs] }
 steps:
     - do: click
       name: xsSame
       expect:
-          shows: "[graph: point] 3, 4"
-          renders:
-              P: { coords: [3, 4] }
-    - do: click
-      name: xsMore
-      expect:
-          shows: "[graph: point] 3, 4"
+          shows: "[graph: point] 3, 4 ⟦⟧"
           renders:
               P: { coords: [3, 4] }
           diagnostics:
-              - { level: warning, marks: '<updateValue name="xsMore" target="$xs" newValue="3 4 5"/>', quotes: [$xs], code: doenet-w0223 }
+              - { level: error, marks: '<updateValue name="xsMore" target="$xs" newValue="3 4 5"/>', quotes: [$xs] }
+    - do: reload
+      expect:
+          shows: "[graph: point] 3, 4 ⟦⟧"
+          renders:
+              P: { coords: [3, 4] }
+          diagnostics:
+              - { level: error, marks: '<updateValue name="xsMore" target="$xs" newValue="3 4 5"/>', quotes: [$xs] }
 expectedFailures:
-    cells:
-        ref: "#2989, #4106"
-        reason: "$P.xs is no property: the list is a blank with an error box, and its target can never take a change"
+    js:
+        ref: "#4112"
+        reason: "no error at load: xsMore is a button, whose click is refused with a warning"
         fails:
             - "after the load: shows"
+            - 'after the load: no error at "<updateValue name=\"xsMore\"'
+            - "after step 1 (click): shows"
+            - 'after step 1 (click): no error at "<updateValue name=\"xsMore\"'
+            - "after step 2 (reload): shows"
+            - 'after step 2 (reload): no error at "<updateValue name=\"xsMore\"'
+    cells:
+        ref: "#2989, #4106, #4112"
+        reason: "$P.xs is no property: the list is a blank with an error box, its target can never take a change, and xsMore is no error at load"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "<updateValue name=\"xsMore\"'
             - 'after the load: unexpected error cells-unknown-prop at "$P.xs"'
             - 'after the load: unexpected warning doenet-w0223 at "<updateValue name=\"xsSame\"'
             - "after step 1 (click): shows"
             - "after step 1 (click): renders P: coords"
+            - 'after step 1 (click): no error at "<updateValue name=\"xsMore\"'
             - 'after step 1 (click): unexpected error cells-unknown-prop at "$P.xs"'
             - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"xsSame\"'
-            - "after step 2 (click): shows"
-            - "after step 2 (click): renders P: coords"
-            - 'after step 2 (click): no warning at "<updateValue name=\"xsMore\"'
-            - 'after step 2 (click): unexpected error cells-unknown-prop at "$P.xs"'
-            - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue name=\"xsSame\"'
-            - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue name=\"xsMore\"'
+            - "after step 2 (reload): shows"
+            - "after step 2 (reload): renders P: coords"
+            - 'after step 2 (reload): no error at "<updateValue name=\"xsMore\"'
+            - 'after step 2 (reload): unexpected error cells-unknown-prop at "$P.xs"'
+            - 'after step 2 (reload): unexpected warning doenet-w0223 at "<updateValue name=\"xsSame\"'
 ```
 
 ```yaml case

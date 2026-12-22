@@ -42,9 +42,10 @@
  * A name is a string's text, or, for a template with substitutions, the
  * template's source between its backticks, `${…}` kept as written
  * (`sourceText`), or, for a variable (an identifier, as in
- * `for (const name of names) it(name, …)`), the variable's name as written. Tags written as a `const` of the file (`DIAG4.tags`),
- * whose name the file binds nowhere else, are read through it; tags written
- * any other way are compared as written.
+ * `for (const name of names) it(name, …)`), the variable's name as written.
+ * Tags written as a `const` of the file (`DIAG4.tags`), whose name the file
+ * binds nowhere else, are read through it; tags written any other way are
+ * compared as written.
  */
 import path from "node:path";
 import ts from "typescript";
