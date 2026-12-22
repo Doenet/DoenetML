@@ -494,8 +494,8 @@ expectedFailures:
 3. **Where a value is read, a wrapper of one stands for its component and an input for its
    value:** in a value tag's content, a list, a sort, an operator or an attribute, `$g` of a group
    holding one `<mathInput>` is the input's value. A wrapper of several, or a container (`$p`), is
-   content there: a type mismatch (VALUES-1.4), except that a `<group>` of several in a `<math>` is
-   read as its content, and that a wrapper of several as an item of a list, a sort or a shuffle is
+   content there: a type mismatch (VALUES-1.4), except that a `<group>` of several in the content of a
+   `<math>`, a `<number>`, an `<integer>`, a `<text>` or a `<boolean>` is read as its content, and that a wrapper of several as an item of a list, a sort or a shuffle is
    decided by the exception below. So no linked input lands where a
    value is read.
 
@@ -513,9 +513,12 @@ expectedFailures:
 | `<group name="g"><math>x</math><math>y</math></group><p><math>2$g^2</math></p>` | shows `x y 2 x y^2` |
 
 **Exceptions.**
-- A `<group>` in a `<math>` is read as its content, as if the group weren't there, by a reference,
-  by an extend or written there (PLACEMENT-1.1). It is still a mismatch given to a function
-  (`$$f($g)`, LISTS-1.7), or as an item of a list read in a math (`<math>($l)</math>`).
+- A `<group>` in the content of a `<math>`, a `<number>`, an `<integer>`, a `<text>` or a
+  `<boolean>` is read as its content, as if the group weren't there, by a reference, by an extend or
+  written there (PLACEMENT-1.1): with `<number>3</number>` and `<number>4</number>` in `n`,
+  `<number>2$n</number>` is 24, as `<number>2 3 4</number>` is. It is still a mismatch in an
+  attribute that takes one value (`x="$g"`), given to a function (`$$f($g)`, LISTS-1.7), and as an
+  item of a list read in a math (`<math>($l)</math>`).
 - What a bare `$a` gives for an answer with several responses: ANSWERS-1.2, open (#3192).
 - Where an input may be written at all: REFERENCES-1.11.
 - A hidden input's value is shown: INHERITANCE-2.4.
@@ -533,11 +536,11 @@ LISTS-1.7, VALUES-1.4, ANSWERS-1.2, ANSWERS-2.2, INHERITANCE-2.4.
 **Status.** Open: #3192, #3311 (whether a mismatch decided at load is an error). Known
 violations: #2727 (a `<label>`, `<title>`, `<shortDescription>`, `<choice>` or `<ref>` shows the
 linked input for `$g` where it should read its value; a wrapper of one isn't typed at load as its
-input's value; a wrapper of several is read, not a mismatch, in places other than a
-math's content, and also as an item of a list that is read for its value (`<math>($l)</math>`, `<point xs="$l"/>`; in a `<sum>`, #4190); what a wrapper
+input's value; a wrapper of several is read, not a mismatch, in an attribute that takes
+one value, and also as an item of a list that is read for its value (`<math>($l)</math>`, `<point xs="$l"/>`; in a `<sum>`, #4190); what a wrapper
 holds is counted as the document runs; a wrapper of one input in a `<sort>` is sorted as a linked
-input), #3015 (the cells core: a bare reference to a group in a math is an error, and an extend of
-one a blank), #3163 (the cells core: a list holding a group of several, read where a value is read, and a
+input), #3015 (the cells core: a bare reference to a group is an error, and an extend of one in a math or a
+number is nothing, in a text or a boolean an error), #3163 (the cells core: a list holding a group of several, read where a value is read, and a
 wrapper of one input in a list or a sort, are an error for another reason, at the tag that reads
 it).
 
@@ -703,6 +706,74 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: no warning at "$l"'
             - 'after the load: unexpected error cells-unsupported at "<point xs=\"$l\"/>"'
+```
+
+```yaml case
+name: a group of several in a number or an integer is read as its content, by a reference, by an extend and written there
+principle: PLACEMENT-1.1
+doenetML: |
+    <setup><group name="n"><number>3</number><number>4</number></group><group name="s"><number>3</number> + <number>4</number></group></setup>
+    <p><number>$n</number>|<number>2$s</number>|<number>$n+1</number>|<integer>$n+0.6</integer></p><p><number><group extend="$n"/></number>|<number>2<group extend="$n"/></number>|<integer><group extend="$n"/></integer></p>
+    <p><number>2<group><number>3</number><number>4</number></group></number>|<integer><group><number>3</number><number>4</number></group></integer></p>
+expect: { shows: "12|10|13|13 12|24|12 24|12" }
+expectedFailures:
+    cells:
+        ref: "#3015"
+        reason: "a bare reference to a group is an error, and an extend of one is nothing"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-no-default-prop at "<number>$n</number>"'
+            - 'after the load: unexpected error cells-no-default-prop at "<number>2$s</number>"'
+            - 'after the load: unexpected error cells-no-default-prop at "<number>$n+1</number>"'
+            - 'after the load: unexpected error cells-no-default-prop at "<integer>$n+0.6</integer>"'
+```
+
+```yaml case
+name: a group of several in a text or a boolean is read as its content, by a reference, by an extend and written there
+principle: PLACEMENT-1.1
+doenetML: |
+    <setup><group name="n"><number>3</number><number>4</number></group><group name="t"><text>ab</text> <text>cd</text></group><group name="g"><math>x</math><math>y</math></group><group name="b"><boolean>true</boolean> and <boolean>false</boolean></group></setup>
+    <p><text>a $t b</text>|<text>$g</text>|<text>a <group extend="$t"/> b</text>|<text>a <group><text>ab</text> <text>cd</text></group> b</text></p>
+    <p><boolean>$n = 12</boolean>|<boolean>$g = xy</boolean>|<boolean>$b</boolean>|<boolean>not ($b)</boolean>|<boolean><group extend="$n"/> = 12</boolean>|<boolean><group><number>3</number><number>4</number></group> = 12</boolean></p>
+expect: { shows: "a ab cd b|xy|a ab cd b|a ab cd b true|true|false|true|true|true" }
+expectedFailures:
+    cells:
+        ref: "#3015"
+        reason: "a bare reference to a group, and a group written there or extended, is an error"
+        fails:
+            - "does not load: Error: a build after the load found an error the load did not report, which the core must never let happen: 'g' has no default prop, so a bare reference to it cannot supply a value"
+```
+
+```yaml case
+name: a group of several in a one-value attribute is a type mismatch
+principle: VALUES-1.4
+doenetML: |
+    <setup><group name="n"><number>3</number><number>4</number></group><group name="g"><math>x</math><math>y</math></group></setup>
+    <graph><point name="P" x="$g" y="1"/></graph><mathInput prefill="$g"/><p name="p">$P|<number displayDigits="$n">1.23456789</number></p>
+expect:
+    showsOf: [{ name: p, shows: "(＿, 1)|1.23" }]
+    diagnostics:
+        - { level: warning, marks: $g, code: doenet-w0203 }
+        - { level: warning, marks: $g, code: doenet-w0203 }
+        - { level: warning, marks: $n, code: doenet-w0203 }
+expectedFailures:
+    js:
+        ref: "#2727"
+        reason: "the group is read as its content, with no warning"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no warning at "$g"'
+            - 'after the load: no warning at "$n"'
+    cells:
+        ref: "#3015"
+        reason: "a bare reference to a group is an error"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no warning at "$g"'
+            - 'after the load: no warning at "$n"'
+            - 'after the load: unexpected error cells-no-default-prop at "<point name=\"P\" x=\"$g\" y=\"1\"/>"'
+            - 'after the load: unexpected error cells-no-default-prop at "<mathInput prefill=\"$g\"/>"'
+            - 'after the load: unexpected error cells-no-default-prop at "<number displayDigits=\"$n\">1.23456789</number>"'
 ```
 
 ### REFERENCES-1.11: an input you write is shown where you write it
@@ -2697,6 +2768,7 @@ doenetML: |
       <p name="ap">The $animal.</p>
       <group name="g2">
         <p name="bp">A $animal.</p>
+        <p extend="$ap" name="ap2"/>
         <group name="g3"><p extend="$bp" name="bp2"/></group>
         <group extend="$g3" name="g4"/>
       </group>
@@ -2706,9 +2778,15 @@ doenetML: |
 expect:
     showsOf:
         - { name: g4.bp2, shows: "A fox." }
+        - { name: g5.bp, shows: "A fox." }
+        - { name: g5.ap2, shows: "The fox." }
         - { name: g5.g4.bp2, shows: "A fox." }
         - { name: g6.ap, shows: "The fox." }
+        - { name: g6.bp, shows: "A fox." }
+        - { name: g6.ap2, shows: "The fox." }
+        - { name: g6.g4.bp2, shows: "A fox." }
         - { name: g6.g5.bp, shows: "A fox." }
+        - { name: g6.g5.ap2, shows: "The fox." }
         - { name: g6.g5.g4.bp2, shows: "A fox." }
 steps:
     - do: typeText
@@ -2717,9 +2795,15 @@ steps:
       expect:
           showsOf:
               - { name: g4.bp2, shows: "A beetle." }
+              - { name: g5.bp, shows: "A beetle." }
+              - { name: g5.ap2, shows: "The beetle." }
               - { name: g5.g4.bp2, shows: "A beetle." }
               - { name: g6.ap, shows: "The beetle." }
+              - { name: g6.bp, shows: "A beetle." }
+              - { name: g6.ap2, shows: "The beetle." }
+              - { name: g6.g4.bp2, shows: "A beetle." }
               - { name: g6.g5.bp, shows: "A beetle." }
+              - { name: g6.g5.ap2, shows: "The beetle." }
               - { name: g6.g5.g4.bp2, shows: "A beetle." }
 ```
 
@@ -3182,6 +3266,27 @@ expectedFailures:
 name: chains of extends and copies keep what a name meant
 doenetML: <section name="A"><number name="n">1</number><group name="g"><p>n is $n</p></group></section><section name="B"><number name="n">2</number><group name="gB" extend="$A.g"/></section><section name="C"><number name="n">3</number><group name="gC" extend="$B.gB"/></section><section name="D"><number name="n">4</number><group name="gD" copy="$C.gC"/></section><section name="E"><number name="n">6</number><group name="gE" extend="$D.gD"/></section>
 expect: { shows: 1 n is 1 2 n is 1 3 n is 1 4 n is 1 6 n is 1 }
+```
+
+```yaml case
+name: an action in an extend of a group whose source is in a setup is the extend's own, and its case hides it
+doenetML: |
+    <section name="sec"><group extend="$grp" name="grp2"/>
+    <setup><group name="grp"><p name="p"><boolean name="show">true</boolean></p><conditionalContent name="cc"><case condition="$show"><updateValue name="uv" target="$show" newValue="not $show"><label>Hide</label></updateValue></case></conditionalContent></group></setup></section>
+expect:
+    shows: "true Hide"
+steps:
+    - do: click
+      name: grp2.cc.uv
+      expect:
+          shows: "false"
+expectedFailures:
+    cells:
+        ref: "#4334"
+        reason: "the extend leaves out its conditionalContent: no button is drawn, and grp2.cc.uv names nothing"
+        fails:
+            - "after the load: shows"
+            - 'after step 1 (click): Error: "grp2.cc.uv" does not resolve'
 ```
 
 ---

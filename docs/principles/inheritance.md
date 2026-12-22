@@ -1448,6 +1448,11 @@ fixed button still acts when clicked: `fixed` protects a value, and a button has
 `fixed` only stops it being dragged when it sits in a graph. So inside `<section fixed>`, inputs take
 nothing and buttons still work; `disabled` is what stops a button.
 
+A document a host shows read-only (the `readOnly` flag) takes no change from the reader: every input
+and button is as if disabled. A reader can still open and close a hint and a solution, and an action
+that does only that, such as a `<callAction>` whose `revealHint` a hint's opening triggers, still
+acts. Every other change is refused, whether a reader makes it or an action would.
+
 `disabled` is an attribute only of what a reader works with, and of what holds it:
 - inputs; buttons and actions (`<updateValue>`, `<callAction>`, `<triggerSet>`, …); answers;
 - the other interactive widgets: `<ref>` links, `<solution>` toggles, the paginator, the
@@ -1472,6 +1477,7 @@ graphical object still.
 | `<number name="n">1</number><mathInput name="mi" fixed>$n</mathInput>` | shows `1 [1]`. Type `5` in `mi`: the same |
 | `<number name="n">1</number><updateValue name="uv" target="$n" newValue="$n+1" fixed/>` | shows `1`. Click `uv`: `2` |
 | `<number name="n">1</number><section fixed><mathInput name="mi">$n</mathInput><updateValue name="uv" target="$n" newValue="$n+1"/></section>` | shows `1 [1]`. Type `5` in `mi`: the same. Click `uv`: `2 [2]` |
+| `<hint name="h1"><p>One</p></hint><hint name="h2"><p>Two</p></hint><callAction target="$h2" actionName="revealHint" triggerWhen="$h1.open"/><textInput name="ti"/>`, read-only | Open `h1`: both hints open. Type `a` in `ti`: the same |
 
 **Exceptions.** Where `disabled` comes from: INHERITANCE-1.5; through a reference:
 INHERITANCE-2.4. An answer that stops taking
@@ -1509,6 +1515,69 @@ expectedFailures:
             - 'after step 1 (typeMath): unexpected error cells-unsupported-attribute at "<mathInput name=\"mi\" disabled>$n</'
             - "after step 2 (typeMath): shows"
             - 'after step 2 (typeMath): unexpected error cells-unsupported-attribute at "<mathInput name=\"mi\" disabled>$n</'
+```
+
+```yaml case
+name: read-only, a reader opens hints and a solution, and an action that only opens a hint acts; nothing else changes
+flags: { readOnly: true }
+doenetML: |
+    <hint name="h1"><p>One</p></hint>
+    <hint name="h2"><p>Two</p></hint>
+    <hint name="h3"><p>Three</p></hint>
+    <callAction target="$h2" actionName="revealHint" triggerWhen="$h1.open"/>
+    <triggerSet triggerWhen="$h1.open"><callAction target="$h3" actionName="revealHint"/></triggerSet>
+    <number name="n">1</number><updateValue target="$n" newValue="$n+1" triggerWhen="$h1.open"/>
+    <textInput name="ti" prefill="a"/>
+    <solution name="sol"><p>Sol</p></solution>
+expect:
+    shows: "1 [a]"
+    renders:
+        h1: { open: false }
+        h2: { open: false }
+        h3: { open: false }
+        sol: { open: false }
+steps:
+    - do: open
+      name: h1
+      expect:
+          shows: "One Two Three 1 [a]"
+          renders:
+              h1: { open: true }
+              h2: { open: true }
+              h3: { open: true }
+    - do: typeText
+      name: ti
+      value: b
+      expect: { shows: "One Two Three 1 [a]" }
+    - do: close
+      name: h1
+      expect:
+          shows: "Two Three 1 [a]"
+          renders:
+              h1: { open: false }
+    - do: open
+      name: sol
+      expect:
+          shows: "Two Three 1 [a] Sol"
+          renders:
+              sol: { open: true }
+expectedFailures:
+    cells:
+        ref: "#4367"
+        reason: "read-only refuses opening a hint, and a <hint> has no revealHint action (a warning w0102 at each callAction); closing the hint that never opened then throws"
+        fails:
+            - 'after the load: unexpected warning doenet-w0102 at "<callAction target=\"$h2\"'
+            - 'after the load: unexpected warning doenet-w0102 at "<callAction target=\"$h3\"'
+            - "after step 1 (open): shows"
+            - "after step 1 (open): renders h1: open"
+            - "after step 1 (open): renders h2: open"
+            - "after step 1 (open): renders h3: open"
+            - 'after step 1 (open): unexpected warning doenet-w0102 at "<callAction target=\"$h2\"'
+            - 'after step 1 (open): unexpected warning doenet-w0102 at "<callAction target=\"$h3\"'
+            - "after step 2 (typeText): shows"
+            - 'after step 2 (typeText): unexpected warning doenet-w0102 at "<callAction target=\"$h2\"'
+            - 'after step 2 (typeText): unexpected warning doenet-w0102 at "<callAction target=\"$h3\"'
+            - "after step 3 (close): Error: can't close \"h1\""
 ```
 
 ```yaml case
@@ -2899,6 +2968,9 @@ expect:
         - { ref: $a.textStyleDescription, value: black }
         - { ref: $f.textColor, value: green }
         - { ref: $f.backgroundColor, value: none }
+        - { ref: $f.textStyleDescription, value: green }
+        - { ref: $b.textColor, value: blue }
+        - { ref: $b.backgroundColor, value: none }
         - { ref: $b.textStyleDescription, value: blue }
 steps:
     - do: typeMath
@@ -2907,15 +2979,24 @@ steps:
       expect:
           references:
               - { ref: $a.textColor, value: black }
+              - { ref: $a.backgroundColor, value: none }
+              - { ref: $a.textStyleDescription, value: black }
               - { ref: $f.textColor, value: green }
+              - { ref: $f.backgroundColor, value: none }
+              - { ref: $f.textStyleDescription, value: green }
               - { ref: $b.textColor, value: green }
               - { ref: $b.backgroundColor, value: none }
+              - { ref: $b.textStyleDescription, value: green }
     - do: typeMath
       name: sn
       value: "3"
       expect:
           references:
+              - { ref: $a.textColor, value: black }
+              - { ref: $a.backgroundColor, value: none }
               - { ref: $a.textStyleDescription, value: black }
+              - { ref: $f.textColor, value: green }
+              - { ref: $f.backgroundColor, value: none }
               - { ref: $f.textStyleDescription, value: green }
               - { ref: $b.textColor, value: red }
               - { ref: $b.backgroundColor, value: blue }
@@ -2925,21 +3006,15 @@ expectedFailures:
         ref: "#2983"
         reason: "textColor, backgroundColor and textStyleDescription have no value"
         fails:
-            - "after the load: $a.textColor is"
-            - "after the load: $a.backgroundColor is"
-            - "after the load: $a.textStyleDescription is"
-            - "after the load: $f.textColor is"
-            - "after the load: $f.backgroundColor is"
-            - "after the load: $b.textStyleDescription is"
-            - "after step 1 (typeMath): $a.textColor is"
-            - "after step 1 (typeMath): $f.textColor is"
-            - "after step 1 (typeMath): $b.textColor is"
-            - "after step 1 (typeMath): $b.backgroundColor is"
-            - "after step 2 (typeMath): $a.textStyleDescription is"
-            - "after step 2 (typeMath): $f.textStyleDescription is"
-            - "after step 2 (typeMath): $b.textColor is"
-            - "after step 2 (typeMath): $b.backgroundColor is"
-            - "after step 2 (typeMath): $b.textStyleDescription is"
+            - "$a.textColor is"
+            - "$a.backgroundColor is"
+            - "$a.textStyleDescription is"
+            - "$f.textColor is"
+            - "$f.backgroundColor is"
+            - "$f.textStyleDescription is"
+            - "$b.textColor is"
+            - "$b.backgroundColor is"
+            - "$b.textStyleDescription is"
 ```
 
 ```yaml case
@@ -2953,6 +3028,11 @@ expect:
     renders:
         A: { coords: [1, 2], movable: true }
         g2.A: { coords: [1, 2], movable: false }
+    references:
+        - { ref: $g.fixed, value: false }
+        - { ref: $A.fixed, value: false }
+        - { ref: $g2.fixed, value: true }
+        - { ref: $g2.A.fixed, value: true }
 steps:
     - do: drag
       name: g2.A
@@ -4804,6 +4884,7 @@ expect:
         g3.A: { coords: [1, 2], movable: false }
     references:
         - { ref: $g3.A.fixed, value: true }
+        - { ref: $g3.fixed, value: true }
 steps:
     - do: drag
       name: g3.A
@@ -4826,6 +4907,7 @@ expectedFailures:
         fails:
             - "after the load: renders g3.A: movable"
             - "after the load: $g3.A.fixed is"
+            - "after the load: $g3.fixed is"
             - "after step 1 (drag): renders A: coords"
             - "after step 1 (drag): renders g3.A: coords"
     cells:
@@ -4834,6 +4916,7 @@ expectedFailures:
         fails:
             - "after the load: renders g3.A: movable"
             - "after the load: $g3.A.fixed is"
+            - "after the load: $g3.fixed is"
 ```
 
 ```yaml case
@@ -4963,33 +5046,50 @@ expect: { shows: b }
 name: a text made from a conditional is hidden with it, as the conditional's hide changes
 doenetML: |
     <booleanInput name="h" />
+    <booleanInput name="h2" prefill="true" />
     <mathInput name="n" />
     <p>a: <conditionalContent hide="$h" name="cc">
         <case condition="$n < 0"><text>dog</text></case>
         <else><text>mouse</text></else>
     </conditionalContent></p>
     <p>a1: <text extend="$cc" /></p>
-expect: { shows: "[false] [] a: mouse a1: mouse" }
+    <p>b: <conditionalContent hide="$h2" name="cc2">
+        <case condition="$n < 0"><text>dog</text></case>
+        <else><text>mouse</text></else>
+    </conditionalContent></p>
+    <p>b1: <text extend="$cc2" /></p>
+expect: { shows: "[false] [true] [] a: mouse a1: mouse b: b1:" }
 steps:
     - do: setBoolean
       name: h
       value: true
-      expect: { shows: "[true] [] a: a1:" }
+      expect: { shows: "[true] [true] [] a: a1: b: b1:" }
+    - do: setBoolean
+      name: h2
+      value: false
+      expect: { shows: "[true] [false] [] a: a1: b: mouse b1: mouse" }
     - do: typeMath
       name: n
       value: "-3"
-      expect: { shows: "[true] [-3] a: a1:" }
+      expect: { shows: "[true] [false] [-3] a: a1: b: dog b1: dog" }
     - do: setBoolean
       name: h
       value: false
-      expect: { shows: "[false] [-3] a: dog a1: dog" }
+      expect: { shows: "[false] [false] [-3] a: dog a1: dog b: dog b1: dog" }
+    - do: setBoolean
+      name: h2
+      value: true
+      expect: { shows: "[false] [true] [-3] a: dog a1: dog b: b1:" }
 expectedFailures:
     cells:
         ref: "#3871"
         reason: "a tag made from a hidden conditional doesn't take its hide, and shows what the case shows"
         fails:
+            - "after the load: shows"
             - "after step 1 (setBoolean): shows"
-            - "after step 2 (typeMath): shows"
+            - "after step 2 (setBoolean): shows"
+            - "after step 3 (typeMath): shows"
+            - "after step 5 (setBoolean): shows"
 ```
 
 ```yaml case
@@ -5127,7 +5227,17 @@ doenetML: |
     <group extend="$g" disabled name="g2"/>
     <group extend="$g2" disabled="false" name="g3"/>
     <group copy="$g2" disabled="false" name="g4"/>
-expect: { shows: "[hello] hello [hello] hello [hello] hello [hello] hello" }
+expect:
+    shows: "[hello] hello [hello] hello [hello] hello [hello] hello"
+    references:
+        - { ref: $g.disabled, value: false }
+        - { ref: $g.ti.disabled, value: false }
+        - { ref: $g2.disabled, value: true }
+        - { ref: $g2.ti.disabled, value: true }
+        - { ref: $g3.disabled, value: false }
+        - { ref: $g3.ti.disabled, value: false }
+        - { ref: $g4.disabled, value: false }
+        - { ref: $g4.ti.disabled, value: false }
 steps:
     - do: typeText
       name: g2.ti
@@ -5148,9 +5258,17 @@ steps:
 expectedFailures:
     cells:
         ref: "#2982"
-        reason: "disabled isn't supported on <group>: errors, and typing into g2.ti goes through"
+        reason: "disabled isn't supported on <group>, nor read as a prop: errors, and typing into g2.ti goes through"
         fails:
             - "after the load: shows"
+            - "after the load: $g.disabled is"
+            - "after the load: $g.ti.disabled is"
+            - "after the load: $g2.disabled is"
+            - "after the load: $g2.ti.disabled is"
+            - "after the load: $g3.disabled is"
+            - "after the load: $g3.ti.disabled is"
+            - "after the load: $g4.disabled is"
+            - "after the load: $g4.ti.disabled is"
             - 'after the load: unexpected error cells-unsupported-attribute at "<group extend=\"$g\" disabled'
             - 'after the load: unexpected error cells-unsupported-attribute at "<group extend=\"$g2\" disabled'
             - 'after the load: unexpected error cells-unsupported-attribute at "<group copy=\"$g2\" disabled'
@@ -5441,6 +5559,9 @@ expect:
     renders:
         g3.A: { coords: [1, 2], movable: false }
         g4.A: { coords: [1, 2], movable: true }
+    references:
+        - { ref: $g4.fixed, value: false }
+        - { ref: $g4.A.fixed, value: false }
 steps:
     - do: drag
       name: A
@@ -5524,6 +5645,8 @@ expect:
     - { ref: $UHA.fixed, value: false }
     - { ref: $UHF.fixLocation, value: true }
     - { ref: $UK.fixed, value: true }
+    - { ref: $E.fixed, value: false }
+    - { ref: $EK.fixed, value: true }
 steps:
   - do: setBoolean
     name: b
@@ -5537,6 +5660,7 @@ steps:
         - { ref: $UG.fixed, value: true }
         - { ref: $UH.fixed, value: true }
         - { ref: $UHA.fixed, value: true }
+        - { ref: $E.fixed, value: true }
   - do: setBoolean
     name: b
     value: false
@@ -5572,6 +5696,8 @@ expectedFailures:
     ref: "#3844"
     reason: "a copy takes its container's fixed, not the fixed, fixLocation and headDraggable written on its source"
     fails:
+      - "after the load: $EK.fixed is"
+      - "after step 1 (setBoolean): $E.fixed is"
       - "after the load: renders UF: movable"
       - "after the load: renders UG: movable"
       - "after the load: renders UHF: movable"
@@ -5797,13 +5923,18 @@ doenetML: |
         <selectRandomNumbers name="a" type="discreteUniform" from="12.3456" to="12.3456" displayDigits="3"/>
         <selectRandomNumbers name="b" type="discreteUniform" from="12" to="12" displayDigits="3" padZeros/>
         <sampleRandomNumbers name="c" type="discreteUniform" from="12.3456" to="12.3456" displayDecimals="3"/>
+        <selectRandomNumbers name="d" type="discreteUniform" from="12.34567891234" to="12.34567891234" displayDigits="10"/>
+        <selectRandomNumbers name="e" type="discreteUniform" from="12.3456" to="12.3456" displayDecimals="3"/>
+        <sampleRandomNumbers name="f" type="discreteUniform" from="12.3456" to="12.3456" displayDigits="3"/>
+        <sampleRandomNumbers name="g" type="discreteUniform" from="12" to="12" displayDigits="3" padZeros/>
+        <sampleRandomNumbers name="h" type="discreteUniform" from="12.34567891234" to="12.34567891234" displayDigits="10"/>
     </setup>
-    <p><number>$a</number> <number>$b</number> <number>$c</number></p>
-expect: { shows: "12.3 12.0 12.346" }
+    <p><number>$a</number> <number>$b</number> <number>$c</number> <number>$d</number> <number>$e</number> <number>$f</number> <number>$g</number> <number>$h</number></p>
+expect: { shows: "12.3 12.0 12.346 12.34567891 12.346 12.3 12.0 12.34567891" }
 expectedFailures:
     cells:
         ref: "#3920"
-        reason: "the number takes the default display settings: 12.35 12 12.35"
+        reason: "the number takes the default display settings: 12.35 12 12.35 12.35 12.35 12.35 12 12.35"
         fails:
             - "after the load: shows"
 ```
@@ -5864,7 +5995,9 @@ source showed, its name included, and `labelIsName` written on the copy doesn't 
 property reference has no label. A reference to a label keeps its markup: `$l`, and `$P.label`, in a
 `<p>` are the label with its `<em>` and math; in a `<text>`, a `<boolean>`, an input or a graph,
 where a string is wanted, it is the label's text. `$l.value` is the label's text, its math kept as
-math (PROPERTIES-1.1).
+math (PROPERTIES-1.1). A `<label>` child that is hidden labels nothing: while it is hidden, the
+input's `label` is empty, and an extend of the input shows none either; shown again, it is the
+label once more.
 
 **Examples.**
 | Written | Result |
@@ -5875,6 +6008,7 @@ math (PROPERTIES-1.1).
 | `<graph><point name="Pt" labelIsName/></graph><p>$Pt.label</p>` | shows `[graph] Pt` |
 | `<graph><point name="P" labelIsName/></graph><textInput name="ti">$P.label</textInput>` | shows `[graph] [P]`. Type `Q` in `ti`: `[graph] [Q]` |
 | `<textInput name="ti"><label name="l">Hello <em>there</em></label></textInput><p>$l</p><text>$l</text>` | shows `[] Hello there Hello there` |
+| `<booleanInput name="bi"><label name="l" hide="$h">On</label></booleanInput><booleanInput name="h"/>` | `bi` is labeled `On`. Check `h`: `bi` has no label |
 
 **Exceptions.** A `<label for>` inside an extend: REFERENCES-1.8. A change to a label held in markup
 with several children is refused: INTERACTION-2.2.
@@ -6037,6 +6171,89 @@ expectedFailures:
 ```
 
 ```yaml case
+name: a hidden label child leaves the input's label empty while it is hidden
+doenetML: |
+    <p><booleanInput name="bi"><label name="l">It is <m>\int_a^b f(x)\,dx</m></label></booleanInput></p>
+    <p><updateValue target="$l.hide" newValue="!$l.hide" type="boolean" name="toggleLabel"><label>Toggle label</label></updateValue></p>
+expect:
+    renders:
+        bi: { label: 'It is \(\int_a^b f(x)\,dx\)', labelHasLatex: true }
+steps:
+    - do: click
+      name: toggleLabel
+      expect:
+          renders:
+              bi: { label: "" }
+    - do: click
+      name: toggleLabel
+      expect:
+          renders:
+              bi: { label: 'It is \(\int_a^b f(x)\,dx\)', labelHasLatex: true }
+expectedFailures:
+    cells:
+        ref: "#2982"
+        reason: "a label has no hide property: an error at each $l.hide, and the label is never hidden"
+        fails:
+            - 'after the load: unexpected error cells-unknown-prop at "$l.hide"'
+            - "after step 1 (click): renders bi: label"
+            - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue'
+            - 'after step 1 (click): unexpected error cells-unknown-prop at "$l.hide"'
+            - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue'
+            - 'after step 2 (click): unexpected error cells-unknown-prop at "$l.hide"'
+```
+
+```yaml case
+name: a choice input's hidden label child leaves its label, and an extend's, empty while it is hidden
+doenetML: |
+    <p><choiceInput name="ci1" inline><label name="label1">Select an option</label><choice>Yes</choice><choice>No</choice></choiceInput>
+      <choiceInput extend="$ci1" name="ci1a"/></p>
+    <p><choiceInput name="ci2"><choice>Yes</choice><choice>No</choice><label name="label2">Select another option</label></choiceInput>
+      <choiceInput extend="$ci2" name="ci2a"/></p>
+    <p><updateValue target="$label1.hide" newValue="!$label1.hide" type="boolean" name="toggleLabels"><label>Toggle labels</label></updateValue>
+    <updateValue triggerWith="$toggleLabels" target="$label2.hide" newValue="!$label2.hide" type="boolean"/></p>
+expect:
+    renders:
+        ci1: { label: Select an option }
+        ci1a: { label: Select an option }
+        ci2: { label: Select another option }
+        ci2a: { label: Select another option }
+steps:
+    - do: click
+      name: toggleLabels
+      expect:
+          renders:
+              ci1: { label: "" }
+              ci1a: { label: "" }
+              ci2: { label: "" }
+              ci2a: { label: "" }
+    - do: click
+      name: toggleLabels
+      expect:
+          renders:
+              ci1: { label: Select an option }
+              ci1a: { label: Select an option }
+              ci2: { label: Select another option }
+              ci2a: { label: Select another option }
+expectedFailures:
+    cells:
+        ref: "#2982"
+        reason: "a label has no hide property: an error at each $label1.hide and $label2.hide, and the labels are never hidden"
+        fails:
+            - 'after the load: unexpected error cells-unknown-prop at "$label1.hide"'
+            - 'after the load: unexpected error cells-unknown-prop at "$label2.hide"'
+            - "after step 1 (click): renders ci1: label"
+            - "after step 1 (click): renders ci1a: label"
+            - "after step 1 (click): renders ci2: label"
+            - "after step 1 (click): renders ci2a: label"
+            - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue'
+            - 'after step 1 (click): unexpected error cells-unknown-prop at "$label1.hide"'
+            - 'after step 1 (click): unexpected error cells-unknown-prop at "$label2.hide"'
+            - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue'
+            - 'after step 2 (click): unexpected error cells-unknown-prop at "$label1.hide"'
+            - 'after step 2 (click): unexpected error cells-unknown-prop at "$label2.hide"'
+```
+
+```yaml case
 name: a polygon, a polyline and a rectangle labeled by a label child, with math, or by their name
 doenetML: |
     <graph>
@@ -6106,6 +6323,22 @@ expectedFailures:
             - "after the load: shows"
             - "after the load: $roll_dice.label is"
             - "after the load: $go_now.label is"
+```
+
+```yaml case
+name: an updateValue's label child keeps its math
+doenetML: <boolean name="b"/><updateValue name="uv" target="$b" newValue="not $b"><label>we have <m>\prod_{i=1}^3 y_i</m></label></updateValue>
+expect:
+    shows: 'false we have \prod_{i=1}^3 y_i'
+    references:
+        - { ref: $uv.label, value: 'we have \(\prod_{i=1}^3 y_i\)' }
+expectedFailures:
+    cells:
+        ref: "#2984, #3993"
+        reason: "an updateValue has no label property, and a math in a button's label is shown as its LaTeX"
+        fails:
+            - "after the load: shows"
+            - "after the load: $uv.label is"
 ```
 
 ### INHERITANCE-1.10: an answer that takes no more submissions disables the inputs in it
@@ -6241,7 +6474,8 @@ not change); `disabled` is checked in each input's and button's action. Some int
 as "the container": a component a `<repeat>`, `<select>` or `<group>` makes treats that tag as its
 container, a value converted for its parent (a number shown as a math) treats the original as its
 container, and, for `fixed` and `fixLocation`, a list entry treats the component it came from as
-its container. `readOnly` mode makes everything disabled.
+its container. `readOnly` mode makes every input and button disabled; hints and solutions still
+open (INHERITANCE-1.4).
 
 **One primitive for a rewrite.** Every row of the table at the top is one primitive,
 INHERITANCE-1.5's rule: what is written on the component, then, for a reference, what its source
