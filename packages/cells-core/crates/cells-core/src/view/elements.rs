@@ -991,11 +991,18 @@ pub(crate) fn atom_prop_name(doc: &Document, c: CompIdx) -> Option<&'static str>
 const CHECK_WORK: &[&str] = &["document", "section", "p", "div", "span", "ol", "ul", "li"];
 
 /// What a renderer shows of a container's section-wide check work, when
-/// `c` is one of [`CHECK_WORK`] and suppresses its answers' buttons.
+/// `c` is one of [`CHECK_WORK`] and suppresses its answers' buttons. When
+/// it doesn't, it says so: the view sends no removal, so check work turned
+/// off must send `false` over the `true` it sent while it was on (#3973).
 pub(crate) fn check_work_props(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
     if !CHECK_WORK.contains(&r.doc.component_type(c).tag())
-        || !r.bool(c, "suppressAnswerSubmitButtons")
+        || prop_cell(r.doc, c, "suppressAnswerSubmitButtons").is_none()
     {
+        return;
+    }
+    if !r.bool(c, "suppressAnswerSubmitButtons") {
+        out.insert("createSubmitAllButton".into(), false.into());
+        out.insert("suppressAnswerSubmitButtons".into(), false.into());
         return;
     }
     let num = |r: &mut Reader<'_>, name| Value::from(r.num(c, name));
