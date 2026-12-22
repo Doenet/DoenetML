@@ -331,9 +331,44 @@ pub(crate) fn presentation(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
     // it is written, its text is the input's accessible name.
     // Read through the reader, so the input is described again when it
     // changes, as its own label is.
-    let external = external_label(r, c);
+    let (external, element) = external_label(r, c);
     if !external.is_empty() {
         out.insert("externalLabel".into(), external.into());
+    }
+    // The `<label for>` as the element it is drawn as, so a control whose
+    // own markup hides its name (MathQuill's textarea) names it in its
+    // `aria-labelledby`, as `DoenetViewer`'s does.
+    if let Some(id) = element {
+        out.insert("externalLabelElementId".into(), id.into());
+    }
+}
+
+/// What a `<label for>` names, as the element its `htmlFor` points at
+/// (#2927): the input, or for an answer the input it makes (ADR 0077),
+/// and whether that is a group of fields.
+pub(crate) fn label_for(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
+    let doc = r.doc;
+    let Some(target) = doc.components.link_target(c) else {
+        return;
+    };
+    let target = if is_tag(doc, target, "answer") {
+        doc.children(target)
+            .find_map(|ch| match ch {
+                Child::Component(k) if made_by_answer(doc, k) == Some(target) => Some(k),
+                _ => None,
+            })
+            .unwrap_or(target)
+    } else {
+        target
+    };
+    if let Some(id) = r.id_of(target) {
+        out.insert("forTargetElementId".into(), id.into());
+        // A control drawn as a group of fields has no one field to point
+        // at: the label is a span, as DoenetViewer's `forTargetIsGroup`.
+        let tag = doc.component_type(target).tag();
+        let group = matches!(tag, "matrixInput" | "fractionInput")
+            || (tag == "choiceInput" && !flag(doc, target, "inline"));
+        out.insert("forTargetIsGroup".into(), group.into());
     }
 }
 
@@ -348,8 +383,9 @@ fn made_by_answer(doc: &Document, c: CompIdx) -> Option<CompIdx> {
 }
 
 /// The text of a `<label for>` that names `c`, or the answer that made it
-/// (ADR 0077), written apart from it; empty when none does.
-fn external_label(r: &mut Reader<'_>, c: CompIdx) -> String {
+/// (ADR 0077), written apart from it, and the element it is drawn as;
+/// empty and none when none does.
+fn external_label(r: &mut Reader<'_>, c: CompIdx) -> (String, Option<u32>) {
     let doc = r.doc;
     let mut targets = vec![c];
     targets.extend(made_by_answer(doc, c));
@@ -361,10 +397,10 @@ fn external_label(r: &mut Reader<'_>, c: CompIdx) -> String {
                 .link_target(k)
                 .is_some_and(|t| targets.contains(&t))
         {
-            return label_value(r, k);
+            return (label_value(r, k), r.id_of(k));
         }
     }
-    String::new()
+    (String::new(), None)
 }
 
 /// A component's label: its last `<label>` child's text (none when that
