@@ -22,7 +22,7 @@ import {
     wait,
     type RunnableCase,
 } from "./runCase";
-import type { DragPart, Expectation, Step } from "./specCases";
+import type { DragPart, Expectation, RendersCheck, Step } from "./specCases";
 
 const Mock = vi.fn();
 vi.stubGlobal("postMessage", Mock);
@@ -1044,6 +1044,91 @@ for (const core of ["js", "cells"] as CoreName[]) {
                 );
             });
 
+            it("a graph panned, beside one whose axes are fixed", async () => {
+                /** `g`, with fixAxes or not, and the free graph `free`,
+                 * each panned to (-5, 15, -8, 12); `g` claimed by
+                 * `claim`, `free` claimed panned, which shows the steps
+                 * are dispatched. */
+                const panned = (fixAxes: boolean, claim: Expectation) =>
+                    failures(
+                        {
+                            doenetML: `<graph name="g"${fixAxes ? " fixAxes" : ""}/><graph name="free"/>`,
+                            expect: {
+                                renders: {
+                                    g: { xMin: -10, navigable: !fixAxes },
+                                },
+                            },
+                            steps: [
+                                {
+                                    do: "navigate",
+                                    name: "g",
+                                    to: [-5, 15, -8, 12],
+                                    expect: claim,
+                                },
+                                {
+                                    do: "navigate",
+                                    name: "free",
+                                    to: [-5, 15, -8, 12],
+                                    expect: {
+                                        renders: {
+                                            free: {
+                                                xMin: -5,
+                                                xMax: 15,
+                                                yMin: -8,
+                                                yMax: 12,
+                                            },
+                                        },
+                                    },
+                                },
+                            ],
+                        },
+                        core,
+                    );
+                const at = (xMin: number, xMax: number) => ({
+                    renders: { g: { xMin, xMax } },
+                });
+                expect(await panned(false, at(-5, 15))).eq("");
+                expect(await panned(false, at(-10, 10))).toMatch(
+                    /^after step 1 \(navigate\): renders g: xMin is -5, expected -10\nafter step 1 \(navigate\): renders g: xMax is 15, expected 10$/,
+                );
+                expect(await panned(true, at(-10, 10))).eq("");
+                expect(await panned(true, at(-5, 15))).toMatch(
+                    /^after step 1 \(navigate\): renders g: xMin is -10, expected -5\n[^\n]*xMax is 10, expected 15$/,
+                );
+            });
+
+            it("a graph itself, and a legend in it", async () => {
+                const doenetML =
+                    '<graph name="g" xMin="-5" displayXAxis="false"><line>y=x</line><legend name="lg"><label>a</label><label>b</label></legend></graph>';
+                const renders = (g: RendersCheck, lg: RendersCheck) =>
+                    failures(
+                        { doenetML, expect: { renders: { g, lg } } },
+                        core,
+                    );
+                expect(
+                    await renders(
+                        {
+                            kind: "graph",
+                            xMin: -5,
+                            xAxis: false,
+                            xLabel: "",
+                            width: "425px",
+                        },
+                        { kind: "legend", position: "upperright" },
+                    ),
+                ).eq("");
+                expect(await renders({ xMin: -10 }, {})).toMatch(
+                    /^after the load: renders g: xMin is -5, expected -10$/,
+                );
+                // A graph's description is the graph's, not correctness's.
+                expect(await renders({ xAxis: true }, {})).toMatch(
+                    /^after the load: renders g: xAxis is false, expected true$/,
+                );
+                expect(await renders({}, { kind: "point" })).toMatch(
+                    /^after the load: renders lg: it is drawn as a legend, expected a point$/,
+                );
+            });
+
             it("a typed value", async () => {
                 const typed = (shows: string) =>
                     failures(
@@ -1811,6 +1896,29 @@ for (const core of ["js", "cells"] as CoreName[]) {
         },
     );
 }
+
+describe("a navigate step", () => {
+    const step = {
+        do: "navigate",
+        name: "g",
+        to: [-5, 15, -8, 12],
+        expect: {},
+    } as Extract<Step, { do: "navigate" }>;
+    it("is each core's own action for a pan or a zoom, with the new bounds", () => {
+        const args = { xMin: -5, xMax: 15, yMin: -8, yMax: 12 };
+        expect(stepActions("js", step, 3, "graph")).toEqual([
+            { componentIdx: 3, actionName: "changeAxisLimits", args },
+        ]);
+        expect(stepActions("cells", step, 3, "graph")).toEqual([
+            { componentIdx: 3, actionName: "changeBoundingBox", args },
+        ]);
+    });
+    it("navigates only a graph", () => {
+        expect(() => stepActions("js", step, 3, "point")).toThrow(
+            /a <point> is not a graph to navigate/,
+        );
+    });
+});
 
 describe("a click step's action", () => {
     // What a renderer sends: a button's action with nothing, an object's
