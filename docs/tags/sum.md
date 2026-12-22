@@ -121,7 +121,7 @@ expectedFailures:
             - "after step 1 (typeMath): shows"
     cells:
         ref: "#4176"
-        reason: "a <sequence> among the items is an error, cells-no-default-prop: an error box"
+        reason: "a <sequence> whose length is read from a value is an error, cells-no-default-prop: an error box"
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error cells-no-default-prop at "<sum><sequence length=\"$n\"/></sum>"'

@@ -96,7 +96,7 @@ expectedFailures:
             - 'after step 1 (typeMath): no info at "<standardDeviation><sequence length=\"$n\"/></standardDeviation>"'
     cells:
         ref: "#4176"
-        reason: "a <sequence> among the items is an error, cells-no-default-prop, so the info can't be seen (#4235)"
+        reason: "a <sequence> whose length is read from a value is an error, cells-no-default-prop, so the info can't be seen (#4235)"
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error cells-no-default-prop at "<standardDeviation><sequence length=\"$n\"/></standardDeviation>"'

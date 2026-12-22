@@ -35,7 +35,6 @@ expectedFailures:
 ```
 
 ```yaml case
-principle: LISTS-2.5
 name: a reference to a list is its entries
 doenetML: <list name="l">30 45 12</list><p><cumulativeSum name="c">$l 3</cumulativeSum> $c[3]</p>
 expect: { shows: "30, 45, 12 30, 75, 87, 90 87" }
@@ -86,7 +85,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#4176"
-        reason: "a <sequence> among the items is an error, cells-no-default-prop: an error box"
+        reason: "a <sequence> whose length is read from a value is an error, cells-no-default-prop: an error box"
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error cells-no-default-prop at "<cumulativeSum><sequence length=\"$n\"/></cumulativeSum>"'

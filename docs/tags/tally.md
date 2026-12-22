@@ -247,7 +247,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#4176"
-        reason: "a <sequence> beside a component is an error, cells-no-default-prop: an error box"
+        reason: "a <sequence> whose length is read from a value is an error, cells-no-default-prop: an error box"
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error cells-no-default-prop at "<tally><sequence length=\"$n\"/><number>1</number></tally>"'

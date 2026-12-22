@@ -11,7 +11,7 @@ check it, run on the JavaScript core and the cells core.
 **Statement.** An isInteger is `true` when its value is a number equal to a whole number, however it
 is written (`6/2`, `sqrt(4)`, `2.0`, `-0`, `-7`), and `false` for any other value: a number that
 isn't whole, however close (`2.0000000000001`), an infinity (`1/0`), a math with no numerical value
-(`x`), and a blank. Its value is a boolean, which a `<boolean>` or a condition reads.
+(`x`), and a blank, since a boolean is never blank (VALUES-1.3). Its value is a boolean, which a `<boolean>` or a condition reads.
 
 ```yaml case
 name: true for a value equal to a whole number, however written
