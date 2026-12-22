@@ -2338,6 +2338,7 @@ steps:
       name: uv3
       expect:
           showsOf: [ { name: p, shows: "1" } ]
+          references: [ { ref: "$r[1].k", value: 1 } ]
           diagnostics:
               - { level: error, marks: $n.invalid }
               - { level: error, marks: "$l.points[1].bad" }
