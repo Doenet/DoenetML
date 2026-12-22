@@ -1022,7 +1022,6 @@ expectedFailures:
             - "after step 1 (editMath): p shows"
             - "after step 2 (typeMath): p shows"
             - "after step 3 (typeMath): p shows"
-            - "after a save and reload: <p> (<document> (the document's child 1)'s child 3)'s child 7 is"
 ```
 
 ```yaml case

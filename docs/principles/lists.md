@@ -766,7 +766,6 @@ expectedFailures:
     fails:
       - "after the load: shows"
       - 'after the load: unexpected error cells-arity-mismatch at "<point name=\"P\" extend=\"$s[1]\"/>"'
-      - 'after the load: unexpected info cells-request-meets-no-inverse at ""'
       - "after step 1 (drag): Error: a drag passes through a path only for a point, not a <_error>"
 ```
 
