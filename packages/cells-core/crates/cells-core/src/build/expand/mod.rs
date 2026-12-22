@@ -1578,6 +1578,45 @@ impl<'c> Builder<'c> {
                 let source = BuiltSource::Alias(self.missing_slot());
                 self.set_source(s, source);
             }
+            // A list of points whole (`$pg.vertices`) shows as a list of
+            // its points (#3447).
+            (Resolved::Comp(c), Some(prop))
+                if !entries
+                    && prop.sel == PropSel::At(PropAt::List)
+                    && self.components.shape(c).lists_points() =>
+            {
+                let targets =
+                    self.port_targets(Resolved::Comp(c), Some(prop), plan, None, scope)?;
+                self.place_point_list(idx, &targets);
+            }
+            // A table's points whole (a segment's `endpoints`) shows as a
+            // list of them (#3447).
+            (Resolved::Comp(c), Some(prop)) if !entries && prop.sel == PropSel::TableList => {
+                let ty = self.components.component_type[c.index()];
+                let points = ty.table_points().unwrap_or(&[]);
+                let targets: Vec<SlotId> = points
+                    .iter()
+                    .flatten()
+                    .map(|name| match ty.prop_index(name) {
+                        Some(pi) => self.slot(c, pi),
+                        None => self.missing_slot(),
+                    })
+                    .collect();
+                self.place_point_list(idx, &targets);
+            }
+            // One point of a list of points (`$pg.vertices[2]`) shows as
+            // that point (#3447).
+            (target, Some(prop))
+                if !entries
+                    && matches!(prop.sel, PropSel::At(PropAt::Item(_)))
+                    && self.lists_points(&target, prop) =>
+            {
+                let targets = self.port_targets(target, Some(prop), plan, Some(2), scope)?;
+                let ty = Role::ListPoint.ty();
+                self.components.component_type[idx.index()] = ty;
+                self.allocate_value_slots(idx, ty);
+                self.made_point(idx, &targets);
+            }
             // Two cells that are a point (a circle's `center`) show as one.
             (target, Some(prop)) if !entries && prop.is_pair() => {
                 // A point's or a vector's coordinates are as many as it has
@@ -1591,11 +1630,14 @@ impl<'c> Builder<'c> {
             }
             // A list prop of one cell an entry (`$s.values`, `$l.numbers`)
             // shows as a list of its entries, not its first.
-            (Resolved::Comp(c), Some(prop))
-                if !entries && self.value_list_width(c, prop.sel) == Some(1) =>
+            // So does a point's `xs`, its coordinates as a list (#2989).
+            (target, Some(prop))
+                if !entries
+                    && (prop.sel.is_list_parts()
+                        || matches!(target, Resolved::Comp(c)
+                            if self.value_list_width(c, prop.sel) == Some(1))) =>
             {
-                let targets =
-                    self.port_targets(Resolved::Comp(c), Some(prop), plan, None, scope)?;
+                let targets = self.port_targets(target, Some(prop), plan, None, scope)?;
                 self.place_value_list(idx, prop, &targets);
             }
             (target, Some(prop)) => {
@@ -1758,6 +1800,45 @@ impl<'c> Builder<'c> {
             if let Some(pi) = shape.list_slot(n, k + 1, 0) {
                 let s = self.slot(idx, pi);
                 self.set_source(s, BuiltSource::Alias(t));
+            }
+        }
+        for pi in shape.hide_slots(n) {
+            let s = self.slot(idx, pi);
+            self.set_source(s, BuiltSource::Const(0.0));
+        }
+        self.rows_of(idx, &[]);
+    }
+
+    /// Whether `prop` of `target` is in a list whose entries are points,
+    /// two cells each: its type's, or the element's own (a `<sort>` of
+    /// points).
+    fn lists_points(&self, target: &Resolved, prop: RefProp) -> bool {
+        prop.of.lists_points()
+            || matches!(target, Resolved::Comp(c) if self.components.shape(*c).lists_points())
+    }
+
+    /// Make `idx`, a `$ref` child naming a list of points whole, a
+    /// `<pointList>` of them: each entry's two cells aliasing two of
+    /// `targets`, with rows of its own; its table props the missing value.
+    fn place_point_list(&mut self, idx: CompIdx, targets: &[SlotId]) {
+        let ty = Role::PointValues.ty();
+        let shape = crate::components::ListShape::new(ty, None);
+        let n_table = ty.prop_defs().len();
+        let n = n_table + shape.list_props(targets.len() / 2);
+        self.components.component_type[idx.index()] = ty;
+        self.n_public[idx.index()] = n as u32;
+        self.allocate_slots(idx, n);
+        let missing = self.missing_slot();
+        for pi in 0..n {
+            let s = self.slot(idx, pi);
+            self.set_source(s, BuiltSource::Alias(missing));
+        }
+        for (k, pair) in targets.chunks(2).enumerate() {
+            for (j, &t) in pair.iter().enumerate() {
+                if let Some(pi) = shape.list_slot(n, k + 1, j) {
+                    let s = self.slot(idx, pi);
+                    self.set_source(s, BuiltSource::Alias(t));
+                }
             }
         }
         for pi in shape.hide_slots(n) {
@@ -2411,6 +2492,34 @@ fn value_list_type(role: Option<Role>, held: Option<ValueType>) -> ComponentType
     }
 }
 
+impl Builder<'_> {
+    /// Record `copy`, a copy of prop `sel` of `owner`, as a copy of an
+    /// answer's response when it is one: an answer's own `response` or
+    /// `submitted`, or any prop of a `response` it records (kept as the
+    /// response, whose answer is its parent). It then shows the digits the answer's
+    /// `displayDigitsForResponses` asks (#2991).
+    fn note_response_copy(&mut self, copy: CompIdx, owner: CompIdx, sel: PropSel) {
+        use crate::components::{Machinery, Role};
+        let ty = self.components.component_type[owner.index()];
+        let answer = if ty.def().machinery == Some(Machinery::Answer) {
+            let response = ["response", "submitted"]
+                .iter()
+                .filter_map(|name| ty.prop_index(name))
+                .any(|pi| sel == PropSel::At(PropAt::Position(pi)));
+            response.then_some(owner)
+        } else if ty.plays(Role::Response) {
+            // Its answer, its parent, is found where it is shown: the
+            // response may be placed after the copy.
+            Some(owner)
+        } else {
+            None
+        };
+        if let Some(answer) = answer {
+            self.components.response_digits.insert(copy, answer);
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use crate::Document;
@@ -2513,33 +2622,5 @@ mod tests {
         request(&mut doc, "f.value", 0.0);
         assert!(request(&mut doc, "w.value", 9.0).dropped.is_empty());
         assert_eq!(value(&doc, "v.value"), 9.0);
-    }
-}
-
-impl Builder<'_> {
-    /// Record `copy`, a copy of prop `sel` of `owner`, as a copy of an
-    /// answer's response when it is one: an answer's own `response` or
-    /// `submitted`, or any prop of a `response` it records (kept as the
-    /// response, whose answer is its parent). It then shows the digits the answer's
-    /// `displayDigitsForResponses` asks (#2991).
-    fn note_response_copy(&mut self, copy: CompIdx, owner: CompIdx, sel: PropSel) {
-        use crate::components::{Machinery, Role};
-        let ty = self.components.component_type[owner.index()];
-        let answer = if ty.def().machinery == Some(Machinery::Answer) {
-            let response = ["response", "submitted"]
-                .iter()
-                .filter_map(|name| ty.prop_index(name))
-                .any(|pi| sel == PropSel::At(PropAt::Position(pi)));
-            response.then_some(owner)
-        } else if ty.plays(Role::Response) {
-            // Its answer, its parent, is found where it is shown: the
-            // response may be placed after the copy.
-            Some(owner)
-        } else {
-            None
-        };
-        if let Some(answer) = answer {
-            self.components.response_digits.insert(copy, answer);
-        }
     }
 }

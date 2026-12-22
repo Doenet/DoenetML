@@ -15,11 +15,4 @@ around it on one line.
 name: it draws a no-break space
 doenetML: <p name="p">a<nbsp/>b</p><p>[$p.text]</p>
 expect: { shows: "a\u00a0b [a\u00a0b]" }
-expectedFailures:
-    cells:
-        ref: "#3837"
-        reason: "a <p> has no text property: an error at the reference"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$p.text"'
 ```

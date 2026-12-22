@@ -849,6 +849,11 @@ impl<'a> Planning<'a> {
             component_type: own_type,
             ..
         } = *self.rd.own_row(t, e);
+        // One made again in a copied container reads its source's (#3868).
+        let node = match node {
+            NodeId::NONE => self.rd.own_row(t, e).source,
+            node => node,
+        };
         // What it gathers from.
         let Some(Settle::CollectsByAttr(_, attr)) = own_type.def().settle else {
             unreachable!("a collecting element settles what it collects")
@@ -885,7 +890,11 @@ impl<'a> Planning<'a> {
     /// written: a literal, or one reference; NaN (each copy as its
     /// original) when not written.
     fn collect_hide(&mut self, t: TemplateId, e: ElemId) -> Source {
-        let el = self.rd.own_row(t, e).node;
+        let row = self.rd.own_row(t, e);
+        let el = match row.node {
+            NodeId::NONE => row.source,
+            node => node,
+        };
         if self.rd.dast.attr_peek(el, "hide").is_none() {
             return Source::constant(crate::compile::ir::NO_VALUE);
         }
@@ -1001,7 +1010,9 @@ impl<'a> Planning<'a> {
             let row = self.rd.own_row(t, e);
             // A conditional rebuilt in a copied container (#3839) is its
             // own, planned from its DoenetML where it stands.
-            if row.source != NodeId::NONE && matches!(row.body, Body::Choice(_)) {
+            if row.source != NodeId::NONE
+                && matches!(row.body, Body::Choice(_) | Body::Collect { .. })
+            {
                 return Ok(ElemShape::ByType(None));
             }
             if row.source != NodeId::NONE && row.extend.is_some() {

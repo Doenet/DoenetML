@@ -24,4 +24,9 @@ spec! {
         expect { "n.value" = 1 }
         diagnostics["cells-unsupported-attribute"]
     }
+
+    case "its text is its content's, as it shows" {
+        doenet r#"<ol><li name="i">a <em>b</em> <number>3</number></li></ol><p>$i.text</p>"#;
+        expect { "i.text" = "a b 3" }
+    }
 }

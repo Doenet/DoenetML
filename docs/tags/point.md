@@ -418,16 +418,6 @@ expect:
     references:
         - { ref: "$P.xs[1]", value: 2 }
         - { ref: "$P.xs[2]", value: 3 }
-expectedFailures:
-    cells:
-        ref: "#2989"
-        reason: "a point has no xs property: an error box"
-        fails:
-            - "after the load: shows"
-            - "after the load: xs shows"
-            - "after the load: $P.xs[1] is"
-            - "after the load: $P.xs[2] is"
-            - 'after the load: unexpected error cells-unknown-prop at "$P.xs"'
 ```
 
 ```yaml case
@@ -1375,15 +1365,6 @@ steps:
           showsOf: [{ name: mi, shows: "[(4, 4)]" }]
           renders:
               P: { coords: [4, 4] }
-expectedFailures:
-    cells:
-        ref: "#4241"
-        reason: "the input's entry is refused, with warnings at load"
-        fails:
-            - 'after the load: unexpected warning cells-request-reaches-its-source-twice at "<mathInput name=\"mi\"'
-            - "after step 1 (typeMath): mi shows"
-            - "after step 1 (typeMath): renders P: coords"
-            - 'after step 1 (typeMath): unexpected warning cells-request-reaches-its-source-twice at "<mathInput name=\"mi\"'
 ```
 
 ```yaml case
@@ -1466,24 +1447,13 @@ expectedFailures:
             - 'after step 1 (drag): unexpected warning doenet-w0107 at "<constrainTo>$n</constrainTo>"'
     cells:
         ref: "#4240"
-        reason: "an error at each point, and none is drawn"
+        reason: "the errors at the constraints stay after the drag, which the step doesn't list (the case's drag step lists no diagnostics)"
         fails:
-            - "after the load: renders P: it is"
-            - "after the load: renders Q: it is"
-            - "after the load: renders R: it is"
-            - "after the load: renders S: it is"
-            - "after the load: renders T: it is"
-            - 'after the load: no error at "<constrainTo/>"'
-            - 'after the load: no error at "<constrainTo>$n</constrainTo>"'
-            - 'after the load: no error at "<attractTo/>"'
-            - 'after the load: no error at "<constrainToInterior/>"'
-            - 'after the load: no error at "<constrainTo>$lg</constrainTo>"'
-            - 'after the load: unexpected error cells-unsupported at "<point name=\"P\"'
-            - 'after the load: unexpected error cells-unsupported at "<point name=\"Q\"'
-            - 'after the load: unexpected error cells-unsupported at "<point name=\"R\"'
-            - 'after the load: unexpected error cells-unsupported at "<point name=\"S\"'
-            - 'after the load: unexpected error cells-unsupported at "<point name=\"T\"'
-            - "after step 1 (drag): Error"
+            - 'after step 1 (drag): unexpected error cells-no-constraint-object at "<constrainTo/>"'
+            - 'after step 1 (drag): unexpected error cells-unsupported at "<constrainTo>$n</constrainTo>"'
+            - 'after step 1 (drag): unexpected error cells-no-constraint-object at "<attractTo/>"'
+            - 'after step 1 (drag): unexpected error cells-no-constraint-object at "<constrainToInterior/>"'
+            - 'after step 1 (drag): unexpected error cells-unsupported at "<constrainTo>$lg</constrainTo>"'
 ```
 
 ```yaml case

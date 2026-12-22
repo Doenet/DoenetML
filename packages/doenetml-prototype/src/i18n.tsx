@@ -55,6 +55,39 @@ export function useContentT(): Translator {
     return React.useContext(ContentI18nContext);
 }
 
+/** English, left to right, outside a viewer. */
+const ContentLocaleContext = React.createContext<{
+    locale: string;
+    dir: Direction;
+}>({ locale: DEFAULT_LOCALE, dir: "ltr" });
+
+/**
+ * The document's language and direction, as `DocViewer` writes them on
+ * `div.doenet-viewer` (#2930): the authored `<document lang>`,
+ * canonicalised, else `documentLocale`, else English.
+ */
+export function useContentLocale(): { locale: string; dir: Direction } {
+    return React.useContext(ContentLocaleContext);
+}
+
+/**
+ * `lang` and `dir` for a piece of chrome inside the document, as
+ * `DoenetViewer`'s `useChromeLangDir`: the chrome's, where its direction
+ * differs from the document's (which `div.doenet-viewer` declares), and
+ * otherwise nothing, so spreading it adds no attribute.
+ */
+export function useChromeLangDir(): { lang?: string; dir?: Direction } {
+    const chrome = React.useContext(I18nContext);
+    const content = React.useContext(ContentLocaleContext);
+    return React.useMemo(
+        () =>
+            chrome.dir === content.dir
+                ? {}
+                : { lang: chrome.locale, dir: chrome.dir },
+        [chrome.locale, chrome.dir, content.dir],
+    );
+}
+
 /** The chrome translator in effect. */
 export function useT(): Translator {
     return React.useContext(I18nContext).translate;
@@ -231,6 +264,10 @@ export function DocumentI18nProvider({
     );
     const chrome = useChromeI18n(chromeLocale, catalogs);
     const content = useChromeI18n(contentLocale, catalogs);
+    const contentLocaleValue = React.useMemo(
+        () => ({ locale: content.locale, dir: content.dir }),
+        [content.locale, content.dir],
+    );
     useDiagnosticsLanguage(chrome.translate, chrome.locale);
     React.useEffect(() => {
         resolvedUiLocaleCallback?.(chromeLocale);
@@ -238,7 +275,9 @@ export function DocumentI18nProvider({
     return (
         <I18nContext.Provider value={chrome}>
             <ContentI18nContext.Provider value={content.translate}>
-                {children}
+                <ContentLocaleContext.Provider value={contentLocaleValue}>
+                    {children}
+                </ContentLocaleContext.Provider>
             </ContentI18nContext.Provider>
         </I18nContext.Provider>
     );

@@ -252,6 +252,8 @@ pub const COMMON: &[(&str, PropType)] = &[
     ("cx", Is(C::Number)),
     ("cy", Is(C::Number)),
     ("coords", Is(C::Point)),
+    // A point's or a vector's coordinates, as a list (#2989).
+    ("xs", ListOf(C::Math)),
     ("center", Is(C::Point)),
     ("slope", Is(C::Number)),
     ("xIntercept", Is(C::Number)),
@@ -435,11 +437,9 @@ impl ComponentType {
             | Introduction
             | Conclusion
             | Statement
-            | Figure
             | Caption
             | Footnote
             | PostponeRenderContainer
-            | Table
             | SbsGroup
             | Latex
             | Pretext
@@ -817,6 +817,9 @@ impl ComponentType {
                 ("index", Is(Integer)),
                 ("scaled", Is(Number)),
                 ("value", Is(Number)),
+                // Its sizes, as written (slider.drawn).
+                ("width", Is(Text)),
+                ("height", Is(Text)),
             ],
             // Whether a student changed it (ADR 0094).
             BooleanInput => &[("value", Is(Boolean)), ("valueChanged", Is(Boolean))],
@@ -1165,6 +1168,17 @@ impl ComponentType {
                 ("numbered", Is(Boolean)),
                 ("equationNumber", Is(Integer)),
                 ("equationTag", Is(Text)),
+            ],
+            // Its place among the figures and tables as text, and its
+            // name, "Figure 2" (#3001); a table's title.
+            Figure => &[
+                ("figureEnumeration", Is(Text)),
+                ("figureName", Is(Text)),
+            ],
+            Table => &[
+                ("tableEnumeration", Is(Text)),
+                ("tableName", Is(Text)),
+                ("title", Is(Text)),
             ],
             // How many items it holds (LISTS-2.5): `numItems`, as COMMON.
             ItemList => &[],

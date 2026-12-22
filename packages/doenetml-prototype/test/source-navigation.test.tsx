@@ -187,7 +187,7 @@ describe("source navigation on a graph's board", () => {
             <div className="doenet-document" ref={setRoot}>
                 <div id="g">
                     <div id="board1" className="jxgbox">
-                        <svg>
+                        <svg id="board1-svg">
                             <ellipse id="board1_jxgP" />
                             <ellipse id="board1_jxgOther" />
                         </svg>
@@ -239,6 +239,29 @@ describe("source navigation on a graph's board", () => {
         // The copy holds the point, but wasn't written around it.
         cmdClick("board2_jxgP");
         expect(onClick).toHaveBeenLastCalledWith(positions[4]);
+
+        // A press beside the point, on the board, where JSXGraph's hit test
+        // reaches it: the point; where it doesn't, the graph.
+        let near = true;
+        const board = { getMousePosition: () => [5, 5] };
+        const forgetNear = recordBoardObjectsSource(
+            document.getElementById("board1"),
+            [
+                {
+                    id: "jxgQ",
+                    elType: "point",
+                    board,
+                    hasPoint: () => near,
+                },
+            ],
+            2,
+        );
+        cmdClick("board1-svg");
+        expect(onClick).toHaveBeenLastCalledWith(positions[2]);
+        near = false;
+        cmdClick("board1-svg");
+        expect(onClick).toHaveBeenLastCalledWith(positions[1]);
+        forgetNear();
 
         // Once the point is gone, its board reports the graph.
         forget1();

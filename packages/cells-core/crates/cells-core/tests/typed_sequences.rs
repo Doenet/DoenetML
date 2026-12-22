@@ -5,13 +5,10 @@
 //! `structural_sequence.spec.rs`; a draw too large for the letters is in
 //! `select_from_sequence.spec.rs`.
 
-use cells_core::Document;
 use cells_core::testing::reference;
 use cells_core::testing::test_utils::load_with_seed;
-
-fn text(doc: &Document, name: &str) -> String {
-    doc.rendered_text(doc.resolve_path(name).unwrap())
-}
+mod common;
+use common::text;
 
 #[test]
 fn a_select_from_letters_draws_distinct_letters_of_the_sequence() {

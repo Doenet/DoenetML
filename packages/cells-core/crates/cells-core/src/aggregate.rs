@@ -89,6 +89,14 @@ pub(crate) struct ScoredItem<N> {
     pub(crate) progress: N,
 }
 
+/// What the equations' walk counts, each with the constant flag that says
+/// whether one is numbered: the equations (ADR 0044, amended), and the
+/// figures and tables, which share a count (#3001).
+const COUNTED: [(Collection, &str); 2] = [
+    (Collection::Equations, "numbered"),
+    (Collection::Figures, "numbered"),
+];
+
 /// Sections counted so far among one component's flattened children: a
 /// constant count of those outside any case, plus a node summing the gates
 /// of the rest.
@@ -936,8 +944,8 @@ pub(crate) trait AggregateTree {
     fn number_all(&mut self, root: Self::C) {
         let mut seq = self.fresh_seq(root);
         self.number_sections(root, None, &mut seq);
-        let mut equations = Counter::default();
-        self.number_equations(root, None, &mut equations);
+        let mut counters = [Counter::default(), Counter::default()];
+        self.number_equations(root, None, &mut counters);
     }
 
     /// The sequences `c` numbers its children in, from 1: the divisions',
@@ -1151,28 +1159,29 @@ pub(crate) trait AggregateTree {
         self.advance(counter, gate, k);
     }
 
-    /// Number the equations inside `c`, in document order, through every
-    /// container, repeat and choice (ADR 0044, amended), each behind the
-    /// cases around it. A copy's number is its original's: only an
-    /// element's own is wired.
+    /// Number the equations and the figures inside `c` (`counters`, in
+    /// that order), in document order, through every container, repeat
+    /// and choice (ADR 0044, amended), each behind the cases around it: in
+    /// one walk, as both count through everything. A copy's number is its
+    /// original's: only an element's own is wired.
     fn number_equations(
         &mut self,
         c: Self::C,
         gate: Option<Self::N>,
-        counter: &mut Counter<Self::N>,
+        counters: &mut [Counter<Self::N>; 2],
     ) {
         for k in self.children_of(c) {
             let ty = self.type_of(k);
             match ty.structure_kind() {
                 Some(StructureKind::Gate { .. }) => {
                     let g = self.gate_through(gate, k);
-                    self.number_equations(k, g, counter);
+                    self.number_equations(k, g, counters);
                 }
                 Some(StructureKind::Repeat { .. }) => {
-                    self.equations_through_repeat(k, gate, counter)
+                    self.equations_through_repeat(k, gate, counters)
                 }
                 Some(StructureKind::Transparent { .. }) if self.follows_counts_of(k) => {
-                    self.equations_through_repeat(k, gate, counter)
+                    self.equations_through_repeat(k, gate, counters)
                 }
                 kind => {
                     // A build numbers what a load-time choice's picks hold,
@@ -1180,44 +1189,54 @@ pub(crate) trait AggregateTree {
                     if matches!(kind, Some(StructureKind::Transparent { .. }))
                         && self.picks_at_load(k)
                     {
-                        counter.varies = true;
-                    }
-                    let number = ty.aggregate_prop(AggOp::Count, Collection::Equations);
-                    if let Some(number) = number.filter(|_| self.is_own(k)) {
-                        let s = self.port(k, number);
-                        if self.equation_numbered(k) {
-                            self.take_number(counter, s, gate, k);
-                        } else {
-                            // Not numbered: no number, and not counted.
-                            self.fill(s, AggOp::Count, Fill::Const(f64::NAN));
+                        for counter in counters.iter_mut() {
+                            counter.varies = true;
                         }
                     }
-                    self.number_equations(k, gate, counter);
+                    for (counter, (over, flag)) in counters.iter_mut().zip(COUNTED) {
+                        let number = ty.aggregate_prop(AggOp::Count, over);
+                        if let Some(number) = number.filter(|_| self.is_own(k)) {
+                            let s = self.port(k, number);
+                            if self.counted_numbered(k, flag) {
+                                self.take_number(counter, s, gate, k);
+                            } else {
+                                // Not numbered: no number, and not counted.
+                                self.fill(s, AggOp::Count, Fill::Const(f64::NAN));
+                            }
+                        }
+                    }
+                    self.number_equations(k, gate, counters);
                 }
             }
         }
     }
 
-    /// Number the equations inside repeat (or collect from repeats) `r`,
-    /// as [`Self::number_through_repeat`] numbers sections.
+    /// Number the equations and figures inside repeat (or collect from
+    /// repeats) `r`, as [`Self::number_through_repeat`] numbers sections.
     fn equations_through_repeat(
         &mut self,
         r: Self::C,
         gate: Option<Self::N>,
-        counter: &mut Counter<Self::N>,
+        counters: &mut [Counter<Self::N>; 2],
     ) {
-        let mark = Mark::of(counter);
-        let varies = std::mem::replace(&mut counter.varies, true);
-        self.number_equations(r, gate, counter);
-        counter.varies = varies;
-        self.settle(counter, mark);
+        let marks = [Mark::of(&counters[0]), Mark::of(&counters[1])];
+        let varies = [
+            std::mem::replace(&mut counters[0].varies, true),
+            std::mem::replace(&mut counters[1].varies, true),
+        ];
+        self.number_equations(r, gate, counters);
+        for ((counter, mark), varies) in counters.iter_mut().zip(marks).zip(varies) {
+            counter.varies = varies;
+            self.settle(counter, mark);
+        }
     }
 
-    /// Whether equation `k` is numbered: a `<men>` always, an `<mrow>` by
-    /// its constant `numbered`.
-    fn equation_numbered(&self, k: Self::C) -> bool {
+    /// Whether equation or figure `k` is numbered: by its constant `flag`
+    /// prop (an `<mrow>`'s, a figure's or a table's `numbered`), always
+    /// when it has none (a `<men>`).
+    fn counted_numbered(&self, k: Self::C, flag: &str) -> bool {
         self.type_of(k)
-            .prop_index("numbered")
+            .prop_index(flag)
             .is_none_or(|p| self.flag_on(k, p))
     }
 

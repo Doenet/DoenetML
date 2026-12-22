@@ -7,10 +7,6 @@
         "ref": "#3015",
         "reason": "cells-uncopyable-type: cannot copy a <p>"
     },
-    "reference/list.mdx#97592105dc": {
-        "ref": "#2982",
-        "reason": "cells-unsupported-attribute: attribute 'hide' is not supported on <polygon> in this core: nothing reads it, so the tag is made without it"
-    },
     "reference/list.mdx#983a097bf2": {
         "ref": "#3163",
         "reason": "cells-no-default-prop: 'l' has no default prop, so a bare reference to it cannot supply a value"

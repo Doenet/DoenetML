@@ -501,14 +501,6 @@ expect:
         - { ref: "$x.endpoints[2]", value: "(4,3)" }
         - { ref: "$x.endpoints[2][2]", value: 3 }
         - { ref: "$x.endpoints[2].x", value: 4 }
-expectedFailures:
-    cells:
-        ref: "#3447, #2989"
-        reason: "endpoints as a whole is an unknown property, and numDimensions has no value"
-        fails:
-            - "after the load: p shows"
-            - "after the load: $x.numDimensions is"
-            - 'after the load: unexpected error cells-unknown-prop at "$x.endpoints"'
 ```
 
 ```yaml case
