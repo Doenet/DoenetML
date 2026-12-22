@@ -166,6 +166,11 @@ impl Wire {
         );
         Source::constant(v).into()
     }
+    /// The missing value (ADR 0046), the blank, as a constant: a point's
+    /// coordinate past its dimension (#2989).
+    pub(crate) fn missing() -> Self {
+        Source::constant(crate::program::MISSING).into()
+    }
     /// A value not given (`NO_VALUE`), as a constant.
     pub(crate) fn absent() -> Self {
         Source::absent().into()
