@@ -12,17 +12,11 @@
         "reason": "a list of texts in a comparison is refused, so no shape is drawn",
         "fails": [
             "after the load: shows",
-            "after the load: unexpected error cells-unsupported at \"<conditionalContent \\n      condition=\\\"$shape.selectedValues = circle\\\"",
-            "after the load: unexpected error cells-unsupported at \"<conditionalContent \\n      condition=\\\"$shape.selectedValues = square\\\"",
-            "after the load: unexpected error cells-unsupported at \"<conditionalContent \\n      condition=\\\"$shape.selectedValues = pentagon\\\"",
+            "after the load: unexpected error cells-unsupported at \"<conditionalContent ",
             "after step 1 (choose): shows",
-            "after step 1 (choose): unexpected error cells-unsupported at \"<conditionalContent \\n      condition=\\\"$shape.selectedValues = circle\\\"",
-            "after step 1 (choose): unexpected error cells-unsupported at \"<conditionalContent \\n      condition=\\\"$shape.selectedValues = square\\\"",
-            "after step 1 (choose): unexpected error cells-unsupported at \"<conditionalContent \\n      condition=\\\"$shape.selectedValues = pentagon\\\"",
+            "after step 1 (choose): unexpected error cells-unsupported at \"<conditionalContent ",
             "after step 2 (choose): shows",
-            "after step 2 (choose): unexpected error cells-unsupported at \"<conditionalContent \\n      condition=\\\"$shape.selectedValues = circle\\\"",
-            "after step 2 (choose): unexpected error cells-unsupported at \"<conditionalContent \\n      condition=\\\"$shape.selectedValues = square\\\"",
-            "after step 2 (choose): unexpected error cells-unsupported at \"<conditionalContent \\n      condition=\\\"$shape.selectedValues = pentagon\\\""
+            "after step 2 (choose): unexpected error cells-unsupported at \"<conditionalContent "
         ]
     }
 }
