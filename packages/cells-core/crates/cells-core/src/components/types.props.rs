@@ -56,6 +56,8 @@ pub const COMMON: &[(&str, PropType)] = &[
     ("count", Is(C::Integer)),
     // A repeat's or a list's count, as the current core names it.
     ("numItems", Is(C::Integer)),
+    // How many characters a text has.
+    ("numCharacters", Is(C::Integer)),
     // The most entries a list keeps.
     ("maxNumber", Is(C::Number)),
     // A section's own place among its siblings.

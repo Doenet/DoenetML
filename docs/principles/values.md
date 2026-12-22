@@ -2134,11 +2134,10 @@ expectedFailures:
         fails:
             - "after the load: shows"
     cells:
-        ref: "#2988"
-        reason: "a text has no numCharacters property"
+        ref: "#21"
+        reason: "the spaces are kept: it shows the text as written, and numCharacters is 9"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$t.numCharacters"'
 ```
 
 ```yaml case

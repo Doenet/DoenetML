@@ -2194,7 +2194,6 @@ term.text                          #2866
 text.draggable                     #2866
 text.math                          #2866
 text.styleNumber                   #2866
-text.text                          #2866
 textInput@anchor                   #2866
 textInput@draggable                #2866
 textInput@forAnswer                #2866
