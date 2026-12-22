@@ -34,6 +34,18 @@ Current functionality supports generation of lines in $\mathbb{R^2}$ through use
 <p><c>equation</c>: $line1.equation</p>
 ```
 
+```yaml expect
+expect:
+    shows: "[graph: line] equation: 0 = -y"
+    renders:
+        line1: { points: [[1, 0], [0, 0]] }
+steps:
+    - do: drag
+      name: line1
+      to: [[1, 1], [0, 1]]
+      expect:
+          shows: "[graph: line] equation: 0 = -y + 1"
+```
 
 
 The default `<line>{:dn}` without any attributes specified (other than a `styleNumber`) is 
@@ -67,6 +79,16 @@ copied below the `<graph>{:dn}`. You can click and drag the line to see this equ
 <p>Line 2 <c>equation</c>: $line2.equation</p>
 ```
 
+```yaml expect
+expect:
+    renders:
+        line1: { points: [[-1, 1], [-0.683772233983162, 0.05131670194948623]] }
+        line2: { points: [[5, 3], [5.894427190999916, 3.447213595499958]] }
+    references:
+        - { ref: $line1.slope, value: -3 }
+        - { ref: $line2.slope, value: 0.5 }
+```
+
 
 
 Two lines are graphed using both the `slope` and `through` attributes.
@@ -83,7 +105,6 @@ Two lines are graphed using both the `slope` and `through` attributes.
   <shortDescription>graph with two lines defined by through points</shortDescription>
   <line 
     name="line1" 
-    slope="-3" 
     through="(-1,1) (8,4)" 
   />
   <point name="A" styleNumber="2">(-6,-2)</point>
@@ -96,6 +117,13 @@ Two lines are graphed using both the `slope` and `through` attributes.
 </graph>  
 <p>Line 1 <c>equation</c>: $line1.equation</p>
 <p>Line 2 <c>equation</c>: $line2.equation</p>
+```
+
+```yaml expect
+expect:
+    renders:
+        line1: { points: [[-1, 1], [8, 4]] }
+        line2: { points: [[-6, -2], [5, 3]] }
 ```
 
 
@@ -117,6 +145,14 @@ Two lines are graphed by specifying two through points using the `through` attri
 </graph>  
 <p>Line 1 <c>equation</c>: $line1.equation</p>
 <p>Line 2 <c>equation</c>: $line2.equation</p>
+```
+
+```yaml expect
+expect:
+    shows: "[graph: line, line] Line 1 equation: y = 2 x - 4 Line 2 equation: y = -x + 5"
+    references:
+        - { ref: $line1.slope, value: 2 }
+        - { ref: $line2.slope, value: -1 }
 ```
 
 
@@ -141,6 +177,11 @@ Two lines are graphed by providing their equations directly.
 <p><m>f_2 </m> <c>formula</c>: $f2.formula</p>
 ```
 
+```yaml expect
+expect:
+    shows: "[graph: curve, curve] f_1(1) = 3 f_2(1) = 3 f_2 formula: 2 x + 1"
+```
+
 
 
 Two lines are defined using the `<function>{:dn}` component. This 
@@ -157,13 +198,20 @@ the function needs to be evaluated at different input values.
 ```doenet-example
 <graph size="small">
   <shortDescription>graph with two lines through specified points</shortDescription>
-  <line name="line1" slope="-3" through="(-1,1) (8,4)" />
+  <line name="line1" through="(-1,1) (8,4)" />
   <point name="A" styleNumber="2">(-6,-2)</point>
   <point name="B" styleNumber="2">(5,3)</point>
   <line name="line2" through="$A $B" styleNumber="2"/> 
 </graph>  
 <p>Line 1 <c>equation</c>: $line1.equation</p>
 <p>Line 2 <c>equation</c>: $line2.equation</p>
+```
+
+```yaml expect
+expect:
+    renders:
+        line1: { points: [[-1, 1], [8, 4]] }
+        line2: { points: [[-6, -2], [5, 3]] }
 ```
 
 
@@ -186,6 +234,12 @@ Two lines are graphed by specifying two through points using the `through` attri
 <p><c>slope</c>: $line1.slope</p>      
 ```
 
+```yaml expect
+expect:
+    renders:
+        line1: { points: [[0, 0], [0.09950371902099892, -0.9950371902099892]] }
+```
+
 
 
 If only the `slope` attribute is specified, the $y$-intercept defaults to $(0,0)$.
@@ -206,6 +260,20 @@ If only the `slope` attribute is specified, the $y$-intercept defaults to $(0,0)
 <p><c>equation</c>: $line1.equation</p>
 ```
 
+```yaml expect
+expect:
+    renders:
+        line1: { points: [[null, null], [null, null]] }
+steps:
+    - do: typeMath
+      name: userEq
+      value: "y = 3x + 1"
+      expect:
+          references:
+              - { ref: $line1.slope, value: 3 }
+              - { ref: $line1.yIntercept, value: 1 }
+```
+
 
 
 The `equation` attribute takes any linear expression in $x$ and $y$, unless the `variables` attribute is also employed.
@@ -224,6 +292,20 @@ The `equation` attribute takes any linear expression in $x$ and $y$, unless the 
   <line name="line1" equation="$userEq" variables="t v"/>
 </graph>
 <p><c>equation</c>: $line1.equation</p>
+```
+
+```yaml expect
+expect:
+    renders:
+        line1: { points: [[null, null], [null, null]] }
+steps:
+    - do: typeMath
+      name: userEq
+      value: "v = 2t + 1"
+      expect:
+          references:
+              - { ref: $line1.slope, value: 2 }
+              - { ref: $line1.yIntercept, value: 1 }
 ```
 
 
@@ -276,6 +358,19 @@ The `variables` attribute allows customization of the independent and dependent 
     </ul>
 ```
 
+```yaml expect
+expect:
+    renders:
+        lineA: { label: line a, movable: false, style: { lineColor: "#a6510c", labelColor: "#a6510c" } }
+        lineB: { label: line b, movable: true, style: { lineColor: "#D4042D", labelColor: "#D4042D" } }
+steps:
+    - do: setBoolean
+      name: hideLineA
+      value: true
+      expect:
+          shows: "[graph: circle, line] [true] Standard graphical attributes: hide draggable layer (0) is default value. styleNumber 1 - 6 applyStyleToLabel labelIsName"
+```
+
 
 
 The uses of the following standard graphical attributes are 
@@ -297,6 +392,13 @@ illustrated: `hide`, `draggable`, `layer`, `styleNumber`, `applyStyleToLabel` an
 <p><c>slope</c>: $line1.slope</p>
 <p><c>equation</c>: $line1.equation</p>
 <p><c>variables</c>: $line1.variables</p>
+```
+
+```yaml expect
+expect:
+    references:
+        - { ref: $line1.slope, value: 2 }
+        - { ref: $line1.variables, value: [x, y] }
 ```
 
 
@@ -322,6 +424,11 @@ The above listed attributes of a named `<line>{:dn}` are also available as prope
 <p><c>points</c>: $line1.points</p>
 <p><c>points[2]</c>: $line1.points[2]</p>
 <p><c>points[2][2]</c>: $line1.points[2][2]</p>
+```
+
+```yaml expect
+expect:
+    shows: "[graph: line, point, point] points: (-4,-2), (5,2) points[2]: (5,2) points[2][2]: 2"
 ```
 
 
@@ -351,6 +458,11 @@ The `points` property of a named `<line>{:dn}` returns the through points of the
 <p><c>yIntercept</c>: $line1.yIntercept</p>     
 ```
 
+```yaml expect
+expect:
+    shows: "[graph: line, point, point] xIntercept: -4 yIntercept: 2"
+```
+
 
 
 The `xIntercept` and `yIntercept` properties return the intercepts of the named `<line>{:dn}`.
@@ -374,6 +486,11 @@ The `xIntercept` and `yIntercept` properties return the intercepts of the named 
 <p><c>coeffVar2</c> = $line1.coeffVar2</p>
 ```
 
+```yaml expect
+expect:
+    shows: "[graph: line] equation = 0 = -4 x + 4 y - 8 coeff0 = -8 coeffVar1 = -4 coeffVar2 = 4"
+```
+
 Linear coefficients corresponding to the linear form
 $A x + B y + C = 0$
 can be obtained with the above properties, where $C = $`coeff0`, $B = $`coeffVar2` and $A = $`coeffVar1`.
@@ -390,6 +507,11 @@ can be obtained with the above properties, where $C = $`coeff0`, $B = $`coeffVar
 </graph>
 
 <p><c>latex</c>: $line1.latex</p>
+```
+
+```yaml expect
+expect:
+    shows: "[graph: line] latex: 0 = -3 x + 6 y - 6"
 ```
 
 
