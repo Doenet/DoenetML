@@ -249,6 +249,52 @@ fn a_division_sends_the_heading_level_doenetviewer_draws_its_title_at() {
 }
 
 #[test]
+fn a_division_says_its_heading_level() {
+    let doc = load(
+        r#"<section name="s"><problem name="p"><aside name="a"><subsection name="u"/></aside></problem><proof name="pf"/><paragraphs name="ps"/></section><section name="w" level="5"><example name="e"/></section>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let p = |name: &str| props(element(&root, &v, &doc, name)).clone();
+    for (name, level) in [
+        ("s", 1),
+        ("p", 2),
+        ("a", 3),
+        ("u", 4),
+        ("pf", 3),
+        ("ps", 4),
+        // A written `level` wins, and its children count from it.
+        ("w", 5),
+        ("e", 6),
+    ] {
+        assert_eq!(p(name)["level"], level, "{name}");
+        assert_eq!(p(name)["divisionDepth"], level, "{name}");
+    }
+}
+
+#[test]
+fn a_division_shown_as_a_list_item_says_so() {
+    let doc = load(
+        r#"<problems><problem name="a"><p>x</p></problem><problem name="b">Text</problem><problem name="c"><title>T</title><p>y</p></problem><problem name="d"><graph/></problem></problems><section name="s"><p>z</p></section>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let p = |name: &str| props(element(&root, &v, &doc, name)).clone();
+    assert_eq!(p("a")["isListItem"], true);
+    assert_eq!(p("a")["useListItemGridLayout"], true);
+    assert_eq!(p("a")["firstVisibleChildAdjustedForListItem"], true);
+    assert_eq!(p("a")["firstChildListItemAlignment"], "baseline");
+    // Text leads it: a grid, but no component's margin to drop.
+    assert_eq!(p("b")["useListItemGridLayout"], true);
+    assert_eq!(p("b")["firstVisibleChildAdjustedForListItem"], false);
+    // A titled item hangs its number beside its heading instead.
+    assert_eq!(p("c")["isListItem"], true);
+    assert_eq!(p("c")["useListItemGridLayout"], false);
+    assert_eq!(p("d")["firstChildListItemAlignment"], "flex-start");
+    assert_eq!(p("s")["isListItem"], false);
+}
+
+#[test]
 fn a_list_is_separated_by_commas() {
     let doc =
         load(r#"<p name="p"><group displayWithCommas><em>a</em><em>b</em><em>c</em></group></p>"#)

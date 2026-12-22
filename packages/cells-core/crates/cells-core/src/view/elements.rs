@@ -528,10 +528,19 @@ fn section_number(r: &mut Reader<'_>, c: CompIdx) -> String {
 }
 
 /// A division's heading level, as the current core's `level`, which
-/// DoenetViewer draws as `h{level + 1}`: fixed for a kind that has one
-/// (an aside, objectives or proof at 3, paragraphs at 4), else one deeper
-/// than its nearest sectioning ancestor's, else 1.
+/// DoenetViewer draws as `h{level + 1}`: its written `level` when above
+/// zero, else fixed for a kind that has one (an aside, objectives or proof
+/// at 3, paragraphs at 4), else one deeper than its nearest sectioning
+/// ancestor's, else 1.
 fn division_level(r: &mut Reader<'_>, c: CompIdx) -> usize {
+    if let Some(level) = r
+        .doc
+        .attr_through(c, "level")
+        .and_then(|t| t.trim().parse::<f64>().ok())
+        .filter(|v| *v > 0.0)
+    {
+        return level.round() as usize;
+    }
     match division_kind(r, c) {
         Some("aside" | "objectives" | "proof") => return 3,
         Some("paragraphs") => return 4,
@@ -613,12 +622,14 @@ fn division_props(
     boxed: bool,
 ) -> Props {
     let title = title_child(r.doc, c).and_then(|t| r.id_of(t));
+    let level = division_level(r, c);
     let mut out = props([
         ("title", title.map_or(Value::Null, Value::from)),
         ("titlePrefix", "".into()),
         ("containerTag", container_tag(division_type).into()),
         ("codeNumber", number.into()),
-        ("divisionDepth", division_level(r, c).into()),
+        ("divisionDepth", level.into()),
+        ("level", level.into()),
         ("divisionType", division_type.into()),
         (
             "xrefLabel",
@@ -632,10 +643,31 @@ fn division_props(
     ]);
     open_state(r, c, &mut out);
     out.insert("boxed".into(), boxed.into());
+    list_item_division(r.doc, c, &mut out);
     if boxed || out.get("collapsible") == Some(&Value::Bool(true)) {
         title_colors(r, c, &mut out);
     }
     out
+}
+
+/// Whether a division is drawn as a list item (a `<problems>`' problem,
+/// a `<part>`) and how its number hangs: beside its lead in a grid when
+/// an untitled, unboxed, uncollapsible item is led by something
+/// (`useListItemGridLayout`), the lead's top margin dropped when it is a
+/// component (`firstVisibleChildAdjustedForListItem`), and where the
+/// number lines up with it (`firstChildListItemAlignment`).
+fn list_item_division(doc: &Document, c: CompIdx, out: &mut Props) {
+    let lead = doc.first_visible_child(c);
+    out.insert("isListItem".into(), doc.is_list_item(c).into());
+    out.insert("useListItemGridLayout".into(), lead.is_some().into());
+    out.insert(
+        "firstVisibleChildAdjustedForListItem".into(),
+        matches!(lead, Some(crate::LeadChild::Component(_))).into(),
+    );
+    out.insert(
+        "firstChildListItemAlignment".into(),
+        doc.first_child_list_item_alignment(c).into(),
+    );
 }
 
 /// The element `DoenetViewer` draws a division of type `division_type`
