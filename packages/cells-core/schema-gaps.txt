@@ -20,7 +20,6 @@
 <else>                             #3052  a branch its parent reads: the export lists types
 <match>                            #3349  matching and cardSort
 <matching>                         #3349  matching and cardSort
-<option>                           #3052  a branch its parent reads: the export lists types
 <pile>                             #3349  matching and cardSort
 <premise>                          #3349  matching and cardSort
 <response>                         #3349  matching and cardSort
@@ -1627,6 +1626,11 @@ odeSystem@number                   #2866
 odeSystem.equationTag              #2866
 odeSystem.styleNumber              #2866
 ol.styleNumber                     #2866
+option@selectForVariants           #3900  read by the select of an <option copy>
+option@selectWeight                #3900  read by the select of an <option copy>
+option.selectForVariants           #2866
+option.selectWeight                #2866
+option.styleNumber                 #2866
 or.styleNumber                     #2866
 or.text                            #2866
 orbitalDiagram.styleNumber         #2866

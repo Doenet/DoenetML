@@ -226,6 +226,13 @@ containers! {
         }
     };
 
+    /// `<option>` outside a `<select>`: an unrendered container, what an
+    /// `<option copy>` in a select copies (COPIES-1.1, #3900).
+    loose_option: ["option"] {
+        renders: Never,
+        scored: Skip,
+    };
+
     /// `<setup>`: an unrendered container.
     setup: ["setup"] with [style_holder] {
         renders: Never,
@@ -266,6 +273,9 @@ mod group_spec;
 #[cfg(all(test, feature = "testing"))]
 #[path = "setup.spec.rs"]
 mod setup_spec;
+#[cfg(all(test, feature = "testing"))]
+#[path = "loose_option.spec.rs"]
+mod loose_option_spec;
 #[cfg(all(test, feature = "testing"))]
 #[path = "sticky_group.spec.rs"]
 mod sticky_group_spec;

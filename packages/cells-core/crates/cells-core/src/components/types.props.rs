@@ -218,6 +218,7 @@ impl ComponentType {
             | Error
             | Hint
             | Setup
+            | LooseOption
             | StyleDefinition
             | FeedbackDefinition
             | Module

@@ -188,6 +188,7 @@ component_types! {
     Error => containers::error::DEFINITION,
     Hint => containers::hint::DEFINITION,
     Setup => containers::setup::DEFINITION,
+    LooseOption => containers::loose_option::DEFINITION,
     StickyGroup => containers::sticky_group::DEFINITION,
     Function => values::curve::TAGS["function"],
     Derivative => values::curve::TAGS["derivative"],
