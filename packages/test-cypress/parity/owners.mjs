@@ -6,7 +6,7 @@
  *
  * Streams: V page layout and text, H inputs and answers, P graph layout and
  * interaction, G graph objects, W renderers the prototype lacks, X inline
- * values and text markup, Y tables, layout containers and sections, K
+ * values and text markup, Y2 tables, layout containers and sections, K
  * keyboard and UI strings, Z accessibility.
  */
 
@@ -101,9 +101,9 @@ const TABLE = [
     // W: an answer and its feedback (Cells: answer UI and record attributes
     // and props); H keeps the inputs, labels and the check-work button
     ["W", 2991, ["answer", "feedback"]],
-    // Y has no umbrella issue yet: the general look issue until it does
+    // Y2 has no umbrella issue yet: the general look issue until it does
     [
-        "Y",
+        "Y2",
         3960,
         [
             "tabular",
