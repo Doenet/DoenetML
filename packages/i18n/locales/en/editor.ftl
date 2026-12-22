@@ -168,12 +168,9 @@ editor-convert-failed = Could not convert to { $format }
 editor-exported = Exported
 editor-copy-to-clipboard = Copy to clipboard
 editor-close = Close
-# Downloading the exported files; "Download All" when there are several.
-editor-download =
-    { $count ->
-        [one] Download
-       *[other] Download All
-    }
+# Downloading the exported file, or all of them when there are several.
+editor-download = Download
+editor-download-all = Download All
 
 
 ## The diagnostics panel

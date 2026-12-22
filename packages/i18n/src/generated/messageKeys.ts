@@ -846,6 +846,7 @@ export type MessageKey =
     | "editor-copy-to-clipboard"
     | "editor-close"
     | "editor-download"
+    | "editor-download-all"
     | "editor-diagnostic-line"
     | "editor-no-errors"
     | "editor-no-warnings"
@@ -1737,6 +1738,7 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "editor-copy-to-clipboard",
     "editor-close",
     "editor-download",
+    "editor-download-all",
     "editor-diagnostic-line",
     "editor-no-errors",
     "editor-no-warnings",

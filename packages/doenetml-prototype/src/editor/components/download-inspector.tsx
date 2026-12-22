@@ -82,9 +82,9 @@ export function DownloadInspector({
                     size="sm"
                     disabled={Object.keys(fileList).length === 0}
                 >
-                    {t("editor-download", {
-                        count: Object.keys(fileList).length > 1 ? 2 : 1,
-                    })}
+                    {Object.keys(fileList).length > 1
+                        ? t("editor-download-all")
+                        : t("editor-download")}
                 </Button>
             </Modal.Footer>
         </Modal>
