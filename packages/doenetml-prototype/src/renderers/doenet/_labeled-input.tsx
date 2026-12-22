@@ -70,6 +70,7 @@ export function LabeledInput({
     bare = false,
     wrapTrailing = false,
     stacked = false,
+    stretch = false,
     htmlId,
     labelProps,
     server,
@@ -87,6 +88,10 @@ export function LabeledInput({
     /** The control and its check-work button in a column, capped at the
      * text's width, as `DoenetViewer` stacks an expanded text input's. */
     stacked?: boolean;
+    /** Stacked, the row stretched to the column, as `DoenetViewer`'s is
+     * for an expanded input of a relative width, so it measures against
+     * it; one of an absolute width keeps the shrink-to-fit row. */
+    stretch?: boolean;
     htmlId?: string;
     labelProps: InputLabelProps;
     server: React.ReactNode;
@@ -118,18 +123,11 @@ export function LabeledInput({
                 style={{
                     display: "inline-flex",
                     ...(stacked
-                        ? // Stretched to the column, as `DoenetViewer`'s
-                          // is for a relative width (the only kind the
-                          // prototype draws), so a 100% field measures
-                          // against it.
-                          {
-                              flexDirection: "column",
-                              maxWidth: "100%",
-                              width: "100%",
-                          }
+                        ? { flexDirection: "column", maxWidth: "100%" }
                         : {}),
                     alignItems: "flex-start",
                     verticalAlign: "baseline",
+                    ...(stacked && stretch ? { width: "100%" } : {}),
                 }}
             >
                 {children}

@@ -757,6 +757,7 @@ export function CypressTest() {
                             autoSubmit,
                         }}
                         darkMode={darkMode}
+                        includeVariantSelector={includeVariantSelector}
                     />
                 </React.Suspense>
             );

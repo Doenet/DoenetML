@@ -243,7 +243,7 @@ describe("an answer's check-work button", () => {
         expect(b.className).toBe("check-work check-work-unvalidated");
         await act(async () => {
             field.dispatchEvent(
-                new KeyboardEvent("keyup", { key: "Enter", bubbles: true }),
+                new KeyboardEvent("keydown", { key: "Enter", bubbles: true }),
             );
         });
         expect(b.className).toBe("check-work check-work-correct");

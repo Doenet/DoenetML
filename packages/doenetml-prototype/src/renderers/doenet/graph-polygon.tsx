@@ -82,18 +82,25 @@ function Shape({
     const latest = React.useRef(node.data.props);
     latest.current = node.data.props;
 
+    // Sides only where they are drawn: a polygon of no line width has none,
+    // as DoenetViewer's (`withLines`), and is made anew when that changes.
+    const withLines = !(
+        typeof node.data.props.selectedStyle?.lineWidth === "number" &&
+        node.data.props.selectedStyle.lineWidth <= 0
+    );
+    const vertexType = closed ? "polygon" : "polyline";
+
     useGraphObjects(board, node.data.props, {
         ready: ({ numericalVertices: v }) => isPoints(v) && v.length > 0,
-        remake: isPoints(numericalVertices) ? numericalVertices.length : 0,
+        remake: `${isPoints(numericalVertices) ? numericalVertices.length : 0} ${withLines}`,
         create: (board, { numericalVertices }, resync) => {
             const vertices: JSG.Point[] = numericalVertices.map(() =>
                 board.create("point", [0, 0], look.vertex()),
             );
-            const polygon: JSG.Polygon = board.create(
-                "polygon",
-                vertices,
-                closed ? look.polygon() : look.openPolygon(),
-            );
+            const polygon: JSG.Polygon = board.create("polygon", vertices, {
+                ...(closed ? look.polygon() : look.openPolygon()),
+                withLines,
+            });
             // An open one has no side from its last vertex to its first.
             if (!closed) {
                 const borders = (polygon as any).borders as JSG.Segment[];
@@ -126,9 +133,28 @@ function Shape({
                     );
                 }),
             );
-            vertices.forEach((v, i) =>
-                v.on("drag", () => move({ [i]: xy(v) })),
-            );
+            // A vertex's handlers once it may be dragged, as DoenetViewer
+            // attaches them (a vertex not dragged has no hit target): a
+            // press focuses the shape, a drag moves the vertex.
+            let vertexHandlers = false;
+            const attachVertexHandlers = () => {
+                if (vertexHandlers) return;
+                vertexHandlers = true;
+                vertices.forEach((v, i) => {
+                    v.on("down", () =>
+                        dispatch(
+                            coreActions.dispatchAction({
+                                component: node.name,
+                                actionName: `${vertexType}Focused`,
+                                componentIdx: id,
+                                args: {},
+                            }),
+                        ),
+                    );
+                    v.on("drag", () => move({ [i]: xy(v) }));
+                    v.on("up", resync);
+                });
+            };
             sendClicked(
                 polygon,
                 dispatch,
@@ -140,12 +166,10 @@ function Shape({
             for (const border of borders) {
                 border.on("up", resync);
             }
-            for (const o of objects) {
-                o.on("up", resync);
-            }
-            return { objects, polygon, vertices };
+            polygon.on("up", resync);
+            return { objects, polygon, vertices, attachVertexHandlers };
         },
-        update: ({ polygon, vertices }, props) => {
+        update: ({ polygon, vertices, attachVertexHandlers }, props) => {
             const { numericalVertices, verticesDraggable, filled } = props;
             // Held in place (`fixed`, `fixLocation`), neither the shape nor
             // a vertex is dragged.
@@ -176,8 +200,12 @@ function Shape({
             for (const border of (polygon as any).borders as JSG.Segment[]) {
                 setFixed(border, !draggable);
             }
+            const verticesMove = verticesDraggable !== false && !held;
             for (const v of vertices) {
-                setVisible(v, verticesDraggable !== false && !held);
+                setVisible(v, verticesMove);
+            }
+            if (verticesMove) {
+                attachVertexHandlers();
             }
             vertices.forEach((v, i) => setCoords(v, ...numericalVertices[i]));
             // JSXGraph's typings leave out a polygon's borders.

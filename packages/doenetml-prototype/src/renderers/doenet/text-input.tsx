@@ -14,6 +14,7 @@ import {
 import "../../../../doenetml/src/Viewer/renderers/textInput.css";
 import { suffixedId } from "../utils";
 import { useTypedText } from "./_typed-text";
+import { OnBoardContext } from "./on-board";
 
 /** Validation state for answer submissions */
 export type ValidationState =
@@ -31,8 +32,20 @@ type TextInputData = {
         /** False where its answer doesn't show or color its correctness:
          * then it wears no correctness class. */
         colorCorrectness?: boolean;
+        /** Its width and an expanded one's height: pixels, or a percentage
+         * (`isAbsolute` false). Absent, `DoenetViewer`'s defaults. */
+        width?: Size;
+        height?: Size;
     } & InputLabelProps;
 };
+
+type Size = { size: number; isAbsolute: boolean };
+
+/** A size as CSS, as `DoenetViewer`'s `sizeToCSS`. */
+function sizeToCSS(size: Size | undefined): string | undefined {
+    if (!size || typeof size.size !== "number") return undefined;
+    return `${size.size}${size.isAbsolute ? "px" : "%"}`;
+}
 
 /** A text field. Every keystroke is sent; Enter and blur commit it. */
 export const TextInput: BasicComponent<TextInputData> = ({ node, htmlId }) => {
@@ -40,11 +53,26 @@ export const TextInput: BasicComponent<TextInputData> = ({ node, htmlId }) => {
     const id = node.data.id;
     const {
         immediateValue: value,
-        expanded,
+        expanded: expandedProp,
         disabled = false,
         colorCorrectness = true,
+        width: widthProp,
+        height: heightProp,
         ...labelProps
     } = node.data.props;
+    // On a graph, as JSXGraph draws it: one line, and a relative width,
+    // with no column to be a share of, falls back to 100px
+    // (`BOARD_INPUT_FALLBACK_WIDTH`).
+    const onBoard = React.useContext(OnBoardContext);
+    const expanded = expandedProp && !onBoard;
+    const width =
+        onBoard && widthProp?.isAbsolute !== true
+            ? "100px"
+            : (sizeToCSS(widthProp) ?? (expanded ? "100%" : "100px"));
+    const height = sizeToCSS(heightProp) ?? "120px";
+    // As `DoenetViewer`'s `expandedRelativeWidth`: only a relative width
+    // needs the row stretched to the column to measure itself against.
+    const stretch = expanded && widthProp?.isAbsolute !== true;
     const state = useInputValidationState(labelProps.creditAchieved);
     const { descriptionId, description } = useDescription(
         node.data.props,
@@ -76,9 +104,7 @@ export const TextInput: BasicComponent<TextInputData> = ({ node, htmlId }) => {
         dispatch(coreActions.dispatchAction(action));
     };
 
-    // `DoenetViewer`'s classes and sizes. The bridge sends no authored
-    // width or height yet, so these are its defaults: 100px wide, or, when
-    // expanded, the column's width and 120px high.
+    // `DoenetViewer`'s classes.
     const className =
         "text-input" +
         (disabled ? " text-input-disabled" : "") +
@@ -96,11 +122,16 @@ export const TextInput: BasicComponent<TextInputData> = ({ node, htmlId }) => {
             e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>,
         ) => type(e.target.value),
         onBlur: updateValue,
-        onKeyUp: (e: React.KeyboardEvent) => {
+        // As `DoenetViewer`'s, as Enter is pressed: in an expanded input,
+        // before its line break is typed, so the value committed is the
+        // text up to it.
+        onKeyDown: (e: React.KeyboardEvent) => {
             if (e.key === "Enter") {
                 updateValue();
-                // Enter submits the answer it sits in.
-                if (!expanded) submit?.();
+                // Enter submits the answer it sits in, unless it is checked.
+                if (!expanded && (state ?? "unvalidated") === "unvalidated") {
+                    submit?.();
+                }
             }
         },
     };
@@ -111,6 +142,7 @@ export const TextInput: BasicComponent<TextInputData> = ({ node, htmlId }) => {
             bare
             wrapTrailing
             stacked={expanded}
+            stretch={stretch}
             htmlId={htmlId}
             labelProps={labelProps}
             server={value}
@@ -124,8 +156,8 @@ export const TextInput: BasicComponent<TextInputData> = ({ node, htmlId }) => {
                         color: "var(--canvasText)",
                         background: "var(--canvas)",
                         boxSizing: "border-box",
-                        width: "100%",
-                        height: "120px",
+                        width,
+                        height,
                         maxWidth: "calc(100% - 8px)",
                     }}
                 />
@@ -136,7 +168,7 @@ export const TextInput: BasicComponent<TextInputData> = ({ node, htmlId }) => {
                         margin: "0px 4px 4px 4px",
                         color: "var(--canvasText)",
                         background: "var(--canvas)",
-                        width: "100px",
+                        width,
                         height: "20px",
                     }}
                 />

@@ -200,6 +200,11 @@ pub(crate) fn check_equality(a: &Expr, b: &Expr, opts: CompareOpts, eq: &EqOptio
     let base = |x: &Expr, y: &Expr| -> f64 {
         let equal = if opts.syntactic {
             me::equals_syntactic(x, y, eq)
+        } else if past_exact_powers(x) || past_exact_powers(y) {
+            // A power no cell can hold exactly is compared by its value:
+            // the engine's exact equality multiplies it out, which takes
+            // as long as an author's exponent makes it.
+            by_value(x, y, eq)
         } else {
             me::equals(x, y, eq)
         };
@@ -356,4 +361,67 @@ pub(crate) fn check_equality(a: &Expr, b: &Expr, opts: CompareOpts, eq: &EqOptio
         return 0.0;
     }
     matched / longest
+}
+
+/// Whether `e` holds an integer power whose exact value is past the bits
+/// the core lets the engine fold (`limits().max_pow_bits`): `b^k` with
+/// `|k|` times `b`'s bits past it, a base that is no number taken as 64
+/// bits, a base with a variable never. The engine's certified equality would multiply it out
+/// regardless, one multiplication of an ever larger rational per power,
+/// and an author's exponent (`(2+3)^71930003`) would hang the tick.
+fn past_exact_powers(e: &Expr) -> bool {
+    let limit = crate::sym::engine::limits().max_pow_bits as f64;
+    e.any_subexpr(&|x| {
+        let Expr::Pow(b, k) = x else {
+            return false;
+        };
+        let Expr::Num(k) = k.as_ref() else {
+            return false;
+        };
+        // A base with a variable is never multiplied out exactly.
+        if b.any_subexpr(&|y| matches!(y, Expr::Sym(_))) {
+            return false;
+        }
+        let k = k.to_f64().abs();
+        if !k.is_finite() {
+            return false;
+        }
+        let bits = match b.as_ref() {
+            Expr::Num(n) => {
+                let v = n.to_f64().abs();
+                if v == 0.0 || v == 1.0 || !v.is_finite() {
+                    0.0
+                } else {
+                    crate::fmath::log2(v).abs().max(1.0)
+                }
+            }
+            _ => 64.0,
+        };
+        k * bits > limit
+    })
+}
+
+/// `x` and `y`, one holding a power past exact folding
+/// ([`past_exact_powers`]), compared by value: two constants equal where
+/// their values agree, to the allowed error in numbers or to a relative
+/// `1e-12`, and never where either is past what a float holds (they agree
+/// on nothing then); an expression with a variable, by sampling.
+fn by_value(x: &Expr, y: &Expr, eq: &EqOptions) -> bool {
+    match (me::evaluate_to_constant(x), me::evaluate_to_constant(y)) {
+        (Some(a), Some(b)) => {
+            let finite = |z: f64| z.is_finite();
+            if !(finite(a.re) && finite(a.im) && finite(b.re) && finite(b.im)) {
+                return false;
+            }
+            let diff = crate::fmath::hypot(a.re - b.re, a.im - b.im);
+            let scale = if eq.allowed_error_is_absolute {
+                1.0
+            } else {
+                crate::fmath::hypot(a.re, a.im).max(crate::fmath::hypot(b.re, b.im))
+            };
+            let tol = eq.allowed_error_in_numbers.max(1e-12);
+            diff <= tol * scale
+        }
+        _ => me::equals_via_real(x, y, eq),
+    }
 }
