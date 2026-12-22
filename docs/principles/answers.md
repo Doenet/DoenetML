@@ -2468,7 +2468,7 @@ expectedFailures:
             - "after step 5 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
 ```
 
-### ANSWERS-1.7: an answer's `<label>` and `<shortDescription>` go to its one written input
+### ANSWERS-1.7: an answer's `<label>`, `<shortDescription>` and `<description>` go to its one written input
 
 **Rule.** A `<label>` written in an answer labels the one input written in it, when that input has
 no label of its own. With several inputs, or an input with a label of its own, it labels none: a
@@ -2480,6 +2480,11 @@ input with a short description of its own, it names none: a warning at load at t
 `<shortDescription>`. (In an answer that makes its own input, it names that input:
 `shortDescription.names`.)
 
+A `<description>` written in an answer goes to that input the same way: it describes the one input
+written in it, when that input has no description of its own. With several inputs, or an input with
+a description of its own, it describes none: a warning at load at the `<description>`. (In an
+answer that makes its own input, it describes that input: `description.written`.)
+
 **Examples.**
 | Written | Result |
 |---|---|
@@ -2487,15 +2492,15 @@ input with a short description of its own, it names none: a warning at load at t
 | `<answer><label>Speed</label><mathInput><label>v</label></mathInput><award><when>true</when></award></answer>` | a warning at `<label>Speed</label>` (today `w0209`) |
 | `<answer><shortDescription>Speed</shortDescription><mathInput/><award>x</award></answer>` | the math input is named "Speed" |
 | `<answer><shortDescription>Speed</shortDescription><mathInput/><mathInput/><award><when>true</when></award></answer>` | a warning at `<shortDescription>Speed</shortDescription>` |
+| `<answer><description><p>Use m/s.</p></description><mathInput/><award>x</award></answer>` | the math input is described by "Use m/s." |
+| `<answer><description><p>Use m/s.</p></description><mathInput/><mathInput/><award><when>true</when></award></answer>` | a warning at `<description><p>Use m/s.</p></description>` |
 
 **Related.** ANSWERS-1.3, DIAGNOSTICS-2.1, DIAGNOSTICS-2.10.
 
 **Status.** Known violations: #2580 (an input written inside a `<group>` in the answer, or with
 `copy`, doesn't take the label, with no warning), #2754 (a copy's own hidden `<label>` falls
-through to the source's), #4249 (an answer's `<shortDescription>` goes to no input written in
-it, with no warning). Open: #3250 (whether an answer's `<description>` goes to the one input written
-in it the same way, with the same warnings; `description.written` names only the input an answer
-makes).
+through to the source's), #4249 (an answer's `<shortDescription>` and `<description>` go to no
+input written in it, with no warning), #4134 (the cells core sends no description).
 
 **Cases.**
 
@@ -2592,6 +2597,69 @@ expectedFailures:
         fails:
             - "after the load: renders mi: shortDescription"
             - 'after the load: no warning at "<shortDescription>Speed</shortDescription>"'
+```
+
+```yaml case
+name: an answer's description describes its one written input
+doenetML: <answer><description><p>Use m/s.</p></description><mathInput name="mi"/><award>x</award></answer>
+expect:
+    shows: "[answer]"
+    renders:
+        mi: { description: Use m/s. }
+expectedFailures:
+    js:
+        ref: "#4249"
+        reason: "the description goes to no input: the math input has none"
+        fails:
+            - "after the load: renders mi: it is drawn as a mathInput, which has no description"
+    cells:
+        ref: "#4134"
+        reason: "no description is sent; and the answer's goes to no input (#4249)"
+        fails:
+            - "after the load: renders mi: it is drawn as a mathInput, which has no description"
+```
+
+```yaml case
+name: with several inputs, the answer's description describes none, with a warning
+doenetML: <answer><description><p>Use m/s.</p></description><mathInput/><mathInput/><award><when>true</when></award></answer>
+expect:
+    shows: "[answer]"
+    diagnostics:
+        - { level: warning, marks: "<description><p>Use m/s.</p></description>" }
+expectedFailures:
+    js:
+        ref: "#4249"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "<description><p>Use m/s.</p></description>"'
+    cells:
+        ref: "#4249"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "<description><p>Use m/s.</p></description>"'
+```
+
+```yaml case
+name: an input with a description of its own isn't described by the answer's, with a warning
+doenetML: <answer><description><p>Use m/s.</p></description><mathInput name="mi"><description><p>In meters.</p></description></mathInput><award>x</award></answer>
+expect:
+    shows: "[answer]"
+    renders:
+        mi: { description: In meters. }
+    diagnostics:
+        - { level: warning, marks: "<description><p>Use m/s.</p></description>" }
+expectedFailures:
+    js:
+        ref: "#4249"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "<description><p>Use m/s.</p></description>"'
+    cells:
+        ref: "#4249"
+        reason: "no warning; and no description is sent (#4134)"
+        fails:
+            - "after the load: renders mi: it is drawn as a mathInput, which has no description"
+            - 'after the load: no warning at "<description><p>Use m/s.</p></description>"'
 ```
 
 ### ANSWERS-1.8: a list answer compares in order, unless told otherwise

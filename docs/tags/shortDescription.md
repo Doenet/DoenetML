@@ -1,7 +1,7 @@
 # `<shortDescription>`
 
 What a `<shortDescription>` does: it gives the component it is written in, a graph, an image, a
-video, a chart, an input or an answer, its accessible name, the few words a screen reader says for
+video, a chart, an input, an answer, a matching or a card sort, its accessible name, the few words a screen reader says for
 it where the reader meets it. It isn't drawn with the document's content. This is a tag spec
 ([README](README.md)): each statement has an id from what it says, `shortDescription.names`, and
 under it the cases that check it, run on the JavaScript core and the cells core.
@@ -24,9 +24,12 @@ does (ANSWERS-1.7).
 
 **Statement.** A `<shortDescription>` written in a `<graph>`, an `<image>`, a `<video>`, a
 `<chart>` or an input (a `<textInput>`, a `<mathInput>`, a `<booleanInput>`, a `<choiceInput>`, a
-`<matrixInput>`, a `<fractionInput>`, a `<slider>`: `shortDescription.slider`) is that component's accessible name: what a screen reader
-says for it where the reader meets it. Written in an `<answer>`, it names the input the answer
-makes. It isn't drawn with the document's content.
+`<matrixInput>`, a `<fractionInput>`, a `<slider>`: `shortDescription.slider`), a `<matching>` or a
+`<cardSort>` is that component's accessible name: what a screen reader says for it where the
+reader meets it. Written in an `<answer>`, it names the input the answer makes. It isn't drawn with
+the document's content. The case runner has no description of a matching or a card sort yet, so no
+case reads what they are named by; that a short description names them for the accessibility
+diagnostic is DIAGNOSTICS-2.10's case.
 
 ```yaml case
 name: a graph is named by its short description
@@ -912,10 +915,3 @@ expectedFailures:
             - "after the load: $d.decorative is"
             - 'after the load: unexpected error cells-unsupported-attribute at "<chart name=\"c\" type=\"bar\" decorative><number>1</number></chart>"'
 ```
-
-## Open items
-
-- **`<matching>` and `<cardSort>`.** Each takes a `<shortDescription>` as its accessible name on the
-  JavaScript core, and one with neither a short description nor a label gets an accessibility
-  diagnostic there. Neither tag has a spec yet, and whether `shortDescription.names` and
-  DIAGNOSTICS-2.10 cover them isn't stated (#3250).

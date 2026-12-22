@@ -2061,8 +2061,8 @@ only after a reload), #2729 (the editor's diagnostics from load are never decide
 
 **Rule.** A `<graph>`, an `<image>`, a `<video>`, a `<chart>` or an input (a `<textInput>`, a
 `<mathInput>`, a `<booleanInput>`, a `<choiceInput>`, a `<matrixInput>`, a `<fractionInput>`, a
-`<slider>`, or the input an `<answer>` makes) that has no short description and no label, and isn't
-`decorative`, gets an accessibility diagnostic at its opening tag (`<graph`), of level 1: a reader
+`<slider>`, or the input an `<answer>` makes), a `<matching>` or a `<cardSort>` (which a reader
+operates as an input) that has no short description and no label, and isn't `decorative`, gets an accessibility diagnostic at its opening tag (`<graph`), of level 1: a reader
 using a screen reader would meet it with no name. A short description or a label with no text in it
 (empty or blank) is none. So is one that is a reference whose value is blank at load. A `<label
 for>` naming the input is its label (one that is a graph object's label, in a graph, isn't), and so
@@ -2086,6 +2086,7 @@ accessibility diagnostic draws nothing: no error box, and the component is drawn
 | `<answer>x</answer>` | level 1 at `<answer`: the input it makes has no name |
 | `<booleanInput name="b" prefill="true"><label>Hide</label></booleanInput><textInput hide="$b"/>` | level 1 at `<textInput` at load, though it is hidden; unchecking `b` shows it and adds none |
 | `<setup><graph name="g"/></setup>`; `<textInput hide/>` | none |
+| `<matching><match><premise>a</premise><response>1</response></match></matching>` | level 1 at `<matching` |
 
 **Exceptions.**
 - Which tags a short description names, and what it reads as: the `<shortDescription>` spec
@@ -2093,9 +2094,6 @@ accessibility diagnostic draws nothing: no error box, and the component is drawn
   advisory of level 2 at the `<shortDescription` (`shortDescription.math`), not this rule.
 - An accessibility diagnostic about something else, as a division's heading color that is too
   faint to read, isn't covered here.
-- A `<matching>` and a `<cardSort>` take a short description and a label too, and the JavaScript
-  core reports one with neither in the same way; whether this rule covers them isn't stated yet
-  (#3250).
 
 **Why.** A reader using a screen reader can't use what has no name, and a reader meets content an
 author's document reveals later (a later step, a case chosen by an answer): reporting it only once it
@@ -2105,7 +2103,8 @@ is shown would tell the author after a reader had met it.
 
 **Status.** Known violations: #4244 (a component hidden for now, held back by a cascade, or in a
 case not chosen is reported only once it is shown), #4248 (a `<slider>` with no name isn't
-reported), #4289 (typing that blanks a label that is a reference adds one).
+reported), #4289 (typing that blanks a label that is a reference adds one), #3349 (the cells core
+has no `<matching>` or `<cardSort>`).
 
 **Cases.**
 
@@ -2569,6 +2568,29 @@ expectedFailures:
         reason: "each is reported"
         fails:
             - 'after the load: unexpected accessibility level 1 doenet-a0003 at "<textInput"'
+```
+
+```yaml case
+name: a matching and a card sort with no short description and no label are reported; a short description or a label names them
+doenetML: |
+    <matching><match><premise>a</premise><response>1</response></match><match><premise>b</premise><response>2</response></match></matching>
+    <matching><shortDescription>Match</shortDescription><match><premise>a</premise><response>1</response></match><match><premise>b</premise><response>2</response></match></matching>
+    <matching><label>Match</label><match><premise>a</premise><response>1</response></match><match><premise>b</premise><response>2</response></match></matching>
+    <cardSort><pile><card>a1</card><card>a2</card></pile><card>c</card></cardSort>
+    <cardSort><shortDescription>Sort</shortDescription><pile><card>a1</card><card>a2</card></pile><card>c</card></cardSort>
+    <cardSort><label>Sort</label><pile><card>a1</card><card>a2</card></pile><card>c</card></cardSort>
+expect:
+    accessibility:
+        - { level: 1, marks: "<matching", code: doenet-a0003 }
+        - { level: 1, marks: "<cardSort", code: doenet-a0003 }
+expectedFailures:
+    cells:
+        ref: "#3349"
+        reason: "the cells core has no matching or card sort: an error at each, and none reported"
+        fails:
+            - "after the load: unexpected error doenet-e0002"
+            - 'after the load: no accessibility level 1 at "<matching"'
+            - 'after the load: no accessibility level 1 at "<cardSort"'
 ```
 
 ---
