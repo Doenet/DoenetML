@@ -412,6 +412,25 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0108 at "<samplePrimeNumbers extend='
 ```
 
+```yaml case
+name: displayWithCommas of false on a list a math reads changes nothing
+doenetML: |
+    <p><math simplify>sum(<sequence to="4" displayWithCommas="false"/>)</math>|<math>(<repeat for="1 2" valueName="v" displayWithCommas="false"><number>$v</number></repeat>)</math></p>
+expect: { shows: "10|(1, 2)" }
+expectedFailures:
+    js:
+        ref: "#2845"
+        reason: "displayWithCommas is not a name yet: e0004"
+        fails:
+            - 'after the load: unexpected error doenet-e0004 at "displayWithCommas=\"false\""'
+    cells:
+        ref: "#3796"
+        reason: "a repeat inside a math is refused"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported at "<math>'
+```
+
 ### LISTS-2.1: in nested lists the innermost decides its commas, and each item of the outer list is one item
 
 **Rule.** Where lists and groups nest, each list puts commas between its own items:
@@ -2733,6 +2752,43 @@ expectedFailures:
             - 'after step 1 (typeMath): no info at "<mathInput name=\"mi\" prefill=\"3\"/>"'
 ```
 
+```yaml case
+name: a list that is a math's whole content, or written in one outside brackets, is a type mismatch
+doenetML: <setup><sequence name="s" to="4"/></setup><p><math>$s</math>|<math>2<sequence to="4"/></math></p>
+expect:
+    shows: "＿|2 ＿"
+    diagnostics:
+        - { level: warning, marks: $s, code: doenet-w0203 }
+        - { level: warning, marks: <sequence to="4"/>, code: doenet-w0203 }
+expectedFailures:
+    cells:
+        ref: "#4315"
+        reason: "the list is shown in the math, with no warning"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "$s"'
+            - 'after the load: no warning at "<sequence to=\"4\"/>"'
+```
+
+```yaml case
+name: a function in a math given a list takes its items
+doenetML: <setup><sequence name="s" to="4"/></setup><p><math simplify>sum($s)</math></p>
+expect: { shows: "10" }
+```
+
+```yaml case
+name: a math with a comma beside a reference, in LaTeX, or as a thousands separator is an error, suggesting a list
+doenetML: |
+    <setup><math name="a">x</math></setup>
+    <math>1, 2</math><math>$a, 2</math><math format="latex">\frac{1}{2}, 3</math><math>1,000</math>
+expect:
+    diagnostics:
+        - { level: error, marks: '<math>1, 2</math>', quotes: ["<list>1, 2</list>"], code: doenet-e0098 }
+        - { level: error, marks: '<math>$a, 2</math>', quotes: ["<list>$a, 2</list>"], code: doenet-e0098 }
+        - { level: error, marks: '<math format="latex">\frac{1}{2}, 3</math>', code: doenet-e0098 }
+        - { level: error, marks: '<math>1,000</math>', code: doenet-e0098 }
+```
+
 ### LISTS-1.8: `<list>` is the tag for every list, and its type is decided at load
 
 **Rule.** `<list>` is the one tag for a list of values, of objects, or of content. It is a
@@ -3671,6 +3727,42 @@ expectedFailures:
             - "after step 2 (typeMath): shows"
             - 'after step 2 (typeMath): no info at "<repeatForSequence from=\"2\"'
             - 'after step 2 (typeMath): unexpected error cells-unsupported at "<math>(<repeatForSequence'
+```
+
+```yaml case
+name: lists written in braces beside other items join them
+doenetML: <math>{<list>a b c</list>, d, <list>e f</list>}</math>
+expect: { shows: '\{a, b, c, d, e, f\}' }
+expectedFailures:
+    cells:
+        ref: "#4315"
+        reason: "a list written inside a math is refused"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported at "<math>{<list>a b c</list>, d, <list>e f</list>}</math>"'
+```
+
+```yaml case
+name: a repeat in brackets in a math gives an entry for each iteration, the product of what the iteration holds; outside them it is a type mismatch
+principle: [LISTS-1.1, LISTS-1.7]
+doenetML: |
+    <setup><repeat name="r" for="1 2 3" valueName="v"><number>$v^2</number> <math>x</math></repeat></setup>
+    <p><math simplify>($r)</math>|<math>$r</math>|<math>2$r</math></p>
+expect:
+    shows: "(x, 4 x, 9 x)|＿|2 ＿"
+    diagnostics:
+        - { level: warning, marks: $r, code: doenet-w0203 }
+        - { level: warning, marks: $r, code: doenet-w0203 }
+expectedFailures:
+    cells:
+        ref: "#3796"
+        reason: "a repeat inside a math is refused"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "$r"'
+            - 'after the load: unexpected error cells-no-default-prop at "<math simplify>($r)</math>"'
+            - 'after the load: unexpected error cells-no-default-prop at "<math>$r</math>"'
+            - 'after the load: unexpected error cells-no-default-prop at "<math>2$r</math>"'
 ```
 
 ### LISTS-2.10: a list of points takes vectors, and a list of vectors takes points
