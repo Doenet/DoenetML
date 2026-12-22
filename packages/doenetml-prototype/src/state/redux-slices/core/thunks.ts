@@ -186,13 +186,22 @@ export const coreThunks = {
                 // host keeps the state opaquely, and `SPLICE.getState`'s
                 // answer is restored only for the same source
                 // (`../../../splice-get-state`).
-                const report = cidStamper(
-                    (stamped: ScoreAndStateReport) =>
-                        reportScoreAndState(instance.host, stamped),
-                    instance.loadSource ?? "",
+                // Hashed before the worker starts, so every report goes out
+                // at once with it. A hash that fails leaves the state
+                // without one, which `SPLICE.getState` then won't restore.
+                const cid = await cidFromText(instance.loadSource ?? "").catch(
+                    () => undefined,
                 );
+                if (isStaleLoad(instance, generation)) return;
                 await worker.initialize({ flags, ...attempt });
-                await worker.setStateReporter(Comlink.proxy(report));
+                await worker.setStateReporter(
+                    Comlink.proxy((report: ScoreAndStateReport) =>
+                        reportScoreAndState(
+                            instance.host,
+                            withCid(report, cid),
+                        ),
+                    ),
+                );
                 await worker.setEventSender(
                     Comlink.proxy((event: unknown) =>
                         sendEvent(instance.host, event),
@@ -423,45 +432,11 @@ async function refreshDiagnostics(
 /** `report` with `cid` inside its state. */
 function withCid(
     report: ScoreAndStateReport,
-    cid: string,
+    cid: string | undefined,
 ): ScoreAndStateReport {
     const state = report.state as unknown;
-    if (state == null || typeof state !== "object") return report;
+    if (cid === undefined || state == null || typeof state !== "object") {
+        return report;
+    }
     return { ...report, state: { ...state, cid } } as ScoreAndStateReport;
-}
-
-/**
- * A reporter that hands `send` each report with the `cid` of `source`
- * inside its state: at once once the `cid` is known (it is by the first
- * report, in practice, being started before the worker initializes), and
- * until then in order, as each lands. A report with no state object to
- * stamp goes at once.
- */
-function cidStamper(
-    send: (report: ScoreAndStateReport) => void,
-    source: string,
-): (report: ScoreAndStateReport) => void {
-    let cid: string | undefined;
-    const known = cidFromText(source).then((c) => {
-        cid = c;
-    });
-    // The last report waiting on the `cid`, or `null` once none is.
-    let pending: Promise<unknown> | null = known;
-    known.then(() => {
-        if (pending === known) pending = null;
-    });
-    return (report) => {
-        const state = report.state as unknown;
-        if (pending === null || state == null || typeof state !== "object") {
-            send(withCid(report, cid!));
-            return;
-        }
-        const queued: Promise<unknown> = pending.then(() =>
-            send(withCid(report, cid!)),
-        );
-        pending = queued;
-        queued.then(() => {
-            if (pending === queued) pending = null;
-        });
-    };
 }

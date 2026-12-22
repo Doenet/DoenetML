@@ -1165,7 +1165,8 @@ impl<'c> Builder<'c> {
                     let node = self.compiled.plans.templates[t.index()]
                         .row(ElemId::from_index(e))
                         .node;
-                    match self.expand_choice(cid, node, scope, comp) {
+                    let owner = self.repeat_node(t, ElemId::from_index(e));
+                    match self.expand_choice(cid, owner, scope, comp) {
                         Ok(kids) => kids,
                         Err(err) => {
                             self.fail_at(node);
@@ -1206,37 +1207,21 @@ impl<'c> Builder<'c> {
         Ok(out)
     }
 
-    /// The node a repeat's iterations and count are keyed by: its own;
-    /// for a clone, the copy's it is in (ADR 0075); or for one outlining
-    /// made (a matrix input's row, ADR 0045) the nearest enclosing
-    /// element's, which no other repeat in its scope shares.
-    fn repeat_node(&self, mut t: TemplateId, mut e: ElemId) -> NodeId {
+    /// The node a repeat's iterations and count are keyed by: its own; for
+    /// an inner element outlining made (a spreadsheet's grid, ADR 0131) its
+    /// owner's; else, for one no DoenetML node is written for (a clone or
+    /// a rebuild in a copied container), a node of its element key
+    /// ([`crate::compile::ir::owner_node`]), which saved state names, so
+    /// two in one copy, and the same one in two copies, are keyed apart.
+    fn repeat_node(&self, t: TemplateId, mut e: ElemId) -> NodeId {
+        let tpl = &self.compiled.plans.templates[t.index()];
         loop {
-            let node = self.compiled.plans.templates[t.index()].row(e).node;
-            if node != NodeId::NONE {
-                return node;
+            let row = tpl.row(e);
+            if row.node != NodeId::NONE {
+                return row.node;
             }
-            // A clone (a shape over a repeat's points in a copied
-            // container, ADR 0075): the copy's, which holds no other.
-            let tpl = &self.compiled.plans.templates[t.index()];
-            if tpl.row(e).cloned {
-                let mut copy = e;
-                while tpl.row(copy).cloned {
-                    let up = tpl.row(copy).name_scope;
-                    if up == crate::compile::ir::ROOT_SCOPE || up == copy {
-                        break;
-                    }
-                    copy = up;
-                }
-                let node = tpl.row(copy).node;
-                if node != NodeId::NONE {
-                    return node;
-                }
-            }
-            // An inner element outlining made (a spreadsheet's grid, ADR
-            // 0133): its owner's, which holds no other.
-            let owner = tpl.row(e).name_scope;
-            if !tpl.row(e).cloned
+            let owner = row.name_scope;
+            if !row.cloned
                 && owner != crate::compile::ir::ROOT_SCOPE
                 && owner != e
                 && tpl
@@ -1244,15 +1229,12 @@ impl<'c> Builder<'c> {
                     .component_type
                     .inner()
                     .iter()
-                    .any(|i| i.ty == tpl.row(e).component_type)
+                    .any(|i| i.ty == row.component_type)
             {
                 e = owner;
                 continue;
             }
-            match self.compiled.plans.templates[t.index()].parent {
-                Some((pt, pe)) => (t, e) = (pt, pe),
-                None => return node,
-            }
+            return crate::compile::ir::owner_node(NodeId::NONE, tpl.sealed.elems[e.index()].key);
         }
     }
 

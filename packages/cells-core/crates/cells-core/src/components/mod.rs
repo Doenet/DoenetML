@@ -2218,7 +2218,9 @@ mod tests {
         // `own_elem` names the element a spreadsheet plans, whose grid's
         // counts alias its own (ADR 0133). `within` says a `<cell>` sits in
         // a spreadsheet, whose cells a reader types into (ADR 0133).
-        const PLAN_CTX_METHODS: usize = 115;
+        // `last_child_written` finds a graph's `<xLabel>` and `<yLabel>`
+        // children, one type told apart by its tag (#3000).
+        const PLAN_CTX_METHODS: usize = 116;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

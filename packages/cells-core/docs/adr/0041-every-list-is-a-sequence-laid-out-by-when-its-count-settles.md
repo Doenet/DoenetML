@@ -496,7 +496,12 @@ otherwise.
      the engine's comparison (`SymKind::Compare`, `sym/compare.rs`), and a
      side of `=` that is one reference to a `<math>` written `unordered`
      makes that comparison unordered, read from the referent's source at
-     the comparison, never carried by the value. `$a = $b`, two
+     the comparison, never carried by the value. Amended (#2986): where the
+     referent writes `unordered` as a value (`unordered="$b"`), the
+     comparison is planned both ways, ordered and unordered, and chooses
+     by the referent's `unordered` prop where it runs; that prop follows
+     the value, and an extend that writes its own has its own. Diagnostics
+     stay at compile time. `$a = $b`, two
      references the planner cannot tell apart from numbers, is compared
      in the engine when the type pass finds one stands for an expression
      (`Post::ComparePair` under `Flow::ValueOf`), else as numbers.
@@ -508,8 +513,8 @@ otherwise.
      and shows intervals): the operator reads no string. `format="latex"`
      math text and `<subsetOfRealsInput>` are not done.
    - `unordered` on a `<math>` counts only where it is alone on a side of
-     `=`, written literally; `<math unordered="$b">` and an unordered math
-     inside a list are not read.
+     `=`, written literally or as a value (amended above); an unordered
+     math inside a list is not read.
    - A `<math>` written `(1, 2, 3)` is still a tuple component, one cell
      per entry, so `$t = $u` over two of them, and `matchPartial` over
      them, wait for step 5's merge; a list (`1, 2, 3`) works.

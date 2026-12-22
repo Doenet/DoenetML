@@ -29,6 +29,14 @@ spec! {
         expect { "r.value" = 3, "c.value" = 1 }
     }
 
+    case "matrix and matrixSize read its value as a matrix" {
+        doenet r#"<mathInput name="mi" prefill="(1,2)"/><math name="m" extend="$mi.matrix"/>
+                  <list name="s" type="number">$mi.matrixSize</list>"#;
+        expect { "m.expr" = "[[1], [2]]", "s.numItems" = 2 }
+        request { "mi.expr" = "(5,4,3)" }
+        expect { "m.expr" = "[[5], [4], [3]]", "s.numItems" = 2 }
+    }
+
     case "text and latex are the value, rounded by the input's settings" {
         doenet r#"<mathInput name="mi" displayDigits="3" prefill="2.4295639461593x"/>
                   <mathInput name="mj" padZeros avoidScientificNotation/>
