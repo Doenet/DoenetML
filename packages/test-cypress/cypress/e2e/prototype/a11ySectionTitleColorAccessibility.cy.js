@@ -198,22 +198,17 @@ describe(
             expectColorContrastA11yPass();
         });
 
-        knownFailure(
-            "#3350",
-            "a section heading has no `.section-heading-p`",
-            "insufficient completedColor in light mode emits diagnostic and fails axe after completion",
-            () => {
-                // #666666 against black text is 3.66:1, which fails WCAG AA.
-                loadAwardedProblem({
-                    problemAttributes: 'completedColor="#666666"',
-                });
+        it("insufficient completedColor in light mode emits diagnostic and fails axe after completion", () => {
+            // #666666 against black text is 3.66:1, which fails WCAG AA.
+            loadAwardedProblem({
+                problemAttributes: 'completedColor="#666666"',
+            });
 
-                expectHeadingColorDiagnostic({ colorName: "completedColor" });
+            expectHeadingColorDiagnostic({ colorName: "completedColor" });
 
-                submitAnswerAndExpectHeadingColor("rgb(102, 102, 102)");
-                expectColorContrastA11yFail();
-            },
-        );
+            submitAnswerAndExpectHeadingColor("rgb(102, 102, 102)");
+            expectColorContrastA11yFail();
+        });
 
         knownFailure(
             "#3350",
@@ -253,28 +248,23 @@ describe(
             expectColorContrastA11yPass();
         });
 
-        knownFailure(
-            "#3350",
-            "a section heading has no `.section-heading-p`",
-            "insufficient inProgressColorDarkMode emits diagnostic and fails axe after partial credit",
-            () => {
-                // #8a8a8a against white text is 3.45:1, which fails WCAG AA.
-                loadAwardedProblem({
-                    darkMode: "dark",
-                    awardCredit: 0.5,
-                    problemAttributes: 'inProgressColorDarkMode="#8a8a8a"',
-                });
+        it("insufficient inProgressColorDarkMode emits diagnostic and fails axe after partial credit", () => {
+            // #8a8a8a against white text is 3.45:1, which fails WCAG AA.
+            loadAwardedProblem({
+                darkMode: "dark",
+                awardCredit: 0.5,
+                problemAttributes: 'inProgressColorDarkMode="#8a8a8a"',
+            });
 
-                expectHeadingColorDiagnostic({
-                    colorName: "inProgressColorDarkMode",
-                    modeSuffix: "(dark mode)",
-                });
+            expectHeadingColorDiagnostic({
+                colorName: "inProgressColorDarkMode",
+                modeSuffix: "(dark mode)",
+            });
 
-                submitAnswerAndExpectHeadingColor("rgb(138, 138, 138)");
-                cy.wait(200);
-                expectColorContrastA11yFail();
-            },
-        );
+            submitAnswerAndExpectHeadingColor("rgb(138, 138, 138)");
+            cy.wait(200);
+            expectColorContrastA11yFail();
+        });
 
         knownFailure(
             "#3350",
@@ -331,26 +321,21 @@ describe(
             },
         );
 
-        knownFailure(
-            "#3350",
-            "a section heading has no `.section-heading-p`",
-            "insufficient completedColorDarkMode emits diagnostic and fails axe after completion",
-            () => {
-                // #a6f19f against white text is 1.34:1, which fails WCAG AA.
-                loadAwardedProblem({
-                    darkMode: "dark",
-                    problemAttributes: 'completedColorDarkMode="#a6f19f"',
-                });
+        it("insufficient completedColorDarkMode emits diagnostic and fails axe after completion", () => {
+            // #a6f19f against white text is 1.34:1, which fails WCAG AA.
+            loadAwardedProblem({
+                darkMode: "dark",
+                problemAttributes: 'completedColorDarkMode="#a6f19f"',
+            });
 
-                expectHeadingColorDiagnostic({
-                    colorName: "completedColorDarkMode",
-                    modeSuffix: "(dark mode)",
-                });
+            expectHeadingColorDiagnostic({
+                colorName: "completedColorDarkMode",
+                modeSuffix: "(dark mode)",
+            });
 
-                submitAnswerAndExpectHeadingColor("rgb(166, 241, 159)");
-                cy.wait(200);
-                expectColorContrastA11yFail();
-            },
-        );
+            submitAnswerAndExpectHeadingColor("rgb(166, 241, 159)");
+            cy.wait(200);
+            expectColorContrastA11yFail();
+        });
     },
 );

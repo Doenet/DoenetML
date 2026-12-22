@@ -669,7 +669,7 @@ describe(
 
         knownFailure(
             "#2921",
-            "a graph's point fills don't follow a dark-mode toggle",
+            "the cells core has no alwaysVisible on bezierControls",
             "bezier handles update after a dark-mode toggle",
             () => {
                 cy.clearIndexedDB();

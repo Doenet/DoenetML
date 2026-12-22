@@ -334,6 +334,11 @@ jobs:
     principle-cases:
         name: Principle cases (both cores)
         runs-on: ubuntu-latest
+        # About 12 minutes. A source that loops inside the wasm core can't be
+        # stopped by a test's timeout (the loop is synchronous), so the job's
+        # own limit ends it, rather than GitHub's six hours, which held every
+        # later run on the branch behind it.
+        timeout-minutes: 45
         needs: build
         steps:
             - uses: actions/checkout@v6
