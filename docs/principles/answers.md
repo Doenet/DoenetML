@@ -2770,12 +2770,8 @@ steps:
 expectedFailures:
     cells:
         ref: "#3668"
-        reason: "no w0221"
+        reason: "a list typed into a plain math input gets no info"
         fails:
-            - 'after the load: no warning at "<award>1, 2</award>" quoting ["<'
-            - 'no warning at "<answer><mathInput/>1, 2</answer>"'
-            - 'no warning at "<award><list>1 2</list></award>"'
-            - 'no warning at "<award>1, 2</award>"'
             - 'no info at "<mathInput name=\"m1\"/>"'
 ```
 
@@ -2789,16 +2785,6 @@ expect:
     diagnostics:
         - { level: warning, marks: <list type="text">a b</list> }
         - { level: warning, marks: <award><list type="number">1 2</list></award> }
-expectedFailures:
-    cells:
-        ref: "#3668"
-        reason: "a <list> in an award is cells-unsupported, and no w0205 or w0221"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no warning at "<list type=\"text\">a b</list>"'
-            - 'after the load: no warning at "<award><list type=\"number\">1 2</list></award>"'
-            - 'after the load: unexpected error cells-unsupported at "<answer><mathInput/><award><list type=\"'
-            - 'unexpected error cells-unsupported at "<award><list type=\"text\">a b</list></award>"'
 ```
 
 ```yaml case

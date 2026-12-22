@@ -85,10 +85,12 @@ export const BooleanInput: BasicComponent<BooleanInputData> = ({
             });
     };
     const inputId = suffixedId(htmlId, "_input");
-    const label = processLabelWithMath(
-        labelProps.label,
-        labelProps.labelHasLatex,
-    );
+    // In the span `DoenetViewer`'s `<label>` component draws.
+    const label = labelProps.label?.trim() ? (
+        <span>
+            {processLabelWithMath(labelProps.label, labelProps.labelHasLatex)}
+        </span>
+    ) : null;
     const hasLabel = !!labelProps.label?.trim();
     const aria = controlAriaProps(htmlId, labelProps);
     const labelId = suffixedId(htmlId, "-label");
