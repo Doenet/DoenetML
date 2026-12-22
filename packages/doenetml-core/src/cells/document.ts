@@ -171,6 +171,8 @@ const CLICKED = new Map(
 /** The types whose `open` only `revealSolution` sets: a request may close
  * them, never open them. */
 const SOLUTIONS = new Set(["solution", "givenAnswer"]);
+/** Divisions a reader opens and closes, even in a read-only document. */
+const NAVIGATED_DIVISIONS = new Set(["section", "aside", "proof", "hint"]);
 
 /** A call refused before it reached the core, with why. */
 function refused(message: string): CallResult {
@@ -1093,10 +1095,14 @@ export class CellsDocument implements DoenetDocument {
         | { act: { action: string; args: () => number[] } }
         | { actions: string[]; arg: () => number }
         | { reason: RefusalReason } {
-        if (this._readOnly()) return { reason: "readOnly" };
         const c = bridge._componentById.get(component);
-        if (c === undefined || c === NONE) return { reason: "notWritable" };
+        if (c === undefined || c === NONE) {
+            return { reason: this._readOnly() ? "readOnly" : "notWritable" };
+        }
         const type = bridge.table.componentType(c);
+        if (this._readOnly() && !this._navigation(type, prop)) {
+            return { reason: "readOnly" };
+        }
         const widget = widgetOf(type, prop);
         if (widget !== undefined) {
             if (index !== undefined) return { reason: "notWritable" };
@@ -1236,6 +1242,17 @@ export class CellsDocument implements DoenetDocument {
         return this._flags.readOnly ?? DEFAULT_FLAGS.readOnly;
     }
 
+    /** Whether `prop` of a `type` is a reader's navigation, which a
+     * read-only document still takes (CORE-REQUESTS row 78, the
+     * JavaScript core's `overrideReadOnly`): a paginator's page, a
+     * division's or a hint's open state. */
+    _navigation(type: string, prop: string): boolean {
+        return (
+            (type === "paginator" && prop === "currentPage") ||
+            (NAVIGATED_DIVISIONS.has(type) && prop === "open")
+        );
+    }
+
     /** The props of component `c` a consumer may request now: its type's
      * public props whose cells are all interactive and none held, and
      * whose drag flags let them move; none on a read-only document. Of a
@@ -1266,7 +1283,17 @@ export class CellsDocument implements DoenetDocument {
     }
 
     _writable(bridge: CellsBridge, c: number): WritableProp[] {
-        if (this._readOnly()) return [];
+        if (this._readOnly()) {
+            // Only a reader's navigation (CORE-REQUESTS row 78).
+            const type = bridge.table.componentType(c);
+            return widgetsOf(type)
+                .filter(
+                    ([name, widget]) =>
+                        this._navigation(type, name) &&
+                        this._widgetRefusal(bridge, c, widget) === undefined,
+                )
+                .map(([name]) => ({ prop: name }));
+        }
         const core = bridge.core;
         if (core.comp_disabled(c)) return [];
         const candidates = this._writableCandidates(bridge, c);
@@ -1594,6 +1621,10 @@ export class CellsDocument implements DoenetDocument {
                 this._force.forceDisable === true ||
                 (this._flags.readOnly ?? DEFAULT_FLAGS.readOnly),
             forceShowCorrectness: this._force.forceShowCorrectness ?? false,
+            // But a reader still turns pages (CORE-REQUESTS row 78).
+            keepNavigation:
+                this._force.forceDisable !== true &&
+                (this._flags.readOnly ?? DEFAULT_FLAGS.readOnly),
         };
     }
 
@@ -1973,11 +2004,13 @@ function drawnAs(
         revealCascades,
         forceDisable = false,
         forceShowCorrectness = false,
+        keepNavigation = false,
     }: {
         graphRenderer: string | null;
         revealCascades: boolean;
         forceDisable?: boolean;
         forceShowCorrectness?: boolean;
+        keepNavigation?: boolean;
     },
 ): DastRoot {
     if (
@@ -2014,7 +2047,16 @@ function drawnAs(
             // Disabled from the document down (INHERITANCE-1.5), and
             // wherever a `disabled` is written: only what takes it is given
             // it (INHERITANCE-1.4).
-            if (forceDisable) {
+            if (
+                forceDisable &&
+                keepNavigation &&
+                node.name === "paginatorControls"
+            ) {
+                // Its buttons only turn pages: as written, else enabled.
+                if (named("disabled").length === 0) {
+                    set(node, "disabled", "false");
+                }
+            } else if (forceDisable) {
                 const written = named("disabled");
                 for (const k of written) set(node, k, "true");
                 if (node.name === "document" && written.length === 0) {
