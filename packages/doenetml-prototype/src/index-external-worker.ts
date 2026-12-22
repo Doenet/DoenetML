@@ -39,18 +39,35 @@ export function setExternalCoreWorkerUrl(workerUrl: string) {
 // below as a build-time asset reference.
 const workerPath = "./doenetml-worker/index.js";
 
-/** The worker directory beside this bundle, or `null` where this module's
- * URL has none (a `blob:` or `data:` URL): the defaults then stay. */
-function workerUrlBesideBundle(): string | null {
+/**
+ * The JavaScript core's worker beside this bundle, as
+ * `@doenet/doenetml`'s entry resolves it: or, where this module's URL has
+ * no "beside" (a bundle evaluated from a `blob:` or `data:` URL, as the
+ * iframe wrapper's tests load it), the origin-root `/doenetml-worker/`
+ * against the document's base URL, which a `srcdoc` iframe inherits from
+ * the page that embeds it. `null` if neither resolves: the defaults stay.
+ */
+export function workerUrlBesideBundle(
+    moduleUrl: string,
+    baseUri: string | undefined,
+): string | null {
     try {
-        return new URL(workerPath, import.meta.url).href;
+        return new URL(workerPath, moduleUrl).href;
+    } catch {
+        // No hierarchical URL to resolve against.
+    }
+    try {
+        return new URL("/doenetml-worker/index.js", baseUri).href;
     } catch {
         return null;
     }
 }
 
 if (!hostProvidedWorkerUrl) {
-    const beside = workerUrlBesideBundle();
+    const beside = workerUrlBesideBundle(
+        import.meta.url,
+        typeof document === "undefined" ? undefined : document.baseURI,
+    );
     if (beside !== null) {
         setExternalCoreWorkerUrl(beside);
     }
