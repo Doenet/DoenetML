@@ -1,14 +1,14 @@
-no attributes: the unit circle, its center and radius free: cells 33 · essential 11 · constant 18 · instrs 4 · components 4
-center only: radius 1: cells 33 · essential 11 · constant 18 · instrs 4 · components 4
+no attributes: the unit circle, its center and radius free: cells 34 · essential 11 · constant 19 · instrs 4 · components 4
+center only: radius 1: cells 34 · essential 11 · constant 19 · instrs 4 · components 4
 radius only: centered at the origin: cells 23 · essential 6 · constant 17 · instrs 0 · components 3
-center and radius: cells 33 · essential 11 · constant 18 · instrs 4 · components 4
-center from a point, radius from an input: cells 44 · essential 15 · constant 21 · instrs 8 · components 7
-center and a through point: cells 39 · essential 12 · constant 21 · instrs 4 · components 6
-one through point: the circle sits on it: cells 34 · essential 11 · constant 18 · instrs 5 · components 4
+center and radius: cells 34 · essential 11 · constant 19 · instrs 4 · components 4
+center from a point, radius from an input: cells 45 · essential 15 · constant 22 · instrs 8 · components 7
+center and a through point: cells 40 · essential 12 · constant 22 · instrs 4 · components 6
+one through point: the circle sits on it: cells 35 · essential 11 · constant 19 · instrs 5 · components 4
 one through point and a radius: cells 24 · essential 6 · constant 17 · instrs 1 · components 3
 two through points: cells 30 · essential 8 · constant 19 · instrs 1 · components 5
 two through points and a radius: the center on the left of p1 to p2: cells 30 · essential 8 · constant 20 · instrs 1 · components 5
-three through points: dragged rigidly, scaled about the center: cells 41 · essential 14 · constant 21 · instrs 4 · components 7
+three through points: dragged rigidly, scaled about the center: cells 42 · essential 14 · constant 22 · instrs 4 · components 7
 three through points, one on a grid: the shape moves with the snap: cells 36 · essential 10 · constant 20 · instrs 2 · components 6
 a center on a grid carries the through point: cells 34 · essential 8 · constant 20 · instrs 2 · components 5
 through a triangle's vertices: cells 31 · essential 10 · constant 16 · instrs 2 · components 4

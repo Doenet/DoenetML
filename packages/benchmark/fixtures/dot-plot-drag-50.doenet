@@ -18,7 +18,8 @@
 </graph>
 
 <setup>
-  <numberList name="values">$Ps.x</numberList>
+  <repeatForSequence name="xs" from="1" to="50" indexName="j"><number>$Ps[$j].P.x</number></repeatForSequence>
+  <numberList name="values">$xs</numberList>
   <sequence name="indices" from="1" to="50" />
   <sortIndices name="perm">$values</sortIndices>
   <indexOf name="sortedPos" target="$indices">$perm</indexOf>

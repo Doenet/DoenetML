@@ -13,5 +13,5 @@ the distribution's moments: discrete, less what it excludes: cells 6 · essentia
 a gaussian by its variance: cells 12 · essential 0 · constant 12 · instrs 0 · components 3
 discrete defaults: two values from from, past what it excludes: cells 18 · essential 0 · constant 18 · instrs 0 · components 5
 discrete defaults: down from to, toward 0: cells 13 · essential 0 · constant 13 · instrs 0 · components 4
-a numToSelect from an input is refused: cells 19 · essential 5 · constant 10 · instrs 4 · components 3
-a numToSelect from another selection draws as many: cells 138 · essential 0 · constant 138 · instrs 0 · components 36
+a numToSelect from an input is refused: cells 20 · essential 5 · constant 11 · instrs 4 · components 3
+a numToSelect from another selection draws as many: cells 106 · essential 0 · constant 106 · instrs 0 · components 36
