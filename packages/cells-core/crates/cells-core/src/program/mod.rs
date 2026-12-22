@@ -614,6 +614,22 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
                 .line_equation([v(0), v(1), v(2), v(3)], &vx, &vy)
                 .to_value();
         }
+        SymKind::MathNumber => {
+            out[0] = match handle(v(0)) {
+                Some(h) => engine.number_math(h).to_value(),
+                None if is_missing(v(1)) => MISSING,
+                None => engine.num(v(1)).to_value(),
+            };
+        }
+        SymKind::MathIs { numeric } => {
+            let yes = match handle(v(0)) {
+                Some(h) if numeric => engine.evaluate(h, None).is_finite(),
+                Some(h) => engine.is_number(h),
+                None if numeric => v(1).is_finite(),
+                None => false,
+            };
+            out[0] = if yes { 1.0 } else { 0.0 };
+        }
         SymKind::NumberAsMath => {
             out[0] = if is_missing(v(0)) {
                 MISSING
