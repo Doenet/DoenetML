@@ -10082,6 +10082,24 @@ expectedFailures:
             - "after step 5 (submit): renders mi2: correctness"
 ```
 
+```yaml case
+name: a section with sectionWideCheckWork aggregates, and its credit is what it holds
+principle: ANSWERS-1.5
+doenetML: <section name="s" sectionWideCheckWork><answer name="a">x</answer><answer name="b">y</answer></section><p name="p">$s.creditAchieved $s.aggregateScores $s.sectionWideCheckWork</p>
+expect: { showsOf: [{ name: p, shows: "0 true true" }] }
+steps:
+    - { do: typeMath, name: a, value: x, expect: { showsOf: [{ name: p, shows: "0 true true" }] } }
+    - { do: submit, name: s, expect: { showsOf: [{ name: p, shows: "0.5 true true" }] } }
+expectedFailures:
+    cells:
+        ref: "#4347"
+        reason: "aggregateScores is 1"
+        fails:
+            - "after the load: p shows"
+            - "after step 1 (typeMath): p shows"
+            - "after step 2 (submit): p shows"
+```
+
 ### answer.weight: an answer's `weight` weighs its credit among the parts around it
 
 **Statement.** An answer counts as one part of the score of the container around it that

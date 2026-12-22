@@ -3055,6 +3055,23 @@ expectedFailures:
             - 'after the load: no error at "styleNumber=\"two\""'
 ```
 
+```yaml case
+name: renameTo on a section or a problem is an error at the attribute
+doenetML: <section renameTo="L"><p>a</p></section><problem renameTo="L"><p>b</p></problem>
+expect:
+    diagnostics:
+        - { level: error, marks: renameTo="L" }
+        - { level: error, marks: renameTo="L" }
+expectedFailures:
+    cells:
+        ref: "#3075"
+        reason: "the error is at the whole tag"
+        fails:
+            - 'after the load: no error at "renameTo=\"L\""'
+            - 'after the load: unexpected error cells-unsupported at "<section renameTo=\"L\"><p>a</p></section>"'
+            - 'after the load: unexpected error cells-unsupported at "<problem renameTo=\"L\"><p>b</p></problem>"'
+```
+
 ---
 
 ## Diagnostics over time

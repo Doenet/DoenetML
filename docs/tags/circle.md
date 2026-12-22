@@ -843,7 +843,18 @@ expect:
     renders:
         a: { label: D, labelHasLatex: false }
         b: { label: '\(r\)', labelHasLatex: true }
-        myCirc: { label: my circ }
+        myCirc: { label: my Circ }
+expectedFailures:
+    js:
+        ref: "#3636"
+        reason: "the name is shown in lowercase"
+        fails:
+            - "after the load: renders myCirc: label"
+    cells:
+        ref: "#4350"
+        reason: "the name is shown in lowercase"
+        fails:
+            - "after the load: renders myCirc: label"
 ```
 
 ```yaml case

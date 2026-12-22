@@ -482,8 +482,8 @@ The features of the case format a row may name, as `open: needs a format feature
   check work is submitted, with its credit and attempts.
 - `accessibility diagnostics`: the `doenet-a…` diagnostics. A case checks them now with
   `accessibility` (a component with no name, DIAGNOSTICS-1.3, and math in a short description,
-  `shortDescription.math`); the rows that still name this wait on what no spec states yet, a
-  boxed division's title color that is too faint to read (`<section>`), not on the format.
+  `shortDescription.math`); the rows that still name this wait on what no spec states yet, not on
+  the format.
 - `a drag with a third coordinate`: a drag that gives a point a `z`.
 - `a spreadsheet's column widths`: the width each column of a spreadsheet is drawn with, which `renders`
   reads for a tabular alone.
