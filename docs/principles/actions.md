@@ -1275,8 +1275,9 @@ DIAGNOSTICS-1.2.
 **Status.** Known violations: #2706 (a `<choiceInput>` target is ignored, and the targets the load
 doesn't read yet: a `<collect>`, a `<sequence>`, a wrapper made by `extend` or `copy`), #2825 (the
 errors show no error box), #4120 (a literal `newValue` the target can't hold is a warning at load,
-`w0203`, not an error: the `<updateValue>` is a button; nor is a literal `newValue` naming no
-choice of written choices), #3190 (the JavaScript core: a `newValue` from a value that can change
+`w0203`, not an error: the `<updateValue>` is a button; so is a reference to a boolean for a
+`<number>` or `<math>`, with no diagnostic at load on the cells core; nor is a literal `newValue`
+naming no choice of written choices an error), #3190 (the JavaScript core: a `newValue` from a value that can change
 that the target can't hold isn't refused: a `<number>` shows `NaN`), #4147 (the cells core writes
 a wrong number for such a text), #3770 (the cells core: a `<choiceInput>` target chooses nothing,
 and gives no info for a text naming no choice).
@@ -1362,17 +1363,17 @@ expectedFailures:
 
 ```yaml case
 principle: REFERENCES-2.2
-name: a newValue that is one reference to a boolean is an error at load for a number or math target, and a text takes its word
+name: a newValue that is one reference to a boolean is an error at load for a number or math target, an error box in place of the action
 doenetML: |
     <boolean name="b">true</boolean><booleanInput name="bi"/>
-    <p name="pv"><number name="n">1</number> <math name="m">x</math> <text name="t">a</text></p>
+    <p name="pv"><number name="n">1</number> <math name="m">x</math></p>
     <p name="p1"><updateValue name="un" target="$n" newValue="$b"/></p>
     <p name="p2"><updateValue name="um" target="$m" newValue="$b"/></p>
     <p name="p3"><updateValue name="ui" target="$n" newValue="$bi"/></p>
-    <updateValue name="ut" target="$t" newValue="$b"/>
+    <number name="free">0</number><updateValue name="freeClick" target="$free" newValue="$free+1"/>
 expect:
     showsOf:
-        - { name: pv, shows: "1 x a" }
+        - { name: pv, shows: "1 x" }
         - { name: p1, shows: "⟦⟧" }
         - { name: p2, shows: "⟦⟧" }
         - { name: p3, shows: "⟦⟧" }
@@ -1382,14 +1383,46 @@ expect:
         - { level: error, marks: '<updateValue name="ui" target="$n" newValue="$bi"/>' }
 steps:
     - do: click
-      name: ut
+      name: freeClick
       expect:
           showsOf:
-              - { name: pv, shows: "1 x true" }
+              - { name: pv, shows: "1 x" }
+              - { name: free, shows: "1" }
           diagnostics:
               - { level: error, marks: '<updateValue name="un" target="$n" newValue="$b"/>' }
               - { level: error, marks: '<updateValue name="um" target="$m" newValue="$b"/>' }
               - { level: error, marks: '<updateValue name="ui" target="$n" newValue="$bi"/>' }
+expectedFailures:
+    js:
+        ref: "#4120"
+        reason: "a warning at the reference (w0203), not an error: each updateValue is a button"
+        fails:
+            - 'after the load: p1 shows'
+            - 'after the load: p2 shows'
+            - 'after the load: p3 shows'
+            - 'after the load: no error at "<updateValue name=\"un\"'
+            - 'after the load: no error at "<updateValue name=\"um\"'
+            - 'after the load: no error at "<updateValue name=\"ui\"'
+            - 'after the load: unexpected warning doenet-w0203 at "$b"'
+            - 'after the load: unexpected warning doenet-w0203 at "$bi"'
+            - 'after step 1 (click): no error at "<updateValue name=\"un\"'
+            - 'after step 1 (click): no error at "<updateValue name=\"um\"'
+            - 'after step 1 (click): no error at "<updateValue name=\"ui\"'
+            - 'after step 1 (click): unexpected warning doenet-w0203 at "$b"'
+            - 'after step 1 (click): unexpected warning doenet-w0203 at "$bi"'
+    cells:
+        ref: "#4120"
+        reason: "no diagnostic at load: each updateValue is a button"
+        fails:
+            - 'after the load: p1 shows'
+            - 'after the load: p2 shows'
+            - 'after the load: p3 shows'
+            - 'after the load: no error at "<updateValue name=\"un\"'
+            - 'after the load: no error at "<updateValue name=\"um\"'
+            - 'after the load: no error at "<updateValue name=\"ui\"'
+            - 'after step 1 (click): no error at "<updateValue name=\"un\"'
+            - 'after step 1 (click): no error at "<updateValue name=\"um\"'
+            - 'after step 1 (click): no error at "<updateValue name=\"ui\"'
 ```
 
 ```yaml case
@@ -2910,6 +2943,25 @@ steps:
               - { name: pm, shows: "1" }
           diagnostics:
               - { level: error, marks: actionName="spin" }
+expectedFailures:
+    js:
+        ref: "#3934"
+        reason: "no error at load: the callAction is a button"
+        fails:
+            - 'after the load: pb shows'
+            - 'after the load: no error at "actionName=\"spin\""'
+            - 'after step 1 (click): pb shows'
+            - 'after step 1 (click): no error at "actionName=\"spin\""'
+    cells:
+        ref: "#3934"
+        reason: "a warning at the callAction, not an error at actionName: it is a button"
+        fails:
+            - 'after the load: pb shows'
+            - 'after the load: no error at "actionName=\"spin\""'
+            - 'after the load: unexpected warning doenet-w0102 at "<callAction name=\"ca\"'
+            - 'after step 1 (click): pb shows'
+            - 'after step 1 (click): no error at "actionName=\"spin\""'
+            - 'after step 1 (click): unexpected warning doenet-w0102 at "<callAction name=\"ca\"'
 ```
 
 ```yaml case
@@ -2939,6 +2991,24 @@ steps:
               - { name: pk, shows: "1" }
           diagnostics:
               - { level: error, marks: actionName="spin" }
+expectedFailures:
+    js:
+        ref: "#3934"
+        reason: "a warning at the callAction, given at the click, not an error at actionName at load, and what is chained to it runs"
+        fails:
+            - 'after the load: no error at "actionName=\"spin\""'
+            - 'after step 1 (click): pk shows'
+            - 'after step 1 (click): no error at "actionName=\"spin\""'
+            - 'after step 1 (click): unexpected warning doenet-w0102 at "<callAction name=\"ca\"'
+    cells:
+        ref: "#3934"
+        reason: "a warning at the callAction, not an error at actionName, and what is chained to it runs"
+        fails:
+            - 'after the load: no error at "actionName=\"spin\""'
+            - 'after the load: unexpected warning doenet-w0102 at "<callAction name=\"ca\"'
+            - 'after step 1 (click): no error at "actionName=\"spin\""'
+            - 'after step 1 (click): unexpected warning doenet-w0102 at "<callAction name=\"ca\"'
+            - 'after step 1 (click): pk shows'
 ```
 
 ```yaml case
@@ -2970,6 +3040,28 @@ steps:
           diagnostics:
               - { level: error, marks: actionName="resample" }
               - { level: error, marks: actionName="resample" }
+expectedFailures:
+    js:
+        ref: "#3934"
+        reason: "a warning at the callAction, given at the click, not an error at actionName at load: it is a button, and what is chained to it runs"
+        fails:
+            - 'after the load: pb shows'
+            - 'after the load: no error at "actionName=\"resample\""'
+            - 'after step 1 (click): no error at "actionName=\"resample\""'
+            - 'after step 1 (click): pi shows'
+            - 'after step 1 (click): unexpected warning doenet-w0102 at "<callAction name=\"again2\"'
+    cells:
+        ref: "#3934, #3011"
+        reason: "no resample action at all: a warning at each callAction, not an error at actionName; each is a button, and what is chained to it runs"
+        fails:
+            - 'after the load: pb shows'
+            - 'after the load: no error at "actionName=\"resample\""'
+            - 'after the load: unexpected warning cells-action-unsupported at "<callAction name=\"again\"'
+            - 'after the load: unexpected warning cells-action-unsupported at "<callAction name=\"again2\"'
+            - 'after step 1 (click): no error at "actionName=\"resample\""'
+            - 'after step 1 (click): unexpected warning cells-action-unsupported at "<callAction name=\"again\"'
+            - 'after step 1 (click): unexpected warning cells-action-unsupported at "<callAction name=\"again2\"'
+            - 'after step 1 (click): pi shows'
 ```
 
 ```yaml case
