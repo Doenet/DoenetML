@@ -293,6 +293,35 @@ describe("shows", () => {
         expect(shows(child)).toBe("Ta");
     });
 
+    it("shows the characters an entity draws, and quotes around a q and an sq", () => {
+        const d = flat({
+            name: "p",
+            children: [
+                "a",
+                { name: "mdash" },
+                "b",
+                { name: "ndash" },
+                "c",
+                { name: "ellipsis" },
+                { name: "br" },
+                { name: "lq" },
+                "d",
+                { name: "rq" },
+                { name: "lsq" },
+                "e",
+                { name: "rsq" },
+                { name: "q", children: ["f"] },
+                { name: "sq", children: ["g"] },
+            ],
+        });
+        expect(shows(d)).toBe("a—b–c…\n“d”‘e’“f”‘g’");
+        const space = flat({
+            name: "p",
+            children: ["a", { name: "nbsp" }, "b"],
+        });
+        expect(shows(space)).toBe("a\u00a0b");
+    });
+
     it("shows a closed hint's title only, and an open one's content too, its title named either way", () => {
         // The cells core names the title by `title`.
         const cells = (open: boolean) =>
@@ -576,6 +605,35 @@ describe("shows", () => {
                 }),
             ),
         ).toBe("|5, , y");
+    });
+
+    it("leaves a graph's description out of the kinds it draws", () => {
+        const d = flat({
+            name: "graph",
+            children: [{ name: "description", children: ["hidden"] }],
+        });
+        expect(shows(d)).toBe("[graph:]");
+    });
+
+    it("shows nothing of a description an image draws closed, and a stray one as written", () => {
+        const d = flat({
+            name: "image",
+            children: [{ name: "description", children: ["hidden"] }],
+        });
+        expect(shows(d)).toBe("");
+        const stray = flat({
+            name: "p",
+            children: ["a", { name: "description", children: ["b"] }],
+        });
+        expect(shows(stray)).toBe("ab");
+    });
+
+    it("keeps a no-break space when comparing, unlike other whitespace", () => {
+        const none = new Map<string, string>();
+        expect(showsMatch("a\u00a0b", "a\u00a0b", none)).toBe(true);
+        expect(showsMatch("a\u00a0b", "a b", none)).toBe(false);
+        expect(showsMatch("a\u00a0b", "ab", none)).toBe(false);
+        expect(showsMatch("a b", "ab", none)).toBe(true);
     });
 
     it("compares without whitespace, with commas, and every box as ⟦⟧", () => {

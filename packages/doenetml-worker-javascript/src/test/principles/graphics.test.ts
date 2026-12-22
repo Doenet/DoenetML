@@ -961,12 +961,20 @@ const DEFAULT_GRAPH = {
     aspectRatio: 1,
     displayMode: "block",
     horizontalAlign: "center",
+    description: "",
 };
 
 describe("describeGraph", () => {
     it("describes the default graph alike from the JavaScript core's props and the cells core's", () => {
         expect(describeGraph(JS_GRAPH)).toEqual(DEFAULT_GRAPH);
         expect(describeGraph(CELLS_GRAPH)).toEqual(DEFAULT_GRAPH);
+    });
+
+    it("has the description its caller reads from the graph's element", () => {
+        expect(describeGraph(JS_GRAPH, "A long description")).toEqual({
+            ...DEFAULT_GRAPH,
+            description: "A long description",
+        });
     });
 
     it("reads each setting from its prop", () => {

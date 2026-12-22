@@ -154,6 +154,41 @@ const BUTTONS = new Set(["callAction", "triggerSet", "updateValue"]);
 /** Elements that draw nothing. */
 const NOT_DRAWN = new Set(["setup"]);
 
+/** The characters both viewers draw for an element with no content of its
+ * own (the JavaScript viewer's `mdash.tsx`, …; the prototype's
+ * `renderAs` in `renderers.ts`). A line break is a line break, which a
+ * comparison of what shows ignores as it ignores spaces. */
+const CHARACTERS = new Map<string, string>([
+    ["mdash", "—"],
+    ["ndash", "–"],
+    ["nbsp", "\u00a0"],
+    ["ellipsis", "…"],
+    ["lq", "“"],
+    ["rq", "”"],
+    ["lsq", "‘"],
+    ["rsq", "’"],
+    ["br", "\n"],
+]);
+
+/** The components drawn through this reading's own path (not as a value,
+ * an input or a graph) that take a `<description>`, which they draw
+ * closed. */
+const TAKES_DESCRIPTION = new Set([
+    "image",
+    "video",
+    "chart",
+    "cardSort",
+    "matching",
+    "parsons",
+]);
+
+/** The marks both viewers draw around an element's content (`q.tsx`,
+ * `sq.tsx` in each). */
+const QUOTES = new Map<string, [string, string]>([
+    ["q", ["“", "”"]],
+    ["sq", ["‘", "’"]],
+]);
+
 type Element = HeadlessFlatDastElement | HeadlessFlatDastError;
 
 /** The text form of LaTeX a renderer typesets: its blank as `＿`, its
@@ -307,7 +342,11 @@ function renderer(flatDast: HeadlessFlatDast) {
         // `_missing`), drawn as a blank.
         if (el.name === "_missing") return BLANK;
         if (el.name === "graph") {
-            const kinds = drawnInGraph(flatDast, el).map(kindOf);
+            // A graph's description is drawn closed, apart from what it
+            // draws (`GraphFrame.tsx`): not one of its kinds.
+            const kinds = drawnInGraph(flatDast, el)
+                .map(kindOf)
+                .filter((k) => k !== "description");
             const listed = kinds.length > 0 ? ` ${kinds.join(", ")}` : "";
             return `[graph:${listed}]${boxesInside(el)}`;
         }
@@ -321,6 +360,31 @@ function renderer(flatDast: HeadlessFlatDast) {
         // The prototype's `as-list.tsx` puts `, ` between every two
         // children, whatever each draws.
         if (el.name === "asList") return el.children.map(render).join(", ");
+        // A component that takes a description draws it closed, a
+        // disclosure the reader opens (the JavaScript viewer's
+        // `utils/Description.tsx`; the prototype draws none): its content
+        // isn't shown. A description anywhere else is drawn as written.
+        if (TAKES_DESCRIPTION.has(el.name)) {
+            return (
+                titleOf(el) +
+                el.children
+                    .filter(
+                        (c) =>
+                            typeof c === "string" ||
+                            elementOf(c)?.type !== "element" ||
+                            (elementOf(c) as HeadlessFlatDastElement).name !==
+                                "description",
+                    )
+                    .map(render)
+                    .join("")
+            );
+        }
+        const character = CHARACTERS.get(el.name);
+        if (character !== undefined) return character;
+        const quotes = QUOTES.get(el.name);
+        if (quotes !== undefined) {
+            return quotes[0] + el.children.map(render).join("") + quotes[1];
+        }
         // A hint draws its title in its heading, and its content only
         // while it is open (`hint.tsx`, in both viewers): closed, only its
         // title, which both cores send as a child (the cells core names it
@@ -473,10 +537,12 @@ function renderer(flatDast: HeadlessFlatDast) {
     };
 }
 
-/** What `shows` compares: whitespace aside, commas kept, and a box as
- * `⟦⟧`, whatever code it names. */
+/** What `shows` compares: whitespace aside (but a no-break space, which
+ * `<nbsp/>` draws), commas kept, and a box as `⟦⟧`, whatever code it
+ * names. */
 export function canonicalShows(s: string): string {
-    return s.replace(/\s+/g, "").replace(/⟦[^⟧]*⟧/g, "⟦⟧");
+    // A no-break space is drawn as one: kept, unlike other whitespace.
+    return s.replace(/[^\S\u00a0]+/g, "").replace(/⟦[^⟧]*⟧/g, "⟦⟧");
 }
 
 /** Thrown by `showsMatch` for a `«≠name»` whose `name` nothing has bound:

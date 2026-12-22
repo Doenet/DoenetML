@@ -56,6 +56,7 @@ import {
 } from "./referenceChecks";
 import { describeMade, describeValue, valueMatches } from "./values";
 import { describeCorrectness, elementDrawn } from "./correctness";
+import { descriptionOf } from "./descriptions";
 import { SECTIONING } from "./divisions";
 import { TABLE_KINDS, describeTableLike, tableDifferences } from "./tables";
 import type {
@@ -647,7 +648,10 @@ async function check(
             const described = element
                 ? describeDrawn(element)
                 : outside?.name === "graph"
-                  ? describeGraph(outside.data?.props ?? {})
+                  ? describeGraph(
+                        outside.data?.props ?? {},
+                        descriptionOf(flatDast, outside, showsOfElement),
+                    )
                   : outside
                     ? describeCorrectness(flatDast, outside, showsOfElement)
                     : null;

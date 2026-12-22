@@ -17,7 +17,8 @@
  * A point, a vector, a line, a line segment, a ray, a circle, a polygon
  * (with a triangle, a rectangle and a regular polygon, each its own kind),
  * a polyline and a legend have descriptions so far, and so has a graph
- * itself (`describeGraph`), drawn outside a graph; a graph drawn in a graph
+ * itself (`describeGraph`, with its `description`, which `runCase` reads
+ * with `./descriptions.ts`), drawn outside a graph; a graph drawn in a graph
  * is described by its kind. Every other element drawn in a graph is
  * described by its kind alone (`kindOf`).
  */
@@ -232,6 +233,9 @@ export type GraphDescription = {
     aspectRatio?: number | null;
     displayMode?: string;
     horizontalAlign?: string;
+    /** The text of the `<description>` it is drawn with, `""` when it has
+     * none (`./descriptions.ts`). */
+    description?: string;
 };
 
 /** The style of a legend entry's swatch, as sent: a line's stroke, a
@@ -416,6 +420,7 @@ export const GRAPH_FIELDS = new Set([
     "aspectRatio",
     "displayMode",
     "horizontalAlign",
+    "description",
 ]);
 
 /** The fields a `renders` check may name for a legend, for each of its
@@ -839,7 +844,12 @@ function lowercase<T extends string | undefined>(
  * and `fixAxes` doesn't. A setting a core doesn't send (a bound, an axis,
  * the grid, the width) is `undefined`, so a check of it fails, saying it
  * isn't sent. */
-export function describeGraph(props: Record<string, any>): GraphDescription {
+export function describeGraph(
+    props: Record<string, any>,
+    /** The text of its `<description>` (`./descriptions.ts`'s
+     * `descriptionOf`), which the caller reads from its element. */
+    description = "",
+): GraphDescription {
     const xAxis = booleanSent(props.displayXAxis);
     const yAxis = booleanSent(props.displayYAxis);
     const axisLabel = (drawn: boolean | undefined, text: unknown) =>
@@ -877,6 +887,7 @@ export function describeGraph(props: Record<string, any>): GraphDescription {
         aspectRatio: boundSent(props.aspectRatio),
         displayMode: lowercase(props.displayMode, undefined),
         horizontalAlign: lowercase(props.horizontalAlign, undefined),
+        description,
     };
 }
 

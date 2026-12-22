@@ -149,7 +149,8 @@ bounds `xMin`, `xMax`, `yMin`, `yMax`, `xAxis`, `yAxis`, `xTicks`, `yTicks`, `xT
 `yTickLabels`, `xLabel`, `yLabel` (`""` on an axis not drawn) with `xLabelHasLatex`,
 `yLabelHasLatex`, `xLabelPosition`, `yLabelPosition`, `yLabelAlignment`, `grid`, `border`,
 `navigable` (not with `fixAxes`), `navigationBar`, `width` (`425px`), `aspectRatio`,
-`displayMode` and `horizontalAlign`; a graph drawn in a graph, by its `kind` alone. A
+`displayMode`, `horizontalAlign` and `description` (below); a graph drawn in a graph, by its `kind`
+alone. A
 `navigate` step pans or zooms a graph to new bounds, `to: [xMin, xMax, yMin, yMax]`; one the core
 refuses (`fixAxes`, `fixed`) leaves the bounds as they were. A `drag` step takes
 a vector by its `part`: `head` (the default), `tail`, or `whole`, by the arrow, to a tail and a
@@ -190,6 +191,15 @@ renders:
     mi: { correctness: partial }
 ```
 
+A list item's description has its `marker`, the text before it: a number and a period (`1.`, `b.`,
+`ii.`, `C.`, `IV.`) in an `<ol>`, a bullet (`•`, `◦`, `▪`) in a `<ul>`
+(`src/test/principles/listItems.ts`):
+
+```yaml
+renders:
+    item2: { marker: "2." }
+```
+
 Outside a graph, `renders` also checks what a division, a solution and a hint draw around their
 content (`src/test/principles/divisions.ts`). A division's (a `<section>`, a `<problem>`, a
 `<part>`, …) are `division`, its kind, the tag written (`section`, `subsection`, `problem`, `part`,
@@ -202,6 +212,15 @@ or a collapsible division, which opens it or closes it:
 ```yaml
 steps:
     - { do: open, name: sol, expect: { renders: { sol: { heading: Solution, open: true } } } }
+```
+
+An image's, a video's, a graph's, a chart's, an input's and an answer's (its input's) description
+has its `description`, the text of the `<description>` it is drawn with, read as `shows` reads text,
+`""` when it has none (an input or an answer with none has no such field) (`src/test/principles/descriptions.ts`):
+
+```yaml
+renders:
+    i: { description: A long description }
 ```
 
 An input's description also says how it is presented, each size as the CSS length its renderer
@@ -275,14 +294,15 @@ source.
   a list property with no value of its own (the JavaScript core's `$P.xs`) is checked through
   its entries (`$P.xs[1]`, `$P.xs[2]`), or by what it shows.
 - Outside a graph, `renders` checks only how a submission's correctness is shown, how a text
-  input and a math input are presented, what a division, a solution and a hint draw around their
-  content, and a `<graph>` itself. In a graph, what is rendered is checked, through `renders`,
-  only for a `<point>`, a `<vector>`, a `<line>`, a `<lineSegment>`, a `<ray>`, a `<circle>`, a
-  `<polygon>` (with a `<triangle>`, a `<rectangle>` and a `<regularPolygon>`), a `<polyline>` and
-  a `<legend>`: another graphical object (a curve, a function, an angle, a `<label>` placed in a
-  graph) has no description yet, a graph drawn in a graph is described by its kind alone, and an
-  off-graph indicator isn't described. A graph's tick scale factors, its controls (`addControls`)
-  and its `shortDescription` aren't described. Grading isn't
+  input and a math input are presented, a list item's marker, what a division, a solution and a
+  hint draw around their content, the description a component is drawn with, and a `<graph>`
+  itself (its `description` among its fields). In a graph, what is rendered is checked, through
+  `renders`, only for a `<point>`, a `<vector>`, a `<line>`, a `<lineSegment>`, a `<ray>`, a
+  `<circle>`, a `<polygon>` (with a `<triangle>`, a `<rectangle>` and a `<regularPolygon>`), a
+  `<polyline>` and a `<legend>`: another graphical object (a curve, a function, an angle, a
+  `<label>` placed in a graph) has no description yet, a graph drawn in a graph is described by its
+  kind alone, and an off-graph indicator isn't described. A graph's tick scale factors, its
+  controls (`addControls`) and its `shortDescription` aren't described. Grading isn't
   checked yet.
 
 ## Running them
