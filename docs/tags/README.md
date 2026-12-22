@@ -144,9 +144,9 @@ README ([Checks](../principles/README.md#checks)). A vector's are `kind`, `tail`
 (its line's resolved colors, width, dash and opacity, and its label's color). A `drag` step takes
 a vector by its `part`: `head` (the default), `tail`, or `whole`, by the arrow, to a tail and a
 head (`to: [[1, 2], [3, 4]]`) that keep its displacement, as a reader's drag of the arrow does;
-a polygon (and a triangle, a rectangle, a regular polygon), a polyline or a segment whole, to
-every vertex or endpoint (`to: [[0, 0], [2, 0], [0, 2]]`), each moved as the first is, as a
-reader's drag of the shape moves them, or by its `part` a number, from 1,
+a polygon (and a triangle, a rectangle, a regular polygon), a polyline, a segment or a line
+whole, to every vertex or endpoint (a line's two points; `to: [[0, 0], [2, 0], [0, 2]]`), each
+moved as the first is, as a reader's drag of the shape moves them, or by its `part` a number, from 1,
 that vertex or endpoint alone (`part: 2`, `to: [3, 1]`). For example, a point's fields:
 
 ```yaml

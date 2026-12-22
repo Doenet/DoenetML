@@ -366,7 +366,7 @@ for (const core of ["js", "cells"] as CoreName[]) {
                 );
             });
 
-            it("a whole shape dragged: a rectangle, a triangle, a regular polygon, a polyline, a segment", async () => {
+            it("a whole shape dragged: a rectangle, a triangle, a regular polygon, a polyline, a segment, a line", async () => {
                 const square = [
                     [1, 1],
                     [2, 1],
@@ -492,6 +492,41 @@ for (const core of ["js", "cells"] as CoreName[]) {
                     ]),
                 ).toMatch(
                     /^after step 1 \(drag\): Error: a whole <lineSegment> is dragged rigidly: from \[\[0,0\],\[4,0\]\], its endpoints can't end at \[\[0,0\],\[0,4\]\]$/,
+                );
+                // A line's renderer, too, moves both of its points by the
+                // pointer's move.
+                const line = (to: number[][]) =>
+                    failures(
+                        {
+                            doenetML:
+                                '<graph><line name="l" through="(0,0) (4,0)"/></graph>',
+                            expect: {},
+                            steps: [
+                                {
+                                    do: "drag",
+                                    name: "l",
+                                    to,
+                                    expect: {
+                                        renders: { l: { points: to } },
+                                    },
+                                },
+                            ],
+                        },
+                        core,
+                    );
+                expect(
+                    await line([
+                        [1, 1],
+                        [5, 1],
+                    ]),
+                ).eq("");
+                expect(
+                    await line([
+                        [0, 0],
+                        [0, 4],
+                    ]),
+                ).toMatch(
+                    /^after step 1 \(drag\): Error: a whole <line> is dragged rigidly: from \[\[0,0\],\[4,0\]\], its points can't end at \[\[0,0\],\[0,4\]\]$/,
                 );
             });
 

@@ -216,7 +216,9 @@ index reaching one vertex and a second index one coordinate (`$pg.vertices[2]`,
 way its vertices go around, for a polygon whose sides don't cross (no statement is made for one
 whose sides cross); and `center`, the mean of its vertices. Whether a center worked out from
 numbers is written exactly (`8/3`) or as a decimal is open (#4066), so the cases check only centers
-whose value both read the same. A polygon has no `text`, `latex` or `value` of its own.
+whose value both read the same. A polygon with no vertices has `area` and `perimeter` 0, a sum
+over no sides; one with a vertex written but blank has a blank `area` and `perimeter` (VALUES-2.3).
+A polygon has no `text`, `latex` or `value` of its own.
 
 ```yaml case
 name: the vertices, their number, the area and the perimeter
@@ -242,6 +244,42 @@ expectedFailures:
             - "after the load: p shows"
             - "after the load: $x.numSides is"
             - "after the load: $x.vertices[2] is"
+```
+
+```yaml case
+name: with no vertices the area and the perimeter are 0
+doenetML: <graph><polygon name="x"/></graph><p>$x.numVertices $x.area $x.perimeter</p>
+expect:
+    shows: "[graph] 0 0 0"
+    references:
+        - { ref: $x.area, value: 0 }
+        - { ref: $x.perimeter, value: 0 }
+expectedFailures:
+    cells:
+        ref: "#4140"
+        reason: "the area and the perimeter are NaN"
+        fails:
+            - "after the load: shows"
+            - "after the load: $x.area is"
+            - "after the load: $x.perimeter is"
+```
+
+```yaml case
+name: with a vertex written but blank the area and the perimeter are blank
+doenetML: <graph><polygon name="x" vertices="(0,0) ( , ) (4,3)"/></graph><p>$x.numVertices $x.area $x.perimeter</p>
+expect:
+    shows: "[graph] 3 ＿ ＿"
+expectedFailures:
+    js:
+        ref: "#3210"
+        reason: "the area and the perimeter are NaN"
+        fails:
+            - "after the load: shows"
+    cells:
+        ref: "#4140"
+        reason: "the area and the perimeter are NaN"
+        fails:
+            - "after the load: shows"
 ```
 
 ```yaml case

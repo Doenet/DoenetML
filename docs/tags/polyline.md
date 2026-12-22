@@ -63,7 +63,9 @@ expect:
 **Statement.** A polyline's properties (PROPERTIES-1.1) are `vertices`, an index reaching one vertex
 (PROPERTIES-1.5); `numVertices`, how many vertices it has; `length`, the sum of the lengths of its
 sides; and `center`, the mean of its vertices (whether a center worked out from numbers is
-written exactly or as a decimal is open, #4066). It has no `area`, `perimeter`, `text` or `latex`.
+written exactly or as a decimal is open, #4066). A polyline with no vertices has `length` 0, a sum
+over no sides; one with a vertex written but blank has a blank `length` (VALUES-2.3). It has no
+`area`, `perimeter`, `text` or `latex`.
 
 ```yaml case
 name: the vertices, their number and the length
@@ -85,6 +87,40 @@ expectedFailures:
         fails:
             - "after the load: p shows"
             - "after the load: $c.vertices[2] is"
+```
+
+```yaml case
+name: with no vertices the length is 0
+doenetML: <graph><polyline name="c"/></graph><p>$c.numVertices $c.length</p>
+expect:
+    shows: "[graph] 0 0"
+    references:
+        - { ref: $c.length, value: 0 }
+expectedFailures:
+    cells:
+        ref: "#4140"
+        reason: "the length is NaN"
+        fails:
+            - "after the load: shows"
+            - "after the load: $c.length is"
+```
+
+```yaml case
+name: with a vertex written but blank the length is blank
+doenetML: <graph><polyline name="c" vertices="(0,0) ( , ) (4,3)"/></graph><p>$c.numVertices $c.length</p>
+expect:
+    shows: "[graph] 3 ＿"
+expectedFailures:
+    js:
+        ref: "#3210"
+        reason: "the length is NaN"
+        fails:
+            - "after the load: shows"
+    cells:
+        ref: "#4140"
+        reason: "the length is NaN"
+        fails:
+            - "after the load: shows"
 ```
 
 ```yaml case

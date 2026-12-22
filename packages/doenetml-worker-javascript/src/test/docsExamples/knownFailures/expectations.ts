@@ -2086,8 +2086,8 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
             fails: ['after the load: no info at "<repeatForSequence '],
         },
         "reference/polygon.mdx#819587e7bd": {
-            ref: "#3013, #3847",
-            reason: "addChildren and deleteChildren do nothing, and a collect can't be read as the polygon's vertices",
+            ref: "#3013, #3847, #4110",
+            reason: "addChildren and deleteChildren do nothing, a collect can't be read as the polygon's vertices, and anchor is refused on a callAction",
             fails: [
                 "after the load: $poly.numVertices is",
                 'after the load: unexpected error cells-unsupported-attribute at "<callAction name=\\"add\\"',

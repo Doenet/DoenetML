@@ -836,11 +836,12 @@ async function checkRigid(
 }
 
 /** Throws unless a drag of the whole shape `componentIdx` (a polygon or
- * one of its kinds, a polyline, a segment) to `to` is one its renderer can
- * send: as a vector's (`checkRigid`), the renderer moves every vertex or
- * endpoint drawn by the same amount and sends each, so `to` has one point
- * per vertex, each moved as the first is. A shape not drawn, or drawn with
- * a coordinate that isn't a number, isn't checked. */
+ * one of its kinds, a polyline, a segment, a line) to `to` is one its
+ * renderer can send: as a vector's (`checkRigid`), the renderer moves every
+ * vertex or endpoint drawn (a line's two points) by the same amount and
+ * sends each, so `to` has one point per vertex, each moved as the first
+ * is. A shape not drawn, or drawn with a coordinate that isn't a number,
+ * isn't checked. */
 async function checkTranslation(
     core: HeadlessCore,
     componentIdx: number,
@@ -854,10 +855,17 @@ async function checkTranslation(
             ? drawn.vertices
             : "endpoints" in drawn
               ? drawn.endpoints
-              : undefined;
+              : drawn.kind === "line"
+                ? drawn.points
+                : undefined;
     if (!from || !Array.isArray(to) || !to.every((v) => isPoint(v))) return;
     const points = to as number[][];
-    const what = "endpoints" in drawn ? "endpoints" : "vertices";
+    const what =
+        "endpoints" in drawn
+            ? "endpoints"
+            : drawn.kind === "line"
+              ? "points"
+              : "vertices";
     if (points.length !== from.length) {
         throw Error(
             `a whole <${drawn.kind}> drawn with ${from.length} ${what} is dragged to ${from.length} points, not ${points.length}`,
@@ -983,7 +991,9 @@ export async function takeStep(
         checkDrag &&
         step.do === "drag" &&
         step.part === undefined &&
-        (componentType in VERTEX_DRAGS || componentType === "lineSegment")
+        (componentType in VERTEX_DRAGS ||
+            componentType === "lineSegment" ||
+            componentType === "line")
     ) {
         await checkTranslation(core, idx, step.to);
     }
