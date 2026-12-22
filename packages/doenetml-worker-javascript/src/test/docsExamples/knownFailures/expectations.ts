@@ -196,6 +196,11 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
                 'after the load: unexpected warning doenet-w0203 at "<updateValue name=\\"uv\\"',
             ],
         },
+        "reference/sort.mdx#0feaa19247": {
+            ref: "#3210",
+            reason: "the blank entry of a number list is NaN, not a blank: the list and the sort show NaN",
+            fails: ["after the load: shows"],
+        },
     },
     cells: {
         "reference/cell.mdx#bd0fbda5f0": {
@@ -3018,6 +3023,118 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
             fails: [
                 "after step 1 (click): p shows",
                 "after step 2 (click): p shows",
+            ],
+        },
+        "reference/sort.mdx#ae40cf201b": {
+            ref: "#4186",
+            reason: "sortByComponent from an input is an error (cells-banned): an error box in place of the sort",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected error cells-banned at "<sort sortByComponent',
+                "after step 1 (typeMath): shows",
+                'after step 1 (typeMath): unexpected error cells-banned at "<sort sortByComponent',
+                "after step 2 (typeMath): shows",
+                'after step 2 (typeMath): unexpected error cells-banned at "<sort sortByComponent',
+            ],
+        },
+        "reference/sort.mdx#5d9d0b1fa9": {
+            ref: "#4175",
+            reason: "an info cells-request-meets-no-inverse with no place, for each coordinate of each point, at load",
+            fails: [
+                'after the load: unexpected info cells-request-meets-no-inverse at ""',
+            ],
+        },
+        "reference/sort.mdx#e0819611d4": {
+            ref: "#4175",
+            reason: "an info cells-request-meets-no-inverse with no place, for each coordinate of each point, at load",
+            fails: [
+                'after the load: unexpected info cells-request-meets-no-inverse at ""',
+            ],
+        },
+        "reference/indexOf.mdx#8ae99be990": {
+            ref: "#3984",
+            reason: "a list target is an arity error: an error box",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected error cells-arity-mismatch at "<indexOf type=\\"text\\" target=\\"$wanted\\"',
+            ],
+        },
+        "reference/indexOf.mdx#a4d5b762d5": {
+            ref: "#4187",
+            reason: "an indexOf between index brackets is a bad index (cells-bad-index): error boxes",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected error cells-bad-index at "$masses[',
+                'after the load: unexpected error cells-bad-index at "$sites[',
+            ],
+        },
+        "reference/indexOf.mdx#e8cb098875": {
+            ref: "#3984",
+            reason: "a target written with a space is one target: New York is found at 2",
+            fails: ["after the load: shows"],
+        },
+        "reference/searchSorted.mdx#aa9a97cdf9": {
+            ref: "#4179",
+            reason: "no warning when the values out of order come from a referenced list",
+            fails: [
+                'after the load: no warning at "<searchSorted target=\\"80\\">$scores</searchSorted>"',
+            ],
+        },
+        "reference/searchSorted.mdx#90fdc2f97d": {
+            ref: "#3005",
+            reason: 'one target only: target="New York" gives one place',
+            fails: ["after the load: shows"],
+        },
+        "reference/shuffle.mdx#bbc1893b97": {
+            ref: "#4183",
+            reason: "a shuffle of referenced items draws the same order in variants 1 and 2",
+            fails: ["after step 1 (load): shows"],
+        },
+        "reference/shuffle.mdx#3894d6c470": {
+            ref: "#4183",
+            reason: "a shuffle of referenced items draws the same order in variants 1 and 2",
+            fails: ["after step 1 (load): shows"],
+        },
+        "reference/shuffle.mdx#2c52296f2f": {
+            ref: "#4176",
+            reason: "a <group> among the items is an error, cells-no-default-prop: an error box",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected error cells-no-default-prop at "<shuffle>',
+            ],
+        },
+        "reference/tally.mdx#1f390ae0f2": {
+            ref: "#3913",
+            reason: "$t.categories shows only its first category, apple",
+            fails: ["after the load: shows"],
+        },
+        "reference/tally.mdx#881d087229": {
+            ref: "#3005, #3011",
+            reason: "a searchSorted of 60 targets is an arity error (#3005), so the counts are 0; resample is refused (#3011)",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected error cells-arity-mismatch at "<searchSorted name=\\"which\\"',
+                'after the load: unexpected warning cells-action-unsupported at "<callAction actionName=\\"resample\\"',
+            ],
+        },
+        "reference/tally.mdx#7ab8f6d758": {
+            ref: "#4180",
+            reason: "no info that values matched none of the declared categories",
+            fails: [
+                'after the load: no info at "<tally categories=\\"1 2\\">$scores</tally>"',
+            ],
+        },
+        "reference/tally.mdx#0b7e76c0cc": {
+            ref: "#4180",
+            reason: "2x and 2*x are two categories as maths, and the categories show only the first",
+            fails: ["after the load: shows"],
+        },
+        "reference/tally.mdx#ca714701f7": {
+            ref: "#3913, #2960",
+            reason: "$t.categories shows only its first category (#3913); size is unsupported on <chart> (#2960)",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected error cells-unsupported-attribute at "<chart type=\\"bar\\"',
             ],
         },
     },
