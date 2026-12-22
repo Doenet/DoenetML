@@ -186,22 +186,27 @@ fn size(ctx: &mut PlanCtx<'_, '_>, name: &str, written: Option<&str>, expanded: 
     format!("{}{unit}", number_text(v))
 }
 
-/// A math input's `minWidth` as written, in its normal form: a length
-/// read as a text input's `width` is, but no percentage; 50px where none
-/// is written, or where it can't be read, an error at the attribute
-/// (mathInput.min-width).
-pub(crate) fn min_width(ctx: &mut PlanCtx<'_, '_>, written: Option<&str>) -> String {
+/// Size attribute `name` as written, in its normal form (`120px`), for a
+/// size with no percentage (a math input's `minWidth`, mathInput.min-width):
+/// one that can't be read, is negative or is a percentage is an error at
+/// the attribute, and `default` is taken.
+pub(crate) fn length(
+    ctx: &mut PlanCtx<'_, '_>,
+    name: &str,
+    written: Option<&str>,
+    default: &str,
+) -> String {
     let Some(text) = written else {
-        return "50px".into();
+        return default.into();
     };
     match read_size(text) {
         Some((v, unit)) if unit != "%" => format!("{}{unit}", number_text(v)),
         _ => {
             ctx.error_not_boxing(&Error::BadSize {
-                attr: "minWidth".into(),
+                attr: name.into(),
                 text: text.into(),
             });
-            "50px".into()
+            default.into()
         }
     }
 }

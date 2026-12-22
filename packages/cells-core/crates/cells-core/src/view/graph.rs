@@ -869,7 +869,12 @@ fn axis_labels(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
         else {
             continue;
         };
-        let text = super::inputs::label_value(r, k);
+        // A hidden label is drawn as none (#2982).
+        let text = if super::read::hidden_by_hide(r, k) {
+            String::new()
+        } else {
+            super::inputs::label_value(r, k)
+        };
         out.insert(
             format!("{axis}LabelHasLatex"),
             label_has_latex(&text).into(),

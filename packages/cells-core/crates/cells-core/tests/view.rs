@@ -2280,6 +2280,23 @@ fn drag_settings_and_a_least_width_are_sent() {
     );
 }
 
+/// A math input's `minWidth` goes to its editor as a number of pixels, 50
+/// where none is written (mathInput.min-width).
+#[test]
+fn a_math_inputs_min_width_is_sent() {
+    let doc = load(r#"<p><mathInput name="a" minWidth="15"/><mathInput name="b"/></p>"#).unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .all(|d| d.kind != cells_core::DiagnosticKind::Error),
+        "{:?}",
+        doc.diagnostics()
+    );
+    let (view, root) = view(&doc, DisplayFlags::default());
+    assert_eq!(props(element(&root, &view, &doc, "a"))["minWidth"], 15.0);
+    assert_eq!(props(element(&root, &view, &doc, "b"))["minWidth"], 50.0);
+}
+
 /// `inline` on an answer of choices draws the choice input it makes
 /// inline, as a dropdown, as written on a `<choiceInput>`.
 #[test]

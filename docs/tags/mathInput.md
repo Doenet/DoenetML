@@ -1753,8 +1753,8 @@ expectedFailures:
             - 'after the load: no error at "minWidth=\"abc\""'
             - 'after the load: no error at "minWidth=\"-5\""'
     cells:
-        ref: "#2996"
-        reason: "an error at minWidth is shown as an error box beside the input"
+        ref: "#2995"
+        reason: "an error at a size is shown as an error box beside the input"
         fails:
             - "after the load: shows"
 ```
