@@ -3193,7 +3193,7 @@ expectedFailures:
         ref: "#3949"
         reason: "the info at an index from an input, decided at compile and kept"
         fails:
-            - "unexpected info doenet-i0054 at \"$r[$i].q.x"
+            - 'unexpected info doenet-i0054 at "$r[$i].q.x'
 ```
 
 ```yaml case
