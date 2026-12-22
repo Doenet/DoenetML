@@ -290,13 +290,6 @@ steps:
           references:
               - { ref: $d.submittedResponse, value: false }
               - { ref: $k.submittedResponse, value: true }
-expectedFailures:
-    cells:
-        ref: "#3706"
-        reason: "a boolean answer's submittedResponse is a number, 0 or 1, not a boolean"
-        fails:
-            - "after step 20 (submit): $d.submittedResponse is"
-            - "after step 20 (submit): $k.submittedResponse is"
 ```
 
 ```yaml case
@@ -952,21 +945,6 @@ steps:
     - { do: typeMath, name: mi2, value: y, expect: {} }
     - { do: typeMath, name: mi3, value: a, expect: {} }
     - { do: submit, name: a, expect: { shows: "[y] [y] [a] [answer] 0" } }
-expectedFailures:
-    cells:
-        ref: "#2982"
-        reason: "isResponse on a <math> is refused, an error box beside the answer"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unsupported-attribute at "<math extend=\"$mi1\" isResponse />'
-            - 'unexpected error cells-unsupported-attribute at "<math extend=\"$mi2\" isResponse />'
-            - 'unexpected error cells-unsupported-attribute at "<math extend=\"$mi3\" isResponse />'
-            - "after step 4 (submit): shows"
-            - "after step 6 (submit): shows"
-            - "after step 9 (submit): shows"
-            - "after step 13 (submit): shows"
-            - "after step 15 (submit): shows"
-            - "after step 18 (submit): shows"
 ```
 
 ```yaml case
@@ -4626,16 +4604,6 @@ steps:
     - do: submit
       name: a
       expect: { shows: "[x] [2x] [answer] 2 1" }
-expectedFailures:
-    cells:
-        ref: "#2982"
-        reason: "isResponse is refused, so every reference is a response, and numSubmittedResponses is unknown (#2991)"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unsupported-attribute at "<math extend=\"$mi1\" isResponse />'
-            - 'unexpected error cells-unsupported-attribute at "<math extend=\"$mi2\" isResponse />'
-            - "after step 3 (submit): shows"
-            - "after step 5 (submit): shows"
 ```
 
 ```yaml case
@@ -4658,16 +4626,6 @@ steps:
     - do: submit
       name: a
       expect: { shows: "[rain] [snow] [answer] 2 1" }
-expectedFailures:
-    cells:
-        ref: "#2982"
-        reason: "isResponse is refused, so every reference is a response, and numSubmittedResponses is unknown (#2991)"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unsupported-attribute at "<text extend=\"$ti1\" isResponse />'
-            - 'unexpected error cells-unsupported-attribute at "<text extend=\"$ti2\" isResponse />'
-            - "after step 3 (submit): shows"
-            - "after step 5 (submit): shows"
 ```
 
 ```yaml case
@@ -4713,10 +4671,8 @@ steps:
 expectedFailures:
     cells:
         ref: "#2982"
-        reason: "isResponse is refused, so every reference in the award is a response and the singular reads the first"
+        reason: "a coordinate marked isResponse grades, but the response it submits reads as a blank"
         fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unsupported-attribute at "<math extend=\"$P.x\" isResponse />'
             - "after step 2 (submit): shows"
             - "after step 4 (submit): shows"
 ```
@@ -4790,15 +4746,6 @@ doenetML: |
 expect: { shows: "[x] [t] 1 [answer] 0 0" }
 steps:
     - { do: submit, name: a, expect: { shows: "[x] [t] 1 [answer] 2 1" } }
-expectedFailures:
-    cells:
-        ref: "#2982"
-        reason: "isResponse is refused, and numSubmittedResponses is unknown (#2991)"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unsupported-attribute at "<math extend=\"$mi\" isResponse/>'
-            - 'unexpected error cells-unsupported-attribute at "<text isResponse>$ti</text>'
-            - "after step 1 (submit): shows"
 ```
 
 ```yaml case
@@ -4845,15 +4792,12 @@ expectedFailures:
             - "after the load: $r[2].p.isResponse is"
             - 'after the load: no warning at "isResponse'
     cells:
-        ref: "#3748, #2982"
-        reason: "isResponse is refused with an error, not a warning, and a <p> has no isResponse property"
+        ref: "#2982"
+        reason: "a <p> has no isResponse property"
         fails:
-            - "after the load: shows"
             - "after the load: $r[1].p.isResponse is"
             - "after the load: $r[2].p.isResponse is"
             - "after the load: $r2[1].p.isResponse is"
-            - 'after the load: no warning at "isResponse'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<repeatForSequence isResponse'
 ```
 
 ```yaml case
@@ -4892,16 +4836,12 @@ expectedFailures:
             - 'after step 2 (submit): no warning at "isResponse'
     cells:
         ref: "#3748"
-        reason: "isResponse is refused with an error, not a warning, and the singular shows a blank with no error (#2982)"
+        reason: "the singular shows a blank with no error"
         fails:
             - "after the load: shows"
-            - 'after the load: no warning at "isResponse'
             - 'after the load: no error at "$a.submittedResponse'
-            - 'unexpected error cells-unsupported-attribute at "<point name=\"P\" isResponse>(1,2)</point>'
-            - 'after step 1 (typeMath): no warning at "isResponse'
             - 'after step 1 (typeMath): no error at "$a.submittedResponse'
             - "after step 2 (submit): shows"
-            - 'after step 2 (submit): no warning at "isResponse'
             - 'after step 2 (submit): no error at "$a.submittedResponse'
 ```
 
@@ -4934,14 +4874,9 @@ steps:
 expectedFailures:
     cells:
         ref: "#2982"
-        reason: "isResponse is refused on a function, so the response is a blank, and the credit follows before a submission (#3009)"
+        reason: "a function marked isResponse grades, but the response it submits is a blank, not its formula"
         fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unsupported-attribute at "<function extend=\"$userFunction\" isResponse />'
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (submit): shows"
             - "after step 2 (submit): $a.submittedResponse is"
-            - "after step 4 (submit): shows"
             - "after step 4 (submit): $a.submittedResponse is"
 ```
 
@@ -4971,16 +4906,6 @@ steps:
     - { do: submit, name: a, expect: { shows: "[y] [answer] y 0.9" } }
     - { do: typeMath, name: mi, value: z, expect: {} }
     - { do: submit, name: a, expect: { shows: "[z] [answer] z 0.8" } }
-expectedFailures:
-    cells:
-        ref: "#2982"
-        reason: "isResponse is refused, an error at the math it is written on"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unsupported-attribute at "<math extend=\"$mi\" isResponse name=\"v\" />'
-            - "after step 2 (submit): shows"
-            - "after step 4 (submit): shows"
-            - "after step 6 (submit): shows"
 ```
 
 ```yaml case
@@ -6839,24 +6764,6 @@ steps:
     - { do: submit, name: ans, expect: {} }
     - { do: typeMath, name: ans, value: x, expect: {} }
     - { do: submit, name: ans, expect: { shows: "[answer] 0.7 11" } }
-expectedFailures:
-    cells:
-        ref: "#3760"
-        reason: "creditByAttempt is cells-unsupported-attribute: the credit is never lowered"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unsupported-attribute at "<answer name=\"ans\" creditByAttempt=\"1 0.8 0.7\">'
-            - "after step 2 (submit): shows"
-            - "after step 5 (submit): shows"
-            - "after step 7 (submit): shows"
-            - "after step 9 (submit): shows"
-            - "after step 12 (submit): shows"
-            - "after step 14 (submit): shows"
-            - "after step 16 (submit): shows"
-            - "after step 18 (submit): shows"
-            - "after step 20 (submit): shows"
-            - "after step 21 (reload): shows"
-            - "after step 25 (submit): shows"
 ```
 
 ```yaml case
@@ -6871,16 +6778,6 @@ steps:
     - { do: submit, name: a, expect: { shows: "[answer] 0.25" } }
     - { do: typeMath, name: mi, value: x, expect: {} }
     - { do: submit, name: a, expect: { shows: "[answer] 0.5" } }
-expectedFailures:
-    cells:
-        ref: "#3760"
-        reason: "creditByAttempt is cells-unsupported-attribute: the credit is never lowered"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unsupported-attribute at "<answer name=\"a\" creditByAttempt=\"1 0.5\">'
-            - "after step 2 (submit): shows"
-            - "after step 5 (submit): shows"
-            - "after step 7 (submit): shows"
 ```
 
 ```yaml case
@@ -6895,11 +6792,8 @@ steps:
 expectedFailures:
     cells:
         ref: "#3760"
-        reason: "creditByAttempt is cells-unsupported-attribute, and so is disableAfterCorrect (#2991)"
+        reason: "disableAfterCorrect disables only at full credit, not on a correct submission whose credit the factor lowered"
         fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unsupported-attribute at "<answer name=\"ans\" disableAfterCorrect creditByAttempt=\"1 0.8 0.7\">'
-            - "after step 2 (submit): shows"
             - "after step 4 (submit): shows"
 ```
 

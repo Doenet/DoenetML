@@ -768,6 +768,9 @@ impl ComponentType {
                 ("focused", Is(Boolean)),
                 ("numSubmittedResponses", Is(Integer)),
                 ("numResponses", Is(Integer)),
+                // `creditByAttempt` (#3760).
+                ("numIncorrectSubmissions", Is(Integer)),
+                ("creditFactorUsed", Is(Number)),
                 // A list response, live and as submitted: the places a
                 // `<choiceInput selectMultiple>` chose (ADR 0077, amended).
                 ("responseIndices", ListOf(Integer)),
@@ -950,7 +953,12 @@ impl ComponentType {
             ],
 
             // Lists and structure.
-            ConditionalContent => &[("choice", Is(Integer))],
+            ConditionalContent => &[
+                ("choice", Is(Integer)),
+                ("notChosen", Is(Boolean)),
+                ("hideWritten", Is(Boolean)),
+                ("hidden", Is(Boolean)),
+            ],
             Collect => &[],
             Case => &[("active", Is(Boolean))],
             RepeatForSequence => &[

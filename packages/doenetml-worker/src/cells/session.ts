@@ -417,14 +417,17 @@ export class CellsSession {
             DiagnosticRecord[] | never;
     }
 
-    /** The document's credit and each answer's. */
+    /** The document's credit and each answer's, in the answers' order:
+     * read from the bridge's credit cells, not through `getAnswers`, whose
+     * answers carry their paths and positions, which a state report at
+     * every submission does not need (600 answers' paths on a textbook
+     * cost an Enter 50 ms). */
     credits(): { score: number; answerCredits: number[] } | undefined {
         if (!this.doc) return undefined;
-        const doc = this._loaded("read credit");
-        return {
-            score: doc.getDocumentCredit().creditAchieved,
-            answerCredits: doc.getAnswers().map((a) => a.creditAchieved),
-        };
+        this._loaded("read credit");
+        const bridge = this.bridge;
+        if (!bridge) return undefined;
+        return bridge.credits();
     }
 
     /**

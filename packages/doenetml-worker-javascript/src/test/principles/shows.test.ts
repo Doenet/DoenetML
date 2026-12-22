@@ -862,7 +862,7 @@ describe("showsMatch", () => {
 
 describe("the values `shows` reads", () => {
     /** The elements the prototype's renderer map draws in text as a value:
-     * a math (`M`), a number, a boolean, a text, an angle or a point, or one
+     * a math (`M`), a number, a boolean, a text, a formatted value (`TextValue`), an angle or a point, or one
      * of their props (`showAttrOnly`), read from its source. */
     function drawnAsValues(): Set<string> {
         const source = readFileSync(
