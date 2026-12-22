@@ -125,7 +125,6 @@ tagSpecific/booleanlist.test.ts
 tagSpecific/booleanoperators.test.ts
 tagSpecific/booleanoperatorsonmath.test.ts
 tagSpecific/cardSort.test.ts
-tagSpecific/circle.test.ts
 tagSpecific/clickTarget.test.ts
 tagSpecific/codeEditor.test.ts
 tagSpecific/compositesInTypedContainers.test.ts
@@ -154,7 +153,6 @@ tagSpecific/indexAfterProperty.test.ts
 tagSpecific/intersection.test.ts
 tagSpecific/intervallist.test.ts
 tagSpecific/latex.test.ts
-tagSpecific/line.test.ts
 tagSpecific/list.test.ts
 tagSpecific/listEntryHide.test.ts
 tagSpecific/listEntryReadsOneEntry.test.ts
@@ -197,7 +195,6 @@ tagSpecific/subsetofreals.test.ts
 tagSpecific/substitute.test.ts
 tagSpecific/textPiecesAreMaths.test.ts
 tagSpecific/textlist.test.ts
-tagSpecific/triangle.test.ts
 tagSpecific/unenteredEdits.test.ts
 tagSpecific/when.test.ts
 tagSpecific/withheldContent.test.ts

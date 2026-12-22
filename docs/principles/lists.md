@@ -3197,7 +3197,7 @@ doenetML: <setup><line name="k" through="(0,0) (1,1)"/></setup><list type="math"
 expect: { shows: "0 = -x + y, 2" }
 expectedFailures:
     cells:
-        ref: "#3163"
+        ref: "#4166"
         reason: "a bare reference to a `<line>`, in a `<math>` too: cells-no-default-prop"
         fails:
             - "after the load: shows"

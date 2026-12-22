@@ -309,7 +309,8 @@ expect:
   document's end. In a repeat (`$r[2]`), it is written in the template, so in every iteration, and
   the check reads the iteration the path names.
 - `value`: what it is, exactly: a number at full precision; a math, written as text, compared as
-  math through math-expressions; a boolean or a text as it is; a list, entry by entry.
+  math through math-expressions (a coordinate that is a number to within a number's tolerance, so a
+  rounding error near 0 doesn't count); a boolean or a text as it is; a list, entry by entry.
 
 Before the case's document is loaded, the runner writes each of its reference checks into the
 source, in a `<setup>` that is the last child of the element `at` names (or at the document's
@@ -364,6 +365,9 @@ source.
 - `renders` reads what a core sends. A vertex or an endpoint with a coordinate that isn't a number
   (`(a,4)`) isn't drawn, but the cores send it differently (one coordinate `null`, or both), so a
   case checks such a vertex's value, with a reference check, not what it `renders`.
+- A line written as an equation is drawn through two points a core picks, and the cores pick
+  different ones, after a drag too: a case checks such a line's `slope`, `equation` and intercepts,
+  never the `points` it `renders` or `$l.points`.
 
 ## Running them
 

@@ -94,8 +94,12 @@ type ComponentStep = Exclude<Step, { do: "reload" | "load" | "wait" }>;
  * `<updateValue>`'s `updateValue`, a `<callAction>`'s `callAction`, a
  * `<triggerSet>`'s `triggerActions`; a point's `pointClicked`; a shape's,
  * as the JavaScript renderers send it (`polygon.tsx`, `lineSegment.tsx`,
- * `polyline.tsx`): `polygonClicked` for a polygon and each kind drawn by
- * its renderer, `lineSegmentClicked`, `polylineClicked`. The cells
+ * `polyline.tsx`, `line.tsx`, `circle.tsx`): `polygonClicked` for a polygon
+ * and each kind drawn by its renderer, `lineSegmentClicked`,
+ * `polylineClicked`, `lineClicked`, `circleClicked`. A line's renderer
+ * sends `switchLine` first only when the line is `switchable`, which only
+ * an `<equilibriumLine>` is, so a `<line>`'s click is `lineClicked`
+ * alone. The cells
  * prototype's renderers send no click for a shape yet (#3346): the step
  * sends the JavaScript renderer's action there too, as it does a point's. */
 function clickAction(componentType: string): string {
@@ -117,6 +121,10 @@ function clickAction(componentType: string): string {
             return "lineSegmentClicked";
         case "polyline":
             return "polylineClicked";
+        case "line":
+            return "lineClicked";
+        case "circle":
+            return "circleClicked";
         default:
             throw Error(`no click for a <${componentType}>`);
     }
@@ -133,6 +141,8 @@ const CLICKED_OBJECTS = new Set([
     "regularPolygon",
     "lineSegment",
     "polyline",
+    "line",
+    "circle",
 ]);
 
 /** What `coreName`'s renderer sends when a reader opens (`open`) or closes
@@ -352,7 +362,27 @@ function drag(
                 },
             ];
         }
+        if (componentType === "circle" && !isPoint(to)) {
+            throw Error("a circle is dragged by its center to a point, [x, y]");
+        }
+        if (
+            (componentType === "line" || componentType === "lineSegment") &&
+            !(to.length === 2 && to.every((p) => isPoint(p)))
+        ) {
+            throw Error(
+                `a whole <${componentType}> is dragged to its two points, [[x1, y1], [x2, y2]]`,
+            );
+        }
         const [first, second] = to as number[][];
+        // A circle's: its center. The JavaScript renderer (`circle.tsx`)
+        // sends with it the radius and the angles of the points it passes
+        // through as they were when the drag began, which the core reads
+        // from its own state when they aren't sent, and finds the same
+        // there, with no pointer between; the cells prototype's
+        // (`graph-circle.tsx`) sends the center alone. A circle given by
+        // points it passes through moves them with its center, each at the
+        // same angle and distance: the whole circle moves as its center
+        // does.
         const args: Record<string, unknown> =
             componentType === "point"
                 ? { x: to[0], y: to[1] }
