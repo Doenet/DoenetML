@@ -1063,6 +1063,32 @@ expect:
     shows: "[graph: point] [false] 0 U C0 T0"
 ```
 
+```yaml case
+name: triggerWhenObjectsClicked on a circle counts its clicks, and not another circle's
+doenetML: |
+    <number name="n">0</number>
+    <graph>
+      <circle name="c" radius="1"/>
+      <circle name="d" center="(3,3)" radius="1"/>
+    </graph>
+    <updateValue target="$n" newValue="$n+1" type="number" triggerWhenObjectsClicked="$c"/>
+expect:
+    shows: "0 [graph: circle, circle]"
+steps:
+    - do: click
+      name: d
+      expect: { shows: "0 [graph: circle, circle]" }
+    - do: click
+      name: c
+      expect: { shows: "1 [graph: circle, circle]" }
+expectedFailures:
+    cells:
+        ref: "#3346"
+        reason: "a click on a circle isn't an action the core API translates"
+        fails:
+            - "after step 1 (click): Error: the cells bridge has no renderer action circle.circleClicked that the core API's adapter translates"
+```
+
 ### ACTIONS-1.2: `newValue` is evaluated when the action runs, and changes its target as an input would
 
 **Rule.** `newValue` is computed at the moment the action acts, from the values then, and written
@@ -3013,6 +3039,13 @@ other actions of a `<triggerSet>` it is in still run (DIAGNOSTICS-2.5). Where a 
 change picks the target, it is an info instead (DIAGNOSTICS-2.2), given when the target picked
 lacks the action, and the `<callAction>` then counts as having acted (ACTIONS-1.1).
 
+An action the target has, but that the DoenetML shows it refuses whenever it runs, as
+`reflectPolygon` on a polygon whose `allowReflection` is written `false` (polygon.reflect), can
+never act either: an error at load, at the `<callAction>`, with an error box in its place, and
+nothing chained to it runs. Where a value that can change decides the refusal
+(`allowReflection="$b"`), a click while it refuses does nothing, with an info at the `<callAction>`
+(DIAGNOSTICS-2.2).
+
 A list has its own actions: `append` and `prepend`, each taking a list of the entry type, and
 `removeFirst`, `removeLast` and `clear`, taking none. Each is the `<updateValue>` write it stands
 for (`append` of `$x` is `newValue="$l $x"`, `prepend` is `"$x $l"`, `clear` is `""`, and a removal
@@ -3026,6 +3059,7 @@ changes the count is refused, naming the list of its own to add to.
 | `<list name="l">1 2 3</list><callAction name="ca" target="$l" actionName="append" value="4 5"/>` | click `ca`: `1, 2, 3, 4, 5` |
 | `<number name="n">1</number><callAction name="ca" target="$n" actionName="spin"/>` | an error at `actionName="spin"`, at load, an error box in place of `ca`: `1` |
 | `<selectRandomNumbers name="s"/><callAction name="ca" target="$s" actionName="resample"/>` | an error at `actionName="resample"`, at load: a selection is made once, so it has no `resample` (`sampleRandomNumbers.select-no-resample`), an error box in place of `ca` |
+| `<graph><polygon name="q" allowReflection="false" vertices="(0,0) (6,0) (0,6)"/></graph><callAction name="ca" target="$q" actionName="reflectPolygon"/>` | an error at the `<callAction>`, at load, an error box in its place: the polygon never flips |
 
 **Exceptions.** What a list write can and can't change: ACTIONS-1.4. An entry read in the same
 `<triggerSet>` after a removal: ACTIONS-2.1. `addChildren` and `deleteChildren` on a `fixed`
@@ -3041,7 +3075,8 @@ DIAGNOSTICS-2.5, DIAGNOSTICS-2.8.
 `number` or `numbers`, which the converter, #2457, will rewrite); #3934 (an
 action the target's tag doesn't have is a button with a warning, given at the click by the
 JavaScript core and at load by the cells core, not an error at load, and what is chained to it
-runs).
+runs); #4120 (a `<callAction>` of an action its target refuses as written, as
+`reflectPolygon` with `allowReflection="false"`, is a button whose click changes nothing).
 
 **Cases.**
 

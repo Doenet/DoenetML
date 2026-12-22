@@ -1077,6 +1077,62 @@ steps:
               b: { endpoints: [[0, 0], [5, 5]] }
 ```
 
+```yaml case
+name: draggable="false" holds a circle
+doenetML: |
+    <graph>
+      <circle name="c" draggable="false" center="(1,2)" radius="1"/>
+      <circle name="d" draggable="false" through="(0,0) (2,0)"/>
+      <circle name="free" radius="1"/>
+    </graph>
+expect:
+    renders:
+        c: { center: [1, 2], movable: false }
+        d: { center: [1, 0], movable: false }
+steps:
+    - do: drag
+      name: c
+      to: [3, 3]
+      expect:
+          renders:
+              c: { center: [1, 2] }
+    - do: drag
+      name: d
+      to: [3, 3]
+      expect:
+          renders:
+              d: { center: [1, 0] }
+    - do: drag
+      name: free
+      to: [3, 3]
+      expect:
+          renders:
+              free: { center: [3, 3] }
+expectedFailures:
+    js:
+        ref: "#4162"
+        reason: "a circle is drawn as not movable, but a drag of its center still moves it"
+        fails:
+            - "after step 1 (drag): renders c: center"
+            - "after step 2 (drag): renders d: center"
+    cells:
+        ref: "#4162"
+        reason: "draggable is an unsupported attribute on a circle: an error at the whole tag, and the circle moves"
+        fails:
+            - "after the load: renders c: movable"
+            - "after the load: renders d: movable"
+            - 'after the load: unexpected error cells-unsupported-attribute at "<circle name=\"c\"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<circle name=\"d\"'
+            - "after step 1 (drag): renders c: center"
+            - 'after step 1 (drag): unexpected error cells-unsupported-attribute at "<circle name=\"c\"'
+            - 'after step 1 (drag): unexpected error cells-unsupported-attribute at "<circle name=\"d\"'
+            - "after step 2 (drag): renders d: center"
+            - 'after step 2 (drag): unexpected error cells-unsupported-attribute at "<circle name=\"c\"'
+            - 'after step 2 (drag): unexpected error cells-unsupported-attribute at "<circle name=\"d\"'
+            - 'after step 3 (drag): unexpected error cells-unsupported-attribute at "<circle name=\"c\"'
+            - 'after step 3 (drag): unexpected error cells-unsupported-attribute at "<circle name=\"d\"'
+```
+
 ### INHERITANCE-2.2: other changes still move a component that isn't draggable
 
 **Rule.** An object with `draggable="false"` takes every change but the reader's drag of it: an

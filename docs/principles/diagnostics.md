@@ -512,6 +512,24 @@ expectedFailures:
             - 'after the load: no warning at "<p>c <tabular>'
 ```
 
+```yaml case
+name: a circle, a triangle and a half plane outside a graph draw nothing; at the top level silent, in a paragraph a warning
+doenetML: |
+    <circle name="c" radius="2"/><triangle name="t"/><regionHalfPlane name="r"/>
+    <p>x <circle radius="1"/> <triangle/> <regionHalfPlane/> y</p>
+    <p>$c.radius $t.numVertices</p>
+expect:
+    shows: "x y 2 3"
+    diagnostics:
+        - { level: warning, marks: "<p>x <circle radius=\"1\"/> <triangle/> <regionHalfPlane/> y</p>", code: doenet-w0107 }
+expectedFailures:
+    cells:
+        ref: "#4061"
+        reason: "no warning for a shape in a paragraph"
+        fails:
+            - 'after the load: no warning at "<p>x <circle radius=\"1\"/> <triangle/> <regionHalfPlane/> y</p>"'
+```
+
 ### DIAGNOSTICS-2.2: the level follows where the condition comes from
 
 **Rule.** The same condition can be reported at different levels, so the level is decided where
