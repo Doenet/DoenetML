@@ -153,6 +153,75 @@ export type MessageKey =
     | "matrix-num-columns"
     | "video-not-supported"
     | "pretzel-response-label"
+    | "graph-controls"
+    | "graph-controls-points"
+    | "graph-controls-line-segments"
+    | "graph-controls-vectors"
+    | "graph-controls-triangles"
+    | "graph-controls-polygons"
+    | "graph-controls-rectangles"
+    | "graph-controls-regular-polygons"
+    | "graph-controls-circles"
+    | "graph-controls-point"
+    | "graph-controls-line-segment"
+    | "graph-controls-vector"
+    | "graph-controls-triangle"
+    | "graph-controls-polygon"
+    | "graph-controls-rectangle"
+    | "graph-controls-regular-polygon"
+    | "graph-controls-circle"
+    | "graph-controls-expand"
+    | "graph-controls-collapse"
+    | "graph-controls-expand-for"
+    | "graph-controls-collapse-for"
+    | "graph-controls-invalid-number"
+    | "graph-controls-invalid-pair"
+    | "graph-controls-coordinates"
+    | "graph-controls-center"
+    | "graph-controls-dimensions"
+    | "graph-controls-head"
+    | "graph-controls-tail"
+    | "graph-controls-endpoint"
+    | "graph-controls-radius"
+    | "graph-controls-width-label"
+    | "graph-controls-height-label"
+    | "graph-controls-radius-label"
+    | "graph-controls-coordinates-for"
+    | "graph-controls-x-coordinate-for"
+    | "graph-controls-y-coordinate-for"
+    | "graph-controls-x-input-for"
+    | "graph-controls-y-input-for"
+    | "graph-controls-x-value-input-for"
+    | "graph-controls-y-value-input-for"
+    | "graph-controls-center-of"
+    | "graph-controls-center-coordinates-for"
+    | "graph-controls-center-x-coordinate-for"
+    | "graph-controls-center-y-coordinate-for"
+    | "graph-controls-center-x-input-for"
+    | "graph-controls-center-y-input-for"
+    | "graph-controls-width-for"
+    | "graph-controls-height-for"
+    | "graph-controls-radius-for"
+    | "graph-controls-width-input-for"
+    | "graph-controls-height-input-for"
+    | "graph-controls-radius-input-for"
+    | "graph-controls-endpoint-for"
+    | "graph-controls-endpoint-coordinates-for"
+    | "graph-controls-endpoint-x-coordinate-for"
+    | "graph-controls-endpoint-y-coordinate-for"
+    | "graph-controls-endpoint-x-input-for"
+    | "graph-controls-endpoint-y-input-for"
+    | "graph-controls-vector-head"
+    | "graph-controls-vector-tail"
+    | "graph-controls-vector-displacement"
+    | "graph-controls-part-x"
+    | "graph-controls-part-y"
+    | "graph-controls-part-for"
+    | "graph-controls-part-coordinates-for"
+    | "graph-controls-part-x-for"
+    | "graph-controls-part-y-for"
+    | "graph-controls-part-x-input-for"
+    | "graph-controls-part-y-input-for"
     | "color.black"
     | "color.white"
     | "color.gray"
@@ -832,9 +901,6 @@ export type MessageKey =
     | "editor-pretty-print"
     | "editor-as-doenetml"
     | "editor-as-xml"
-    | "editor-refresh"
-    | "editor-refresh-title"
-    | "editor-refresh-unchanged"
     | "editor-version"
     | "editor-errors-heading"
     | "editor-diagnostics"
@@ -1045,6 +1111,75 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "matrix-num-columns",
     "video-not-supported",
     "pretzel-response-label",
+    "graph-controls",
+    "graph-controls-points",
+    "graph-controls-line-segments",
+    "graph-controls-vectors",
+    "graph-controls-triangles",
+    "graph-controls-polygons",
+    "graph-controls-rectangles",
+    "graph-controls-regular-polygons",
+    "graph-controls-circles",
+    "graph-controls-point",
+    "graph-controls-line-segment",
+    "graph-controls-vector",
+    "graph-controls-triangle",
+    "graph-controls-polygon",
+    "graph-controls-rectangle",
+    "graph-controls-regular-polygon",
+    "graph-controls-circle",
+    "graph-controls-expand",
+    "graph-controls-collapse",
+    "graph-controls-expand-for",
+    "graph-controls-collapse-for",
+    "graph-controls-invalid-number",
+    "graph-controls-invalid-pair",
+    "graph-controls-coordinates",
+    "graph-controls-center",
+    "graph-controls-dimensions",
+    "graph-controls-head",
+    "graph-controls-tail",
+    "graph-controls-endpoint",
+    "graph-controls-radius",
+    "graph-controls-width-label",
+    "graph-controls-height-label",
+    "graph-controls-radius-label",
+    "graph-controls-coordinates-for",
+    "graph-controls-x-coordinate-for",
+    "graph-controls-y-coordinate-for",
+    "graph-controls-x-input-for",
+    "graph-controls-y-input-for",
+    "graph-controls-x-value-input-for",
+    "graph-controls-y-value-input-for",
+    "graph-controls-center-of",
+    "graph-controls-center-coordinates-for",
+    "graph-controls-center-x-coordinate-for",
+    "graph-controls-center-y-coordinate-for",
+    "graph-controls-center-x-input-for",
+    "graph-controls-center-y-input-for",
+    "graph-controls-width-for",
+    "graph-controls-height-for",
+    "graph-controls-radius-for",
+    "graph-controls-width-input-for",
+    "graph-controls-height-input-for",
+    "graph-controls-radius-input-for",
+    "graph-controls-endpoint-for",
+    "graph-controls-endpoint-coordinates-for",
+    "graph-controls-endpoint-x-coordinate-for",
+    "graph-controls-endpoint-y-coordinate-for",
+    "graph-controls-endpoint-x-input-for",
+    "graph-controls-endpoint-y-input-for",
+    "graph-controls-vector-head",
+    "graph-controls-vector-tail",
+    "graph-controls-vector-displacement",
+    "graph-controls-part-x",
+    "graph-controls-part-y",
+    "graph-controls-part-for",
+    "graph-controls-part-coordinates-for",
+    "graph-controls-part-x-for",
+    "graph-controls-part-y-for",
+    "graph-controls-part-x-input-for",
+    "graph-controls-part-y-input-for",
     "color.black",
     "color.white",
     "color.gray",
@@ -1724,9 +1859,6 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "editor-pretty-print",
     "editor-as-doenetml",
     "editor-as-xml",
-    "editor-refresh",
-    "editor-refresh-title",
-    "editor-refresh-unchanged",
     "editor-version",
     "editor-errors-heading",
     "editor-diagnostics",
