@@ -695,7 +695,7 @@ expectedFailures:
             - 'after the load: unexpected error cells-no-default-prop at "<boolean>not ($b)</boolean>'
             - 'after the load: unexpected error cells-unsupported at "<boolean><group extend=\"$n\"/> = 12</boolean>'
             - 'after the load: unexpected error cells-unsupported at "<boolean><group><number>3</number><number>4</number></group>'
-            - 'after the load: unexpected error cells-unsupported at "<text>a <group><text>ab</text> <text>cd</text></group> b</te'
+            - 'after the load: unexpected error cells-unsupported at "<text>a <group><text>ab</text> <text>cd</text></group> b</text>"'
 ```
 
 ```yaml case

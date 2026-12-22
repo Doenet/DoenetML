@@ -727,7 +727,7 @@ expectedFailures:
             - 'after the load: unexpected warning cells-unsupported at "<p name=\"pPieces\">pieces: <conditionalContent extend=\"$cc'
             - 'after step 1 (typeMath): unexpected warning cells-unsupported at "<p name=\"pPieces\">pieces: <conditionalContent extend=\"$cc'
             - 'after step 2 (typeMath): unexpected warning cells-unsupported at "<p name=\"pPieces\">pieces: <conditionalContent extend=\"$cc'
-            - 'after the load: unexpected warning cells-unsupported at "<p name=\"pa\">a: <conditionalContent name=\"cc\"><case cond'
-            - 'after step 1 (typeMath): unexpected warning cells-unsupported at "<p name=\"pa\">a: <conditionalContent name=\"cc\"><case cond'
-            - 'after step 2 (typeMath): unexpected warning cells-unsupported at "<p name=\"pa\">a: <conditionalContent name=\"cc\"><case cond'
+            - 'after the load: unexpected warning cells-unsupported at "<p name=\"pa\">a: <conditionalContent name=\"cc\"><case condition=\"$n > 0\">The $animal1 $verb1.</case><else>The $animal2 $verb2.</else></conditionalContent></p>"'
+            - 'after step 1 (typeMath): unexpected warning cells-unsupported at "<p name=\"pa\">a: <conditionalContent name=\"cc\"><case condition=\"$n > 0\">The $animal1 $verb1.</case><else>The $animal2 $verb2.</else></conditionalContent></p>"'
+            - 'after step 2 (typeMath): unexpected warning cells-unsupported at "<p name=\"pa\">a: <conditionalContent name=\"cc\"><case condition=\"$n > 0\">The $animal1 $verb1.</case><else>The $animal2 $verb2.</else></conditionalContent></p>"'
 ```

@@ -1267,9 +1267,9 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0102 at "\n'
             - 'after step 1 (open): unexpected warning doenet-w0102 at "\n'
             - 'after step 2 (typeText): unexpected warning doenet-w0102 at "\n'
-            - 'after the load: unexpected warning doenet-w0102 at "<triggerSet triggerWhen=\"$h1.open\"><callAction target=\"$h'
-            - 'after step 1 (open): unexpected warning doenet-w0102 at "<triggerSet triggerWhen=\"$h1.open\"><callAction target=\"$h'
-            - 'after step 2 (typeText): unexpected warning doenet-w0102 at "<triggerSet triggerWhen=\"$h1.open\"><callAction target=\"$h'
+            - 'after the load: unexpected warning doenet-w0102 at "<triggerSet triggerWhen=\"$h1.open\"><callAction target=\"$h3\" actionName=\"revealHint\"/></triggerSet>"'
+            - 'after step 1 (open): unexpected warning doenet-w0102 at "<triggerSet triggerWhen=\"$h1.open\"><callAction target=\"$h3\" actionName=\"revealHint\"/></triggerSet>"'
+            - 'after step 2 (typeText): unexpected warning doenet-w0102 at "<triggerSet triggerWhen=\"$h1.open\"><callAction target=\"$h3\" actionName=\"revealHint\"/></triggerSet>"'
 ```
 
 ```yaml case
@@ -4965,12 +4965,6 @@ expectedFailures:
     ref: "#3844"
     reason: "a copy of a vector's entry doesn't take the headDraggable written on its source, and a held copy, dragged, reads (0,0)"
     fails:
-      - "after the load: $EK.fixed is"
-      - "after step 1 (setBoolean): $E.fixed is"
-      - "after the load: renders UF: movable"
-      - "after the load: renders UG: movable"
-      - "after the load: renders UHF: movable"
-      - "after the load: renders UK: movable"
       - "after the load: renders UV: headMovable"
       - "after step 4 (drag): $UF is"
       - "after step 5 (drag): $UHF is"

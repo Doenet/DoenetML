@@ -162,8 +162,8 @@ expectedFailures:
             - 'after the load: no warning at "asList=\"false\""'
             - 'after the load: unexpected warning doenet-w0108 at "<collect componentType=\"text\" from=\"$p\" asList='
             - 'after the load: unexpected warning cells-unsupported at "<p name=\"pd\"><collect componentType=\"text\" from=\"$p\"/>'
-            - 'after the load: unexpected warning cells-unsupported at "<p name=\"pw\"><collect componentType=\"text\" from=\"$p\" d'
-            - 'after the load: unexpected warning cells-unsupported at "<p name=\"pa\"><collect componentType=\"text\" from=\"$p\" a'
+            - 'after the load: unexpected warning cells-unsupported at "<p name=\"pw\"><collect componentType=\"text\" from=\"$p\" displayWithCommas=\"false\"/></p>"'
+            - 'after the load: unexpected warning cells-unsupported at "<p name=\"pa\"><collect componentType=\"text\" from=\"$p\" asList=\"false\"/></p>"'
 ```
 
 ```yaml case
@@ -699,9 +699,9 @@ expectedFailures:
             - 'after the load: unexpected error cells-boxed-referent at "<list name=\"values1a\" extend=\"$values1\"/>'
             - 'after step 1 (typeMath): unexpected error cells-boxed-referent at "<list name=\"values1a\" extend=\"$values1\"/>'
             - 'after step 2 (typeMath): unexpected error cells-boxed-referent at "<list name=\"values1a\" extend=\"$values1\"/>'
-            - 'after the load: unexpected error cells-no-default-prop at "<list type=\"math\" name=\"values1\"><repeat for=\"$col\" va'
-            - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<list type=\"math\" name=\"values1\"><repeat for=\"$col\" va'
-            - 'after step 2 (typeMath): unexpected error cells-no-default-prop at "<list type=\"math\" name=\"values1\"><repeat for=\"$col\" va'
+            - 'after the load: unexpected error cells-no-default-prop at "<list type=\"math\" name=\"values1\"><repeat for=\"$col\" valueName=\"v\">$v.value</repeat></list>"'
+            - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<list type=\"math\" name=\"values1\"><repeat for=\"$col\" valueName=\"v\">$v.value</repeat></list>"'
+            - 'after step 2 (typeMath): unexpected error cells-no-default-prop at "<list type=\"math\" name=\"values1\"><repeat for=\"$col\" valueName=\"v\">$v.value</repeat></list>"'
 ```
 
 ```yaml case
@@ -4975,15 +4975,6 @@ steps:
     expect:
       references:
         - { ref: $d.head, value: "(7,8)" }
-expectedFailures:
-  cells:
-    ref: "#3292, #3844"
-    reason: "the extend of the fixed vector isn't fixed and is drawn as movable; the drag is still refused"
-    fails:
-      - "after the load: renders E4: movable"
-      - "after the load: renders E4: headMovable"
-      - "after the load: renders E4: tailMovable"
-      - "after the load: $E4.fixed is"
 ```
 
 ### LISTS-2.6: a list entry is a target as the component it came from is

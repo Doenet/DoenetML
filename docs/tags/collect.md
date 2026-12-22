@@ -239,9 +239,9 @@ expectedFailures:
             - "after step 1 (drag): $m is"
             - "after step 2 (drag): shows"
             - "after step 2 (drag): $m is"
-            - 'after the load: unexpected error cells-no-default-prop at "<mean name=\"m\"><repeat for=\"$c\" valueName=\"q\">$q.y</re'
-            - 'after step 1 (drag): unexpected error cells-no-default-prop at "<mean name=\"m\"><repeat for=\"$c\" valueName=\"q\">$q.y</re'
-            - 'after step 2 (drag): unexpected error cells-no-default-prop at "<mean name=\"m\"><repeat for=\"$c\" valueName=\"q\">$q.y</re'
+            - 'after the load: unexpected error cells-no-default-prop at "<mean name=\"m\"><repeat for=\"$c\" valueName=\"q\">$q.y</repeat></mean>"'
+            - 'after step 1 (drag): unexpected error cells-no-default-prop at "<mean name=\"m\"><repeat for=\"$c\" valueName=\"q\">$q.y</repeat></mean>"'
+            - 'after step 2 (drag): unexpected error cells-no-default-prop at "<mean name=\"m\"><repeat for=\"$c\" valueName=\"q\">$q.y</repeat></mean>"'
 ```
 
 ```yaml case
