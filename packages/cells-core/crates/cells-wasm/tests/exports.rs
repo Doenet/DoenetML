@@ -207,7 +207,7 @@ fn the_exports_without_an_index_answer() {
     let _ = (core.cells_ptr(), core.cells_len(), core.n_essential());
     let _ = (core.load_trace_json(), core.load_timings_json());
     let _ = (core.root(), core.n_components(), core.comp_type_ptr());
-    let _ = (core.type_tags(), core.type_props());
+    let _ = (core.type_tags(), core.type_props(), core.type_echoes());
     let _ = (core.comp_name_ptr(), core.comp_parent_ptr());
     let _ = (core.comp_prop_base_ptr(), core.prop_cells_ptr());
     let _ = core.prop_cells_len();

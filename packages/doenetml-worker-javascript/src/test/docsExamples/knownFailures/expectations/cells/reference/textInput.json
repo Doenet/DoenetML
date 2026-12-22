@@ -4,10 +4,10 @@
         "reason": "width is unsupported, and a text input has no prefill, expanded, width, labelIsName or draggable property",
         "fails": [
             "after the load: $ti.prefill is",
-            "after the load: $ti.labelIsName is",
             "after the load: $ti.draggable is",
+            "after the load: unexpected error cells-unsupported-attribute at \"<textInput",
             "after the load: unexpected error cells-unknown-prop at \"$ti.prefill\"",
-            "after the load: unexpected error cells-unknown-prop at \"$ti.labelIsName\"",
+            "after the load: unexpected error cells-unknown-prop at \"$ti.width\"",
             "after the load: unexpected error cells-unknown-prop at \"$ti.draggable\""
         ]
     },

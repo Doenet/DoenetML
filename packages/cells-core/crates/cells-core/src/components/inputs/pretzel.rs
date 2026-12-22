@@ -75,6 +75,11 @@ component! {
         closed: by_planner { boolean },
         handGraded: by_planner { boolean, read_by_action },
         responded: by_planner { boolean },
+        // Attributes read back as the current core shows them (ADR 0124).
+        matchPartial: echo("false"),
+        disableAfterCorrect: echo("false"),
+        displayDigitsForResponses: echo("10"),
+        displayDigitsForCreditAchieved: echo("3"),
     }
     alternate_names {
         // The current core's name for `credit`.
