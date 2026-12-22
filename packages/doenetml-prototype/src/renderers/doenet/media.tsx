@@ -1,9 +1,10 @@
 import React from "react";
-import { BasicComponent } from "../types";
-import { ClickTarget } from "./_click-target";
+import { BasicComponentWithPassthroughChildren } from "../types";
+import { useClickTarget } from "./_click-target";
+import { DescriptionAsDetails, DescriptionPopover } from "./_description";
+import { blockLayout, inlineLayout } from "./_media-layout";
 import { doenetImageUrl } from "../../host";
 import { useAppStore } from "../../state/hooks";
-import "./media.css";
 
 /** What an image is laid out by in the flow (ADR 0078). */
 type MediaLayout = {
@@ -37,32 +38,29 @@ function widthCss({ size, isAbsolute }: MediaLayout["width"]) {
     return isAbsolute ? `${size}px` : `${size}%`;
 }
 
-/** A medium in the flow: in the line of text, or a block aligned left,
- * center or right, as the current core lays one out. */
-function MediaBox({
-    layout,
-    children,
-}: React.PropsWithChildren<{ layout: MediaLayout }>) {
-    if (layout.displayMode === "inline") {
-        return <span className="media media-inline">{children}</span>;
-    }
-    const align = ["left", "center", "right"].includes(layout.horizontalAlign)
-        ? layout.horizontalAlign
-        : "center";
-    return <div className={`media media-block media-${align}`}>{children}</div>;
-}
-
 /**
- * Image: the picture its source names, as wide as the core settled, with
- * its short description as its alternative text (none when decorative). A
- * `doenet:<id>` source is the image of the host's media library
- * (`doenetImagesUrl`); a `doenet:` source of another form is drawn as an
- * empty bordered box.
+ * Image: the picture its source names, laid out as the current viewer's
+ * image renderer lays one out (its `NonInlineMediaWrapper`: a
+ * `div#<id>-container` around the picture, centered, left or right, or
+ * inline in the line), with its short description as its alternative text
+ * (none when decorative) and its `<description>` in a disclosure under it,
+ * or behind a button when inline.
+ *
+ * A `doenet:<id>` source is the image of the host's media library
+ * (`doenetImagesUrl`). An image with no picture to show (a `doenet:` source
+ * of another form) is, as in the current viewer, a bordered box of its size
+ * holding its short description.
  */
-export const Image: BasicComponent<ImageData> = ({ node, htmlId }) => {
+export const Image: BasicComponentWithPassthroughChildren<ImageData> = ({
+    node,
+    htmlId,
+    children,
+}) => {
     const props = node.data.props;
+    const click = useClickTarget("image", node.data.id, props.clickTarget);
     const store = useAppStore();
     if (props.hidden) return null;
+    const id = htmlId ?? `image-${node.data.id}`;
     // As `DoenetViewer`'s `getUrlForImage`: a `doenet:` source names an
     // image of the host's media library, or, in another form, nothing.
     const url = props.imageId
@@ -70,34 +68,73 @@ export const Image: BasicComponent<ImageData> = ({ node, htmlId }) => {
         : /^\s*doenet:/i.test(props.source ?? "")
           ? ""
           : props.source;
-    const style: React.CSSProperties = {
+    const mediaWidth = widthCss(props.width);
+    const imageStyle: React.CSSProperties = {
         maxWidth: "100%",
-        width: widthCss(props.width),
+        width: mediaWidth,
     };
     if ((props.aspectRatio ?? 0) > 0) {
-        style.aspectRatio = String(props.aspectRatio);
+        imageStyle.aspectRatio = String(props.aspectRatio);
+    }
+    if (!url) {
+        imageStyle.border = "var(--mainBorder)";
     }
     const alt = props.decorative ? "" : props.shortDescription || undefined;
+    const inline = props.displayMode === "inline";
+
+    // Its `<description>`, the one child drawn.
+    const descriptionChild = React.Children.toArray(children).find(
+        (child) => typeof child !== "string",
+    );
+    let descriptionId: string | undefined = undefined;
+    let description: React.ReactNode = null;
+    if (descriptionChild) {
+        descriptionId = `${id}-description-content`;
+        const content = <div id={descriptionId}>{descriptionChild}</div>;
+        description = inline ? (
+            <DescriptionPopover>{content}</DescriptionPopover>
+        ) : (
+            <DescriptionAsDetails>{content}</DescriptionAsDetails>
+        );
+    }
+
+    const media = url ? (
+        <img
+            id={id}
+            src={url}
+            style={imageStyle}
+            alt={alt}
+            aria-details={descriptionId}
+            {...click}
+        />
+    ) : (
+        <div id={id} style={imageStyle} {...click}>
+            {props.shortDescription}
+        </div>
+    );
+
+    if (inline) {
+        return (
+            <div id={`${id}-container`} style={inlineLayout.outerStyle}>
+                <div style={inlineLayout.innerStyle}>
+                    {media}
+                    {description}
+                </div>
+            </div>
+        );
+    }
+    const { outerStyle, innerStyle, mediaContainerStyle, mediaColumnStyle } =
+        blockLayout(props.horizontalAlign, mediaWidth);
     return (
-        <MediaBox layout={props}>
-            <ClickTarget
-                type="image"
-                id={node.data.id}
-                clickTarget={props.clickTarget}
-                block
-            >
-                {url ? (
-                    <img id={htmlId} src={url} style={style} alt={alt} />
-                ) : (
-                    <span
-                        id={htmlId}
-                        className="media-placeholder"
-                        style={style}
-                        role={alt ? "img" : undefined}
-                        aria-label={alt || undefined}
-                    />
+        <div id={`${id}-container`} style={outerStyle}>
+            <div style={innerStyle}>
+                <div style={mediaContainerStyle}>{media}</div>
+                {description && (
+                    <div style={mediaContainerStyle}>
+                        <div style={mediaColumnStyle}>{description}</div>
+                    </div>
                 )}
-            </ClickTarget>
-        </MediaBox>
+            </div>
+        </div>
     );
 };

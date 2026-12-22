@@ -48,6 +48,7 @@ import {
     RENDERS_STYLE_FIELDS,
 } from "./graphics";
 import { CHECK_WORK_STATES, INPUT_CORRECTNESS } from "./correctness";
+import { TABLE_RENDERS_FIELDS, tableFieldProblems } from "./tables";
 import { failsProblem, type NamedFailure } from "./namedFailures";
 
 type Level = "error" | "warning" | "info";
@@ -114,6 +115,11 @@ export type Step = (
           index?: number | number[];
       }
     | { do: "click"; name: string }
+    /** A reader opening, or closing, a solution, a hint or a collapsible
+     * division: the action its renderer sends for a click on its
+     * heading. */
+    | { do: "open"; name: string }
+    | { do: "close"; name: string }
     | { do: "submit"; name: string }
     | {
           do: "drag";
@@ -200,7 +206,9 @@ function differsProblems(expectations: [string, any][]): string[] {
                 (s: any) => s?.shows,
             ),
         ].filter((t): t is string => typeof t === "string");
-        // Whitespace aside, as the runner reads a check (`canonicalShows`).
+        // Whitespace aside, roughly as the runner reads a check
+        // (`canonicalShows`, which keeps a no-break space): enough to find
+        // the names written.
         for (const text of texts.map((t) => t.replace(/\s+/g, ""))) {
             for (const [, differs, name] of text.matchAll(/«(≠?)(\w+)»/gu)) {
                 if (!differs) written.add(name);
@@ -506,9 +514,21 @@ function rendersProblems(renders: unknown, where: string): string[] {
             continue;
         }
         for (const [field, value] of Object.entries(fields)) {
-            if (!RENDERS_FIELDS.has(field)) {
+            if (
+                !RENDERS_FIELDS.has(field) &&
+                !TABLE_RENDERS_FIELDS.has(field)
+            ) {
                 problems.push(
                     `${where}: renders ${name}: unknown field "${field}"`,
+                );
+            } else if (
+                TABLE_RENDERS_FIELDS.has(field) &&
+                !RENDERS_FIELDS.has(field)
+            ) {
+                problems.push(
+                    ...tableFieldProblems(field, value).map(
+                        (p) => `${where}: renders ${name}: ${p}`,
+                    ),
                 );
             } else if (field === "style") {
                 if (!isMapping(value)) {
@@ -569,6 +589,8 @@ function rendersProblems(renders: unknown, where: string): string[] {
                 (field === "width" ||
                     field === "height" ||
                     field === "minWidth") &&
+                // `null`: a tabular drawn with no size written (`./tables.ts`).
+                !(field !== "minWidth" && value === null) &&
                 !(
                     typeof value === "string" &&
                     /^\d+(\.\d+)?(px|%|em)$/.test(value)

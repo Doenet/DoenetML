@@ -380,6 +380,18 @@ steps:
           shows: "The animal is a beetle. The animal is a beetle. The animal is a beetle. The animal is a beetle. The animal is a beetle. The animal is a beetle. is a beetle is a beetle a a a [beetle]"
 ```
 
+```yaml case
+name: a tabular, a row and a cell shown again by a reference and by an extend
+principle: REFERENCES-1.3
+doenetML: |
+    <tabular name="t"><row name="r"><cell name="c">a</cell><cell>b</cell></row></tabular>
+    $t
+    <tabular extend="$t"/>
+    <tabular>$r<row extend="$r"/></tabular>
+    <tabular><row>$c<cell extend="$c"/></row></tabular>
+expect: { shows: "ab ab ab abab aa" }
+```
+
 ### REFERENCES-2.1: `$x` and `<T extend="$x"/>` agree on every property
 
 **Rule.** The two forms are built the same way, so they agree on every property and behave the
@@ -556,13 +568,6 @@ steps:
 name: a group of one input in a text is the input's value
 doenetML: <group name="g"><mathInput name="mi" prefill="7"/></group><p><text>$g</text></p>
 expect: { shows: "[7] 7" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a bare $g is refused"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-value-does-not-fit at "<text>$g</text>"'
 ```
 
 ```yaml case
@@ -1207,7 +1212,7 @@ two directly, not an exception. A `<legend>` takes one `<label>` per item, and i
 |---|---|
 | `<point name="P"><label>A</label><label>B</label>(1,2)</point><p>$P.label</p>` | shows `(1, 2) B` |
 | `<graph><point name="P"><label>A</label>(1,2)</point><point name="Q" extend="$P"><label>B</label></point></graph><p>$P.label $Q.label</p>` | shows `[graph] A B` |
-| `<hint name="h"><title>A</title><title>B</title><p>x</p></hint><p>$h.title</p>` | shows `B x B` |
+| `<hint name="h"><title>A</title><title>B</title><p>x</p></hint><p>$h.title</p>` | shows `B B`: the closed hint shows its title |
 | `<graph name="g"><shortDescription>A</shortDescription><shortDescription>B</shortDescription></graph><p>$g.shortDescription</p>` | shows `[graph] B` |
 | `<section name="s"><title>Old</title><p>x</p></section><section name="s2" extend="$s"><title>New</title></section><p>$s.title $s2.title</p>` | shows `Old x New x Old New` |
 | `<answer name="a"><mathInput name="mi"/><award><when>$mi = x</when><when>$mi = y</when></award></answer><p>$a.creditAchieved</p>` | type `y` in `mi`, submit `a`: `[answer] 1` |
@@ -1238,7 +1243,7 @@ expect: { shows: "[graph] A B" }
 ```yaml case
 name: of two titles, the last is used
 doenetML: <hint name="h"><title>A</title><title>B</title><p>x</p></hint><p>$h.title</p>
-expect: { shows: B x B }
+expect: { shows: B B }
 ```
 
 ```yaml case
@@ -1284,25 +1289,36 @@ expectedFailures:
 ```yaml case
 name: of two titles in a table, the last is used
 doenetML: <table name="t"><title>A</title><title>B</title><tabular><row><cell>1</cell></row></tabular></table><p>$t.title</p>
-expect: { shows: B 1 B }
+expect:
+    shows: B 1 B
+    renders:
+        t: { heading: "Table 1: B", title: B }
 expectedFailures:
     js:
         ref: "#3245"
-        reason: "draws A, then the second title B, before its tabular; `$t.title` is A"
+        reason: "draws A in its heading, then the second title B, before its tabular; `$t.title` is A"
         fails:
             - "after the load: shows"
+            - "after the load: renders t: heading is"
+            - "after the load: renders t: title is"
 ```
 
 ```yaml case
 name: a title written inside a table's extend replaces the source's
 doenetML: <table name="t"><title>Old</title><tabular><row><cell>1</cell></row></tabular></table><table name="t2" extend="$t"><title>New</title></table><p>$t.title $t2.title</p>
-expect: { shows: Old 1 New 1 Old New }
+expect:
+    shows: Old 1 New 1 Old New
+    renders:
+        t: { heading: "Table 1: Old", title: Old }
+        t2: { heading: "Table 2: New", title: New }
 expectedFailures:
     js:
         ref: "#3245"
-        reason: "the extend draws the source's title Old, then New after its tabular, and `$t2.title` is Old"
+        reason: "the extend draws the source's title Old in its heading, then New after its tabular, and `$t2.title` is Old"
         fails:
             - "after the load: shows"
+            - "after the load: renders t2: heading is"
+            - "after the load: renders t2: title is"
 ```
 
 ```yaml case
@@ -1335,13 +1351,14 @@ expect:
 
 ### REFERENCES-1.9: an extend is the same thing again; it can't change what a tag makes
 
-**Rule.** An `extend` shares its source's content and state. It can have its own name and look
+**Rule.** An `extend` shares its source's content and state, but for being open (a container's
+bullet below). It can have its own name and look
 different, but it can't change what the component makes or what its state can hold. Trying to is an
 error at load at the extend, which shows the error box in place of its content; the rest renders, and a
 reference to the extend in error is a blank (DIAGNOSTICS-2.5). The message names the tag, what it
 makes, why an extend can't change it, and what to write instead.
 - **Allowed on any extend:** a name, the attributes that change only how it looks (`hide`,
-  `styleNumber`, display settings, `disabled`, `fixed`), and a `<label>`, `<shortDescription>` or
+  `styleNumber`, display settings, `disabled`, `fixed`, a container's `startOpen`), and a `<label>`, `<shortDescription>` or
   `<description>` inside a tag that takes one.
 - **A value or an object is what it holds** (a `<math>`, `<number>`, `<text>`, `<boolean>`, an input,
   a `<point>`, `<line>`, `<matrix>`, `<function>`, `<answer>`, `<m>`, …): children written inside
@@ -1351,7 +1368,11 @@ makes, why an extend can't change it, and what to write instead.
   a `<tabular>` and its `<row>`, `<feedback>`, `<hint>`, …): its extend shows the same content again,
   still linked, and may add to it (REFERENCES-1.6); a `<title>` written inside replaces the title.
   Its properties that describe how it presents itself (`.title`, `.text`, its credit over what it
-  holds) are the extend's own, as `hide` is. A `<list>` and a `<spreadsheet>` add in the same way:
+  holds) are the extend's own, as `hide` is, and so is being open: the extend of a collapsible
+  section, a solution or a hint opens and closes on its own, its `open` saved for it (SAVING-2.2),
+  while the content and the reader's work in it stay shared. It starts open or closed as its own
+  `startOpen` says, else as its source is written to start. So does a collapsible section, a
+  solution or a hint shown again inside an extended container, at any depth. A `<list>` and a `<spreadsheet>` add in the same way:
   the source's entries or rows, shared, then the extend's own. A `<list>` made from any collection
   adds too. A `<matrix>`'s `<row>` is part of one value, and can't. A `<list>`'s `type` decides how
   its entries are read and held, so `type` on its extend is an error at the attribute, whatever its
@@ -1406,7 +1427,8 @@ PLACEMENT-1.3, ANSWERS-2.2, DIAGNOSTICS-2.5.
 
 **Status.** Known violations: #2764 (`list="false"` on an extend), #2686 (an extend of a tag that
 makes its content, through a copy or an index into what a case shows), #3075 (the cells core: `type`
-on a `<list>`'s extend is no error).
+on a `<list>`'s extend is no error), #4132 (the JavaScript core: an extended solution or collapsible
+section shares its source's `open`), #4133 (the cells core: an extended hint or solution shares it).
 
 **Cases.**
 
@@ -1499,13 +1521,6 @@ expect:
         - level: error
           marks: <choiceInput extend="$ci"><choice>c</choice></choiceInput>
           code: doenet-e0058
-expectedFailures:
-    cells:
-        ref: "#3075"
-        reason: "no error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<choiceInput extend=\"$ci\"><choice>c</'
 ```
 
 ```yaml case
@@ -1517,13 +1532,6 @@ expect:
         - level: error
           marks: <choiceInput extend="$ci" shuffleOrder/>
           code: doenet-e0059
-expectedFailures:
-    cells:
-        ref: "#3075"
-        reason: "no error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<choiceInput extend=\"$ci\"'
 ```
 
 ```yaml case

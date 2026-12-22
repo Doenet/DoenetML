@@ -120,4 +120,11 @@ spec! {
         request { "a.value" = 5 }
         expect { "t.numComponents" = 2, "t.numbers" = [2.0, 1.0, M], "t.categories" = [1.0, 5.0, M] }
     }
+
+    // LISTS-2.5: with no `type`, its operands have one type, decided at
+    // load; a number beside a text is an error at the tally.
+    case "a number beside a text is an error" {
+        doenet r#"<tally name="t"><number>1</number><text>a</text></tally>"#;
+        diagnostics["doenet-e0076"]
+    }
 }

@@ -425,7 +425,8 @@ fn column_specs(doc: &Document, t: CompIdx) -> Vec<ColumnSpec> {
         .collect()
 }
 
-/// What a tabular draws itself: its size, top border and columns.
+/// What a tabular draws itself: its size, top border and columns, and how
+/// it leads a list item.
 pub(crate) fn tabular_props(doc: &Document, t: CompIdx) -> Vec<(&'static str, Value)> {
     let width = doc
         .attr_through(t, "width")
@@ -444,12 +445,48 @@ pub(crate) fn tabular_props(doc: &Document, t: CompIdx) -> Vec<(&'static str, Va
                 .unwrap_or_else(|| "none".into())
                 .into(),
         ),
+        // Its own alignment and borders, each as written or its default,
+        // as the current core sends them, so the PreTeXt export writes
+        // each on the element that set it (the cells carry them resolved).
+        (
+            "hAlign",
+            tabular_setting(doc, Some(t), "halign", HALIGNS)
+                .unwrap_or_else(|| "start".into())
+                .into(),
+        ),
+        (
+            "vAlign",
+            tabular_setting(doc, Some(t), "valign", VALIGNS)
+                .unwrap_or_else(|| "middle".into())
+                .into(),
+        ),
+        (
+            "startBorder",
+            tabular_setting(doc, Some(t), "startBorder", BORDERS)
+                .unwrap_or_else(|| "none".into())
+                .into(),
+        ),
+        (
+            "bottomBorder",
+            tabular_setting(doc, Some(t), "bottomBorder", BORDERS)
+                .unwrap_or_else(|| "none".into())
+                .into(),
+        ),
+        (
+            "endBorder",
+            tabular_setting(doc, Some(t), "endBorder", BORDERS)
+                .unwrap_or_else(|| "none".into())
+                .into(),
+        ),
         ("numColumns", num_columns(doc, t).into()),
         (
             "columnSpecs",
             column_specs(doc, t).iter().map(ColumnSpec::json).collect(),
         ),
     ]
+    .into_iter()
+    .chain(list_item_lead(doc, t))
+    .collect()
 }
 
 /// A row's start border and vertical alignment: its own, else its
@@ -467,6 +504,14 @@ pub(crate) fn row_props(doc: &Document, row: CompIdx) -> Vec<(&'static str, Valu
             "startBorder",
             setting("startBorder", BORDERS, "none").into(),
         ),
+        // Its alignment and bottom border, its own else its tabular's, and
+        // whether it is a header row, as the current core sends them.
+        ("hAlign", setting("halign", HALIGNS, "start").into()),
+        (
+            "bottomBorder",
+            setting("bottomBorder", BORDERS, "none").into(),
+        ),
+        ("header", row_header(doc, row).into()),
         // The renderer's names: `vAlign`, and `center` for the middle.
         (
             "vAlign",
@@ -525,14 +570,34 @@ pub(crate) fn cell_props(doc: &Document, cell: CompIdx) -> Vec<(&'static str, Va
     ]
 }
 
-/// A side-by-side's widths, margins, gap and alignments.
+/// A side-by-side's widths, margins, gap and alignments, and how it leads
+/// a list item.
 pub(crate) fn side_by_side_props(doc: &Document, c: CompIdx) -> Vec<(&'static str, Value)> {
     let l = side_by_side_layout(doc, c);
-    vec![
+    let mut props = vec![
         ("widths", l.widths.into()),
         ("margins", l.margins.into()),
         ("gapWidth", l.gap_width.into()),
         ("valigns", l.valigns.into()),
+    ];
+    props.extend(list_item_lead(doc, c));
+    props
+}
+
+/// Whether a block leads a list item, drawn beside the item's number
+/// (`renderInlineForListItem`), and where it asks the number to sit
+/// (`listItemInlineAlignment`: `flex-start`, `baseline` or `none`), as
+/// `document/list_items.rs` works them out.
+pub(crate) fn list_item_lead(doc: &Document, c: CompIdx) -> [(&'static str, Value); 2] {
+    [
+        (
+            "renderInlineForListItem",
+            doc.renders_inline_for_list_item(c).into(),
+        ),
+        (
+            "listItemInlineAlignment",
+            doc.list_item_inline_alignment(c).into(),
+        ),
     ]
 }
 

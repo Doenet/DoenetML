@@ -168,6 +168,38 @@ renders:
     mi: { correctness: partial }
 ```
 
+A list item's description has its `marker`, the text before it: a number and a period (`1.`, `b.`,
+`ii.`, `C.`, `IV.`) in an `<ol>`, a bullet (`•`, `◦`, `▪`) in a `<ul>`
+(`src/test/principles/listItems.ts`):
+
+```yaml
+renders:
+    item2: { marker: "2." }
+```
+
+Outside a graph, `renders` also checks what a division, a solution and a hint draw around their
+content (`src/test/principles/divisions.ts`). A division's (a `<section>`, a `<problem>`, a
+`<part>`, …) are `division`, its kind, the tag written (`section`, `subsection`, `problem`, `part`,
+…); `heading`, the words of
+its heading, read as `shows` reads text; `depth`, its heading's level; and `boxed`, `collapsible`
+and `open`. A solution's and a hint's are `heading` (a solution's "Solution", a hint's title, else
+"Hint") and `open`. A step `open` or `close` is a reader's click on the heading of a solution, a hint
+or a collapsible division, which opens it or closes it:
+
+```yaml
+steps:
+    - { do: open, name: sol, expect: { renders: { sol: { heading: Solution, open: true } } } }
+```
+
+An image's, a video's, a graph's, a chart's, an input's and an answer's (its input's) description
+has its `description`, the text of the `<description>` it is drawn with, read as `shows` reads text,
+`""` when it has none (an input or an answer with none has no such field) (`src/test/principles/descriptions.ts`):
+
+```yaml
+renders:
+    i: { description: A long description }
+```
+
 An input's description also says how it is presented, each size as the CSS length its renderer
 draws it at: a `<textInput>`'s `expanded`, its `width` and, when it is expanded, its `height`
 (`300px`, `50%`, `10em`); a `<mathInput>`'s `minWidth` (`120px`). A size a core doesn't send fails the
@@ -238,12 +270,13 @@ source.
 - A point's `value` is its coordinates (`coords`), a vector's its displacement, and a list's value is read entry by entry, so
   a list property with no value of its own (the JavaScript core's `$P.xs`) is checked through
   its entries (`$P.xs[1]`, `$P.xs[2]`), or by what it shows.
-- Outside a graph, `renders` checks only how a submission's correctness is shown, and how a text
-  input and a math input are presented. In a graph, what is rendered is checked, through `renders`, only for a `<point>`, a `<vector>`, a `<line>`, a
+- Outside a graph, `renders` checks only how a submission's correctness is shown, how a text
+  input and a math input are presented, a list item's marker, what a division, a solution
+  and a hint draw around their content, and the description a component is drawn with. In a graph, what is rendered is checked, through `renders`, only for a `<point>`, a `<vector>`, a `<line>`, a
   `<lineSegment>`, a `<ray>`, a `<circle>`, a `<polygon>` (with a `<triangle>`, a `<rectangle>`
   and a `<regularPolygon>`) and a `<polyline>`: another graphical object (a curve, a function, an
-  angle, a label, the graph itself) has no description yet, and an off-graph indicator isn't
-  described. Grading isn't
+  angle, a label) has no description yet, and an off-graph indicator isn't described; of the graph
+  itself, only its `description` is read. Grading isn't
   checked yet.
 
 ## Running them
@@ -381,6 +414,10 @@ The features of the case format a row may name, as `open: needs a format feature
   from its `styleNumber`, and how it is drawn (its `renderMode`), which `shows` doesn't read.
 - `a check of a value's type`: which type a value has where nothing shown or read tells it
   apart (a number typed `math`), which a reference check compares by value.
+- `a load in a host's locale`: a load with the language a host gives the document
+  (`documentLocale`), which the case's `flags` can't set.
+- `a load with a host's initial counters`: a load with the counters a hosting page starts the
+  document's numbering at (`initializeCounters`), which the case's `flags` can't set.
 - `a load from the variant a document reports`: a `load` step in the variant an earlier load
   reported to its host (its `generatedVariantInfo`), not by index.
 

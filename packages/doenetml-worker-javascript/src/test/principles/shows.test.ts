@@ -262,6 +262,112 @@ describe("shows", () => {
         expect(shows(child)).toBe("Ta");
     });
 
+    it("shows the characters an entity draws, and quotes around a q and an sq", () => {
+        const d = flat({
+            name: "p",
+            children: [
+                "a",
+                { name: "mdash" },
+                "b",
+                { name: "ndash" },
+                "c",
+                { name: "ellipsis" },
+                { name: "br" },
+                { name: "lq" },
+                "d",
+                { name: "rq" },
+                { name: "lsq" },
+                "e",
+                { name: "rsq" },
+                { name: "q", children: ["f"] },
+                { name: "sq", children: ["g"] },
+            ],
+        });
+        expect(shows(d)).toBe("a—b–c…\n“d”‘e’“f”‘g’");
+        const space = flat({
+            name: "p",
+            children: ["a", { name: "nbsp" }, "b"],
+        });
+        expect(shows(space)).toBe("a\u00a0b");
+    });
+
+    it("shows a closed hint's title only, and an open one's content too, its title named either way", () => {
+        // The cells core names the title by `title`.
+        const cells = (open: boolean) =>
+            flat({
+                name: "hint",
+                props: { open, title: 1 },
+                children: [{ name: "title", children: ["T"] }, "body"],
+            });
+        expect(shows(cells(false))).toBe("T");
+        expect(shows(cells(true))).toBe("Tbody");
+        // The JavaScript core names it by `titleChildName`, with `title`
+        // its text.
+        const js = flat({
+            name: "hint",
+            props: { open: false, title: "T", titleChildName: 1 },
+            children: [{ name: "title", children: ["T"] }, "body"],
+        });
+        expect(shows(js)).toBe("T");
+        // Open, its title first, wherever it is written.
+        const late = flat({
+            name: "hint",
+            props: { open: true, title: "T", titleChildName: 1 },
+            children: ["body", { name: "title", children: ["T"] }],
+        });
+        expect(shows(late)).toBe("Tbody");
+        // Hidden by the host, nothing.
+        const hidden = flat({
+            name: "hint",
+            props: { open: true, showHints: false, title: 1 },
+            children: [{ name: "title", children: ["T"] }, "body"],
+        });
+        expect(shows(hidden)).toBe("");
+    });
+
+    it("shows a closed collapsible division's title only, and a closed solution nothing", () => {
+        const division = (open: boolean) =>
+            flat({
+                name: "division",
+                props: { collapsible: true, open, title: 1 },
+                children: [{ name: "title", children: ["C"] }, "body"],
+            });
+        // The title is sent apart (`title`), so drawn first; the child
+        // title is the same element.
+        expect(shows(division(false))).toBe("C");
+        // The JavaScript core's own form (an `<aside>`, a collapsible
+        // `<problem>`): its title child named by `titleChildName`.
+        const aside = flat({
+            name: "aside",
+            props: {
+                collapsible: true,
+                open: false,
+                title: "Aside 1",
+                titleChildName: 1,
+            },
+            children: [{ name: "title", children: ["C"] }, "body"],
+        });
+        expect(shows(aside)).toBe("C");
+        // Not collapsible, it is drawn open whatever `open` says.
+        const notCollapsible = flat({
+            name: "division",
+            props: { collapsible: false, open: false },
+            children: ["body"],
+        });
+        expect(shows(notCollapsible)).toBe("body");
+        const solution = (open: boolean) =>
+            flat({ name: "solution", props: { open }, children: ["s"] });
+        expect(shows(solution(false))).toBe("");
+        expect(shows(solution(true))).toBe("s");
+        // A closed hint with no title shows nothing.
+        const untitled = flat({
+            name: "hint",
+            props: { open: false },
+            children: ["body"],
+        });
+        expect(shows(untitled)).toBe("");
+    });
+
     it("drops \\left and \\right as delimiter sizing, and keeps the arrows", () => {
         expect(latexToText("\\left(x\\right) \\left\\{y\\right\\}")).toBe(
             "(x) \\{y\\}",
@@ -468,6 +574,35 @@ describe("shows", () => {
                 }),
             ),
         ).toBe("|5, , y");
+    });
+
+    it("leaves a graph's description out of the kinds it draws", () => {
+        const d = flat({
+            name: "graph",
+            children: [{ name: "description", children: ["hidden"] }],
+        });
+        expect(shows(d)).toBe("[graph:]");
+    });
+
+    it("shows nothing of a description an image draws closed, and a stray one as written", () => {
+        const d = flat({
+            name: "image",
+            children: [{ name: "description", children: ["hidden"] }],
+        });
+        expect(shows(d)).toBe("");
+        const stray = flat({
+            name: "p",
+            children: ["a", { name: "description", children: ["b"] }],
+        });
+        expect(shows(stray)).toBe("ab");
+    });
+
+    it("keeps a no-break space when comparing, unlike other whitespace", () => {
+        const none = new Map<string, string>();
+        expect(showsMatch("a\u00a0b", "a\u00a0b", none)).toBe(true);
+        expect(showsMatch("a\u00a0b", "a b", none)).toBe(false);
+        expect(showsMatch("a\u00a0b", "ab", none)).toBe(false);
+        expect(showsMatch("a b", "ab", none)).toBe(true);
     });
 
     it("compares without whitespace, with commas, and every box as ⟦⟧", () => {

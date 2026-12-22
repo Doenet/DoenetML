@@ -58,6 +58,9 @@ warning, until the cells core. The `<asList>` tag is gone: write `<group display
 - A list alone in a `<math>`, outside brackets, is a type mismatch: LISTS-1.7.
 - Commas in nested lists, and around items that can't be in a list: LISTS-2.1.
 - A `<group>` holding one component stands for it: LISTS-2.4.
+- In an `<ol>` or a `<ul>`, the `<li>`s a `<repeat>`, a selection or any other composite makes are
+  the list's own items: drawn with its markers and numbered among its other items, with no commas
+  between them (`ol.marker`).
 
 **Why.** An author who repeats or gathers values means several values; one who writes a group
 means its content.
@@ -65,7 +68,8 @@ means its content.
 **Related.** LISTS-2.1, LISTS-2.9, LISTS-1.7, PLACEMENT-1.1, VALUES-2.7.
 
 **Status.** Known violations: #2845 (`displayWithCommas` is not a name yet: it is an error, and
-`asList` is read with no warning), #2747 (`asList` makes a `<group>` in a `<math>` a list).
+`asList` is read with no warning), #2747 (`asList` makes a `<group>` in a `<math>` a list), #4126
+(on the cells core, the `<li>`s a repeat makes in a list are drawn with commas and bullets).
 
 **Cases.**
 
@@ -451,6 +455,27 @@ expectedFailures:
         reason: "a line outside a graph shows its equation as 0 = y - 1, not as written"
         fails:
             - "after the load: shows"
+```
+
+```yaml case
+name: rows and cells a repeat makes are rows and cells, with no commas between them
+principle: PLACEMENT-1.1
+doenetML: |
+    <tabular>
+      <row><cell>H1</cell><cell>H2</cell></row>
+      <repeat for="5 7" valueName="v" indexName="i"><row><cell>$i</cell><cell>$v</cell></row></repeat>
+    </tabular>
+    <tabular><row><cell>N</cell><repeat for="5 7" valueName="v"><cell>$v</cell></repeat><cell>end</cell></row></tabular>
+expect: { shows: "H1 H2 1 5 2 7 N 5 7 end" }
+```
+
+```yaml case
+name: rows a repeatForSequence or a select makes have no commas between them
+principle: PLACEMENT-1.1
+doenetML: |
+    <tabular><repeatForSequence from="1" to="2" valueName="i"><row><cell>$i</cell></row></repeatForSequence></tabular>
+    <tabular><select numToSelect="2"><option><row><cell>a</cell></row></option><option><row><cell>a</cell></row></option></select></tabular>
+expect: { shows: "1 2 a a" }
 ```
 
 ### LISTS-1.2: a list is read, shown and indexed as its entries
@@ -879,12 +904,6 @@ expect:
         - { level: error, marks: $m.x }
 expectedFailures:
     js:
-        ref: "#3241"
-        reason: "`$m.x` is the whole value, with no error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "$m.x"'
-    cells:
         ref: "#3241"
         reason: "`$m.x` is the whole value, with no error"
         fails:
@@ -2225,18 +2244,7 @@ doenetML: <list name="l">(1, 2</list><p>$l.numItems</p>
 expect:
     shows: ＿, 2 2
     diagnostics:
-        - {
-              level: warning,
-              marks: '<list name="l">(1, 2</list>',
-              code: doenet-i0058,
-          }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "one entry, with no warning"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "<list name=\"l\">(1, 2</list>"'
+        - { level: warning, marks: '<list name="l">(1, 2</list>', code: doenet-i0058 }
 ```
 
 ```yaml case
@@ -2249,12 +2257,6 @@ expect:
         - level: info
           marks: <list name="l" type="text">a) apple, b) banana</list>
           code: doenet-i0058
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "no info"
-        fails:
-            - 'after the load: no info at "<list name=\"l\" type=\"text\">a)'
 ```
 
 ```yaml case
@@ -2552,7 +2554,7 @@ expectedFailures:
         reason: '`type="content"` is e0099'
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error doenet-e0099 at "<list type=\"content\"><p>a</p><p>b</p>'
+            - 'after the load: unexpected error doenet-e0099 at "type=\"content\""'
 ```
 
 ```yaml case
@@ -2671,12 +2673,6 @@ expectedFailures:
         reason: "the attribute's error shows no box"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#3163"
-        reason: "the error marks the whole <list>, not `type`"
-        fails:
-            - 'after the load: no error at "type=\"integer\""'
-            - 'after the load: unexpected error doenet-e0099 at "<list type=\"integer\">1 2</list>"'
 ```
 
 ```yaml case
@@ -2708,13 +2704,6 @@ expect:
     shows: a, b
     diagnostics:
         - { level: warning, marks: type="Text", code: doenet-w0197 }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "the warning marks the whole <list>, not `type`"
-        fails:
-            - 'after the load: no warning at "type=\"Text\""'
-            - 'after the load: unexpected warning doenet-w0197 at "<list type=\"Text\">a b</list>"'
 ```
 
 ```yaml case
@@ -3804,7 +3793,7 @@ expectedFailures:
         reason: '`type="content"` is e0099'
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error doenet-e0099 at "<list name=\"l\" type=\"content\"><'
+            - 'after the load: unexpected error doenet-e0099 at "type=\"content\""'
 ```
 
 ```yaml case

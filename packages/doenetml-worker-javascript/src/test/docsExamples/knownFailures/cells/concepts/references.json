@@ -7,10 +7,6 @@
         "ref": "#2982",
         "reason": "cells-unsupported-attribute: attribute 'hide' is not supported on <group> in this core: nothing reads it, so the tag is made without it"
     },
-    "concepts/references.mdx#91cf3dc735": {
-        "ref": "#3163",
-        "reason": "doenet-w0104: unknown reference '$x'"
-    },
     "concepts/references.mdx#ecf0fdf564": {
         "ref": "#3163",
         "reason": "cells-unknown-prop: component 'myMath' has no prop 'splitSymbols'"
