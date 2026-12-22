@@ -38,17 +38,6 @@ function byName(root: any, name: string) {
 /** What a graphical object in a graph sends of a label it doesn't have
  * (#3344): no text, and where its label would sit, its default; with its
  * style and whether a drag may move it (#3292), here one nothing holds. */
-/**
- * The text colors a value drawn in text sends (`selectedStyle`, its text
- * colors alone) with no style number of its own: style 1's.
- */
-const TEXT_STYLE = {
-    textColor: "black",
-    textColorDarkMode: "white",
-    backgroundColor: "",
-    backgroundColorDarkMode: "",
-};
-
 const noLabel = (labelPosition?: string) => ({
     labelForGraph: "",
     labelHasLatex: false,
@@ -288,14 +277,10 @@ showBorder="false" displayMode="inline" />`),
 
         const props = (name: string) =>
             byName(root, name).map((e) => (e.data as any).props);
-        expect(props("text")).toEqual([
-            { value: "hello", clickTarget: false, selectedStyle: TEXT_STYLE },
-        ]);
-        expect(props("number")).toEqual([
-            { text: "3.25", clickTarget: false, selectedStyle: TEXT_STYLE },
-        ]);
+        expect(props("text")).toEqual([{ value: "hello", clickTarget: false }]);
+        expect(props("number")).toEqual([{ text: "3.25", clickTarget: false }]);
         expect(props("math")).toEqual([
-            { latex: "x + 1", renderMode: "inline", selectedStyle: TEXT_STYLE },
+            { latex: "x + 1", renderMode: "inline" },
         ]);
         expect(props("boolean")).toEqual([{ value: true }]);
         // In text a point is its coordinates' LaTeX; in a graph, its
@@ -2131,18 +2116,17 @@ describe("the layout containers and the formatted values", () => {
 <pluralize>two mouse</pluralize> <pluralize basedOnNumber="1">dog</pluralize>
 <pluralize>goose</pluralize>
 <latex>\\frac{<number>3</number>}{2}</latex></p>`);
-        const style = { selectedStyle: TEXT_STYLE };
-        expect(props("integer")).toEqual([{ text: "3", ...style }]);
+        expect(props("integer")).toEqual([{ text: "3" }]);
         expect(props("intComma")).toEqual([
-            { text: "25,236,501.35", ...style },
-            { text: "-1,234", ...style },
+            { text: "25,236,501.35" },
+            { text: "-1,234" },
         ]);
         expect(props("pluralize")).toEqual([
-            { text: "two mice", ...style },
-            { text: "dog", ...style },
-            { text: "geese", ...style },
+            { text: "two mice" },
+            { text: "dog" },
+            { text: "geese" },
         ]);
-        expect(props("latex")).toEqual([{ text: "\\frac{ 3 }{2}", ...style }]);
+        expect(props("latex")).toEqual([{ text: "\\frac{ 3 }{2}" }]);
     });
 
     it("shows a displayWithCommas group's children separated by commas", async () => {
