@@ -118,6 +118,16 @@ export const Element = React.memo(
             return (
                 // @ts-ignore
                 <DastErrorComponent
+                    htmlId={(() => {
+                        const unprefixed = generateHtmlId(
+                            value as any,
+                            annotation,
+                            ancestors,
+                        );
+                        return unprefixed == null
+                            ? undefined
+                            : idPrefix + unprefixed;
+                    })()}
                     errorNode={
                         errorPosition
                             ? { ...value, position: errorPosition }

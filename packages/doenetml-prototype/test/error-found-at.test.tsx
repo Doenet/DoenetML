@@ -81,7 +81,7 @@ it("names the line the view sends, else of the one error with its message", asyn
             </Provider>,
         );
     });
-    const boxes = [...container.querySelectorAll(".dast-error")];
+    const boxes = [...container.querySelectorAll("[data-doenet-error]")];
     expect(boxes.map((b) => b.textContent)).toEqual([
         "Error: unknown reference '$zz'Found on line 3.",
         // Two errors say this: which line is whose is not known.
@@ -90,5 +90,8 @@ it("names the line the view sends, else of the one error with its message", asyn
         "Error: unsupported tag <bogus>Found on line 7.",
     ]);
     expect(boxes[0].querySelector("em")?.textContent).toBe("Found on line 3.");
+    // As `DoenetViewer`'s: the box's id on its outer div, no class.
+    expect(boxes[0].parentElement!.id).toBe("doenet-id-1");
+    expect(boxes[0].className).toBe("");
     await act(async () => root.unmount());
 });
