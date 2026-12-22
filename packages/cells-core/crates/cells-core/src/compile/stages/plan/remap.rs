@@ -282,7 +282,7 @@ impl<'a> Remap<'a> {
                 let plan = &ar.refs[p.index()];
                 *a = match plan.steps[..] {
                     [Step::Elem(y)] if plan.hops == 0 => Arg::Elem(y, port),
-                    _ => Arg::Ref(p, Sel::Port(port.index() as u8)),
+                    _ => Arg::Ref(p, Sel::Port(port.index() as u16)),
                 };
             }
             Arg::Own(_) | Arg::Const(_) => {}
@@ -377,7 +377,7 @@ impl Planning<'_> {
         for (k, source) in plan.props.iter_mut().enumerate() {
             let arg = match path {
                 _ if ft == t => Arg::Elem(from, Port::table(k)),
-                Some(p) => Arg::Ref(p, Sel::Port(k as u8)),
+                Some(p) => Arg::Ref(p, Sel::Port(k as u16)),
                 None => continue,
             };
             if super::attrs::is_seeded_leaf(source) {

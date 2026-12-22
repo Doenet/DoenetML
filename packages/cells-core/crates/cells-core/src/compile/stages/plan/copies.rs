@@ -786,7 +786,7 @@ impl Planning<'_> {
     pub(super) fn referent_port_arg(&self, site: &AttrSite, port: Port) -> Arg {
         match site.paths.as_slice() {
             [] => Arg::Elem(site.e, port),
-            [path, ..] => Arg::Ref(*path, Sel::Port(port.index() as u8)),
+            [path, ..] => Arg::Ref(*path, Sel::Port(port.index() as u16)),
         }
     }
 
