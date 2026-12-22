@@ -101,8 +101,8 @@ expectedFailures:
 
 ### searchSorted.targets: one place for each target, in the order of the targets
 
-**Statement.** The `target` is a list: the result has one place for each of its values, in their
-order.
+**Statement.** A `target` of several values, or a reference to a collection, gives one place for
+each of its values, in their order; a `target` of one value gives one number (LISTS-1.3).
 
 ```yaml case
 name: one place for each target

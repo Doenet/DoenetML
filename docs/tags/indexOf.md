@@ -93,6 +93,13 @@ expect: { shows: "6.94" }
 ```
 
 ```yaml case
+principle: LISTS-2.4
+name: a group of one stands for its component
+doenetML: <p><indexOf target="2"><group><number>2</number></group><number>3</number></indexOf></p>
+expect: { shows: "1" }
+```
+
+```yaml case
 principle: LISTS-2.5
 name: "a group of several is one item, which can't be compared: an error at the indexOf"
 doenetML: <indexOf target="2"><group><number>1</number><number>2</number></group><group><number>3</number><number>4</number></group></indexOf><p>c</p>
@@ -111,8 +118,9 @@ expectedFailures:
 
 ### indexOf.targets: one position for each target, in the order of the targets
 
-**Statement.** The `target` is a list: the result has one position for each of its values, in
-their order, so `target="$wanted"` gives a position for each entry of `wanted`.
+**Statement.** A `target` of several values, or a reference to a collection, gives one position
+for each of its values, in their order, so `target="$wanted"` gives a position for each entry of
+`wanted`; a `target` of one value gives one number (LISTS-1.3).
 
 ```yaml case
 name: one position for each target
