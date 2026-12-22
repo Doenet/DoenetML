@@ -321,6 +321,25 @@ async function typeKeys(
 ) {
     const id = input.target.replace(/\[(\d+)\]/g, ":$1");
     const fieldId = input.field ?? `${id}_input`;
+    // A field in a closed `<details>` (a collapsible section or aside)
+    // takes no focus: open it, as a reader would, before timing a key.
+    const opened = await page.evaluate(
+        ({ id, fieldId }) => {
+            const field =
+                document.getElementById(fieldId) ??
+                document.getElementById(id)?.querySelector("textarea, input");
+            let n = 0;
+            for (let e = field?.parentElement; e; e = e.parentElement) {
+                if (e instanceof HTMLDetailsElement && !e.open) {
+                    e.querySelector<HTMLElement>(":scope > summary")?.click();
+                    n++;
+                }
+            }
+            return n;
+        },
+        { id, fieldId },
+    );
+    if (opened) await page.waitForTimeout(KEY_QUIET_MS);
     const found = await page.evaluate(
         ({ id, fieldId, quiet }) => {
             const w = window as any;
