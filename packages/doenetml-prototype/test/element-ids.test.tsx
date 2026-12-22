@@ -121,9 +121,19 @@ function textModeElements(elements: FlatElement[], rootId: number) {
         const props = (element.data as any).props;
         if (props?.collapsible && !props?.open) return;
         for (const child of element.children) {
-            if (typeof child === "object") {
-                visit(child.id);
+            if (typeof child !== "object") continue;
+            // A matrix input draws each row the core sends as a table row,
+            // with no id, as DoenetViewer's does; its boxes keep theirs.
+            if (element.name === "matrixInput") {
+                const row = elements[child.id];
+                if (row?.type === "element") {
+                    for (const box of row.children) {
+                        if (typeof box === "object") visit(box.id);
+                    }
+                }
+                continue;
             }
+            visit(child.id);
         }
     };
     visit(rootId);

@@ -7,6 +7,7 @@ import {
     displayOf,
     noAxes,
     syncAxes,
+    syncMinorTicks,
 } from "./jsxgraph/axes";
 import { addNavigationButtons } from "./jsxgraph/navigation";
 import * as JSG from "jsxgraph";
@@ -87,6 +88,10 @@ type GraphLayout = {
     fixAxes?: boolean;
     /** What it shows, for a screen reader, when a core sends it. */
     shortDescription?: string;
+    /** It leads a list item, drawn beside the item's number. */
+    renderInlineForListItem?: boolean;
+    /** Hidden from screen readers (DoenetViewer's `decorative`). */
+    decorative?: boolean;
     /** Its own `<description>` (`useDescription`, #2927). */
     descriptionElementId?: number;
     /** Its controls panel (#3345): see `GraphControlsProps`. */
@@ -118,7 +123,8 @@ export function graphBoxStyle(props: GraphLayout): React.CSSProperties {
         border:
             props.showBorder === false ? "none" : "2px solid var(--canvasText)",
         marginBottom: "12px",
-        marginTop: "12px",
+        // None leading a list item, beside its number, as DoenetViewer's.
+        marginTop: props.renderInlineForListItem ? "0px" : "12px",
         backgroundColor: "var(--canvas)",
         color: "var(--canvasText)",
     };
@@ -303,6 +309,12 @@ export const Graph: BasicComponent<GraphData> = ({ node, htmlId }) => {
         board.fullUpdate();
     }, [board, displayKey, labelsKey]);
 
+    // Its axes' minor ticks, 3 or 4 as the scale reads best, as
+    // DoenetViewer's, set again when an axis or the region it shows changes.
+    React.useEffect(() => {
+        if (board) syncMinorTicks(board, drawnAxes.current);
+    });
+
     // Whether a pan or a zoom is refused, as it changes.
     React.useEffect(() => {
         if (!board) return;
@@ -371,11 +383,23 @@ export const Graph: BasicComponent<GraphData> = ({ node, htmlId }) => {
     );
     // A graph with a controls panel is a group, as `DoenetViewer`'s is.
     const withControls = hasGraphControls(props);
+    // DoenetViewer's: an image named by its short description (empty when
+    // it has none), a group with controls, nothing a screen reader sees
+    // when decorative. Until the core sends `decorative`, an undescribed
+    // graph gets no role, so a decorative one is not an unnamed image.
+    const knowsDecorative = typeof props.decorative === "boolean";
     const role = withControls
         ? "group"
-        : props.shortDescription
-          ? "img"
-          : undefined;
+        : props.decorative
+          ? undefined
+          : props.shortDescription || knowsDecorative
+            ? "img"
+            : undefined;
+    const ariaLabel = props.decorative
+        ? undefined
+        : knowsDecorative
+          ? (props.shortDescription ?? "")
+          : props.shortDescription || undefined;
 
     return (
         <div
@@ -399,9 +423,9 @@ export const Graph: BasicComponent<GraphData> = ({ node, htmlId }) => {
                     // Named for a screen reader only when a core sends what
                     // it shows; an image with no name is an axe violation.
                     role={role}
-                    aria-label={props.shortDescription || undefined}
+                    aria-label={ariaLabel}
                     // Written out, as DoenetViewer's is (until `decorative`).
-                    aria-hidden={false}
+                    aria-hidden={props.decorative === true}
                     style={{ maxWidth: "100%" }}
                     aria-details={descriptionId}
                 >

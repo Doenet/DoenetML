@@ -113,3 +113,31 @@ test("a term the cells view draws as an alert is no difference", () => {
     const { dom } = compareRenders(render(rows("term")), render(rows("alert")));
     assert.deepEqual(dom, []);
 });
+
+test("a choice's own label is not an input's label", () => {
+    // the prototype draws a choice as `label.radio-container > span "a"`;
+    // the span is the choice's, as in the JS viewer
+    // (with an input's label elsewhere, both renders use `label`)
+    const inputLabel = (k) => [
+        ["mathInput", "label[for=→textarea]", "", 0, 1, {}],
+        ["label", "span", "x", k, 2, {}],
+    ];
+    const js = render([
+        ["document", "div.doenet-document", "", -1, 0, {}],
+        ...inputLabel(1),
+        ["choiceInput", "div", "", 0, 1, {}],
+        ["choice", "span", "a", 3, 2, {}],
+    ]);
+    const proto = render([
+        ["document", "div.doenet-document", "", -1, 0, {}],
+        ...inputLabel(1),
+        ["choiceInput", "div", "", 0, 1, {}],
+        ["choiceInput", "label.radio-container", "", 3, 2, {}],
+        ["choice", "span", "a", 4, 3, {}],
+    ]);
+    const { dom } = compareRenders(js, proto);
+    assert.deepEqual(
+        dom.filter((d) => d.comp !== "choiceInput"),
+        [],
+    );
+});

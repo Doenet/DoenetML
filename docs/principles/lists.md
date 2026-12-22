@@ -4509,13 +4509,6 @@ doenetML: |
     <p>B: <collect name="c" componentType="text" from="$p1" hide="false"/></p>
     <p>C: <text extend="$c[1]" hide="false"/>|$c[1]|</p>
 expect: { shows: "public A: public B: public C: secret||" }
-expectedFailures:
-    cells:
-        ref: "#3015"
-        reason: "an extend of a collect's entry with an attribute written on it is refused"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<text extend=\"$c[1]\" hide=\"false\"/>"'
 ```
 
 ```yaml case

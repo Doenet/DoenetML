@@ -2,7 +2,8 @@ import React from "react";
 import { CodeMirror } from "@doenet/codemirror";
 import { ResizablePanelPair } from "./components/resizable-panel-pair";
 import { DoenetMLWithStore } from "../DoenetML";
-import { VscRefresh, VscWarning, VscCloudDownload } from "react-icons/vsc";
+import { VscWarning, VscCloudDownload } from "react-icons/vsc";
+import { RxUpdate } from "react-icons/rx";
 
 import "./editor-viewer.css";
 import { prettyPrint } from "@doenet/parser/pretty-printer";
@@ -99,6 +100,16 @@ export function EditorViewer({
     };
 
     const canRefresh = sourceInEditor !== sourceForRender;
+    const updateWord = t(
+        "editor-update-viewer",
+        { action: "update" },
+        "Update",
+    );
+    const shortcut = !canRefresh
+        ? "none"
+        : isMacPlatform()
+          ? "cmd+s"
+          : "ctrl+s";
     // Mirror the latest editor and rendered source in refs so `doRefresh` can
     // stay stable (i.e., with empty deps).
     const sourceInEditorRef = React.useRef(sourceInEditor);
@@ -233,19 +244,22 @@ export function EditorViewer({
                         size="sm"
                         variant="secondary"
                         className="icon-button"
+                        // As `DoenetViewer`'s editor (`ViewerControlsBar`):
+                        // "Update", with its tooltip and data-test. It has
+                        // no "Reset" form here: the prototype doesn't track
+                        // a reader's changes to the document.
+                        data-test="Viewer Update Button"
                         disabled={!canRefresh}
-                        title={
-                            canRefresh
-                                ? t("editor-refresh-title", {
-                                      shortcut: isMacPlatform()
-                                          ? "cmd+s"
-                                          : "ctrl+s",
-                                  })
-                                : t("editor-refresh-unchanged")
-                        }
+                        title={t(
+                            "editor-update-viewer-title",
+                            { word: updateWord, shortcut },
+                            shortcut === "none"
+                                ? `${updateWord} Viewer`
+                                : `${updateWord} Viewer ${shortcut}`,
+                        )}
                         onClick={doRefresh}
                     >
-                        <VscRefresh /> {t("editor-refresh")}
+                        <RxUpdate /> {updateWord}
                     </Button>
                     <div>
                         {t("editor-version", { version: DOENETML_VERSION })}

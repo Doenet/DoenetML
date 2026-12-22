@@ -132,9 +132,10 @@ function extractDocument({ unwrapComposites = false } = {}) {
         if (rs) return rs[1];
         if (/^JXG[a-zA-Z]*\d/.test(c)) return null;
         if (/[0-9a-f]{6,}/i.test(c)) return null;
-        // a class that carries a component's id (the JS viewer's
-        // `section-heading-_id_2`): keep its stem
-        const id = /^(.+?)-_?id_\w+$/.exec(c);
+        // a class that carries a generated id (the JS viewer's
+        // `section-heading-_id_2`, the cells view's `section-heading-quiz:1`
+        // for an unnamed division made by sugar): keep its stem
+        const id = /^(.+?)-(?:_?id_\w+|[A-Za-z]\w*:\d+)$/.exec(c);
         if (id) return id[1];
         return c;
     }

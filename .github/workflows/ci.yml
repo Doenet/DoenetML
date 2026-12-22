@@ -361,7 +361,10 @@ jobs:
               env:
                   WIREIT_CACHE: "local"
 
+            # Locally a few minutes; a stall in one source once held this
+            # step for over an hour.
             - name: Test the principle cases
+              timeout-minutes: 30
               run: npm run test:principles -w packages/doenetml-worker-javascript
               env:
                   PRINCIPLE_CASES_REPORT: ${{ runner.temp }}/principle-cases.txt

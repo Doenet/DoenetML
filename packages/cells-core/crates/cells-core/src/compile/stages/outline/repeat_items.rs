@@ -79,6 +79,15 @@ impl Outlining<'_> {
                 {
                     self.settled.record_sets.insert(sub, set);
                     self.ar.forget_walks();
+                } else if !self.tables[t.index()].is_box(e)
+                    && let Some(ty) = self.object_items(t, e, name_scope, &macros)
+                {
+                    // Components of one object type (`for="$A $B"` of
+                    // points): an item of that type (REPEATS-2.1).
+                    let it = &mut self.outlined_mut(sub).elems[0];
+                    it.component_type = ty;
+                    it.planned_as = ty;
+                    self.ar.forget_walks();
                 }
                 continue;
             }
@@ -507,6 +516,43 @@ impl Outlining<'_> {
             set.repeats.push(q);
         }
         (!set.sources.is_empty()).then_some(set)
+    }
+
+    /// The type the references `macros` of repeat `e`'s `for` (template
+    /// `t`, planned in `scope`) each name a whole component of, when it is
+    /// one object type for all (points, a vector): None else.
+    fn object_items(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        scope: ElemId,
+        macros: &[NodeId],
+    ) -> Option<ComponentType> {
+        let mut found: Option<ComponentType> = None;
+        for &m in macros {
+            let rd = Reader::new(self.dast, &self.settled);
+            let q = rd.plan_ref_naming(&mut self.ar, t, scope, m).ok()?;
+            let plan = &self.ar.refs[q.index()];
+            if plan.prop.is_some() || !plan.entries.is_empty() {
+                return None;
+            }
+            let (rt, re) = rd.static_target(&self.ar, t, q)?;
+            let el = &self.outlined(rt).elems[re.index()];
+            let ty = el.component_type;
+            if !matches!(el.body, Body::Plain)
+                || ty.def().list.is_some()
+                || ty
+                    .typing()
+                    .is_none_or(|k| k.kind != crate::components::types::TypeKind::Object)
+            {
+                return None;
+            }
+            if *found.get_or_insert(ty) != ty {
+                return None;
+            }
+            crate::compile::read::record_read(&mut self.work.reads, t, e, q);
+        }
+        found
     }
 
     /// What `<group>` `g` of template `t` holds, beside blank text and a

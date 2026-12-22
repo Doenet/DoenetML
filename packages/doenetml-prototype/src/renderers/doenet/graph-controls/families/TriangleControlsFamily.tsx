@@ -1,3 +1,4 @@
+import { useT } from "../../../../i18n";
 import React from "react";
 import ControlCard from "../primitives/ControlCard";
 import ControlsStack from "../primitives/ControlsStack";
@@ -19,6 +20,7 @@ export default React.memo(function TriangleControlsFamily({
     isGraphControlExpanded,
     toggleGraphControlExpanded,
 }: GraphControlsFamilyProps) {
+    const t = useT();
     const graphControlsMode = normalizeGraphControlsMode(SVs.addControls);
     if (graphControlsMode === "none") {
         return null;
@@ -79,7 +81,11 @@ export default React.memo(function TriangleControlsFamily({
                 return null;
             }
 
-            const fallbackLabel = `Triangle ${triangle.triangleNumber}`;
+            const fallbackLabel = t(
+                "graph-controls-triangle",
+                { number: triangle.triangleNumber },
+                `Triangle ${triangle.triangleNumber}`,
+            );
             const labelForAria = accessibleLabelText({
                 label: triangle.label,
                 labelHasLatex: triangle.labelHasLatex,
@@ -110,14 +116,54 @@ export default React.memo(function TriangleControlsFamily({
                         controlId={`triangle-${triangle.componentIdx}-center`}
                         componentIdx={triangle.componentIdx}
                         pointRole="triangle"
-                        sectionHeading="Center"
+                        sectionHeading={t(
+                            "graph-controls-center",
+                            undefined,
+                            "Center",
+                        )}
                         sectionHeadingHasDivider={false}
-                        labelForAria={`center of ${labelForAria}`}
-                        pairAriaLabel={`center coordinates for ${labelForAria}`}
-                        xSliderAriaLabel={`x coordinate for center of ${labelForAria}`}
-                        ySliderAriaLabel={`y coordinate for center of ${labelForAria}`}
-                        xInputAriaLabel={`center x input for ${labelForAria}`}
-                        yInputAriaLabel={`center y input for ${labelForAria}`}
+                        labelForAria={t(
+                            "graph-controls-center-of",
+                            { label: labelForAria },
+                            `center of ${labelForAria}`,
+                        )}
+                        pairAriaLabel={t(
+                            "graph-controls-center-coordinates-for",
+                            { label: labelForAria },
+                            `center coordinates for ${labelForAria}`,
+                        )}
+                        xSliderAriaLabel={t(
+                            "graph-controls-x-coordinate-for",
+                            {
+                                label: t(
+                                    "graph-controls-center-of",
+                                    { label: labelForAria },
+                                    `center of ${labelForAria}`,
+                                ),
+                            },
+                            `x coordinate for center of ${labelForAria}`,
+                        )}
+                        ySliderAriaLabel={t(
+                            "graph-controls-y-coordinate-for",
+                            {
+                                label: t(
+                                    "graph-controls-center-of",
+                                    { label: labelForAria },
+                                    `center of ${labelForAria}`,
+                                ),
+                            },
+                            `y coordinate for center of ${labelForAria}`,
+                        )}
+                        xInputAriaLabel={t(
+                            "graph-controls-center-x-input-for",
+                            { label: labelForAria },
+                            `center x input for ${labelForAria}`,
+                        )}
+                        yInputAriaLabel={t(
+                            "graph-controls-center-y-input-for",
+                            { label: labelForAria },
+                            `center y input for ${labelForAria}`,
+                        )}
                         graphControlsMode={graphControlsMode}
                         pointControlsMode="both"
                         x={triangle.center.x}
@@ -141,7 +187,14 @@ export default React.memo(function TriangleControlsFamily({
     }
 
     return (
-        <ControlsStack id={`${id}-triangles`} ariaLabel="Triangle controls">
+        <ControlsStack
+            id={`${id}-triangles`}
+            ariaLabel={t(
+                "graph-controls-triangles",
+                undefined,
+                "Triangle controls",
+            )}
+        >
             {cards}
         </ControlsStack>
     );
