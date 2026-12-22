@@ -124,38 +124,33 @@ describe("Prototype Click target tests", { tags: ["@group4"] }, function () {
         cy.get("#n").should("have.text", "0");
     });
 
-    knownFailure(
-        "#2927",
-        "a label in a paragraph is sent as its children, with no label element of its own (#4019)",
-        "a label holding a control, and blank text, stay plain",
-        () => {
-            cy.window().then(async (win) => {
-                win.postMessage(
-                    {
-                        usePrototype: true,
-                        doenetML: `
+    it("a label holding a control, and blank text, stay plain", () => {
+        cy.window().then(async (win) => {
+            win.postMessage(
+                {
+                    usePrototype: true,
+                    doenetML: `
     <p><label name="lab">see <ref name="r" to="#n">this</ref> here</label></p>
     <p>x<text name="empty"></text>y <text name="blank">  </text>z</p>
     <p>Count: <number name="n">0</number></p>
     <updateValue target="$n" newValue="$n+1" triggerWhenObjectsClicked="$lab $empty $blank" hide />
     `,
-                    },
-                    "*",
-                );
-            });
+                },
+                "*",
+            );
+        });
 
-            // (an input may not be written in a label, doenet-e0100, so the
-            // control the label holds is a link)
-            cy.get("#r").should("have.attr", "href");
-            cy.get("#lab").closest('[role="button"]').should("not.exist");
-            cy.get(".doenet-click-target").should("not.exist");
+        // (an input may not be written in a label, doenet-e0100, so the
+        // control the label holds is a link)
+        cy.get("#r").should("have.attr", "href");
+        cy.get("#lab").closest('[role="button"]').should("not.exist");
+        cy.get(".doenet-click-target").should("not.exist");
 
-            cy.log("The link in the label works and fires nothing");
-            cy.get("#r").click();
-            cy.get("#lab").should("contain.text", "this");
-            cy.get("#n").should("have.text", "0");
-        },
-    );
+        cy.log("The link in the label works and fires nothing");
+        cy.get("#r").click();
+        cy.get("#lab").should("contain.text", "this");
+        cy.get("#n").should("have.text", "0");
+    });
 
     knownFailure(
         "#2927",
