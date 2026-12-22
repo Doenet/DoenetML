@@ -201,6 +201,27 @@ impl Seal<'_> {
                 }
                 ids.push(id);
             }
+            // A repeat an element owns and outlining made (a spreadsheet's
+            // grid, ADR 0131) has no node: its iterations are scoped by the
+            // owner's (`repeat_node`), which keys them.
+            for (e, el) in tpl.rows().enumerate() {
+                if el.node != NodeId::NONE || !matches!(el.body, Body::Repeat { .. }) {
+                    continue;
+                }
+                let mut a = ElemId::from_index(e);
+                while a != ROOT_SCOPE && tpl.elems[a.index()].node == NodeId::NONE {
+                    let up = tpl.elems[a.index()].name_scope;
+                    if up == a {
+                        break;
+                    }
+                    a = up;
+                }
+                if a != ROOT_SCOPE && tpl.elems[a.index()].node != NodeId::NONE {
+                    keys.owners
+                        .entry(tpl.elems[a.index()].node)
+                        .or_insert((ids[a.index()], None));
+                }
+            }
             elem_keys.push(ids);
         }
         debug_assert!(

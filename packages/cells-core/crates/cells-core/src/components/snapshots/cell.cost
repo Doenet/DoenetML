@@ -5,4 +5,4 @@ an attribute nothing reads is an error, and the tag is made without it: cells 7 
 its content as text, and whether its row is a header: cells 9 · essential 0 · constant 9 · instrs 0 · components 9
 its one element child's value as math and as a number: cells 8 · essential 0 · constant 8 · instrs 0 · components 6
 its text read as math: cells 7 · essential 0 · constant 7 · instrs 0 · components 5
-an empty cell reads its prefill: cells 8 · essential 0 · constant 8 · instrs 0 · components 6
+an empty cell reads its prefill: cells 51 · essential 17 · constant 28 · instrs 6 · components 27

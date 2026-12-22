@@ -344,6 +344,29 @@ export const RENDERER_ACTIONS: Record<string, Record<string, Resolver>> = {
             action: "updateValue",
         }),
     },
+    // What a reader typed into a spreadsheet's grid: Handsontable's
+    // changes, `[row, column, before, after]` each, from 0, as the current
+    // core's `onChange` takes them; a cleared cell is the empty text. The
+    // core writes each place's text (ADR 0131).
+    spreadsheet: {
+        onChange: (t, c, { changes }) => {
+            if (!Array.isArray(changes)) return { kind: "none" };
+            const args: number[] = [];
+            for (const change of changes) {
+                if (!Array.isArray(change)) continue;
+                const [row, col, , value] = change;
+                if (typeof row !== "number" || typeof col !== "number") {
+                    continue;
+                }
+                const text =
+                    value === null || value === undefined ? "" : String(value);
+                args.push(row, col, t.core.typed_text(text));
+            }
+            return args.length
+                ? { kind: "act", component: c, action: "onChange", args }
+                : { kind: "none" };
+        },
+    },
     booleanInput: {
         updateBoolean: (t, c, { boolean }) => ({
             kind: "request",

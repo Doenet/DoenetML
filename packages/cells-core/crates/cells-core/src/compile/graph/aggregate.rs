@@ -63,6 +63,82 @@ impl<'c> Stamp<'c> {
         self.number_all(root);
         self.grids();
         self.value_lists();
+        self.spreadsheets();
+    }
+
+    /// Every spreadsheet's placed cells, as a build places them (ADR
+    /// 0131): how far they reach, a counted value, placed over the one
+    /// iteration the graph stamps; and its grid's place's text, the one
+    /// place standing for every place, any of the cells under the
+    /// spreadsheet or the place's own `typed`, whichever a build places
+    /// there: a choose over all of them, each read and each written.
+    fn spreadsheets(&mut self) {
+        use crate::components::containers::spreadsheet::placement::{self, Part, Sheet};
+        for i in 0..self.instances.len() {
+            let (t, e) = self.instances[i];
+            let c = Comp::Elem(t, e);
+            let Some(sheet) = Sheet::of(self.component_type(c)) else {
+                continue;
+            };
+            let placed = placement::place(&*self, c);
+            for (at, v) in [(sheet.rows_at, placed.rows), (sheet.cols_at, placed.cols)] {
+                let s = self.slot(c, at);
+                self.g.counted.push(s);
+                self.set(s, Def::Const(Some(v as f64)));
+            }
+            // Every cell under it, whatever its place.
+            let mut cells = Vec::new();
+            let mut stack = self.children(c);
+            while let Some(k) = stack.pop() {
+                let ty = self.component_type(k);
+                if ty == sheet.grid {
+                    continue;
+                }
+                if placement::part_of(ty) == Part::Cell {
+                    cells.push(self.slot(k, sheet.cell_text));
+                } else {
+                    stack.extend(self.children(k));
+                }
+            }
+            let grid = self
+                .children(c)
+                .into_iter()
+                .find(|&k| self.component_type(k) == sheet.grid);
+            let Some(Comp::Elem(gt, ge)) = grid else {
+                continue;
+            };
+            let Some(p) = self.grid_box(gt, ge) else {
+                continue;
+            };
+            let pt = self.template_of(p);
+            // Which one a build places: a value of the place's scope.
+            let which = self.value(pt, Def::Const(Some(0.0)));
+            self.g.scope_leaves.insert(which, ScopeLeaf::Varies);
+            let mut inputs = vec![self.slot(p, sheet.place_typed)];
+            inputs.extend(cells);
+            // A choose reads at most so many: chooses of chooses past it.
+            while inputs.len() > 200 {
+                let chunks: Vec<Vec<GraphNode>> = inputs.chunks(200).map(<[_]>::to_vec).collect();
+                inputs = chunks
+                    .into_iter()
+                    .map(|chunk| {
+                        let n = crate::limits::byte(chunk.len());
+                        let args = std::iter::once(which).chain(chunk).collect();
+                        self.op(pt, OpSpec::Vec(crate::program::VecOp::Choose { n }), args)
+                    })
+                    .collect();
+            }
+            let n = crate::limits::byte(inputs.len());
+            let args = std::iter::once(which).chain(inputs).collect();
+            let s = self.slot(p, sheet.place_text);
+            self.set(
+                s,
+                Def::op(
+                    GraphOp::Spec(OpSpec::Vec(crate::program::VecOp::Choose { n })),
+                    args,
+                ),
+            );
+        }
     }
 
     /// Every list of its iterations' values ([`AggOp::Values`]), as a
@@ -192,6 +268,29 @@ impl<'c> Stamp<'c> {
             Body::Choice(cid) => !self.c.plans.choices[cid.index()].reactive,
             _ => false,
         }
+    }
+}
+
+/// The template graph's tree for placing a spreadsheet's cells (ADR
+/// 0130), one iteration standing for every iteration.
+impl crate::components::containers::spreadsheet::placement::PlaceTree for Stamp<'_> {
+    type C = Comp;
+
+    fn part(&self, c: Comp) -> crate::components::containers::spreadsheet::placement::Part {
+        crate::components::containers::spreadsheet::placement::part_of(self.component_type(c))
+    }
+
+    fn children(&self, c: Comp) -> Vec<Comp> {
+        Stamp::children(self, c)
+    }
+
+    fn attr(&self, c: Comp, name: &str) -> Option<String> {
+        let Comp::Elem(t, e) = c else { return None };
+        let node = self.c.plans.templates[t.index()].row(e).node;
+        if node == NodeId::NONE {
+            return None;
+        }
+        crate::components::containers::spreadsheet::placement::written_attr(self.c.dast, node, name)
     }
 }
 

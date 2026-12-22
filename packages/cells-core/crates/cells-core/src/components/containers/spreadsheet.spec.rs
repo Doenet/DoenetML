@@ -1,5 +1,5 @@
-//! `<spreadsheet>`: a grid of `<row>`s whose cells it shows, without
-//! editing them. Its `height` is presentation.
+//! `<spreadsheet>`: its cells placed when built, and the grid of places it
+//! owns (ADR 0131).
 
 use crate::spec;
 
@@ -31,5 +31,24 @@ spec! {
         doenet r#"<spreadsheet colour="red"><row><cell>1</cell></row></spreadsheet><number name="n">1</number>"#;
         expect { "n.value" = 1 }
         diagnostics["cells-unsupported-attribute"]
+    }
+
+    case "its size is at least the least written, and reaches its cells" {
+        doenet r#"<spreadsheet name="s"/>
+                  <spreadsheet name="t" minNumRows="2" minNumColumns="6"/>
+                  <spreadsheet name="u" minNumRows="1" minNumColumns="1"><cell rowNum="2" colNum="C">a</cell></spreadsheet>"#;
+        expect { "s.numRows" = 4, "s.numColumns" = 4, "t.numRows" = 2, "t.numColumns" = 6,
+                 "u.numRows" = 2, "u.numColumns" = 3 }
+    }
+
+    case "rows a repeat makes are placed, and the grid grows with them" {
+        doenet r#"<numberInput name="n" value="2"/><setup><sequence name="q" from="1" to="$n"/></setup>
+                  <spreadsheet name="s" minNumRows="1" minNumColumns="2">
+                    <row><cell>h</cell></row>
+                    <repeat for="$q" valueName="v"><row><cell>$v</cell></row></repeat>
+                  </spreadsheet>"#;
+        expect { "s.numRows" = 3, "s.numColumns" = 2 }
+        request { "n.value" = 5 }
+        expect { "s.numRows" = 6 }
     }
 }

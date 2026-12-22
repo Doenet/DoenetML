@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 use crate::document::{Child, CompIdx, Document};
 
 use super::kinds::{TRANSPARENT, is};
-use super::read::{flag, is_tag};
+use super::read::{children_of_type, is_tag, kept_child};
 
 /// A size as written: a number, and whether its unit is absolute.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -777,6 +777,28 @@ impl Grid {
     }
 }
 
+/// Whether a reader can't type into `cell` of spreadsheet `sheet` for what
+/// is written on it or around it inside the spreadsheet: `fixed` on the
+/// cell, or on the `<row>`, `<column>` or `<cellBlock>` it is written in
+/// (spreadsheet.reader-edits).
+fn held_in_sheet(doc: &Document, cell: CompIdx, sheet: CompIdx) -> bool {
+    let mut k = Some(cell);
+    while let Some(c) = k {
+        if c == sheet {
+            return false;
+        }
+        // A clone in an extend is fixed as its original is.
+        if doc
+            .attr_through(c, "fixed")
+            .is_some_and(|t| !t.trim().eq_ignore_ascii_case("false"))
+        {
+            return true;
+        }
+        k = doc.parent(c);
+    }
+    false
+}
+
 /// The furthest row or column a spreadsheet places a cell at, as the
 /// current core bounds a tabular's columns (`MAX_COLSPAN`).
 const MAX_GRID: i64 = 1000;
@@ -827,49 +849,69 @@ pub(crate) fn spreadsheet_props(
             widths[col] = size.json();
         }
     }
-    let least = |name: &str| {
-        doc.attr_through(s, name)
-            .and_then(|t| t.trim().parse::<f64>().ok())
-            .filter(|n| n.is_finite())
-            .map_or(4, |n| n.max(0.0).ceil() as usize)
+    // Its size and each place's text are the core's (ADR 0131): a place
+    // a `<cell>` lands at shows that cell's text, any other what a
+    // reader typed there.
+    let count = |r: &mut super::read::Reader<'_>, name: &str| {
+        let n = r.num(s, name);
+        if n.is_finite() && n > 0.0 {
+            (n as usize).min(MAX_GRID as usize)
+        } else {
+            0
+        }
     };
-    let placed_rows = if grid.at.is_empty() {
-        0
-    } else {
-        grid.max_row as usize + 1
-    };
-    let placed_cols = if grid.at.is_empty() {
-        0
-    } else {
-        grid.max_col as usize + 1
-    };
-    let num_rows = least("minNumRows").max(placed_rows);
-    let num_cols = least("minNumColumns").max(placed_cols).max(widths.len());
+    let num_rows = count(r, "numRows");
+    let num_cols = count(r, "numColumns");
     let mut cells = vec![vec![Value::from(""); num_cols]; num_rows];
     let mut in_header = vec![vec![Value::Bool(false); num_cols]; num_rows];
     let mut fixed = vec![vec![Value::Bool(false); num_cols]; num_rows];
+    // Its own grid, or its referent's for an extend that shares it (ADR
+    // 0131).
+    let mut at = Some(s);
+    let mut own_grid = None;
+    for _ in 0..16 {
+        let Some(k) = at else { break };
+        own_grid = kept_child(doc, k, "_spreadsheetGrid");
+        if own_grid.is_some() {
+            break;
+        }
+        at = doc.components.referent(k);
+    }
+    if let Some(sheet) = own_grid {
+        for (i, row) in children_of_type(doc, sheet, "_spreadsheetRow")
+            .into_iter()
+            .take(num_rows)
+            .enumerate()
+        {
+            for (j, place) in children_of_type(doc, row, "_spreadsheetPlace")
+                .into_iter()
+                .take(num_cols)
+                .enumerate()
+            {
+                cells[i][j] = r.text(place, "text").trim().into();
+            }
+        }
+    }
     for (&(row, col), &cell) in &grid.at {
         let (row, col) = (row as usize, col as usize);
-        super::inputs::record_all(r, cell);
-        let text = if doc.children(cell).next().is_none() {
-            doc.attr_text(cell, "prefill").unwrap_or_default()
-        } else {
-            doc.rendered_text(cell)
-        };
-        cells[row][col] = text.trim().into();
+        if row >= num_rows || col >= num_cols {
+            continue;
+        }
         in_header[row][col] = parent_of_type(doc, cell, "row")
             .is_some_and(|row| row_header(doc, row))
             .into();
-        fixed[row][col] = flag(doc, cell, "fixed").into();
+        fixed[row][col] = held_in_sheet(doc, cell, s).into();
     }
     // How many rows and columns stay in view as it scrolls: a whole
     // number, 0 or more, 0 unless written (the current core's integer,
     // clamped).
-    let pinned = |name: &str| {
-        doc.attr_through(s, name)
-            .and_then(|t| t.trim().parse::<f64>().ok())
-            .filter(|n| n.is_finite())
-            .map_or(0, |n| n.round().max(0.0) as usize)
+    let pinned = |r: &mut super::read::Reader<'_>, name: &str| {
+        let n = r.num(s, name);
+        if n.is_finite() {
+            n.max(0.0) as usize
+        } else {
+            0
+        }
     };
     // As tall as written, else 40px and 23px a row, as the current core's
     // `Spreadsheet.js` sizes it.
@@ -880,10 +922,6 @@ pub(crate) fn spreadsheet_props(
             size: 40.0 + 23.0 * num_rows as f64,
             is_absolute: true,
         });
-    let on = |name: &str| {
-        doc.attr_through(s, name)
-            .is_none_or(|t| !t.trim().eq_ignore_ascii_case("false"))
-    };
     vec![
         (
             "cells",
@@ -909,11 +947,23 @@ pub(crate) fn spreadsheet_props(
                 .collect::<Vec<_>>()
                 .into(),
         ),
+        (
+            "width",
+            doc.attr_through(s, "width")
+                .and_then(|w| parse_size(&w))
+                .unwrap_or(Size {
+                    size: 100.0,
+                    is_absolute: false,
+                })
+                .json(),
+        ),
         ("height", height.json()),
-        ("fixedRowsTop", pinned("fixedRowsTop").into()),
-        ("fixedColumnsLeft", pinned("fixedColumnsLeft").into()),
-        ("columnHeaders", on("columnHeaders").into()),
-        ("rowHeaders", on("rowHeaders").into()),
+        ("fixedRowsTop", pinned(r, "fixedRowsTop").into()),
+        ("fixedColumnsLeft", pinned(r, "fixedColumnsLeft").into()),
+        ("columnHeaders", r.bool(s, "columnHeaders").into()),
+        ("disabled", r.bool(s, "disabled").into()),
+        ("fixed", r.bool(s, "fixed").into()),
+        ("rowHeaders", r.bool(s, "rowHeaders").into()),
         (
             "hiddenRows",
             number_list(doc.attr_through(s, "hiddenRows")).into(),

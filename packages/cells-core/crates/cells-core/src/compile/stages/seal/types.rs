@@ -417,6 +417,11 @@ impl<'s, 'a> Types<'s, 'a> {
                         crate::components::AggOp::Grid { .. } | crate::components::AggOp::Values { .. },
                     ..
                 }) => PortType::Math,
+                // A spreadsheet's place's text (ADR 0131).
+                Flow::Aggregate(crate::components::Aggregate {
+                    op: crate::components::AggOp::PlaceText,
+                    ..
+                }) => PortType::Text,
                 Flow::Aggregate(_) | Flow::VecOut(..) | Flow::ValueOf(..) => PortType::Num,
                 // The expression when it is math, else the number.
                 Flow::HeldOf(expr, _) => {

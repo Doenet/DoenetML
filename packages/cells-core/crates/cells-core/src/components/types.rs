@@ -456,6 +456,7 @@ impl ComponentType {
             | ConstrainToGraph | ConstrainToInterior | ConstrainToAngles | AttractToAngles
             | BezierControls | ControlVectors
             | FractionInputPart | MatrixInputRow | BoundMatrixInputRow | MatrixInputCell
+            | SpreadsheetGrid | SpreadsheetRow
             | SummaryStatistics => object(),
             // structure-pages group: a button the host presses on its clock.
             AnimateFromSequence => object(),
@@ -522,6 +523,11 @@ impl ComponentType {
             // titles (`$h.title`, REFERENCES-1.7).
             Label | ShortDescription | Title => Named(Typing::of(Content).stands_in(StandsIn::Shows {
                 prop: "value",
+                ty: Text,
+            })),
+            // A spreadsheet's place shows its text (`$s.cellB3`, ADR 0131).
+            SpreadsheetPlace => Named(Typing::of(Content).stands_in(StandsIn::Shows {
+                prop: "text",
                 ty: Text,
             })),
             Document

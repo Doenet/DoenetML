@@ -1579,11 +1579,23 @@ pub enum Collection {
     /// The iterations of a repeat, in order: the item of each, element 0
     /// of its body, standing for its default prop's value.
     Iterations,
+    /// A spreadsheet's cells as placed when built (ADR 0131): its
+    /// `<cell>`s, through its rows, columns, blocks and the structure
+    /// around them, each at its row and column by the current core's rule.
+    PlacedCells,
 }
 
 /// An operator over a collection's ports.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AggOp {
+    /// How many rows the cells placed reach: one past the last row a
+    /// cell is placed in, 0 with none (ADR 0131).
+    PlacedRows,
+    /// How many columns the cells placed reach, and the columns placed.
+    PlacedColumns,
+    /// A grid place's text: the text of the cell placed there, else the
+    /// place's own `typed` (ADR 0131).
+    PlaceText,
     /// The weighted mean of the items' credit, each weight gated; 1 with
     /// no item (nothing scored, or nothing active).
     Credit,

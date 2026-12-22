@@ -37,6 +37,7 @@ pub(crate) mod markup;
 pub(crate) mod media;
 pub(crate) mod reference;
 pub mod section;
+pub(crate) mod spreadsheet;
 pub(crate) mod title;
 pub(crate) mod video;
 
@@ -91,10 +92,6 @@ mod stack_spec;
 #[cfg(all(test, feature = "testing"))]
 #[path = "tabular.spec.rs"]
 mod tabular_spec;
-
-#[cfg(all(test, feature = "testing"))]
-#[path = "spreadsheet.spec.rs"]
-mod spreadsheet_spec;
 
 #[cfg(all(test, feature = "testing"))]
 #[path = "row.spec.rs"]
@@ -372,26 +369,6 @@ containers! {
     tabular: ["tabular"] {
         list_item: Top,
         presentation { width, height, halign, valign, topBorder, startBorder, bottomBorder, endBorder }
-    };
-
-    /// `<spreadsheet>`: a grid of `<row>`s and `<column>`s. The prototype
-    /// shows the cells' values and does not edit them. Its size, the
-    /// least rows and columns it shows, its headers, what stays in view
-    /// and what is hidden are presentation, as written (ADR 0089).
-    spreadsheet: ["spreadsheet"] {
-        list_item: Top,
-        presentation {
-            width,
-            height,
-            minNumRows,
-            minNumColumns,
-            columnHeaders,
-            rowHeaders,
-            fixedRowsTop,
-            fixedColumnsLeft,
-            hiddenColumns,
-            hiddenRows,
-        }
     };
 
     /// `<row>` of a tabular or spreadsheet: where it lands (`rowNum`), its

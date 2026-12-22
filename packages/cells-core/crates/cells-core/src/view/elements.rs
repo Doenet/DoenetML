@@ -441,18 +441,15 @@ fn contracts() -> &'static [(&'static str, Contract)] {
                     ..Contract::default()
                 },
             ),
-            // A spreadsheet shows as a table, and sends its grid of cells
-            // and settings, as the current core's spreadsheet does, for an
-            // exporter to print.
+            // A spreadsheet sends its grid of cells and settings, as the
+            // current core's spreadsheet does: a renderer draws it as a
+            // grid a reader types into (`onChange`), an exporter prints it.
+            // Its `<cell>`s are drawn only through the grid.
             (
                 "spreadsheet",
                 Contract {
-                    name: Some("tabular"),
-                    props: Some(|r, c| {
-                        let mut out = props_of(layout::tabular_props(r.doc, c));
-                        out.extend(props_of(layout::spreadsheet_props(r, c)));
-                        out
-                    }),
+                    props: Some(|r, c| props_of(layout::spreadsheet_props(r, c))),
+                    exclude_child: Some(|_, _| true),
                     ..Contract::default()
                 },
             ),

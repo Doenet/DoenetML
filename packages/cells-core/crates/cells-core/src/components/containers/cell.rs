@@ -4,7 +4,7 @@
 use crate::compile::api::*;
 use crate::components::define::*;
 use crate::error::Result;
-use crate::program::Post;
+use crate::program::{Post, SymKind};
 
 component! {
     /// `<cell>` of a row: its children, rendered. `text` is its content's
@@ -36,11 +36,25 @@ component! {
 fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let mut wiring = ElemWiring::of(ctx.component_type());
     let content = ctx.content_nodes();
-    let (text, nodes) = if !content.is_empty() {
+    // Text a reader may type over (spreadsheet.reader-edits): a literal
+    // written inside, or nothing (its `prefill`). Its math is read from
+    // its text, as the current core's is, so it follows what is typed.
+    // Only a spreadsheet's are typed into; white space alone is nothing
+    // written (its prefill).
+    let typed = ctx.within(|ty| {
+        crate::components::containers::spreadsheet::placement::Sheet::of(ty).is_some()
+    });
+    let literal = ctx
+        .sole_literal_text()
+        .filter(|_| typed && !content.is_empty());
+    let typed_over = typed && (content.is_empty() || literal.is_some());
+    let (text, nodes) = if let Some(id) = literal {
+        (Wire::given_text(GivenId::Children(0), id), content)
+    } else if !content.is_empty() {
         let text = ctx
             .children_joined(&mut wiring)?
             .unwrap_or(Source::Leaf(Leaf::GivenText(None)));
-        (text, content)
+        (Wire::from(text), content)
     } else {
         // Nothing written inside: its `prefill`, as written, if any.
         let prefill = ctx.written_attr_text("prefill").unwrap_or_default();
@@ -49,7 +63,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             _ => ctx.written_attr_nodes("prefill").unwrap_or_default(),
         };
         let id = ctx.intern(prefill.trim());
-        (Source::Leaf(Leaf::GivenText(Some(id))), nodes)
+        (Wire::from(Source::Leaf(Leaf::GivenText(Some(id)))), nodes)
     };
     // A cell holding an input beside other content draws it
     // (REFERENCES-1.11): its content is no math, and the input is no value
@@ -60,6 +74,13 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         ctx.content_math(&nodes)
     };
     let (math, number) = match math {
+        _ if typed_over => {
+            let at = Props::PORTS;
+            (
+                Wire::computed(OpSpec::Sym(SymKind::TextAsMath), vec![at.text]),
+                Wire::computed(OpSpec::Sym(SymKind::Evaluate), vec![at.math]),
+            )
+        }
         Some(expr) => (
             Wire::from(Source::sym_expr(expr, Post::None)),
             Wire::from(Source::math(expr)),
@@ -68,7 +89,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     };
     let in_header = if ctx.parent_flag("header") { 1.0 } else { 0.0 };
     wiring.set_planned(Planned {
-        text: Wire::from(text),
+        text,
         math,
         number,
         inHeader: Wire::from(Source::constant(in_header)),
