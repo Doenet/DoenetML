@@ -361,12 +361,6 @@ steps:
     - do: click
       name: free
       expect: { shows: "[graph: polygon, lineSegment, polyline, lineSegment] 0 1" }
-expectedFailures:
-    cells:
-        ref: "#3346"
-        reason: "a click on a shape isn't an action of the cells core: the click step throws"
-        fails:
-            - "after step 1 (click): Error: the cells bridge has no renderer action polygon.polygonClicked"
 ```
 
 ```yaml case

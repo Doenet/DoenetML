@@ -728,6 +728,18 @@ function runAction(
         case "number.numberClicked":
         case "label.labelClicked":
         case "image.imageClicked":
+        // A click on a graph object (#3346): what waits on it acts.
+        case "line.lineClicked":
+        case "lineSegment.lineSegmentClicked":
+        case "ray.rayClicked":
+        case "vector.vectorClicked":
+        case "circle.circleClicked":
+        case "polygon.polygonClicked":
+        case "triangle.polygonClicked":
+        case "rectangle.polygonClicked":
+        case "regularPolygon.polygonClicked":
+        case "polyline.polylineClicked":
+        case "curve.curveClicked":
             return doc.trigger(c);
         // A drag writes what was dragged, and nothing else: what the rest
         // of the shape does, and whether its drag flags let it move, is the
