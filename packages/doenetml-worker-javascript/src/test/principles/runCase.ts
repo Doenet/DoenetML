@@ -56,6 +56,7 @@ import {
 import { describeMade, describeValue, valueMatches } from "./values";
 import { describeCorrectness, elementDrawn } from "./correctness";
 import { SECTIONING } from "./divisions";
+import { TABLE_KINDS, describeTableLike, tableDifferences } from "./tables";
 import type {
     Case,
     DragPart,
@@ -582,8 +583,9 @@ async function check(
         }
     }
     // What one component renders: drawn in a graph, the fields of its
-    // description (`./graphics.ts`) the case names; outside one, of how it
-    // shows a submission's correctness (`./correctness.ts`).
+    // description (`./graphics.ts`) the case names; outside one, a
+    // tabular's or a table's drawing (`./tables.ts`), or how it shows a
+    // submission's correctness (`./correctness.ts`).
     if (expectation.renders !== undefined) {
         const flatDast = await core.getFlatDast();
         for (const [name, want] of Object.entries(expectation.renders)) {
@@ -600,6 +602,17 @@ async function check(
             // Outside a graph, how it shows a submission's correctness.
             const outside =
                 element === null ? elementDrawn(flatDast, idx) : null;
+            // A tabular or a table: what it draws (`./tables.ts`).
+            const table =
+                outside && TABLE_KINDS.has(outside.name)
+                    ? describeTableLike(flatDast, outside)
+                    : null;
+            if (table) {
+                for (const difference of tableDifferences(want, table)) {
+                    failures.push(`${when}: renders ${name}: ${difference}`);
+                }
+                continue;
+            }
             const described = element
                 ? describeDrawn(element)
                 : outside

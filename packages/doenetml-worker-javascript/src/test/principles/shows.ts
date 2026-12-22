@@ -202,18 +202,15 @@ export function showsOf(
     return renderer(flatDast).component(componentIdx);
 }
 
-/** What the element whose id in `flatDast.elements` is `elementId` shows,
- * read as `shows` reads the whole document (a division's title, which its
- * heading draws: `./divisions.ts`). */
-export function showsOfElement(
-    flatDast: HeadlessFlatDast,
-    elementId: number,
-): string {
-    return renderer(flatDast).element(elementId);
+/** What the element `id` of `flatDast` (its id in `elements`, not its
+ * component's) shows, read as the whole document is: what a tabular's
+ * cell or a table's title draws (`./tables.ts`). */
+export function showsOfElement(flatDast: HeadlessFlatDast, id: number): string {
+    return renderer(flatDast).element(id);
 }
 
-/** The `shows` of a flat DAST: of the whole document, or of one drawn
- * component. */
+/** The `shows` of a flat DAST: of the whole document, of one drawn
+ * component, or of one element. */
 function renderer(flatDast: HeadlessFlatDast) {
     const elementOf = (child: HeadlessFlatDastContent): Element | null =>
         typeof child === "string"
