@@ -167,7 +167,7 @@ expectedFailures:
         fails:
             - "after the load: shows"
     cells:
-        ref: "#3163"
+        ref: "#3471"
         reason: "a <math> with a <number> written inside shows its simplified value, 4, not 3 + 1"
         fails:
             - "after the load: shows"
@@ -184,7 +184,7 @@ expectedFailures:
         fails:
             - "after the load: shows"
     cells:
-        ref: "#3163"
+        ref: "#3471"
         reason: "a <math> with a <number> written inside shows its simplified value, 4, not 3 + 1"
         fails:
             - "after the load: shows"
@@ -213,7 +213,7 @@ expectedFailures:
         fails:
             - "after the load: shows"
     cells:
-        ref: "#3163"
+        ref: "#3471"
         reason: "a <math> with a <number> written inside shows its simplified value, 4, not 3 + 1"
         fails:
             - "after the load: shows"
@@ -225,7 +225,7 @@ doenetML: <math><number name="k">3</number>+1</math><p>$k</p>
 expect: { shows: 3 + 1 3 }
 expectedFailures:
     cells:
-        ref: "#3163"
+        ref: "#3471"
         reason: "a <math> with a <number> written inside shows its simplified value, 4, not 3 + 1"
         fails:
             - "after the load: shows"
@@ -880,15 +880,6 @@ doenetML: |
     <p>$r2[2].Q.z</p>
 expect:
     shows: "[graph] [graph] 1, 2, 3 ＿, ＿, ＿ ＿ ＿, ＿, ＿ ＿"
-expectedFailures:
-    cells:
-        ref: "#2989"
-        reason: "a point of one coordinate is cells-bad-math, and z of a point of two is cells-unknown-prop"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-bad-math at "<point name=\"P\">($i)</point>"'
-            - 'after the load: unexpected error cells-unknown-prop at "$ev.z"'
-            - 'after the load: unexpected error cells-unknown-prop at "$r2[2].Q.z"'
 ```
 
 ```yaml case
@@ -1099,12 +1090,6 @@ expectedFailures:
         reason: "the number made from $P.z is NaN"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#2989"
-        reason: "a point has no z property: an error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$P.z"'
 ```
 
 ```yaml case
@@ -1344,12 +1329,6 @@ expectedFailures:
 name: a vector takes the point's order, and x alone gives two coordinates
 doenetML: <vector x="3">(5,6)</vector><vector x="3"/>
 expect: { shows: "(3, 6) (3, 0)" }
-expectedFailures:
-    cells:
-        ref: "#3432"
-        reason: "a vector's content comes before its x: (5, 6)"
-        fails:
-            - "after the load: shows"
 ```
 
 ---
@@ -1377,18 +1356,6 @@ expect:
         - { level: warning, marks: '<vector name="a" displacement="(9,10)"><point>(-4,2)</point></vector>', code: doenet-w0202 }
         - { level: warning, marks: '<vector name="b" xs="9 10"><vector>(-4,2)</vector></vector>', code: doenet-w0202 }
         - { level: warning, marks: '<vector name="d" x="9" y="10">(-4,2)</vector>', code: doenet-w0202 }
-expectedFailures:
-    cells:
-        ref: "#3432, #2989"
-        reason: "the content comes before xs, x and y, with no warning, and z is refused"
-        fails:
-            - 'after the load: $b.displacement is'
-            - 'after the load: $d.displacement is'
-            - 'after the load: $e.displacement is'
-            - 'after the load: $f.displacement is'
-            - 'after the load: $g.displacement is'
-            - 'after the load: no warning at'
-            - 'after the load: unexpected error cells-unsupported-attribute at'
 ```
 
 ## Values of different types
@@ -1999,11 +1966,6 @@ expectedFailures:
         reason: "all three are false, silently"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#1326"
-        reason: "all three are false, silently"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -2031,11 +1993,6 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: unexpected warning doenet-w0203 at "<boolean>isNumber(3)</boolean>"'
             - 'after the load: unexpected warning doenet-w0203 at "<boolean>IsInteger(3)</boolean>"'
-    cells:
-        ref: "#3163"
-        reason: "both false: the tests aren't read"
-        fails:
-            - "after the load: shows"
 ```
 
 ### VALUES-2.8: a `<number>` reads text as a `<math>` does
@@ -2137,11 +2094,6 @@ expectedFailures:
     js:
         ref: "#1797"
         reason: "isnumber(x-x) is true: it simplifies first"
-        fails:
-            - "after the load: shows"
-    cells:
-        ref: "#3163"
-        reason: "isnumber() is false for both"
         fails:
             - "after the load: shows"
 ```

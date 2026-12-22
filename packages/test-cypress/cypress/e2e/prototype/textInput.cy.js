@@ -11,7 +11,7 @@
 // The prototype renderers do not emit name-based html ids the way the
 // `@doenet/doenetml` viewer does, so target the input/echoes structurally
 // within the prototype's `.doenet-document` wrapper.
-const inputSelector = ".doenet-document .text-input input";
+const inputSelector = ".doenet-document input.text-input";
 
 function loadPrototype(doenetML) {
     cy.window().then((win) => {

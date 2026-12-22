@@ -31,7 +31,7 @@ fn input_with<const N: usize>(r: &mut Reader<'_>, c: CompIdx, more: [(&str, Valu
 
 /// A short description: the text of the last `<shortDescription>` child,
 /// else the `shortDescription` attribute.
-fn short_description(doc: &Document, c: CompIdx) -> String {
+pub(crate) fn short_description(doc: &Document, c: CompIdx) -> String {
     match children_of_type(doc, c, "shortDescription").last() {
         Some(&k) => doc.rendered_text(k),
         None => doc.attr_text(c, "shortDescription").unwrap_or_default(),
@@ -611,7 +611,12 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                 media_layout(r, c, &mut out);
                 out.insert("decorative".into(), r.bool(c, "decorative").into());
                 out.insert("rotate".into(), r.num(c, "rotate").into());
-                out.insert("source".into(), r.text(c, "source").into());
+                let source = r.text(c, "source");
+                out.insert(
+                    "imageId".into(),
+                    doenet_image_id(&source).map_or(Value::Null, Value::from),
+                );
+                out.insert("source".into(), source.into());
                 let ratio = r.num(c, "aspectRatio");
                 out.insert(
                     "aspectRatio".into(),
@@ -979,6 +984,19 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
             },
         ),
     ]
+}
+
+/// The id of an image in Doenet's media library that a source names: the
+/// whole source, trimmed, is `doenet:` and an alphanumeric id, in any case,
+/// as the current core's `imageId`. Any other source (a URL, a legacy
+/// `doenet:cid=…`) names none.
+pub(crate) fn doenet_image_id(source: &str) -> Option<String> {
+    let s = source.trim();
+    let (scheme, id) = s.split_at_checked(7)?;
+    (scheme.eq_ignore_ascii_case("doenet:")
+        && !id.is_empty()
+        && id.chars().all(|ch| ch.is_ascii_alphanumeric()))
+    .then(|| id.to_string())
 }
 
 #[cfg(test)]

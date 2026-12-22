@@ -15,25 +15,13 @@
         "ref": "#2996",
         "reason": "cells-unsupported-attribute: attribute 'anchor' is not supported on <mathInput> in this core: nothing reads it, so the tag is made without it"
     },
-    "reference/mathInput.mdx#61743b5c2e": {
-        "ref": "#2996",
-        "reason": "cells-unsupported-attribute: attribute 'functionSymbols' is not supported on <mathInput> in this core: nothing reads it, so the tag is made without it"
-    },
     "reference/mathInput.mdx#638a603142": {
         "ref": "#2996",
         "reason": "cells-unknown-prop: component 'mi1' has no prop 'latex'"
     },
-    "reference/mathInput.mdx#7ff7b18281": {
-        "ref": "#2996",
-        "reason": "cells-unsupported-attribute: attribute 'hideNaN' is not supported on <mathInput> in this core: nothing reads it, so the tag is made without it"
-    },
     "reference/mathInput.mdx#91e8519947": {
         "ref": "#2996",
         "reason": "cells-unknown-prop: component 'mi1' has no prop 'text'"
-    },
-    "reference/mathInput.mdx#9339463853": {
-        "ref": "#2996",
-        "reason": "cells-unsupported-attribute: attribute 'unionFromU' is not supported on <mathInput> in this core: nothing reads it, so the tag is made without it"
     },
     "reference/mathInput.mdx#b3b9fdeb08": {
         "ref": "#2996",
@@ -43,17 +31,9 @@
         "ref": "#2996",
         "reason": "cells-unknown-prop: component 'mi1' has no prop 'rawRendererValue'"
     },
-    "reference/mathInput.mdx#d84fe8031c": {
-        "ref": "#2996",
-        "reason": "cells-unknown-prop: component 'roots' has no prop 'numItems'"
-    },
     "reference/mathInput.mdx#dbd75f9fe1": {
         "ref": "#3163",
         "reason": "doenet-e0102: '$ans.submittedResponses' names the one response of an answer that has several: name the input, as $a.submittedResponses.mi"
-    },
-    "reference/mathInput.mdx#e80cfe9a6e": {
-        "ref": "#2996",
-        "reason": "cells-unsupported-attribute: attribute 'removeStrings' is not supported on <mathInput> in this core: nothing reads it, so the tag is made without it"
     },
     "reference/mathInput.mdx#e81cce0330": {
         "ref": "#2996",

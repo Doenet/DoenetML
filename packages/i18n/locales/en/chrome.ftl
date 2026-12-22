@@ -417,35 +417,6 @@ matrix-num-columns =
 # Shown inside a video player by a browser that cannot play it.
 video-not-supported = Your browser does not support the <video> tag.
 
-# Shown in place of a code editor's results, which this viewer cannot run.
-code-editor-results-unavailable = Results of this DoenetML are not available in this viewer: the cells core does not run the DoenetML a code editor holds.
-
 # Accessible name of a pretzel exercise's field, where the student types the
 # answer's place in the sequence, or X for a distractor.
 pretzel-response-label = Enter number in sequence for this answer or X if it is a distractor
-
-# How a screen reader hears an orbital diagram: each row, then its boxes.
-# $rows is the rows' descriptions joined; $contents a box's arrows.
-orbital-diagram-description = Orbital diagram: { $rows }
-orbital-subshell-row = { $subshell } subshell: { $boxes }
-orbital-numbered-row = row { $row }: { $boxes }
-orbital-no-boxes = no boxes
-orbital-box-empty = empty
-orbital-box-paired = 2 electrons, paired
-orbital-spin-up = spin up
-orbital-spin-down = spin down
-# Accessible name of one box of an orbital diagram input, counting from 1.
-orbital-box-label = Row { $row }, box { $box }: { $contents }
-
-# The subset-of-reals input's mode buttons' group, its button selecting all
-# the reals (drawn as the symbol ℝ), and how a screen reader hears the
-# subset. $parts is the pieces joined; $from, $to and $point are numbers or
-# the words for infinity.
-subset-mode = Mode
-subset-all-reals = All real numbers
-subset-empty-set = The empty set
-subset-description = The subset: { $parts }
-subset-from-to = from { $from } to { $to }
-subset-point = the point { $point }
-subset-infinity = infinity
-subset-minus-infinity = minus infinity

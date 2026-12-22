@@ -40,9 +40,7 @@ function render(props: Record<string, unknown>, doenetViewerUrl?: string) {
     return renderToString(
         <Provider store={store}>
             {doenetViewerUrl ? (
-                <HostUrlsProvider
-                    value={{ doenetViewerUrl, doenetImagesUrl: "" }}
-                >
+                <HostUrlsProvider value={{ doenetViewerUrl }}>
                     {ref}
                 </HostUrlsProvider>
             ) : (
@@ -100,7 +98,6 @@ describe("a ref within the document", () => {
                     <HostUrlsProvider
                         value={{
                             doenetViewerUrl: DEFAULT_DOENET_VIEWER_URL,
-                            doenetImagesUrl: "",
                             requestScrollTo,
                         }}
                     >

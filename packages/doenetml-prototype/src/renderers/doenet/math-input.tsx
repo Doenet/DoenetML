@@ -8,10 +8,17 @@ import {
 import "@doenet/ui-components/mathquill.css";
 import me from "math-expressions";
 import { BasicComponent } from "../types";
-import { AnswerSubmitContext } from "./_input-credit";
+import { AnswerSubmitContext, useInputValidationState } from "./_input-credit";
 import { useAppDispatch } from "../../state/hooks";
 import { coreActions } from "../../state/redux-slices/core";
-import { InputLabelProps, LabeledInput, ariaProps } from "./_labeled-input";
+import {
+    InputLabelProps,
+    LabeledInput,
+    ariaProps,
+    inputLabelId,
+} from "./_labeled-input";
+// `DoenetViewer`'s own stylesheet for the field, so the two can't drift.
+import "../../../../doenetml/src/Viewer/renderers/mathInput.css";
 import { suffixedId } from "../utils";
 import {
     applyKeys,
@@ -26,6 +33,8 @@ type MathInputData = {
         text: string;
         /** The expression the core holds, as LaTeX: what the field shows. */
         latex?: string;
+        /** Whether the field takes no entry (#3305). */
+        disabled?: boolean;
     } & InputLabelProps;
 };
 
@@ -73,12 +82,21 @@ export function latexToText(latex: string): string {
  */
 export const MathInput: BasicComponent<MathInputData> = ({ node, htmlId }) => {
     const dispatch = useAppDispatch();
-    const { text, latex, ...labelProps } = node.data.props;
+    const { text, latex, disabled = false, ...labelProps } = node.data.props;
     const fromCore = latex ?? text ?? "";
     const mathField = React.useRef<MathField | null>(null);
-    const textarea = React.useRef<HTMLTextAreaElement | null>(null);
     const keyboard = useVirtualKeyboard();
     const suppressSystemKeyboard = useSuppressSystemKeyboard();
+    // MathQuill's textarea, made once: its disabled state follows the
+    // core's, as `DoenetViewer`'s.
+    const textareaRef = React.useRef<HTMLTextAreaElement | null>(null);
+    const disabledRef = React.useRef(disabled);
+    disabledRef.current = disabled;
+    React.useEffect(() => {
+        if (textareaRef.current) {
+            textareaRef.current.disabled = disabled;
+        }
+    }, [disabled]);
     // Read when Enter is pressed: MathQuill keeps the handlers it was
     // made with.
     const submit = React.useContext(AnswerSubmitContext);
@@ -138,7 +156,7 @@ export const MathInput: BasicComponent<MathInputData> = ({ node, htmlId }) => {
                         field,
                         keys,
                         () => pressEnterRef.current(),
-                        textarea.current,
+                        textareaRef.current,
                     );
                 }
             }),
@@ -148,8 +166,8 @@ export const MathInput: BasicComponent<MathInputData> = ({ node, htmlId }) => {
     // `inputmode="none"` keeps the device's keyboard down while focus, the
     // caret and a physical keyboard still work (#1692).
     React.useEffect(() => {
-        if (textarea.current) {
-            textarea.current.inputMode = suppressSystemKeyboard
+        if (textareaRef.current) {
+            textareaRef.current.inputMode = suppressSystemKeyboard
                 ? "none"
                 : "text";
         }
@@ -163,59 +181,108 @@ export const MathInput: BasicComponent<MathInputData> = ({ node, htmlId }) => {
     );
     const focusHandlers = useVirtualKeyboardFocus(getElement, commit);
 
+    const state = useInputValidationState(labelProps.creditAchieved);
     if (text === undefined) {
         return null;
     }
     const aria = ariaProps(labelProps);
+    // The field's box, as `DoenetViewer`'s `mathInputStyle`, its border
+    // colored by the credit its answer shows.
+    const creditColor =
+        state === "correct"
+            ? "var(--mainGreen)"
+            : state === "incorrect"
+              ? "var(--mainRed)"
+              : state === "partialcorrect"
+                ? "var(--mainOrange)"
+                : "var(--canvasText)";
+    const fieldStyle: React.CSSProperties = {
+        borderColor: creditColor,
+        borderStyle: "solid",
+        borderWidth: "2px",
+        margin: "0px",
+        boxShadow: "none",
+        outlineOffset: "2px",
+        outlineColor: creditColor,
+        outlineWidth: "2px",
+        backgroundColor: "var(--canvas)",
+        minWidth: "0px",
+        // Disabled, as `DoenetViewer`'s: border and background one muted
+        // color, and the field takes no pointer.
+        ...(disabled
+            ? {
+                  borderColor: "var(--revealButtonSurface)",
+                  backgroundColor: "var(--revealButtonSurface)",
+                  pointerEvents: "none",
+              }
+            : {}),
+    };
     return (
         <LabeledInput
             className="math-input"
+            bare
             htmlId={htmlId}
             labelProps={labelProps}
             server={text}
         >
-            <EditableMathField
-                latex={fromCore}
-                config={{
-                    autoCommands: AUTO_COMMANDS,
-                    autoOperatorNames: AUTO_OPERATOR_NAMES,
-                    handlers: {
-                        enter: () => pressEnterRef.current(),
-                    },
-                    substituteTextarea: () => {
-                        const field = document.createElement("textarea");
-                        textarea.current = field;
-                        field.inputMode = suppressRef.current ? "none" : "text";
-                        // Its field, as `DoenetViewer` names it.
-                        const id = suffixedId(htmlId, "_input");
-                        if (id) field.id = id;
-                        // MathQuill sets these on the textarea it would make
-                        // itself; phone keyboards would otherwise capitalize
-                        // and autocorrect mathematics.
-                        field.setAttribute("autocapitalize", "off");
-                        field.setAttribute("autocomplete", "off");
-                        field.setAttribute("autocorrect", "off");
-                        field.spellcheck = false;
-                        if (aria["aria-label"]) {
-                            field.setAttribute(
-                                "aria-label",
-                                aria["aria-label"],
-                            );
-                        }
-                        return field;
-                    },
+            <div
+                className="mathInputWrapper"
+                style={{
+                    cursor: disabled ? "not-allowed" : "allowed",
+                    display: "block",
                 }}
-                aria-description={aria["aria-description"]}
-                aria-details={undefined}
-                labelIds={undefined}
-                shortDescriptionId={undefined}
-                onChange={undefined}
-                mathquillDidMount={(field: MathField) => {
-                    mathField.current = field;
-                }}
-                onFocus={focusHandlers.onFocus}
-                onBlur={focusHandlers.onBlur}
-            />
+            >
+                <EditableMathField
+                    style={fieldStyle}
+                    latex={fromCore}
+                    config={{
+                        autoCommands: AUTO_COMMANDS,
+                        autoOperatorNames: AUTO_OPERATOR_NAMES,
+                        handlers: {
+                            enter: () => pressEnterRef.current(),
+                        },
+                        substituteTextarea: () => {
+                            const textarea = document.createElement("textarea");
+                            textareaRef.current = textarea;
+                            textarea.disabled = disabledRef.current;
+                            textarea.inputMode = suppressRef.current
+                                ? "none"
+                                : "text";
+                            // Its field, as `DoenetViewer` names it.
+                            const id = suffixedId(htmlId, "_input");
+                            if (id) textarea.id = id;
+                            // MathQuill sets these on the textarea it would make
+                            // itself; phone keyboards would otherwise capitalize
+                            // and autocorrect mathematics.
+                            textarea.setAttribute("autocapitalize", "off");
+                            textarea.setAttribute("autocomplete", "off");
+                            textarea.setAttribute("autocorrect", "off");
+                            textarea.spellcheck = false;
+                            if (aria["aria-label"]) {
+                                textarea.setAttribute(
+                                    "aria-label",
+                                    aria["aria-label"],
+                                );
+                            }
+                            return textarea;
+                        },
+                    }}
+                    aria-description={aria["aria-description"]}
+                    aria-details={undefined}
+                    labelIds={
+                        labelProps.label?.trim()
+                            ? [inputLabelId(htmlId)]
+                            : undefined
+                    }
+                    shortDescriptionId={undefined}
+                    onChange={undefined}
+                    mathquillDidMount={(field: MathField) => {
+                        mathField.current = field;
+                    }}
+                    onFocus={focusHandlers.onFocus}
+                    onBlur={focusHandlers.onBlur}
+                />
+            </div>
         </LabeledInput>
     );
 };

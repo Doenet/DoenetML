@@ -166,6 +166,11 @@ impl Wire {
         );
         Source::constant(v).into()
     }
+    /// The missing value (ADR 0046), the blank, as a constant: a point's
+    /// coordinate past its dimension (#2989).
+    pub(crate) fn missing() -> Self {
+        Source::constant(crate::program::MISSING).into()
+    }
     /// A value not given (`NO_VALUE`), as a constant.
     pub(crate) fn absent() -> Self {
         Source::absent().into()
@@ -740,11 +745,23 @@ impl ElemWiring {
         } else {
             ListLen::None
         };
+        let defs = self.component_type.prop_defs();
         let props = self
             .props
             .into_iter()
             .enumerate()
-            .map(|(i, p)| p.unwrap_or_else(|| panic!("public prop {i} left unplanned")))
+            .map(|(i, p)| {
+                p.unwrap_or_else(|| {
+                    // A display setting (`hide`, `displayDigits`, ...) is
+                    // planned after the type's planner (`plan/display.rs`):
+                    // one the planner leaves unset is absent until then.
+                    if defs.get(i).is_some_and(|d| d.from == PropFrom::Display) {
+                        Source::absent()
+                    } else {
+                        panic!("public prop {i} left unplanned")
+                    }
+                })
+            })
             .collect();
         (props, list)
     }

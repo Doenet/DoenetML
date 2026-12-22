@@ -392,6 +392,9 @@ fn plan_typed(
     let entries: Vec<Wire> = match kind {
         SeqKind::Letters => {
             let run = letter_run(&params)?;
+            if let Some(e) = &run.ignored {
+                ctx.error_not_boxing(e);
+            }
             run.interned(ctx)?;
             if 4 + run.exclude.len() > MAX_VEC_IN {
                 return Err(Error::Unsupported(format!(

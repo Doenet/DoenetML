@@ -20,8 +20,7 @@ import { Provider } from "react-redux";
 import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
 import { lezerToDast, normalizeDocumentDast } from "@doenet/parser";
 import { createDoenetStore } from "../src/state/store";
-import { IdPrefixProvider } from "../src/viewer/id-prefix";
-import { imageUrl } from "../src/viewer/host-urls";
+import { IdPrefixContext } from "../src/renderers/utils";
 import { _dastReducerActions } from "../src/state/redux-slices/dast";
 import { Element } from "../src/renderers";
 // The bridge is not exported from the worker's build; it is read from its
@@ -125,7 +124,7 @@ describe("the cells core rendered to HTML by the prototype's renderers", () => {
         const html = await renderDocument(path);
         // React may hoist a resource hint (an image's preload) before it.
         expect(html).toMatch(
-            /^(<link [^>]*>)*<div class="doenet-viewer" data-theme="(light|dark)"><div class="doenet-document" id="[^"]+">/,
+            /^(<link [^>]*>)*<div class="doenet-viewer" data-theme="(light|dark)"><div class="doenet-document" id="[^"]+" data-theme="(light|dark)">/,
         );
     });
 
@@ -146,7 +145,7 @@ describe("the cells core rendered to HTML by the prototype's renderers", () => {
             used.add(table.componentType(c));
         }
         const unused = table.typeTags.filter(
-            (type) => !used.has(type) && !NOT_PLACED.has(type),
+            (type: string) => !used.has(type) && !NOT_PLACED.has(type),
         );
         expect(unused).toEqual([]);
     });
@@ -176,7 +175,7 @@ describe("the cells core rendered to HTML by the prototype's renderers", () => {
         ]);
         // The reference's box stands in its place in the paragraph.
         expect(html).toMatch(
-            /<div class="para" id="[^"]+">a <span class="dast-error"[^>]*>[^<]*<\/span> b<\/div>/,
+            /<div class="para" id="[^"]+" role="paragraph">a <span class="dast-error"[^>]*>[^<]*<\/span> b<\/div>/,
         );
     });
 
@@ -190,13 +189,15 @@ describe("the cells core rendered to HTML by the prototype's renderers", () => {
                 `<module><moduleAttributes><text name="who">you</text></moduleAttributes><p>Hi $who</p></module>`,
         );
         expect(html).toMatch(
-            /<div id="[^"]+"><div class="para" id="[^"]+">page one<\/div><\/div>/,
+            /<div id="[^"]+"><div class="para" id="[^"]+" role="paragraph">page one<\/div><\/div>/,
         );
         expect(html).not.toContain("page two");
         expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Back<\/button>/);
         expect(html).toContain("Page 1 of 2");
         expect(html).toMatch(/<button[^>]*>Next<\/button>/);
-        expect(html).toMatch(/<div class="para" id="[^"]+">Hi .*you.*<\/div>/);
+        expect(html).toMatch(
+            /<div class="para" id="[^"]+" role="paragraph">Hi .*you.*<\/div>/,
+        );
         // The module's attribute is shown only where it is referenced.
         expect(html.match(/you/g)).toHaveLength(1);
     });
@@ -251,29 +252,14 @@ describe("the cells core rendered to HTML by the prototype's renderers", () => {
         const rootId = (root.children[0] as { id: number }).id;
         const html = renderToString(
             <Provider store={store}>
-                <IdPrefixProvider value="d1::">
+                <IdPrefixContext.Provider value="d1::">
                     <Element id={rootId} ancestors="" annotation="original" />
-                </IdPrefixProvider>
+                </IdPrefixContext.Provider>
             </Provider>,
         );
         expect(html).toContain('id="d1::p1"');
         expect(html).toMatch(/<a[^>]*href="#d1::p1"/);
         expect(html).not.toMatch(/id="(?!d1::)[^"]*"/);
-    });
-
-    test("an image from Doenet's media library is the host's doenetImagesUrl's (#3996)", async () => {
-        const html = await renderSource(
-            `<image name="i" source="doenet:abc123"><shortDescription>A</shortDescription></image>
-<image name="j" source="doenet:cid=abc"><shortDescription>B</shortDescription></image>`,
-        );
-        expect(html).toMatch(
-            /<img id="i" src="https:\/\/doenet.org\/api\/media\/abc123"/,
-        );
-        expect(html).toMatch(/<span id="j" class="media-placeholder"/);
-        expect(imageUrl("https://x.org/m/", "doenet:Q1")).toBe(
-            "https://x.org/m/Q1",
-        );
-        expect(imageUrl("https://x.org/m", "pic.png")).toBe("pic.png");
     });
 
     // Last: every document above has been rendered.

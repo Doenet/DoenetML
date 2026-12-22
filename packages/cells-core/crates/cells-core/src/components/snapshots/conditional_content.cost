@@ -13,6 +13,7 @@ a name is typed over every branch: a text of a number in each is its text: cells
 a name of another type in another branch is an error at the reference: cells 16 · essential 1 · constant 11 · instrs 4 · components 8
 a name missing from a branch is an error at the reference: cells 13 · essential 1 · constant 8 · instrs 4 · components 8
 a one-pick select stands for the component it picks in a branch: cells 15 · essential 0 · constant 12 · instrs 3 · components 10
+a conditional whose every case shows a number stands for the one it shows in a branch: cells 35 · essential 0 · constant 23 · instrs 12 · components 24
 a one-pick select of a text and one of a number differ: cells 16 · essential 0 · constant 16 · instrs 0 · components 11
 a group of one component stands for it in a branch: cells 15 · essential 0 · constant 12 · instrs 3 · components 11
 without an else, no name is named through it: cells 8 · essential 1 · constant 7 · instrs 0 · components 4
@@ -20,7 +21,7 @@ a bare name inside a branch is private: it names nothing: cells 14 · essential 
 an extend of it is refused: cells 11 · essential 1 · constant 7 · instrs 3 · components 6
 hide hides what it shows: cells 13 · essential 2 · constant 11 · instrs 0 · components 5
 a case's name names no component: cells 14 · essential 1 · constant 9 · instrs 4 · components 8
-a path inside an interface name follows the branch: cells 50 · essential 17 · constant 21 · instrs 12 · components 20
+a path inside an interface name follows the branch: cells 52 · essential 17 · constant 22 · instrs 13 · components 20
 a boolean drives its choice: cells 14 · essential 1 · constant 9 · instrs 4 · components 7
 a condition reads another choice's interface read outside too: cells 49 · essential 10 · constant 16 · instrs 23 · components 19
 a name through a boxed choice is the missing value: cells 18 · essential 5 · constant 9 · instrs 4 · components 5

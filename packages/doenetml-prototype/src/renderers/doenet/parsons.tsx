@@ -15,6 +15,7 @@ import {
     removeRow,
     trimEmptyRows,
 } from "./_parsons-arrangement";
+import { Button as UiButton } from "@doenet/ui-components";
 import "./parsons.css";
 import { useT } from "../../i18n";
 
@@ -596,14 +597,14 @@ export const Parsons: BasicComponent<ParsonsData> = ({
                 </div>
             </div>
             <div className="parsons-controls">
-                <button
-                    type="button"
-                    className="button parsons-reset"
-                    onClick={reset}
-                    disabled={disabled || order.length === 0}
-                >
-                    {t("parsons-reset", undefined, "Reset")}
-                </button>
+                <span className="parsons-reset">
+                    <UiButton
+                        id={`${id}_reset`}
+                        onClick={reset}
+                        disabled={disabled || order.length === 0}
+                        value={t("parsons-reset", undefined, "Reset")}
+                    />
+                </span>
             </div>
             <div className="parsons-sr-only" aria-live="polite">
                 {announcement}

@@ -1,10 +1,9 @@
 import React from "react";
 import { BasicComponentWithPassthroughChildren } from "../types";
-import "./side-by-side.css";
 
 type SideBySideData = {
     props: {
-        /** Widths in percent of the row; NaN shares what is left. */
+        /** Widths in percent of the row. */
         widths: number[];
         /** The margins on each panel's leading and trailing side, in
          * percent of the row. */
@@ -17,15 +16,17 @@ type SideBySideData = {
     };
 };
 
+/** A panel's `align-self` for its `valign`; `top` keeps the row's stretch. */
 const ALIGN_SELF: Record<string, string> = {
-    top: "flex-start",
     middle: "center",
     bottom: "flex-end",
 };
 
 /**
- * SideBySide renders its children in a row, each its width, between its
- * margins, aligned as its `valigns` say.
+ * Renders a `<sideBySide>` as the JavaScript viewer does (`sideBySide.tsx`
+ * in `@doenet/doenetml`): a flex row at most 850px wide with the usual 12px
+ * margins, each panel a `<span>` its width wide between its margins, half
+ * the gap added on each side between two panels.
  *
  * Sample code
  * -----------
@@ -45,22 +46,32 @@ export const SideBySide: BasicComponentWithPassthroughChildren<
     );
 
     return (
-        <div className="side-by-side" id={htmlId} style={{ gap: 0 }}>
-            {panels.map((child, i) => (
-                <div
-                    key={i}
-                    style={{
-                        flex: Number.isFinite(widths[i])
-                            ? `0 0 ${widths[i]}%`
-                            : "1 1 0",
-                        marginInlineStart: `${marginStart + (i > 0 ? gapWidth / 2 : 0)}%`,
-                        marginInlineEnd: `${marginEnd + (i < panels.length - 1 ? gapWidth / 2 : 0)}%`,
-                        alignSelf: ALIGN_SELF[valigns[i]] ?? "flex-start",
-                    }}
-                >
-                    {child}
-                </div>
-            ))}
+        <div
+            id={htmlId}
+            style={{
+                display: "flex",
+                maxWidth: "850px",
+                margin: "12px 0 12px 0",
+            }}
+        >
+            {panels.map((child, i) => {
+                const alignSelf = ALIGN_SELF[valigns[i]];
+                return (
+                    <span
+                        key={i}
+                        style={{
+                            marginInlineStart: `${marginStart + (i > 0 ? gapWidth / 2 : 0)}%`,
+                            marginInlineEnd: `${marginEnd + (i < panels.length - 1 ? gapWidth / 2 : 0)}%`,
+                            width: Number.isFinite(widths[i])
+                                ? `${widths[i]}%`
+                                : undefined,
+                            ...(alignSelf && { alignSelf }),
+                        }}
+                    >
+                        {child}
+                    </span>
+                );
+            })}
         </div>
     );
 };

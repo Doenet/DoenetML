@@ -863,7 +863,9 @@ fn d75_an_index_that_can_never_give_anything_is_an_error() {
         .filter(|d| d.code == "cells-no-entry")
         .map(|d| d.message.as_str())
         .collect();
-    assert_eq!(never.len(), 3, "{never:?}");
+    // `$P[3]` is the point's `z`, the blank for a point of two (#2989).
+    assert_eq!(never.len(), 2, "{never:?}");
+    assert_eq!(text(&doc, "a"), "＿");
     assert!(
         never
             .iter()
@@ -1225,5 +1227,52 @@ fn references_1_9_an_extend_of_an_answer_is_the_same_answer() {
             r#"{a}<answer extend="$a"><award><when>$mi = y</when></award></answer>"#
         )),
         ["doenet-e0084"]
+    );
+}
+
+/// CHOICES-1.5: over a repeat whose iterations hold several components,
+/// the item is a record: a name after it (`$d.P`) names that component of
+/// its iteration, from any depth in the body and through a group holding
+/// the repeat, and follows a length the reader enters. Read whole it is
+/// refused, not shown empty.
+#[test]
+fn choices_1_5_a_name_after_a_record_item_names_its_component() {
+    let doc = load(
+        r#"<repeat name="data" for="1 2" valueName="k"><point name="P">($k, 0)</point><text name="L">P$k</text></repeat>
+           <p name="a"><repeat for="$data" valueName="d">$d.P.x</repeat></p>
+           <p name="b"><repeat for="$data" valueName="d"><repeat for="5 6" valueName="z">[$d.L $z]</repeat></repeat></p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "a"), "1, 2");
+    assert_eq!(text(&doc, "b"), "[P1 5], [P1 6], [P2 5], [P2 6]");
+    let doc = load(
+        r#"<setup><group name="g"><repeat for="1 2 3" valueName="k"><point name="P">($k, 0)</point><text name="L">P$k</text></repeat></group></setup>
+           <p name="a"><repeat for="$g" valueName="d" indexName="i">[$i $d.L]</repeat></p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "a"), "[1 P1], [2 P2], [3 P3]");
+    let mut doc = load(
+        r#"<mathInput name="mi" prefill="2"><label>n</label></mathInput><repeatForSequence name="data" length="$mi" valueName="k"><number name="N">$k^2</number><text>x</text></repeatForSequence>
+           <p name="a"><repeat for="$data" valueName="d">$d.N</repeat></p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "a"), "1, 4");
+    assert!(
+        doc.diagnostics().iter().all(|d| d.code != "doenet-i0054"),
+        "an iteration's own position names something always"
+    );
+    type_into(&mut doc, "mi", "3");
+    assert_eq!(text(&doc, "a"), "1, 4, 9");
+    let doc = load(
+        r#"<repeat name="data" for="1 2" valueName="k"><point>($k, 0)</point><text>a</text></repeat>
+           <p><repeat for="$data" valueName="d">$d</repeat></p>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .any(|d| d.kind == DiagnosticKind::Error && d.code == "cells-unsupported"),
+        "{:?}",
+        doc.diagnostics()
     );
 }

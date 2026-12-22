@@ -347,7 +347,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error cells-unsupported at "<choiceInput name=\"r\">'
-            - 'after the load: unexpected error cells-unknown-prop at "$r.choiceTexts"'
             - 'after step 1 (choose): Error: "r" is a <_error>: a choose step chooses'
 ```
 
@@ -402,40 +401,22 @@ expectedFailures:
             - "after the load (variant 1): $ci.shuffleOrder is"
             - "after the load (variant 1): $ci.preserveLastChoice is"
             - "after the load (variant 1): $cx.shuffleOrder is"
-            - 'after the load (variant 1): unexpected error cells-unknown-prop at "$ci.choiceTexts"'
-            - 'after the load (variant 1): unexpected error cells-unknown-prop at "$cx.choiceTexts"'
             - "after step 1 (choose) (variant 1): shows"
-            - 'after step 1 (choose) (variant 1): unexpected error cells-unknown-prop at "$ci.choiceTexts"'
-            - 'after step 1 (choose) (variant 1): unexpected error cells-unknown-prop at "$cx.choiceTexts"'
             - "after step 2 (reload) (variant 1): shows"
-            - 'after step 2 (reload) (variant 1): unexpected error cells-unknown-prop at "$ci.choiceTexts"'
-            - 'after step 2 (reload) (variant 1): unexpected error cells-unknown-prop at "$cx.choiceTexts"'
             - 'after step 3 (choose) (variant 1): Error: no choice of "cx" shows "e": it shows []'
             - "after the load (variant 2): shows"
             - "after the load (variant 2): $ci.shuffleOrder is"
             - "after the load (variant 2): $ci.preserveLastChoice is"
             - "after the load (variant 2): $cx.shuffleOrder is"
-            - 'after the load (variant 2): unexpected error cells-unknown-prop at "$ci.choiceTexts"'
-            - 'after the load (variant 2): unexpected error cells-unknown-prop at "$cx.choiceTexts"'
             - "after step 1 (choose) (variant 2): shows"
-            - 'after step 1 (choose) (variant 2): unexpected error cells-unknown-prop at "$ci.choiceTexts"'
-            - 'after step 1 (choose) (variant 2): unexpected error cells-unknown-prop at "$cx.choiceTexts"'
             - "after step 2 (reload) (variant 2): shows"
-            - 'after step 2 (reload) (variant 2): unexpected error cells-unknown-prop at "$ci.choiceTexts"'
-            - 'after step 2 (reload) (variant 2): unexpected error cells-unknown-prop at "$cx.choiceTexts"'
             - 'after step 3 (choose) (variant 2): Error: no choice of "cx" shows "e": it shows []'
             - "after the load (variant 3): shows"
             - "after the load (variant 3): $ci.shuffleOrder is"
             - "after the load (variant 3): $ci.preserveLastChoice is"
             - "after the load (variant 3): $cx.shuffleOrder is"
-            - 'after the load (variant 3): unexpected error cells-unknown-prop at "$ci.choiceTexts"'
-            - 'after the load (variant 3): unexpected error cells-unknown-prop at "$cx.choiceTexts"'
             - "after step 1 (choose) (variant 3): shows"
-            - 'after step 1 (choose) (variant 3): unexpected error cells-unknown-prop at "$ci.choiceTexts"'
-            - 'after step 1 (choose) (variant 3): unexpected error cells-unknown-prop at "$cx.choiceTexts"'
             - "after step 2 (reload) (variant 3): shows"
-            - 'after step 2 (reload) (variant 3): unexpected error cells-unknown-prop at "$ci.choiceTexts"'
-            - 'after step 2 (reload) (variant 3): unexpected error cells-unknown-prop at "$cx.choiceTexts"'
             - 'after step 3 (choose) (variant 3): Error: no choice of "cx" shows "e": it shows []'
 ```
 
@@ -455,22 +436,20 @@ expectedFailures:
         reason: "choiceTexts and numChoices are not properties"
         fails:
             - "after the load (variant 1): shows"
-            - 'unexpected error cells-unknown-prop at "$ci.choiceTexts"'
-            - 'unexpected error cells-unknown-prop at "$ci.numChoices"'
-            - 'unexpected error cells-unknown-prop at "$ci.choiceTexts[1]"'
-            - 'unexpected error cells-unknown-prop at "$ci.choiceTexts[2]"'
-            - 'unexpected error cells-unknown-prop at "$ci.choiceTexts[3]"'
-            - 'unexpected error cells-unknown-prop at "$ci.choiceTexts[4]"'
-            - 'unexpected error cells-unknown-prop at "$ci.choiceTexts[5]"'
-            - 'unexpected error cells-unknown-prop at "$ci.choiceTexts[6]"'
-            - 'unexpected error cells-unknown-prop at "$ci.choiceTexts[7]"'
-            - 'unexpected error cells-unknown-prop at "$ci.choiceTexts[8]"'
-            - 'unexpected error cells-unknown-prop at "$ci.choiceTexts[9]"'
-            - 'unexpected error cells-unknown-prop at "$ci.choiceTexts[10]"'
             - "after the load (variant 2): shows"
             - "after the load (variant 3): shows"
             - "after the load (variant 4): shows"
             - "after the load (variant 5): shows"
+            - 'after the load (variant 1): unexpected error cells-unsupported at "<sort>$ci.choiceTexts</sort>"'
+            - 'after the load (variant 1): unexpected error cells-unsupported at "<boolean>$ci.choiceTexts[1] = a and $ci.choiceTexts[2] = b and $ci.choiceTexts[3] = c and $ci.choiceTexts[4] = d and $ci.choiceTexts[5] = e and $ci.choiceTexts[6] = f and $ci.choiceTexts[7] = g and $ci.choiceTexts[8] = h and $ci.choiceTexts[9] = i and $ci.choiceTexts[10] = j</boolean>"'
+            - 'after the load (variant 2): unexpected error cells-unsupported at "<sort>$ci.choiceTexts</sort>"'
+            - 'after the load (variant 2): unexpected error cells-unsupported at "<boolean>$ci.choiceTexts[1] = a and $ci.choiceTexts[2] = b and $ci.choiceTexts[3] = c and $ci.choiceTexts[4] = d and $ci.choiceTexts[5] = e and $ci.choiceTexts[6] = f and $ci.choiceTexts[7] = g and $ci.choiceTexts[8] = h and $ci.choiceTexts[9] = i and $ci.choiceTexts[10] = j</boolean>"'
+            - 'after the load (variant 3): unexpected error cells-unsupported at "<sort>$ci.choiceTexts</sort>"'
+            - 'after the load (variant 3): unexpected error cells-unsupported at "<boolean>$ci.choiceTexts[1] = a and $ci.choiceTexts[2] = b and $ci.choiceTexts[3] = c and $ci.choiceTexts[4] = d and $ci.choiceTexts[5] = e and $ci.choiceTexts[6] = f and $ci.choiceTexts[7] = g and $ci.choiceTexts[8] = h and $ci.choiceTexts[9] = i and $ci.choiceTexts[10] = j</boolean>"'
+            - 'after the load (variant 4): unexpected error cells-unsupported at "<sort>$ci.choiceTexts</sort>"'
+            - 'after the load (variant 4): unexpected error cells-unsupported at "<boolean>$ci.choiceTexts[1] = a and $ci.choiceTexts[2] = b and $ci.choiceTexts[3] = c and $ci.choiceTexts[4] = d and $ci.choiceTexts[5] = e and $ci.choiceTexts[6] = f and $ci.choiceTexts[7] = g and $ci.choiceTexts[8] = h and $ci.choiceTexts[9] = i and $ci.choiceTexts[10] = j</boolean>"'
+            - 'after the load (variant 5): unexpected error cells-unsupported at "<sort>$ci.choiceTexts</sort>"'
+            - 'after the load (variant 5): unexpected error cells-unsupported at "<boolean>$ci.choiceTexts[1] = a and $ci.choiceTexts[2] = b and $ci.choiceTexts[3] = c and $ci.choiceTexts[4] = d and $ci.choiceTexts[5] = e and $ci.choiceTexts[6] = f and $ci.choiceTexts[7] = g and $ci.choiceTexts[8] = h and $ci.choiceTexts[9] = i and $ci.choiceTexts[10] = j</boolean>"'
 ```
 
 ```yaml case
@@ -488,9 +467,11 @@ expectedFailures:
         ref: "#2995"
         reason: "choiceTexts is not a property; the choices are drawn in written order in every variant (#3690)"
         fails:
-            - 'unexpected error cells-unknown-prop at "$ci.choiceTexts"'
             - "after step 1 (load): p shows"
             - "after step 2 (load): p shows"
+            - 'after the load: unexpected error cells-unsupported at "<sort>$ci.choiceTexts</sort>"'
+            - 'after step 1 (load): unexpected error cells-unsupported at "<sort>$ci.choiceTexts</sort>"'
+            - 'after step 2 (load): unexpected error cells-unsupported at "<sort>$ci.choiceTexts</sort>"'
 ```
 
 ```yaml case
@@ -508,9 +489,11 @@ expectedFailures:
         ref: "#2995"
         reason: "choiceTexts is not a property; the choices are drawn in written order in every variant (#3690)"
         fails:
-            - 'unexpected error cells-unknown-prop at "$ci.choiceTexts"'
             - "after step 1 (load): p shows"
             - "after step 2 (load): p shows"
+            - 'after the load: unexpected error cells-unsupported at "<sort>$ci.choiceTexts</sort>"'
+            - 'after step 1 (load): unexpected error cells-unsupported at "<sort>$ci.choiceTexts</sort>"'
+            - 'after step 2 (load): unexpected error cells-unsupported at "<sort>$ci.choiceTexts</sort>"'
 ```
 
 ```yaml case
@@ -543,19 +526,13 @@ expectedFailures:
         fails:
             - "after the load (variant 1): shows"
             - "after the load (variant 1): $ci.preserveLastChoice is"
-            - 'after the load (variant 1): unexpected error cells-unknown-prop at "$ci.choiceTexts"'
             - "after step 1 (choose) (variant 1): shows"
-            - 'after step 1 (choose) (variant 1): unexpected error cells-unknown-prop at "$ci.choiceTexts"'
             - "after the load (variant 2): shows"
             - "after the load (variant 2): $ci.preserveLastChoice is"
-            - 'after the load (variant 2): unexpected error cells-unknown-prop at "$ci.choiceTexts"'
             - "after step 1 (choose) (variant 2): shows"
-            - 'after step 1 (choose) (variant 2): unexpected error cells-unknown-prop at "$ci.choiceTexts"'
             - "after the load (variant 3): shows"
             - "after the load (variant 3): $ci.preserveLastChoice is"
-            - 'after the load (variant 3): unexpected error cells-unknown-prop at "$ci.choiceTexts"'
             - "after step 1 (choose) (variant 3): shows"
-            - 'after step 1 (choose) (variant 3): unexpected error cells-unknown-prop at "$ci.choiceTexts"'
 ```
 
 ## Starting chosen
@@ -590,20 +567,6 @@ steps:
       expect: { shows: "[cat] [monkey] cat true|monkey" }
     - do: reload
       expect: { shows: "[cat] [monkey] cat true|monkey" }
-expectedFailures:
-    cells:
-        ref: "#2995"
-        reason: "preselectChoice is an unsupported attribute, and so is preSelect (#3693): nothing starts chosen"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<choiceInput name=\"a\" preselectChoice=\"2\">'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<choice preSelect>monkey</choice>"'
-            - "after step 1 (choose): shows"
-            - 'after step 1 (choose): unexpected error cells-unsupported-attribute at "<choiceInput name=\"a\" preselectChoice=\"2\">'
-            - 'after step 1 (choose): unexpected error cells-unsupported-attribute at "<choice preSelect>monkey</choice>"'
-            - "after step 2 (reload): shows"
-            - 'after step 2 (reload): unexpected error cells-unsupported-attribute at "<choiceInput name=\"a\" preselectChoice=\"2\">'
-            - 'after step 2 (reload): unexpected error cells-unsupported-attribute at "<choice preSelect>monkey</choice>"'
 ```
 
 ```yaml case
@@ -628,12 +591,8 @@ expectedFailures:
         ref: "#3693"
         reason: "preSelect is an unsupported attribute, and so is preselectChoice (#2995): nothing starts chosen, and no warning"
         fails:
-            - "after the load: shows"
             - 'after the load: no warning at "preselectChoice=\"1\""'
             - 'after the load: no warning at "preSelect=\"true\""'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<choiceInput name=\"c\" preselectChoice=\"1\">'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<choice preSelect>dog</choice>"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<choice preSelect=\"true\">monkey</choice>"'
 ```
 
 ```yaml case
@@ -661,25 +620,10 @@ expectedFailures:
         fails:
             - "after the load (variant 1): shows"
             - 'after the load (variant 1): no warning at "preSelect"'
-            - 'after the load (variant 1): unexpected error cells-unsupported-attribute at "<choiceInput name=\"a\" shuffleOrder preselectChoice=\"2\">'
-            - 'after the load (variant 1): unexpected error cells-unsupported-attribute at "<choice preSelect>cat</choice>"'
-            - 'after the load (variant 1): unexpected error cells-unsupported-attribute at "<choice preSelect>dog</choice>"'
-            - 'after the load (variant 1): unexpected error cells-unknown-prop at "$a.choiceTexts"'
-            - 'after the load (variant 1): unexpected error cells-unknown-prop at "$b.choiceTexts"'
             - "after the load (variant 2): shows"
             - 'after the load (variant 2): no warning at "preSelect"'
-            - 'after the load (variant 2): unexpected error cells-unsupported-attribute at "<choiceInput name=\"a\" shuffleOrder preselectChoice=\"2\">'
-            - 'after the load (variant 2): unexpected error cells-unsupported-attribute at "<choice preSelect>cat</choice>"'
-            - 'after the load (variant 2): unexpected error cells-unsupported-attribute at "<choice preSelect>dog</choice>"'
-            - 'after the load (variant 2): unexpected error cells-unknown-prop at "$a.choiceTexts"'
-            - 'after the load (variant 2): unexpected error cells-unknown-prop at "$b.choiceTexts"'
             - "after the load (variant 3): shows"
             - 'after the load (variant 3): no warning at "preSelect"'
-            - 'after the load (variant 3): unexpected error cells-unsupported-attribute at "<choiceInput name=\"a\" shuffleOrder preselectChoice=\"2\">'
-            - 'after the load (variant 3): unexpected error cells-unsupported-attribute at "<choice preSelect>cat</choice>"'
-            - 'after the load (variant 3): unexpected error cells-unsupported-attribute at "<choice preSelect>dog</choice>"'
-            - 'after the load (variant 3): unexpected error cells-unknown-prop at "$a.choiceTexts"'
-            - 'after the load (variant 3): unexpected error cells-unknown-prop at "$b.choiceTexts"'
 ```
 
 ```yaml case
@@ -711,12 +655,8 @@ expectedFailures:
         ref: "#2995"
         reason: "preselectChoice is an unsupported attribute: an error box, and no warning"
         fails:
-            - "after the load: shows"
             - 'after the load: no warning at "preselectChoice=\"5\""'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<choiceInput name=\"e\" preselectChoice=\"5\">'
-            - "after step 1 (choose): shows"
             - 'after step 1 (choose): no warning at "preselectChoice=\"5\""'
-            - 'after step 1 (choose): unexpected error cells-unsupported-attribute at "<choiceInput name=\"e\" preselectChoice=\"5\">'
 ```
 
 ```yaml case
@@ -742,7 +682,7 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'no info at "preselectChoice=\"$n\"'
-            - 'unexpected error cells-unsupported-attribute at "<choiceInput name=\"e\" preselectChoice=\"$n\"><choice>cat</'
+            - 'after the load: unexpected error cells-unsupported at "<choiceInput name=\"e\" preselectChoice=\"$n\"><choice>cat</choice><choice>dog</choice></choiceInput>"'
 ```
 
 ```yaml case
@@ -781,7 +721,6 @@ expectedFailures:
             - 'no warning at "preSelect"'
             - 'unexpected error cells-unsupported-attribute at "<choiceInput name=\"e\" bindValueTo=\"$t\" preselectChoice='
             - 'unexpected error cells-unsupported-attribute at "<choiceInput name=\"f\" bindValueTo=\"$t\"><choice '
-            - 'unexpected error cells-unsupported-attribute at "<choice preSelect>cat</choice>"'
             - "after step 1 (choose): shows"
 ```
 
@@ -808,11 +747,6 @@ expectedFailures:
         reason: "preSelect is an unsupported attribute: nothing starts chosen"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<choice preSelect>cat</choice>"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<choice preSelect>monkey</choice>"'
-            - "after step 1 (choose): shows"
-            - 'after step 1 (choose): unexpected error cells-unsupported-attribute at "<choice preSelect>cat</choice>"'
-            - 'after step 1 (choose): unexpected error cells-unsupported-attribute at "<choice preSelect>monkey</choice>"'
 ```
 
 ## Disabled choices
@@ -1281,12 +1215,8 @@ expectedFailures:
         reason: "numChoices, choiceTexts and inline are not properties; values shows only the first chosen (#3691)"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$ci.numChoices"'
-            - 'after the load: unexpected error cells-unknown-prop at "$ci.choiceTexts"'
             - 'after the load: unexpected error cells-unknown-prop at "$ci.inline"'
             - "after step 1 (choose): shows"
-            - 'after step 1 (choose): unexpected error cells-unknown-prop at "$ci.numChoices"'
-            - 'after step 1 (choose): unexpected error cells-unknown-prop at "$ci.choiceTexts"'
             - 'after step 1 (choose): unexpected error cells-unknown-prop at "$ci.inline"'
 ```
 

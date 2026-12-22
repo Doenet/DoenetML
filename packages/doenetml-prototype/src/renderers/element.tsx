@@ -4,14 +4,19 @@ import { elementsArraySelector } from "../state/redux-slices/dast";
 import { DastErrorComponent } from "./error";
 import { ComponentConstraint, getComponent } from "./get-component";
 import { VisibilitySensor } from "./visibility-sensor";
+import { RendererErrorBoundary } from "./renderer-error-boundary";
 import type {
     ElementRefAnnotation,
     FlatDastElementContent,
 } from "@doenet/doenetml-worker";
-import { AncestorChain, extendAncestorChain, generateHtmlId } from "./utils";
+import {
+    AncestorChain,
+    IdPrefixContext,
+    extendAncestorChain,
+    generateHtmlId,
+} from "./utils";
 import { renderModeSelector } from "../state/redux-slices/global";
 import type { RendererObject } from "./renderers";
-import { useIdPrefix } from "../viewer/id-prefix";
 
 const NO_ELEMENTS = Symbol("NO_ELEMENTS");
 
@@ -61,7 +66,7 @@ export const Element = React.memo(
             return elementsArray[id];
         });
         const renderMode = useAppSelector(renderModeSelector);
-        const idPrefix = useIdPrefix();
+        const idPrefix = React.useContext(IdPrefixContext);
         // Rendered again once the PreTeXt renderers have loaded.
         const [, pretextLoaded] = React.useReducer((n: number) => n + 1, 0);
         const waitsForPretext = renderMode !== "doenet" && !pretextRenderers;
@@ -126,33 +131,39 @@ export const Element = React.memo(
               )
             : undefined;
 
-        const generatedId = generateHtmlId(value, annotation, ancestors);
+        const unprefixedId = generateHtmlId(value, annotation, ancestors);
         const htmlId =
-            generatedId === undefined ? undefined : idPrefix + generatedId;
+            unprefixedId == null ? undefined : idPrefix + unprefixedId;
 
         if (Component.monitorVisibility) {
             return (
-                <VisibilitySensor
-                    component={Component.component}
-                    id={id}
+                <RendererErrorBoundary node={value}>
+                    <VisibilitySensor
+                        component={Component.component}
+                        id={id}
+                        node={value}
+                        children={children}
+                        annotation={annotation}
+                        ancestors={ancestors}
+                        htmlId={htmlId}
+                    />
+                </RendererErrorBoundary>
+            );
+        }
+
+        // If we make it here, the component will handle the rendering of its own children.
+        // A renderer that throws is shown as an error box in its place;
+        // the rest of the page is still drawn.
+        return (
+            <RendererErrorBoundary node={value}>
+                <Component.component
                     node={value}
                     children={children}
                     annotation={annotation}
                     ancestors={ancestors}
                     htmlId={htmlId}
                 />
-            );
-        }
-
-        // If we make it here, the component will handle the rendering of its own children.
-        return (
-            <Component.component
-                node={value}
-                children={children}
-                annotation={annotation}
-                ancestors={ancestors}
-                htmlId={htmlId}
-            />
+            </RendererErrorBoundary>
         );
     },
 );

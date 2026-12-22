@@ -3,7 +3,11 @@ import type { Action } from "@doenet/doenetml-worker";
 import { BasicComponent } from "../types";
 import { useAppDispatch } from "../../state/hooks";
 import { coreActions } from "../../state/redux-slices/core";
-import { ariaProps, InputLabelProps, LabeledInput } from "./_labeled-input";
+import {
+    ariaProps,
+    InputLabelProps,
+    WrappedLabeledInput,
+} from "./_labeled-input";
 import "./slider.css";
 import { suffixedId } from "../utils";
 import { useT } from "../../i18n";
@@ -123,7 +127,7 @@ export const Slider: BasicComponent<SliderData> = ({ node, htmlId }) => {
     const ticksId = suffixedId(htmlId, "-datalist");
 
     return (
-        <LabeledInput
+        <WrappedLabeledInput
             className="slider"
             htmlId={htmlId}
             labelProps={labelProps}
@@ -195,6 +199,6 @@ export const Slider: BasicComponent<SliderData> = ({ node, htmlId }) => {
             {showValue === false ? null : (
                 <span className="slider-value">{shownText}</span>
             )}
-        </LabeledInput>
+        </WrappedLabeledInput>
     );
 };

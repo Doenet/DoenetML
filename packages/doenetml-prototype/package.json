@@ -37,6 +37,7 @@
                 "src/**/*.ts",
                 "src/**/*.tsx",
                 "src/**/*.css",
+                "../doenetml/src/Viewer/renderers/**/*.css",
                 "standalone/**/*.ts",
                 "standalone/**/*.tsx",
                 "../standalone/src/resize-watcher.ts",
@@ -55,6 +56,8 @@
                 "../math:build",
                 "../ui-components:build",
                 "../doenetml:build",
+                "../lsp-tools:build",
+                "../utils:build",
                 "../virtual-keyboard:build",
                 "../i18n:build"
             ]
@@ -95,6 +98,7 @@
                 "src/**/*.ts",
                 "src/**/*.tsx",
                 "src/**/*.css",
+                "../doenetml/src/Viewer/renderers/**/*.css",
                 "tsconfig.json",
                 "vite.config.ts"
             ],

@@ -1,7 +1,8 @@
 import React from "react";
 import { BasicComponent } from "../types";
 import { useClickTarget } from "./_click-target";
-import { imageUrl, useHostUrls } from "../../viewer/host-urls";
+import { doenetImageUrl } from "../../host";
+import { useAppStore } from "../../state/hooks";
 import "./media.css";
 
 /** What an image is laid out by in the flow (ADR 0078). */
@@ -18,8 +19,11 @@ type MediaLayout = {
 
 type ImageData = {
     props: MediaLayout & {
-        /** A URL, or a `doenet:` reference to the host's media library. */
+        /** A URL, or a `doenet:` media reference. */
         source: string;
+        /** The id of the image of Doenet's media library its `doenet:`
+         * source names; none for any other source. */
+        imageId?: string | null;
         decorative: boolean;
         aspectRatio: number | null;
         /** Whether a click on it is waited on (ADR 0092). */
@@ -51,15 +55,22 @@ function MediaBox({
 /**
  * Image: the picture its source names, as wide as the core settled, with
  * its short description as its alternative text (none when decorative). A
- * `doenet:<id>` source is the host's `doenetImagesUrl`'s; another
- * `doenet:` form is drawn as an empty bordered box, as in `DoenetViewer`.
+ * `doenet:<id>` source is the image of the host's media library
+ * (`doenetImagesUrl`); a `doenet:` source of another form is drawn as an
+ * empty bordered box.
  */
 export const Image: BasicComponent<ImageData> = ({ node, htmlId }) => {
     const props = node.data.props;
     const click = useClickTarget("image", node.data.id, props.clickTarget);
-    const { doenetImagesUrl } = useHostUrls();
+    const store = useAppStore();
     if (props.hidden) return null;
-    const url = imageUrl(doenetImagesUrl, props.source ?? "");
+    // As `DoenetViewer`'s `getUrlForImage`: a `doenet:` source names an
+    // image of the host's media library, or, in another form, nothing.
+    const url = props.imageId
+        ? doenetImageUrl(store.instance?.host, props.imageId)
+        : /^\s*doenet:/i.test(props.source ?? "")
+          ? ""
+          : props.source;
     const style: React.CSSProperties = {
         maxWidth: "100%",
         width: widthCss(props.width),

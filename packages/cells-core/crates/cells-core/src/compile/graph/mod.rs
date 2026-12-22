@@ -1055,14 +1055,16 @@ impl<'c> Stamp<'c> {
     }
 
     /// What element `m` of template `b` is as a member of a branch
-    /// interface: itself, or, for a `<select>` that picks one, the one
-    /// component each of its options holds, any of which it may pick
+    /// interface: itself, or, for a `<select>` that picks one or a
+    /// `<conditionalContent>`, the one component each of
+    /// its options holds or cases shows, any of which it may stand for
     /// (CHOICES-1.5).
     fn picked_members(&self, b: TemplateId, m: ElemId) -> Vec<Comp> {
         let row = self.c.plans.templates[b.index()].row(m);
         if let Body::Choice(cid) = row.body {
             let def = &self.c.plans.choices[cid.index()];
-            if !def.reactive && def.num_to_select == Some(1) {
+            let one_each = def.reactive || def.num_to_select == Some(1);
+            if one_each {
                 let ones: Option<Vec<Comp>> = def
                     .branches
                     .iter()
@@ -1072,7 +1074,13 @@ impl<'c> Stamp<'c> {
                     })
                     .collect();
                 if let Some(ones) = ones {
-                    return ones;
+                    return ones
+                        .into_iter()
+                        .flat_map(|c| match c {
+                            Comp::Elem(t, x) => self.picked_members(t, x),
+                            other => vec![other],
+                        })
+                        .collect();
                 }
             }
         }
@@ -1829,8 +1837,11 @@ impl<'c> Stamp<'c> {
     pub(super) fn sel_slots(&self, c: Comp, sel: PropSel) -> Option<Vec<Option<GraphNode>>> {
         let at = match sel {
             PropSel::Parts { .. } => {
+                let used = self
+                    .component_type(c)
+                    .parts_used(sel, crate::aggregate::AggregateTree::plan_props(self, c));
                 return Some(
-                    sel.parts()
+                    sel.parts()[..used]
                         .iter()
                         .map(|&i| Some(self.slot(c, i as usize)))
                         .collect(),

@@ -60,14 +60,6 @@
             "after step 1 (setBoolean): unexpected error cells-unsupported-attribute at \"<point \\n    name=\\\"B\\\" \\n    applyStyleToLabel \\n"
         ]
     },
-    "reference/point.mdx#63a51aec9f": {
-        "ref": "#2989",
-        "reason": "a point has no numDimensions property",
-        "fails": [
-            "after the load: shows",
-            "after the load: unexpected error cells-unknown-prop at \"$p.numDimensions\""
-        ]
-    },
     "reference/point.mdx#7bfc9eb9ef": {
         "ref": "#3320",
         "reason": "the point is missing from <m>p = $p</m>",

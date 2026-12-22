@@ -143,25 +143,7 @@ export type MessageKey =
     | "matrix-num-rows"
     | "matrix-num-columns"
     | "video-not-supported"
-    | "code-editor-results-unavailable"
     | "pretzel-response-label"
-    | "orbital-diagram-description"
-    | "orbital-subshell-row"
-    | "orbital-numbered-row"
-    | "orbital-no-boxes"
-    | "orbital-box-empty"
-    | "orbital-box-paired"
-    | "orbital-spin-up"
-    | "orbital-spin-down"
-    | "orbital-box-label"
-    | "subset-mode"
-    | "subset-all-reals"
-    | "subset-empty-set"
-    | "subset-description"
-    | "subset-from-to"
-    | "subset-point"
-    | "subset-infinity"
-    | "subset-minus-infinity"
     | "color.black"
     | "color.white"
     | "color.gray"
@@ -1026,25 +1008,7 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "matrix-num-rows",
     "matrix-num-columns",
     "video-not-supported",
-    "code-editor-results-unavailable",
     "pretzel-response-label",
-    "orbital-diagram-description",
-    "orbital-subshell-row",
-    "orbital-numbered-row",
-    "orbital-no-boxes",
-    "orbital-box-empty",
-    "orbital-box-paired",
-    "orbital-spin-up",
-    "orbital-spin-down",
-    "orbital-box-label",
-    "subset-mode",
-    "subset-all-reals",
-    "subset-empty-set",
-    "subset-description",
-    "subset-from-to",
-    "subset-point",
-    "subset-infinity",
-    "subset-minus-infinity",
     "color.black",
     "color.white",
     "color.gray",

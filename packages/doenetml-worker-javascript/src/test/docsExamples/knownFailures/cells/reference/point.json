@@ -15,10 +15,6 @@
         "ref": "#2985",
         "reason": "cells-unsupported-attribute: attribute 'applyStyleToLabel' is not supported on <point> in this core: nothing reads it, so the tag is made without it"
     },
-    "reference/point.mdx#63a51aec9f": {
-        "ref": "#3163",
-        "reason": "cells-unknown-prop: component 'p' has no prop 'numDimensions'"
-    },
     "reference/point.mdx#842851163a": {
         "ref": "#2985",
         "reason": "cells-unsupported-attribute: attribute 'showCoordsWhenDragging' is not supported on <point> in this core: nothing reads it, so the tag is made without it"

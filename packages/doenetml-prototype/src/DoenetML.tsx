@@ -7,6 +7,7 @@ import { MathJaxContext } from "@doenet/utils/mathjax";
 import { mathjaxConfig } from "@doenet/utils";
 import type { DiagnosticRecord, ReaderStyleOverrides } from "@doenet/utils";
 import { PageViewer } from "./viewer/page-viewer";
+import { IdPrefixContext } from "./renderers/utils";
 import { Provider } from "react-redux";
 import type { DoenetStore } from "./state/store";
 import { useDoenetStore } from "./state/use-doenet-store";
@@ -27,11 +28,9 @@ import {
 } from "./i18n";
 import { useAppSelector } from "./state/hooks";
 import {
-    DEFAULT_DOENET_IMAGES_URL,
     DEFAULT_DOENET_VIEWER_URL,
     HostUrlsProvider,
 } from "./viewer/host-urls";
-import { IdPrefixProvider } from "./viewer/id-prefix";
 import { darkModeSelector } from "./state/redux-slices/global/slice";
 
 export type DoenetMLFlags = {
@@ -144,17 +143,19 @@ export type DoenetMLProps = {
     /** Called with the language the viewer's own words are in, once
      * resolved and after each change, as in `DoenetViewer`. */
     resolvedUiLocaleCallback?: (uiLocale: string) => void;
-    /** Where an image's `doenet:<id>` source is, as in `DoenetViewer`:
-     * `https://doenet.org/api/media` by default. */
-    doenetImagesUrl?: string;
     /** Asked to scroll the document's pane to an offset when a link
      * within the document is followed, as in `DoenetViewer`. */
     requestScrollTo?: (offset: number) => void;
     /** The DoenetML a `copy="doenet:…"` names, as in `DoenetViewer`. */
     fetchExternalDoenetML?: (arg: string) => Promise<string>;
-    /** Put before the HTML id of each element the document draws, as in
-     * `DoenetViewer`, so documents on one page can share names. */
+    /** What the document's html ids start with, as `DoenetViewer`'s: for a
+     * document drawn inside another (a code editor's results), whose ids
+     * would else repeat its host's. */
     prefixForIds?: string;
+
+    /** Where an image's Doenet media lives (`DoenetViewer`'s default when
+     * none): an image's `doenet:<id>` source is this and its id. */
+    doenetImagesUrl?: string;
 
     // Accepted, inactive (the README's table).
     styleOverrides?: ReaderStyleOverrides | null;
@@ -220,7 +221,7 @@ export function DoenetMLWithStore({
     externalVirtualKeyboardProvided = false,
     doenetViewerUrl = DEFAULT_DOENET_VIEWER_URL,
     prefixForIds = "",
-    doenetImagesUrl = DEFAULT_DOENET_IMAGES_URL,
+    doenetImagesUrl,
     requestScrollTo,
     resolvedUiLocaleCallback,
     fetchExternalDoenetML,
@@ -230,8 +231,8 @@ export function DoenetMLWithStore({
     const hostUiLocale = resolveHostUiLocale(uiLocale, documentLocale);
     const chromeCatalogs = useLocaleCatalogs([hostUiLocale], localeResources);
     const hostUrls = React.useMemo(
-        () => ({ doenetViewerUrl, doenetImagesUrl, requestScrollTo }),
-        [doenetViewerUrl, doenetImagesUrl, requestScrollTo],
+        () => ({ doenetViewerUrl, requestScrollTo }),
+        [doenetViewerUrl, requestScrollTo],
     );
 
     return (
@@ -260,7 +261,7 @@ export function DoenetMLWithStore({
                             useExistingMathJax={useExistingMathjax}
                         >
                             <HostUrlsProvider value={hostUrls}>
-                                <IdPrefixProvider value={prefixForIds}>
+                                <IdPrefixContext.Provider value={prefixForIds}>
                                     <PageViewer
                                         source={doenetML}
                                         flags={flags}
@@ -291,9 +292,10 @@ export function DoenetMLWithStore({
                                             coreStartFailedCallback,
                                             onInit,
                                             fetchExternalDoenetML,
+                                            doenetImagesUrl,
                                         }}
                                     />
-                                </IdPrefixProvider>
+                                </IdPrefixContext.Provider>
                             </HostUrlsProvider>
                         </MathJaxContext>
                     </DocumentI18nProvider>

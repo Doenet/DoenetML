@@ -209,6 +209,9 @@ pub(in crate::build) struct Builder<'c> {
     /// A component standing for whichever branch a conditional content
     /// takes, an interface name -> the branches' components it stands for.
     pub(in crate::build) stand_ins: HashMap<CompIdx, Vec<CompIdx>>,
+    /// By a reactive choice standing for the one component each case
+    /// shows (CHOICES-1.5), the stand-in made for it.
+    pub(in crate::build) shown_stand_ins: HashMap<CompIdx, CompIdx>,
     pub(in crate::build) missing: Option<SlotId>,
     /// One slot per constant an operator or a hold reads, by the value's
     /// bits.
@@ -696,6 +699,7 @@ impl<'c> Builder<'c> {
             choice_insts: Vec::new(),
             comp_choice: HashMap::new(),
             stand_ins: HashMap::new(),
+            shown_stand_ins: HashMap::new(),
             missing: None,
             consts: HashMap::new(),
             holds: Vec::new(),
@@ -764,8 +768,13 @@ impl<'c> Builder<'c> {
     ) -> Option<Vec<SlotId>> {
         let at = match sel {
             PropSel::Parts { .. } => {
+                let ty = self.components.component_type[comp.index()];
+                let used = ty.parts_used(
+                    sel,
+                    crate::aggregate::AggregateTree::plan_props(&*self, comp),
+                );
                 return Some(
-                    sel.parts()
+                    sel.parts()[..used]
                         .iter()
                         .map(|&i| self.slot(comp, i as usize))
                         .collect(),
@@ -1527,18 +1536,29 @@ impl<'c> Builder<'c> {
             }
             // Two cells that are a point (a circle's `center`) show as one.
             (target, Some(prop)) if !entries && prop.is_pair() => {
-                let targets = self.port_targets(target, Some(prop), plan, Some(2), scope)?;
+                // A point's or a vector's coordinates are as many as it has
+                // (#2989); shown as a point of their first two.
+                let expected = (!prop.is_coords()).then_some(2);
+                let targets = self.port_targets(target, Some(prop), plan, expected, scope)?;
                 let ty = Role::ListPoint.ty();
                 self.components.component_type[idx.index()] = ty;
                 self.allocate_value_slots(idx, ty);
                 let coords = ty.default_sel().expect("a point's coordinates");
-                for (&pi, &coord) in coords.parts().iter().zip(&targets) {
+                for (k, &pi) in coords.parts().iter().enumerate() {
                     let s = self.slot(idx, usize::from(pi));
-                    self.set_source(s, BuiltSource::Alias(coord));
+                    let source = match targets.get(k) {
+                        Some(&coord) => BuiltSource::Alias(coord),
+                        None => BuiltSource::Const(crate::program::MISSING),
+                    };
+                    self.set_source(s, source);
                 }
                 for (name, v) in crate::components::MADE_POINT {
                     if let Some(i) = ty.prop_index(name) {
                         let s = self.slot(idx, i);
+                        let v = match name {
+                            "numDimensions" => targets.len() as f64,
+                            _ => v,
+                        };
                         self.set_source(s, BuiltSource::Const(v));
                     }
                 }
@@ -1547,6 +1567,15 @@ impl<'c> Builder<'c> {
                     let s = self.slot(idx, i);
                     self.set_source(s, BuiltSource::Const(crate::program::MISSING));
                 }
+            }
+            // A list prop of one cell an entry (`$s.values`, `$l.numbers`)
+            // shows as a list of its entries, not its first.
+            (Resolved::Comp(c), Some(prop))
+                if !entries && self.value_list_width(c, prop.sel) == Some(1) =>
+            {
+                let targets =
+                    self.port_targets(Resolved::Comp(c), Some(prop), plan, None, scope)?;
+                self.place_value_list(idx, prop, &targets);
             }
             (target, Some(prop)) => {
                 let mut targets = self.port_targets(target, Some(prop), plan, Some(1), scope)?;
@@ -1620,6 +1649,64 @@ impl<'c> Builder<'c> {
             }
         }
         Ok(())
+    }
+
+    /// How many cells an entry of list prop `sel` of `c` is (a list's,
+    /// a named sequence's); None for a prop that is no list.
+    fn value_list_width(&self, c: CompIdx, sel: PropSel) -> Option<usize> {
+        let shape = self.components.shape(c);
+        // A capped list's live length is a cell: what is past it is no
+        // entry, which a made list of its cells would show. So is a choice
+        // input's places chosen (`numSelectedIndices`), and an answer's
+        // responses.
+        if matches!(
+            shape.ty.response(),
+            Some(crate::components::ResponseKind::Index(_))
+        ) || shape.ty.scored().is_some()
+        {
+            return None;
+        }
+        if !shape.hide_slots(self.slots().n_public(c)).is_empty() {
+            return None;
+        }
+        match sel {
+            PropSel::At(PropAt::List) => Some(shape.width()),
+            PropSel::At(PropAt::Sequence(i)) => Some(shape.sequence_width(i)),
+            _ => None,
+        }
+    }
+
+    /// Make `idx`, a `$ref` child naming a list prop of one cell an entry,
+    /// a typed list of the value its entries hold, each entry aliasing
+    /// one of `targets`, with rows of its own; its table props the
+    /// missing value.
+    fn place_value_list(&mut self, idx: CompIdx, prop: RefProp, targets: &[SlotId]) {
+        let ty = value_list_type(
+            prop.of.shows_as(prop.sel),
+            targets.first().map(|&t| self.value_type(t)),
+        );
+        let shape = crate::components::ListShape::new(ty, None);
+        let n_table = ty.prop_defs().len();
+        let n = n_table + shape.list_props(targets.len());
+        self.components.component_type[idx.index()] = ty;
+        self.n_public[idx.index()] = n as u32;
+        self.allocate_slots(idx, n);
+        let missing = self.missing_slot();
+        for pi in 0..n {
+            let s = self.slot(idx, pi);
+            self.set_source(s, BuiltSource::Alias(missing));
+        }
+        for (k, &t) in targets.iter().enumerate() {
+            if let Some(pi) = shape.list_slot(n, k + 1, 0) {
+                let s = self.slot(idx, pi);
+                self.set_source(s, BuiltSource::Alias(t));
+            }
+        }
+        for pi in shape.hide_slots(n) {
+            let s = self.slot(idx, pi);
+            self.set_source(s, BuiltSource::Const(0.0));
+        }
+        self.rows_of(idx, &[]);
     }
 
     /// The plan of the template element component `c` was stamped from;
@@ -1751,6 +1838,11 @@ impl<'c> Builder<'c> {
                     for (&pi, coord) in coords.parts().iter().zip([x, y]) {
                         let s = self.slot(pt, usize::from(pi));
                         self.set_source(s, BuiltSource::Alias(coord));
+                    }
+                    // A point of the plane (#2989).
+                    if let Some(i) = ty.prop_index("z") {
+                        let s = self.slot(pt, i);
+                        self.set_source(s, BuiltSource::Const(crate::program::MISSING));
                     }
                     for (name, v) in crate::components::MADE_POINT {
                         if let Some(i) = ty.prop_index(name) {
@@ -2268,6 +2360,18 @@ fn slot_off_of(b: &Builder<'_>, inst: Instance) -> TemplateSlot {
 /// the test-only components: a bare copy's prop aliases its referent's port
 /// in every instance, a copy of a list holds as many points as its
 /// referent, and a held copy reads its referent through a cell of its own.
+/// The typed list a list prop's entries show as: booleans where the prop
+/// shows as them, else as the first entry holds (a text, a math), else
+/// numbers.
+fn value_list_type(role: Option<Role>, held: Option<ValueType>) -> ComponentType {
+    match (role, held) {
+        (Some(Role::BooleanValue), _) => Role::BooleanValues.ty(),
+        (_, Some(ValueType::Text)) => Role::TextValues.ty(),
+        (_, Some(ValueType::Math)) => Role::MathValues.ty(),
+        _ => Role::NumberValues.ty(),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use crate::Document;

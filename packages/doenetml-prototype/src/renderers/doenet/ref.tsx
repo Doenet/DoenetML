@@ -3,7 +3,7 @@ import { BasicComponentWithPassthroughChildren } from "../types";
 import { useAppSelector } from "../../state/hooks";
 import { elementsArraySelector } from "../../state/redux-slices/dast";
 import { activityUrl, useHostUrls } from "../../viewer/host-urls";
-import { useIdPrefix } from "../../viewer/id-prefix";
+import { IdPrefixContext } from "../utils";
 import "./_button.css";
 
 type RefData = {
@@ -18,7 +18,7 @@ type RefData = {
         createButton?: boolean;
         /** The activity a `doenet:` address names, and what follows it
          * (`doenet:abc?x` is `abc` and `?x`); empty or absent for none.
-         * The cells core's view does not send them yet (#3996). */
+         * The cells core's view sends them (#3996). */
         activityId?: string;
         activityUrlPostfix?: string;
     };
@@ -26,8 +26,9 @@ type RefData = {
 
 /** The HTML id of the element `id`, as `generateHtmlId` writes it: its
  * `htmlId` from the flat DAST (the author's name, #3352), else
- * `doenet-id-<id>`, after the host's `prefixForIds`. */
+ * `doenet-id-<id>`, after the document's id prefix. */
 export function useElementHtmlId(id: number | null | undefined) {
+    const prefix = React.useContext(IdPrefixContext);
     const htmlId = useAppSelector((state) =>
         id == null
             ? undefined
@@ -36,7 +37,6 @@ export function useElementHtmlId(id: number | null | undefined) {
                       { data?: { htmlId?: string } } | undefined
               )?.data?.htmlId,
     );
-    const prefix = useIdPrefix();
     return id == null ? null : prefix + (htmlId ?? `doenet-id-${id}`);
 }
 

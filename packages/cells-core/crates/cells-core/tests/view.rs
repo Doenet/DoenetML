@@ -83,6 +83,45 @@ fn the_flags_withhold_hints_and_solutions() {
 /// hint's title read as `$h.title`, a copy of the hint, and a reference to
 /// what a solution holds are sent only when what they refer into is.
 #[test]
+fn a_document_names_its_title_as_its_heading_and_does_not_show_it_as_a_child() {
+    let doc = load(
+        r#"<document name="doc"><title name="t1">Draft</title><title name="t">Games of chance</title><p>Text</p></document>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let d = element(&root, &v, &doc, "doc");
+    // Of two titles, the last one written (REFERENCES-1.7).
+    let t = v.id_of(doc.resolve_path("t").unwrap()).unwrap();
+    assert_eq!(props(d)["title"], Value::from(t));
+    // Neither title is drawn in the body.
+    assert_eq!(shown(&root), ["document", "p"]);
+    assert!(root.elements.contains_key(&t));
+
+    let untitled = load(r#"<p name="p">Text</p>"#).unwrap();
+    let (_, root) = view(&untitled, DisplayFlags::default());
+    let FlatDastContent::Element(top) = &root.children[0] else {
+        panic!("the document");
+    };
+    assert_eq!(props(&root.elements[&top.id])["title"], Value::Null);
+}
+
+#[test]
+fn a_feedback_is_a_box_with_a_heading_while_its_condition_holds() {
+    let doc = load(
+        r#"<feedback name="yes" condition="true"><p>Shown</p></feedback>
+           <feedback name="no" condition="false"><p>Not shown</p></feedback>
+           <conditionalContent condition="true"><p>Plain</p></conditionalContent>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    // A feedback that holds is its own element; one that does not is
+    // nothing; a conditional content stands as what it shows.
+    assert_eq!(shown(&root), ["document", "feedback", "p", "p"]);
+    let yes = element(&root, &v, &doc, "yes");
+    assert_eq!(props(yes)["heading"], Value::from("Feedback"));
+}
+
+#[test]
 fn a_reference_into_withheld_content_is_withheld() {
     let doc = load(
         r#"<hint name="h"><title>A</title><title>B</title><p>x</p></hint>
@@ -397,6 +436,24 @@ fn a_graph_draws_what_is_in_it() {
     );
 }
 
+/// A graph sends its short description, its accessible name (#3345).
+#[test]
+fn a_graph_sends_its_short_description() {
+    let doc = load(
+        r#"<graph name="g"><shortDescription>Two labels</shortDescription></graph>
+<graph name="h"/>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let prop = |name: &str| {
+        props(element(&root, &view, &doc, name))
+            .get("shortDescription")
+            .cloned()
+    };
+    assert_eq!(prop("g"), Some("Two labels".into()));
+    assert_eq!(prop("h"), Some("".into()));
+}
+
 /// What is drawn in a graph sends its style and what holds it in place
 /// (#3292): a vector, a line, a circle and a polygon as a point does.
 #[test]
@@ -432,6 +489,61 @@ fn a_graph_object_sends_its_style_and_what_holds_it() {
         "its own override over its style"
     );
     assert_eq!(prop("P", "movable"), Some(false.into()));
+}
+
+/// The lines and curves that other tags make send their label and style in
+/// a graph as a line and a curve do (#2921, #3344).
+#[test]
+fn derived_lines_and_curves_send_their_label_and_style() {
+    let doc = load(
+        r#"<graph>
+<bestFitLine name="b" data="(0,0) (1,1) (2,1)" styleNumber="2"><label>b</label></bestFitLine>
+<equilibriumLine name="el" fixed><label>e</label>y=1</equilibriumLine>
+<equilibriumCurve name="ec" through="(0,0) (1,1)" lineStyle="dashed"><label>c</label></equilibriumCurve>
+<function name="f">x^2</function>
+<derivative name="d" styleNumber="3"><label>f'</label>$f</derivative>
+<clampFunction name="cl" lineWidth="5">$f</clampFunction>
+<wrapFunctionPeriodic name="w" styleNumber="2">$f</wrapFunctionPeriodic>
+<parabola name="pa" styleNumber="4"><label>p</label></parabola>
+<piecewiseFunction name="pw" styleNumber="2"><function domain="(-1,1)">x</function></piecewiseFunction>
+</graph>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let prop = |name: &str, p: &str| props(element(&root, &view, &doc, name)).get(p).cloned();
+    for (name, label) in [
+        ("b", "b"),
+        ("el", "e"),
+        ("ec", "c"),
+        ("d", "f'"),
+        ("pa", "p"),
+    ] {
+        assert_eq!(
+            prop(name, "labelForGraph"),
+            Some(label.into()),
+            "{name}'s label"
+        );
+        assert!(
+            prop(name, "labelTextStyle").is_some(),
+            "{name}'s label text"
+        );
+    }
+    for name in ["cl", "w", "pw"] {
+        assert_eq!(
+            prop(name, "labelForGraph"),
+            Some("".into()),
+            "{name} is unlabeled"
+        );
+    }
+    let style = |name: &str| prop(name, "selectedStyle").unwrap();
+    let second = style("b");
+    assert_eq!(style("w")["lineColor"], second["lineColor"]);
+    assert_eq!(style("pw")["lineColor"], second["lineColor"]);
+    assert_ne!(style("d")["lineColor"], second["lineColor"]);
+    assert_ne!(style("pa")["lineColor"], second["lineColor"]);
+    assert_eq!(style("ec")["lineStyle"], "dashed");
+    assert_eq!(style("cl")["lineWidth"], 5.0);
+    assert_eq!(prop("el", "movable"), Some(false.into()));
 }
 
 /// What a list, a slider, a ref and a boxed section send of how they are
@@ -608,6 +720,75 @@ fn an_angle_in_degrees_is_shown_in_degrees_through_a_reference() {
 /// changed keeps its change, and one both changed is sent whole, as it
 /// now is.
 #[test]
+fn a_label_that_changes_describes_its_element_again() {
+    let mut doc =
+        load(r#"<booleanInput name="b"/><textInput name="t"><label>Value: $b</label></textInput>"#)
+            .unwrap();
+    let (mut v, root) = view(&doc, DisplayFlags::default());
+    let t = doc.resolve_path("t").unwrap();
+    let id = v.id_of(t).unwrap();
+    assert_eq!(
+        props(&root.elements[&id])["label"],
+        Value::from("Value: false")
+    );
+    let b = doc.resolve_path("b").unwrap();
+    let value = doc.prop_cells(b, "value").unwrap()[0];
+    let tick = doc.request(&[Request {
+        cell: value,
+        value: 1.0,
+    }]);
+    let diff = v.after_tick(&doc, &tick);
+    let changed = &diff.elements[&id];
+    let label = match (&changed.changed_state, &changed.new_flat_dast_element) {
+        (Some(state), _) => state["label"].clone(),
+        (None, Some(whole)) => props(whole)["label"].clone(),
+        _ => panic!("the text input changes"),
+    };
+    assert_eq!(label, Value::from("Value: true"));
+}
+
+#[test]
+fn a_referenced_function_prop_and_a_copied_module_are_shown() {
+    // Once a failed check of what the bridge read (#3527).
+    for source in [
+        r#"<function name="f">x^2</function><p>$f.numInputs</p>"#,
+        r#"<derivative name="f">x^2</derivative><p>$f.numInputs</p>"#,
+        r#"<setup><module name="g"><moduleAttributes><number name="a">1</number></moduleAttributes><p>$a</p></module></setup><module copy="$g" />"#,
+    ] {
+        let doc = load(source).unwrap();
+        let (_, root) = view(&doc, DisplayFlags::default());
+        assert!(
+            shown(&root).ends_with(&["p".into(), "number".into()]),
+            "{source}"
+        );
+        let numbers: Vec<_> = root
+            .elements
+            .values()
+            .filter(|e| matches!(e, FlatDastElement::Element { name, .. } if name == "number"))
+            .collect();
+        assert_eq!(numbers.len(), 1, "{source}");
+        assert_eq!(props(numbers[0])["text"], Value::from("1"), "{source}");
+    }
+}
+
+#[test]
+fn an_image_names_its_doenet_media_id() {
+    let doc = load(
+        r#"<image name="a" source="doenet:abc123"><shortDescription>A</shortDescription></image>
+           <image name="b" source=" DOENET:Xy9 "><shortDescription>B</shortDescription></image>
+           <image name="c" source="doenet:cid=abc"><shortDescription>C</shortDescription></image>
+           <image name="d" source="https://example.com/x.png"><shortDescription>D</shortDescription></image>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let id = |name| props(element(&root, &v, &doc, name))["imageId"].clone();
+    assert_eq!(id("a"), Value::from("abc123"));
+    assert_eq!(id("b"), Value::from("Xy9"));
+    assert_eq!(id("c"), Value::Null);
+    assert_eq!(id("d"), Value::Null);
+}
+
+#[test]
 fn two_ticks_taken_at_once_lose_nothing() {
     let mut doc = load(r#"<hint name="n"><p>N</p></hint><hint name="m"><p>M</p></hint>"#).unwrap();
     let (mut v, _) = view(&doc, DisplayFlags::default());
@@ -740,4 +921,18 @@ fn a_math_and_a_text_substitute_load_together() {
     let (v, root) = view(&doc, DisplayFlags::default());
     let t = props(element(&root, &v, &doc, "t"));
     assert_eq!(t["value"], "a dog", "{t:?}");
+}
+
+#[test]
+fn a_cell_sends_the_column_it_starts_in() {
+    let doc = load(
+        r#"<tabular><row><cell name="a" colSpan="2">a</cell><cell name="b">b</cell></row></tabular>
+<cell name="c">c</cell>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let column = |name: &str| props(element(&root, &view, &doc, name))["columnIndex"].clone();
+    assert_eq!(column("a"), Value::from(0));
+    assert_eq!(column("b"), Value::from(2));
+    assert_eq!(column("c"), Value::Null);
 }

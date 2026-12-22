@@ -49,6 +49,9 @@ pub(crate) enum AttrValue {
 pub(crate) enum PointAttr {
     Point(GivenPoint),
     NotAPoint(Error),
+    /// A point of one or three coordinates (#2989): its coordinates, and
+    /// the error a type that takes a point of two meets reading it.
+    OtherDims(Vec<Source>, Error),
 }
 
 impl PointAttr {
@@ -56,7 +59,7 @@ impl PointAttr {
     pub(crate) fn point(self) -> Result<GivenPoint> {
         match self {
             PointAttr::Point(p) => Ok(p),
-            PointAttr::NotAPoint(e) => Err(e),
+            PointAttr::NotAPoint(e) | PointAttr::OtherDims(_, e) => Err(e),
         }
     }
 }
@@ -1427,7 +1430,10 @@ impl Reader<'_> {
                 // Not a point (`center="A"`): the planner's to warn about
                 // or refuse.
                 Err(e @ Error::BadMath { .. }) if self.single_macro(a).is_none() => {
-                    PointAttr::NotAPoint(e)
+                    match self.plan_other_dims(ar, t, scope, d.attr_children(a))? {
+                        Some(coords) => PointAttr::OtherDims(coords, e),
+                        None => PointAttr::NotAPoint(e),
+                    }
                 }
                 Err(e) => return Err(e),
             }),
@@ -1605,10 +1611,19 @@ impl SourceReader<'_> {
                     c == ',' && depth <= 0
                 })
         };
-        fn end(frags: &mut Vec<PieceFrag>, piece: &mut String, pieces: &mut Vec<ListPiece>) {
+        // With commas, every comma separates two entries, so `a,,b` has
+        // an empty one in the middle (LISTS-1.6); `filled` is whether an
+        // element child was the entry since the last comma.
+        let mut filled = false;
+        fn end(
+            frags: &mut Vec<PieceFrag>,
+            piece: &mut String,
+            pieces: &mut Vec<ListPiece>,
+            empty: bool,
+        ) {
             if frags.is_empty() {
                 let text = piece.trim();
-                if !text.is_empty() {
+                if !text.is_empty() || empty {
                     pieces.push(ListPiece::Text(text.to_string()));
                 }
             } else if let [PieceFrag::Ref(p)] = frags[..]
@@ -1642,15 +1657,25 @@ impl SourceReader<'_> {
                         }
                         let at_top = depth <= 0;
                         if at_top && (if commas { c == ',' } else { c.is_whitespace() }) {
-                            end(&mut frags, &mut piece, &mut pieces);
+                            end(&mut frags, &mut piece, &mut pieces, commas && !filled);
+                            filled = false;
                         } else {
                             piece.push(c);
                         }
                     }
                 }
+                // Split by spaces, a reference with no space beside it is
+                // part of the entry the text there is (`2$a` is one
+                // entry, `2 $a` two; LISTS-1.6), and right after another
+                // reference an entry of its own (`$a$b` is two).
                 NodeKind::Macro if depth <= 0 && !commas => {
-                    end(&mut frags, &mut piece, &mut pieces);
-                    pieces.push(ListPiece::Reference(self.plan_ref(ar, t, scope, n)?));
+                    if piece.is_empty() && !frags.is_empty() {
+                        end(&mut frags, &mut piece, &mut pieces, false);
+                    }
+                    if !piece.is_empty() {
+                        frags.push(PieceFrag::Text(std::mem::take(&mut piece)));
+                    }
+                    frags.push(PieceFrag::Ref(self.plan_ref(ar, t, scope, n)?));
                 }
                 NodeKind::Macro => {
                     frags.push(PieceFrag::Text(std::mem::take(&mut piece)));
@@ -1662,8 +1687,9 @@ impl SourceReader<'_> {
                         .is_some_and(crate::components::values::list::is_list)
                         && crate::components::values::list::leaves_out(d.str(n)) => {}
                 NodeKind::Element if depth <= 0 => {
-                    end(&mut frags, &mut piece, &mut pieces);
+                    end(&mut frags, &mut piece, &mut pieces, false);
                     pieces.push(element(ar, n)?);
+                    filled = true;
                 }
                 NodeKind::Element => {
                     return Err(Error::Unsupported(format!(
@@ -1675,7 +1701,7 @@ impl SourceReader<'_> {
                 _ => {}
             }
         }
-        end(&mut frags, &mut piece, &mut pieces);
+        end(&mut frags, &mut piece, &mut pieces, commas && !filled);
         Ok(pieces)
     }
 }

@@ -12,7 +12,9 @@ import { renderingOnServerSelector } from "../../state/redux-slices/global";
 import { coreActions } from "../../state/redux-slices/core";
 import { Element } from "../element";
 import { accessibleName, processLabelWithMath } from "./_labeled-input";
-import { useInputCreditClass } from "./_input-credit";
+import { useDelegatedCheckWork, useInputCreditClass } from "./_input-credit";
+// `DoenetViewer`'s own stylesheet for the choices, so the two can't drift.
+import "../../../../doenetml/src/Viewer/renderers/choiceInput.css";
 import { suffixedId } from "../utils";
 import "./choice-input.css";
 import { useT, type Translator } from "../../i18n";
@@ -109,6 +111,7 @@ export const ChoiceInput: BasicComponent<ChoiceInputData> = ({
     const componentId = node.data.id;
     const props = node.data.props;
     const creditClass = useInputCreditClass(props.creditAchieved);
+    const checkWork = useDelegatedCheckWork(htmlId);
 
     // choiceOrder[i] is a 1-based index into node.children (original order).
     // Build the visible, ordered list of choices.
@@ -205,49 +208,99 @@ export const ChoiceInput: BasicComponent<ChoiceInputData> = ({
         );
     }
 
+    // `DoenetViewer`'s markup (its `choiceInput.tsx`): a fieldset holding
+    // the label, a list of the choices, each a `label.radio-container` (or
+    // `checkbox-container`) around the hidden control and its drawn mark,
+    // and the check-work button its answer delegates to it.
+    const kind = inputType === "radio" ? "radio" : "checkbox";
+    const labelId = suffixedId(htmlId, "-label");
+    const named = accessibleName({ ...props, label: "" });
     return (
-        <div
-            className={`choice-input${creditClass ? ` ${creditClass}` : ""}`}
+        <fieldset
             id={htmlId}
-            role={inputType === "radio" ? "radiogroup" : "group"}
-            aria-label={
-                displayLabel
-                    ? undefined
-                    : accessibleName({ ...props, label: "" }).name
-            }
+            className={creditClass ? `choice-input ${creditClass}` : undefined}
+            style={{
+                margin: "16px 0px",
+                padding: 0,
+                border: "none",
+                minInlineSize: 0,
+            }}
+            aria-labelledby={displayLabel ? labelId : undefined}
+            aria-label={displayLabel ? undefined : named.name}
             aria-description={
                 displayLabel
                     ? props.shortDescription?.trim() || undefined
-                    : accessibleName({ ...props, label: "" }).description
+                    : named.description
             }
         >
-            {displayLabel && (
-                <div className="choice-input-label">{displayLabel}</div>
-            )}
-            {orderedChoices.map((choice) => (
-                <label
-                    key={choice.id}
-                    className={choice.isDisabled ? "disabled" : undefined}
-                    onClick={keepNestedControlsApart}
-                >
-                    <input
-                        type={inputType}
-                        name={
-                            inputType === "radio"
-                                ? `choice-input-${componentId}`
-                                : undefined
-                        }
-                        value={choice.displayIdx + 1}
-                        checked={choice.isSelected}
-                        disabled={choice.isDisabled}
-                        onChange={(e) =>
-                            handleChange(choice.displayIdx, e.target.checked)
-                        }
-                    />
-                    <Element id={choice.id} ancestors={ancestors} />
-                </label>
-            ))}
-        </div>
+            {displayLabel ? (
+                <div id={labelId} style={{ paddingInline: "2px" }}>
+                    {displayLabel}
+                </div>
+            ) : null}
+            <ul
+                style={{
+                    listStyleType: "none",
+                    // The browser's list indent and flow, as in
+                    // `DoenetViewer`, not the document's lists' (ul.css).
+                    position: "static",
+                    paddingInlineStart: "40px",
+                    marginTop: displayLabel ? "10px" : "0px",
+                    marginBottom: checkWork ? "10px" : "0px",
+                }}
+            >
+                {orderedChoices.map((choice) => (
+                    <li key={choice.id}>
+                        <label
+                            className={
+                                `${kind}-container` +
+                                (choice.isDisabled
+                                    ? ` ${kind}-container-disabled`
+                                    : "")
+                            }
+                            onClick={keepNestedControlsApart}
+                        >
+                            <input
+                                className="choiceinput-control"
+                                type={inputType}
+                                id={suffixedId(
+                                    htmlId,
+                                    `_choice${choice.displayIdx + 1}_input`,
+                                )}
+                                name={
+                                    inputType === "radio"
+                                        ? `choice-input-${componentId}`
+                                        : undefined
+                                }
+                                value={choice.displayIdx + 1}
+                                checked={choice.isSelected}
+                                disabled={choice.isDisabled}
+                                onChange={(e) =>
+                                    handleChange(
+                                        choice.displayIdx,
+                                        e.target.checked,
+                                    )
+                                }
+                            />
+                            <span
+                                className={
+                                    `${kind}-checkmark` +
+                                    (choice.isDisabled
+                                        ? ` ${kind}-checkmark-disabled`
+                                        : "")
+                                }
+                            />
+                            <span style={{ marginInlineStart: "2px" }}>
+                                <Element id={choice.id} ancestors={ancestors} />
+                            </span>
+                        </label>
+                    </li>
+                ))}
+            </ul>
+            <span style={{ display: "inline-flex", alignItems: "start" }}>
+                {checkWork}
+            </span>
+        </fieldset>
     );
 };
 
@@ -262,7 +315,7 @@ function keepNestedControlsApart(e: React.MouseEvent<HTMLLabelElement>) {
     const target = e.target as Element;
     if (target === own) return;
     const control = target.closest(
-        "input, select, textarea, button, [role=combobox], [role=listbox], [role=option], .choice-input-select",
+        "input, select, textarea, button, [contenteditable], [role=combobox], [role=listbox], [role=option], .choice-input-select, .mathInputWrapper, .boolean-container",
     );
     if (control && control !== own && e.currentTarget.contains(control)) {
         e.preventDefault();
