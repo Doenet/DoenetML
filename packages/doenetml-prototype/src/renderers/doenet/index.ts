@@ -14,6 +14,7 @@ export * from "./choice-input";
 export * from "./division";
 export * from "./document";
 export * from "./edit-markup";
+export * from "./c";
 export * from "./em";
 export * from "./feedback";
 export * from "./figure";
