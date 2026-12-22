@@ -440,6 +440,41 @@ fn an_image_sends_its_author_and_license() {
     assert_eq!(b["licenseVersion"], "4.0");
 }
 
+/// A fraction input's boxes are described by the part each is, with no
+/// credit appended (their fraction input says it), as the current core's
+/// `_fractionInputComponent` is.
+#[test]
+fn a_fraction_inputs_boxes_say_which_part_they_are() {
+    let doc = load(r#"<fractionInput name="f"/>"#).unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let boxes: Vec<_> = root
+        .elements
+        .values()
+        .map(|e| serde_json::to_value(e).unwrap())
+        .filter(|e| e["name"] == "mathInput")
+        .map(|e| {
+            let p = &e["data"]["props"];
+            assert_eq!(p["includeValidationStateInShortDescription"], false);
+            p["shortDescription"].clone()
+        })
+        .collect();
+    let _ = &v;
+    assert_eq!(boxes, vec!["numerator", "denominator"]);
+}
+
+/// An answer written `inline` says so, as the current core's does, so
+/// it flows with the sentence whatever input it holds.
+#[test]
+fn an_inline_answer_says_it_is_inline() {
+    let doc = load(
+        r#"<answer name="a" inline><choiceInput inline="false"><choice>m</choice><choice>n</choice></choiceInput></answer><answer name="b">x</answer>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    assert_eq!(props(element(&root, &v, &doc, "a"))["inline"], true);
+    assert_eq!(props(element(&root, &v, &doc, "b"))["inline"], false);
+}
+
 #[test]
 fn a_list_is_separated_by_commas() {
     let doc =

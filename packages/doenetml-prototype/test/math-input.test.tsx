@@ -165,7 +165,9 @@ describe("the mathInput renderer", () => {
             const container = document.createElement("div");
             document.body.appendChild(container);
             const root = createRoot(container);
-            const node = (latex: string) =>
+            // `raw`: the core's rawRendererValue, which is what was typed
+            // while the core's view follows the typing.
+            const node = (latex: string, raw?: string) =>
                 ({
                     type: "element",
                     name: "mathInput",
@@ -173,10 +175,15 @@ describe("the mathInput renderer", () => {
                     children: [],
                     data: {
                         id: 4,
-                        props: { text: latex, latex, label: "x" },
+                        props: {
+                            text: latex,
+                            latex,
+                            rawRendererValue: raw ?? latex,
+                            label: "x",
+                        },
                     },
                 }) as any;
-            const render = (latex: string) =>
+            const render = (latex: string, raw?: string) =>
                 root.render(
                     <Provider store={store}>
                         <WithVirtualKeyboard
@@ -184,7 +191,7 @@ describe("the mathInput renderer", () => {
                             externalVirtualKeyboardProvided={true}
                         >
                             <MathInput
-                                node={node(latex)}
+                                node={node(latex, raw)}
                                 htmlId="mi"
                                 ancestors=""
                             />
@@ -215,7 +222,18 @@ describe("the mathInput renderer", () => {
                 ]);
             };
             await act(() => render("x"));
-            return { actions, render, shown, typeAndEnter, root, container };
+            // What was entered: the keystrokes sent as typed aside.
+            const entries = () =>
+                actions.filter((a) => a.actionName === "updateValue");
+            return {
+                actions,
+                entries,
+                render,
+                shown,
+                typeAndEnter,
+                root,
+                container,
+            };
         }
         const settle = () =>
             act(() => new Promise((resolve) => setTimeout(resolve, 10)));
@@ -234,12 +252,12 @@ describe("the mathInput renderer", () => {
                 t.render("x\\cdot2x");
             });
             await settle();
-            expect(t.actions).toHaveLength(1);
+            expect(t.entries()).toHaveLength(1);
             expect(t.shown()).toBe("x2x");
             // Entering it again changes nothing, so sends nothing.
             await act(() => t.typeAndEnter(""));
             await settle();
-            expect(t.actions).toHaveLength(1);
+            expect(t.entries()).toHaveLength(1);
             await done(t);
         });
 
@@ -250,11 +268,69 @@ describe("the mathInput renderer", () => {
             await done(t);
         });
 
+        it("sends each keystroke as typed, and nothing for the core's own value", async () => {
+            const t = await setup();
+            const typed = () =>
+                t.actions
+                    .filter((a) => a.actionName === "updateRawValue")
+                    .map((a) => a.args.rawRendererValue);
+            t.container.querySelector("textarea")!.focus();
+            await act(() =>
+                window.dispatchEvent(
+                    new MessageEvent("message", {
+                        data: {
+                            subject: "keyboard",
+                            keyCommands: [
+                                { type: "write", command: "2" },
+                                { type: "write", command: "y" },
+                            ],
+                        },
+                        source: window.parent,
+                    }),
+                ),
+            );
+            await settle();
+            expect(typed()).toEqual(["x2", "x2y"]);
+            expect(t.entries()).toHaveLength(0);
+            // A value from elsewhere is set into the field, not sent back.
+            await act(() => t.render("z"));
+            await settle();
+            expect(t.shown()).toBe("z");
+            expect(typed()).toEqual(["x2", "x2y"]);
+            await done(t);
+        });
+
+        it("takes the core's view of its own typing as no value from elsewhere", async () => {
+            const t = await setup();
+            t.container.querySelector("textarea")!.focus();
+            await act(() =>
+                window.dispatchEvent(
+                    new MessageEvent("message", {
+                        data: {
+                            subject: "keyboard",
+                            keyCommands: [{ type: "write", command: "2" }],
+                        },
+                        source: window.parent,
+                    }),
+                ),
+            );
+            // The core's view follows the typing, in the core's LaTeX.
+            await act(() => t.render("\\operatorname{x2}", "x2"));
+            await settle();
+            expect(t.shown()).toBe("x2");
+            // So Enter still enters it.
+            await act(() => t.typeAndEnter(""));
+            await settle();
+            expect(t.entries()).toHaveLength(1);
+            expect(t.entries()[0].args.text).toBe("x * 2");
+            await done(t);
+        });
+
         it("an entry the core refuses shows the core's value again", async () => {
             const t = await setup();
             await act(() => t.typeAndEnter("2"));
             await settle();
-            expect(t.actions).toHaveLength(1);
+            expect(t.entries()).toHaveLength(1);
             expect(t.shown()).toBe("x");
             await done(t);
         });

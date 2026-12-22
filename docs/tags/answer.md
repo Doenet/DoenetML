@@ -4779,7 +4779,7 @@ expectedFailures:
             - 'after the load: no warning at "isResponse'
     cells:
         ref: "#2982"
-        reason: "a <p> has no isResponse property"
+        reason: "a <p> has no isResponse property: a derived prop (ADR 0127) is declared per type, and isResponse would be one of every type, true where an award designates the component"
         fails:
             - "after the load: $r[1].p.isResponse is"
             - "after the load: $r[2].p.isResponse is"
