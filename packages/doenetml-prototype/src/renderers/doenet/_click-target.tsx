@@ -2,7 +2,6 @@ import React from "react";
 import type { Action } from "@doenet/doenetml-worker";
 import { useAppDispatch } from "../../state/hooks";
 import { coreActions } from "../../state/redux-slices/core";
-import "./_click-target.css";
 import "../../../../doenetml/src/Viewer/renderers/utils/clickTarget.css";
 
 type ClickTargetType = "text" | "number" | "image";
@@ -31,39 +30,6 @@ function useSendClickAction(type: ClickTargetType, id: number) {
         },
         [dispatch, type, id],
     );
-}
-
-/**
- * What makes a text, a number or an image a click target (ADR 0092): when
- * the core says something waits on a click of it (a button's
- * `triggerWhenObjectsClicked`), a click, Enter or Space sends the core
- * `<type>Clicked`, and a focus `<type>Focused`. Otherwise nothing.
- *
- * These attributes go on the element itself. A text or a number is wrapped
- * by `<ClickTarget>` instead, as the JS viewer draws it.
- */
-export function useClickTarget(
-    type: ClickTargetType,
-    id: number,
-    clickTarget: boolean | undefined,
-): React.HTMLAttributes<HTMLElement> {
-    const send = useSendClickAction(type, id);
-    if (!clickTarget) {
-        return {};
-    }
-    return {
-        role: "button",
-        tabIndex: 0,
-        className: "click-target",
-        onClick: () => send(`${type}Clicked`),
-        onKeyDown: (e) => {
-            if (e.key === "Enter" || e.key === " ") {
-                e.preventDefault();
-                send(`${type}Clicked`);
-            }
-        },
-        onFocus: () => send(`${type}Focused`),
-    };
 }
 
 /**
