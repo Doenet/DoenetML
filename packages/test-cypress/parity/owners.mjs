@@ -5,8 +5,9 @@
  * differences (`lock/known.json`) default to the issue named here.
  *
  * Streams: V page layout and text, H inputs and answers, P graph layout and
- * interaction, G graph objects, W renderers the prototype lacks, Y tables
- * and layout containers, K keyboard and UI strings, Z accessibility.
+ * interaction, G graph objects, W renderers the prototype lacks, X inline
+ * values and text markup, Y tables and layout containers, K keyboard and UI
+ * strings, Z accessibility.
  */
 
 const TABLE = [
@@ -102,7 +103,44 @@ const TABLE = [
     [
         "Y",
         3960,
-        ["tabular", "table", "row", "cell", "sideBySide", "sbsGroup", "stack"],
+        [
+            "tabular",
+            "table",
+            "row",
+            "cell",
+            "sideBySide",
+            "sbsGroup",
+            "stack",
+            "figure",
+            "blockQuote",
+        ],
+    ],
+    // X: inline values and text markup, under the general look issue
+    [
+        "X",
+        3960,
+        [
+            "number",
+            "math",
+            "m",
+            "me",
+            "md",
+            "men",
+            "text",
+            "c",
+            "term",
+            "alert",
+            "em",
+            "strong",
+            "q",
+            "sq",
+            "code",
+            "tag",
+            "tage",
+            "tagc",
+            "attr",
+            "kbd",
+        ],
     ],
     ["V", 3350, ["hint", "footnote", "ref"]],
     ["V", 3998, ["_error", "_missing"]],
@@ -113,9 +151,8 @@ for (const [stream, issue, comps] of TABLE) {
     for (const c of comps) BY_COMPONENT.set(c, { stream, issue });
 }
 
-/** The page frame, base styles and every renderer of text, math and
- * structure (paragraphs, sections, lists, tables, inline values) are V's,
- * under #3960, as is any renderer the table doesn't name. */
+/** The page frame, base styles, paragraphs, titles, sections, lists and
+ * errors are V's, under #3960, as is any renderer the table doesn't name. */
 const DEFAULT = { stream: "V", issue: 3960 };
 
 /** `{ stream, issue }` for a component type (or `(page)`, `document`). */

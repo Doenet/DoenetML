@@ -453,6 +453,39 @@ expectedFailures:
             - "after the load: shows"
 ```
 
+```yaml case
+name: rows and cells a repeat makes are rows and cells, with no commas between them
+principle: PLACEMENT-1.1
+doenetML: |
+    <tabular>
+      <row><cell>H1</cell><cell>H2</cell></row>
+      <repeat for="5 7" valueName="v" indexName="i"><row><cell>$i</cell><cell>$v</cell></row></repeat>
+    </tabular>
+    <tabular><row><cell>N</cell><repeat for="5 7" valueName="v"><cell>$v</cell></repeat><cell>end</cell></row></tabular>
+expect: { shows: "H1 H2 1 5 2 7 N 5 7 end" }
+expectedFailures:
+    cells:
+        ref: "#3977"
+        reason: "a comma is drawn between the rows and between the cells a repeat makes"
+        fails:
+            - "after the load: shows"
+```
+
+```yaml case
+name: rows a repeatForSequence or a select makes have no commas between them
+principle: PLACEMENT-1.1
+doenetML: |
+    <tabular><repeatForSequence from="1" to="2" valueName="i"><row><cell>$i</cell></row></repeatForSequence></tabular>
+    <tabular><select numToSelect="2"><option><row><cell>a</cell></row></option><option><row><cell>a</cell></row></option></select></tabular>
+expect: { shows: "1 2 a a" }
+expectedFailures:
+    cells:
+        ref: "#3977"
+        reason: "a comma is drawn between the rows a repeatForSequence or a select makes"
+        fails:
+            - "after the load: shows"
+```
+
 ### LISTS-1.2: a list is read, shown and indexed as its entries
 
 **Rule.** Any tag that reads a list reads one child per entry, whether the list is written, a
