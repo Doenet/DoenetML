@@ -2365,13 +2365,6 @@ doenetML: <mathInput name="a" prefill="2"/><graph><point name="P" x="$a^2" y="1"
 expect: { renders: { P: { coords: [4, 1] }, Q: { coords: [2, 6] } } }
 steps:
     - { do: typeMath, name: a, value: "-1.5", expect: { renders: { P: { coords: [2.25, 1] }, Q: { coords: [-1.5, -4.5] } } } }
-expectedFailures:
-    cells:
-        ref: "#3608"
-        reason: "an info at load at the point, a power having no inverse"
-        fails:
-            - 'after the load: unexpected info cells-request-meets-no-inverse at "<point name=\"P\" x=\"$a^2\" y=\"1\"/>"'
-            - 'after step 1 (typeMath): unexpected info cells-request-meets-no-inverse at "<point name=\"P\" x=\"$a^2\" y=\"1\"/>"'
 ```
 
 ### INTERACTION-1.3: a formula runs backward in the common cases

@@ -475,6 +475,25 @@ impl<'a> PlanCtx<'_, 'a> {
         }
     }
 
+    /// [`Self::warn_with`], about member `member` of the element (a
+    /// point's constraint): a viewer marks the member, not the element.
+    /// At the element when the member has no node.
+    pub(crate) fn warn_at_member(
+        &mut self,
+        member: &record::Member,
+        code: &'static str,
+        message: &str,
+        args: &[(&'static str, String)],
+    ) -> Warned {
+        let node = if member.node != NodeId::NONE {
+            member.node
+        } else {
+            self.node()
+        };
+        let args = args.iter().cloned().collect();
+        self.p.ar.warn_with(node, code, message, args)
+    }
+
     /// Parameters written as literals that describe no distribution: an
     /// error with the current core's `code` at attribute `attr` when the
     /// element writes it, at the tag otherwise, boxing nothing: what it
