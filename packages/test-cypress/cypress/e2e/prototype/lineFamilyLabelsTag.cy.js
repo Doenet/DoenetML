@@ -4,7 +4,6 @@
  * fails for a recorded reason is a known failure naming its issue
  * (`knownFailure` in `./prototype.js`).
  */
-import { knownFailure } from "./prototype";
 import { cesc } from "@doenet/utils";
 
 function postDoenetML(doenetML) {
@@ -91,17 +90,13 @@ describe("Prototype Line-family labels", { tags: ["@group3"] }, function () {
         cy.visit("/");
     });
 
-    knownFailure(
-        "#2921",
-        "a line label is placed past the graph edge",
-        "keeps initial line-family labels inside graph bounds",
-        () => {
-            const lineLabel = "LINE_RIGHT_EDGE_LABEL_WIDE";
-            const lineSegmentLabel = "LINESEGMENT_LEFT_EDGE_LABEL_WIDE";
-            const rayLabel = "RAY_RIGHT_EDGE_LABEL_WIDE";
-            const vectorLabel = "VECTOR_LEFT_EDGE_LABEL_WIDE";
+    it("keeps initial line-family labels inside graph bounds", () => {
+        const lineLabel = "LINE_RIGHT_EDGE_LABEL_WIDE";
+        const lineSegmentLabel = "LINESEGMENT_LEFT_EDGE_LABEL_WIDE";
+        const rayLabel = "RAY_RIGHT_EDGE_LABEL_WIDE";
+        const vectorLabel = "VECTOR_LEFT_EDGE_LABEL_WIDE";
 
-            postDoenetML(`
+        postDoenetML(`
   <text name="loaded">loaded</text>
 
   <graph name="graphLine" xMin="-10" xMax="10" yMin="-10" yMax="10">
@@ -129,21 +124,16 @@ describe("Prototype Line-family labels", { tags: ["@group3"] }, function () {
   </graph>
         `);
 
-            cy.get("#loaded").should("have.text", "loaded");
+        cy.get("#loaded").should("have.text", "loaded");
 
-            assertLabelFitsHorizontally("graphLine", lineLabel);
-            assertLabelFitsHorizontally("graphLineSegment", lineSegmentLabel);
-            assertLabelFitsHorizontally("graphRay", rayLabel);
-            assertLabelFitsHorizontally("graphVector", vectorLabel);
-        },
-    );
+        assertLabelFitsHorizontally("graphLine", lineLabel);
+        assertLabelFitsHorizontally("graphLineSegment", lineSegmentLabel);
+        assertLabelFitsHorizontally("graphRay", rayLabel);
+        assertLabelFitsHorizontally("graphVector", vectorLabel);
+    });
 
-    knownFailure(
-        "#2921",
-        "a math label on a line is not typeset",
-        "draws a math label once, not again on each draggable handle",
-        () => {
-            postDoenetML(`
+    it("draws a math label once, not again on each draggable handle", () => {
+        postDoenetML(`
   <text name="loaded">loaded</text>
 
   <graph name="graphVector" xMin="-10" xMax="10" yMin="-10" yMax="10">
@@ -163,12 +153,11 @@ describe("Prototype Line-family labels", { tags: ["@group3"] }, function () {
   </graph>
         `);
 
-            cy.get("#loaded").should("have.text", "loaded");
+        cy.get("#loaded").should("have.text", "loaded");
 
-            assertLabelDrawnOnce("graphVector");
-            assertLabelDrawnOnce("graphPolyline");
-            assertLabelDrawnOnce("graphLineSegment");
-            assertLabelDrawnOnce("graphPolygon");
-        },
-    );
+        assertLabelDrawnOnce("graphVector");
+        assertLabelDrawnOnce("graphPolyline");
+        assertLabelDrawnOnce("graphLineSegment");
+        assertLabelDrawnOnce("graphPolygon");
+    });
 });

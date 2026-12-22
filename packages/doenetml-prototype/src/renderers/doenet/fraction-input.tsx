@@ -1,71 +1,91 @@
 import React from "react";
 import { BasicComponentWithPassthroughChildren } from "../types";
 import { InputLabelProps, processLabelWithMath } from "./_labeled-input";
-import { useInputCreditClass } from "./_input-credit";
-import "./fraction-input.css";
+import { useDelegatedCheckWork } from "./_input-credit";
+import { suffixedId } from "../utils";
+// `DoenetViewer`'s own stylesheets for the fraction and its boxes, so the
+// two can't drift.
+import "../../../../doenetml/src/Viewer/renderers/fractionInput.css";
+import "../../../../doenetml/src/Viewer/renderers/mathInput.css";
 
 type FractionInputData = { props: InputLabelProps };
 
 /**
  * FractionInput: its two math inputs, the numerator's over the
- * denominator's, beside its label. Each box is a math input of its own,
- * which sends what is typed in it.
+ * denominator's, beside its label, in `DoenetViewer`'s markup
+ * (`fractionInput.tsx`): `div#<id>-container`, inline, holding the label
+ * and a row of the fraction and the check-work button its answer gives it.
+ * Each box is a math input of its own, which sends what is typed in it.
  */
 export const FractionInput: BasicComponentWithPassthroughChildren<
     FractionInputData
 > = ({ node, children, htmlId }) => {
-    const {
-        label,
-        labelHasLatex,
-        labelPosition,
-        shortDescription,
-        creditAchieved,
-    } = node.data.props;
-    const creditClass = useInputCreditClass(creditAchieved);
+    const { label, labelHasLatex, labelPosition, shortDescription } =
+        node.data.props;
+    const checkWork = useDelegatedCheckWork(htmlId);
     const boxes = React.Children.toArray(children);
-    const labelId = htmlId ? `${htmlId}-label` : undefined;
+    const labelId = suffixedId(htmlId, "-label");
     const hasLabel = !!label?.trim();
+    const end = labelPosition === "end";
+    // In the span `DoenetViewer`'s `<label>` component draws.
     const labelElement = hasLabel ? (
-        <span className="input-label" id={labelId}>
-            {processLabelWithMath(label, labelHasLatex)}
+        <span
+            id={labelId}
+            style={{
+                marginInlineEnd: end ? undefined : "5px",
+                marginInlineStart: end ? "5px" : undefined,
+            }}
+        >
+            <span>{processLabelWithMath(label, labelHasLatex)}</span>
         </span>
     ) : null;
-    const fraction = (
-        <table
-            className="fraction"
-            aria-labelledby={hasLabel ? labelId : undefined}
-            aria-label={hasLabel ? undefined : shortDescription}
-            aria-description={hasLabel ? shortDescription : undefined}
+    const row = (
+        <span
+            style={{
+                display: "inline-flex",
+                alignItems: "center",
+                verticalAlign: "middle",
+            }}
         >
-            <tbody>
-                <tr>
-                    <td className="fraction-numerator">{boxes[0]}</td>
-                </tr>
-                <tr>
-                    <td className="fraction-vinculum"></td>
-                </tr>
-                <tr>
-                    <td className="fraction-denominator">{boxes[1]}</td>
-                </tr>
-            </tbody>
-        </table>
+            <div className="fraction-input" id={htmlId}>
+                <table
+                    aria-labelledby={hasLabel ? labelId : undefined}
+                    aria-label={hasLabel ? undefined : shortDescription}
+                    aria-description={hasLabel ? shortDescription : undefined}
+                >
+                    <tbody>
+                        <tr>
+                            <td className="fractionNumerator">{boxes[0]}</td>
+                        </tr>
+                        <tr>
+                            <td className="fractionVinculum"></td>
+                        </tr>
+                        <tr>
+                            <td className="fractionDenominator">{boxes[1]}</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            <div style={{ marginInlineEnd: "4px" }}></div>
+            {checkWork}
+        </span>
     );
     return (
-        <span
-            className={`fraction-input${creditClass ? ` ${creditClass}` : ""}`}
-            id={htmlId}
+        <div
+            style={{ display: "inline", margin: "0 4px" }}
+            id={suffixedId(htmlId, "-container")}
         >
-            {labelPosition === "end" ? (
+            {end ? (
                 <>
-                    {fraction}
+                    {row}
                     {labelElement}
                 </>
             ) : (
                 <>
                     {labelElement}
-                    {fraction}
+                    {row}
                 </>
             )}
-        </span>
+        </div>
     );
 };

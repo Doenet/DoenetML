@@ -105,3 +105,20 @@ accessibility-heading-level-2 = ⴰⵍⵖⵓ ⵏ ⵡⴰⵏⴽⵛⵓⵎ
 something-went-wrong = ⵉⵍⵍⴰ ⵎⴰ ⵓⵔ ⵉⴷⴷⵉⵏ ⵙ ⵓⵣⴳⴰⵍ.
 renderer-load-failed = ⴰⵎⵙⴽⵏ ⵓⵔ ⵉⵣⴹⴰⵕ ⴰⴷ ⵢⴰⵍⵉ. ⵎⴽ ⵜⵔⵉⴷ ⵙⵎⴰⵢⵏⵓ ⴰⵙⴰⵜⵓ.
 core-start-failed = ⴰⵎⵙⴽⵏ ⵏ ⵓⵙⵎⵍⵉ ⵓⵔ ⵉⵣⴹⴰⵕ ⴰⴷ ⵉⴱⴷⵓ. ⵎⴽ ⵜⵔⵉⴷ ⵙⵎⴰⵢⵏⵓ ⴰⵙⴰⵜⵓ.
+
+## The prototype viewer's controls (`packages/doenetml-prototype`) that the
+## main viewer draws differently or not at all.
+
+# Beside a matrix input's size buttons: how many rows or columns it has.
+matrix-num-rows =
+    { $count ->
+        [one] { $count } ⵏ ⵢⵉⵣⵉⵔⵉⴳ
+        [few] { $count } ⵏ ⵢⵉⵣⵉⵔⵉⴳⵏ
+       *[other] { $count } ⵏ ⵢⵉⵣⵉⵔⵉⴳⵏ
+    }
+matrix-num-columns =
+    { $count ->
+        [one] { $count } ⵏ ⵜⴳⵊⴷⵉⵜ
+        [few] { $count } ⵏ ⵜⵉⴳⵊⴷⴰ
+       *[other] { $count } ⵏ ⵜⵉⴳⵊⴷⴰ
+    }
