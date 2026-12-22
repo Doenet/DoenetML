@@ -1,5 +1,7 @@
+import { useElementId } from "../utils";
 import React from "react";
 import { useDescription } from "./_description";
+import { useMathJaxOutOfTabOrder } from "./_mathjax-tab-order";
 import { createPortal } from "react-dom";
 import { type DrawnLabel, syncAxisLabel } from "./jsxgraph/label";
 import {
@@ -147,11 +149,32 @@ export function graphPlacementStyle(props: GraphLayout): React.CSSProperties {
 }
 type BoundingBox = [x1: number, y1: number, x2: number, y2: number];
 
+/**
+ * A graph inside a graph draws no board of its own: its children are drawn
+ * on the board of the graph it is in, after an empty `<span>` that carries
+ * its id, as `DoenetViewer`'s `graph.tsx` does with `haveGraphParent`.
+ */
+export const GraphInGraph: BasicComponent<GraphData> = ({ node, htmlId }) => {
+    const childIds = node.children
+        .filter((n) => typeof n === "object" && "id" in n)
+        .map((n) => (n as { id: number }).id);
+    return (
+        <>
+            <span id={htmlId} />
+            {childIds.map((id) => (
+                <Element key={id} id={id} constraint="graph" />
+            ))}
+        </>
+    );
+};
+
 export const Graph: BasicComponent<GraphData> = ({ node, htmlId }) => {
     // The board is the element named as the graph, as `DoenetViewer`'s is,
     // so JSXGraph names its parts after it (`<id>_navigationbar`).
-    const boardId = htmlId ?? "jsxgraph-board-" + node.data.id;
+    const boardId = useElementId(htmlId);
     const boardRef = React.useRef<HTMLDivElement>(null);
+    // Its labels' math is part of the picture, not a tab stop.
+    useMathJaxOutOfTabOrder(boardRef);
     const [board, setBoard] = React.useState<JSG.Board | null>(null);
     const previousBoundingBox = React.useRef<BoundingBox | null>(null);
     const [controls, setControls] = React.useState<HTMLDivElement | null>(null);
@@ -430,7 +453,7 @@ export const Graph: BasicComponent<GraphData> = ({ node, htmlId }) => {
                     aria-details={descriptionId}
                 >
                     <GraphWithControls
-                        htmlId={htmlId ?? boardId}
+                        htmlId={boardId}
                         props={props}
                         availableWidth={availableWidth}
                     >

@@ -8,6 +8,14 @@ use crate::spec;
 spec! {
     fraction_input;
 
+    // The least width of each box, a whole number of pixels from 0
+    // (#2996).
+    case "minComponentWidth is a whole number of pixels, 0 by default" {
+        doenet r#"<fractionInput name="f"/><fractionInput name="g" minComponentWidth="40.4"/>
+                  <fractionInput name="h" minComponentWidth="-3"/>"#;
+        expect { "f.minComponentWidth" = 0, "g.minComponentWidth" = 40, "h.minComponentWidth" = 0 }
+    }
+
     case "the prefills make the fraction" {
         doenet r#"<fractionInput name="fi" prefillNumerator="6" prefillDenominator="4"/>
                   <number name="n">$fi + 1</number>"#;

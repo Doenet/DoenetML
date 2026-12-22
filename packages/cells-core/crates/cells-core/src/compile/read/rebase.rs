@@ -300,7 +300,6 @@ impl<'a> SourceReader<'a> {
                 },
                 SymText::Leaf(p) => SymText::Leaf(self.rebase_ref(ar, path, down, p)),
                 SymText::Spelled(s) => SymText::Spelled(s),
-                read @ SymText::Read { .. } => read,
             };
             ar.sym_text.insert(new, text);
         }

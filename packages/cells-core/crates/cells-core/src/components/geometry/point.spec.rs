@@ -11,6 +11,24 @@ use crate::spec;
 spec! {
     point;
 
+    // PLACEMENT-1.2: an object of a constraint in a group is one of its
+    // objects.
+    case "an object in a group in the constraint" {
+        doenet r#"<graph><line name="l" through="(0,0) (1,0)"/><line name="k" through="(0,5) (1,5)"/>
+                  <point name="P">(1.2,2.9)<constrainTo><group>$l</group></constrainTo></point>
+                  <point name="Q">(1.2,2.9)<constrainTo><group>$l <group>$k</group></group></constrainTo></point></graph>"#;
+        expect { "P.x" = 1.2, "P.y" = 0, "Q.x" = 1.2, "Q.y" = 5 }
+    }
+
+    // PLACEMENT-1.2: a group puts its children in its parent's, a
+    // constraint among them.
+    case "a constraint in a group applies" {
+        doenet r#"<graph><point name="P">(1.2,2.9)<group><constrainToGrid/></group></point></graph>"#;
+        expect { "P.x" = 1, "P.y" = 3 }
+        request { "P.x" = -2.4, "P.y" = 7.1 }
+        expect { "P.x" = -2, "P.y" = 7 }
+    }
+
     // A target that stands for points (a repeat of them) constrains the
     // point to the nearest of its points.
     case "constrained to the points of a repeat, the nearest of them" {
@@ -19,6 +37,17 @@ spec! {
         expect { "P.x" = 2, "P.y" = 0 }
         request { "P.x" = 2.9, "P.y" = 0.3 }
         expect { "P.x" = 3, "P.y" = 0 }
+    }
+
+    // A repeat over a sequence counted literally splices its points too.
+    case "constrained to a line or the points of a repeat over a sequence" {
+        doenet r#"<graph><line name="l" hide>y = x + 7</line>
+                  <setup><sequence name="s" from="-3" to="3"/></setup>
+                  <repeat name="r" for="$s" valueName="n"><point hide>($n,$n+2)</point></repeat>
+                  <point name="P" xs="3 2"><constrainTo>$l $r</constrainTo></point></graph>"#;
+        expect { "P.x" = 1, "P.y" = 3 }
+        request { "P.x" = -2.5, "P.y" = 4.9 }
+        expect { "P.x" = -2.3, "P.y" = 4.7 }
     }
 
     // Constraints to many points read more than most operators do: a

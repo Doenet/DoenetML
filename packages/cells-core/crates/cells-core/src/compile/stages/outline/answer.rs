@@ -458,7 +458,7 @@ impl Outlining<'_> {
         // `<considerAsResponses>` name (ADR 0098): an input, or a value
         // it records at submit.
         let mut also = Vec::new();
-        let mut named: Vec<(ValueKey, RefId)> = Vec::new();
+        let mut named: Vec<(ValueKey, RefId, bool)> = Vec::new();
         let mut names: Vec<(ElemId, NodeId)> = Vec::new();
         for form in &forms {
             if let Some(a) = form
@@ -532,33 +532,36 @@ impl Outlining<'_> {
             if let Some((key, _)) = self.rd().input_named(&self.ar, t, p) {
                 also.push(key);
             } else if let Some(key) = self.value_key(t, p) {
-                named.push((key, p));
+                named.push((key, p, considered.contains(&scope)));
             }
         }
         // The references its whens read, each planned once.
-        let mut reads: Vec<(NodeId, RefId)> = Vec::new();
+        let mut reads: Vec<(WhenRef, RefId)> = Vec::new();
         // Whether a when reads an input in an iteration of a `<repeat>`.
         let mut iteration_read = false;
         for form in &forms {
-            let Some((w, w_el)) = form.when else {
+            let Some((_, w_el)) = form.when else {
                 continue;
             };
             if self.rd().refuse_when_elements(t, w_el).is_err() {
                 return Ok(());
             }
-            for (m, scope) in self.rd().when_macros(t, w, w_el) {
+            let Ok(macros) = form.when_macros(&self.rd(), t) else {
+                return Ok(());
+            };
+            for (m, scope) in macros {
                 let p =
                     Reader::new(self.dast, &self.settled).plan_ref(&mut self.ar, t, scope, m)?;
-                self.settled.when_refs.insert(m, p);
+                self.settled.when_refs.insert((t, scope, m), p);
                 // An input in an iteration of a `<repeat>` in the answer:
                 // that iteration's response (ANSWERS-1.2).
                 if let Some((tb, x)) = self.rd().iteration_input(&self.ar, t, e, p) {
                     let r = self.add_iteration_response(tb, x, (t, e));
-                    self.settled.submitted.insert(m, r);
+                    self.settled.submitted.insert((t, scope, m), r);
                     iteration_read = true;
                     continue;
                 }
-                reads.push((m, p));
+                reads.push(((t, scope, m), p));
             }
         }
         // With no response named or read, every value its whens read is
@@ -573,6 +576,7 @@ impl Outlining<'_> {
                 .any(|&(_, p)| self.rd().input_named(&self.ar, t, p).is_some());
         let mut values: Vec<(ValueKey, ElemId)> = Vec::new();
         for (m, p) in reads {
+            let (_, scope, m) = m;
             if let Some((key, _)) = self.rd().input_named(&self.ar, t, p) {
                 let r = match keys.iter().find(|(k, _)| *k == key) {
                     Some(&(_, r)) => r,
@@ -593,13 +597,13 @@ impl Outlining<'_> {
                     }
                 };
                 // The `$mi` stands for the submitted copy, from here on.
-                self.settled.submitted.insert(m, r);
+                self.settled.submitted.insert((t, scope, m), r);
                 continue;
             }
             let Some(key) = self.value_key(t, p) else {
                 continue;
             };
-            if any_response && !named.iter().any(|(k, _)| *k == key) {
+            if any_response && !named.iter().any(|(k, _, _)| *k == key) {
                 continue;
             }
             let r = match values.iter().find(|(k, _)| *k == key) {
@@ -611,8 +615,8 @@ impl Outlining<'_> {
                 }
             };
             // The `$P` stands for the submitted copy of its value.
-            self.settled.submitted.insert(m, r);
-            self.settled.value_reads.insert(m);
+            self.settled.submitted.insert((t, scope, m), r);
+            self.settled.value_reads.insert((t, scope, m));
         }
         // An input named so that no when reads is a response all the
         // same, after those its whens read; so is a value.
@@ -629,9 +633,13 @@ impl Outlining<'_> {
                 .push((key, r));
         }
         // A reference through an index that no when reads is no response
-        // (ANSWERS-2.1, #3679).
-        for (key, p) in named {
-            if values.iter().any(|(k, _)| *k == key) || matches!(key, ValueKey::Path(_)) {
+        // (ANSWERS-2.1, #3679), but where `<considerAsResponses>` names it:
+        // an entry of a list there is one, missing past the list's end
+        // (#3680).
+        for (key, p, considered) in named {
+            if values.iter().any(|(k, _)| *k == key)
+                || (matches!(key, ValueKey::Path(_)) && !considered)
+            {
                 continue;
             }
             let r = self.add_value_response(t, e, p);
@@ -667,10 +675,7 @@ impl Outlining<'_> {
             .collect();
         for a in awards {
             let form = self.rd().award_form(&self.ar, t, a)?;
-            let Some((w, w_el)) = form.when else {
-                continue;
-            };
-            for (m, scope) in self.rd().when_macros(t, w, w_el) {
+            for (m, scope) in form.when_macros(&self.rd(), t)? {
                 let p =
                     Reader::new(self.dast, &self.settled).plan_ref(&mut self.ar, t, scope, m)?;
                 let r = &self.ar.refs[p.index()];
@@ -680,7 +685,7 @@ impl Outlining<'_> {
                     && rt == t
                     && inputs.contains(&x)
                 {
-                    self.settled.text_reads.insert(m, e);
+                    self.settled.text_reads.insert((t, scope, m), e);
                 }
             }
         }

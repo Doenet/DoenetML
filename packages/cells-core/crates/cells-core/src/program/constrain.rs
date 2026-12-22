@@ -280,13 +280,11 @@ fn apply_one(c: f64, r: &mut Reader<'_>, mut p: [f64; 2]) -> Option<([f64; 2], b
                 if c == code::INTERIOR && contains(t, ops, p) {
                     inside = true;
                 }
-                // An attraction measures in the scales; a constraint
-                // does not, as in the current core.
-                let (wx, wy) = if c == code::ATTRACT {
-                    (scales[0], scales[1])
-                } else {
-                    (1.0, 1.0)
-                };
+                // The nearest is the nearest in the scales, which are 1
+                // unless the constraint is `relativeToGraphScales` (#4251:
+                // the current core compares a constraint's objects in the
+                // graph's coordinates).
+                let [wx, wy] = scales;
                 let mut consider = |q: [f64; 2]| {
                     let d2 = ((p[0] - q[0]) / wx).powi(2) + ((p[1] - q[1]) / wy).powi(2);
                     if best.is_none_or(|(_, b)| d2 < b) {
@@ -687,6 +685,18 @@ mod tests {
         ];
         assert_eq!(apply(3.0, 4.0, &program), (1.0, 5.0, true));
         assert_eq!(apply(3.0, 1.0, &program), (3.0, 0.0, true));
+    }
+
+    #[test]
+    fn the_nearest_in_the_scales_wins() {
+        // y = 30 and x = 5, in a graph 20 wide and 200 tall.
+        let lines = [LINE, 0.0, 30.0, 1.0, 30.0, LINE, 5.0, 0.0, 5.0, 1.0];
+        let mut program = vec![NEAREST, 20.0, 200.0, 2.0];
+        program.extend(lines);
+        assert_eq!(apply(0.0, 0.0, &program), (0.0, 30.0, true));
+        let mut program = vec![NEAREST, 1.0, 1.0, 2.0];
+        program.extend(lines);
+        assert_eq!(apply(0.0, 0.0, &program), (5.0, 0.0, true));
     }
 
     #[test]

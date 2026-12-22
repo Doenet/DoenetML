@@ -3840,16 +3840,6 @@ steps:
   - { do: submit, name: a, expect: { shows: "(-4.1,7.4) (6.8,9.1) [graph: point, point] [answer] 0.5" } }
   - { do: drag, name: A, to: [6.9, 9], expect: {} }
   - { do: submit, name: a, expect: { shows: "(-4.1,7.4) (6.8,9.1) [graph: point, point] [answer] 1" } }
-expectedFailures:
-    cells:
-        ref: "#3668"
-        reason: "a <list> inside a <when> is cells-unsupported"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-arity-mismatch at "<list>$A $B</list>"'
-            - 'after step 2 (submit): shows'
-            - 'after step 4 (submit): shows'
-            - 'after step 6 (submit): shows'
 ```
 
 ```yaml case
@@ -4131,10 +4121,8 @@ steps:
 expectedFailures:
     cells:
         ref: "#3704"
-        reason: "a <math> written in an award is compared with the answer's splitSymbols, not its own; parseScientificNotation isn't read on an answer or a <mathInput> (#2986)"
+        reason: "a <math> written in an award is compared with the answer's splitSymbols, not its own"
         fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unsupported-attribute at "<answer name=\"f\" parseScientificNotation>'
             - "after step 4 (submit): shows"
             - "after step 8 (submit): shows"
 ```
@@ -4301,18 +4289,6 @@ steps:
     - { do: submit, name: d, expect: {} }
     - { do: submit, name: e, expect: {} }
     - { do: submit, name: f, expect: { shows: "[answer] [answer] [answer] [answer] [answer] [answer] 1 1 1 1 1 1" } }
-expectedFailures:
-    cells:
-        ref: "#2986"
-        reason: "parseScientificNotation isn't read on an answer"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unsupported-attribute at "<answer name=\"c\" parseScientificNotation>'
-            - 'unexpected error cells-unsupported-attribute at "<answer name=\"d\" parseScientificNotation>'
-            - 'unexpected error cells-unsupported-attribute at "<answer name=\"e\" parseScientificNotation>'
-            - 'unexpected error cells-unsupported-attribute at "<answer name=\"f\" parseScientificNotation>'
-            - "after step 12 (submit): shows"
-            - "after step 24 (submit): shows"
 ```
 
 ```yaml case
@@ -4948,14 +4924,6 @@ steps:
     - { do: submit, name: a1, expect: {} }
     - { do: submit, name: a2, expect: {} }
     - { do: submit, name: a3, expect: { shows: "[1] [] [answer] [answer] [answer] 1 1 1 | 1 1 1" } }
-expectedFailures:
-    cells:
-        ref: "#3679"
-        reason: "an index written as a reference plus a literal (`$j - 1`) into a collect is refused (cells-dynamic-index)"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-dynamic-index at "<answer name=\"a2\"><award'
-            - "after step 3 (submit): Error: the cells bridge has no renderer action _error.submitAnswer that the core API's adapter translates"
 ```
 
 ```yaml case
@@ -4976,15 +4944,6 @@ steps:
     - { do: submit, name: a1, expect: {} }
     - { do: submit, name: a2, expect: {} }
     - { do: submit, name: a3, expect: { shows: "[1] [] [answer] [answer] [answer] 0 0 0 | 1 1 1" } }
-expectedFailures:
-    cells:
-        ref: "#3679"
-        reason: "an index written as a reference plus a literal (`$j - 1`) into a collect is refused (cells-dynamic-index)"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-dynamic-index at "<answer name=\"a2\"><award'
-            - 'unexpected error cells-dynamic-index at "<answer name=\"a3\"><award'
-            - "after step 3 (submit): Error: the cells bridge has no renderer action _error.submitAnswer that the core API's adapter translates"
 ```
 
 ```yaml case
@@ -5045,10 +5004,9 @@ steps:
 expectedFailures:
     cells:
         ref: "#3680"
-        reason: "a considerAsResponses naming an input in a case is refused"
+        reason: "an input in a case that considerAsResponses names is recorded as a value, which currentResponses does not reach by its name"
         fails:
             - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<answer name=\"a\"><mathInput name=\"m1\"/><'
             - 'unexpected error doenet-e0101 at "$a.currentResponses.m2'
             - "after step 1 (setBoolean): shows"
             - "after step 2 (typeMath): shows"
@@ -5077,10 +5035,9 @@ expectedFailures:
             - "after step 2 (reload): shows"
     cells:
         ref: "#3680"
-        reason: "a blank text response shows empty, not a blank, and a matrix response is read back after a reload as a tuple"
+        reason: "a blank text response shows empty, not a blank"
         fails:
             - "after the load: shows"
-            - 'after step 2 (reload): shows'
 ```
 
 ```yaml case
@@ -7969,13 +7926,6 @@ expect:
         - { ref: $a1.label, value: "Enter x:" }
         - { ref: $a2.label, value: 'Enter \(y\):' }
         - { ref: $enter_z.label, value: enter z }
-expectedFailures:
-    cells:
-        ref: "#3677, #2984"
-        reason: "a label that holds math reads NaN, and a label from labelIsName is not a property"
-        fails:
-            - "after the load: $a2.label is"
-            - "after the load: $enter_z.label is"
 ```
 
 ```yaml case
@@ -7991,14 +7941,6 @@ expect:
         - { ref: $mi2.label, value: 'Enter \(y\):' }
         - { ref: $mi3.label, value: "" }
         - { ref: $enter_z.label, value: enter z }
-expectedFailures:
-    cells:
-        ref: "#2984"
-        reason: "an input's label, and a label from labelIsName, are not properties"
-        fails:
-            - "after the load: $mi1.label is"
-            - "after the load: $mi2.label is"
-            - "after the load: $enter_z.label is"
 ```
 
 ```yaml case
@@ -8018,13 +7960,10 @@ expect:
 expectedFailures:
     cells:
         ref: "#2984"
-        reason: "an input's label is not a property"
+        reason: "an answer with a math input and no award is unsupported: an error box, and its input has no label"
         fails:
             - "after the load: shows"
-            - "after the load: $in1.label is"
             - "after the load: $in2.label is"
-            - "after the load: $in3.label is"
-            - "after the load: $in4.label is"
             - 'after the load: unexpected error cells-unsupported at "<answer name=\"a2\">'
 ```
 

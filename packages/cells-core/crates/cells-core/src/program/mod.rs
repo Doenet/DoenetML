@@ -901,6 +901,7 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
         | SymKind::LettersLowercase
         | SymKind::MathOperator
         | SymKind::Lorem
+        | SymKind::EmptyText
         | SymKind::Chem { .. }
         | SymKind::SubstituteText { .. }
         | SymKind::SplitCount { .. }
@@ -1318,6 +1319,12 @@ fn run_text(
             };
         }
         // Placeholder text, interned as a join's (ADR 0119).
+        SymKind::EmptyText => {
+            out[0] = match texts.as_deref_mut() {
+                Some(t) => t.intern(""),
+                None => f64::NAN,
+            };
+        }
         SymKind::Lorem => {
             let made = lorem::text(
                 v(0),

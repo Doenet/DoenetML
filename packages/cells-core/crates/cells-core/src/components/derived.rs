@@ -1,7 +1,8 @@
 //! Values derived from a type's props where a reference reads them, no
 //! port of the type's own (ADR 0127): a `<number>`'s `text`, `latex` and
 //! `math`, and the attributes some types echo as props (ADR 0124), a
-//! `<point>`'s `maskLabel`. A port, even one nothing reads, costs every
+//! `<point>`'s `maskLabel`, and a graph's, image's or video's
+//! `shortDescription` where it has no `<shortDescription>` child. A port, even one nothing reads, costs every
 //! element of its type at the load; one of these costs only the reference
 //! that reads it.
 
@@ -102,6 +103,9 @@ const NUMBER_SHOWN: &[&str] = &[
     "displayBlanks",
 ];
 
+/// The empty text.
+const NOTHING_WRITTEN: OpSpec = OpSpec::Sym(SymKind::EmptyText);
+
 /// Every derived prop.
 pub(crate) const DERIVED: &[Derived] = &[
     Derived {
@@ -152,6 +156,53 @@ pub(crate) const DERIVED: &[Derived] = &[
     echo(ComponentType::Point, "controlOrder", "0"),
     echo(ComponentType::Number, "renderAsMath", "false"),
     echo_choice(ComponentType::Number, "positionFromAnchor", POSITIONS),
+    // A math's size read as a matrix's (#2987): rows and columns of the
+    // value it holds, a tuple a column, anything else 1 by 1.
+    Derived {
+        of: ComponentType::Math,
+        name: "numRows",
+        spec: OpSpec::Sym(SymKind::MatrixSize {
+            cols: false,
+            remembers: false,
+        }),
+        args: &["expr"],
+        echo: None,
+    },
+    Derived {
+        of: ComponentType::Math,
+        name: "numColumns",
+        spec: OpSpec::Sym(SymKind::MatrixSize {
+            cols: true,
+            remembers: false,
+        }),
+        args: &["expr"],
+        echo: None,
+    },
+    echo_choice(ComponentType::Math, "positionFromAnchor", POSITIONS),
+    // No `<shortDescription>` child: the empty text (ADR 0075).
+    Derived {
+        of: ComponentType::Graph,
+        name: "shortDescription",
+        spec: NOTHING_WRITTEN,
+        args: &[],
+        echo: None,
+    },
+    // No `<shortDescription>` child: the empty text (ADR 0075).
+    Derived {
+        of: ComponentType::Image,
+        name: "shortDescription",
+        spec: NOTHING_WRITTEN,
+        args: &[],
+        echo: None,
+    },
+    // No `<shortDescription>` child: the empty text (ADR 0075).
+    Derived {
+        of: ComponentType::Video,
+        name: "shortDescription",
+        spec: NOTHING_WRITTEN,
+        args: &[],
+        echo: None,
+    },
 ];
 
 /// The echo of row `op`, if it is one.

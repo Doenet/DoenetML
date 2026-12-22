@@ -36,6 +36,7 @@ import {
     type CellsBridge,
     type CellsComponentDump,
     type DisplayFlags,
+    type ForceFlags,
     type RendererAction,
     SHOW_EVERYTHING,
 } from "../../../doenetml-core/src/cells/bridge/bridge";
@@ -146,18 +147,25 @@ export class CellsSession {
     initialize({
         readOnly = false,
         display = SHOW_EVERYTHING,
+        force = {},
         localeData,
         ...options
     }: Omit<CellsLoadOptions, "seed" | "words"> & {
         readOnly?: boolean;
         display?: DisplayFlags;
+        /** The JavaScript viewer's `force*` props (`ForceFlags`). */
+        force?: ForceFlags;
         localeData?: LocaleData;
     }) {
         this._load = options;
         this._readOnly = readOnly;
         this._display = display;
+        this._force = force;
         this._localeData = localeData;
     }
+
+    /** The JavaScript viewer's `force*` props the document draws by. */
+    _force: ForceFlags = {};
 
     /** The source `dast` was parsed from, which places what diagnostics
      * point at. */
@@ -207,6 +215,7 @@ export class CellsSession {
         const handle = await theCore();
         this._checkInstance();
         const doc = new CellsDocument(handle, true);
+        doc.setForceFlags(this._force);
         this.unrestorable = null;
         const result = doc._loadDast(
             dast,

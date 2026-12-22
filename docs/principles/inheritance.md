@@ -3611,8 +3611,8 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - "after step 1 (drag): shows"
-            - "after a save and reload: <document>"
             - "after a save and reload: it saves"
+            - "after a save and reload: <span>"
 ```
 
 ```yaml case
@@ -5072,6 +5072,43 @@ expectedFailures:
             - "after the load: shows"
 ```
 
+```yaml case
+name: a math's displayDecimals and displaySmallAsZero follow an extend or a copy of its value, and one written there wins
+principle: COPIES-1.5
+doenetML: |
+    <setup><math name="a" displayDigits="2">8.5203845251</math><math name="b" displayDecimals="4">8.5203845251</math><math name="z" displaySmallAsZero="false">0.000000000000000015382487</math></setup>
+    <p><math extend="$b.value"/>|<math extend="$z.value"/></p>
+    <p><math copy="$a.value"/>|<math copy="$a.value" displayDigits="5"/>|<math copy="$b.value"/>|<math copy="$z.value"/>|<math copy="$z.value" displaySmallAsZero="true"/></p>
+expect: { shows: "8.5204|1.54 10^{-17} 8.5|8.5204|8.5204|1.54 10^{-17}|0" }
+expectedFailures:
+    cells:
+        ref: "#3477"
+        reason: "a copy of a math's value as a math is unsupported"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported at "<math copy=\"$a.value\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<math copy=\"$a.value\" displayDigits=\"5\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<math copy=\"$b.value\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<math copy=\"$z.value\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<math copy=\"$z.value\" displaySmallAsZero=\"true\"/>"'
+```
+
+```yaml case
+name: a setting written on an extend or a copy of a math's value wins over the source's
+principle: REFERENCES-1.5
+doenetML: |
+    <setup><math name="b" displayDecimals="4">8.5203845251</math><math name="z" displaySmallAsZero="false">0.000000000000000015382487</math></setup>
+    <p><math extend="$b.value" displayDecimals="6"/>|<math extend="$z.value" displaySmallAsZero="true"/></p><p><math copy="$b.value" displayDecimals="6"/></p>
+expect: { shows: "8.520385|0 8.520385" }
+expectedFailures:
+    cells:
+        ref: "#3477"
+        reason: "a copy of a math's value as a math is unsupported"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported at "<math copy=\"$b.value\" displayDecimals=\"6\"/>"'
+```
+
 
 ### INHERITANCE-1.9: an object's label, and the label of a reference to it
 
@@ -5151,12 +5188,6 @@ steps:
 name: a reference to a label keeps its markup in a p, and is its text in a text
 doenetML: <textInput name="ti"><label name="l">Hello <em>there</em></label></textInput><p>$l</p><text>$l</text>
 expect: { shows: "[] Hello there Hello there" }
-expectedFailures:
-    cells:
-        ref: "#2984"
-        reason: "$l of an input's label shows nothing"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -5255,12 +5286,11 @@ steps:
 expectedFailures:
     cells:
         ref: "#2984"
-        reason: "an updateValue has no label property: $uv.label is an error, and the updateValue an error box"
+        reason: "a button's label with none written is a constant no updateValue can change (w0223), and the button doesn't show its label property"
         fails:
-            - "after the load: shows"
-            - "after the load: unexpected error cells-unknown-prop"
-            - "after the load: unexpected error cells-bad-math"
-            - "after step 1 (click): Error: no click for a <_error>"
+            - 'after step 1 (click): shows'
+            - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uv\" target=\"$uv.label\" newValue=\"Hello!\"/>"'
+            - 'after step 2 (reload): shows'
 ```
 
 ```yaml case
@@ -5279,12 +5309,10 @@ expect:
         - { ref: $go_now.label, value: go now }
 expectedFailures:
     cells:
-        ref: "#2984, #3993"
-        reason: "no label property from labelIsName, and a math in a button's label is shown as its LaTeX"
+        ref: "#3993"
+        reason: "a math in a button's label is shown as its LaTeX"
         fails:
             - "after the load: shows"
-            - "after the load: $roll_dice.label is"
-            - "after the load: $go_now.label is"
 ```
 
 ### INHERITANCE-1.10: an answer that takes no more submissions disables the inputs in it

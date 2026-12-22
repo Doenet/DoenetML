@@ -49,6 +49,35 @@ pub(in crate::compile) struct AwardForm {
 }
 
 impl AwardForm {
+    /// Each reference in its `<when>`, with the scope it is read under:
+    /// where the when is written, or, for an award copied from one, the
+    /// copy, so its answer maps it to a response of its own (ADR 0130).
+    /// A copied when holding an element written as a value is refused.
+    pub(in crate::compile) fn when_macros(
+        &self,
+        rd: &SourceReader<'_>,
+        t: TemplateId,
+    ) -> Result<Vec<(NodeId, ElemId)>> {
+        let Some((w, w_el)) = self.when else {
+            return Ok(Vec::new());
+        };
+        let macros = rd.when_macros(t, w, w_el);
+        if self.based_on.is_empty() {
+            return Ok(macros);
+        }
+        if macros.iter().any(|&(_, scope)| scope != w) {
+            return Err(Error::Unsupported(
+                "a copy of an award whose <when> holds an element".into(),
+            ));
+        }
+        Ok(macros.into_iter().map(|(m, _)| (m, self.e)).collect())
+    }
+
+    /// Whether its `<when>` is another award's, copied.
+    pub(in crate::compile) fn copied_when(&self) -> bool {
+        self.when.is_some() && !self.based_on.is_empty()
+    }
+
     /// The award's own node, then each it extends: where its attributes
     /// are read, nearest first.
     pub(in crate::compile) fn attr_els(&self) -> Vec<NodeId> {
@@ -308,27 +337,50 @@ impl SourceReader<'_> {
     /// multi-letter symbols whole; one written with a reference is
     /// refused.
     pub(in crate::compile) fn answer_math_read(&self, el: NodeId) -> Result<Option<MathRead>> {
-        let Some(a) = self.dast.attr(el, "splitSymbols") else {
-            return Ok(None);
+        // A literal flag, else refused (only a literal is modelled).
+        let flag = |name: &str, on_when: fn(&str) -> bool| -> Result<bool> {
+            let Some(a) = self.dast.attr(el, name) else {
+                return Ok(false);
+            };
+            match self.attr_text(a) {
+                Some(text) => Ok(on_when(text.trim())),
+                None => Err(Error::Unsupported(format!(
+                    "<answer {name}> written with a reference: only a literal is modelled"
+                ))),
+            }
         };
-        match self.attr_text(a) {
-            Some(text) if text.trim().eq_ignore_ascii_case("false") => Ok(Some(MathRead {
-                opts: Some(crate::sym::ParseOpts {
-                    no_split: true,
-                    ..Default::default()
-                }),
-            })),
-            Some(_) => Ok(None),
-            None => Err(Error::Unsupported(
-                "<answer splitSymbols> written with a reference: only a literal is modelled".into(),
-            )),
+        let no_split = flag("splitSymbols", |t| t.eq_ignore_ascii_case("false"))?;
+        // `parseScientificNotation` (#2986): `2E3` is 2000. One written
+        // with a reference is left unread, an error at the answer, and its
+        // math read without it.
+        let literal = self
+            .dast
+            .attr_peek(el, "parseScientificNotation")
+            .is_some_and(|a| self.attr_text(a).is_some());
+        let scientific = literal
+            && flag("parseScientificNotation", |t| {
+                !t.eq_ignore_ascii_case("false")
+            })?;
+        if !no_split && !scientific {
+            return Ok(None);
         }
+        Ok(Some(MathRead {
+            opts: Some(crate::sym::ParseOpts {
+                no_split,
+                scientific,
+                ..Default::default()
+            }),
+        }))
     }
 
     /// How math list `el` reads the text of its items (#2986): its
     /// literal `splitSymbols` and `functionSymbols`, read; none when it
     /// writes neither (or neither literally).
     pub(in crate::compile) fn list_read_opts(&self, el: NodeId) -> Option<crate::sym::ParseOpts> {
+        // A list with no node (one a module's attribute made) writes none.
+        if el == NodeId::NONE {
+            return None;
+        }
         let d = self.dast;
         let text = |name: &str| d.attr(el, name).and_then(|a| self.attr_text(a));
         let opts = crate::sym::ParseOpts {
@@ -506,9 +558,6 @@ impl SourceReader<'_> {
             }
             self.reject_compare_attrs(el, "award", false)?;
             let base = self.award_form_within(ar, t, r, depth + 1)?;
-            if base.when.is_some() {
-                return Err(unsupported("of an award with a <when>"));
-            }
             let mut based_on = vec![base.el];
             based_on.extend(base.based_on);
             return Ok(AwardForm {

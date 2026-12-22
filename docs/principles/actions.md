@@ -1978,13 +1978,6 @@ steps:
     - do: click
       name: uv
       expect: { shows: "" }
-expectedFailures:
-    cells:
-        ref: "#3461"
-        reason: "the emptied list saves as the text of a blank, and reloads as one blank item"
-        fails:
-            - "after a save and reload: <document>"
-            - "after a save and reload: it saves"
 ```
 
 ```yaml case
@@ -2621,7 +2614,7 @@ expectedFailures:
             - 'after the load: no error at "<updateValue name=\"three\"'
             - "after step 1 (click): shows"
             - 'after step 1 (click): no error at "<updateValue name=\"three\"'
-            - "after a save and reload: <document>"
+            - "after a save and reload: <span>"
 ```
 
 ```yaml case

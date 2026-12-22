@@ -97,6 +97,13 @@ impl Clones {
 
 /// What outlining settles that the stages after it read and never change,
 /// beside what it settles of each element in the templates.
+/// A reference in a `<when>` where it is read: its template, the scope
+/// it resolves from and its macro node. A copied award reads its source's
+/// `<when>` under a scope of its own, the copy, so each answer holding the
+/// when, written or copied, maps the same `$mi` to its own response
+/// (ADR 0130).
+pub(in crate::compile) type WhenRef = (TemplateId, ElemId, NodeId);
+
 #[derive(Default)]
 pub(in crate::compile) struct Settled {
     /// Outlining's part of every template: its elements' rows, its children
@@ -106,11 +113,11 @@ pub(in crate::compile) struct Settled {
     pub(in crate::compile) choices: Vec<ChoiceDef>,
     /// The name table.
     pub(in crate::compile) names: NameTable,
-    /// The references in an answer's whens, by macro node.
-    pub(in crate::compile) when_refs: HashMap<NodeId, RefId>,
+    /// The references in an answer's whens, by [`WhenRef`].
+    pub(in crate::compile) when_refs: HashMap<WhenRef, RefId>,
     /// Each `$mi` in an answer's `<when>` that names an input, with the
     /// answer's `response` for that input, which it stands for.
-    pub(in crate::compile) submitted: HashMap<NodeId, ElemId>,
+    pub(in crate::compile) submitted: HashMap<WhenRef, ElemId>,
     /// By (template, answer), the `response` outlining made for each input
     /// its whens read.
     pub(in crate::compile) answer_responses: HashMap<(TemplateId, ElemId), Vec<(InputKey, ElemId)>>,
@@ -136,10 +143,10 @@ pub(in crate::compile) struct Settled {
     pub(in crate::compile) value_responses: HashMap<(TemplateId, ElemId), Vec<(RefId, ElemId)>>,
     /// The references in whens that stand for a value's response (ADR
     /// 0098): the response's own value, whatever prop they name.
-    pub(in crate::compile) value_reads: HashSet<NodeId>,
+    pub(in crate::compile) value_reads: HashSet<WhenRef>,
     /// The references in a text answer's whens that name its input: each
     /// stands for the answer's submitted text (ADR 0067), with the answer.
-    pub(in crate::compile) text_reads: HashMap<NodeId, ElemId>,
+    pub(in crate::compile) text_reads: HashMap<WhenRef, ElemId>,
     /// Each reference written in an element's attribute, with the
     /// element's node: an attribute resolves as if it were written in a
     /// child of its tag (NAMES-2.1).

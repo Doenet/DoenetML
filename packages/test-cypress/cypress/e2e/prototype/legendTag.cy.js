@@ -554,49 +554,44 @@ describe("Prototype Legend Tag Tests", { tags: ["@group2"] }, function () {
         },
     );
 
-    knownFailure(
-        "#2921",
-        "the cells core has no legend boxed or position, no label forObject, and reads styleNumber only as written",
-        "a latex label keeps its text object when it changes",
-        () => {
-            cy.window().then(async (win) => {
-                win.postMessage(
-                    {
-                        usePrototype: true,
-                        doenetML: `
+    it("a latex label keeps its text object when it changes", () => {
+        cy.window().then(async (win) => {
+            win.postMessage(
+                {
+                    usePrototype: true,
+                    doenetML: `
     <mathInput name="mi" prefill="2" />
     <graph>
         <function name="f">x^$mi</function>
         <legend boxed><label forObject="$f"><m>k = $mi</m></label></legend>
     </graph>
     `,
-                    },
-                    "*",
-                );
-            });
-
-            let labelId;
-            cy.contains(".jxgbox .JXGtext", toMathJaxString("k =2")).then(
-                ($label) => {
-                    labelId = $label.attr("id");
-                    expect(labelId).to.be.a("string").and.not.be.empty;
                 },
+                "*",
             );
+        });
 
-            cy.get("#mi textarea").type("{end}{backspace}3{enter}", {
-                force: true,
-            });
+        let labelId;
+        cy.contains(".jxgbox .JXGtext", toMathJaxString("k =2")).then(
+            ($label) => {
+                labelId = $label.attr("id");
+                expect(labelId).to.be.a("string").and.not.be.empty;
+            },
+        );
 
-            // The text is given to the object that was already showing the old
-            // one, so MathJax typesets the new label in place rather than the
-            // legend building a second text to typeset from scratch.
-            cy.contains(".jxgbox .JXGtext", toMathJaxString("k =3")).should(
-                ($label) => {
-                    expect($label.attr("id")).to.eq(labelId);
-                },
-            );
-        },
-    );
+        cy.get("#mi textarea").type("{end}{backspace}3{enter}", {
+            force: true,
+        });
+
+        // The text is given to the object that was already showing the old
+        // one, so MathJax typesets the new label in place rather than the
+        // legend building a second text to typeset from scratch.
+        cy.contains(".jxgbox .JXGtext", toMathJaxString("k =3")).should(
+            ($label) => {
+                expect($label.attr("id")).to.eq(labelId);
+            },
+        );
+    });
 
     knownFailure(
         "#2921",

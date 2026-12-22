@@ -114,6 +114,34 @@ fn an_edit_saved_unentered_is_entered_on_reload() {
     assert_eq!(shown(&fresh, "m"), "2 y");
 }
 
+/// An edit typed over an entered value, saved and not entered, is entered
+/// on a reload too (SAVING-2.4, CORE-REQUESTS row 43): the edit's base is
+/// saved by what it is, the value entered, not by a handle a reload makes
+/// anew.
+#[test]
+fn an_edit_typed_over_an_entered_value_is_entered_on_reload() {
+    let src = r#"<textInput name="ti"/><answer name="a"><mathInput name="mi"/><award><when>$mi=1</when></award></answer>
+                 <p name="t">$ti</p><p name="m">$mi</p>"#;
+    let mut doc = load(src).unwrap();
+    type_math(&mut doc, "mi", "2x^2/3");
+    enter(&mut doc, "mi");
+    type_math(&mut doc, "mi", "2x^2/3*5");
+    type_text(&mut doc, "ti", "a");
+    enter(&mut doc, "ti");
+    type_text(&mut doc, "ti", "b");
+    let before = shown(&doc, "m");
+    let saved = doc.save_state();
+    let mut fresh = load(src).unwrap();
+    // Another session interns expressions in another order: the handles
+    // the saved base held name others here.
+    for k in 0..5 {
+        fresh.parse_math(&format!("q{k}+r")).unwrap();
+    }
+    fresh.restore_state(&saved).unwrap();
+    assert_ne!(shown(&fresh, "m"), before);
+    assert_eq!(text(&fresh, "ti", "value"), "b");
+}
+
 /// An input whose value does not run backward (a text of several pieces,
 /// INTERACTION-2.2): entering is refused, and the input shows its value
 /// again, not the edit.
@@ -218,4 +246,29 @@ fn a_keystroke_after_a_submit_makes_an_answer_not_just_submitted() {
     assert_eq!(v(&doc, "b", "justSubmitted"), 0.0);
     assert_eq!(v(&doc, "a", "credit"), 1.0);
     assert_eq!(v(&doc, "b", "credit"), 1.0);
+}
+
+/// A keystroke in an input outside the answer that its awards read, by
+/// `<math isResponse extend>` or by reference, makes it not just submitted
+/// too, and it stays so when the edit is typed back to what was submitted,
+/// as the current core does (CORE-REQUESTS row 41).
+#[test]
+fn a_keystroke_in_an_input_outside_the_answer_makes_it_not_just_submitted() {
+    let mut doc = load(
+        r#"<p><mathInput name="mi1"/> <mathInput name="mi2"/><answer name="a"><award><when><math><math isResponse extend="$mi1"/>+<math isResponse extend="$mi2"/></math> = <math>3x</math></when></award><award credit="0.5"><when><math>$mi1+$mi2</math> = <math>3</math></when></award></answer></p>"#,
+    )
+    .unwrap();
+    type_math(&mut doc, "mi1", "x+y");
+    enter(&mut doc, "mi1");
+    type_math(&mut doc, "mi2", "2x-y");
+    enter(&mut doc, "mi2");
+    let a = doc.resolve_path("a").unwrap();
+    doc.act(a, "submitAnswer", &[]);
+    assert_eq!(v(&doc, "a", "justSubmitted"), 1.0);
+    assert_eq!(v(&doc, "a", "credit"), 1.0);
+    type_math(&mut doc, "mi1", "z");
+    assert_eq!(v(&doc, "a", "justSubmitted"), 0.0);
+    type_math(&mut doc, "mi1", "x+y");
+    assert_eq!(v(&doc, "a", "justSubmitted"), 0.0);
+    assert_eq!(v(&doc, "a", "credit"), 1.0);
 }

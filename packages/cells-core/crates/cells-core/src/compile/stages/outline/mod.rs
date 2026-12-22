@@ -95,6 +95,9 @@ struct Outlining<'a> {
     /// nearest one that does not stand as its children, keeps blank text
     /// (ADR 0096).
     blank_receiver: bool,
+    /// Whether the element whose children are being outlined is inside an
+    /// `<answer parseScientificNotation>`, whose maths read it (#2986).
+    scientific_answer: bool,
 }
 
 /// Outline `dast`, with what boxing records: what it settles, its rows of
@@ -163,6 +166,7 @@ impl<'a> Outlining<'a> {
             derived_clones: HashSet::new(),
             parse_holders: blank_text::parse_holders(dast),
             blank_receiver: true,
+            scientific_answer: false,
         }
     }
 
@@ -639,8 +643,20 @@ impl<'a> Outlining<'a> {
         if !blank_text::stands_as_children(&tag) {
             self.blank_receiver = blank_text::keeps_blank_text(&tag);
         }
+        // An answer's `parseScientificNotation` reads the maths in it
+        // (#2986), as its literal flag says.
+        let scientific = self.scientific_answer;
+        if tag == "answer"
+            && let Some(a) = self.dast.attr_peek(el, "parseScientificNotation")
+        {
+            self.scientific_answer = self
+                .rd()
+                .attr_text(a)
+                .is_some_and(|s| !s.trim().eq_ignore_ascii_case("false"));
+        }
         let made = self.add_elem_inner(t, el, name_scope);
         self.blank_receiver = receiver;
+        self.scientific_answer = scientific;
         match made {
             Ok(e) => e,
             // The element is boxed where it fails (ADR 0027): the one
@@ -705,6 +721,16 @@ impl<'a> Outlining<'a> {
                 })
             })
             .typed(typed);
+        // A sequence of numbers that excludes some, written literally, is
+        // counted when compiled (#3003).
+        let component_type = if typed == crate::components::values::typed_sequence::SeqKind::Number
+            && d.attr_peek(el, "exclude")
+                .is_some_and(|a| self.rd().attr_text(a).is_some())
+        {
+            component_type.excluding()
+        } else {
+            component_type
+        };
         // math-operators group: a `<substitute type="text">` is its text
         // type, told from its literal `type` (ADR 0032).
         let component_type =
@@ -1135,8 +1161,10 @@ impl<'a> Outlining<'a> {
                     .map(str::to_string)
                     .collect()
             }),
-            scientific: text("parseScientificNotation")
-                .is_some_and(|s| !s.trim().eq_ignore_ascii_case("false")),
+            scientific: match text("parseScientificNotation") {
+                Some(s) => !s.trim().eq_ignore_ascii_case("false"),
+                None => self.scientific_answer,
+            },
             ref_functions: self.ref_functions(el),
         };
         MathRead {
@@ -1213,6 +1241,13 @@ impl<'a> Outlining<'a> {
                         continue;
                     }
                     if self.left_out(t, name_scope, tag) {
+                        // In a `<group>` in its owner, or in a type that
+                        // lends it to its items, that reads it
+                        // (PLACEMENT-1.2, #4255): never made, and no warning.
+                        if self.read_by_owner(t, name_scope, tag) {
+                            mark_read(d, n);
+                            continue;
+                        }
                         if !misplaced.contains(&tag) {
                             misplaced.push(tag);
                         }
@@ -1274,6 +1309,62 @@ impl<'a> Outlining<'a> {
             None => ComponentType::from_tag(tag),
         };
         ty.is_some_and(|ty| ty.only_in_owner() && ty.def().owner != parent)
+    }
+
+    /// Whether a child of tag `tag` of `parent`, of a type only its owner
+    /// uses, is read by what holds it: `parent`, or the nearest ancestor
+    /// past `<group>`s (a type looked through, choosing nothing) written
+    /// with no attribute but a name, is its owner, or lends its items the
+    /// owned children it declares ([`Flags::lends_owned`], #4255).
+    ///
+    /// [`Flags::lends_owned`]: crate::components::Flags::lends_owned
+    fn read_by_owner(&self, t: TemplateId, parent: ElemId, tag: &str) -> bool {
+        let d = self.dast;
+        let mut at = parent;
+        loop {
+            if at == ROOT_SCOPE {
+                return false;
+            }
+            let Some(el) = self.outlined(t).elems.get(at.index()) else {
+                return false;
+            };
+            let mut holder = el.component_type;
+            // A `<list>` settles later as the list of its literal `type`.
+            if let Some(crate::components::Settle::ListByEntry(settle)) = holder.def().settle
+                && el.node != NodeId::NONE
+                && let Some(written) = d
+                    .attr_peek(el.node, "type")
+                    .and_then(|a| self.rd().attr_text(a))
+                && let Ok(settled) = settle(Some(&written), &[])
+            {
+                holder = settled.ty;
+            }
+            let plain_group = matches!(
+                holder.structure_kind(),
+                Some(StructureKind::Transparent { choice: None })
+            ) && el.node != NodeId::NONE
+                && !el.cloned
+                && d.attrs(el.node).all(|a| d.attr_name(a) == "name");
+            if plain_group {
+                at = el.name_scope;
+                continue;
+            }
+            let Some(ty) = holder
+                .child_type(tag)
+                .or_else(|| ComponentType::from_tag(tag))
+            else {
+                return false;
+            };
+            let owns = at != parent && ty.def().owner == Some(holder);
+            let lends = holder.def().flags.lends_owned
+                && holder
+                    .def()
+                    .children
+                    .groups
+                    .iter()
+                    .any(|g| g.types.contains(&ty));
+            return owns || lends;
+        }
     }
 
     /// `doenet-w0107` for children `tags` that only their owner uses, left

@@ -9,8 +9,8 @@ under it the cases that check it, run on the JavaScript core and the cells core.
 A collect is a collection, and what every collection does is stated by the principles, and
 checked there, with collects among their cases; a statement here names the principle:
 
-- its entries show where it is written, in order (PLACEMENT-1.1), separated by commas, or by
-  spaces with `displayWithCommas="false"`, which was written `asList` (LISTS-1.1);
+- its entries show where it is written, in order (PLACEMENT-1.1), separated by commas, or with
+  nothing between them with `displayWithCommas="false"`, which was written `asList` (LISTS-1.1);
 - a tag that reads it reads one child per entry, and a change written to an entry goes to the
   component it came from (LISTS-1.2); how the core builds it never shows (LISTS-2.2);
 - it is many things: an index picks an entry, and `numItems`, its count, is its own property, as
@@ -451,14 +451,6 @@ doenetML: |
   <p>[$c.numItems] [$c2.numItems]</p>
 expect:
   shows: "1 2 1, 2 1 [2] [1]"
-expectedFailures:
-  cells:
-    ref: "#3003"
-    reason: "a collect has no numItems"
-    fails:
-      - "after the load: shows"
-      - 'after the load: unexpected error cells-unknown-prop at "$c.numItems"'
-      - 'after the load: unexpected error cells-unknown-prop at "$c2.numItems"'
 ```
 
 

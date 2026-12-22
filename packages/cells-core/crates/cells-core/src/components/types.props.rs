@@ -36,6 +36,8 @@ pub const COMMON: &[(&str, PropType)] = &[
     ("hide", Is(C::Boolean)),
     ("anchorX", Is(C::Number)),
     ("anchorY", Is(C::Number)),
+    // Where a value is drawn in a graph, both coordinates (#2987).
+    ("anchor", Is(C::Point)),
     // How a number shows (ADR 0058).
     ("displayDigits", Is(C::Integer)),
     ("displayDecimals", Is(C::Integer)),
@@ -313,9 +315,21 @@ pub const COMMON: &[(&str, PropType)] = &[
     ("submitLabel", Is(C::Text)),
 ];
 
-/// The type of `name` in [`COMMON`].
+/// The type of `name` in [`COMMON`]: looked up in a sorted copy, as
+/// every reference's and planner's prop is (the table holds a few hundred).
 fn common(name: &str) -> Option<PropType> {
-    COMMON.iter().find(|(n, _)| *n == name).map(|&(_, t)| t)
+    static SORTED: std::sync::OnceLock<Vec<(&'static str, PropType)>> = std::sync::OnceLock::new();
+    let sorted = SORTED.get_or_init(|| {
+        let mut v = COMMON.to_vec();
+        // The first of a name, as `find` read it.
+        v.sort_by_key(|&(n, _)| n);
+        v.dedup_by_key(|&mut (n, _)| n);
+        v
+    });
+    sorted
+        .binary_search_by(|&(n, _)| n.cmp(name))
+        .ok()
+        .map(|i| sorted[i].1)
 }
 
 impl ComponentType {
@@ -833,6 +847,7 @@ impl ComponentType {
                 ("numerator", Is(Math)),
                 ("denominator", Is(Math)),
                 ("valueChanged", Is(Boolean)),
+                ("minComponentWidth", Is(Integer)),
             ],
             MatrixInput | BoundMatrixInput => &[("value", Is(Math)), ("valueChanged", Is(Boolean))],
             MatrixInputRow => &[],
