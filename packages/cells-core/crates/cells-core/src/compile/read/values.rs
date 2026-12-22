@@ -52,6 +52,25 @@ impl<'a> SourceReader<'a> {
             return true;
         }
         let prop = names.get(1).map(|&p| d.strings.get(p).trim());
+        // An entry of a list of texts (`$l[1]`), or of a named sequence of
+        // texts (`$ci.choiceTexts[1]`, #2995), is a text.
+        if d.macro_has_index(m) {
+            let ty = elem.component_type;
+            return match prop {
+                None => ty.list_entry() == Some(crate::components::EntryKind::Text),
+                Some(name) => {
+                    let name = ty.canonical_prop(name);
+                    matches!(
+                        ty.resolve_prop(name),
+                        Some(PropSel::At(PropAt::Sequence(_)))
+                    ) && matches!(
+                        ty.prop_type(name),
+                        Some(crate::components::PropType::ListOf(of))
+                            if crate::components::PropType::Is(of).value_kind() == Some(ValueKind::Text)
+                    )
+                }
+            };
+        }
         prop_is_text(elem.component_type, prop)
     }
 

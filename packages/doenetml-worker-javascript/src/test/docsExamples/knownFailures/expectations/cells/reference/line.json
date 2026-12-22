@@ -42,6 +42,14 @@
             "after the load: unexpected error cells-unknown-prop at \"$line1.points\""
         ]
     },
+    "reference/line.mdx#dafb9ea610": {
+        "ref": "#2999",
+        "reason": "the intercepts are right, but a request on each point cannot land (its coordinate reads the line twice), and the core warns so",
+        "fails": [
+            "after the load: unexpected warning cells-request-reaches-its-source-twice at \"<point styleNumber=\\\"2\\\">",
+            "after the load: unexpected warning cells-request-reaches-its-source-twice at \"<point styleNumber=\\\"3\\\">"
+        ]
+    },
     "reference/line.mdx#de58bcdd50": {
         "ref": "#3808",
         "reason": "a line written as an equation shows its equation rearranged, not as written",

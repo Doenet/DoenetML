@@ -3,9 +3,9 @@ response names the input; a submit checks it: cells 37 · essential 10 · consta
 nothing entered earns no credit (ANSWERS-1.9): cells 105 · essential 31 · constant 26 · instrs 46 · components 16
 matchBlanks (ANSWERS-1.9): cells 89 · essential 27 · constant 22 · instrs 38 · components 18
 an outside text input is read as submitted: cells 56 · essential 17 · constant 18 · instrs 20 · components 8
-a bare answer makes the math input it reads: cells 37 · essential 10 · constant 14 · instrs 12 · components 3
+a bare answer makes the math input it reads: cells 38 · essential 10 · constant 15 · instrs 12 · components 3
 an input child is the response, and credit waits for the next submit: cells 38 · essential 10 · constant 15 · instrs 12 · components 3
-awards with content: the most credited one that matches: cells 51 · essential 10 · constant 21 · instrs 19 · components 6
+awards with content: the most credited one that matches: cells 52 · essential 10 · constant 22 · instrs 19 · components 6
 a when award reads the submitted response: cells 45 · essential 10 · constant 18 · instrs 16 · components 8
 symbolicEquality compares a when as written, unless simplified: cells 60 · essential 15 · constant 19 · instrs 24 · components 10
 a numeric when compares the submitted value with a live one: cells 40 · essential 11 · constant 14 · instrs 14 · components 7
@@ -25,13 +25,13 @@ referencesAreResponses names the inputs a when reads: cells 53 · essential 16 �
 entries match partly, in order or in any order: cells 136 · essential 35 · constant 39 · instrs 60 · components 29
 a set matches partly: cells 39 · essential 10 · constant 15 · instrs 13 · components 6
 a set answer compares as a set (ANSWERS-1.6): cells 120 · essential 40 · constant 27 · instrs 51 · components 21
-a label is the answer's, shown on the input it makes: cells 68 · essential 20 · constant 20 · instrs 26 · components 8
-choices are an input the answer makes and credits: cells 52 · essential 10 · constant 25 · instrs 16 · components 7
-a choice named in the answer says whether it is chosen: cells 45 · essential 9 · constant 20 · instrs 15 · components 7
+a label is the answer's, shown on the input it makes: cells 69 · essential 20 · constant 21 · instrs 26 · components 8
+choices are an input the answer makes and credits: cells 53 · essential 10 · constant 26 · instrs 16 · components 7
+a choice named in the answer says whether it is chosen: cells 46 · essential 9 · constant 21 · instrs 15 · components 7
 a choice input answer earns the submitted choice's credit: cells 53 · essential 10 · constant 26 · instrs 16 · components 6
-a choice answer that selects several earns credit when all are right: cells 94 · essential 18 · constant 30 · instrs 43 · components 6
-a choice answer that selects several of many choices: cells 374 · essential 74 · constant 114 · instrs 169 · components 20
-a choice answer that selects several, matched in part: cells 94 · essential 18 · constant 30 · instrs 43 · components 6
+a choice answer that selects several earns credit when all are right: cells 95 · essential 18 · constant 31 · instrs 43 · components 6
+a choice answer that selects several of many choices: cells 375 · essential 74 · constant 115 · instrs 169 · components 20
+a choice answer that selects several, matched in part: cells 95 · essential 18 · constant 31 · instrs 43 · components 6
 a choice input that selects several, matched in part, in an answer: cells 132 · essential 22 · constant 42 · instrs 64 · components 7
 a math of a choice answer's submitted is a number: cells 47 · essential 9 · constant 21 · instrs 16 · components 6
 a bare text answer makes the text input it reads: cells 38 · essential 10 · constant 16 · instrs 11 · components 3
@@ -45,7 +45,7 @@ with no type, an answer's type follows its input: cells 83 · essential 27 · co
 a boolean answer compares a checkbox: cells 141 · essential 56 · constant 38 · instrs 45 · components 22
 a referenced weight reaches every form: cells 103 · essential 29 · constant 33 · instrs 39 · components 11
 a text answer's response is read as a text: cells 44 · essential 10 · constant 19 · instrs 14 · components 6
-a type that names no type is a warning, and the content decides (ANSWERS-1.3): cells 37 · essential 10 · constant 14 · instrs 12 · components 3
+a type that names no type is a warning, and the content decides (ANSWERS-1.3): cells 38 · essential 10 · constant 15 · instrs 12 · components 3
 numAwardsCredited given by a reference, read at the submission: cells 56 · essential 16 · constant 18 · instrs 21 · components 9
 refused: an award's feedback: cells 6 · essential 0 · constant 6 · instrs 0 · components 2
 refused: choices beside other content: cells 6 · essential 0 · constant 6 · instrs 0 · components 2
@@ -55,13 +55,13 @@ refused: an award with both a when and content: cells 6 · essential 0 · consta
 a text in an award decides a text answer (ANSWERS-1.3): cells 46 · essential 10 · constant 20 · instrs 15 · components 6
 refused: a text in a math answer's award: cells 6 · essential 0 · constant 6 · instrs 0 · components 2
 an award extending one with a when is an error at it: cells 39 · essential 10 · constant 15 · instrs 13 · components 7
-an award extending another with content of its own is an error at it: cells 39 · essential 10 · constant 15 · instrs 13 · components 5
+an award extending another with content of its own is an error at it: cells 40 · essential 10 · constant 16 · instrs 13 · components 5
 referencesAreResponses may name a point: cells 43 · essential 13 · constant 17 · instrs 12 · components 7
 referencesAreResponses names an indexed reference a when reads: cells 88 · essential 27 · constant 25 · instrs 34 · components 23
 referencesAreResponses names a reference through an index from an input: cells 60 · essential 14 · constant 34 · instrs 11 · components 13
 referencesAreResponses names an input a math extend in a when reads: cells 46 · essential 11 · constant 18 · instrs 16 · components 9
 refused: referencesAreResponses naming an index into a group: cells 24 · essential 7 · constant 13 · instrs 4 · components 5
-a hand-graded answer types into an input and earns nothing: cells 77 · essential 30 · constant 22 · instrs 23 · components 7
+a hand-graded answer types into an input and earns nothing: cells 78 · essential 30 · constant 23 · instrs 23 · components 7
 refused: a text answer with nothing to check: cells 6 · essential 0 · constant 6 · instrs 0 · components 2
 refused: handGraded given by a reference: cells 6 · essential 0 · constant 6 · instrs 0 · components 3
 a text answer compares with a text child that extends: cells 38 · essential 10 · constant 16 · instrs 11 · components 5
@@ -76,7 +76,7 @@ a field may pass through a named element outside the answer: cells 45 · essenti
 inputs inside composites in an answer are its responses: cells 117 · essential 37 · constant 28 · instrs 50 · components 24
 simplifyOnCompare simplifies each side to its level: cells 62 · essential 15 · constant 20 · instrs 25 · components 11
 refused: a simplifyOnCompare the current core does not name: cells 19 · essential 5 · constant 10 · instrs 4 · components 3
-splitSymbols false reads its content and its input with symbols whole: cells 64 · essential 20 · constant 17 · instrs 25 · components 5
+splitSymbols false reads its content and its input with symbols whole: cells 65 · essential 20 · constant 18 · instrs 25 · components 5
 refused: splitSymbols written with a reference: cells 10 · essential 2 · constant 8 · instrs 0 · components 3
 the values a when reads are responses where nothing else is: cells 47 · essential 13 · constant 23 · instrs 10 · components 8
 points named as responses are recorded as tuples: cells 53 · essential 19 · constant 23 · instrs 10 · components 11
@@ -84,7 +84,7 @@ considerAsResponses records a point, and the when reads live values: cells 51 ·
 considerAsResponses names inputs: cells 53 · essential 16 · constant 14 · instrs 22 · components 9
 a value considered a response beside an input: cells 38 · essential 11 · constant 15 · instrs 11 · components 9
 refused: considerAsResponses naming an entry: cells 13 · essential 0 · constant 13 · instrs 0 · components 6
-considerAsResponses naming a text records it (ANSWERS-2.1): cells 26 · essential 6 · constant 15 · instrs 4 · components 8
+considerAsResponses naming a text records it (ANSWERS-2.1): cells 27 · essential 6 · constant 16 · instrs 4 · components 8
 an award of credit 0 that holds is awarded: cells 45 · essential 10 · constant 18 · instrs 16 · components 5
 of two awards that hold, only the one used is awarded: cells 44 · essential 10 · constant 18 · instrs 15 · components 5
 simplifyOnCompare simplifies both sides of a content comparison: cells 113 · essential 40 · constant 23 · instrs 48 · components 10
@@ -94,7 +94,10 @@ a unit in an answer's or an award's content: cells 90 · essential 30 · constan
 an award's math beside a reference and text is one math (#3666): cells 42 · essential 10 · constant 18 · instrs 13 · components 7
 an award's text beside text is one text (#3666): cells 72 · essential 20 · constant 25 · instrs 25 · components 11
 an award's boolean beside text is one boolean (#3666): cells 30 · essential 7 · constant 15 · instrs 7 · components 5
-a boolean beside text decides a boolean answer (#3666): cells 47 · essential 14 · constant 17 · instrs 14 · components 8
+a boolean beside text decides a boolean answer (#3666): cells 48 · essential 14 · constant 18 · instrs 14 · components 8
 a math beside text in a text answer is read as text (#3666): cells 40 · essential 10 · constant 18 · instrs 11 · components 4
 creditByAttempt lowers the credit after each incorrect submission (#3760): cells 46 · essential 10 · constant 18 · instrs 17 · components 3
 disableWrongChoices disables a choice submitted for less than full credit (#3760): cells 53 · essential 10 · constant 26 · instrs 16 · components 6
+its label is its label child's text, math in \( and \): cells 43 · essential 10 · constant 19 · instrs 13 · components 7
+its label is its name with labelIsName: cells 38 · essential 10 · constant 15 · instrs 12 · components 4
+the one input written in it takes its label: cells 40 · essential 10 · constant 16 · instrs 13 · components 6

@@ -165,12 +165,6 @@ expectedFailures:
             - "after the load: shows"
             - "after the load: renders t: columns[2].width is"
             - 'after the load: no error at "colNum=\"-2\""'
-    cells:
-        ref: "#4054"
-        reason: "a column's colNum is ignored, with no diagnostic and no box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "colNum=\"-2\""'
 ```
 
 ```yaml case
@@ -239,12 +233,6 @@ expect:
     shows: "a b c"
     references:
         - { ref: $t.numColumns, value: 3 }
-expectedFailures:
-    cells:
-        ref: "#4023"
-        reason: "a tabular has no numColumns property: cells-unknown-prop"
-        fails:
-            - "after the load: $t.numColumns is"
 ```
 
 ```yaml case
@@ -257,12 +245,6 @@ expect:
     shows: "ABCD"
     references:
         - { ref: $t.numColumns, value: 4 }
-expectedFailures:
-    cells:
-        ref: "#4023"
-        reason: "a tabular has no numColumns property: cells-unknown-prop"
-        fails:
-            - "after the load: $t.numColumns is"
 ```
 
 ```yaml case
@@ -281,16 +263,6 @@ expect:
         - { ref: $b.hAlign, value: end }
         - { ref: $u.numColumns, value: 4 }
         - { ref: $c.colSpan, value: 3 }
-expectedFailures:
-    cells:
-        ref: "#4023, #4038"
-        reason: "a tabular and a cell have no numColumns, colSpan or hAlign property; a colSpan that isn't whole covers one column"
-        fails:
-            - "after the load: $t.numColumns is"
-            - "after the load: $a.colSpan is"
-            - "after the load: $b.hAlign is"
-            - "after the load: $u.numColumns is"
-            - "after the load: $c.colSpan is"
 ```
 
 ```yaml case
@@ -301,12 +273,6 @@ expect:
     shows: "AB"
     references:
         - { ref: $t.numColumns, value: 1001 }
-expectedFailures:
-    cells:
-        ref: "#4023"
-        reason: "a tabular has no numColumns property: cells-unknown-prop"
-        fails:
-            - "after the load: $t.numColumns is"
 ```
 
 ```yaml case
@@ -322,13 +288,6 @@ expect:
     references:
         - { ref: $t.numColumns, value: 5 }
         - { ref: $u.numColumns, value: 0 }
-expectedFailures:
-    cells:
-        ref: "#4023"
-        reason: "a tabular has no numColumns property: cells-unknown-prop"
-        fails:
-            - "after the load: $t.numColumns is"
-            - "after the load: $u.numColumns is"
 ```
 
 ```yaml case
@@ -351,13 +310,6 @@ steps:
           shows: "[true] a b c"
           references:
               - { ref: $t.numColumns, value: 2 }
-expectedFailures:
-    cells:
-        ref: "#4023"
-        reason: "a tabular has no numColumns property: cells-unknown-prop"
-        fails:
-            - "after the load: $t.numColumns is"
-            - "after step 1 (setBoolean): $t.numColumns is"
 ```
 
 ```yaml case
@@ -390,18 +342,6 @@ expect:
             rows:
                 - cells: [{ col: 1, span: 3 }, { col: 4, span: 1 }, { col: 5, span: 1 }, { col: 6 }]
                 - cells: [{ col: 1, span: 2 }, { col: 3 }]
-expectedFailures:
-    cells:
-        ref: "#4038"
-        reason: "a colSpan that isn't a whole number is drawn across one column"
-        fails:
-            - "after the load: renders t: numColumns is"
-            - "after the load: renders t: rows[1].cells[1].span is"
-            - "after the load: renders t: rows[1].cells[2].col is"
-            - "after the load: renders t: rows[1].cells[3].col is"
-            - "after the load: renders t: rows[1].cells[4].col is"
-            - "after the load: renders t: rows[2].cells[1].span is"
-            - "after the load: renders t: rows[2].cells[2].col is"
 ```
 
 ```yaml case
@@ -469,14 +409,6 @@ expect:
         - { ref: $a.hAlign, value: start }
         - { ref: $b.hAlign, value: start }
         - { ref: $c.hAlign, value: end }
-expectedFailures:
-    cells:
-        ref: "#4023"
-        reason: "a cell has no hAlign property: cells-unknown-prop"
-        fails:
-            - "after the load: $a.hAlign is"
-            - "after the load: $b.hAlign is"
-            - "after the load: $c.hAlign is"
 ```
 
 ```yaml case
@@ -493,14 +425,6 @@ expect:
         - { ref: $a.hAlign, value: start }
         - { ref: $b.hAlign, value: center }
         - { ref: $c.hAlign, value: end }
-expectedFailures:
-    cells:
-        ref: "#4023"
-        reason: "a cell has no hAlign property: cells-unknown-prop"
-        fails:
-            - "after the load: $a.hAlign is"
-            - "after the load: $b.hAlign is"
-            - "after the load: $c.hAlign is"
 ```
 
 ```yaml case
@@ -532,16 +456,6 @@ expectedFailures:
             - "after the load: $b.hAlign is"
             - "after the load: $c.hAlign is"
             - "after the load: $f.hAlign is"
-    cells:
-        ref: "#4023"
-        reason: "a tabular and a cell have no numColumns or hAlign property: cells-unknown-prop"
-        fails:
-            - "after the load: $a.hAlign is"
-            - "after the load: $b.hAlign is"
-            - "after the load: $c.hAlign is"
-            - "after the load: $e.hAlign is"
-            - "after the load: $f.hAlign is"
-            - "after the load: $t.numColumns is"
 ```
 
 ```yaml case
@@ -571,16 +485,6 @@ expectedFailures:
         fails:
             - "after the load: $b.hAlign is"
             - "after the load: $c.hAlign is"
-            - 'after the load: no error at "colNum=\"0\""'
-            - 'after the load: no error at "colNum=\"-2\""'
-    cells:
-        ref: "#4054, #4023"
-        reason: "no diagnostic, and a tabular and a cell have no numColumns or hAlign property: cells-unknown-prop"
-        fails:
-            - "after the load: $a.hAlign is"
-            - "after the load: $b.hAlign is"
-            - "after the load: $c.hAlign is"
-            - "after the load: $t.numColumns is"
             - 'after the load: no error at "colNum=\"0\""'
             - 'after the load: no error at "colNum=\"-2\""'
 ```
@@ -616,15 +520,6 @@ expectedFailures:
             - "after the load: renders t: rows[1].cells[2].hAlign is"
             - "after the load: renders u: rows[1].cells[2].hAlign is"
             - 'after the load: no error at "colNum=\"0.4\""'
-    cells:
-        ref: "#4054"
-        reason: "a column's colNum is ignored, with no diagnostic: each column lands one past the one before it, the first at column 1"
-        fails:
-            - "after the load: renders t: numColumns is"
-            - "after the load: renders t: rows[1].cells[1].hAlign is"
-            - "after the load: renders t: rows[1].cells[2].hAlign is"
-            - "after the load: renders t: rows[1].cells[3].hAlign is"
-            - 'after the load: no error at "colNum=\"0.4\""'
 ```
 
 ```yaml case
@@ -640,13 +535,6 @@ expect:
     references:
         - { ref: $t.numColumns, value: 1000 }
         - { ref: $a.hAlign, value: start }
-expectedFailures:
-    cells:
-        ref: "#4023"
-        reason: "a tabular and a cell have no numColumns or hAlign property: cells-unknown-prop"
-        fails:
-            - "after the load: $t.numColumns is"
-            - "after the load: $a.hAlign is"
 ```
 
 ```yaml case
@@ -665,15 +553,6 @@ expect:
         - { ref: $a.endBorder, value: minor }
         - { ref: $b.hAlign, value: start }
         - { ref: $t.numColumns, value: 2 }
-expectedFailures:
-    cells:
-        ref: "#4023"
-        reason: "a tabular and a cell have no numColumns, hAlign or endBorder property: cells-unknown-prop"
-        fails:
-            - "after the load: $a.hAlign is"
-            - "after the load: $a.endBorder is"
-            - "after the load: $b.hAlign is"
-            - "after the load: $t.numColumns is"
 ```
 
 ```yaml case
@@ -707,18 +586,6 @@ expect:
             rows: [{ cells: [{ hAlign: start }, { hAlign: start }, { hAlign: end }] }]
         u:
             rows: [{ cells: [{ hAlign: start }, { hAlign: center }, { hAlign: end }] }]
-expectedFailures:
-    cells:
-        ref: "#4054"
-        reason: "a column's colNum is ignored: each column lands one past the one before it, the first at column 1"
-        fails:
-            - "after the load: renders t: columns[1].width is"
-            - "after the load: renders t: columns[3].width is"
-            - "after the load: renders t: rows[1].cells[1].hAlign is"
-            - "after the load: renders t: rows[1].cells[3].hAlign is"
-            - "after the load: renders u: rows[1].cells[1].hAlign is"
-            - "after the load: renders u: rows[1].cells[2].hAlign is"
-            - "after the load: renders u: rows[1].cells[3].hAlign is"
 ```
 
 ```yaml case
@@ -760,17 +627,6 @@ expectedFailures:
             - "after the load: renders v: columns:"
             - 'after the load: no error at "colNum=\"0\""'
             - 'after the load: no error at "colNum=\"-2\""'
-    cells:
-        ref: "#4054"
-        reason: "a column's colNum is ignored, with no diagnostic: each column lands one past the one before it, the first at column 1"
-        fails:
-            - "after the load: renders t: rows[1].cells[1].hAlign is"
-            - "after the load: renders t: rows[1].cells[2].hAlign is"
-            - "after the load: renders t: rows[1].cells[3].hAlign is"
-            - "after the load: renders u: rows[1].cells[1].hAlign is"
-            - "after the load: renders u: rows[1].cells[3].hAlign is"
-            - 'after the load: no error at "colNum=\"0\""'
-            - 'after the load: no error at "colNum=\"-2\""'
 ```
 
 ```yaml case
@@ -792,17 +648,6 @@ expect:
     renders:
         t: { numColumns: 2, rows: [{ cells: [{ hAlign: start }, { hAlign: start }] }] }
         u: { numColumns: 2, rows: [{ cells: [{ hAlign: end, endBorder: minor }, { hAlign: start }] }] }
-expectedFailures:
-    cells:
-        ref: "#4054"
-        reason: "a column's colNum is ignored: each column lands one past the one before it, the first at column 1"
-        fails:
-            - "after the load: renders t: numColumns is"
-            - "after the load: renders t: rows[1].cells[2].hAlign is"
-            - "after the load: renders u: numColumns is"
-            - "after the load: renders u: rows[1].cells[1].hAlign is"
-            - "after the load: renders u: rows[1].cells[1].endBorder is"
-            - "after the load: renders u: rows[1].cells[2].hAlign is"
 ```
 
 ### tabular.column-cells: the cells of a `<column>` in a tabular are not drawn, with a warning at the column
@@ -832,12 +677,10 @@ expect:
         - { level: warning, marks: '<column hAlign="end"><cell>X</cell></column>', code: doenet-w0266 }
 expectedFailures:
     cells:
-        ref: "#4024, #4023"
-        reason: "no warning at the column, and a tabular and a cell have no numColumns or hAlign property"
+        ref: "#4024"
+        reason: "no warning at the column"
         fails:
             - 'after the load: no warning at "<column hAlign=\"end\"><cell>X</cell></column>"'
-            - "after the load: $a.hAlign is"
-            - "after the load: $t.numColumns is"
 ```
 
 ```yaml case
@@ -920,11 +763,9 @@ expectedFailures:
             - 'after the load: no warning at "colNum=\"3\""'
             - 'after the load: no warning at "rowNum=\"2\""'
     cells:
-        ref: "#4037, #4023"
-        reason: "no warning at an ignored rowNum or colNum, and a cell has no hAlign property"
+        ref: "#4037"
+        reason: "no warning at an ignored rowNum or colNum"
         fails:
-            - "after the load: $a.hAlign is"
-            - "after the load: $b.hAlign is"
             - 'after the load: no warning at "rowNum=\"5\""'
             - 'after the load: no warning at "colNum=\"3\""'
             - 'after the load: no warning at "rowNum=\"2\""'
@@ -1019,13 +860,6 @@ expect:
     references:
         - { ref: $r1.header, value: true }
         - { ref: $r2.header, value: false }
-expectedFailures:
-    cells:
-        ref: "#4023"
-        reason: "a row has no header property: cells-unknown-prop"
-        fails:
-            - "after the load: $r1.header is"
-            - "after the load: $r2.header is"
 ```
 
 ```yaml case
@@ -1077,17 +911,6 @@ expect:
         - { ref: $c4.hAlign, value: justify }
         - { ref: $r2.hAlign, value: end }
         - { ref: $t.hAlign, value: justify }
-expectedFailures:
-    cells:
-        ref: "#4023"
-        reason: "a tabular, a row and a cell have no hAlign property: cells-unknown-prop"
-        fails:
-            - "after the load: $c1.hAlign is"
-            - "after the load: $c2.hAlign is"
-            - "after the load: $c3.hAlign is"
-            - "after the load: $c4.hAlign is"
-            - "after the load: $r2.hAlign is"
-            - "after the load: $t.hAlign is"
 ```
 
 ```yaml case
@@ -1103,16 +926,6 @@ expect:
         - { ref: $c.hAlign, value: start }
         - { ref: $r2.hAlign, value: center }
         - { ref: $d.hAlign, value: center }
-expectedFailures:
-    cells:
-        ref: "#4023"
-        reason: "a tabular, a row and a cell have no hAlign property: cells-unknown-prop"
-        fails:
-            - "after the load: $t.hAlign is"
-            - "after the load: $r.hAlign is"
-            - "after the load: $c.hAlign is"
-            - "after the load: $r2.hAlign is"
-            - "after the load: $d.hAlign is"
 ```
 
 ```yaml case
@@ -1133,16 +946,6 @@ expect:
         - { ref: $c3.hAlign, value: start }
         - { ref: $c4.hAlign, value: center }
         - { ref: $c6.hAlign, value: end }
-expectedFailures:
-    cells:
-        ref: "#4023"
-        reason: "a cell has no hAlign property: cells-unknown-prop"
-        fails:
-            - "after the load: $c1.hAlign is"
-            - "after the load: $c2.hAlign is"
-            - "after the load: $c3.hAlign is"
-            - "after the load: $c4.hAlign is"
-            - "after the load: $c6.hAlign is"
 ```
 
 ```yaml case
@@ -1159,13 +962,6 @@ expect:
     references:
         - { ref: $wide.hAlign, value: center }
         - { ref: $after.hAlign, value: end }
-expectedFailures:
-    cells:
-        ref: "#4023"
-        reason: "a cell has no hAlign property: cells-unknown-prop"
-        fails:
-            - "after the load: $wide.hAlign is"
-            - "after the load: $after.hAlign is"
 ```
 
 ```yaml case
@@ -1178,14 +974,6 @@ expect:
         - { ref: $t.hAlign, value: end }
         - { ref: $r.hAlign, value: justify }
         - { ref: $c.hAlign, value: center }
-expectedFailures:
-    cells:
-        ref: "#4023"
-        reason: "a tabular, a row and a cell have no hAlign property: cells-unknown-prop"
-        fails:
-            - "after the load: $t.hAlign is"
-            - "after the load: $r.hAlign is"
-            - "after the load: $c.hAlign is"
 ```
 
 ```yaml case
@@ -1205,14 +993,6 @@ expectedFailures:
     js:
         ref: "#3072, #2825"
         reason: "no diagnostic, and the cell reads the value as start, not as not written; no box"
-        fails:
-            - "after the load: shows"
-            - "after the load: renders t: rows[1].cells[1].hAlign is"
-            - "after the load: $c.hAlign is"
-            - 'after the load: no error at "hAlign=\"middle\""'
-    cells:
-        ref: "#4031, #4023"
-        reason: "no diagnostic, and a cell has no hAlign property"
         fails:
             - "after the load: shows"
             - "after the load: renders t: rows[1].cells[1].hAlign is"
@@ -1270,16 +1050,6 @@ expect:
         - { ref: $r2.vAlign, value: bottom }
         - { ref: $u.vAlign, value: middle }
         - { ref: $r3.vAlign, value: middle }
-expectedFailures:
-    cells:
-        ref: "#4023"
-        reason: "a tabular and a row have no vAlign property: cells-unknown-prop"
-        fails:
-            - "after the load: $t.vAlign is"
-            - "after the load: $r1.vAlign is"
-            - "after the load: $r2.vAlign is"
-            - "after the load: $u.vAlign is"
-            - "after the load: $r3.vAlign is"
 ```
 
 ```yaml case
@@ -1299,14 +1069,6 @@ expectedFailures:
     js:
         ref: "#3072, #2825"
         reason: "no diagnostic, and the row reads the value as middle, not as not written; no box"
-        fails:
-            - "after the load: shows"
-            - "after the load: renders t: rows[1].vAlign is"
-            - "after the load: $r.vAlign is"
-            - 'after the load: no error at "vAlign=\"sideways\""'
-    cells:
-        ref: "#4031, #4023"
-        reason: "no diagnostic, and a row has no vAlign property"
         fails:
             - "after the load: shows"
             - "after the load: renders t: rows[1].vAlign is"
@@ -1365,19 +1127,6 @@ expect:
         - { ref: $r1.bottomBorder, value: minor }
         - { ref: $r2.bottomBorder, value: medium }
         - { ref: $r3.bottomBorder, value: none }
-expectedFailures:
-    cells:
-        ref: "#4023"
-        reason: "a row and a cell have no bottomBorder property: cells-unknown-prop"
-        fails:
-            - "after the load: $c1.bottomBorder is"
-            - "after the load: $c2.bottomBorder is"
-            - "after the load: $c3.bottomBorder is"
-            - "after the load: $c4.bottomBorder is"
-            - "after the load: $c5.bottomBorder is"
-            - "after the load: $r1.bottomBorder is"
-            - "after the load: $r2.bottomBorder is"
-            - "after the load: $r3.bottomBorder is"
 ```
 
 ```yaml case
@@ -1397,16 +1146,6 @@ expect:
         - { ref: $c3.endBorder, value: medium }
         - { ref: $c4.endBorder, value: major }
         - { ref: $c5.endBorder, value: none }
-expectedFailures:
-    cells:
-        ref: "#4023"
-        reason: "a cell has no endBorder property: cells-unknown-prop"
-        fails:
-            - "after the load: $c1.endBorder is"
-            - "after the load: $c2.endBorder is"
-            - "after the load: $c3.endBorder is"
-            - "after the load: $c4.endBorder is"
-            - "after the load: $c5.endBorder is"
 ```
 
 ```yaml case
@@ -1424,14 +1163,6 @@ expect:
         - { ref: $wide.hAlign, value: center }
         - { ref: $wide.endBorder, value: major }
         - { ref: $tail.endBorder, value: none }
-expectedFailures:
-    cells:
-        ref: "#4023"
-        reason: "a cell has no hAlign or endBorder property: cells-unknown-prop"
-        fails:
-            - "after the load: $wide.hAlign is"
-            - "after the load: $wide.endBorder is"
-            - "after the load: $tail.endBorder is"
 ```
 
 ```yaml case
@@ -1453,19 +1184,6 @@ expect:
         - { ref: $t.bottomBorder, value: medium }
         - { ref: $t.endBorder, value: minor }
         - { ref: $u.topBorder, value: none }
-expectedFailures:
-    cells:
-        ref: "#4023"
-        reason: "a tabular and a row have no border properties: cells-unknown-prop"
-        fails:
-            - "after the load: $r1.startBorder is"
-            - "after the load: $r2.startBorder is"
-            - "after the load: $r3.startBorder is"
-            - "after the load: $t.topBorder is"
-            - "after the load: $t.startBorder is"
-            - "after the load: $t.bottomBorder is"
-            - "after the load: $t.endBorder is"
-            - "after the load: $u.topBorder is"
 ```
 
 ```yaml case
@@ -1496,17 +1214,6 @@ expectedFailures:
             - 'after the load: no error at "topBorder=\"thick\""'
             - 'after the load: no error at "bottomBorder=\"dotted\""'
             - 'after the load: unexpected info doenet-i0048 at "<tabular name=\"t\" topBorder=\"thick\"'
-    cells:
-        ref: "#4031, #4023"
-        reason: "no diagnostic, and a tabular, a row and a cell have no border properties"
-        fails:
-            - "after the load: shows"
-            - "after the load: $t.topBorder is"
-            - "after the load: $r.bottomBorder is"
-            - "after the load: renders t: rows[1].cells[1].bottomBorder is"
-            - "after the load: $c.bottomBorder is"
-            - 'after the load: no error at "topBorder=\"thick\""'
-            - 'after the load: no error at "bottomBorder=\"dotted\""'
 ```
 
 ```yaml case
@@ -1526,14 +1233,6 @@ expectedFailures:
     js:
         ref: "#3072, #2825"
         reason: "no diagnostic, and the cell reads the value as none, not as not written; no box"
-        fails:
-            - "after the load: shows"
-            - "after the load: renders t: rows[1].cells[1].endBorder is"
-            - "after the load: $c.endBorder is"
-            - 'after the load: no error at "endBorder=\"dashed\""'
-    cells:
-        ref: "#4031, #4023"
-        reason: "no diagnostic, and a cell has no endBorder property"
         fails:
             - "after the load: shows"
             - "after the load: renders t: rows[1].cells[1].endBorder is"
@@ -1612,12 +1311,6 @@ expect:
         t:
             numColumns: 1001
             rows: [{ cells: [{ col: 1, span: 1000, endBorder: major }, { col: 1001, endBorder: minor }] }]
-expectedFailures:
-    cells:
-        ref: "#4054"
-        reason: "a column's colNum is ignored, so the column with the end border lands at column 1"
-        fails:
-            - "after the load: renders t: rows[1].cells[1].endBorder is"
 ```
 
 ## What a cell holds
@@ -1754,13 +1447,6 @@ expect:
     references:
         - { ref: $c.prefill, value: "7" }
         - { ref: $d.prefill, value: "" }
-expectedFailures:
-    cells:
-        ref: "#4023"
-        reason: "a cell has no prefill property: cells-unknown-prop"
-        fails:
-            - "after the load: $c.prefill is"
-            - "after the load: $d.prefill is"
 ```
 
 ```yaml case
@@ -1775,7 +1461,7 @@ expect:
 ## Open items
 
 - **Size properties.** A size property (`$t.width`) shows nothing on the JavaScript core (#4006),
-  and is no property on the cells core (#4023); `tabular.size` is checked through what is drawn.
+  and is presentation on the cells core (ADR 0089), no property; `tabular.size` is checked through what is drawn.
 - **`addChildren` and `deleteChildren`**, the actions that add rows to a tabular and remove them:
   no statement yet.
 - The meta properties every tag has (`hidden`, `disabled`, `fixed`, `fixLocation`, `styleNumber`,

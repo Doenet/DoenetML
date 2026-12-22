@@ -192,4 +192,15 @@ spec! {
         act("ans", "submitAnswer")
         expect { "c1.submitted" = 1, "c2.submitted" = 0, "ci.feedbacks" = "" }
     }
+
+    // An entry of `choiceTexts` is a text a condition compares, and the
+    // whole sequence is every choice's text, spliced where a list is read
+    // (#2995).
+    case "choiceTexts entries compare as texts and the whole joins" {
+        doenet r#"<choiceInput name="ci"><choice>a</choice><choice>b</choice></choiceInput>
+                  <boolean name="b">$ci.choiceTexts[1] = a and $ci.choiceTexts[2] = b</boolean>
+                  <text name="t">$ci.choiceTexts</text>
+                  <list type="text" name="l">$ci.choiceTexts</list>"#;
+        expect { "b.value" = 1, "t.value" = "a, b", "l.numItems" = 2 }
+    }
 }
