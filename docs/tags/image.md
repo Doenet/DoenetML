@@ -33,3 +33,26 @@ expect:
         w: { width: 255px, source: b.png }
         p: { width: 850px }
 ```
+
+## Description
+
+### image.description: an image is described by its `<description>`
+
+**Statement.** An image is drawn with its `<shortDescription>` as its alternative text and with
+the `<description>` written in it as its long description, which isn't drawn with the content
+around the image (`description.md`).
+
+```yaml case
+name: a description written in an image describes it
+doenetML: <image name="i" source="a.png"><shortDescription>d</shortDescription><description><p>Long</p></description></image>
+expect:
+    shows: ""
+    renders:
+        i: { description: Long, shortDescription: d }
+expectedFailures:
+    cells:
+        ref: "#4134"
+        reason: "no description is sent for the image"
+        fails:
+            - "after the load: renders i: description"
+```

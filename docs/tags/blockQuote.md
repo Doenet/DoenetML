@@ -17,3 +17,9 @@ name: a block quote draws its content
 doenetML: <blockQuote><p>quoted <em>words</em></p><p>more</p></blockQuote>
 expect: { shows: quoted words more }
 ```
+
+```yaml case
+name: a block quote keeps the spaces between its children
+doenetML: <blockQuote><text>hello</text> <text>there</text></blockQuote>
+expect: { shows: hello there }
+```

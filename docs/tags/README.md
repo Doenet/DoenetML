@@ -420,6 +420,10 @@ The features of the case format a row may name, as `open: needs a format feature
   document's numbering at (`initializeCounters`), which the case's `flags` can't set.
 - `a load from the variant a document reports`: a `load` step in the variant an earlier load
   reported to its host (its `generatedVariantInfo`), not by index.
+- `a step that reports a video's playback`: what a video's player reports to the core as it plays
+  (ready with a duration, started, a segment watched, paused, ended, a new source), which no step
+  makes, so a case can't read a video's `time`, `duration`, `secondsWatched` or `fractionWatched`
+  after it.
 
 ### The check
 
