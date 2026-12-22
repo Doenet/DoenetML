@@ -366,6 +366,44 @@ describe("element ids", () => {
         });
     }
 
+    test("a slider of number items runs over its items, as DoenetViewer's", async () => {
+        const container = document.createElement("div");
+        const root = createRoot(container);
+        const node = {
+            type: "element",
+            name: "slider",
+            attributes: {},
+            children: [],
+            data: {
+                id: 1,
+                props: {
+                    label: "",
+                    labelHasLatex: false,
+                    from: null,
+                    to: null,
+                    step: null,
+                    value: 3,
+                    items: [1, 3, 4],
+                },
+            },
+        } as any;
+        await act(() =>
+            root.render(
+                <Provider store={clientStore()}>
+                    <Slider node={node} htmlId="s" ancestors="" />
+                </Provider>,
+            ),
+        );
+        const input = container.querySelector("#s_input") as HTMLInputElement;
+        expect([input.min, input.max, input.value]).toEqual(["1", "4", "3"]);
+        expect(
+            [...container.querySelectorAll("#s-datalist option")].map((o) =>
+                o.getAttribute("label"),
+            ),
+        ).toEqual(["1", "3", "4"]);
+        await act(() => root.unmount());
+    });
+
     test("a slider's track box takes its authored width, else DoenetViewer's default", async () => {
         const node = (props: object) =>
             ({
