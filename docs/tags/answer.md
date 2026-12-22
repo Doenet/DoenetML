@@ -3840,16 +3840,6 @@ steps:
   - { do: submit, name: a, expect: { shows: "(-4.1,7.4) (6.8,9.1) [graph: point, point] [answer] 0.5" } }
   - { do: drag, name: A, to: [6.9, 9], expect: {} }
   - { do: submit, name: a, expect: { shows: "(-4.1,7.4) (6.8,9.1) [graph: point, point] [answer] 1" } }
-expectedFailures:
-    cells:
-        ref: "#3668"
-        reason: "a <list> inside a <when> is cells-unsupported"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-arity-mismatch at "<list>$A $B</list>"'
-            - 'after step 2 (submit): shows'
-            - 'after step 4 (submit): shows'
-            - 'after step 6 (submit): shows'
 ```
 
 ```yaml case
