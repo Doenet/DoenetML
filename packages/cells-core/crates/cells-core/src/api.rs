@@ -598,6 +598,12 @@ pub struct ElementData {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "tsify", tsify(optional))]
     pub html_id: Option<String>,
+    /// The DAST node it was built from, numbered as `Diagnostic.node` is,
+    /// so an editor can go from the element to its source. None for one
+    /// built from no node of its own (the input an answer makes).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "tsify", tsify(optional))]
+    pub node: Option<u32>,
     /// The values of its props. JSON has no NaN: a number prop that may be
     /// NaN is `number | null`, and a viewer reads null as NaN.
     #[cfg_attr(feature = "tsify", tsify(type = "Record<string, unknown>"))]
@@ -642,6 +648,11 @@ pub struct ErrorData {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "tsify", tsify(optional))]
     pub position: Option<Position>,
+    /// The DAST node it stands for, numbered as `Diagnostic.node` is; None
+    /// for a box about no node.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "tsify", tsify(optional))]
+    pub node: Option<u32>,
     /// The view's own: which of the document's diagnostics, in the core's
     /// order, the box shows. The core API reads it for `position` and
     /// sends it no further.
@@ -890,6 +901,7 @@ mod tests {
                     data: ElementData {
                         id: 1,
                         html_id: None,
+                        node: None,
                         props: BTreeMap::from([("value".into(), json!("x"))]),
                         writable: vec![
                             WritableProp {

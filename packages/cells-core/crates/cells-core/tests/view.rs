@@ -369,6 +369,37 @@ fn hiding_a_list_items_lead_hands_the_lead_to_the_next() {
     assert_eq!(leads, Value::Bool(true));
 }
 
+/// Check work turned off takes the section's button away: the view sends
+/// no removal, so it sends `false` over the `true` it sent while check
+/// work was on (#3973).
+#[test]
+fn check_work_turned_off_takes_the_sections_button_away() {
+    let mut doc = load(
+        r#"<booleanInput name="b"/><problem name="s" sectionWideCheckWork="$b"><answer name="a">x</answer></problem>"#,
+    )
+    .unwrap();
+    let (mut v, _) = view(&doc, DisplayFlags::default());
+    let s = doc.resolve_path("s").unwrap();
+    let id = v.id_of(s).unwrap();
+    let b = doc.resolve_path("b").unwrap();
+    let value = doc.prop_cells(b, "value").unwrap()[0];
+    let button_after = |doc: &mut Document, v: &mut View, on: f64| {
+        let tick = doc.request(&[Request {
+            cell: value,
+            value: on,
+        }]);
+        let diff = v.after_tick(doc, &tick);
+        let changed = &diff.elements[&id];
+        match (&changed.changed_state, &changed.new_flat_dast_element) {
+            (Some(state), _) => state["createSubmitAllButton"].clone(),
+            (None, Some(whole)) => props(whole)["createSubmitAllButton"].clone(),
+            _ => panic!("the section changes"),
+        }
+    };
+    assert_eq!(button_after(&mut doc, &mut v, 1.0), Value::Bool(true));
+    assert_eq!(button_after(&mut doc, &mut v, 0.0), Value::Bool(false));
+}
+
 #[test]
 fn a_list_is_separated_by_commas() {
     let doc =
@@ -2576,4 +2607,43 @@ fn a_matrix_inputs_boxes_are_named_by_their_row_and_column() {
     .map(Value::from)
     .collect();
     assert_eq!(names, want);
+}
+
+#[test]
+fn an_element_names_the_dast_node_it_was_built_from() {
+    // An attribute nothing reads gives a diagnostic on the element's node.
+    let doc = load(
+        r#"<p name="p" bogusP="1">one <math name="m" bogusM="1">x</math></p>
+<p><answer name="a"><label>A</label>x</answer></p>"#,
+    )
+    .unwrap();
+    let node_of = |attr: &str| {
+        doc.diagnostics()
+            .iter()
+            .find(|d| d.message.contains(attr))
+            .and_then(|d| serde_json::to_value(d.node).ok())
+            .unwrap_or_else(|| panic!("no diagnostic for {attr}"))
+    };
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let node = |e: &FlatDastElement| match e {
+        FlatDastElement::Element { data, .. } => data.node,
+        FlatDastElement::Error { data, .. } => data.node,
+    };
+    let p = node(element(&root, &v, &doc, "p"));
+    let m = node(element(&root, &v, &doc, "m"));
+    assert!(p.is_some() && m.is_some() && p != m);
+    assert_eq!(Value::from(p.unwrap()), node_of("bogusP"));
+    assert_eq!(Value::from(m.unwrap()), node_of("bogusM"));
+    // The input the answer makes is built from no node of its own.
+    let made = match element(&root, &v, &doc, "a") {
+        FlatDastElement::Element { children, .. } => children
+            .iter()
+            .find_map(|c| match c {
+                FlatDastContent::Element(e) => Some(e.id),
+                FlatDastContent::Text(_) => None,
+            })
+            .unwrap(),
+        FlatDastElement::Error { .. } => panic!(),
+    };
+    assert_eq!(node(&root.elements[&made]), None);
 }

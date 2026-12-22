@@ -439,13 +439,6 @@ steps:
       name: n
       value: "1"
       expect: { shows: "[1] 1 1 1" }
-expectedFailures:
-    cells:
-        ref: "#3015"
-        reason: "a <repeatForSequence extend> of one whose length an input sets shows nothing as the length grows from 0; the extend of the <p> follows"
-        fails:
-            - 'after step 1 (typeMath): shows'
-            - 'after step 2 (typeMath): shows'
 ```
 
 ### REFERENCES-1.3: a reference that names an input is its value; one to what shows content shows it again
@@ -1695,12 +1688,6 @@ steps:
     - { do: typeMath, name: count, value: "2", expect: { shows: "1, 4 [1] [2] [2] 1, 4 1, 4 1, 4" } }
     - { do: typeMath, name: to, value: "5", expect: { shows: "1, 25 [1] [5] [2] 1, 25 1, 25 1, 25" } }
     - { do: typeMath, name: count, value: "3", expect: { shows: "1, 9, 25 [1] [5] [3] 1, 9, 25 1, 9, 25 1, 9, 25" } }
-expectedFailures:
-    cells:
-        ref: "#3015"
-        reason: "a <repeat for> over a sequence whose count an input sets shows nothing at a count of one, nor do its extends"
-        fails:
-            - 'after step 1 (typeMath): shows'
 ```
 
 ```yaml case

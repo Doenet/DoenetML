@@ -18,6 +18,7 @@
         "parity": "npm run build && node parity/run.mjs",
         "parity:run": "node parity/run.mjs",
         "parity:lock": "node parity/lock.mjs",
+        "parity:crash": "node parity/crash.mjs",
         "test-cypress": "cypress open",
         "test-cypress-all": "cypress run -b 'chrome' --config video=false --headless",
         "test-cypress-fast-fail": "cypress run -b 'chrome' --headless --config video=false,retries=0,defaultCommandTimeout=8000",
