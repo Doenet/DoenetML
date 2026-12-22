@@ -353,7 +353,12 @@ reload/host cases, which move to family 7.
      `prototype/clickTargetTag.cy.js` (`tagSpecific/clickTarget.cy.js`; the prototype draws a
      click target as `DoenetViewer` does, a `span.doenet-click-target[role=button]` around it),
      `prototype/updateValueTag.cy.js` (`tagSpecific/updatevalue.cy.js` but its skipped
-     read-only case) and `prototype/a11yDisclosureToggleAccessibility.cy.js`.
+     read-only case), `prototype/a11yDisclosureToggleAccessibility.cy.js` and
+     `prototype/parsonsTag.cy.js` (`tagSpecific/parsons.cy.js`).
+   - **Tried, not yet worth porting**: `tagSpecific/matching.cy.js` and `cardSort.cy.js`. None
+     of their 26 cases pass, because the cells core sends a `<matching>` with no props, so its
+     lists are drawn empty (#3349). Their sums read `$_document1.creditAchieved`, which the
+     cells core also refuses.
 4. **Sliders and graph controls (drag)**, about 60 tests.
    - Specs:
      - `tagSpecific/slider.cy.js`, 9
@@ -397,8 +402,10 @@ reload/host cases, which move to family 7.
      `layoutSelect.cy.js` and `layoutRenderCommas.cy.js`, whole files.
    - **Tried, not yet worth porting** (most cases fail on renderer parity, so they would be
      almost all known failures):
-     - `tagSpecific/sectioning.cy.js`: titles have no `${id}_title` id;
-     - `tagSpecific/label.cy.js`: markup in a label keeps no ids;
+     - `tagSpecific/sectioning.cy.js`: titles have no `${id}_title` id (4 of 17 pass,
+       tried again on 2026-12-22);
+     - `tagSpecific/label.cy.js`: markup in a label keeps no ids (0 of 6 pass, tried again
+       on 2026-12-22);
      - `tagSpecific/list.cy.js`: list numbers don't line up with the first row, and choice
        inputs draw no label element;
      - `tagSpecific/tabular.cy.js`: cell padding;
@@ -420,8 +427,10 @@ reload/host cases, which move to family 7.
      - `chemistry/atom.cy.js`
    - JSXGraph. **Ported** whole, in `prototype/`: `graphTag`, `legendTag`, `labelMaskTag`,
      `lineFamilyLabelsTag`, `slopeFieldTag`, `pegboardTag`, `polygonBordersTag` and
-     `lineSegmentTag` (`.cy.js`).
-     `vennMeasure.cy.js` is skipped in the original, so it isn't ported.
+     `lineSegmentTag` (`.cy.js`). `pointTag` and `circleTag` hold the cases that run as
+     written. Their reload cases drive the core with `callAction1` and saved state, so they
+     wait on family 7. `pointvectorlists.cy.js` moves every list with `callAction1`, so it
+     waits too. `vennMeasure.cy.js` is skipped in the original, so it isn't ported.
      - `tagSpecific/graph.cy.js`
      - `tagSpecific/legend.cy.js`
      - `tagSpecific/labelMask.cy.js`

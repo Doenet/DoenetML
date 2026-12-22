@@ -17,6 +17,12 @@ spec! {
         expect { "a.value" = 4, "m.value" = 14 }
     }
 
+    // #3479: a lone `-0` is kept as written, and is still the number 0.
+    case "a lone -0 is kept as written, and is 0" {
+        doenet r#"<math name="m">-0</math><number name="n">$m + 1</number>"#;
+        expect { "n.value" = 1 }
+    }
+
     case "a symbolic math is its expression, which follows the numbers it reads" {
         doenet r#"<numberInput name="a" value="2"><label>a</label></numberInput>
                   <math name="f">x^2 + $a</math>

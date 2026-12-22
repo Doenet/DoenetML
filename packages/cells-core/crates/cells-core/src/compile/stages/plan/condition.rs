@@ -1345,9 +1345,8 @@ impl<'t> CondParser<'t> {
         }
         let first = *self.src.0.first()?;
         let d = self.dast;
-        NodeId::below(d.len()).find(|&k| {
-            d.kind(k) == NodeKind::Element && d.children(k).contains(&first)
-        })
+        NodeId::below(d.len())
+            .find(|&k| d.kind(k) == NodeKind::Element && d.children(k).contains(&first))
     }
 
     /// Whether operand `a` is one reference to a list.

@@ -314,7 +314,8 @@ pub(crate) trait AggregateTree {
                 self.mark_counted(s);
                 self.mark_counted(p);
             }
-            let pairs = items.iter().map(|i| (i.weight, i.credit)).collect();
+            let pairs: Vec<_> = items.iter().map(|i| (i.weight, i.credit)).collect();
+            self.carried_weight(c, &pairs, deeper);
             match self.mean_credit(c, pairs) {
                 Some(mean) => {
                     self.fill(s, AggOp::Credit, Fill::Alias(mean));
@@ -362,6 +363,14 @@ pub(crate) trait AggregateTree {
     /// step (amended by #2808: a cascade tracks its steps' progress and
     /// does not make them aggregate).
     fn untracked_credit(&mut self, c: Self::C) {
+        // It carries no weight (ANSWERS-1.5).
+        if let Some(w) = self
+            .type_of(c)
+            .aggregate_prop(AggOp::CarriedWeight, Collection::ScoredItems)
+        {
+            let s = self.port(c, w);
+            self.fill(s, AggOp::CarriedWeight, Fill::Const(0.0));
+        }
         let (s, p) = self.credit_slots(c);
         let mut items = Vec::new();
         self.scored_items(c, None, c, &mut items);
@@ -403,6 +412,51 @@ pub(crate) trait AggregateTree {
             None => Fill::Counted(1.0),
         };
         self.fill(ps, AggOp::ProgressCredit, progress);
+    }
+
+    /// The weight aggregating container `c` carries, when its type
+    /// declares one (ANSWERS-1.5, #3703): its written weight while its
+    /// scored items, (weight, credit) in `pairs`, weigh anything, else 0.
+    fn carried_weight(&mut self, c: Self::C, pairs: &[(Self::N, Self::N)], deeper: bool) {
+        let ty = self.type_of(c);
+        let Some(w) = ty.aggregate_prop(AggOp::CarriedWeight, Collection::ScoredItems) else {
+            return;
+        };
+        let written = ty
+            .prop_index("weightWritten")
+            .expect("a carried weight beside the weight written");
+        let (s, written) = (self.port(c, w), self.port(c, written));
+        if deeper {
+            self.mark_counted(s);
+        }
+        // The items' total weight, a sum of their weights alone, which
+        // folds to a constant where they are constants.
+        let mut weights: Vec<Self::N> = pairs.iter().map(|&(w, _)| w).collect();
+        while weights.len() > 1 {
+            weights = weights
+                .chunks(CHUNK)
+                .map(|chunk| match chunk {
+                    [one] => *one,
+                    _ => self.op_at(
+                        c,
+                        OpSpec::Vec(VecOp::Reduce {
+                            op: crate::program::Reduction::Sum,
+                            n: byte(chunk.len()),
+                        }),
+                        chunk.to_vec(),
+                    ),
+                })
+                .collect();
+        }
+        let fill = match weights.first() {
+            None => Fill::Counted(0.0),
+            Some(&total) => {
+                let zero = self.constant_node(0.0);
+                let weighs = self.op_at(c, OpSpec::Lt, vec![zero, total]);
+                Fill::Op(OpSpec::Mul, vec![written, weighs])
+            }
+        };
+        self.fill(s, AggOp::CarriedWeight, fill);
     }
 
     /// The weighted mean of `items`, the scored items inside `c`; None

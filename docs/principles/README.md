@@ -449,6 +449,7 @@ single quotes, where a backslash is only itself. The runner refuses an expected 
 | `submit` | `name` | clicks the check-work button of the answer `name` (or of a `<pretzel>`, `<matching>` or `<cardSort>`, graded as one), or of the container `name` with section-wide check work, which submits every answer in it |
 | `drag` | `name`, `to`, `part` (optional) | drags the object `name` and lets go: a point to `to`, `[x, y]`; a vector by its `part`, `head` (the default) or `tail` to `to`, `[x, y]`, or `whole`, by the arrow, until its tail and head are `to`, `[[x1, y1], [x2, y2]]` (the arrow moves rigidly: `to` must keep the displacement the vector is drawn with, or the step fails, unless a check has failed before it); a circle by its center to `to`; a whole line or segment until its two points are `to`, `[[x1, y1], [x2, y2]]`; a whole polygon (a `<triangle>`, a `<rectangle>`, a `<regularPolygon>`) or `<polyline>` until its vertices are `to`, every one (a whole line, segment, polygon or polyline moves rigidly too: `to` must move each point drawn as it moves the first, or the step fails, unless a check has failed before it); with `part` a number, from 1, one vertex of a polygon or a polyline, or one endpoint of a segment, alone, to `to`, `[x, y]` (`part: 2`, the second; the step fails for a vertex past the last one drawn, unless a check has failed before it) |
 | `open`, `close` | `name` | clicks the heading of the solution, hint or collapsible division `name` to open it, or to close it |
+| `wait` | `ms` (a number above 0) | waits `ms` milliseconds: each running animation (`<animateFromSequence>`) takes the steps due in that time, in the order they are due; steps due at the same time run in an order that differs between the cores. The time is the core's own clock, not the test's: it passes only in a `wait`, so between waits an animation stands still however long the case takes |
 | `reload` | | the document is saved, and loaded again from what was saved |
 | `load` | `doenetML`, `variant` (both optional) | the document is loaded again with nothing saved: as the case writes it, or as `doenetML`, an edit the author made; in the same variant, or in variant `variant`. Later steps read that DoenetML. A `«name»` bound before keeps its value, so a load in another variant can say what stays the same, or, with `«≠name»`, what changes |
 
@@ -491,7 +492,10 @@ both for an answer, a pretzel, a matching or a card sort (and for a component a 
 end of a drag; for `open` and `close`, `revealSolution`/`closeSolution` on a solution,
 `revealSection`/`closeSection` on a division, and on a hint `revealHint`/`closeHint` (the cells
 core's `toggle` with `open`). On the cells core, the core API's `HeadlessCore` turns each action into the
-request or the call it means. `reload` is `serializeState`, then a new core created with that as its
+request or the call it means. `wait` is no action: it is `advanceTime`, which each core's
+`HeadlessCore` has for its own clock (on the cells core, the core API's `setTime`). After a `reload` partway through
+an animation's interval, the JavaScript core waits a whole interval, as in a browser, and the cells
+core what was left of it, so a case that waits again reloads just after a step. `reload` is `serializeState`, then a new core created with that as its
 `savedState`; `load` is a new core created with no `savedState`. Each core is created with the
 case's `flags`.
 
@@ -720,6 +724,44 @@ An `expect` has any of:
   A name drawn outside a graph that is none of these (a `<text>`, and today a `<matching>`, a
   `<parsons>` or a `<pretzel>`, which draw check-work buttons of their own) has no description
   yet, and fails the check saying so.
+
+  A check that says `kind: spreadsheet` reads what a `<spreadsheet>` draws, its grid as a reader
+  sees it (`spreadsheets.ts`, beside `graphics.ts`). The cores draw a spreadsheet differently,
+  and the description says, in the same fields, what each draws: on the JavaScript core, a grid
+  (Handsontable) with headers, hidden and fixed rows and columns, its formulas computed, and cells
+  a reader can type into; on the cells core, a table of the rows written, in the order written,
+  with none of these (#2923, #2970). Its fields:
+    - `numRows`, `numColumns`: the size of the grid, hidden rows and columns included; of a
+      table, its rows, and the most columns a row covers.
+    - `rows`: the rows drawn, each a list of the texts of the cells drawn in it, a hidden row or
+      column left out (`[["1", "2"], ["", ""]]`; write each text quoted). A grid's cell draws its
+      text, a formula (`=A1+1`) as its value and an error as its code (`#DIV/0!`), as its formula
+      engine computes them; a table's cell draws its children, read as `shows` reads them (a
+      `<math>` as the text of its LaTeX, where the grid draws the cell's text, `x²`), a cell that
+      spans columns once. **The number of rows, and of each row's cells, is always compared**, and
+      each text as `shows` compares it, spaces aside.
+    - `rowHeaders`, `columnHeaders`: the labels drawn beside the rows drawn and above the columns
+      drawn (`["1", "3"]` with row 2 hidden; `["A", "B"]`), `null` when none are drawn.
+    - `hiddenRows`, `hiddenColumns`: the rows and columns hidden, counted from 1, each once, in
+      order (a number outside the grid hides nothing).
+    - `fixedRowsTop`, `fixedColumnsLeft`: how many rows at the top, and columns at the left, stay
+      in view when it scrolls.
+    - `width`, `height`: as CSS draws them (`100%`, `300px`), `null` when unset.
+    - `editable`: whether a reader can type into it at all (not when it is `disabled` or `fixed`);
+      `fixedCells`: of one a reader can type into, the cells drawn they can't, by address (`B4`);
+      `headerCells`: the cells drawn as headers, by address.
+
+  ```yaml
+  renders:
+      s: { kind: spreadsheet, numRows: 2, rows: [["1", "2"], ["", ""]], columnHeaders: [A, B] }
+  ```
+
+  Every field but `rows` is compared whole. A mismatch names the field (`renders s: numRows is 4,
+  expected 2`), or, in `rows`, how many rows are drawn (`renders s: rows: 4 drawn, expected 2`),
+  how many cells a row draws (`renders s: rows[2]: 3 cells drawn (["a","b","c"]), expected 2`),
+  or a cell, by its row and column among those drawn, from 1 (`renders s: rows[1][2] is
+  "=A1+1", expected "2"`). No step types into a cell: the JavaScript core's renderer sends the
+  edit (`onChange`), and the cells core has no action for it.
 
 - `references`: what references are, written where the document doesn't have them, each
   `{ ref, at, value }`:
