@@ -1,10 +1,10 @@
 a document with nothing scored has full credit: cells 9 · essential 0 · constant 9 · instrs 0 · components 2
-the automatic name _document1 names the document: cells 37 · essential 10 · constant 14 · instrs 12 · components 4
-a paginator's sections count their answers flat: cells 141 · essential 44 · constant 36 · instrs 56 · components 14
-documentWideCheckWork turned on late keeps the answers just submitted: cells 57 · essential 13 · constant 12 · instrs 29 · components 4
-an empty problem carries no weight: cells 51 · essential 11 · constant 21 · instrs 16 · components 5
-answers and problems of weight 0 count for nothing: cells 196 · essential 53 · constant 41 · instrs 91 · components 14
-the document's credit as a value: cells 39 · essential 10 · constant 15 · instrs 13 · components 4
-an attribute nothing reads warns, and the document loads: cells 39 · essential 10 · constant 16 · instrs 12 · components 4
-an answer counts only while every case around it is active: cells 80 · essential 24 · constant 20 · instrs 34 · components 11
-hidden answers still count: cells 73 · essential 22 · constant 24 · instrs 25 · components 8
+the automatic name _document1 names the document: cells 38 · essential 10 · constant 15 · instrs 12 · components 4
+a paginator's sections count their answers flat: cells 142 · essential 44 · constant 37 · instrs 56 · components 14
+documentWideCheckWork turned on late keeps the answers just submitted: cells 58 · essential 13 · constant 13 · instrs 29 · components 4
+an empty problem carries no weight: cells 52 · essential 11 · constant 22 · instrs 16 · components 5
+answers and problems of weight 0 count for nothing: cells 197 · essential 53 · constant 42 · instrs 91 · components 14
+the document's credit as a value: cells 40 · essential 10 · constant 16 · instrs 13 · components 4
+an attribute nothing reads warns, and the document loads: cells 40 · essential 10 · constant 17 · instrs 12 · components 4
+an answer counts only while every case around it is active: cells 81 · essential 24 · constant 21 · instrs 34 · components 11
+hidden answers still count: cells 74 · essential 22 · constant 25 · instrs 25 · components 8
