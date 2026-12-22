@@ -22,10 +22,6 @@ import { useTypedText } from "./_typed-text";
 import { OnBoardContext } from "./on-board";
 import { useMathSlotEditing, usePlacementDescription } from "./_math-slots";
 
-/** Validation state for answer submissions */
-export type ValidationState =
-    "unvalidated" | "correct" | "incorrect" | "partialcorrect";
-
 type TextInputData = {
     props: {
         immediateValue: string;
@@ -33,7 +29,6 @@ type TextInputData = {
          * Whether to use a textarea instead of an input.
          */
         expanded: boolean;
-        validationState: ValidationState;
         disabled?: boolean;
         /** False where its answer doesn't show or color its correctness:
          * then it wears no correctness class. */

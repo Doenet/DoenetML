@@ -163,13 +163,13 @@ impl<'a> SourceReader<'a> {
     }
 
     /// The answer's `response` a `$mi` in a `<when>` stands for.
-    pub(in crate::compile) fn submitted(&self, m: NodeId) -> Option<ElemId> {
-        self.settled.submitted.get(&m).copied()
+    pub(in crate::compile) fn submitted(&self, at: WhenRef) -> Option<ElemId> {
+        self.settled.submitted.get(&at).copied()
     }
 
     /// The reference outlining planned for `$ref` `m` in an answer's when.
-    pub(in crate::compile) fn when_ref(&self, m: NodeId) -> Option<RefId> {
-        self.settled.when_refs.get(&m).copied()
+    pub(in crate::compile) fn when_ref(&self, at: WhenRef) -> Option<RefId> {
+        self.settled.when_refs.get(&at).copied()
     }
 
     /// Every `response` outlining made in answer `e` of template `t` for a

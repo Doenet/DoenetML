@@ -95,6 +95,9 @@ struct Outlining<'a> {
     /// nearest one that does not stand as its children, keeps blank text
     /// (ADR 0096).
     blank_receiver: bool,
+    /// Whether the element whose children are being outlined is inside an
+    /// `<answer parseScientificNotation>`, whose maths read it (#2986).
+    scientific_answer: bool,
 }
 
 /// Outline `dast`, with what boxing records: what it settles, its rows of
@@ -163,6 +166,7 @@ impl<'a> Outlining<'a> {
             derived_clones: HashSet::new(),
             parse_holders: blank_text::parse_holders(dast),
             blank_receiver: true,
+            scientific_answer: false,
         }
     }
 
@@ -639,8 +643,20 @@ impl<'a> Outlining<'a> {
         if !blank_text::stands_as_children(&tag) {
             self.blank_receiver = blank_text::keeps_blank_text(&tag);
         }
+        // An answer's `parseScientificNotation` reads the maths in it
+        // (#2986), as its literal flag says.
+        let scientific = self.scientific_answer;
+        if tag == "answer"
+            && let Some(a) = self.dast.attr_peek(el, "parseScientificNotation")
+        {
+            self.scientific_answer = self
+                .rd()
+                .attr_text(a)
+                .is_some_and(|s| !s.trim().eq_ignore_ascii_case("false"));
+        }
         let made = self.add_elem_inner(t, el, name_scope);
         self.blank_receiver = receiver;
+        self.scientific_answer = scientific;
         match made {
             Ok(e) => e,
             // The element is boxed where it fails (ADR 0027): the one
@@ -1135,8 +1151,10 @@ impl<'a> Outlining<'a> {
                     .map(str::to_string)
                     .collect()
             }),
-            scientific: text("parseScientificNotation")
-                .is_some_and(|s| !s.trim().eq_ignore_ascii_case("false")),
+            scientific: match text("parseScientificNotation") {
+                Some(s) => !s.trim().eq_ignore_ascii_case("false"),
+                None => self.scientific_answer,
+            },
             ref_functions: self.ref_functions(el),
         };
         MathRead {
