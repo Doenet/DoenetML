@@ -6,11 +6,12 @@
  * core as text):
  *
  * - a number at full precision (a difference of at most 1e-12, or 1e-12
- *   of its size when that is more than 1);
+ *   of its size when that is more than 1), an infinity only as itself;
  * - a math, written as text, compared as math through math-expressions
  *   (a point's coordinates as a tuple, whether a core gives them as a tree
- *   or one entry each); a math with a unit (`$10`, `10%`) matches only a
- *   math with the same units, and never a number, since math-expressions
+ *   or one entry each, compared entry by entry); a math with a unit
+ *   (`$10`, `10%`) matches only a math with the same units, and never a
+ *   number, since math-expressions
  *   evaluates `$10` to `10` and `10%` to `0.1`, and has `10%` equal `0.1`;
  * - a boolean, and a text (or a label's), as they are;
  * - a list entry by entry: each component the reference makes, or each
@@ -92,6 +93,36 @@ function asNumber(value: unknown): number | null {
     return typeof n === "number" ? n : null;
 }
 
+/** The operators of a point's coordinates, which math-expressions has
+ * equal to each other: `(2, 3)` is a tuple, a point's `coords` on the
+ * JavaScript core a vector. */
+const COORDINATES = new Set(["tuple", "vector"]);
+
+/** Whether two math-expressions trees are equal as math. Coordinates are
+ * compared entry by entry: math-expressions' `equals` has a tuple with a
+ * decimal entry unequal to the same tuple (`(2, 1.5)` read from text
+ * against `["vector", 2, 1.5]`, or `(2, 3/2)` against `(2, 1.5)`), though
+ * it has each entry equal. Each side is made from its tree alone
+ * (`fromAst`), so how it was read doesn't count. */
+function sameMath(want: unknown, got: unknown): boolean {
+    if (
+        Array.isArray(want) &&
+        Array.isArray(got) &&
+        COORDINATES.has(want[0]) &&
+        COORDINATES.has(got[0])
+    ) {
+        return (
+            want.length === got.length &&
+            want.slice(1).every((entry, i) => sameMath(entry, got[i + 1]))
+        );
+    }
+    try {
+        return me.fromAst(got).equals(me.fromAst(want));
+    } catch {
+        return false;
+    }
+}
+
 /** Whether one value the reference made is `expected`. */
 function sameValue(
     expected: unknown,
@@ -102,6 +133,8 @@ function sameValue(
     if (typeof expected === "boolean") return actual === expected;
     if (typeof expected === "number") {
         const n = asNumber(actual);
+        // An infinity is only itself: the tolerance of one is infinite.
+        if (!Number.isFinite(expected)) return n === expected;
         return (
             n !== null &&
             (n === expected ||
@@ -123,7 +156,7 @@ function sameValue(
             want !== null &&
             got !== null &&
             unitsOf(want.tree).join(" ") === unitsOf(got.tree).join(" ") &&
-            got.equals(want)
+            sameMath(want.tree, got.tree)
         );
     }
     return false;
