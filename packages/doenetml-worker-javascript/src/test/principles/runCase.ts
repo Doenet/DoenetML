@@ -50,7 +50,11 @@ import {
     showsOfElement,
     UnboundDiffers,
 } from "./shows";
-import { isSpreadsheetCheck, spreadsheetFailures } from "./spreadsheets";
+import {
+    describeSpreadsheet,
+    isSpreadsheetCheck,
+    spreadsheetFailures,
+} from "./spreadsheets";
 import {
     aKind,
     describe as describeDrawn,
@@ -223,6 +227,40 @@ function typeMath(componentIdx: number, value: string): HeadlessAction[] {
         ...editMath(componentIdx, value),
         { componentIdx, actionName: "updateValue" },
     ];
+}
+
+/** A reader typing `value` into the cell at row `row` and column `col`,
+ * both from 1, of a spreadsheet, and leaving it: the change its renderer
+ * (Handsontable) sends, `[row, col, previous, value]` with row and column
+ * from 0, and `null` for a cleared cell. The previous value isn't read by
+ * the core, so it is sent as `null`. */
+function typeCell(
+    componentIdx: number,
+    row: number,
+    col: number,
+    value: string,
+): HeadlessAction[] {
+    return [
+        {
+            componentIdx,
+            actionName: "onChange",
+            args: {
+                changes: [
+                    [row - 1, col - 1, null, value === "" ? null : value],
+                ],
+            },
+        },
+    ];
+}
+
+/** The row and column of the cell at `address` (`B3`), both from 1. */
+export function cellPlace(address: string): { row: number; col: number } {
+    const match = /^([A-Z]+)([1-9][0-9]*)$/.exec(address);
+    if (!match)
+        throw Error(`${JSON.stringify(address)} is not a cell's address`);
+    let col = 0;
+    for (const letter of match[1]) col = col * 26 + (letter.charCodeAt(0) - 64);
+    return { row: Number(match[2]), col };
 }
 
 /** A keystroke in a math input's editor: the LaTeX it now holds, with no
@@ -625,6 +663,12 @@ const DRIVERS: Record<
         typeText(componentIdx: number, value: string): HeadlessAction[];
         editText(componentIdx: number, value: string): HeadlessAction[];
         setBoolean(componentIdx: number, value: boolean): HeadlessAction[];
+        typeCell(
+            componentIdx: number,
+            row: number,
+            col: number,
+            value: string,
+        ): HeadlessAction[];
         click(componentIdx: number, componentType: string): HeadlessAction[];
         submit(componentIdx: number, componentType: string): HeadlessAction[];
         drag(
@@ -663,6 +707,7 @@ const DRIVERS: Record<
             },
         ],
         submit: submitAnswer,
+        typeCell: typeCell,
         drag: drag("movePoint"),
         navigate: navigate("changeAxisLimits"),
     },
@@ -689,6 +734,7 @@ const DRIVERS: Record<
             },
         ],
         submit: submitAnswer,
+        typeCell: typeCell,
         drag: drag("move"),
         navigate: navigate("changeBoundingBox"),
     },
@@ -725,6 +771,10 @@ export function stepActions(
             return driver.editMath(componentIdx, step.value);
         case "setBoolean":
             return driver.setBoolean(componentIdx, step.value);
+        case "typeCell": {
+            const { row, col } = cellPlace(step.cell);
+            return driver.typeCell(componentIdx, row, col, step.value);
+        }
         case "slide":
             // What each core's slider sends when its handle is let go.
             if (componentType !== "slider") {
@@ -1201,6 +1251,50 @@ export async function answersOwnInput(
     return inputs[0];
 }
 
+/** Throw unless `componentIdx` is a spreadsheet drawn now as a grid, and
+ * `cell` is a cell of it drawn (in the grid, not in a hidden row or
+ * column), one a reader could click into. Whether the core takes an edit to a cell drawn
+ * fixed is the core's to decide, as a drag of a fixed point is: the step
+ * sends it, and the case checks what is drawn after it. */
+async function checkTypeable(
+    core: HeadlessCore,
+    componentIdx: number,
+    componentType: string,
+    name: string,
+    cell: string,
+): Promise<void> {
+    if (componentType !== "spreadsheet") {
+        throw Error(
+            `can't type into a cell of "${name}": a <${componentType}> is not a spreadsheet`,
+        );
+    }
+    const flatDast = await core.getFlatDast();
+    const element = elementDrawn(flatDast, componentIdx);
+    if (element === null) {
+        throw Error(`can't type into "${name}": it isn't drawn`);
+    }
+    const drawn =
+        element.name === "spreadsheet"
+            ? describeSpreadsheet(flatDast, element)
+            : null;
+    if (drawn === null) {
+        throw Error(
+            `can't type into "${name}": it isn't drawn as a spreadsheet's grid`,
+        );
+    }
+    const { row, col } = cellPlace(cell);
+    if (
+        row > drawn.numRows ||
+        col > drawn.numColumns ||
+        drawn.hiddenRows.includes(row) ||
+        drawn.hiddenColumns.includes(col)
+    ) {
+        throw Error(
+            `can't type into ${cell} of "${name}": the cell isn't drawn`,
+        );
+    }
+}
+
 /** Throw unless a reader could make the click `step` names on what
  * `componentIdx` draws now: a division's heading is a button only when it
  * is collapsible, a solution whose `canBeClosed` is false ignores a click
@@ -1250,8 +1344,9 @@ async function checkDisclosable(
  * `load` or a `wait`), on `core`, as `coreName`'s renderer would. With `checkDrag`,
  * a drag of a whole vector or shape must be one its renderer can send
  * (`checkRigid`, `checkTranslation`), and a drag of one vertex must name
- * a vertex drawn (`checkVertex`); a run leaves them out once the core has
- * drawn something the case didn't claim, from which the case's drag isn't
+ * a vertex drawn (`checkVertex`), and a typed cell must be in a drawn
+ * spreadsheet (`checkTypeable`); a run leaves them out once the core has
+ * drawn something the case didn't claim, from which the case's step isn't
  * one a reader can make. */
 export async function takeStep(
     core: HeadlessCore,
@@ -1290,6 +1385,9 @@ export async function takeStep(
     }
     if (step.do === "open" || step.do === "close") {
         await checkDisclosable(core, idx, step.do, step.name);
+    }
+    if (checkDrag && step.do === "typeCell") {
+        await checkTypeable(core, idx, componentType, step.name, step.cell);
     }
     const places =
         step.do === "choose"
