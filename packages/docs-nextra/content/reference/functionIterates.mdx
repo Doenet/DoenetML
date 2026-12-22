@@ -11,8 +11,10 @@ import { ComponentDisplay, AttrPropDisplay } from "../../components"
 component that evaluates a function over a specified number of iterations of its argument.
 
 It is a list of its iterates: it shows them separated by commas, an index
-selects one (`$fI[2]` is the second iterate), a property after it gives that
-property of each iterate, and `numItems` is the number of iterates.
+selects one (`$fI[2]` is the second iterate), and `numItems` is the number of
+iterates. A property after it is a property of the `<functionIterates>{:dn}`
+itself, not of its iterates: `$fI.iterates` is one of its properties, and
+`$fI.x` names nothing.
 
 <AttrPropDisplay name='functionIterates'/>
 
@@ -34,12 +36,18 @@ property of each iterate, and `numItems` is the number of iterates.
 <p>Iterates: $fI.iterates</p>
 ```
 
+```yaml expect
+expect:
+    shows: "f(x) = 2 x 2, 4, 8 Iterates: 2, 4, 8"
+```
+
 
 
 In this example, the `<function>{:dn}` is first defined, then referenced 
 in the `<functionIterates>{:dn}` component in the `function` attribute. 
-The `numIterates` attribute, which specifies the number of iterations to 
-perform, and the `initialValue` attribute are required.
+The `numIterates` attribute specifies the number of iterations to perform.
+It is required: a `<functionIterates>{:dn}` without it is an error, and has no
+iterates. The `initialValue` attribute gives the value to start from.
 
 
 
@@ -54,6 +62,11 @@ perform, and the `initialValue` attribute are required.
 <p>Iterates: <functionIterates name="fI" function="$f" numIterates="4" initialValue="1"/></p>
 <p>The second iterate: $fI[2]</p>
 <p>Number of iterates: $fI.numItems</p>
+```
+
+```yaml expect
+expect:
+    shows: "2 x Iterates: 2, 4, 8, 16 The second iterate: 4 Number of iterates: 4"
 ```
 
 The `<functionIterates>{:dn}` itself shows its iterates, `2, 4, 8, 16`. An

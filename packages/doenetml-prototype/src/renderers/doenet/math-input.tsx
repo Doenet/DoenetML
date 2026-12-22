@@ -25,7 +25,7 @@ import {
 import { useDescription } from "./_description";
 // `DoenetViewer`'s own stylesheet for the field, so the two can't drift.
 import "../../../../doenetml/src/Viewer/renderers/mathInput.css";
-import { suffixedId } from "../utils";
+import { suffixedId, useElementId } from "../utils";
 import { useElementHtmlId } from "./ref";
 import {
     applyKeys,
@@ -330,8 +330,11 @@ export const MathInput: BasicComponent<MathInputData> = ({ node, htmlId }) => {
     const [focused, setFocused] = React.useState(false);
     const [typedLatex, setTypedLatex] = React.useState(fromCore);
     const showPreview = Boolean(node.data.props.showPreview);
+    // The preview's id: the htmlId, else this instance's own, which no
+    // other instance on the page repeats.
+    const previewId = useElementId(htmlId);
     const preview = useMathInputPreview({
-        id: htmlId ?? String(node.data.id),
+        id: previewId,
         showPreview,
         rawRendererValue: typedLatex,
         immediateValueLatex: node.data.props.immediateValueLatex ?? fromCore,

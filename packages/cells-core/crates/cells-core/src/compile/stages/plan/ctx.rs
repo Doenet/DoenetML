@@ -504,23 +504,6 @@ impl<'a> PlanCtx<'_, 'a> {
         Ok(Source::sym_expr(id, crate::program::Post::None))
     }
 
-    /// A reference to each element among `nodes`, which outlining made
-    /// components of this element (a `<line>` written in a point's
-    /// `<constrainTo>`, ADR 0113), as a reference to it is read.
-    pub(crate) fn element_refs(&mut self, nodes: &[NodeId]) -> Result<Vec<RefId>> {
-        let d = self.p.rd.dast;
-        nodes
-            .iter()
-            .filter(|&&n| d.kind(n) == crate::dast::NodeKind::Element)
-            .map(|&n| {
-                let x = self
-                    .built_child(n)
-                    .ok_or_else(|| Error::Internal(format!("<{}> was never outlined", d.str(n))))?;
-                Ok(self.p.rd.plan_value_elem(&mut self.p.ar, x, n))
-            })
-            .collect()
-    }
-
     /// The objects `nodes` name, each a reference to it: an element
     /// written there, a reference, and what a `<group>` written with no
     /// attribute but a name holds, looked through (PLACEMENT-1.2: a group

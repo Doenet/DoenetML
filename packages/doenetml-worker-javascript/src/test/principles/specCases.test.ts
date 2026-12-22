@@ -238,6 +238,40 @@ describe("Spec-file cases", () => {
         ).eqls(["step 1: only a choose step has a text or an index"]);
     });
 
+    it("a typeCell gives a cell's address and a text, and only it has a cell", () => {
+        const problems = (step: any) =>
+            caseProblems({
+                name: "x",
+                doenetML: "",
+                expect: {},
+                steps: [{ ...step, expect: {} }],
+            });
+        expect(
+            problems({ do: "typeCell", name: "s", cell: "B3", value: "5" }),
+        ).eqls([]);
+        expect(
+            problems({ do: "typeCell", name: "s", cell: "AA12", value: "" }),
+        ).eqls([]);
+        for (const cell of [undefined, "b3", "B0", "3B", "B", 3]) {
+            expect(
+                problems({ do: "typeCell", name: "s", cell, value: "5" }),
+            ).eqls([
+                "step 1 (typeCell): cell is not a cell's address, column letters then a row from 1 (B3)",
+            ]);
+        }
+        expect(
+            problems({ do: "typeCell", name: "s", cell: "B3", value: 5 }),
+        ).eqls([
+            'step 1 (typeCell): value is not text (quote it; "" clears the cell)',
+        ]);
+        expect(problems({ do: "typeCell", cell: "B3", value: "5" })).eqls([
+            "step 1 (typeCell) names no spreadsheet",
+        ]);
+        expect(problems({ do: "click", name: "b", cell: "B3" })).eqls([
+            "step 1: only a typeCell step has a cell",
+        ]);
+    });
+
     it("a wait gives its ms, a number above 0, and nothing else does", () => {
         const problems = (step: any) =>
             caseProblems({
@@ -294,6 +328,30 @@ describe("Spec-file cases", () => {
             ]);
         }
         expect(drag(2, "click")).eqls(["step 1: only a drag has a part"]);
+    });
+
+    it("checks a drag's path: places, on a drag only", () => {
+        const drag = (path: unknown, step: string = "drag") =>
+            caseProblems({
+                name: "x",
+                doenetML: "",
+                expect: {},
+                steps: [{ do: step, name: "P", to: [1, 2], path, expect: {} }],
+            });
+        expect(
+            drag([
+                [2, 5],
+                [4, 5],
+            ]),
+        ).eqls([]);
+        for (const path of [[], [[1]], [[1, "2"]], [1, 2], "[[1, 2]]"]) {
+            expect(drag(path)).eqls([
+                "step 1: path is not a list of places, [[x1, y1], [x2, y2], …]",
+            ]);
+        }
+        expect(drag([[1, 2]], "click")).eqls([
+            "step 1: only a drag has a path",
+        ]);
     });
 
     it("refuses an expected failure that doesn't name what fails, naming its line", () => {
@@ -800,6 +858,32 @@ describe("Spec-file cases", () => {
             "expect: renders s: center is not a list of numbers",
             "expect: renders s: verticesMovable is not a list of booleans",
             "expect: renders s: radius is not a number",
+        ]);
+        expect(
+            problems({
+                f: {
+                    extent: [0, null],
+                    passesThrough: [
+                        [1, 2],
+                        [3, null],
+                    ],
+                },
+            }),
+        ).eqls([]);
+        expect(problems({ f: { extent: null } })).eqls([]);
+        expect(
+            problems({
+                f: {
+                    extent: [0],
+                    passesThrough: [
+                        [1, "2"],
+                        [null, 1],
+                    ],
+                },
+            }),
+        ).eqls([
+            "expect: renders f: extent is not two numbers (null for an end at the graph's edge), or null (drawn over no x range within the graph)",
+            "expect: renders f: passesThrough is not a list of points [x, y] (y null where it isn't drawn)",
         ]);
         expect(
             problems({

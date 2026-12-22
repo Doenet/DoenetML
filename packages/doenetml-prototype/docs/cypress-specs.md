@@ -303,7 +303,9 @@ reload/host cases, which move to family 7.
      the cells core does not have yet (#2996).
    - **Ported** in `prototype/mathInputUiTag.cy.js`: every `tagSpecific/mathinput.cy.js` case
      that runs as written (preview, Escape, minWidth, descriptions, function names, a math input
-     in a graph), most as known failures; and `prototype/matrixInputTag.cy.js`.
+     in a graph), most as known failures; and `prototype/matrixInputTag.cy.js`. The cases that
+     read the input's state now show it in the document instead (`$mi.rawRendererValue`,
+     `$ans.creditAchieved`), and the moved-input case drags with `dragInGraph`.
    - Precondition: a MathQuill `mathInput` in the prototype (#2928), plus contract items 1
      to 3 (#3352). The prototype's `mathInput` is now a MathQuill field, and name-based ids are
      in (#3352); the preview and the virtual keyboard are not.
@@ -337,14 +339,20 @@ reload/host cases, which move to family 7.
    - **Ported** in `prototype/answerTag.cy.js`: attempts and disable after correct for each
      kind of input, choices inline and in a block, submit labels, credit by attempt, and a
      press after validation. In `prototype/problemTag.cy.js`: section-, document- and outer
-     section-wide check work, its attempts and its submit labels. Auto submit and the labels
-     without correctness are host flags (family 7).
+     section-wide check work, its attempts and its submit labels. Since then also: the math
+     answer's integrated button (known failure, row 41), auto submit through the runner's flag
+     (known failure: the buttons still draw), the reload cases of math and text answers and of a
+     just-submitted answer (local store, the point moved with `dragInGraph`), and the
+     document's credit through `<document name="doc">` (`$_document1` is CORE-REQUESTS row 51).
+     `problemTag.cy.js` now also holds the list and layout cases, the reload of a problem's
+     state, and document-wide check work superseding a section's (a known failure: the
+     document's button stays unvalidated after the switch).
 3. **Keyboard, focus and choice controls**, about 75 tests.
    - **Ported** whole in `test-cypress/cypress/e2e/prototype/hintTag.cy.js`: hints with and
      without a title (the hint's heading draws its title, sent as a section's is), the copied
      hint (by its qualified ids, `revised.title1`) and the read-only flag. The last two are
-     known failures: a copied hint opens with its original, and the view doesn't disable an
-     input under `readOnly`.
+     known failures: a copied hint opens with its original (CORE-REQUESTS row 49), and the view
+     doesn't disable an input under `readOnly`.
    - Specs:
      - `tagSpecific/booleaninput.cy.js`, about 8
      - `tagSpecific/choiceinput.cy.js`, about 20
@@ -388,6 +396,9 @@ reload/host cases, which move to family 7.
    - Add a few new **real pointer drags of JSXGraph points**, because no existing spec covers
      them: the graph specs move objects with `win.callAction1`, not the pointer.
 5. **Accessibility (axe and aria)**, about 100 tests.
+   - `prototype/a11yBasicTests.cy.js` now holds every case of `accessibility/basicTests.cy.js`
+     but the two that load `DoenetEditor`: the runner draws the prototype only as a viewer
+     (#2919). The preview cases are known failures (#2928).
    - **Ported**: `prototype/a11yBasicTests.cy.js`, `prototype/a11yMathInputAriaLabelledby.cy.js`
      and `prototype/a11yGraphMathLabelTabOrder.cy.js`, whole files with each load sent to the
      prototype and axe scoped to `.doenet-document`; and
@@ -495,10 +506,15 @@ reload/host cases, which move to family 7.
 8. **Prefigure**, 33 tests, once the prototype has a prefigure graph renderer. The specs are
    mostly renderer-level and can move almost unchanged.
 
+**Ported after all**: `prototype/paginatorTag.cy.js` holds the 4 cases of
+`tagSpecific/paginator.cy.js` that aren't skipped. Its reads of state variables became
+checks on the page, and `$_document1` became `$doc` on a named `<document>`. With several
+sections the document's credit is a known failure (each section counts as one item).
+
 **Do not port**:
 
 - core-state (53 tests): `tagSpecific/animatefromsequence.cy.js`,
-  `tagSpecific/spreadsheet.cy.js` (the propIndex tests), `tagSpecific/paginator.cy.js`,
+  `tagSpecific/spreadsheet.cy.js` (the propIndex tests),
   `dynamicalsystem/cobwebpolyline.cy.js`, `tagSpecific/line.cy.js`, and
   `tagSpecific/componentsize.cy.js` and `tagSpecific/curve.bezier.cy.js` (all skipped).
 - docviewer-dom (11 tests): `DocViewer/offscreenUpdates.cy.js`,
