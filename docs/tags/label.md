@@ -186,7 +186,8 @@ expect: { shows: "[Speed]" }
 the label as plain text, its math written as text is (`x²`), and `$l.latex` the same with its math as
 LaTeX (`x^2`). A change to any of them, from an input bound to it, goes to what the label holds: a
 label of text takes what is typed, and one that holds a single `<math>` or `<m>` takes it as math in
-that component. A label of text and math together takes no change (INTERACTION-2.2).
+that component; LaTeX typed there may have its delimiters (`\(…\)`) or not. A label of text and math
+together takes no change, and an input bound to it is a warning (INTERACTION-2.2).
 
 ```yaml case
 name: a label's value keeps its math, text writes it as text, and latex as LaTeX
@@ -270,28 +271,61 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a label of text and math takes no change to its value, text or latex
-doenetML: <textInput><label name="l">Hi <m>x</m></label></textInput><textInput name="v" bindValueTo="$l.value"/><textInput name="t" bindValueTo="$l.text"/><textInput name="x" bindValueTo="$l.latex"/><p name="p">$l.value</p>
-expect: { showsOf: [{ name: p, shows: Hi x }] }
+name: a label of text and math takes no change to its value, text or latex, with a warning at each input
+doenetML: <textInput><label name="l">Hi <m>x</m></label></textInput><textInput name="v" bindValueTo="$l.value"/><textInput name="t" bindValueTo="$l.text"/><textInput name="x" bindValueTo="$l.latex"/><p name="p">$l</p>
+expect:
+    showsOf: [{ name: p, shows: Hi x }]
+    diagnostics: &w
+        - { level: warning, marks: <textInput name="v" bindValueTo="$l.value"/> }
+        - { level: warning, marks: <textInput name="t" bindValueTo="$l.text"/> }
+        - { level: warning, marks: <textInput name="x" bindValueTo="$l.latex"/> }
 steps:
-    - { do: typeText, name: v, value: Bye, expect: { showsOf: [{ name: p, shows: Hi x }] } }
-    - { do: typeText, name: t, value: Bye, expect: { showsOf: [{ name: p, shows: Hi x }] } }
-    - { do: typeText, name: x, value: Bye, expect: { showsOf: [{ name: p, shows: Hi x }] } }
+    - { do: typeText, name: v, value: Bye, expect: { showsOf: [{ name: p, shows: Hi x }], diagnostics: *w } }
+    - { do: typeText, name: t, value: Bye, expect: { showsOf: [{ name: p, shows: Hi x }], diagnostics: *w } }
+    - { do: typeText, name: x, value: Bye, expect: { showsOf: [{ name: p, shows: Hi x }], diagnostics: *w } }
 expectedFailures:
+    js:
+        ref: "#3178"
+        reason: "no warning at the bindings"
+        fails:
+            - 'after the load: no warning at "<textInput name=\"v\" bindValueTo=\"$l.value\"/>"'
+            - 'after the load: no warning at "<textInput name=\"t\" bindValueTo=\"$l.text\"/>"'
+            - 'after the load: no warning at "<textInput name=\"x\" bindValueTo=\"$l.latex\"/>"'
+            - 'after step 1 (typeText): no warning at "<textInput name=\"v\" bindValueTo=\"$l.value\"/>"'
+            - 'after step 1 (typeText): no warning at "<textInput name=\"t\" bindValueTo=\"$l.text\"/>"'
+            - 'after step 1 (typeText): no warning at "<textInput name=\"x\" bindValueTo=\"$l.latex\"/>"'
+            - 'after step 2 (typeText): no warning at "<textInput name=\"v\" bindValueTo=\"$l.value\"/>"'
+            - 'after step 2 (typeText): no warning at "<textInput name=\"t\" bindValueTo=\"$l.text\"/>"'
+            - 'after step 2 (typeText): no warning at "<textInput name=\"x\" bindValueTo=\"$l.latex\"/>"'
+            - 'after step 3 (typeText): no warning at "<textInput name=\"v\" bindValueTo=\"$l.value\"/>"'
+            - 'after step 3 (typeText): no warning at "<textInput name=\"t\" bindValueTo=\"$l.text\"/>"'
+            - 'after step 3 (typeText): no warning at "<textInput name=\"x\" bindValueTo=\"$l.latex\"/>"'
     cells:
-        ref: "#4375, #2866"
-        reason: "value is NaN, and a label has no text or latex"
+        ref: "#4375, #2866, #3178, #3982"
+        reason: "value is NaN, a label has no text or latex and isn't drawn in a paragraph, and no warning"
         fails:
             - "after the load: p shows"
+            - 'after the load: no warning at "<textInput name=\"v\" bindValueTo=\"$l.value\"/>"'
+            - 'after the load: no warning at "<textInput name=\"t\" bindValueTo=\"$l.text\"/>"'
+            - 'after the load: no warning at "<textInput name=\"x\" bindValueTo=\"$l.latex\"/>"'
             - 'after the load: unexpected error cells-unknown-prop at "$l.text"'
             - 'after the load: unexpected error cells-unknown-prop at "$l.latex"'
             - "after step 1 (typeText): p shows"
+            - 'after step 1 (typeText): no warning at "<textInput name=\"v\" bindValueTo=\"$l.value\"/>"'
+            - 'after step 1 (typeText): no warning at "<textInput name=\"t\" bindValueTo=\"$l.text\"/>"'
+            - 'after step 1 (typeText): no warning at "<textInput name=\"x\" bindValueTo=\"$l.latex\"/>"'
             - 'after step 1 (typeText): unexpected error cells-unknown-prop at "$l.text"'
             - 'after step 1 (typeText): unexpected error cells-unknown-prop at "$l.latex"'
             - "after step 2 (typeText): p shows"
+            - 'after step 2 (typeText): no warning at "<textInput name=\"v\" bindValueTo=\"$l.value\"/>"'
+            - 'after step 2 (typeText): no warning at "<textInput name=\"t\" bindValueTo=\"$l.text\"/>"'
+            - 'after step 2 (typeText): no warning at "<textInput name=\"x\" bindValueTo=\"$l.latex\"/>"'
             - 'after step 2 (typeText): unexpected error cells-unknown-prop at "$l.text"'
             - 'after step 2 (typeText): unexpected error cells-unknown-prop at "$l.latex"'
             - "after step 3 (typeText): p shows"
+            - 'after step 3 (typeText): no warning at "<textInput name=\"v\" bindValueTo=\"$l.value\"/>"'
+            - 'after step 3 (typeText): no warning at "<textInput name=\"t\" bindValueTo=\"$l.text\"/>"'
+            - 'after step 3 (typeText): no warning at "<textInput name=\"x\" bindValueTo=\"$l.latex\"/>"'
             - 'after step 3 (typeText): unexpected error cells-unknown-prop at "$l.text"'
             - 'after step 3 (typeText): unexpected error cells-unknown-prop at "$l.latex"'
 ```
@@ -321,17 +355,20 @@ steps:
 ```
 
 ```yaml case
-name: a point's label of one math, or one m, takes what a reader types in an input bound to it, and an updateValue's text
+name: a point's label of one math, or one m, takes LaTeX typed or from an updateValue, with or without its delimiters
 doenetML: |
     <graph><point name="P">(1,2)<label><math name="m">P/3</math></label></point><point name="Q">(3,4)<label><m name="k">\frac{P}{4}</m></label></point></graph>
     <textInput name="ti" bindValueTo="$P.label"/><textInput name="tj" bindValueTo="$Q.label"/>
-    <updateValue name="uv" target="$P.label" newValue="\frac{R}{3}" type="text"/>
+    <updateValue name="uv" target="$P.label" newValue="\frac{R}{3}" type="text"/><updateValue name="uw" target="$Q.label" newValue="\frac{R}{4}" type="text"/>
     <p name="p">$m|$k</p>
 expect: { showsOf: [{ name: p, shows: "\\frac{P}{3}|\\frac{P}{4}" }] }
 steps:
     - { do: typeText, name: ti, value: "\\frac{Q}{3}", expect: { showsOf: [{ name: p, shows: "\\frac{Q}{3}|\\frac{P}{4}" }] } }
     - { do: typeText, name: tj, value: "\\frac{Q}{4}", expect: { showsOf: [{ name: p, shows: "\\frac{Q}{3}|\\frac{Q}{4}" }] } }
     - { do: click, name: uv, expect: { showsOf: [{ name: p, shows: "\\frac{R}{3}|\\frac{Q}{4}" }] } }
+    - { do: click, name: uw, expect: { showsOf: [{ name: p, shows: "\\frac{R}{3}|\\frac{R}{4}" }] } }
+    - { do: typeText, name: ti, value: "\\(\\frac{S}{3}\\)", expect: { showsOf: [{ name: p, shows: "\\frac{S}{3}|\\frac{R}{4}" }] } }
+    - { do: typeText, name: tj, value: "\\(\\frac{S}{4}\\)", expect: { showsOf: [{ name: p, shows: "\\frac{S}{3}|\\frac{S}{4}" }] } }
 expectedFailures:
     cells:
         ref: "#4375"
@@ -341,4 +378,25 @@ expectedFailures:
             - "after step 2 (typeText): p shows"
             - "after step 3 (click): p shows"
             - 'after step 3 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uv\"'
+            - "after step 4 (click): p shows"
+            - 'after step 4 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uv\"'
+            - 'after step 4 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uw\"'
+            - "after step 5 (typeText): p shows"
+            - 'after step 5 (typeText): unexpected warning doenet-w0223 at "<updateValue name=\"uv\"'
+            - 'after step 5 (typeText): unexpected warning doenet-w0223 at "<updateValue name=\"uw\"'
+            - "after step 6 (typeText): p shows"
+            - 'after step 6 (typeText): unexpected warning doenet-w0223 at "<updateValue name=\"uv\"'
+            - 'after step 6 (typeText): unexpected warning doenet-w0223 at "<updateValue name=\"uw\"'
+```
+
+```yaml case
+name: a label's value in another label is typeset
+doenetML: <graph><point name="P"><label name="l">Hi <m>x^2</m></label></point><point name="Q"><label>$l.value</label></point></graph>
+expect: { renders: { P: { label: "Hi \\(x^2\\)" }, Q: { label: "Hi \\(x^2\\)" } } }
+expectedFailures:
+    cells:
+        ref: "#4375"
+        reason: "value is NaN"
+        fails:
+            - "after the load: renders Q: label"
 ```

@@ -77,16 +77,56 @@ expectedFailures:
 ```
 
 ```yaml case
-name: an aside opens in a read-only document
+name: an aside opens and closes in a read-only document
 flags: { readOnly: true }
 doenetML: <aside name="a"><title>T</title><p>hi</p></aside>
 expect: { showsOf: [{ name: a, shows: T }] }
 steps:
     - { do: open, name: a, expect: { showsOf: [{ name: a, shows: T hi }] } }
+    - { do: close, name: a, expect: { showsOf: [{ name: a, shows: T }] } }
 expectedFailures:
     cells:
         ref: "#4084"
         reason: "no step opens it"
+        fails:
+            - "after step 1 (open): Error"
+```
+
+### aside.postpone: `postponeRendering` delays when the content is drawn, and changes no value
+
+**Statement.** `postponeRendering` on an `<aside>` or a `<proof>` lets a core wait until it is first
+opened to make its content or send it to the page. It is for speed, and changes nothing a reader can
+tell: a value inside, read elsewhere, is the same before and after, and the attribute gives no
+diagnostic. A core that is fast without it need do nothing for it. It isn't what keeps a solution's
+content out of the page: a `<solution>` takes no such attribute, and never sends its content before
+it is opened (PLACEMENT-1.5).
+
+The JavaScript core differs, and won't be changed (as decided on #3250): what is inside has no value
+elsewhere until the aside is first opened.
+
+```yaml case
+name: postponeRendering changes no value read elsewhere
+doenetML: <aside name="s" postponeRendering><title>T</title><number name="n">3</number><p name="p">hi</p></aside><proof postponeRendering><math name="m">x</math></proof><p name="q">$n|$n.value|$p|$m</p>
+expect: { showsOf: [{ name: s, shows: T }, { name: q, shows: 3|3|hi|x }] }
+expectedFailures:
+    js:
+        ref: "#3250 (decision of 2026-12-22)"
+        reason: "the content isn't made until the aside is first opened, which won't change"
+        fails:
+            - "after the load: q shows"
+```
+
+```yaml case
+name: an aside and a proof with postponeRendering show their content once opened
+doenetML: <aside name="s" postponeRendering><title>T</title><p>hi</p></aside><proof name="t" postponeRendering><title>U</title><p>ho</p></proof>
+expect: { showsOf: [{ name: s, shows: T }, { name: t, shows: U }] }
+steps:
+    - { do: open, name: s, expect: { showsOf: [{ name: s, shows: T hi }] } }
+    - { do: open, name: t, expect: { showsOf: [{ name: t, shows: U ho }] } }
+expectedFailures:
+    cells:
+        ref: "#4084"
+        reason: "no step opens them"
         fails:
             - "after step 1 (open): Error"
 ```

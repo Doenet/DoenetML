@@ -251,7 +251,7 @@ accessibility diagnostic draws nothing: no error box, and the component is drawn
 - Which tags a short description names, and what it reads as: the `<shortDescription>` spec
   (`shortDescription.names`, `shortDescription.slider`). Math in a short description is an
   advisory of level 2 at the `<shortDescription` (`shortDescription.math`), not this rule.
-- A title color too faint to read: the `<section>` spec (`section.title-contrast`).
+- A title color with too little contrast: the `<section>` spec (`section.title-contrast`).
 
 **Why.** A reader using a screen reader can't use what has no name, and a reader meets content an
 author's document reveals later (a later step, a case chosen by an answer): reporting it only once it
@@ -262,7 +262,8 @@ is shown would tell the author after a reader had met it.
 **Status.** Known violations: #4244 (a component hidden for now, held back by a cascade, or in a
 case not chosen is reported only once it is shown), #4248 (a `<slider>` with no name isn't
 reported), #4289 (typing that blanks a label that is a reference adds one), #3349 (the cells core
-has no `<matching>` or `<cardSort>`).
+has no `<matching>` or `<cardSort>`), #4381 (the JavaScript core doesn't count a `<label for>` written
+after its input), #3982 (the cells core refuses `for`).
 
 **Cases.**
 
@@ -776,6 +777,26 @@ expectedFailures:
 ```
 
 ---
+
+```yaml case
+name: a label for an input written after it is its label, as one written before it is
+doenetML: <textInput name="a"/><label for="$a">Your name</label><label for="$b">Your age</label><mathInput name="b"/>
+expect: { accessibility: [] }
+expectedFailures:
+    js:
+        ref: "#4381"
+        reason: "a label written after its input doesn't count"
+        fails:
+            - 'after the load: unexpected accessibility level 1 doenet-a0003 at "<textInput": For accessibility, `<textInput>` must have a short description or a label.'
+    cells:
+        ref: "#3982"
+        reason: "for is refused"
+        fails:
+            - 'after the load: unexpected error cells-unsupported-attribute at "<label for=\"$a\">Your name</label>"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<label for=\"$b\">Your age</label>"'
+            - 'after the load: unexpected accessibility level 1 doenet-a0003 at "<textInput": For accessibility, `<textInput>` must have a short description or a label.'
+            - 'after the load: unexpected accessibility level 1 doenet-a0003 at "<mathInput": For accessibility, `<mathInput>` must have a short description or a label.'
+```
 
 ## Levels
 

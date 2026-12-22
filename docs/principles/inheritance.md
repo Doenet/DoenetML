@@ -5889,6 +5889,21 @@ expectedFailures:
             - 'after step 2 (setBoolean): unexpected error cells-unsupported-attribute at "<label hide=\"$h\">T</label>"'
 ```
 
+```yaml case
+name: an input's label read through a reference keeps its math, and follows a value in it
+doenetML: <mathInput name="n" prefill="1"/><textInput name="ti"><label>T $n <m>\frac{1}{2}</m></label></textInput><p name="p">$ti.label</p>
+expect: { showsOf: [{ name: p, shows: "T 1 \\frac{1}{2}" }] }
+steps:
+    - { do: typeMath, name: n, value: "2", expect: { showsOf: [{ name: p, shows: "T 2 \\frac{1}{2}" }] } }
+expectedFailures:
+    cells:
+        ref: "#3982"
+        reason: "a label in a paragraph is not drawn"
+        fails:
+            - "after the load: p shows"
+            - "after step 1 (typeMath): p shows"
+```
+
 ### INHERITANCE-1.10: an answer that takes no more submissions disables the inputs in it
 
 **Rule.** An answer that stops taking submissions (with `disableAfterCorrect`, after one with full

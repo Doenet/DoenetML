@@ -8052,7 +8052,8 @@ isn't blank is submitted, so a `<cascade>` moves on past it (ANSWERS-1.5). Submi
 untouched doesn't complete it, but for a boolean input, where an unchecked box is itself a
 response. A container that tracks progress (one with `aggregateScores`, or a step of a `<cascade>`)
 and is drawn boxed or collapsible shows it in its title's color, by default gray (`var(--mainGray)`)
-until everything in it is complete, then green (`var(--lightGreen)`); an author can set the colors.
+until everything in it is complete, then green (`var(--lightGreen)`); an author can set the colors. An `inProgressColor` written shows
+once some of what is in it is complete, but not all.
 A hand-graded answer counts there once its response is submitted, so the title turns green when the
 other answers are correct and the hand-graded one is submitted, though its credit stays 0. With
 `completedColorRequiresCredit`, the title waits for the credit instead; it passes down from a
@@ -8215,6 +8216,55 @@ expectedFailures:
             - "after the load: renders f: titleColor"
             - "after step 2 (submit): renders e: titleColor"
             - "after step 4 (submit): renders f: titleColor"
+```
+
+```yaml case
+name: inProgressColor written shows once some of the credit is earned, and the default title stays gray until everything is complete
+doenetML: |
+    <exercise name="e" boxed notStartedColor="beige" inProgressColor="cyan" completedColor="lightblue"><answer name="a">2</answer><answer name="b">3</answer></exercise>
+    <exercise name="f" boxed><answer name="c">2</answer><answer>3</answer></exercise>
+expect: { renders: { e: { titleColor: beige }, f: { titleColor: "var(--mainGray)" } } }
+steps:
+    - { do: typeMath, name: a, value: "2", expect: {} }
+    - { do: submit, name: a, expect: { renders: { e: { titleColor: cyan } } } }
+    - { do: typeMath, name: b, value: "3", expect: {} }
+    - { do: submit, name: b, expect: { renders: { e: { titleColor: lightblue } } } }
+    - { do: typeMath, name: b, value: "4", expect: {} }
+    - { do: submit, name: b, expect: { renders: { e: { titleColor: cyan } } } }
+    - { do: typeMath, name: c, value: "2", expect: {} }
+    - { do: submit, name: c, expect: { renders: { f: { titleColor: "var(--mainGray)" } } } }
+expectedFailures:
+    cells:
+        ref: "#3880"
+        reason: "no title color is sent"
+        fails:
+            - "after the load: renders e: titleColor"
+            - "after the load: renders f: titleColor"
+            - "after step 2 (submit): renders e: titleColor"
+            - "after step 4 (submit): renders e: titleColor"
+            - "after step 6 (submit): renders e: titleColor"
+            - "after step 8 (submit): renders f: titleColor"
+```
+
+```yaml case
+name: a hand-graded answer submitted moves a title from its not-started color to its in-progress and completed colors, and one submitted untouched doesn't
+doenetML: <exercise name="e" boxed notStartedColor="beige" inProgressColor="cyan" completedColor="lightblue"><answer name="a">2</answer><answer name="h" handGraded type="text"/></exercise>
+expect: { renders: { e: { titleColor: beige } } }
+steps:
+    - { do: submit, name: h, expect: { renders: { e: { titleColor: beige } } } }
+    - { do: typeText, name: h, value: Because, expect: {} }
+    - { do: submit, name: h, expect: { renders: { e: { titleColor: cyan } } } }
+    - { do: typeMath, name: a, value: "2", expect: {} }
+    - { do: submit, name: a, expect: { renders: { e: { titleColor: lightblue } } } }
+expectedFailures:
+    cells:
+        ref: "#3880"
+        reason: "no title color is sent"
+        fails:
+            - "after the load: renders e: titleColor"
+            - "after step 1 (submit): renders e: titleColor"
+            - "after step 3 (submit): renders e: titleColor"
+            - "after step 5 (submit): renders e: titleColor"
 ```
 
 ### answer.show-correctness: whether an answer shows its correctness passes down from its containers

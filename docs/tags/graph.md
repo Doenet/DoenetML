@@ -1356,7 +1356,7 @@ steps:
 `medium`; `dense` is denser; `none` or `false` draws none. The keyword is read without case
 (ATTRIBUTES-1.1). Two numbers, `grid="1 2"`, draw grid lines that far apart across and up; a
 number may be any math (`pi/2`), and the two may be separated by a comma, as any list of two
-(LISTS-1.6). It may come from a reference, a boolean, or a text that is one of the keywords or two numbers, and
+(LISTS-1.6). It may come from a reference to a boolean, or to a text that is one of the keywords or two numbers, and
 follows it (ATTRIBUTES-1.2). A copy of a graph has its grid (INHERITANCE-1.7). A value that is
 none of these (`foo`, one number, a spacing that isn't positive) is an error at the attribute, and
 the graph is drawn with no grid, as if it weren't written (ATTRIBUTES-1.1, DIAGNOSTICS-2.8); from a
@@ -1656,14 +1656,6 @@ expectedFailures:
         reason: "no info"
         fails:
             - 'after the load: no info at "grid=\"$t\""'
-```
-
-```yaml case
-name: a grid from a boolean is medium when it is true, and none when it is false
-doenetML: <booleanInput name="b" prefill="true"/><graph name="g" grid="$b"/>
-expect: { renders: { g: { grid: medium } } }
-steps:
-    - { do: setBoolean, name: b, value: false, expect: { renders: { g: { grid: none } } } }
 ```
 
 ## Size

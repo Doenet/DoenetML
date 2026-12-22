@@ -842,8 +842,8 @@ from where it was. A section that extends another is numbered where it is shown.
 
 **Related.** PROPERTIES-1.4.
 
-**Status.** Known violation: #4377 (the cells core: a section inside an extend of a `<div>` reads the
-source's number).
+**Status.** Known violations: #4377 (the cells core: a section inside an extend of a `<div>` reads the
+source's number), #4382 (the JavaScript core: a `<div>` in a `<span>` starts the count over).
 
 **Cases.**
 
@@ -909,8 +909,6 @@ doenetML: |
 expect: { showsOf: [{ name: p, shows: "[Example 2.1] [Example 2.2] 2.2 [Problem 3] [Exercise 4] 3" }] }
 ```
 
----
-
 ```yaml case
 name: a problems and an exercises are numbered among the sections, and what is in them from 1
 doenetML: <section name="a"/><exercises name="b"><exercise name="x"/></exercises><section name="c"/><problems name="d"><problem name="y"/><problem name="z"/></problems><section name="e"/><p name="p">$a.sectionNumber $b.sectionNumber $c.sectionNumber $d.sectionNumber $e.sectionNumber|$x.sectionNumber $y.sectionNumber $z.sectionNumber</p>
@@ -934,11 +932,11 @@ expect: { showsOf: [{ name: p, shows: "1|1 2|1 2|1 2|1 2|1 2|1 2|1 2|2" }] }
 ```
 
 ```yaml case
-name: sections in a solution are numbered from 1, and the count around it goes on
-doenetML: <section name="a"/><solution name="s"><section name="b"/><section name="c"/></solution><section name="z"/><p name="p">$a.sectionNumber $z.sectionNumber|$b.sectionNumber $c.sectionNumber</p>
+name: sections in a solution are numbered from 1, through a div, and the count around it goes on
+doenetML: <section name="a"/><solution name="s"><section name="b"/><div><section name="c"/></div><section name="d"/></solution><section name="z"/><p name="p">$a.sectionNumber $z.sectionNumber|$b.sectionNumber $c.sectionNumber $d.sectionNumber</p>
 expect: {}
 steps:
-    - { do: open, name: s, expect: { showsOf: [{ name: p, shows: "1 2|1 2" }] } }
+    - { do: open, name: s, expect: { showsOf: [{ name: p, shows: "1 2|1 2 3" }] } }
 ```
 
 ```yaml case
@@ -962,10 +960,10 @@ expect: { showsOf: [{ name: p, shows: "1|1 2 3 4|2" }] }
 ```yaml case
 name: a reference to a section, or an extend of a repeated section, is numbered where it is shown, as the sections before it change
 doenetML: |
-    <booleanInput name="b"/>
+    <booleanInput name="b"/><mathInput name="n" prefill="2"/>
     <conditionalContent condition="$b"><section/><section/></conditionalContent>
     $later
-    <repeatForSequence name="r" length="2"><section name="x"/></repeatForSequence>
+    <repeatForSequence name="r" length="$n"><section name="x"/></repeatForSequence>
     <section extend="$r[2].x" name="c"/>
     <section name="s"/>
     <section name="later"/>
@@ -973,6 +971,7 @@ doenetML: |
 expect: { showsOf: [{ name: p, shows: "3 4 5 6" }] }
 steps:
     - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "5 6 7 8" }] } }
+    - { do: typeMath, name: n, value: "4", expect: { showsOf: [{ name: p, shows: "5 8 9 10" }] } }
 ```
 
 ```yaml case
@@ -993,6 +992,20 @@ principle: NAMES-1.7
 doenetML: <conditionalContent condition="$s.sectionNumber = 1"><section name="x"><p>hi</p></section></conditionalContent><blockQuote><section name="s"/></blockQuote><p name="p">$s.sectionNumber</p>
 expect: { shows: hi 1 }
 ```
+
+```yaml case
+name: a div in a span doesn't interrupt its count
+doenetML: <span><section name="b"/><div><section name="c"/><section name="d"/></div><section name="e"/></span><section name="z"/><p name="p">$b.sectionNumber $c.sectionNumber $d.sectionNumber $e.sectionNumber|$z.sectionNumber</p>
+expect: { showsOf: [{ name: p, shows: "1 2 3 4|1" }] }
+expectedFailures:
+    js:
+        ref: "#4382"
+        reason: "the div starts the count over"
+        fails:
+            - "after the load: p shows"
+```
+
+---
 
 ## Tier 3
 
