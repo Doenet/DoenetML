@@ -143,6 +143,8 @@ component! {
         submitLabelNoCorrectness,
         // A text answer's input taking several lines.
         expanded,
+        // A choice answer's input drawn inline, as a dropdown.
+        inline,
         forceFullCheckWorkButton,
         forceSmallCheckWorkButton
     }
@@ -153,6 +155,12 @@ component! {
         submitLabel: Text,
         // The factor of each attempt (#3760), read by its planner.
         creditByAttempt: Text,
+        // The digits its credit shows where it is referenced (#3760), read
+        // through its echo.
+        displayDigitsForCreditAchieved: Text,
+        // Whether a choice submitted for less than full credit is disabled
+        // (#3760), read by its submit.
+        disableWrongChoices: Written,
     }
     actions { submitAnswer: submit }
     machinery: Answer,
@@ -183,6 +191,16 @@ fn submit(view: &ActionView<'_>, _args: &[f64]) -> Vec<Request> {
         at.numIncorrectSubmissions,
         view.value(at.numIncorrectSubmissions) + f64::from(u8::from(before)),
     ));
+    // With `disableWrongChoices`, each choice submitted for less than
+    // full credit is disabled (#3760).
+    if view
+        .attr_text("disableWrongChoices")
+        .is_some_and(|t| !t.trim().eq_ignore_ascii_case("false"))
+    {
+        for c in view.descendants_acting("disableIfWrong") {
+            requests.extend(view.act(c, "disableIfWrong"));
+        }
+    }
     requests.push(view.request(at.numSubmissions, view.value(at.numSubmissions) + 1.0));
     requests.push(view.request(at.justSubmitted, 1.0));
     requests

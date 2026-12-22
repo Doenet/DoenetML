@@ -90,44 +90,39 @@ describe("Prototype Click target tests", { tags: ["@group4"] }, function () {
         },
     );
 
-    knownFailure(
-        "#2927",
-        "a button's label is sent as text, not as an element, so a text in it has no id (#4019)",
-        "a click target inside another control stays plain",
-        () => {
-            cy.window().then(async (win) => {
-                win.postMessage(
-                    {
-                        usePrototype: true,
-                        doenetML: `
-    <p><updateValue name="uv" target="$m" newValue="$m+10"><label><text name="inButton">ten</text></label></updateValue></p>
-    <p><ref name="r" to="https://www.doenet.org"><text name="inRef">link</text></ref></p>
-    <choiceInput name="ci">
-      <choice><text name="inChoice">cat</text></choice>
-      <choice>dog</choice>
-    </choiceInput>
-    <p>Count: <number name="n">0</number>, <number name="m">0</number></p>
-    <updateValue target="$n" newValue="$n+1" triggerWhenObjectsClicked="$inButton $inRef $inChoice" hide />
-    `,
-                    },
-                    "*",
-                );
-            });
+    it("a click target inside another control stays plain", () => {
+        cy.window().then(async (win) => {
+            win.postMessage(
+                {
+                    usePrototype: true,
+                    doenetML: `
+<p><updateValue name="uv" target="$m" newValue="$m+10"><label><text name="inButton">ten</text></label></updateValue></p>
+<p><ref name="r" to="https://www.doenet.org"><text name="inRef">link</text></ref></p>
+<choiceInput name="ci">
+  <choice><text name="inChoice">cat</text></choice>
+  <choice>dog</choice>
+</choiceInput>
+<p>Count: <number name="n">0</number>, <number name="m">0</number></p>
+<updateValue target="$n" newValue="$n+1" triggerWhenObjectsClicked="$inButton $inRef $inChoice" hide />
+`,
+                },
+                "*",
+            );
+        });
 
-            cy.get("#inButton").should("have.text", "ten");
-            cy.get("#inRef").should("have.text", "link");
-            cy.get("#inChoice").should("have.text", "cat");
-            cy.get(".doenet-click-target").should("not.exist");
+        cy.get("#inButton").should("have.text", "ten");
+        cy.get("#inRef").should("have.text", "link");
+        cy.get("#inChoice").should("have.text", "cat");
+        cy.get(".doenet-click-target").should("not.exist");
 
-            cy.log("The button and the choice keep working");
-            cy.get("#uv_button").click();
-            cy.get("#m").should("have.text", "10");
+        cy.log("The button and the choice keep working");
+        cy.get("#uv_button").click();
+        cy.get("#m").should("have.text", "10");
 
-            cy.get("#inChoice").click();
-            cy.get("#ci_choice1_input").should("be.checked");
-            cy.get("#n").should("have.text", "0");
-        },
-    );
+        cy.get("#inChoice").click();
+        cy.get("#ci_choice1_input").should("be.checked");
+        cy.get("#n").should("have.text", "0");
+    });
 
     knownFailure(
         "#2927",

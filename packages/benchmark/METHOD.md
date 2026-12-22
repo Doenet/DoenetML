@@ -117,6 +117,14 @@ The real documents (`fixtures/*.json`: `homework`, `lesson`, `sir`,
 50 sections, 600 problems) are not ranked: they are for the coverage page and the budgets,
 where what matters is whether a core can run them and how they feel.
 
+The samples (`fixtures/sample-*.json`, tier `sample`) are fifteen public
+examples, from the docs, the principles and the Cypress specs, that the
+viewer comparison of #2862 found drawn the same by both viewers: graphs
+with a point to drag, math inputs, answers to submit and text. They are
+there for `viewers.md`, so the cells viewer's times compare on more
+documents than the course pages, most of which it does not yet draw in
+full. Each manifest's `notes` names the page and line it was taken from.
+
 ## What is measured
 
 Each (core, fixture) is a fresh Node process (`src/measure-one.ts`), so

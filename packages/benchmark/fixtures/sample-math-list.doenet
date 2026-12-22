@@ -1,0 +1,57 @@
+<ol>
+  <li>
+    <p><m><math name="math1">e^(2x + x)</math>
+     = <math extend="$math1" simplify/></m>
+    </p>
+  </li>
+  <li>
+    <p><m><math name="math2">sin(pi/2)</math>
+     = <math extend="$math2" simplify/></m>
+    </p>
+  </li>
+  <li>
+    <p><m><math name="math3">cos(pi)</math>
+     = <math extend="$math3" simplify/></m>
+    </p>
+  </li>
+  <li>
+    <p><m><math name="math4">tan(pi/4)</math>
+     = <math extend="$math4" simplify/></m>
+    </p>
+  </li>
+  <li>
+    <p><m><math name="math5">|-1| + abs(-1)</math>
+     = <math extend="$math5" simplify/></m>
+    </p>
+  </li>
+  <li>
+    <p><m><math name="math6">log(e)</math>
+     = <math extend="$math6" simplify/></m>
+    </p>
+  </li>
+  <li>
+    <p><m><math name="math7">ln(e)</math>
+     = <math extend="$math7" simplify/></m>
+    </p>
+  </li>
+  <li>
+    <p><m><math name="math8">log10(10)</math>
+     = <math extend="$math8" simplify/></m>
+    </p>
+  </li>
+  <li>
+    <p><m><math name="math9">sqrt(4)</math>
+     = <math extend="$math9" simplify/></m>
+    </p>
+  </li>
+  <li>
+    <p><m><math name="math10">4!</math>
+     = <math extend="$math10" simplify/></m>
+    </p>
+  </li>
+  <li>
+    <p><m><math name="math11">binom(5,3)</math>
+     = <math extend="$math11" simplify/></m>
+    </p>
+  </li>
+</ol>

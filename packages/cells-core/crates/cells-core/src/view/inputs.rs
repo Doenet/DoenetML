@@ -207,7 +207,13 @@ pub(crate) fn choice_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         "selectMultiple".into(),
         (r.num(c, "selectMultiple") == 1.0).into(),
     );
-    out.insert("inline".into(), flag(r.doc, c, "inline").into());
+    // The choice input an answer made takes the answer's `inline`.
+    let made_by = (r.doc.components.dast_node[c.index()] == NodeId::NONE)
+        .then(|| r.doc.parent(c))
+        .flatten()
+        .filter(|&a| r.doc.component_type(a).tag() == "answer");
+    let inline = flag(r.doc, c, "inline") || made_by.is_some_and(|a| flag(r.doc, a, "inline"));
+    out.insert("inline".into(), inline.into());
     // An inline one is a dropdown: its choices' text names them (a
     // screen reader's announcements, typing to find one), and its
     // placeholder shows while none is chosen. The core's text of each,
@@ -339,9 +345,15 @@ pub(crate) fn presentation(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
     // it is written, its text is the input's accessible name.
     // Read through the reader, so the input is described again when it
     // changes, as its own label is.
-    let external = external_label(r, c);
+    let (external, element) = external_label(r, c);
     if !external.is_empty() {
         out.insert("externalLabel".into(), external.into());
+    }
+    // The `<label for>` as the element it is drawn as, so a control whose
+    // own markup hides its name (MathQuill's textarea) names it in its
+    // `aria-labelledby`, as `DoenetViewer`'s does.
+    if let Some(id) = element {
+        out.insert("externalLabelElementId".into(), id.into());
     }
 }
 
@@ -356,8 +368,9 @@ fn made_by_answer(doc: &Document, c: CompIdx) -> Option<CompIdx> {
 }
 
 /// The text of a `<label for>` that names `c`, or the answer that made it
-/// (ADR 0077), written apart from it; empty when none does.
-fn external_label(r: &mut Reader<'_>, c: CompIdx) -> String {
+/// (ADR 0077), written apart from it, and the element it is drawn as;
+/// empty and none when none does.
+fn external_label(r: &mut Reader<'_>, c: CompIdx) -> (String, Option<u32>) {
     let doc = r.doc;
     let mut targets = vec![c];
     targets.extend(made_by_answer(doc, c));
@@ -369,10 +382,61 @@ fn external_label(r: &mut Reader<'_>, c: CompIdx) -> String {
                 .link_target(k)
                 .is_some_and(|t| targets.contains(&t))
         {
-            return label_value(r, k);
+            return (label_value(r, k), r.id_of(k));
         }
     }
-    String::new()
+    (String::new(), None)
+}
+
+/// The props of a `<label>` written apart from what it labels (#3982):
+/// its `selectedStyle`, which DoenetViewer draws its text in, and, for a
+/// `<label for>`, the element whose field it labels (`forTargetElementId`:
+/// the input, or the input an answer has) and whether that is a group of
+/// fields (`forTargetIsGroup`: a choice input that is not inline, a matrix
+/// or a fraction input), which DoenetViewer labels by a span, not by
+/// `<label for>`.
+pub(crate) fn standalone_label_props(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
+    let doc = r.doc;
+    out.insert(
+        "selectedStyle".into(),
+        Value::Object(super::graph::style_of(r, c)),
+    );
+    let Some(target) = doc.components.link_target(c) else {
+        return;
+    };
+    let input = if is_tag(doc, target, "answer") {
+        let mut todo = vec![target];
+        let mut found = None;
+        while let Some(k) = todo.pop() {
+            for child in doc.children(k) {
+                let Child::Component(m) = child else { continue };
+                if doc.component_type(m).is_input() {
+                    found = Some(m);
+                    break;
+                }
+                if !is_tag(doc, m, "answer") {
+                    todo.push(m);
+                }
+            }
+            if found.is_some() {
+                break;
+            }
+        }
+        found
+    } else if doc.component_type(target).is_input() {
+        Some(target)
+    } else {
+        None
+    };
+    let Some(input) = input else { return };
+    let Some(id) = r.id_of(input) else { return };
+    let group = match doc.component_type(input).tag() {
+        "matrixInput" | "fractionInput" => true,
+        "choiceInput" => !r.bool(input, "inline"),
+        _ => false,
+    };
+    out.insert("forTargetElementId".into(), id.into());
+    out.insert("forTargetIsGroup".into(), group.into());
 }
 
 /// A component's label: its last `<label>` child's text (none when that
@@ -387,7 +451,8 @@ fn external_label(r: &mut Reader<'_>, c: CompIdx) -> String {
 /// is kept, where `label` drops it (the current core's label child). A
 /// label inherited or copied is not `c`'s own: none.
 pub(crate) fn label_element(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
-    if let Some(own) = kept_child(r.doc, c, "label")
+    if let Some(source) = label_source(r.doc, c)
+        && let Some(own) = kept_child(r.doc, source, "label")
         && !hidden_by_hide(r, own)
         && let Some(id) = r.id_of(own)
     {
@@ -474,6 +539,31 @@ fn label_of(r: &mut Reader<'_>, c: CompIdx) -> String {
         return label_of(r, answer);
     }
     String::new()
+}
+
+/// The component whose own `<label>` child is `c`'s label, as `label_of`
+/// finds it: `c`, or the answer whose label `c` shows (the input it makes,
+/// or the one input written in it). None for a label from an attribute,
+/// from `labelIsName` or copied from a referent.
+fn label_source(doc: &Document, c: CompIdx) -> Option<CompIdx> {
+    if kept_child(doc, c, "label").is_some() {
+        return Some(c);
+    }
+    if doc.attr_text(c, "label").is_some()
+        || doc
+            .attr_text(c, "labelIsName")
+            .is_some_and(|v| !v.trim().eq_ignore_ascii_case("false"))
+        || doc.components.referent(c).is_some()
+    {
+        return None;
+    }
+    if doc.components.dast_node[c.index()] == NodeId::NONE
+        && let Some(parent) = doc.parent(c)
+        && is_tag(doc, parent, "answer")
+    {
+        return label_source(doc, parent);
+    }
+    sole_input_of(doc, c).and_then(|answer| label_source(doc, answer))
 }
 
 /// The answer `c` is the only input of, if it is one: the nearest answer

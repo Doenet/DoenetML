@@ -186,6 +186,16 @@ impl Outlining<'_> {
         for (t, x) in made {
             let el = &self.outlined(t).elems[x.index()];
             let node = el.node;
+            // A choice input's `forAnswer` is read, and the answer reaches
+            // it as its awards' whens read it: a reference to it is a
+            // response of the answer as any value read there is (ADR 0098).
+            if node != NodeId::NONE
+                && !el.cloned
+                && matches!(el.component_type.response(), Some(ResponseKind::Index(_)))
+            {
+                let _ = d.attr(node, "forAnswer");
+                continue;
+            }
             if node == NodeId::NONE
                 || el.cloned
                 || !matches!(

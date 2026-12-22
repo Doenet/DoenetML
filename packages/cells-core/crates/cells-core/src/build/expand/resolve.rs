@@ -398,6 +398,33 @@ impl<'c> Builder<'c> {
         expected: Option<usize>,
         scope: ScopeId,
     ) -> Result<Vec<SlotId>> {
+        // A derived prop: its operator over the props it reads, made here
+        // (ADR 0127).
+        if let Some(RefProp { of, sel }) = prop
+            && let Some((op, parts)) = sel.derived()
+        {
+            let mut inputs = Vec::with_capacity(parts.len());
+            for &k in parts {
+                let part = RefProp::of(of, PropSel::At(PropAt::Position(k as usize)));
+                let slots = self.targets_of(target.clone(), Some(part), plan, Some(1), scope)?;
+                match slots.first() {
+                    Some(&s) => inputs.push(s),
+                    None => return Ok(vec![self.missing_slot()]),
+                }
+            }
+            let spec = crate::components::derived::DERIVED[op as usize].spec;
+            let slot = self.op_slot(spec, &inputs, scope);
+            let held = match crate::components::derived::holds(op) {
+                2 => ValueType::Text,
+                1 => ValueType::Math,
+                _ => ValueType::Number,
+            };
+            self.derived.insert(slot, held);
+            if held != ValueType::Number {
+                self.typed_slots.push((slot, held));
+            }
+            return Ok(vec![slot]);
+        }
         let entries = &self.compiled.plans.refs[plan.index()].entries;
         if entries.is_empty() || matches!(target, Resolved::Missing) {
             return self.targets_of(target, prop, plan, expected, scope);

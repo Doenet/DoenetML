@@ -8,7 +8,6 @@
         "ref": "#4102, #2983",
         "reason": "a line's equation has no value and can never take a change, and a circle has no styleNumber property; and its styleNumber, now read, can't take an updateValue's change (doenet-w0223)",
         "fails": [
-            "after the load: $line1.equation is",
             "after the load: unexpected warning doenet-w0223 at \"<updateValue ",
             "after the load: unexpected error cells-unknown-prop at \"$circ.styleNumber\"",
             "after step 1 (typeMath): unexpected warning doenet-w0223 at \"<updateValue ",
@@ -17,14 +16,6 @@
             "after step 2 (submit): $circ.styleNumber is",
             "after step 2 (submit): unexpected warning doenet-w0223 at \"<updateValue ",
             "after step 2 (submit): unexpected error cells-unknown-prop at \"$circ.styleNumber\""
-        ]
-    },
-    "reference/triggerSet.mdx#98bc57658b": {
-        "ref": "#2982, #3592",
-        "reason": "disabled is an unsupported attribute on a triggerSet (an error box, no disabled property), and the untyped write to the text empties it",
-        "fails": [
-            "after step 1 (click): $animal is",
-            "after step 1 (click): $math1 is"
         ]
     },
     "reference/triggerSet.mdx#c8f77e57e2": {
