@@ -1,6 +1,6 @@
 # `<list>`
 
-What a `<list>` is, and the typed list tags written in its place. This is a tag spec
+The typed list tags, written in place of a `<list>`. This is a tag spec
 ([README](README.md)): each statement has an id from what it says, and under it the cases that
 check it, run on the JavaScript core and the cells core.
 
@@ -14,14 +14,15 @@ of it follows COPIES. This spec states only what the typed list tags add.
 
 ### list.typed-tags: `<numberList>`, `<mathList>` and `<textList>` are a `<list>` of their type
 
-**Statement.** `<numberList>`, `<mathList>` and `<textList>` (and the other typed list tags) are
-being phased out (#2678). Each is read as a `<list>` with that `type`, `type="number"`, `"math"` or
-`"text"`, with a deprecation warning at the tag. Everything a `<list>` of that type does, it does:
-its items are references, values written, the values an operator, a sampler or a repeat makes; its
-entries are read by index, a computed one included, in a formula; `displayDecimals` and the other
-display settings reach its entries; a `<conditionalContent>` among its items stands for the case it
-shows, as one around whole lists shows the list of its case (CHOICES-1.8); `copy` and
-`copyWithState` copy it as they copy a list.
+**Statement.** `<numberList>`, `<mathList>` and `<textList>` are being phased out (#2678). Each is
+read as a `<list>` of its type (`type="number"`, `"math"` or `"text"`), with a deprecation warning
+at the tag. Everything a `<list>` of that type does, it does: its items may be references, values
+written in it, or the values an operator, a sampler or a repeat makes; its entries are read by
+index, a computed one included, in a formula; `displayDecimals` and the other display settings reach
+its entries, and an entry's own win (LISTS-1.5); a `<math>` with a comma among its items is an error
+there (LISTS-1.7); a `<conditionalContent>` among its items stands for the case it shows, and one
+around whole lists shows the list in the case it shows (CHOICES-1.8); `copy` and `copyWithState`
+copy it as they copy a list.
 
 ```yaml case
 name: a numberList's items are references and values, read by a computed index in a formula
@@ -46,7 +47,7 @@ expect:
 ```
 
 ```yaml case
-principle: INHERITANCE-1.8
+principle: [INHERITANCE-1.8, COPIES-1.5]
 name: displayDecimals reaches the entries, and an entry read elsewhere
 doenetML: |
     <numberList name="l" displayDecimals="2">1.23456 2 1/3</numberList><p>$l[1] $l[3]</p>
@@ -195,6 +196,30 @@ expectedFailures:
 ```
 
 ```yaml case
+principle: [LISTS-1.7, LISTS-1.1]
+name: a math with a comma among the items is an error there, and the list shows the rest
+doenetML: <mathList><math>1,2</math><math>3</math></mathList>
+expect:
+    shows: "＿, 3 ⟦e0098⟧"
+    diagnostics:
+        - { level: warning, marks: "<mathList><math>1,2</math><math>3</math></mathList>" }
+        - { level: error, marks: "<math>1,2</math>", code: doenet-e0098 }
+expectedFailures:
+    js:
+        ref: "#3303"
+        reason: "the error box sits in the item, and the list's commas go"
+        fails:
+            - "after the load: shows"
+    cells:
+        ref: "#4280"
+        reason: "the error marks the whole list, which shows only an error box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "<math>1,2</math>"'
+            - 'after the load: unexpected error doenet-e0098 at "<mathList><math>1,2</math><math>3</math></mathList>"'
+```
+
+```yaml case
 principle: CHOICES-1.8
 name: a conditional around whole lists shows the list of the case it shows
 doenetML: |
@@ -229,7 +254,7 @@ expect:
 expectedFailures:
     cells:
         ref: "#3822"
-        reason: "a repeat inside the list is an error, cells-no-default-prop: an error box; a conditional inside a number is refused too (#3796)"
+        reason: "a repeat inside the list is an error, cells-no-default-prop: an error box; without the list, a conditional inside a number is refused too (#3796)"
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error cells-no-default-prop at "<numberList name=\"l\"><repeatForSequence length=\"3\" valueName=\"v\"><number><conditionalContent><case condition=\"$v > 1\">10</case><else>0</else></conditionalContent></number></repeatForSequence></numberList>"'
@@ -252,7 +277,7 @@ expect:
 ```
 
 ```yaml case
-principle: INHERITANCE-1.8
+principle: [LISTS-1.5, INHERITANCE-1.8]
 name: an entry's own display settings win, and the list's fill in the ones it doesn't write
 doenetML: |
     <numberList displayDigits="4" padZeros><number displayDigits="5">2345.1535268</number><number displayDecimals="4">3.52343</number><number displaySmallAsZero="false">0.00000000000000052523</number><number>0.000000000000000000006</number></numberList>
@@ -264,17 +289,17 @@ expect:
 ```
 
 ```yaml case
-principle: [LISTS-1.5, INHERITANCE-1.8]
+principle: [LISTS-1.5, INHERITANCE-1.8, REFERENCES-2.5]
 name: an extend's display settings fill in what an entry doesn't set, and the entry's own win
 doenetML: |
-    <p><numberList name="l">34.245023482352345 <number displayDigits="7">0.0023823452358234234</number></numberList> | <numberList name="d" extend="$l" displayDigits="6"/> | <numberList extend="$l" displayDecimals="6"/> | <numberList extend="$d" displayDecimals="6"/></p>
+    <p><numberList name="l">34.245023482352345 <number displayDigits="7">0.0023823452358234234</number></numberList> | <numberList name="d" extend="$l" displayDigits="6"/> | <numberList name="e" extend="$l" displayDecimals="6"/> | <numberList extend="$e" displayDigits="6"/></p>
 expect:
-    shows: "34.25, 0.002382345 | 34.245, 0.002382345 | 34.245023, 0.002382345 | 34.245023, 0.002382345"
+    shows: "34.25, 0.002382345 | 34.245, 0.002382345 | 34.245023, 0.002382345 | 34.245, 0.002382345"
     diagnostics:
         - { level: warning, marks: <numberList name="l">34.245023482352345 <number displayDigits="7">0.0023823452358234234</number></numberList> }
         - { level: warning, marks: <numberList name="d" extend="$l" displayDigits="6"/> }
-        - { level: warning, marks: <numberList extend="$l" displayDecimals="6"/> }
-        - { level: warning, marks: <numberList extend="$d" displayDecimals="6"/> }
+        - { level: warning, marks: <numberList name="e" extend="$l" displayDecimals="6"/> }
+        - { level: warning, marks: <numberList extend="$e" displayDigits="6"/> }
 expectedFailures:
     js:
         ref: "#4283"
