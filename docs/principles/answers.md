@@ -1885,6 +1885,19 @@ expect:
         - { level: error, marks: $prob.weight, code: doenet-e0005 }
 ```
 
+```yaml case
+name: a document's credit counts each answer in sections that don't aggregate, however deep, by its own weight
+principle: answer.weight
+doenetML: |
+    <document name="d"><section><answer name="a">1</answer><answer name="b" weight="2">2</answer><subsection><answer name="c">3</answer></subsection></section><answer name="e">4</answer><p name="p">$d.creditAchieved $d.percentCreditAchieved</p></document>
+expect: { showsOf: [{ name: p, shows: "0 0" }] }
+steps:
+    - { do: typeMath, name: b, value: "2", expect: { showsOf: [{ name: p, shows: "0 0" }] } }
+    - { do: submit, name: b, expect: { showsOf: [{ name: p, shows: "0.4 40" }] } }
+    - { do: typeMath, name: c, value: "3", expect: { showsOf: [{ name: p, shows: "0.4 40" }] } }
+    - { do: submit, name: c, expect: { showsOf: [{ name: p, shows: "0.6 60" }] } }
+```
+
 ### ANSWERS-1.6: a value compares as written: a lone value never matches a set
 
 **Rule.** A value compares as written, in any comparison of maths: an award, a `<when>`, `=` and

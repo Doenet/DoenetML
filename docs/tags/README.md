@@ -482,8 +482,8 @@ The features of the case format a row may name, as `open: needs a format feature
   check work is submitted, with its credit and attempts.
 - `accessibility diagnostics`: the `doenet-a…` diagnostics. A case checks them now with
   `accessibility` (a component with no name, DIAGNOSTICS-1.3, and math in a short description,
-  `shortDescription.math`); the rows that still name this wait on what no spec states yet, a
-  boxed division's title color that is too faint to read (`<section>`), not on the format.
+  `shortDescription.math`); the rows that still name this wait on what no spec states yet, not on
+  the format.
 - `a drag with a third coordinate`: a drag that gives a point a `z`.
 - `a spreadsheet's column widths`: the width each column of a spreadsheet is drawn with, which `renders`
   reads for a tabular alone.
@@ -511,7 +511,8 @@ The features of the case format a row may name, as `open: needs a format feature
 - `a check of a value's type`: which type a value has where nothing shown or read tells it
   apart (a number typed `math`), which a reference check compares by value.
 - `a load in a host's locale`: a load with the language a host gives the document
-  (`documentLocale`), which the case's `flags` can't set.
+  (`documentLocale`), which the case's `flags` can't set, or the translated words of a document
+  that writes its own `lang`: a case loads no translations, so its words are English.
 - `a load with a host's initial counters`: a load with the counters a hosting page starts the
   document's numbering at (`initializeCounters`), which the case's `flags` can't set.
 - `a load from the variant a document reports`: a `load` step in the variant an earlier load

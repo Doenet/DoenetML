@@ -7375,10 +7375,12 @@ isn't blank is submitted, so a `<cascade>` moves on past it (ANSWERS-1.5). Submi
 untouched doesn't complete it, but for a boolean input, where an unchecked box is itself a
 response. A container that tracks progress (one with `aggregateScores`, or a step of a `<cascade>`)
 and is drawn boxed or collapsible shows it in its title's color, by default gray (`var(--mainGray)`)
-until everything in it is complete, then green (`var(--lightGreen)`); an author can set the colors.
+until everything in it is complete, then green (`var(--lightGreen)`); an author can set the colors. An `inProgressColor` written shows
+once some of what is in it is complete, but not all.
 A hand-graded answer counts there once its response is submitted, so the title turns green when the
 other answers are correct and the hand-graded one is submitted, though its credit stays 0. With
-`completedColorRequiresCredit`, the title waits for the credit instead.
+`completedColorRequiresCredit`, the title waits for the credit instead; it passes down from a
+section to the sections in it, unless one writes its own.
 
 ```yaml case
 name: a hand-graded answer records what is submitted and earns nothing
@@ -7487,6 +7489,79 @@ steps:
           renders: { s: { titleColor: "var(--lightGreen)" } }
           references:
               - { ref: $h.creditAchieved, value: 0 }
+```
+
+```yaml case
+name: completedColorRequiresCredit passes down from a section, and false written inside turns it off
+doenetML: |
+    <section completedColorRequiresCredit>
+        <exercise name="e" boxed><answer name="a" handGraded type="text"/></exercise>
+        <exercise name="f" boxed completedColorRequiresCredit="false"><answer name="b" handGraded type="text"/></exercise>
+    </section>
+expect: { renders: { e: { titleColor: "var(--mainGray)" }, f: { titleColor: "var(--mainGray)" } } }
+steps:
+    - { do: typeText, name: a, value: Because, expect: {} }
+    - { do: submit, name: a, expect: { renders: { e: { titleColor: "var(--mainGray)" } } } }
+    - { do: typeText, name: b, value: Because, expect: {} }
+    - { do: submit, name: b, expect: { renders: { f: { titleColor: "var(--lightGreen)" } } } }
+expectedFailures:
+    cells:
+        ref: "#3880"
+        reason: "no title color is sent"
+        fails:
+            - "after the load: renders e: titleColor"
+            - "after the load: renders f: titleColor"
+            - "after step 2 (submit): renders e: titleColor"
+            - "after step 4 (submit): renders f: titleColor"
+```
+
+```yaml case
+name: inProgressColor written shows once some of the credit is earned, and the default title stays gray until everything is complete
+doenetML: |
+    <exercise name="e" boxed notStartedColor="beige" inProgressColor="cyan" completedColor="lightblue"><answer name="a">2</answer><answer name="b">3</answer></exercise>
+    <exercise name="f" boxed><answer name="c">2</answer><answer>3</answer></exercise>
+expect: { renders: { e: { titleColor: beige }, f: { titleColor: "var(--mainGray)" } } }
+steps:
+    - { do: typeMath, name: a, value: "2", expect: {} }
+    - { do: submit, name: a, expect: { renders: { e: { titleColor: cyan } } } }
+    - { do: typeMath, name: b, value: "3", expect: {} }
+    - { do: submit, name: b, expect: { renders: { e: { titleColor: lightblue } } } }
+    - { do: typeMath, name: b, value: "4", expect: {} }
+    - { do: submit, name: b, expect: { renders: { e: { titleColor: cyan } } } }
+    - { do: typeMath, name: c, value: "2", expect: {} }
+    - { do: submit, name: c, expect: { renders: { f: { titleColor: "var(--mainGray)" } } } }
+expectedFailures:
+    cells:
+        ref: "#3880"
+        reason: "no title color is sent"
+        fails:
+            - "after the load: renders e: titleColor"
+            - "after the load: renders f: titleColor"
+            - "after step 2 (submit): renders e: titleColor"
+            - "after step 4 (submit): renders e: titleColor"
+            - "after step 6 (submit): renders e: titleColor"
+            - "after step 8 (submit): renders f: titleColor"
+```
+
+```yaml case
+name: a hand-graded answer submitted moves a title from its not-started color to its in-progress and completed colors, and one submitted untouched doesn't
+doenetML: <exercise name="e" boxed notStartedColor="beige" inProgressColor="cyan" completedColor="lightblue"><answer name="a">2</answer><answer name="h" handGraded type="text"/></exercise>
+expect: { renders: { e: { titleColor: beige } } }
+steps:
+    - { do: submit, name: h, expect: { renders: { e: { titleColor: beige } } } }
+    - { do: typeText, name: h, value: Because, expect: {} }
+    - { do: submit, name: h, expect: { renders: { e: { titleColor: cyan } } } }
+    - { do: typeMath, name: a, value: "2", expect: {} }
+    - { do: submit, name: a, expect: { renders: { e: { titleColor: lightblue } } } }
+expectedFailures:
+    cells:
+        ref: "#3880"
+        reason: "no title color is sent"
+        fails:
+            - "after the load: renders e: titleColor"
+            - "after step 1 (submit): renders e: titleColor"
+            - "after step 3 (submit): renders e: titleColor"
+            - "after step 5 (submit): renders e: titleColor"
 ```
 
 ### answer.show-correctness: whether an answer shows its correctness passes down from its containers
@@ -8018,7 +8093,9 @@ expect: { shows: "[answer] false" }
 **Statement.** A container with `sectionWideCheckWork` (a `<section>`, a `<problem>`, a `<p>`, an
 `<li>`, an `<ol>` or a `<ul>`, a `<div>`, a `<span>`, the `<document>`) has one check-work button,
 which submits every answer in it, at any level, and only those. `$s.numSubmissions` counts its
-clicks, and the container scores as one part, weighted by what it holds (ANSWERS-1.5). An answer
+clicks, and the container scores as one part, weighted by what it holds (ANSWERS-1.5): its
+`aggregateScores` is true, and `aggregateScores="false"` written on it does nothing, with a warning
+at it (DIAGNOSTICS-2.8). An answer
 in it can still be submitted on its own, by a `<callAction>`, say, and so can a container with check
 work nested in it: such a submission uses none of the container's attempts.
 
@@ -8476,6 +8553,56 @@ expectedFailures:
         fails:
             - "after step 2 (submit): renders mi1: correctness"
             - "after step 2 (submit): renders mi2: correctness"
+```
+
+```yaml case
+name: a section with sectionWideCheckWork aggregates, and its credit is what it holds
+principle: ANSWERS-1.5
+doenetML: <section name="s" sectionWideCheckWork><answer name="a">x</answer><answer name="b">y</answer></section><p name="p">$s.creditAchieved $s.aggregateScores $s.sectionWideCheckWork</p>
+expect: { showsOf: [{ name: p, shows: "0 true true" }] }
+steps:
+    - { do: typeMath, name: a, value: x, expect: { showsOf: [{ name: p, shows: "0 true true" }] } }
+    - { do: submit, name: s, expect: { showsOf: [{ name: p, shows: "0.5 true true" }] } }
+expectedFailures:
+    cells:
+        ref: "#4347"
+        reason: "aggregateScores is 1"
+        fails:
+            - "after the load: p shows"
+            - "after step 1 (typeMath): p shows"
+            - "after step 2 (submit): p shows"
+```
+
+```yaml case
+name: a section with sectionWideCheckWork reads aggregateScores as true
+doenetML: <section name="s" sectionWideCheckWork><answer>2</answer></section><section name="t"><answer>2</answer></section><p name="p">$s.aggregateScores $t.aggregateScores</p>
+expect: { showsOf: [{ name: p, shows: "true false" }] }
+expectedFailures:
+    cells:
+        ref: "#4347"
+        reason: "aggregateScores is 1 or 0"
+        fails:
+            - "after the load: p shows"
+```
+
+```yaml case
+name: aggregateScores false with sectionWideCheckWork does nothing, with a warning
+doenetML: <section name="s" sectionWideCheckWork aggregateScores="false"><answer>2</answer></section><p name="p">$s.aggregateScores</p>
+expect:
+    showsOf: [{ name: p, shows: "true" }]
+    diagnostics: [{ level: warning, marks: aggregateScores="false" }]
+expectedFailures:
+    js:
+        ref: "#4373"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "aggregateScores=\"false\""'
+    cells:
+        ref: "#4373, #4347"
+        reason: "no warning, and aggregateScores is 1"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no warning at "aggregateScores=\"false\""'
 ```
 
 ### answer.weight: an answer's `weight` weighs its credit among the parts around it

@@ -910,7 +910,18 @@ doenetML: |
 expect:
     renders:
         b: { label: 'speed \(v\)', labelHasLatex: true }
-        mySlider: { label: my slider, labelHasLatex: false }
+        mySlider: { label: my Slider, labelHasLatex: false }
+expectedFailures:
+    js:
+        ref: "#3636"
+        reason: "the name is shown in lowercase"
+        fails:
+            - "after the load: renders mySlider: label"
+    cells:
+        ref: "#4350"
+        reason: "the name is shown in lowercase"
+        fails:
+            - "after the load: renders mySlider: label"
 ```
 
 ```yaml case

@@ -1992,6 +1992,23 @@ steps:
     - { do: click, name: uv, expect: { shows: "" } }
 ```
 
+```yaml case
+name: a label holding a text takes newValue in that text
+principle: INHERITANCE-1.9
+doenetML: <textInput name="ti"><label><text name="t">Hello</text></label></textInput><updateValue name="uv" target="$ti.label" newValue="Bye" type="text"/><p name="p">$ti.label|$t</p>
+expect: { showsOf: [{ name: p, shows: "Hello|Hello" }] }
+steps:
+    - { do: click, name: uv, expect: { showsOf: [{ name: p, shows: "Bye|Bye" }] } }
+expectedFailures:
+    cells:
+        ref: "#2984"
+        reason: "an input's label isn't a property to change"
+        fails:
+            - 'after the load: unexpected warning doenet-w0223 at "<updateValue name=\"uv\"'
+            - "after step 1 (click): p shows"
+            - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uv\"'
+```
+
 ### ACTIONS-1.4: a list target is set as a whole
 
 **Rule.** A list named as a target is one target, set as a whole: `newValue` is read as a list of

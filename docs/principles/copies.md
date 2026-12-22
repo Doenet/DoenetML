@@ -888,6 +888,20 @@ steps:
       expect: { shows: "[2] 2 2" }
 ```
 
+```yaml case
+name: a label with a for in a copied group labels the copied input
+doenetML: <setup><group name="g"><label for="$ti">M</label><textInput name="ti"/></group></setup><group copy="$g"/>
+expect: { shows: "M []", accessibility: [] }
+expectedFailures:
+    cells:
+        ref: "#3982"
+        reason: "for is refused"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported-attribute at "<label for=\"$ti\">M</label>"'
+            - 'after the load: unexpected accessibility level 1 doenet-a0003 at "<textInput": For accessibility, `<textInput>` must have a short description or a label.'
+```
+
 ### COPIES-1.6: references to outside the copied part keep their referents
 
 **Rule.** A reference in copied content whose referent is outside the copied part keeps that
@@ -1057,10 +1071,14 @@ written in place, which takes a change.
 | `<number name="n">3.14159</number><p><number copy="$n.value" displayDigits="2"/></p>` | shows `3.14 3.1` |
 | `<math name="m" simplify>x+x</math><p><math name="c" copy="$m.value"/></p>` | shows `2x 2x` |
 
+**Exceptions.** A copy of an object's `label`, where the label is a `<label>` tag
+(`<label copy="$ti.label"/>`), has DoenetML to paste: it is a copy of that tag, with its markup, and
+a reference in it keeps its referent (COPIES-1.6).
+
 **Related.** COPIES-1.7, COPIES-2.1, PROPERTIES-1.1, LISTS-1.4.
 
 **Status.** Known violations: #3803 (the cells core refuses a change to a copy of a generated
-value).
+value), #3982 (the cells core doesn't draw a label in a paragraph).
 
 **Cases.**
 
@@ -1127,6 +1145,21 @@ expectedFailures:
             - "unexpected info doenet-i0054"
 ```
 
+```yaml case
+name: a copy of an input's label is a copy of its label tag, and a reference in it keeps its referent
+doenetML: <textInput name="ti" prefill="x"><label>T <em>$ti</em></label></textInput><p name="p"><label copy="$ti.label"/></p>
+expect: { showsOf: [{ name: p, shows: T x }] }
+steps:
+    - { do: typeText, name: ti, value: "y", expect: { showsOf: [{ name: p, shows: T y }] } }
+expectedFailures:
+    cells:
+        ref: "#3982"
+        reason: "a label in a paragraph is not drawn"
+        fails:
+            - "after the load: p shows"
+            - "after step 1 (typeText): p shows"
+```
+
 ### COPIES-1.8: a tag you write with `copy` makes that tag
 
 **Rule.** `<T copy="$x"/>` and `<T copyWithState="$x"/>` make a T, whatever x holds, as an
@@ -1169,11 +1202,13 @@ where the source sits (INHERITANCE-1.7).
 | `<math name="m" displayDigits="3">1.23456</math><math copy="$m" displayDigits="5"/>` | shows `1.23 1.2346` |
 | `<point name="P" styleNumber="2">(1,2)</point><point name="Q" copy="$P" x="5"/><p>$Q.styleNumber</p>` | shows `(1, 2) (5, 2) 2` |
 
-**Exceptions.** Two spellings of one attribute: COPIES-2.3.
+**Exceptions.** Two spellings of one attribute: COPIES-2.3. A copy of a `<label>` doesn't take its
+`for`, as a reference to one doesn't (REFERENCES-1.5), so that an input keeps one label; a `for`
+written on the copy applies.
 
 **Related.** REFERENCES-1.5, COPIES-1.1, COPIES-2.3, INHERITANCE-1.7.
 
-**Status.** Holds.
+**Status.** Known violation: #3982 (the cells core refuses `for`).
 
 **Cases.**
 
@@ -1198,6 +1233,21 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: no info at "styleNumber=\"2\""'
             - 'after the load: unexpected error cells-unknown-prop at "$Q.styleNumber"'
+```
+
+```yaml case
+name: a copy of a label doesn't take its for, and one written on the copy applies
+doenetML: <setup><label name="l" for="$mi">L</label></setup><p><label copy="$l"/></p><p><label copy="$l" for="$ti"/></p><mathInput name="mi"/><textInput name="ti"/>
+expect: { shows: "L L [] []", accessibility: [{ level: 1, marks: <mathInput }] }
+expectedFailures:
+    cells:
+        ref: "#3982"
+        reason: "for is refused, and a label isn't drawn in a paragraph"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported-attribute at "<label name=\"l\"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<label copy=\"$l\" for=\"$ti\"/>"'
+            - 'after the load: unexpected accessibility level 1 doenet-a0003 at "<textInput": For accessibility, `<textInput>` must have a short description or a label.'
 ```
 
 ### COPIES-1.10: children written inside a copy come after the source's; on a value or object, those that make its value replace the source's

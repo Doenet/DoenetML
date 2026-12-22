@@ -1364,6 +1364,21 @@ expectedFailures:
             - 'after the load: unexpected error doenet-e0004 at "displayWithCommas=\"false\""'
 ```
 
+```yaml case
+name: a reference to a label, and an extend, don't take its for, and one written on the extend applies
+doenetML: <setup><label name="l" for="$mi">L</label></setup><p>$l <label extend="$l"/></p><p><label extend="$l" for="$ti"/></p><mathInput name="mi"/><textInput name="ti"/>
+expect: { shows: "L L L [] []", accessibility: [{ level: 1, marks: <mathInput }] }
+expectedFailures:
+    cells:
+        ref: "#3982"
+        reason: "for is refused, and a label isn't drawn in a paragraph"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported-attribute at "<label name=\"l\"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<label extend=\"$l\" for=\"$ti\"/>"'
+            - 'after the load: unexpected accessibility level 1 doenet-a0003 at "<textInput": For accessibility, `<textInput>` must have a short description or a label.'
+```
+
 ### REFERENCES-2.5: writing either spelling of an attribute that has two replaces both of the source's
 
 **Rule.** When an attribute has another spelling (`displayDigits`/`displayDecimals`,
