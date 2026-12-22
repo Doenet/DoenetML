@@ -15,7 +15,7 @@ import {
     selectGraphControlsByType,
 } from "../model";
 import { formatCoordinateForControls } from "../mathFormatParse";
-import { accessibleLabelText, renderLabelWithLatex } from "../labelWithLatex";
+import { cardLabels } from "../labelWithLatex";
 
 /**
  * A shape whose controls move its center alone: a polygon or a triangle.
@@ -123,17 +123,10 @@ function CenterShapeControlsFamily({
             }
 
             const fallbackLabel = kind.cardLabel(t, kind.number(shape));
-            const labelForAria = accessibleLabelText({
-                label: shape.label,
-                labelHasLatex: shape.labelHasLatex,
-                fallback: fallbackLabel,
-            });
-            const labelForDisplay = shape.label.trim()
-                ? renderLabelWithLatex({
-                      label: shape.label,
-                      labelHasLatex: shape.labelHasLatex,
-                  })
-                : fallbackLabel;
+            const { labelForAria, labelForDisplay } = cardLabels(
+                shape,
+                fallbackLabel,
+            );
 
             return (
                 <ControlCard

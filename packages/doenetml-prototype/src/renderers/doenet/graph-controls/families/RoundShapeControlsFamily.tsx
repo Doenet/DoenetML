@@ -20,7 +20,7 @@ import {
     formatCoordinateForControls,
     parseSingleMathNumber,
 } from "../mathFormatParse";
-import { accessibleLabelText, renderLabelWithLatex } from "../labelWithLatex";
+import { cardLabels } from "../labelWithLatex";
 
 type SectionConfig = {
     kind: "center" | "radius";
@@ -217,17 +217,10 @@ function RoundShapeControlsFamily({
             }
 
             const fallbackLabel = kind.cardLabel(t, kind.number(shape));
-            const labelForAria = accessibleLabelText({
-                label: shape.label,
-                labelHasLatex: shape.labelHasLatex,
-                fallback: fallbackLabel,
-            });
-            const labelForDisplay = shape.label.trim()
-                ? renderLabelWithLatex({
-                      label: shape.label,
-                      labelHasLatex: shape.labelHasLatex,
-                  })
-                : fallbackLabel;
+            const { labelForAria, labelForDisplay } = cardLabels(
+                shape,
+                fallbackLabel,
+            );
 
             const radiusMax = Math.max(defaultRadiusMax, shape.radius);
             const radiusStep = radiusMax > 0 ? radiusMax / 100 : 1;
