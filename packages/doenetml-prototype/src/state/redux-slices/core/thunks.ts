@@ -9,7 +9,7 @@ import type {
 import type { LocaleData } from "@doenet/i18n";
 import type { DiagnosticRecord } from "@doenet/utils";
 import { doenetGlobalConfig } from "../../../global-config";
-import type { RootState } from "../../store";
+import type { AppDispatch, RootState } from "../../store";
 import type { CoreWorker, DoenetInstance } from "../../instance";
 import { isStaleLoad } from "../../instance";
 import { _coreReducerActions, selfSelector } from "./slice";
@@ -285,12 +285,25 @@ export const coreThunks = {
             });
         },
     ),
-    dispatchAction: createLoggingAsyncThunk(
-        "core/dispatchAction",
-        async (action: CoreAction, { dispatch, extra: instance }) => {
+    /**
+     * Send a renderer's action to the core and put the updates it caused in
+     * the store. A plain thunk, not an async thunk: an async thunk's
+     * `pending` and `fulfilled` change nothing here but are each a store
+     * update every rendered element's selector runs on, which on a page of
+     * 6,000 elements cost 3 ms apiece, twice a keystroke (criterion 6,
+     * #2862). Like the async thunk, it never rejects: a failure is logged.
+     */
+    dispatchAction:
+        (action: CoreAction) =>
+        async (
+            dispatch: AppDispatch,
+            _getState: () => RootState,
+            instance: DoenetInstance,
+        ): Promise<void> => {
             const worker = instance.worker;
             if (worker == null) {
-                throw new Error("No worker loaded");
+                console.warn(new Error("No worker loaded"));
+                return;
             }
 
             try {
@@ -306,7 +319,6 @@ export const coreThunks = {
             }
             await refreshDiagnostics(instance, worker);
         },
-    ),
 };
 
 /**
