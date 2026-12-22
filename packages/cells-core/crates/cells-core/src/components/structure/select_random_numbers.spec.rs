@@ -42,7 +42,7 @@ spec! {
     case "a parameter a student can change is refused" {
         doenet r#"<numberInput name="n" value="10"><label>n</label></numberInput>
                   <selectRandomNumbers name="s" to="$n"/>"#;
-        diagnostics["cells-choice-not-constant"]
+        diagnostics["doenet-e0070"]
     }
 
     case "a discrete sequence that excludes every value is an error at exclude, its pick a blank (#3938)" {
@@ -95,7 +95,7 @@ spec! {
 
     case "a numToSelect from an input is refused" {
         doenet r#"<mathInput prefill="2" name="n"/><selectRandomNumbers name="s" numToSelect="$n"/>"#;
-        diagnostics["cells-choice-not-constant"]
+        diagnostics["doenet-e0070"]
     }
 
     case "a numToSelect from another selection draws as many" {

@@ -201,6 +201,16 @@ pub(crate) const DERIVED: &[Derived] = &[
         up: None,
     },
     echo_choice(ComponentType::Math, "positionFromAnchor", POSITIONS),
+    // A math input's entries as a list: a tuple's or a vector's, a list
+    // itself, anything else one item (#2996).
+    Derived {
+        of: Some(ComponentType::MathInput),
+        name: "list",
+        spec: OpSpec::Sym(SymKind::EntriesList),
+        args: &["expr"],
+        echo: None,
+        up: None,
+    },
     // A math input's size read as a matrix's, as a math's (#2996).
     Derived {
         of: Some(ComponentType::MathInput),

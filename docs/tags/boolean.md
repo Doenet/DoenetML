@@ -272,8 +272,8 @@ expectedFailures:
         ref: "#3075"
         reason: "no info at an index past an end that can change, and a literal index past a fixed end is silent"
         fails:
-            - 'no info at "$l[$i]"'
             - 'no error at "$l[6]"'
+            - "after step 1 (typeMath): unexpected info doenet-i0054 at \"$l[$i]\""
 ```
 
 ### boolean.compare-text: a text compares as text, exactly
@@ -1025,10 +1025,9 @@ expectedFailures:
             - "after the load: p shows"
     cells:
         ref: "#3537"
-        reason: "lang is not read on a document, so the text is English"
+        reason: "the text is English: the words for true and false are not among the words the core takes"
         fails:
             - "after the load: p shows"
-            - "unexpected error cells-unsupported-attribute"
 ```
 
 ## Changes
@@ -1235,9 +1234,8 @@ expectedFailures:
             - "after step 2 (typeText): $b is"
     cells:
         ref: "#3552"
-        reason: "a boolean bound into a text input is not converted, so the input is refused (#3552), and lang is not read on a document (#3537)"
+        reason: "a boolean bound into a text input is not converted, so the input is refused (#3552)"
         fails:
             - 'after the load: unexpected error cells-value-does-not-fit at "<textInput name=\"ti\">$b</textInput>"'
             - "after step 1 (typeText): Error: the cells bridge has no renderer action"
-            - "unexpected error cells-unsupported-attribute"
 ```

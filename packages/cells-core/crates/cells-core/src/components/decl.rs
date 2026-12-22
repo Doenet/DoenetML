@@ -217,7 +217,21 @@ pub enum VariantDecl {
     Sampler,
     /// Draws no variant count names (`<selectRandomNumbers>`,
     /// `<selectPrimeNumbers>`): the document's variants are not counted.
-    Uncounted,
+    /// Which of its parameters would stop a count all the same, said in an
+    /// info (CHOICES-2.10).
+    Uncounted(UncountedStops),
+}
+
+/// Which parameters of an uncounted selection stop the count of unique
+/// variants (CHOICES-2.10).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum UncountedStops {
+    /// A reference in `from`, `to`, `numToSelect` or `exclude`, and
+    /// `excludeCombinations` (`<selectPrimeNumbers>`).
+    Parameters,
+    /// A reference in `numToSelect`, with a discrete `type`, whose values
+    /// may repeat (`<selectRandomNumbers>`).
+    DiscreteNumToSelect,
 }
 
 /// A planner argument, of whatever type the planner takes
@@ -1445,7 +1459,8 @@ pub struct Flags {
     /// A reader's navigation, which a read-only document still takes
     /// (CORE-REQUESTS row 78): a request on its `currentPage`, `open` or
     /// `openState`, and its `setPage`. A `<paginator>`, its controls and a
-    /// `<hint>`, a `<section>`; a collapsible division is one too.
+    /// `<hint>`, a `<section>`, a `<solution>` and a `<givenAnswer>`; a
+    /// collapsible division is one too.
     pub navigation: bool,
     /// Its text, written in the DoenetML, warns at an operator with
     /// nothing on one side (`8/`), which is likely a typo, and holds the
@@ -1604,6 +1619,10 @@ pub enum Collection {
     /// The iterations of a repeat, in order: the item of each, element 0
     /// of its body, standing for its default prop's value.
     Iterations,
+    /// A spreadsheet's cells as placed when built (ADR 0133): its
+    /// `<cell>`s, through its rows, columns, blocks and the structure
+    /// around them, each at its row and column by the current core's rule.
+    PlacedCells,
     /// The rows of a `<tabular>`, through the structure around them, each
     /// with the cells of its own, through the structure around them.
     TableRows,
@@ -1612,6 +1631,14 @@ pub enum Collection {
 /// An operator over a collection's ports.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AggOp {
+    /// How many rows the cells placed reach: one past the last row a
+    /// cell is placed in, 0 with none (ADR 0133).
+    PlacedRows,
+    /// How many columns the cells placed reach, and the columns placed.
+    PlacedColumns,
+    /// A grid place's text: the text of the cell placed there, else the
+    /// place's own `typed` (ADR 0133).
+    PlaceText,
     /// The weighted mean of the items' credit, each weight gated; 1 with
     /// no item (nothing scored, or nothing active).
     Credit,

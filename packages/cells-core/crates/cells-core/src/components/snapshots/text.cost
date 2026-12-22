@@ -1,3 +1,4 @@
+a conditional in a text is the case it shows: cells 54 · essential 7 · constant 28 · instrs 19 · components 15
 a copy of a number as a text is the number's text (COPIES-1.8): cells 8 · essential 1 · constant 6 · instrs 1 · components 3
 a number reference is shown as its source's display settings round it (VALUES-2.1): cells 15 · essential 0 · constant 15 · instrs 0 · components 7
 literal text is its value, no text the empty one: cells 8 · essential 0 · constant 8 · instrs 0 · components 3

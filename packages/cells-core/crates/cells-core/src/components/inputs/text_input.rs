@@ -90,9 +90,16 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         (ChildValue::Reference(p), _) | (ChildValue::Blank, Some(p)) => {
             Source::reference(bound(ctx, p)?).into()
         }
+        // Given by its prefill where one is written, so an extend writing
+        // its own starts from it, and else shares what it extends holds.
         (ChildValue::Blank, None) => {
+            let given = if attrs.prefill.is_some() {
+                GivenId::Attr(attr::prefill, 0)
+            } else {
+                GivenId::Children(0)
+            };
             let id = ctx.intern(&attrs.prefill.unwrap_or_default());
-            Wire::given_text(GivenId::Children(0), id)
+            Wire::given_text(given, id)
         }
         _ => {
             return Err(Error::Unsupported(
@@ -140,7 +147,8 @@ pub(crate) fn default_size(name: &str, expanded: bool) -> &'static str {
 /// pixels or em, or a percentage of at most 100% (a warning past it); a
 /// size that can't be read is an error at the attribute, and the default
 /// is taken. A size that does nothing as written is a warning at it
-/// (DIAGNOSTICS-2.8): a height on a one-line input.
+/// (DIAGNOSTICS-2.8): a height on a one-line input, a percentage height,
+/// and a percentage width on a one-line input, which are ignored.
 fn size(ctx: &mut PlanCtx<'_, '_>, name: &str, written: Option<&str>, expanded: bool) -> String {
     let default = default_size(name, expanded).to_string();
     let Some(text) = written else {
@@ -170,6 +178,28 @@ fn size(ctx: &mut PlanCtx<'_, '_>, name: &str, written: Option<&str>, expanded: 
                 ),
             ],
         );
+    }
+    // A percentage height, or a percentage width on a one-line input, is
+    // a share of nothing fixed: it does nothing, a warning, and is ignored
+    // (textInput.size).
+    if unit == "%" && (name == "height") == expanded {
+        ctx.warn_at_attribute(
+            name,
+            "doenet-w0269",
+            &if name == "height" {
+                format!(
+                    "The `height` attribute is `{}`, a percentage, which does nothing: the page grows to fit what it holds, so there is nothing for the height to be a share of. It is ignored.",
+                    text.trim()
+                )
+            } else {
+                format!(
+                    "The `{name}` attribute is `{}`, a percentage, which does nothing on a one-line input: its line closes around the input, so there is nothing for the width to be a share of. It is ignored.",
+                    text.trim()
+                )
+            },
+            &[("attribute", name.into()), ("value", text.trim().into())],
+        );
+        return default;
     }
     if unit == "%" && v > 100.0 {
         ctx.warn_at_attribute(

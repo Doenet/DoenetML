@@ -552,12 +552,11 @@ expect:
 expectedFailures:
     cells:
         ref: "#4138, #3367"
-        reason: "an index on a spreadsheet is an error (cells-not-indexable), and it has no cells property"
+        reason: "an index on a spreadsheet is an error (cells-not-indexable)"
         fails:
             - "after the load: shows"
             - 'after the load: no warning at "$s[1]"'
             - 'after the load: unexpected error cells-not-indexable at "$s[1]"'
-            - 'after the load: unexpected error cells-unknown-prop at "$s.cells[1][1]"'
 ```
 
 ---

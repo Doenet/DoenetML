@@ -32,10 +32,13 @@ impl Outlining<'_> {
     }
 
     /// The children outlining made for each answer (its responses, an
-    /// implicit input), cloned into every clone of it an unlinked copy
-    /// made, which was cloned before they were (#4073): so planning, which
-    /// plans the clone as its original and remaps what that writes, gives
-    /// each to the clone's own, and the clone grades its own input.
+    /// implicit input), cloned into every clone of it a copy made, which
+    /// was cloned before they were: an unlinked copy's (#4073), so
+    /// planning, which plans the clone as its original and remaps what that
+    /// writes, gives each to the clone's own, and the clone grades its own
+    /// input; a linked one's (an `extend` of what holds it), each the same
+    /// component again, so the clone shows the input it shares (CORE-REQUESTS
+    /// row 75).
     /// Clones of clones in the order they were made, so a clone's original
     /// has its own first.
     pub(super) fn clone_answer_children(&mut self) {
@@ -56,17 +59,22 @@ impl Outlining<'_> {
             let Some(map) = self.work.clones.maps.get(&(t, root)) else {
                 continue;
             };
-            if !map.unlinked {
-                continue;
-            }
             let path = map.path;
+            // A linked clone, the same answer again, aliases its original's
+            // responses: only the input it shows is cloned.
+            let unlinked = map.unlinked;
             let made: Vec<ElemId> = self.outlined(ft).elems[a.index()]
                 .children
                 .iter()
                 .filter_map(|c| match *c {
                     Child::Elem(c)
                         if self.outlined(ft).elems[c.index()].node == NodeId::NONE
-                            && !self.work.clones.maps[&(t, root)].elems.contains_key(&c) =>
+                            && !self.work.clones.maps[&(t, root)].elems.contains_key(&c)
+                            && (unlinked
+                                || self.outlined(ft).elems[c.index()]
+                                    .component_type
+                                    .response()
+                                    .is_some()) =>
                     {
                         Some(c)
                     }
@@ -111,6 +119,11 @@ impl Outlining<'_> {
                     .elems
                     .insert(c, nc);
                 crate::compile::read::record_read(&mut self.work.reads, t, nc, ep);
+                // A linked clone's answer is planned as a bare copy, which
+                // plans no child: its input is planned as the clone it is.
+                if !unlinked {
+                    self.work.to_plan.push((t, nc));
+                }
                 self.outlined_mut(t).elems[ne.index()]
                     .children
                     .push(Child::Elem(nc));
@@ -478,7 +491,8 @@ impl Outlining<'_> {
         // A component written in an award's `<when>` with `isResponse`
         // (`<math extend="$mi" isResponse/>`) names what it is made from:
         // its extend's reference, else the references it holds (ADR 0098,
-        // #2982).
+        // #2982); a `<list>` is one response, its list of values (#3668).
+        let mut list_responses: Vec<(ElemId, NodeId)> = Vec::new();
         for form in &forms {
             let Some((_, w_el)) = form.when else {
                 continue;
@@ -512,6 +526,23 @@ impl Outlining<'_> {
                 if written.trim().eq_ignore_ascii_case("false") {
                     continue;
                 }
+                // Of maths or numbers: one math holding the list. A list
+                // of texts or booleans names its references, as before.
+                if d.str(n) == "list"
+                    && let Some(x) = self.rd().value_elem(t, n)
+                    && matches!(
+                        self.outlined(t).elems[x.index()]
+                            .component_type
+                            .list_entry(),
+                        Some(
+                            crate::components::EntryKind::Math
+                                | crate::components::EntryKind::Number
+                        )
+                    )
+                {
+                    list_responses.push((x, n));
+                    continue;
+                }
                 let from = match d.attr_peek(n, "extend") {
                     Some(e) => d.attr_children(e).to_vec(),
                     None => d.children(n).to_vec(),
@@ -525,7 +556,7 @@ impl Outlining<'_> {
         }
         // With an award's `referencesAreResponses`, the references it names
         // are the responses its whens read, and no other (ANSWERS-2.1).
-        let selects = !names.is_empty();
+        let selects = !names.is_empty() || !list_responses.is_empty();
         for &k in &considered {
             let node = self.outlined(t).elems[k.index()].node;
             names.extend(d.children(node).iter().map(|&n| (k, n)));
@@ -637,6 +668,11 @@ impl Outlining<'_> {
                 .entry((t, e))
                 .or_default()
                 .push((key, r));
+        }
+        // Each `<list isResponse>` in a when, one response of its values.
+        for (x, n) in list_responses {
+            let p = Reader::new(self.dast, &self.settled).plan_value_elem(&mut self.ar, x, n);
+            self.add_value_response(t, e, p);
         }
         // A reference through an index that no when reads is no response
         // (ANSWERS-2.1, #3679), but where `<considerAsResponses>` names it:
