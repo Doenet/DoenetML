@@ -511,15 +511,6 @@ steps:
     - { do: submit, name: a3, expect: {} }
     - { do: typeMath, name: a.mi, value: w, expect: { shows: "[answer] [answer] [answer] [answer] w z y z" } }
     - { do: reload, expect: { shows: "[answer] [answer] [answer] [answer] w z y z" } }
-expectedFailures:
-    cells:
-        ref: "#3015"
-        reason: "an extend of an answer is the same answer, as it should be; a copy of an answer is still refused (cells-banned)"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-banned at "<answer name=\"a3\" copy=\"$a\"/>"'
-            - 'after step 1 (typeMath): unexpected error cells-banned at "<answer name=\"a3\" copy=\"$a\"/>"'
-            - 'after step 2 (typeMath): Error: "a3.mi" does not resolve: notFound'
 ```
 
 ```yaml case
@@ -2694,11 +2685,9 @@ steps:
 expectedFailures:
     cells:
         ref: "#3015"
-        reason: "a copy of an answer is cells-banned"
+        reason: "a copy of a list answer whose input it makes grades 0: what is typed into the copy's input isn't its submission"
         fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-banned at "<answer name=\"b\" copy=\"$a\"/>'
-            - 'after step 1 (typeMath): Error: the cells bridge has no renderer action _error.'
+            - 'after step 2 (submit): shows'
 ```
 
 ```yaml case

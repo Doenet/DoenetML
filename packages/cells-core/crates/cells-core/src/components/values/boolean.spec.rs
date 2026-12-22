@@ -37,7 +37,8 @@ spec! {
                   <boolean name="t">not(not true or false)</boolean>
                   <boolean name="f">true and not true</boolean>
                   <boolean name="notx">not x</boolean>"#;
-        // A free symbol evaluates to NaN, which is not truthy.
+        // A free symbol alone is a type mix (VALUES-1.4), not truthy.
+        diagnostics["doenet-w0203"]
         expect {
             "gt.value" = 0, "le.value" = 1, "eq.value" = 1, "ne.value" = 0, "logic.value" = 0,
             "t.value" = 1, "f.value" = 0, "notx.value" = 1,
@@ -278,6 +279,17 @@ spec! {
             "a.value" = 1, "b.value" = 0, "c.value" = 1, "d.value" = 1,
             "e.value" = 1, "f.value" = 0, "g.value" = 1, "h.value" = 0, "i.value" = 1
         }
+    }
+
+    // VALUES-1.4: a word, a symbol or a number written as an expression
+    // is no boolean: a type mix, false; its negation true (#3540, #3553).
+    case "a word or an expression alone is a type mix (#3540, #3553)" {
+        doenet r#"<boolean name="a">hello</boolean>
+                  <boolean name="b">not x</boolean>
+                  <boolean name="c">abs(-2) and true</boolean>
+                  <boolean name="d">x = x</boolean>"#;
+        diagnostics["doenet-w0203", "doenet-w0203", "doenet-w0203"]
+        expect { "a.value" = 0, "b.value" = 1, "c.value" = 0, "d.value" = 1 }
     }
 
     // VALUES-1.4: a text where a boolean is wanted is a type mix, and false.

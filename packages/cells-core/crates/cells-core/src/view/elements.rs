@@ -136,10 +136,6 @@ fn contracts() -> &'static [(&'static str, Contract)] {
                         None => props([
                             ("value", r.text(c, "value").into()),
                             ("clickTarget", r.doc.click_target(c).into()),
-                            (
-                                "selectedStyle",
-                                Value::Object(super::graph::text_style_of(r, c)),
-                            ),
                         ]),
                     }),
                     name_of: Some(|doc, c, _| atom_prop_name(doc, c)),
@@ -394,8 +390,21 @@ fn contracts() -> &'static [(&'static str, Contract)] {
                     ..Contract::default()
                 },
             ),
-            // A spreadsheet shows as a table.
-            named("spreadsheet", "tabular"),
+            // A spreadsheet shows as a table, and sends its grid of cells
+            // and settings, as the current core's spreadsheet does, for an
+            // exporter to print.
+            (
+                "spreadsheet",
+                Contract {
+                    name: Some("tabular"),
+                    props: Some(|r, c| {
+                        let mut out = props_of(layout::tabular_props(r.doc, c));
+                        out.extend(props_of(layout::spreadsheet_props(r, c)));
+                        out
+                    }),
+                    ..Contract::default()
+                },
+            ),
             (
                 "row",
                 Contract {
@@ -518,6 +527,47 @@ fn section_number(r: &mut Reader<'_>, c: CompIdx) -> String {
     }
 }
 
+/// A division's heading level, as the current core's `level`, which
+/// DoenetViewer draws as `h{level + 1}`: fixed for a kind that has one
+/// (an aside, objectives or proof at 3, paragraphs at 4), else one deeper
+/// than its nearest sectioning ancestor's, else 1.
+fn division_level(r: &mut Reader<'_>, c: CompIdx) -> usize {
+    match division_kind(r, c) {
+        Some("aside" | "objectives" | "proof") => return 3,
+        Some("paragraphs") => return 4,
+        _ => {}
+    }
+    let mut p = r.doc.parent(c);
+    while let Some(at) = p {
+        if division_kind(r, at).is_some() {
+            return division_level(r, at) + 1;
+        }
+        p = r.doc.parent(at);
+    }
+    1
+}
+
+/// The kind of sectioning tag `c` is, if it is one: an aside or a proof
+/// by its type, a section's kind by its `label` cell, as
+/// `section_props` reads it.
+fn division_kind(r: &mut Reader<'_>, c: CompIdx) -> Option<&'static str> {
+    if is_tag(r.doc, c, "aside") {
+        return Some("aside");
+    }
+    if is_tag(r.doc, c, "proof") {
+        return Some("proof");
+    }
+    if !is_tag(r.doc, c, "section") {
+        return None;
+    }
+    let kind = r.num(c, "label");
+    (kind >= 0.0 && kind.fract() == 0.0)
+        .then(|| SECTION_KINDS.get(kind as usize))
+        .flatten()
+        .map(|(tag, _)| *tag)
+        .or(Some("section"))
+}
+
 fn section_depth(doc: &Document, c: CompIdx) -> usize {
     let mut depth = 1;
     let mut p = doc.parent(c);
@@ -568,7 +618,7 @@ fn division_props(
         ("titlePrefix", "".into()),
         ("containerTag", container_tag(division_type).into()),
         ("codeNumber", number.into()),
-        ("divisionDepth", section_depth(r.doc, c).into()),
+        ("divisionDepth", division_level(r, c).into()),
         ("divisionType", division_type.into()),
         (
             "xrefLabel",
