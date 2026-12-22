@@ -3013,13 +3013,6 @@ steps:
     - { do: typeMath, name: u, value: "(42.03, (32.01x+c)^3)", expect: {} }
     - { do: submit, name: o, expect: {} }
     - { do: submit, name: u, expect: { shows: "[answer] [answer] 0.5 1" } }
-expectedFailures:
-    cells:
-        ref: "#3713"
-        reason: "a <math unordered> as an answer's content is compared in order"
-        fails:
-            - "after step 24 (submit): shows"
-            - "after step 32 (submit): shows"
 ```
 
 ```yaml case

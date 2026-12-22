@@ -23,11 +23,8 @@
     },
     "reference/answer.mdx#5803827a7f": {
         "ref": "#3668",
-        "reason": "a list's unordered attribute is unsupported, so an unordered list compares in order",
-        "fails": [
-            "unexpected error cells-unsupported-attribute at \"<list unordered>",
-            ".creditAchieved is [0], expected 1"
-        ]
+        "reason": "an answer whose content is a list earns nothing",
+        "fails": [".creditAchieved is [0], expected 1"]
     },
     "reference/answer.mdx#58fdb52773": {
         "ref": "#2991",

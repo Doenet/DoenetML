@@ -378,7 +378,9 @@ impl<'a> Planning<'a> {
             self.plan_written_responses(t, e, &mut responses);
             self.plan_iteration_responses(t, e);
             self.plan_considered(t, e, &considered, &responses)?;
-            let eq = self.equals_op(&[el])?;
+            let mut compare = self.compare_attrs(&[el])?;
+            compare.unordered |= self.content_unordered(t, scope, &text_nodes);
+            let eq = compare.content_equals();
             let one_input = made_input || inputs.len() == 1;
             let props = self.answer_props(
                 t,
@@ -1918,6 +1920,8 @@ impl<'a> Planning<'a> {
             None => {
                 let id = self.answer_math(t, form.e, answer_el, &form.nodes)?;
                 let correct = wiring.hidden(Source::sym_expr(id, Post::None));
+                let mut compare = compare;
+                compare.unordered |= self.content_unordered(t, form.e, &form.nodes);
                 wiring.hidden(Source::op(
                     OpSpec::Sym(compare.content_equals()),
                     vec![
@@ -2470,11 +2474,6 @@ impl<'a> Planning<'a> {
                 self.rd.parse_math_text(&mut self.ar, t, scope, &mt)
             }
         }
-    }
-
-    /// The equality an answer or award compares with.
-    fn equals_op(&self, els: &[NodeId]) -> Result<SymKind> {
-        Ok(self.compare_attrs(els)?.content_equals())
     }
 }
 

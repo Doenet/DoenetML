@@ -28,11 +28,8 @@
     },
     "reference/award.mdx#d6386a438e": {
         "ref": "#3668",
-        "reason": "a list's unordered attribute is unsupported, so an unordered list compares in order",
-        "fails": [
-            "unexpected error cells-unsupported-attribute at \"<list unordered>",
-            ".creditAchieved is [0], expected 1"
-        ]
+        "reason": "an unordered list compared with matchPartial or a tuple earns nothing at some submits",
+        "fails": [".creditAchieved is [0], expected 1"]
     },
     "reference/award.mdx#d92c804de9": {
         "ref": "#2993",

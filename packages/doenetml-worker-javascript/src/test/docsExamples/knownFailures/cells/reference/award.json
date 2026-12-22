@@ -7,10 +7,6 @@
         "ref": "#2993",
         "reason": "cells-unsupported-attribute: attribute 'feedbackText' is not supported on <award> in this core: nothing reads it, so the tag is made without it"
     },
-    "reference/award.mdx#d6386a438e": {
-        "ref": "#3668",
-        "reason": "cells-unsupported: unsupported: a <mathList> inside an <award>"
-    },
     "reference/award.mdx#d92c804de9": {
         "ref": "#2993",
         "reason": "cells-unsupported-attribute: attribute 'feedbackText' is not supported on <award> in this core: nothing reads it, so the tag is made without it"
