@@ -7,7 +7,8 @@ cases that check it, run on the JavaScript core and the cells core.
 What it shares with the other list operators is the principles': its items are found as a
 `<list>`'s are, and a wrapper of several is one item it can't add, an error at load at the tag
 (LISTS-2.5); its result is a list, which an index reads and whose `numItems` is its own (LISTS-1.2,
-LISTS-1.3); a total with a blank in it holds the blank (VALUES-2.3).
+LISTS-1.3); a blank item is held as a part of a math result (`1 + ＿`), and makes a
+number result a blank (VALUES-2.3).
 
 ## The totals
 
@@ -78,6 +79,10 @@ steps:
       name: n
       value: "4"
       expect: { shows: "[4] 1, 3, 6, 10" }
+    - do: typeMath
+      name: n
+      value: "2"
+      expect: { shows: "[2] 1, 3" }
 expectedFailures:
     cells:
         ref: "#4176"
@@ -87,4 +92,6 @@ expectedFailures:
             - 'after the load: unexpected error cells-no-default-prop at "<cumulativeSum><sequence length=\"$n\"/></cumulativeSum>"'
             - "after step 1 (typeMath): shows"
             - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<cumulativeSum><sequence length=\"$n\"/></cumulativeSum>"'
+            - "after step 2 (typeMath): shows"
+            - 'after step 2 (typeMath): unexpected error cells-no-default-prop at "<cumulativeSum><sequence length=\"$n\"/></cumulativeSum>"'
 ```

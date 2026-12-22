@@ -6,7 +6,8 @@ core and the cells core.
 
 What it shares with the other list operators is the principles': its items are found as a
 `<list>`'s are, and a wrapper of several is one item it can't use, an error at load at the tag
-(LISTS-2.5); a mean with a blank in it holds the blank (VALUES-2.3).
+(LISTS-2.5); a blank item is held as a part of a math result (`1 + ＿`), and makes a
+number result a blank (VALUES-2.3).
 
 ## The value
 
