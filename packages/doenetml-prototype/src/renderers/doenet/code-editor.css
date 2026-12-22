@@ -5,7 +5,7 @@
     max-width: 100%;
     margin: 8px 0;
 
-    /* Beside the results note, the editor and the note share the row. */
+    /* Beside the results, the editor and the results share the row. */
     &.code-editor-start {
         flex-direction: row-reverse;
     }
@@ -35,9 +35,10 @@
     }
 
     & .code-editor-results {
+        min-width: 0;
+        overflow: auto;
         padding: 8px;
-        border: 1px dashed var(--canvasText);
+        border: 1px solid var(--canvasText);
         border-radius: 4px;
-        font-style: italic;
     }
 }
