@@ -59,7 +59,7 @@ type CellsCoreInfo = {
     time?: number;
 };
 
-/** The most steps of the clock one `advanceTime` takes, past which it
+/** The most times one `advanceTime` tells the document, past which it
  * rejects: an animation with a very small interval would otherwise hold it
  * for good. */
 const MAX_STEPS_PER_ADVANCE = 10_000;
@@ -197,7 +197,11 @@ async function createCore(
         const restored = doc.loadState(saved);
         if (!restored.ok) throw failed(restored);
         // A state saved by another clock (a viewer's) doesn't say what the
-        // time was: go on from when its next animation step is due.
+        // time was: go on from when its next animation step is due. That is
+        // found only when every animation on has stepped or been told the
+        // time: with one that hasn't, or with none on, the clock starts at 0,
+        // and one that last stepped later than that waits for that time. The
+        // API doesn't say when each last stepped.
         if (!clockUsed) now = restored.nextWakeAt ?? 0;
     }
     const cid = await cidFromText(doenetML);
@@ -459,15 +463,15 @@ async function createCore(
             // last call counts; then each time the document asks to be told,
             // so that an animation another's step starts counts from that step.
             for (let steps = 0; ; steps++) {
-                if (steps === MAX_STEPS_PER_ADVANCE) {
-                    throw Error(
-                        `More than ${MAX_STEPS_PER_ADVANCE} animation steps are due in ${ms} ms.`,
-                    );
-                }
                 const told = doc.setTime(now);
                 if (!told.ok) throw failed(told);
                 if (told.nextWakeAt === undefined || told.nextWakeAt > end) {
                     break;
+                }
+                if (steps === MAX_STEPS_PER_ADVANCE) {
+                    throw Error(
+                        `More than ${MAX_STEPS_PER_ADVANCE} animation steps are due in ${ms} ms.`,
+                    );
                 }
                 now = Math.max(now, told.nextWakeAt);
             }

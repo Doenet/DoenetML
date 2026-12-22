@@ -140,12 +140,14 @@ export interface HeadlessCore {
     /**
      * Let `ms` milliseconds pass for the document: each running animation
      * (`<animateFromSequence>`) takes the steps that fall due in that time,
-     * in the order they are due, and the call resolves when the document has
+     * in the order they are due (steps due at the same time run in an order
+     * of the core's own), and the call resolves when the document has
      * settled. The time is the document's own, not the computer's: it passes
      * only in this call, so an animation never steps in a core whose caller
      * doesn't make it, and the steps taken don't depend on how long anything
      * takes to compute. Present only on a core whose `capabilities.clock` is
-     * `true`. Rejects if `ms` is not a finite number at least 0.
+     * `true`. Rejects if `ms` is not a finite number at least 0, and, partway,
+     * if more steps are due in it than the core takes in one call (thousands).
      */
     advanceTime?(ms: number): Promise<void>;
 

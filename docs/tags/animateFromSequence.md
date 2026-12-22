@@ -400,6 +400,57 @@ steps:
     - { do: wait, ms: 200, expect: { showsOf: [{ name: o, shows: "6" }] } }
 ```
 
+```yaml case
+name: turned off and on again by what animationOn is bound to, it takes no step for the time it was off
+doenetML: |
+    <booleanInput name="on"/>
+    <p name="o"><number name="n">1</number></p>
+    <animateFromSequence name="a" target="$n" from="1" to="100" animationInterval="100" animationOn="$on"/>
+expect: { showsOf: [{ name: o, shows: "1" }] }
+steps:
+    - { do: setBoolean, name: on, value: true, expect: {} }
+    - { do: wait, ms: 200, expect: { showsOf: [{ name: o, shows: "3" }] } }
+    - { do: setBoolean, name: on, value: false, expect: {} }
+    - { do: wait, ms: 2000, expect: { showsOf: [{ name: o, shows: "3" }] } }
+    - { do: setBoolean, name: on, value: true, expect: {} }
+    - { do: wait, ms: 100, expect: { showsOf: [{ name: o, shows: "4" }] } }
+expectedFailures:
+    cells:
+        ref: "#4161"
+        reason: "it takes a step for each interval it was off, all at once"
+        fails:
+            - "after step 6 (wait): o shows"
+```
+
+```yaml case
+name: a sequence of letters steps through its letters, and oscillate's currentAnimationDirection turns at each end
+doenetML: |
+    <p name="o"><text name="t">a</text></p>
+    <animateFromSequence name="a" target="$t" from="a" to="c" type="letters" animationMode="oscillate" animationInterval="100"/>
+    <callAction name="start" target="$a" actionName="startAnimation"/>
+    <p name="d">$a.currentAnimationDirection</p>
+expect: { showsOf: [{ name: o, shows: "a" }] }
+steps:
+    - { do: click, name: start, expect: { showsOf: [{ name: o, shows: "a" }, { name: d, shows: "increase" }] } }
+    - { do: wait, ms: 100, expect: { showsOf: [{ name: o, shows: "b" }, { name: d, shows: "increase" }] } }
+    - { do: wait, ms: 100, expect: { showsOf: [{ name: o, shows: "c" }, { name: d, shows: "decrease" }] } }
+    - { do: wait, ms: 200, expect: { showsOf: [{ name: o, shows: "a" }, { name: d, shows: "increase" }] } }
+expectedFailures:
+    cells:
+        ref: "#4103"
+        reason: "currentAnimationDirection is no property: an error box"
+        fails:
+            - 'after the load: unexpected error cells-unknown-prop at "$a.currentAnimationDirection"'
+            - 'after step 1 (click): d shows'
+            - 'after step 1 (click): unexpected error cells-unknown-prop at "$a.currentAnimationDirection"'
+            - 'after step 2 (wait): d shows'
+            - 'after step 2 (wait): unexpected error cells-unknown-prop at "$a.currentAnimationDirection"'
+            - 'after step 3 (wait): d shows'
+            - 'after step 3 (wait): unexpected error cells-unknown-prop at "$a.currentAnimationDirection"'
+            - 'after step 4 (wait): d shows'
+            - 'after step 4 (wait): unexpected error cells-unknown-prop at "$a.currentAnimationDirection"'
+```
+
 ## Its settings
 
 ### animateFromSequence.properties: `animationOn`, `animationMode` and `animationInterval` are reported as written, with their defaults

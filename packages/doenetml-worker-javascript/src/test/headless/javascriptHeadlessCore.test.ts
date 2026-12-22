@@ -502,4 +502,46 @@ describe("JavaScript headless core @group4", () => {
             await core.terminate();
         },
     );
+
+    describe("its clock", { tags: ["internal"] }, () => {
+        const animated = (number: string) =>
+            `${number}<animateFromSequence name="a" target="$n" from="1" to="9000000" animationInterval="1"/><callAction name="start" target="$a" actionName="startAnimation"/>`;
+        async function idx(
+            core: Awaited<ReturnType<typeof create>>,
+            name: string,
+        ) {
+            const found = await core.resolvePath(name);
+            if (found.status !== "resolved") throw Error(`no ${name}`);
+            return found.component.componentIdx;
+        }
+        async function start(core: Awaited<ReturnType<typeof create>>) {
+            return core.dispatchAction({
+                componentIdx: await idx(core, "start"),
+                actionName: "callAction",
+            });
+        }
+
+        it("a step asked for by what showReference makes isn't taken", async () => {
+            const core = await create(animated('<number name="n">1</number>'));
+            await start(core);
+            await core.showReference("$a");
+            await core.advanceTime!(3);
+            expect(
+                (await core.readProperties(await idx(core, "n"), ["value"]))
+                    .value,
+            ).toBe(4);
+            await core.terminate();
+        });
+
+        it("what a step is refused isn't added to an action's result", async () => {
+            const core = await create(
+                animated('<number name="n" fixed>1</number>'),
+            );
+            const { refusedChanges } = await start(core);
+            const atStart = [...refusedChanges];
+            await core.advanceTime!(5);
+            expect(refusedChanges).toEqual(atStart);
+            await core.terminate();
+        });
+    });
 });

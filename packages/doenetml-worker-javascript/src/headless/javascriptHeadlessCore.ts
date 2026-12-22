@@ -589,6 +589,8 @@ export async function createJavascriptHeadlessCore({
                     `The time that passes is a number of ms, at least 0, not ${ms}.`,
                 );
             }
+            // What the steps are refused isn't the last action's.
+            refusedChanges = [];
             const end = now + ms;
             for (let steps = 0; ; steps++) {
                 // The earliest due; of those due together, the first asked for.

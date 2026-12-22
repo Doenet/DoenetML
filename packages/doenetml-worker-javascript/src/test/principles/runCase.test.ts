@@ -160,7 +160,7 @@ for (const core of ["js", "cells"] as CoreName[]) {
                 ).toBe("");
             });
 
-            it("a wait: a reload goes on by the same clock", async () => {
+            it("a wait: an animation goes on after a reload, and a load starts afresh", async () => {
                 expect(
                     await failures(
                         {
@@ -196,6 +196,7 @@ for (const core of ["js", "cells"] as CoreName[]) {
                 // The cells core's clock isn't in the state, nor is a time
                 // its animation was told.
                 expect(JSON.stringify(saved.coreInfo)).not.toContain("time");
+                expect(await made.serializeState()).toEqual(saved);
                 if (core === "cells") {
                     const untold = await factory.create({
                         doenetML: ANIMATED,
