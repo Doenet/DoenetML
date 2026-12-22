@@ -144,7 +144,7 @@ describe("Prototype hint tag Tests", { tags: ["@group1"] }, function () {
 
     knownFailure(
         "#2934",
-        "with the readOnly flag, the hint doesn't open, where DoenetViewer opens it",
+        "the core refuses hint and paginator navigation under readOnly (CORE-REQUESTS row 78)",
         "Can open hint in read only mode",
         () => {
             cy.get("#testRunner_toggleControls").click();

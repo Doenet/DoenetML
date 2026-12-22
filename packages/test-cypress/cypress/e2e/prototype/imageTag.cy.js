@@ -41,7 +41,7 @@ describe("Prototype Image Tag Tests", { tags: ["@group3"] }, function () {
 
     knownFailure(
         "#2934",
-        "an image's width reads ＿ when written as $width1%, and an image refuses anchor",
+        "an image's width reads ＿ when written as $width1%, and an image refuses anchor (CORE-REQUESTS row 72)",
         "image in graph",
         () => {
             cy.window().then(async (win) => {
@@ -173,7 +173,7 @@ describe("Prototype Image Tag Tests", { tags: ["@group3"] }, function () {
 
     knownFailure(
         "#2934",
-        "an image's width reads ＿ when written as $width1%, and an image refuses anchor",
+        "an image's width reads ＿ when written as $width1%, and an image refuses anchor (CORE-REQUESTS row 72)",
         "image in graph, absolute size",
         () => {
             cy.window().then(async (win) => {

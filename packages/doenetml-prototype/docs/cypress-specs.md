@@ -328,7 +328,10 @@ reload/host cases, which move to family 7.
      - `tagSpecific/answer.cy.js`, about 25
      - `tagSpecific/problem.cy.js`, about 15: section- and document-wide check work
      - `tagSpecific/fractioninput.cy.js`: ported whole in `prototype/fractionInputTag.cy.js`
-     - `tagSpecific/codeeditor.cy.js`: later, once the prototype code editor is ready (about 6)
+     - `tagSpecific/codeeditor.cy.js`: **ported** in `prototype/codeeditorTag.cy.js`. The
+       results viewer's state is checked on what it draws (`#editor::p1`). Not ported: the
+       two cases skipped in the original, and the Comlink keystroke race. A self-reference
+       shows "Error: error", not a circular dependency: a known failure.
    - Needs contract item 4 (inputs an answer creates for itself).
    - **Ported** in `prototype/textInputUiTag.cy.js` and `prototype/answerChecksTag.cy.js`: the
      cases of `tagSpecific/textinput.cy.js` and `tagSpecific/answer.cy.js` that run as written,

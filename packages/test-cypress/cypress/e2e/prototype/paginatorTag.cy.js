@@ -779,7 +779,7 @@ describe("Prototype Paginator Tag Tests", { tags: ["@group3"] }, function () {
 
     knownFailure(
         "#2934",
-        "with the readOnly flag, the paginator controls are disabled, where DoenetViewer keeps them",
+        "the core refuses hint and paginator navigation under readOnly (CORE-REQUESTS row 78)",
         "Paginator controls ignore read only flag",
         () => {
             let doenetML = `<document name="doc">

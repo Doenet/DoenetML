@@ -22,7 +22,7 @@ describe("Prototype Math Tag Tests", { tags: ["@group3"] }, function () {
 
     knownFailure(
         "#2934",
-        "a mathInput bound to a math with a math inside (x + <math>y</math>) doesn't take an edit",
+        "a mathInput bound to a math with a math inside (x + <math>y</math>) doesn't take an edit (CORE-REQUESTS row 77)",
         "changes are reloaded correctly.",
         () => {
             let doenetML = `
