@@ -105,6 +105,7 @@ expect:
         - { ref: $c.mean, value: -50 }
         - { ref: $c.standardDeviation, value: 1 }
         - { ref: $d.mean, value: -3 }
+        - { ref: $d.variance, value: 0.01 }
         - { ref: $d.standardDeviation, value: 0.1 }
 ```
 
@@ -149,8 +150,15 @@ expect:
         - { ref: $a.variance, value: 0 }
         - { ref: $a.standardDeviation, value: 0 }
         - { ref: $b.mean, value: 1 }
+        - { ref: $b.variance, value: 0 }
+        - { ref: $b.standardDeviation, value: 0 }
+        - { ref: "$c[1]", value: 0 }
         - { ref: $c.mean, value: 0 }
         - { ref: $c.variance, value: 0 }
+        - { ref: $c.standardDeviation, value: 0 }
+        - { ref: $d.mean, value: .inf }
+        - { ref: $d.variance, value: 0 }
+        - { ref: $d.standardDeviation, value: 0 }
 ```
 
 ### sampleRandomNumbers.normal-mixture: a normal mixture draws each value from one of its components
@@ -375,9 +383,9 @@ doenetML: |
     <p><sampleRandomNumbers name="f" type="hypergeometric" numTotal="0" numSuccesses="0" numDraws="0" numSamples="3"/></p>
     <p><sampleRandomNumbers name="g" type="hypergeometric" numTotal="10" numDraws="4" numSamples="3"/></p>
     <p><sampleRandomNumbers name="h" type="hypergeometric" numTotal="10" numSuccesses="4" numDraws="2.5" numSamples="3"/></p>
-    <p>|$a.mean|$b.variance|$c.standardDeviation|$d.mean|$e.variance|$f.standardDeviation|$g.mean|$h.variance|</p>
+    <p>|$a.mean|$a.variance|$a.standardDeviation|$b.mean|$b.variance|$b.standardDeviation|$c.mean|$c.variance|$c.standardDeviation|$d.mean|$d.variance|$d.standardDeviation|$e.mean|$e.variance|$e.standardDeviation|$f.mean|$f.variance|$f.standardDeviation|$g.mean|$g.variance|$g.standardDeviation|$h.mean|$h.variance|$h.standardDeviation|</p>
 expect:
-    shows: "＿, ＿, ＿ ⟦⟧ ＿, ＿, ＿ ⟦⟧ ＿, ＿, ＿ ⟦⟧ ＿, ＿, ＿ ⟦⟧ ＿, ＿, ＿ ⟦⟧ ＿, ＿, ＿ ⟦⟧ ＿, ＿, ＿ ⟦⟧ ＿, ＿, ＿ ⟦⟧ |＿|＿|＿|＿|＿|＿|＿|＿|"
+    shows: "＿, ＿, ＿ ⟦⟧ ＿, ＿, ＿ ⟦⟧ ＿, ＿, ＿ ⟦⟧ ＿, ＿, ＿ ⟦⟧ ＿, ＿, ＿ ⟦⟧ ＿, ＿, ＿ ⟦⟧ ＿, ＿, ＿ ⟦⟧ ＿, ＿, ＿ ⟦⟧ |＿|＿|＿|＿|＿|＿|＿|＿|＿|＿|＿|＿|＿|＿|＿|＿|＿|＿|＿|＿|＿|＿|＿|＿|"
     diagnostics:
         - { level: error, marks: '<sampleRandomNumbers name="a" type="hypergeometric" numSamples="3"/>' }
         - { level: error, marks: numSuccesses="11" }
@@ -466,9 +474,9 @@ doenetML: |
     <p><sampleRandomNumbers name="b" type="binomial" numTrials="6" probability="-0.5" numSamples="3"/></p>
     <p><sampleRandomNumbers name="c" type="binomial" numTrials="6.5" probability="0.5" numSamples="3"/></p>
     <p><sampleRandomNumbers name="d" type="binomial" numTrials="-1" probability="0.5" numSamples="3"/></p>
-    <p>|$a.mean|$b.variance|$c.standardDeviation|$d.mean|</p>
+    <p>|$a.mean|$a.variance|$a.standardDeviation|$b.mean|$b.variance|$b.standardDeviation|$c.mean|$c.variance|$c.standardDeviation|$d.mean|$d.variance|$d.standardDeviation|</p>
 expect:
-    shows: "＿, ＿, ＿ ⟦⟧ ＿, ＿, ＿ ⟦⟧ ＿, ＿, ＿ ⟦⟧ ＿, ＿, ＿ ⟦⟧ |＿|＿|＿|＿|"
+    shows: "＿, ＿, ＿ ⟦⟧ ＿, ＿, ＿ ⟦⟧ ＿, ＿, ＿ ⟦⟧ ＿, ＿, ＿ ⟦⟧ |＿|＿|＿|＿|＿|＿|＿|＿|＿|＿|＿|＿|"
     diagnostics:
         - { level: error, marks: probability="1.5" }
         - { level: error, marks: probability="-0.5" }
@@ -567,36 +575,58 @@ doenetML: |
     <p><sampleRandomNumbers name="b" type="binomial" numTrials="4" numSamples="2.5"/></p>
     <p>a<sampleRandomNumbers name="c" type="binomial" numTrials="4" numSamples="0.4"/>b</p>
     <p><sampleRandomNumbers name="d" type="gaussian" variance="-1" numSamples="1.5"/></p>
+    <p><sampleRandomNumbers name="e" type="binomial" numTrials="-1" numSamples="1.5"/></p>
+    <p><sampleRandomNumbers name="f" type="logNormal" logVariance="-1" numSamples="1.5"/></p>
     <p>$a.numItems $b.numItems $c.numItems</p>
     <callAction name="again" target="$c" actionName="resample"/>
 expect:
-    shows: "«a» «b1», «b2», «b3» ab ＿, ＿ ⟦⟧ 1 3 0"
+    shows: "«a» «b1», «b2», «b3» ab ＿, ＿ ⟦⟧ ＿, ＿ ⟦⟧ ＿, ＿ ⟦⟧ 1 3 0"
     diagnostics:
         - { level: error, marks: variance="-1" }
+        - { level: error, marks: numTrials="-1" }
+        - { level: error, marks: logVariance="-1" }
 steps:
     - do: click
       name: again
       expect:
-          shows: "«a» «b1», «b2», «b3» ab ＿, ＿ ⟦⟧ 1 3 0"
+          shows: "«a» «b1», «b2», «b3» ab ＿, ＿ ⟦⟧ ＿, ＿ ⟦⟧ ＿, ＿ ⟦⟧ 1 3 0"
           diagnostics:
               - { level: error, marks: variance="-1" }
+              - { level: error, marks: numTrials="-1" }
+              - { level: error, marks: logVariance="-1" }
 expectedFailures:
     js:
         ref: "#3937, #3938"
-        reason: "a numSamples above 1 that isn't whole is rounded up (1.4 draws two); the unusable gaussian is a warning at the tag, with NaN"
+        reason: "a numSamples above 1 that isn't whole is rounded up (1.4 draws two); the unusable samplers are a warning at the tag, with NaN"
         fails:
             - "after the load: shows"
             - 'after the load: no error at "variance=\"-1\""'
+            - 'after the load: no error at "numTrials=\"-1\""'
+            - 'after the load: no error at "logVariance=\"-1\""'
             - 'after the load: unexpected warning doenet-w0126 at "<sampleRandomNumbers name=\"d\"'
+            - 'after the load: unexpected warning doenet-w0129 at "<sampleRandomNumbers name=\"e\"'
+            - 'after the load: unexpected warning doenet-w0165 at "<sampleRandomNumbers name=\"f\"'
             - "after step 1 (click): shows"
             - 'after step 1 (click): no error at "variance=\"-1\""'
+            - 'after step 1 (click): no error at "numTrials=\"-1\""'
+            - 'after step 1 (click): no error at "logVariance=\"-1\""'
             - 'after step 1 (click): unexpected warning doenet-w0126 at "<sampleRandomNumbers name=\"d\"'
+            - 'after step 1 (click): unexpected warning doenet-w0129 at "<sampleRandomNumbers name=\"e\"'
+            - 'after step 1 (click): unexpected warning doenet-w0165 at "<sampleRandomNumbers name=\"f\"'
     cells:
         ref: "#3937"
         reason: "a numSamples that isn't whole is an error, and the sampler an error box, so the callAction naming it is an error too"
         fails:
             - "after the load: shows"
             - 'after the load: no error at "variance=\"-1\""'
+            - 'after the load: no error at "numTrials=\"-1\""'
+            - 'after the load: no error at "logVariance=\"-1\""'
+            - 'after the load: unexpected error cells-bad-attribute-value at "<sampleRandomNumbers name=\"a\"'
+            - 'after the load: unexpected error cells-bad-attribute-value at "<sampleRandomNumbers name=\"b\"'
+            - 'after the load: unexpected error cells-bad-attribute-value at "<sampleRandomNumbers name=\"c\"'
+            - 'after the load: unexpected error cells-bad-attribute-value at "<sampleRandomNumbers name=\"d\"'
+            - 'after the load: unexpected error cells-bad-attribute-value at "<sampleRandomNumbers name=\"e\"'
+            - 'after the load: unexpected error cells-bad-attribute-value at "<sampleRandomNumbers name=\"f\"'
             - 'after the load: unexpected error cells-boxed-referent at "<callAction name=\"again\"'
             - "after step 1 (click): Error: no click for a <_error>"
             - 'after the load: unexpected error cells-bad-attribute-value at "numSamples=\"1.4\""'
@@ -638,7 +668,9 @@ expect:
         - { ref: $ln.mean, value: 2.8045693562372267 }
         - { ref: $ln.variance, value: 0.507288214182373 }
         - { ref: $ln.standardDeviation, value: 0.7122416824241424 }
+        - { ref: $ln2.logMean, value: 2 }
         - { ref: $ln2.logStandardDeviation, value: 2 }
+        - { ref: $ln2.logVariance, value: 4 }
         - { ref: $ln2.mean, value: 54.598150033144236 }
         - { ref: $ln2.variance, value: 159773.83343196218 }
         - { ref: $nm.mean, value: 3.5 }
@@ -683,31 +715,91 @@ doenetML: |
     <sampleRandomNumbers name="c" type="logNormal" logMean="500" logStandardDeviation="1e-200" numSamples="2"/>
     <sampleRandomNumbers name="d" type="logNormal" logMean="-1e308" logStandardDeviation="1.4e154" numSamples="2"/>
     <sampleRandomNumbers name="e" type="logNormal" logMean="1e308" logStandardDeviation="0" numSamples="2"/>
+    <sampleRandomNumbers name="f" type="logNormal" logMean="-730" logVariance="713" numSamples="2"/>
+    <sampleRandomNumbers name="g" type="logNormal" logMean="354" logStandardDeviation="1" numSamples="2"/>
+    <sampleRandomNumbers name="h" type="logNormal" logMean="-9e307" logStandardDeviation="9.49e153" numSamples="2"/>
+    <sampleRandomNumbers name="i" type="logNormal" logMean="-1.7976931348623157e308" logStandardDeviation="9.49e153" numSamples="2"/>
+    <sampleRandomNumbers name="j" type="logNormal" logMean="709" logStandardDeviation="1e-200" numSamples="2"/>
+    <sampleRandomNumbers name="k" type="logNormal" logMean="356" logStandardDeviation="1e-170" numSamples="2"/>
+    <sampleRandomNumbers name="l" type="logNormal" logMean="0" logStandardDeviation="1e-200" numSamples="2"/>
+    <boolean>$b[1] < 10^200 and $b[2] < 10^200 and $g[1] < 10^200 and $g[2] < 10^200</boolean>
 expect:
-    shows: "0, 0 «b» 1.4035922178528373 * 10^217, 1.4035922178528373 * 10^217 0, 0 ∞, ∞"
+    shows: "0, 0 «b» 1.4035922178528373 * 10^217, 1.4035922178528373 * 10^217 0, 0 ∞, ∞ 0, 0 «g» 0, 0 0, 0 8.218407461554972 * 10^307, 8.218407461554972 * 10^307 4.062894614912666 * 10^154, 4.062894614912666 * 10^154 1, 1 true"
     references:
         - { ref: $a.mean, value: 1.374152566130957e-239 }
         - { ref: $a.variance, value: 1.3838965267367376e-87 }
+        - { ref: $a.standardDeviation, value: 3.720075976020836e-44 }
         - { ref: $b.mean, value: 4.0832599589194456e+154 }
         - { ref: $b.variance, value: 1.6756655531207356e+307 }
+        - { ref: $b.standardDeviation, value: 4.0934894077312154e+153 }
+        - { ref: "$c[1]", value: 1.4035922178528373e+217 }
         - { ref: $c.mean, value: 1.4035922178528375e+217 }
         - { ref: $c.variance, value: 1.970071114017047e+34 }
+        - { ref: $c.standardDeviation, value: 140359221785280640 }
         - { ref: $d.mean, value: 0 }
         - { ref: $d.variance, value: .inf }
+        - { ref: $d.standardDeviation, value: .inf }
         - { ref: $e.mean, value: .inf }
         - { ref: $e.variance, value: 0 }
+        - { ref: $e.standardDeviation, value: 0 }
+        - { ref: $f.mean, value: 6.180320667259294e-163 }
+        - { ref: $f.variance, value: 1.7139084315424027e-15 }
+        - { ref: $f.standardDeviation, value: 4.1399377187856373e-8 }
+        - { ref: $g.mean, value: 9.065543260916564e+153 }
+        - { ref: $g.variance, value: 1.4121540200061417e+308 }
+        - { ref: $g.standardDeviation, value: 1.1883408686088944e+154 }
+        - { ref: $h.mean, value: 0 }
+        - { ref: $h.variance, value: .inf }
+        - { ref: $h.standardDeviation, value: .inf }
+        - { ref: $i.mean, value: 0 }
+        - { ref: $i.variance, value: 0 }
+        - { ref: $i.standardDeviation, value: 0 }
+        - { ref: "$j[1]", value: 8.218407461554972e+307 }
+        - { ref: $j.mean, value: 8.218407461554972e+307 }
+        - { ref: $j.variance, value: 6.754222120413946e+215 }
+        - { ref: $j.standardDeviation, value: 8.21840746155479e+107 }
+        - { ref: "$k[1]", value: 4.062894614912666e+154 }
+        - { ref: $k.mean, value: 4.062894614912666e+154 }
+        - { ref: $k.variance, value: 1.6507112651885534e-31 }
+        - { ref: $k.standardDeviation, value: 4.062894614912567e-16 }
+        - { ref: "$l[1]", value: 1 }
+        - { ref: $l.mean, value: 1 }
+        - { ref: $l.variance, value: 0 }
+        - { ref: $l.standardDeviation, value: 0 }
 expectedFailures:
     cells:
         ref: "#3916"
         reason: "a spread whose square underflows or overflows, or a center whose double overflows, gives NaN draws and moments"
         fails:
             - "after the load: shows"
+            - "after the load: $c[1] is"
             - "after the load: $c.mean is"
             - "after the load: $c.variance is"
+            - "after the load: $c.standardDeviation is"
             - "after the load: $d.mean is"
             - "after the load: $d.variance is"
+            - "after the load: $d.standardDeviation is"
             - "after the load: $e.mean is"
             - "after the load: $e.variance is"
+            - "after the load: $e.standardDeviation is"
+            - "after the load: $h.mean is"
+            - "after the load: $h.variance is"
+            - "after the load: $h.standardDeviation is"
+            - "after the load: $i.mean is"
+            - "after the load: $i.variance is"
+            - "after the load: $i.standardDeviation is"
+            - "after the load: $j[1] is"
+            - "after the load: $j.mean is"
+            - "after the load: $j.variance is"
+            - "after the load: $j.standardDeviation is"
+            - "after the load: $k[1] is"
+            - "after the load: $k.mean is"
+            - "after the load: $k.variance is"
+            - "after the load: $k.standardDeviation is"
+            - "after the load: $l[1] is"
+            - "after the load: $l.mean is"
+            - "after the load: $l.variance is"
+            - "after the load: $l.standardDeviation is"
 ```
 
 ## Display
@@ -730,7 +822,9 @@ doenetML: |
     <p><sampleRandomNumbers type="discreteUniform" from="12.3456" to="12.3456" displayDigits="3"/></p>
     <p><sampleRandomNumbers type="discreteUniform" from="12.3456" to="12.3456" displayDecimals="3"/></p>
     <p><sampleRandomNumbers type="discreteUniform" from="12" to="12" displayDigits="3" padZeros/></p>
-expect: { shows: "12.34567891 12.3 12.346 12.0 12.3456 12.3 12.346 12.0" }
+    <p><selectRandomNumbers type="discreteUniform" from="1234.5678" to="1234.5678"/></p>
+    <p><sampleRandomNumbers type="discreteUniform" from="5.4321" to="5.4321"/></p>
+expect: { shows: "12.34567891 12.3 12.346 12.0 12.3456 12.3 12.346 12.0 1234.57 5.43" }
 ```
 
 ## Diagnostics
@@ -768,9 +862,11 @@ doenetML: |
     <p><sampleRandomNumbers name="f" type="logNormal" logStandardDeviation="-2" numSamples="2"/></p>
     <p><sampleRandomNumbers name="g" type="logNormal" logVariance="Infinity" numSamples="2"/></p>
     <p><sampleRandomNumbers name="h" type="logNormal" logMean="Infinity" numSamples="2"/></p>
-    <p>|$a.mean|$b.variance|$c.standardDeviation|$d.mean|$e.mean|$f.variance|$g.standardDeviation|$h.mean|</p>
+    <p><sampleRandomNumbers name="i" type="gaussian" variance="Infinity" numSamples="2"/></p>
+    <p><sampleRandomNumbers name="j" type="logNormal" logStandardDeviation="Infinity" numSamples="2"/></p>
+    <p>|$a.mean|$a.variance|$a.standardDeviation|$b.mean|$b.variance|$b.standardDeviation|$c.mean|$c.variance|$c.standardDeviation|$d.mean|$d.variance|$d.standardDeviation|$e.mean|$e.variance|$e.standardDeviation|$f.mean|$f.variance|$f.standardDeviation|$g.mean|$g.variance|$g.standardDeviation|$h.mean|$h.variance|$h.standardDeviation|$i.mean|$i.variance|$i.standardDeviation|$j.mean|$j.variance|$j.standardDeviation|</p>
 expect:
-    shows: "＿, ＿ ⟦⟧ ＿, ＿ ⟦⟧ ＿, ＿ ⟦⟧ ＿, ＿ ⟦⟧ ＿, ＿ ⟦⟧ ＿, ＿ ⟦⟧ ＿, ＿ ⟦⟧ ＿, ＿ ⟦⟧ |＿|＿|＿|＿|＿|＿|＿|＿|"
+    shows: "＿, ＿ ⟦⟧ ＿, ＿ ⟦⟧ ＿, ＿ ⟦⟧ ＿, ＿ ⟦⟧ ＿, ＿ ⟦⟧ ＿, ＿ ⟦⟧ ＿, ＿ ⟦⟧ ＿, ＿ ⟦⟧ ＿, ＿ ⟦⟧ ＿, ＿ ⟦⟧ |＿|＿|＿|＿|＿|＿|＿|＿|＿|＿|＿|＿|＿|＿|＿|＿|＿|＿|＿|＿|＿|＿|＿|＿|＿|＿|＿|＿|＿|＿|"
     diagnostics:
         - { level: error, marks: variance="-1" }
         - { level: error, marks: standardDeviation="-2" }
@@ -780,6 +876,8 @@ expect:
         - { level: error, marks: logStandardDeviation="-2" }
         - { level: error, marks: logVariance="Infinity" }
         - { level: error, marks: logMean="Infinity" }
+        - { level: error, marks: variance="Infinity" }
+        - { level: error, marks: logStandardDeviation="Infinity" }
 expectedFailures:
     js:
         ref: "#3938, #3074"
@@ -794,6 +892,8 @@ expectedFailures:
             - 'after the load: no error at "logStandardDeviation=\"-2\""'
             - 'after the load: no error at "logVariance=\"Infinity\""'
             - 'after the load: no error at "logMean=\"Infinity\""'
+            - 'after the load: no error at "variance=\"Infinity\""'
+            - 'after the load: no error at "logStandardDeviation=\"Infinity\""'
             - 'after the load: unexpected warning doenet-w0126 at "<sampleRandomNumbers name=\"a\"'
             - 'after the load: unexpected warning doenet-w0126 at "<sampleRandomNumbers name=\"b\"'
             - 'after the load: unexpected warning doenet-w0126 at "<sampleRandomNumbers name=\"c\"'
@@ -802,6 +902,33 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0165 at "<sampleRandomNumbers name=\"f\"'
             - 'after the load: unexpected warning doenet-w0165 at "<sampleRandomNumbers name=\"g\"'
             - 'after the load: unexpected warning doenet-w0165 at "<sampleRandomNumbers name=\"h\"'
+            - 'after the load: unexpected warning doenet-w0126 at "<sampleRandomNumbers name=\"i\"'
+            - 'after the load: unexpected warning doenet-w0165 at "<sampleRandomNumbers name=\"j\"'
+    cells:
+        ref: "#3938, #3074"
+        reason: "a warning at the tag, not an error at the attribute, and NaN for each value and moment"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "variance=\"-1\""'
+            - 'after the load: no error at "standardDeviation=\"-2\""'
+            - 'after the load: no error at "standardDeviation=\"Infinity\""'
+            - 'after the load: no error at "mean=\"Infinity\""'
+            - 'after the load: no error at "logVariance=\"-1\""'
+            - 'after the load: no error at "logStandardDeviation=\"-2\""'
+            - 'after the load: no error at "logVariance=\"Infinity\""'
+            - 'after the load: no error at "logMean=\"Infinity\""'
+            - 'after the load: no error at "variance=\"Infinity\""'
+            - 'after the load: no error at "logStandardDeviation=\"Infinity\""'
+            - 'after the load: unexpected warning doenet-w0126 at "<sampleRandomNumbers name=\"a\"'
+            - 'after the load: unexpected warning doenet-w0126 at "<sampleRandomNumbers name=\"b\"'
+            - 'after the load: unexpected warning doenet-w0126 at "<sampleRandomNumbers name=\"c\"'
+            - 'after the load: unexpected warning doenet-w0126 at "<sampleRandomNumbers name=\"d\"'
+            - 'after the load: unexpected warning doenet-w0165 at "<sampleRandomNumbers name=\"e\"'
+            - 'after the load: unexpected warning doenet-w0165 at "<sampleRandomNumbers name=\"f\"'
+            - 'after the load: unexpected warning doenet-w0165 at "<sampleRandomNumbers name=\"g\"'
+            - 'after the load: unexpected warning doenet-w0165 at "<sampleRandomNumbers name=\"h\"'
+            - 'after the load: unexpected warning doenet-w0126 at "<sampleRandomNumbers name=\"i\"'
+            - 'after the load: unexpected warning doenet-w0165 at "<sampleRandomNumbers name=\"j\"'
 ```
 
 ```yaml case
@@ -818,9 +945,9 @@ doenetML: |
     <p><sampleRandomNumbers name="i" type="normalMixture" means="0 5" weights="1e308 1e308" numSamples="2"/></p>
     <p><sampleRandomNumbers name="j" type="normalMixture" means="0 5" standardDeviations="1 Infinity" numSamples="2"/></p>
     <p><sampleRandomNumbers name="k" type="normalMixture" means="0 5" weights="1 Infinity" numSamples="2"/></p>
-    <p>|$a.mean|$b.variance|$c.standardDeviation|$d.mean|$e.variance|$f.standardDeviation|$g.mean|$h.variance|$i.standardDeviation|$j.mean|$k.variance|</p>
+    <p>|$a.mean|$a.variance|$a.standardDeviation|$b.mean|$b.variance|$b.standardDeviation|$c.mean|$c.variance|$c.standardDeviation|$d.mean|$d.variance|$d.standardDeviation|$e.mean|$e.variance|$e.standardDeviation|$f.mean|$f.variance|$f.standardDeviation|$g.mean|$g.variance|$g.standardDeviation|$h.mean|$h.variance|$h.standardDeviation|$i.mean|$i.variance|$i.standardDeviation|$j.mean|$j.variance|$j.standardDeviation|$k.mean|$k.variance|$k.standardDeviation|</p>
 expect:
-    shows: "＿, ＿ ⟦⟧ ＿, ＿ ⟦⟧ ＿, ＿ ⟦⟧ ＿, ＿ ⟦⟧ ＿, ＿ ⟦⟧ ＿, ＿ ⟦⟧ ＿, ＿ ⟦⟧ ＿, ＿ ⟦⟧ ＿, ＿ ⟦⟧ ＿, ＿ ⟦⟧ ＿, ＿ ⟦⟧ |＿|＿|＿|＿|＿|＿|＿|＿|＿|＿|＿|"
+    shows: "＿, ＿ ⟦⟧ ＿, ＿ ⟦⟧ ＿, ＿ ⟦⟧ ＿, ＿ ⟦⟧ ＿, ＿ ⟦⟧ ＿, ＿ ⟦⟧ ＿, ＿ ⟦⟧ ＿, ＿ ⟦⟧ ＿, ＿ ⟦⟧ ＿, ＿ ⟦⟧ ＿, ＿ ⟦⟧ |＿|＿|＿|＿|＿|＿|＿|＿|＿|＿|＿|＿|＿|＿|＿|＿|＿|＿|＿|＿|＿|＿|＿|＿|＿|＿|＿|＿|＿|＿|＿|＿|＿|"
     diagnostics:
         - { level: error, marks: '<sampleRandomNumbers name="a" type="normalMixture" numSamples="2"/>' }
         - { level: error, marks: means="0 Infinity" }
@@ -908,14 +1035,20 @@ doenetML: |
     <p><sampleRandomNumbers name="b" type="discreteUniform" from="1" to="5" step="0" numSamples="2"/></p>
     <p><sampleRandomNumbers name="c" type="discreteUniform" from="3" step="0" exclude="3" numSamples="2"/></p>
     <p><sampleRandomNumbers name="d" type="discreteUniform" from="1/0" exclude="1/0" numSamples="2"/></p>
-    <p>|$a.mean|$a.variance|$a.standardDeviation|$b.mean|$c.mean|$d.mean|</p>
+    <p><sampleRandomNumbers name="e" type="discreteUniform" to="5" step="0" numSamples="2"/></p>
+    <p><sampleRandomNumbers name="f" type="discreteUniform" from="1" step="x" exclude="1 x" numSamples="2"/></p>
+    <p><sampleRandomNumbers name="g" type="discreteUniform" from="1" step="x" exclude="x" numSamples="2"/></p>
+    <p>|$a.mean|$a.variance|$a.standardDeviation|$b.mean|$c.mean|$d.mean|$e.mean|$f.mean|$f.variance|$g.mean|$g.standardDeviation|</p>
 expect:
-    shows: "＿, ＿, ＿ ⟦⟧ ＿, ＿ ⟦⟧ ＿, ＿ ⟦⟧ ＿, ＿ ⟦⟧ |＿|＿|＿|＿|＿|＿|"
+    shows: "＿, ＿, ＿ ⟦⟧ ＿, ＿ ⟦⟧ ＿, ＿ ⟦⟧ ＿, ＿ ⟦⟧ ＿, ＿ ⟦⟧ ＿, ＿ ⟦⟧ ＿, ＿ ⟦⟧ |＿|＿|＿|＿|＿|＿|＿|＿|＿|＿|＿|"
     diagnostics:
         - { level: error, marks: to="-3" }
         - { level: error, marks: step="0" }
         - { level: error, marks: step="0" }
         - { level: error, marks: from="1/0" }
+        - { level: error, marks: step="0" }
+        - { level: error, marks: step="x" }
+        - { level: error, marks: step="x" }
 expectedFailures:
     js:
         ref: "#3938"
@@ -925,6 +1058,22 @@ expectedFailures:
             - 'after the load: no error at "to=\"-3\""'
             - 'after the load: no error at "step=\"0\""'
             - 'after the load: no error at "from=\"1/0\""'
+            - 'after the load: no error at "step=\"x\""'
+    cells:
+        ref: "#3938, #4354"
+        reason: "an error at the tag, an error box with no blanks, NaN draws for an infinite from, and an exclude holding x refused at the tag"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "to=\"-3\""'
+            - 'after the load: no error at "step=\"0\""'
+            - 'after the load: no error at "from=\"1/0\""'
+            - 'after the load: no error at "step=\"x\""'
+            - 'after the load: unexpected error cells-choice-domain at "<sampleRandomNumbers name=\"a\"'
+            - 'after the load: unexpected error cells-choice-domain at "<sampleRandomNumbers name=\"b\"'
+            - 'after the load: unexpected error cells-choice-domain at "<sampleRandomNumbers name=\"c\"'
+            - 'after the load: unexpected error cells-choice-domain at "<sampleRandomNumbers name=\"e\"'
+            - 'after the load: unexpected error cells-bad-attribute-value at "<sampleRandomNumbers name=\"f\"'
+            - 'after the load: unexpected error cells-bad-attribute-value at "<sampleRandomNumbers name=\"g\"'
 ```
 
 ```yaml case
@@ -995,9 +1144,9 @@ doenetML: |
     <p><sampleRandomNumbers name="a" type="binomial" numTrials="1000000000" probability="0.5" numSamples="2"/></p>
     <p><sampleRandomNumbers name="b" type="poisson" mean="1000000000" numSamples="2"/></p>
     <p><sampleRandomNumbers name="c" type="hypergeometric" numTotal="1000000000" numSuccesses="1" numDraws="500000000" numSamples="2"/></p>
-    <p>|$a.mean|$a.variance|$b.standardDeviation|$c.mean|</p>
+    <p>|$a.mean|$a.variance|$a.standardDeviation|$b.mean|$b.variance|$b.standardDeviation|$c.mean|$c.variance|$c.standardDeviation|</p>
 expect:
-    shows: "＿, ＿ ⟦⟧ ＿, ＿ ⟦⟧ ＿, ＿ ⟦⟧ |＿|＿|＿|＿|"
+    shows: "＿, ＿ ⟦⟧ ＿, ＿ ⟦⟧ ＿, ＿ ⟦⟧ |＿|＿|＿|＿|＿|＿|＿|＿|＿|"
     diagnostics:
         - { level: error, marks: numTrials="1000000000" }
         - { level: error, marks: mean="1000000000" }
@@ -1036,12 +1185,12 @@ name: a count past the whole numbers a number holds exactly is refused, and one 
 doenetML: |
     <p><sampleRandomNumbers name="a" type="hypergeometric" numTotal="1e16" numSuccesses="10" numDraws="5" numSamples="2"/></p>
     <p><sampleRandomNumbers type="binomial" numTrials="1e16" probability="0.5" numSamples="2"/></p>
-    <p><sampleRandomNumbers type="hypergeometric" numTotal="9007199254740993" numSuccesses="10" numDraws="10" numSamples="2"/></p>
+    <p><sampleRandomNumbers name="e" type="hypergeometric" numTotal="9007199254740993" numSuccesses="10" numDraws="10" numSamples="2"/></p>
     <p><sampleRandomNumbers name="d" type="hypergeometric" numTotal="1e308" numSuccesses="10" numDraws="10" numSamples="2"/></p>
     <p><sampleRandomNumbers name="c" type="hypergeometric" numTotal="9007199254740991" numSuccesses="4503599627370496" numDraws="10" numSamples="2"/></p>
-    <p>|$a.mean|$d.variance|</p>
+    <p>|$a.mean|$d.mean|$d.variance|$d.standardDeviation|$e.mean|$e.variance|$e.standardDeviation|</p>
 expect:
-    shows: "＿, ＿ ⟦⟧ ＿, ＿ ⟦⟧ ＿, ＿ ⟦⟧ ＿, ＿ ⟦⟧ «c» |＿|＿|"
+    shows: "＿, ＿ ⟦⟧ ＿, ＿ ⟦⟧ ＿, ＿ ⟦⟧ ＿, ＿ ⟦⟧ «c» |＿|＿|＿|＿|＿|＿|＿|"
     references:
         - { ref: $c.mean, value: 5.000000000000001 }
     diagnostics:
@@ -1061,7 +1210,7 @@ expectedFailures:
             - 'after the load: no error at "numTotal=\"1e308\""'
             - 'after the load: unexpected warning doenet-w0127 at "<sampleRandomNumbers name=\"a\"'
             - 'after the load: unexpected warning doenet-w0129 at "<sampleRandomNumbers type=\"binomial\" numTrials=\"1e16\" probability=\"0.5\" numSamples=\"2\"/>"'
-            - 'after the load: unexpected warning doenet-w0127 at "<sampleRandomNumbers type=\"hypergeometric\" numTotal=\"9007199254740993\" numSuccesses=\"10\" numDraws=\"10\" numSamples=\"2\"/>"'
+            - 'after the load: unexpected warning doenet-w0127 at "<sampleRandomNumbers name=\"e\"'
             - 'after the load: unexpected warning doenet-w0127 at "<sampleRandomNumbers name=\"d\"'
     cells:
         ref: "#3917"
@@ -1071,6 +1220,7 @@ expectedFailures:
             - 'after the load: no error at "numTotal=\"1e16\""'
             - 'after the load: no error at "numTrials=\"1e16\""'
             - 'after the load: no error at "numTotal=\"1e308\""'
+            - 'after the load: unexpected warning doenet-w0127 at "<sampleRandomNumbers name=\"e\"'
 ```
 
 ## Resampling and variants
@@ -1090,7 +1240,7 @@ doenetML: |
     <p name="pb"><sampleRandomNumbers name="b" type="binomial" numTrials="20" probability="0.5" numSamples="10"/></p>
     <p name="pp"><sampleRandomNumbers name="p" type="poisson" mean="10" numSamples="10"/></p>
     <p name="pt"><sampleRandomNumbers name="t" from="1" to="10" numSamples="5"/></p>
-    <p name="ok"><boolean><min>$h</min> >= 0 and <max>$h</max> <= 20 and <min>$b</min> >= 0 and <max>$b</max> <= 20 and <min>$p</min> >= 0 and <min>$t</min> >= 1 and <max>$t</max> <= 10</boolean> $h.numItems $b.numItems $p.numItems $t.numItems</p>
+    <p name="ok"><boolean><min>$h</min> >= 0 and <max>$h</max> <= 20 and <min>$b</min> >= 0 and <max>$b</max> <= 20 and <min>$p</min> >= 0 and <min>$t</min> >= 1 and <max>$t</max> <= 10</boolean> <boolean>round($h[1]) = $h[1] and round($h[2]) = $h[2] and round($h[3]) = $h[3] and round($h[4]) = $h[4] and round($h[5]) = $h[5] and round($h[6]) = $h[6] and round($h[7]) = $h[7] and round($h[8]) = $h[8] and round($h[9]) = $h[9] and round($h[10]) = $h[10] and round($b[1]) = $b[1] and round($b[2]) = $b[2] and round($b[3]) = $b[3] and round($b[4]) = $b[4] and round($b[5]) = $b[5] and round($b[6]) = $b[6] and round($b[7]) = $b[7] and round($b[8]) = $b[8] and round($b[9]) = $b[9] and round($b[10]) = $b[10] and round($p[1]) = $p[1] and round($p[2]) = $p[2] and round($p[3]) = $p[3] and round($p[4]) = $p[4] and round($p[5]) = $p[5] and round($p[6]) = $p[6] and round($p[7]) = $p[7] and round($p[8]) = $p[8] and round($p[9]) = $p[9] and round($p[10]) = $p[10]</boolean> $h.numItems $b.numItems $p.numItems $t.numItems</p>
     <callAction name="rh" target="$h" actionName="resample"/>
     <callAction name="rb" target="$b" actionName="resample"/>
     <callAction name="rp" target="$p" actionName="resample"/>
@@ -1101,7 +1251,7 @@ expect:
         - { name: pb, shows: "«b»" }
         - { name: pp, shows: "«p»" }
         - { name: pt, shows: "«t»" }
-        - { name: ok, shows: "true 10 10 10 5" }
+        - { name: ok, shows: "true true 10 10 10 5" }
 steps:
     - do: click
       name: rh
@@ -1112,7 +1262,7 @@ steps:
               - { name: pb, shows: "«b»" }
               - { name: pp, shows: "«p»" }
               - { name: pt, shows: "«t»" }
-              - { name: ok, shows: "true 10 10 10 5" }
+              - { name: ok, shows: "true true 10 10 10 5" }
     - do: click
       name: rb
       expect:
@@ -1122,7 +1272,7 @@ steps:
               - { name: pb, shows: "«b2»" }
               - { name: pp, shows: "«p»" }
               - { name: pt, shows: "«t»" }
-              - { name: ok, shows: "true 10 10 10 5" }
+              - { name: ok, shows: "true true 10 10 10 5" }
     - do: click
       name: rp
       expect:
@@ -1132,7 +1282,7 @@ steps:
               - { name: pp, shows: "«≠p»" }
               - { name: pp, shows: "«p2»" }
               - { name: pt, shows: "«t»" }
-              - { name: ok, shows: "true 10 10 10 5" }
+              - { name: ok, shows: "true true 10 10 10 5" }
     - do: click
       name: rt
       expect:
@@ -1142,7 +1292,7 @@ steps:
               - { name: pp, shows: "«p2»" }
               - { name: pt, shows: "«≠t»" }
               - { name: pt, shows: "«t2»" }
-              - { name: ok, shows: "true 10 10 10 5" }
+              - { name: ok, shows: "true true 10 10 10 5" }
     - do: reload
       expect:
           showsOf:
@@ -1150,7 +1300,40 @@ steps:
               - { name: pb, shows: "«b2»" }
               - { name: pp, shows: "«p2»" }
               - { name: pt, shows: "«t2»" }
-              - { name: ok, shows: "true 10 10 10 5" }
+              - { name: ok, shows: "true true 10 10 10 5" }
+expectedFailures:
+    cells:
+        ref: "#3011"
+        reason: "resample is refused: a warning at each callAction, and the buttons draw nothing new"
+        fails:
+            - 'after the load: unexpected warning cells-action-unsupported at "<callAction name=\"rh\"'
+            - 'after the load: unexpected warning cells-action-unsupported at "<callAction name=\"rb\"'
+            - 'after the load: unexpected warning cells-action-unsupported at "<callAction name=\"rp\"'
+            - 'after the load: unexpected warning cells-action-unsupported at "<callAction name=\"rt\"'
+            - "after step 1 (click): ph shows"
+            - 'after step 1 (click): unexpected warning cells-action-unsupported at "<callAction name=\"rh\"'
+            - 'after step 1 (click): unexpected warning cells-action-unsupported at "<callAction name=\"rb\"'
+            - 'after step 1 (click): unexpected warning cells-action-unsupported at "<callAction name=\"rp\"'
+            - 'after step 1 (click): unexpected warning cells-action-unsupported at "<callAction name=\"rt\"'
+            - "after step 2 (click): pb shows"
+            - 'after step 2 (click): unexpected warning cells-action-unsupported at "<callAction name=\"rh\"'
+            - 'after step 2 (click): unexpected warning cells-action-unsupported at "<callAction name=\"rb\"'
+            - 'after step 2 (click): unexpected warning cells-action-unsupported at "<callAction name=\"rp\"'
+            - 'after step 2 (click): unexpected warning cells-action-unsupported at "<callAction name=\"rt\"'
+            - "after step 3 (click): pp shows"
+            - 'after step 3 (click): unexpected warning cells-action-unsupported at "<callAction name=\"rh\"'
+            - 'after step 3 (click): unexpected warning cells-action-unsupported at "<callAction name=\"rb\"'
+            - 'after step 3 (click): unexpected warning cells-action-unsupported at "<callAction name=\"rp\"'
+            - 'after step 3 (click): unexpected warning cells-action-unsupported at "<callAction name=\"rt\"'
+            - "after step 4 (click): pt shows"
+            - 'after step 4 (click): unexpected warning cells-action-unsupported at "<callAction name=\"rh\"'
+            - 'after step 4 (click): unexpected warning cells-action-unsupported at "<callAction name=\"rb\"'
+            - 'after step 4 (click): unexpected warning cells-action-unsupported at "<callAction name=\"rp\"'
+            - 'after step 4 (click): unexpected warning cells-action-unsupported at "<callAction name=\"rt\"'
+            - 'after step 5 (reload): unexpected warning cells-action-unsupported at "<callAction name=\"rh\"'
+            - 'after step 5 (reload): unexpected warning cells-action-unsupported at "<callAction name=\"rb\"'
+            - 'after step 5 (reload): unexpected warning cells-action-unsupported at "<callAction name=\"rp\"'
+            - 'after step 5 (reload): unexpected warning cells-action-unsupported at "<callAction name=\"rt\"'
 ```
 
 ```yaml case
@@ -1158,7 +1341,7 @@ name: a resample of a continuous distribution draws again in its range (five dra
 doenetML: |
     <p name="pg"><sampleRandomNumbers name="g" type="gaussian" mean="10" standardDeviation="2" numSamples="5"/></p>
     <p name="pl"><sampleRandomNumbers name="l" type="logNormal" logMean="3" logStandardDeviation="0.5" numSamples="5"/></p>
-    <p name="ok"><boolean><min>$l</min> > 0</boolean> $g.numItems $l.numItems</p>
+    <p name="ok"><boolean><min>$l</min> > 0 and <min>$g</min> > -1000 and <max>$g</max> < 1000</boolean> $g.numItems $l.numItems</p>
     <callAction name="rg" target="$g" actionName="resample"/>
     <callAction name="rl" target="$l" actionName="resample"/>
 expect:
@@ -1247,6 +1430,28 @@ expect:
         - { name: p, shows: "|«a» true, |«b» true, |«c» true, |«d» true" }
         - { name: p, shows: "«all»" }
 steps:
+    - do: load
+      variant: 2
+      expect:
+          showsOf:
+              - { name: p, shows: "«≠all»" }
+              - { name: p, shows: "|«e» true, |«f» true, |«g» true, |«h» true" }
+```
+
+```yaml case
+name: with variantDeterminesSeed, samplers in a repeat over a sequence draw the same values in the same variant, and others in another (four draws from a continuous range, compared together, so a repeat by chance is negligible)
+doenetML: |
+    <setup><sequence name="seq" length="4"/></setup>
+    <p name="p"><repeat for="$seq">|<sampleRandomNumbers name="x" variantDeterminesSeed/> <boolean>$x > 0 and $x <= 1</boolean></repeat></p>
+expect:
+    showsOf:
+        - { name: p, shows: "|«a» true, |«b» true, |«c» true, |«d» true" }
+        - { name: p, shows: "«all»" }
+steps:
+    - do: load
+      expect:
+          showsOf:
+              - { name: p, shows: "«all»" }
     - do: load
       variant: 2
       expect:

@@ -375,12 +375,6 @@ steps:
       expect:
           references:
               - { ref: $t.tableName, value: Table 1 }
-expectedFailures:
-    cells:
-        ref: "#3001"
-        reason: "a number given by a reference is not counted: the table stays unnumbered when it turns true"
-        fails:
-            - "after step 1 (setBoolean): $t.tableName is"
 ```
 
 ```yaml case
@@ -468,11 +462,9 @@ expect:
 expectedFailures:
     cells:
         ref: "#3001"
-        reason: "an extend, a copy or a reference of a table has its source's number, not one of its own"
+        reason: "an extend of a table has its source's number, not one of its own"
         fails:
             - "after the load: $u.tableName is"
-            - "after the load: $w.tableName is"
-            - "after the load: $v.tableName is"
 ```
 
 ```yaml case

@@ -105,7 +105,12 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // math input's (its math cell itself, which a request writes). A
     // point, two cells, only as the tuple of them (ADR 0089), which a
     // tuple writes coordinate by coordinate.
+    // A point's coordinates as a list (`$P.xs`, #2989) take a new value
+    // as the point does, coordinate by coordinate.
     let kind = match &attrs.target {
+        Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))) if ctx.ref_list_parts(*p) => {
+            Some(ValueKind::Point)
+        }
         Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))) => ctx.entry_kind(&ListEntry::Ref(*p)),
         _ => None,
     };

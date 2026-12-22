@@ -14,7 +14,10 @@ import "../../../doenetml-prototype/src/DoenetML";
 import React from "react";
 import { createRoot } from "react-dom/client";
 import { Provider } from "react-redux";
-import { MathJaxContext } from "better-react-mathjax";
+// The MathJax the prototype's `DoenetML` loads, with its configuration: the
+// version Doenet pins and Doenet's options, as the JS viewer's page has.
+import { MathJaxContext } from "@doenet/utils/mathjax";
+import { mathjaxConfig } from "@doenet/utils";
 import { PageViewer } from "../../../doenetml-prototype/src/viewer/page-viewer";
 import { createDoenetStore } from "../../../doenetml-prototype/src/state/store";
 import { defaultFlags } from "../../../doenetml-prototype/src/DoenetML";
@@ -144,7 +147,7 @@ const rust = {
         root.render(
             <Boundary>
                 <Provider store={store}>
-                    <MathJaxContext>
+                    <MathJaxContext config={mathjaxConfig} version={4}>
                         <PageViewer
                             source={source}
                             flags={flags}

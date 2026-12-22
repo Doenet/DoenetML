@@ -1578,6 +1578,11 @@ fn sel_shape(sel: PropSel, width: usize, shape: ListShape) -> Option<LeafShape> 
             width: byte(shape.sequence_width(s)),
             bracket: Bracketed::None,
         }),
+        // A point's `xs` is a list of its coordinates (#2989).
+        PropSel::Parts { list: true, .. } => Some(LeafShape::List {
+            width: 1,
+            bracket: Bracketed::None,
+        }),
         PropSel::Parts { len, .. } => Some(LeafShape::Tuple { len }),
         PropSel::Derived { .. } => None,
     }
