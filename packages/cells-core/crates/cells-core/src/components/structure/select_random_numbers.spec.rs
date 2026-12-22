@@ -45,7 +45,7 @@ spec! {
         diagnostics["cells-choice-not-constant"]
     }
 
-    case "a discrete sequence that excludes every value is refused" {
+    case "a discrete sequence that excludes every value is an error at exclude, its pick a blank (#3938)" {
         doenet r#"<selectRandomNumbers name="s" type="discreteUniform" from="1" to="2" exclude="1 2"/>"#;
         diagnostics["cells-choice-domain"]
     }
