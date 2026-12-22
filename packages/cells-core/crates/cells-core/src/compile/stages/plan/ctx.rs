@@ -121,9 +121,10 @@ impl<'a> PlanCtx<'_, 'a> {
     /// (ADR 0053, ADR 0075): a text piece as written, a reference's and an
     /// element child's value as `Join` writes it (a number as shown, a
     /// boolean as `true` or `false`, an expression as printed, a text as
-    /// it is), in hidden ports of
-    /// `wiring`. None when an element child has no value to join (no
-    /// default prop, an `<m>`).
+    /// it is), in hidden ports of `wiring`; an element child with no value
+    /// of its own as it shows in text (an `<em>` its children's text, a
+    /// `<q>` that between its quotes, a character itself). None when an
+    /// element child has no value to join and is no such tag (an `<m>`).
     pub(crate) fn children_joined(&mut self, wiring: &mut ElemWiring) -> Result<Option<Source>> {
         self.children_joined_as(wiring, false)
     }
@@ -189,8 +190,29 @@ impl<'a> PlanCtx<'_, 'a> {
                 },
                 Child::Elem(k) => {
                     let ty = self.p.rd.owned_row(t, e, k).component_type;
+                    // One with no value of its own as it shows in text:
+                    // an `<em>` its children's text, a `<q>` that between
+                    // its quotes (a choice of `dark <em>blue</em>` is
+                    // `dark blue`, as it shows).
                     if ty.def().default_prop.is_none() {
-                        return Ok(None);
+                        // Any other (an `<m>`) has no text to join.
+                        if !ty.is_inline_markup()
+                            && !matches!(
+                                ty.text_kind(),
+                                Some(crate::components::TextKind::Delimited(..))
+                            )
+                        {
+                            return Ok(None);
+                        }
+                        let show =
+                            |ctx: &mut Self, w: &mut ElemWiring, p: RefId| ctx.joined_ref(w, p);
+                        match self.elem_shown(k, wiring, &show)? {
+                            Some(source) => {
+                                parts.push(wiring.hidden(source));
+                                continue;
+                            }
+                            None => return Ok(None),
+                        }
                     }
                     let p = self.p.ar.push_ref(RefPlan::made(
                         0,
@@ -1226,6 +1248,47 @@ impl<'a> PlanCtx<'_, 'a> {
 
     /// Whether the element writes an element of tag `tag` among its own
     /// children.
+    /// The node the element's `extend` names, as written.
+    fn extend_node(&self) -> Option<NodeId> {
+        let p = self.elem().extend?;
+        let rd = &self.p.rd;
+        let (rt, re) = rd.static_target(&self.p.ar, self.t, p)?;
+        Some(rd.referent_row(rt, re).node).filter(|&n| n != NodeId::NONE)
+    }
+
+    /// Attribute `name` as written on the element's `extend` referent
+    /// (a presentation setting its extend takes, `inline`).
+    pub(crate) fn extend_attr_text(&self, name: &str) -> Option<String> {
+        let node = self.extend_node()?;
+        let rd = &self.p.rd;
+        rd.dast.attr_peek(node, name).and_then(|a| rd.attr_text(a))
+    }
+
+    /// The tag of an input written in a `<{child}>` of the element's
+    /// `extend` referent, as written (`<choice><textInput/></choice>`):
+    /// what a dropdown extend can't show as text (REFERENCES-1.11).
+    pub(crate) fn extend_input_in(&self, child: &str) -> Option<String> {
+        let node = self.extend_node()?;
+        let d = self.p.rd.dast;
+        let element = |n: NodeId| d.kind(n) == crate::dast::NodeKind::Element;
+        fn input_under(d: &crate::dast::Dast, n: NodeId) -> Option<String> {
+            d.children(n).iter().find_map(|&k| {
+                if d.kind(k) != crate::dast::NodeKind::Element {
+                    return None;
+                }
+                let tag = d.str(k);
+                if tag.ends_with("Input") {
+                    return Some(tag.to_string());
+                }
+                input_under(d, k)
+            })
+        }
+        d.children(node)
+            .iter()
+            .filter(|&&k| element(k) && d.str(k) == child)
+            .find_map(|&k| input_under(d, k))
+    }
+
     pub(crate) fn writes_child(&self, tag: &str) -> bool {
         let d = self.p.rd.dast;
         self.content_nodes()
@@ -1276,6 +1339,21 @@ impl<'a> PlanCtx<'_, 'a> {
         let node = self.node();
         let args = args.iter().cloned().collect();
         self.p.ar.warn_at_attribute(node, attr, code, message, args)
+    }
+
+    /// [`Self::warn_at_attribute`], about attribute `attr` of the
+    /// element's child `child` (a `<choice>`'s `preSelect`).
+    pub(crate) fn warn_at_child_attribute(
+        &mut self,
+        child: &Inner,
+        attr: &str,
+        code: &'static str,
+        message: &str,
+    ) -> Warned {
+        let node = self.p.rd.owned_row(self.t, self.e, child.0).node;
+        self.p
+            .ar
+            .warn_at_attribute(node, attr, code, message, Default::default())
     }
 
     /// Says the math text planned from here on binds `names` (a

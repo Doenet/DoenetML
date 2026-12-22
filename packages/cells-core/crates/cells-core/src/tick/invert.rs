@@ -464,6 +464,44 @@ impl RequestEngine<'_> {
                     produced.write(expr, h);
                     true
                 }
+                // The place of a text among texts, or of an expression
+                // among expressions (a choice input bound to a value,
+                // choiceInput.bind): the one at the place asked, written to
+                // the value; a place naming none refused.
+                Op::Sym(_, _, s, start)
+                    if matches!(
+                        self.program.syms[s.index()].kind,
+                        SymKind::TextPlace { .. }
+                            | SymKind::MathPlace { .. }
+                            | SymKind::NumberPlace { .. }
+                    ) =>
+                {
+                    let kind = self.program.syms[s.index()].kind;
+                    let (SymKind::TextPlace { n }
+                    | SymKind::MathPlace { n }
+                    | SymKind::NumberPlace { n }) = kind
+                    else {
+                        unreachable!("matched above")
+                    };
+                    let inputs = self.program.operands_at(start, 1 + n as usize);
+                    let d = desired[0].expect("the first output is asked: checked above");
+                    // A missing or blank one (a choice with no text)
+                    // writes nothing.
+                    let math = matches!(kind, SymKind::MathPlace { .. });
+                    let at = (d.fract() == 0.0 && d >= 1.0 && d <= f64::from(n))
+                        .then(|| self.value_after(inputs[d as usize]))
+                        .filter(|w| {
+                            !w.is_nan()
+                                && !(math && self.sym.engine.is_blank(Handle::from_value(*w)))
+                        });
+                    match at {
+                        Some(w) => {
+                            produced.write(inputs[0], w);
+                            true
+                        }
+                        None => false,
+                    }
+                }
                 // A subset of the reals: the desired subset, as the
                 // subset writes it, to what it reads (`<subsetOfReals>`).
                 Op::Sym(_, _, s, start)

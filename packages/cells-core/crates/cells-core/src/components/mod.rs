@@ -2138,7 +2138,12 @@ mod tests {
         // #2984) one more.
         // `shows_correctness` reads whether an element writing no
         // `showCorrectness` shows it, a matching's item feedback (#3349).
-        const PLAN_CTX_METHODS: usize = 102;
+        // `warn_at_child_attribute` marks a child's attribute, a choice's
+        // ignored `preSelect` (choiceInput.preselect).
+        // `extend_input_in` finds an input in a referent's choice, which
+        // an inline extend can't show (choiceInput.inline), and
+        // `extend_attr_text` the `inline` its referent writes.
+        const PLAN_CTX_METHODS: usize = 105;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text
