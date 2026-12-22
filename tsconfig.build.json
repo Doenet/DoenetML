@@ -32,6 +32,7 @@
         "resolveJsonModule": true,
         "skipLibCheck": true,
         "paths": {
+            "@doenet/doenetml/i18n.js": ["./packages/i18n/dist"],
             "@doenet/*": ["./packages/*/dist"]
         }
     }
