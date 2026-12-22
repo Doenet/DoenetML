@@ -256,16 +256,21 @@ warning.
 
 ```yaml case
 name: asList on a section is no deprecated attribute
-doenetML: <section asList><section><title>A</title><p>a</p></section><section><title>B</title><p>b</p></section></section>
+doenetML: <section asList><section name="a"><title>A</title><p>a</p></section><section name="b"><title>B</title><p>b</p></section></section>
 expect:
     shows: A a B b
     diagnostics: []
+    renders:
+        a: { heading: 1. A }
+        b: { heading: 2. B }
 expectedFailures:
     cells:
         ref: "#4092"
-        reason: "a deprecation warning meant for displayWithCommas"
+        reason: "a deprecation warning meant for displayWithCommas; and its sections are drawn as divisions headed Section 1. A, not as numbered items (#4091)"
         fails:
             - "after the load: unexpected warning doenet-w0108"
+            - "after the load: renders a: heading"
+            - "after the load: renders b: heading"
 ```
 
 ## Box and collapsing

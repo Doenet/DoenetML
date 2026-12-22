@@ -1165,6 +1165,15 @@ describe("an open or a close step", () => {
             { componentIdx: 3, actionName: "toggle", args: { open: false } },
         ]);
     });
+    it("is refused for what has no heading to click", () => {
+        const open = { do: "open", name: "x" } as Extract<Step, { do: "open" }>;
+        expect(() => stepActions("js", open, 3, "p")).toThrow(
+            /no open for a <p>/,
+        );
+        expect(() => stepActions("cells", open, 3, "mathInput")).toThrow(
+            /only a solution, a hint or a collapsible division/,
+        );
+    });
 });
 
 describe("a choose step driven outside runCase", () => {
@@ -1273,3 +1282,21 @@ describe("the cells core's save and reload of an edit not entered", () => {
         );
     });
 });
+
+for (const core of ["js", "cells"] as CoreName[]) {
+    describe(`an open or a close step a reader can't make, on the ${core} core`, () => {
+        it("fails on a division that isn't collapsible", async () => {
+            const got = await failures(
+                {
+                    doenetML: '<section name="s"><p>x</p></section>',
+                    expect: {},
+                    steps: [{ do: "open", name: "s", expect: {} }],
+                },
+                core,
+            );
+            expect(got).toMatch(
+                /a division that isn't collapsible has no heading to click/,
+            );
+        });
+    });
+}

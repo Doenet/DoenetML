@@ -280,6 +280,20 @@ describe("shows", () => {
             children: [{ name: "title", children: ["T"] }, "body"],
         });
         expect(shows(js)).toBe("T");
+        // Open, its title first, wherever it is written.
+        const late = flat({
+            name: "hint",
+            props: { open: true, title: "T", titleChildName: 1 },
+            children: ["body", { name: "title", children: ["T"] }],
+        });
+        expect(shows(late)).toBe("Tbody");
+        // Hidden by the host, nothing.
+        const hidden = flat({
+            name: "hint",
+            props: { open: true, showHints: false, title: 1 },
+            children: [{ name: "title", children: ["T"] }, "body"],
+        });
+        expect(shows(hidden)).toBe("");
         // A closed hint with no title shows nothing.
         const untitled = flat({
             name: "hint",

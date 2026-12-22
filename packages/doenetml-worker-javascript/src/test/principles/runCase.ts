@@ -55,6 +55,7 @@ import {
 } from "./referenceChecks";
 import { describeMade, describeValue, valueMatches } from "./values";
 import { describeCorrectness, elementDrawn } from "./correctness";
+import { SECTIONING } from "./divisions";
 import type {
     Case,
     DragPart,
@@ -106,6 +107,15 @@ function disclose(
 ): HeadlessAction[] {
     let actionName: string;
     let args: Record<string, unknown> = {};
+    if (componentType !== "solution" && componentType !== "hint") {
+        // A division, by the tag written (`section`, `aside`) or as the
+        // cells core names it.
+        if (!SECTIONING.has(componentType) && componentType !== "section") {
+            throw Error(
+                `no ${open ? "open" : "close"} for a <${componentType}>: only a solution, a hint or a collapsible division opens and closes`,
+            );
+        }
+    }
     if (componentType === "solution") {
         actionName = open ? "revealSolution" : "closeSolution";
     } else if (componentType === "hint") {
@@ -820,6 +830,36 @@ export async function answersOwnInput(
     return inputs[0];
 }
 
+/** Throw unless a reader could make the click `step` names on what
+ * `componentIdx` draws now: a division's heading is a button only when it
+ * is collapsible, and a solution whose `canBeClosed` is false ignores a
+ * click that would close it (`division.tsx`, `section.tsx`,
+ * `solution.tsx`, in both viewers). */
+async function checkDisclosable(
+    core: HeadlessCore,
+    componentIdx: number,
+    what: "open" | "close",
+    name: string,
+): Promise<void> {
+    const element = elementDrawn(await core.getFlatDast(), componentIdx);
+    if (element === null) {
+        throw Error(`can't ${what} "${name}": it isn't drawn`);
+    }
+    const props = (element.data?.props ?? {}) as Record<string, unknown>;
+    if (SECTIONING.has(element.name) && props.collapsible !== true) {
+        throw Error(
+            `can't ${what} "${name}": a division that isn't collapsible has no heading to click`,
+        );
+    }
+    if (
+        element.name === "solution" &&
+        what === "close" &&
+        props.canBeClosed === false
+    ) {
+        throw Error(`can't close "${name}": the solution can't be closed`);
+    }
+}
+
 /** Take `step`, one that acts on a component (not a `reload` or a
  * `load`), on `core`, as `coreName`'s renderer would. With `checkDrag`,
  * a drag of a whole vector must be one its renderer can send
@@ -846,6 +886,9 @@ export async function takeStep(
         step.part === "whole"
     ) {
         await checkRigid(core, idx, step.to);
+    }
+    if (step.do === "open" || step.do === "close") {
+        await checkDisclosable(core, idx, step.do, step.name);
     }
     const places =
         step.do === "choose"

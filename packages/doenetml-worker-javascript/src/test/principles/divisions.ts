@@ -23,7 +23,8 @@
  *   marker, `1.`, then its title child.
  *   Also `division` (its kind, `divisionType`, else the element's name),
  *   `depth` (the heading's level, `divisionDepth`, else `level`), `boxed`,
- *   `collapsible` and `open`.
+ *   `collapsible` and `open`, as drawn: a collapsible division in a box,
+ *   one that isn't collapsible open.
  * - A solution draws a disclosure whose summary is its `sectionName`
  *   (`heading`) and whose content shows when it is `open` (`solution.tsx`).
  * - A hint draws a disclosure whose summary is its title, else "Hint"
@@ -130,7 +131,18 @@ export function describeDivision(
 ): Omit<DivisionDescription, "kind"> {
     const props = propsOf(element);
     let heading: string;
-    if (props.xrefLabel !== undefined) {
+    if (props.isListItem === true) {
+        // A list item the JavaScript core draws as an item of its parent's
+        // list (`section.tsx`), whatever else it sends (a section in an
+        // `asList` section is sent in the prototype's form too): its number
+        // as the item's marker, `1.`, then, if it has a title child, its
+        // title prefix and that title.
+        const title =
+            typeof props.titleChildName === "number"
+                ? titleText(flatDast, props.titleChildName, textOf)
+                : "";
+        heading = `${props.sectionNumber ?? ""}. ${title === "" ? "" : (props.titlePrefix ?? "")}${title}`;
+    } else if (props.xrefLabel !== undefined) {
         const label =
             typeof props.xrefLabel?.label === "string"
                 ? props.xrefLabel.label
@@ -141,15 +153,6 @@ export function describeDivision(
                 : "";
         const title = typeof props.title === "number" ? props.title : null;
         heading = `${label}${number} ${titleText(flatDast, title, textOf)}`;
-    } else if (props.isListItem === true) {
-        // A list item the JavaScript core draws as an item of its parent's
-        // list (`section.tsx`): its number as the item's marker, `1.`, then
-        // its title child, if it has one.
-        const title =
-            typeof props.titleChildName === "number"
-                ? titleText(flatDast, props.titleChildName, textOf)
-                : "";
-        heading = `${props.sectionNumber ?? ""}. ${title}`;
     } else if (typeof props.titleChildName === "number") {
         // A division the JavaScript core sends as its own renderer reads it
         // (`section.tsx`), not in the prototype's form: a `<part>`, a
@@ -167,9 +170,11 @@ export function describeDivision(
                 : element.name,
         heading: tidy(heading),
         depth: typeof depth === "number" ? depth : undefined,
-        boxed: props.boxed === true,
+        // As drawn: a collapsible division is drawn in a box, and one that
+        // isn't collapsible is always open (`division.tsx`, `section.tsx`).
+        boxed: props.boxed === true || props.collapsible === true,
         collapsible: props.collapsible === true,
-        open: props.open !== false,
+        open: props.collapsible !== true || props.open !== false,
     };
 }
 

@@ -55,12 +55,20 @@ expectedFailures:
 
 ```yaml case
 name: an empty solution opens and closes too
-doenetML: <solution name="sol"/><p>end</p>
+doenetML: <solution name="sol"/><p>[$sol.open]</p>
 expect:
-    shows: end
+    shows: "[false]"
     renders:
         sol: { open: false }
 steps:
-    - { do: open, name: sol, expect: { renders: { sol: { open: true } } } }
-    - { do: close, name: sol, expect: { renders: { sol: { open: false } } } }
+    - { do: open, name: sol, expect: { shows: "[true]", renders: { sol: { open: true } } } }
+    - { do: close, name: sol, expect: { shows: "[false]", renders: { sol: { open: false } } } }
+expectedFailures:
+    cells:
+        ref: "#4085"
+        reason: "the open property shows as 0 or 1"
+        fails:
+            - "after the load: shows"
+            - "after step 1 (open): shows"
+            - "after step 2 (close): shows"
 ```

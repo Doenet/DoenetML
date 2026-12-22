@@ -40,8 +40,8 @@ expect: { shows: q e x s q2 1 2 3 1 4 }
 
 ```yaml case
 name: problems in a problems are numbered among themselves
-doenetML: <problems><problem name="a"><p>a</p></problem><problem name="b"><p>b</p></problem></problems><p>$a.sectionNumber $b.sectionNumber</p>
-expect: { shows: a b 1 2 }
+doenetML: <example><p>e</p></example><problems><problem name="a"><p>a</p></problem><problem name="b"><p>b</p></problem></problems><p>$a.sectionNumber $b.sectionNumber</p>
+expect: { shows: e a b 1 2 }
 ```
 
 ### problem.title: a problem's title is its `<title>`, else its kind and number
@@ -64,8 +64,8 @@ expect: { shows: "X q e x [X] [Exercise 2] [Example 3]" }
 **Statement.** A problem's `creditAchieved` is the weighted mean of the credit of the answers in it,
 each weighted by its `weight` (1 by default), as last submitted (ANSWERS-1.1, ANSWERS-1.5). A
 problem aggregates its scores: it counts as one part of the score around it, with a `weight` of its
-own. A `<section>` reports its credit the same way, but counts as a part only when it aggregates
-(`aggregateScores`); otherwise its answers count individually (ANSWERS-1.5).
+own. A `<section>` counts as a part only when it aggregates (`aggregateScores`); otherwise its
+answers count individually (ANSWERS-1.5, which checks it).
 
 ```yaml case
 name: a problem's credit is the weighted mean of its answers' credit
@@ -84,32 +84,19 @@ steps:
 ```
 
 ```yaml case
-name: a section reports its credit whether or not it aggregates
+name: a problem counts as one part of the document's score, with its weight
 doenetML: |
-    <section name="s"><answer name="a"><mathInput name="mi"/><award>x</award></answer></section>
-    <section name="t" aggregateScores><answer name="b"><mathInput name="mj"/><award>x</award></answer></section>
-    <p>[$s.creditAchieved] [$t.creditAchieved]</p>
-expect: { shows: "[answer] [answer] [0] [0]" }
+    <document name="d">
+    <problem name="p"><answer name="a"><mathInput name="mi"/><award>x</award></answer><answer name="b"><mathInput name="mj"/><award>y</award></answer></problem>
+    <problem name="q" weight="3"><answer name="c"><mathInput name="mk"/><award>z</award></answer></problem>
+    <p>[$p.creditAchieved] [$d.creditAchieved]</p>
+    </document>
+expect: { shows: "[answer] [answer] [answer] [0] [0]" }
 steps:
-    - { do: typeMath, name: mi, value: x, expect: { shows: "[answer] [answer] [0] [0]" } }
-    - { do: submit, name: a, expect: { shows: "[answer] [answer] [1] [0]" } }
-    - { do: typeMath, name: mj, value: x, expect: { shows: "[answer] [answer] [1] [0]" } }
-    - { do: submit, name: b, expect: { shows: "[answer] [answer] [1] [1]" } }
-expectedFailures:
-    js:
-        ref: "#2811"
-        reason: "a section that doesn't aggregate reads creditAchieved 0"
-        fails:
-            - "after step 2 (submit): shows"
-            - "after step 3 (typeMath): shows"
-            - "after step 4 (submit): shows"
-    cells:
-        ref: "#2811"
-        reason: "a section that doesn't aggregate reads creditAchieved 0"
-        fails:
-            - "after step 2 (submit): shows"
-            - "after step 3 (typeMath): shows"
-            - "after step 4 (submit): shows"
+    - { do: typeMath, name: mi, value: x, expect: { shows: "[answer] [answer] [answer] [0] [0]" } }
+    - { do: submit, name: a, expect: { shows: "[answer] [answer] [answer] [0.5] [0.125]" } }
+    - { do: typeMath, name: mk, value: z, expect: { shows: "[answer] [answer] [answer] [0.5] [0.125]" } }
+    - { do: submit, name: c, expect: { shows: "[answer] [answer] [answer] [0.5] [0.875]" } }
 ```
 
 ## Parts

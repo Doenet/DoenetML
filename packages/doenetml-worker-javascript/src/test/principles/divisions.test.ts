@@ -81,7 +81,8 @@ describe("a division", () => {
         expect(described(js, 0)).toMatchObject({
             heading: "Section 2",
             depth: 1,
-            boxed: false,
+            // Collapsible, so drawn in a box.
+            boxed: true,
             collapsible: true,
             open: false,
         });
@@ -107,7 +108,15 @@ describe("a division", () => {
             depth: 2,
         });
         const untitledPart = dast([
-            ["part", { isListItem: true, sectionNumber: "1", title: "Part 1" }],
+            [
+                "part",
+                {
+                    isListItem: true,
+                    sectionNumber: "1",
+                    title: "Part 1",
+                    titlePrefix: "Part 1",
+                },
+            ],
         ]);
         expect(described(untitledPart, 0)).toMatchObject({ heading: "1." });
         const definition = dast([
@@ -126,6 +135,36 @@ describe("a division", () => {
         });
         const untitled = dast([["problems", { title: "Problems" }]]);
         expect(described(untitled, 0)).toMatchObject({ heading: "Problems" });
+    });
+});
+
+describe("a division drawn as a list item or in a box", () => {
+    it("reads a JavaScript-core list item by its marker, though sent in the prototype's form", () => {
+        const d = dast([
+            [
+                "division",
+                {
+                    isListItem: true,
+                    sectionNumber: "1",
+                    xrefLabel: { label: "" },
+                    codeNumber: "",
+                    title: 1,
+                    titleChildName: 1,
+                    titlePrefix: "",
+                },
+            ],
+            ["title", {}, ["A"]],
+        ]);
+        expect(described(d, 0)).toMatchObject({ heading: "1. A" });
+    });
+
+    it("draws a collapsible division in a box, and one that isn't collapsible open", () => {
+        const d = dast([
+            ["division", { collapsible: true, boxed: false, open: false }],
+            ["division", { collapsible: false, open: false }],
+        ]);
+        expect(described(d, 0)).toMatchObject({ boxed: true, open: false });
+        expect(described(d, 1)).toMatchObject({ boxed: false, open: true });
     });
 });
 
