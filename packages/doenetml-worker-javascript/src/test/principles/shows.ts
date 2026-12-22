@@ -379,6 +379,39 @@ function renderer(flatDast: HeadlessFlatDast) {
                     .join("")
             );
         }
+        // A figure draws its content, then its caption: its name ("Figure
+        // 1: " with a caption, else "Figure 1") and its caption element,
+        // else its `caption` text (`figure.tsx` in both viewers).
+        if (el.name === "figure") {
+            const captionId =
+                typeof props.captionChild === "number"
+                    ? props.captionChild
+                    : null;
+            const name = props.suppressFigureNameInCaption
+                ? ""
+                : captionId !== null
+                  ? (props.figureNamePrefix ?? "")
+                  : (props.figureName ?? "");
+            const caption =
+                captionId !== null
+                    ? render({ id: captionId, annotation: "original" })
+                    : typeof props.caption === "string"
+                      ? props.caption
+                      : "";
+            return (
+                el.children
+                    .filter((c) => typeof c === "string" || c.id !== captionId)
+                    .map(render)
+                    .join("") +
+                name +
+                caption
+            );
+        }
+        // A footnote draws its marker, `[1]`, its text shown on demand
+        // (`footnote.tsx` in both viewers).
+        if (el.name === "footnote") {
+            return `[${typeof props.footnoteTag === "string" && props.footnoteTag !== "" ? props.footnoteTag : "*"}]`;
+        }
         const character = CHARACTERS.get(el.name);
         if (character !== undefined) return character;
         const quotes = QUOTES.get(el.name);
