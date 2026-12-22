@@ -1148,6 +1148,36 @@ describe("verbs and credit", () => {
         return r.component.component;
     }
 
+    it("gives each answer its path and position, and refuses a name several components bear", () => {
+        const doc = core.createDocument();
+        doc.load({
+            source: `<repeatForSequence name="r" length="3" valueName="v"><group name="g"><answer name="a"><mathInput name="mi" /><award><when>$mi = $v</when></award></answer></group></repeatForSequence>
+<p><mathInput name="dup" /></p><p><mathInput name="dup" /></p>`,
+        });
+        const answers = doc.getAnswers();
+        expect(answers.map((x) => x.path)).toEqual([
+            "r[1].a",
+            "r[2].a",
+            "r[3].a",
+        ]);
+        for (const answer of answers) {
+            const resolved = doc.resolvePath(answer.path!);
+            expect(resolved.status).toBe("resolved");
+            if (resolved.status === "resolved") {
+                expect(resolved.component.component).toBe(answer.component);
+            }
+            // Each made from the one written: its position.
+            expect(answer.position?.start).toMatchObject({ line: 1 });
+        }
+        // A bare name reaches nothing a repeat makes, and two of a name
+        // are not unique (NAMES-1.2).
+        expect(doc.resolvePath("a")).toEqual({ status: "notUnique" });
+        expect(doc.resolvePath("dup")).toEqual({ status: "notUnique" });
+        expect(doc.resolvePath("r[4].a")).toEqual({ status: "notFound" });
+        expect(doc.resolvePath("nothing")).toEqual({ status: "notFound" });
+        doc.dispose();
+    });
+
     it("submits an answer, reporting what it submitted and its credit", () => {
         const doc = core.createDocument({ render: false });
         doc.load({
@@ -1169,11 +1199,14 @@ describe("verbs and credit", () => {
                 component: a,
                 answerNumber: 1,
                 name: "a",
+                rootName: "a",
                 creditAchieved: 1,
                 numSubmissions: 1,
                 submitted: {
                     response: [["+", "x", 1]],
                     responseText: ["x + 1"],
+                    // Named by the path a field of the responses reaches it by.
+                    responseSources: ["mi"],
                     componentTypes: ["math"],
                 },
             },
@@ -1183,6 +1216,11 @@ describe("verbs and credit", () => {
                 component: a,
                 answerNumber: 1,
                 name: "a",
+                rootName: "a",
+                path: "a",
+                position: expect.objectContaining({
+                    start: expect.objectContaining({ line: 1, column: 1 }),
+                }),
                 creditAchieved: 1,
                 numSubmissions: 1,
             },
