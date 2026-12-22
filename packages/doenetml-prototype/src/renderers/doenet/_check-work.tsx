@@ -246,12 +246,7 @@ export function CheckWorkButton({
                 </span>
             </button>
             {attempts ? (
-                <span
-                    className="attempts-remaining"
-                    data-test="attempts-remaining"
-                >
-                    ({attempts})
-                </span>
+                <span data-test="attempts-remaining">({attempts})</span>
             ) : null}
         </>
     );

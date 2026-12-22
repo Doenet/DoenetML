@@ -31,10 +31,15 @@ export function accessibleName({
     const hasLabel = !!label?.trim();
     const external = externalLabel?.trim() || undefined;
     const description = shortDescription?.trim() || undefined;
-    const name = hasLabel ? undefined : (external ?? description);
+    // As `DoenetViewer`'s inputs: with no label of its own, the short
+    // description names the control, and with one it describes it. A
+    // `<label for>` written apart names it natively there; the core doesn't
+    // send that label yet (#4019), so its text names a control that has no
+    // short description.
+    const name = hasLabel ? undefined : (description ?? external);
     return {
         name,
-        description: hasLabel || external ? description : undefined,
+        description: hasLabel ? description : undefined,
     };
 }
 

@@ -2,7 +2,14 @@
 // real documents (src/viewers.mjs), for criterion 6 of
 // packages/cells-core/docs/exit-criteria.md. Also printed by
 // scripts/viewer-check.mjs, which CI runs.
-import { NEW, OLD, compareViewers, drawn, summarize } from "../src/viewers.mjs";
+import {
+    DRAWN_SHARE,
+    NEW,
+    OLD,
+    compareViewers,
+    drawn,
+    summarize,
+} from "../src/viewers.mjs";
 import { coreName, header, table } from "./page.mjs";
 
 function ms(x) {
@@ -21,19 +28,38 @@ function ratio(x) {
 /** The comparison's tables, without the page's title and header. */
 export function viewerTables(records, bundle = []) {
     const { rows, failures } = compareViewers(records);
+    const draws = drawn(records);
+    const drew = new Map(draws.map((d) => [d.fixture, d.comparable]));
+    const isComparable = (r) => drew.get(r.fixture) !== false;
+    const nComparable = draws.filter((d) => d.comparable === true).length;
+    const all = summarize(rows);
+    const kept = summarize(rows, isComparable);
     const out = [];
     out.push(
         "Each measure is the median of the run's rounds; under 1× the cells viewer is faster. ⚠: the cells viewer is slower.",
         "",
         "## Summary",
         "",
-        "The median over the documents of each kind's ratio, cells/JS, and how many of the measures the cells viewer is slower on.",
+        `The median over the documents of each kind's ratio, cells/JS, and how many of the measures the cells viewer is slower on: over every document, and over the comparable ones only (${nComparable} of ${draws.length}): those where the cells viewer drew at least ${DRAWN_SHARE * 100}% of the JS viewer's elements and no error box the JS page lacks ("What each viewer drew" below).`,
         "",
         table(
-            ["Kind", "Median cells/JS", "Slower on"],
-            summarize(rows)
-                .filter((s) => s.n)
-                .map((s) => [s.kind, ratio(s.median), `${s.slower} of ${s.n}`]),
+            [
+                "Kind",
+                "Median cells/JS",
+                "Slower on",
+                "Comparable: median",
+                "Slower on",
+            ],
+            all
+                .map((s, i) => [s, kept[i]])
+                .filter(([s]) => s.n)
+                .map(([s, k]) => [
+                    s.kind,
+                    ratio(s.median),
+                    `${s.slower} of ${s.n}`,
+                    ratio(k.median),
+                    k.n ? `${k.slower} of ${k.n}` : "",
+                ]),
         ),
         "",
         "## By document",
@@ -54,31 +80,36 @@ export function viewerTables(records, bundle = []) {
                 r.name,
                 ms(r.old),
                 ms(r.new),
-                ratio(r.ratio),
+                isComparable(r) || r.ratio == null
+                    ? ratio(r.ratio)
+                    : `${ratio(r.ratio)} (not comparable)`,
                 r.rounds,
             ]),
         ),
         "",
     );
-    const draws = drawn(records);
     if (draws.length)
         out.push(
             "## What each viewer drew",
             "",
-            "The settled page's elements, and the cells viewer's error boxes (a gap in the core, drawn in its element's place): a time compares only where both viewers drew the document.",
+            `Each viewer's settled page: its elements and its error boxes (a gap in the core, drawn in its element's place). Comparable: the cells viewer drew at least ${DRAWN_SHARE * 100}% of the JS viewer's elements and no error box the JS page lacks; a time compares only there.`,
             "",
             table(
                 [
                     "Document",
                     `${coreName(OLD)} elements`,
                     "cells elements",
+                    `${coreName(OLD)} error boxes`,
                     "cells error boxes",
+                    "Comparable",
                 ],
                 draws.map((d) => [
                     d.fixture,
                     d.old_nodes ?? "",
                     d.new_nodes ?? "",
+                    d.old_errors ?? "",
                     d.new_errors ?? "",
+                    d.comparable == null ? "" : d.comparable ? "yes" : "no",
                 ]),
             ),
             "",

@@ -1152,4 +1152,46 @@ spec! {
         act("a", "submitAnswer")
         expect { "a.credit" = 0, "a.numSubmissions" = 1 }
     }
+
+    case "an award's math beside a reference and text is one math (#3666)" {
+        doenet r#"<setup><math name="x">x</math></setup>
+                  <answer name="d"><mathInput name="mi"/><award>$x+<math>y</math></award></answer>"#;
+        request { "mi.expr" = "x+y" }
+        act("d", "submitAnswer")
+        expect { "d.credit" = 1 }
+        request { "mi.expr" = "x" }
+        act("d", "submitAnswer")
+        expect { "d.credit" = 0 }
+    }
+
+    case "an award's text beside text is one text (#3666)" {
+        doenet r#"<setup><text name="h">hello</text></setup>
+                  <answer name="e"><textInput name="te"/><award>$h <text>there</text></award></answer>
+                  <answer name="f"><textInput name="tf"/><award><text>hello</text> there</award></answer>"#;
+        request { "te.value" = "hello there" }
+        request { "tf.value" = "hello there" }
+        act("e", "submitAnswer")
+        act("f", "submitAnswer")
+        expect { "f.credit" = 1, "e.credit" = 1 }
+    }
+
+    case "an award's boolean beside text is one boolean (#3666)" {
+        doenet r#"<answer name="j"><booleanInput name="bj"/><award>not <boolean>false</boolean></award></answer>"#;
+        request { "bj.value" = 1 }
+        act("j", "submitAnswer")
+        expect { "j.credit" = 1 }
+    }
+
+    case "a boolean beside text decides a boolean answer (#3666)" {
+        doenet r#"<answer name="j"><award>not <boolean>false</boolean></award></answer>
+                  <answer name="f">not <boolean>false</boolean></answer>"#;
+        expect { "j.credit" = 0, "f.credit" = 0 }
+    }
+
+    case "a math beside text in a text answer is read as text (#3666)" {
+        doenet r#"<answer name="b"><textInput name="ti"/><math>x</math> y</answer>"#;
+        request { "ti.value" = "x y" }
+        act("b", "submitAnswer")
+        expect { "b.credit" = 1 }
+    }
 }

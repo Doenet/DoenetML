@@ -345,12 +345,6 @@ expect:
 name: -0 is shown as written, and simplified is 0
 doenetML: <p><math>-0</math>|<math simplify>-0</math>|<math>0 - - 0</math>|<math simplify>0 - -0</math>|<math>-0+x</math></p>
 expect: { shows: "-0|0|0 - -0|0|-0 + x" }
-expectedFailures:
-    cells:
-        ref: "#3479"
-        reason: "a lone -0 is shown 0"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
