@@ -69,6 +69,37 @@ export type DisplayFlags = {
     solutionDisplayMode: string;
 };
 
+/**
+ * The JavaScript viewer's `force*` props (`forceRendererState`), which it
+ * applies to what its renderers are given and never to the core. The cells
+ * document applies them the same way, on top of what the core gives
+ * (`CellsDocument.setForceFlags`); each is off when left out.
+ */
+export type ForceFlags = {
+    forceDisable?: boolean;
+    forceShowCorrectness?: boolean;
+    forceShowSolution?: boolean;
+    forceUnsuppressCheckWork?: boolean;
+};
+
+/** The names of `ForceFlags`. */
+export const FORCE_FLAGS = [
+    "forceDisable",
+    "forceShowCorrectness",
+    "forceShowSolution",
+    "forceUnsuppressCheckWork",
+] as const;
+
+/** The force flags among a host's flags: each only when true. */
+export function forceFlags(flags: Record<string, unknown>): ForceFlags {
+    return Object.fromEntries(
+        FORCE_FLAGS.filter((name) => flags[name] === true).map((name) => [
+            name,
+            true,
+        ]),
+    );
+}
+
 /** The flags that hide nothing: the JavaScript core's defaults. */
 export const SHOW_EVERYTHING: DisplayFlags = {
     showCorrectness: true,

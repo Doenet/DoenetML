@@ -23,7 +23,12 @@ import type {
     LoadedVariant,
 } from "../coreWorkerInterface";
 import { CellsSession, theCore } from "./session";
-import type { DisplayFlags } from "../../../doenetml-core/src/cells/bridge/bridge";
+import {
+    type DisplayFlags,
+    type ForceFlags,
+    FORCE_FLAGS,
+    forceFlags,
+} from "../../../doenetml-core/src/cells/bridge/bridge";
 import {
     type CellsEvent,
     type EventBody,
@@ -205,6 +210,10 @@ export class CellsCoreWorker implements DoenetCoreWorker {
                 autoSubmit: flags.autoSubmit === true,
                 maxNumAttempts: attemptsCap(flags.maxNumAttempts),
                 display: displayFlags(flags),
+                // The JavaScript viewer's `force*` props, as flags: each
+                // only when true, so a host that passes none sees nothing
+                // change.
+                force: forceFlags(flags),
                 localeData,
             };
             this._fromLocal = false;
@@ -765,9 +774,23 @@ export class CellsCoreWorker implements DoenetCoreWorker {
         this._push(reply);
     }
 
-    setFlags(flags: Flags): Promise<ViewerReply> {
+    /** The API's flags, and the JavaScript viewer's `force*` props among
+     * them (`ForceFlags`), which the document takes apart; a force flag
+     * left out keeps its value. */
+    setFlags(flags: Flags & ForceFlags): Promise<ViewerReply> {
         return this._run(() =>
-            this._call("set the flags", (doc) => doc.setFlags(flags)),
+            this._call("set the flags", (doc) => {
+                const force: ForceFlags = {};
+                const rest: Record<string, unknown> = {};
+                for (const [name, value] of Object.entries(flags)) {
+                    if ((FORCE_FLAGS as readonly string[]).includes(name)) {
+                        force[name as keyof ForceFlags] = value === true;
+                    } else {
+                        rest[name] = value;
+                    }
+                }
+                return doc.setFlags(rest as Flags, force);
+            }),
         );
     }
 
