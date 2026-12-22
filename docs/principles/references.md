@@ -1038,6 +1038,35 @@ steps:
 ```
 
 ```yaml case
+name: a segment's extend that writes its first endpoint keeps it, and shares the second
+doenetML: |
+    <graph>
+      <lineSegment name="l" endpoints="(-5,9)"/>
+      <lineSegment name="m" extend="$l" endpoints="(4,-2)"/>
+    </graph>
+expect:
+    renders:
+        l: { endpoints: [[-5, 9], [0, 0]] }
+        m: { endpoints: [[4, -2], [0, 0]] }
+steps:
+    - do: drag
+      name: l
+      part: 2
+      to: [-1, -4]
+      expect:
+          renders:
+              l: { endpoints: [[-5, 9], [-1, -4]] }
+              m: { endpoints: [[4, -2], [-1, -4]] }
+    - do: drag
+      name: m
+      to: [[5, -1], [0, -3]]
+      expect:
+          renders:
+              l: { endpoints: [[-5, 9], [0, -3]] }
+              m: { endpoints: [[5, -1], [0, -3]] }
+```
+
+```yaml case
 name: a polyline, its extend in another graph and the extend in an extend of that graph drag together
 doenetML: |
     <graph name="g1"><polyline name="c" vertices="(0,0) (2,0) (0,2)"/></graph>

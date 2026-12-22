@@ -237,7 +237,9 @@ and `length`:
   centered on it.
 
 `midpointOffset` (from -1 to 1, 0 by default, a value past either end taken as that end) moves the
-point `midpoint` names along the segment: at -1 it is the first endpoint, at 1 the second.
+point `midpoint` names along the segment: at -1 it is the first endpoint, at 1 the second. With
+one endpoint written, `midpointOffset="1"` makes `midpoint` the second endpoint; at -1, where it
+would be the endpoint already written, the second endpoint is blank.
 
 ```yaml case
 name: one endpoint and a midpoint
@@ -261,6 +263,7 @@ expect:
     references:
         - { ref: $s.slope, value: 1 }
         - { ref: $s.length, value: 2 }
+        - { ref: $t.length, value: 3 }
 ```
 
 ```yaml case
@@ -329,11 +332,26 @@ steps:
               s: { endpoints: [[-4, 0], [0, 0]] }
 ```
 
+```yaml case
+name: with one endpoint, midpointOffset 1 makes the midpoint the second endpoint, and -1 leaves it blank
+doenetML: |
+    <graph>
+      <lineSegment name="a" endpoints="(1,2)" midpoint="(2,3)" midpointOffset="1"/>
+      <lineSegment name="b" endpoints="(1,2)" midpoint="(2,3)" midpointOffset="-1"/>
+    </graph>
+expect:
+    renders:
+        a: { endpoints: [[1, 2], [2, 3]] }
+        b: { endpoints: [[1, 2], [null, null]] }
+```
+
 ### lineSegment.overspecified: what two endpoints leave unused is ignored, with a warning
 
 **Statement.** Two endpoints define a segment: `midpoint`, `slope` or `length` written beside them
 is ignored, with a warning at it (DIAGNOSTICS-2.8). Points in `endpoints` past the second are
-ignored too, with a warning at `endpoints`.
+ignored too, with a warning at `endpoints`. So are `slope` and `length` beside one endpoint and a
+`midpoint`, which place the segment alone, and `midpointOffset` with no `midpoint`, each with a
+warning at it.
 
 ```yaml case
 name: a slope and a midpoint beside two endpoints are ignored, with a warning at each
@@ -376,6 +394,42 @@ expectedFailures:
 ```
 
 ```yaml case
+name: slope and length beside an endpoint and a midpoint, and midpointOffset with no midpoint, are ignored, with a warning at each
+doenetML: |
+    <graph>
+      <lineSegment name="s" endpoints="(1,2)" midpoint="(4,5)" slope="2" length="3" midpointOffset="0.5"/>
+      <lineSegment name="t" midpointOffset="1"/>
+    </graph>
+expect:
+    renders:
+        s: { endpoints: [[1, 2], [5, 6]] }
+        t: { endpoints: [[1, 0], [0, 0]] }
+    diagnostics:
+        - { level: warning, marks: 'slope="2"' }
+        - { level: warning, marks: 'length="3"' }
+        - { level: warning, marks: 'midpointOffset="1"' }
+expectedFailures:
+    js:
+        ref: "#4071"
+        reason: "an info at the whole tag, not a warning at each ignored attribute"
+        fails:
+            - 'after the load: no warning at "slope='
+            - 'after the load: no warning at "length='
+            - 'after the load: no warning at "midpointOffset='
+            - 'after the load: unexpected info doenet-i0002 at "<lineSegment name=\"t\"'
+            - 'after the load: unexpected info doenet-i0003 at "<lineSegment name=\"s\"'
+    cells:
+        ref: "#4071"
+        reason: "an info at the whole tag, not a warning at each ignored attribute"
+        fails:
+            - 'after the load: no warning at "slope='
+            - 'after the load: no warning at "length='
+            - 'after the load: no warning at "midpointOffset='
+            - 'after the load: unexpected info doenet-i0002 at "<lineSegment name=\"t\"'
+            - 'after the load: unexpected info doenet-i0003 at "<lineSegment name=\"s\"'
+```
+
+```yaml case
 name: a third endpoint is ignored, with a warning
 doenetML: <graph><lineSegment name="s" endpoints="(1,2) (3,4) (5,6)"/></graph>
 expect:
@@ -408,6 +462,10 @@ vertical segment, whichever way it goes, and `NaN` for a segment of length 0, wh
 direction, VALUES-2.3); and `midpoint`, the point halfway between its endpoints. Whether a midpoint
 worked out from numbers is written exactly or as a decimal is open (#4066), so the cases check only
 midpoints both cores read the same. A segment has no `text`, `latex` or `value` of its own.
+
+A change to `slope` or `length` through a reference (an input bound to it) moves the endpoints:
+a new `slope` turns the segment about its midpoint, keeping its length, and a new `length` scales
+it about its midpoint, keeping its direction (INTERACTION-1.2).
 
 ```yaml case
 name: the endpoints, the length, the slope and the midpoint
@@ -465,6 +523,41 @@ expect:
     renders:
         P: { coords: [4, 2] }
         M: { coords: [2, 1] }
+```
+
+```yaml case
+name: a slope written turns the segment about its midpoint, and a length scales it
+doenetML: |
+    <graph>
+      <lineSegment name="a" endpoints="(0,0) (4,0)"/>
+      <lineSegment name="b" endpoints="(0,0) (4,0)"/>
+    </graph>
+    <mathInput name="ms">$a.slope</mathInput>
+    <mathInput name="ml">$b.length</mathInput>
+expect:
+    renders:
+        a: { endpoints: [[0, 0], [4, 0]] }
+steps:
+    - do: typeMath
+      name: ms
+      value: "1"
+      expect:
+          renders:
+              a:
+                  endpoints:
+                      [
+                          [0.5857864376269049, -1.4142135623730951],
+                          [3.414213562373095, 1.4142135623730951],
+                      ]
+          references:
+              - { ref: $a.length, value: 4 }
+              - { ref: $a.midpoint, value: "(2,0)" }
+    - do: typeMath
+      name: ml
+      value: "6"
+      expect:
+          renders:
+              b: { endpoints: [[-1, 0], [5, 0]] }
 ```
 
 ```yaml case
@@ -688,7 +781,12 @@ moves: both endpoints move by the same amount, rigidly or not at all (INTERACTIO
 one endpoint, that endpoint moves where it is dropped and the other stays where it is, whatever
 the segment is written with: a segment placed by a `midpoint`, a `slope` or a `length` takes the
 two endpoints the drag leaves, and its midpoint, slope and length follow them. Where the drag lands
-is what every change does (INTERACTION-1.2): an endpoint written from a point moves that point.
+is what every change does (INTERACTION-1.2): an endpoint written from a point moves that point, and
+a `midpoint`, `slope` or `length` written from another value is written back to it. A whole drag of
+a segment whose endpoint is written from a point that is constrained moves the segment by where
+that point lands, and one whose endpoint is written from a fixed point doesn't move (INTERACTION-1.4);
+its other endpoint can still be dragged alone. A point written from the segment's `midpoint`,
+dragged, translates the segment so that its midpoint is where the point is dropped.
 Which parts a reader may drag: `draggable` holds the whole segment and `endpointsDraggable` each
 endpoint alone, `endpointsDraggable` being `draggable` unless written (INHERITANCE-1.3); `fixed`
 and `fixLocation` hold both (INHERITANCE-1.1, INHERITANCE-1.2). A reload restores the segment
@@ -806,4 +904,144 @@ steps:
               s: { endpoints: [[1, 2], [5, 2]] }
           references:
               - { ref: $s.length, value: 4 }
+```
+
+```yaml case
+name: an endpoint from a point constrained to a grid moves the whole segment by where the point lands
+doenetML: |
+    <graph>
+      <point name="P">(3,5)<constrainToGrid dx="2" dy="3"/></point>
+      <point name="Q">(-4,-1)</point>
+      <lineSegment name="l" endpoints="$P $Q"/>
+    </graph>
+expect:
+    renders:
+        l: { endpoints: [[4, 6], [-4, -1]] }
+steps:
+    - do: drag
+      name: l
+      to: [[4.5, 2], [-3.5, -5]]
+      expect:
+          renders:
+              l: { endpoints: [[4, 3], [-4, -4]] }
+              P: { coords: [4, 3] }
+              Q: { coords: [-4, -4] }
+expectedFailures:
+    cells:
+        ref: "#3369"
+        reason: "the whole drag writes each endpoint, and the one from the free point goes where it was asked"
+        fails:
+            - "after step 1 (drag): renders l: endpoints"
+            - "after step 1 (drag): renders Q: coords"
+```
+
+```yaml case
+name: an endpoint from a fixed point holds, and the whole segment doesn't move; the other endpoint does
+doenetML: |
+    <graph>
+      <point name="p" hide fixed>(-5,9)</point>
+      <lineSegment name="l" endpoints="$p"/>
+    </graph>
+expect:
+    renders:
+        l: { endpoints: [[-5, 9], [0, 0]] }
+steps:
+    - do: drag
+      name: l
+      part: 1
+      to: [7, -3]
+      expect:
+          renders:
+              l: { endpoints: [[-5, 9], [0, 0]] }
+    - do: drag
+      name: l
+      part: 2
+      to: [-1, -4]
+      expect:
+          renders:
+              l: { endpoints: [[-5, 9], [-1, -4]] }
+    - do: drag
+      name: l
+      to: [[0, 18], [4, 5]]
+      expect:
+          renders:
+              l: { endpoints: [[-5, 9], [-1, -4]] }
+```
+
+```yaml case
+name: a drag writes back the slope, the length and the midpoint the segment is placed by
+doenetML: |
+    <number name="m">2</number>
+    <number name="L">3</number>
+    <graph>
+      <point name="T">(2,0)</point>
+      <lineSegment name="s" slope="$m"/>
+      <lineSegment name="t" length="$L"/>
+      <lineSegment name="u" midpoint="$T" slope="0" length="4"/>
+    </graph>
+expect:
+    renders:
+        s: { endpoints: [[0, 0], [0.4472135954999579, 0.8944271909999159]] }
+        t: { endpoints: [[0, 0], [3, 0]] }
+        u: { endpoints: [[0, 0], [4, 0]] }
+steps:
+    - do: drag
+      name: s
+      part: 2
+      to: [2, 3]
+      expect:
+          renders:
+              s: { endpoints: [[0, 0], [2, 3]] }
+          references:
+              - { ref: $m, value: 1.5 }
+    - do: drag
+      name: t
+      part: 2
+      to: [5, 0]
+      expect:
+          renders:
+              t: { endpoints: [[0, 0], [5, 0]] }
+          references:
+              - { ref: $L, value: 5 }
+    - do: drag
+      name: T
+      to: [5, 3]
+      expect:
+          renders:
+              u: { endpoints: [[3, 3], [7, 3]] }
+    - do: drag
+      name: u
+      part: 2
+      to: [7, 7]
+      expect:
+          renders:
+              u: { endpoints: [[3, 3], [7, 7]] }
+              T: { coords: [5, 5] }
+```
+
+```yaml case
+name: a point written from the midpoint, dragged, translates the segment
+doenetML: |
+    <graph>
+      <lineSegment name="l" endpoints="(1,2) (5,4)"/>
+      <point name="M">$l.midpoint</point>
+    </graph>
+expect:
+    renders:
+        M: { coords: [3, 3] }
+steps:
+    - do: drag
+      name: M
+      to: [0, 0]
+      expect:
+          renders:
+              l: { endpoints: [[-2, -1], [2, 1]] }
+              M: { coords: [0, 0] }
+    - do: drag
+      name: l
+      part: 2
+      to: [4, 1]
+      expect:
+          renders:
+              M: { coords: [1, 0] }
 ```

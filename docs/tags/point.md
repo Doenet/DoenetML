@@ -799,7 +799,7 @@ steps:
 ```
 
 ```yaml case
-name: constrained to a segment
+name: constrained to a segment, and following it when it moves
 doenetML: |
     <graph>
       <lineSegment name="s" endpoints="(0,0) (4,0)"/>
@@ -815,6 +815,18 @@ steps:
       expect:
           renders:
               P: { coords: [4, 0] }
+    - do: drag
+      name: s
+      to: [[0, 0], [0, 4]]
+      expect:
+          renders:
+              P: { coords: [0, 0] }
+    - do: drag
+      name: s
+      to: [[-1, 1], [-1, 5]]
+      expect:
+          renders:
+              P: { coords: [-1, 1] }
 ```
 
 ```yaml case
@@ -1217,6 +1229,43 @@ steps:
           renders:
               p: { coords: [4, -0.6] }
               q: { coords: [3, 0] }
+```
+
+```yaml case
+name: attracted to a segment, only near it, and again when it moves
+doenetML: |
+    <graph>
+      <lineSegment name="s" endpoints="(0,0) (4,0)"/>
+      <point name="P" x="2" y="3"><attractTo>$s</attractTo></point>
+    </graph>
+expect:
+    renders:
+        P: { coords: [2, 3] }
+steps:
+    - do: drag
+      name: P
+      to: [2, 0.3]
+      expect:
+          renders:
+              P: { coords: [2, 0] }
+    - do: drag
+      name: P
+      to: [5, 0.2]
+      expect:
+          renders:
+              P: { coords: [5, 0.2] }
+    - do: drag
+      name: P
+      to: [3, -0.4]
+      expect:
+          renders:
+              P: { coords: [3, 0] }
+    - do: drag
+      name: s
+      to: [[0, 0.3], [4, 0.3]]
+      expect:
+          renders:
+              P: { coords: [3, 0.3] }
 ```
 
 ```yaml case
