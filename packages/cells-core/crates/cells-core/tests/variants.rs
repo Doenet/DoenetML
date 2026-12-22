@@ -6,6 +6,8 @@ use std::collections::HashSet;
 
 use cells_core::testing::test_utils::dast_json;
 use cells_core::{Document, LoadOptions};
+mod common;
+use common::text;
 
 fn load_variant(source: &str, index: f64) -> Document {
     let json = dast_json(source);
@@ -19,10 +21,6 @@ fn load_variant(source: &str, index: f64) -> Document {
     )
     .unwrap_or_else(|e| panic!("{source}: {e}"))
     .0
-}
-
-fn text(doc: &Document, name: &str) -> String {
-    doc.rendered_text(doc.resolve_path(name).unwrap())
 }
 
 fn value(doc: &Document, name: &str) -> f64 {

@@ -1057,7 +1057,13 @@ impl ComponentType {
             return None;
         }
         if let Some(parts) = self.combined_prop(name) {
-            return Some(self.parts_sel(parts));
+            // A combined prop typed as a list is read as a list of its
+            // parts (a point's `xs`, #2989).
+            let mut sel = self.parts_sel(parts);
+            if let PropSel::Parts { list, .. } = &mut sel {
+                *list = matches!(self.prop_type(name), Some(PropType::ListOf(_)));
+            }
+            return Some(sel);
         }
         if let Some(at) = self.prop_at(name) {
             return Some(PropSel::At(at));
@@ -1081,6 +1087,7 @@ impl ComponentType {
         PropSel::Parts {
             idx,
             len: parts.len() as u8,
+            list: false,
         }
     }
 
@@ -1142,8 +1149,13 @@ impl ComponentType {
             PropSel::Derived { op, .. } => derived::DERIVED[op as usize].name.into(),
             PropSel::At(PropAt::Sequence(i)) => self.shape().sequence_name(i).unwrap_or("").into(),
             PropSel::Parts { .. } => {
-                let named = |parts: &[&str]| self.parts_sel(parts) == sel;
-                if let Some((name, _)) = self.def().combined_props.iter().find(|(_, p)| named(p)) {
+                let named = |parts: &[&str]| self.parts_sel(parts).parts() == sel.parts();
+                if let Some((name, _)) = self
+                    .def()
+                    .combined_props
+                    .iter()
+                    .find(|(name, p)| named(p) && self.resolve_prop(name) == Some(sel))
+                {
                     return (*name).into();
                 }
                 match self
@@ -1291,7 +1303,7 @@ impl ComponentType {
 
     /// Whether prop `pi` is a spreadsheet's `fixed` or `disabled`, which
     /// its renderer draws (a grid a reader can't type into) and its
-    /// `onChange` reads (ADR 0132): the places no `<cell>` fills are held
+    /// `onChange` reads (ADR 0133): the places no `<cell>` fills are held
     /// by nothing else; or a cell's `disabled`, which its spreadsheet's
     /// `onChange` reads to keep typing out of the place it fills.
     fn sheet_hold(self, pi: usize) -> bool {
@@ -1514,7 +1526,7 @@ impl ComponentType {
     /// Whether the type is an input another type owns ([`InnerInput`],
     /// ADR 0045): a fraction input's box, a pretzel's.
     pub fn is_inner_input(self) -> bool {
-        // A repeat another type owns (a spreadsheet's grid, ADR 0132)
+        // A repeat another type owns (a spreadsheet's grid, ADR 0133)
         // holds its places; it is no input.
         !matches!(self.structure_kind(), Some(StructureKind::Repeat { .. }))
             && ComponentType::ALL
@@ -2168,6 +2180,8 @@ mod tests {
         // #2984) one more.
         // `shows_correctness` reads whether an element writing no
         // `showCorrectness` shows it, a matching's item feedback (#3349).
+        // `ref_list_parts` says a reference names a point's `xs`, which an
+        // `<updateValue>` writes as the point (#2989).
         // `object_refs` reads a constraint's objects through a `<group>`
         // (PLACEMENT-1.2).
         // `element_refs` was dropped again (object_refs replaced it,
@@ -2175,10 +2189,15 @@ mod tests {
         // `rendered_text` is a `<p>`'s or an `<li>`'s content as it shows
         // in text (#3837). `ref_written_tag` and `ref_written_text` read the
         // tag and the heading flags written on a ref's target (#4150).
+        // `error_at_member`: a point's constraint it can't plan is an
+        // error at the constraint, and the point is made without it
+        // (#4240).
+        // `warn_at_member` marks a constraint's own warning at it
+        // (`doenet-w0222` at a `<constrainToAngles>`, #2962).
         // `own_elem` names the element a spreadsheet plans, whose grid's
-        // counts alias its own (ADR 0132). `within` says a `<cell>` sits in
-        // a spreadsheet, whose cells a reader types into (ADR 0132).
-        const PLAN_CTX_METHODS: usize = 107;
+        // counts alias its own (ADR 0133). `within` says a `<cell>` sits in
+        // a spreadsheet, whose cells a reader types into (ADR 0133).
+        const PLAN_CTX_METHODS: usize = 110;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

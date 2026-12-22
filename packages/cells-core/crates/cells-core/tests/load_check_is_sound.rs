@@ -38,14 +38,13 @@
 
 use cells_core::CompIdx;
 use std::collections::{BTreeSet, HashMap};
-use std::path::Path;
 use std::sync::Arc;
 
 use cells_core::build::{BuildError, Repeat, ScopeId, SlotClass, TemplateSlot, build};
 use cells_core::components::ComponentType;
 use cells_core::dast::{Dast, NodeId, NodeKind};
 use cells_core::session::{Counts, MathStore, Session};
-use cells_core::testing::test_utils::{dast_json, repo_root};
+use cells_core::testing::test_utils::{dast_json, golden_paths, stem};
 use cells_core::testing::{GraphEdges, graph_edges, par_map, uncovered};
 use cells_core::{Built, Compiled, Document, Error, LoadOptions, Request};
 
@@ -724,10 +723,7 @@ fn no_count_closes_a_loop_the_load_did_not_reject() {
 
 /// (name, DAST bytes) of every document under test.
 fn documents() -> Vec<(String, Vec<u8>)> {
-    let root = repo_root();
-    let mut sources = doenet_files(&root.join("crates/cells-bench/golden"));
-    sources.push(root.join("fixtures/sir.doenet"));
-    let mut out: Vec<(String, Vec<u8>)> = sources
+    let mut out: Vec<(String, Vec<u8>)> = golden_paths()
         .iter()
         .map(|p| {
             let src = std::fs::read_to_string(p).unwrap();
@@ -801,17 +797,6 @@ fn every_generated_document_loads() {
     );
 }
 
-fn doenet_files(dir: &Path) -> Vec<std::path::PathBuf> {
-    let mut v: Vec<_> = std::fs::read_dir(dir)
-        .unwrap()
-        .flatten()
-        .map(|e| e.path())
-        .filter(|p| p.extension().is_some_and(|x| x == "doenet"))
-        .collect();
-    v.sort();
-    v
-}
-
 /// (node, component type) of every element of a known type.
 fn element_types(dast: &Dast) -> Vec<(NodeId, ComponentType)> {
     NodeId::below(dast.len())
@@ -834,10 +819,6 @@ fn draws(t: ComponentType) -> bool {
             | ComponentType::Shuffle
             | ComponentType::ChoiceInput
     )
-}
-
-fn stem(p: &Path) -> String {
-    p.file_stem().unwrap().to_string_lossy().into_owned()
 }
 
 /// A document with a repeat that loads at one seed, and what its sweep
@@ -926,7 +907,7 @@ fn stamp(what: &str, load: &Load, forced: &dyn Fn(NodeId) -> Option<u32>) {
     // The scopes the counts name, as the last build numbered them: a
     // count is stamped on the scope it was read in, which a fresh table
     // would number anew once an inner repeat's iterations (a spreadsheet's
-    // grid's columns, ADR 0132) come before the next outer iteration.
+    // grid's columns, ADR 0133) come before the next outer iteration.
     let mut scopes = Session::new(seed).scopes;
     for free in [false, true] {
         let mut settled = false;

@@ -1,18 +1,4 @@
 {
-    "reference/circle.mdx#38fc70bc69": {
-        "ref": "#3447",
-        "reason": "throughPoints gives one coordinate, so the graphs draw a number, not the points",
-        "fails": ["after the load: shows"]
-    },
-    "reference/circle.mdx#4330e54d0f": {
-        "ref": "#3447",
-        "reason": "throughPoints gives one coordinate, not points",
-        "fails": [
-            "after the load: $c.throughPoints[1] is",
-            "after the load: $c.throughPoints[2] is",
-            "after the load: $c.throughPoints[3] is"
-        ]
-    },
     "reference/circle.mdx#5bc83fa1c7": {
         "ref": "#4162, #2982",
         "reason": "draggable and hide are unsupported attributes on a circle: errors at the whole tag, the circle can be dragged, and it is still drawn when hidden",
@@ -28,10 +14,5 @@
             "after the load: unexpected error cells-unknown-prop at \"$circle1.fillStyleDescription\"",
             "after the load: unexpected error cells-unknown-prop at \"$circle1.borderStyleDescription\""
         ]
-    },
-    "reference/circle.mdx#c031f8797d": {
-        "ref": "#3447",
-        "reason": "throughPoints gives one coordinate, not points",
-        "fails": ["after the load: shows"]
     }
 }

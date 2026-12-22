@@ -418,16 +418,6 @@ expect:
     references:
         - { ref: "$P.xs[1]", value: 2 }
         - { ref: "$P.xs[2]", value: 3 }
-expectedFailures:
-    cells:
-        ref: "#2989"
-        reason: "a point has no xs property: an error box"
-        fails:
-            - "after the load: shows"
-            - "after the load: xs shows"
-            - "after the load: $P.xs[1] is"
-            - "after the load: $P.xs[2] is"
-            - 'after the load: unexpected error cells-unknown-prop at "$P.xs"'
 ```
 
 ```yaml case
@@ -1375,15 +1365,6 @@ steps:
           showsOf: [{ name: mi, shows: "[(4, 4)]" }]
           renders:
               P: { coords: [4, 4] }
-expectedFailures:
-    cells:
-        ref: "#4241"
-        reason: "the input's entry is refused, with warnings at load"
-        fails:
-            - 'after the load: unexpected warning cells-request-reaches-its-source-twice at "<mathInput name=\"mi\"'
-            - "after step 1 (typeMath): mi shows"
-            - "after step 1 (typeMath): renders P: coords"
-            - 'after step 1 (typeMath): unexpected warning cells-request-reaches-its-source-twice at "<mathInput name=\"mi\"'
 ```
 
 ```yaml case
@@ -1466,24 +1447,13 @@ expectedFailures:
             - 'after step 1 (drag): unexpected warning doenet-w0107 at "<constrainTo>$n</constrainTo>"'
     cells:
         ref: "#4240"
-        reason: "an error at each point, and none is drawn"
+        reason: "the errors at the constraints stay after the drag, which the step doesn't list (the case's drag step lists no diagnostics)"
         fails:
-            - "after the load: renders P: it is"
-            - "after the load: renders Q: it is"
-            - "after the load: renders R: it is"
-            - "after the load: renders S: it is"
-            - "after the load: renders T: it is"
-            - 'after the load: no error at "<constrainTo/>"'
-            - 'after the load: no error at "<constrainTo>$n</constrainTo>"'
-            - 'after the load: no error at "<attractTo/>"'
-            - 'after the load: no error at "<constrainToInterior/>"'
-            - 'after the load: no error at "<constrainTo>$lg</constrainTo>"'
-            - 'after the load: unexpected error cells-unsupported at "<point name=\"P\"'
-            - 'after the load: unexpected error cells-unsupported at "<point name=\"Q\"'
-            - 'after the load: unexpected error cells-unsupported at "<point name=\"R\"'
-            - 'after the load: unexpected error cells-unsupported at "<point name=\"S\"'
-            - 'after the load: unexpected error cells-unsupported at "<point name=\"T\"'
-            - "after step 1 (drag): Error"
+            - 'after step 1 (drag): unexpected error cells-no-constraint-object at "<constrainTo/>"'
+            - 'after step 1 (drag): unexpected error cells-unsupported at "<constrainTo>$n</constrainTo>"'
+            - 'after step 1 (drag): unexpected error cells-no-constraint-object at "<attractTo/>"'
+            - 'after step 1 (drag): unexpected error cells-no-constraint-object at "<constrainToInterior/>"'
+            - 'after step 1 (drag): unexpected error cells-unsupported at "<constrainTo>$lg</constrainTo>"'
 ```
 
 ```yaml case
@@ -1673,13 +1643,6 @@ expect:
         Q: { coords: [5, 0] }
     diagnostics:
         - { level: warning, marks: <constrainToAngles>0 / pi</constrainToAngles>, code: doenet-w0222 }
-expectedFailures:
-    cells:
-        ref: "#2962"
-        reason: "constrainToAngles isn't supported, and its point has no coordinates"
-        fails:
-            - 'after the load: no warning at "<constrainToAngles>0 / pi</constrainToAngles>"'
-            - 'after the load: unexpected warning doenet-w0222 at "<point name=\"P\">(-3,4)<constrainToAngles>0 / pi</constrainToAngles></point>"'
 ```
 
 ```yaml case
@@ -1740,12 +1703,10 @@ expectedFailures:
             - 'after the load: no info at "<constrainToAngles>$a</constrainToAngles>"'
             - 'after the load: unexpected warning doenet-w0222 at "<constrainToAngles>$a</constrainToAngles>"'
     cells:
-        ref: "#2962, #2989"
-        reason: "constrainToAngles and attractToAngles aren't supported, and a point has only two coordinates"
+        ref: "#2962"
+        reason: "no info while no angle is a number: the core gives diagnostics at load only, not as values change"
         fails:
-            - "after the load: $T is"
             - 'after the load: no info at "<constrainToAngles>$a</constrainToAngles>"'
-            - "after step 1 (typeMath): $T is"
 ```
 
 ### point.attraction: an attraction moves a point only when it is near

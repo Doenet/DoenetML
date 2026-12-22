@@ -539,6 +539,9 @@ fn a_list_or_a_composite_in_text_is_a_span_of_its_own() {
         "<p#p1><span#nl><number#nl:1></>, <number#nl:2></></></>"
     );
     assert_eq!(of("p2"), "<p#p2><span#g>a <text#t></></></>");
+    // It says what it wraps, which an author's own `<span>` does not.
+    assert_eq!(props(element(&root, &v, &doc, "nl"))["wraps"], "numberList");
+    assert_eq!(props(element(&root, &v, &doc, "g"))["wraps"], "group");
     // One no author named stands as its items (the user's decision).
     assert_eq!(of("p3"), "<p#p3><number#p3:1:1></>, <number#p3:1:2></></>");
     assert_eq!(
@@ -2024,7 +2027,7 @@ fn a_spreadsheet_sends_its_height_and_what_stays_fixed() {
 }
 
 /// A spreadsheet's extend that writes nothing of its own shares its
-/// source's grid (ADR 0132): it draws the same cells, typed text included,
+/// source's grid (ADR 0133): it draws the same cells, typed text included,
 /// and the same fixed ones.
 #[test]
 fn a_spreadsheets_extend_draws_its_sources_cells() {

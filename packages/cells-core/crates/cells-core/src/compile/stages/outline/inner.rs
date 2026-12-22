@@ -27,7 +27,7 @@ impl Outlining<'_> {
                     && el.node != NodeId::NONE
                     // A linked extend that writes no element of its own is
                     // its referent again (a spreadsheet's extend shares its
-                    // grid, ADR 0132): it makes none.
+                    // grid, ADR 0133): it makes none.
                     && !(el.extend.is_some()
                         && el.copy == crate::dast::CopyKind::Extend
                         && !self.writes_elements(el.node))
@@ -54,7 +54,7 @@ impl Outlining<'_> {
                     .children
                     .insert(k, Child::Elem(x));
                 // A repeat-like inner element (a spreadsheet's grid, ADR
-                // 0132) gets its item's body, as a matrix input's row does.
+                // 0133) gets its item's body, as a matrix input's row does.
                 self.add_item_body(t, x);
             }
         }

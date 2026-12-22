@@ -466,6 +466,34 @@ impl<'a> PlanCtx<'_, 'a> {
         }
     }
 
+    /// An error about member `member` of the element (a point's
+    /// constraint) alone, at it, boxing nothing: the element is made
+    /// without it (DIAGNOSTICS-2.5).
+    pub(crate) fn error_at_member(&mut self, member: &record::Member, error: &Error) {
+        if member.node != NodeId::NONE {
+            self.p.ar.error_at(member.node, error);
+        }
+    }
+
+    /// [`Self::warn_with`], about member `member` of the element (a
+    /// point's constraint): a viewer marks the member, not the element.
+    /// At the element when the member has no node.
+    pub(crate) fn warn_at_member(
+        &mut self,
+        member: &record::Member,
+        code: &'static str,
+        message: &str,
+        args: &[(&'static str, String)],
+    ) -> Warned {
+        let node = if member.node != NodeId::NONE {
+            member.node
+        } else {
+            self.node()
+        };
+        let args = args.iter().cloned().collect();
+        self.p.ar.warn_with(node, code, message, args)
+    }
+
     /// Parameters written as literals that describe no distribution: an
     /// error with the current core's `code` at attribute `attr` when the
     /// element writes it, at the tag otherwise, boxing nothing: what it
@@ -822,7 +850,7 @@ impl<'a> PlanCtx<'_, 'a> {
 
     /// Whether an element above the element, in its template or around
     /// it, is of a type `which` accepts: where it sits as written, no
-    /// dependency (a `<cell>` in a `<spreadsheet>`, ADR 0132).
+    /// dependency (a `<cell>` in a `<spreadsheet>`, ADR 0133).
     pub(crate) fn within(&self, which: impl Fn(ComponentType) -> bool) -> bool {
         let (mut t, mut e) = (self.t, self.e);
         for _ in 0..256 {
@@ -1313,6 +1341,13 @@ impl<'a> PlanCtx<'_, 'a> {
         }
     }
 
+    /// Whether reference `p` names a combined prop read as a list of its
+    /// parts (a point's `xs`, #2989), with no index after it.
+    pub(crate) fn ref_list_parts(&self, p: RefId) -> bool {
+        let r = &self.p.ar.refs[p.index()];
+        r.entries.is_empty() && r.prop.is_some_and(|rp| rp.sel.is_list_parts())
+    }
+
     /// The entries reference `p` contributes when it names a static
     /// sequence (ADR 0041, decision 5): one reference per entry (`$p[k]`);
     /// None when it names one value.
@@ -1714,7 +1749,7 @@ impl<'a> PlanCtx<'_, 'a> {
         plan.list = list;
         let hold = self.p.plan_hold(self.t, inner.0)?;
         self.p.tables[self.t.index()].plans[inner.0.index()].hold = hold;
-        // A repeat-like inner element (a spreadsheet's grid, ADR 0132):
+        // A repeat-like inner element (a spreadsheet's grid, ADR 0133):
         // its items, which its own wiring does not plan.
         if matches!(self.p.rd.own_row(self.t, inner.0).body, Body::Repeat { .. }) {
             self.p.plan_iteration_names(self.t, inner.0);
@@ -1984,7 +2019,7 @@ impl PlanCtx<'_, '_> {
     }
 
     /// The element being planned, as its template's element: what an
-    /// inner element it plans reads of it (`Arg::Elem`, ADR 0132).
+    /// inner element it plans reads of it (`Arg::Elem`, ADR 0133).
     pub(crate) fn own_elem(&self) -> ElemId {
         self.e
     }

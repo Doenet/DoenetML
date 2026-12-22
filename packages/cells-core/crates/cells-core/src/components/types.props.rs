@@ -252,6 +252,8 @@ pub const COMMON: &[(&str, PropType)] = &[
     ("cx", Is(C::Number)),
     ("cy", Is(C::Number)),
     ("coords", Is(C::Point)),
+    // A point's or a vector's coordinates, as a list (#2989).
+    ("xs", ListOf(C::Math)),
     ("center", Is(C::Point)),
     ("slope", Is(C::Number)),
     ("xIntercept", Is(C::Number)),
@@ -621,7 +623,7 @@ impl ComponentType {
                 ("inHeader", Is(Boolean)),
             ],
             // Its grid's size, as written and as placed, and its layout
-            // (ADR 0132).
+            // (ADR 0133).
             Spreadsheet => &[
                 ("minNumRows", Is(Integer)),
                 ("minNumColumns", Is(Integer)),
@@ -829,6 +831,9 @@ impl ComponentType {
                 ("index", Is(Integer)),
                 ("scaled", Is(Number)),
                 ("value", Is(Number)),
+                // Its sizes, as written (slider.drawn).
+                ("width", Is(Text)),
+                ("height", Is(Text)),
             ],
             // Whether a student changed it (ADR 0094).
             BooleanInput => &[("value", Is(Boolean)), ("valueChanged", Is(Boolean))],
@@ -863,7 +868,7 @@ impl ComponentType {
             ],
             MatrixInput | BoundMatrixInput => &[("value", Is(Math)), ("valueChanged", Is(Boolean))],
             MatrixInputRow | SpreadsheetGrid | SpreadsheetRow => &[],
-            // A place of a spreadsheet's grid, read as a cell (ADR 0132).
+            // A place of a spreadsheet's grid, read as a cell (ADR 0133).
             SpreadsheetPlace => &[("math", Is(Math)), ("number", Is(Number))],
             BoundMatrixInputRow => &[("rowIndex", Is(Integer))],
             ChoiceInput => &[

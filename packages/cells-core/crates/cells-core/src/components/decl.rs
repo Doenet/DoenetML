@@ -522,6 +522,9 @@ pub enum Role {
     TextValues,
     /// As [`Role::NumberValues`], of booleans.
     BooleanValues,
+    /// What a `$ref` child naming a list of points whole shows as
+    /// (`$pg.vertices`, #3447): a point list of them.
+    PointValues,
     /// One built branch of a reactive choice.
     Case,
     /// An answer's record of one input's submitted value.
@@ -602,6 +605,7 @@ impl Role {
         Role::MathValues,
         Role::TextValues,
         Role::BooleanValues,
+        Role::PointValues,
         Role::Case,
         Role::Response,
         Role::ImplicitInput,
@@ -1299,6 +1303,9 @@ pub enum PropSel {
         idx: [u8; MAX_PARTS],
         /// How many parts there are.
         len: u8,
+        /// Whether it is read as a list of its parts (a point's `xs`, #2989)
+        /// rather than as one value of them (its `coords`).
+        list: bool,
     },
     /// A list whose points are table props, as a whole (`points`).
     TableList,
@@ -1327,10 +1334,15 @@ impl PropSel {
         }
     }
 
+    /// Whether it is a `Parts` read as a list of its parts (a point's `xs`).
+    pub fn is_list_parts(&self) -> bool {
+        matches!(self, PropSel::Parts { list: true, .. })
+    }
+
     /// A `Parts`'s table positions.
     pub fn parts(&self) -> &[u8] {
         match self {
-            PropSel::Parts { idx, len } => &idx[..*len as usize],
+            PropSel::Parts { idx, len, .. } => &idx[..*len as usize],
             _ => &[],
         }
     }
@@ -1587,7 +1599,7 @@ pub enum Collection {
     /// The iterations of a repeat, in order: the item of each, element 0
     /// of its body, standing for its default prop's value.
     Iterations,
-    /// A spreadsheet's cells as placed when built (ADR 0132): its
+    /// A spreadsheet's cells as placed when built (ADR 0133): its
     /// `<cell>`s, through its rows, columns, blocks and the structure
     /// around them, each at its row and column by the current core's rule.
     PlacedCells,
@@ -1600,12 +1612,12 @@ pub enum Collection {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AggOp {
     /// How many rows the cells placed reach: one past the last row a
-    /// cell is placed in, 0 with none (ADR 0132).
+    /// cell is placed in, 0 with none (ADR 0133).
     PlacedRows,
     /// How many columns the cells placed reach, and the columns placed.
     PlacedColumns,
     /// A grid place's text: the text of the cell placed there, else the
-    /// place's own `typed` (ADR 0132).
+    /// place's own `typed` (ADR 0133).
     PlaceText,
     /// The weighted mean of the items' credit, each weight gated; 1 with
     /// no item (nothing scored, or nothing active).
@@ -1696,7 +1708,7 @@ pub enum ArgFrom {
 }
 
 /// The most inputs a computed prop's operator takes.
-pub(super) const MAX_ARGS: usize = 8;
+pub(super) const MAX_ARGS: usize = 9;
 
 impl std::ops::Deref for Args {
     type Target = [ArgFrom];

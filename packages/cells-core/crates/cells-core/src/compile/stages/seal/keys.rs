@@ -202,7 +202,7 @@ impl Seal<'_> {
                 ids.push(id);
             }
             // A repeat an element owns and outlining made (a spreadsheet's
-            // grid, ADR 0132) has no node: its iterations are scoped by the
+            // grid, ADR 0133) has no node: its iterations are scoped by the
             // owner's (`repeat_node`), which keys them.
             for (e, el) in tpl.rows().enumerate() {
                 if el.node != NodeId::NONE || !matches!(el.body, Body::Repeat { .. }) {

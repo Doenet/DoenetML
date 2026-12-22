@@ -1,5 +1,5 @@
 //! What a reader types into a spreadsheet (spreadsheet.reader-edits, ADR
-//! 0132): the `onChange` action writes a place's text, the `<cell>` placed
+//! 0133): the `onChange` action writes a place's text, the `<cell>` placed
 //! there or the place's own; `fixed` and `disabled` refuse it; a reload
 //! keeps it (SAVING-2.1).
 

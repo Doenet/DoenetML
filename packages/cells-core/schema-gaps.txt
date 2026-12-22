@@ -1206,7 +1206,6 @@ lineSegment.avoidScientificNotation #2866
 lineSegment.displayDecimals        #2866
 lineSegment.displayDigits          #2866
 lineSegment.displaySmallAsZero     #2866
-lineSegment.numDimensions          #2866
 lineSegment.padZeros               #2866
 lineSegment.styleNumber            #2866
 list@functionSymbols               #2866
@@ -1238,8 +1237,6 @@ mathInput@format                   #2866
 mathInput@positionFromAnchor       #2866
 mathInput.draggable                #2866
 mathInput.matrixSize               #2866
-mathInput.numColumns               #2866
-mathInput.numRows                  #2866
 mathInput.prefill                  #2866
 mathInput.rows                     #2866
 mathInput.styleNumber              #2866
@@ -1802,18 +1799,9 @@ sign.text                          #2866
 sign.unordered                     #2866
 sign.x                             #2866
 sign.y                             #2866
-slider@height                      #2866
 slider@type                        #2866
-slider@width                       #2866
-slider.avoidScientificNotation     #2866
-slider.displayDecimals             #2866
-slider.displayDigits               #2866
-slider.displaySmallAsZero          #2866
-slider.height                      #2866
 slider.numItems                    #2866
-slider.padZeros                    #2866
 slider.styleNumber                 #2866
-slider.width                       #2866
 slopeField.styleNumber             #2866
 slopeField.xOffset                 #2866
 slopeField.yOffset                 #2866
@@ -1954,7 +1942,6 @@ text.draggable                     #2866
 text.styleNumber                   #2866
 textInput@anchor                   #2866
 textInput@draggable                #2866
-textInput@forAnswer                #2866
 textInput@positionFromAnchor       #2866
 textInput.draggable                #2866
 textInput.prefill                  #2866

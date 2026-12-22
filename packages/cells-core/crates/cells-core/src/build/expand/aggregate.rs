@@ -59,7 +59,7 @@ impl<'c> Builder<'c> {
         self.spreadsheet_sources();
     }
 
-    /// Place every spreadsheet's cells (ADR 0132): how far they reach, a
+    /// Place every spreadsheet's cells (ADR 0133): how far they reach, a
     /// counted value, and each place of its grid's text, the text of the
     /// cell placed there, else what a reader typed there.
     fn spreadsheet_sources(&mut self) {
@@ -308,7 +308,7 @@ impl<'c> Builder<'c> {
     }
 }
 
-/// The build's tree for placing a spreadsheet's cells (ADR 0132): the
+/// The build's tree for placing a spreadsheet's cells (ADR 0133): the
 /// components it stamped, looked through as the view looks through them.
 impl crate::components::containers::spreadsheet::placement::PlaceTree for Builder<'_> {
     type C = CompIdx;
