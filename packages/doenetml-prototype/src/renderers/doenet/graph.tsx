@@ -356,6 +356,8 @@ export const Graph: BasicComponent<GraphData> = ({ node, htmlId }) => {
                     // it shows; an image with no name is an axe violation.
                     role={props.shortDescription ? "img" : undefined}
                     aria-label={props.shortDescription || undefined}
+                    // Written out, as DoenetViewer's is (until `decorative`).
+                    aria-hidden={false}
                     style={{ maxWidth: "100%" }}
                 >
                     <div

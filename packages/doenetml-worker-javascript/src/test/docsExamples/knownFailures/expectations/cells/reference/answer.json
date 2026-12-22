@@ -23,11 +23,8 @@
     },
     "reference/answer.mdx#5803827a7f": {
         "ref": "#3668",
-        "reason": "a list's unordered attribute is unsupported, so an unordered list compares in order",
-        "fails": [
-            "unexpected error cells-unsupported-attribute at \"<list unordered>",
-            ".creditAchieved is [0], expected 1"
-        ]
+        "reason": "an answer whose content is a list earns nothing",
+        "fails": [".creditAchieved is [0], expected 1"]
     },
     "reference/answer.mdx#58fdb52773": {
         "ref": "#2991",
@@ -36,16 +33,6 @@
             "after the load: shows",
             "after step 2 (submit): shows",
             "unexpected error cells-unsupported-attribute at \"<answer name=\\\"ans\\\" "
-        ]
-    },
-    "reference/answer.mdx#60c21927bd": {
-        "ref": "#2991",
-        "reason": "an answer has no feedbacks property",
-        "fails": [
-            "after the load: shows",
-            "unexpected error cells-unknown-prop at",
-            "after step 2 (submit): shows",
-            "after step 4 (submit): shows"
         ]
     },
     "reference/answer.mdx#72315f3549": {

@@ -1,9 +1,10 @@
 /**
  * How the prototype viewer lays out an answer's input in a sentence, on
- * the cells core, as `DoenetViewer` does: the check-work button level with
- * the input beside it (#3956), at normal and large font sizes, in a
- * paragraph and in a list item; and a math input apart from the text
- * before it (#3957). These are measured, so they need a browser.
+ * the cells core, as `DoenetViewer` does: the check-work button placed
+ * beside the input as `DoenetViewer` places it (#3956), at normal and large
+ * font sizes, in a paragraph and in a list item; and a math input apart
+ * from the text before it (#3957). These are measured, so they need a
+ * browser.
  */
 
 import { loadPrototype } from "./prototype";
@@ -20,20 +21,47 @@ const SOURCE = `
 <ul><li><answer name="a3"><label>P(W)=</label><mathInput name="mi3"/><award><math>1/2</math></award></answer></li></ul>
 `;
 
-/** Each answer's field and its check-work button share a vertical
- * center. */
-function checkLevel() {
-    for (const [answer, field] of [
-        ["#a1", "#mi1 .mq-editable-field"],
-        ["#a2", "#ti2 input"],
-        ["#a3", "#mi3 .mq-editable-field"],
-    ]) {
-        cy.get(field).then(([f]) => {
-            cy.get(`${answer} button.check-work`).should(([b]) => {
-                expect(Math.abs(center(f) - center(b))).to.be.lessThan(1);
+const FIELDS = [
+    ["#a1", "#mi1 .mq-editable-field"],
+    ["#a2", "#ti2 input"],
+    ["#a3", "#mi3 .mq-editable-field"],
+];
+
+/** Load `SOURCE` in a viewer, at `fontSize` if given, and yield how far
+ * each answer's check-work button's vertical center is from its field's. */
+function offsets(usePrototype, fontSize) {
+    cy.visit("/");
+    cy.window().then((win) => {
+        win.postMessage({ doenetML: SOURCE, usePrototype }, "*");
+    });
+    cy.get("#mi1 .mq-editable-field").should("be.visible");
+    cy.get("#a3 button.check-work").should("be.visible");
+    if (fontSize) {
+        cy.get(usePrototype ? ".doenet-document" : ".doenet-viewer").invoke(
+            "css",
+            "font-size",
+            fontSize,
+        );
+    }
+    return cy.document().then((doc) =>
+        FIELDS.map(([answer, field]) => {
+            const f = doc.querySelector(field);
+            const b = doc.querySelector(`${answer} button.check-work`);
+            return center(f) - center(b);
+        }),
+    );
+}
+
+/** Each answer's check-work button sits where `DoenetViewer` puts it
+ * beside its field. */
+function checkPlacedAsDoenetViewer(fontSize) {
+    offsets(false, fontSize).then((legacy) => {
+        offsets(true, fontSize).then((prototype) => {
+            prototype.forEach((offset, i) => {
+                expect(offset, FIELDS[i][0]).to.be.closeTo(legacy[i], 0.5);
             });
         });
-    }
+    });
 }
 
 describe(
@@ -45,17 +73,12 @@ describe(
             cy.visit("/");
         });
 
-        it("a check-work button is level with its input", () => {
-            loadPrototype(SOURCE);
-            cy.get("#mi1 .mq-editable-field").should("be.visible");
-            checkLevel();
+        it("a check-work button is placed beside its input as DoenetViewer places it", () => {
+            checkPlacedAsDoenetViewer();
         });
 
-        it("a check-work button is level with its input at a large font size", () => {
-            loadPrototype(SOURCE);
-            cy.get("#mi1 .mq-editable-field").should("be.visible");
-            cy.get(".doenet-document").invoke("css", "font-size", "26px");
-            checkLevel();
+        it("a check-work button is placed beside its input as DoenetViewer places it, at a large font size", () => {
+            checkPlacedAsDoenetViewer("26px");
         });
 
         it("a math input is apart from the text before it", () => {

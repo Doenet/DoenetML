@@ -37,10 +37,6 @@
                     "issue": 3960
                 },
                 {
-                    "diff": "dom:p",
-                    "issue": 3960
-                },
-                {
                     "diff": "dom:title",
                     "issue": 3960
                 },
@@ -74,10 +70,6 @@
                     "issue": 3348
                 },
                 {
-                    "diff": "dom:p",
-                    "issue": 3960
-                },
-                {
                     "diff": "dom:regularPolygon",
                     "issue": 2921
                 },
@@ -104,10 +96,6 @@
                 },
                 {
                     "diff": "dom:document",
-                    "issue": 3960
-                },
-                {
-                    "diff": "dom:p",
                     "issue": 3960
                 },
                 {
@@ -154,22 +142,6 @@
                 {
                     "diff": "style:c:margin-top",
                     "issue": 3960
-                },
-                {
-                    "diff": "style:document:display",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:document:margin-bottom",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:document:margin-top",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:graph:display",
-                    "issue": 3345
                 }
             ]
         },
@@ -274,10 +246,6 @@
                 {
                     "diff": "dom:document",
                     "issue": 3960
-                },
-                {
-                    "diff": "dom:p",
-                    "issue": 3960
                 }
             ]
         },
@@ -356,10 +324,6 @@
                     "issue": 3960
                 },
                 {
-                    "diff": "dom:p",
-                    "issue": 3960
-                },
-                {
                     "diff": "pixels",
                     "issue": 3960
                 }
@@ -395,6 +359,10 @@
                 },
                 {
                     "diff": "dom:document",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:indexOf",
                     "issue": 3960
                 },
                 {
@@ -459,10 +427,6 @@
                 {
                     "diff": "dom:document",
                     "issue": 3960
-                },
-                {
-                    "diff": "dom:p",
-                    "issue": 3960
                 }
             ]
         },
@@ -482,32 +446,12 @@
                     "issue": 3345
                 },
                 {
-                    "diff": "dom:textInput",
-                    "issue": 3348
+                    "diff": "dom:image",
+                    "issue": 2920
                 },
                 {
                     "diff": "pixels",
                     "issue": 3960
-                },
-                {
-                    "diff": "style:document:display",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:document:margin-bottom",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:document:margin-top",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:graph:display",
-                    "issue": 3345
-                },
-                {
-                    "diff": "style:textInput:display",
-                    "issue": 3348
                 }
             ]
         },
@@ -520,10 +464,6 @@
                 },
                 {
                     "diff": "dom:document",
-                    "issue": 3960
-                },
-                {
-                    "diff": "dom:p",
                     "issue": 3960
                 },
                 {
@@ -541,10 +481,6 @@
                 },
                 {
                     "diff": "dom:document",
-                    "issue": 3960
-                },
-                {
-                    "diff": "dom:p",
                     "issue": 3960
                 },
                 {
@@ -581,12 +517,12 @@
                     "issue": 3348
                 },
                 {
-                    "diff": "dom:document",
-                    "issue": 3960
+                    "diff": "dom:circle",
+                    "issue": 2921
                 },
                 {
-                    "diff": "dom:graph",
-                    "issue": 3345
+                    "diff": "dom:document",
+                    "issue": 3960
                 },
                 {
                     "diff": "dom:label",
@@ -595,10 +531,6 @@
                 {
                     "diff": "dom:lineSegment",
                     "issue": 2921
-                },
-                {
-                    "diff": "dom:p",
-                    "issue": 3960
                 },
                 {
                     "diff": "pixels",
@@ -611,22 +543,6 @@
                 {
                     "diff": "style:attr:margin-top",
                     "issue": 3960
-                },
-                {
-                    "diff": "style:document:display",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:document:margin-bottom",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:document:margin-top",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:graph:display",
-                    "issue": 3345
                 },
                 {
                     "diff": "style:ul:margin-bottom",
@@ -670,10 +586,6 @@
                     "issue": 3960
                 },
                 {
-                    "diff": "dom:p",
-                    "issue": 3960
-                },
-                {
                     "diff": "pixels",
                     "issue": 3960
                 }
@@ -687,7 +599,7 @@
                     "issue": 3960
                 },
                 {
-                    "diff": "dom:answer",
+                    "diff": "dom:choice",
                     "issue": 3348
                 },
                 {
@@ -711,28 +623,20 @@
                     "issue": 3348
                 },
                 {
-                    "diff": "dom:p",
-                    "issue": 3960
-                },
-                {
                     "diff": "pixels",
                     "issue": 3960
                 },
                 {
-                    "diff": "style:answer:display",
+                    "diff": "style:choiceInput:display",
                     "issue": 3348
                 },
                 {
-                    "diff": "style:answer:margin-bottom",
+                    "diff": "style:choiceInput:list-style-type",
                     "issue": 3348
                 },
                 {
-                    "diff": "style:choice:margin-left",
+                    "diff": "style:choiceInput:margin-left",
                     "issue": 3348
-                },
-                {
-                    "diff": "style:m:display",
-                    "issue": 3960
                 }
             ]
         },
@@ -745,10 +649,6 @@
                 },
                 {
                     "diff": "dom:document",
-                    "issue": 3960
-                },
-                {
-                    "diff": "dom:p",
                     "issue": 3960
                 }
             ]
@@ -766,10 +666,6 @@
                 },
                 {
                     "diff": "dom:number",
-                    "issue": 3960
-                },
-                {
-                    "diff": "dom:p",
                     "issue": 3960
                 },
                 {
@@ -796,10 +692,6 @@
                 {
                     "diff": "dom:label",
                     "issue": 3348
-                },
-                {
-                    "diff": "dom:p",
-                    "issue": 3960
                 }
             ]
         },
@@ -868,10 +760,6 @@
                     "issue": 3960
                 },
                 {
-                    "diff": "dom:p",
-                    "issue": 3960
-                },
-                {
                     "diff": "pixels",
                     "issue": 3960
                 }
@@ -897,11 +785,11 @@
                     "issue": 3348
                 },
                 {
-                    "diff": "dom:p",
+                    "diff": "dom:sbsGroup",
                     "issue": 3960
                 },
                 {
-                    "diff": "dom:sideBySide",
+                    "diff": "dom:stack",
                     "issue": 3960
                 },
                 {
@@ -910,10 +798,6 @@
                 },
                 {
                     "diff": "pixels",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:document:display",
                     "issue": 3960
                 }
             ]
@@ -927,10 +811,6 @@
                 },
                 {
                     "diff": "dom:document",
-                    "issue": 3960
-                },
-                {
-                    "diff": "dom:p",
                     "issue": 3960
                 }
             ]
@@ -951,10 +831,6 @@
                     "issue": 3960
                 },
                 {
-                    "diff": "dom:graph",
-                    "issue": 3345
-                },
-                {
                     "diff": "dom:label",
                     "issue": 3348
                 },
@@ -969,22 +845,6 @@
                 {
                     "diff": "pixels",
                     "issue": 3960
-                },
-                {
-                    "diff": "style:callAction:display",
-                    "issue": 3348
-                },
-                {
-                    "diff": "style:document:margin-bottom",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:document:margin-top",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:graph:display",
-                    "issue": 3345
                 },
                 {
                     "diff": "style:slider:margin-bottom",
@@ -1045,6 +905,10 @@
                     "issue": 3998
                 },
                 {
+                    "diff": "dom:choice",
+                    "issue": 3348
+                },
+                {
                     "diff": "dom:choiceInput",
                     "issue": 3348
                 },
@@ -1065,7 +929,15 @@
                     "issue": 3960
                 },
                 {
-                    "diff": "style:choice:margin-left",
+                    "diff": "style:choiceInput:display",
+                    "issue": 3348
+                },
+                {
+                    "diff": "style:choiceInput:list-style-type",
+                    "issue": 3348
+                },
+                {
+                    "diff": "style:choiceInput:margin-left",
                     "issue": 3348
                 }
             ]
@@ -1101,10 +973,6 @@
                 {
                     "diff": "dom:document",
                     "issue": 3960
-                },
-                {
-                    "diff": "dom:graph",
-                    "issue": 3345
                 },
                 {
                     "diff": "dom:label",
@@ -1278,6 +1146,10 @@
                     "issue": 3960
                 },
                 {
+                    "diff": "dom:choice",
+                    "issue": 3348
+                },
+                {
                     "diff": "dom:choiceInput",
                     "issue": 3348
                 },
@@ -1294,10 +1166,6 @@
                     "issue": 3348
                 },
                 {
-                    "diff": "dom:math",
-                    "issue": 3960
-                },
-                {
                     "diff": "dom:title",
                     "issue": 3960
                 },
@@ -1310,72 +1178,8 @@
                     "issue": 3348
                 },
                 {
-                    "diff": "style:choice:border-left-width",
-                    "issue": 3348
-                },
-                {
-                    "diff": "style:choice:border-top-color",
-                    "issue": 3348
-                },
-                {
-                    "diff": "style:choice:border-top-style",
-                    "issue": 3348
-                },
-                {
-                    "diff": "style:choice:border-top-width",
-                    "issue": 3348
-                },
-                {
-                    "diff": "style:choice:display",
-                    "issue": 3348
-                },
-                {
-                    "diff": "style:choice:font-size",
-                    "issue": 3348
-                },
-                {
-                    "diff": "style:choice:list-style-type",
-                    "issue": 3348
-                },
-                {
-                    "diff": "style:choice:margin-left",
-                    "issue": 3348
-                },
-                {
-                    "diff": "style:choice:padding-bottom",
-                    "issue": 3348
-                },
-                {
-                    "diff": "style:choice:padding-left",
-                    "issue": 3348
-                },
-                {
-                    "diff": "style:choice:padding-right",
-                    "issue": 3348
-                },
-                {
-                    "diff": "style:choice:padding-top",
-                    "issue": 3348
-                },
-                {
-                    "diff": "style:choice:white-space",
-                    "issue": 3348
-                },
-                {
                     "diff": "style:choiceInput:display",
                     "issue": 3348
-                },
-                {
-                    "diff": "style:choiceInput:font-size",
-                    "issue": 3348
-                },
-                {
-                    "diff": "style:choiceInput:white-space",
-                    "issue": 3348
-                },
-                {
-                    "diff": "style:division:display",
-                    "issue": 3960
                 }
             ]
         },
@@ -1395,15 +1199,15 @@
                     "issue": 3960
                 },
                 {
+                    "diff": "dom:div",
+                    "issue": 3960
+                },
+                {
                     "diff": "dom:division",
                     "issue": 3960
                 },
                 {
                     "diff": "dom:document",
-                    "issue": 3960
-                },
-                {
-                    "diff": "dom:em",
                     "issue": 3960
                 },
                 {
@@ -1419,51 +1223,11 @@
                     "issue": 3348
                 },
                 {
-                    "diff": "dom:p",
-                    "issue": 3960
-                },
-                {
                     "diff": "dom:title",
                     "issue": 3960
                 },
                 {
                     "diff": "pixels",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:division:border-left-width",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:division:border-radius",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:division:border-top-color",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:division:border-top-style",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:division:border-top-width",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:division:margin-top",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:document:margin-bottom",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:document:margin-top",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:m:display",
                     "issue": 3960
                 }
             ]
@@ -1484,7 +1248,19 @@
                     "issue": 3960
                 },
                 {
+                    "diff": "dom:latex",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:math",
+                    "issue": 3960
+                },
+                {
                     "diff": "dom:p",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:text",
                     "issue": 3960
                 },
                 {
@@ -1510,10 +1286,6 @@
                 },
                 {
                     "diff": "dom:document",
-                    "issue": 3960
-                },
-                {
-                    "diff": "dom:p",
                     "issue": 3960
                 },
                 {
@@ -1659,14 +1431,6 @@
                     "issue": 3960
                 },
                 {
-                    "diff": "style:c:font-family",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:c:font-size",
-                    "issue": 3960
-                },
-                {
                     "diff": "style:c:margin-bottom",
                     "issue": 3960
                 },
@@ -1675,7 +1439,15 @@
                     "issue": 3960
                 },
                 {
-                    "diff": "style:choice:margin-left",
+                    "diff": "style:choiceInput:display",
+                    "issue": 3348
+                },
+                {
+                    "diff": "style:choiceInput:list-style-type",
+                    "issue": 3348
+                },
+                {
+                    "diff": "style:choiceInput:margin-left",
                     "issue": 3348
                 },
                 {
@@ -1700,6 +1472,14 @@
                 },
                 {
                     "diff": "style:pre:margin-top",
+                    "issue": 3960
+                },
+                {
+                    "diff": "style:text:font-size",
+                    "issue": 3960
+                },
+                {
+                    "diff": "style:text:font-weight",
                     "issue": 3960
                 },
                 {
@@ -1766,30 +1546,6 @@
                 {
                     "diff": "pixels",
                     "issue": 3960
-                },
-                {
-                    "diff": "style:aside:border-left-width",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:aside:border-radius",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:aside:border-top-color",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:aside:border-top-style",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:aside:border-top-width",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:aside:margin-top",
-                    "issue": 3960
                 }
             ]
         },
@@ -1809,52 +1565,20 @@
                     "issue": 3960
                 },
                 {
-                    "diff": "dom:math",
-                    "issue": 3960
+                    "diff": "dom:mathInput",
+                    "issue": 3348
                 },
                 {
                     "diff": "dom:matrixInput",
                     "issue": 3348
                 },
                 {
-                    "diff": "dom:p",
+                    "diff": "dom:span",
                     "issue": 3960
                 },
                 {
                     "diff": "pixels",
                     "issue": 3960
-                },
-                {
-                    "diff": "style:_matrixComponentInput:display",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:_matrixComponentInput:margin-bottom",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:_matrixComponentInput:margin-left",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:_matrixComponentInput:margin-right",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:_matrixComponentInput:margin-top",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:matrixInput:display",
-                    "issue": 3348
-                },
-                {
-                    "diff": "style:matrixInput:margin-bottom",
-                    "issue": 3348
-                },
-                {
-                    "diff": "style:matrixInput:margin-right",
-                    "issue": 3348
                 }
             ]
         },
@@ -1867,14 +1591,6 @@
                 },
                 {
                     "diff": "dom:document",
-                    "issue": 3960
-                },
-                {
-                    "diff": "dom:tabular",
-                    "issue": 3960
-                },
-                {
-                    "diff": "pixels",
                     "issue": 3960
                 }
             ]
@@ -1896,10 +1612,6 @@
                 },
                 {
                     "diff": "dom:number",
-                    "issue": 3960
-                },
-                {
-                    "diff": "dom:p",
                     "issue": 3960
                 },
                 {
@@ -1998,28 +1710,8 @@
                     "issue": 2921
                 },
                 {
-                    "diff": "dom:graph",
-                    "issue": 3345
-                },
-                {
                     "diff": "pixels",
                     "issue": 3960
-                },
-                {
-                    "diff": "style:document:display",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:document:margin-bottom",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:document:margin-top",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:graph:display",
-                    "issue": 3345
                 }
             ]
         },
@@ -2047,6 +1739,10 @@
                     "issue": 3960
                 },
                 {
+                    "diff": "dom:point",
+                    "issue": 2921
+                },
+                {
                     "diff": "dom:polygon",
                     "issue": 2921
                 },
@@ -2061,22 +1757,6 @@
                 {
                     "diff": "style:c:margin-top",
                     "issue": 3960
-                },
-                {
-                    "diff": "style:document:display",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:document:margin-bottom",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:document:margin-top",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:graph:display",
-                    "issue": 3345
                 }
             ]
         },
@@ -2111,10 +1791,6 @@
                 {
                     "diff": "dom:equilibriumLine",
                     "issue": 2921
-                },
-                {
-                    "diff": "dom:graph",
-                    "issue": 3345
                 },
                 {
                     "diff": "dom:label",
