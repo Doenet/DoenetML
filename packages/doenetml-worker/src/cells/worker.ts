@@ -409,6 +409,16 @@ export class CellsCoreWorker implements DoenetCoreWorker {
                 this._restore = "unrestorable";
             }
             this._lastReported = this._cells.saveState();
+            // As the current core (`Core.generateDast`): a load that
+            // restored no state reports it once, after the load's reply, so
+            // the host has the attempt's state and score from the start.
+            // Not under `readOnly`, which saves and reports nothing.
+            if (this._restore !== "restored" && !this._cells._readOnly) {
+                this._lastReported = undefined;
+                this._run(() => this._report(false)).catch((err) =>
+                    console.error("the cells worker could not report", err),
+                );
+            }
             // The document shown: the current core records it when the
             // document is first seen; a load is when the viewer draws it.
             const bridge = this._cells.bridge;

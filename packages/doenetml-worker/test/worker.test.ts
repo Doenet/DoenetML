@@ -153,6 +153,9 @@ describe("initializing the cells worker", () => {
             requestedVariantIndex: 3,
         });
         const root = await worker.returnDast();
+        // The load's own report (`_load`), which this test does not count.
+        await worker.flushState();
+        reports.length = 0;
         await check(worker, root, true);
         await worker.flushState();
         expect(reports).toHaveLength(1);
@@ -206,8 +209,39 @@ describe("state reports", () => {
         worker.setStateReporter((r) => reports.push(r.state));
         await worker.initialize({ flags: FLAGS });
         const root = await worker.returnDast();
+        // The load's own report (`_load`), which this test does not count.
+        await worker.flushState();
+        reports.length = 0;
         return { worker, root, reports };
     }
+
+    it("reports once at a load that restored nothing, as the JavaScript core does, but not at a restore or under readOnly", async () => {
+        const worker = await start(SOURCE);
+        const reports: CellsStateReport[] = [];
+        worker.setStateReporter((r) => reports.push(r.state));
+        await worker.initialize({ flags: FLAGS });
+        await worker.returnDast();
+        await worker.flushState();
+        expect(reports).toHaveLength(1);
+        expect(reports[0].onSubmission).toBe(false);
+
+        const restored = await start(SOURCE);
+        const after: CellsStateReport[] = [];
+        restored.setStateReporter((r) => after.push(r.state));
+        await restored.initialize({ flags: FLAGS, initialState: reports[0] });
+        await restored.returnDast();
+        await restored.flushState();
+        expect(await restored.stateRestore()).toBe("restored");
+        expect(after).toHaveLength(0);
+
+        const readOnly = await start(SOURCE);
+        const none: CellsStateReport[] = [];
+        readOnly.setStateReporter((r) => none.push(r.state));
+        await readOnly.initialize({ flags: { ...FLAGS, readOnly: true } });
+        await readOnly.returnDast();
+        await readOnly.flushState();
+        expect(none).toHaveLength(0);
+    });
 
     it("reports once, a while after the last of a run of ticks", async () => {
         vi.useFakeTimers();
@@ -479,6 +513,9 @@ describe("the host's behavior flags", () => {
         worker.setStateReporter((r) => reports.push(r));
         await worker.initialize({ flags: { ...FLAGS, ...flags } });
         const root = await worker.returnDast();
+        // The load's own report (`_load`), which this test does not count.
+        await worker.flushState();
+        reports.length = 0;
         const element = (name: string) =>
             (root.elements as any[]).find((e) => e?.name === name);
         return { worker, reports, element };
@@ -735,6 +772,9 @@ describe("saved state, local and the host's", () => {
             initialState,
         });
         const root = await worker.returnDast();
+        // The load's own report (`_load`), which this test does not count.
+        await worker.flushState();
+        reports.length = 0;
         const props = (name: string) =>
             (root.elements as any[]).find((e) => e?.name === name).data.props;
         return { worker, root, reports, props };
