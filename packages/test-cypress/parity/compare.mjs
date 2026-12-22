@@ -343,10 +343,9 @@ export function compareRenders(js, proto) {
         const compsA = new Set(A.map((n) => n.comp));
         const compsB = new Set(B.map((n) => n.comp));
         const flush = () => {
-            const po = olds.filter((x) => !compsB.has(A[x].comp));
-            const pn = news.filter((x) => !compsA.has(B[x].comp));
             const pairs = new Map();
-            if (po.length && pn.length) {
+            const pairByLine = (po, pn) => {
+                if (!po.length || !pn.length) return;
                 let i = 0;
                 let j = 0;
                 for (const p of diffArrays(
@@ -359,7 +358,19 @@ export function compareRenders(js, proto) {
                     else
                         for (let k = 0; k < n; k++) pairs.set(po[i++], pn[j++]);
                 }
-            }
+            };
+            pairByLine(
+                olds.filter((x) => !compsB.has(A[x].comp)),
+                news.filter((x) => !compsA.has(B[x].comp)),
+            );
+            // A label the JS viewer's `label` renderer draws is drawn by its
+            // host in the prototype (a choiceInput's or an answer's label,
+            // whose core sends it as text): the same markup is the label's.
+            const taken = new Set(pairs.values());
+            pairByLine(
+                olds.filter((x) => !pairs.has(x) && A[x].comp === "label"),
+                news.filter((x) => !taken.has(x)),
+            );
             const paired = new Set(pairs.values());
             for (const x of olds) {
                 if (pairs.has(x)) steps.push([x, pairs.get(x)]);
