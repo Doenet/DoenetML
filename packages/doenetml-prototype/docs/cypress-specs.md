@@ -530,7 +530,9 @@ reload/host cases, which move to family 7.
        `choiceOrder` or `selectedIndices`. All 4 cases are known failures: CORE-REQUESTS
        rows 71, 75 and 79, and a reload with no variant requested picks a new one (#3996);
      - `atomTag.cy.js`, `odesystemTag.cy.js`, `submitEvents.cy.ts`, and `videoProgress.cy.js`
-       (no video props, CORE-REQUESTS row 66).
+       (no video props, CORE-REQUESTS row 66);
+     - `pointlocationValidation.cy.js` (`answerValidation/pointlocation.cy.js`): the point is
+       dragged with `dragInGraph` and read from a `<math>` of its coords.
    - **Author-visible id**: the number a `<selectFromSequence name="s">` selects is
      `#s:1` in the prototype; `DoenetViewer` gives `#s`.
    - Specs:
@@ -589,6 +591,7 @@ The editor specs are **ported**, the prototype drawn inside `DoenetEditor` (the 
 `showEditor` with `usePrototype`): `EditorViewer/*.cy.js` as
 `prototype/editorViewer*.cy.js`, and `accessibility/darkModeEditorAccessibility.cy.js` and
 `darkModeCodeEditorAccessibility.cy.js` as `prototype/a11yDarkModeEditorAccessibility.cy.js`
-and `a11yDarkModeCodeEditorAccessibility.cy.js`. The first case of each editor file is a
-known failure (an uncaught MathJax "Typesetting failed" as the editor first loads, #2919);
-the others are diagnostics the cells core doesn't give, or gives in other words.
+and `a11yDarkModeCodeEditorAccessibility.cy.js`. On some runs, not all, the editor's first load
+throws an uncaught MathJax "Typesetting failed" (#2919), so the first case of each editor
+file tolerates that one error (`tolerateUncaught`) and runs its checks. The known failures
+are diagnostics the cells core doesn't give, or gives in other words.

@@ -6,6 +6,7 @@ use super::define::*;
 pub(crate) mod call_action;
 pub mod choice_input;
 pub(crate) mod fraction_input;
+pub(crate) mod item_slider;
 pub mod math_input;
 pub(crate) mod matrix_input;
 pub mod text_input;
@@ -440,6 +441,8 @@ pub(crate) mod slider {
             spanSteps: computed(OpSpec::Div, [span, step]),
             spanStepsEps: computed(OpSpec::Add, [spanSteps, (1e-10)]),
             maxIndex: computed(OpSpec::Floor, [spanStepsEps]),
+            // How many values it takes (slider.items).
+            numItems: computed(OpSpec::Add, [maxIndex, (1.0)]),
             offset: computed(OpSpec::Sub, [preliminaryValue, from]),
             rawIndex: computed(OpSpec::Div, [offset, step]),
             roundedIndex: computed(OpSpec::Round, [rawIndex]),

@@ -27,4 +27,15 @@ spec! {
         request { "n.value" = 3 }
         expect { "r[3].eq.equationTag" = "3", "z.equationTag" = "4" }
     }
+
+    case "its latex tags each numbered row, and its text gives each row's number (#4266)" {
+        doenet r#"<men name="e">y</men><mdn name="d"><mrow>a</mrow><mrow number="false">b</mrow></mdn>
+                  <p>$e.latex $e.text $d.latex $d.text</p>"#;
+        expect {
+            "e.latex" = "y",
+            "e.text" = "y",
+            "d.latex" = "\\tag{2}a\\\\\\notag b",
+            "d.text" = "a (2)\\\\\nb",
+        }
+    }
 }
