@@ -1954,7 +1954,6 @@ text.draggable                     #2866
 text.styleNumber                   #2866
 textInput@anchor                   #2866
 textInput@draggable                #2866
-textInput@forAnswer                #2866
 textInput@positionFromAnchor       #2866
 textInput.draggable                #2866
 textInput.prefill                  #2866
