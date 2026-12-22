@@ -445,8 +445,8 @@ link to the license deed, then renders the credit sentence in the image's
 description. Recognized codes are the six Creative Commons licenses (`CC-BY`,
 `CC-BY-SA`, `CC-BY-ND`, `CC-BY-NC`, `CC-BY-NC-SA`, `CC-BY-NC-ND`), the
 public-domain markers `CC0` and `PDM`, and `GFDL`, `FAL`, `OGL`, `MIT`, and
-`APACHE-2.0`. Codes are matched case-insensitively; an unrecognized code is
-ignored.
+`APACHE-2.0`. Codes are matched case-insensitively. A code that isn't one of these
+is an error, and the image is made as if `licenseCodes` weren't written.
 
 
 

@@ -1,9 +1,8 @@
 # `<image>`
 
 What an `<image>` does outside a graph: it draws its `source` at one of five sizes, with its short
-description. This is a tag spec ([README](README.md)): each statement has an id from what it says,
-`image.size`,
-and under it the cases that check it, run on the JavaScript core and the cells core.
+description, and names its license. This is a tag spec ([README](README.md)): each statement has an
+id from what it says, `image.size`, and under it the cases that check it, run on the JavaScript core and the cells core.
 
 A result reads as the principle cases do: an image shows nothing in `shows`. What it draws is read
 with `renders` (`docs/tags/README.md`): its `width`, the CSS length it is drawn at, its `source`, its
@@ -55,4 +54,86 @@ expectedFailures:
         reason: "no description is sent for the image"
         fails:
             - "after the load: renders i: description"
+```
+
+## License
+
+### image.license: `licenseCodes` gives an image's license names and links
+
+**Statement.** `licenseCodes` names an image's licenses by code, one or more, read without case
+(ATTRIBUTES-1.1). From each code, `$i.licenseNames` is the license's name and `$i.licenseUrls` the
+link to its deed: `CC-BY` is "Creative Commons Attribution", `CC0` is "CC0 1.0 Public Domain
+Dedication". A versioned license links to its version 4.0, or to the version `licenseVersion`
+names. A code that isn't a license code is an error at `licenseCodes`, and the image is made as if
+the attribute weren't written.
+
+What `$i.licenseCodes` reads back as (JavaScript lowercases it) and the credit sentence the viewer
+draws in the image's description are open: the sentence needs a `renders` field.
+
+```yaml case
+name: CC-BY and CC0 give their names and links
+doenetML: |
+    <image name="i" source="a.png" licenseCodes="CC-BY"><shortDescription>d</shortDescription></image>
+    <image name="j" source="a.png" licenseCodes="CC0"><shortDescription>d</shortDescription></image>
+    <p>[$i.licenseNames] [$i.licenseUrls]</p>
+    <p>[$j.licenseNames] [$j.licenseUrls]</p>
+expect:
+    shows: "[Creative Commons Attribution] [https://creativecommons.org/licenses/by/4.0/] [CC0 1.0 Public Domain Dedication] [https://creativecommons.org/publicdomain/zero/1.0/]"
+expectedFailures:
+    cells:
+        ref: "#3002"
+        reason: "licenseCodes is refused and an image has no license properties: an error at each"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported-attribute at "<image name=\"i\" source=\"a.png\" licenseCodes=\"CC-BY\"><shortDescription>d</shortDescription></image>"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<image name=\"j\" source=\"a.png\" licenseCodes=\"CC0\"><shortDescription>d</shortDescription></image>"'
+            - 'after the load: unexpected error cells-unknown-prop at "$i.licenseNames"'
+            - 'after the load: unexpected error cells-unknown-prop at "$i.licenseUrls"'
+            - 'after the load: unexpected error cells-unknown-prop at "$j.licenseNames"'
+            - 'after the load: unexpected error cells-unknown-prop at "$j.licenseUrls"'
+```
+
+```yaml case
+name: a code is read without case, and licenseVersion picks the version linked
+doenetML: |
+    <image name="i" source="a.png" licenseCodes="cc-By" licenseVersion="3.0"><shortDescription>d</shortDescription></image>
+    <p>[$i.licenseNames] [$i.licenseUrls]</p>
+expect:
+    shows: "[Creative Commons Attribution] [https://creativecommons.org/licenses/by/3.0/]"
+expectedFailures:
+    cells:
+        ref: "#3002"
+        reason: "licenseCodes and licenseVersion are refused and an image has no license properties"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported-attribute at "<image name=\"i\" source=\"a.png\" licenseCodes=\"cc-By\" licenseVersion=\"3.0\"><shortDescription>d</shortDescription></image>"'
+            - 'after the load: unexpected error cells-unknown-prop at "$i.licenseNames"'
+            - 'after the load: unexpected error cells-unknown-prop at "$i.licenseUrls"'
+```
+
+```yaml case
+name: a code that isn't a license code is an error, and the image has no license
+doenetML: |
+    <image name="i" source="a.png" licenseCodes="CC-BY bogus"><shortDescription>d</shortDescription></image>
+    <p>[$i.licenseNames]</p>
+expect:
+    shows: "[]"
+    diagnostics:
+        - { level: error, marks: licenseCodes="CC-BY bogus" }
+expectedFailures:
+    js:
+        ref: "#3072"
+        reason: "only bogus is dropped, with an info, and CC-BY is kept"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "licenseCodes=\"CC-BY bogus\""'
+            - "after the load: unexpected info doenet-i0021"
+    cells:
+        ref: "#3002"
+        reason: "licenseCodes is refused for any value, with the error at the image, and an image has no license properties"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "licenseCodes=\"CC-BY bogus\""'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<image name=\"i\" source=\"a.png\" licenseCodes=\"CC-BY bogus\"><shortDescription>d</shortDescription></image>"'
+            - 'after the load: unexpected error cells-unknown-prop at "$i.licenseNames"'
 ```
