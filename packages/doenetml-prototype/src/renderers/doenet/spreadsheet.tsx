@@ -1,17 +1,16 @@
 import React from "react";
-import type { Action } from "@doenet/doenetml-worker";
 import {
     BasicComponent,
     BasicComponentWithPassthroughChildren,
 } from "../types";
 import { Tabular, type TabularData } from "./tabular";
-import { useAppDispatch, useAppSelector } from "../../state/hooks";
-import { coreActions } from "../../state/redux-slices/core";
+import { useAppSelector } from "../../state/hooks";
 import {
     darkModeSelector,
     renderingOnServerSelector,
 } from "../../state/redux-slices/global";
 import type { SpreadsheetProps } from "./_spreadsheet-grid";
+import { useCoreAction } from "./_core-action";
 
 // Handsontable and its formula engine are loaded with the first
 // spreadsheet a document draws, so a document without one does not load
@@ -44,22 +43,16 @@ export const Spreadsheet: BasicComponent<SpreadsheetData> = ({
     node,
     htmlId,
 }) => {
-    const dispatch = useAppDispatch();
+    const send = useCoreAction("spreadsheet", node.data.id);
     const onServer = useAppSelector(renderingOnServerSelector);
     const darkMode = useAppSelector(darkModeSelector);
     const { hidden, renderInlineForListItem, ...props } = node.data.props;
     const id = node.data.id;
     const onChange = React.useCallback(
         (changes: unknown, source: unknown) => {
-            const action: Action = {
-                component: "spreadsheet",
-                componentIdx: id,
-                actionName: "onChange",
-                args: { changes, source } as Record<string, unknown>,
-            };
-            dispatch(coreActions.dispatchAction(action));
+            send("onChange", { changes, source });
         },
-        [dispatch, id],
+        [send],
     );
     if (hidden) return null;
     return (

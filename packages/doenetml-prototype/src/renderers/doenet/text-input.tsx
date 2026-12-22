@@ -122,30 +122,11 @@ export const TextInput: BasicComponent<TextInputData> = ({ node, htmlId }) => {
         // Outside an answer, `DoenetViewer` colors correctness too, so the
         // field is `unvalidated` there; where its answer doesn't, none.
         (colorCorrectness ? ` text-input-${state ?? "unvalidated"}` : "");
-    const control = {
-        id: suffixedId(htmlId, "_input"),
-        value: text,
-        disabled,
-        className,
-        // Its short description with the credit it shows appended, where
-        // it colors correctness, as `DoenetViewer`'s ("(Correct)").
-        ...controlAriaProps(
-            htmlId,
-            colorCorrectness
-                ? {
-                      ...labelProps,
-                      shortDescription: withValidationState(
-                          labelProps.shortDescription,
-                          state,
-                          t,
-                      ),
-                  }
-                : labelProps,
-        ),
-        "aria-details": descriptionId,
-        onChange: (
-            e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>,
-        ) => {
+    // The field's handlers, read through `handlers` below: stable, so a
+    // render that changes nothing the field shows leaves it alone (`Field`).
+    const latest = React.useRef<FieldHandlers>(null!);
+    latest.current = {
+        onChange: (e) => {
             typedSinceDraw.current = true;
             type(e.target.value);
         },
@@ -157,7 +138,7 @@ export const TextInput: BasicComponent<TextInputData> = ({ node, htmlId }) => {
         // As `DoenetViewer`'s, as Enter is pressed: in an expanded input,
         // before its line break is typed, so the value committed is the
         // text up to it.
-        onKeyDown: (e: React.KeyboardEvent) => {
+        onKeyDown: (e) => {
             if (e.key === "Enter") {
                 updateValue();
                 // Enter submits the answer it sits in, unless it is checked.
@@ -167,6 +148,36 @@ export const TextInput: BasicComponent<TextInputData> = ({ node, htmlId }) => {
             }
         },
     };
+    const handlers = React.useMemo<FieldHandlers>(
+        () => ({
+            onChange: (e) => latest.current.onChange(e),
+            onFocus: () => latest.current.onFocus(),
+            onBlur: () => latest.current.onBlur(),
+            onKeyDown: (e) => latest.current.onKeyDown(e),
+        }),
+        [],
+    );
+    const style = React.useMemo(
+        () =>
+            expanded
+                ? {
+                      margin: "0px 4px 4px 4px",
+                      color: "var(--canvasText)",
+                      background: "var(--canvas)",
+                      boxSizing: "border-box" as const,
+                      width,
+                      height,
+                      maxWidth: "calc(100% - 8px)",
+                  }
+                : {
+                      margin: "0px 4px 4px 4px",
+                      color: "var(--canvasText)",
+                      background: "var(--canvas)",
+                      width,
+                      height: "20px",
+                  },
+        [expanded, width, height],
+    );
 
     return (
         <LabeledInput
@@ -180,31 +191,57 @@ export const TextInput: BasicComponent<TextInputData> = ({ node, htmlId }) => {
             server={value}
             trailing={description}
         >
-            {expanded ? (
-                <textarea
-                    {...control}
-                    style={{
-                        margin: "0px 4px 4px 4px",
-                        color: "var(--canvasText)",
-                        background: "var(--canvas)",
-                        boxSizing: "border-box",
-                        width,
-                        height,
-                        maxWidth: "calc(100% - 8px)",
-                    }}
-                />
-            ) : (
-                <input
-                    {...control}
-                    style={{
-                        margin: "0px 4px 4px 4px",
-                        color: "var(--canvasText)",
-                        background: "var(--canvas)",
-                        width,
-                        height: "20px",
-                    }}
-                />
-            )}
+            <Field
+                expanded={expanded}
+                id={suffixedId(htmlId, "_input")}
+                value={text}
+                disabled={disabled}
+                className={className}
+                // Its short description with the credit it shows appended,
+                // where it colors correctness, as `DoenetViewer`'s
+                // ("(Correct)").
+                {...controlAriaProps(
+                    htmlId,
+                    colorCorrectness
+                        ? {
+                              ...labelProps,
+                              shortDescription: withValidationState(
+                                  labelProps.shortDescription,
+                                  state,
+                                  t,
+                              ),
+                          }
+                        : labelProps,
+                )}
+                aria-details={descriptionId}
+                style={style}
+                {...handlers}
+            />
         </LabeledInput>
     );
 };
+
+type FieldHandlers = {
+    onChange: (
+        e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>,
+    ) => void;
+    onFocus: () => void;
+    onBlur: () => void;
+    onKeyDown: (e: React.KeyboardEvent) => void;
+};
+
+type FieldProps = {
+    expanded: boolean;
+} & React.InputHTMLAttributes<HTMLInputElement> &
+    React.TextareaHTMLAttributes<HTMLTextAreaElement>;
+
+/**
+ * The text field, drawn again only when a prop changes. React rewrites an
+ * `<input>`'s `name` each time it updates the field's props, so the core's
+ * answer to each keystroke, which draws the input again with the text
+ * already in the field, otherwise changed the page a frame or two after
+ * the keystroke for nothing.
+ */
+const Field = React.memo(function Field({ expanded, ...props }: FieldProps) {
+    return expanded ? <textarea {...props} /> : <input {...props} />;
+});

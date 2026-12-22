@@ -4,5 +4,5 @@ a point list over a function's minima: cells 40 · essential 0 · constant 40 ·
 a list over another list stays a static list: cells 10 · essential 0 · constant 10 · instrs 0 · components 9
 an updateValue sets a list as a whole: cells 34 · essential 4 · constant 26 · instrs 4 · components 16
 a list of its own pieces set as a whole takes any count: cells 32 · essential 3 · constant 21 · instrs 8 · components 11
-a list takes the items of a list math input: cells 33 · essential 5 · constant 18 · instrs 10 · components 9
+a list takes the items of a list math input: cells 34 · essential 5 · constant 19 · instrs 10 · components 9
 a whole write past maxNumber snaps back: cells 27 · essential 1 · constant 18 · instrs 8 · components 7

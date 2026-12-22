@@ -1,16 +1,14 @@
 import React from "react";
-import type { Action } from "@doenet/doenetml-worker";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import type { IconProp } from "@fortawesome/fontawesome-svg-core";
 import { faLightbulb as lightOff } from "@fortawesome/free-solid-svg-icons";
 import { faLightbulb as lightOn } from "@fortawesome/free-regular-svg-icons";
 import { BasicComponentWithPassthroughChildren } from "../types";
-import { useAppDispatch } from "../../state/hooks";
-import { coreActions } from "../../state/redux-slices/core";
 import { suffixedId } from "../utils";
 import { useContentT } from "../../i18n";
 import { ClickToToggle, DisclosureButton } from "./_disclosure";
 import "../../../../doenetml/src/Viewer/renderers/hint.css";
+import { useCoreAction } from "./_core-action";
 
 type HintData = {
     props: {
@@ -61,15 +59,9 @@ export const Hint: BasicComponentWithPassthroughChildren<HintData> = ({
         titleAt === -1 ? children : childList.filter((_, i) => i !== titleAt);
     const contentId = suffixedId(htmlId, "_content");
 
-    const dispatch = useAppDispatch();
+    const send = useCoreAction("hint", node.data.id);
     const toggle = () => {
-        const action: Action = {
-            component: "hint",
-            componentIdx: id,
-            actionName: "toggle",
-            args: { open: !open },
-        };
-        dispatch(coreActions.dispatchAction(action));
+        send("toggle", { open: !open });
     };
 
     return (

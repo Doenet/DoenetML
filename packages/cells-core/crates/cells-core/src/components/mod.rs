@@ -169,6 +169,7 @@ component_types! {
     Number => values::number::DEFINITION,
     NumberInput => inputs::number_input::DEFINITION,
     Slider => inputs::slider::DEFINITION,
+    ItemSlider => inputs::item_slider::DEFINITION,
     RepeatForSequence => structure::repeat_for_sequence::DEFINITION,
     Collect => structure::collect::DEFINITION,
     BooleanInput => inputs::boolean_input::DEFINITION,
@@ -1639,7 +1640,10 @@ impl ComponentType {
     /// a reference to it is its value (REFERENCES-1.3).
     pub fn is_input(self) -> bool {
         self.response().is_some()
-            || matches!(self, ComponentType::NumberInput | ComponentType::Slider)
+            || matches!(
+                self,
+                ComponentType::NumberInput | ComponentType::Slider | ComponentType::ItemSlider
+            )
     }
 
     /// The inputs a component of the type owns ([`InnerInput`], ADR 0045).
@@ -2173,7 +2177,14 @@ mod tests {
         // (#4240).
         // `warn_at_member` marks a constraint's own warning at it
         // (`doenet-w0222` at a `<constrainToAngles>`, #2962).
-        const PLAN_CTX_METHODS: usize = 108;
+        // `warn_at_child_attribute` marks a child's attribute, a choice's
+        // ignored `preSelect` (choiceInput.preselect).
+        // `extend_input_in` finds an input in a referent's choice, which
+        // an inline extend can't show (choiceInput.inline), and
+        // `extend_attr_text` the `inline` its referent writes.
+        // `notation_latex` is math notation's LaTeX, an `<m>`'s and an
+        // `<md>`'s `latex` (#4266).
+        const PLAN_CTX_METHODS: usize = 112;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

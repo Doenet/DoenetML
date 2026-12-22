@@ -539,6 +539,9 @@ fn a_list_or_a_composite_in_text_is_a_span_of_its_own() {
         "<p#p1><span#nl><number#nl:1></>, <number#nl:2></></></>"
     );
     assert_eq!(of("p2"), "<p#p2><span#g>a <text#t></></></>");
+    // It says what it wraps, which an author's own `<span>` does not.
+    assert_eq!(props(element(&root, &v, &doc, "nl"))["wraps"], "numberList");
+    assert_eq!(props(element(&root, &v, &doc, "g"))["wraps"], "group");
     // One no author named stands as its items (the user's decision).
     assert_eq!(of("p3"), "<p#p3><number#p3:1:1></>, <number#p3:1:2></></>");
     assert_eq!(
@@ -2973,6 +2976,21 @@ fn a_label_for_an_object_is_its_label() {
         "{:?}",
         shown(&root)
     );
+}
+
+/// An answer draws no check-work button when the document submits by
+/// itself (`autoSubmit`), as the current core's `suppressCheckWork`: its
+/// `showCheckWork` is false, and true otherwise.
+#[test]
+fn an_answer_draws_no_check_work_button_under_auto_submit() {
+    let mut doc = load(r#"<answer name="x">x</answer>"#).unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let x = element(&root, &v, &doc, "x");
+    assert_eq!(props(x)["showCheckWork"], Value::from(true));
+    doc.set_auto_submit(true);
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let x = element(&root, &v, &doc, "x");
+    assert_eq!(props(x)["showCheckWork"], Value::from(false));
 }
 
 /// A matrix's named row or column shown in text is its entries,

@@ -21,14 +21,6 @@ number. `$e.latex` is its LaTeX.
 name: an me draws its LaTeX, with no number
 doenetML: <p>a</p><me name="e">x^2 + \frac{1}{2}</me><men name="f">y</men><p>{$e.latex} {$e.text} {$f.equationTag}</p>
 expect: { shows: "a x^2 + \\frac{1}{2} y {x^2 + \\frac{1}{2}} {x² + 1/2} {1}" }
-expectedFailures:
-    cells:
-        ref: "#4266"
-        reason: "an me has no latex or text property: an error box at each reference"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$e.latex"'
-            - 'after the load: unexpected error cells-unknown-prop at "$e.text"'
 ```
 
 ```yaml case

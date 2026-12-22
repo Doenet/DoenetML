@@ -73,6 +73,31 @@ expectedFailures:
 ```
 
 ```yaml case
+principle: DIAGNOSTICS-2.5
+name: an error in a case not shown, among text, shows its box at the case's place, the text around it shown
+doenetML: |
+    <section><mathInput name="n" /> before <conditionalContent><case condition="$n = 1">nothing: $nada</case></conditionalContent> after</section>
+expect:
+    shows: "[] before ⟦e0104⟧ after"
+    diagnostics:
+        - { level: error, marks: $nada, code: doenet-e0104 }
+steps:
+    - do: typeMath
+      name: n
+      value: "1"
+      expect:
+          shows: "[1] before nothing: ⟦e0104⟧ after"
+          diagnostics:
+              - { level: error, marks: $nada, code: doenet-e0104 }
+expectedFailures:
+    js:
+        ref: "#2825"
+        reason: "no box at the place of a case not shown"
+        fails:
+            - "after the load: shows"
+```
+
+```yaml case
 name: a selection that can never select is an error in every variant
 doenetML: <selectFromSequence from="1" to="2" numToSelect="3"/>
 variants: [1, 2, 3]

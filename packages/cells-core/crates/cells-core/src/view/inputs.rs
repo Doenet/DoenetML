@@ -75,6 +75,10 @@ fn answer_check_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         ("showCorrectness", r.bool(c, "showCorrectness").into()),
         ("colorCorrectness", r.bool(c, "colorCorrectness").into()),
         ("delegateCheckWork", r.bool(c, "delegateCheckWork").into()),
+        // Whether it draws a check-work button: none when the document
+        // submits by itself (`autoSubmit`), as the current core's
+        // `suppressCheckWork` and a matching's `showCheckWork`.
+        ("showCheckWork", (!r.doc.auto_submit()).into()),
         // Its button then sits with its one input, compact unless the
         // input takes a block of its own.
         (
@@ -109,6 +113,14 @@ pub(crate) fn slider_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         ("value", r.num(c, "value").into()),
     ]);
     presentation(r, c, &mut out);
+    // The values written in it (slider.items), in order, and where it is
+    // among them, from 0 (where among its steps, for a slider of `from`,
+    // `to` and `step`, which has none).
+    let items = super::matching::sequence(r, c, "items");
+    out.insert("numItems".into(), r.num(c, "numItems").into());
+    out.insert("index".into(), r.num(c, "index").into());
+    out.insert("items".into(), items.into());
+    out.insert("type".into(), "number".into());
     // Its value as written beside it, rounded by its display settings.
     let display = r.display(c);
     let value = r.num(c, "value");

@@ -1,4 +1,4 @@
-a designated value is the singular response, a function by its formula: cells 58 · essential 17 · constant 23 · instrs 16 · components 19
+a designated value is the singular response, a function by its formula: cells 59 · essential 17 · constant 24 · instrs 16 · components 19
 response names the input; a submit checks it: cells 37 · essential 10 · constant 14 · instrs 12 · components 3
 nothing entered earns no credit (ANSWERS-1.9): cells 105 · essential 31 · constant 26 · instrs 46 · components 16
 matchBlanks (ANSWERS-1.9): cells 89 · essential 27 · constant 22 · instrs 38 · components 18
@@ -33,7 +33,7 @@ a choice answer that selects several earns credit when all are right: cells 95 �
 a choice answer that selects several of many choices: cells 375 · essential 74 · constant 115 · instrs 169 · components 20
 a choice answer that selects several, matched in part: cells 95 · essential 18 · constant 31 · instrs 43 · components 6
 a choice input that selects several, matched in part, in an answer: cells 132 · essential 22 · constant 42 · instrs 64 · components 7
-a math of a choice answer's submitted is a number: cells 47 · essential 9 · constant 21 · instrs 16 · components 6
+a math of a choice answer's submitted is a number: cells 48 · essential 9 · constant 22 · instrs 16 · components 6
 a bare text answer makes the text input it reads: cells 38 · essential 10 · constant 16 · instrs 11 · components 3
 a text answer compares the submitted text with each award: cells 46 · essential 10 · constant 20 · instrs 15 · components 5
 a text answer reads a reference, and its awards need no input: cells 72 · essential 20 · constant 23 · instrs 27 · components 8
@@ -69,16 +69,16 @@ a hand-graded answer types into an input and earns nothing: cells 78 · essentia
 refused: a text answer with nothing to check: cells 6 · essential 0 · constant 6 · instrs 0 · components 2
 refused: handGraded given by a reference: cells 6 · essential 0 · constant 6 · instrs 0 · components 3
 a text answer compares with a text child that extends: cells 38 · essential 10 · constant 16 · instrs 11 · components 5
-inputs naming the answer by forAnswer are its responses: cells 159 · essential 53 · constant 28 · instrs 76 · components 22
+inputs naming the answer by forAnswer are its responses: cells 160 · essential 53 · constant 29 · instrs 76 · components 22
 inputs of several types, each read by a when, grade: cells 107 · essential 29 · constant 26 · instrs 50 · components 19
-an answer's responses are a record reached by name: cells 91 · essential 26 · constant 20 · instrs 43 · components 15
+an answer's responses are a record reached by name: cells 92 · essential 26 · constant 21 · instrs 43 · components 15
 refused: the singular response of an answer with several: cells 57 · essential 16 · constant 14 · instrs 26 · components 9
-refused: a field of the responses naming no input: cells 57 · essential 16 · constant 14 · instrs 26 · components 10
+refused: a field of the responses naming no input: cells 58 · essential 16 · constant 15 · instrs 26 · components 10
 refused: an index after the responses: cells 57 · essential 16 · constant 14 · instrs 26 · components 9
-every input written in the answer is a response: cells 53 · essential 16 · constant 14 · instrs 22 · components 9
-a field may pass through a named element outside the answer: cells 45 · essential 11 · constant 18 · instrs 15 · components 8
-inputs inside composites in an answer are its responses: cells 117 · essential 37 · constant 28 · instrs 50 · components 24
-simplifyOnCompare simplifies each side to its level: cells 62 · essential 15 · constant 20 · instrs 25 · components 11
+every input written in the answer is a response: cells 54 · essential 16 · constant 15 · instrs 22 · components 9
+a field may pass through a named element outside the answer: cells 46 · essential 11 · constant 19 · instrs 15 · components 8
+inputs inside composites in an answer are its responses: cells 118 · essential 37 · constant 29 · instrs 50 · components 24
+simplifyOnCompare simplifies each side to its level: cells 63 · essential 15 · constant 21 · instrs 25 · components 11
 refused: a simplifyOnCompare the current core does not name: cells 19 · essential 5 · constant 10 · instrs 4 · components 3
 splitSymbols false reads its content and its input with symbols whole: cells 65 · essential 20 · constant 18 · instrs 25 · components 5
 refused: splitSymbols written with a reference: cells 10 · essential 2 · constant 8 · instrs 0 · components 3
