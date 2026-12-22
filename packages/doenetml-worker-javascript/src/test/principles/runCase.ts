@@ -21,7 +21,8 @@
  * `showReference`, its value compared by `./values.ts`. A reload saves the state
  * (`serializeState`) and creates a new core from it; a load creates a new
  * core with no saved state, from the case's DoenetML or the one the step
- * gives.
+ * gives. A wait moves the core's own clock (`advanceTime`), so an animation
+ * steps by the times the case gives and not by how long the test takes.
  *
  * On the cells core, each variant ends with a save and reload round trip
  * (`roundTrip`, exit criterion 4): the state saved after the last step,
@@ -75,6 +76,9 @@ export type RunnableCase = Pick<
     Case,
     "doenetML" | "expect" | "steps" | "variants" | "flags"
 >;
+
+/** A step that acts on one component, which it names. */
+type ComponentStep = Exclude<Step, { do: "reload" | "load" | "wait" }>;
 
 // ---- The cores ---------------------------------------------------------------
 
@@ -582,13 +586,13 @@ const DRIVERS: Record<
 };
 
 /** The actions `coreName`'s renderer sends for `step`, a step that acts on
- * the element `componentIdx` of type `componentType` (not `load` or
- * `reload`); for a `choose` step, with the places it selects
+ * the element `componentIdx` of type `componentType` (not `load`,
+ * `reload` or `wait`); for a `choose` step, with the places it selects
  * (`chosenPlaces`, `placesChosenIn`), which it must be given: without them
  * it throws, rather than send a selection of none. */
 export function stepActions(
     coreName: CoreName,
-    step: Exclude<Step, { do: "load" } | { do: "reload" }>,
+    step: ComponentStep,
     componentIdx: number,
     componentType: string,
     places?: number[],
@@ -1083,8 +1087,8 @@ async function checkDisclosable(
     }
 }
 
-/** Take `step`, one that acts on a component (not a `reload` or a
- * `load`), on `core`, as `coreName`'s renderer would. With `checkDrag`,
+/** Take `step`, one that acts on a component (not a `reload`, a
+ * `load` or a `wait`), on `core`, as `coreName`'s renderer would. With `checkDrag`,
  * a drag of a whole vector or shape must be one its renderer can send
  * (`checkRigid`, `checkTranslation`), and a drag of one vertex must name
  * a vertex drawn (`checkVertex`); a run leaves them out once the core has
@@ -1093,7 +1097,7 @@ async function checkDisclosable(
 export async function takeStep(
     core: HeadlessCore,
     coreName: CoreName,
-    step: Exclude<Step, { do: "reload" } | { do: "load" }>,
+    step: ComponentStep,
     checkDrag = true,
 ): Promise<void> {
     let { componentIdx: idx, componentType } = await resolve(core, step.name);
@@ -1136,6 +1140,18 @@ export async function takeStep(
     for (const action of actions) {
         await core.dispatchAction(action);
     }
+}
+
+/** Let `ms` milliseconds pass on `core`'s own clock. */
+export async function wait(
+    core: HeadlessCore,
+    coreName: CoreName,
+    ms: number,
+): Promise<void> {
+    if (!core.capabilities.clock || !core.advanceTime) {
+        throw Error(`the ${coreName} core has no clock, so a case can't wait`);
+    }
+    await core.advanceTime(ms);
 }
 
 /** Leave each input named in `edited`, one with an edit typed and not
@@ -1281,6 +1297,8 @@ export async function runCase(
                             flags: c.flags,
                             references: sites[++segment],
                         });
+                    } else if (step.do === "wait") {
+                        await wait(core, coreName, step.ms);
                     } else {
                         await takeStep(
                             core,

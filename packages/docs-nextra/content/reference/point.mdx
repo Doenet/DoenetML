@@ -361,6 +361,16 @@ Points can take constraints as children. Several different types of constraints 
 expect:
     renders:
         p: { coords: [-12.566370614359172, 0] }
+steps:
+    - do: setBoolean
+      name: on
+      value: true
+      expect: {}
+    - do: wait
+      ms: 800
+      expect:
+          renders:
+              p: { coords: [-10.995574287564276, 1] }
 ```
 
 
