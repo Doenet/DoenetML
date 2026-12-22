@@ -30,7 +30,9 @@ on:
 
 concurrency:
     group: ${{ github.workflow }}-${{ github.head_ref || github.run_id }}
-    cancel-in-progress: true
+    # The shared exit branch takes a push every few minutes, more often than
+    # a run takes: a run there finishes, and only the newest push waits.
+    cancel-in-progress: ${{ github.head_ref != 'claude/cells-exit' }}
 
 jobs:
     test:
