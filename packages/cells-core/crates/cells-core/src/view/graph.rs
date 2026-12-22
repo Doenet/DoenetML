@@ -631,17 +631,22 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
         ("bestFitLine", line(line_props)),
         (
             "equilibriumLine",
-            line(|r, c| {
-                let mut out = line_props(r, c);
-                if r.in_graph {
-                    out.insert("dashed".into(), (!r.bool(c, "stable")).into());
-                    out.insert(
-                        "switchable".into(),
-                        flag_or(r.doc, c, "switchable", false).into(),
-                    );
-                }
-                out
-            }),
+            // Named for its own type in a graph, as DoenetViewer's renderer
+            // is: drawn there as a line; elsewhere a line's equation.
+            Contract {
+                name_of: Some(|_, _, in_graph| in_graph.then_some("equilibriumLine")),
+                ..line(|r, c| {
+                    let mut out = line_props(r, c);
+                    if r.in_graph {
+                        out.insert("dashed".into(), (!r.bool(c, "stable")).into());
+                        out.insert(
+                            "switchable".into(),
+                            flag_or(r.doc, c, "switchable", false).into(),
+                        );
+                    }
+                    out
+                })
+            },
         ),
         (
             "lineSegment",
@@ -711,9 +716,10 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
             },
         ),
         (
+            // Named for its own type, in a graph and out, as DoenetViewer's
+            // renderer is: drawn there as a curve through points.
             "equilibriumCurve",
             Contract {
-                name_of: Some(curve_name),
                 props: Some(|r, c| {
                     if !r.in_graph {
                         return Props::new();

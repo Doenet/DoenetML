@@ -506,6 +506,52 @@ fn a_graph_object_sends_its_style_and_what_holds_it() {
     assert_eq!(prop("P", "movable"), Some(false.into()));
 }
 
+/// An equilibrium curve and line are named for their own types in a graph,
+/// as DoenetViewer's renderers are; out of one, the line is a line's
+/// equation.
+#[test]
+fn equilibrium_curves_and_lines_are_named_for_their_types() {
+    let doc = load(
+        r#"<graph>
+<equilibriumCurve name="ec" through="(0,0) (1,1)" />
+<equilibriumLine name="el">y=1</equilibriumLine>
+<curve name="c" through="(0,0) (1,1)" />
+</graph>
+<p><equilibriumLine name="out">y=2</equilibriumLine></p>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let name = |n: &str| {
+        let FlatDastElement::Element { name, .. } = element(&root, &view, &doc, n) else {
+            panic!("an error box");
+        };
+        name.clone()
+    };
+    assert_eq!(name("ec"), "equilibriumCurve");
+    assert_eq!(name("el"), "equilibriumLine");
+    assert_eq!(name("c"), "polyline", "a curve is drawn as a polyline");
+    assert_eq!(name("out"), "line");
+}
+
+/// A code editor sends the tab it opens on (#2923), as the core reads it:
+/// lowercased, `first` when unwritten.
+#[test]
+fn a_code_editor_sends_the_tab_it_opens_on() {
+    let doc = load(
+        r#"<codeEditor name="a" initialOpenTab="Warnings"/>
+<codeEditor name="c"/>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let prop = |name: &str| {
+        props(element(&root, &view, &doc, name))
+            .get("initialOpenTab")
+            .cloned()
+    };
+    assert_eq!(prop("a"), Some("warnings".into()));
+    assert_eq!(prop("c"), Some("first".into()));
+}
+
 /// A button sends the style `DoenetViewer` fills it with (#3348): its
 /// `highContrastColor`, its style number's.
 #[test]
