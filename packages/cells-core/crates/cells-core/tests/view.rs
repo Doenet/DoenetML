@@ -1001,3 +1001,37 @@ fn a_list_in_an_m_shows_its_items() {
         "1, 2, 3 + 1"
     );
 }
+
+#[test]
+fn an_item_says_how_its_number_lines_up_with_its_lead() {
+    let doc = load(
+        r#"<ol>
+  <li name="g"><graph size="small" /></li>
+  <li name="p"><p>first</p></li>
+  <li name="t">text</li>
+  <li name="d"><div><image source="x.png" /></div></li>
+</ol>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let align = |name: &str| {
+        props(element(&root, &view, &doc, name))["firstChildListItemAlignment"].clone()
+    };
+    assert_eq!(align("g"), Value::from("flex-start"));
+    assert_eq!(align("p"), Value::from("baseline"));
+    assert_eq!(align("t"), Value::from("none"));
+    assert_eq!(align("d"), Value::from("flex-start"));
+}
+
+#[test]
+fn a_list_in_a_division_shown_as_a_list_is_a_level_down() {
+    let doc = load(
+        r#"<ol name="top"><li>a</li></ol>
+<section asList><problem><ol name="inner"><li>b</li></ol></problem></section>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let level = |name: &str| props(element(&root, &view, &doc, name))["level"].clone();
+    assert_eq!(level("top"), Value::from(1));
+    assert_eq!(level("inner"), Value::from(2));
+}
