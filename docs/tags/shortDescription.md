@@ -382,12 +382,20 @@ doenetML: |
     <image name="j" source="a.png"><shortDescription>full</shortDescription><shortDescription>   </shortDescription></image>
     <answer name="a"><shortDescription>full</shortDescription><shortDescription/>x</answer>
     <textInput name="ti"><shortDescription>full</shortDescription><shortDescription/></textInput>
+    <textInput name="free"><shortDescription>full</shortDescription></textInput>
 expect:
     renders:
         i: { shortDescription: "" }
         j: { shortDescription: "" }
         a: { shortDescription: "" }
         ti: { shortDescription: "" }
+        free: { shortDescription: full }
+expectedFailures:
+    cells:
+        ref: "#2927"
+        reason: "an input's own short description is sent empty, so the text input's empty one isn't told apart"
+        fails:
+            - "after the load: renders free: shortDescription"
 ```
 
 ```yaml case

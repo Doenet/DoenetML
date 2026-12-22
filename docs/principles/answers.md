@@ -2573,6 +2573,8 @@ name: an input with a short description of its own isn't named by the answer's, 
 doenetML: <answer><shortDescription>Speed</shortDescription><mathInput name="mi"><shortDescription>v</shortDescription></mathInput><award>x</award></answer>
 expect:
     shows: "[answer]"
+    renders:
+        mi: { shortDescription: v }
     diagnostics:
         - { level: warning, marks: <shortDescription>Speed</shortDescription> }
     accessibility: []
@@ -2584,8 +2586,9 @@ expectedFailures:
             - 'after the load: no warning at "<shortDescription>Speed</shortDescription>"'
     cells:
         ref: "#4249"
-        reason: "no warning"
+        reason: "no warning; and the input's own short description is sent empty (#2927)"
         fails:
+            - "after the load: renders mi: shortDescription"
             - 'after the load: no warning at "<shortDescription>Speed</shortDescription>"'
 ```
 

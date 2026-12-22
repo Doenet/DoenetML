@@ -2395,6 +2395,7 @@ doenetML: |
       <section><graph/><textInput/></section>
     </cascade>
 expect:
+    shows: "[answer]"
     accessibility:
         - { level: 1, marks: "<graph", code: doenet-a0001 }
         - { level: 1, marks: "<textInput", code: doenet-a0003 }
@@ -2406,6 +2407,7 @@ steps:
     - do: submit
       name: q1
       expect:
+          shows: "[answer] [graph:] []"
           accessibility:
               - { level: 1, marks: "<graph", code: doenet-a0001 }
               - { level: 1, marks: "<textInput", code: doenet-a0003 }
@@ -2419,14 +2421,24 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a case not chosen now is reported at load
+name: a case not chosen now is reported at load, and choosing it adds none
 doenetML: |
     <booleanInput name="b"><label>Show</label></booleanInput>
     <conditionalContent><case condition="$b"><image source="a.png"/><textInput/></case></conditionalContent>
 expect:
+    shows: "[false]"
     accessibility:
         - { level: 1, marks: "<image", code: doenet-a0001 }
         - { level: 1, marks: "<textInput", code: doenet-a0003 }
+steps:
+    - do: setBoolean
+      name: b
+      value: true
+      expect:
+          shows: "[true] []"
+          accessibility:
+              - { level: 1, marks: "<image", code: doenet-a0001 }
+              - { level: 1, marks: "<textInput", code: doenet-a0003 }
 expectedFailures:
     js:
         ref: "#4244"
