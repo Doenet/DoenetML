@@ -1,5 +1,10 @@
 import React from "react";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import type { IconProp } from "@fortawesome/fontawesome-svg-core";
+import { faComment } from "@fortawesome/free-regular-svg-icons";
 import { BasicComponentWithPassthroughChildren } from "../types";
+// `DoenetViewer`'s own stylesheet for the box, so the two can't drift.
+import "../../../../doenetml/src/Viewer/renderers/feedback.css";
 
 type FeedbackData = {
     props: {
@@ -9,7 +14,11 @@ type FeedbackData = {
     };
 };
 
-/** Feedback: a boxed note shown when its condition holds. */
+/**
+ * Feedback, shown when its condition holds, in `DoenetViewer`'s markup: a
+ * focusable "Feedback" heading with a thought bubble, over the boxed note
+ * (the `aside`, which carries its id).
+ */
 export const Feedback: BasicComponentWithPassthroughChildren<FeedbackData> = ({
     node,
     children,
@@ -20,9 +29,14 @@ export const Feedback: BasicComponentWithPassthroughChildren<FeedbackData> = ({
         return null;
     }
     return (
-        <aside className="feedback" id={htmlId}>
-            {feedbackText ? <strong>{feedbackText}</strong> : null}
-            {children}
-        </aside>
+        <div className="feedback">
+            <span tabIndex={0}>
+                <FontAwesomeIcon icon={faComment as IconProp} /> Feedback
+            </span>
+            <aside id={htmlId}>
+                {feedbackText}
+                {children}
+            </aside>
+        </div>
     );
 };

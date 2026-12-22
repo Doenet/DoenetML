@@ -44,6 +44,8 @@ component! {
         domainMaxClosed2: by_planner,
         // A boolean in the current core; here a 0/1 cell.
         stable: by_planner { interactive, rendered },
+        // Shown or not, a display setting (ADR 0071, #2982).
+        hide: display,
     }
     list {
         names: [throughPoints, through],

@@ -273,7 +273,10 @@ fn census() {
     // its credit times whether it was, 6 more, live, with the cells they
     // read. `disabled` is a hold prop the renderer draws (#3305): 1 more
     // live, and 1 more cell. A raise of the live cap to 239.
-    assert!(golden[0] <= 239 && golden[1] == 388, "{golden:?}");
+    // A math input's entries `x`, `y` and `z`, and `numItems`, its
+    // list's count, none when blank (#2996): seven a math input,
+    // `scoring.doenet`'s nine have 63 more, all dead.
+    assert!(golden[0] <= 239 && golden[1] == 451, "{golden:?}");
 }
 
 /// At four seeds, and with every repeat at 0 to 4 iterations, the record

@@ -1,4 +1,10 @@
 .doenet-document {
+    .slider label {
+        @apply max-w-full gap-1 inline-flex items-baseline;
+        &.input-label-end {
+            flex-direction: row-reverse;
+        }
+    }
     .slider .slider-value {
         @apply ml-1;
     }
