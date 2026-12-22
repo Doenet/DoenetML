@@ -20,7 +20,7 @@ pub(super) fn given_text(ctx: &mut PlanCtx<'_, '_>, text: &str) -> Wire {
 }
 
 /// `<tabular>`.
-pub(crate) mod tabular {
+pub(crate) mod tabular_tag {
     use super::*;
 
     component! {
@@ -126,7 +126,7 @@ pub(crate) mod row {
     }
 }
 
-pub(crate) use tabular::DEFINITION as TABULAR;
+pub(crate) use tabular_tag::DEFINITION as TABULAR;
 
 #[cfg(all(test, feature = "testing"))]
 #[path = "tabular.spec.rs"]
