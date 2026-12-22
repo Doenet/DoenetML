@@ -348,6 +348,26 @@ impl<'a> PlanCtx<'_, 'a> {
         }
     }
 
+    /// Parameters written as literals that describe no distribution: an
+    /// error with the current core's `code` at attribute `attr` when the
+    /// element writes it, at the tag otherwise, boxing nothing: what it
+    /// draws is blanks (DIAGNOSTICS-2.1, 2.2; #3938).
+    pub(crate) fn unusable_parameters(
+        &mut self,
+        code: &'static str,
+        attr: Option<&str>,
+        message: &str,
+    ) {
+        let attr = attr
+            .filter(|a| self.written_attr_nodes(a).is_some())
+            .map(str::to_string);
+        self.error_not_boxing(&Error::UnusableParameters {
+            code,
+            attr,
+            message: message.into(),
+        });
+    }
+
     /// The element's component type.
     pub(crate) fn component_type(&self) -> ComponentType {
         self.elem().component_type

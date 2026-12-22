@@ -587,7 +587,11 @@ impl<'a> Planning<'a> {
     /// machinery plans it.
     fn plan_machinery(&mut self, t: TemplateId, e: ElemId, m: Machinery) -> Result<()> {
         match m {
-            Machinery::Answer => self.plan_answer(t, e),
+            Machinery::Answer => {
+                self.plan_answer(t, e)?;
+                self.plan_answer_reads_as(t, e);
+                Ok(())
+            }
             Machinery::Choice => self.plan_choice(t, e),
             Machinery::RepeatFor => {
                 self.plan_iteration_names(t, e);

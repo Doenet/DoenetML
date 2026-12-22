@@ -20,10 +20,10 @@ use crate::fmath;
 pub(crate) const MAX_WORK: f64 = 1e7;
 
 /// The largest whole number a double counts exactly (`2^53 - 1`).
-const MAX_SAFE: f64 = 9_007_199_254_740_991.0;
+pub(crate) const MAX_SAFE: f64 = 9_007_199_254_740_991.0;
 
 /// Whether `v` is a whole number a double counts exactly.
-fn safe_integer(v: f64) -> bool {
+pub(crate) fn safe_integer(v: f64) -> bool {
     v.is_finite() && v.fract() == 0.0 && v.abs() <= MAX_SAFE
 }
 

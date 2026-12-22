@@ -1,0 +1,2 @@
+<!-- from tags/repeat.md:350 -->
+<mathInput name="mi" prefill="7"/><textInput name="ti" prefill="a"/><p><repeat name="r" for="$mi $ti" valueName="v">[$v]</repeat></p><p>$r.numItems</p>
