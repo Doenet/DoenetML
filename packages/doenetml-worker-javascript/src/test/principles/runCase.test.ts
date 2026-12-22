@@ -19,9 +19,10 @@ import {
     roundTrip,
     runCase,
     stepActions,
+    wait,
     type RunnableCase,
 } from "./runCase";
-import type { DragPart, Expectation, Step } from "./specCases";
+import type { DragPart, Expectation, RendersCheck, Step } from "./specCases";
 
 const Mock = vi.fn();
 vi.stubGlobal("postMessage", Mock);
@@ -100,12 +101,183 @@ const credit = (value: number): Expectation => ({
     references: [{ ref: "$a.creditAchieved", value }],
 });
 
+/** Two animations, of `n` each 100 ms and of `m` each 300, started by
+ * `start` and `start2`. */
+const ANIMATED = `<p name="o"><number name="n">1</number> <number name="m">1</number></p>
+<animateFromSequence name="a" target="$n" from="1" to="9" animationInterval="100"/>
+<animateFromSequence name="b" target="$m" from="1" to="9" animationInterval="300"/>
+<callAction name="start" target="$a" actionName="startAnimation"/>
+<callAction name="stop" target="$a" actionName="stopAnimation"/>
+<callAction name="start2" target="$b" actionName="startAnimation"/>`;
+
+const o = (text: string): Expectation => ({
+    showsOf: [{ name: "o", shows: text }],
+});
+
 for (const core of ["js", "cells"] as CoreName[]) {
     describe.skipIf(
         core === "cells" && process.env.DOENET_TEST_CORE === "rust",
     )(
         `The case runner catches what a case gets wrong, with steps (${core})`,
         () => {
+            it("a wait: the steps an animation takes in it", async () => {
+                const c = (after: string): RunnableCase => ({
+                    doenetML: ANIMATED,
+                    expect: o("1 1"),
+                    steps: [
+                        { do: "click", name: "start", expect: o("1 1") },
+                        { do: "wait", ms: 250, expect: o(after) },
+                        { do: "wait", ms: 50, expect: o("4 1") },
+                    ],
+                });
+                expect(await failures(c("3 1"), core)).toBe("");
+                expect(await failures(c("4 1"), core)).toBe(
+                    'after step 2 (wait): o shows "3 1", expected "4 1"',
+                );
+            });
+
+            it("a wait: one that is stopped takes none, and one started after a wait counts from its start", async () => {
+                expect(
+                    await failures(
+                        {
+                            doenetML: ANIMATED,
+                            expect: o("1 1"),
+                            steps: [
+                                { do: "wait", ms: 1000, expect: o("1 1") },
+                                { do: "click", name: "start", expect: {} },
+                                { do: "wait", ms: 150, expect: o("2 1") },
+                                { do: "click", name: "stop", expect: {} },
+                                { do: "wait", ms: 1000, expect: o("2 1") },
+                                { do: "click", name: "start", expect: {} },
+                                { do: "click", name: "start2", expect: {} },
+                                { do: "wait", ms: 99, expect: o("2 1") },
+                                { do: "wait", ms: 1, expect: o("3 1") },
+                                { do: "wait", ms: 200, expect: o("5 2") },
+                            ],
+                        },
+                        core,
+                    ),
+                ).toBe("");
+            });
+
+            it("a wait: started and stopped again and again, an animation takes one step an interval", async () => {
+                const click = (name: string): Step => ({
+                    do: "click",
+                    name,
+                    expect: {},
+                });
+                expect(
+                    await failures(
+                        {
+                            doenetML: ANIMATED,
+                            expect: {},
+                            steps: [
+                                click("start"),
+                                click("stop"),
+                                click("start"),
+                                click("stop"),
+                                click("start"),
+                                { do: "wait", ms: 100, expect: o("2 1") },
+                                { do: "wait", ms: 100, expect: o("3 1") },
+                            ],
+                        },
+                        core,
+                    ),
+                ).toBe("");
+            });
+
+            it("a wait: an animation goes on after a reload, and a load starts afresh", async () => {
+                expect(
+                    await failures(
+                        {
+                            doenetML: ANIMATED,
+                            expect: {},
+                            steps: [
+                                { do: "wait", ms: 5000, expect: o("1 1") },
+                                { do: "click", name: "start", expect: {} },
+                                { do: "wait", ms: 200, expect: o("3 1") },
+                                { do: "reload", expect: o("3 1") },
+                                { do: "wait", ms: 99, expect: o("3 1") },
+                                { do: "wait", ms: 1, expect: o("4 1") },
+                                { do: "load", expect: o("1 1") },
+                                { do: "click", name: "start", expect: {} },
+                                { do: "wait", ms: 100, expect: o("2 1") },
+                            ],
+                        },
+                        core,
+                    ),
+                ).toBe("");
+            });
+
+            it("an animation nothing waits for takes no step, and its document saves what one without a clock does", async () => {
+                const factory = await headlessFactory(core);
+                const made = await factory.create({ doenetML: ANIMATED });
+                const start = await made.resolvePath("start");
+                if (start.status !== "resolved") throw Error("no start");
+                await made.dispatchAction({
+                    componentIdx: start.component.componentIdx,
+                    actionName: "callAction",
+                });
+                const saved = await made.serializeState();
+                // The cells core's clock isn't in the state, nor is a time
+                // its animation was told.
+                expect(JSON.stringify(saved.coreInfo)).not.toContain("time");
+                expect(await made.serializeState()).toEqual(saved);
+                if (core === "cells") {
+                    const untold = await factory.create({
+                        doenetML: ANIMATED,
+                        savedState: saved,
+                    });
+                    expect(await untold.serializeState()).toEqual(saved);
+                    await untold.advanceTime!(0);
+                    expect((await untold.serializeState()).coreState).not.toBe(
+                        saved.coreState,
+                    );
+                    await untold.terminate();
+                }
+                const n = await made.resolvePath("n");
+                if (n.status !== "resolved") throw Error("no n");
+                await new Promise((resolve) => setTimeout(resolve, 250));
+                expect(
+                    (
+                        await made.readProperties(n.component.componentIdx, [
+                            "value",
+                        ])
+                    ).value,
+                ).toBe(1);
+                await made.terminate();
+            });
+
+            it("refuses a time that isn't one, and a wait on a core with no clock", async () => {
+                const factory = await headlessFactory(core);
+                const made = await factory.create({
+                    doenetML: ANIMATED,
+                });
+                for (const ms of [-1, NaN, Infinity]) {
+                    await expect(made.advanceTime!(ms)).rejects.toThrow(
+                        /number of ms/,
+                    );
+                }
+                const { advanceTime: _, ...rest } = made;
+                await expect(
+                    wait(
+                        {
+                            ...rest,
+                            capabilities: {
+                                ...made.capabilities,
+                                clock: undefined,
+                            },
+                        },
+                        core,
+                        100,
+                    ),
+                ).rejects.toThrow(`the ${core} core has no clock`);
+                await made.terminate();
+                await expect(made.advanceTime!(1)).rejects.toThrow(
+                    /terminated/,
+                );
+            });
+
             it("a dragged point: where it renders", async () => {
                 expect(
                     await failures(
@@ -869,6 +1041,91 @@ for (const core of ["js", "cells"] as CoreName[]) {
                 expect(await run("(2,3/2)")).eq("");
                 expect(await run("(2,1.25)")).toMatch(
                     /^after the load: \$P is [^\n]*, expected "\(2,1\.25\)"$/,
+                );
+            });
+
+            it("a graph panned, beside one whose axes are fixed", async () => {
+                /** `g`, with fixAxes or not, and the free graph `free`,
+                 * each panned to (-5, 15, -8, 12); `g` claimed by
+                 * `claim`, `free` claimed panned, which shows the steps
+                 * are dispatched. */
+                const panned = (fixAxes: boolean, claim: Expectation) =>
+                    failures(
+                        {
+                            doenetML: `<graph name="g"${fixAxes ? " fixAxes" : ""}/><graph name="free"/>`,
+                            expect: {
+                                renders: {
+                                    g: { xMin: -10, navigable: !fixAxes },
+                                },
+                            },
+                            steps: [
+                                {
+                                    do: "navigate",
+                                    name: "g",
+                                    to: [-5, 15, -8, 12],
+                                    expect: claim,
+                                },
+                                {
+                                    do: "navigate",
+                                    name: "free",
+                                    to: [-5, 15, -8, 12],
+                                    expect: {
+                                        renders: {
+                                            free: {
+                                                xMin: -5,
+                                                xMax: 15,
+                                                yMin: -8,
+                                                yMax: 12,
+                                            },
+                                        },
+                                    },
+                                },
+                            ],
+                        },
+                        core,
+                    );
+                const at = (xMin: number, xMax: number) => ({
+                    renders: { g: { xMin, xMax } },
+                });
+                expect(await panned(false, at(-5, 15))).eq("");
+                expect(await panned(false, at(-10, 10))).toMatch(
+                    /^after step 1 \(navigate\): renders g: xMin is -5, expected -10\nafter step 1 \(navigate\): renders g: xMax is 15, expected 10$/,
+                );
+                expect(await panned(true, at(-10, 10))).eq("");
+                expect(await panned(true, at(-5, 15))).toMatch(
+                    /^after step 1 \(navigate\): renders g: xMin is -10, expected -5\n[^\n]*xMax is 10, expected 15$/,
+                );
+            });
+
+            it("a graph itself, and a legend in it", async () => {
+                const doenetML =
+                    '<graph name="g" xMin="-5" displayXAxis="false"><line>y=x</line><legend name="lg"><label>a</label><label>b</label></legend></graph>';
+                const renders = (g: RendersCheck, lg: RendersCheck) =>
+                    failures(
+                        { doenetML, expect: { renders: { g, lg } } },
+                        core,
+                    );
+                expect(
+                    await renders(
+                        {
+                            kind: "graph",
+                            xMin: -5,
+                            xAxis: false,
+                            xLabel: "",
+                            width: "425px",
+                        },
+                        { kind: "legend", position: "upperright" },
+                    ),
+                ).eq("");
+                expect(await renders({ xMin: -10 }, {})).toMatch(
+                    /^after the load: renders g: xMin is -5, expected -10$/,
+                );
+                // A graph's description is the graph's, not correctness's.
+                expect(await renders({ xAxis: true }, {})).toMatch(
+                    /^after the load: renders g: xAxis is false, expected true$/,
+                );
+                expect(await renders({}, { kind: "point" })).toMatch(
+                    /^after the load: renders lg: it is drawn as a legend, expected a point$/,
                 );
             });
 
@@ -1639,6 +1896,29 @@ for (const core of ["js", "cells"] as CoreName[]) {
         },
     );
 }
+
+describe("a navigate step", () => {
+    const step = {
+        do: "navigate",
+        name: "g",
+        to: [-5, 15, -8, 12],
+        expect: {},
+    } as Extract<Step, { do: "navigate" }>;
+    it("is each core's own action for a pan or a zoom, with the new bounds", () => {
+        const args = { xMin: -5, xMax: 15, yMin: -8, yMax: 12 };
+        expect(stepActions("js", step, 3, "graph")).toEqual([
+            { componentIdx: 3, actionName: "changeAxisLimits", args },
+        ]);
+        expect(stepActions("cells", step, 3, "graph")).toEqual([
+            { componentIdx: 3, actionName: "changeBoundingBox", args },
+        ]);
+    });
+    it("navigates only a graph", () => {
+        expect(() => stepActions("js", step, 3, "point")).toThrow(
+            /a <point> is not a graph to navigate/,
+        );
+    });
+});
 
 describe("a click step's action", () => {
     // What a renderer sends: a button's action with nothing, an object's

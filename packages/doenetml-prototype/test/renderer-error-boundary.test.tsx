@@ -57,7 +57,7 @@ describe("a renderer that throws", () => {
                 </Provider>,
             );
         });
-        const box = container.querySelector(".dast-error");
+        const box = container.querySelector("[data-doenet-error]");
         expect(box?.textContent).toBe("Error: <em> could not be shown: no ink");
         expect(box?.closest(".para")?.textContent).toBe(
             "Before Error: <em> could not be shown: no ink after",

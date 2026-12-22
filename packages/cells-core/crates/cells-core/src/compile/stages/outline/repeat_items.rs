@@ -128,6 +128,27 @@ impl Outlining<'_> {
                             },
                         );
                     }
+                    // Options that each hold several components: each
+                    // pick a record, a name after the item checked
+                    // against every option (CHOICES-1.5).
+                    _ if types.iter().all(Option::is_none)
+                        && let Some(n) = self.settled.choices[cid.index()].num_to_select =>
+                    {
+                        let sources = self.settled.choices[cid.index()]
+                            .branches
+                            .iter()
+                            .map(|&b| (b, ROOT_SCOPE))
+                            .collect();
+                        self.settled.record_sets.insert(
+                            sub,
+                            RecordSet {
+                                sources,
+                                ones: n,
+                                repeats: Vec::new(),
+                            },
+                        );
+                        self.ar.forget_walks();
+                    }
                     _ => {}
                 }
                 continue;

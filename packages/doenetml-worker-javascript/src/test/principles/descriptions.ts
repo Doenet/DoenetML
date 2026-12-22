@@ -7,7 +7,9 @@
  * JavaScript core sends a description as a `description` element among
  * the component's children (its viewer draws it in a closed disclosure the
  * reader opens, `utils/Description.tsx`); the cells core sends none
- * (#4134), which reads as `""`.
+ * (#4134), which reads as `""`. A graph's is read into the rest of its
+ * description (`./graphics.ts`'s `describeGraph`, called by `runCase`), so
+ * a check names its bounds and its description alike.
  */
 import type { HeadlessFlatDast, HeadlessFlatDastElement } from "@doenet/utils";
 
@@ -15,8 +17,9 @@ import type { HeadlessFlatDast, HeadlessFlatDastElement } from "@doenet/utils";
 export const DESCRIPTION_FIELDS = new Set(["description"]);
 
 /** The components drawn with a description of their own, besides the
- * inputs, which `./correctness.ts` describes. */
-export const DESCRIBED = new Set(["image", "video", "graph", "chart"]);
+ * inputs, which `./correctness.ts` describes, and a graph, which
+ * `describeGraph` describes. */
+export const DESCRIBED = new Set(["image", "video", "chart"]);
 
 /** What an element shows, by its id: `shows`'s reading, which the caller
  * passes in (`./shows` reads a graph through `./graphics`). */

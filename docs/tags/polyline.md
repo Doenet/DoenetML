@@ -206,8 +206,6 @@ expectedFailures:
         ref: "#3320, #4059"
         reason: "draggable and verticesDraggable read as a number, 1 or 0, and rigid is an unknown property"
         fails:
-            - "after the load: $c.draggable is"
-            - "after the load: $c.verticesDraggable is"
             - "after the load: $c.rigid is"
 ```
 

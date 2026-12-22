@@ -201,7 +201,9 @@ export const ChoiceInput: BasicComponent<ChoiceInputData> = ({
     }
 
     const inputType = props.selectMultiple ? "checkbox" : "radio";
-    const displayLabel = processLabelWithMath(props.label, props.labelHasLatex);
+    const labelContent = processLabelWithMath(props.label, props.labelHasLatex);
+    // In the span its `<label>` draws, as in `DoenetViewer`.
+    const displayLabel = labelContent ? <span>{labelContent}</span> : null;
 
     if (onServer) {
         const selectedIds = orderedChoices
