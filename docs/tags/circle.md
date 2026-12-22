@@ -559,7 +559,11 @@ expectedFailures:
 **Statement.** A circle's properties (PROPERTIES-1.1) are `center`, a point; `radius`; `diameter`,
 twice the radius; `area` and `circumference`; and `throughPoints`, the points written as `through`,
 an index reaching one point and a second index one coordinate (`$c.throughPoints[2]`,
-`$c.throughPoints[2][1]`, PROPERTIES-1.5), and an empty list with none written. Whether an area or
+`$c.throughPoints[2][1]`, PROPERTIES-1.5), and an empty list with none written. A radius written
+to it (PROPERTIES-1.2), through an input bound to it, scales the circle about its center, moving
+the points it passes through, and the points they are written from; a circle through a single
+point with no `center` written keeps the point instead, its center moving. A negative radius
+written is 0, as a negative `radius` attribute is. Whether an area or
 a circumference worked out from numbers is written exactly (`9π`) or as a decimal is open (#4066),
 so the cases check them as values compared as math, never as shown.
 
@@ -613,6 +617,73 @@ expectedFailures:
         reason: "reading an empty throughPoints stops the core"
         fails:
             - "does not load"
+```
+
+```yaml case
+name: a radius written through an input scales the circle about its center, a negative one is 0, and a circle through one point keeps the point
+doenetML: |
+    <graph>
+      <point name="Q">(3,4)</point>
+      <point name="A">(-2,0)</point>
+      <point name="B">(2,0)</point>
+      <circle name="a" center="(1,2)" radius="3"/>
+      <circle name="b" through="(2,-3)"/>
+      <circle name="d" center="(0,0)" through="$Q"/>
+      <circle name="e" through="$A $B"/>
+    </graph>
+    <mathInput name="ra" bindValueTo="$a.radius"/>
+    <mathInput name="rb" bindValueTo="$b.radius"/>
+    <mathInput name="rd" bindValueTo="$d.radius"/>
+    <mathInput name="re" bindValueTo="$e.radius"/>
+expect:
+    renders:
+        b: { center: [2, -4], radius: 1 }
+        d: { center: [0, 0], radius: 5 }
+        e: { center: [0, 0], radius: 2 }
+steps:
+    - do: typeMath
+      name: ra
+      value: "5"
+      expect:
+          renders:
+              a: { center: [1, 2], radius: 5 }
+    - do: typeMath
+      name: ra
+      value: "-4"
+      expect:
+          renders:
+              a: { center: [1, 2], radius: 0 }
+          references:
+              - { ref: $ra, value: 0 }
+    - do: typeMath
+      name: rb
+      value: "5"
+      expect:
+          renders:
+              b: { center: [2, -8], radius: 5 }
+          references:
+              - { ref: "$b.throughPoints[1]", value: "(2,-3)" }
+    - do: typeMath
+      name: rd
+      value: "10"
+      expect:
+          renders:
+              d: { center: [0, 0], radius: 10 }
+              Q: { coords: [6, 8] }
+    - do: typeMath
+      name: re
+      value: "4"
+      expect:
+          renders:
+              e: { center: [0, 0], radius: 4 }
+              A: { coords: [-4, 0] }
+              B: { coords: [4, 0] }
+expectedFailures:
+    cells:
+        ref: "#3447"
+        reason: "throughPoints gives one coordinate, not points"
+        fails:
+            - "after step 3 (typeMath): $b.throughPoints[1] is"
 ```
 
 ### circle.attribute-properties: `filled` and `draggable` are properties
@@ -761,7 +832,9 @@ expectedFailures:
 **Statement.** A circle in a graph is dragged whole: it moves by a translation, and its radius stays
 (INTERACTION-1.4). What it is written from takes the move (INTERACTION-1.2): a center written as a
 point moves, and so does the point it is written from; through points move by the same amount, and
-so do the points they are written from; a radius written from an input keeps its value. A circle
+so do the points they are written from; a radius written from an input keeps its value. A center
+or a through point written from a point constrained to a grid moves the whole circle by where that
+point lands. A circle
 whose center is a symbol can't move, so it doesn't (INTERACTION-1.4). `fixed`, `fixLocation` and
 `draggable="false"` hold it (INHERITANCE-1.1, INHERITANCE-1.2, INHERITANCE-1.3), and a reload
 restores it where the drag left it (SAVING-2.1). The cases of INTERACTION-1.2, INTERACTION-1.4,
@@ -895,4 +968,34 @@ expectedFailures:
         fails:
             - "after the load: $c.center is"
             - "after step 1 (drag): $c.center is"
+```
+
+```yaml case
+name: a center or a through point from a point constrained to a grid moves the whole circle by where that point lands
+doenetML: |
+    <graph>
+      <point name="P">(3,4)<constrainToGrid dx="3" dy="2"/></point>
+      <circle name="a" center="$P" radius="1"/>
+      <point name="Q">(6,8)<constrainToGrid dx="3" dy="2"/></point>
+      <circle name="b" center="(3,4)" through="$Q"/>
+    </graph>
+expect:
+    renders:
+        a: { center: [3, 4], radius: 1 }
+        b: { center: [3, 4], radius: 5 }
+steps:
+    - do: drag
+      name: a
+      to: [4.2, 5.3]
+      expect:
+          renders:
+              a: { center: [3, 6], radius: 1 }
+              P: { coords: [3, 6] }
+    - do: drag
+      name: b
+      to: [4.2, 5.3]
+      expect:
+          renders:
+              b: { center: [3, 6], radius: 5 }
+              Q: { coords: [6, 10] }
 ```

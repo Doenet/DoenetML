@@ -1057,7 +1057,8 @@ direction (INTERACTION-1.4). What it is written from takes the move (INTERACTION
 written as `through` move by the same amount, and so do the points they are written from; a line
 written with a point and a `slope` keeps its slope, and its point moves; a line written as an
 equation takes the equation of the line where it is dropped, and an equation written from an input
-is written back to it. A line whose point is a symbol, or blank, can't move as a whole, so it
+is written back to it. A point written from a point constrained to a grid moves the whole line by
+where that point lands. A line whose point is a symbol, or blank, can't move as a whole, so it
 doesn't move (INTERACTION-1.4). `fixed`, `fixLocation` and `draggable="false"` hold it
 (INHERITANCE-1.1, INHERITANCE-1.2, INHERITANCE-1.3), and a reload restores it where the drag left
 it (SAVING-2.1). The cases of INTERACTION-1.2, INTERACTION-1.4, INHERITANCE-1.2 and
@@ -1217,4 +1218,33 @@ expectedFailures:
             - "after step 1 (drag): $l.points[1] is"
             - "after step 1 (drag): $l.points[2] is"
             - "after step 2 (drag): $m.points[1] is"
+```
+
+```yaml case
+name: a point from a point constrained to a grid moves the whole line by where that point lands
+doenetML: |
+    <graph>
+      <point name="P">(3,5)<constrainToGrid dx="2" dy="3"/></point>
+      <point name="Q">(-4,-1)</point>
+      <line name="l" through="$P $Q"/>
+    </graph>
+expect:
+    renders:
+        l: { points: [[4, 6], [-4, -1]] }
+steps:
+    - do: drag
+      name: l
+      to: [[4.5, 2], [-3.5, -5]]
+      expect:
+          renders:
+              l: { points: [[4, 3], [-4, -4]] }
+              P: { coords: [4, 3] }
+              Q: { coords: [-4, -4] }
+expectedFailures:
+    cells:
+        ref: "#3369"
+        reason: "the whole drag writes each point, and the one from the free point goes where it was asked"
+        fails:
+            - "after step 1 (drag): renders l: points"
+            - "after step 1 (drag): renders Q: coords"
 ```

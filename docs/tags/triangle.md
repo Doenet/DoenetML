@@ -172,7 +172,9 @@ expect:
 ### triangle.drag: dragged as a polygon is
 
 **Statement.** A reader drags a triangle whole or by one vertex, as a polygon (polygon.drag), and a
-reload restores it where the drag left it (SAVING-2.1).
+reload restores it where the drag left it (SAVING-2.1). A point extending a vertex
+(`$t.vertices[1]`) is drawn there, moves with the triangle, and dragged, moves that vertex
+(REFERENCES-1.4).
 
 ```yaml case
 name: dragged whole, then by its second vertex, and restored after a reload
@@ -198,6 +200,40 @@ steps:
       expect:
           renders:
               t: { vertices: [[1, 1], [6, 0], [5, 4]] }
+```
+
+```yaml case
+name: points extending its vertices drag them, and move with it
+doenetML: |
+    <graph>
+      <triangle name="t" vertices="(-8,5) (6,2)"/>
+      <point name="A" extend="$t.vertices[1]"/>
+      <point name="C" extend="$t.vertices[3]"/>
+    </graph>
+expect:
+    renders:
+        t: { vertices: [[-8, 5], [6, 2], [0, 0]] }
+        C: { coords: [0, 0] }
+steps:
+    - do: drag
+      name: t
+      to: [[-5, 7], [9, 4], [3, 2]]
+      expect:
+          renders:
+              A: { coords: [-5, 7] }
+              C: { coords: [3, 2] }
+    - do: drag
+      name: A
+      to: [7, -4]
+      expect:
+          renders:
+              t: { vertices: [[7, -4], [9, 4], [3, 2]] }
+    - do: drag
+      name: C
+      to: [-1, 8]
+      expect:
+          renders:
+              t: { vertices: [[7, -4], [9, 4], [-1, 8]] }
 ```
 
 ## Drawing
