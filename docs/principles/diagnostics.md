@@ -692,6 +692,374 @@ expectedFailures:
             - 'after step 1 (click): unexpected info cells-missing-operand at "<math name=\"m\">8/</math>'
 ```
 
+```yaml case
+principle: ACTIONS-1.4
+name: an updateValue on an entry past the end of a list that can grow changes nothing, with an info, and sets the entry once it is there
+doenetML: |
+    <list name="scores" type="number"/> | <list name="two" type="number">1 2</list>
+    <updateValue name="add" target="$scores" newValue="$scores 5"/>
+    <updateValue name="first" target="$scores[1]" newValue="$scores[1] + 1"/>
+    <updateValue name="addTwo" target="$two" newValue="$two 3"/>
+    <updateValue name="third" target="$two[3]" newValue="7"/>
+expect: { shows: "| 1, 2" }
+steps:
+    - do: click
+      name: first
+      expect:
+          shows: "| 1, 2"
+          diagnostics:
+              - { level: info, marks: '<updateValue name="first" target="$scores[1]" newValue="$scores[1] + 1"/>', code: doenet-w0043 }
+    - do: click
+      name: third
+      expect:
+          shows: "| 1, 2"
+          diagnostics:
+              - { level: info, marks: '<updateValue name="first" target="$scores[1]" newValue="$scores[1] + 1"/>', code: doenet-w0043 }
+              - { level: info, marks: '<updateValue name="third" target="$two[3]" newValue="7"/>', code: doenet-w0043 }
+    - do: click
+      name: add
+      expect:
+          shows: "5 | 1, 2"
+          diagnostics:
+              - { level: info, marks: '<updateValue name="first" target="$scores[1]" newValue="$scores[1] + 1"/>', code: doenet-w0043 }
+              - { level: info, marks: '<updateValue name="third" target="$two[3]" newValue="7"/>', code: doenet-w0043 }
+    - do: click
+      name: first
+      expect:
+          shows: "6 | 1, 2"
+          diagnostics:
+              - { level: info, marks: '<updateValue name="first" target="$scores[1]" newValue="$scores[1] + 1"/>', code: doenet-w0043 }
+              - { level: info, marks: '<updateValue name="third" target="$two[3]" newValue="7"/>', code: doenet-w0043 }
+    - do: click
+      name: addTwo
+      expect:
+          shows: "6 | 1, 2, 3"
+          diagnostics:
+              - { level: info, marks: '<updateValue name="first" target="$scores[1]" newValue="$scores[1] + 1"/>', code: doenet-w0043 }
+              - { level: info, marks: '<updateValue name="third" target="$two[3]" newValue="7"/>', code: doenet-w0043 }
+    - do: click
+      name: third
+      expect:
+          shows: "6 | 1, 2, 7"
+          diagnostics:
+              - { level: info, marks: '<updateValue name="first" target="$scores[1]" newValue="$scores[1] + 1"/>', code: doenet-w0043 }
+              - { level: info, marks: '<updateValue name="third" target="$two[3]" newValue="7"/>', code: doenet-w0043 }
+expectedFailures:
+    cells:
+        ref: "#4101"
+        reason: "a warning (w0223), not the info, at each click past the end"
+        fails:
+            - 'after step 1 (click): no info at "<updateValue name=\"first\"'
+            - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"first\"'
+            - 'after step 2 (click): no info at "<updateValue name=\"first\"'
+            - 'after step 2 (click): no info at "<updateValue name=\"third\"'
+            - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue name=\"first\"'
+            - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue name=\"third\"'
+            - 'after step 3 (click): no info at "<updateValue name=\"first\"'
+            - 'after step 3 (click): no info at "<updateValue name=\"third\"'
+            - 'after step 3 (click): unexpected warning doenet-w0223 at "<updateValue name=\"first\"'
+            - 'after step 3 (click): unexpected warning doenet-w0223 at "<updateValue name=\"third\"'
+            - 'after step 4 (click): no info at "<updateValue name=\"first\"'
+            - 'after step 4 (click): no info at "<updateValue name=\"third\"'
+            - 'after step 4 (click): unexpected warning doenet-w0223 at "<updateValue name=\"first\"'
+            - 'after step 4 (click): unexpected warning doenet-w0223 at "<updateValue name=\"third\"'
+            - 'after step 5 (click): no info at "<updateValue name=\"first\"'
+            - 'after step 5 (click): no info at "<updateValue name=\"third\"'
+            - 'after step 5 (click): unexpected warning doenet-w0223 at "<updateValue name=\"first\"'
+            - 'after step 5 (click): unexpected warning doenet-w0223 at "<updateValue name=\"third\"'
+            - 'after step 6 (click): no info at "<updateValue name=\"first\"'
+            - 'after step 6 (click): no info at "<updateValue name=\"third\"'
+            - 'after step 6 (click): unexpected warning doenet-w0223 at "<updateValue name=\"first\"'
+            - 'after step 6 (click): unexpected warning doenet-w0223 at "<updateValue name=\"third\"'
+```
+
+```yaml case
+principle: ACTIONS-1.4
+name: a list write refused by a fixed a value decides is an info when clicked, and one refused by a fixed the DoenetML writes is an error at load, whatever a value fixes around it
+doenetML: |
+    <booleanInput name="bi" prefill="true"/>
+    <booleanInput name="bi2"/>
+    <p name="v"><list name="l1" type="number" fixed="$bi">1 2</list> | <math name="a">1</math> <math name="b" fixed="$bi">2</math> | <group fixed="$bi"><list name="l3" type="number">1 2</list></group> | <list name="inner" type="number" fixed="$bi">1 2</list> | <list name="w" type="number" fixed>1 2</list> | <group fixed="$bi"><list name="w2" type="number" fixed="true">1 2</list></group> | <math name="c" fixed>1</math> <math name="d" fixed="$bi2">2</math></p>
+    <graph><point name="Q" fixLocation="$bi">(1, 2)</point></graph>
+    <p name="pts"><list name="l5" type="point">(3, 4) $Q</list> | <list name="w3" type="point" fixed>(3, 4) $Q</list></p>
+    <list name="l2">$a $b</list>
+    <list name="l4" type="number">$inner</list>
+    <list name="w4">$c $d</list>
+    <updateValue name="u1" target="$l1" newValue="5 6"/>
+    <updateValue name="u2" target="$l2" newValue="5 6"/>
+    <updateValue name="u3" target="$l3" newValue="5 6"/>
+    <updateValue name="u4" target="$l4" newValue="5 6"/>
+    <updateValue name="u5" target="$l5" newValue="(5, 6) (7, 8)"/>
+    <p name="btn"><updateValue name="uw" target="$w" newValue="5 6"/><updateValue name="uw2" target="$w2" newValue="5 6"/><updateValue name="uw3" target="$w3" newValue="(5, 6) (7, 8)"/><updateValue name="uw4" target="$w4" newValue="5 6"/></p>
+expect:
+    showsOf:
+        - { name: v, shows: "1, 2 | 1 2 | 1, 2 | 1, 2 | 1, 2 | 1, 2 | 1 2" }
+        - { name: pts, shows: "(3, 4), (1, 2) | (3, 4), (1, 2)" }
+        - { name: btn, shows: "⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧" }
+    diagnostics:
+        - { level: error, marks: '<updateValue name="uw" target="$w" newValue="5 6"/>' }
+        - { level: error, marks: '<updateValue name="uw2" target="$w2" newValue="5 6"/>' }
+        - { level: error, marks: '<updateValue name="uw3" target="$w3" newValue="(5, 6) (7, 8)"/>' }
+        - { level: error, marks: '<updateValue name="uw4" target="$w4" newValue="5 6"/>' }
+steps:
+    - do: click
+      name: u1
+      expect:
+          diagnostics:
+              - { level: info, marks: '<updateValue name="u1" target="$l1" newValue="5 6"/>' }
+              - { level: error, marks: '<updateValue name="uw" target="$w" newValue="5 6"/>' }
+              - { level: error, marks: '<updateValue name="uw2" target="$w2" newValue="5 6"/>' }
+              - { level: error, marks: '<updateValue name="uw3" target="$w3" newValue="(5, 6) (7, 8)"/>' }
+              - { level: error, marks: '<updateValue name="uw4" target="$w4" newValue="5 6"/>' }
+    - do: click
+      name: u2
+      expect:
+          diagnostics:
+              - { level: info, marks: '<updateValue name="u1" target="$l1" newValue="5 6"/>' }
+              - { level: info, marks: '<updateValue name="u2" target="$l2" newValue="5 6"/>' }
+              - { level: error, marks: '<updateValue name="uw" target="$w" newValue="5 6"/>' }
+              - { level: error, marks: '<updateValue name="uw2" target="$w2" newValue="5 6"/>' }
+              - { level: error, marks: '<updateValue name="uw3" target="$w3" newValue="(5, 6) (7, 8)"/>' }
+              - { level: error, marks: '<updateValue name="uw4" target="$w4" newValue="5 6"/>' }
+    - do: click
+      name: u3
+      expect:
+          diagnostics:
+              - { level: info, marks: '<updateValue name="u1" target="$l1" newValue="5 6"/>' }
+              - { level: info, marks: '<updateValue name="u2" target="$l2" newValue="5 6"/>' }
+              - { level: info, marks: '<updateValue name="u3" target="$l3" newValue="5 6"/>' }
+              - { level: error, marks: '<updateValue name="uw" target="$w" newValue="5 6"/>' }
+              - { level: error, marks: '<updateValue name="uw2" target="$w2" newValue="5 6"/>' }
+              - { level: error, marks: '<updateValue name="uw3" target="$w3" newValue="(5, 6) (7, 8)"/>' }
+              - { level: error, marks: '<updateValue name="uw4" target="$w4" newValue="5 6"/>' }
+    - do: click
+      name: u4
+      expect:
+          diagnostics:
+              - { level: info, marks: '<updateValue name="u1" target="$l1" newValue="5 6"/>' }
+              - { level: info, marks: '<updateValue name="u2" target="$l2" newValue="5 6"/>' }
+              - { level: info, marks: '<updateValue name="u3" target="$l3" newValue="5 6"/>' }
+              - { level: info, marks: '<updateValue name="u4" target="$l4" newValue="5 6"/>' }
+              - { level: error, marks: '<updateValue name="uw" target="$w" newValue="5 6"/>' }
+              - { level: error, marks: '<updateValue name="uw2" target="$w2" newValue="5 6"/>' }
+              - { level: error, marks: '<updateValue name="uw3" target="$w3" newValue="(5, 6) (7, 8)"/>' }
+              - { level: error, marks: '<updateValue name="uw4" target="$w4" newValue="5 6"/>' }
+    - do: click
+      name: u5
+      expect:
+          showsOf:
+              - { name: v, shows: "1, 2 | 1 2 | 1, 2 | 1, 2 | 1, 2 | 1, 2 | 1 2" }
+              - { name: pts, shows: "(3, 4), (1, 2) | (3, 4), (1, 2)" }
+          diagnostics:
+              - { level: info, marks: '<updateValue name="u1" target="$l1" newValue="5 6"/>' }
+              - { level: info, marks: '<updateValue name="u2" target="$l2" newValue="5 6"/>' }
+              - { level: info, marks: '<updateValue name="u3" target="$l3" newValue="5 6"/>' }
+              - { level: info, marks: '<updateValue name="u4" target="$l4" newValue="5 6"/>' }
+              - { level: info, marks: '<updateValue name="u5" target="$l5" newValue="(5, 6) (7, 8)"/>' }
+              - { level: error, marks: '<updateValue name="uw" target="$w" newValue="5 6"/>' }
+              - { level: error, marks: '<updateValue name="uw2" target="$w2" newValue="5 6"/>' }
+              - { level: error, marks: '<updateValue name="uw3" target="$w3" newValue="(5, 6) (7, 8)"/>' }
+              - { level: error, marks: '<updateValue name="uw4" target="$w4" newValue="5 6"/>' }
+    - do: setBoolean
+      name: bi
+      value: false
+      expect:
+          showsOf:
+              - { name: v, shows: "1, 2 | 1 2 | 1, 2 | 1, 2 | 1, 2 | 1, 2 | 1 2" }
+          diagnostics:
+              - { level: info, marks: '<updateValue name="u1" target="$l1" newValue="5 6"/>' }
+              - { level: info, marks: '<updateValue name="u2" target="$l2" newValue="5 6"/>' }
+              - { level: info, marks: '<updateValue name="u3" target="$l3" newValue="5 6"/>' }
+              - { level: info, marks: '<updateValue name="u4" target="$l4" newValue="5 6"/>' }
+              - { level: info, marks: '<updateValue name="u5" target="$l5" newValue="(5, 6) (7, 8)"/>' }
+              - { level: error, marks: '<updateValue name="uw" target="$w" newValue="5 6"/>' }
+              - { level: error, marks: '<updateValue name="uw2" target="$w2" newValue="5 6"/>' }
+              - { level: error, marks: '<updateValue name="uw3" target="$w3" newValue="(5, 6) (7, 8)"/>' }
+              - { level: error, marks: '<updateValue name="uw4" target="$w4" newValue="5 6"/>' }
+    - do: click
+      name: u1
+      expect:
+          showsOf:
+              - { name: v, shows: "5, 6 | 1 2 | 1, 2 | 1, 2 | 1, 2 | 1, 2 | 1 2" }
+          diagnostics:
+              - { level: info, marks: '<updateValue name="u1" target="$l1" newValue="5 6"/>' }
+              - { level: info, marks: '<updateValue name="u2" target="$l2" newValue="5 6"/>' }
+              - { level: info, marks: '<updateValue name="u3" target="$l3" newValue="5 6"/>' }
+              - { level: info, marks: '<updateValue name="u4" target="$l4" newValue="5 6"/>' }
+              - { level: info, marks: '<updateValue name="u5" target="$l5" newValue="(5, 6) (7, 8)"/>' }
+              - { level: error, marks: '<updateValue name="uw" target="$w" newValue="5 6"/>' }
+              - { level: error, marks: '<updateValue name="uw2" target="$w2" newValue="5 6"/>' }
+              - { level: error, marks: '<updateValue name="uw3" target="$w3" newValue="(5, 6) (7, 8)"/>' }
+              - { level: error, marks: '<updateValue name="uw4" target="$w4" newValue="5 6"/>' }
+    - do: click
+      name: u2
+      expect:
+          showsOf:
+              - { name: v, shows: "5, 6 | 5 6 | 1, 2 | 1, 2 | 1, 2 | 1, 2 | 1 2" }
+          diagnostics:
+              - { level: info, marks: '<updateValue name="u1" target="$l1" newValue="5 6"/>' }
+              - { level: info, marks: '<updateValue name="u2" target="$l2" newValue="5 6"/>' }
+              - { level: info, marks: '<updateValue name="u3" target="$l3" newValue="5 6"/>' }
+              - { level: info, marks: '<updateValue name="u4" target="$l4" newValue="5 6"/>' }
+              - { level: info, marks: '<updateValue name="u5" target="$l5" newValue="(5, 6) (7, 8)"/>' }
+              - { level: error, marks: '<updateValue name="uw" target="$w" newValue="5 6"/>' }
+              - { level: error, marks: '<updateValue name="uw2" target="$w2" newValue="5 6"/>' }
+              - { level: error, marks: '<updateValue name="uw3" target="$w3" newValue="(5, 6) (7, 8)"/>' }
+              - { level: error, marks: '<updateValue name="uw4" target="$w4" newValue="5 6"/>' }
+    - do: click
+      name: u3
+      expect:
+          showsOf:
+              - { name: v, shows: "5, 6 | 5 6 | 5, 6 | 1, 2 | 1, 2 | 1, 2 | 1 2" }
+          diagnostics:
+              - { level: info, marks: '<updateValue name="u1" target="$l1" newValue="5 6"/>' }
+              - { level: info, marks: '<updateValue name="u2" target="$l2" newValue="5 6"/>' }
+              - { level: info, marks: '<updateValue name="u3" target="$l3" newValue="5 6"/>' }
+              - { level: info, marks: '<updateValue name="u4" target="$l4" newValue="5 6"/>' }
+              - { level: info, marks: '<updateValue name="u5" target="$l5" newValue="(5, 6) (7, 8)"/>' }
+              - { level: error, marks: '<updateValue name="uw" target="$w" newValue="5 6"/>' }
+              - { level: error, marks: '<updateValue name="uw2" target="$w2" newValue="5 6"/>' }
+              - { level: error, marks: '<updateValue name="uw3" target="$w3" newValue="(5, 6) (7, 8)"/>' }
+              - { level: error, marks: '<updateValue name="uw4" target="$w4" newValue="5 6"/>' }
+    - do: click
+      name: u4
+      expect:
+          showsOf:
+              - { name: v, shows: "5, 6 | 5 6 | 5, 6 | 5, 6 | 1, 2 | 1, 2 | 1 2" }
+          diagnostics:
+              - { level: info, marks: '<updateValue name="u1" target="$l1" newValue="5 6"/>' }
+              - { level: info, marks: '<updateValue name="u2" target="$l2" newValue="5 6"/>' }
+              - { level: info, marks: '<updateValue name="u3" target="$l3" newValue="5 6"/>' }
+              - { level: info, marks: '<updateValue name="u4" target="$l4" newValue="5 6"/>' }
+              - { level: info, marks: '<updateValue name="u5" target="$l5" newValue="(5, 6) (7, 8)"/>' }
+              - { level: error, marks: '<updateValue name="uw" target="$w" newValue="5 6"/>' }
+              - { level: error, marks: '<updateValue name="uw2" target="$w2" newValue="5 6"/>' }
+              - { level: error, marks: '<updateValue name="uw3" target="$w3" newValue="(5, 6) (7, 8)"/>' }
+              - { level: error, marks: '<updateValue name="uw4" target="$w4" newValue="5 6"/>' }
+    - do: click
+      name: u5
+      expect:
+          showsOf:
+              - { name: pts, shows: "(5, 6), (7, 8) | (3, 4), (7, 8)" }
+          diagnostics:
+              - { level: info, marks: '<updateValue name="u1" target="$l1" newValue="5 6"/>' }
+              - { level: info, marks: '<updateValue name="u2" target="$l2" newValue="5 6"/>' }
+              - { level: info, marks: '<updateValue name="u3" target="$l3" newValue="5 6"/>' }
+              - { level: info, marks: '<updateValue name="u4" target="$l4" newValue="5 6"/>' }
+              - { level: info, marks: '<updateValue name="u5" target="$l5" newValue="(5, 6) (7, 8)"/>' }
+              - { level: error, marks: '<updateValue name="uw" target="$w" newValue="5 6"/>' }
+              - { level: error, marks: '<updateValue name="uw2" target="$w2" newValue="5 6"/>' }
+              - { level: error, marks: '<updateValue name="uw3" target="$w3" newValue="(5, 6) (7, 8)"/>' }
+              - { level: error, marks: '<updateValue name="uw4" target="$w4" newValue="5 6"/>' }
+expectedFailures:
+    js:
+        ref: "#4120"
+        reason: "a fixed the DoenetML writes is a warning when clicked, not an error at load"
+        fails:
+            - "after the load: btn shows"
+            - 'after the load: no error at "<updateValue name=\"uw\"'
+            - 'after the load: no error at "<updateValue name=\"uw2\"'
+            - 'after the load: no error at "<updateValue name=\"uw3\"'
+            - 'after the load: no error at "<updateValue name=\"uw4\"'
+            - 'after step 1 (click): no error at "<updateValue name=\"uw\"'
+            - 'after step 1 (click): no error at "<updateValue name=\"uw2\"'
+            - 'after step 1 (click): no error at "<updateValue name=\"uw3\"'
+            - 'after step 1 (click): no error at "<updateValue name=\"uw4\"'
+            - 'after step 2 (click): no error at "<updateValue name=\"uw\"'
+            - 'after step 2 (click): no error at "<updateValue name=\"uw2\"'
+            - 'after step 2 (click): no error at "<updateValue name=\"uw3\"'
+            - 'after step 2 (click): no error at "<updateValue name=\"uw4\"'
+            - 'after step 3 (click): no error at "<updateValue name=\"uw\"'
+            - 'after step 3 (click): no error at "<updateValue name=\"uw2\"'
+            - 'after step 3 (click): no error at "<updateValue name=\"uw3\"'
+            - 'after step 3 (click): no error at "<updateValue name=\"uw4\"'
+            - 'after step 4 (click): no error at "<updateValue name=\"uw\"'
+            - 'after step 4 (click): no error at "<updateValue name=\"uw2\"'
+            - 'after step 4 (click): no error at "<updateValue name=\"uw3\"'
+            - 'after step 4 (click): no error at "<updateValue name=\"uw4\"'
+            - 'after step 5 (click): no error at "<updateValue name=\"uw\"'
+            - 'after step 5 (click): no error at "<updateValue name=\"uw2\"'
+            - 'after step 5 (click): no error at "<updateValue name=\"uw3\"'
+            - 'after step 5 (click): no error at "<updateValue name=\"uw4\"'
+            - 'after step 6 (setBoolean): no error at "<updateValue name=\"uw\"'
+            - 'after step 6 (setBoolean): no error at "<updateValue name=\"uw2\"'
+            - 'after step 6 (setBoolean): no error at "<updateValue name=\"uw3\"'
+            - 'after step 6 (setBoolean): no error at "<updateValue name=\"uw4\"'
+            - 'after step 7 (click): no error at "<updateValue name=\"uw\"'
+            - 'after step 7 (click): no error at "<updateValue name=\"uw2\"'
+            - 'after step 7 (click): no error at "<updateValue name=\"uw3\"'
+            - 'after step 7 (click): no error at "<updateValue name=\"uw4\"'
+            - 'after step 8 (click): no error at "<updateValue name=\"uw\"'
+            - 'after step 8 (click): no error at "<updateValue name=\"uw2\"'
+            - 'after step 8 (click): no error at "<updateValue name=\"uw3\"'
+            - 'after step 8 (click): no error at "<updateValue name=\"uw4\"'
+            - 'after step 9 (click): no error at "<updateValue name=\"uw\"'
+            - 'after step 9 (click): no error at "<updateValue name=\"uw2\"'
+            - 'after step 9 (click): no error at "<updateValue name=\"uw3\"'
+            - 'after step 9 (click): no error at "<updateValue name=\"uw4\"'
+            - 'after step 10 (click): no error at "<updateValue name=\"uw\"'
+            - 'after step 10 (click): no error at "<updateValue name=\"uw2\"'
+            - 'after step 10 (click): no error at "<updateValue name=\"uw3\"'
+            - 'after step 10 (click): no error at "<updateValue name=\"uw4\"'
+            - 'after step 11 (click): no error at "<updateValue name=\"uw\"'
+            - 'after step 11 (click): no error at "<updateValue name=\"uw2\"'
+            - 'after step 11 (click): no error at "<updateValue name=\"uw3\"'
+            - 'after step 11 (click): no error at "<updateValue name=\"uw4\"'
+    cells:
+        ref: "#4101, #4106"
+        reason: "warnings, never an info or an error; two lists of references warn at load, and a list of points as a target is an arity error"
+        fails:
+            - "after the load: btn shows"
+            - 'after the load: no error at "<updateValue name=\"uw\"'
+            - 'after the load: no error at "<updateValue name=\"uw2\"'
+            - 'after the load: no error at "<updateValue name=\"uw4\"'
+            - 'after the load: unexpected warning doenet-w0223 at "<updateValue name=\"u2\"'
+            - 'after the load: unexpected error cells-arity-mismatch at "<updateValue name=\"u5\"'
+            - 'after the load: unexpected warning doenet-w0223 at "<updateValue name=\"uw4\"'
+            - 'after step 1 (click): no info at "<updateValue name=\"u1\"'
+            - 'after step 1 (click): no error at "<updateValue name=\"uw\"'
+            - 'after step 1 (click): no error at "<updateValue name=\"uw2\"'
+            - 'after step 1 (click): no error at "<updateValue name=\"uw4\"'
+            - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u1\"'
+            - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u2\"'
+            - 'after step 1 (click): unexpected error cells-arity-mismatch at "<updateValue name=\"u5\"'
+            - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uw4\"'
+            - 'after step 2 (click): no info at "<updateValue name=\"u1\"'
+            - 'after step 2 (click): no info at "<updateValue name=\"u2\"'
+            - 'after step 2 (click): no error at "<updateValue name=\"uw\"'
+            - 'after step 2 (click): no error at "<updateValue name=\"uw2\"'
+            - 'after step 2 (click): no error at "<updateValue name=\"uw4\"'
+            - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u1\"'
+            - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u2\"'
+            - 'after step 2 (click): unexpected error cells-arity-mismatch at "<updateValue name=\"u5\"'
+            - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uw4\"'
+            - 'after step 3 (click): no info at "<updateValue name=\"u1\"'
+            - 'after step 3 (click): no info at "<updateValue name=\"u2\"'
+            - 'after step 3 (click): no info at "<updateValue name=\"u3\"'
+            - 'after step 3 (click): no error at "<updateValue name=\"uw\"'
+            - 'after step 3 (click): no error at "<updateValue name=\"uw2\"'
+            - 'after step 3 (click): no error at "<updateValue name=\"uw4\"'
+            - 'after step 3 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u1\"'
+            - 'after step 3 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u2\"'
+            - 'after step 3 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u3\"'
+            - 'after step 3 (click): unexpected error cells-arity-mismatch at "<updateValue name=\"u5\"'
+            - 'after step 3 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uw4\"'
+            - 'after step 4 (click): no info at "<updateValue name=\"u1\"'
+            - 'after step 4 (click): no info at "<updateValue name=\"u2\"'
+            - 'after step 4 (click): no info at "<updateValue name=\"u3\"'
+            - 'after step 4 (click): no info at "<updateValue name=\"u4\"'
+            - 'after step 4 (click): no error at "<updateValue name=\"uw\"'
+            - 'after step 4 (click): no error at "<updateValue name=\"uw2\"'
+            - 'after step 4 (click): no error at "<updateValue name=\"uw4\"'
+            - 'after step 4 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u1\"'
+            - 'after step 4 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u2\"'
+            - 'after step 4 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u3\"'
+            - 'after step 4 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u4\"'
+            - 'after step 4 (click): unexpected error cells-arity-mismatch at "<updateValue name=\"u5\"'
+            - 'after step 4 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uw4\"'
+            - "after step 5 (click): Error: no click for a <_error>"
+```
+
 ---
 
 ## What a diagnostic says, and where
@@ -1019,7 +1387,8 @@ expectedFailures:
 **Rule.** A reference that, by the DoenetML alone, can never give anything is an error at the
 reference, decided at load, bare or on a tag. That covers a name with no referent (a typo), an
 ambiguous name, a property the component doesn't have, a literal index below 1 or past an end the
-DoenetML fixes, an index into a group of several, a name or property after a collection, and a
+DoenetML fixes (a coordinate past the dimension of a point written in two, `$P.xs[3]`,
+INTERACTION-1.6), an index into a group of several, a name or property after a collection, and a
 name or index whose meaning depends on the branch shown (CHOICES-1.5). A reference that may give
 something as the document runs is missing instead, with an info or a warning (DIAGNOSTICS-2.2): an
 index past the end of a list whose length can change, an index from an input, a case or iteration
@@ -1033,6 +1402,7 @@ not made yet.
 | `<math name="m">x</math><p>$m.foo</p>` | `e0106` at `$m.foo`: "a `<math>` has no property `foo`" |
 | `<list name="l">1 2 3</list><p>$l[0]</p>` | `e0104` at `$l[0]` |
 | `<spreadsheet name="s" minNumRows="2" minNumColumns="2"><cell>a</cell></spreadsheet><p>$s.cellC1</p>` | an error at `$s.cellC1`: an address past the edge of a grid whose size the DoenetML fixes |
+| `<point name="P">(1,2)</point><updateValue name="pz" target="$P.xs[3]" newValue="7"/>` | an error at `$P.xs[3]`, an error box after the `<updateValue>`'s tag |
 | `<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><math name="x">1</math></case><else><text>no</text></else></conditionalContent><p>$cc.x</p>` | `e0093` at `$cc.x`: "the `<else>` of `cc` has no `x`" |
 | the same, with `<text name="x">no</text>` in the `<else>` | `e0094` at `$cc.x`: "`x` is a `<math>` in one case of `cc` and a `<text>` in another" |
 | `<math extend="$nothing"/><p>c</p>` | the math is made without the reference and shows `＿`, then an error box, then `c`; `e0104` at `$nothing` |
@@ -1053,7 +1423,8 @@ shown.
 
 **Related.** DIAGNOSTICS-1.1, DIAGNOSTICS-2.1, VALUES-1.2, NAMES-1.2, NAMES-1.3, CHOICES-1.5, LISTS-1.3.
 
-**Status.** Known violations: #2674. An index into a group of several (`<group name="g"><math>1</math><math>2</math></group><p>$g[1]</p>`)
+**Status.** Known violations: #4113 (the JavaScript core: `target="$P.xs[3]"` of a point written in
+two dimensions is an info when clicked). #2674. An index into a group of several (`<group name="g"><math>1</math><math>2</math></group><p>$g[1]</p>`)
 is warning `w0188`; a literal index past a fixed end (`$l[5]` of a 3-entry list) is a silent `＿`;
 so are the other forms of an index or a name after a property or collection. `<math extend="$nothing"/>` is an error box in place of
 the math, not the math as `＿` with its error box after it. #1499: an index past an end that can change
@@ -1239,6 +1610,117 @@ expectedFailures:
             - 'after the load: unexpected error cells-unknown-prop at "$s.cellC1"'
             - "after step 1 (typeMath): p shows"
             - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$s.cellC1"'
+```
+
+```yaml case
+principle: ACTIONS-1.6
+name: a target naming nothing, or a property its component doesn't have, is an error at load, and the click changes nothing
+doenetML: |
+    <p name="p"><number name="n">1</number></p>
+    <line name="l" through="(1,2) (3,4)"/>
+    <repeat name="r" for="1 2" valueName="v"><number name="k">$v</number></repeat>
+    <updateValue name="uv1" target="$n.invalid" newValue="5"/>
+    <updateValue name="uv2" target="$l.points[1].bad" newValue="5"/>
+    <updateValue name="uv3" target="$r[1].k.nope" newValue="5"/>
+    <updateValue name="uv4" target="$nope" newValue="5"/>
+    <updateValue name="freeClick" target="$n" newValue="$n+1"/>
+expect:
+    showsOf: [ { name: p, shows: "1" } ]
+    diagnostics:
+        - { level: error, marks: $n.invalid }
+        - { level: error, marks: "$l.points[1].bad" }
+        - { level: error, marks: "$r[1].k.nope" }
+        - { level: error, marks: $nope }
+steps:
+    - do: click
+      name: uv1
+      expect:
+          showsOf: [ { name: p, shows: "1" } ]
+          diagnostics:
+              - { level: error, marks: $n.invalid }
+              - { level: error, marks: "$l.points[1].bad" }
+              - { level: error, marks: "$r[1].k.nope" }
+              - { level: error, marks: $nope }
+    - do: click
+      name: uv2
+      expect:
+          showsOf: [ { name: p, shows: "1" } ]
+          diagnostics:
+              - { level: error, marks: $n.invalid }
+              - { level: error, marks: "$l.points[1].bad" }
+              - { level: error, marks: "$r[1].k.nope" }
+              - { level: error, marks: $nope }
+    - do: click
+      name: uv3
+      expect:
+          showsOf: [ { name: p, shows: "1" } ]
+          diagnostics:
+              - { level: error, marks: $n.invalid }
+              - { level: error, marks: "$l.points[1].bad" }
+              - { level: error, marks: "$r[1].k.nope" }
+              - { level: error, marks: $nope }
+    - do: click
+      name: freeClick
+      expect:
+          showsOf: [ { name: p, shows: "2" } ]
+          diagnostics:
+              - { level: error, marks: $n.invalid }
+              - { level: error, marks: "$l.points[1].bad" }
+              - { level: error, marks: "$r[1].k.nope" }
+              - { level: error, marks: $nope }
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "a property the component doesn't have is no error at load, but a warning at the click (w0044, w0043)"
+        fails:
+            - 'no error at "$n.invalid"'
+            - 'no error at "$l.points[1].bad"'
+            - 'no error at "$r[1].k.nope"'
+            - "unexpected warning doenet-w0044"
+            - "unexpected warning doenet-w0043"
+    cells:
+        ref: "#3854"
+        reason: "a click of an updateValue whose target is an error adds a warning (w0223)"
+        fails:
+            - "unexpected warning doenet-w0223"
+```
+
+```yaml case
+name: a literal index past a dimension the DoenetML fixes is an error at the target's reference
+doenetML: <point name="P">(1,2)</point><updateValue name="pz" target="$P.xs[3]" newValue="7"/><updateValue name="py" target="$P.xs[2]" newValue="7"/>
+expect:
+    shows: "(1,2) ⟦⟧"
+    diagnostics:
+        - { level: error, marks: "$P.xs[3]", quotes: ["$P.xs[3]"] }
+steps:
+    - do: click
+      name: py
+      expect:
+          shows: "(1,7) ⟦⟧"
+          diagnostics:
+              - { level: error, marks: "$P.xs[3]", quotes: ["$P.xs[3]"] }
+expectedFailures:
+    js:
+        ref: "#4113"
+        reason: "no error at load: the click changes nothing, with an info (w0043)"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "$P.xs[3]"'
+            - "after step 1 (click): shows"
+            - 'after step 1 (click): no error at "$P.xs[3]"'
+    cells:
+        ref: "#2989"
+        reason: "a point has no xs: an error at both references that doesn't quote $P.xs[3], and py changes nothing"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "$P.xs[3]"'
+            - 'after the load: unexpected error cells-unknown-prop at "$P.xs[3]"'
+            - 'after the load: unexpected error cells-unknown-prop at "$P.xs[2]"'
+            - "after step 1 (click): shows"
+            - 'after step 1 (click): no error at "$P.xs[3]"'
+            - 'after step 1 (click): unexpected error cells-unknown-prop at "$P.xs[3]"'
+            - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"py\"'
+            - 'after step 1 (click): unexpected error cells-unknown-prop at "$P.xs[2]"'
 ```
 
 ### DIAGNOSTICS-2.8: an attribute that can't be honored is an error; one that is ignored is a warning
