@@ -668,10 +668,17 @@ fn read_names(dast: &Dast) -> Vec<&'static str> {
         }
         for &part in dast.macro_path(n) {
             let part = dast.strings.get(part);
-            if let Some(&name) = all.iter().find(|&&a| a == part)
-                && !read.contains(&name)
-            {
-                read.push(name);
+            // A reference to an answer's credit shows the digits its
+            // `displayDigitsForCreditAchieved` asks, which the build reads
+            // through the echo (#3760): reading one reads the other.
+            let implied = matches!(part, "credit" | "creditAchieved")
+                .then_some("displayDigitsForCreditAchieved");
+            for part in std::iter::once(part).chain(implied) {
+                if let Some(&name) = all.iter().find(|&&a| a == part)
+                    && !read.contains(&name)
+                {
+                    read.push(name);
+                }
             }
         }
         if read.len() == all.len() {
