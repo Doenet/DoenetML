@@ -1,10 +1,10 @@
 # `<me>`
 
 What an `<me>` does: it typesets the LaTeX written in it as a displayed equation, on a line of its
-own. What it holds is read as an `<m>`'s is (`m.latex`, `m.values`, `m.inputs`). A `<men>` is an
-`<me>` that is numbered. This is a tag spec ([README](README.md)): each statement has an id from
-what it says, `me.display` or `me.number`, and under it the cases that check it, run on the
-JavaScript core and the cells core.
+own. What it holds is read as an `<m>`'s is (`m.latex`, `m.block-tags`, `m.values`, `m.inputs`). A
+`<men>` is an `<me>` that is numbered. This is a tag spec ([README](README.md)): each statement has
+an id from what it says, `me.display` or `me.number`, and under it the cases that check it, run on
+the JavaScript core and the cells core.
 
 A result reads as [`m.md`](m.md)'s do: `shows` reads the equation as text from its LaTeX; a
 `<men>`'s number is drawn apart from its LaTeX, so `shows` leaves it out, and the case reads it as

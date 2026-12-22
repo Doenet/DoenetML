@@ -246,6 +246,10 @@ only to serve its parent isn't drawn (a `<description>`, a `<shortDescription>`,
 directly in a division step of one). Whether a `<row>` or a `<cell>` outside a table is drawn is
 open. A value tag leaving out a child it can't use is not covered here.
 
+Inside typeset math (an `<m>`, an `<me>`, or an `<mrow>` of an `<md>`), only what can be written in
+LaTeX is drawn. A block tag there, such as a `<p>` or a `<section>`, isn't drawn, and there is a
+warning at the tag that holds it (`m.block-tags`, decided on #3250).
+
 **Examples.**
 | Written | Result |
 |---|---|
@@ -257,6 +261,7 @@ open. A value tag leaving out a child it can't use is not covered here.
 | `<ol><li>a</li><p>b</p></ol>` | shows `a b`; warning `w0107` at the `<ol>`: the `<p>` means something on its own, so it is still drawn (`ol.content`) |
 | `<p>a <tabular><row><cell>1</cell></row></tabular> b</p>` | warning `w0107` at the `<p>`: a paragraph doesn't hold a tabular |
 | `<p>a <spreadsheet><cell>1</cell></spreadsheet> b</p>` | the spreadsheet is drawn; warning `w0107` at the `<p>`: a paragraph doesn't hold a spreadsheet |
+| `<p>a <m>x <p>y</p></m> b</p>` | shows `a x b`; warning `w0107` at the `<m>`: a paragraph can't be typeset inside LaTeX (`m.block-tags`) |
 | `<list name="l">1 2 3</list><mathInput name="i"/><p>$l[$i]</p>` | shows `＿`; info `w0104` at `$l[$i]` |
 | `<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><section name="S"><math>x</math></section></case></conditionalContent><collect from="$cc.S" componentType="math"/>` | shows nothing; info `w0072` at the `<collect>` |
 | `<graph name="g"><point>(1,2)</point></graph><p>\|<collect from="$g"/>\|</p>` | error at the `<collect>`: with no `componentType` it can't do what it is for; an error box in its place (`collect.no-component-type`) |

@@ -3,8 +3,8 @@
 What an `<m>` does: it typesets the LaTeX written in it, inline, in the line of text around it. What
 it holds is LaTeX: it computes nothing, but a reference, a value or an input written in it puts its
 value in the LaTeX. This is a tag spec ([README](README.md)): each statement has an id from what it
-says, `m.latex`, `m.values`, `m.inputs` or `m.as-value`, and under it the cases that check it, run
-on the JavaScript core and the cells core.
+says, `m.latex`, `m.block-tags`, `m.values`, `m.inputs` or `m.as-value`, and under it the cases
+that check it, run on the JavaScript core and the cells core.
 
 A result reads as the principle cases do: `shows` reads an `<m>` as text from its LaTeX
 (`docs/principles/README.md`): `\times` and `\cdot` read as spaces, `\left` and `\right` are
@@ -42,6 +42,36 @@ expectedFailures:
             - 'after the load: unexpected error cells-unknown-prop at "$a.latex"'
             - 'after the load: unexpected error cells-unknown-prop at "$b.latex"'
             - 'after the load: unexpected error cells-unknown-prop at "$b.text"'
+```
+
+### m.block-tags: a block tag in typeset math isn't drawn, with a warning
+
+**Statement.** Inside typeset math (an `<m>`, an `<me>`, or an `<mrow>` of an `<md>`), only what can
+be written in LaTeX is drawn (DIAGNOSTICS-2.1), besides the inputs `m.inputs` states. A block tag
+written there, such as a `<p>` or a `<section>`, isn't drawn, and there is a warning (`w0107`) at
+the tag that holds it: the `<m>`, the `<me>` or the `<mrow>`. A paragraph can't be typeset inside
+LaTeX.
+
+```yaml case
+name: a block tag in an m, an me or an md's row isn't drawn, with a warning at the tag holding it
+doenetML: <p>a <m>x <p>y</p></m> b</p><p><m>z <section><p>w</p></section></m></p><me>x <p>y</p></me><md><mrow>x <p>y</p></mrow></md>
+expect:
+    shows: "a x bzx\\notag x"
+    diagnostics:
+        - { level: warning, marks: "<m>x <p>y</p></m>", code: doenet-w0107 }
+        - { level: warning, marks: "<m>z <section><p>w</p></section></m>", code: doenet-w0107 }
+        - { level: warning, marks: "<me>x <p>y</p></me>", code: doenet-w0107 }
+        - { level: warning, marks: "<mrow>x <p>y</p></mrow>", code: doenet-w0107 }
+expectedFailures:
+    cells:
+        ref: "#4304"
+        reason: "a block tag in typeset math is drawn as text in it, with no warning"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "<m>x <p>y</p></m>"'
+            - 'after the load: no warning at "<m>z <section><p>w</p></section></m>"'
+            - 'after the load: no warning at "<me>x <p>y</p></me>"'
+            - 'after the load: no warning at "<mrow>x <p>y</p></mrow>"'
 ```
 
 ## Values
@@ -215,11 +245,12 @@ expect: { shows: "x = 2 + y" }
 
 ## As a value
 
-### m.as-value: an `<m>` read as a math is its math, and an input bound to it writes back
+### m.as-value: an `<m>` read as a math or a text is its math, and an input bound to it writes back
 
 **Statement.** An `<m>` read where a math is read is its math, as in a `<math>` (LISTS): `$m` in a
 `<math>` is the math of its LaTeX. An input bound to an `<m>` shows that math, and what is typed
-writes back to the `<m>` (REFERENCES-1.4). What an `<m>` read as a text is is open.
+writes back to the `<m>` (REFERENCES-1.4). An `<m>` or an `<me>` read as a text (`<text>$m</text>`)
+is the text of its math, as `$m.text` is (`x² + y`), not its LaTeX.
 
 ```yaml case
 name: an m read as a math is its math
@@ -263,12 +294,24 @@ expectedFailures:
             - "after step 1 (typeMath)"
 ```
 
+```yaml case
+name: an m or an me read as a text is the text of its math, not its LaTeX
+doenetML: <m name="m">x^2+y</m><m name="n">\frac{1}{2}</m><me name="e">x^2</me><p><text>$m</text>; <text>$n</text>; <text>$e</text>; <text>a $m b</text></p>
+expect: { shows: "x^2+y\\frac{1}{2}x^2x² + y; 1/2; x²; a x² + y b" }
+expectedFailures:
+    cells:
+        ref: "#4267"
+        reason: "an m has no value a text can read: a blank, with a warning at the reference"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected warning doenet-w0203 at "$m"'
+            - 'after the load: unexpected warning doenet-w0203 at "$n"'
+            - 'after the load: unexpected warning doenet-w0203 at "$e"'
+```
+
 ## Open
 
 These are not decided, so no case pins them:
-- **A block tag inside an `<m>`** (`<m>x <p>y</p></m>`): whether it is drawn, and where the warning
-  goes. A paragraph can't be typeset inside LaTeX.
-- **An `<m>` read as a text** (`<text>$m</text>`): the text of its math, or its LaTeX.
 - **`$m.text` for LaTeX that doesn't read as a math** (`\approx`, a chain of `\div`): `text` is
   pinned only for LaTeX that reads as a math.
 - **An empty hidden input in an `<m>`** (`<mathInput hide/>`): a blank, if it takes part as a value

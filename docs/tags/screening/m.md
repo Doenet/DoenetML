@@ -20,12 +20,11 @@ tags don't follow its category here.
 
 What is another spec's: how an input in an `<m>` is named for a screen reader (#4259); the text
 style and color of an `<m>` (#4258); how the prototype viewer draws an embedded input, and the
-`doenet-w0125` warnings about an input it can't draw in the math (#3351); an `<m>` at its anchor
-in a graph (`<graph>`, #4243). Open, pending a decision (#3250): an `<m>` read as a text, `$m.text`
-for LaTeX that doesn't read as a math, and a `<choiceInput>` in an `<m>` (#4269 too). The
-`renderMode`, `latexTemplate`, `embeddedInputComponentIndices`, `childIndicesToRender`,
-`typesetsOwnChildren` and `typesetByParent` the tests read aren't public; a `<ref>`'s `linkText` is
-read as the paragraph's text shows it.
+`doenet-w0125` warnings about an input it can't draw in the math (#3351); an `<m>` at its anchor in
+a graph (`<graph>`, #4243). Open, pending a decision (#3250): `$m.text` for LaTeX that doesn't read
+as a math, and a `<choiceInput>` in an `<m>` (#4269 too). The `renderMode`, `latexTemplate`,
+`embeddedInputComponentIndices`, `childIndicesToRender`, `typesetsOwnChildren` and `typesetByParent`
+the tests read aren't public; a `<ref>`'s `linkText` is read as the paragraph's text shows it.
 
 The text of an `<md>` (`$d.text`: its rows' text joined by `\\` and a line break, a numbered row's
 number after it as ` (1)`) is `md.rows`', with one case.
@@ -57,7 +56,7 @@ number after it as ` (1)`) is `md.rows`', with one case.
 | 1800 | color me via style | open: another spec | #4258, `<styleDefinition>` | As `color m via style`, for an `<me>`. | internal |
 | 1826 | color md via style | open: another spec | #4258, `<styleDefinition>` | As `color m via style`, for an `<md>`. | internal |
 | 1852 | math copied by plain macro, but not value, reflects style and anchor position | open: needs a format feature | `a drag of a drawn <math>`, `<graph>`, #4243, #4258 | An `<m>` in a graph extended into another graph and a `<p>` keeps its LaTeX, `styleNumber` and anchor, and follows a drag; a text extending its `latex` doesn't. No step drags an `<m>`; its anchor is #4243's and its style #4258's. | internal |
-| 2177 | m adapts into math, text | open: pending a decision | #3250, `m.as-value: an m read as a math is its math` | `$m` in a `<math>` is its math, as the case; in a `<text>` it is its text, `x² + y`, and what an `<m>` read as a text is is open. | internal |
+| 2177 | m adapts into math, text | tag spec case | `m.as-value: an m read as a math is its math`, `m.as-value: an m or an me read as a text is the text of its math, not its LaTeX` | `$m` in a `<math>` is its math, and in a `<text>` the text of its math, `x² + y`, as the cases. | internal |
 | 2208 | can invert adapted math | tag spec case | `m.as-value: an input bound to an m writes back to it` | A `<mathInput>` bound to an `<m>` shows its math, and what is typed is the input's value. | internal |
 
 ## [`mathEmbeddedInputs.test.ts`](../../../packages/doenetml-worker-javascript/src/test/tagSpecific/mathEmbeddedInputs.test.ts)

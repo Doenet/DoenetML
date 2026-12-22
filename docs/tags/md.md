@@ -1,10 +1,10 @@
 # `<md>`
 
 What an `<md>` does: it typesets several aligned equations, one `<mrow>` per line, displayed. What
-each row holds is read as an `<m>`'s is (`m.latex`, `m.values`, `m.inputs`). An `<mdn>` is an `<md>`
-whose rows are numbered. This is a tag spec ([README](README.md)): each statement has an id from
-what it says, `md.rows` or `md.number`, and under it the cases that check it, run on the JavaScript
-core and the cells core.
+each row holds is read as an `<m>`'s is (`m.latex`, `m.block-tags`, `m.values`, `m.inputs`). An
+`<mdn>` is an `<md>` whose rows are numbered. This is a tag spec ([README](README.md)): each
+statement has an id from what it says, `md.rows` or `md.number`, and under it the cases that check
+it, run on the JavaScript core and the cells core.
 
 A result reads as [`m.md`](m.md)'s do: `shows` reads the display as text from its LaTeX, rows joined
 by `\\` and each unnumbered row marked `\notag`.
