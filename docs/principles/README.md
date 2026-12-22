@@ -515,9 +515,10 @@ An `expect` has any of:
   sent with, which the cores don't send alike: check its value, or what it `renders`, instead.
 
 - `renders`: what components render, by name: what a graph draws, and, outside a graph, how an
-  answer, an input or a container shows a submission's correctness (below). Each name, a path from
-  the root as a step's name is, maps to the fields of its description that the case checks. **Only the
-  fields written are compared**; the others aren't checked, so a case names what it is about:
+  answer, an input or a container shows a submission's correctness, and how an input is presented
+  (below). Each name, a path from the root as a step's name is, maps to the fields of its
+  description that the case checks. **Only the fields written are compared**; the others aren't
+  checked, so a case names what it is about:
 
   ```yaml
   renders:
@@ -629,6 +630,13 @@ An `expect` has any of:
       `correct`, `incorrect`, `partial`, or `none` (not just submitted, correctness not shown, or
       `colorCorrectness` off). Which inputs draw it as a color is the renderer's: on the JavaScript
       core a `<mathInput>`, a `<textInput>` and an inline `<choiceInput>` do, a `<booleanInput>`, a `<matrixInput>` and a `<fractionInput>` don't. An input drawn in a graph isn't described.
+
+      The same description says how an input is presented, each size as the CSS length its
+      renderer draws it at (`300px`, `50%`, `10em`): a `<textInput>`'s `expanded`, whether it is a box of
+      several lines; its `width`; and, when it is expanded, its `height` (a one-line input is a
+      line tall: a check of its `height` fails saying so). A `<mathInput>`'s `minWidth`, the least
+      width of its box. A size a core doesn't send fails the check as not sent
+      (`width is not sent, expected "300px"`).
     - A boxed or collapsible container's title, drawn in a bar: `titleColor` and
       `titleColorDarkMode`, the bar's color in the light and dark themes, which shows the progress
       of a container that tracks it (`var(--mainGray)` until it is complete, then
@@ -697,6 +705,13 @@ The rendered document as one line of text, in document order:
   core, so a case lists only kinds both cores agree on. **`[graph]` written in a case
   matches any graph**, whatever it draws: a case that doesn't check a graph's contents writes
   `[graph]`.
+- A button (`<updateValue>`, `<callAction>`, `<triggerSet>`) shows its label, as either core sends
+  it (a `<label>` child, or the cells core's `label` prop). A titled division (a `<section>`, a
+  `<problem>`, an `<aside>`, a `<part>`, …) or `<table>` shows its title first, as its renderer draws
+  it, whether a core sends the title among its children or apart from them (a `title` prop naming
+  the title's element).
+- A blank in typeset math shows as `＿`, whether a core writes `＿` or the line the JavaScript core
+  draws for an empty input written there (`\underline{\hspace{2em}}`).
 - An `<answer>` shows as `[answer]`: a reader works with it, and its content is not text.
 - A `<feedback>` shows its `feedbackText`, which its renderer draws before its children (a
   feedback made from an award's or a choice's `feedbackText` or `feedbackCodes`), then its

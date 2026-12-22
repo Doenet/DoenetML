@@ -318,13 +318,6 @@ expect:
 name: a step of 0 with only a from draws that from every time
 doenetML: <p><sampleRandomNumbers name="a" type="discreteUniform" from="3" step="0" numSamples="2"/> $a.mean $a.variance</p>
 expect: { shows: "3, 3 3 0" }
-expectedFailures:
-    cells:
-        ref: "#3935"
-        reason: "an error at the tag: its step can be 0"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-choice-domain at "<sampleRandomNumbers name=\"a\"'
 ```
 
 ### sampleRandomNumbers.hypergeometric: a hypergeometric counts the successes among items drawn without replacement
@@ -396,27 +389,6 @@ expect:
         - { level: error, marks: numDraws="2.5" }
 expectedFailures:
     js:
-        ref: "#3938, #3074"
-        reason: "a warning at the tag, not an error at the attribute, and NaN for each value and moment"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<sampleRandomNumbers name=\"a\"'
-            - 'after the load: no error at "numSuccesses=\"11\""'
-            - 'after the load: no error at "numDraws=\"11\""'
-            - 'after the load: no error at "numSuccesses=\"-1\""'
-            - 'after the load: no error at "numTotal=\"10.5\""'
-            - 'after the load: no error at "numTotal=\"0\""'
-            - 'after the load: no error at "<sampleRandomNumbers name=\"g\"'
-            - 'after the load: no error at "numDraws=\"2.5\""'
-            - 'after the load: unexpected warning doenet-w0127 at "<sampleRandomNumbers name=\"a\"'
-            - 'after the load: unexpected warning doenet-w0127 at "<sampleRandomNumbers name=\"b\"'
-            - 'after the load: unexpected warning doenet-w0127 at "<sampleRandomNumbers name=\"c\"'
-            - 'after the load: unexpected warning doenet-w0127 at "<sampleRandomNumbers name=\"d\"'
-            - 'after the load: unexpected warning doenet-w0127 at "<sampleRandomNumbers name=\"e\"'
-            - 'after the load: unexpected warning doenet-w0127 at "<sampleRandomNumbers name=\"f\"'
-            - 'after the load: unexpected warning doenet-w0127 at "<sampleRandomNumbers name=\"g\"'
-            - 'after the load: unexpected warning doenet-w0127 at "<sampleRandomNumbers name=\"h\"'
-    cells:
         ref: "#3938, #3074"
         reason: "a warning at the tag, not an error at the attribute, and NaN for each value and moment"
         fails:
@@ -516,19 +488,6 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0129 at "<sampleRandomNumbers name=\"b\"'
             - 'after the load: unexpected warning doenet-w0129 at "<sampleRandomNumbers name=\"c\"'
             - 'after the load: unexpected warning doenet-w0129 at "<sampleRandomNumbers name=\"d\"'
-    cells:
-        ref: "#3938, #3074"
-        reason: "a warning at the tag, not an error at the attribute, and NaN for each value and moment"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "probability=\"1.5\""'
-            - 'after the load: no error at "probability=\"-0.5\""'
-            - 'after the load: no error at "numTrials=\"6.5\""'
-            - 'after the load: no error at "numTrials=\"-1\""'
-            - 'after the load: unexpected warning doenet-w0129 at "<sampleRandomNumbers name=\"a\"'
-            - 'after the load: unexpected warning doenet-w0129 at "<sampleRandomNumbers name=\"b\"'
-            - 'after the load: unexpected warning doenet-w0129 at "<sampleRandomNumbers name=\"c\"'
-            - 'after the load: unexpected warning doenet-w0129 at "<sampleRandomNumbers name=\"d\"'
 ```
 
 ### sampleRandomNumbers.poisson: a poisson's values are whole numbers from 0, and its `mean` is 1 unless written
@@ -584,13 +543,6 @@ expect:
         - { level: error, marks: mean="-1" }
 expectedFailures:
     js:
-        ref: "#3938, #3074"
-        reason: "a warning at the tag, not an error at the attribute, and NaN for each value and moment"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "mean=\"-1\""'
-            - 'after the load: unexpected warning doenet-w0131 at "<sampleRandomNumbers name=\"n\"'
-    cells:
         ref: "#3938, #3074"
         reason: "a warning at the tag, not an error at the attribute, and NaN for each value and moment"
         fails:
@@ -850,27 +802,6 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0165 at "<sampleRandomNumbers name=\"f\"'
             - 'after the load: unexpected warning doenet-w0165 at "<sampleRandomNumbers name=\"g\"'
             - 'after the load: unexpected warning doenet-w0165 at "<sampleRandomNumbers name=\"h\"'
-    cells:
-        ref: "#3938, #3074"
-        reason: "a warning at the tag, not an error at the attribute, and NaN for each value and moment"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "variance=\"-1\""'
-            - 'after the load: no error at "standardDeviation=\"-2\""'
-            - 'after the load: no error at "standardDeviation=\"Infinity\""'
-            - 'after the load: no error at "mean=\"Infinity\""'
-            - 'after the load: no error at "logVariance=\"-1\""'
-            - 'after the load: no error at "logStandardDeviation=\"-2\""'
-            - 'after the load: no error at "logVariance=\"Infinity\""'
-            - 'after the load: no error at "logMean=\"Infinity\""'
-            - 'after the load: unexpected warning doenet-w0126 at "<sampleRandomNumbers name=\"a\"'
-            - 'after the load: unexpected warning doenet-w0126 at "<sampleRandomNumbers name=\"b\"'
-            - 'after the load: unexpected warning doenet-w0126 at "<sampleRandomNumbers name=\"c\"'
-            - 'after the load: unexpected warning doenet-w0126 at "<sampleRandomNumbers name=\"d\"'
-            - 'after the load: unexpected warning doenet-w0165 at "<sampleRandomNumbers name=\"e\"'
-            - 'after the load: unexpected warning doenet-w0165 at "<sampleRandomNumbers name=\"f\"'
-            - 'after the load: unexpected warning doenet-w0165 at "<sampleRandomNumbers name=\"g\"'
-            - 'after the load: unexpected warning doenet-w0165 at "<sampleRandomNumbers name=\"h\"'
 ```
 
 ```yaml case
@@ -904,33 +835,6 @@ expect:
         - { level: error, marks: weights="1 Infinity" }
 expectedFailures:
     js:
-        ref: "#3938, #3074"
-        reason: "a warning at the tag, not an error at the attribute, and NaN for each value and moment"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<sampleRandomNumbers name=\"a\"'
-            - 'after the load: no error at "means=\"0 Infinity\""'
-            - 'after the load: no error at "standardDeviations=\"1 2 3\""'
-            - 'after the load: no error at "weights=\"1 2 3\""'
-            - 'after the load: no error at "standardDeviations=\"1 -2\""'
-            - 'after the load: no error at "variances=\"1 -4\""'
-            - 'after the load: no error at "weights=\"0 0\""'
-            - 'after the load: no error at "weights=\"1 -1\""'
-            - 'after the load: no error at "weights=\"1e308 1e308\""'
-            - 'after the load: no error at "standardDeviations=\"1 Infinity\""'
-            - 'after the load: no error at "weights=\"1 Infinity\""'
-            - 'after the load: unexpected warning doenet-w0166 at "<sampleRandomNumbers name=\"a\"'
-            - 'after the load: unexpected warning doenet-w0166 at "<sampleRandomNumbers name=\"b\"'
-            - 'after the load: unexpected warning doenet-w0166 at "<sampleRandomNumbers name=\"c\"'
-            - 'after the load: unexpected warning doenet-w0166 at "<sampleRandomNumbers name=\"d\"'
-            - 'after the load: unexpected warning doenet-w0166 at "<sampleRandomNumbers name=\"e\"'
-            - 'after the load: unexpected warning doenet-w0166 at "<sampleRandomNumbers name=\"f\"'
-            - 'after the load: unexpected warning doenet-w0166 at "<sampleRandomNumbers name=\"g\"'
-            - 'after the load: unexpected warning doenet-w0166 at "<sampleRandomNumbers name=\"h\"'
-            - 'after the load: unexpected warning doenet-w0166 at "<sampleRandomNumbers name=\"i\"'
-            - 'after the load: unexpected warning doenet-w0166 at "<sampleRandomNumbers name=\"j\"'
-            - 'after the load: unexpected warning doenet-w0166 at "<sampleRandomNumbers name=\"k\"'
-    cells:
         ref: "#3938, #3074"
         reason: "a warning at the tag, not an error at the attribute, and NaN for each value and moment"
         fails:
@@ -995,23 +899,6 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0129 at "<sampleRandomNumbers type=\"binomial\" numTrials=\"-1\" probability=\"0.5\"/>"'
             - 'after the load: unexpected warning doenet-w0131 at "<sampleRandomNumbers type=\"poisson\" mean=\"-1\"/>"'
             - 'after the load: unexpected warning doenet-w0131 at "<sampleRandomNumbers type=\"poisson\" mean=\"Infinity\"/>"'
-    cells:
-        ref: "#3938, #3074"
-        reason: "a warning at the tag, not an error at the attribute, and NaN for each value"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "numSuccesses=\"11\""'
-            - 'after the load: no error at "<sampleRandomNumbers type=\"hypergeometric\"/>"'
-            - 'after the load: no error at "probability=\"1.5\""'
-            - 'after the load: no error at "numTrials=\"-1\""'
-            - 'after the load: no error at "mean=\"-1\""'
-            - 'after the load: no error at "mean=\"Infinity\""'
-            - 'after the load: unexpected warning doenet-w0127 at "<sampleRandomNumbers type=\"hypergeometric\" numTotal=\"10\" numSuccesses=\"11\" numDraws=\"4\"/>"'
-            - 'after the load: unexpected warning doenet-w0127 at "<sampleRandomNumbers type=\"hypergeometric\"/>"'
-            - 'after the load: unexpected warning doenet-w0129 at "<sampleRandomNumbers type=\"binomial\" numTrials=\"6\" probability=\"1.5\"/>"'
-            - 'after the load: unexpected warning doenet-w0129 at "<sampleRandomNumbers type=\"binomial\" numTrials=\"-1\" probability=\"0.5\"/>"'
-            - 'after the load: unexpected warning doenet-w0131 at "<sampleRandomNumbers type=\"poisson\" mean=\"-1\"/>"'
-            - 'after the load: unexpected warning doenet-w0131 at "<sampleRandomNumbers type=\"poisson\" mean=\"Infinity\"/>"'
 ```
 
 ```yaml case
@@ -1038,17 +925,6 @@ expectedFailures:
             - 'after the load: no error at "to=\"-3\""'
             - 'after the load: no error at "step=\"0\""'
             - 'after the load: no error at "from=\"1/0\""'
-    cells:
-        ref: "#3938"
-        reason: "an error at the tag, an error box with no blanks, and NaN draws for an infinite from"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "to=\"-3\""'
-            - 'after the load: no error at "step=\"0\""'
-            - 'after the load: no error at "from=\"1/0\""'
-            - 'after the load: unexpected error cells-choice-domain at "<sampleRandomNumbers name=\"a\"'
-            - 'after the load: unexpected error cells-choice-domain at "<sampleRandomNumbers name=\"b\"'
-            - 'after the load: unexpected error cells-choice-domain at "<sampleRandomNumbers name=\"c\"'
 ```
 
 ```yaml case
@@ -1087,22 +963,6 @@ expectedFailures:
             - "after step 2 (reload): shows"
             - 'after step 2 (reload): no error at "numTrials=\"-1\""'
             - 'after step 2 (reload): unexpected warning doenet-w0129 at "<sampleRandomNumbers name=\"s\"'
-    cells:
-        ref: "#3938, #3074, #3011"
-        reason: "a warning at the tag, not an error at the attribute, NaN for each value, and no resample action"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "numTrials=\"-1\""'
-            - 'after the load: unexpected warning doenet-w0129 at "<sampleRandomNumbers name=\"s\"'
-            - 'after the load: unexpected warning cells-action-unsupported at "<callAction name=\"again\"'
-            - "after step 1 (click): shows"
-            - 'after step 1 (click): no error at "numTrials=\"-1\""'
-            - 'after step 1 (click): unexpected warning doenet-w0129 at "<sampleRandomNumbers name=\"s\"'
-            - 'after step 1 (click): unexpected warning cells-action-unsupported at "<callAction name=\"again\"'
-            - "after step 2 (reload): shows"
-            - 'after step 2 (reload): no error at "numTrials=\"-1\""'
-            - 'after step 2 (reload): unexpected warning doenet-w0129 at "<sampleRandomNumbers name=\"s\"'
-            - 'after step 2 (reload): unexpected warning cells-action-unsupported at "<callAction name=\"again\"'
 ```
 
 ```yaml case
@@ -1144,17 +1004,6 @@ expect:
         - { level: error, marks: numDraws="500000000" }
 expectedFailures:
     js:
-        ref: "#3938, #3074"
-        reason: "a warning at the tag, not an error at the attribute, and NaN for each value and moment"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "numTrials=\"1000000000\""'
-            - 'after the load: no error at "mean=\"1000000000\""'
-            - 'after the load: no error at "numDraws=\"500000000\""'
-            - 'after the load: unexpected warning doenet-w0130 at "<sampleRandomNumbers name=\"a\"'
-            - 'after the load: unexpected warning doenet-w0132 at "<sampleRandomNumbers name=\"b\"'
-            - 'after the load: unexpected warning doenet-w0128 at "<sampleRandomNumbers name=\"c\"'
-    cells:
         ref: "#3938, #3074"
         reason: "a warning at the tag, not an error at the attribute, and NaN for each value and moment"
         fails:
@@ -1215,15 +1064,13 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0127 at "<sampleRandomNumbers type=\"hypergeometric\" numTotal=\"9007199254740993\" numSuccesses=\"10\" numDraws=\"10\" numSamples=\"2\"/>"'
             - 'after the load: unexpected warning doenet-w0127 at "<sampleRandomNumbers name=\"d\"'
     cells:
-        ref: "#3938, #3917, #3074"
-        reason: "no diagnostic for a count of 1e16 or 1e308, a warning at the tag for the others, and NaN for each value and moment"
+        ref: "#3917"
+        reason: "a count written as 1e16 or 1e308 is read as math that is no number, so it gets no error and no box"
         fails:
             - "after the load: shows"
             - 'after the load: no error at "numTotal=\"1e16\""'
             - 'after the load: no error at "numTrials=\"1e16\""'
-            - 'after the load: no error at "numTotal=\"9007199254740993\""'
             - 'after the load: no error at "numTotal=\"1e308\""'
-            - 'after the load: unexpected warning doenet-w0127 at "<sampleRandomNumbers type=\"hypergeometric\" numTotal=\"9007199254740993\" numSuccesses=\"10\" numDraws=\"10\" numSamples=\"2\"/>"'
 ```
 
 ## Resampling and variants
@@ -1304,39 +1151,6 @@ steps:
               - { name: pp, shows: "«p2»" }
               - { name: pt, shows: "«t2»" }
               - { name: ok, shows: "true 10 10 10 5" }
-expectedFailures:
-    cells:
-        ref: "#3011"
-        reason: "resample is refused: a warning at each callAction, and the buttons draw nothing new"
-        fails:
-            - 'after the load: unexpected warning cells-action-unsupported at "<callAction name=\"rh\"'
-            - 'after the load: unexpected warning cells-action-unsupported at "<callAction name=\"rb\"'
-            - 'after the load: unexpected warning cells-action-unsupported at "<callAction name=\"rp\"'
-            - 'after the load: unexpected warning cells-action-unsupported at "<callAction name=\"rt\"'
-            - "after step 1 (click): ph shows"
-            - 'after step 1 (click): unexpected warning cells-action-unsupported at "<callAction name=\"rh\"'
-            - 'after step 1 (click): unexpected warning cells-action-unsupported at "<callAction name=\"rb\"'
-            - 'after step 1 (click): unexpected warning cells-action-unsupported at "<callAction name=\"rp\"'
-            - 'after step 1 (click): unexpected warning cells-action-unsupported at "<callAction name=\"rt\"'
-            - "after step 2 (click): pb shows"
-            - 'after step 2 (click): unexpected warning cells-action-unsupported at "<callAction name=\"rh\"'
-            - 'after step 2 (click): unexpected warning cells-action-unsupported at "<callAction name=\"rb\"'
-            - 'after step 2 (click): unexpected warning cells-action-unsupported at "<callAction name=\"rp\"'
-            - 'after step 2 (click): unexpected warning cells-action-unsupported at "<callAction name=\"rt\"'
-            - "after step 3 (click): pp shows"
-            - 'after step 3 (click): unexpected warning cells-action-unsupported at "<callAction name=\"rh\"'
-            - 'after step 3 (click): unexpected warning cells-action-unsupported at "<callAction name=\"rb\"'
-            - 'after step 3 (click): unexpected warning cells-action-unsupported at "<callAction name=\"rp\"'
-            - 'after step 3 (click): unexpected warning cells-action-unsupported at "<callAction name=\"rt\"'
-            - "after step 4 (click): pt shows"
-            - 'after step 4 (click): unexpected warning cells-action-unsupported at "<callAction name=\"rh\"'
-            - 'after step 4 (click): unexpected warning cells-action-unsupported at "<callAction name=\"rb\"'
-            - 'after step 4 (click): unexpected warning cells-action-unsupported at "<callAction name=\"rp\"'
-            - 'after step 4 (click): unexpected warning cells-action-unsupported at "<callAction name=\"rt\"'
-            - 'after step 5 (reload): unexpected warning cells-action-unsupported at "<callAction name=\"rh\"'
-            - 'after step 5 (reload): unexpected warning cells-action-unsupported at "<callAction name=\"rb\"'
-            - 'after step 5 (reload): unexpected warning cells-action-unsupported at "<callAction name=\"rp\"'
-            - 'after step 5 (reload): unexpected warning cells-action-unsupported at "<callAction name=\"rt\"'
 ```
 
 ```yaml case
@@ -1368,19 +1182,6 @@ steps:
               - { name: pg, shows: "«g2»" }
               - { name: pl, shows: "«≠l»" }
               - { name: ok, shows: "true 5 5" }
-expectedFailures:
-    cells:
-        ref: "#3011"
-        reason: "resample is refused: a warning at each callAction, and the buttons draw nothing new"
-        fails:
-            - 'after the load: unexpected warning cells-action-unsupported at "<callAction name=\"rg\"'
-            - 'after the load: unexpected warning cells-action-unsupported at "<callAction name=\"rl\"'
-            - "after step 1 (click): pg shows"
-            - 'after step 1 (click): unexpected warning cells-action-unsupported at "<callAction name=\"rg\"'
-            - 'after step 1 (click): unexpected warning cells-action-unsupported at "<callAction name=\"rl\"'
-            - "after step 2 (click): pl shows"
-            - 'after step 2 (click): unexpected warning cells-action-unsupported at "<callAction name=\"rg\"'
-            - 'after step 2 (click): unexpected warning cells-action-unsupported at "<callAction name=\"rl\"'
 ```
 
 ### sampleRandomNumbers.variant-determines-seed: with `variantDeterminesSeed`, the variant decides a sampler's draws

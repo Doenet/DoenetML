@@ -94,10 +94,8 @@ import { holdIdleTypesets } from "./renderers/utils/DynamicMath";
 // `@doenet/doenetml/Viewer/DocViewer` via the package's `./*` exports map.
 export { renderersLoadComponent } from "./renderersLoadComponent";
 
-export type SourcePosition = {
-    start: { line: number; column: number; offset: number };
-    end: { line: number; column: number; offset: number };
-};
+import type { SourcePosition } from "./sourcePosition";
+export type { SourcePosition } from "./sourcePosition";
 
 /**
  * One score/state report on its way to whoever persists it, carrying the

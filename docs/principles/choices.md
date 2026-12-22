@@ -269,26 +269,6 @@ steps:
           references:
               - { ref: $b.mean, value: 2 }
               - { ref: $b.variance, value: 0 }
-expectedFailures:
-    cells:
-        ref: "#3011"
-        reason: "a sampler's parameter that reads an input is refused as an error at load"
-        fails:
-            - "after the load: shows"
-            - "after the load: $a.mean is"
-            - "after the load: $b.mean is"
-            - 'after the load: unexpected error cells-choice-not-constant at "<sampleRandomNumbers name=\"a\"'
-            - 'after the load: unexpected error cells-choice-not-constant at "<sampleRandomNumbers name=\"b\"'
-            - "after step 1 (typeMath): shows"
-            - "after step 1 (typeMath): $a.mean is"
-            - "after step 1 (typeMath): $a.variance is"
-            - 'after step 1 (typeMath): unexpected error cells-choice-not-constant at "<sampleRandomNumbers name=\"a\"'
-            - 'after step 1 (typeMath): unexpected error cells-choice-not-constant at "<sampleRandomNumbers name=\"b\"'
-            - "after step 2 (typeMath): shows"
-            - "after step 2 (typeMath): $b.mean is"
-            - "after step 2 (typeMath): $b.variance is"
-            - 'after step 2 (typeMath): unexpected error cells-choice-not-constant at "<sampleRandomNumbers name=\"a\"'
-            - 'after step 2 (typeMath): unexpected error cells-choice-not-constant at "<sampleRandomNumbers name=\"b\"'
 ```
 
 ```yaml case
@@ -321,26 +301,6 @@ steps:
           references:
               - { ref: $b.numTrials, value: 40 }
               - { ref: $b.mean, value: 20 }
-expectedFailures:
-    cells:
-        ref: "#3011"
-        reason: "a sampler's parameter that reads an input is refused as an error at load"
-        fails:
-            - "after the load: shows"
-            - "after the load: $a.logMean is"
-            - "after the load: $b.mean is"
-            - 'after the load: unexpected error cells-choice-not-constant at "<sampleRandomNumbers name=\"a\"'
-            - 'after the load: unexpected error cells-choice-not-constant at "<sampleRandomNumbers name=\"b\"'
-            - "after step 1 (typeMath): shows"
-            - "after step 1 (typeMath): $a.logMean is"
-            - "after step 1 (typeMath): $a.mean is"
-            - 'after step 1 (typeMath): unexpected error cells-choice-not-constant at "<sampleRandomNumbers name=\"a\"'
-            - 'after step 1 (typeMath): unexpected error cells-choice-not-constant at "<sampleRandomNumbers name=\"b\"'
-            - "after step 2 (typeMath): shows"
-            - "after step 2 (typeMath): $b.numTrials is"
-            - "after step 2 (typeMath): $b.mean is"
-            - 'after step 2 (typeMath): unexpected error cells-choice-not-constant at "<sampleRandomNumbers name=\"a\"'
-            - 'after step 2 (typeMath): unexpected error cells-choice-not-constant at "<sampleRandomNumbers name=\"b\"'
 ```
 
 ```yaml case
@@ -417,15 +377,6 @@ steps:
       expect:
           showsOf:
               - { name: p, shows: "«b»" }
-expectedFailures:
-    cells:
-        ref: "#3011"
-        reason: "a sampler's draws are fixed and resample() is refused, with a warning at the button"
-        fails:
-            - "after the load: unexpected warning cells-action-unsupported"
-            - 'after step 1 (click): p shows'
-            - "after step 1 (click): unexpected warning cells-action-unsupported"
-            - "after step 2 (reload): unexpected warning cells-action-unsupported"
 ```
 
 ### CHOICES-1.2: the reader decides whether a selection appears, never what it chooses from, and every selection can be made
@@ -616,10 +567,10 @@ expect:
 expectedFailures:
     cells:
         ref: "#3011"
-        reason: "no error: the selection reads the sampler's draw"
+        reason: "the error is cells-choice-not-constant at the selection, not at the attribute that reads the sampler"
         fails:
-            - "after the load: shows"
-            - 'after the load: no error at "to=\"$r\""'
+            - 'after the load: no error at "to=\"$r\"" quoting ["$r"]'
+            - 'after the load: unexpected error cells-choice-not-constant at "<selectFromSequence from=\"1\" to=\"$r\"/>"'
 ```
 
 ```yaml case
@@ -1068,20 +1019,6 @@ expectedFailures:
             - 'after the load (variant 2): no error at "to=\"-3\""'
             - 'after the load (variant 2): unexpected error doenet-w0127 at "<selectRandomNumbers name=\"a\"'
             - 'after the load (variant 2): unexpected error doenet-e0036 at "<selectRandomNumbers name=\"b\"'
-    cells:
-        ref: "#3918, #3938"
-        reason: "a warning at a's tag, with NaN picks and mean, and an error at b's tag, with only its box; neither at the attribute"
-        fails:
-            - "after the load (variant 1): shows"
-            - 'after the load (variant 1): no error at "numSuccesses=\"11\""'
-            - 'after the load (variant 1): no error at "to=\"-3\""'
-            - 'after the load (variant 1): unexpected warning doenet-w0127 at "<selectRandomNumbers name=\"a\"'
-            - 'after the load (variant 1): unexpected error cells-choice-domain at "<selectRandomNumbers name=\"b\"'
-            - "after the load (variant 2): shows"
-            - 'after the load (variant 2): no error at "numSuccesses=\"11\""'
-            - 'after the load (variant 2): no error at "to=\"-3\""'
-            - 'after the load (variant 2): unexpected warning doenet-w0127 at "<selectRandomNumbers name=\"a\"'
-            - 'after the load (variant 2): unexpected error cells-choice-domain at "<selectRandomNumbers name=\"b\"'
 ```
 
 ```yaml case

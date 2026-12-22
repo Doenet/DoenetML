@@ -1,0 +1,6 @@
+{
+    "concepts/essentialConcepts.mdx#7c5aae89a4": {
+        "ref": "#3072, #4043",
+        "reason": "a size that can't be read is a warning, not an error, and one from a reference has no diagnostic: marked expect-error, but has no error"
+    }
+}

@@ -34,6 +34,7 @@ const CodeMirror = React.memo(function CodeMirror({
     editorViewRef,
     ariaLabel = "DoenetML code editor",
     doenetWorkerUrl,
+    cellsWasmUrl,
     darkMode = "light",
     diagnosticPresentation,
     extraExtensions,
@@ -82,6 +83,14 @@ const CodeMirror = React.memo(function CodeMirror({
      * this is rarely an issue.
      */
     doenetWorkerUrl?: string;
+    /**
+     * Optional URL of the cells core's WebAssembly (`cells_wasm_bg.wasm`).
+     * When provided, the LSP resolves names and reports the core's
+     * diagnostics on the cells core, through the core API, in its own
+     * thread, and `doenetWorkerUrl` is not used. A process-wide singleton,
+     * like `doenetWorkerUrl`.
+     */
+    cellsWasmUrl?: string;
     /**
      * Resolved theme mode for the editor.  Defaults to `"light"`.  When set
      * to `"dark"` the CodeMirror color theme, syntax-highlight palette, and
@@ -187,7 +196,12 @@ const CodeMirror = React.memo(function CodeMirror({
             extensions.push(tabExtension);
             extensions.push(autoCloseTagExtension);
             extensions.push(
-                lspPlugin(documentId, doenetWorkerUrl, stablePresentation),
+                lspPlugin(
+                    documentId,
+                    doenetWorkerUrl,
+                    stablePresentation,
+                    cellsWasmUrl,
+                ),
             );
             extensions.push(completionIconTheme(darkMode));
         } else {
@@ -202,6 +216,7 @@ const CodeMirror = React.memo(function CodeMirror({
         readOnly,
         ariaLabel,
         doenetWorkerUrl,
+        cellsWasmUrl,
         darkMode,
         stablePresentation,
         extraExtensions,

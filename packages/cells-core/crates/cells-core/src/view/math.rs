@@ -50,12 +50,16 @@ fn bool_value(r: &mut Reader<'_>, c: CompIdx, name: &str) -> Value {
 
 /// LaTeX of a value that is a number or, when the core made it one, an
 /// expression in `expr` (an operator over math; ADR 0043): the expression
-/// when its cell holds one, else the number `prop`.
+/// when its cell holds one, else the number `prop`, the blank when that is
+/// missing (VALUES-2.3: a number operator over a blank is a blank).
 fn expr_or_number_latex(r: &mut Reader<'_>, c: CompIdx, expr: &str, prop: &str) -> String {
     if let Some(cell) = prop_cell(r.doc, c, expr)
         && !r.cell(cell).is_nan()
     {
         return r.doc.math_latex(cell);
+    }
+    if r.missing(c, prop) {
+        return BLANK.into();
     }
     number_latex(r.num(c, prop))
 }

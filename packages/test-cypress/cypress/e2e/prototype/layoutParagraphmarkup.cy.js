@@ -4,7 +4,6 @@
  * read as the prototype's `.doenet-document`. A case that fails for a
  * recorded reason is a known failure naming its issue.
  */
-import { knownFailure } from "./prototype";
 describe(
     "Prototype layout paragraphmarkup Tests",
     { tags: ["@group4"] },
@@ -86,48 +85,43 @@ describe(
                 .should("have.css", "text-decoration-line", "underline");
         });
 
-        knownFailure(
-            "#3960",
-            "del and ins draw no line through math",
-            "delete and insert draw their line through math too",
-            () => {
-                cy.window().then(async (win) => {
-                    win.postMessage(
-                        {
-                            usePrototype: true,
-                            doenetML: `
+        it("delete and insert draw their line through math too", () => {
+            cy.window().then(async (win) => {
+                win.postMessage(
+                    {
+                        usePrototype: true,
+                        doenetML: `
   <p name="p1">The derivative is <delete name="delete1"><m>3x^3</m></delete> <insert name="insert1"><m>3x^2</m></insert>.</p>
   <p><delete name="delete2"><me>y</me></delete></p>
   `,
-                        },
-                        "*",
-                    );
-                });
-
-                // A text decoration does not reach into MathJax's inline-blocks, so the
-                // line is drawn as a background on the math instead.
-                cy.get("#delete1 mjx-container")
-                    .should("have.css", "background-image")
-                    .and("match", /linear-gradient/);
-                cy.get("#insert1 mjx-container")
-                    .should("have.css", "background-image")
-                    .and("match", /linear-gradient/);
-                // Printing leaves out backgrounds by default, so the line is marked to be kept.
-                cy.get("#delete1 mjx-container").should(
-                    "have.css",
-                    "print-color-adjust",
-                    "exact",
+                    },
+                    "*",
                 );
+            });
 
-                // Display math spans the whole line, so it is left undecorated rather
-                // than given a line across the page.
-                cy.get("#delete2 mjx-container").should(
-                    "have.css",
-                    "background-image",
-                    "none",
-                );
-            },
-        );
+            // A text decoration does not reach into MathJax's inline-blocks, so the
+            // line is drawn as a background on the math instead.
+            cy.get("#delete1 mjx-container")
+                .should("have.css", "background-image")
+                .and("match", /linear-gradient/);
+            cy.get("#insert1 mjx-container")
+                .should("have.css", "background-image")
+                .and("match", /linear-gradient/);
+            // Printing leaves out backgrounds by default, so the line is marked to be kept.
+            cy.get("#delete1 mjx-container").should(
+                "have.css",
+                "print-color-adjust",
+                "exact",
+            );
+
+            // Display math spans the whole line, so it is left undecorated rather
+            // than given a line across the page.
+            cy.get("#delete2 mjx-container").should(
+                "have.css",
+                "background-image",
+                "none",
+            );
+        });
 
         it("q", () => {
             cy.window().then(async (win) => {

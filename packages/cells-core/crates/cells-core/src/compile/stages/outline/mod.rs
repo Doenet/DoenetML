@@ -54,6 +54,11 @@ struct Outlining<'a> {
     /// an item (`$w.x`) is found, and what still names nothing is
     /// reported.
     unnamed_refs: Vec<(TemplateId, ElemId, NodeId)>,
+    /// The extends of an answer: clones of their referent, made once the
+    /// answers' own children are (`add_answer_children`).
+    answer_extends: Vec<(TemplateId, ElemId)>,
+    /// The extends of an answer that write what they can't, with the error.
+    answer_errors: Vec<(TemplateId, ElemId, Error)>,
     /// The lists that read as one reference, each a list over a math
     /// value or not by what it names once every name is in the table (ADR
     /// 0063).
@@ -121,6 +126,8 @@ impl<'a> Outlining<'a> {
             expanded: HashSet::new(),
             repeat_items: Vec::new(),
             unnamed_refs: Vec::new(),
+            answer_extends: Vec::new(),
+            answer_errors: Vec::new(),
             over_values: Vec::new(),
             lists: Vec::new(),
             over_iterations: Vec::new(),
@@ -189,6 +196,24 @@ impl<'a> Outlining<'a> {
         crate::trace::span("over values").run(|| self.settle_over_values());
         crate::trace::span("over iterations").run(|| self.settle_over_iterations());
         crate::trace::span("answer children").run(|| self.add_answer_children());
+        // An extend of an answer: its clones, of the answer's children and
+        // of those outlining made for it, and the clone it then is; or the
+        // error at what it writes that it can't.
+        for (t, e, error) in std::mem::take(&mut self.answer_errors) {
+            if !self.tables[t.index()].is_box(e) {
+                self.boxes
+                    .box_in_place(&self.settled.templates, &mut self.tables, t, e, error);
+            }
+        }
+        for (t, e) in std::mem::take(&mut self.answer_extends) {
+            // A failure boxes the extend itself.
+            let _ = self.expand_container_copy(t, e);
+            if self.outlined(t).elems[e.index()].extend.is_some()
+                && !self.tables[t.index()].is_box(e)
+            {
+                self.outlined_mut(t).elems[e.index()].cloned = true;
+            }
+        }
         crate::trace::span("inner inputs").run(|| self.add_inner_inputs());
     }
 
@@ -655,6 +680,56 @@ impl<'a> Outlining<'a> {
         if self.is_container_copy(t, e) {
             self.container_copies.push((t, e));
             self.outlined_mut(t).elems[e.index()].clones_pending = true;
+        }
+        // An extend of an answer that writes no children of its own is the
+        // same answer again (REFERENCES-1.9): a clone of its referent, its
+        // children clones of the referent's, as an answer inside a copied
+        // container is.
+        // What it writes besides is an appearance setting; an attribute
+        // that decides how it grades, or a child, is an error.
+        let answer_copy = self.dast.copy_kind(el);
+        if component_type.def().machinery == Some(Machinery::Answer) && answer_copy.is_some() {
+            let linked = answer_copy == Some(CopyKind::Extend);
+            let d = self.dast;
+            let grading = d.attrs(el).map(|a| d.attr_name(a)).find(|&n| {
+                !(n == "name"
+                    || crate::dast::is_extend_attr(n)
+                    || component_type.def().presentation.contains(&n)
+                    // Appearance settings planned as props
+                    // (answer.show-correctness, answer.submit-label).
+                    || matches!(n, "showCorrectness" | "colorCorrectness" | "submitLabel"))
+            });
+            // Those it reads as the source's: the clone's are the
+            // source's settings (marked read, so not refused as unread).
+            for name in ["showCorrectness", "colorCorrectness", "submitLabel"] {
+                let _ = d.attr(el, name);
+            }
+            let child = d.children(el).iter().any(|&n| match d.kind(n) {
+                NodeKind::Element => !self.rd().is_presentation_child(n),
+                NodeKind::Macro => true,
+                NodeKind::Text => !d.str(n).trim().is_empty(),
+                NodeKind::Other => false,
+            });
+            let error = match grading {
+                Some(attr) => Some(Error::ExtendAnswerGrading { attr: attr.into() }),
+                None if child => Some(Error::ExtendAnswerChildren),
+                None => None,
+            };
+            match error {
+                // A copy is refused for now, as before (the planner's ban):
+                // its clone of the referent's record doesn't yet map the
+                // responses and implicit input outlining makes for an
+                // answer, so it would grade against the referent's.
+                _ if !linked => {}
+                // Boxed once its children are made.
+                Some(error) => self.answer_errors.push((t, e, error)),
+                // Its clones are made once its referent's own children are
+                // (`add_answer_children`): the responses it records.
+                None => {
+                    self.answer_extends.push((t, e));
+                    self.outlined_mut(t).elems[e.index()].clones_pending = true;
+                }
+            }
         }
         let child_scope = e;
         match component_type.structure_kind() {

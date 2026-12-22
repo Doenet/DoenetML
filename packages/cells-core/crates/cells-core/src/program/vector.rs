@@ -1772,6 +1772,14 @@ fn shuffle(draw: f64, values: &[f64], out: &mut [f64]) {
     }
 }
 
+/// What a draw or a distribution's moment that cannot be is: the blank,
+/// not NaN (DIAGNOSTICS-2.5; #3938).
+fn blank_nan(out: &mut [f64]) {
+    for o in out.iter_mut().filter(|o| o.is_nan()) {
+        *o = crate::program::MISSING;
+    }
+}
+
 /// What a [`VecOp::Draws`] gives, into `out`: one value per output, every
 /// one NaN when the distribution cannot give them.
 fn draws(dist: Dist, draw: f64, params: &[f64], excludes: &[f64], combos: &[f64], out: &mut [f64]) {
@@ -2631,16 +2639,19 @@ impl VecOp {
                 let excludes = &inp[1 + k..at];
                 let combos = &inp[at..at + dist.n_avoid(n)];
                 draws(dist, inp[0], &inp[1..=k], excludes, combos, out);
+                blank_nan(out);
             }
             VecOp::Moments {
                 dist: Dist::MultivariateHypergeometric,
                 n_exclude,
             } => {
                 multivariate_hypergeometric_moments(inp[0], &inp[1..=n_exclude as usize], out);
+                blank_nan(out);
             }
             VecOp::Moments { dist, n_exclude } => {
                 let k = dist.n_params();
                 moments(dist, &inp[..k], &inp[k..k + n_exclude as usize], out);
+                blank_nan(out);
             }
             VecOp::BestFitLine { n } => {
                 let [m, k] = best_fit_line(&inp[..2 * n as usize]);
@@ -2699,9 +2710,10 @@ impl VecOp {
                     .count() as f64;
             }
             VecOp::SequenceEntry { n_exclude } => {
-                let k = inp[0];
+                // An index is read rounded (NAMES-1.3).
+                let k = inp[0].round();
                 let ex = &inp[4..4 + n_exclude as usize];
-                out[0] = if k >= 1.0 && k.fract() == 0.0 && k <= MAX_SEQUENCE as f64 {
+                out[0] = if k >= 1.0 && k <= MAX_SEQUENCE as f64 {
                     sequence_values(inp[1], inp[2], inp[3], ex)
                         .nth(k as usize - 1)
                         .unwrap_or(crate::program::MISSING)

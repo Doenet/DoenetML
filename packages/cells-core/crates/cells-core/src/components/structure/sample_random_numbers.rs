@@ -17,6 +17,9 @@ component! {
     flags: [copyable],
     default_prop: numbers,
     props {
+        // How many times `resample` drew again (#3011): its draws are its
+        // draw drawn again this many times, saved and restored.
+        resampleCount: by_planner { private, written_by_action },
         // How many it picks: `numItems`, the one name a collection's count
         // has (LISTS-2.3).
         numItems: list_len { rendered },
@@ -65,9 +68,18 @@ component! {
         numTrials: Scalar,
         probability: Scalar,
     }
+    // `resample` draws again from the same parameters (CHOICES-1.1, #3011).
+    actions { resample: resample }
+    params { RESAMPLES }
     static_count: count,
     children: None,
     planner: Plan(plan),
+}
+
+/// `resample`: one more redraw.
+fn resample(view: &crate::document::ActionView<'_>, _args: &[f64]) -> Vec<crate::tick::Request> {
+    let at = Props::AT.resampleCount;
+    vec![view.request(at, view.value(at) + 1.0)]
 }
 
 /// Its list: `numSamples` values from the distribution its `type` names
@@ -75,7 +87,7 @@ component! {
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let attrs = Attrs::of(ctx.record());
     let n = draw_count("numSamples", attrs.numSamples)?;
-    plan_random_sampler!(ctx, attrs, n, numSamples)
+    plan_random_sampler!(ctx, attrs, n, numSamples, Some(Props::PORTS.resampleCount), resampleCount: Wire::param(param::RESAMPLES, 0.0))
 }
 
 #[cfg(test)]

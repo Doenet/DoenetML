@@ -219,12 +219,16 @@ export function refresh(o: JSG.GeometryElement) {
     o.update();
 }
 
-/** Shade an object's inside (`filled`), or leave it at `otherwise`. */
+/** Shade an object's inside (`filled`), or leave it at `otherwise`. A
+ * filled object whose style gives its fill's opacity (`styled`) is shaded
+ * by its style (`applyStyle`), and left to it here. */
 export function setFilled(
     o: JSG.GeometryElement,
     filled: boolean,
     otherwise = 0,
+    styled = false,
 ) {
+    if (filled && styled) return;
     const fillOpacity = filled ? 0.3 : otherwise;
     if (o.getAttribute("fillOpacity") !== fillOpacity) {
         o.setAttribute({ fillOpacity, highlightFillOpacity: fillOpacity });

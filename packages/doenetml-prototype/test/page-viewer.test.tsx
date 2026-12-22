@@ -24,11 +24,14 @@ import {
     lezerToDast,
     normalizeDocumentDast,
 } from "@doenet/parser";
-import { store } from "../src/state/store";
+import { createDoenetStore } from "../src/state/store";
 import { _dastReducerActions } from "../src/state/redux-slices/dast";
 import { PageViewer } from "../src/viewer/page-viewer";
 import { defaultFlags } from "../src/DoenetML";
 import { initCellsCore, loadCellsDocument } from "./cellsDocument";
+
+// This file's documents share one store, as one page's document does.
+const store = createDoenetStore();
 
 const packages = resolve(__dirname, "../..");
 
@@ -63,7 +66,7 @@ describe("the page viewer", () => {
         expect(parserErrors.every((e) => e.error_type === "warning")).toBe(
             true,
         );
-        expect(html).toMatch(/<article class="doenet-document"/);
+        expect(html).toMatch(/<div class="doenet-document"/);
         expect(html).toContain("Values:");
         expect(html).not.toContain("Error: [");
     });
@@ -73,7 +76,7 @@ describe("the page viewer", () => {
             `<p>Before.</p>\n<p>Broken <math>x+</p>\n<p>After.</p>`,
         );
         expect(parserErrors.some((e) => e.error_type !== "warning")).toBe(true);
-        expect(html).toMatch(/<article class="doenet-document"/);
+        expect(html).toMatch(/<div class="doenet-document"/);
         expect(html).toContain("Before.");
         expect(html).toContain("After.");
         expect(html).toMatch(/class="dast-error"[^>]*>[^<]*has no closing tag/);

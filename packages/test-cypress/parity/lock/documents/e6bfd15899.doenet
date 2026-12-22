@@ -1,0 +1,21 @@
+<!-- from docs/reference/group.mdx:21 -->
+<setup>
+  <group name="points">
+    <point>(-4,1)</point>
+    <point>(-1,7)</point>
+    <point>(5,4)</point>
+    <point>(3,-5)</point>
+  </group>
+</setup>
+<polygon 
+  name="polygon1" 
+  vertices="$points" 
+  styleNumber="5"
+/>
+
+<graph><shortDescription>A graph of a polygon</shortDescription>
+  $points
+  $polygon1
+</graph>
+
+<p>The group <c>points</c> contains: $points.</p>

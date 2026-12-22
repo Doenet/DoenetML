@@ -31,20 +31,14 @@ fn consider_as_responses_naming_inputs_makes_them_its_inputs() {
 }
 
 /// The refusal's message names `<considerAsResponses>`; its code is in
-/// the spec.
+/// the spec. A text is recorded as a text (ANSWERS-2.1), in the spec.
 #[test]
-fn consider_as_responses_naming_an_entry_or_a_text_is_refused_naming_it() {
-    for src in [
-        r#"<number name="n">3</number><list type="number" name="l">5 6</list>
+fn consider_as_responses_naming_an_entry_is_refused_naming_it() {
+    let src = r#"<number name="n">3</number><list type="number" name="l">5 6</list>
            <answer><considerAsResponses>$n $l[2]</considerAsResponses>
-             <award><when>$n = 3</when></award></answer>"#,
-        r#"<number name="n">3</number><text name="t">hi</text>
-           <answer><considerAsResponses>$t</considerAsResponses>
-             <award><when>$n = 3</when></award></answer>"#,
-    ] {
-        let (_, message) = load_error(src);
-        assert!(message.contains("considerAsResponses"), "{src}: {message}");
-    }
+             <award><when>$n = 3</when></award></answer>"#;
+    let (_, message) = load_error(src);
+    assert!(message.contains("considerAsResponses"), "{src}: {message}");
 }
 
 #[test]

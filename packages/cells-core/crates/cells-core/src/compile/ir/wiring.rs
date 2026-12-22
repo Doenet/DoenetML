@@ -91,6 +91,9 @@ impl GivenId {
 pub(crate) struct DrawOn {
     pub(crate) attrs: &'static [Attr],
     pub(crate) children: bool,
+    /// A sampler's count of redraws (`resample`, #3011), which its draw is
+    /// drawn again by; none for a selection, which draws once.
+    pub(crate) resample: Option<Port>,
 }
 
 /// A point a planner uses when the author gives none: the parameters its
@@ -699,9 +702,15 @@ impl ElemWiring {
         &self.given
     }
 
-    /// Whether `port` is planned as a given value.
+    /// Whether `port` is planned as a given value: a number, or an
+    /// expression (a math input's typed one, which a copy shares or seeds).
+    /// A given text is not: a text setting a copy doesn't write (a
+    /// `<video>`'s `size`) follows the copy's own settings.
     pub(in crate::compile) fn is_given(&self, port: Port) -> bool {
-        matches!(self.props[port.index()], Some(Source::Leaf(Leaf::Given(_))))
+        matches!(
+            self.props[port.index()],
+            Some(Source::Leaf(Leaf::Given(_) | Leaf::GivenMath(_)))
+        )
     }
 
     /// Every port's source, by [`Port::index`], and how many points the list
