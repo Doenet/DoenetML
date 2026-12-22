@@ -147,6 +147,36 @@ describe("the worker's handshake", () => {
         expect(coreSelector(store.getState()).inErrorState).toBe(false);
     });
 
+    it("a load that overtakes a hung one ends its retries, and the hung one tells the host nothing", async () => {
+        config.coreBootMaxAttempts = 2;
+        config.coreHandshakeWatchdogMs = 50;
+        let entered!: () => void;
+        const hung = new Promise<void>((r) => (entered = r));
+        let hangs = 1;
+        config.__doenetTestCoreInitHook = (phase: string) => {
+            if (phase !== "handshake" || hangs-- <= 0) return undefined;
+            entered();
+            return new Promise(() => {});
+        };
+        const worker = fakeWorker();
+        const { store, failed, terminate } = storeWith(worker);
+
+        // The first load hangs in its handshake; a second (a remount, as
+        // SPLICE.getState's restore does) starts before its budget is spent.
+        const first = load(store);
+        await hung;
+        const second = load(store);
+        await Promise.all([first, second]);
+        // Past the first's budget and any retry it might have made.
+        await new Promise((r) => setTimeout(r, 300));
+
+        expect(failed).not.toHaveBeenCalled();
+        expect(terminate).not.toHaveBeenCalled();
+        expect(worker.setSource).toHaveBeenCalledTimes(1);
+        expect(worker.returnDast).toHaveBeenCalledTimes(1);
+        expect(coreSelector(store.getState()).inErrorState).toBe(false);
+    });
+
     it("fails at once, without retrying, a handshake that fails rather than hangs", async () => {
         const phases: string[] = [];
         config.__doenetTestCoreInitHook = (phase: string) => {
