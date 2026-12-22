@@ -16,10 +16,11 @@ principle:
 Not stated here: `<markers>` (#1164), `height`, which nothing reads (#1790), its style (#2292), and
 the buttons `showControls` adds and `rotateTickLabels`, which `renders` doesn't describe. Its short
 description, and its diagnostic when it has no name (#4248), are the `<shortDescription>` spec's
-(#4259).
+(`shortDescription.slider`, DIAGNOSTICS-1.3).
 
 `shows` doesn't show a slider: a case reads where its handle is, and what is drawn with it, by
-`renders` (`value`, `valueShown`, `label`, `ticks`, `width`), and its `$s` as any value.
+`renders` (`value`, `valueShown`, `label`, `ticks`, `width`; its `shortDescription` is the
+`<shortDescription>` spec's), and its `$s` as any value.
 
 ## The value
 

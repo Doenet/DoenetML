@@ -1039,12 +1039,49 @@ const DEFAULT_GRAPH = {
     displayMode: "block",
     horizontalAlign: "center",
     description: "",
+    shortDescription: "",
+    decorative: false,
 };
 
 describe("describeGraph", () => {
     it("describes the default graph alike from the JavaScript core's props and the cells core's", () => {
         expect(describeGraph(JS_GRAPH)).toEqual(DEFAULT_GRAPH);
-        expect(describeGraph(CELLS_GRAPH)).toEqual(DEFAULT_GRAPH);
+        // The cells core sends no short description (#3345): not sent.
+        expect(describeGraph(CELLS_GRAPH)).toEqual({
+            ...DEFAULT_GRAPH,
+            shortDescription: undefined,
+        });
+    });
+
+    it("has the short description sent, apart from one not sent, and whether it is decorative", () => {
+        const named = describeGraph({
+            ...JS_GRAPH,
+            shortDescription: "A parabola",
+        });
+        expect(named).toMatchObject({
+            shortDescription: "A parabola",
+            decorative: false,
+        });
+        expect(describeGraph({ ...JS_GRAPH, decorative: true })).toMatchObject({
+            shortDescription: "",
+            decorative: true,
+        });
+        // The cells core sends neither: not sent, and not decorative.
+        const cells = describeGraph(CELLS_GRAPH);
+        expect(cells).toHaveProperty("shortDescription", undefined);
+        expect(cells).toHaveProperty("decorative", false);
+        expect(
+            rendersDifferences({ shortDescription: "A parabola" }, cells),
+        ).toEqual(['shortDescription is not sent, expected "A parabola"']);
+        expect(
+            rendersDifferences(
+                { shortDescription: "A parabola" },
+                describeGraph(JS_GRAPH),
+            ),
+        ).toEqual(['shortDescription is "", expected "A parabola"']);
+        expect(
+            rendersDifferences({ shortDescription: "A parabola" }, named),
+        ).toEqual([]);
     });
 
     it("has the description its caller reads from the graph's element", () => {

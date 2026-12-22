@@ -1761,7 +1761,7 @@ authors ask for one.
 | `<setup><styleDefinition styleNumber="2" textColor="green"/><styleDefinition styleNumber="3" textColor="red" backgroundColor="blue"/></setup><mathInput name="sn" prefill="1"/><p><math name="a">x</math> <math name="b" styleNumber="$sn">y</math></p>` | `$a.textColor` is `black`, `$a.backgroundColor` is `none`, and `$b.textStyleDescription` is style 1's, `blue`, until `2` is typed in `sn`: `green`; and with `3`, `red with a blue background`, `$b.backgroundColor` `blue` |
 
 **Exceptions.** `fixed` and `fixLocation` through a reference: INHERITANCE-1.6. Each attribute
-through a reference: INHERITANCE-2.4. What a style draws: INHERITANCE-1.11. Display settings and a value: INHERITANCE-1.8. Values that are
+through a reference: INHERITANCE-2.4. What a style draws: INHERITANCE-1.11, and in words, INHERITANCE-1.13. Display settings and a value: INHERITANCE-1.8. Values that are
 fixed unless set otherwise: INHERITANCE-2.3. Which entries of a list are drawn: LISTS-1.5.
 
 **Why.** An author who fixes a graph, disables a section or styles a group means everything in it,
@@ -1773,7 +1773,7 @@ easy to reason about.
 **Related.** INHERITANCE-1.1, INHERITANCE-1.3, INHERITANCE-1.4, INHERITANCE-1.6, INHERITANCE-1.8,
 INHERITANCE-1.11, INHERITANCE-2.4, ANSWERS-1.4, LISTS-1.5, REFERENCES-1.5.
 
-**Status.** Known violations: #2695 (a container's style doesn't color its own words, #911),
+**Status.** Known violations: #911 (a container's style doesn't color its own words: INHERITANCE-1.13),
 #3214 (a container doesn't pass display settings or `draggable` down: on a `<section>` or `<graph>`
 they are attributes the tag doesn't have), #3218 (in the JavaScript core, a reference or copy of a component with no
 `styleNumber` written takes the source's default style, not the container it sits in), #3221
@@ -1927,6 +1927,17 @@ expectedFailures:
             - 'after the load: unexpected error cells-unknown-prop at "$t.styleNumber"'
             - 'after the load: unexpected error cells-unknown-prop at "$u.styleNumber"'
             - 'after the load: unexpected error cells-unknown-prop at "$v.styleNumber"'
+```
+
+```yaml case
+name: in a graph, a group's styleNumber passes through a nested group that writes none
+doenetML: |
+    <graph styleNumber="2"><shortDescription>g</shortDescription>
+      <group styleNumber="4"><group><point name="R">(2,2)</point></group></group>
+    </graph>
+expect:
+    renders:
+        R: { style: { markerColor: "#644CD6" } }
 ```
 
 ```yaml case
@@ -2970,6 +2981,645 @@ expect:
         d:
             style: { lineColor: "#1f5dff", lineWidth: 1, lineStyle: dotted }
 ```
+
+### INHERITANCE-1.13: words are drawn in their style's text color, a container's own words included
+
+**Rule.** Everything drawn as words is drawn in the text color of its style, the one INHERITANCE-1.5
+gives it, in the light and the dark theme: a `<text>`, a `<math>`, a `<number>`, a `<boolean>`, and
+a container's own words, a `<p>`'s, a division's and its heading's, a list item's, an `<alert>`'s,
+an `<em>`'s, a `<span>`'s. So words inside a styled container are in its text color unless a nearer
+`styleNumber` is written, on them or around them, and `styleNumber="0"` draws them in the page's.
+Style 0 is the page's text color; every other style has its own, style 1's included, and a style a
+`<styleDefinition>` adds has the text color `styleDefinition.new-style` gives it. A `<styleDefinition>`
+that writes a text color or a background color changes it for everything drawn in that style. A
+style's background color is drawn behind the words: a block container (a `<p>`, a `<div>`, a
+division) fills its box with it, an inline one (a `<span>`, a `<text>`) only the space of its words.
+Outside a graph, an object drawn as text (a point's coordinates, a function's formula) is in its
+container's style (INHERITANCE-1.5). In a graph, a text, a math or a number is in the style written
+on it or around it, else in the page's text color; a label is in its object's style
+(INHERITANCE-1.11). A reference is in the style INHERITANCE-2.4 gives it. When a style number
+changes, what is drawn in it is redrawn in the new style. A container reports its colors as a
+`<text>` does, in its `textColor`, `backgroundColor` and `textStyleDescription` (INHERITANCE-1.14).
+
+**Examples.**
+| Written | Result |
+|---|---|
+| `<p styleNumber="2">hello <text>hmm</text></p>` | `hello` and `hmm` in style 2's red, `#D4042D` (`#FF7A7A` in the dark theme) |
+| `<p><text styleNumber="1">a</text> <text>b</text></p>` | `a` in style 1's blue text color, `#2963FF`; `b` in the page's black (white in the dark theme) |
+| `<p styleNumber="2">a <text styleNumber="0">b</text></p>` | `a` red, `b` in the page's color |
+| `<setup><styleDefinition styleNumber="3" textColor="green" backgroundColor="yellow"/></setup><p styleNumber="3">w</p><p>x <span styleNumber="3">y</span></p>` | the first paragraph green on a yellow box; in the second, `y` green on yellow, `x` black on the page |
+| `<p styleNumber="2"><function>x^2</function></p>` | the formula in red, the paragraph's, not its own style 1's blue |
+
+**Exceptions.** Which style a component has: INHERITANCE-1.5. What a graphical object draws in a
+graph, and its label: INHERITANCE-1.11.
+
+**Why.** A style number is how an author colors something, and a reader sees words, not tags: a
+paragraph whose `<text>` turns red while its other words stay black looks broken. One rule, every
+component drawn in the style it has, means an author never needs to know which tags a renderer
+happens to color.
+
+**Related.** INHERITANCE-1.5, INHERITANCE-1.11, INHERITANCE-1.14, INHERITANCE-2.4.
+
+**Status.** Known violations: #911 (the JavaScript core draws a container's own words in the page's
+color), #4228 (the JavaScript core draws a `<boolean>` in the page's color), #4201 (a container has
+no `textColor`, `backgroundColor` or `textStyleDescription` property), #4227 (the cells core sends
+no text color or background for any words).
+
+**Cases.** What a core draws each word in is read through `renders`' text colors (README,
+`renders`).
+
+```yaml case
+name: words no style writes are drawn in the page's text color, in prose and in a graph
+doenetML: |
+    <p name="p">a <text name="t">b</text> <m name="m">x</m> <number name="n">3</number> <boolean name="b">true</boolean></p>
+    <graph><shortDescription>g</shortDescription><text name="u" anchor="(1,1)">c</text><math name="v" anchor="(2,2)">y</math></graph>
+expect:
+    renders:
+        p: { textColor: black, textColorDarkMode: white, backgroundColor: none }
+        t: { textColor: black, textColorDarkMode: white, backgroundColor: none }
+        m: { textColor: black, textColorDarkMode: white }
+        n: { textColor: black, textColorDarkMode: white }
+        b: { textColor: black, textColorDarkMode: white }
+        u: { textColor: black, textColorDarkMode: white }
+        v: { textColor: black, textColorDarkMode: white }
+```
+
+```yaml case
+name: a style number draws a text, a math, a number and a boolean in its style's text color, in both themes
+doenetML: <p><text name="t" styleNumber="2">a</text> <math name="m" styleNumber="2">x</math> <number name="n" styleNumber="3">3</number> <integer name="i" styleNumber="2">4</integer> <text name="u" styleNumber="1">b</text> <boolean name="b" styleNumber="2">true</boolean></p>
+expect:
+    renders:
+        t: { textColor: "#D4042D", textColorDarkMode: "#FF7A7A" }
+        m: { textColor: "#D4042D", textColorDarkMode: "#FF7A7A" }
+        n: { textColor: "#BE5A0E", textColorDarkMode: "#FFA94D" }
+        i: { textColor: "#D4042D" }
+        u: { textColor: "#2963FF", textColorDarkMode: "#92B4FF" }
+        b: { textColor: "#D4042D", textColorDarkMode: "#FF7A7A" }
+expectedFailures:
+    js:
+        ref: "#4228"
+        reason: "a <boolean> is sent no style: drawn in the page's color"
+        fails:
+            - "after the load: renders b: textColor"
+            - "after the load: renders b: textColorDarkMode"
+    cells:
+        ref: "#4227"
+        reason: "no text color is sent for a text, a math, a number or a boolean: drawn in the page's color"
+        fails:
+            - "after the load: renders t: textColor"
+            - "after the load: renders t: textColorDarkMode"
+            - "after the load: renders m: textColor"
+            - "after the load: renders m: textColorDarkMode"
+            - "after the load: renders n: textColor"
+            - "after the load: renders n: textColorDarkMode"
+            - "after the load: renders i: textColor"
+            - "after the load: renders u: textColor"
+            - "after the load: renders u: textColorDarkMode"
+            - "after the load: renders b: textColor"
+            - "after the load: renders b: textColorDarkMode"
+```
+
+```yaml case
+name: a paragraph's style colors its own words and everything drawn in it
+doenetML: |
+    <p name="p" styleNumber="2">hello <text name="t">a</text> <math name="m">x</math> <em name="e">w</em> <function name="f">x^2</function></p>
+    <p><function name="g">x</function></p>
+expect:
+    renders:
+        p: { textColor: "#D4042D", textColorDarkMode: "#FF7A7A" }
+        t: { textColor: "#D4042D", textColorDarkMode: "#FF7A7A" }
+        m: { textColor: "#D4042D" }
+        e: { textColor: "#D4042D" }
+        f: { textColor: "#D4042D" }
+        g: { textColor: black }
+expectedFailures:
+    js:
+        ref: "#911"
+        reason: "a <p> and an <em> are sent no style: their own words are in the page's color"
+        fails:
+            - "after the load: renders p: textColor"
+            - "after the load: renders p: textColorDarkMode"
+            - "after the load: renders e: textColor"
+    cells:
+        ref: "#4227"
+        reason: "no text color is sent for a <p> or for what is in it"
+        fails:
+            - "after the load: renders p: textColor"
+            - "after the load: renders p: textColorDarkMode"
+            - "after the load: renders t: textColor"
+            - "after the load: renders t: textColorDarkMode"
+            - "after the load: renders m: textColor"
+            - "after the load: renders e: textColor"
+            - "after the load: renders f: textColor"
+```
+
+```yaml case
+name: a division's style colors its heading, its words, its paragraphs and its list items
+doenetML: <section name="s" styleNumber="1"><title name="ti">T</title>words <p name="p">in p</p><ol><li name="li">item</li></ol></section>
+expect:
+    renders:
+        s: { textColor: "#2963FF", textColorDarkMode: "#92B4FF" }
+        s.ti: { textColor: "#2963FF" }
+        s.p: { textColor: "#2963FF" }
+        s.li: { textColor: "#2963FF" }
+expectedFailures:
+    js:
+        ref: "#911"
+        reason: "a section, its title, a <p> and an <li> are sent no style"
+        fails:
+            - "after the load: renders s: textColor"
+            - "after the load: renders s: textColorDarkMode"
+            - "after the load: renders s.ti: textColor"
+            - "after the load: renders s.p: textColor"
+            - "after the load: renders s.li: textColor"
+    cells:
+        ref: "#4227"
+        reason: "no text color is sent for a container"
+        fails:
+            - "after the load: renders s: textColor"
+            - "after the load: renders s: textColorDarkMode"
+            - "after the load: renders s.ti: textColor"
+            - "after the load: renders s.p: textColor"
+            - "after the load: renders s.li: textColor"
+```
+
+```yaml case
+name: an alert, an emphasis and a span take the style around them, or their own
+doenetML: |
+    <div name="d" styleNumber="3">dw <alert name="a">al</alert> <em name="e">em</em> <span name="sp">sp</span>
+      <em name="e2" styleNumber="2">em2 <text name="t2">t</text></em></div>
+    <alert name="a2" styleNumber="2">x</alert>
+expect:
+    renders:
+        d: { textColor: "#BE5A0E" }
+        a: { textColor: "#BE5A0E" }
+        e: { textColor: "#BE5A0E" }
+        sp: { textColor: "#BE5A0E" }
+        e2: { textColor: "#D4042D" }
+        t2: { textColor: "#D4042D" }
+        a2: { textColor: "#D4042D" }
+expectedFailures:
+    js:
+        ref: "#911"
+        reason: "a <div>, an <alert>, an <em> and a <span> are sent no style"
+        fails:
+            - "after the load: renders d: textColor"
+            - "after the load: renders a: textColor"
+            - "after the load: renders e: textColor"
+            - "after the load: renders sp: textColor"
+            - "after the load: renders e2: textColor"
+            - "after the load: renders a2: textColor"
+    cells:
+        ref: "#4227"
+        reason: "no text color is sent for a container or for a text in one"
+        fails:
+            - "after the load: renders d: textColor"
+            - "after the load: renders a: textColor"
+            - "after the load: renders e: textColor"
+            - "after the load: renders sp: textColor"
+            - "after the load: renders e2: textColor"
+            - "after the load: renders t2: textColor"
+            - "after the load: renders a2: textColor"
+```
+
+```yaml case
+name: styleNumber="0" in a styled paragraph draws a text in the page's text color
+doenetML: <p name="p" styleNumber="2">a <text name="t" styleNumber="0">b</text> <text name="u">c</text></p>
+expect:
+    renders:
+        t: { textColor: black, textColorDarkMode: white }
+        u: { textColor: "#D4042D", textColorDarkMode: "#FF7A7A" }
+expectedFailures:
+    cells:
+        ref: "#4227"
+        reason: "no text color is sent for a <text>: every text is in the page's color"
+        fails:
+            - "after the load: renders u: textColor"
+            - "after the load: renders u: textColorDarkMode"
+```
+
+```yaml case
+name: a style definition's text and background colors are drawn on a text and on block and inline containers, in both themes
+doenetML: |
+    <setup><styleDefinition styleNumber="3" textColor="green" textColorDarkMode="lightgreen" backgroundColor="yellow" backgroundColorDarkMode="#333300"/></setup>
+    <text name="x" styleNumber="3">a</text>
+    <p name="p" styleNumber="3">w <text name="t">in</text></p>
+    <p>x <span name="sp" styleNumber="3">y</span> <text name="u">z</text></p>
+    <div name="d" styleNumber="3">dd</div>
+expect:
+    renders:
+        x: { textColor: green, textColorDarkMode: lightgreen, backgroundColor: yellow, backgroundColorDarkMode: "#333300" }
+        p: { textColor: green, textColorDarkMode: lightgreen, backgroundColor: yellow, backgroundColorDarkMode: "#333300" }
+        t: { textColor: green }
+        sp: { textColor: green, backgroundColor: yellow }
+        u: { textColor: black, backgroundColor: none }
+        d: { textColor: green, backgroundColor: yellow }
+expectedFailures:
+    js:
+        ref: "#911"
+        reason: "a <p>, a <span> and a <div> are sent no style: no color and no background"
+        fails:
+            - "after the load: renders p: textColor"
+            - "after the load: renders p: textColorDarkMode"
+            - "after the load: renders p: backgroundColor"
+            - "after the load: renders p: backgroundColorDarkMode"
+            - "after the load: renders sp: textColor"
+            - "after the load: renders sp: backgroundColor"
+            - "after the load: renders d: textColor"
+            - "after the load: renders d: backgroundColor"
+    cells:
+        ref: "#4227"
+        reason: "no text color or background is sent"
+        fails:
+            - "after the load: renders x: textColor"
+            - "after the load: renders x: textColorDarkMode"
+            - "after the load: renders x: backgroundColor"
+            - "after the load: renders x: backgroundColorDarkMode"
+            - "after the load: renders p: textColor"
+            - "after the load: renders p: textColorDarkMode"
+            - "after the load: renders p: backgroundColor"
+            - "after the load: renders p: backgroundColorDarkMode"
+            - "after the load: renders t: textColor"
+            - "after the load: renders sp: textColor"
+            - "after the load: renders sp: backgroundColor"
+            - "after the load: renders d: textColor"
+            - "after the load: renders d: backgroundColor"
+```
+
+```yaml case
+name: a style a definition adds with no text color draws its words in the page's text color
+doenetML: |
+    <setup><styleDefinition styleNumber="20" lineColor="red"/></setup>
+    <p><text name="t" styleNumber="20">a</text> <text name="u" styleNumber="1">b</text></p>
+    <graph><shortDescription>g</shortDescription><line name="l" styleNumber="20" through="(0,0) (1,1)"/></graph>
+expect:
+    renders:
+        l: { style: { lineColor: red } }
+        t: { textColor: black, textColorDarkMode: white }
+        u: { textColor: "#2963FF", textColorDarkMode: "#92B4FF" }
+expectedFailures:
+    cells:
+        ref: "#4227"
+        reason: "no text color is sent for a <text>: style 1's text is in the page's color too"
+        fails:
+            - "after the load: renders u: textColor"
+            - "after the load: renders u: textColorDarkMode"
+```
+
+```yaml case
+name: in a graph, a text, a math or a number is drawn in the style written on it or around it, else the page's text color
+doenetML: |
+    <graph styleNumber="2"><shortDescription>g</shortDescription><text name="t" anchor="(1,1)">a</text><text name="u" styleNumber="0" anchor="(2,2)">b</text><math name="m" styleNumber="3" anchor="(3,3)">x</math></graph>
+    <graph><shortDescription>h</shortDescription><text name="v" anchor="(1,1)">c</text><number name="n" styleNumber="1" anchor="(4,4)">5</number></graph>
+expect:
+    renders:
+        t: { textColor: "#D4042D", textColorDarkMode: "#FF7A7A" }
+        u: { textColor: black, textColorDarkMode: white }
+        m: { textColor: "#BE5A0E" }
+        v: { textColor: black }
+        n: { textColor: "#2963FF" }
+expectedFailures:
+    cells:
+        ref: "#4227"
+        reason: "no style is sent for a text, a math or a number in a graph"
+        fails:
+            - "after the load: renders t: textColor"
+            - "after the load: renders t: textColorDarkMode"
+            - "after the load: renders m: textColor"
+            - "after the load: renders n: textColor"
+```
+
+```yaml case
+name: words are redrawn when their style changes, written on them or around them
+doenetML: |
+    <mathInput name="sn" prefill="2"/>
+    <p><text name="t" styleNumber="$sn">a</text> <group styleNumber="$sn"><function name="f">x^2</function></group></p>
+expect:
+    renders:
+        t: { textColor: "#D4042D", textColorDarkMode: "#FF7A7A" }
+        f: { textColor: "#D4042D" }
+steps:
+    - do: typeMath
+      name: sn
+      value: "3"
+      expect:
+        renders:
+            t: { textColor: "#BE5A0E", textColorDarkMode: "#FFA94D" }
+            f: { textColor: "#BE5A0E" }
+expectedFailures:
+    cells:
+        ref: "#4227"
+        reason: "no text color is sent for a <text> or a <function> drawn as text"
+        fails:
+            - "after the load: renders t: textColor"
+            - "after the load: renders t: textColorDarkMode"
+            - "after the load: renders f: textColor"
+            - "after step 1 (typeMath): renders t: textColor"
+            - "after step 1 (typeMath): renders t: textColorDarkMode"
+            - "after step 1 (typeMath): renders f: textColor"
+```
+
+```yaml case
+principle: INHERITANCE-2.4
+name: a reference to a text is drawn in the style its source writes, else in the style where it sits
+doenetML: |
+    <text name="t" styleNumber="2">a</text>
+    <p><text name="u" extend="$t"/></p>
+    <p styleNumber="2"><text name="s">c</text></p>
+    <p styleNumber="3"><text name="w" extend="$t"/> <text name="x" copy="$t"/> <text name="y">b</text> <text name="z" extend="$s"/></p>
+expect:
+    renders:
+        u: { textColor: "#D4042D" }
+        w: { textColor: "#D4042D" }
+        x: { textColor: "#D4042D" }
+        y: { textColor: "#BE5A0E" }
+        z: { textColor: "#BE5A0E" }
+expectedFailures:
+    cells:
+        ref: "#4227"
+        reason: "no text color is sent for a <text>"
+        fails:
+            - "after the load: renders u: textColor"
+            - "after the load: renders w: textColor"
+            - "after the load: renders x: textColor"
+            - "after the load: renders y: textColor"
+            - "after the load: renders z: textColor"
+```
+
+```yaml case
+name: a container reports its style's text color, background and description
+doenetML: |
+    <setup><styleDefinition styleNumber="3" backgroundColor="yellow"/></setup>
+    <p name="p" styleNumber="2">hi</p><section name="s" styleNumber="3"><p>x</p></section><alert name="a" styleNumber="2">w</alert>
+    <p name="q">$p.textColor, $p.backgroundColor, $p.textStyleDescription; $s.textColor, $s.backgroundColor, $s.textStyleDescription; $a.textColor</p>
+expect:
+    showsOf:
+        - { name: q, shows: "red, none, red; orange, yellow, orange with a yellow background; red" }
+expectedFailures:
+    js:
+        ref: "#4201"
+        reason: "a container has no textColor, backgroundColor or textStyleDescription property: each is error e0106"
+        fails:
+            - "after the load: q shows"
+            - 'after the load: unexpected error doenet-e0106 at "$p.textColor"'
+            - 'after the load: unexpected error doenet-e0106 at "$p.backgroundColor"'
+            - 'after the load: unexpected error doenet-e0106 at "$p.textStyleDescription"'
+            - 'after the load: unexpected error doenet-e0106 at "$s.textColor"'
+            - 'after the load: unexpected error doenet-e0106 at "$s.backgroundColor"'
+            - 'after the load: unexpected error doenet-e0106 at "$s.textStyleDescription"'
+            - 'after the load: unexpected error doenet-e0106 at "$a.textColor"'
+    cells:
+        ref: "#4201"
+        reason: "a container has no style property: each is cells-unknown-prop"
+        fails:
+            - "after the load: q shows"
+            - 'after the load: unexpected error cells-unknown-prop at "$p.textColor"'
+            - 'after the load: unexpected error cells-unknown-prop at "$p.backgroundColor"'
+            - 'after the load: unexpected error cells-unknown-prop at "$p.textStyleDescription"'
+            - 'after the load: unexpected error cells-unknown-prop at "$s.textColor"'
+            - 'after the load: unexpected error cells-unknown-prop at "$s.backgroundColor"'
+            - 'after the load: unexpected error cells-unknown-prop at "$s.textStyleDescription"'
+            - 'after the load: unexpected error cells-unknown-prop at "$a.textColor"'
+```
+
+
+### INHERITANCE-1.14: a style is described in words, in the document's language
+
+**Rule.** An object reports its style in words, for a reader who doesn't see it:
+`styleDescription` (its color, and a line's width and dash: `thick dashed red`),
+`styleDescriptionWithNoun` (with what it is: `blue point`, `red square`, `thick dashed red line`),
+a closed shape's `borderStyleDescription` and `fillStyleDescription`, and for words their
+`textColor`, `backgroundColor` and `textStyleDescription` (`black with a yellow background`). A
+color written as a CSS color name is named by that name, read without case; any other color (a hex
+code, `rgb(…)`) by the nearest basic color word (`red`, `blue`, `gray`, …). A
+`<styleDefinition>`'s word attributes (`markerColorWord`, `textColorWord`, `lineWidthWord`, …)
+give the word to use instead. A style attribute written on an object (`markerStyle`, `lineWidth`)
+changes its description too, with the word made from the value written, in place of one the style
+gave. The words are in the document's language.
+
+**Examples.**
+| Written | Result |
+|---|---|
+| `<graph><point name="P" styleNumber="2"/></graph>` | `$P.styleDescription` is `red`, `$P.styleDescriptionWithNoun` `red square` |
+| `<setup><styleDefinition styleNumber="3" markerColor="#c22047"/></setup><graph><point name="P" styleNumber="3"/></graph>` | `$P.styleDescription` is `red`, the nearest color word |
+| `<setup><styleDefinition styleNumber="3" textColor="black" backgroundColor="yellow"/></setup><text name="t" styleNumber="3">a</text>` | `$t.textStyleDescription` is `black with a yellow background` |
+| `<document lang="es"><graph><point name="P" styleNumber="2"/></graph></document>` | `$P.styleDescriptionWithNoun` is `cuadrado rojo` |
+
+**Exceptions.** Which style an object has: INHERITANCE-1.5. Which values a style takes:
+`<styleDefinition>`'s spec.
+
+**Why.** A color is part of what a document says when it is how a reader tells two objects apart;
+a reader who can't see it needs the same distinction in words, and in the language the document is
+written in. A hex code says nothing to a reader; the nearest color word does.
+
+**Related.** INHERITANCE-1.5, INHERITANCE-1.11, INHERITANCE-1.13.
+
+**Status.** Known violations: #4027 (the case runner's JavaScript core doesn't load the words of the
+language a document declares, so they stay English there), #2983 (the cells core has no style
+description properties).
+
+**Cases.**
+
+```yaml case
+name: a color is named by its CSS name, or by the nearest color word
+doenetML: |
+    <setup>
+      <styleDefinition styleNumber="2" markerColor="green"/>
+      <styleDefinition styleNumber="3" markerColor="#c22047"/>
+      <styleDefinition styleNumber="4" markerColor="#808080"/>
+      <styleDefinition styleNumber="5" markerColor="Teal"/>
+      <styleDefinition styleNumber="6" markerColor="rgb(0,0,255)"/>
+    </setup>
+    <graph><point name="A" styleNumber="2"/><point name="B" styleNumber="3"/><point name="C" styleNumber="4"/><point name="D" styleNumber="5"/><point name="E" styleNumber="6"/></graph>
+expect:
+    references:
+        - { ref: $A.styleDescription, value: green }
+        - { ref: $B.styleDescription, value: red }
+        - { ref: $C.styleDescription, value: gray }
+        - { ref: $D.styleDescription, value: teal }
+        - { ref: $E.styleDescription, value: blue }
+expectedFailures:
+    cells:
+        ref: "#2983"
+        reason: "no style description property: the reference reads null"
+        fails:
+            - "after the load: $A.styleDescription is"
+            - "after the load: $B.styleDescription is"
+            - "after the load: $C.styleDescription is"
+            - "after the load: $D.styleDescription is"
+            - "after the load: $E.styleDescription is"
+```
+
+```yaml case
+name: the default styles are described in words, and text by its color
+doenetML: |
+    <graph><point name="P"/><point name="Q" styleNumber="2"/><line name="l" styleNumber="3" through="(0,0) (1,1)"/></graph>
+    <text name="t">a</text><text name="u" styleNumber="2">b</text>
+expect:
+    references:
+        - { ref: $P.styleDescription, value: blue }
+        - { ref: $P.styleDescriptionWithNoun, value: blue point }
+        - { ref: $Q.styleDescription, value: red }
+        - { ref: $Q.styleDescriptionWithNoun, value: red square }
+        - { ref: $l.styleDescriptionWithNoun, value: orange line }
+        - { ref: $t.textColor, value: black }
+        - { ref: $t.textStyleDescription, value: black }
+        - { ref: $u.textColor, value: red }
+expectedFailures:
+    cells:
+        ref: "#2983"
+        reason: "no style description property: the reference reads null"
+        fails:
+            - "after the load: $P.styleDescription is"
+            - "after the load: $P.styleDescriptionWithNoun is"
+            - "after the load: $Q.styleDescription is"
+            - "after the load: $Q.styleDescriptionWithNoun is"
+            - "after the load: $l.styleDescriptionWithNoun is"
+            - "after the load: $t.textColor is"
+            - "after the load: $t.textStyleDescription is"
+            - "after the load: $u.textColor is"
+```
+
+```yaml case
+name: a style's descriptions name its colors, width, dash, fill and marker shape
+doenetML: |
+    <setup>
+      <styleDefinition styleNumber="1" lineColor="red" lineWidth="6" lineStyle="dashed" fillColor="blue" fillStyle="dots" markerColor="green" markerStyle="square"/>
+    </setup>
+    <graph>
+      <line through="(0,0) (1,1)" name="l"/>
+      <point name="p"/>
+      <circle name="c" filled/>
+      <regularPolygon name="r" numSides="5"/>
+    </graph>
+expect:
+    references:
+        - { ref: $l.styleDescription, value: thick dashed red }
+        - { ref: $l.styleDescriptionWithNoun, value: thick dashed red line }
+        - { ref: $p.styleDescriptionWithNoun, value: green square }
+        - { ref: $c.styleDescriptionWithNoun, value: filled blue circle with dots and a thick dashed red border }
+        - { ref: $c.borderStyleDescription, value: thick dashed red }
+        - { ref: $c.fillStyleDescription, value: blue dots }
+        - { ref: $r.styleDescriptionWithNoun, value: thick dashed red 5-sided regular polygon }
+expectedFailures:
+    cells:
+        ref: "#2983"
+        reason: "no style description property: the reference reads null"
+        fails:
+            - "after the load: $l.styleDescription is"
+            - "after the load: $l.styleDescriptionWithNoun is"
+            - "after the load: $p.styleDescriptionWithNoun is"
+            - "after the load: $c.styleDescriptionWithNoun is"
+            - "after the load: $c.borderStyleDescription is"
+            - "after the load: $c.fillStyleDescription is"
+            - "after the load: $r.styleDescriptionWithNoun is"
+```
+
+```yaml case
+name: a text's description names its color and its background
+doenetML: |
+    <setup><styleDefinition styleNumber="3" textColor="black" backgroundColor="yellow"/></setup>
+    <text name="t" styleNumber="3">hola</text><text name="u">a</text>
+expect:
+    references:
+        - { ref: $t.textStyleDescription, value: black with a yellow background }
+        - { ref: $t.textColor, value: black }
+        - { ref: $t.backgroundColor, value: yellow }
+        - { ref: $u.backgroundColor, value: none }
+expectedFailures:
+    cells:
+        ref: "#2983"
+        reason: "no style description property: the reference reads null"
+        fails:
+            - "after the load: $t.textStyleDescription is"
+            - "after the load: $t.textColor is"
+            - "after the load: $t.backgroundColor is"
+            - "after the load: $u.backgroundColor is"
+```
+
+```yaml case
+name: a word attribute names the color in the descriptions
+doenetML: |
+    <setup><styleDefinition styleNumber="2" markerColor="#c22047" markerColorWord="crimson" textColor="#123456" textColorWord="navy"/></setup>
+    <graph><point name="A" styleNumber="2"/></graph><text name="t" styleNumber="2">x</text><text name="u" styleNumber="3">y</text>
+expect:
+    references:
+        - { ref: $A.styleDescription, value: crimson }
+        - { ref: $t.textColor, value: navy }
+        - { ref: $t.textStyleDescription, value: navy }
+        - { ref: $u.textColor, value: orange }
+expectedFailures:
+    cells:
+        ref: "#2983"
+        reason: "no style description property: the reference reads null"
+        fails:
+            - "after the load: $A.styleDescription is"
+            - "after the load: $t.textColor is"
+            - "after the load: $t.textStyleDescription is"
+            - "after the load: $u.textColor is"
+```
+
+```yaml case
+name: the descriptions are in the document's language
+doenetML: <document lang="es"><graph><point name="P" styleNumber="2"/></graph><text name="t" styleNumber="2">b</text></document>
+expect:
+    references:
+        - { ref: $P.styleDescription, value: rojo }
+        - { ref: $P.styleDescriptionWithNoun, value: cuadrado rojo }
+        - { ref: $t.textColor, value: rojo }
+expectedFailures:
+    js:
+        ref: "#4027"
+        reason: "the words stay English: the language a document declares is not loaded where the case runs"
+        fails:
+            - "after the load: $P.styleDescription is"
+            - "after the load: $P.styleDescriptionWithNoun is"
+            - "after the load: $t.textColor is"
+    cells:
+        ref: "#2983"
+        reason: "no style description properties; lang is not read on a document (#3537)"
+        fails:
+            - "after the load: $P.styleDescription is"
+            - "after the load: $P.styleDescriptionWithNoun is"
+            - "after the load: $t.textColor is"
+            - 'after the load: unexpected error cells-unsupported-attribute at "<document lang=\"es\">'
+```
+
+```yaml case
+name: a style attribute written on an object changes its description, its word made from the value
+doenetML: |
+    <setup><styleDefinition styleNumber="7" lineWidth="10" lineWidthWord="hairline"/></setup>
+    <graph>
+      <point name="P" markerStyle="square"/><point name="Q" markerStyle="triangleUp"/>
+      <point name="R" styleNumber="3" markerStyle="square"/><point name="S" styleNumber="3"/>
+      <line name="l" lineWidth="1" through="(0,0) (1,1)"/><line name="m" lineStyle="dashed" through="(0,1) (1,2)"/>
+      <line name="n" styleNumber="7" through="(0,2) (1,3)"/><line name="o" styleNumber="7" lineWidth="1" through="(0,3) (1,4)"/>
+    </graph>
+expect:
+    references:
+        - { ref: $P.styleDescriptionWithNoun, value: blue square }
+        - { ref: $Q.styleDescriptionWithNoun, value: blue triangle }
+        - { ref: $R.styleDescriptionWithNoun, value: orange square }
+        - { ref: $S.styleDescriptionWithNoun, value: orange triangle }
+        - { ref: $l.styleDescriptionWithNoun, value: thin blue line }
+        - { ref: $m.styleDescription, value: thick dashed blue }
+        - { ref: $n.styleDescription, value: hairline blue }
+        - { ref: $o.styleDescription, value: thin blue }
+expectedFailures:
+    cells:
+        ref: "#2983"
+        reason: "no style description property: the reference reads null"
+        fails:
+            - "after the load: $P.styleDescriptionWithNoun is"
+            - "after the load: $Q.styleDescriptionWithNoun is"
+            - "after the load: $R.styleDescriptionWithNoun is"
+            - "after the load: $S.styleDescriptionWithNoun is"
+            - "after the load: $l.styleDescriptionWithNoun is"
+            - "after the load: $m.styleDescription is"
+            - "after the load: $n.styleDescription is"
+            - "after the load: $o.styleDescription is"
+```
+
 
 ### INHERITANCE-2.3: generated values are fixed by default
 
@@ -4834,6 +5484,13 @@ are in the styles of the objects it names.
   `disabled` and `styleNumber`: one shared grid would make INHERITANCE-1.6 and INHERITANCE-2.4
   explicit.
 - Three levels of nesting, such as a copy of an extend of an extend inside a fixed group.
+- What INHERITANCE-1.13 says of words `renders` can't reach: a point, a vector, a line or an angle
+  drawn as text in prose on the JavaScript core (drawn by the math that stands for it, whose name isn't the
+  object's), an entry of a list drawn in prose (drawn by a copy inside the list), the label of an input or a button, and words in a
+  link; and whether a background fills a block container's box or only an inline one's words (the
+  renderer's layout, which `renders` doesn't read). Reaching the first two needs the headless core
+  to say which element is drawn for a component: neither its flat DAST nor its other calls link
+  the math or the copy drawn to the component it stands for.
 - What INHERITANCE-1.11 says is drawn, for every graphical object but a point: `renders` describes
   only a point so far, so its cases are on points.
 - `disableAfterCorrect` with a `<choiceInput>`.

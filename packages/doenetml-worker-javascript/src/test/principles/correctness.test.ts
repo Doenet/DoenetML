@@ -569,6 +569,33 @@ describe("a container's check work and title", () => {
         expect(section({ boxed: false })).not.toHaveProperty("titleColor");
     });
 
+    it("describes a slider by its short description: sent, sent empty, or not sent", () => {
+        const slider = (props: Record<string, unknown>) =>
+            described(
+                dast([
+                    ["document", {}, [1]],
+                    ["slider", props],
+                ]),
+                1,
+            ) as Record<string, unknown>;
+        // The cells core sends one, empty when it reads none.
+        expect(slider({ shortDescription: "Speed", value: 1 })).toMatchObject({
+            kind: "slider",
+            shortDescription: "Speed",
+        });
+        expect(slider({ shortDescription: "", value: 1 })).toMatchObject({
+            kind: "slider",
+            shortDescription: "",
+        });
+        // The JavaScript core sends none: not sent.
+        const none = slider({ value: 1 });
+        expect(none.kind).toBe("slider");
+        expect(none.shortDescription).toBeUndefined();
+        expect(
+            rendersDifferences({ shortDescription: "" }, none as any),
+        ).toEqual(['shortDescription is not sent, expected ""']);
+    });
+
     it("describes none of what shows no correctness", () => {
         const d = dast([
             ["document", {}, [1]],
@@ -748,6 +775,7 @@ describe("how an input is presented", () => {
             correctness: "none",
             expanded: false,
             width: "300px",
+            shortDescription: undefined,
             ...NO_LABEL_SENT,
         });
         expect(described(d, 3)).toMatchObject({ minWidth: "120px" });
@@ -788,12 +816,14 @@ describe("how an input is presented", () => {
             expanded: true,
             width: undefined,
             height: undefined,
+            shortDescription: undefined,
             ...NO_LABEL_SENT,
         });
         expect(described(d, 2)).toStrictEqual({
             kind: "mathInput",
             correctness: "none",
             minWidth: undefined,
+            shortDescription: undefined,
             ...NO_LABEL_SENT,
         });
     });
