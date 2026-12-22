@@ -85,18 +85,6 @@ containers! {
     /// problems each on a page in a `<problems>` are its items.
     page: ["page"] with [passes_both];
 
-    /// `<figure>`: its content, then its `<caption>` under its name,
-    /// "Figure 2", its number shared with the tables (ADR 0044) unless
-    /// `number="false"`.
-    figure: ["figure"] {
-        list_item: Wrapper,
-        counted: Figures(number),
-        props {
-            number: attr(1.0) { rendered },
-        }
-        presentation { suppressFigureNameInCaption }
-    };
-
     /// `<caption>`: the caption of the figure it sits in.
     caption: ["caption"] {
         list_item: Naming,
@@ -134,6 +122,59 @@ containers! {
 #[cfg(all(test, feature = "testing"))]
 #[path = "given_answer.spec.rs"]
 mod given_answer_spec;
+
+/// `<figure>`: its definition and its planner.
+pub(crate) mod figure {
+    use crate::compile::api::*;
+    use crate::components::ComponentType;
+    use crate::components::define::*;
+    use crate::error::Result;
+
+    component! {
+        /// `<figure>`: its content, then its `<caption>` under its name,
+        /// "Figure 2", its number shared with the tables (ADR 0044) unless
+        /// `number="false"`. Its number and its name are its
+        /// `figureEnumeration` and `figureName` (#3001).
+        tags: ["figure"],
+        flags: [container],
+        list_item: Wrapper,
+        counted: Figures(numbered),
+        props {
+            // Whether it is numbered, its `number`: an attribute, no
+            // property, as on the current core.
+            numbered: by_planner { rendered, private },
+            // Its place among the numbered figures and tables, NaN when
+            // not numbered.
+            figureNumber: aggregate(Count, Figures) { private },
+            // That number while it is numbered, NaN while not.
+            figureShown: by_planner { private },
+            figureEnumeration: computed(crate::components::containers::layout::ENUMERATION, [figureShown]) { text },
+            figureName: by_planner { text },
+        }
+        presentation { suppressFigureNameInCaption }
+        attributes {
+            number: Flag(true),
+        }
+        planner: Plan(plan),
+    }
+
+    /// Its name: "Figure", then its number when it has one.
+    pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+        use crate::components::containers::layout::{counted_name, number_flag, shown_number};
+        let mut wiring = ElemWiring::of(ComponentType::Figure);
+        let attrs = Attrs::of(ctx.record());
+        let numbered = number_flag(attrs.number);
+        let at = Props::PORTS;
+        let shown = shown_number(&mut wiring, &numbered, at.figureNumber, at.numbered);
+        let name = counted_name(ctx, &mut wiring, "Figure", at.figureShown);
+        wiring.set_planned(Planned {
+            numbered: numbered.into(),
+            figureShown: shown.into(),
+            figureName: name.into(),
+        });
+        Ok(wiring)
+    }
+}
 
 /// `<proof>`: its definition and its planner.
 pub(crate) mod proof {

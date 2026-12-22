@@ -11,7 +11,7 @@ import {
     defaultSubmitLabel,
 } from "./_check-work";
 import "./pretzel.css";
-import { useContentT, useT } from "../../i18n";
+import { useChromeLangDir, useContentT, useT } from "../../i18n";
 import { AnswerResponseButton } from "./_answer-responses";
 import { useCoreAction } from "./_core-action";
 
@@ -63,6 +63,10 @@ export const Pretzel: BasicComponent<PretzelData> = ({
     annotation,
 }) => {
     const t = useT();
+    // The label is the reader's language and the answer the document's:
+    // the label re-declares itself where the two directions disagree, or
+    // the colon lands on the wrong end (#2930).
+    const chromeLangDir = useChromeLangDir();
     const tContent = useContentT();
     const onServer = useAppSelector(renderingOnServerSelector);
     const id = node.data.id;
@@ -131,7 +135,7 @@ export const Pretzel: BasicComponent<PretzelData> = ({
                             className="pretzelAnswer"
                             data-test="pretzel-row-answer"
                         >
-                            <span>
+                            <span {...chromeLangDir}>
                                 <b>
                                     {t("pretzel-answer", undefined, "Answer")}
                                 </b>

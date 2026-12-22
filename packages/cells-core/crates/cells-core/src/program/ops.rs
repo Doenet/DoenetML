@@ -237,3 +237,21 @@ macro_rules! scalar_ops {
     };
 }
 pub(super) use scalar_ops;
+
+use super::OpSpec;
+
+impl OpSpec {
+    /// The operator computing the same value with its two inputs swapped,
+    /// for the binary operators whose inverse writes their first input
+    /// (the orientation of `build/orient.rs` and the template graph's).
+    pub(crate) fn swapped(self) -> Option<OpSpec> {
+        Some(match self {
+            OpSpec::Add | OpSpec::Mul | OpSpec::Min | OpSpec::Max => self,
+            OpSpec::Sub => OpSpec::RSub,
+            OpSpec::RSub => OpSpec::Sub,
+            OpSpec::Div => OpSpec::RDiv,
+            OpSpec::RDiv => OpSpec::Div,
+            _ => return None,
+        })
+    }
+}
