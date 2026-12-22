@@ -202,12 +202,12 @@ pub mod choice {
         roles: [Choice],
         default_prop: submitted,
         props {
-            credit: attr(0.0),
+            credit: attr(0.0) { read_by_action },
             text: by_planner { text, rendered },
             // Whether it is chosen: of a `selectMultiple` input, whether
             // its `selectedRank` is set; else whether its input's one
             // choice is it.
-            selected: by_planner { boolean },
+            selected: by_planner { boolean, read_by_action },
             // Whether its answer's last submission chose it (#3755): of
             // an input that selects one, whether the input's
             // `submittedChoice` is it; false outside an answer.
@@ -225,6 +225,11 @@ pub mod choice {
             feedbackText: by_planner { text },
             feedbacks: by_planner { text },
             numFeedbacks: by_planner,
+            // Whether it was submitted for less than full credit in an
+            // answer with `disableWrongChoices` (answer.disable-wrong-choices,
+            // #3760): essential state its `disableIfWrong` sets, from that
+            // submission on. Its own, not the flag every table ends with.
+            disabled: by_planner { written_by_action, read_by_action, boolean },
             // Attributes read back as the current core shows them (ADR 0124).
         }
         attributes {
@@ -235,8 +240,24 @@ pub mod choice {
             feedbackText: Text,
             feedbackCodes: Text,
         }
-        params { SELECTED_RANK }
+        actions { disableIfWrong: disable_if_wrong }
+        params { SELECTED_RANK, DISABLED }
         planner: Plan(plan),
+    }
+
+    /// `disableIfWrong`, which its answer's submit calls with
+    /// `disableWrongChoices`: disables it while it is chosen for less than
+    /// full credit (#3760).
+    fn disable_if_wrong(
+        view: &crate::document::ActionView<'_>,
+        _args: &[f64],
+    ) -> Vec<crate::tick::Request> {
+        let at = Props::AT;
+        if view.value(at.selected) == 1.0 && view.value(at.credit) < 1.0 {
+            vec![view.request(at.disabled, 1.0)]
+        } else {
+            Vec::new()
+        }
     }
 
     /// Its credit as given; its text, its children's joined
@@ -344,6 +365,7 @@ pub mod choice {
             selected,
             submitted,
             selectedRank: rank,
+            disabled: Wire::param(param::DISABLED, 0.0),
             feedbackText: Wire::from(Source::Leaf(Leaf::GivenText(Some(feedback_text)))),
             feedbacks,
             numFeedbacks: num_feedbacks,
