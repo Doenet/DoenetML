@@ -13,7 +13,7 @@ import {
 } from "../model";
 import type { VectorControlsMode } from "../model";
 import { formatCoordinateForControls } from "../mathFormatParse";
-import { accessibleLabelText, renderLabelWithLatex } from "../labelWithLatex";
+import { cardLabels } from "../labelWithLatex";
 
 type VectorPart = "head" | "tail" | "displacement";
 
@@ -185,17 +185,10 @@ export default React.memo(function VectorControlsFamily({
                 { number: vector.vectorNumber },
                 `Vector ${vector.vectorNumber}`,
             );
-            const labelForAria = accessibleLabelText({
-                label: vector.label,
-                labelHasLatex: vector.labelHasLatex,
-                fallback: fallbackLabel,
-            });
-            const labelForDisplay = vector.label.trim()
-                ? renderLabelWithLatex({
-                      label: vector.label,
-                      labelHasLatex: vector.labelHasLatex,
-                  })
-                : fallbackLabel;
+            const { labelForAria, labelForDisplay } = cardLabels(
+                vector,
+                fallbackLabel,
+            );
 
             const componentIdx = vector.componentIdx;
             const sections = getVectorSections(mode, t);

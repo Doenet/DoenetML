@@ -106,7 +106,7 @@ spec! {
     case "a parameter a student can change is refused" {
         doenet r#"<numberInput name="n" value="10"><label>n</label></numberInput>
                   <selectFromSequence name="s" to="$n"/>"#;
-        diagnostics["cells-choice-not-constant"]
+        diagnostics["doenet-e0070"]
     }
 
     case "hidden" {

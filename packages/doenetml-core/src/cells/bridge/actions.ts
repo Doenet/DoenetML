@@ -344,6 +344,29 @@ export const RENDERER_ACTIONS: Record<string, Record<string, Resolver>> = {
             action: "updateValue",
         }),
     },
+    // What a reader typed into a spreadsheet's grid: Handsontable's
+    // changes, `[row, column, before, after]` each, from 0, as the current
+    // core's `onChange` takes them; a cleared cell is the empty text. The
+    // core writes each place's text (ADR 0133).
+    spreadsheet: {
+        onChange: (t, c, { changes }) => {
+            if (!Array.isArray(changes)) return { kind: "none" };
+            const args: number[] = [];
+            for (const change of changes) {
+                if (!Array.isArray(change)) continue;
+                const [row, col, , value] = change;
+                if (typeof row !== "number" || typeof col !== "number") {
+                    continue;
+                }
+                const text =
+                    value === null || value === undefined ? "" : String(value);
+                args.push(row, col, t.core.typed_text(text));
+            }
+            return args.length
+                ? { kind: "act", component: c, action: "onChange", args }
+                : { kind: "none" };
+        },
+    },
     booleanInput: {
         updateBoolean: (t, c, { boolean }) => ({
             kind: "request",
@@ -568,10 +591,20 @@ export const RENDERER_ACTIONS: Record<string, Record<string, Resolver>> = {
                 if (t.componentType(c) !== "mathInput") return { kind: "none" };
                 const typed = t._typedLatex.get(c);
                 t._typedLatex.delete(c);
-                t.core.view_type_latex(c, undefined, NaN, NaN);
                 if (!boundToNumber(t, c)) {
+                    // The box keeps what was typed once it is entered
+                    // (mathInput.box, #3630): the view shows it while the
+                    // input holds what it was entered as, and the value's
+                    // own LaTeX once anything else changes it.
+                    t.core.view_type_latex(
+                        c,
+                        typed?.latex,
+                        typed?.handle ?? NaN,
+                        typed?.handle ?? NaN,
+                    );
                     return { kind: "act", component: c, action: "updateValue" };
                 }
+                t.core.view_type_latex(c, undefined, NaN, NaN);
                 if (typed === undefined) return { kind: "none" };
                 text = typed.latex;
             }

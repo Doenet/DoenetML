@@ -891,12 +891,10 @@ steps:
 expectedFailures:
     cells:
         ref: "#2996"
-        reason: "a math input has no props matrix, matrixSize, numRows, numColumns"
+        reason: "a math input's matrix can't be indexed: $mi.matrix[$i] is cells-path-too-deep, a blank"
         fails:
             - "after the load: p shows"
-            - 'unexpected error cells-unknown-prop at "$mi.matrix"'
-            - 'unexpected error cells-unknown-prop at "$mi.matrixSize"'
-            - 'unexpected error cells-unknown-prop at "$mi.matrix[$i]"'
+            - 'unexpected error cells-path-too-deep at "$mi.matrix[$i]"'
             - "after step 1 (typeMath): p shows"
             - 'after the load: unexpected info doenet-i0054 at "$mi.vector[$i]"'
             - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$mi.vector[$i]"'

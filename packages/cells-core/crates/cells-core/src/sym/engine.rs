@@ -519,6 +519,29 @@ impl Engine {
         }
     }
 
+    /// `h` read as [`Engine::matrix_size`] reads it, made a matrix: a
+    /// matrix itself, a tuple or vector `n` by 1, a transposed one 1 by
+    /// `n`, anything else 1 by 1 (#2996).
+    pub fn as_matrix(&mut self, h: Handle) -> Handle {
+        let m = match grid_of(&self.exprs[h.index()]) {
+            Grid::Matrix(_) => return h,
+            Grid::Column(xs) => me::Mat::new(xs.len() as u32, 1, xs.to_vec()),
+            Grid::Row(xs) => me::Mat::new(1, xs.len() as u32, xs.to_vec()),
+            Grid::One(e) => me::Mat::new(1, 1, vec![e.clone()]),
+        };
+        let e = m.map(Expr::Matrix).unwrap_or(Expr::Blank);
+        self.push(e)
+    }
+
+    /// The list of `rows` and `cols`: a math input's `matrixSize` (#2996).
+    pub fn matrix_size_list(&mut self, rows: u32, cols: u32) -> Handle {
+        let e = Expr::Seq(
+            me::expr::SeqKind::List,
+            vec![number(f64::from(rows)), number(f64::from(cols))],
+        );
+        self.push(e)
+    }
+
     /// Entry (`row`, `col`), from 1, of `h` read as [`Engine::matrix_size`]
     /// reads it; none past its size.
     pub fn matrix_entry(&mut self, h: Handle, row: u32, col: u32) -> Option<Handle> {
