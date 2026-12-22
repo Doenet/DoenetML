@@ -44,6 +44,8 @@ component! {
     combined_props {
         // Its first `numDimensions` (`TextKind::Coords`).
         coords: [x, y, z],
+        // The same, as a list (#2989).
+        xs: [x, y, z],
     }
     // The current core's names of its coordinates.
     alternate_names {

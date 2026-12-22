@@ -1400,6 +1400,31 @@ fn references_1_2_a_bare_group_reference_in_a_case_shows_it() {
     assert_eq!(text(&doc, "q"), "Hello 1");
 }
 
+/// REFERENCES-1.9 (#3868): an extend of a graph holding a collect gathers
+/// what the original's collect does, and its collect's `fixed` follows
+/// the reference written on the original's.
+#[test]
+fn references_1_9_an_extend_of_a_graph_holding_a_collect() {
+    let mut doc = load(
+        r#"<booleanInput name="f"/>
+           <graph name="g1"><point name="A">(1,2)</point><point name="B">(3,4)</point></graph>
+           <graph name="g2"><collect componentType="point" from="$g1" fixed="$f" name="c"/></graph>
+           <graph extend="$g2" name="g3"/>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .all(|d| d.kind != DiagnosticKind::Error)
+    );
+    assert_eq!(v(&doc, "g3.c[2]", "x"), 3.0);
+    assert_eq!(v(&doc, "g3.c", "fixed"), 0.0);
+    set(&mut doc, "f", "value", 1.0);
+    assert_eq!(v(&doc, "g3.c", "fixed"), 1.0);
+    move_point(&mut doc, "A", 5.0, 6.0);
+    assert_eq!(v(&doc, "g3.c[1]", "x"), 5.0);
+}
+
 /// COPIES-1.1 (#3015): a copy of an answer is a new answer, its input its
 /// own: each grades what is submitted to it alone.
 #[test]

@@ -1305,6 +1305,13 @@ impl<'a> PlanCtx<'_, 'a> {
         }
     }
 
+    /// Whether reference `p` names a combined prop read as a list of its
+    /// parts (a point's `xs`, #2989), with no index after it.
+    pub(crate) fn ref_list_parts(&self, p: RefId) -> bool {
+        let r = &self.p.ar.refs[p.index()];
+        r.entries.is_empty() && r.prop.is_some_and(|rp| rp.sel.is_list_parts())
+    }
+
     /// The entries reference `p` contributes when it names a static
     /// sequence (ADR 0041, decision 5): one reference per entry (`$p[k]`);
     /// None when it names one value.

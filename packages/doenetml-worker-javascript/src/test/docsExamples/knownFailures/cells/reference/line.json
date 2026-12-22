@@ -14,9 +14,5 @@
     "reference/line.mdx#a7c431b73b": {
         "ref": "#2999",
         "reason": "cells-unknown-prop: component 'line1' has no prop 'latex'"
-    },
-    "reference/line.mdx#b95abfd9f0": {
-        "ref": "#2999",
-        "reason": "cells-unknown-prop: component 'line1' has no prop 'points'"
     }
 }

@@ -2394,17 +2394,12 @@ expectedFailures:
             - 'after step 1 (click): no error at "$P.xs[3]"'
     cells:
         ref: "#2989"
-        reason: "a point has no xs: an error at both references that doesn't quote $P.xs[3], and py changes nothing"
+        reason: "an index past a point's dimension reads its blank third coordinate: no error at $P.xs[3]"
         fails:
             - "after the load: shows"
             - 'after the load: no error at "$P.xs[3]"'
-            - 'after the load: unexpected error cells-unknown-prop at "$P.xs[3]"'
-            - 'after the load: unexpected error cells-unknown-prop at "$P.xs[2]"'
             - "after step 1 (click): shows"
             - 'after step 1 (click): no error at "$P.xs[3]"'
-            - 'after step 1 (click): unexpected error cells-unknown-prop at "$P.xs[3]"'
-            - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"py\"'
-            - 'after step 1 (click): unexpected error cells-unknown-prop at "$P.xs[2]"'
 ```
 
 ### DIAGNOSTICS-2.8: an attribute that can't be honored is an error; one that is ignored is a warning

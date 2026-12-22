@@ -2453,7 +2453,6 @@ expectedFailures:
         reason: "a list award adds a plain input, or is cells-unsupported; parked: a select, collect or group as answer content overlaps stream 3's choices work"
         fails:
             - 'after the load: shows'
-            - 'unexpected error cells-unknown-prop at "$P.xs'
             - 'unexpected error cells-unsupported at "<answer name=\"a10\"><group><award>1, 2<'
             - 'unexpected error cells-unsupported at "<answer name=\"a14\"><collect'
             - 'after step 10 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue'

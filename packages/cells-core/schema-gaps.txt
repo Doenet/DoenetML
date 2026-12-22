@@ -1212,7 +1212,6 @@ lineSegment.avoidScientificNotation #2866
 lineSegment.displayDecimals        #2866
 lineSegment.displayDigits          #2866
 lineSegment.displaySmallAsZero     #2866
-lineSegment.numDimensions          #2866
 lineSegment.padZeros               #2866
 lineSegment.styleNumber            #2866
 list@functionSymbols               #2866
@@ -1244,8 +1243,6 @@ mathInput@format                   #2866
 mathInput@positionFromAnchor       #2866
 mathInput.draggable                #2866
 mathInput.matrixSize               #2866
-mathInput.numColumns               #2866
-mathInput.numRows                  #2866
 mathInput.prefill                  #2866
 mathInput.rows                     #2866
 mathInput.styleNumber              #2866
