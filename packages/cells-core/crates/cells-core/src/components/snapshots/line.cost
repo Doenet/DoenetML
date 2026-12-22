@@ -31,8 +31,8 @@ two points, one on a grid: a whole drag moves both by the snapped shift: cells 3
 a second point from the line's own first: cells 25 · essential 6 · constant 19 · instrs 0 · components 4
 an equation: its coefficients, and a translation moves only the constant: cells 27 · essential 7 · constant 16 · instrs 1 · components 3
 an equation over inputs: a translation writes the intercept's input: cells 47 · essential 15 · constant 18 · instrs 11 · components 5
-an equation reads the source of maths it names, with free symbols: cells 32 · essential 7 · constant 18 · instrs 4 · components 6
-an equation from a math: cells 31 · essential 4 · constant 27 · instrs 0 · components 4
+an equation reads the source of maths it names, with free symbols: cells 33 · essential 7 · constant 19 · instrs 4 · components 6
+an equation from a math: cells 32 · essential 4 · constant 28 · instrs 0 · components 4
 an equation typed into a math input: cells 40 · essential 9 · constant 20 · instrs 6 · components 4
 an equation attribute from an input, in the line's own variables: cells 40 · essential 9 · constant 20 · instrs 6 · components 4
 a drag of a line of a math value is dropped: cells 40 · essential 9 · constant 20 · instrs 6 · components 4

@@ -1055,7 +1055,13 @@ impl ComponentType {
             return None;
         }
         if let Some(parts) = self.combined_prop(name) {
-            return Some(self.parts_sel(parts));
+            // A combined prop typed as a list is read as a list of its
+            // parts (a point's `xs`, #2989).
+            let mut sel = self.parts_sel(parts);
+            if let PropSel::Parts { list, .. } = &mut sel {
+                *list = matches!(self.prop_type(name), Some(PropType::ListOf(_)));
+            }
+            return Some(sel);
         }
         if let Some(at) = self.prop_at(name) {
             return Some(PropSel::At(at));
@@ -1079,6 +1085,7 @@ impl ComponentType {
         PropSel::Parts {
             idx,
             len: parts.len() as u8,
+            list: false,
         }
     }
 
@@ -1140,8 +1147,13 @@ impl ComponentType {
             PropSel::Derived { op, .. } => derived::DERIVED[op as usize].name.into(),
             PropSel::At(PropAt::Sequence(i)) => self.shape().sequence_name(i).unwrap_or("").into(),
             PropSel::Parts { .. } => {
-                let named = |parts: &[&str]| self.parts_sel(parts) == sel;
-                if let Some((name, _)) = self.def().combined_props.iter().find(|(_, p)| named(p)) {
+                let named = |parts: &[&str]| self.parts_sel(parts).parts() == sel.parts();
+                if let Some((name, _)) = self
+                    .def()
+                    .combined_props
+                    .iter()
+                    .find(|(name, p)| named(p) && self.resolve_prop(name) == Some(sel))
+                {
                     return (*name).into();
                 }
                 match self
@@ -2151,6 +2163,8 @@ mod tests {
         // #2984) one more.
         // `shows_correctness` reads whether an element writing no
         // `showCorrectness` shows it, a matching's item feedback (#3349).
+        // `ref_list_parts` says a reference names a point's `xs`, which an
+        // `<updateValue>` writes as the point (#2989).
         // `object_refs` reads a constraint's objects through a `<group>`
         // (PLACEMENT-1.2).
         // `element_refs` was dropped again (object_refs replaced it,
@@ -2158,7 +2172,12 @@ mod tests {
         // `rendered_text` is a `<p>`'s or an `<li>`'s content as it shows
         // in text (#3837). `ref_written_tag` and `ref_written_text` read the
         // tag and the heading flags written on a ref's target (#4150).
-        const PLAN_CTX_METHODS: usize = 105;
+        // `error_at_member`: a point's constraint it can't plan is an
+        // error at the constraint, and the point is made without it
+        // (#4240).
+        // `warn_at_member` marks a constraint's own warning at it
+        // (`doenet-w0222` at a `<constrainToAngles>`, #2962).
+        const PLAN_CTX_METHODS: usize = 108;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

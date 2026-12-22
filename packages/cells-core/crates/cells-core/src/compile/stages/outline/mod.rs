@@ -232,6 +232,7 @@ impl<'a> Outlining<'a> {
         crate::trace::span("over values").run(|| self.settle_over_values());
         crate::trace::span("over iterations").run(|| self.settle_over_iterations());
         crate::trace::span("answer children").run(|| self.add_answer_children());
+        self.settled.answers_outlined = true;
         for (t, e) in std::mem::take(&mut self.response_extends) {
             if let Err(error) = self.with_clones(|cp| cp.plan_extend(t, e)) {
                 self.boxes

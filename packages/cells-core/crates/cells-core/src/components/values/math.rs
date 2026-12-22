@@ -52,6 +52,10 @@ component! {
         // Both of a math's props are set by the builder from its children.
         expr: children { rendered, expr_of: expr },
         value: children { rendered, expr_of: expr },
+        // What it shows where it is lowered to numbers: its text as
+        // written, `$n + 1` as `3 + 1` (#3471); NaN where `expr` is the
+        // math it shows.
+        written: by_planner { private, rendered },
         // How many entries its value holds (ADR 0041, inside the handle).
         numDimensions: computed(OpSpec::Sym(SymKind::Count), [expr]),
         // How its value shows (ADR 0058).
@@ -66,12 +70,12 @@ component! {
         text: computed(
             OpSpec::Sym(SymKind::MathText { latex: false, number: false }),
             [expr, value, displayDigits, displayDecimals, displaySmallAsZero, padZeros,
-                avoidScientificNotation, displayBlanks]
+                avoidScientificNotation, displayBlanks, written]
         ) { text, derived },
         latex: computed(
             OpSpec::Sym(SymKind::MathText { latex: true, number: false }),
             [expr, value, displayDigits, displayDecimals, displaySmallAsZero, padZeros,
-                avoidScientificNotation, displayBlanks]
+                avoidScientificNotation, displayBlanks, written]
         ) { text, derived },
         // Its value as a number, as math, and whether it is a number as it
         // stands or evaluates to a real one: derived (#3646, ADR 0127).
@@ -176,14 +180,54 @@ fn coords_settled(_: &[Token]) -> ComponentType {
     ComponentType::Coords
 }
 
+/// Whether a lowered math of type `ty`, whose text is `id`, keeps its
+/// expression made from its leaves whatever its value (VALUES-1.1, #3471):
+/// a `<math>` shows what is written, `$n + 1` as `3 + 1`, not the number
+/// its value is. A lone reference shows its value, and so does text an
+/// evaluation was inlined into (`$$f(1)` shows `11`, as an `<evaluate>`
+/// would); any other type with a math's props (an `<interval>`), only
+/// while its value is missing (ADR 0046).
+pub(crate) fn shows_written(ty: ComponentType, plans: &crate::compile::ir::Plans, id: ExprId) -> bool {
+    use crate::compile::ir::expr::Expr;
+    fn inlines(plans: &crate::compile::ir::Plans, id: ExprId) -> bool {
+        match plans.arena.get(id) {
+            Expr::Cell(p) => plans.inlined_refs.contains(p),
+            Expr::Num(_) | Expr::Sym(_) => false,
+            Expr::Add(a, b)
+            | Expr::Sub(a, b)
+            | Expr::Mul(a, b)
+            | Expr::Div(a, b)
+            | Expr::Pow(a, b) => inlines(plans, *a) || inlines(plans, *b),
+            Expr::Neg(a) => inlines(plans, *a),
+            Expr::Call(_, args) | Expr::Operator(args) | Expr::Shape(args) | Expr::Written(args) => {
+                args.iter().any(|&a| inlines(plans, a))
+            }
+        }
+    }
+    matches!(
+        ty,
+        ComponentType::Math | ComponentType::Coords | ComponentType::RightHandSide
+    ) && !matches!(plans.arena.get(id), Expr::Cell(_))
+        && (plans.inlined_refs.is_empty() || !inlines(plans, id))
+}
+
 /// The wiring of a type whose props are a math's (`expr`, `value`), as a
 /// math's: an `<interval>`'s.
 pub(crate) fn wiring_of_type(ty: ComponentType, id: ExprId, post: Post) -> ElemWiring {
     let mut wiring = ElemWiring::of(ty);
-    wiring.set_planned(Planned {
-        expr: Source::Flow(Flow::MathHandle(id, post)).into(),
-        value: Source::Flow(Flow::MathValue(id)).into(),
-    });
+    let at = Props::PORTS;
+    let mut planned = vec![
+        (at.expr, Wire::from(Source::Flow(Flow::MathHandle(id, post)))),
+        (at.value, Wire::from(Source::Flow(Flow::MathValue(id)))),
+    ];
+    // Another type's props are a math's `expr` and `value` alone.
+    if matches!(
+        ty,
+        ComponentType::Math | ComponentType::Coords | ComponentType::RightHandSide
+    ) {
+        planned.push((at.written, Wire::from(Source::Flow(Flow::MathWritten(id, post)))));
+    }
+    wiring.set_planned(planned);
     wiring
 }
 
@@ -243,6 +287,8 @@ fn assuming(
             vec![held, assumed],
         ),
         value: Source::Flow(Flow::MathValue(id)).into(),
+        // Symbolic: it shows its `expr`.
+        written: Wire::absent(),
     });
     Ok(wiring)
 }
@@ -320,6 +366,8 @@ fn with_entry_cells(
     wiring.set_planned(Planned {
         expr: Wire::computed(OpSpec::Sym(SymKind::Tuple { n: n8, kinds: 0 }), ports),
         value: Source::value_of(at.expr, at.expr).into(),
+        // It shows its `expr`, the tuple.
+        written: Wire::absent(),
     });
     Ok(wiring)
 }

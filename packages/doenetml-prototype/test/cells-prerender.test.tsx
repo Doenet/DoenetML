@@ -127,7 +127,7 @@ describe("the cells core rendered to HTML by the prototype's renderers", () => {
         const html = await renderDocument(path);
         // React may hoist a resource hint (an image's preload) before it.
         expect(html).toMatch(
-            /^(<link [^>]*>)*<div data-theme="(light|dark)"><div class="doenet-viewer"><div role="status"><\/div><div class="doenet-document" id="[^"]+">/,
+            /^(<link [^>]*>)*<div data-theme="(light|dark)" lang="en" dir="ltr"><div class="doenet-viewer" lang="en" dir="ltr"><div role="status"><\/div><div class="doenet-document" id="[^"]+">/,
         );
     });
 

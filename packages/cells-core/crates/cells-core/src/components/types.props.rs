@@ -252,6 +252,8 @@ pub const COMMON: &[(&str, PropType)] = &[
     ("cx", Is(C::Number)),
     ("cy", Is(C::Number)),
     ("coords", Is(C::Point)),
+    // A point's or a vector's coordinates, as a list (#2989).
+    ("xs", ListOf(C::Math)),
     ("center", Is(C::Point)),
     ("slope", Is(C::Number)),
     ("xIntercept", Is(C::Number)),
