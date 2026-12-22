@@ -366,7 +366,7 @@ describe("Pretext export", async () => {
 
     failsOnCells(
         "#2952",
-        "an expanded input is an error box on the cells core, so no room to write, handout or worksheet is made",
+        "the export is the same, but the cells core numbers its elements differently, so the doenet ids the test names differ",
     )(
         "only the section holding an expanded input becomes a handout",
         async () => {
@@ -474,7 +474,7 @@ describe("Pretext export", async () => {
 
     failsOnCells(
         "#2952",
-        "an expanded input is an error box on the cells core, so no room to write, handout or worksheet is made",
+        "the export is the same, but the cells core numbers its elements differently, so the doenet ids the test names differ",
     )(
         "a document in pages becomes a worksheet of them, its listed problems exercises",
         async () => {
