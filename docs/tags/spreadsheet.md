@@ -1479,7 +1479,6 @@ expectedFailures:
             - "after the load: renders s: rows"
             - "after the load: renders s: editable"
             - "after the load: renders s: fixedCells"
-            - "after the load: renders s: headerCells"
             - "after the load: renders t: it is not drawn"
             - "after the load: renders u: rows"
             - "after the load: renders u: editable"
