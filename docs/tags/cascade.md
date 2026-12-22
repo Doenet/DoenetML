@@ -20,9 +20,9 @@ a held-back untitled section shows nothing there; its heading is read with `rend
 step: a section, a problem, a paragraph, a nested cascade. A cascade shows its first step, and each
 next step once the one before is complete: its answers' credit, as last submitted, is full, or it
 has no answers to weigh. Until then, a step not yet reached that is a division (a section, a
-problem) shows only its heading, a nested cascade only its message (`cascadeMessage.next`), and any
-other step nothing. Steps of prose are complete when shown, so all of them show. A reload keeps what
-was shown.
+problem) shows only its heading, a nested cascade nothing but, as the next step, its message
+(`cascadeMessage.next`), and any other step nothing. Steps of prose are complete when shown, so all
+of them show. A reload keeps what was shown.
 
 ```yaml case
 name: the next step shows once the step's answer is correct, through a reload, and hides again after a wrong one

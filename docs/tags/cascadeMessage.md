@@ -12,13 +12,15 @@ What a cascade does with its steps is `cascade.steps`; `cascade.hide-future-sect
 
 ### cascadeMessage.next: a cascade holding a step back shows one message, the next step's own or the next one written
 
-**Statement.** While a cascade holds a step back, it shows one message: a `<cascadeMessage>` written
-inside the next step held back, if it has one; else the first of the cascade's own messages (those
-written between or after its steps) that comes after the last step shown. So a message between steps
-shows while the step after it is next, and one at the end shows while any step is held back with no
-other message after the last step shown. Once every step is revealed, no message shows. A nested
-cascade held back as the next step shows its own message. A `<cascadeMessage>` outside a cascade
-isn't drawn.
+**Statement.** While a cascade holds a step back, it shows one message: a `<cascadeMessage>` that is
+a child of the next step held back, when that step is a division (a section, a problem) with one;
+else the first of the cascade's own messages (those written between or after its steps) that comes
+after the last step shown. So a message between steps shows while the step after it is next, and one
+at the end shows while any step is held back with no other message after the last step shown. Once
+every step is revealed, no message shows. A nested cascade held back as the next step shows its own
+message. What a `<cascadeMessage>` deeper in a step, or outside a cascade, does is open: both cores
+draw one at the top of a document or in a `<div>`, and hide one written directly in a section or
+problem, with no warning.
 
 ```yaml case
 name: a message between steps shows while the step after it is held back
@@ -74,10 +76,4 @@ expect: { shows: "first [answer] inner" }
 steps:
     - { do: typeMath, name: mi, value: x, expect: { shows: "first [answer] inner" } }
     - { do: submit, name: q1, expect: { shows: "first [answer] i1 [answer] inner" } }
-```
-
-```yaml case
-name: a message outside a cascade isn't drawn
-doenetML: <problem><cascadeMessage>lonely</cascadeMessage><p>x</p></problem>
-expect: { shows: x }
 ```

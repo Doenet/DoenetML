@@ -2,7 +2,8 @@
 
 What an `<image>` does outside a graph: it draws its `source` at one of five sizes, with its short
 description, and names its license. This is a tag spec ([README](README.md)): each statement has an
-id from what it says, `image.size`, and under it the cases that check it, run on the JavaScript core and the cells core.
+id from what it says, `image.size` or `image.license`, and under it the cases that check it, run on
+the JavaScript core and the cells core.
 
 A result reads as the principle cases do: an image shows nothing in `shows`. What it draws is read
 with `renders` (`docs/tags/README.md`): its `width`, the CSS length it is drawn at, its `source`, its
@@ -63,9 +64,9 @@ expectedFailures:
 **Statement.** `licenseCodes` names an image's licenses by code, one or more, read without case
 (ATTRIBUTES-1.1). From each code, `$i.licenseNames` is the license's name and `$i.licenseUrls` the
 link to its deed: `CC-BY` is "Creative Commons Attribution", `CC0` is "CC0 1.0 Public Domain
-Dedication". A versioned license links to its version 4.0, or to the version `licenseVersion`
-names. A code that isn't a license code is an error at `licenseCodes`, and the image is made as if
-the attribute weren't written.
+Dedication". A versioned license links to its version 4.0, or to the version `licenseVersion` names;
+what a `licenseVersion` that isn't a version does is open. A code that isn't a license code is an
+error at `licenseCodes`, and the image is made as if the attribute weren't written.
 
 What `$i.licenseCodes` reads back as (JavaScript lowercases it) and the credit sentence the viewer
 draws in the image's description are open: the sentence needs a `renders` field.
