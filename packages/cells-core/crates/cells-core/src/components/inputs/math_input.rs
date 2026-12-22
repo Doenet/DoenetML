@@ -367,13 +367,7 @@ fn words(text: &Option<String>) -> Vec<String> {
 /// `|` and what a screen reader says. `resetFunctionNames` replaces the
 /// others, so `additionalFunctionNames` beside it is not read.
 fn function_names(ctx: &mut PlanCtx<'_, '_>, attrs: &Attrs) {
-    let valid = |name: &str| {
-        let parts: Vec<&str> = name.split('|').collect();
-        name.chars()
-            .all(|c| c.is_ascii_alphabetic() || c == '|' || c == '-')
-            && parts.len() <= 2
-            && parts[0].chars().count() >= 2
-    };
+    let valid = valid_function_name;
     let read = if attrs.resetFunctionNames.is_some() {
         [("resetFunctionNames", &attrs.resetFunctionNames)]
     } else {
@@ -395,6 +389,69 @@ fn function_names(ctx: &mut PlanCtx<'_, '_>, attrs: &Attrs) {
             &[("attribute", attribute.to_string()), ("names", names)],
         );
     }
+}
+
+/// Whether a name may be a function name of the editor, as the current
+/// core's `isValidMathQuillFunctionName` reads one.
+fn valid_function_name(name: &str) -> bool {
+    let parts: Vec<&str> = name.split('|').collect();
+    name.chars()
+        .all(|c| c.is_ascii_alphabetic() || c == '|' || c == '-')
+        && parts.len() <= 2
+        && parts[0].chars().count() >= 2
+}
+
+/// The names the editor shows as functions by default, as the current
+/// core's `DEFAULT_MATH_INPUT_FUNCTION_NAMES` (`@doenet/utils`) lists them.
+const DEFAULT_FUNCTION_NAMES: &[&str] = &[
+    "arg", "deg", "det", "dim", "exp", "gcd", "hom", "ker", "lg", "lim", "ln", "log", "max", "min",
+    "Pr", "cos", "cosh", "acos", "acosh", "arccos", "arccosh", "cot", "coth", "acot", "acoth",
+    "arccot", "arccoth", "csc", "csch", "acsc", "acsch", "arccsc", "arccsch", "sec", "sech",
+    "asec", "asech", "arcsec", "arcsech", "sin", "sinh", "asin", "asinh", "arcsin", "arcsinh",
+    "tan", "tanh", "atan", "atanh", "arctan", "arctanh", "nPr", "nCr",
+];
+
+/// The names the editor shows as functions, from the literal
+/// `additionalFunctionNames`, `removedFunctionNames` and
+/// `resetFunctionNames`, as the current core's `effectiveFunctionNames`
+/// (`buildEffectiveMathInputFunctionNames`): `reset`'s valid names when
+/// written, else the defaults without `removed`, then `additional`'s
+/// valid names not removed; none of them written, `None` (the editor's
+/// defaults). CORE-REQUESTS row 38.
+pub(crate) fn effective_function_names(
+    additional: Option<&str>,
+    removed: Option<&str>,
+    reset: Option<&str>,
+) -> Option<Vec<String>> {
+    if additional.is_none() && removed.is_none() && reset.is_none() {
+        return None;
+    }
+    let mut out: Vec<String> = Vec::new();
+    let push = |name: &str, out: &mut Vec<String>| {
+        if !out.iter().any(|n| n == name) {
+            out.push(name.to_string());
+        }
+    };
+    if let Some(reset) = reset {
+        for name in reset.split_whitespace().filter(|n| valid_function_name(n)) {
+            push(name, &mut out);
+        }
+        return Some(out);
+    }
+    let removed: Vec<&str> = removed
+        .map(|r| r.split_whitespace().collect())
+        .unwrap_or_default();
+    let additional = additional.map(|a| a.split_whitespace().filter(|n| valid_function_name(n)));
+    for name in DEFAULT_FUNCTION_NAMES
+        .iter()
+        .copied()
+        .chain(additional.into_iter().flatten())
+    {
+        if !removed.contains(&name) {
+            push(name, &mut out);
+        }
+    }
+    Some(out)
 }
 
 #[cfg(all(test, feature = "testing"))]

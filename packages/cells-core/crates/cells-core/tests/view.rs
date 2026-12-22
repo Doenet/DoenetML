@@ -1582,6 +1582,37 @@ fn a_math_input_is_sent_back_the_latex_being_typed() {
     assert_eq!(p["text"], "1/2");
 }
 
+/// Where a math input shows a preview, LaTeX typed that does not parse is
+/// sent with why (`errorMessageRawRenderer`); null once it parses, and not
+/// sent without a preview (CORE-REQUESTS row 37).
+#[test]
+fn a_math_input_with_a_preview_is_sent_why_the_latex_typed_does_not_parse() {
+    let mut doc = load(r#"<mathInput name="mi" showPreview/><mathInput name="no"/>"#).unwrap();
+    let (mut v, _) = view(&doc, DisplayFlags::default());
+    let error = |v: &mut View, doc: &Document, name: &str| {
+        let root = v.flat_dast(doc);
+        props(element(&root, v, doc, name))
+            .get("errorMessageRawRenderer")
+            .cloned()
+    };
+    for name in ["mi", "no"] {
+        let c = doc.resolve_path(name).unwrap();
+        let why = doc.parse_math_latex_for(c, "x@").unwrap_err();
+        v.type_latex(c, Some(("x@".into(), f64::NAN, f64::NAN)));
+        v.type_latex_error(c, Some(why));
+    }
+    let got = error(&mut v, &doc, "mi").unwrap();
+    assert!(
+        got.as_str().unwrap().contains("Invalid symbol '@'"),
+        "{got}"
+    );
+    assert_eq!(error(&mut v, &doc, "no"), None);
+    let mi = doc.resolve_path("mi").unwrap();
+    let x = doc.parse_math_latex_for(mi, "x").unwrap();
+    v.type_latex(mi, Some(("x".into(), x, f64::NAN)));
+    assert_eq!(error(&mut v, &doc, "mi"), Some(Value::Null));
+}
+
 /// A math and a text `<substitute>` in one document load, each keyed apart
 /// (two types of one tag), and each shows its own result.
 #[test]
@@ -2632,6 +2663,35 @@ fn a_math_inputs_show_preview_is_its_own_else_its_answers() {
     assert_eq!(preview("b"), false);
     assert_eq!(preview("c"), true);
     assert_eq!(preview("d"), false);
+}
+
+/// The names a math input's editor shows as functions: the defaults with
+/// `removedFunctionNames` taken out and `additionalFunctionNames` added,
+/// `resetFunctionNames` alone when written, and not sent where none is
+/// written (CORE-REQUESTS row 38).
+#[test]
+fn a_math_inputs_function_names_are_sent() {
+    let doc = load(
+        r#"<p><mathInput name="a" additionalFunctionNames="erf g" removedFunctionNames="sin"/>
+           <mathInput name="b" resetFunctionNames="erf sin erf"/><mathInput name="c"/></p>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let names = |name: &str| {
+        props(element(&root, &view, &doc, name))
+            .get("effectiveFunctionNames")
+            .cloned()
+    };
+    let a = names("a").unwrap();
+    let a: Vec<&str> = a
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|v| v.as_str().unwrap())
+        .collect();
+    assert!(a.contains(&"erf") && a.contains(&"cos") && !a.contains(&"sin") && !a.contains(&"g"));
+    assert_eq!(names("b"), Some(serde_json::json!(["erf", "sin"])));
+    assert_eq!(names("c"), None);
 }
 
 /// `inline` on an answer of choices draws the choice input it makes
