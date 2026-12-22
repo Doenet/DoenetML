@@ -129,7 +129,6 @@ tagSpecific/bestfitline.test.ts
 tagSpecific/booleanlist.test.ts
 tagSpecific/booleanoperators.test.ts
 tagSpecific/booleanoperatorsonmath.test.ts
-tagSpecific/callAction.test.ts
 tagSpecific/cardSort.test.ts
 tagSpecific/circle.test.ts
 tagSpecific/clickTarget.test.ts
@@ -237,13 +236,9 @@ tagSpecific/summarystatistics.test.ts
 tagSpecific/textPiecesAreMaths.test.ts
 tagSpecific/textlist.test.ts
 tagSpecific/triangle.test.ts
-tagSpecific/triggerset.test.ts
 tagSpecific/unenteredEdits.test.ts
-tagSpecific/updateValueList.test.ts
-tagSpecific/updatevalue.test.ts
 tagSpecific/when.test.ts
 tagSpecific/withheldContent.test.ts
-utils/actionReplyRendererUpdate.test.ts
 utils/cardSort.test.ts
 utils/collectionsAtLoad.test.ts
 utils/componentKinds.test.ts
