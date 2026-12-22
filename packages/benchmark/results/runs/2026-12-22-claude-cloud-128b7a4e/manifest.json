@@ -1,0 +1,55 @@
+{
+    "id": "2026-12-22-claude-cloud-128b7a4e",
+    "date": "2026-12-22",
+    "machine": "claude-cloud",
+    "commit": "128b7a4e",
+    "dirty": false,
+    "hardware": {
+        "cpu": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+        "cores": 4,
+        "memory_bytes": 16868483072,
+        "os": "Linux 6.18.44-fc-v3140 x64",
+        "node": "v22.24.0"
+    },
+    "builds": {
+        "javascript": "source, bundled by src/bundle-driver.mjs",
+        "cells-prototype": "wasm-pack --release (npm run build -w packages/cells-core)"
+    },
+    "layers": {
+        "browser": {
+            "cores": [
+                "javascript",
+                "cells-prototype"
+            ],
+            "fixtures": [
+                "discrete-sir",
+                "dot-plot-4",
+                "dot-plot-drag-50",
+                "hardware-assignment-2",
+                "homework",
+                "lesson",
+                "measures-of-spread",
+                "sir",
+                "textbook",
+                "unit-circle-labeling",
+                "venn"
+            ],
+            "load_timeout_ms": 120000,
+            "step_timeout_ms": 15000,
+            "session": "rounds-6375-1797899019",
+            "started": "2026-12-22T00:23:40.442Z"
+        },
+        "bundle": {
+            "cores": [],
+            "sets": [
+                "javascript (eager set)",
+                "javascript (whole dist, no maps)",
+                "rust (wasm only)",
+                "rust (prototype viewer page)",
+                "cells (prototype viewer page)"
+            ],
+            "started": "2026-12-22T00:51:03.506Z"
+        }
+    },
+    "notes": "Run in a Claude Code cloud container (4 vCPUs of a shared Intel Xeon host), not a dedicated machine: other tenants' load can move a number by several percent. Three rounds of the browser layer, each fixture in each viewer in turn; a page's figure is the median of the rounds. The JS viewer is the standalone build as published (its Rust wasm the workspace's --dev build, as the publish workflow builds it); the cells core built with wasm-pack --release and binaryen 117's wasm-opt from npm, since GitHub's binaryen download is blocked here. Chromium is Playwright's headless shell 1243 (BENCH_CHROMIUM). The second round ran with uncommitted changes to files the browser layer does not load (.github/workflows/ci.yml, docs/TEST_INVENTORY.md, the benchmark's package.json, scripts/render.mjs, and the new src/viewers.mjs, scripts/viewer-check.mjs and scripts/render-viewers.mjs), so it was recorded under a -dirty id; its records are merged here in order. The third round was rerun at a clean tree after the container restarted during it."
+}
