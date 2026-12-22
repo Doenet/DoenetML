@@ -48,7 +48,8 @@ word `true` or `false`, and a reference check is a reference's exact `value`.
 **Statement.** The content of a `<boolean>` is `true` or `false`, written in any case and with any
 spaces around it (VALUES-1.4: they are keywords), or a condition: a comparison (boolean.compare) or
 logic over booleans (boolean.logic). A `<boolean>` with no content, or only spaces, is `false`. A
-`<boolean>` written as its whole content is its value, and so is a reference to one (VALUES-1.1).
+`<boolean>` written as its whole content is its value, and so is a reference to one (VALUES-1.1). A
+`<group>` in it is read as its content (REFERENCES-1.3).
 Content that doesn't parse (`x = `, `and true`, `(true`, `true or`) is `false`, with a warning at the
 `<boolean>`, as a math written that doesn't parse is (VALUES-1.3); it isn't an error. A word or a
 symbol that isn't `true` or `false` (`hello`, `x`, `ture`) is a type mix: `false`, with a warning
