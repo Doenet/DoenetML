@@ -2437,10 +2437,22 @@ impl<'a> Planning<'a> {
             .ok_or_else(|| Error::Internal("an implicit input outlining did not make".into()))?;
         let empty = self.ar.intern_literal(self.rd.dast, "");
         let value = Source::Leaf(Leaf::GivenText(Some(empty)));
+        // An expanded answer's input is expanded (textInput.expanded), at
+        // the default sizes.
+        use crate::components::inputs::text_input::{Sizes, default_size, wiring_of};
+        let node = self.rd.own_row(t, e).node;
+        let expanded = node != NodeId::NONE && self.rd.attr_flag(node, "expanded");
+        let sizes = Sizes {
+            expanded,
+            width: self
+                .ar
+                .intern_literal(self.rd.dast, default_size("width", expanded)),
+            height: self
+                .ar
+                .intern_literal(self.rd.dast, default_size("height", expanded)),
+        };
         self.tables[t.index()].plans[ti.index()].props =
-            crate::components::inputs::text_input::wiring_of(value.into(), empty)
-                .finish()
-                .0;
+            wiring_of(value.into(), empty, sizes).finish().0;
         Ok(ti)
     }
 

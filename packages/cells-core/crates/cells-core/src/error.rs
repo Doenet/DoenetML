@@ -235,6 +235,18 @@ pub enum Error {
         /// The keywords it takes.
         allowed: String,
     },
+    /// A size that can't be read or is negative (`width="abc"`): the
+    /// element is made as if it were not written (textInput.size,
+    /// DIAGNOSTICS-2.8).
+    #[error(
+        "{attr}=\"{text}\" is no size: a size is a number of pixels (`300px` or `300`), a percentage (`50%`), or a length in `in`, `cm`, `mm`, `pt` or `em`, and not negative; the default is used"
+    )]
+    BadSize {
+        /// The attribute.
+        attr: String,
+        /// Its text, as written.
+        text: String,
+    },
     /// Values depend on each other in a loop, at load or in a later build.
     #[error("dependency cycle involving component '{0}'")]
     Cycle(String),
