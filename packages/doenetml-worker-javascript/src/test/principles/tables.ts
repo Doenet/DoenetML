@@ -32,7 +32,16 @@
  *
  * A table is drawn as a heading, its `titlePrefix` (its name and number,
  * with the separator before a title, as the core composes them), then its
- * title, from the title element the core names by id in `title`.
+ * title, from the title element the core names by id in `title`; then its
+ * content, its children in order (`table.tsx`, the JavaScript core's
+ * renderer and the prototype's). Neither core sends the title among the
+ * children, and neither renderer draws a `<caption>` anywhere but in its
+ * place in the content. Of the content, a description gives the tabular it
+ * draws, when it draws exactly one, and the text of the caption it draws,
+ * when it draws exactly one, so that a case can check that rows are drawn
+ * in a tabular and a caption beside it, not as a row; and it lists every
+ * entry of the content by what it is (`a tabular`, `a row`, `a caption
+ * "Cap"`), for the message when there is none, or several.
  */
 import type {
     HeadlessFlatDast,
@@ -97,6 +106,18 @@ export type TableDescription = {
     heading: string;
     /** Its title as drawn, `null` when it has none. */
     title: string | null;
+    /** The tabular drawn in its content, described as a named tabular is;
+     * `null` when it draws none, or more than one. */
+    tabular: TabularDescription | null;
+    /** The text of the `<caption>` drawn in its content (not in a
+     * tabular), as `shows` reads it; `null` when it draws none, or more than
+     * one. */
+    caption: string | null;
+    /** What its content draws, each entry by what it is (`a tabular`, `a
+     * row`, `a caption "Cap"`, `the text ","`): not a field a case names,
+     * but what a message says is drawn when `tabular` or `caption` is
+     * `null`. */
+    content: string[];
 };
 
 export type TableLikeDescription = TabularDescription | TableDescription;
@@ -112,7 +133,13 @@ export const TABULAR_FIELDS = new Set([
     "columns",
     "rows",
 ]);
-export const TABLE_FIELDS = new Set(["kind", "heading", "title"]);
+export const TABLE_FIELDS = new Set([
+    "kind",
+    "heading",
+    "title",
+    "tabular",
+    "caption",
+]);
 export const ROW_FIELDS = new Set([
     "kind",
     "text",
@@ -306,12 +333,30 @@ export function describeTabular(
     };
 }
 
-/** What the `<table>` element `element` draws as its heading. */
+/** What the `<table>` element `element` draws: its heading, and the
+ * tabular and the caption in its content. */
 export function describeTable(
     flatDast: HeadlessFlatDast,
     element: HeadlessFlatDastElement,
 ): TableDescription {
     const props = propsOf(element);
+    const tabulars: TabularDescription[] = [];
+    const captions: string[] = [];
+    const content: string[] = [];
+    for (const { child, element: el } of drawnChildren(flatDast, element)) {
+        if (el && isNamed(el, "tabular")) {
+            tabulars.push(
+                describeTabular(flatDast, el as HeadlessFlatDastElement),
+            );
+            content.push("a tabular");
+        } else if (el && isNamed(el, "row")) {
+            content.push("a row");
+        } else {
+            const drawn = otherDrawn(flatDast, child, el);
+            if (drawn.kind === "caption") captions.push(drawn.text);
+            content.push(entryName(drawn));
+        }
+    }
     const prefix =
         typeof props.titlePrefix === "string" ? props.titlePrefix : "";
     const title =
@@ -322,6 +367,9 @@ export function describeTable(
         kind: "table",
         heading: collapsed(prefix + (title ?? "")),
         title,
+        tabular: tabulars.length === 1 ? tabulars[0] : null,
+        caption: captions.length === 1 ? captions[0] : null,
+        content,
     };
 }
 
@@ -481,6 +529,13 @@ export function tableDifferences(
             );
             continue;
         }
+        if (
+            got.kind === "table" &&
+            (field === "tabular" || field === "caption")
+        ) {
+            differences.push(...drawnInTable(field, value, got));
+            continue;
+        }
         if (field === "rows" || field === "columns") {
             differences.push(
                 ...listDifferences(
@@ -499,6 +554,54 @@ export function tableDifferences(
         }
     }
     return differences;
+}
+
+/** How many entries of the table `got`'s content are `entry` (`a
+ * tabular`, or a caption of any text). */
+function countOf(got: TableDescription, entry: string): number {
+    return got.content.filter((e) =>
+        entry === "a tabular" ? e === entry : e.startsWith(`${entry} `),
+    ).length;
+}
+
+/** How the tabular or the caption (`field`) drawn in the table `got`
+ * differs from `want`: a tabular is compared as a named tabular is, each
+ * line starting `tabular.`; a caption as a text. When the table draws none,
+ * or several, the line says what its content draws instead. */
+function drawnInTable(
+    field: "tabular" | "caption",
+    want: unknown,
+    got: TableDescription,
+): string[] {
+    const entry = field === "tabular" ? "a tabular" : "a caption";
+    const plural = `${field}s`;
+    const drawn = got.content.length
+        ? `it draws ${got.content.join(", ")}`
+        : "its content is empty";
+    const count = countOf(got, entry);
+    if (want === null) {
+        return count === 0
+            ? []
+            : [
+                  `${field}: ${count === 1 ? `${entry} is drawn` : `${count} ${plural} are drawn`}, expected none (${drawn})`,
+              ];
+    }
+    if (count !== 1) {
+        return [
+            `${field}: ${count === 0 ? `no ${field} drawn` : `${count} ${plural} drawn`}, expected one (${drawn})`,
+        ];
+    }
+    if (field === "caption") {
+        return same("text", want, got.caption)
+            ? []
+            : [`caption is ${written(got.caption)}, expected ${written(want)}`];
+    }
+    return tableDifferences(
+        want as Record<string, unknown>,
+        got.tabular as TabularDescription,
+    ).map((d) =>
+        d.startsWith("it is drawn as") ? `tabular: ${d}` : `tabular.${d}`,
+    );
 }
 
 function isMapping(value: unknown): value is Record<string, unknown> {
@@ -540,6 +643,28 @@ function listProblems(path: string, kind: string, value: unknown): string[] {
  * of a tabular or a table, as sentences; none for a field of another
  * description. */
 export function tableFieldProblems(field: string, value: unknown): string[] {
+    if (field === "tabular") {
+        if (value === null) return [];
+        if (!isMapping(value)) {
+            return ["tabular is not a mapping, or null"];
+        }
+        const problems: string[] = [];
+        for (const [f, v] of Object.entries(value)) {
+            if (!TABULAR_FIELDS.has(f)) {
+                problems.push(`tabular: unknown field "${f}"`);
+            } else if (f === "kind" && v !== "tabular") {
+                problems.push(`tabular.kind is not "tabular"`);
+            } else {
+                problems.push(
+                    ...tableFieldProblems(f, v).map((p) => `tabular.${p}`),
+                );
+            }
+        }
+        return problems;
+    }
+    if (field === "caption" && value !== null && typeof value !== "string") {
+        return ["caption is not a text, or null"];
+    }
     if (field === "rows") return listProblems("rows", "row", value);
     if (field === "columns") return listProblems("columns", "column", value);
     if (field === "numColumns" && typeof value !== "number") {

@@ -28,7 +28,10 @@ is a reference's exact `value`. `shows` reads a table's title before its content
 drawn before it ("Table 2: "), so a case that checks `shows` draws no name: its table has
 `suppressTableNameInTitle` and no title. `renders` reads what a named table draws above its content,
 its `heading` (its name and number, then its title: "Table 2: Results") and its `title`; a case
-about the name drawn checks that, and `$t.tableName` for the name as a value.
+about the name drawn checks that, and `$t.tableName` for the name as a value. It also reads the
+`tabular` a table draws in its content, described as a named tabular is, and its `caption`, the
+text of a `<caption>` drawn in its content outside the tabular; a case about where rows and a
+caption are drawn (`table.rows`) checks those.
 
 Open, and stated nowhere here: `disabled`, `fixed`, `fixLocation`, `styleNumber` and `isResponse`
 on a table, which nothing in it reads, and its `doenetML` property.
@@ -85,6 +88,58 @@ expectedFailures:
             - "after the load: q shows"
             - 'after the load: unexpected error cells-bad-collect-type at "<collect name=\"cl\"'
             - 'after the load: unexpected error cells-not-indexable at "$cl[1].numColumns"'
+```
+
+```yaml case
+name: rows written in a titled table are drawn as one tabular, in order, below the title
+doenetML: <table name="t"><title>F</title><row><cell>A</cell></row><row><cell>B</cell><cell>C</cell></row></table>
+expect:
+    renders:
+        t:
+            heading: "Table 1: F"
+            tabular:
+                numColumns: 2
+                rows:
+                    - cells: [{ text: A }]
+                    - cells: [{ text: B }, { text: C }]
+expectedFailures:
+    js:
+        ref: "#1335"
+        reason: "the rows are a warning at the table, and are drawn bare in it, with no tabular"
+        fails:
+            - "after the load: renders t: tabular:"
+            - 'after the load: unexpected warning doenet-w0107 at "<table name=\"t\"><title>F</title><row>'
+    cells:
+        ref: "#1335"
+        reason: "no tabular is made: the rows are drawn bare in the table"
+        fails:
+            - "after the load: renders t: tabular:"
+```
+
+```yaml case
+name: a caption written beside the rows is drawn as the table's, not as a row or in the tabular
+doenetML: <table name="t"><title>F</title><caption>Bird counts</caption><row><cell>A</cell></row><row><cell>B</cell></row></table>
+expect:
+    renders:
+        t:
+            heading: "Table 1: F"
+            caption: Bird counts
+            tabular:
+                rows:
+                    - cells: [{ text: A }]
+                    - cells: [{ text: B }]
+expectedFailures:
+    js:
+        ref: "#1335"
+        reason: "the rows are a warning at the table, and are drawn bare in it, with no tabular"
+        fails:
+            - "after the load: renders t: tabular:"
+            - 'after the load: unexpected warning doenet-w0107 at "<table name=\"t\"><title>F</title><caption>'
+    cells:
+        ref: "#1335"
+        reason: "no tabular is made: the rows are drawn bare in the table"
+        fails:
+            - "after the load: renders t: tabular:"
 ```
 
 ## The title

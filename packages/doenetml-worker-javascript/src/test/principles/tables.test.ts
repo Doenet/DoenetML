@@ -17,6 +17,7 @@ import {
     describeTabular,
     tableDifferences,
     tableFieldProblems,
+    type TableDescription,
 } from "./tables";
 
 const Mock = vi.fn();
@@ -237,6 +238,9 @@ describe("describeTable", () => {
             kind: "table",
             heading: "Table 1: Data",
             title: "Data",
+            tabular: null,
+            caption: null,
+            content: ['a p "x"'],
         });
     });
 
@@ -245,8 +249,74 @@ describe("describeTable", () => {
             kind: "table",
             heading: "Table",
             title: null,
+            tabular: null,
+            caption: null,
+            content: [],
         });
         expect(describeTable(fd, fd.elements[4] as any).heading).toBe("");
+    });
+
+    it("describes the tabular and the caption in its content, from the JavaScript core's props", () => {
+        // The title is named by id, not sent among the children.
+        const js = flat([
+            element(0, "table", [3, 4], { titlePrefix: "Table 1: ", title: 1 }),
+            element(1, "title", ["F"]),
+            element(2, "p", ["unused"]),
+            element(3, "caption", ["Cap"], { hidden: false }),
+            element(4, "tabular", [5], {
+                width: { size: 100, isAbsolute: false },
+                height: null,
+            }),
+            element(5, "row", [6], { vAlign: "middle" }),
+            element(6, "cell", ["A"], { colSpan: 1, text: "A" }),
+        ]);
+        const got = describeTable(js, js.elements[0] as any);
+        expect(got.caption).toBe("Cap");
+        expect(got.content).toEqual(['a caption "Cap"', "a tabular"]);
+        expect(got.tabular).toMatchObject({
+            kind: "tabular",
+            numColumns: 1,
+            rows: [{ kind: "row", cells: [{ text: "A", col: 1 }] }],
+        });
+    });
+
+    it("gives no tabular when the rows are drawn bare, as both cores send rows written in a table, nor with several; and no caption with none, or several", () => {
+        // The cells core's props: `colspan`, a middle row sent as center.
+        const cells = flat([
+            element(0, "table", [2, 4], { titlePrefix: "Table 1: ", title: 1 }),
+            element(1, "title", ["F"]),
+            element(2, "row", [3], { vAlign: "center" }),
+            element(3, "cell", ["A"], { colspan: 1 }),
+            element(4, "row", [5], { vAlign: "center" }),
+            element(5, "cell", ["B"], { colspan: 1 }),
+            element(6, "table", [7, 8, 9, 10], { title: null }),
+            element(7, "tabular", []),
+            element(8, "caption", ["a"]),
+            element(9, "tabular", []),
+            element(10, "caption", ["b"]),
+            element(11, "table", [12], { title: null }),
+            element(12, "caption", ["hidden"], { hidden: true }),
+        ]);
+        expect(describeTable(cells, cells.elements[0] as any)).toEqual({
+            kind: "table",
+            heading: "Table 1: F",
+            title: "F",
+            tabular: null,
+            caption: null,
+            content: ["a row", "a row"],
+        });
+        const several = describeTable(cells, cells.elements[6] as any);
+        expect(several.tabular).toBe(null);
+        expect(several.caption).toBe(null);
+        expect(several.content).toEqual([
+            "a tabular",
+            'a caption "a"',
+            "a tabular",
+            'a caption "b"',
+        ]);
+        expect(describeTable(cells, cells.elements[11] as any).content).toEqual(
+            [],
+        );
     });
 });
 
@@ -323,6 +393,103 @@ describe("tableDifferences", () => {
     });
 });
 
+describe("tableDifferences of a table's tabular and caption", () => {
+    const fd = flat([
+        element(0, "tabular", [1]),
+        element(1, "row", [2]),
+        element(2, "cell", ["A"], { colSpan: 1 }),
+    ]);
+    const tabular = describeTabular(fd, fd.elements[0] as any);
+    const table = (
+        content: string[],
+        drawn: { tabular?: boolean; caption?: string } = {},
+    ): TableDescription => ({
+        kind: "table",
+        heading: "Table 1: F",
+        title: "F",
+        tabular: drawn.tabular ? tabular : null,
+        caption: drawn.caption ?? null,
+        content,
+    });
+
+    it("compares the tabular drawn as a named tabular, and the caption as a text", () => {
+        const got = table(['a caption "Cap"', "a tabular"], {
+            tabular: true,
+            caption: "Cap",
+        });
+        expect(
+            tableDifferences(
+                {
+                    caption: " Cap ",
+                    tabular: {
+                        numColumns: 1,
+                        rows: [{ cells: [{ text: "A" }] }],
+                    },
+                },
+                got,
+            ),
+        ).toEqual([]);
+        expect(
+            tableDifferences(
+                {
+                    caption: "Other",
+                    tabular: {
+                        numColumns: 2,
+                        rows: [{ cells: [{ text: "B" }] }, {}],
+                        heading: "x",
+                    },
+                },
+                got,
+            ),
+        ).toEqual([
+            'caption is "Cap", expected "Other"',
+            "tabular.numColumns is 1, expected 2",
+            "tabular.rows: 1 drawn (a row), expected 2",
+            "tabular: it is drawn as a tabular, which has no heading",
+        ]);
+        expect(tableDifferences({ tabular: null, caption: null }, got)).toEqual(
+            [
+                'tabular: a tabular is drawn, expected none (it draws a caption "Cap", a tabular)',
+                'caption: a caption is drawn, expected none (it draws a caption "Cap", a tabular)',
+            ],
+        );
+    });
+
+    it("says what the content draws when it draws no tabular or caption, or several", () => {
+        // A core that drew the rows written in a table bare.
+        expect(
+            tableDifferences(
+                { tabular: { rows: [{}, {}] }, caption: "Cap" },
+                table(["a row", "a row"]),
+            ),
+        ).toEqual([
+            "tabular: no tabular drawn, expected one (it draws a row, a row)",
+            "caption: no caption drawn, expected one (it draws a row, a row)",
+        ]);
+        expect(
+            tableDifferences(
+                { tabular: {}, caption: "a" },
+                table([
+                    "a tabular",
+                    'a caption "a"',
+                    "a tabular",
+                    'a caption "b"',
+                ]),
+            ),
+        ).toEqual([
+            'tabular: 2 tabulars drawn, expected one (it draws a tabular, a caption "a", a tabular, a caption "b")',
+            'caption: 2 captions drawn, expected one (it draws a tabular, a caption "a", a tabular, a caption "b")',
+        ]);
+        expect(tableDifferences({ tabular: null }, table([]))).toEqual([]);
+        expect(tableDifferences({ tabular: {} }, table([]))).toEqual([
+            "tabular: no tabular drawn, expected one (its content is empty)",
+        ]);
+        expect(tableDifferences({ caption: "x" }, tabular)).toEqual([
+            "it is drawn as a tabular, which has no caption",
+        ]);
+    });
+});
+
 describe("tableFieldProblems", () => {
     it("checks the form of rows, cells and columns", () => {
         expect(
@@ -351,6 +518,37 @@ describe("tableFieldProblems", () => {
         ]);
     });
 
+    it("checks the form of a table's tabular and caption", () => {
+        expect(
+            tableFieldProblems("tabular", {
+                numColumns: 2,
+                rows: [{ cells: [{ text: "A" }] }],
+            }),
+        ).toEqual([]);
+        expect(tableFieldProblems("tabular", null)).toEqual([]);
+        expect(tableFieldProblems("caption", null)).toEqual([]);
+        expect(tableFieldProblems("caption", "Cap")).toEqual([]);
+        expect(
+            tableFieldProblems("tabular", {
+                kind: "table",
+                numColumns: "2",
+                rows: [{ cels: [] }],
+                heading: "x",
+            }),
+        ).toEqual([
+            'tabular.kind is not "tabular"',
+            "tabular.numColumns is not a number",
+            'tabular.rows[1]: unknown field "cels"',
+            'tabular: unknown field "heading"',
+        ]);
+        expect(tableFieldProblems("tabular", [])).toEqual([
+            "tabular is not a mapping, or null",
+        ]);
+        expect(tableFieldProblems("caption", 3)).toEqual([
+            "caption is not a text, or null",
+        ]);
+    });
+
     it("refuses a case whose renders check of a tabular is malformed, naming the line", () => {
         const md = [
             "### tabular.x: a statement",
@@ -375,7 +573,8 @@ describe.each(CORES)(
           <row header><cell colSpan="2">A</cell><cell>B</cell></row>
           <row vAlign="top"><cell bottomBorder="minor">C</cell></row>
         </tabular>
-        <table name="tb"><title>Data</title><p>x</p></table>`;
+        <table name="tb"><title>Data</title><p>x</p></table>
+        <table name="tc"><caption>Cap</caption><tabular><row><cell>D</cell><cell>E</cell></row></tabular></table>`;
         const failures = async (renders: Record<string, unknown>) =>
             (
                 await runCase({ doenetML, expect: { renders } as any }, core)
@@ -432,6 +631,24 @@ describe.each(CORES)(
                             kind: "table",
                             heading: "Table 1: Data",
                             title: "Data",
+                            tabular: null,
+                            caption: null,
+                        },
+                        tc: {
+                            heading: "Table 2",
+                            title: null,
+                            caption: "Cap",
+                            tabular: {
+                                numColumns: 2,
+                                rows: [
+                                    {
+                                        cells: [
+                                            { text: "D", col: 1 },
+                                            { text: "E", col: 2 },
+                                        ],
+                                    },
+                                ],
+                            },
                         },
                     }),
                 ).toBe("");
@@ -461,6 +678,22 @@ describe.each(CORES)(
                 );
                 expect(await failures({ t: { rows: [{}] } })).toBe(
                     "after the load: renders t: rows: 2 drawn (a row, a row), expected 1",
+                );
+                expect(
+                    await failures({
+                        tb: { tabular: { numColumns: 1 }, caption: "Cap" },
+                        tc: {
+                            caption: "Other",
+                            tabular: { rows: [{ cells: [{}, { text: "F" }] }] },
+                        },
+                    }),
+                ).toBe(
+                    [
+                        'after the load: renders tb: tabular: no tabular drawn, expected one (it draws a p "x")',
+                        'after the load: renders tb: caption: no caption drawn, expected one (it draws a p "x")',
+                        'after the load: renders tc: caption is "Cap", expected "Other"',
+                        'after the load: renders tc: tabular.rows[1].cells[2].text is "E", expected "F"',
+                    ].join("\n"),
                 );
             },
         );

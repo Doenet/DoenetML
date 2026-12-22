@@ -668,9 +668,17 @@ An `expect` has any of:
     - A `<table>`'s, `kind: table`: `heading`, what it draws above its content (its name and
       number with the separator before a title, as the core composes them, then the title:
       `Table 2: Results`; `Table 2` with no title; the title alone, or `""`, with
-      `suppressTableNameInTitle`), and `title`, the title drawn, `null` with none.
+      `suppressTableNameInTitle`); `title`, the title drawn, `null` with none; `tabular`, the
+      tabular drawn in its content, described as a named tabular is and compared field by field
+      the same way, `null` when it draws none; and `caption`, the text of the `<caption>` drawn in
+      its content, outside any tabular, `null` with none. (Its content is drawn below the heading,
+      its children in the order written; no renderer draws a table's caption anywhere but in its
+      place there.) A table whose content draws no tabular (rows drawn bare, a graph) or several,
+      or no caption or several, fails a check expecting one, saying what its content draws:
+      `renders t: tabular: no tabular drawn, expected one (it draws a row, a row)`; one expecting
+      `null` fails when one is drawn.
 
-    A text (`text`, `heading`, `title`) is compared as `shows` compares it, spaces aside:
+    A text (`text`, `heading`, `title`, `caption`) is compared as `shows` compares it, spaces aside:
 
     ```yaml
     renders:
@@ -679,12 +687,14 @@ An `expect` has any of:
             rows:
                 - cells: [{ text: A, col: 1, span: 2, header: true, hAlign: center }, { col: 3 }]
                 - { vAlign: top, cells: [{ text: "7", bottomBorder: minor }] }
-        tb: { heading: "Table 1: Data", title: Data }
+        tb: { heading: "Table 1: Data", title: Data, caption: Totals, tabular: { numColumns: 2 } }
     ```
 
     A mismatch names the path to what differs, its indices counted from 1: `renders t:
     rows[2].cells[1].text is "", expected "7"`; a list of another length says what is drawn there:
-    `renders t: rows: 3 drawn (a row, the text ",", a row), expected 2`.
+    `renders t: rows: 3 drawn (a row, the text ",", a row), expected 2`; in a table's tabular,
+    the path starts `tabular.`: `renders tb: tabular.rows[1].cells[2].text is "E", expected
+    "F"`.
 
   A name drawn outside a graph that is none of these (a `<text>`, and today a `<matching>`, a
   `<parsons>` or a `<pretzel>`, which draw check-work buttons of their own) has no description
