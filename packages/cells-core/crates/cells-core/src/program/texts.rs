@@ -589,6 +589,68 @@ impl Typed {
     }
 }
 
+/// How much list `typed` matches list `wanted`, each entry equal or not:
+/// 1 when they are the same entries in order (in any order when
+/// `unordered`); else, with `partial`, the most entries matched (the best
+/// common subsequence, or the best matching in any order) over the longer
+/// count, or, `exact`, those matching where they stand; else 0. As a list
+/// of maths compares (`sym::compare`), for texts (answer.text-list,
+/// #3668).
+pub(crate) fn list_match(
+    typed: &[String],
+    wanted: &[String],
+    partial: bool,
+    unordered: bool,
+    exact: bool,
+) -> f64 {
+    let (n1, n2) = (typed.len(), wanted.len());
+    let longest = n1.max(n2) as f64;
+    if longest == 0.0 {
+        return 1.0;
+    }
+    // Only where they stand (`matchByExactPositions`).
+    if exact {
+        let matched = typed.iter().zip(wanted).filter(|(x, y)| x == y).count() as f64;
+        if n1 == n2 && matched == n1 as f64 {
+            return 1.0;
+        }
+        return if partial { matched / longest } else { 0.0 };
+    }
+    let matched = if unordered {
+        let mut used = vec![false; n2];
+        typed
+            .iter()
+            .filter(|x| {
+                let hit = wanted
+                    .iter()
+                    .enumerate()
+                    .find(|&(j, y)| !used[j] && *x == y);
+                if let Some((j, _)) = hit {
+                    used[j] = true;
+                }
+                hit.is_some()
+            })
+            .count() as f64
+    } else {
+        if n1 == n2 && typed.iter().zip(wanted).all(|(x, y)| x == y) {
+            return 1.0;
+        }
+        let mut c = vec![vec![0usize; n2 + 1]; n1 + 1];
+        for i in 0..n1 {
+            for j in 0..n2 {
+                c[i + 1][j + 1] = (c[i][j] + usize::from(typed[i] == wanted[j]))
+                    .max(c[i + 1][j])
+                    .max(c[i][j + 1]);
+            }
+        }
+        c[n1][n2] as f64
+    };
+    if n1 == n2 && matched == n1 as f64 {
+        return 1.0;
+    }
+    if partial { matched / longest } else { 0.0 }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

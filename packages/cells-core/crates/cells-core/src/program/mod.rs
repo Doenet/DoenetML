@@ -914,6 +914,7 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
         | SymKind::TallyDistinct { .. }
         | SymKind::TextFind { .. }
         | SymKind::TextEquals { .. }
+        | SymKind::TextListEquals { .. }
         | SymKind::TextChoice { .. }
         | SymKind::TextPlace { .. }
         | SymKind::TextOnBlank
@@ -1261,6 +1262,38 @@ fn run_text(
                 texts::answer_text(text, case_insensitive)
             });
             out[0] = if a == b { 1.0 } else { 0.0 };
+        }
+        SymKind::TextListEquals {
+            typed: given,
+            n,
+            case_insensitive,
+            partial,
+            unordered,
+            exact,
+        } => {
+            let t = texts.as_deref();
+            let text_of = |x: f64| {
+                if is_missing(x) || x.is_nan() {
+                    ""
+                } else {
+                    t.and_then(|t| t.get(x)).unwrap_or("")
+                }
+            };
+            let typed: Vec<String> = if given == 0 {
+                text_ops::list_items(text_of(v(0)))
+                    .iter()
+                    .map(|e| texts::answer_text(e, case_insensitive))
+                    .collect()
+            } else {
+                (0..given as usize)
+                    .map(|i| texts::answer_text(text_of(v(i)), case_insensitive))
+                    .collect()
+            };
+            let at = given.max(1) as usize;
+            let wanted: Vec<String> = (at..at + n as usize)
+                .map(|i| texts::answer_text(text_of(v(i)), case_insensitive))
+                .collect();
+            out[0] = texts::list_match(&typed, &wanted, partial, unordered && !exact, exact);
         }
         SymKind::TextChoice { n } => {
             let t = texts.as_deref();
