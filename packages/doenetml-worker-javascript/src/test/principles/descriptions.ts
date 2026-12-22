@@ -17,8 +17,9 @@ import type { HeadlessFlatDast, HeadlessFlatDastElement } from "@doenet/utils";
 export const DESCRIPTION_FIELDS = new Set(["description"]);
 
 /** The components drawn with a description of their own, besides the
- * inputs, which `./correctness.ts` describes. */
-export const DESCRIBED = new Set(["image", "video", "graph", "chart"]);
+ * inputs, which `./correctness.ts` describes, and a graph, which
+ * `describeGraph` describes. */
+export const DESCRIBED = new Set(["image", "video", "chart"]);
 
 /** What an element shows, by its id: `shows`'s reading, which the caller
  * passes in (`./shows` reads a graph through `./graphics`). */
