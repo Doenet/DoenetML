@@ -428,18 +428,20 @@ impl Document {
     /// a read-only document still takes (CORE-REQUESTS row 78): each on a
     /// paginator's `currentPage`, a hint's `open` or a division's
     /// `openState`.
-    fn is_navigation(&self, requests: &[Request]) -> bool {
-        !requests.is_empty()
-            && requests.iter().all(|r| {
-                (0..self.n_components() as u32).map(CompIdx::new).any(|c| {
-                    let flags = self.component_type(c).def().flags;
-                    (flags.navigation || flags.collapsible)
-                        && ["currentPage", "open", "openState"].iter().any(|prop| {
-                            self.prop_cells(c, prop)
-                                .is_some_and(|cells| cells.contains(&r.cell))
-                        })
+    pub(super) fn is_navigation(&self, requests: &[Request]) -> bool {
+        !requests.is_empty() && requests.iter().all(|r| self.is_navigation_cell(r.cell))
+    }
+
+    /// Whether `cell` is a reader's navigation ([`Self::is_navigation`]).
+    pub(super) fn is_navigation_cell(&self, cell: CellIdx) -> bool {
+        (0..self.n_components() as u32).map(CompIdx::new).any(|c| {
+            let flags = self.component_type(c).def().flags;
+            (flags.navigation || flags.collapsible)
+                && ["currentPage", "open", "openState"].iter().any(|prop| {
+                    self.prop_cells(c, prop)
+                        .is_some_and(|cells| cells.contains(&cell))
                 })
-            })
+        })
     }
 
     /// Drop each typed text (`Document::typed_text`) no tick wrote.
