@@ -2993,7 +2993,11 @@ describe("a cascade (ADR 0062)", () => {
 <section boxed="false"><title>Two</title><p>Revealed</p></section>
 </cascade>`);
         let root = bridge.flatDast();
-        const [cascade, message] = byName(root, "div");
+        // The message is drawn as a paragraph, as the current core's is.
+        const [cascade] = byName(root, "div");
+        const message = byName(root, "p").find((p: any) =>
+            (cascade.children as any[]).some((c) => c?.id === p.data.id),
+        );
         expect(message).toBeDefined();
         const divisions = byName(root, "division");
         expect(divisions.map((d) => (d.data as any).props.boxed)).toEqual([

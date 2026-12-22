@@ -6,8 +6,10 @@
  *
  * Streams: Y2 page layout and text (after V), H inputs and answers, P2 graph layout,
  * interaction, emphasis and alerts (after P), G graph objects, W renderers the
- * prototype lacks, X inline values and text markup, Y2 tables, layout
- * containers and sections, K keyboard and UI strings, Z accessibility.
+ * prototype lacks, Y2 tables, layout containers and sections, K keyboard and
+ * UI strings, Z accessibility.
+ * Rows marked core are inline values and text markup, whose markup X matched:
+ * what they still show is the values the core computes.
  */
 
 const TABLE = [
@@ -129,9 +131,10 @@ const TABLE = [
             "aside",
         ],
     ],
-    // X: inline values and text markup, under the general look issue
+    // inline values and text markup: X matched their markup and is done, so
+    // what these rows still show is the values the core computes (#4042)
     [
-        "X",
+        "core",
         3960,
         [
             "number",
