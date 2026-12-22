@@ -1,11 +1,4 @@
 {
-    "reference/sort.mdx#5d9d0b1fa9": {
-        "ref": "#4175",
-        "reason": "an info cells-request-meets-no-inverse with no place, for each coordinate of each point, at load",
-        "fails": [
-            "after the load: unexpected info cells-request-meets-no-inverse at \"\""
-        ]
-    },
     "reference/sort.mdx#ae40cf201b": {
         "ref": "#4186",
         "reason": "sortByComponent from an input is an error (cells-banned): an error box in place of the sort",
@@ -16,13 +9,6 @@
             "after step 1 (typeMath): unexpected error cells-banned at \"<sort sortByComponent",
             "after step 2 (typeMath): shows",
             "after step 2 (typeMath): unexpected error cells-banned at \"<sort sortByComponent"
-        ]
-    },
-    "reference/sort.mdx#e0819611d4": {
-        "ref": "#4175",
-        "reason": "an info cells-request-meets-no-inverse with no place, for each coordinate of each point, at load",
-        "fails": [
-            "after the load: unexpected info cells-request-meets-no-inverse at \"\""
         ]
     }
 }

@@ -102,7 +102,6 @@ expectedFailures:
         reason: "a point has no label or styleNumber prop (cells-unknown-prop)"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$H.label"'
             - 'after the load: unexpected error cells-unknown-prop at "$H.styleNumber"'
 ```
 
