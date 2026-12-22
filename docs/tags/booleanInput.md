@@ -175,7 +175,8 @@ expectedFailures:
 ### booleanInput.toggle-button: `asToggleButton` draws it as a button that stays pressed, holding the same value
 
 **Statement.** A boolean input is drawn as a checkbox, or, with `asToggleButton`, as a toggle
-button, pressed while it is `true`. The form changes nothing else: it holds the same boolean, the
+button, pressed while it is `true`. A toggle button's label is in it, not beside it
+(`booleanInput.label-position`). The form changes nothing else: it holds the same boolean, the
 reader changes it the same way, and everything said of a boolean input holds of it.
 `$bi.asToggleButton` says which form it has, `false` where it isn't written (PROPERTIES-2.1).
 
@@ -213,12 +214,14 @@ expectedFailures:
 
 ### booleanInput.label-position: `labelPosition` places the label before or after the box, after it by default
 
-**Statement.** `labelPosition` says which side of its box a boolean input's label is on: `end` (the default), after it, or `start`, before it, read in
-any letter case (ATTRIBUTES-1.1). Before is to its left in a left-to-right document, and to its
-right in a right-to-left one. A value from a reference is followed as it changes (ATTRIBUTES-1.2).
-Another value is an error at `labelPosition`, which is read as not written, and one that a value
-that can change gives is read as not written with an info while it is (DIAGNOSTICS-2.8).
-`$bi.labelPosition` is the position used (PROPERTIES-2.1).
+**Statement.** `labelPosition` says which side of its box a boolean input's label is on: `end` (the
+default), after it, or `start`, before it, read in any letter case (ATTRIBUTES-1.1). Before is to
+its left in a left-to-right document, and to its right in a right-to-left one. A value from a
+reference is followed as it changes (ATTRIBUTES-1.2). Another value is an error at `labelPosition`,
+which is read as not written, and one that a value that can change gives is read as not written
+with an info while it is (DIAGNOSTICS-2.8). `$bi.labelPosition` is the position used
+(PROPERTIES-2.1). A toggle button (`booleanInput.toggle-button`) has its label in it, so
+`labelPosition` written on one does nothing, and is a warning at the attribute (DIAGNOSTICS-2.8).
 
 ```yaml case
 name: the label is after the box unless labelPosition places it, in any letter case
@@ -328,4 +331,27 @@ expectedFailures:
         reason: "no info"
         fails:
             - 'after step 1 (typeText): no info at "labelPosition=\"$ti\""'
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.8
+name: labelPosition on a toggle button is a warning, as its label is in the button
+doenetML: <booleanInput name="bi" asToggleButton labelPosition="start"><label>On</label></booleanInput>
+expect:
+    renders:
+        bi: { label: On }
+    diagnostics:
+        - { level: warning, marks: labelPosition="start" }
+expectedFailures:
+    js:
+        ref: "#4212"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "labelPosition=\"start\""'
+    cells:
+        ref: "#4212, #2995"
+        reason: "no warning, and asToggleButton is an unsupported attribute"
+        fails:
+            - 'after the load: no warning at "labelPosition=\"start\""'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<booleanInput name=\"bi\" asToggleButton'
 ```

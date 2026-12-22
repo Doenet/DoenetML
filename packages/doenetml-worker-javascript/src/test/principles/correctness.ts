@@ -36,8 +36,9 @@
  * It says how it is labeled too: its `label`, typeset, whether that has
  * LaTeX (`labelHasLatex`), and the side of the box the label is on
  * (`labelPosition`, `start` or `end`), all as both cores send them. A
- * choice input drawn as a list of buttons has no `labelPosition`: its label
- * is above them, whatever is sent. An answer's description has these of the
+ * choice input drawn as a list of buttons (not `inline`) has no
+ * `labelPosition`, its label being above them, and a boolean input drawn as
+ * a toggle button none, its label being in it, whatever is sent. An answer's description has these of the
  * one input drawn in it, the one it makes for itself, which no path names,
  * or one written in it. They are what the renderer is sent: that it draws
  * the label on that side is the viewer's to check.
@@ -121,8 +122,11 @@ export type LabelDescription = {
     label?: string;
     labelHasLatex?: boolean;
     /** The side of the box its label is on, `start` or `end`; no field for
-     * a list of buttons, whose label is above them. */
+     * a list of buttons, whose label is above them, nor for a toggle button,
+     * whose label is in it. */
     labelPosition?: string;
+    /** A choice input's: whether it is a dropdown, not a list of buttons. */
+    inline?: boolean;
 };
 export type InputDescription = LabelDescription & {
     kind: string;
@@ -194,6 +198,7 @@ export const PRESENTATION_FIELDS = new Set([
     "label",
     "labelHasLatex",
     "labelPosition",
+    "inline",
 ]);
 export const CHECK_WORK_FIELDS = new Set([
     "state",
@@ -484,24 +489,39 @@ function inputPresentation(
  * field the core doesn't send is `undefined`. */
 function inputLabel(element: HeadlessFlatDastElement): LabelDescription {
     const props = propsOf(element);
-    const drawsButtons =
-        element.name === "choiceInput" && props.inline !== true;
+    const isChoice = element.name === "choiceInput";
+    const inline = props.inline === true;
+    // Its label is above a list of buttons, and in a toggle button.
+    const hasNoSide = isChoice ? !inline : props.asToggleButton === true;
     return {
+        ...(isChoice ? { inline } : {}),
         label: props.label,
         labelHasLatex: props.labelHasLatex,
-        ...(drawsButtons ? {} : { labelPosition: props.labelPosition }),
+        ...(hasNoSide ? {} : { labelPosition: props.labelPosition }),
     };
 }
 
 /** The one input drawn inside `answer`: the one it makes for itself, or one
- * written in it; `null` when it has none, or several. */
+ * written in it; `null` when it has none, or several. An input inside
+ * another is part of it: a matrix input's boxes, which the cells core sends
+ * as math inputs, or an input in a choice. */
 function oneInput(
     flatDast: HeadlessFlatDast,
     answer: HeadlessFlatDastElement,
 ): HeadlessFlatDastElement | null {
-    const inputs = descendants(flatDast, answer).filter(
-        (el) => INPUTS.has(el.name) && propsOf(el).hidden !== true,
-    );
+    const inputs: HeadlessFlatDastElement[] = [];
+    function visit(children: HeadlessFlatDastContent[]) {
+        for (const child of children) {
+            if (typeof child === "string") continue;
+            const el = flatDast.elements[child.id] as Element | undefined;
+            if (el?.type !== "element" || propsOf(el).hidden === true) continue;
+            // Every input tag's name ends so, one with no correctness of its
+            // own to show (`INPUTS`) too.
+            if (/Input$/.test(el.name)) inputs.push(el);
+            else visit(el.children ?? []);
+        }
+    }
+    visit(answer.children ?? []);
     return inputs.length === 1 ? inputs[0] : null;
 }
 

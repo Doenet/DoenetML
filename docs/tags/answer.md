@@ -8707,21 +8707,21 @@ name: the label is the answer's, as written, or its name with labelIsName
 doenetML: |
     <answer name="a1"><label>Enter x:</label><award>x</award></answer>
     <answer name="a2"><label>Enter <m>y</m>:</label><award>y</award></answer>
-    <answer name="enterZ" labelIsName>z</answer>
+    <answer name="enter_z" labelIsName>z</answer>
     <p>$a1.label</p>
 expect:
     shows: "[answer] [answer] [answer] Enter x:"
     references:
         - { ref: $a1.label, value: "Enter x:" }
         - { ref: $a2.label, value: 'Enter \(y\):' }
-        - { ref: $enterZ.label, value: enter z }
+        - { ref: $enter_z.label, value: enter z }
 expectedFailures:
     cells:
         ref: "#3677, #2984"
         reason: "a label that holds math reads NaN, and a label from labelIsName is not a property"
         fails:
             - "after the load: $a2.label is"
-            - "after the load: $enterZ.label is"
+            - "after the load: $enter_z.label is"
 ```
 
 ```yaml case
@@ -8729,14 +8729,14 @@ name: the one input written in the answer takes its label, not one from labelIsN
 doenetML: |
     <answer name="a1"><mathInput name="mi1"/><label>Enter x:</label><award>x</award></answer>
     <answer name="a2"><mathInput name="mi2"/><label>Enter <m>y</m>:</label><award>y</award></answer>
-    <answer name="enterZ" labelIsName><mathInput name="mi3"/>z</answer>
+    <answer name="enter_z" labelIsName><mathInput name="mi3"/>z</answer>
 expect:
     shows: "[answer] [answer] [answer]"
     references:
         - { ref: $mi1.label, value: "Enter x:" }
         - { ref: $mi2.label, value: 'Enter \(y\):' }
         - { ref: $mi3.label, value: "" }
-        - { ref: $enterZ.label, value: enter z }
+        - { ref: $enter_z.label, value: enter z }
 expectedFailures:
     cells:
         ref: "#2984"
@@ -8745,7 +8745,7 @@ expectedFailures:
             - "after the load: $mi1.label is"
             - "after the load: $mi2.label is"
             - "after the load: $mi3.label is"
-            - "after the load: $enterZ.label is"
+            - "after the load: $enter_z.label is"
 ```
 
 ```yaml case
@@ -8813,14 +8813,14 @@ doenetML: |
     <answer name="am"><label>Enter <m>y</m>:</label>y</answer>
     <answer name="at" type="text"><label>Say hi:</label>hi</answer>
     <answer name="ab" type="boolean"><label>True?</label>true</answer>
-    <answer name="enterZ" labelIsName>z</answer>
+    <answer name="enter_z" labelIsName>z</answer>
     <answer name="an">z</answer>
 expect:
     renders:
         am: { label: 'Enter \(y\):', labelHasLatex: true, labelPosition: start }
         at: { label: "Say hi:", labelHasLatex: false, labelPosition: start }
         ab: { label: "True?", labelPosition: end }
-        enterZ: { label: enter z, labelPosition: start }
+        enter_z: { label: enter z, labelPosition: start }
         an: { label: "" }
 expectedFailures:
     cells:
@@ -8829,7 +8829,7 @@ expectedFailures:
         fails:
             - 'after the load: renders am: labelPosition is "end"'
             - 'after the load: renders at: labelPosition is "end"'
-            - 'after the load: renders enterZ: labelPosition is "end"'
+            - 'after the load: renders enter_z: labelPosition is "end"'
 ```
 
 ```yaml case
@@ -8837,7 +8837,7 @@ name: the choice input an answer makes has the answer's label, drawn as a list o
 doenetML: <answer name="ac"><label>Pick:</label><choice credit="1">yes</choice><choice>no</choice></answer>
 expect:
     renders:
-        ac: { label: "Pick:", labelHasLatex: false }
+        ac: { inline: false, label: "Pick:", labelHasLatex: false }
 ```
 
 ```yaml case
@@ -8845,12 +8845,13 @@ name: the dropdown an answer makes has the answer's label, before its box
 doenetML: <answer name="ac" inline><label>Pick:</label><choice credit="1">yes</choice><choice>no</choice></answer>
 expect:
     renders:
-        ac: { label: "Pick:", labelHasLatex: false, labelPosition: start }
+        ac: { inline: true, label: "Pick:", labelHasLatex: false, labelPosition: start }
 expectedFailures:
     cells:
         ref: "#2995"
         reason: "inline is an unsupported attribute on an answer, so its choices are a list of buttons"
         fails:
+            - 'after the load: renders ac: inline is false'
             - 'after the load: renders ac: it is drawn as a list of buttons'
             - 'after the load: unexpected error cells-unsupported-attribute at "<answer name=\"ac\" inline>'
 ```

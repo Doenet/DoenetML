@@ -880,12 +880,13 @@ expectedFailures:
 
 ### textInput.label-position: `labelPosition` places the label before or after the box, before it by default
 
-**Statement.** `labelPosition` says which side of its box a text input's label is on: `start` (the default), before it, or `end`, after it, read in
-any letter case (ATTRIBUTES-1.1). Before is to its left in a left-to-right document, and to its
-right in a right-to-left one. A value from a reference is followed as it changes (ATTRIBUTES-1.2).
-Another value is an error at `labelPosition`, which is read as not written, and one that a value
-that can change gives is read as not written with an info while it is (DIAGNOSTICS-2.8).
-`$tb.labelPosition` is the position used (PROPERTIES-2.1).
+**Statement.** `labelPosition` says which side of its box a text input's label is on: `start` (the
+default), before it, or `end`, after it, read in any letter case (ATTRIBUTES-1.1). Before is to its
+left in a left-to-right document, and to its right in a right-to-left one; for an expanded box that
+fills the width it is in, it is above, and after is below. A value from a reference is followed as
+it changes (ATTRIBUTES-1.2). Another value is an error at `labelPosition`, which is read as not
+written, and one that a value that can change gives is read as not written with an info while it is
+(DIAGNOSTICS-2.8). `$tb.labelPosition` is the position used (PROPERTIES-2.1).
 
 ```yaml case
 name: the label is before the box unless labelPosition places it, in any letter case

@@ -575,7 +575,9 @@ describe("how an input is labeled", () => {
             ...label,
             labelPosition: "end",
         });
-        expect(described(d, 3)).toMatchObject(label);
+        expect(described(d, 2)).toMatchObject({ inline: true });
+        expect(described(d, 3)).toMatchObject({ ...label, inline: false });
+        expect(described(d, 1)).not.toHaveProperty("inline");
         expect(described(d, 3)).not.toHaveProperty("labelPosition");
         expect(
             rendersDifferences({ labelPosition: "start" }, described(d, 3)!),
@@ -590,6 +592,40 @@ describe("how an input is labeled", () => {
         ).toEqual([
             'label is "L \\\\(x\\\\)", expected "L"',
             'labelPosition is "end", expected "start"',
+        ]);
+    });
+
+    it("no side for a toggle button, whose label is in it", () => {
+        const d = dast([
+            ["document", {}, [1, 2]],
+            ["booleanInput", labeled("start", { asToggleButton: true })],
+            ["booleanInput", labeled("start", { asToggleButton: false })],
+        ]);
+        expect(
+            rendersDifferences({ labelPosition: "start" }, described(d, 1)!),
+        ).toEqual([
+            "it is drawn as a toggle button, with its label in it: no labelPosition",
+        ]);
+        expect(described(d, 2)).toMatchObject({ labelPosition: "start" });
+    });
+
+    it("an answer's is that of a matrix input, not of its boxes, and of an input that shows no correctness", () => {
+        const d = dast([
+            ["document", {}, [1, 5]],
+            ["answer", { ...jsProps }, [2]],
+            ["matrixInput", labeled("start", { label: "M" }), [3, 4]],
+            ["mathInput", labeled("start", { label: "" })],
+            ["mathInput", labeled("start", { label: "" })],
+            ["answer", { ...jsProps }, [6]],
+            ["subsetOfRealsInput", labeled("start", { label: "S" })],
+        ]);
+        expect(described(d, 1)).toMatchObject({ label: "M" });
+        expect(described(d, 5)).toMatchObject({ label: "S" });
+    });
+
+    it("an answer in a graph has no description, whatever input it has", () => {
+        expect(rendersDifferences({ label: "L" }, { kind: "answer" })).toEqual([
+            "it is drawn as an answer, which has no description yet: no label to check",
         ]);
     });
 
