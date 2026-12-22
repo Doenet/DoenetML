@@ -4254,7 +4254,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error cells-unknown-prop at "$c[1].styleNumber"'
-            - 'after the load: unexpected error cells-unknown-prop at "$c[1].anchor"'
             - 'after the load: unexpected error cells-uncopyable-type at "$ct"'
             - 'after the load: unexpected error cells-unknown-prop at "$ct[1].hidden"'
             - 'after the load: unexpected error cells-uncopyable-type at "$ct2"'

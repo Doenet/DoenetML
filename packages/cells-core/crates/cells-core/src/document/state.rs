@@ -59,6 +59,15 @@ impl Document {
                 self.loaded.keys.key_text(key)
             ]));
         }
+        // The essential cells by what they are saved under: an edit's base
+        // is saved as the value it was typed over (SAVING-2.4).
+        let by_element: HashMap<(ScopeId, ElemKey, u32), usize> = st
+            .essential_slots
+            .iter()
+            .zip(&st.essential_keys)
+            .enumerate()
+            .map(|(i, (&(scope, _), &(key, prop)))| ((scope, key, prop), self.n_const + i))
+            .collect();
         let mut out = Vec::new();
         for (i, &(scope, tslot)) in st.essential_slots.iter().enumerate() {
             if !self.session.touched.contains(&(scope, tslot)) && !snapshots.contains(&i) {
@@ -74,7 +83,22 @@ impl Document {
             let c = self.n_const + i;
             let cell = CellIdx::from_index(c);
             let v = self.cells[c];
+            // An edit typed over the value entered (`immediateBase` as
+            // that value): saved as the prop it equals, not as a handle,
+            // which a reload makes anew (CORE-REQUESTS row 43).
+            let entered = (prop == "immediateBase")
+                .then(|| {
+                    ["expr", "value"].into_iter().find(|name| {
+                        self.loaded
+                            .keys
+                            .prop_named(key, name)
+                            .and_then(|p| by_element.get(&(scope, key, p)))
+                            .is_some_and(|&e| self.cells[e].to_bits() == v.to_bits())
+                    })
+                })
+                .flatten();
             let (kind, value) = match self.value_types[c] {
+                _ if let Some(name) = entered => ("e", json!(name)),
                 _ if v.is_nan() => (kind_of(self.value_types[c]), Value::Null),
                 ValueType::Number => ("n", json!(v)),
                 ValueType::Text => ("t", json!(self.text_value(cell))),
@@ -157,6 +181,7 @@ impl Document {
             .collect();
         let keys = self.loaded.keys.clone();
         let by_text = keys.by_text();
+        let mut bases = Vec::new();
         for e in entries {
             let bad = || Error::Unsupported(format!("malformed saved state entry {e}"));
             let path = e.get(0).and_then(Value::as_array).ok_or_else(bad)?;
@@ -165,7 +190,7 @@ impl Document {
             let kind = e.get(3).and_then(Value::as_str).ok_or_else(bad)?;
             let raw = e.get(4).ok_or_else(bad)?;
             let ty = match kind {
-                "n" => ValueType::Number,
+                "n" | "e" => ValueType::Number,
                 "t" => ValueType::Text,
                 "m" => ValueType::Math,
                 _ => return Err(bad()),
@@ -202,6 +227,15 @@ impl Document {
                     continue;
                 }
             }
+            // An edit's base saved as the value it was typed over: that
+            // value, once every entry is restored.
+            if kind == "e" {
+                let entered = raw.as_str().ok_or_else(bad)?;
+                if let (Some(cell), Some(of)) = (live, keys.prop_named(key, entered)) {
+                    bases.push((cell, (scope, key, of)));
+                }
+                continue;
+            }
             // `null` is NaN for every kind: an emptied input.
             let value = match ty {
                 _ if raw.is_null() => f64::NAN,
@@ -225,6 +259,13 @@ impl Document {
                     };
                     self.session.parked.insert((scope, key, prop), parked);
                 }
+            }
+        }
+        for (cell, of) in bases {
+            if let Some(&entered) = by_element.get(&of) {
+                self.built.cells[cell.index()] = self.built.cells[entered.index()];
+                let at = self.structure.essential_slots[cell.index() - self.n_const];
+                Arc::make_mut(&mut self.session.touched).insert(at);
             }
         }
         // The copies made before the reload are made (ADR 0056).

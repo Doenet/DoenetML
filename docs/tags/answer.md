@@ -4924,14 +4924,6 @@ steps:
     - { do: submit, name: a1, expect: {} }
     - { do: submit, name: a2, expect: {} }
     - { do: submit, name: a3, expect: { shows: "[1] [] [answer] [answer] [answer] 1 1 1 | 1 1 1" } }
-expectedFailures:
-    cells:
-        ref: "#3679"
-        reason: "an index written as a reference plus a literal (`$j - 1`) into a collect is refused (cells-dynamic-index)"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-dynamic-index at "<answer name=\"a2\"><award'
-            - "after step 3 (submit): Error: the cells bridge has no renderer action _error.submitAnswer that the core API's adapter translates"
 ```
 
 ```yaml case
@@ -4952,15 +4944,6 @@ steps:
     - { do: submit, name: a1, expect: {} }
     - { do: submit, name: a2, expect: {} }
     - { do: submit, name: a3, expect: { shows: "[1] [] [answer] [answer] [answer] 0 0 0 | 1 1 1" } }
-expectedFailures:
-    cells:
-        ref: "#3679"
-        reason: "an index written as a reference plus a literal (`$j - 1`) into a collect is refused (cells-dynamic-index)"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-dynamic-index at "<answer name=\"a2\"><award'
-            - 'unexpected error cells-dynamic-index at "<answer name=\"a3\"><award'
-            - "after step 3 (submit): Error: the cells bridge has no renderer action _error.submitAnswer that the core API's adapter translates"
 ```
 
 ```yaml case

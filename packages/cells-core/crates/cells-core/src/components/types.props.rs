@@ -36,6 +36,8 @@ pub const COMMON: &[(&str, PropType)] = &[
     ("hide", Is(C::Boolean)),
     ("anchorX", Is(C::Number)),
     ("anchorY", Is(C::Number)),
+    // Where a value is drawn in a graph, both coordinates (#2987).
+    ("anchor", Is(C::Point)),
     // How a number shows (ADR 0058).
     ("displayDigits", Is(C::Integer)),
     ("displayDecimals", Is(C::Integer)),
