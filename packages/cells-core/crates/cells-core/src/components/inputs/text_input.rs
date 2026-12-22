@@ -39,6 +39,8 @@ component! {
         // (ADR 0094).
         valueChanged: by_planner { interactive, boolean },
         immediateValueChanged: by_planner { interactive, boolean },
+        // How many characters its value has, its spaces kept (#2988).
+        numCharacters: by_planner,
         // Where its label sits (ADR 0089).
         labelPosition: choice(crate::components::INPUT_LABEL_POSITIONS) { rendered },
     }
@@ -107,6 +109,7 @@ pub(crate) fn wiring_of(value: Wire, empty: crate::dast::StrId) -> ElemWiring {
         immediateBase: Wire::param(param::IMMEDIATE_BASE, -1.0),
         valueChanged: Wire::param(param::VALUE_CHANGED, 0.0),
         immediateValueChanged: Wire::param(param::IMMEDIATE_VALUE_CHANGED, 0.0),
+        numCharacters: crate::components::values::text::num_characters(at.value),
     });
     wiring
 }
