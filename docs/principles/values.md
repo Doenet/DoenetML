@@ -515,12 +515,6 @@ it reads).
 name: a text with isLatex is read as LaTeX in a math of format text
 doenetML: <text name="tl" isLatex>\frac{x+1}{2}</text><math format="text">$tl</math>
 expect: { shows: "\\frac{x+1}{2} \\frac{x + 1}{2}" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a math reading a text with isLatex reads it as text notation: ＿"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -533,12 +527,6 @@ expectedFailures:
         reason: "the text is parsed as plain text: ＿"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#3163"
-        reason: "a LaTeX math holding a reference is unsupported: an error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<math format=\"latex\">$t</math>"'
 ```
 
 ```yaml case
@@ -2038,12 +2026,6 @@ expectedFailures:
         reason: "parseScientificNotation is an invalid attribute on <number> (e0004)"
         fails:
             - 'after the load: unexpected error doenet-e0004 at "parseScientificNotation"'
-    cells:
-        ref: "#1849"
-        reason: "parseScientificNotation is unsupported on <number>, a box, and NaN"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<number parseScientificNotation>1E3</'
 ```
 
 ### VALUES-2.9: `<isNumber>` and `isnumber()` read the expression as written

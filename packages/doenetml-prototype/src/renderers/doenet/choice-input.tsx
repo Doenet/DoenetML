@@ -21,7 +21,6 @@ import {
 // `DoenetViewer`'s own stylesheet for the choices, so the two can't drift.
 import "../../../../doenetml/src/Viewer/renderers/choiceInput.css";
 import { suffixedId } from "../utils";
-import "./choice-input.css";
 
 type ChoiceInputData = {
     props: {
@@ -265,11 +264,9 @@ export const ChoiceInput: BasicComponent<ChoiceInputData> = ({
                                     htmlId,
                                     `_choice${choice.displayIdx + 1}_input`,
                                 )}
-                                name={
-                                    inputType === "radio"
-                                        ? `choice-input-${componentId}`
-                                        : undefined
-                                }
+                                // The input's own id names its group, as
+                                // `DoenetViewer`'s (a checkbox's too).
+                                name={htmlId ?? `choice-input-${componentId}`}
                                 value={choice.displayIdx + 1}
                                 checked={choice.isSelected}
                                 disabled={choice.isDisabled}
