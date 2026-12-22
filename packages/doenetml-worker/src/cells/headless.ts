@@ -50,6 +50,10 @@ export type CellsApiHeadlessCoreFactoryOptions = {
     wasm?: LoadCoreOptions["wasm"] | (() => Promise<LoadCoreOptions["wasm"]>);
 };
 
+/** The core API's name for a property the headless contract reads by the
+ * JavaScript core's name. */
+const HEADLESS_PROPERTY_NAMES: Record<string, string> = { xs: "coords" };
+
 /** What `serializeState` writes into `coreInfo`, and creation reads back. */
 type CellsCoreInfo = {
     variantIndex?: number;
@@ -374,7 +378,22 @@ async function createCore(
 
         async readProperties(componentIdx, propertyNames) {
             live();
-            return doc.readProperties(componentIdx, propertyNames);
+            // The headless contract reads a point's coordinates by the
+            // JavaScript core's name, `xs`; the core API names them
+            // `coords`.
+            const names = propertyNames.map(
+                (name) => HEADLESS_PROPERTY_NAMES[name] ?? name,
+            );
+            const read = doc.readProperties(componentIdx, names);
+            for (const [i, name] of propertyNames.entries()) {
+                if (names[i] !== name && names[i] in read) {
+                    read[name] = read[names[i]];
+                    if (!propertyNames.includes(names[i])) {
+                        delete read[names[i]];
+                    }
+                }
+            }
+            return read;
         },
 
         async getFlatDast() {

@@ -394,7 +394,7 @@ describe("setValue and submit", () => {
 
     failsOnCells(
         "#3163",
-        "a point's movePoint is not translated, so setValue throws instead of refusing",
+        'a point that extends a point with fixLocation reads fixLocation true though fixLocation="false" is written on it, so setValue refuses it as fixed',
     )(
         "refuses a value the document would not take: a fixed source, a bound fixed value",
         async () => {
@@ -476,7 +476,10 @@ describe("setValue and submit", () => {
         },
     );
 
-    failsOnCells("#3163", "a point's movePoint is not translated")(
+    failsOnCells(
+        "#3163",
+        'a point that extends a point with fixLocation reads fixLocation true though fixLocation="false" is written on it, so setValue refuses it as fixed',
+    )(
         "takes the value a target already has, even from a fixed source",
         async () => {
             await withCore(
@@ -553,36 +556,29 @@ describe("setValue and submit", () => {
         },
     );
 
-    failsOnCells(
-        "#3163",
-        "a point's movePoint is not translated, so setValue throws instead of refusing",
-    )(
-        "refuses a point value with more or fewer coordinates than the point",
-        async () => {
-            await withCore(
-                `<graph><point name="P">(0,0)</point></graph><point name="Q">(0,0,0)</point>`,
-                async (core) => {
-                    let error = await refusal(setValue(core, "P", [1, 2, 3]));
-                    expect(error.code).toBe("invalidValue");
-                    expect(error.message).toContain("2 coordinates");
-                    error = await refusal(setValue(core, "Q", [1, 2]));
-                    expect(error.code).toBe("invalidValue");
-                    expect(error.message).toContain("3 coordinates");
-                    await setValue(core, "Q", [1, 2, 3]);
-                    const r = await core.resolvePath("Q");
-                    if (r.status !== "resolved") throw Error("Q");
-                    expect(
-                        (
-                            await core.readProperties(
-                                r.component.componentIdx,
-                                ["xs"],
-                            )
-                        ).xs,
-                    ).toEqual([1, 2, 3]);
-                },
-            );
-        },
-    );
+    it("refuses a point value with more or fewer coordinates than the point", async () => {
+        await withCore(
+            `<graph><point name="P">(0,0)</point></graph><point name="Q">(0,0,0)</point>`,
+            async (core) => {
+                let error = await refusal(setValue(core, "P", [1, 2, 3]));
+                expect(error.code).toBe("invalidValue");
+                expect(error.message).toContain("2 coordinates");
+                error = await refusal(setValue(core, "Q", [1, 2]));
+                expect(error.code).toBe("invalidValue");
+                expect(error.message).toContain("3 coordinates");
+                await setValue(core, "Q", [1, 2, 3]);
+                const r = await core.resolvePath("Q");
+                if (r.status !== "resolved") throw Error("Q");
+                expect(
+                    (
+                        await core.readProperties(r.component.componentIdx, [
+                            "xs",
+                        ])
+                    ).xs,
+                ).toEqual([1, 2, 3]);
+            },
+        );
+    });
 
     it("submits everything under a section-wide check work", async () => {
         await withCore(
