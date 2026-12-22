@@ -1355,12 +1355,6 @@ doenetML: |
     <p><repeat copy="$r" for="q p" name="r2" /></p>
     <p>$r2</p>
 expect: { shows: "1x, 2y 1q, 2p 1q, 2p" }
-expectedFailures:
-    cells:
-        ref: "#3015"
-        reason: "a copy of a repeat is cells-banned: an error box, and the reference to it a blank"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
