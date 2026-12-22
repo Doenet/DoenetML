@@ -14,12 +14,15 @@ What a cascade does with its steps is `cascade.steps`; `cascade.hide-future-sect
 ### cascadeMessage.next: a cascade holding a step back shows one message, the next step's own or the next one written
 
 **Statement.** While a cascade holds a step back, it shows one message: the next step's own, if it
-has one: a `<cascadeMessage>` directly in it when it is a division (a section, a problem), or the
-message it shows when it is a nested cascade; else the first of the cascade's own messages (those
-written between or after its steps) that comes after the last step shown. So a message between steps
-shows while the step after it is next, and one at the end shows while any step is held back with no
-other message after the last step shown. Once every step is revealed, no message shows. A nested
-cascade held back as the next step shows its own message.
+has one: a `<cascadeMessage>` directly in it when it is a division (a section, a problem), or, when
+it is a nested cascade, the first of its own messages after its first step; else the first of the
+cascade's own messages (those written between or after its steps) that comes after the last step
+shown. So a message between steps shows while the step after it is next, and one at the end shows
+while any step is held back with no other message after the last step shown. Once every step is
+revealed, no message shows. A nested cascade further down shows none (`cascade.steps`), and
+`cascade.hide-future-sections` changes which show. Where a message may be written is
+`cascadeMessage.placement`. A message written before a cascade's first step is never shown; whether
+that should be a warning is open.
 
 ```yaml case
 name: a message between steps shows while the step after it is held back
@@ -81,6 +84,12 @@ steps:
 name: a nested cascade as the next step shows its message, not the cascade's
 doenetML: <cascade><section><p>first</p><answer name="q1"><mathInput name="mi"/><award>x</award></answer></section><cascadeMessage>outer</cascadeMessage><cascade><section><p>i1</p><answer name="q2"><mathInput name="m2"/><award>y</award></answer></section><cascadeMessage>inner</cascadeMessage><section><p>i2</p></section></cascade></cascade>
 expect: { shows: "first [answer] inner" }
+```
+
+```yaml case
+name: a message inside a step of a nested cascade isn't the nested cascade's to show
+doenetML: <cascade><section><p>first</p><answer name="q1"><mathInput name="mi"/><award>x</award></answer></section><cascadeMessage>outer</cascadeMessage><cascade><section><p>i1</p><answer name="q2"><mathInput name="m2"/><award>y</award></answer></section><section><cascadeMessage>i2own</cascadeMessage><p>i2</p></section></cascade></cascade>
+expect: { shows: "first [answer] outer" }
 ```
 
 ## Placement
