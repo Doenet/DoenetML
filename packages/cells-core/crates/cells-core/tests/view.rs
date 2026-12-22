@@ -2019,3 +2019,35 @@ fn a_math_value_is_written_by_its_display_settings() {
     assert_eq!(latexes("p1"), ["1.05", "1.082", "1.168", "1.133"]);
     assert_eq!(latexes("p2"), ["1.05", "1.08", "1.17", "1.13"]);
 }
+
+/// `inline` on an answer of choices draws the choice input it makes
+/// inline, as a dropdown, as written on a `<choiceInput>`.
+#[test]
+fn an_inline_choice_answer_draws_its_choice_input_inline() {
+    for (src, inline) in [
+        (
+            r#"<answer inline><choice>x</choice><choice credit="1">y</choice></answer>"#,
+            true,
+        ),
+        (
+            r#"<answer><choice>x</choice><choice credit="1">y</choice></answer>"#,
+            false,
+        ),
+    ] {
+        let doc = load(src).unwrap();
+        assert!(
+            doc.diagnostics()
+                .iter()
+                .all(|d| !d.code.starts_with("cells")),
+            "{:?}",
+            doc.diagnostics()
+        );
+        let (_, root) = view(&doc, DisplayFlags::default());
+        let json = serde_json::to_value(&root).unwrap();
+        let found = serde_json::to_string(&json).unwrap();
+        assert!(
+            found.contains(&format!("\"inline\":{inline}")),
+            "{src}: {found}"
+        );
+    }
+}

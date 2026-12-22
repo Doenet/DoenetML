@@ -376,7 +376,6 @@ animateFromSequence.styleNumber    #2866
 annotation.styleNumber             #2866
 annotations.styleNumber            #2866
 answer@handGraded                  #2866
-answer@inline                      #2866
 answer@matchPartial                #2866
 answer@parseScientificNotation     #2866
 answer@preserveLastChoice          #2866
@@ -615,7 +614,6 @@ chart.yMin                         #2866
 choice.math                        #2866
 choice.styleNumber                 #2866
 choiceInput@bindValueTo            #2866
-choiceInput@forAnswer              #2866
 choiceInput.styleNumber            #2866
 choiceInput.values                 #2866
 circle@draggable                   #2866

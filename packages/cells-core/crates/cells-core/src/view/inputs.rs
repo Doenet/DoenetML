@@ -199,7 +199,13 @@ pub(crate) fn choice_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         "selectMultiple".into(),
         (r.num(c, "selectMultiple") == 1.0).into(),
     );
-    out.insert("inline".into(), flag(r.doc, c, "inline").into());
+    // The choice input an answer made takes the answer's `inline`.
+    let made_by = (r.doc.components.dast_node[c.index()] == NodeId::NONE)
+        .then(|| r.doc.parent(c))
+        .flatten()
+        .filter(|&a| r.doc.component_type(a).tag() == "answer");
+    let inline = flag(r.doc, c, "inline") || made_by.is_some_and(|a| flag(r.doc, a, "inline"));
+    out.insert("inline".into(), inline.into());
     // An inline one is a dropdown: its choices' text names them (a
     // screen reader's announcements, typing to find one), and its
     // placeholder shows while none is chosen. The core's text of each,
