@@ -1,12 +1,24 @@
 import React from "react";
 import { BasicComponentWithPassthroughChildren } from "../types";
 import { SubmitAllButton } from "./_check-work";
+import { Element } from "../element";
 import { useAppSelector, useAppStore } from "../../state/hooks";
 import { darkModeSelector } from "../../state/redux-slices/global";
 
-export const Document: BasicComponentWithPassthroughChildren = ({
+type DocumentData = {
+    props: {
+        /** The id of its title element, drawn as its heading; none when
+         * it has no title. */
+        title?: number | null;
+    };
+};
+
+/** The document: its title as the top-level heading (`<h1>`, as
+ * `DoenetViewer` draws a document's title), then its content. */
+export const Document: BasicComponentWithPassthroughChildren<DocumentData> = ({
     children,
     node,
+    ancestors,
     htmlId,
 }) => {
     // The host's `onInit`, as `DoenetViewer` calls it: with the root
@@ -25,6 +37,7 @@ export const Document: BasicComponentWithPassthroughChildren = ({
     // a root of the prototype's CSS (postcss.config.js), it takes the
     // theme's variables itself rather than inheriting them.
     const theme = useAppSelector(darkModeSelector) ? "dark" : "light";
+    const titleId = node.data.props?.title;
     return (
         <div className="doenet-viewer" data-theme={theme}>
             <div
@@ -33,6 +46,11 @@ export const Document: BasicComponentWithPassthroughChildren = ({
                 data-theme={theme}
                 ref={onMount}
             >
+                {titleId != null ? (
+                    <h1 className="heading document-title">
+                        <Element id={titleId} ancestors={ancestors} />
+                    </h1>
+                ) : null}
                 {children}
                 <SubmitAllButton node={node as any} htmlId={htmlId} />
             </div>
