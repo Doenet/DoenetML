@@ -4,12 +4,11 @@
  * name (#3352). A case that fails for a recorded reason is a known failure
  * naming its issue (`knownFailure` in `./prototype.js`).
  *
- * Not ported here, by the reason the original can't run on the prototype
- * as written:
- * - "reload essential center from database": it reads state variables,
- *   moves the circle with `callAction1` and reloads saved state (host
- *   flags), which the harness offers only for DoenetViewer (family 7, host).
+ * The circle is moved by a pointer drag (`dragInGraph`), as the prototype
+ * has no `callAction1`, and the center and radius read from the page, not
+ * from state variables.
  */
+import { dragInGraph, loadPrototype, setRunnerFlag } from "./prototype";
 describe("Prototype Circle Tag Tests", { tags: ["@group3"] }, function () {
     beforeEach(() => {
         cy.clearIndexedDB();
@@ -222,5 +221,46 @@ describe("Prototype Circle Tag Tests", { tags: ["@group3"] }, function () {
                 },
             });
         });
+    });
+
+    it("reload essential center from database", () => {
+        const doenetML = `
+    <text name="a">a</text>
+    <graph name="g">
+      <circle name="circ" />
+    </graph>
+    <mathInput bindValueTo="$circ.radius" name="r" />
+    <p>radius: <math extend="$circ.radius" name="r2" /></p>
+    <p>Center: <math extend="$circ.center" name="c" /></p>
+  `;
+        setRunnerFlag("allowLocalState");
+        loadPrototype(doenetML);
+
+        cy.get("#a").should("have.text", "a"); // loaded
+        cy.get("#r2").should("contain.text", "1");
+        cy.get("#c").should("contain.text", "(0,0)");
+
+        cy.log("move circle");
+        // The original moved it with `callAction1`; here its edge, at
+        // (1,0), is dragged with the pointer.
+        dragInGraph("#g", [1, 0], [-6, 2]);
+        cy.get("#r2").should("contain.text", "1");
+        cy.get("#c").should("contain.text", "(−7,2)");
+
+        cy.log("change radius");
+        cy.get("#r textarea").type("{end}{backspace}3{enter}", {
+            force: true,
+        });
+        cy.get("#r .mq-editable-field").should("contain.text", "3");
+        cy.get("#r2").should("contain.text", "3");
+
+        cy.wait(2000); // the local state is saved after a debounce
+
+        cy.reload();
+        loadPrototype(doenetML);
+
+        cy.get("#a").should("have.text", "a"); // loaded
+        cy.get("#c").should("contain.text", "(−7,2)");
+        cy.get("#r2").should("contain.text", "3");
     });
 });

@@ -2,9 +2,7 @@
  * `accessibility/descriptionAccessibility.cy.js`, ported whole to the prototype viewer on
  * the cells core (#2934, #2927): the same cases, each message sent to the
  * prototype, and axe scoped to its document, `.doenet-document`, where
- * `DoenetViewer`'s is `.doenet-viewer`. A case that fails for a recorded
- * reason is a known failure naming its issue (`knownFailure` in
- * `./prototype.js`).
+ * `DoenetViewer`'s is `.doenet-viewer`.
  */
 import { expectNoColorContrastViolations } from "../../support/colorContrast";
 

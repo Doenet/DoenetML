@@ -86,7 +86,7 @@ Time, memory and size. Most are instruments run by hand, because timing on share
 | Cells check cost | What the load-time cycle check adds to a load. | `packages/cells-core/crates/cells-bench/examples/cycle_check_cost.rs` | manual: a measurement for one design question | `cargo run --release -p cells-bench --example cycle_check_cost (in packages/cells-core)` |
 | Cells per-phase profile | A load's or rebuild's spans, printed to stderr. | `packages/cells-core/crates/cells-core/src/profile.rs` | manual: an instrument for profiling one document | `CELLS_BUILD_PROFILE=1 <any command that loads a document>` |
 | Cross-core benchmark | The JS, Rust and cells cores on load, tick and memory over one corpus, in Node and in a browser, against the product budgets. Runs are committed under `results/`. | `packages/benchmark/{src,browser,scripts}/**`<br>not `packages/benchmark/scripts/perf-diff.sh`<br>not `packages/benchmark/src/bundle{,-driver}.mjs`<br>not `packages/benchmark/src/viewers.mjs`<br>not `packages/benchmark/scripts/{viewer-check,render-viewers}.mjs` | manual: a full run needs every core built in release and takes a long time | `npm run node -w @doenet/benchmark -- --machine=<id> (and npm run browser)` |
-| Embedding memory | Steady-state browser memory per viewer, under several embedding scenarios (iframes, shared workers, repeats). | `packages/memory-benchmark/src/**` | manual: drives headless Chromium over many scenarios; minutes per run | `npm run benchmark -w @doenet/memory-benchmark` |
+| Embedding memory | Steady-state browser memory per prototype viewer on the cells core, one iframe each, and with a large repeat. | `packages/memory-benchmark/src/**` | manual: drives headless Chromium over many scenarios; minutes per run | `npm run benchmark -w @doenet/memory-benchmark` |
 | Cells wasm memory | The wasm linear memory a cells load grows, per fixture. | `packages/cells-core/scripts/wasm-memory.mjs` | manual: an instrument run against a built pkg/ | `node packages/cells-core/scripts/wasm-memory.mjs <fixture>…` |
 | Cells long session | What a long student session accumulates in one document: exact native counts of expressions and runtime strings, and the release wasm's linear memory after each drive. A recorded count fails the check when it moves, and a page count when it moves by more than 2% (at least 2 pages), until it is re-recorded in the same change. | `packages/cells-core/crates/cells-bench/tests/long_session.rs`<br>`packages/cells-core/scripts/wasm-memory-session.json` | gate | `npm test -w @doenet/cells-core; node packages/cells-core/scripts/wasm-memory.mjs --session --check` |
 | Cells structure stats | Cells, instructions, components and estimated bytes per fixture. | `packages/cells-core/crates/cells-bench/src/bin/stats.rs` | manual: a report | `npm run stats -w @doenet/cells-core` |
@@ -133,7 +133,6 @@ How far a migration has come. Reports, not pass/fail.
 
 | Kind | What it checks | Where | CI | Run |
 | --- | --- | --- | --- | --- |
-| Rust parity dashboard | How much of the JS core the Rust core implements, and how the JS suite does on it, by principle. | `packages/rust-parity/*.ts` | manual: a dashboard | `npm run parity -w @doenet/rust-parity` |
 | JS suite on the Rust core | The JS worker's tests, run against the Rust core. | `packages/doenetml-worker-javascript/src/test/utils/test-core.ts` | manual: most tests are expected to fail; read through the parity dashboard | `npm run test:rust-core -w @doenet/doenetml-worker-javascript` |
 | Coverage matrix | Which tests reach which lines of the cells core; writes `docs/rare-code.md`. | `packages/cells-core/scripts/coverage-{matrix,report}.mjs` | manual: runs every test in its own process with instrumentation; long | `npm run coverage -w @doenet/cells-core` |
 | Viewer parity report | How far the prototype viewer (cells core) draws what the JavaScript viewer draws: DOM, computed styles and pixels of the same documents, ranked by renderer. | `packages/test-cypress/parity/**` | manual: a report, not yet a gate (Doenet/DoenetML#2868) | `npm run parity -w @doenet/test-cypress` |
@@ -160,5 +159,4 @@ Every tracked file matching one of these globs must belong to some kind above. A
 - `packages/*/scripts/*{bench,diff,size,memory,coverage,perf,fuzz,golden,check,lint}*`
 - `packages/benchmark/{src,browser,scripts}/**/*.{mjs,ts,sh}`
 - `packages/memory-benchmark/src/**`
-- `packages/rust-parity/*.ts`
 - not `**/node_modules/**`

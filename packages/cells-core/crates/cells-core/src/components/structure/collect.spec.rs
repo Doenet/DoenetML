@@ -6,6 +6,18 @@ use crate::spec;
 spec! {
     collect;
 
+    // An index into what a collect gathers may sum references and
+    // literals (row 8 of the viewer's core requests).
+    case "an index into a collect sums references and literals" {
+        doenet r#"<p name="ps"><number>10</number><number>20</number><number>30</number></p>
+                  <collect name="c" componentType="number" from="$ps"/>
+                  <number name="j">2</number><number name="k">1</number>
+                  <number name="a" extend="$c[$j - 1].value"/>
+                  <number name="b" extend="$c[$k + 1].value"/>
+                  <number name="d" extend="$c[$j + $k].value"/>"#;
+        expect { "a.value" = 10, "b.value" = 20, "d.value" = 30 }
+    }
+
     case "only the components of its type" {
         doenet r#"<graph name="g"><point name="A" x="1" y="2"/><circle/><point name="B" x="3" y="4"/></graph>
                   <graph><collect name="c" componentType="point" from="$g"/></graph>"#;
