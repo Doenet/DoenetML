@@ -344,8 +344,10 @@ reload/host cases, which move to family 7.
      - `tagSpecific/parsons.cy.js`, 2
      - `tagSpecific/cardSort.cy.js`, 10
      - `tagSpecific/matching.cy.js`, 16
-   - The virtual keyboard specs (`virtualKeyboardClosedFocus.cy.js` 4 and
-     `mathInputSystemKeyboard.cy.js` 2) follow once the prototype has a virtual keyboard.
+   - **Ported** whole, each load sent to the prototype: the keyboard specs of
+     `accessibility/`, as `prototype/keyboardVirtualClosedFocus.cy.js`,
+     `keyboardVirtualTouchTargets.cy.js`, `keyboardMathInputSystem.cy.js` and
+     `keyboardMathInputAndroid.cy.js` (34 cases, all passing).
    - **Ported** in `prototype/choiceInputTag.cy.js`: `tagSpecific/choiceinput.cy.js` but the
      menu placement cases (layout, family 6) and the non-inline focus case.
    - **Ported** whole, with the original's reads of state variables left out:
@@ -458,6 +460,31 @@ reload/host cases, which move to family 7.
      - `tagSpecific/select.cy.js`
 7. **Host API (flags, saved state, events, variants)**, about 60 tests. These wait on the
    prototype's host API.
+   - **Ported** (the prototype takes `DoenetViewer`'s props, #3996), in `prototype/`:
+     - `docViewerVariantSelector.cy.js` (`DocViewer/variantSelector.cy.js`): the variant
+       index is read from the picker's previous button, not `sharedParameters`;
+     - `docViewerAttributes.cy.js` (`DocViewer/docViewerAttributes.cy.js`): no `render`
+       prop (#2918), and the same variant on each load without a requested index (#3996)
+       are known failures;
+     - `docViewerSaveLoadState.cy.js` (`DocViewer/saveLoadState.cy.js` and
+       `flushStateOnPageHide.cy.js`): the point is moved through a bound `<mathInput>`,
+       not `callAction1`. The prototype doesn't post `SPLICE.getState` or report state as
+       a document loads (#3996), so those cases are known failures, and one more reloads
+       through `initialState`;
+     - `docViewerDocument.cy.js` (`DocViewer/documentLang.cy.js`, `viewerScrolling.cy.js`,
+       `documentBuildFailure.cy.js`): no `lang` on `div.doenet-viewer` (#2930), no
+       `$doc.locale` (CORE-REQUESTS row 55), no `__doenetTestCoreInitHook` seam (#3996);
+     - `docViewerClickToNavigate.cy.js` (`DocViewer/clickToNavigate.cy.js`): Cmd+click on
+       a graph point reports no range;
+     - `docViewerI18n.cy.js` (`DocViewer/i18n.cy.js`): no `lang` or `dir` on the frame
+       (#2930), nested `<document>` (row 54), `styleDescriptionWithNoun` (row 10),
+       untranslated `returnDiagnostics1` (#3997), no math input preview (#2928);
+     - `errorsTag.cy.js` (`errorsAndWarnings/errors.cy.js`): the graph's drawn points
+       stand for `graphicalDescendants`; all 4 cases are known failures (CORE-REQUESTS rows 59–61, and
+       the placement of an error in a graph).
+     - `atomTag.cy.js`, `odesystemTag.cy.js`, `submitEvents.cy.ts`, `videoProgress.cy.js`.
+   - **Author-visible id**: the number a `<selectFromSequence name="s">` selects is
+     `#s:1` in the prototype; `DoenetViewer` gives `#s`.
    - Specs:
      - `DocViewer/saveLoadState.cy.js`
      - `DocViewer/flushStateOnPageHide.cy.js`
