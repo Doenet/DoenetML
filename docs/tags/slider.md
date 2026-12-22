@@ -817,11 +817,13 @@ expectedFailures:
             - "after the load: renders s: value"
             - "after the load: renders t: it is"
             - 'after the load: unexpected error cells-unsupported-attribute at "<slider name=\"s\"'
+            - 'after the load: unexpected error cells-bad-attribute-value at "initialValue=\"b\""'
             - 'after the load: unexpected error cells-unknown-prop at "$s.items"'
             - "after step 1 (slide): p shows"
             - "after step 1 (slide): renders s: value"
             - "after step 1 (slide): renders s: valueShown"
             - 'after step 1 (slide): unexpected error cells-unsupported-attribute at "<slider name=\"s\"'
+            - 'after step 1 (slide): unexpected error cells-bad-attribute-value at "initialValue=\"b\""'
             - 'after step 1 (slide): unexpected error cells-unknown-prop at "$s.items"'
             - 'after the load: unexpected error cells-bad-attribute-value at "initialValue=\"b\""'
             - 'after step 1 (slide): unexpected error cells-bad-attribute-value at "initialValue=\"b\""'

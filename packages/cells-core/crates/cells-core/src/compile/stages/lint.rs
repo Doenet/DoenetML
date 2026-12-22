@@ -59,8 +59,22 @@ fn shown_as_source(d: &Dast) -> std::collections::HashSet<NodeId> {
 /// The names a `<label for="$name">` written apart from its input names:
 /// that input is labeled (#2927), as the current core counts it.
 fn labeled_for(d: &Dast) -> std::collections::HashSet<String> {
+    // A label placed in a graph is drawn there, at its anchor or its
+    // point, and names no input (DIAGNOSTICS-1.3).
+    let mut in_graph = std::collections::HashSet::new();
+    let mut stack: Vec<NodeId> = NodeId::below(d.len())
+        .filter(|&n| d.kind(n) == NodeKind::Element && d.str(n) == "graph")
+        .collect();
+    while let Some(n) = stack.pop() {
+        for &c in d.children(n) {
+            if d.kind(c) == NodeKind::Element && in_graph.insert(c) {
+                stack.push(c);
+            }
+        }
+    }
     NodeId::below(d.len())
         .filter(|&n| d.kind(n) == NodeKind::Element && d.str(n) == "label")
+        .filter(|n| !in_graph.contains(n))
         .filter_map(|n| d.attr_peek(n, "for"))
         // The last name of its reference (`$t`, `$sec.t`: `t`), as the
         // input's `name` is written.
