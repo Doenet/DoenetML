@@ -22,6 +22,17 @@ spec! {
         expect { "r.count" = 4, "r[2].m.value" = 5, "r[4].m.value" = 11 }
     }
 
+    case "an extend takes the length it is given" {
+        doenet r#"<numberInput name="n" value="3"/>
+                  <repeatForSequence name="r" from="2" length="$n" valueName="v"><number name="m">$v</number></repeatForSequence>
+                  <repeatForSequence extend="$r" name="e"/>"#;
+        // Its length is the referent's, not its own `to`'s count, NaN
+        // (REFERENCES-1.9, ADR 0032).
+        expect { "e.length" = 3, "e.count" = 3, "e[3].m.value" = 4 }
+        request { "n.value" = 1 }
+        expect { "e.count" = 1, "e[1].m.value" = 2 }
+    }
+
     case "no to and no length: a NaN count, no iterations" {
         doenet r#"<repeatForSequence name="r"><number name="m">1</number></repeatForSequence>"#;
         expect { "r.count" = f64::NAN }

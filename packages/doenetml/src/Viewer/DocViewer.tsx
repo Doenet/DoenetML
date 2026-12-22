@@ -31,7 +31,14 @@ import {
     type Translator,
 } from "@doenet/i18n";
 import { declaredLangsInSource } from "@doenet/parser";
-import { hasNavigationModifier } from "../utils/sourceNavigation";
+import {
+    clickedSourcePosition,
+    containsRange,
+    hasNavigationModifier,
+    mappedPositionForDomId as mappedPositionIn,
+    scrollSourceTargetIntoView,
+    sourceScrollTarget,
+} from "../utils/sourceNavigation";
 import type { CoreWorker } from "@doenet/doenetml-worker";
 import { DoenetMLFlags } from "../doenetml";
 import { Remote } from "comlink";
@@ -111,14 +118,6 @@ export type StateReport = {
     activityId: string;
     docId: string;
 };
-
-/** Whether `inner`'s source range lies entirely within `outer`'s. */
-function containsRange(outer: SourcePosition, inner: SourcePosition): boolean {
-    return (
-        inner.start.offset >= outer.start.offset &&
-        inner.end.offset <= outer.end.offset
-    );
-}
 
 /**
  * Error codes that mean "the page around this viewer does not speak SPLICE",
@@ -486,108 +485,15 @@ export function DocViewer({
             );
         }
 
-        // Pass 1: the container — the element with the smallest source
-        // range containing the offset, or implicitly the whole document
-        // when none does.
-        let containerEl: Element | null = null;
-        let containerStart = -Infinity;
-        let containerEnd = Infinity;
-        let containerSize = Infinity;
-        for (const [id, position] of positionByDomId.current) {
-            const { offset: start } = position.start;
-            const { offset: end } = position.end;
-            if (
-                start <= scrollToSourceOffset &&
-                scrollToSourceOffset <= end &&
-                end - start < containerSize
-            ) {
-                const el = renderedElement(id);
-                if (el) {
-                    containerEl = el;
-                    containerStart = start;
-                    containerEnd = end;
-                    containerSize = end - start;
-                }
-            }
-        }
-
-        // Pass 2: gap candidates — elements within the container's range
-        // (none of them can contain the offset, or pass 1 would have made
-        // them the container). Prefer the nearest one starting after the
-        // offset: unmapped source between siblings renders between them,
-        // so the following sibling is the right neighborhood.
-        let followingEl: Element | null = null;
-        let followingStart = Infinity;
-        let precedingEl: Element | null = null;
-        let precedingEnd = -Infinity;
-        for (const [id, position] of positionByDomId.current) {
-            const { offset: start } = position.start;
-            const { offset: end } = position.end;
-            if (start < containerStart || end > containerEnd) {
-                continue;
-            }
-            if (start > scrollToSourceOffset && start < followingStart) {
-                const el = renderedElement(id);
-                if (el) {
-                    followingEl = el;
-                    followingStart = start;
-                }
-            } else if (end < scrollToSourceOffset && end > precedingEnd) {
-                const el = renderedElement(id);
-                if (el) {
-                    precedingEl = el;
-                    precedingEnd = end;
-                }
-            }
-        }
-
-        const target = followingEl ?? precedingEl ?? containerEl;
+        const target = sourceScrollTarget(
+            positionByDomId.current,
+            scrollToSourceOffset,
+            renderedElement,
+        );
         if (!target) {
             return;
         }
-
-        // Graphical components (e.g. a vector inside a graph) render only
-        // an empty anchor span — the visible drawing lives on the shared
-        // canvas — so centering the anchor itself can leave the graph cut
-        // off. Walk up to the nearest ancestor with real extent.
-        let el: Element = target;
-        while (
-            el !== viewerContainerRef.current &&
-            el.parentElement &&
-            el.getBoundingClientRect().height === 0
-        ) {
-            el = el.parentElement;
-        }
-
-        // Find the viewport of the nearest scrollable ancestor (falling
-        // back to the window) so we can tell how far centering would move
-        // the element.
-        let viewportTop = 0;
-        let viewportHeight = window.innerHeight;
-        for (let a = el.parentElement; a; a = a.parentElement) {
-            const style = window.getComputedStyle(a);
-            if (
-                /(auto|scroll|overlay)/.test(style.overflowY) &&
-                a.scrollHeight > a.clientHeight
-            ) {
-                viewportTop = a.getBoundingClientRect().top;
-                viewportHeight = a.clientHeight;
-                break;
-            }
-        }
-
-        // Skip the scroll when centering would move the element less than
-        // ~5% of the viewport height: tiny corrective nudges (e.g.
-        // re-centering the enclosing <p> after one of its children) are
-        // more distracting than useful.
-        const rect = el.getBoundingClientRect();
-        const currentCenter = rect.top + rect.height / 2;
-        const targetCenter = viewportTop + viewportHeight / 2;
-        if (Math.abs(currentCenter - targetCenter) < 0.05 * viewportHeight) {
-            return;
-        }
-
-        el.scrollIntoView({ block: "center" });
+        scrollSourceTargetIntoView(target, viewerContainerRef.current);
     }, [scrollToSourceOffset]);
 
     // Set when an in-graph JSXGraph element already handled the current
@@ -4187,43 +4093,22 @@ export function DocViewer({
         if (!onSourcePositionClick) {
             return;
         }
-        // Innermost mapped element wins, with one correction: walking on
-        // up the ancestor chain, a mapped ancestor whose source range does
-        // NOT contain the chosen range means the chosen element wasn't
-        // authored where it renders — it was brought in by whatever
-        // authored that ancestor (a copy like `$section1`) — so navigate
-        // to the ancestor's range instead.
-        let chosen: SourcePosition | undefined;
-        let el: Element | null = event.target as Element;
-        const container = viewerContainerRef.current;
-        while (el && el !== container) {
-            const position = mappedPositionForDomId(el.id);
-            if (position) {
-                if (!chosen || !containsRange(position, chosen)) {
-                    chosen = position;
-                }
-            }
-            el = el.parentElement;
-        }
+        // Innermost mapped element wins, corrected for content a copy
+        // brought in (`clickedSourcePosition`).
+        const chosen = clickedSourcePosition(
+            event.target as Element,
+            viewerContainerRef.current,
+            mappedPositionForDomId,
+        );
         if (chosen) {
             onSourcePositionClick(chosen);
         }
     }
 
-    // Look up a DOM id in the position map, also recognizing the
-    // `${id}-container` wrapper convention (e.g. GraphFrame, choiceInput)
-    // so clicks in a component's margins resolve to the component.
+    // A DOM id's position in the map, or its `-container` wrapper's
+    // component's (`mappedPositionForDomId` in utils/sourceNavigation).
     function mappedPositionForDomId(domId: string) {
-        if (!domId) {
-            return undefined;
-        }
-        const direct = positionByDomId.current.get(domId);
-        if (direct || !domId.endsWith("-container")) {
-            return direct;
-        }
-        return positionByDomId.current.get(
-            domId.slice(0, -"-container".length),
-        );
+        return mappedPositionIn(positionByDomId.current, domId);
     }
 
     // The notice for a document that is on screen and working, started

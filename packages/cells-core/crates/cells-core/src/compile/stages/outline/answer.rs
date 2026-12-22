@@ -5,9 +5,7 @@
 use super::Outlining;
 use crate::compile::*;
 
-/// A value an answer records (ADR 0098): the element a reference names,
-/// in its template, and the prop it reads.
-type ValueKey = (TemplateId, ElemId, Option<RefProp>);
+
 
 /// Outlining, `<answer>`: its implicit `<mathInput>` and a `response` per input
 /// its whens read. Makes elements; plans nothing (ADR 0030).
@@ -632,8 +630,10 @@ impl Outlining<'_> {
                 .or_default()
                 .push((key, r));
         }
+        // A reference through an index that no when reads is no response
+        // (ANSWERS-2.1, #3679).
         for (key, p) in named {
-            if values.iter().any(|(k, _)| *k == key) {
+            if values.iter().any(|(k, _)| *k == key) || matches!(key, ValueKey::Path(_)) {
                 continue;
             }
             let r = self.add_value_response(t, e, p);
@@ -748,19 +748,9 @@ impl Outlining<'_> {
         }
     }
 
-    /// What tells apart the values an answer records (ADR 0098): the
-    /// element reference `p` names and the prop it reads. None for a
-    /// reference that names no one element's value, with an index, or a
-    /// value that is text or a list, which no math holds.
+    /// What tells apart the values an answer records (ADR 0098).
     fn value_key(&self, t: TemplateId, p: RefId) -> Option<ValueKey> {
-        match self.rd().ref_value_kind(&self.ar, t, p)? {
-            ValueKind::Number
-            | ValueKind::Math
-            | ValueKind::Point
-            | ValueKind::Boolean
-            | ValueKind::Text => self.rd().value_target(&self.ar, t, p),
-            ValueKind::List => None,
-        }
+        self.rd().value_key(&self.ar, t, p)
     }
 
     /// Add a `response` child to answer `e` for the value reference `p`

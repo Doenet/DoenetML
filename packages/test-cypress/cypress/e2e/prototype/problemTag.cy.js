@@ -230,27 +230,22 @@ describe("Prototype problem tag Tests", { tags: ["@group2"] }, function () {
         },
     );
 
-    knownFailure(
-        "#3973",
-        "turned off, the section's check-work button stays",
-        "section wide check work turned off takes the section's button away",
-        () => {
-            loadPrototype(`
+    it("section wide check work turned off takes the section's button away", () => {
+        loadPrototype(`
         <p>Section wide check work: <booleanInput name="swcw" /></p>
         <problem sectionWideCheckWork="$swcw" name="theProblem">
         <p>2x: <answer name="twox">2x</answer></p>
         </problem>
     `);
 
-            cy.get("#theProblem_button").should("not.exist");
-            cy.get("#swcw_input").click({ force: true });
-            shows("#theProblem_button", "unvalidated");
-            cy.get(twoxButton).should("not.exist");
-            cy.get("#swcw_input").click({ force: true });
-            shows(twoxButton, "unvalidated");
-            cy.get("#theProblem_button").should("not.exist");
-        },
-    );
+        cy.get("#theProblem_button").should("not.exist");
+        cy.get("#swcw_input").click({ force: true });
+        shows("#theProblem_button", "unvalidated");
+        cy.get(twoxButton).should("not.exist");
+        cy.get("#swcw_input").click({ force: true });
+        shows(twoxButton, "unvalidated");
+        cy.get("#theProblem_button").should("not.exist");
+    });
 
     knownFailure(
         "#3973",

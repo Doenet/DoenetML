@@ -379,11 +379,9 @@ expectedFailures:
             - 'after the load (variant 2): unexpected error doenet-e0042 at "<selectFromSequence name=\"c\"'
     cells:
         ref: "#3012"
-        reason: "a selection of a computed numToSelect read as one value reads every entry of its capped list, so $c = 8 is false; and coprime is decided at the check, which gives no warning"
+        reason: "with a computed numToSelect, coprime is decided at the check, which gives no warning"
         fails:
-            - "after the load (variant 1): shows"
             - 'after the load (variant 1): no warning at "coprime"'
-            - "after the load (variant 2): shows"
             - 'after the load (variant 2): no warning at "coprime"'
 ```
 
