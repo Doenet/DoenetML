@@ -1256,20 +1256,22 @@ steps:
 expectedFailures:
     cells:
         ref: "#4367"
-        reason: "read-only refuses opening a hint, and a <hint> has no revealHint action (a warning w0102 at each callAction); closing the hint that never opened then throws"
+        reason: "a <hint> has no revealHint action for a callAction (a warning w0102 at each, so h2 and h3 stay closed), and read-only refuses opening a solution"
         fails:
-            - 'after the load: unexpected warning doenet-w0102 at "<callAction target=\"$h2\"'
-            - 'after the load: unexpected warning doenet-w0102 at "<callAction target=\"$h3\"'
+            - 'after the load: unexpected warning doenet-w0102 at "\n"'
+            - 'after the load: unexpected warning doenet-w0102 at "<triggerSet'
             - "after step 1 (open): shows"
-            - "after step 1 (open): renders h1: open"
             - "after step 1 (open): renders h2: open"
             - "after step 1 (open): renders h3: open"
-            - 'after step 1 (open): unexpected warning doenet-w0102 at "<callAction target=\"$h2\"'
-            - 'after step 1 (open): unexpected warning doenet-w0102 at "<callAction target=\"$h3\"'
+            - 'after step 1 (open): unexpected warning doenet-w0102 at "\n"'
+            - 'after step 1 (open): unexpected warning doenet-w0102 at "<triggerSet'
             - "after step 2 (typeText): shows"
-            - 'after step 2 (typeText): unexpected warning doenet-w0102 at "<callAction target=\"$h2\"'
-            - 'after step 2 (typeText): unexpected warning doenet-w0102 at "<callAction target=\"$h3\"'
-            - "after step 3 (close): Error: can't close \"h1\""
+            - 'after step 2 (typeText): unexpected warning doenet-w0102 at "\n"'
+            - 'after step 2 (typeText): unexpected warning doenet-w0102 at "<triggerSet'
+            - "after step 3 (close): shows"
+            - 'after step 3 (close): unexpected warning doenet-w0102 at "\n"'
+            - 'after step 3 (close): unexpected warning doenet-w0102 at "<triggerSet'
+            - "after step 4 (open): Error: The document is read only."
 ```
 
 ```yaml case

@@ -77,7 +77,7 @@ expect:
 expectedFailures:
     cells:
         ref: "#3002"
-        reason: "licenseCodes is refused and an image has no license properties: an error at each"
+        reason: "an image has no licenseNames or licenseUrls property: an error at each"
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error cells-unknown-prop at "$i.licenseNames"'
@@ -98,7 +98,7 @@ expect:
 expectedFailures:
     cells:
         ref: "#3002"
-        reason: "licenseCodes and licenseVersion are refused and an image has no license properties"
+        reason: "an image has no licenseNames or licenseUrls property: an error at each"
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error cells-unknown-prop at "$i.licenseNames"'
@@ -126,8 +126,9 @@ expectedFailures:
             - "after the load: unexpected info doenet-i0021"
     cells:
         ref: "#3002"
-        reason: "licenseCodes is refused for any value, with the error at the image, and an image has no license properties"
+        reason: "a code that isn't a license code is dropped, with no error, and an image has no licenseNames property"
         fails:
             - "after the load: shows"
+            - 'after the load: no error at "licenseCodes=\"CC-BY bogus\""'
             - 'after the load: unexpected error cells-unknown-prop at "$i.licenseNames"'
 ```

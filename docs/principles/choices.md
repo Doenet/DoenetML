@@ -1400,15 +1400,6 @@ steps:
           shows: "[true] [The fox jumps.]"
           references:
               - { ref: $p.text, value: "[The fox jumps.]" }
-expectedFailures:
-    cells:
-        ref: "#3837"
-        reason: "a <p> has no text property"
-        fails:
-            - "after the load: $p.text is"
-            - "after step 1 (setBoolean): $p.text is"
-            - "after the load: unexpected warning cells-unsupported at \"<p name=\\\"p\\\">[<conditionalContent condition=\\\"$b\\\">The $animal $verb.</conditionalContent>]</p>\""
-            - "after step 1 (setBoolean): unexpected warning cells-unsupported at \"<p name=\\\"p\\\">[<conditionalContent condition=\\\"$b\\\">"
 ```
 
 ```yaml case
@@ -1440,20 +1431,6 @@ steps:
           shows: "[0] birdfish [birdfish]"
           references:
               - { ref: $p.text, value: birdfish }
-expectedFailures:
-    cells:
-        ref: "#3837"
-        reason: "a <p>'s text through a conditional is not known before a build: a warning, and no text"
-        fails:
-            - "after the load: shows"
-            - "after the load: $p.text is"
-            - "after step 1 (typeMath): shows"
-            - "after step 1 (typeMath): $p.text is"
-            - "after step 2 (typeMath): shows"
-            - "after step 2 (typeMath): $p.text is"
-            - "after the load: unexpected warning cells-unsupported at \"<p name=\\\"p\\\"><conditionalContent>\\n  <case condition=\\\"$n >"
-            - "after step 1 (typeMath): unexpected warning cells-unsupported at \"<p name=\\\"p\\\"><conditionalContent>"
-            - "after step 2 (typeMath): unexpected warning cells-unsupported at \"<p name=\\\"p\\\"><conditionalContent>"
 ```
 
 ```yaml case

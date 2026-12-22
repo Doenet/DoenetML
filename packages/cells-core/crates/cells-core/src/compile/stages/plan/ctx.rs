@@ -340,6 +340,11 @@ impl<'a> PlanCtx<'_, 'a> {
             return Ok(None);
         }
         let ty = row.component_type;
+        // A reactive choice: the text of the case it shows (CHOICES-1.3,
+        // #3837).
+        if let Body::Choice(cid) = row.body {
+            return self.choice_shown(k, cid, wiring, show);
+        }
         let def = ty.def();
         let (before, after) = match ty.text_kind() {
             Some(TextKind::Delimited(before, after)) => (before, after),
@@ -401,6 +406,101 @@ impl<'a> PlanCtx<'_, 'a> {
             parts.push(wiring.hidden(Source::Leaf(Leaf::GivenText(Some(id)))));
         }
         Ok(self.joined_parts(parts))
+    }
+
+    /// Reactive choice `k` (a `<conditionalContent>`) as it shows in text:
+    /// the text of the case it shows, the empty text while none holds
+    /// (CHOICES-1.3, #3837). Each case's text is its text pieces as
+    /// written, its references' values as they show, and each `<text>`
+    /// written in it with text alone, that text; a choose by the choice's
+    /// `choice` picks among them. None for a load-time choice and for a
+    /// case holding anything else (an element of other content, a
+    /// reference to what the case itself holds).
+    fn choice_shown(
+        &mut self,
+        k: ElemId,
+        cid: ChoiceId,
+        wiring: &mut ElemWiring,
+        show: &impl Fn(&mut Self, &mut ElemWiring, RefId) -> Source,
+    ) -> Result<Option<Source>> {
+        use crate::components::TextKind;
+        let def = self.p.rd.choice(cid);
+        if !def.reactive || def.branches.len() + 1 > crate::limits::MAX_VEC_IN - 1 {
+            return Ok(None);
+        }
+        let d = self.p.rd.dast;
+        let empty = self.p.ar.intern_literal(d, "");
+        let mut texts = vec![wiring.hidden(Source::Leaf(Leaf::GivenText(Some(empty))))];
+        for &b in &def.branches {
+            let mut parts = Vec::new();
+            for ch in self.p.rd.template_children(b).to_vec() {
+                let source = match ch {
+                    Child::Text(s) => {
+                        let id = self.p.ar.intern_literal(d, d.strings.get(s));
+                        Source::Leaf(Leaf::GivenText(Some(id)))
+                    }
+                    // Planned where the case stands, read from here: one
+                    // naming what the case itself holds is no text known
+                    // here.
+                    Child::Macro(id) => {
+                        let node = self.p.rd.ref_children(b)[id.index()].node;
+                        let Ok(p) = self.p.rd.plan_ref(&mut self.p.ar, b, ROOT_SCOPE, node) else {
+                            return Ok(None);
+                        };
+                        let mut plan = self.p.ar.refs[p.index()].clone();
+                        if plan.hops == 0 {
+                            return Ok(None);
+                        }
+                        plan.hops -= 1;
+                        let p = self.p.ar.push_ref(plan);
+                        show(self, wiring, p)
+                    }
+                    Child::Elem(j) => {
+                        let el = self.p.rd.own_row(b, j);
+                        let text_alone =
+                            matches!(el.component_type.text_kind(), Some(TextKind::Text(_)))
+                                && el.node != NodeId::NONE
+                                && d.attrs(el.node).next().is_none()
+                                && d.children(el.node)
+                                    .iter()
+                                    .all(|&n| d.kind(n) == NodeKind::Text);
+                        if !text_alone {
+                            return Ok(None);
+                        }
+                        let text: String = d.children(el.node).iter().map(|&n| d.str(n)).collect();
+                        let id = self.p.ar.intern_literal(d, &text);
+                        Source::Leaf(Leaf::GivenText(Some(id)))
+                    }
+                };
+                parts.push(wiring.hidden(source));
+            }
+            let Some(joined) = self.joined_parts(parts) else {
+                return Ok(None);
+            };
+            texts.push(wiring.hidden(joined));
+        }
+        // The case shown, 1-based, 0 for none: one more, to pick past the
+        // empty text.
+        let ty = self.p.rd.own_row(self.t, k).component_type;
+        let choice = self.p.ar.push_ref(RefPlan::made(
+            0,
+            vec![Step::Elem(k)],
+            RefProp::named(ty, "choice"),
+            RefDisplay::Spelled(format!("<{}>", ty.tag()).into()),
+        ));
+        let pick = wiring.hidden(Source::op(
+            OpSpec::Add,
+            vec![Arg::Ref(choice, Sel::Whole), Arg::Const(1.0)],
+        ));
+        let n = texts.len();
+        let mut args = vec![pick];
+        args.extend(texts);
+        Ok(Some(Source::vector(
+            crate::program::VecOp::Choose {
+                n: crate::limits::byte(n),
+            },
+            args,
+        )))
     }
 
     /// The element's children as they show in text (a `<p>`'s and an

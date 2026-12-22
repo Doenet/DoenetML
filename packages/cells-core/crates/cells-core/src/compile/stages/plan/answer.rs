@@ -2739,7 +2739,9 @@ impl<'a> Planning<'a> {
                 value: Source::own(at.submitted),
                 creditAchieved: Source::absent(),
             },
-            Some(ValueKind::Math | ValueKind::Point) => {
+            // A list (`<list isResponse>`), one math holding its values
+            // (#3668), as a list reads in math.
+            Some(ValueKind::Math | ValueKind::Point | ValueKind::List) => {
                 let id = self.ar.arena.push(Expr::Cell(p));
                 self.ar.sym_text.insert(id, SymText::Leaf(p));
                 response::Props {

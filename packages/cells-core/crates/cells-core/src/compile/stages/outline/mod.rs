@@ -882,6 +882,20 @@ impl<'a> Outlining<'a> {
                     let it = self.add_synthetic(sub, value_type, StrId::NONE);
                     self.outlined_mut(sub).children = vec![Child::Elem(it)];
                     self.add_item_body(sub, it);
+                    // Its presentational children (a matrix input's
+                    // `<label>`, CORE-REQUESTS row 20) are components of
+                    // its own, for the renderer to read (ADR 0024).
+                    let presentational: Vec<NodeId> = d
+                        .children(el)
+                        .iter()
+                        .copied()
+                        .filter(|&n| self.rd().is_presentation_child(n))
+                        .collect();
+                    if !presentational.is_empty() {
+                        let kids =
+                            self.add_children(t, Some(e), child_scope, &presentational, false);
+                        self.outlined_mut(t).elems[e.index()].children = kids;
+                    }
                 } else {
                     if let Some(vn) = self.rd().attr_name_str(el, "valueName") {
                         self.add_synthetic(sub, value_type, vn);
