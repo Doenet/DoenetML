@@ -1262,60 +1262,6 @@ fn a_text_in_an_m_goes_into_its_latex_raw() {
     );
 }
 
-/// A text, a number, a math, an `<m>` and the values drawn as a text or a
-/// number (`<integer>`, `<intComma>`, `<latex>`, `<pluralize>`,
-/// `<extractMathOperator>`) send their text
-/// colors (`selectedStyle`: `textColor`, `backgroundColor` and their
-/// dark-mode colors, as `textRendererStyle` reads them), each its own, so
-/// a renderer colors it as `DoenetViewer` does (#2862).
-#[test]
-fn values_in_text_send_their_text_colors() {
-    let doc = load(
-        r#"<setup><styleDefinition styleNumber="7" textColor="green" backgroundColor="yellow" /></setup>
-<p><text name="t">hi</text> <number name="n">3</number> <math name="x">x</math> <m name="m">y</m></p>
-<p><text name="t7" styleNumber="7">styled</text> <number name="n7" styleNumber="7">4</number> <math name="x7" styleNumber="7">z</math></p>
-<p><integer name="i">7</integer> <intComma name="ic">12345</intComma> <latex name="l">x^2</latex> <pluralize name="pl">one dog</pluralize></p>"#,
-    )
-    .unwrap();
-    let (view, root) = view(&doc, DisplayFlags::default());
-    let style = |name: &str| {
-        props(element(&root, &view, &doc, name))
-            .get("selectedStyle")
-            .cloned()
-            .unwrap_or_else(|| panic!("{name} sends no selectedStyle"))
-    };
-    for name in ["t", "n", "x", "m", "t7", "n7", "x7", "i", "ic", "l", "pl"] {
-        let s = style(name);
-        let keys: Vec<&String> = s.as_object().unwrap().keys().collect();
-        for key in &keys {
-            assert!(
-                [
-                    "textColor",
-                    "textColorDarkMode",
-                    "backgroundColor",
-                    "backgroundColorDarkMode"
-                ]
-                .contains(&key.as_str()),
-                "{name} sends only text colors, not {key}"
-            );
-        }
-        assert!(s["textColor"].is_string(), "{name}'s text color");
-        assert!(
-            s["textColorDarkMode"].is_string(),
-            "{name}'s dark text color"
-        );
-    }
-    assert_eq!(style("t")["textColor"], style("n")["textColor"]);
-    for name in ["t7", "n7", "x7"] {
-        assert_eq!(style(name)["textColor"], "green", "{name}'s own style");
-        assert_eq!(
-            style(name)["backgroundColor"],
-            "yellow",
-            "{name}'s own style"
-        );
-    }
-}
-
 #[test]
 fn a_label_that_labels_nothing_shows_its_text_where_it_is_written() {
     let text_at_top = |source: &str| {

@@ -136,10 +136,6 @@ fn contracts() -> &'static [(&'static str, Contract)] {
                         None => props([
                             ("value", r.text(c, "value").into()),
                             ("clickTarget", r.doc.click_target(c).into()),
-                            (
-                                "selectedStyle",
-                                Value::Object(super::graph::text_style_of(r, c)),
-                            ),
                         ]),
                     }),
                     name_of: Some(|doc, c, _| atom_prop_name(doc, c)),

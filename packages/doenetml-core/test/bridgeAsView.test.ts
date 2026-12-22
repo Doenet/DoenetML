@@ -1759,8 +1759,8 @@ describe("step 3 components", () => {
         expect(all("pre")[0].children).toEqual(["  y  z"]);
         // The items of an `<ol>` are numbered.
         expect(all("li").map((e) => (e.data as any).props)).toEqual([
-            { label: "1." },
-            { label: "2." },
+            { label: "1.", firstChildListItemAlignment: "none" },
+            { label: "2.", firstChildListItemAlignment: "none" },
         ]);
         expect(props("ol")).toEqual({
             listDepth: { Ol: 1 },
