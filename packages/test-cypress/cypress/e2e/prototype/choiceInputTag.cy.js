@@ -752,6 +752,8 @@ describe("Prototype choiceInput tag Tests", { tags: ["@group3"] }, function () {
     </choiceInput>
     `);
 
+        // The checkbox is drawn by its span, the real one hidden, as in
+        // DoenetViewer, whose own tests click it with force too.
         cy.get("#ci").should("exist");
         cy.get("#b_input").click({ force: true });
         cy.get("#ci").should("not.exist");

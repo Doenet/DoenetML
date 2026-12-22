@@ -160,6 +160,27 @@ export function inputLabelId(htmlId: string | undefined) {
     return suffixedId(htmlId, "-input-label");
 }
 
+/** An input's own label as `DoenetViewer`'s `<label>` component draws it:
+ * the label element the view sends, with its markup, or else its text in
+ * a span. Null when it has no label. */
+export function ownLabel(
+    labelProps: Pick<
+        InputLabelProps,
+        "label" | "labelHasLatex" | "labelElementId"
+    >,
+): React.ReactNode {
+    if (!labelProps.label?.trim()) {
+        return null;
+    }
+    return labelProps.labelElementId != null ? (
+        <Element id={labelProps.labelElementId} />
+    ) : (
+        <span>
+            {processLabelWithMath(labelProps.label, labelProps.labelHasLatex)}
+        </span>
+    );
+}
+
 /** An input's `<label for>`, or null when it has no label. */
 function inputLabel(htmlId: string | undefined, labelProps: InputLabelProps) {
     if (!labelProps.label?.trim()) {
