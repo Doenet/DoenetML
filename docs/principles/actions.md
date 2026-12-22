@@ -907,25 +907,35 @@ expect:
 to the target as a reader typing that value into an input bound to it would write it
 (INTERACTION-1.1): a formula runs backward (INTERACTION-1.3), and the change is saved. A target
 that the DoenetML shows can never take a change (a value computed by an operator that can't run
-backward, a `fixed` component, a property that never takes a change) is a warning at load, at the
-`<updateValue>`; clicking it changes nothing. A list target that takes no write (a `<sort>`, a
-`<sequence>`, a `fixed` list) is ACTIONS-1.4's: an error at load.
+backward, a `fixed` component, a property that never takes a change, a tag with no value) makes an
+action that can never act: an error at load, at the `<updateValue>`, with an error box in its
+place. Only what the DoenetML decides counts: a target `fixed` by a value that can change
+(`fixed="$b"`) refuses a click while it is fixed, with an info when clicked (DIAGNOSTICS-2.2), and
+takes it once it isn't. A list target that takes no write (a `<sort>`, a `<sequence>`, a `fixed`
+list) is ACTIONS-1.4's: an error at load too.
 
 **Examples.**
 | Written | Result |
 |---|---|
 | `<number name="n">1</number><updateValue name="uv" target="$n" newValue="$n+1"/>` | click `uv` twice: `3`; a reload: `3` |
 | `<number name="n">2</number><number name="m">$n+1</number><updateValue name="uv" target="$m" newValue="10"/>` | shows `2 3`; click `uv`: `9 10` |
-| `<number name="a">1</number><number name="b">2</number><number name="m">$a+$b</number><updateValue name="uv" target="$m" newValue="10"/>` | a warning at the `<updateValue>`; click `uv`: still `1 2 3` |
-| `<number name="n" fixed>1</number><updateValue name="uv" target="$n" newValue="5"/>` | a warning at the `<updateValue>`; click `uv`: still `1` |
+| `<number name="a">1</number><number name="b">2</number><number name="m">$a+$b</number><updateValue name="uv" target="$m" newValue="10"/>` | an error at the `<updateValue>`, an error box in its place: `1 2 3` |
+| `<number name="n" fixed>1</number><updateValue name="uv" target="$n" newValue="5"/>` | an error at the `<updateValue>`, an error box in its place: `1` |
+| `<booleanInput name="bi" prefill="true"/><number name="m" fixed="$bi">2</number><updateValue name="uv" target="$m" newValue="5"/>` | click `uv`: still `2`, an info at the `<updateValue>`; uncheck `bi`, click `uv`: `5` |
 
-**Exceptions.** How a formula runs backward, and where it can't: INTERACTION-1.3, INTERACTION-2.2.
-A write that some values of the target can't take (a list of another count): ACTIONS-1.4.
+**Exceptions.** An input bound to such a target isn't an error but a warning at the binding
+(INTERACTION-1.1): the input still shows the value, so it does something, while an action that can
+never act does nothing. How a formula runs backward, and where it can't: INTERACTION-1.3,
+INTERACTION-2.2. A write that some values of the target can't take (a list of another count):
+ACTIONS-1.4.
 
-**Related.** INTERACTION-1.1, INTERACTION-1.3, INTERACTION-1.5, ACTIONS-1.3, SAVING-2.1.
+**Related.** INTERACTION-1.1, INTERACTION-1.3, INTERACTION-1.5, ACTIONS-1.3, DIAGNOSTICS-2.2,
+SAVING-2.1.
 
-**Status.** Known violations: #3178 (a target that can never take a change is silent; the cells
-core warns only on a click, and writes through a sum of two values).
+**Status.** Known violations: #4120 (an `<updateValue>` whose target can never take a change is
+a button, not an error at load: the JavaScript core's click changes nothing, and the cells core
+warns, `w0223`, at load), #4139 (the JavaScript core gives no info when a `fixed` a value
+decides refuses a click), #4101 (the cells core's is a warning, not an info).
 
 **Cases.**
 
@@ -955,114 +965,126 @@ steps:
 ```
 
 ```yaml case
-name: a target that can never take a change is a warning at load
+name: a target computed by an operator that can't run backward is an error at load, an error box in place of the action
 doenetML: <number name="a">1</number><number name="b">2</number><number name="m">$a+$b</number><updateValue name="uv" target="$m" newValue="10"/><number name="free">0</number><updateValue name="freeClick" target="$free" newValue="$free+1"/>
 expect:
-    shows: "1 2 3 0"
+    shows: "1 2 3 ⟦⟧ 0"
     diagnostics:
-        - { level: warning, marks: <updateValue name="uv" target="$m" newValue="10"/> }
+        - { level: error, marks: '<updateValue name="uv" target="$m" newValue="10"/>' }
 steps:
-    - do: click
-      name: uv
-      expect:
-          shows: "1 2 3 0"
-          diagnostics:
-              - { level: warning, marks: <updateValue name="uv" target="$m" newValue="10"/> }
     - do: click
       name: freeClick
       expect:
-          showsOf:
-              - { name: free, shows: "1" }
+          shows: "1 2 3 ⟦⟧ 1"
           diagnostics:
-              - { level: warning, marks: '<updateValue name="uv" target="$m" newValue="10"/>' }
+              - { level: error, marks: '<updateValue name="uv" target="$m" newValue="10"/>' }
 expectedFailures:
     js:
-        ref: "#3178"
-        reason: "no warning: the click silently changes nothing"
+        ref: "#4120"
+        reason: "no error at load: the updateValue is a button whose click silently changes nothing"
         fails:
-            - 'after the load: no warning at "<updateValue name=\"uv\" target=\"$m\" newValue=\"10\"/>"'
-            - 'after step 1 (click): no warning at "<updateValue name=\"uv\" target=\"$m\" newValue=\"10\"/>"'
-            - 'after step 2 (click): no warning at "<updateValue name=\"uv\" target=\"$m\" newValue=\"10\"/>"'
-    cells:
-        ref: "#3178"
-        reason: "no warning, and the click writes a: shows 8 2 10"
-        fails:
-            - 'after the load: no warning at "<updateValue name=\"uv\" target=\"$m\" newValue=\"10\"/>"'
+            - "after the load: shows"
+            - 'after the load: no error at "<updateValue name=\"uv\"'
             - "after step 1 (click): shows"
-            - 'after step 1 (click): no warning at "<updateValue name=\"uv\" target=\"$m\" newValue=\"10\"/>"'
-            - 'after step 2 (click): no warning at "<updateValue name=\"uv\" target=\"$m\" newValue=\"10\"/>"'
+            - 'after step 1 (click): no error at "<updateValue name=\"uv\"'
+    cells:
+        ref: "#4120"
+        reason: "no error at load: the updateValue is a button"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "<updateValue name=\"uv\"'
+            - "after step 1 (click): shows"
+            - 'after step 1 (click): no error at "<updateValue name=\"uv\"'
 ```
 
 ```yaml case
-name: a fixed target is a warning at load
-doenetML: <number name="n" fixed>1</number><updateValue name="uv" target="$n" newValue="5"/><number name="free">0</number><updateValue name="freeClick" target="$free" newValue="$free+1"/>
+name: a fixed target is an error at load; a target fixed by a value that can change is an info when clicked
+doenetML: <number name="n" fixed>1</number><updateValue name="uv" target="$n" newValue="5"/><booleanInput name="bi" prefill="true"/><number name="m" fixed="$bi">2</number><updateValue name="um" target="$m" newValue="5"/>
 expect:
-    shows: "1 0"
+    shows: "1 ⟦⟧ [true] 2"
     diagnostics:
-        - { level: warning, marks: <updateValue name="uv" target="$n" newValue="5"/> }
+        - { level: error, marks: '<updateValue name="uv" target="$n" newValue="5"/>' }
 steps:
     - do: click
-      name: uv
+      name: um
       expect:
-          shows: "1 0"
+          shows: "1 ⟦⟧ [true] 2"
           diagnostics:
-              - { level: warning, marks: <updateValue name="uv" target="$n" newValue="5"/> }
+              - { level: error, marks: '<updateValue name="uv" target="$n" newValue="5"/>' }
+              - { level: info, marks: '<updateValue name="um" target="$m" newValue="5"/>' }
+    - do: setBoolean
+      name: bi
+      value: false
+      expect: { shows: "1 ⟦⟧ [false] 2" }
     - do: click
-      name: freeClick
-      expect:
-          showsOf:
-              - { name: free, shows: "1" }
-          diagnostics:
-              - { level: warning, marks: '<updateValue name="uv" target="$n" newValue="5"/>' }
+      name: um
+      expect: { shows: "1 ⟦⟧ [false] 5" }
 expectedFailures:
     js:
-        ref: "#3178"
-        reason: "no warning: the click silently changes nothing"
+        ref: "#4120, #4139"
+        reason: "no error at load: uv is a button whose click silently changes nothing; the click refused while bi is checked gives no info"
         fails:
-            - 'after the load: no warning at "<updateValue name=\"uv\" target=\"$n\" newValue=\"5\"/>"'
-            - 'after step 1 (click): no warning at "<updateValue name=\"uv\" target=\"$n\" newValue=\"5\"/>"'
-            - 'after step 2 (click): no warning at "<updateValue name=\"uv\" target=\"$n\" newValue=\"5\"/>"'
+            - "after the load: shows"
+            - 'after the load: no error at "<updateValue name=\"uv\"'
+            - "after step 1 (click): shows"
+            - 'after step 1 (click): no error at "<updateValue name=\"uv\"'
+            - 'after step 1 (click): no info at "<updateValue name=\"um\"'
+            - "after step 2 (setBoolean): shows"
+            - "after step 3 (click): shows"
+    cells:
+        ref: "#4120, #4101"
+        reason: "no error at load: uv is a button, with a warning (w0223); the click refused while bi is checked is a warning, not an info"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "<updateValue name=\"uv\"'
+            - 'unexpected warning doenet-w0223 at "<updateValue name=\"uv\"'
+            - "after step 1 (click): shows"
+            - 'after step 1 (click): no error at "<updateValue name=\"uv\"'
+            - 'after step 1 (click): no info at "<updateValue name=\"um\"'
+            - 'unexpected warning doenet-w0223 at "<updateValue name=\"um\"'
+            - "after step 2 (setBoolean): shows"
+            - "after step 3 (click): shows"
 ```
 
 ```yaml case
-name: a comparison target can never take a change, a comparison of constants included
+name: a comparison target, a comparison of constants included, is an error at load
 doenetML: <mathInput name="n" prefill="5"/><boolean name="c">$n > 3</boolean><updateValue name="uc" target="$c" newValue="false"/><boolean name="k">x > 1</boolean><updateValue name="uk" target="$k" newValue="true"/><number name="free">0</number><updateValue name="freeClick" target="$free" newValue="$free+1"/>
 expect:
-    shows: "[5] true false 0"
+    shows: "[5] true ⟦⟧ false ⟦⟧ 0"
     diagnostics:
-        - { level: warning, marks: <updateValue name="uc" target="$c" newValue="false"/> }
-        - { level: warning, marks: <updateValue name="uk" target="$k" newValue="true"/> }
+        - { level: error, marks: '<updateValue name="uc" target="$c" newValue="false"/>' }
+        - { level: error, marks: '<updateValue name="uk" target="$k" newValue="true"/>' }
 steps:
-    - do: click
-      name: uc
-      expect:
-          shows: "[5] true false 0"
-          diagnostics:
-              - { level: warning, marks: <updateValue name="uc" target="$c" newValue="false"/> }
-              - { level: warning, marks: <updateValue name="uk" target="$k" newValue="true"/> }
-    - do: click
-      name: uk
-      expect:
-          shows: "[5] true false 0"
-          diagnostics:
-              - { level: warning, marks: <updateValue name="uc" target="$c" newValue="false"/> }
-              - { level: warning, marks: <updateValue name="uk" target="$k" newValue="true"/> }
     - do: click
       name: freeClick
       expect:
-          showsOf:
-              - { name: free, shows: "1" }
+          shows: "[5] true ⟦⟧ false ⟦⟧ 1"
           diagnostics:
-              - { level: warning, marks: '<updateValue name="uc" target="$c" newValue="false"/>' }
-              - { level: warning, marks: '<updateValue name="uk" target="$k" newValue="true"/>' }
+              - { level: error, marks: '<updateValue name="uc" target="$c" newValue="false"/>' }
+              - { level: error, marks: '<updateValue name="uk" target="$k" newValue="true"/>' }
 expectedFailures:
     js:
-        ref: "#3178, #3538"
-        reason: "no warning; clicking uk sets the comparison of constants to true"
+        ref: "#4120"
+        reason: "no error at load: uc and uk are buttons"
         fails:
-            - 'no warning at "<updateValue name=\"uc\" target=\"$c\" newValue=\"false\"/>"'
-            - 'no warning at "<updateValue name=\"uk\" target=\"$k\" newValue=\"true\"/>"'
-            - "after step 2 (click): shows"
+            - "after the load: shows"
+            - 'after the load: no error at "<updateValue name=\"uc\"'
+            - 'after the load: no error at "<updateValue name=\"uk\"'
+            - "after step 1 (click): shows"
+            - 'after step 1 (click): no error at "<updateValue name=\"uc\"'
+            - 'after step 1 (click): no error at "<updateValue name=\"uk\"'
+    cells:
+        ref: "#4120"
+        reason: "no error at load: uc and uk are buttons, each with a warning (w0223)"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "<updateValue name=\"uc\"'
+            - 'after the load: no error at "<updateValue name=\"uk\"'
+            - 'unexpected warning doenet-w0223 at "<updateValue name=\"uc\"'
+            - 'unexpected warning doenet-w0223 at "<updateValue name=\"uk\"'
+            - "after step 1 (click): shows"
+            - 'after step 1 (click): no error at "<updateValue name=\"uc\"'
+            - 'after step 1 (click): no error at "<updateValue name=\"uk\"'
 ```
 
 ```yaml case
@@ -1096,36 +1118,26 @@ steps:
 ```
 
 ```yaml case
-name: a target with no value, a paragraph, is a warning at load, and the click changes nothing
+name: a target with no value, a paragraph, is an error at load, an error box in place of the action
 doenetML: <p name="p">1</p><updateValue name="uv" target="$p" newValue="5"/><number name="free">0</number><updateValue name="freeClick" target="$free" newValue="$free+1"/>
 expect:
-    shows: "10"
-    diagnostics: [ { level: warning, marks: '<updateValue name="uv" target="$p" newValue="5"/>' } ]
+    shows: "1⟦⟧0"
+    diagnostics: [ { level: error, marks: '<updateValue name="uv" target="$p" newValue="5"/>' } ]
 steps:
-    - do: click
-      name: uv
-      expect:
-          shows: "10"
-          diagnostics: [ { level: warning, marks: '<updateValue name="uv" target="$p" newValue="5"/>' } ]
     - do: click
       name: freeClick
       expect:
-          showsOf: [ { name: free, shows: "1" } ]
-          diagnostics: [ { level: warning, marks: '<updateValue name="uv" target="$p" newValue="5"/>' } ]
+          shows: "1⟦⟧1"
+          diagnostics: [ { level: error, marks: '<updateValue name="uv" target="$p" newValue="5"/>' } ]
 expectedFailures:
     js:
-        ref: "#3178"
-        reason: "no warning at load; the click gives a warning (w0044) that the paragraph has no value"
-        fails:
-            - 'after the load: no warning at "<updateValue name=\"uv\"'
-    cells:
-        ref: "#4096"
-        reason: "the target is refused as having no value (cells-no-default-prop): the updateValue is an error box"
+        ref: "#4120"
+        reason: "no error at load: the updateValue is a button, whose click gives a warning (w0044) that the paragraph has no value"
         fails:
             - "after the load: shows"
-            - 'after the load: no warning at "<updateValue name=\"uv\"'
-            - "after the load: unexpected error cells-no-default-prop"
-            - "after step 1 (click): Error: no click for a <_error>"
+            - 'after the load: no error at "<updateValue name=\"uv\"'
+            - "after step 1 (click): shows"
+            - 'after step 1 (click): no error at "<updateValue name=\"uv\"'
 ```
 
 ### ACTIONS-1.3: `newValue` is read as the target's type
@@ -1136,8 +1148,10 @@ holds, and a property has its type. Authors don't write `type`.
 - A `newValue` of a related type converts as REFERENCES-2.2 allows: a math written into a text
   target writes its text.
 - **A `newValue` the target can't hold is refused:** `true` or a blank for a `<number>`, a math
-  that doesn't parse for a `<math>`. There is a warning at the `<updateValue>`, at load when the
-  DoenetML settles it (a literal `newValue`), otherwise when it is clicked, and nothing changes.
+  that doesn't parse for a `<math>`. When the DoenetML settles it (a literal `newValue`), the
+  action can never act: an error at load, at the `<updateValue>`, with an error box in its place
+  (ACTIONS-1.2). When a value that can change decides it, there is a warning at the
+  `<updateValue>` when it is clicked, and nothing changes.
 - An `<integer>` refuses only what a `<number>` refuses: a number that isn't an integer sets it to
   that number rounded to the nearest integer, as it rounds its content, with no diagnostic, as a
   reader's entry is (INTERACTION-1.1).
@@ -1159,7 +1173,7 @@ holds, and a property has its type. Authors don't write `type`.
 | `<boolean name="b">false</boolean><updateValue name="uv" target="$b" newValue="true"/>` | click `uv`: `true` |
 | `<textInput name="ti" prefill="hi"/><updateValue name="uv" target="$ti" newValue="bye now"/>` | click `uv`: the input holds `bye now` |
 | `<math name="m">x+1</math><text name="t">a</text><updateValue name="uv" target="$t" newValue="$m"/>` | click `uv`: `t` shows `x + 1` |
-| `<number name="n">1</number><updateValue name="uv" target="$n" newValue="true"/>` | shows `1`, a warning at the `<updateValue>` (today `w0203`); click `uv`: `1` |
+| `<number name="n">1</number><updateValue name="uv" target="$n" newValue="true"/>` | an error at the `<updateValue>`, an error box in its place: `1` |
 | `<integer name="j">5</integer><updateValue name="uv" target="$j" newValue="2.5"/>` | shows `5`, no diagnostic; click `uv`: `3` |
 | `<booleanInput name="bi"/><conditionalContent name="cc"><case condition="$bi"><number name="n">1</number></case><else><boolean name="b">false</boolean></else></conditionalContent><updateValue name="uv" target="$cc" newValue="true"/>` | an error at the `<updateValue>` (today `e0097`), an error box after it; click `uv`: nothing changes |
 | `<number name="n">1</number><updateValue name="uv" target="$n" newValue="2" type="text"/>` | an error at `type="text"` (today `e0096`), an error box after the tag; click `uv`: `2` |
@@ -1176,7 +1190,9 @@ DIAGNOSTICS-1.2.
 
 **Status.** Known violations: #2706 (a `<choiceInput>` target is ignored, and the targets the load
 doesn't read yet: a `<collect>`, a `<sequence>`, a wrapper made by `extend` or `copy`), #2825 (the
-errors show no error box), #3190 (a `newValue` the target can't hold isn't refused: a `<number>` shows `NaN`).
+errors show no error box), #4120 (a literal `newValue` the target can't hold is a warning at load,
+`w0203`, not an error: the `<updateValue>` is a button), #3190 (a `newValue` from a value that can
+change that the target can't hold isn't refused: a `<number>` shows `NaN`).
 
 **Cases.**
 
@@ -1223,36 +1239,38 @@ expectedFailures:
 ```
 
 ```yaml case
-name: "true for a number target is refused: a warning, and nothing changes"
+name: "true for a number target is an error at load, an error box in place of the action"
 doenetML: <number name="n">1</number><updateValue name="uv" target="$n" newValue="true"/><number name="free">0</number><updateValue name="freeClick" target="$free" newValue="$free+1"/>
 expect:
-    shows: "1 0"
+    shows: "1 ⟦⟧ 0"
     diagnostics:
-        - level: warning
-          marks: <updateValue name="uv" target="$n" newValue="true"/>
-          code: doenet-w0203
+        - { level: error, marks: '<updateValue name="uv" target="$n" newValue="true"/>' }
 steps:
-    - do: click
-      name: uv
-      expect:
-          shows: "1 0"
-          diagnostics:
-              - level: warning
-                marks: <updateValue name="uv" target="$n" newValue="true"/>
-                code: doenet-w0203
     - do: click
       name: freeClick
       expect:
-          showsOf:
-              - { name: free, shows: "1" }
+          shows: "1 ⟦⟧ 1"
           diagnostics:
-              - { level: warning, marks: '<updateValue name="uv" target="$n" newValue="true"/>', code: doenet-w0203 }
+              - { level: error, marks: '<updateValue name="uv" target="$n" newValue="true"/>' }
 expectedFailures:
     js:
-        ref: "#3190"
-        reason: "the update isn't refused: the number shows NaN"
+        ref: "#4120"
+        reason: "a warning at load (w0203), not an error: the updateValue is a button"
         fails:
+            - "after the load: shows"
+            - 'after the load: no error at "<updateValue name=\"uv\"'
+            - 'unexpected warning doenet-w0203 at "<updateValue name=\"uv\"'
             - "after step 1 (click): shows"
+            - 'after step 1 (click): no error at "<updateValue name=\"uv\"'
+    cells:
+        ref: "#4120"
+        reason: "a warning at load (w0203), not an error: the updateValue is a button"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "<updateValue name=\"uv\"'
+            - 'unexpected warning doenet-w0203 at "<updateValue name=\"uv\"'
+            - "after step 1 (click): shows"
+            - 'after step 1 (click): no error at "<updateValue name=\"uv\"'
 ```
 
 ```yaml case
@@ -1410,43 +1428,37 @@ expectedFailures:
 ```
 
 ```yaml case
-name: "1 for a boolean target is refused: a warning, and nothing changes"
+name: "1 for a boolean target is an error at load, an error box in place of the action"
 doenetML: <boolean name="b">true</boolean><updateValue name="uv" target="$b" newValue="1"/><boolean name="free">false</boolean><updateValue name="freeClick" target="$free" newValue="not $free"/>
 expect:
-    shows: "true false"
+    shows: "true ⟦⟧ false"
     diagnostics:
-        - level: warning
-          marks: <updateValue name="uv" target="$b" newValue="1"/>
-          code: doenet-w0203
+        - { level: error, marks: '<updateValue name="uv" target="$b" newValue="1"/>' }
 steps:
-    - do: click
-      name: uv
-      expect:
-          shows: "true false"
-          diagnostics:
-              - level: warning
-                marks: <updateValue name="uv" target="$b" newValue="1"/>
-                code: doenet-w0203
     - do: click
       name: freeClick
       expect:
-          showsOf:
-              - { name: free, shows: "true" }
+          shows: "true ⟦⟧ true"
           diagnostics:
-              - { level: warning, marks: '<updateValue name="uv" target="$b" newValue="1"/>', code: doenet-w0203 }
+              - { level: error, marks: '<updateValue name="uv" target="$b" newValue="1"/>' }
 expectedFailures:
     js:
-        ref: "#3190"
-        reason: "the warning marks newValue, and the click sets the boolean to false"
+        ref: "#4120"
+        reason: "a warning at load (w0203) at newValue, not an error at the updateValue: the updateValue is a button"
         fails:
-            - 'no warning at "<updateValue name=\"uv\" target=\"$b\" newValue=\"1\"/>"'
+            - "after the load: shows"
+            - 'after the load: no error at "<updateValue name=\"uv\"'
             - 'unexpected warning doenet-w0203 at "newValue=\"1\""'
             - "after step 1 (click): shows"
+            - 'after step 1 (click): no error at "<updateValue name=\"uv\"'
     cells:
-        ref: "#3190"
-        reason: "no warning: the click silently changes nothing"
+        ref: "#4120"
+        reason: "no error at load: the updateValue is a button"
         fails:
-            - 'no warning at "<updateValue name=\"uv\" target=\"$b\" newValue=\"1\"/>"'
+            - "after the load: shows"
+            - 'after the load: no error at "<updateValue name=\"uv\"'
+            - "after step 1 (click): shows"
+            - 'after step 1 (click): no error at "<updateValue name=\"uv\"'
 ```
 
 ```yaml case
@@ -1577,47 +1589,46 @@ expectedFailures:
 ```
 
 ```yaml case
-name: "true for a math target is refused: a warning at load, and nothing changes"
+name: "true for a math target is an error at load, an error box in place of the action"
 doenetML: <math name="m">1</math> <point name="P">(1,2)</point><updateValue name="u1" target="$m" newValue=" TRUE "/><updateValue name="u2" target="$P.x" newValue="false"/><number name="free">0</number><updateValue name="freeClick" target="$free" newValue="$free+1"/>
 expect:
+    shows: "1 (1, 2) ⟦⟧ ⟦⟧ 0"
     references: [ { ref: $m, value: 1 }, { ref: $P.x, value: 1 } ]
     diagnostics:
-        - { level: warning, marks: '<updateValue name="u1" target="$m" newValue=" TRUE "/>' }
-        - { level: warning, marks: '<updateValue name="u2" target="$P.x" newValue="false"/>' }
+        - { level: error, marks: '<updateValue name="u1" target="$m" newValue=" TRUE "/>' }
+        - { level: error, marks: '<updateValue name="u2" target="$P.x" newValue="false"/>' }
 steps:
-    - do: click
-      name: u1
-      expect:
-          references: [ { ref: $m, value: 1 } ]
-          diagnostics:
-              - { level: warning, marks: '<updateValue name="u1" target="$m" newValue=" TRUE "/>' }
-              - { level: warning, marks: '<updateValue name="u2" target="$P.x" newValue="false"/>' }
-    - do: click
-      name: u2
-      expect:
-          references: [ { ref: $P.x, value: 1 } ]
-          diagnostics:
-              - { level: warning, marks: '<updateValue name="u1" target="$m" newValue=" TRUE "/>' }
-              - { level: warning, marks: '<updateValue name="u2" target="$P.x" newValue="false"/>' }
     - do: click
       name: freeClick
       expect:
-          showsOf: [ { name: free, shows: "1" } ]
+          shows: "1 (1, 2) ⟦⟧ ⟦⟧ 1"
           diagnostics:
-              - { level: warning, marks: '<updateValue name="u1" target="$m" newValue=" TRUE "/>' }
-              - { level: warning, marks: '<updateValue name="u2" target="$P.x" newValue="false"/>' }
+              - { level: error, marks: '<updateValue name="u1" target="$m" newValue=" TRUE "/>' }
+              - { level: error, marks: '<updateValue name="u2" target="$P.x" newValue="false"/>' }
 expectedFailures:
     js:
-        ref: "#3190"
-        reason: "the update isn't refused: the math and the coordinate become blanks"
+        ref: "#4120"
+        reason: "a warning at load (w0203), not an error: each updateValue is a button"
         fails:
-            - "after step 1 (click): $m is"
-            - "after step 2 (click): $P.x is"
+            - "after the load: shows"
+            - 'after the load: no error at "<updateValue name=\"u1\"'
+            - 'after the load: no error at "<updateValue name=\"u2\"'
+            - 'unexpected warning doenet-w0203 at "<updateValue name=\"u1\"'
+            - 'unexpected warning doenet-w0203 at "<updateValue name=\"u2\"'
+            - "after step 1 (click): shows"
+            - 'after step 1 (click): no error at "<updateValue name=\"u1\"'
+            - 'after step 1 (click): no error at "<updateValue name=\"u2\"'
     cells:
-        ref: "#3190"
-        reason: "no warning for the math target: the click silently changes nothing"
+        ref: "#4120"
+        reason: "no error at load: each updateValue is a button, with a warning (w0203) for the coordinate only"
         fails:
-            - 'no warning at "<updateValue name=\"u1\"'
+            - "after the load: shows"
+            - 'after the load: no error at "<updateValue name=\"u1\"'
+            - 'after the load: no error at "<updateValue name=\"u2\"'
+            - 'unexpected warning doenet-w0203 at "<updateValue name=\"u2\"'
+            - "after step 1 (click): shows"
+            - 'after step 1 (click): no error at "<updateValue name=\"u1\"'
+            - 'after step 1 (click): no error at "<updateValue name=\"u2\"'
 ```
 
 ```yaml case
@@ -1728,7 +1739,7 @@ ACTIONS-1.5.
 **Related.** ACTIONS-1.2, ACTIONS-1.3, ACTIONS-1.5, LISTS-1.2, LISTS-1.6, LISTS-2.3, LISTS-2.5,
 SAVING-2.1.
 
-**Status.** Known violations: #3178 (a `<sort>`, `<sequence>` or fixed target is a warning, not an
+**Status.** Known violations: #4120 (a `<sort>`, `<sequence>` or fixed target is a warning, not an
 error: the JavaScript core's only when clicked; the cells core's at load for a sort or a sequence,
 and for a shuffle or a fixed list only when clicked, #4108), #4112 (on both cores, a count or a
 `maxNumber` the DoenetML fixes is a warning when clicked, not an error at load), #2674 (a name after a
@@ -2035,13 +2046,13 @@ expect:
         - { level: error, marks: '<updateValue name="uv" target="$s" newValue="5 6 7"/>' }
 expectedFailures:
     js:
-        ref: "#3178"
+        ref: "#4120"
         reason: "no error: the click changes nothing, with a warning"
         fails:
             - "after the load: shows"
             - 'after the load: no error at "<updateValue name=\"uv\"'
     cells:
-        ref: "#3178"
+        ref: "#4120"
         reason: "a warning at load, not an error, and no error box"
         fails:
             - "after the load: shows"
@@ -2084,7 +2095,7 @@ expect:
         - { level: error, marks: '<updateValue name="uv" target="$s[2]" newValue="7"/>' }
 expectedFailures:
     js:
-        ref: "#3178"
+        ref: "#4120"
         reason: "no error: the click silently changes nothing"
         fails:
             - "after the load: shows"
@@ -2344,7 +2355,7 @@ expect:
         - { level: error, marks: '<updateValue name="uo" target="$outer" newValue="8 9"/>' }
 expectedFailures:
     js:
-        ref: "#3178"
+        ref: "#4120"
         reason: "no error at load: each is a button whose click is refused with a warning"
         fails:
             - "after the load: b shows"
@@ -2465,7 +2476,7 @@ steps:
               - { level: error, marks: '<updateValue name="upl" target="$pl" newValue="(8, 8) (9, 9)"/>', quotes: [$pl] }
 expectedFailures:
     js:
-        ref: "#3178"
+        ref: "#4120"
         reason: "no error at load: each is a button whose click is refused with a warning"
         fails:
             - "after the load: btn shows"

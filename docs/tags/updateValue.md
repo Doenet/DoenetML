@@ -13,9 +13,11 @@ an `<updateValue>`; a statement here names the principle:
   `triggerWhenObjectsFocused`), and not when it is `disabled` or in content that isn't shown; a
   target that isn't shown gives an info, and what is chained to it still runs (ACTIONS-1.1);
 - `newValue` is evaluated when it acts, written as an input would write it, through a formula
-  backward, and saved; a target that can never take a change is a warning at load (ACTIONS-1.2);
+  backward, and saved; a target that the DoenetML shows can never take a change is an error at
+  load, with an error box in its place, and one `fixed` by a value that can change an info when
+  clicked (ACTIONS-1.2);
 - `newValue` is read as the target's type, so `type` isn't needed; one written that disagrees is an
-  error, and is ignored (ACTIONS-1.3);
+  error, and is ignored; a literal `newValue` the target can't hold is an error at load (ACTIONS-1.3);
 - a list target is set as a whole, and an index sets one entry; what a list of entries from
   elsewhere, a sequence or a `maxNumber` refuses (ACTIONS-1.4);
 - a wrapper of one component stands for it, and a wrapper of several is no target (ACTIONS-1.6);

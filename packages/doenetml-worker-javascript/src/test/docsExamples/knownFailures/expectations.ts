@@ -176,9 +176,13 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
             fails: ["after step 3 (click): clicks shows"],
         },
         "reference/updateValue.mdx#b93a82a703": {
-            ref: "#3190",
-            reason: "the update isn't refused: the number shows NaN",
-            fails: ["after step 1 (click): p shows"],
+            ref: "#4120",
+            reason: "a warning at load (w0203), not an error: the updateValue is a button",
+            fails: [
+                "after the load: shows",
+                'after the load: no error at "<updateValue name=\\"uv\\"',
+                'after the load: unexpected warning doenet-w0203 at "<updateValue name=\\"uv\\"',
+            ],
         },
     },
     cells: {
@@ -2343,6 +2347,15 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
             fails: [
                 'after step 3 (click): no info at "<updateValue name=\\"uv\\"',
                 'after step 3 (click): unexpected warning doenet-w0223 at "<updateValue name=\\"uv\\"',
+            ],
+        },
+        "reference/updateValue.mdx#b93a82a703": {
+            ref: "#4120",
+            reason: "a warning at load (w0203), not an error: the updateValue is a button",
+            fails: [
+                "after the load: shows",
+                'after the load: no error at "<updateValue name=\\"uv\\"',
+                'after the load: unexpected warning doenet-w0203 at "<updateValue name=\\"uv\\"',
             ],
         },
         "reference/updateValue.mdx#09a5dd05d3": {

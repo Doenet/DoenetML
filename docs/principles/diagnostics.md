@@ -828,7 +828,7 @@ steps:
               - { level: error, marks: '<updateValue name="uw4" target="$w4" newValue="5 6"/>' }
 expectedFailures:
     js:
-        ref: "#3178"
+        ref: "#4120"
         reason: "a fixed the DoenetML writes is a warning when clicked, not an error at load"
         fails:
             - "after the load: btn shows"

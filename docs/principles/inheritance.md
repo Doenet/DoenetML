@@ -42,7 +42,8 @@ in an invisible box makes no sense.
 attributes. What `fixed` refuses is every change pushed into it from outside:
 - a change passed back from something that reads it: an input bound to it, a dragged object
   defined from it, a dragged reference to it;
-- an `<updateValue>` aimed at it (a warning at load, ACTIONS-1.2);
+- an `<updateValue>` aimed at it (an error at load, ACTIONS-1.2, when the DoenetML writes the
+  `fixed`);
 - the reader dragging it, or typing into it;
 - a click that would trigger an action from it.
 
@@ -2308,63 +2309,60 @@ expectedFailures:
 
 ```yaml case
 principle: ACTIONS-1.2
-name: a repeatForSequence's value is fixed against an input and an updateValue
+name: a repeatForSequence's value is fixed against an input, a warning at the binding, and against an updateValue, an error at load
 doenetML: |
     <mathInput name="free"/>
     <repeatForSequence from="5" to="6" valueName="v" name="r"><mathInput name="mv" bindValueTo="$v"/></repeatForSequence>
     <updateValue name="uv" target="$r[2].v" newValue="100"/>
 expect:
-    shows: "[] [5], [6]"
+    shows: "[] [5], [6] ⟦⟧"
     diagnostics:
-        - { level: warning, marks: '<updateValue name="uv" target="$r[2].v" newValue="100"/>' }
+        - { level: error, marks: '<updateValue name="uv" target="$r[2].v" newValue="100"/>' }
         - { level: warning, marks: '<mathInput name="mv" bindValueTo="$v"/>' }
 steps:
     - do: typeMath
       name: r[1].mv
       value: "9"
       expect:
-          shows: "[] [5], [6]"
+          shows: "[] [5], [6] ⟦⟧"
           diagnostics:
-              - { level: warning, marks: '<updateValue name="uv" target="$r[2].v" newValue="100"/>' }
-              - { level: warning, marks: '<mathInput name="mv" bindValueTo="$v"/>' }
-    - do: click
-      name: uv
-      expect:
-          shows: "[] [5], [6]"
-          diagnostics:
-              - { level: warning, marks: '<updateValue name="uv" target="$r[2].v" newValue="100"/>' }
+              - { level: error, marks: '<updateValue name="uv" target="$r[2].v" newValue="100"/>' }
               - { level: warning, marks: '<mathInput name="mv" bindValueTo="$v"/>' }
     - do: typeMath
       name: free
       value: "9"
       expect:
-          shows: "[9] [5], [6]"
+          shows: "[9] [5], [6] ⟦⟧"
           diagnostics:
-              - { level: warning, marks: '<updateValue name="uv" target="$r[2].v" newValue="100"/>' }
+              - { level: error, marks: '<updateValue name="uv" target="$r[2].v" newValue="100"/>' }
               - { level: warning, marks: '<mathInput name="mv" bindValueTo="$v"/>' }
 expectedFailures:
     js:
-        ref: "#3178"
-        reason: "no warning at the updateValue or at the binding: the click and the typing silently change nothing"
+        ref: "#4120, #3178"
+        reason: "no error at load: the updateValue is a button whose click silently changes nothing; and no warning at the binding"
         fails:
-            - 'after the load: no warning at "<updateValue name=\"uv\"'
-            - 'after step 1 (typeMath): no warning at "<updateValue name=\"uv\"'
-            - 'after step 2 (click): no warning at "<updateValue name=\"uv\"'
-            - 'after step 3 (typeMath): no warning at "<updateValue name=\"uv\"'
+            - "after the load: shows"
+            - 'after the load: no error at "<updateValue name=\"uv\"'
             - 'after the load: no warning at "<mathInput name=\"mv\" bindValueTo=\"$v\"/>"'
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): no error at "<updateValue name=\"uv\"'
             - 'after step 1 (typeMath): no warning at "<mathInput name=\"mv\" bindValueTo=\"$v\"/>"'
-            - 'after step 2 (click): no warning at "<mathInput name=\"mv\" bindValueTo=\"$v\"/>"'
-            - 'after step 3 (typeMath): no warning at "<mathInput name=\"mv\" bindValueTo=\"$v\"/>"'
+            - "after step 2 (typeMath): shows"
+            - 'after step 2 (typeMath): no error at "<updateValue name=\"uv\"'
+            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mv\" bindValueTo=\"$v\"/>"'
     cells:
-        ref: "#3178"
-        reason: "the warning at the updateValue comes only once it is clicked, and there is none at the binding"
+        ref: "#4120, #3178"
+        reason: "no error at load: the updateValue is a button; and no warning at the binding"
         fails:
-            - 'after the load: no warning at "<updateValue name=\"uv\"'
-            - 'after step 1 (typeMath): no warning at "<updateValue name=\"uv\"'
+            - "after the load: shows"
+            - 'after the load: no error at "<updateValue name=\"uv\"'
             - 'after the load: no warning at "<mathInput name=\"mv\" bindValueTo=\"$v\"/>"'
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): no error at "<updateValue name=\"uv\"'
             - 'after step 1 (typeMath): no warning at "<mathInput name=\"mv\" bindValueTo=\"$v\"/>"'
-            - 'after step 2 (click): no warning at "<mathInput name=\"mv\" bindValueTo=\"$v\"/>"'
-            - 'after step 3 (typeMath): no warning at "<mathInput name=\"mv\" bindValueTo=\"$v\"/>"'
+            - "after step 2 (typeMath): shows"
+            - 'after step 2 (typeMath): no error at "<updateValue name=\"uv\"'
+            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mv\" bindValueTo=\"$v\"/>"'
 ```
 
 ---
