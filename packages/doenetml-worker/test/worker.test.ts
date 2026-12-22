@@ -94,6 +94,43 @@ describe("initializing the cells worker", () => {
         expect(worker._cells.variant()?.index).toBe(1);
     });
 
+    it("reports the variant it loaded as, and restores a state at that variant whatever is requested", async () => {
+        const source = `${SELECT}<booleanInput name="b"/>`;
+        const worker = await start(source);
+        const reports: any[] = [];
+        worker.setStateReporter((r: any) => reports.push(r.state));
+        await worker.initialize({ flags: FLAGS, requestedVariantIndex: 3 });
+        const root = await worker.returnDast();
+        const atThree = shown(root);
+        await check(worker, root, true);
+        await worker.flushState();
+        const report = reports.at(-1);
+        expect(report.variantIndex).toBe(3);
+
+        // A reload that asks for another variant, as a host that picks one
+        // at random each visit does, draws the saved one.
+        const again = await start(source);
+        await again.initialize({
+            flags: FLAGS,
+            requestedVariantIndex: 5,
+            initialState: report,
+        });
+        expect(shown(await again.returnDast())).toEqual(atThree);
+        expect(again._cells.variant()?.index).toBe(3);
+        expect(await again.stateRestore()).toBe("restored");
+
+        // A report without one (an earlier release's) loads as requested.
+        const { variantIndex: _, ...older } = report;
+        const asked = await start(source);
+        await asked.initialize({
+            flags: FLAGS,
+            requestedVariantIndex: 5,
+            initialState: older,
+        });
+        await asked.returnDast();
+        expect(asked._cells.variant()?.index).toBe(5);
+    });
+
     // Every consumer of the core API loads the first variant when it names
     // none (ADR 0120, drift 3), where this worker loaded at seed 0.
     it("loads the first variant when no variant is requested", async () => {
