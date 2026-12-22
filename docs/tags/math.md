@@ -184,7 +184,7 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: no warning at "asList"'
     cells:
-        ref: "#3015"
+        ref: "#3015, #2957"
         reason: "an extend of a group in a math is a blank or nothing, and the warning is at the whole tag"
         fails:
             - "after the load: shows"
@@ -581,7 +581,7 @@ case. Tuples, vectors and matrices are added, subtracted and multiplied by a num
 (math.expand for products of matrices); a matrix and a tuple, or matrices of different sizes, are
 left as a sum. `createVectors` changes nothing about how a tuple is shown or how it adds, and
 `createIntervals` nothing about how it is shown, but they change what it means. A tuple written plainly, `(1,2)`, says neither, so in a
-comparison it equals a vector or an interval. With `createVectors`, `(1,2)` is a vector; with
+comparison it equals a vector or an open interval. With `createVectors`, `(1,2)` is a vector; with
 `createIntervals`, `(1,2)` is an open interval and `[1,2]` a closed one; and a vector doesn't equal
 an interval. An interval is left as it is in arithmetic: an interval plus a tuple stays a sum, a
 number times an interval stays a product, and an interval plus itself is `2` times it. With both
@@ -1067,7 +1067,8 @@ expect: { shows: "0.000000000007 x^{2}|7 10^{-12} x^{2}" }
 **Statement.** A part of the expression that is missing (an empty exponent `x^()`, a missing
 operand `2+2+` or `x+`, an empty entry `(,]`) is shown as `＿`; `displayBlanks="false"` shows nothing in
 its place. It may follow a value. An operator written in the DoenetML with nothing on one side, such
-as `<math>8/</math>`, `2+`, `x^` or `x+=`, is a warning at the math, as it is likely a typo; one typed
+as `<math>8/</math>`, `2+`, `x^` or `x+=`, is a warning at the math, as it is likely a typo (an ion's charge, `Na^+`, is no such operator:
+math.notation); one typed
 by a reader into an input gives no diagnostic (DIAGNOSTICS-2.2), and neither does one in a
 `<mathInput>`'s `prefill` (`prefill="/x"`), which is the reader's starting entry, taken as if typed.
 An empty pair of brackets, the `()`

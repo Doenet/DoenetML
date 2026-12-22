@@ -118,17 +118,21 @@ steps:
 ```yaml case
 name: asList does not change a group's value in a math
 doenetML: <math>(<group asList><math>x</math><math>t</math></group>)</math>
-expect: { shows: x t }
+expect:
+    shows: x t
+    diagnostics: [{ level: warning, marks: asList }]
 expectedFailures:
     js:
-        ref: "#2747"
-        reason: "the group is the list x, t: shows (x, t)"
+        ref: "#2747, #2845"
+        reason: "the group is the list x, t: shows (x, t); and asList is read with no warning"
         fails:
             - "after the load: shows"
+            - 'after the load: no warning at "asList"'
     cells:
-        ref: "#3163"
-        reason: "asList is read, with the deprecation warning the principle text names (doenet-w0108), which the case doesn't list"
+        ref: "#2957"
+        reason: "the warning is at the whole tag"
         fails:
+            - 'after the load: no warning at "asList"'
             - 'after the load: unexpected warning doenet-w0108 at "<group asList><math>x</math><math>t</math></group>"'
 ```
 

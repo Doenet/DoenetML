@@ -440,10 +440,10 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a number beside others in a math gives it no display setting, and the outer math's setting wins over that of the one math written in it
+name: a math or number beside others in a math gives it no rounding, padding or small-as-zero setting, and the outer math's setting wins over that of the one math written in it
 doenetML: |
-    <p><math><number displayDigits="5">8.5203845251</number>x+1</math>|<math displaySmallAsZero="true"><math displaySmallAsZero="false">0.000000000000000015382487</math></math>|<math displayDigits="8"><math displayDecimals="4">8.5203845251+582342.423835237238</math></math>|<math><math avoidScientificNotation>0.000000000007</math></math></p>
-expect: { shows: "8.52 x + 1|0|8.5203845 + 582342.42|0.000000000007" }
+    <p><math><math displayDigits="5" padZeros>8</math>x+1</math>|<math><number displayDigits="5" padZeros>8</number>x+1</math>|<math><math displaySmallAsZero="false">0.000000000000000015382487</math>x+1</math>|<math><number displaySmallAsZero="false">0.000000000000000015382487</number>x+1</math>|<math><number displayDigits="5">8.5203845251</number>x+1</math>|<math displaySmallAsZero="true"><math displaySmallAsZero="false">0.000000000000000015382487</math></math>|<math displayDigits="8"><math displayDecimals="4">8.5203845251+582342.423835237238</math></math>|<math><math avoidScientificNotation>0.000000000007</math></math></p>
+expect: { shows: "8 x + 1|8 x + 1|0 x + 1|0 x + 1|8.52 x + 1|0|8.5203845 + 582342.42|0.000000000007" }
 expectedFailures:
     cells:
         ref: "#3478"
