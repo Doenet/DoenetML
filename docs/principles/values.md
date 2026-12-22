@@ -2100,11 +2100,6 @@ expectedFailures:
         reason: "numCharacters is 9: the spaces are kept"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#21"
-        reason: "the spaces are kept: it shows the text as written, and numCharacters is 9"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case

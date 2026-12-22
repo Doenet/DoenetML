@@ -1333,11 +1333,11 @@ fn run_text(
             } else {
                 // Of the value a reader sees: trimmed, each run of spaces
                 // and line breaks one space (VALUES-2.10).
+                // Counted as characters a reader sees (graphemes, an emoji
+                // with its skin tone one), as a text's `characters` are.
                 let text = texts.as_deref().and_then(|t| t.get(v(0))).unwrap_or("");
-                let words = text.split_whitespace();
-                let (n, chars) =
-                    words.fold((0usize, 0usize), |(n, c), w| (n + 1, c + w.chars().count()));
-                (chars + n.saturating_sub(1)) as f64
+                let collapsed = text.split_whitespace().collect::<Vec<_>>().join(" ");
+                text_ops::graphemes(&collapsed).len() as f64
             };
         }
         SymKind::OdeLatex { n, kinds } => {
