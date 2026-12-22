@@ -143,11 +143,8 @@ expectedFailures:
         ref: "#2989"
         reason: "a point of one coordinate is cells-bad-math, and has no xs property"
         fails:
-            - "after the load: $Q.x is"
-            - "after the load: unexpected error cells-bad-math"
             - 'after the load: unexpected error cells-unknown-prop at "$Q.xs"'
             - "after step 1 (click): $Q.x is"
-            - "after step 1 (click): unexpected error cells-bad-math"
             - 'after step 1 (click): unexpected error cells-unknown-prop at "$Q.xs"'
             - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uv\"'
 ```

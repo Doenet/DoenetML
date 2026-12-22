@@ -2606,10 +2606,9 @@ impl<'a> Planning<'a> {
             .copied()
             .filter(|&n| match d.kind(n) {
                 NodeKind::Text | NodeKind::Macro => true,
-                NodeKind::Element => self
-                    .rd
-                    .value_elem(t, n)
-                    .is_some_and(|k| self.rd.is_answer_value_child(t, k)),
+                // One outlining marked a value (ADR 0113), a lone text
+                // beside text among them (#3666).
+                NodeKind::Element => self.rd.value_elem(t, n).is_some(),
                 NodeKind::Other => false,
             })
             .collect();
@@ -2628,10 +2627,19 @@ impl<'a> Planning<'a> {
         let mut parts = Vec::new();
         for &n in &nodes {
             let source = if is_ref(n) {
-                Source::reference(
-                    self.rd
-                        .plan_value_ref(&mut self.ar, t, scope, n, "a text")?,
-                )
+                let p = self
+                    .rd
+                    .plan_value_ref(&mut self.ar, t, scope, n, "a text")?;
+                // A math among text reads as its expression's text, not
+                // its number (`<math>x</math> y`, #3666).
+                let p = match self.rd.ref_value_kind(&self.ar, t, p) {
+                    Some(ValueKind::Math) if !lone => self
+                        .rd
+                        .plan_with_prop(&mut self.ar, t, p, "expr")
+                        .unwrap_or(p),
+                    _ => p,
+                };
+                Source::reference(p)
             } else if lone {
                 continue;
             } else {

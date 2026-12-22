@@ -62,10 +62,20 @@ spec! {
         diagnostics["cells-choice-domain"]
     }
 
-    case "a place inside a pick is refused" {
+    // LISTS-2.4: a pick holding one component stands for it (#3894).
+    case "an index into a pick holding one number indexes the number, which has no places" {
         doenet r#"<select name="s" numToSelect="2">
                     <option><number name="v">1</number></option>
                     <option><number name="v">2</number></option>
+                  </select>
+                  <number>$s[1][1]</number>"#;
+        diagnostics["cells-not-indexable"]
+    }
+
+    case "a place inside a pick of several components is refused" {
+        doenet r#"<select name="s" numToSelect="2">
+                    <option><number name="v">1</number><number>3</number></option>
+                    <option><number name="v">2</number><number>4</number></option>
                   </select>
                   <number>$s[1][1]</number>"#;
         diagnostics["cells-banned"]

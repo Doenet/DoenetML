@@ -5,8 +5,9 @@
  * with its markup and stylesheet: shown with `showAnswerResponseButton`,
  * it reads the count of responses `answerResponseCounts` gives for the
  * answer, and a click asks the host for them (`requestAnswerResponses`).
- * An answer is known by the `rootName` its submitted event carries, which
- * the cells core's view sends (#3996).
+ * An answer is known by the `rootName` its submitted event carries: its
+ * element's html id as the view gives it, without the host's
+ * `prefixForIds` (#3996).
  */
 import React from "react";
 import {
@@ -17,6 +18,7 @@ import {
 } from "@ariakit/react";
 import { useAppStore } from "../../state/hooks";
 import { useT } from "../../i18n";
+import { IdPrefixContext } from "../utils";
 import "../../../../doenetml/src/Viewer/renderers/utils/AnswerResponseButton.css";
 
 export type AnswerResponses = {
@@ -29,21 +31,25 @@ export const AnswerResponsesContext = React.createContext<AnswerResponses>({
     answerResponseCounts: {},
 });
 
-/** The button for the answer `rootName`, element `componentIdx`; none
- * unless the host asked for it, or for an answer it cannot name. */
+/** The button for the answer drawn as `htmlId`, element `componentIdx`;
+ * none unless the host asked for it. */
 export function AnswerResponseButton({
-    rootName,
+    htmlId,
     componentIdx,
 }: {
-    rootName: string | null | undefined;
+    htmlId: string | undefined;
     componentIdx: number;
 }) {
     const { showAnswerResponseButton, answerResponseCounts } = React.useContext(
         AnswerResponsesContext,
     );
+    const idPrefix = React.useContext(IdPrefixContext);
     const store = useAppStore();
     const t = useT();
-    if (!showAnswerResponseButton || !rootName) return null;
+    if (!showAnswerResponseButton || !htmlId) return null;
+    const rootName = htmlId.startsWith(idPrefix)
+        ? htmlId.slice(idPrefix.length)
+        : htmlId;
     const numResponses = answerResponseCounts[rootName] ?? 0;
     return (
         <TooltipProvider>

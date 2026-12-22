@@ -359,10 +359,16 @@ impl View {
             return;
         }
         if is(ty, TRANSPARENT) && !feedback {
+            let start = out.len();
             if self.is_list(doc, k, owner) {
                 self.list_items(r, k, out, owner);
             } else {
                 self.children(r, k, out, owner);
+            }
+            // A label shown where it is written shows its text with the
+            // white space at either end trimmed, as its value is.
+            if tag == "label" {
+                trim_ends(out, start);
             }
             return;
         }
@@ -623,4 +629,23 @@ fn labels_nothing(doc: &Document, owner: CompIdx) -> bool {
                 | "tabular"
                 | "row"
         )
+}
+
+/// Trim the white space at the start of `out[start..]` and at its end,
+/// dropping a text left empty.
+fn trim_ends(out: &mut Vec<FlatDastContent>, start: usize) {
+    if let Some(FlatDastContent::Text(t)) = out.get_mut(start) {
+        *t = t.trim_start().to_string();
+        if t.is_empty() {
+            out.remove(start);
+        }
+    }
+    if out.len() > start
+        && let Some(FlatDastContent::Text(t)) = out.last_mut()
+    {
+        *t = t.trim_end().to_string();
+        if t.is_empty() {
+            out.pop();
+        }
+    }
 }

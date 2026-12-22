@@ -127,7 +127,7 @@ impl Outlining<'_> {
     /// Give copy `e` of template `t` its body: the referent's children
     /// outlined into a template of its own, with the iteration names it or
     /// the referent gives, then the children written inside the copy.
-    fn rebuild_repeat(&mut self, t: TemplateId, e: ElemId) -> Result<()> {
+    pub(super) fn rebuild_repeat(&mut self, t: TemplateId, e: ElemId) -> Result<()> {
         let d = self.dast;
         let not_a_repeat = || {
             Error::Banned(
@@ -172,6 +172,46 @@ impl Outlining<'_> {
             return Err(not_a_repeat());
         };
         self.outlined_mut(t).elems[e.index()].extend = Some(p);
+        // An extend is the same repeat again (REFERENCES-1.9): what would
+        // make other iterations, an attribute that decides them or
+        // content of its own, is an error at it.
+        let own = self.outlined(t).elems[e.index()].node;
+        if self.outlined(t).elems[e.index()].copy == CopyKind::Extend
+            && own != NodeId::NONE
+            && d.kind(own) == NodeKind::Element
+        {
+            let referent = format!("${}", self.ar.ref_display(d, p));
+            let tag = d.str(own).to_string();
+            const DECIDING: &[&str] = &[
+                "for",
+                "from",
+                "to",
+                "step",
+                "length",
+                "exclude",
+                "type",
+                "valueName",
+                "indexName",
+            ];
+            if let Some(attribute) = d
+                .attrs(own)
+                .map(|a| d.attr_name(a))
+                .find(|n| DECIDING.iter().any(|k| k.eq_ignore_ascii_case(n)))
+            {
+                return Err(Error::ExtendAttributeChangesContent {
+                    attribute: attribute.to_string(),
+                    referent,
+                    tag,
+                });
+            }
+            if d.children(own).iter().any(|&k| match d.kind(k) {
+                NodeKind::Text => !d.str(k).trim().is_empty(),
+                NodeKind::Other => false,
+                _ => true,
+            }) {
+                return Err(Error::ExtendChildrenChangeContent { referent, tag });
+            }
+        }
         let source = self.source_node(rt, re);
         // A copy inside what it copies would rebuild itself without end.
         let mut up = t;
@@ -182,7 +222,6 @@ impl Outlining<'_> {
             up = pt;
         }
         let ty = self.outlined(rt).elems[re.index()].component_type;
-        let own = self.outlined(t).elems[e.index()].node;
         {
             let el = &mut self.outlined_mut(t).elems[e.index()];
             el.component_type = ty;
@@ -190,8 +229,9 @@ impl Outlining<'_> {
             el.source = source;
         }
         let name_of = |this: &Self, attr: &str| {
-            this.rd()
-                .attr_name_str(own, attr)
+            (own != NodeId::NONE)
+                .then(|| this.rd().attr_name_str(own, attr))
+                .flatten()
                 .or_else(|| this.rd().attr_name_str(source, attr))
         };
         let sub = self.push_template(Some((t, e)));
@@ -215,7 +255,7 @@ impl Outlining<'_> {
             let mut kids = self.add_children(sub, None, ROOT_SCOPE, d.children(source), keep);
             // The children written inside the copy, added to every
             // iteration, as if written at the end of the template.
-            if d.kind(own) == NodeKind::Element {
+            if own != NodeId::NONE && d.kind(own) == NodeKind::Element {
                 kids.extend(self.add_children(sub, None, ROOT_SCOPE, d.children(own), keep));
             }
             let blank =

@@ -25,7 +25,7 @@ block's origin.
 
 
 ```doenet-editor-horiz
-<spreadsheet minNumRows="5" minNumColumns="5">
+<spreadsheet name="s" minNumRows="5" minNumColumns="5">
   <cellBlock rowNum="2" colNum="B">
     <row>
       <cell>x</cell>
@@ -43,6 +43,16 @@ block's origin.
 </spreadsheet>
 ```
 
+```yaml expect
+expect:
+    references:
+        - { ref: $s.cellB2.text, value: x }
+        - { ref: $s.cellC2.text, value: y }
+        - { ref: $s.cellB3.text, value: "1" }
+        - { ref: $s.cellC4.text, value: "4" }
+        - { ref: $s.cellA1.text, value: "" }
+```
+
 
 The block's `rowNum` and `colNum` attributes place the top-left corner of the
 block at row 2, column B. Cells inside fill the block relative to that
@@ -56,7 +66,7 @@ starting point.
 
 
 ```doenet-editor-horiz
-<spreadsheet minNumRows="6" minNumColumns="5">
+<spreadsheet name="s" minNumRows="6" minNumColumns="5">
   <cellBlock rowNum="1" colNum="A">
     <row>
       <cell>Name</cell>
@@ -87,6 +97,16 @@ starting point.
     </row>
   </cellBlock>
 </spreadsheet>
+```
+
+```yaml expect
+expect:
+    references:
+        - { ref: $s.cellA1.text, value: Name }
+        - { ref: $s.cellB3.text, value: "92" }
+        - { ref: $s.cellD1.text, value: Name }
+        - { ref: $s.cellD2.text, value: Carol }
+        - { ref: $s.cellE3.text, value: "88" }
 ```
 
 

@@ -155,7 +155,7 @@ describe("the cells core rendered to HTML by the prototype's renderers", () => {
 
     test("the vocabulary loads without an error", async () => {
         const html = await renderDocument(VOCABULARY);
-        expect(html).not.toContain("dast-error");
+        expect(html).not.toContain("data-doenet-error");
     });
 
     test("every error shows as a box, a reference's in its place (DIAGNOSTICS-1.2)", async () => {
@@ -167,7 +167,7 @@ describe("the cells core rendered to HTML by the prototype's renderers", () => {
         );
         const boxes = [
             ...html.matchAll(
-                /<div class="dast-error" style="[^"]*"><b>Error<\/b>: (?:<!-- -->)?(.*?)(?:<br\/>|<\/div>)/g,
+                /<div data-doenet-error="" style="[^"]*"><b>Error<\/b>: (?:<!-- -->)?(.*?)(?:<br\/>|<\/div>)/g,
             ),
         ].map((m) => m[1]);
         expect(boxes).toEqual([
@@ -178,7 +178,7 @@ describe("the cells core rendered to HTML by the prototype's renderers", () => {
         ]);
         // The reference's box stands in its place in the paragraph.
         expect(html).toMatch(
-            /<div class="para" id="[^"]+" role="paragraph">a <div><div class="dast-error"[^>]*>.*?<\/div><\/div> b<\/div>/,
+            /<div class="para" id="[^"]+" role="paragraph">a <div id="[^"]+"><div data-doenet-error=""[^>]*>.*?<\/div><\/div> b<\/div>/,
         );
     });
 

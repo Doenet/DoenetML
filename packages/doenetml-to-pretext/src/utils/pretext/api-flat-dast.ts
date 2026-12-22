@@ -73,6 +73,14 @@ function nameOf(element: {
     if (element.name === "tabular" && Array.isArray(element.data.props.cells)) {
         return "spreadsheet";
     }
+    // A given answer, which the viewer draws as a solution named "Answer",
+    // is exported as PreTeXt's `<answer>`.
+    if (
+        element.name === "solution" &&
+        element.data.props.sectionName === "Answer"
+    ) {
+        return "givenAnswer";
+    }
     return element.name;
 }
 

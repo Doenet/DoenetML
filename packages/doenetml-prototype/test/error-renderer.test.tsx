@@ -44,7 +44,7 @@ describe("the error renderer", () => {
             </DastErrorComponent>,
         );
         expect(html).toMatch(
-            /^<div><div class="dast-error" style="[^"]*"><b>Error<\/b>: bad<br\/><em>Found on line 2.<\/em><\/div><span>kept<\/span><\/div>$/,
+            /^<div><div data-doenet-error="" style="[^"]*"><b>Error<\/b>: bad<br\/><em>Found on line 2.<\/em><\/div><span>kept<\/span><\/div>$/,
         );
         expect(html).not.toContain("role=");
     });

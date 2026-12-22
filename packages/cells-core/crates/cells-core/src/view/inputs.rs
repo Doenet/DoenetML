@@ -27,14 +27,6 @@ pub(crate) fn button_props(r: &mut Reader<'_>, c: CompIdx, click: &str) -> Props
     ])
 }
 
-/// The id a host knows an answer by: the `rootName` its submitted event
-/// carries (the bridge's `table.name`), which `DoenetViewer`'s button for
-/// the answer's responses keys their counts by (#3996). Null for an
-/// answer without a name.
-pub(crate) fn root_name(r: &Reader<'_>, c: CompIdx) -> Value {
-    r.doc.name(c).map_or(Value::Null, Value::from)
-}
-
 pub(crate) fn answer_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     let mut out = answer_check_props(r, c);
     // Its label, as the current core sends it, for an exporter to print
@@ -48,7 +40,6 @@ pub(crate) fn answer_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
 
 fn answer_check_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     props([
-        ("rootName", root_name(r, c)),
         ("creditAchieved", r.num(c, "credit").into()),
         ("numSubmissions", r.num(c, "numSubmissions").into()),
         // Section-wide check work (ADR 0097).
