@@ -79,7 +79,9 @@ describe("the page viewer", () => {
         expect(html).toMatch(/<div class="doenet-document"/);
         expect(html).toContain("Before.");
         expect(html).toContain("After.");
-        expect(html).toMatch(/class="dast-error"[^>]*>[^<]*has no closing tag/);
+        expect(html).toMatch(
+            /class="dast-error"[^>]*><b>Error<\/b>: (<!-- -->)?[^<]*has no closing tag/,
+        );
         expect(html).not.toContain("Error: [");
     });
 });

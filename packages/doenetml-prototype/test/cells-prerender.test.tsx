@@ -166,7 +166,7 @@ describe("the cells core rendered to HTML by the prototype's renderers", () => {
         );
         const boxes = [
             ...html.matchAll(
-                /<span class="dast-error" role="alert">(.*?)<\/span>/g,
+                /<div class="dast-error" style="[^"]*"><b>Error<\/b>: (?:<!-- -->)?(.*?)(?:<br\/>|<\/div>)/g,
             ),
         ].map((m) => m[1]);
         expect(boxes).toEqual([
@@ -177,7 +177,7 @@ describe("the cells core rendered to HTML by the prototype's renderers", () => {
         ]);
         // The reference's box stands in its place in the paragraph.
         expect(html).toMatch(
-            /<div class="para" id="[^"]+" role="paragraph">a <span class="dast-error"[^>]*>[^<]*<\/span> b<\/div>/,
+            /<div class="para" id="[^"]+" role="paragraph">a <div><div class="dast-error"[^>]*>.*?<\/div><\/div> b<\/div>/,
         );
     });
 

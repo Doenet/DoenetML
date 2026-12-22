@@ -313,7 +313,7 @@ export const TEXT_MODE_COMPONENTS: RendererObject = {
     indexOf: { component: M },
     iff: { component: Boolean },
     implies: { component: Boolean },
-    image: { component: Image },
+    image: { component: Image, passthroughChildren: true },
     intComma: showAttrOnly("text"),
     // The operator of a math, as text (ADR 0104).
     extractMathOperator: showAttrOnly("text"),
