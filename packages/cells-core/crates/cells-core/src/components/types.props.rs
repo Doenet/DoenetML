@@ -817,6 +817,9 @@ impl ComponentType {
                 ("index", Is(Integer)),
                 ("scaled", Is(Number)),
                 ("value", Is(Number)),
+                // Its sizes, as written (slider.drawn).
+                ("width", Is(Text)),
+                ("height", Is(Text)),
             ],
             // Whether a student changed it (ADR 0094).
             BooleanInput => &[("value", Is(Boolean)), ("valueChanged", Is(Boolean))],
