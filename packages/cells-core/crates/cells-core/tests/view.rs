@@ -1982,6 +1982,71 @@ fn a_matching_sends_its_premises_and_responses_by_their_slots_shown() {
     assert_eq!(response_texts[slot - 1], "2");
 }
 
+#[test]
+fn a_label_written_apart_is_an_element_with_its_style_and_target() {
+    let doc = load(
+        r#"<p name="p1"><label name="l"> Hi <m>x</m> there </label></p>
+<p name="p2"><label name="f" for="$a">Another question</label></p>
+<answer name="a" type="text">x</answer>
+<p name="p3"><label name="g" for="$c">Pick</label></p>
+<choiceInput name="c"><choice>yes</choice><choice>no</choice></choiceInput>
+<p><textInput name="t"><label name="own">Name <em>y</em></label></textInput></p>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let id_of = |name: &str| v.id_of(doc.resolve_path(name).unwrap()).unwrap();
+    let children = |name: &str| match element(&root, &v, &doc, name) {
+        FlatDastElement::Element { children, .. } => children.clone(),
+        FlatDastElement::Error { .. } => panic!("an error box"),
+    };
+    // Each paragraph shows its label as an element, not as its text.
+    for (p, l) in [("p1", "l"), ("p2", "f"), ("p3", "g")] {
+        let shown: Vec<Option<u32>> = children(p)
+            .iter()
+            .map(|e| match e {
+                FlatDastContent::Element(e) => Some(e.id),
+                FlatDastContent::Text(_) => None,
+            })
+            .collect();
+        assert_eq!(shown, vec![Some(id_of(l))], "{p}");
+    }
+    let l = element(&root, &v, &doc, "l");
+    let FlatDastElement::Element { name, .. } = l else {
+        panic!()
+    };
+    assert_eq!(name, "label");
+    assert_eq!(
+        children("l").first(),
+        Some(&FlatDastContent::Text("Hi ".into()))
+    );
+    assert_eq!(
+        children("l").last(),
+        Some(&FlatDastContent::Text(" there".into()))
+    );
+    assert!(props(l)["selectedStyle"].is_object());
+    assert!(props(l).get("forTargetElementId").is_none());
+    // A `<label for>` an answer names the input the answer makes.
+    let answer_input = match element(&root, &v, &doc, "a") {
+        FlatDastElement::Element { children, .. } => match &children[0] {
+            FlatDastContent::Element(e) => e.id,
+            _ => panic!(),
+        },
+        _ => panic!(),
+    };
+    let f = props(element(&root, &v, &doc, "f"));
+    assert_eq!(f["forTargetElementId"], Value::from(answer_input));
+    assert_eq!(f["forTargetIsGroup"], Value::from(false));
+    let g = props(element(&root, &v, &doc, "g"));
+    assert_eq!(g["forTargetElementId"], Value::from(id_of("c")));
+    assert_eq!(g["forTargetIsGroup"], Value::from(true));
+    // An input's own label has no style of its own: the input styles it.
+    assert!(
+        props(element(&root, &v, &doc, "own"))
+            .get("selectedStyle")
+            .is_none()
+    );
+}
+
 /// A math value, such as an entry of a `<cumulativeProduct>`, writes its
 /// number by the number-display settings it is under, as `DoenetViewer`
 /// does: `displayDigits="4"` makes `1.0815` show as `1.082`, and with none
@@ -2018,4 +2083,62 @@ fn a_math_value_is_written_by_its_display_settings() {
     };
     assert_eq!(latexes("p1"), ["1.05", "1.082", "1.168", "1.133"]);
     assert_eq!(latexes("p2"), ["1.05", "1.08", "1.17", "1.13"]);
+}
+
+/// An input written in an `<m>` is drawn over a slot of the expression, as
+/// `DoenetViewer` draws it: the `<m>` sends a `latexTemplate` with
+/// `\doenetInputSlot{id}` where each input is, its `embeddedInputs` (those
+/// ids, in order) and the inputs as its only children. A reference to an
+/// input is its value, no slot; an `<m>` with no input sends neither and
+/// no children. `latex` stays the expression with a blank in each empty
+/// input (#3960).
+#[test]
+fn an_input_in_an_m_is_drawn_over_a_slot_of_its_expression() {
+    let doc = load(
+        r#"<p><m name="a">x = <mathInput name="mi" /> + <textInput name="ti" prefill="y" /></m></p>
+<p><m name="r">x = $mi</m></p>
+<p><m name="c">y = <choiceInput name="ci" inline><choice>1</choice><choice>2</choice></choiceInput></m></p>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let id = |n: &str| v.id_of(doc.resolve_path(n).unwrap()).unwrap();
+    let children = |n: &str| -> Vec<u32> {
+        match element(&root, &v, &doc, n) {
+            FlatDastElement::Element { children, .. } => children
+                .iter()
+                .map(|c| match c {
+                    FlatDastContent::Element(e) => e.id,
+                    FlatDastContent::Text(t) => panic!("{n} sends the text {t:?}"),
+                })
+                .collect(),
+            FlatDastElement::Error { .. } => panic!("an error box"),
+        }
+    };
+    let a = props(element(&root, &v, &doc, "a"));
+    let (mi, ti) = (id("mi"), id("ti"));
+    assert_eq!(
+        a["latexTemplate"],
+        Value::from(format!(
+            "x = \\doenetInputSlot{{{mi}}} + \\doenetInputSlot{{{ti}}}"
+        ))
+    );
+    assert_eq!(a["embeddedInputs"], serde_json::json!([mi, ti]));
+    assert_eq!(
+        a["latex"],
+        Value::from("x = \\underline{\\hspace{2em}} + y")
+    );
+    assert_eq!(children("a"), [mi, ti]);
+
+    let r = props(element(&root, &v, &doc, "r"));
+    assert!(!r.contains_key("latexTemplate"), "a reference is no slot");
+    assert!(!r.contains_key("embeddedInputs"));
+    assert_eq!(children("r"), Vec::<u32>::new());
+
+    let c = props(element(&root, &v, &doc, "c"));
+    let ci = id("ci");
+    assert_eq!(
+        c["latexTemplate"],
+        Value::from(format!("y = \\doenetInputSlot{{{ci}}}"))
+    );
+    assert_eq!(children("c"), [ci]);
 }
