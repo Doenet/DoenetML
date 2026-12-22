@@ -70,6 +70,7 @@ import {
     Image,
     Video,
     Embed,
+    Spreadsheet,
     Insert,
     Delete,
     Matching,
@@ -399,6 +400,9 @@ export const TEXT_MODE_COMPONENTS: RendererObject = {
     video: { component: Video, passthroughChildren: true },
     // A GeoGebra material; the cells core has no `<embed>` yet (#2920).
     embed: { component: Embed },
+    // A Handsontable grid; the cells core sends a spreadsheet as a
+    // `tabular` for now (#2923).
+    spreadsheet: { component: Spreadsheet },
     wrapFunctionPeriodic: { component: M },
     wrapNumberPeriodic: { component: M },
     xor: { component: Boolean },
