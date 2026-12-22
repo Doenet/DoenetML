@@ -198,7 +198,6 @@ tagSpecific/ray.test.ts
 tagSpecific/regionBetweenCurves.test.ts
 tagSpecific/regularPolygon.test.ts
 tagSpecific/singlecharactercomponents.test.ts
-tagSpecific/slider.test.ts
 tagSpecific/slopeField.test.ts
 tagSpecific/solveequations.test.ts
 tagSpecific/split.test.ts

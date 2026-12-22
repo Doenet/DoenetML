@@ -4827,9 +4827,9 @@ are in the styles of the objects it names.
 
 - `fixLocation` on every graphical component except point and vector; a circle's radius counting as
   a location.
-- `fixed` on triangle, rectangle, parabola, angle and slider.
+- `fixed` on triangle, rectangle, parabola and angle.
 - That an object that isn't draggable still moves under other changes, for every graphical family.
-- Sliders, and inputs other than `<mathInput>`, inside `<section fixed>`.
+- Inputs other than `<mathInput>` and `<slider>`, inside `<section fixed>`.
 - A reference grid like `context_attributes.test.ts`'s for `fixed` and `fixLocation`, for `hide`,
   `disabled` and `styleNumber`: one shared grid would make INHERITANCE-1.6 and INHERITANCE-2.4
   explicit.

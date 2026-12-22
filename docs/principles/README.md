@@ -444,6 +444,7 @@ single quotes, where a backslash is only itself. The runner refuses an expected 
 | `typeText` | `name`, `value` (text) | types `value` into the text input `name` and enters it |
 | `editText` | `name`, `value` (text) | types `value` into the text input `name` and doesn't enter it: no Enter, and the input keeps focus |
 | `setBoolean` | `name`, `value` (`true`, `false`) | checks or unchecks the boolean input `name` |
+| `slide` | `name`, `to` | moves the handle of the slider `name` to `to`, a number (or the text, in a slider of texts), and lets go; the slider goes to the nearest value it takes, and takes no text it doesn't hold |
 | `choose` | `name`, and `text` or `index` | chooses in the choice input `name`: the choice drawn with the text `text`, or drawn at the place `index`, from 1, in the order shown; with `selectMultiple`, a list of them, which is then every choice selected (`text: [cat, dog]`; `text: []` unchecks them all) |
 | `click` | `name` | clicks the button `name` (an `<updateValue>`, `<callAction>` or `<triggerSet>`), or the point, polygon (a `<triangle>`, a `<rectangle>`, a `<regularPolygon>`), line segment or polyline `name` |
 | `submit` | `name` | clicks the check-work button of the answer `name` (or of a `<pretzel>`, `<matching>` or `<cardSort>`, graded as one), or of the container `name` with section-wide check work, which submits every answer in it |
@@ -480,7 +481,8 @@ choices, or more or fewer than one choice in an input without `selectMultiple`. 
 sent, and so is the selection the input already has: a reader's renderer sends neither, but the
 core API can, and the core, not the step, refuses the one and finds no change in the other, as a
 disabled input refuses what is typed into it and an entry the same as the value isn't a change; for
-`click`, the button's own action on both (`updateValue`,
+`slide`, `changeValue` with the `value` slid to, on both (a value between the slider's own, or outside
+its range, too, which a renderer rounds first but the core API can be sent); for `click`, the button's own action on both (`updateValue`,
 `callAction`, `triggerActions`), or an object's click naming the object clicked (`componentIdx`), as
 the JavaScript renderers send it, on both: a point's `pointClicked`, a polygon's (and a triangle's, a
 rectangle's and a regular polygon's) `polygonClicked`, a segment's `lineSegmentClicked` and a
@@ -734,6 +736,10 @@ An `expect` has any of:
       "Speed:", labelPosition: start }`. An answer with no input, or several, has none. They are
       what a core sends its renderer: whether the viewer draws the label on that side is not
       checked here (a Cypress test's to check, as #4200's).
+    - A `<slider>`'s (`kind: slider`): `value`, the value its handle is at; `valueShown`, that value
+      as it is written beside the slider (`""` when `showValue` is off); `label` and
+      `labelHasLatex`; `ticks`, whether tick marks are drawn; and `width`, a CSS length. A field a
+      core doesn't send fails the check as not sent. `shows` doesn't show a slider.
     - An image's, a video's, a graph's, a chart's, an input's and an answer's (its input's)
       `description`, the text of the `<description>` it is drawn with (`descriptions.ts`); an input or
       an answer with none has no such field.
