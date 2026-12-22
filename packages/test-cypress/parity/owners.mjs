@@ -112,6 +112,9 @@ const TABLE = [
             "sbsGroup",
             "stack",
             "figure",
+            "ul",
+            "ol",
+            "li",
             "blockQuote",
         ],
     ],
@@ -151,8 +154,8 @@ for (const [stream, issue, comps] of TABLE) {
     for (const c of comps) BY_COMPONENT.set(c, { stream, issue });
 }
 
-/** The page frame, base styles, paragraphs, titles, sections, lists and
- * errors are V's, under #3960, as is any renderer the table doesn't name. */
+/** The page frame, base styles, paragraphs, titles, sections and errors
+ * are V's, under #3960, as is any renderer the table doesn't name. */
 const DEFAULT = { stream: "V", issue: 3960 };
 
 /** `{ stream, issue }` for a component type (or `(page)`, `document`). */
