@@ -7,6 +7,29 @@ use crate::spec;
 spec! {
     sequence;
 
+    // An index that sums references and literals is read when the
+    // document runs (row 8 of the viewer's core requests).
+    case "an index that sums references and literals" {
+        doenet r#"<sequence name="s" from="1" to="5"/>
+                  <numberInput name="i" value="1"><label>i</label></numberInput>
+                  <number name="j">1</number>
+                  <number name="sum" extend="$s[$i+$j]"/>
+                  <number name="plus" extend="$s[$i + 1]"/>
+                  <number name="less" extend="$s[$j - 1]"/>
+                  <number name="three" extend="$s[$i + $j + 1]"/>"#;
+        diagnostics["doenet-i0054", "doenet-i0054", "doenet-i0054"]
+        expect { "sum.value" = 2, "plus.value" = 2, "less.value" = crate::program::MISSING, "three.value" = 3 }
+        request { "i.value" = 3 }
+        expect { "sum.value" = 4, "plus.value" = 4, "three.value" = 5 }
+        request { "i.value" = 5 }
+        expect { "sum.value" = crate::program::MISSING, "plus.value" = crate::program::MISSING, "three.value" = crate::program::MISSING }
+    }
+
+    case "refused: an index that subtracts a reference" {
+        doenet r#"<sequence name="s" from="1" to="5"/><number name="j">1</number><number name="i">2</number><p>$s[$i-$j]</p>"#;
+        diagnostics["cells-dynamic-index"]
+    }
+
     case "from and to, by every name and by index" {
         doenet r#"<sequence name="s" from="1" to="5"/>
                   <number name="third">$s[3]</number>"#;

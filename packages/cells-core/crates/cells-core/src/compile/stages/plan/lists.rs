@@ -677,33 +677,25 @@ impl<'a> Planning<'a> {
             .rd
             .point_per_iteration(st, se, crate::components::Role::ListPoint.ty())?;
         let row = self.rd.referent_row(st, se);
-        let d = self.rd.dast;
-        // A rebuilt copy is of its source's tag.
-        let tag_node = if row.source != NodeId::NONE {
-            row.source
-        } else {
-            row.node
-        };
-        if d.kind(tag_node) != NodeKind::Element || d.str(tag_node) != "repeatForSequence" {
-            return None;
-        }
-        let text = |name: &str| -> Option<Option<f64>> {
-            match d.attr_peek(row.attr_node(d, name), name) {
-                None => Some(None),
-                Some(a) => self.rd.attr_text(a)?.trim().parse::<f64>().ok().map(Some),
+        let n = match tag_of(self.rd.dast, row) {
+            Some("repeatForSequence") => self.literal_sequence_count(row)?,
+            // A repeat over one sequence counted literally (`for="$s"`).
+            Some("repeat") => {
+                let d = self.rd.dast;
+                let [m] = super::repeat_literal::refs_of_for(d, row.attr_node(d, "for"))?[..]
+                else {
+                    return None;
+                };
+                let s = self.rd.plan_ref(&mut self.ar, st, row.name_scope, m).ok()?;
+                let (qt, qe) = self.rd.static_target(&self.ar, st, s)?;
+                let seq = self.rd.referent_row(qt, qe);
+                if tag_of(d, seq) != Some("sequence") {
+                    return None;
+                }
+                self.literal_sequence_count(seq)?
             }
+            _ => return None,
         };
-        if d.attr_peek(row.attr_node(d, "exclude"), "exclude")
-            .is_some()
-        {
-            return None;
-        }
-        let (_, _, n) = crate::program::sequence_parameters(
-            text("from")?,
-            text("to")?,
-            text("step")?,
-            text("length")?,
-        )?;
         if !(n.is_finite() && n >= 0.0 && n <= crate::limits::MAX_VEC_IN as f64) {
             return None;
         }
@@ -715,6 +707,31 @@ impl<'a> Planning<'a> {
             out.push(self.ar.push_ref(q));
         }
         Some(out)
+    }
+
+    /// The count of sequence `row` (a `<sequence>`, a
+    /// `<repeatForSequence>`) when its parameters are written literally,
+    /// as numbers, and it excludes none; None otherwise.
+    fn literal_sequence_count(&self, row: &Elem) -> Option<f64> {
+        let d = self.rd.dast;
+        let number = |name: &str| -> Option<Option<f64>> {
+            match d.attr_peek(row.attr_node(d, name), name) {
+                None => Some(None),
+                Some(a) => self.rd.attr_text(a)?.trim().parse::<f64>().ok().map(Some),
+            }
+        };
+        if d.attr_peek(row.attr_node(d, "exclude"), "exclude")
+            .is_some()
+        {
+            return None;
+        }
+        let (_, _, n) = crate::program::sequence_parameters(
+            number("from")?,
+            number("to")?,
+            number("step")?,
+            number("length")?,
+        )?;
+        Some(n)
     }
 
     /// A piece of a point list, `(a, b)`, as its two coordinates.
@@ -785,28 +802,7 @@ impl<'a> Planning<'a> {
 
     /// A piece of text parsed as math, as written (`1+1`, `pi`, `x`); None
     /// when it is no math.
-    pub(super) fn text_math(
-        &mut self,
-        text: &str,
-        opts: Option<crate::sym::ParseOpts>,
-    ) -> Option<ExprId> {
-        // Read with its list's options (#2986): the engine's to read, as a
-        // `<math>`'s own text with options is.
-        if let Some(opts) = opts {
-            let mut engine = crate::sym::Engine::new();
-            if !engine.reads(text, Some(&opts), true) {
-                return None;
-            }
-            let id = self.ar.arena.push(Expr::Written(Vec::new()));
-            self.ar.sym_text.insert(
-                id,
-                SymText::Read {
-                    text: text.to_string(),
-                    opts: Box::new(opts),
-                },
-            );
-            return Some(id);
-        }
+    pub(super) fn text_math(&mut self, text: &str) -> Option<ExprId> {
         let mut toks = Vec::new();
         crate::compile::ir::expr::tokenize(text, &mut toks).ok()?;
         let id = self
@@ -862,4 +858,14 @@ fn stands_as_row(child: ComponentType, row: ComponentType) -> bool {
         || matches!((child.tag(), row), ("number", r) if r == Role::Value.ty())
         || matches!((child.tag(), row), ("text", r) if r == Role::TextValue.ty())
         || matches!((child.tag(), row), ("boolean", r) if r == Role::BooleanValue.ty())
+}
+
+/// The tag element `row` is written as: a rebuilt copy's, its source's.
+fn tag_of<'d>(d: &'d crate::dast::Dast, row: &Elem) -> Option<&'d str> {
+    let node = if row.source != NodeId::NONE {
+        row.source
+    } else {
+        row.node
+    };
+    (d.kind(node) == NodeKind::Element).then(|| d.str(node))
 }

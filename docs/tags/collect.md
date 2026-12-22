@@ -451,14 +451,6 @@ doenetML: |
   <p>[$c.numItems] [$c2.numItems]</p>
 expect:
   shows: "1 2 1, 2 1 [2] [1]"
-expectedFailures:
-  cells:
-    ref: "#3003"
-    reason: "a collect has no numItems"
-    fails:
-      - "after the load: shows"
-      - 'after the load: unexpected error cells-unknown-prop at "$c.numItems"'
-      - 'after the load: unexpected error cells-unknown-prop at "$c2.numItems"'
 ```
 
 
