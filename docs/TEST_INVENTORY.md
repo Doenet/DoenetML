@@ -133,7 +133,6 @@ How far a migration has come. Reports, not pass/fail.
 
 | Kind | What it checks | Where | CI | Run |
 | --- | --- | --- | --- | --- |
-| Rust parity dashboard | How much of the JS core the Rust core implements, and how the JS suite does on it, by principle. | `packages/rust-parity/*.ts` | manual: a dashboard | `npm run parity -w @doenet/rust-parity` |
 | JS suite on the Rust core | The JS worker's tests, run against the Rust core. | `packages/doenetml-worker-javascript/src/test/utils/test-core.ts` | manual: most tests are expected to fail; read through the parity dashboard | `npm run test:rust-core -w @doenet/doenetml-worker-javascript` |
 | Coverage matrix | Which tests reach which lines of the cells core; writes `docs/rare-code.md`. | `packages/cells-core/scripts/coverage-{matrix,report}.mjs` | manual: runs every test in its own process with instrumentation; long | `npm run coverage -w @doenet/cells-core` |
 | Viewer parity report | How far the prototype viewer (cells core) draws what the JavaScript viewer draws: DOM, computed styles and pixels of the same documents, ranked by renderer. | `packages/test-cypress/parity/**` | manual: a report, not yet a gate (Doenet/DoenetML#2868) | `npm run parity -w @doenet/test-cypress` |
@@ -160,5 +159,4 @@ Every tracked file matching one of these globs must belong to some kind above. A
 - `packages/*/scripts/*{bench,diff,size,memory,coverage,perf,fuzz,golden,check,lint}*`
 - `packages/benchmark/{src,browser,scripts}/**/*.{mjs,ts,sh}`
 - `packages/memory-benchmark/src/**`
-- `packages/rust-parity/*.ts`
 - not `**/node_modules/**`
