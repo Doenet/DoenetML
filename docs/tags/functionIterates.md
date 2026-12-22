@@ -312,8 +312,8 @@ steps:
     - { do: typeMath, name: n, value: "3", expect: { showsOf: [{ name: p, shows: "( 14, 28 ), ( -112, 126 ), ( 196, 392 )" }] } }
 expectedFailures:
     cells:
-        ref: "#2998, #3444"
-        reason: "one variable is read from the two references, and a tuple from a math input is refused"
+        ref: "#4404"
+        reason: "one variable is read from the two references"
         fails:
             - "after the load: p shows"
             - 'after the load: unexpected error cells-unsupported at "<functionIterates name=\"fi\"'
@@ -523,8 +523,8 @@ expectedFailures:
 
 **Statement.** A function whose variables are as many as its outputs (`variables="u v"`, a
 formula `(v, u+v)`) iterates from an initial value with that many entries, a tuple: each iterate is
-a tuple. A vector in angle brackets, as the formula or the initial value, is read as the tuple
-(point.coordinates). An iterate is read as a point wherever a point is read: a point's content, an extend, a
+a tuple. A vector in angle brackets, as the formula or the initial value, iterates as the tuple does
+(point.coordinates); the initial value itself, in `allIteratesWithInitial`, is shown as written. An iterate is read as a point wherever a point is read: a point's content, an extend, a
 repeat's value (`point.coordinates`); or one entry at a time (`$x[1]`).
 
 ```yaml case
@@ -592,30 +592,40 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a formula and an initial value written as vectors in angle brackets iterate as tuples do
+name: a formula and an initial value written as vectors in angle brackets iterate as tuples do, and the initial value is shown as written
 doenetML: |
-    <mathInput name="n" prefill="2"/>
+    <mathInput name="u" prefill="⟨2,1⟩"/><mathInput name="a" prefill="3"/><mathInput name="n" prefill="2"/>
     <setup>
-      <function name="f" variables="u v">⟨v, u+v⟩</function>
-      <function name="g" variables="u v">(v, u+v)</function>
-      <functionIterates name="a" function="$f" initialValue="⟨1,1⟩" numIterates="$n"/>
-      <functionIterates name="b" function="$g" initialValue="⟨1,1⟩" numIterates="$n"/>
+      <function name="f" variables="x y" simplify>⟨$a x-2y, x+4y⟩</function>
+      <functionIterates name="fi" function="$f" initialValue="$u" numIterates="$n"/>
+      <function name="g" variables="x y">(y, x+y)</function>
+      <functionIterates name="gi" function="$g" initialValue="⟨1,1⟩" numIterates="2"/>
     </setup>
-    <p name="p">$a.iterates|$b.iterates</p>
-expect: { showsOf: [{ name: p, shows: "(1, 2), (2, 3)|(1, 2), (2, 3)" }] }
+    <p name="p">$fi.iterates</p>
+    <p name="q">$gi.iterates|$gi.allIteratesWithInitial</p>
+expect: { showsOf: [{ name: p, shows: "(4, 6), (0, 28)" }, { name: q, shows: "(1, 2), (2, 3)|\\langle 1, 1 \\rangle, (1, 2), (2, 3)" }] }
 steps:
-    - { do: typeMath, name: n, value: "3", expect: { showsOf: [{ name: p, shows: "(1, 2), (2, 3), (3, 5)|(1, 2), (2, 3), (3, 5)" }] } }
+    - { do: typeMath, name: u, value: "\\langle -8,9 \\rangle", expect: { showsOf: [{ name: p, shows: "(-42, 28), (-182, 70)" }] } }
+    - { do: typeMath, name: a, value: "-4", expect: { showsOf: [{ name: p, shows: "(14, 28), (-112, 126)" }] } }
+    - { do: typeMath, name: n, value: "3", expect: { showsOf: [{ name: p, shows: "(14, 28), (-112, 126), (196, 392)" }] } }
 expectedFailures:
     cells:
         ref: "#4401"
         reason: "a vector in angle brackets is refused"
         fails:
             - "after the load: p shows"
-            - 'after the load: unexpected error cells-unsupported at "<functionIterates name=\"a\"'
-            - 'after the load: unexpected error cells-bad-math at "<functionIterates name=\"b\"'
+            - "after the load: q shows"
+            - 'after the load: unexpected error cells-unsupported at "<functionIterates name=\"fi\"'
+            - 'after the load: unexpected error cells-bad-math at "<functionIterates name=\"gi\"'
             - "after step 1 (typeMath): p shows"
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<functionIterates name=\"a\"'
-            - 'after step 1 (typeMath): unexpected error cells-bad-math at "<functionIterates name=\"b\"'
+            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<functionIterates name=\"fi\"'
+            - 'after step 1 (typeMath): unexpected error cells-bad-math at "<functionIterates name=\"gi\"'
+            - "after step 2 (typeMath): p shows"
+            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<functionIterates name=\"fi\"'
+            - 'after step 2 (typeMath): unexpected error cells-bad-math at "<functionIterates name=\"gi\"'
+            - "after step 3 (typeMath): p shows"
+            - 'after step 3 (typeMath): unexpected error cells-unsupported at "<functionIterates name=\"fi\"'
+            - 'after step 3 (typeMath): unexpected error cells-bad-math at "<functionIterates name=\"gi\"'
 ```
 
 ## Attributes
@@ -994,8 +1004,8 @@ expectedFailures:
         fails:
             - 'after step 2 (typeMath): no info at "function=\"$f\""'
     cells:
-        ref: "#2998, #3444"
-        reason: "one variable is read from the reference, and a tuple from a math input is refused"
+        ref: "#4404, #4299"
+        reason: "one variable is read from the reference, and the iterates are blank with no info"
         fails:
             - "after the load: p shows"
             - "after step 1 (typeMath): p shows"

@@ -25,11 +25,11 @@ its content (or in `coords`, point.attributes). `<point>(1, 2)</point>` is the p
 three dimensions. The content may be any math whose value is a tuple or a vector: arithmetic on
 points and tuples, a `<vector>`, a reference to a point or a math. A vector in angle brackets,
 `⟨5,6⟩` (`\langle 5,6 \rangle` in a `<math format="latex">`), gives the coordinates 5 and 6. The same holds wherever a
-tuple is read as a point, a vector or an iterate: `⟨a,b⟩` reads the same as `(a,b)`. In a `<math>` it
-stays a vector. A single value is a point of one dimension. A point with no
+tuple is read as a point, a vector or an iterate: `⟨a,b⟩` reads the same as `(a,b)`. A `<math>`
+holding `⟨a,b⟩` shows it as a vector. A single value is a point of one dimension. A point with no
 coordinates is the origin, (0, 0). A comma outside brackets, as in `<point>1, 2</point>`, is an
 error at the point. The keyboard's less-than and greater-than signs aren't brackets, so the comma
-in `&lt;1,2&gt;` is outside brackets too, and the same error. An array in square brackets, `[5,6]`, isn't coordinates: it gives a blank
+in `&lt;1,2&gt;` is outside brackets, and is the same error. An array in square brackets, `[5,6]`, isn't coordinates: it gives a blank
 coordinate, with a warning at the point suggesting `(5,6)` (VALUES-2.6). A blank coordinate takes
 no drag: dragging the point leaves what the array comes from as it was. A `<point>` written as content gives its
 coordinates, as a reference to one does, and a drag of the outer point moves it. A coordinate may
@@ -296,20 +296,34 @@ expect:
 ```
 
 ```yaml case
-name: a comma outside brackets in a circle's center is an error, less-than and greater-than signs around it or not
-doenetML: <graph><circle center="1,2"/><circle center="&lt;1,2&gt;"/></graph>
-expect:
-    diagnostics:
-        - { level: error, marks: '<circle center="1,2"/>', code: doenet-e0098 }
-        - { level: error, marks: '<circle center="&lt;1,2&gt;"/>', code: doenet-e0098 }
+name: a tuple or a vector in angle brackets beside a point in a list, a sort or a shuffle is a point
+doenetML: |
+    <p name="p"><list><point>(3,4)</point> ⟨1,2⟩</list></p>
+    <p name="q"><sort><point>(3,4)</point> (1,2)</sort></p>
+    <p name="r"><sort><point>(3,4)</point> ⟨1,2⟩</sort></p>
+    <p name="s"><shuffle><point>(3,4)</point> ⟨3,4⟩</shuffle></p>
+expect: { showsOf: [{ name: p, shows: "(3, 4), (1, 2)" }, { name: q, shows: "(1, 2), (3, 4)" }, { name: r, shows: "(1, 2), (3, 4)" }, { name: s, shows: "(3, 4), (3, 4)" }] }
 expectedFailures:
-    cells:
-        ref: "#4402"
-        reason: "no diagnostic for the first, and a warning for the second"
+    js:
+        ref: "#4403"
+        reason: "in a sort or a shuffle, the vector is read as a math"
         fails:
-            - 'after the load: no error at "<circle center=\"1,2\"/>"'
-            - 'after the load: no error at "<circle center=\"&lt;1,2&gt;\"/>"'
-            - 'after the load: unexpected warning doenet-w0033 at "<circle center=\"&lt;1,2&gt;\"/>"'
+            - "after the load: r shows"
+            - "after the load: s shows"
+            - 'after the load: unexpected error doenet-e0076 at "<sort><point>(3,4)</point> ⟨1,2⟩</sort>"'
+            - 'after the load: unexpected error doenet-e0076 at "<shuffle><point>(3,4)</point> ⟨3,4⟩</shuffle>"'
+    cells:
+        ref: "#4389, #4405"
+        reason: "the vector is split at its comma in a list, and the text beside a point is refused in a sort or a shuffle"
+        fails:
+            - "after the load: p shows"
+            - "after the load: q shows"
+            - "after the load: r shows"
+            - "after the load: s shows"
+            - 'after the load: unexpected error cells-bad-math at "<list><point>(3,4)</point> ⟨1,2⟩</list>"'
+            - 'after the load: unexpected error cells-unsupported at "<sort><point>(3,4)</point> (1,2)</sort>"'
+            - 'after the load: unexpected error cells-unsupported at "<sort><point>(3,4)</point> ⟨1,2⟩</sort>"'
+            - 'after the load: unexpected error cells-unsupported at "<shuffle><point>(3,4)</point> ⟨3,4⟩</shuffle>"'
 ```
 
 ### point.attributes: `coords`, `xs`, `x`, `y` and `z` give its coordinates as attributes

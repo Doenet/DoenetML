@@ -20,7 +20,8 @@ a reference's exact `value`, written at the end of the document without changing
 ### circle.definition: a circle is given by its `center` and its `radius`
 
 **Statement.** `center` is a circle's center, a point, and `radius` its radius. Unwritten, the
-center is the origin and the radius 1. A negative radius is 0. A point may be a reference to a
+center is the origin and the radius 1. A comma outside brackets in `center`, as in `center="1, 2"`,
+is an error at the circle (LISTS-1.7). A negative radius is 0. A point may be a reference to a
 point, which it then is (ATTRIBUTES-1.2: a drag of the circle moves the point, INTERACTION-1.2).
 With nothing else written, a circle isn't filled, has no label, and a reader can drag it. Outside a
 graph a circle draws nothing, and its properties can still be read: at the document's top level
@@ -81,6 +82,23 @@ name: outside a graph a circle draws nothing, and its properties are read
 doenetML: <circle name="c" center="(1,2)" radius="2"/><p>$c.radius $c.diameter</p>
 expect:
     shows: "2 4"
+```
+
+```yaml case
+name: a comma outside brackets in a circle's center is an error, less-than and greater-than signs around it or not
+doenetML: <graph><circle center="1,2"/><circle center="&lt;1,2&gt;"/></graph>
+expect:
+    diagnostics:
+        - { level: error, marks: '<circle center="1,2"/>', code: doenet-e0098 }
+        - { level: error, marks: '<circle center="&lt;1,2&gt;"/>', code: doenet-e0098 }
+expectedFailures:
+    cells:
+        ref: "#4402"
+        reason: "no diagnostic for the first, and a warning for the second"
+        fails:
+            - 'after the load: no error at "<circle center=\"1,2\"/>"'
+            - 'after the load: no error at "<circle center=\"&lt;1,2&gt;\"/>"'
+            - 'after the load: unexpected warning doenet-w0033 at "<circle center=\"&lt;1,2&gt;\"/>"'
 ```
 
 ### circle.through: points written as `through` the circle passes through
