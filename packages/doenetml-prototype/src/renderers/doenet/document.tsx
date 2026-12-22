@@ -5,7 +5,7 @@ import { Element } from "../element";
 import { useAppSelector, useAppStore } from "../../state/hooks";
 import { darkModeSelector } from "../../state/redux-slices/global";
 import { flatDastSelector } from "../../state/redux-slices/dast";
-import { useT } from "./_english";
+import { useT } from "../../i18n";
 
 type DocumentData = {
     props: {
