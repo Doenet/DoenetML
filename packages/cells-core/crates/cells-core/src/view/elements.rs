@@ -245,7 +245,14 @@ fn contracts() -> &'static [(&'static str, Contract)] {
                 },
             ),
             plain("pre"),
-            plain("blockQuote"),
+            // How it leads a list item, for its top margin.
+            (
+                "blockQuote",
+                Contract {
+                    props: Some(|r, c| props_of(layout::list_item_lead(r.doc, c).into())),
+                    ..Contract::default()
+                },
+            ),
             (
                 "proof",
                 Contract {
@@ -709,6 +716,9 @@ fn figure_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
             flag(r.doc, c, "suppressFigureNameInCaption").into(),
         ),
     ])
+    .into_iter()
+    .chain(props_of(layout::list_item_lead(r.doc, c).into()))
+    .collect()
 }
 
 /// A list's props (#3350): its depth among the lists around it, its

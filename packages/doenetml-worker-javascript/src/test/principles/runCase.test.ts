@@ -1134,6 +1134,63 @@ for (const core of ["js", "cells"] as CoreName[]) {
     );
 }
 
+describe("an open or a close step on a hint the host hides", () => {
+    it("fails on the JavaScript core, which sends the hint hidden by the host", async () => {
+        const got = await failures(
+            {
+                doenetML: '<hint name="h"><p>y</p></hint>',
+                flags: { showHints: false },
+                expect: {},
+                steps: [{ do: "open", name: "h", expect: {} }],
+            },
+            "js",
+        );
+        expect(got).toMatch(/can't open "h": the host hides hints/);
+    });
+});
+
+describe("an open or a close step", () => {
+    it("sends what each core's renderer sends for a click on the heading", () => {
+        const step = (d: "open" | "close") =>
+            ({ do: d, name: "x" }) as Extract<Step, { do: "open" | "close" }>;
+        for (const core of ["js", "cells"] as const) {
+            expect(stepActions(core, step("open"), 3, "solution")).toEqual([
+                { componentIdx: 3, actionName: "revealSolution", args: {} },
+            ]);
+            expect(stepActions(core, step("close"), 3, "solution")).toEqual([
+                { componentIdx: 3, actionName: "closeSolution", args: {} },
+            ]);
+            expect(stepActions(core, step("open"), 3, "section")).toEqual([
+                { componentIdx: 3, actionName: "revealSection", args: {} },
+            ]);
+            expect(stepActions(core, step("close"), 3, "aside")).toEqual([
+                { componentIdx: 3, actionName: "closeSection", args: {} },
+            ]);
+        }
+        expect(stepActions("js", step("open"), 3, "hint")).toEqual([
+            { componentIdx: 3, actionName: "revealHint", args: {} },
+        ]);
+        expect(stepActions("js", step("close"), 3, "hint")).toEqual([
+            { componentIdx: 3, actionName: "closeHint", args: {} },
+        ]);
+        expect(stepActions("cells", step("open"), 3, "hint")).toEqual([
+            { componentIdx: 3, actionName: "toggle", args: { open: true } },
+        ]);
+        expect(stepActions("cells", step("close"), 3, "hint")).toEqual([
+            { componentIdx: 3, actionName: "toggle", args: { open: false } },
+        ]);
+    });
+    it("is refused for what has no heading to click", () => {
+        const open = { do: "open", name: "x" } as Extract<Step, { do: "open" }>;
+        expect(() => stepActions("js", open, 3, "p")).toThrow(
+            /no open for a <p>/,
+        );
+        expect(() => stepActions("cells", open, 3, "mathInput")).toThrow(
+            /only a solution, a hint or a collapsible division/,
+        );
+    });
+});
+
 describe("a choose step driven outside runCase", () => {
     const step = { do: "choose", name: "ci", text: "dog" } as Extract<
         Step,
@@ -1240,3 +1297,70 @@ describe("the cells core's save and reload of an edit not entered", () => {
         );
     });
 });
+
+for (const core of ["js", "cells"] as CoreName[]) {
+    describe(`an open or a close step a reader can't make, on the ${core} core`, () => {
+        it("fails on a division that isn't collapsible", async () => {
+            const got = await failures(
+                {
+                    doenetML: '<section name="s"><p>x</p></section>',
+                    expect: {},
+                    steps: [{ do: "open", name: "s", expect: {} }],
+                },
+                core,
+            );
+            expect(got).toMatch(
+                /a division that isn't collapsible has no heading to click/,
+            );
+        });
+        it("fails on what is open already, as a click would close it", async () => {
+            const got = await failures(
+                {
+                    doenetML:
+                        '<section name="s" collapsible><p>x</p></section>',
+                    expect: {},
+                    steps: [{ do: "open", name: "s", expect: {} }],
+                },
+                core,
+            );
+            expect(got).toMatch(/can't open "s": it is open already/);
+        });
+        it("fails on what is closed already, as a click would open it", async () => {
+            const got = await failures(
+                {
+                    doenetML: '<hint name="h"><p>y</p></hint>',
+                    expect: {},
+                    steps: [{ do: "close", name: "h", expect: {} }],
+                },
+                core,
+            );
+            expect(got).toMatch(/can't close "h": it is closed already/);
+        });
+        it("fails on what isn't drawn", async () => {
+            const got = await failures(
+                {
+                    doenetML:
+                        '<section hide><solution name="sol"><p>x</p></solution></section>',
+                    expect: {},
+                    steps: [{ do: "open", name: "sol", expect: {} }],
+                },
+                core,
+            );
+            expect(got).toMatch(/can't open "sol": it isn't drawn/);
+        });
+        it("fails closing a solution that can't be closed", async () => {
+            const got = await failures(
+                {
+                    doenetML: '<solution name="sol"><p>x</p></solution>',
+                    flags: { solutionDisplayMode: "displayed" },
+                    expect: {},
+                    steps: [{ do: "close", name: "sol", expect: {} }],
+                },
+                core,
+            );
+            expect(got).toMatch(
+                /can't close "sol": the solution can't be closed/,
+            );
+        });
+    });
+}

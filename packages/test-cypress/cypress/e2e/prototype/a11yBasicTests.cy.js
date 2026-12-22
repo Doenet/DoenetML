@@ -1460,16 +1460,12 @@ describe(
             });
         });
 
-        knownFailure(
-            "#2927",
-            "axe finds a serious violation on the prototype",
-            "buttons",
-            () => {
-                cy.window().then(async (win) => {
-                    win.postMessage(
-                        {
-                            usePrototype: true,
-                            doenetML: `
+        it("buttons", () => {
+            cy.window().then(async (win) => {
+                win.postMessage(
+                    {
+                        usePrototype: true,
+                        doenetML: `
     <math name="x">0</math>
 
     <p name="p">
@@ -1481,18 +1477,17 @@ describe(
         <updateValue target="$x" newValue="$x+1" styleNumber="6"><label>Increment x</label></updateValue>
     </p>
     `,
-                        },
-                        "*",
-                    );
-                });
+                    },
+                    "*",
+                );
+            });
 
-                cy.get("#p").should("be.visible");
+            cy.get("#p").should("be.visible");
 
-                cy.checkAccessibility([".doenet-document"], {
-                    onlyWarnImpacts: ["moderate", "minor"],
-                });
-            },
-        );
+            cy.checkAccessibility([".doenet-document"], {
+                onlyWarnImpacts: ["moderate", "minor"],
+            });
+        });
 
         it("text color contrast", () => {
             cy.window().then(async (win) => {

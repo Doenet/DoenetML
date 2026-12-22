@@ -4,6 +4,7 @@ import Select, {
     type MultiValue,
     type MultiValueRemoveProps,
     type SingleValue,
+    type StylesConfig,
 } from "react-select";
 import type { Action } from "@doenet/doenetml-worker";
 import { BasicComponent } from "../types";
@@ -12,7 +13,11 @@ import { renderingOnServerSelector } from "../../state/redux-slices/global";
 import { coreActions } from "../../state/redux-slices/core";
 import { Element } from "../element";
 import { accessibleName, processLabelWithMath } from "./_labeled-input";
-import { useDelegatedCheckWork, useInputCreditClass } from "./_input-credit";
+import {
+    useDelegatedCheckWork,
+    useInputCreditClass,
+    useInputValidationState,
+} from "./_input-credit";
 // `DoenetViewer`'s own stylesheet for the choices, so the two can't drift.
 import "../../../../doenetml/src/Viewer/renderers/choiceInput.css";
 import { suffixedId } from "../utils";
@@ -102,6 +107,7 @@ export const ChoiceInput: BasicComponent<ChoiceInputData> = ({
     const componentId = node.data.id;
     const props = node.data.props;
     const creditClass = useInputCreditClass(props.creditAchieved);
+    const validationState = useInputValidationState(props.creditAchieved);
     const checkWork = useDelegatedCheckWork(htmlId);
 
     // choiceOrder[i] is a 1-based index into node.children (original order).
@@ -191,6 +197,7 @@ export const ChoiceInput: BasicComponent<ChoiceInputData> = ({
                 placeHolder={props.placeHolder ?? ""}
                 disabled={!!props.disabled}
                 creditClass={creditClass}
+                validationState={validationState ?? "unvalidated"}
                 label={displayLabel}
                 shortDescription={props.shortDescription}
                 externalLabel={props.externalLabel}
@@ -306,7 +313,7 @@ function keepNestedControlsApart(e: React.MouseEvent<HTMLLabelElement>) {
     const target = e.target as Element;
     if (target === own) return;
     const control = target.closest(
-        "input, select, textarea, button, [contenteditable], [role=combobox], [role=listbox], [role=option], .choice-input-select, .mathInputWrapper, .boolean-container",
+        "input, select, textarea, button, [contenteditable], [role=combobox], [role=listbox], [role=option], .custom-select, .mathInputWrapper, .boolean-container",
     );
     if (control && control !== own && e.currentTarget.contains(control)) {
         e.preventDefault();
@@ -319,6 +326,49 @@ function keepNestedControlsApart(e: React.MouseEvent<HTMLLabelElement>) {
  * while none is chosen. Its border shows the credit of a just-submitted
  * answer, which a screen reader hears with its name.
  */
+/** The value's padding, as `DoenetViewer`'s inline choice input pads it. */
+const VALUE_PADDING = "2px 0px 2px 6px";
+
+/** `DoenetViewer`'s react-select styles for an inline choice input. Its
+ * menu isn't portaled out of the document here, so the theme's colors
+ * reach it and dark mode needs no colors of its own. */
+const SELECT_STYLES = (disabled: boolean): StylesConfig<Option, boolean> => ({
+    control: (provided) => ({
+        ...provided,
+        background: "var(--canvas)",
+        color: "var(--canvasText)",
+        minHeight: "0.8lh",
+        pointerEvents: disabled ? "auto" : undefined,
+        boxShadow: "none",
+        border: "none",
+    }),
+    singleValue: (provided) => ({ ...provided, color: "var(--canvasText)" }),
+    valueContainer: (provided) => ({ ...provided, padding: VALUE_PADDING }),
+    input: (provided) => ({
+        ...provided,
+        margin: "0px",
+        color: "var(--canvasText)",
+    }),
+    indicatorSeparator: () => ({ display: "none" }),
+    indicatorsContainer: (provided) => ({ ...provided, height: "0.8lh" }),
+    dropdownIndicator: (provided) => ({ ...provided, padding: "2px" }),
+    menu: (provided) => ({
+        ...provided,
+        backgroundColor: "var(--canvas)",
+        zIndex: 20,
+    }),
+    option: (provided, state) => ({
+        ...provided,
+        cursor: state.isDisabled ? "not-allowed" : "pointer",
+        backgroundColor: state.isSelected
+            ? "#0056b3" // a darker blue, for contrast with white
+            : state.isFocused
+              ? "color-mix(in srgb, var(--canvasText) 10%, var(--canvas))"
+              : "var(--canvas)",
+        color: state.isSelected ? "#fff" : "var(--canvasText)",
+    }),
+});
+
 function InlineChoiceInput({
     htmlId,
     options,
@@ -327,6 +377,7 @@ function InlineChoiceInput({
     placeHolder,
     disabled,
     creditClass,
+    validationState,
     label,
     shortDescription,
     externalLabel,
@@ -339,6 +390,7 @@ function InlineChoiceInput({
     placeHolder: string;
     disabled: boolean;
     creditClass?: string;
+    validationState: string;
     label: React.ReactNode;
     shortDescription: string;
     externalLabel?: string;
@@ -360,57 +412,119 @@ function InlineChoiceInput({
     const value = selectedIndices
         .map((index) => options.find((option) => option.value === index))
         .filter((option): option is Option => option !== undefined);
-    const className = [
-        "choice-input-select",
-        disabled ? "choice-input-select-disabled" : null,
-        creditClass,
-    ]
-        .filter(Boolean)
-        .join(" ");
+    // `DoenetViewer`'s classes: its credit colors the border (choiceInput.css).
+    const className =
+        "custom-select" +
+        (disabled ? " custom-select-disabled" : "") +
+        ` custom-select-${validationState}`;
+    const checkWork = useDelegatedCheckWork(htmlId);
 
+    const labelComponent = label ? (
+        <label
+            id={labelId}
+            htmlFor={inputId}
+            style={{ marginInlineEnd: "4px" }}
+        >
+            {label}
+        </label>
+    ) : null;
+
+    // `DoenetViewer`'s markup: an inline span holding the label and a row of
+    // the dropdown and the check-work button. The dropdown sits over every
+    // choice, unseen, in one grid cell, so the widest choice sets its width.
     return (
-        <span className="choice-input choice-input-inline" id={htmlId}>
-            {label ? (
-                <label id={labelId} htmlFor={inputId} className="input-label">
-                    {label}
-                </label>
-            ) : null}
-            <span className="choice-input-sizer">
-                {/* Every choice, unseen, so the dropdown is as wide as the
-                    widest. */}
-                <span className="choice-input-ghost" aria-hidden={true}>
-                    {options.map((option) => (
-                        <span key={option.value}>{option.content}</span>
-                    ))}
-                </span>
-                <Select<Option, boolean>
-                    inputId={inputId}
-                    className={className}
-                    classNamePrefix="choice-input-select"
-                    isMulti={selectMultiple}
-                    options={options}
-                    value={value}
-                    getOptionLabel={(option) => option.label}
-                    formatOptionLabel={(option) => option.content}
-                    components={{ MultiValueRemove }}
-                    placeholder={placeHolder}
-                    isDisabled={disabled}
-                    isOptionDisabled={(option) => option.isDisabled}
-                    menuPlacement="auto"
-                    aria-labelledby={label ? labelId : undefined}
-                    aria-label={label ? undefined : description || undefined}
-                    aria-description={
-                        label ? description || undefined : named.description
-                    }
-                    onChange={(selected) => {
-                        const chosen = Array.isArray(selected)
-                            ? (selected as MultiValue<Option>)
-                            : selected
-                              ? [selected as NonNullable<SingleValue<Option>>]
-                              : [];
-                        onSelect(chosen.map((option) => option.value));
+        <span
+            style={{ display: "inline" }}
+            id={suffixedId(htmlId, "-container")}
+        >
+            {labelComponent}
+            <span
+                style={{
+                    display: "inline-flex",
+                    alignItems: "flex-start",
+                    verticalAlign: "baseline",
+                }}
+            >
+                <div
+                    style={{
+                        display: "inline-grid",
+                        gridTemplateColumns: "1fr",
+                        alignItems: "center",
+                        verticalAlign: "middle",
+                        fontSize: "80%",
                     }}
-                />
+                >
+                    <div
+                        style={{
+                            gridArea: "1 / 1 / 2 / 2",
+                            visibility: "hidden",
+                            height: 0,
+                            padding: VALUE_PADDING,
+                            border: "1px solid transparent",
+                            whiteSpace: "nowrap",
+                            overflow: "hidden",
+                        }}
+                    >
+                        {options.map((option) => (
+                            <div
+                                key={option.value}
+                                style={{
+                                    whiteSpace: "nowrap",
+                                    padding: VALUE_PADDING,
+                                }}
+                            >
+                                {option.content}
+                                {/* Room for the dropdown's arrow. */}
+                                <span
+                                    style={{
+                                        display: "inline-block",
+                                        width: "30px",
+                                    }}
+                                ></span>
+                            </div>
+                        ))}
+                    </div>
+                    <div style={{ gridArea: "1 / 1 / 2 / 2", width: "100%" }}>
+                        <Select<Option, boolean>
+                            id={htmlId}
+                            inputId={inputId}
+                            className={className}
+                            styles={SELECT_STYLES(disabled)}
+                            isMulti={selectMultiple}
+                            options={options}
+                            value={value}
+                            getOptionLabel={(option) => option.label}
+                            formatOptionLabel={(option) => option.content}
+                            components={{ MultiValueRemove }}
+                            placeholder={placeHolder}
+                            isDisabled={disabled}
+                            isOptionDisabled={(option) => option.isDisabled}
+                            menuPlacement="auto"
+                            aria-labelledby={label ? labelId : undefined}
+                            aria-label={
+                                label ? undefined : description || undefined
+                            }
+                            aria-description={
+                                label
+                                    ? description || undefined
+                                    : named.description
+                            }
+                            onChange={(selected) => {
+                                const chosen = Array.isArray(selected)
+                                    ? (selected as MultiValue<Option>)
+                                    : selected
+                                      ? [
+                                            selected as NonNullable<
+                                                SingleValue<Option>
+                                            >,
+                                        ]
+                                      : [];
+                                onSelect(chosen.map((option) => option.value));
+                            }}
+                        />
+                    </div>
+                </div>
+                {checkWork}
             </span>
         </span>
     );

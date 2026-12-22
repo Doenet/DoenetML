@@ -46,17 +46,23 @@ export function failsProblem(fails: unknown): string | undefined {
  * ending in a letter, digit or `_` ends mid-name where the line goes on
  * with one of them or `-` (a name may have `-`: `P-2`), or with `.` and one
  * of them, or `[` (a path goes on: `g.P`, `$P.x`, `style.markerColor`,
- * `Ps[2]`). */
+ * `Ps[2]`). One ending in `]` ends mid-path where the line goes on with
+ * `.` and one of them, or `[` (`rows[1].cells`). */
 export function namesLine(line: string, entry: string): boolean {
     const endsInWord = /\w$/.test(entry);
+    // An entry ending in an index (`rows[1]`) ends mid-path where the path
+    // goes on (`rows[1].cells`, `Ps[2][1]`).
+    const endsInIndex = /\]$/.test(entry);
     for (
         let at = line.indexOf(entry);
         at !== -1;
         at = line.indexOf(entry, at + 1)
     ) {
+        const rest = line.slice(at + entry.length);
         if (
-            !endsInWord ||
-            !/^(?:[\w-]|\.\w|\[)/.test(line.slice(at + entry.length))
+            endsInWord
+                ? !/^(?:[\w-]|\.\w|\[)/.test(rest)
+                : !endsInIndex || !/^(?:\.\w|\[)/.test(rest)
         ) {
             return true;
         }
@@ -117,7 +123,7 @@ export function namedFailuresProblem(
     if (cut.length > 0) {
         problems.push(
             [
-                `${where} has an entry that ends mid-name in a failure line, where a name or path goes on (a letter, digit, _ or - after it, or a . and one of those, or a [): write it to the end of the name or path:`,
+                `${where} has an entry that ends mid-name in a failure line, where a name or path goes on (a letter, digit, _ or - after it, or a . and one of those, or a [; after an index ], a . and a letter, digit or _, or a [): write it to the end of the name or path:`,
                 ...cut.map((f) => `    ${JSON.stringify(f)}`),
             ].join("\n"),
         );
