@@ -23,8 +23,8 @@ tags don't follow its category here.
 This record is part A of the `<graph>` spec: the region a graph shows, what it draws around its
 objects, its size and layout, its axis labels and its legend. What a graph holds beyond that is
 another spec's: a function or a shape drawn in it, a label on an object (part B), and a
-free-standing `<label>`, `<text>` or `<math>` placed at an anchor, or a constraint to the graph
-(part C). The tests that read the controls a graph adds for its objects (`addControls`) read them
+free-standing `<label>`, `<text>` or `<math>` placed at an anchor (`graph.anchor`), or a constraint to
+the graph (`point.constraints`). The tests that read the controls a graph adds for its objects (`addControls`) read them
 through the private `graphicalDescendantsForControls`; no statement states them, and `renders`
 doesn't describe them.
 

@@ -254,6 +254,28 @@ const VERTEX_DRAGS: Record<string, string> = {
     polyline: "movePolyline",
 };
 
+/** What a drag of something placed at an anchor sends, the same on both
+ * cores: its move, with where its anchor ends (`x`, `y`). */
+const ANCHOR_DRAGS: Record<string, string> = {
+    text: "moveText",
+    label: "moveLabel",
+    number: "moveNumber",
+    integer: "moveNumber",
+    math: "moveMath",
+    m: "moveMath",
+    me: "moveMath",
+    men: "moveMath",
+    md: "moveMath",
+    mdn: "moveMath",
+    textInput: "moveInput",
+    mathInput: "moveInput",
+    booleanInput: "moveInput",
+    updateValue: "moveButton",
+    callAction: "moveButton",
+    triggerSet: "moveButton",
+    image: "moveImage",
+};
+
 /** A drag of a graphical object, released where it ends: the action each
  * core's renderer sends at the end of the drag, the same on both cores but
  * for a point's (`movePoint` in the JavaScript core, `move` in the cells
@@ -310,6 +332,20 @@ function drag(
                         pointCoords: { [part - 1]: to },
                         sourceDetails: { vertex: part - 1 },
                     },
+                },
+            ];
+        }
+        if (componentType in ANCHOR_DRAGS) {
+            if (!isPoint(to)) {
+                throw Error(
+                    `a <${componentType}> is dragged by its anchor to a point, [x, y]`,
+                );
+            }
+            return [
+                {
+                    componentIdx,
+                    actionName: ANCHOR_DRAGS[componentType],
+                    args: { x: to[0], y: to[1] },
                 },
             ];
         }
@@ -649,6 +685,18 @@ export function stepActions(
             return driver.editMath(componentIdx, step.value);
         case "setBoolean":
             return driver.setBoolean(componentIdx, step.value);
+        case "slide":
+            // What each core's slider sends when its handle is let go.
+            if (componentType !== "slider") {
+                throw Error(`a <${componentType}> has no handle to slide`);
+            }
+            return [
+                {
+                    componentIdx,
+                    actionName: "changeValue",
+                    args: { value: step.to },
+                },
+            ];
         case "submit":
             return driver.submit(componentIdx, componentType);
         case "drag":
@@ -769,7 +817,7 @@ async function check(
                 continue;
             }
             const described = element
-                ? describeDrawn(element)
+                ? describeDrawn(element, () => showsOfElement(flatDast, idx))
                 : outside?.name === "graph"
                   ? describeGraph(
                         outside.data?.props ?? {},

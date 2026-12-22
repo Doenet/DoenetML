@@ -35,6 +35,41 @@ function described(d: HeadlessFlatDast, id: number) {
     return describeCorrectness(d, (d.elements as any)[id]);
 }
 
+describe("a slider", () => {
+    const js = {
+        label: "a",
+        labelHasLatex: false,
+        value: 1 / 3,
+        valueForDisplay: 0.333,
+        showValue: true,
+        showTicks: true,
+        width: { size: 50, isAbsolute: false },
+    };
+
+    it("is described by its value, how that is shown, its label, ticks and width", () => {
+        expect(described(dast([["slider", js]]), 0)).toEqual({
+            kind: "slider",
+            label: "a",
+            labelHasLatex: false,
+            value: 1 / 3,
+            valueShown: "0.333",
+            ticks: true,
+            width: "50%",
+        });
+    });
+
+    it("shows no value when showValue is off, and what isn't sent is undefined", () => {
+        expect(
+            described(dast([["slider", { ...js, showValue: false }]]), 0),
+        ).toMatchObject({ valueShown: "" });
+        const cells = described(dast([["slider", { value: 2 }]]), 0)!;
+        expect(cells).toMatchObject({ value: 2 });
+        expect(rendersDifferences({ valueShown: "2" }, cells)).toEqual([
+            'valueShown is not sent, expected "2"',
+        ]);
+    });
+});
+
 /** The JavaScript core's props for an answer or input, as sent. */
 const jsProps = {
     showCheckWork: false,
@@ -534,7 +569,7 @@ describe("a container's check work and title", () => {
         expect(section({ boxed: false })).not.toHaveProperty("titleColor");
     });
 
-    it("describes a slider by its short description alone: sent, sent empty, or not sent", () => {
+    it("describes a slider by its short description: sent, sent empty, or not sent", () => {
         const slider = (props: Record<string, unknown>) =>
             described(
                 dast([
@@ -542,21 +577,23 @@ describe("a container's check work and title", () => {
                     ["slider", props],
                 ]),
                 1,
-            );
+            ) as Record<string, unknown>;
         // The cells core sends one, empty when it reads none.
-        expect(slider({ shortDescription: "Speed", value: 1 })).toEqual({
+        expect(slider({ shortDescription: "Speed", value: 1 })).toMatchObject({
             kind: "slider",
             shortDescription: "Speed",
         });
-        expect(slider({ shortDescription: "", value: 1 })).toEqual({
+        expect(slider({ shortDescription: "", value: 1 })).toMatchObject({
             kind: "slider",
             shortDescription: "",
         });
         // The JavaScript core sends none: not sent.
-        expect(slider({ value: 1 })).toEqual({
-            kind: "slider",
-            shortDescription: undefined,
-        });
+        const none = slider({ value: 1 });
+        expect(none.kind).toBe("slider");
+        expect(none.shortDescription).toBeUndefined();
+        expect(
+            rendersDifferences({ shortDescription: "" }, none as any),
+        ).toEqual(['shortDescription is not sent, expected ""']);
     });
 
     it("describes none of what shows no correctness", () => {

@@ -11,7 +11,7 @@ description shows nothing. What a component is named by is read with `renders`: 
 `shortDescription`, the text it is named by (`""` with none); a graph's, an image's and a chart's
 `decorative`; and a matrix input's and a fraction input's `boxesNamed`, whether each of its boxes
 has a name of its own ([README](README.md#checks-of-one-component)). An answer's is the input's it
-makes. A `<slider>` drawn outside a graph is described by its `shortDescription` alone.
+makes. A `<slider>` drawn outside a graph is described by its `shortDescription`, with what it draws.
 
 A component a reader would meet with no name, no short description, no label and not `decorative`,
 is reported at load by an accessibility diagnostic (DIAGNOSTICS-1.3), which a case checks with

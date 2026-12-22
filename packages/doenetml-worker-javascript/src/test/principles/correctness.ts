@@ -44,6 +44,10 @@
  * what the renderer is sent: that it draws the label on that side is the
  * viewer's to check.
  *
+ * A slider's description is the value its handle is at, the value written
+ * beside it, its label, its ticks, its width and its short description. The
+ * cells core sends its value and its label only.
+ *
  * The JavaScript core sends each element what its renderer reads
  * (`checkWork.tsx`): `justSubmitted`, `creditAchieved` (a container's
  * check work its `creditAchievedForCheckWork` when it sends one),
@@ -161,6 +165,25 @@ export type InputDescription = LabelDescription & {
      * where the core sends none. */
     minWidth?: string;
 };
+/** A slider's: where its handle is and what is drawn around it. A field a
+ * core doesn't send is `undefined`. */
+export type SliderDescription = {
+    kind: "slider";
+    label?: string;
+    labelHasLatex?: boolean;
+    /** The value its handle is at. */
+    value?: number | string;
+    /** The value written beside it, as displayed; `""` when it isn't
+     * shown. */
+    valueShown?: string;
+    /** Whether tick marks are drawn. */
+    ticks?: boolean;
+    /** Its width, a CSS length. */
+    width?: string;
+    /** What it is named by, its short description (`./descriptions.ts`),
+     * `undefined` when none is sent. */
+    shortDescription?: string;
+};
 export type ContainerDescription = Partial<
     Omit<DivisionDescription, "kind">
 > & {
@@ -186,17 +209,10 @@ export type DescribedDescription = {
 export type CorrectnessDescription =
     | AnswerDescription
     | InputDescription
+    | SliderDescription
     | ContainerDescription
     | DisclosureDescription
-    | DescribedDescription
-    | SliderDescription;
-
-/** A `<slider>` drawn outside a graph: only what it is named by, its short
- * description (`./descriptions.ts`), `undefined` when none is sent. */
-export type SliderDescription = {
-    kind: "slider";
-    shortDescription?: string;
-};
+    | DescribedDescription;
 
 /** The fields a `renders` check may name for these, and in a `checkWork`. */
 export const CORRECTNESS_FIELDS = new Set([
@@ -227,6 +243,10 @@ export const PRESENTATION_FIELDS = new Set([
     "labelHasLatex",
     "labelPosition",
     "inline",
+    // A slider's.
+    "value",
+    "valueShown",
+    "ticks",
 ]);
 export const CHECK_WORK_FIELDS = new Set([
     "state",
@@ -514,6 +534,27 @@ function inputPresentation(
     return {};
 }
 
+/** What the slider `element` draws, from what its core sends. */
+function describeSlider(element: HeadlessFlatDastElement): SliderDescription {
+    const props = propsOf(element);
+    return {
+        kind: "slider",
+        label: props.label,
+        labelHasLatex: props.labelHasLatex,
+        value: props.value,
+        valueShown:
+            props.showValue === false
+                ? ""
+                : props.showValue === undefined ||
+                    props.valueForDisplay === undefined
+                  ? undefined
+                  : String(props.valueForDisplay),
+        ticks: props.showTicks,
+        width: cssSize(props.width),
+        shortDescription: shortDescriptionOf(props),
+    };
+}
+
 /** How the input `element` is labeled, as the core tells its renderer: a
  * field the core doesn't send is `undefined`. */
 function inputLabel(element: HeadlessFlatDastElement): LabelDescription {
@@ -613,9 +654,7 @@ export function describeCorrectness(
                 : { description: descriptionOf(flatDast, element, textOf) }),
         };
     }
-    if (element.name === "slider") {
-        return { kind: "slider", shortDescription: shortDescriptionOf(props) };
-    }
+    if (element.name === "slider") return describeSlider(element);
     if (DESCRIBED.has(element.name)) {
         return {
             kind: element.name,
