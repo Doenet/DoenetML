@@ -491,6 +491,25 @@ fn a_graph_object_sends_its_style_and_what_holds_it() {
     assert_eq!(prop("P", "movable"), Some(false.into()));
 }
 
+/// A code editor sends the tab it opens on (#2923), as the core reads it:
+/// lowercased, `first` when unwritten.
+#[test]
+fn a_code_editor_sends_the_tab_it_opens_on() {
+    let doc = load(
+        r#"<codeEditor name="a" initialOpenTab="Warnings"/>
+<codeEditor name="c"/>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let prop = |name: &str| {
+        props(element(&root, &view, &doc, name))
+            .get("initialOpenTab")
+            .cloned()
+    };
+    assert_eq!(prop("a"), Some("warnings".into()));
+    assert_eq!(prop("c"), Some("first".into()));
+}
+
 /// A button sends the style `DoenetViewer` fills it with (#3348): its
 /// `highContrastColor`, its style number's.
 #[test]
