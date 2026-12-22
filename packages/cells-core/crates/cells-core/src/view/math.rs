@@ -205,16 +205,22 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
         ),
         (
             "md",
-            bare_with(|r, c| {
-                let rows = children_of_type(r.doc, c, "mrow").len();
-                props([
-                    ("latex", r.md_latex(c).into()),
-                    (
-                        "renderMode",
-                        if rows > 1 { "align" } else { "display" }.into(),
-                    ),
-                ])
-            }),
+            Contract {
+                // An `<me>`, one equation, is the type of an `<md>` and is
+                // sent by its own name, as the current core sends it: an
+                // exporter writes its lines as one equation, not as rows.
+                name_of: Some(|doc, c, _| (doc.written_tag(c) == Some("me")).then_some("me")),
+                ..bare_with(|r, c| {
+                    let rows = children_of_type(r.doc, c, "mrow").len();
+                    props([
+                        ("latex", r.md_latex(c).into()),
+                        (
+                            "renderMode",
+                            if rows > 1 { "align" } else { "display" }.into(),
+                        ),
+                    ])
+                })
+            },
         ),
         // A numbered equation (ADR 0044, amended): `<men>` is drawn
         // numbered by its tag; `<mdn>` as an `<md>`, its rows tagged.

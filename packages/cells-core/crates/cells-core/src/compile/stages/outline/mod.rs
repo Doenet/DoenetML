@@ -728,7 +728,7 @@ impl<'a> Outlining<'a> {
         // rebuild: its copy aliases the table.
         let rebuilt = repeat_copies::rebuilt_on_copy(component_type)
             && d.attr_peek(el, "extend").is_some()
-            && d.copy_kind(el) == Some(CopyKind::Copy);
+            && matches!(d.copy_kind(el), Some(CopyKind::Copy | CopyKind::Extend));
         if repeats
             && !rebuilt
             && !component_type.def().flags.derived_items

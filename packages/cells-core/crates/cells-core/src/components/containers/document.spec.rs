@@ -12,12 +12,17 @@ spec! {
         expect { "d.creditAchieved" = 1, "d.percentCreditAchieved" = 100 }
     }
 
-    case "an empty problem counts as one item of full credit" {
+    // A part with nothing to weigh carries no weight (ANSWERS-1.5,
+    // #3703), though its own credit is full.
+    case "an empty problem carries no weight" {
         doenet r#"<document name="d">
                     <mathInput name="mi"/><p><answer name="a" response="$mi">x</answer></p>
                     <problem name="pr"/>
                   </document>"#;
-        expect { "d.creditAchieved" = 0.5, "d.percentCreditAchieved" = 50, "pr.creditAchieved" = 1 }
+        expect {
+            "d.creditAchieved" = 0, "d.percentCreditAchieved" = 0, "pr.creditAchieved" = 1,
+            "pr.weight" = 0,
+        }
         request { "mi.expr" = "x" }
         act("a", "submitAnswer")
         expect { "d.creditAchieved" = 1, "d.percentCreditAchieved" = 100 }

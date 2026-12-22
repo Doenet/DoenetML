@@ -28,6 +28,9 @@ that renders an animation of a changing component over a specified interval of u
 
 ```yaml expect
 expect: { shows: "n = 1" }
+steps:
+    - { do: wait, ms: 1000, expect: { shows: "n = 2" } }
+    - { do: wait, ms: 18000, expect: { shows: "n = 20" } }
 ```
 
 The `<animateFromSequence/>{:dn}` component is used to animate a `<number>{:dn}` over a sequence of values from 1 to 20.
@@ -59,7 +62,9 @@ expect:
         - { ref: $countUp.animationOn, value: false }
 steps:
     - { do: click, name: toggle, expect: { references: [{ ref: $countUp.animationOn, value: true }] } }
+    - { do: wait, ms: 300, expect: { shows: "Start/Stop n = 4" } }
     - { do: click, name: toggle, expect: { references: [{ ref: $countUp.animationOn, value: false }] } }
+    - { do: wait, ms: 300, expect: { shows: "Start/Stop n = 4" } }
 ```
 
 A `<callAction>{:dn}` component references a named `<animateFromSequence />{:dn}` with 
@@ -88,6 +93,8 @@ the `actionName` set to `toggleAnimation`.
 ```yaml expect
 expect:
     shows: "[graph: circle] r = 0"
+steps:
+    - { do: wait, ms: 600, expect: { shows: "[graph: circle] r = 3" } }
 ```
 
 The `<animateFromSequence />{:dn}` component is used to animate the radius of a `<circle>{:dn}` where 
@@ -135,6 +142,8 @@ expect:
     shows: "[graph: point]"
     renders:
         P: { coords: [-10, 0] }
+steps:
+    - { do: wait, ms: 300, expect: { renders: { P: { coords: [-7, 0] } } } }
 ```
 
 The `target` attribute is used to specify the value to animate. Since points have a 
@@ -258,7 +267,8 @@ steps:
 The $y$-coordinate of two points are both animated with the `<animateFromSequence />{:dn}` component, 
 and the user must specify the input value for the `animationInterval` attribute for each point. 
 The length of the `animationInterval` governs the amount of time elapsed between successive steps 
-of the animation sequence. The default value is 1000 ms. 
+of the animation sequence. The default value is 1000 ms. The interval must be greater than 0: one of 0 or less is read as the default, 
+and is an error when it is written in the document. If the interval changes while the animation runs, the new one applies from the next step.
 
 
 ---
@@ -483,6 +493,8 @@ n = <number name="n">0</number>
 expect:
     references:
         - { ref: $countingAnimation.selectedIndex, value: 1 }
+steps:
+    - { do: wait, ms: 2000, expect: { references: [{ ref: $countingAnimation.selectedIndex, value: 3 }] } }
 ```
 
 The `selectedIndex` property returns the index number of the current sequence value.

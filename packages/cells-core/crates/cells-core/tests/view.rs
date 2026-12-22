@@ -229,6 +229,26 @@ fn a_division_names_the_element_doenetviewer_draws_it_in() {
 }
 
 #[test]
+fn a_division_sends_the_heading_level_doenetviewer_draws_its_title_at() {
+    let doc = load(
+        r#"<section name="s"><section name="ss"><p>a</p></section><problem name="pr"><p>b</p></problem><aside name="inner"><p>c</p></aside></section><aside name="as"><p>d</p></aside><paragraphs name="ps"><p>e</p></paragraphs><problem name="top"><p>f</p></problem>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let p = |name: &str| props(element(&root, &v, &doc, name)).clone();
+    // The current core's `level`; DoenetViewer draws `h{level + 1}`.
+    assert_eq!(p("s")["divisionDepth"], 1);
+    assert_eq!(p("ss")["divisionDepth"], 2);
+    // Any sectioning ancestor counts, not only a section.
+    assert_eq!(p("pr")["divisionDepth"], 2);
+    assert_eq!(p("top")["divisionDepth"], 1);
+    // Fixed by tag, wherever it is.
+    assert_eq!(p("as")["divisionDepth"], 3);
+    assert_eq!(p("inner")["divisionDepth"], 3);
+    assert_eq!(p("ps")["divisionDepth"], 4);
+}
+
+#[test]
 fn a_list_is_separated_by_commas() {
     let doc =
         load(r#"<p name="p"><group displayWithCommas><em>a</em><em>b</em><em>c</em></group></p>"#)
@@ -694,7 +714,6 @@ fn lists_sliders_refs_and_boxed_sections_send_how_they_are_drawn() {
 <slider name="s2" />
 <ref name="r" to="https://doenet.org" createButton>go</ref>
 <ref name="ra" to="doenet:abc?cid=def">there</ref>
-<answer name="ans">1</answer><answer>2</answer>
 <section name="sec" boxed><answer>1</answer></section>"#,
     )
     .unwrap();
@@ -714,8 +733,6 @@ fn lists_sliders_refs_and_boxed_sections_send_how_they_are_drawn() {
     assert_eq!(prop("r", "activityId"), None, "a web address");
     assert_eq!(prop("ra", "activityId"), Some("abc".into()));
     assert_eq!(prop("ra", "activityUrlPostfix"), Some("?cid=def".into()));
-    // The id the answer's submitted event carries (#3996).
-    assert_eq!(prop("ans", "rootName"), Some("ans".into()));
     assert_eq!(
         prop("sec", "titleColor"),
         Some("var(--mainGray)".into()),
@@ -1278,6 +1295,11 @@ fn a_label_that_labels_nothing_shows_its_text_where_it_is_written() {
     };
     assert!(text_at_top("<label>My label text</label>").contains("My label text"));
     assert!(text_at_top("<p><label>In a <em>p</em></label></p>").contains("In a p"));
+    // Its text is trimmed at either end, as its value is.
+    assert_eq!(
+        text_at_top("<p>[<label> Before <em>gone</em> </label>]</p>"),
+        "[Before gone]"
+    );
     // An input reads its label: it is not drawn again where it is written.
     assert!(!text_at_top("<p><mathInput><label>Mine</label></mathInput></p>").contains("Mine"));
 }
@@ -1373,4 +1395,36 @@ fn a_spreadsheet_sends_its_grid_of_cells_as_the_current_core_places_them() {
             { "size": 80.0, "isAbsolute": true },
         ])
     );
+}
+
+#[test]
+fn an_me_is_sent_by_its_own_name() {
+    let doc =
+        load(r#"<me name="e">x \\ y</me><md name="d"><mrow>x</mrow><mrow>y</mrow></md>"#).unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let name = |n: &str| match element(&root, &v, &doc, n) {
+        FlatDastElement::Element { name, .. } => name.clone(),
+        FlatDastElement::Error { .. } => "error".into(),
+    };
+    assert_eq!(name("e"), "me");
+    assert_eq!(name("d"), "md");
+}
+
+#[test]
+fn an_empty_input_written_in_math_notation_is_a_blank_to_write_on() {
+    let doc = load(
+        r#"<p><m name="t">x = <textInput /> + 3</m></p>
+<p><m name="a">x = <mathInput name="mi" /> + 3</m></p>
+<p><m name="v">x = <textInput prefill="y^2" /> + 3</m></p>
+<p><m name="r">x = $mi</m></p>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let latex = |n: &str| props(element(&root, &v, &doc, n))["latex"].clone();
+    let blank = "\\underline{\\hspace{2em}}";
+    assert_eq!(latex("t"), Value::from(format!("x = {blank} + 3")));
+    assert_eq!(latex("a"), Value::from(format!("x = {blank} + 3")));
+    assert_eq!(latex("v"), Value::from("x = y^2 + 3"));
+    // A reference to an input shows its value.
+    assert_ne!(latex("r"), Value::from(format!("x = {blank}")));
 }

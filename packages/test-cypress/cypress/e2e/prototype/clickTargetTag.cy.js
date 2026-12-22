@@ -92,7 +92,7 @@ describe("Prototype Click target tests", { tags: ["@group4"] }, function () {
 
     knownFailure(
         "#2927",
-        "a label's content is sent as text, so a text in a button's label has no id",
+        "a button's label is sent as text, not as an element, so a text in it has no id (#4019)",
         "a click target inside another control stays plain",
         () => {
             cy.window().then(async (win) => {
@@ -131,7 +131,7 @@ describe("Prototype Click target tests", { tags: ["@group4"] }, function () {
 
     knownFailure(
         "#2927",
-        "a label in a paragraph isn't drawn",
+        "a label in a paragraph is sent as its children, with no label element of its own (#4019)",
         "a label holding a control, and blank text, stay plain",
         () => {
             cy.window().then(async (win) => {
@@ -164,7 +164,7 @@ describe("Prototype Click target tests", { tags: ["@group4"] }, function () {
 
     knownFailure(
         "#2927",
-        "a label in a paragraph isn't drawn",
+        "a label in a paragraph is sent as its children, with no label element of its own (#4019)",
         "number, label, image, and a reference to a text",
         () => {
             cy.window().then(async (win) => {

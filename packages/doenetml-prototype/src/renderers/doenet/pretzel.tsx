@@ -32,9 +32,6 @@ type PretzelPlace = {
 
 type PretzelData = {
     props: {
-        /** The id its submitted event names it by, which the host's
-         * response counts are keyed by; null when it has none (#3996). */
-        rootName?: string | null;
         places: PretzelPlace[];
         mode: string;
         /** At most this many problems a row, from 1 to 4. */
@@ -81,7 +78,6 @@ export const Pretzel: BasicComponent<PretzelData> = ({
         disabled,
         delegateCheckWork,
         showCorrectness = true,
-        rootName,
     } = node.data.props;
     const inner = extendAncestorChain(ancestors, id, annotation);
     const element = (elementId: number | null) =>
@@ -185,7 +181,7 @@ export const Pretzel: BasicComponent<PretzelData> = ({
             {grids}
             {checkWork}
             {onServer ? null : (
-                <AnswerResponseButton rootName={rootName} componentIdx={id} />
+                <AnswerResponseButton htmlId={htmlId} componentIdx={id} />
             )}
         </span>
     );

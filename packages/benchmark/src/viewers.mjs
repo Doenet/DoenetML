@@ -112,10 +112,10 @@ export function compareViewers(records) {
 
 /** Each kind's median ratio new/old over the rows that have one, with
  * how many rows it is over and how many of them the new viewer is slower. */
-export function summarize(rows) {
+export function summarize(rows, keep = () => true) {
     return KINDS.map((kind) => {
         const ratios = rows
-            .filter((r) => r.kind === kind && r.ratio != null)
+            .filter((r) => r.kind === kind && r.ratio != null && keep(r))
             .map((r) => r.ratio);
         return {
             kind,
@@ -147,11 +147,32 @@ export function drawn(records) {
     }
     const mid = (xs) => (xs.length ? median(xs) : null);
     return [...by.values()]
-        .map((d) => ({
-            fixture: d.fixture,
-            old_nodes: mid(d[OLD].nodes),
-            new_nodes: mid(d[NEW].nodes),
-            new_errors: mid(d[NEW].errors),
-        }))
+        .map((d) => {
+            const row = {
+                fixture: d.fixture,
+                old_nodes: mid(d[OLD].nodes),
+                new_nodes: mid(d[NEW].nodes),
+                old_errors: mid(d[OLD].errors),
+                new_errors: mid(d[NEW].errors),
+            };
+            return { ...row, comparable: comparable(row) };
+        })
         .sort((a, b) => a.fixture.localeCompare(b.fixture));
+}
+
+/** The share of the JS viewer's elements the cells viewer must draw for
+ * their times to compare. */
+export const DRAWN_SHARE = 0.9;
+
+/**
+ * Whether the two viewers' times of a document compare: the cells viewer
+ * drew at least `DRAWN_SHARE` of the JS viewer's elements and no error box
+ * the JS viewer's page lacks. Null where either viewer has no count.
+ */
+export function comparable(d) {
+    if (d.old_nodes == null || d.new_nodes == null) return null;
+    return (
+        d.new_nodes >= DRAWN_SHARE * d.old_nodes &&
+        (d.new_errors ?? 0) <= (d.old_errors ?? 0)
+    );
 }
