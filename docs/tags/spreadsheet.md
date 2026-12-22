@@ -632,8 +632,9 @@ expectedFailures:
 
 **Statement.** When two cells are placed at the same row and column, loose, in a `<row>`, a
 `<column>` or a `<cellBlock>`, the one written later is the cell there, and the earlier one is
-ignored: it isn't in the grid, and is a warning at it, the one ignored (DIAGNOSTICS-2.8). The cells
-that follow each are placed as if both were (`spreadsheet.cell-placement`).
+ignored: it isn't in the grid, so it does nothing, and is a warning at it, the one ignored
+(DIAGNOSTICS-2.1). The cells that follow each are placed as if both were
+(`spreadsheet.cell-placement`).
 
 ```yaml case
 name: the later of two cells at one place is the cell there, with a warning at the earlier
@@ -876,25 +877,28 @@ name: a column without a colNum lands one past the column before it, a placehold
 doenetML: |
     <spreadsheet name="s" minNumColumns="2">
       <column width="10%"/>
-      <column colNum="3"><cell>p</cell></column>
-      <column><cell>q</cell></column>
-      <column colNum="C"><cell rowNum="2">r</cell></column>
+      <column><cell>p</cell></column>
+      <column colNum="D"><cell>q</cell></column>
+      <column><cell>s</cell></column>
+      <column colNum="B"><cell rowNum="2">r</cell></column>
     </spreadsheet>
 expect:
     references:
-        - { ref: $s.cellC2.text, value: r }
-        - { ref: $s.cellC1.text, value: p }
+        - { ref: $s.cellB1.text, value: p }
         - { ref: $s.cellD1.text, value: q }
+        - { ref: $s.cellE1.text, value: s }
+        - { ref: $s.cellB2.text, value: r }
         - { ref: $s.cellA1.text, value: "" }
-        - { ref: $s.numColumns, value: 4 }
+        - { ref: $s.numColumns, value: 5 }
 expectedFailures:
     cells:
         ref: "#3367"
         reason: "a spreadsheet has none of its grid's properties: cells-unknown-prop"
         fails:
-            - "after the load: $s.cellC2.text is"
-            - "after the load: $s.cellC1.text is"
+            - "after the load: $s.cellB1.text is"
             - "after the load: $s.cellD1.text is"
+            - "after the load: $s.cellE1.text is"
+            - "after the load: $s.cellB2.text is"
             - "after the load: $s.cellA1.text is"
             - "after the load: $s.numColumns is"
 ```
@@ -1783,8 +1787,9 @@ expectedFailures:
 ## Open items
 
 - **Typing into a cell.** The case format has no step for a reader typing into a spreadsheet's cell
-  (the format feature `a step that types into a spreadsheet cell`), so `spreadsheet.reader-edits`,
-  and what `fixed` and `disabled` refuse there, have no cases yet.
+  (the format feature `a step that types into a spreadsheet cell`), so `spreadsheet.reader-edits`
+  is checked only through what is drawn, which cells a reader can type into: what they type, and
+  that `fixed` and `disabled` refuse it, have no cases yet.
 - **A column's width** in a spreadsheet, as drawn, isn't read by `renders`: no statement yet.
 - **Size properties.** `$s.width` and `$s.height` show nothing on the JavaScript core (#4006): no
   case reads them.
