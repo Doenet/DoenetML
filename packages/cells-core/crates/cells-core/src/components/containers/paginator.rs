@@ -21,7 +21,7 @@ component! {
     /// requests it; `numPages` counts its children, fixed when the
     /// document is compiled.
     tags: ["paginator"],
-    flags: [container],
+    flags: [container, navigation],
     props {
         numPages: by_planner { rendered, read_by_action },
         pageStored: by_planner,
@@ -95,7 +95,7 @@ pub(crate) mod controls {
         /// `nextLabel` and `pageLabel`, as written, else the renderer's
         /// words in the document's language.
         tags: ["paginatorControls"],
-        flags: [worked],
+        flags: [worked, navigation],
         props {
             currentPage: by_planner { rendered },
             numPages: by_planner { rendered },

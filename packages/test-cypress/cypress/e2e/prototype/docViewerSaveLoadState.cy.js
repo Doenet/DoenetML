@@ -133,24 +133,19 @@ describe(
             cy.get("#credit").should("have.text", "1");
         });
 
-        knownFailure(
-            "#3996",
-            "the prototype restores, through SPLICE.getState, state saved for other DoenetML",
-            "do not reload state if DoenetML changed",
-            () => {
-                allowLoadAndSave();
-                load(doenetML);
-                moveAndAnswer();
+        it("do not reload state if DoenetML changed", () => {
+            allowLoadAndSave();
+            load(doenetML);
+            moveAndAnswer();
 
-                cy.reload();
+            cy.reload();
 
-                load(doenetML + "hello");
+            load(doenetML + "hello");
 
-                cy.get("#A2").should("contain.text", "(0,0)");
-                cy.get("#sr").should("have.text", "\uff3f");
-                cy.get("#credit").should("have.text", "0");
-            },
-        );
+            cy.get("#A2").should("contain.text", "(0,0)");
+            cy.get("#sr").should("have.text", "\uff3f");
+            cy.get("#credit").should("have.text", "0");
+        });
 
         // `DocViewer/flushStateOnPageHide.cy.js` (#1726): work typed inside the
         // 60-second save throttle is reported when the page goes away.

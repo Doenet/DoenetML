@@ -194,6 +194,8 @@ pub const COMMON: &[(&str, PropType)] = &[
     ("count", Is(C::Integer)),
     // A repeat's or a list's count, as the current core names it.
     ("numItems", Is(C::Integer)),
+    // A math input's entries (#2996).
+    ("list", ListOf(C::Math)),
     // How many characters a text has.
     ("numCharacters", Is(C::Integer)),
     // The most entries a list keeps.
@@ -819,6 +821,22 @@ impl ComponentType {
                 ("scaled", Is(Number)),
                 ("value", Is(Number)),
                 // Its sizes, as written (slider.drawn).
+                ("width", Is(Text)),
+                ("height", Is(Text)),
+            ],
+            ItemSlider => &[
+                ("preliminaryValue", Is(Number)),
+                ("index", Is(Integer)),
+                ("value", Is(Number)),
+                ("items", ListOf(Number)),
+                ("width", Is(Text)),
+                ("height", Is(Text)),
+            ],
+            TextSlider => &[
+                ("preliminaryValue", Is(Text)),
+                ("index", Is(Integer)),
+                ("value", Is(Text)),
+                ("items", ListOf(Text)),
                 ("width", Is(Text)),
                 ("height", Is(Text)),
             ],

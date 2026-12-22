@@ -165,8 +165,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no error at "type=\"gaussian\""'
-            - 'after the load: unexpected error cells-unknown-prop at "$b.type"'
-            - 'after the load: unexpected error cells-unknown-prop at "$c.type"'
             - 'after the load: unexpected error cells-unsupported at "<sampleMultivariateRandomNumber name=\"b\"'
 ```
 

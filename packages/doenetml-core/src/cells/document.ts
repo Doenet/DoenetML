@@ -1138,9 +1138,12 @@ export class CellsDocument implements DoenetDocument {
         // core's move actions drop such a drag (ADR 0120, #3369). A disabled
         // input takes no reader's change (INHERITANCE-1.4, ADR 0122),
         // however its cells are shared.
+        // A reader's navigation in a read-only document, drawn disabled
+        // throughout, still goes through (CORE-REQUESTS row 78).
+        const navigation = this._readOnly() && this._navigation(type, prop);
         if (
             !core.is_writable_prop(c, target) ||
-            core.comp_disabled(c) ||
+            (core.comp_disabled(c) && !navigation) ||
             core.is_drag_refused(c, prop, item !== undefined, alone)
         ) {
             return { reason: "notWritable" };
@@ -2068,9 +2071,17 @@ function drawnAs(
                 }
             } else if (forceDisable) {
                 const written = named("disabled");
-                for (const k of written) set(node, k, "true");
-                if (node.name === "document" && written.length === 0) {
-                    set(node, "disabled", "true");
+                if (node.name.toLowerCase() === "paginatorcontrols") {
+                    // As the current core's `disabledDirectly`: a
+                    // paginator's controls are moved through the document,
+                    // not worked in, so they follow only a `disabled`
+                    // written on them, not the forcing or `readOnly`.
+                    if (written.length === 0) set(node, "disabled", "false");
+                } else {
+                    for (const k of written) set(node, k, "true");
+                    if (node.name === "document" && written.length === 0) {
+                        set(node, "disabled", "true");
+                    }
                 }
             }
             if (forceShowCorrectness) {

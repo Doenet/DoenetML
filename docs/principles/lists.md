@@ -161,6 +161,9 @@ expectedFailures:
             - "after the load: $pa.text is"
             - 'after the load: no warning at "asList=\"false\""'
             - 'after the load: unexpected warning doenet-w0108 at "<collect componentType=\"text\" from=\"$p\" asList='
+            - "after the load: unexpected warning cells-unsupported at \"<p name=\\\"pd\\\"><collect componentType=\\\"text\\\" from=\\\"$p\\\"/></p>\""
+            - "after the load: unexpected warning cells-unsupported at \"<p name=\\\"pw\\\"><collect componentType=\\\"text\\\" from=\\\"$p\\\" displayWithCommas=\\\"false\\\"/></p>\""
+            - "after the load: unexpected warning cells-unsupported at \"<p name=\\\"pa\\\"><collect componentType=\\\"text\\\" from=\\\"$p\\\" asList=\\\"false\\\"/></p>\""
 ```
 
 ```yaml case
@@ -653,7 +656,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error cells-uncopyable-type at "$col"'
-            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$col\"'
             - "after step 1 (typeMath): Error"
 ```
 
@@ -689,17 +691,17 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error cells-uncopyable-type at "$col"'
-            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$col\" valueName=\"v\">$v.value</repeat>"'
-            - 'after the load: unexpected error cells-uncopyable-type at "<group name=\"al1b\" extend=\"$al1\"/>"'
             - "after step 1 (typeMath): shows"
             - 'after step 1 (typeMath): unexpected error cells-uncopyable-type at "$col"'
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<repeat for=\"$col\" valueName=\"v\">$v.value</repeat>"'
-            - 'after step 1 (typeMath): unexpected error cells-uncopyable-type at "<group name=\"al1b\" extend=\"$al1\"/>"'
             - "after step 2 (typeMath): shows"
             - 'after step 2 (typeMath): unexpected error cells-uncopyable-type at "$col"'
-            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<repeat for=\"$col\" valueName=\"v\">$v.value</repeat>"'
-            - 'after step 2 (typeMath): unexpected error cells-uncopyable-type at "<group name=\"al1b\" extend=\"$al1\"/>"'
             - 'after step 3 (typeMath): Error: "w[2]" does not resolve: notFound'
+            - "after the load: unexpected error cells-no-default-prop at \"<list type=\\\"math\\\" name=\\\"values1\\\"><repeat for=\\\"$col\\\" valueName=\\\"v\\\">$v.value</repeat></list>\""
+            - "after the load: unexpected error cells-boxed-referent at \"<list name=\\\"values1a\\\" extend=\\\"$values1\\\"/>\""
+            - "after step 1 (typeMath): unexpected error cells-no-default-prop at \"<list type=\\\"math\\\" name=\\\"values1\\\">"
+            - "after step 1 (typeMath): unexpected error cells-boxed-referent at \"<list name=\\\"values1a\\\" extend=\\\"$values1\\\"/>\""
+            - "after step 2 (typeMath): unexpected error cells-no-default-prop at \"<list type=\\\"math\\\" name=\\\"values1\\\">"
+            - "after step 2 (typeMath): unexpected error cells-boxed-referent at \"<list name=\\\"values1a\\\" extend=\\\"$values1\\\"/>\""
 ```
 
 ```yaml case
@@ -1526,7 +1528,6 @@ expectedFailures:
             - "after the load: counts shows"
             - 'after the load: unexpected error cells-unsupported at "<list name=\"vl\" type=\"vector\">'
             - 'after the load: unexpected error cells-bad-collect-type at "<collect name=\"cpp\"'
-            - 'after the load: unexpected error cells-unknown-prop at "$cpp.numItems"'
 ```
 
 ```yaml case
@@ -1685,7 +1686,6 @@ expectedFailures:
         fails:
             - "after the load: q shows"
             - 'after the load: unexpected error cells-banned at "$s.numItems"'
-            - 'after the load: unexpected error cells-unknown-prop at "$c.numItems"'
 ```
 
 ```yaml case
@@ -1807,9 +1807,7 @@ expectedFailures:
             - "after the load: q2 shows"
             - 'after the load: no error at "$cm.maxNumber"'
             - 'after the load: no error at "$fi.numIterates"'
-            - 'after the load: unexpected error cells-unknown-prop at "$cm.numItems"'
             - 'after the load: unexpected error cells-banned at "$sel.numItems"'
-            - 'after the load: unexpected info cells-request-meets-no-inverse at ""'
             - 'after the load: unexpected error cells-unsupported-attribute at "<functionIterates name=\"fi\"'
 ```
 
@@ -1934,13 +1932,6 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0200 at "$cp.numValues"'
             - 'after the load: unexpected warning doenet-w0200 at "$cv.numVectors"'
             - 'after the load: unexpected warning doenet-w0200 at "$ci.numIntervals"'
-    cells:
-        ref: "#3003"
-        reason: "a collect has no numItems"
-        fails:
-            - "after the load: q shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$cv.numItems"'
-            - 'after the load: unexpected error cells-unknown-prop at "$ci.numItems"'
 ```
 
 ```yaml case
@@ -4981,15 +4972,6 @@ steps:
     expect:
       references:
         - { ref: $d.head, value: "(7,8)" }
-expectedFailures:
-  cells:
-    ref: "#3292, #3844"
-    reason: "the extend of the fixed vector isn't fixed and is drawn as movable; the drag is still refused"
-    fails:
-      - "after the load: renders E4: movable"
-      - "after the load: renders E4: headMovable"
-      - "after the load: renders E4: tailMovable"
-      - "after the load: $E4.fixed is"
 ```
 
 ### LISTS-2.6: a list entry is a target as the component it came from is

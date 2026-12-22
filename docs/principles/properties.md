@@ -100,8 +100,6 @@ expectedFailures:
         reason: "a slider has no items property"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$s.items"'
-            - 'after the load: unexpected error cells-unknown-prop at "$s.items[2]"'
 ```
 
 ```yaml case
@@ -121,7 +119,6 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: unexpected error cells-unknown-prop at "$s.items"'
             - 'after the load: unexpected error cells-unknown-prop at "$s.items[2]"'
-            - 'after the load: unexpected error cells-unknown-prop at "$s.numItems"'
 ```
 
 ### PROPERTIES-1.2: a change to `$x.prop` changes x

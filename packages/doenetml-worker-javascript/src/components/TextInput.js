@@ -74,6 +74,9 @@ export default class Textinput extends Input {
             // context-sensitive help alike.
             description:
                 "Display width of the input. Defaults to 100% when expanded, and to 100px otherwise.",
+            // a one-line input's line closes around it: a share of it is
+            // nothing (`doenet-w0269`)
+            percentageReadOnlyWhen: { attribute: "expanded", values: ["true"] },
         };
         attributes.height = {
             description:
@@ -81,6 +84,13 @@ export default class Textinput extends Input {
             createComponentOfType: "componentSize",
             createStateVariable: "height",
             defaultValue: { size: 120, isAbsolute: true },
+            // an expanded input grows to fit what it holds: a share of its
+            // page is nothing (`doenet-w0269`); a one-line input ignores its
+            // height anyway
+            percentageReadOnlyWhen: {
+                attribute: "expanded",
+                values: ["false"],
+            },
             forRenderer: true,
             public: true,
         };
