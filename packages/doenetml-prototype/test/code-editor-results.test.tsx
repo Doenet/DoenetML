@@ -30,10 +30,39 @@ import { initCellsCore } from "../../doenetml-core/src/cells/bridge/loadCellsCor
 import { CellsCoreWorker } from "../../doenetml-worker/src/cells/worker";
 
 // The editor itself is not what is tested: a plain text area stands in.
+/** The editor's cursor moves, as CodeMirror reports it. */
+const moveCursor = { to: (_offset: number) => {} };
 vi.mock("@doenet/codemirror", () => ({
-    CodeMirror: ({ value }: { value: string }) => (
-        <textarea readOnly value={value} />
-    ),
+    CodeMirror: ({
+        value,
+        onCursorChange,
+        languageServerRef,
+    }: {
+        value: string;
+        onCursorChange?: (s: { main: { head: number } }) => void;
+        languageServerRef?: { current: unknown };
+    }) => {
+        // A language server that describes the tag at the cursor.
+        if (languageServerRef) {
+            languageServerRef.current = {
+                documentUri: "doc",
+                lsp: {
+                    requestContextHelp: async (_uri: string, offset: number) =>
+                        offset === 1
+                            ? {
+                                  kind: "element",
+                                  elementName: "p",
+                                  summary: "A paragraph of inline content",
+                                  docsSlug: "p",
+                              }
+                            : { kind: "none" },
+                },
+            };
+        }
+        moveCursor.to = (offset) =>
+            onCursorChange?.({ main: { head: offset } });
+        return <textarea readOnly value={value} />;
+    },
 }));
 
 /** A `Worker` running the cells core on this thread. */
@@ -222,6 +251,46 @@ describe("a code editor's results", () => {
             expect(
                 container.querySelector(".diagnostics-response-tabs-panels"),
             ).toBeNull();
+        } finally {
+            await act(async () => root.unmount());
+            container.remove();
+        }
+    }, 40_000);
+
+    it("shows context help for the tag at the cursor", async () => {
+        const store = createDoenetStore();
+        const container = document.createElement("div");
+        document.body.append(container);
+        const root = createRoot(container);
+        try {
+            await act(async () =>
+                root.render(
+                    <DoenetMLWithStore
+                        store={store}
+                        doenetML={`<codeEditor name="ce" prefill="&lt;p>a&lt;/p>"/>`}
+                    />,
+                ),
+            );
+            await vi.waitFor(
+                () =>
+                    expect(
+                        container.querySelector("#ce .help-placeholder"),
+                    ).not.toBeNull(),
+                { timeout: 15_000 },
+            );
+            await act(async () => moveCursor.to(1));
+            await vi.waitFor(() =>
+                expect(
+                    container.querySelector("#ce .help-element-title")
+                        ?.textContent,
+                ).toBe("<p> — A paragraph of inline content"),
+            );
+            await act(async () => moveCursor.to(5));
+            await vi.waitFor(() =>
+                expect(
+                    container.querySelector("#ce .help-placeholder"),
+                ).not.toBeNull(),
+            );
         } finally {
             await act(async () => root.unmount());
             container.remove();

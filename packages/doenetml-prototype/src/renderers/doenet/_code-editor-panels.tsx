@@ -359,6 +359,19 @@ function AnnotationToggle({
     );
 }
 
+/** Context help's panel before its content has loaded, as it draws with
+ * none. */
+export function EmptyHelpPanel() {
+    return (
+        <div className="help-panel help-panel-empty">
+            <p className="help-placeholder">
+                Place cursor on a tag name, attribute, or{" "}
+                <code>$ref.property</code> for documentation.
+            </p>
+        </div>
+    );
+}
+
 /** The tab panels that open above the footer. */
 export function CodeEditorTabPanels({
     store,
@@ -369,10 +382,13 @@ export function CodeEditorTabPanels({
     setShowInfoAnnotations,
     showAccessibilityAnnotations,
     setShowAccessibilityAnnotations,
+    help,
 }: {
     store: TabStore;
     isOpen: boolean;
     showResponses: boolean;
+    /** Context help's panel. */
+    help: ReactNode;
     diagnostics: DiagnosticsByTab;
     showInfoAnnotations: boolean;
     setShowInfoAnnotations: (checked: boolean) => void;
@@ -500,13 +516,7 @@ export function CodeEditorTabPanels({
                             tabId="help"
                             className="diagnostic-panel"
                         >
-                            <div className="help-panel help-panel-empty">
-                                <p className="help-placeholder">
-                                    Place cursor on a tag name, attribute, or{" "}
-                                    <code>$ref.property</code> for
-                                    documentation.
-                                </p>
-                            </div>
+                            {help}
                         </TabPanel>
                     </div>
                 )}

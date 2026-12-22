@@ -16,8 +16,11 @@ import {
 import { useTabStore } from "@ariakit/react";
 import type { DiagnosticRecord } from "@doenet/utils";
 import { prettyPrint } from "@doenet/parser/pretty-printer";
+import type { LSP } from "@doenet/codemirror";
+import type { HelpContent } from "@doenet/lsp-tools";
 import {
     AccessibilityStatusButton,
+    EmptyHelpPanel,
     CodeEditorFooter,
     CodeEditorTabPanels,
     diagnosticsByTab,
@@ -34,6 +37,16 @@ import "./code-editor-help.css";
 const CodeMirror = React.lazy(() =>
     import("@doenet/codemirror").then((m) => ({ default: m.CodeMirror })),
 );
+// Context help, with the schema it describes tags from, is loaded when
+// it is first shown.
+const ContextHelpPanel = React.lazy(() =>
+    import("./_context-help-panel").then((m) => ({
+        default: m.ContextHelpPanel,
+    })),
+);
+/** Where the current viewer's documentation lives (`DEFAULT_DOCS_URL`). */
+const DOCS_URL = "https://docs.doenet.org/0.8";
+const HELP_NONE: HelpContent = { kind: "none" };
 // The results are a document of their own, drawn by `DoenetML` in a store
 // of its own; loaded with the first code editor that shows them.
 const DoenetML = React.lazy(() =>
@@ -190,6 +203,69 @@ export const CodeEditor: BasicComponent<CodeEditorData> = ({
         () => diagnosticsByTab(diagnostics),
         [diagnostics],
     );
+    // Context help for the cursor, asked of the editor's language server
+    // while its tab shows, as the current viewer's editor does.
+    const languageServer = React.useRef<{
+        lsp: LSP;
+        documentUri: string;
+    } | null>(null);
+    const [helpContent, setHelpContent] =
+        React.useState<HelpContent>(HELP_NONE);
+    const helpIsVisible = panelIsOpen && selectedTabId === "help";
+    const helpIsVisibleRef = React.useRef(helpIsVisible);
+    helpIsVisibleRef.current = helpIsVisible;
+    const helpRequest = React.useRef(0);
+    const cursorTimer = React.useRef<number | undefined>(undefined);
+    const lastCursor = React.useRef<number | null>(null);
+    const requestHelp = React.useCallback(async (offset: number) => {
+        const mine = ++helpRequest.current;
+        const server = languageServer.current;
+        if (!server) return;
+        try {
+            const result = await server.lsp.requestContextHelp(
+                server.documentUri,
+                offset,
+            );
+            if (mine !== helpRequest.current || !helpIsVisibleRef.current) {
+                return;
+            }
+            setHelpContent(result);
+        } catch (err) {
+            if (mine !== helpRequest.current) return;
+            console.warn("contextHelp request failed", err);
+            setHelpContent(HELP_NONE);
+        }
+    }, []);
+    const onCursorChange = React.useCallback(
+        (selection: { main: { head: number } }) => {
+            const offset = selection.main.head;
+            lastCursor.current = offset;
+            window.clearTimeout(cursorTimer.current);
+            if (!helpIsVisibleRef.current) return;
+            cursorTimer.current = window.setTimeout(
+                () => void requestHelp(offset),
+                150,
+            );
+        },
+        [requestHelp],
+    );
+    // Shown again, the help catches up with the cursor.
+    React.useEffect(() => {
+        if (helpIsVisible && lastCursor.current !== null) {
+            void requestHelp(lastCursor.current);
+        }
+        if (!helpIsVisible) {
+            window.clearTimeout(cursorTimer.current);
+            helpRequest.current += 1;
+        }
+    }, [helpIsVisible, requestHelp]);
+    React.useEffect(() => () => window.clearTimeout(cursorTimer.current), []);
+    const help = (
+        <React.Suspense fallback={<EmptyHelpPanel />}>
+            <ContextHelpPanel content={helpContent} docsURL={DOCS_URL} />
+        </React.Suspense>
+    );
+
     const onFormat = (asDoenetML: boolean) => {
         prettyPrint(text, { doenetSyntax: asDoenetML, tabWidth: 2 })
             .then((printed) => onChange(printed))
@@ -211,6 +287,8 @@ export const CodeEditor: BasicComponent<CodeEditorData> = ({
                     value={text}
                     onChange={onChange}
                     onBlur={commit}
+                    onCursorChange={onCursorChange}
+                    languageServerRef={languageServer}
                     readOnly={readOnly}
                     darkMode={darkMode ? "dark" : "light"}
                     doenetWorkerUrl={doenetGlobalConfig.doenetWorkerUrl}
@@ -237,6 +315,7 @@ export const CodeEditor: BasicComponent<CodeEditorData> = ({
                             setShowAccessibilityAnnotations={
                                 setShowAccessibilityAnnotations
                             }
+                            help={help}
                         />
                     }
                     isOpen={panelIsOpen}
