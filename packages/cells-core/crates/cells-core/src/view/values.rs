@@ -312,6 +312,13 @@ impl Reader<'_> {
         if tag == "intComma" {
             return group_digits(&self.num_text(c, "value"));
         }
+        // A list's entry (`<m>$l + 1</m>` shows its items): what it holds,
+        // a math, a number or a text.
+        if tag == "mathValue"
+            && let Some(cell) = prop_cell(doc, c, "value")
+        {
+            return self.held_latex(cell);
+        }
         if matches!(tag, "function" | "piecewiseFunction") {
             let Some(cell) = prop_cell(doc, c, "expr") else {
                 return BLANK.into();

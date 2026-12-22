@@ -3,17 +3,9 @@
         "ref": "#2983",
         "reason": "cells-unknown-prop: component 'fPrime' has no prop 'styleNumber'"
     },
-    "reference/answer.mdx#5803827a7f": {
-        "ref": "#3668",
-        "reason": "cells-unsupported: unsupported: a <mathList> inside an <answer>"
-    },
     "reference/answer.mdx#58fdb52773": {
         "ref": "#2991",
         "reason": "cells-unsupported-attribute: attribute 'displayDigitsForResponses' is not supported on <answer> in this core: nothing reads it, so the tag is made without it"
-    },
-    "reference/answer.mdx#60c21927bd": {
-        "ref": "#2991",
-        "reason": "cells-unknown-prop: component 'ans' has no prop 'feedbacks'"
     },
     "reference/answer.mdx#72315f3549": {
         "ref": "#2991",
