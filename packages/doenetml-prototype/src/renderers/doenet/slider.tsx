@@ -17,11 +17,15 @@ import { useCoreAction } from "./_core-action";
 
 type SliderData = {
     props: {
-        from: number;
-        to: number;
-        step: number;
-        /** NaN when no value is set; the slider then shows `from`. */
-        value: number;
+        /** Its range and step; null (or not a number) when what was
+         * written is blank or isn't a number yet, which the slider reads as
+         * not written: from 0, to 10, step 1, as `DoenetViewer`'s. */
+        from: number | null;
+        to: number | null;
+        step: number | null;
+        /** NaN (or null) when no value is set; the slider then shows
+         * `from`. */
+        value: number | null;
         /** Ticks along it, labeled (#3348); drawn when a core doesn't
          * say. */
         showTicks?: boolean;
@@ -39,6 +43,11 @@ type SliderData = {
 /** The track's width when the document doesn't give one, as
  * `DoenetViewer`'s slider (300px). */
 const DEFAULT_WIDTH = 300;
+
+/** `v` when it is a finite number, else `fallback`. */
+function finiteOr(v: number | null | undefined, fallback: number): number {
+    return typeof v === "number" && Number.isFinite(v) ? v : fallback;
+}
 
 /** A number as the slider writes it: six significant digits. */
 function written(v: number) {
@@ -67,9 +76,9 @@ export const Slider: BasicComponent<SliderData> = ({ node, htmlId }) => {
     const [pending, setPending] = React.useState<number | null>(null);
     const inFlight = React.useRef(0);
     const {
-        from,
-        to,
-        step,
+        from: fromProp,
+        to: toProp,
+        step: stepProp,
         value,
         showTicks,
         showControls,
@@ -97,10 +106,17 @@ export const Slider: BasicComponent<SliderData> = ({ node, htmlId }) => {
         window.addEventListener("resize", measure);
         return () => window.removeEventListener("resize", measure);
     }, []);
+    // A range or step that isn't a number is read as not written, with
+    // `DoenetViewer`'s defaults. The view sends what the author's
+    // attribute reads as (`$f` of a blank input is null), so this is the
+    // renderer's to decide; it never draws, or throws on, a null.
+    const from = finiteOr(fromProp, 0);
+    const to = finiteOr(toProp, 10);
+    const step = finiteOr(stepProp, 1);
     if (value === undefined) {
         return null;
     }
-    const shown = pending ?? (Number.isNaN(value) ? from : value);
+    const shown = pending ?? finiteOr(value, from);
     const shownText = written(shown);
     async function send(v: number) {
         inFlight.current += 1;

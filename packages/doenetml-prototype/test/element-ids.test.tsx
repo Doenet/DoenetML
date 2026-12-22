@@ -325,6 +325,47 @@ describe("element ids", () => {
         await act(() => root.unmount());
     });
 
+    for (const [prop, attr, fallback] of [
+        ["from", "min", "0"],
+        ["to", "max", "10"],
+        ["step", "step", "1"],
+    ] as const) {
+        test(`a slider whose ${prop} isn't a number yet reads it as not written`, async () => {
+            const container = document.createElement("div");
+            const root = createRoot(container);
+            const node = {
+                type: "element",
+                name: "slider",
+                attributes: {},
+                children: [],
+                data: {
+                    id: 1,
+                    props: {
+                        label: "",
+                        labelHasLatex: false,
+                        from: 0,
+                        to: 10,
+                        step: 1,
+                        value: 4,
+                        [prop]: null,
+                    },
+                },
+            } as any;
+            await act(() =>
+                root.render(
+                    <Provider store={clientStore()}>
+                        <Slider node={node} htmlId="s" ancestors="" />
+                    </Provider>,
+                ),
+            );
+            const input = container.querySelector("#s_input")!;
+            expect(input.getAttribute(attr)).toBe(fallback);
+            expect((input as HTMLInputElement).value).toBe("4");
+            expect(container.textContent).toContain("4");
+            await act(() => root.unmount());
+        });
+    }
+
     test("a slider's track box takes its authored width, else DoenetViewer's default", async () => {
         const node = (props: object) =>
             ({
