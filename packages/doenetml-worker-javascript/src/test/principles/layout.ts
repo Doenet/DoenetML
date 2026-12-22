@@ -9,7 +9,8 @@
  *   sends it as `vAligns`), and its `gapWidth`.
  * - An image's or a video's `width`, the CSS length it is drawn at
  *   (`425px`), and what it shows: an image's or a video's `source`, a
- *   video's `youtube`; and its `shortDescription`.
+ *   video's `youtube`. Its `shortDescription` is read with the description
+ *   it is drawn with (`./descriptions.ts`).
  */
 import type { HeadlessFlatDastElement } from "@doenet/utils";
 
@@ -22,7 +23,6 @@ export const LAYOUT_FIELDS = new Set([
     "width",
     "source",
     "youtube",
-    "shortDescription",
 ]);
 
 function propsOf(element: HeadlessFlatDastElement): Record<string, any> {
@@ -60,7 +60,6 @@ export function describeLayout(
             ...(element.name === "video"
                 ? { youtube: props.youtube ?? null }
                 : {}),
-            shortDescription: props.shortDescription ?? "",
         };
     }
     return null;
