@@ -4,6 +4,6 @@ feedbackText is shown after the codes' feedback: cells 43 · essential 8 · cons
 refused: a definition given by a reference: cells 7 · essential 0 · constant 7 · instrs 0 · components 3
 feedback given by a reference warns, shows none, and the answer is graded: cells 44 · essential 8 · constant 19 · instrs 16 · components 8
 an answer of many awards, few of them with feedback: cells 238 · essential 8 · constant 96 · instrs 133 · components 85
-the most awards with feedback an answer joins: cells 233 · essential 8 · constant 94 · instrs 130 · components 83
-an answer of more awards with feedback shows none: cells 238 · essential 8 · constant 96 · instrs 133 · components 85
+the most awards with feedback an answer joins: cells 193 · essential 8 · constant 78 · instrs 106 · components 67
+an answer of more awards with feedback shows none: cells 198 · essential 8 · constant 80 · instrs 109 · components 69
 a submitted choice's feedbacks are its input's and its answer's, and awards' join: cells 78 · essential 13 · constant 32 · instrs 31 · components 15

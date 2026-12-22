@@ -115,9 +115,12 @@ fn census() {
     // longer count their weight here. An answer whose awards give no
     // feedback has the empty text as its `feedbacks` (#2991), a given
     // text no student's action writes: the golden set's six answers count
-    // one each here.
-    assert_eq!(golden.0, 516, "the golden set as Context counted it");
-    assert_eq!(sir.0, 1942, "sir.doenet as Context counted it");
+    // one each here. An attribute echoed as a prop (ADR 0124) is an
+    // author's value, a given value no student's action writes; an
+    // extend's echo it does not write aliases its referent's, so it
+    // counts once, there (#3500).
+    assert_eq!(golden.0, 719, "the golden set as Context counted it");
+    assert_eq!(sir.0, 5057, "sir.doenet as Context counted it");
     // A collapsible section's open state is the reader's to write (ADR
     // 0084): one each, where a section is collapsible or may be. An
     // answer's `justSubmitted` (ADR 0097, amended): one each. A typed

@@ -31,8 +31,10 @@ use crate::components::prop::{
 use crate::limits::{MAX_CHOICES, MAX_VEC_IN};
 
 /// The most awards that may show feedback an answer joins the feedback of
-/// (`Planning::answer_feedback`); past it, the answer shows none.
-const MAX_FEEDBACK_AWARDS: usize = 40;
+/// (`Planning::answer_feedback`); past it, the answer shows none. Sized so
+/// the answer, with its attributes read back as props (ADR 0124), keeps
+/// within the ports an element holds.
+const MAX_FEEDBACK_AWARDS: usize = 32;
 
 /// Planning, `<answer>`: its response, awards and credit. Reads the record and
 /// what outlining settled, never another element's plan (ADR 0029).
@@ -795,6 +797,35 @@ impl<'a> Planning<'a> {
             ),
             submitLabel: self.submit_label(t, e, hand),
             numResponses: Source::constant(self.response_count(t, e) as f64),
+            matchPartial: Source::absent(),
+            disableAfterCorrect: Source::absent(),
+            displayDigitsForResponses: Source::absent(),
+            displayDigitsForCreditAchieved: Source::absent(),
+            inline: Source::absent(),
+            symbolicEquality: Source::absent(),
+            forceFullCheckWorkButton: Source::absent(),
+            forceSmallCheckWorkButton: Source::absent(),
+            simplifyOnCompare: Source::absent(),
+            expandOnCompare: Source::absent(),
+            unorderedCompare: Source::absent(),
+            matchByExactPositions: Source::absent(),
+            numAwardsCredited: Source::absent(),
+            allowedErrorInNumbers: Source::absent(),
+            includeErrorInNumberExponents: Source::absent(),
+            allowedErrorIsAbsolute: Source::absent(),
+            numSignErrorsMatched: Source::absent(),
+            numPeriodicSetMatchesRequired: Source::absent(),
+            caseInsensitiveMatch: Source::absent(),
+            matchBlanks: Source::absent(),
+            selectMultiple: Source::absent(),
+            shuffleOrder: Source::absent(),
+            preserveLastChoice: Source::absent(),
+            disableWrongChoices: Source::absent(),
+            splitSymbols: Source::absent(),
+            parseScientificNotation: Source::absent(),
+            expanded: Source::absent(),
+            showPreview: Source::absent(),
+            labelIsName: Source::absent(),
         })
     }
 
@@ -1813,6 +1844,21 @@ impl<'a> Planning<'a> {
                 numFeedbacks: feedback.count,
                 feedback: feedback.first,
                 feedbacks: feedback.all,
+                matchPartial: Source::absent(),
+                symbolicEquality: Source::absent(),
+                expandOnCompare: Source::absent(),
+                simplifyOnCompare: Source::absent(),
+                unorderedCompare: Source::absent(),
+                matchByExactPositions: Source::absent(),
+                allowedErrorInNumbers: Source::absent(),
+                includeErrorInNumberExponents: Source::absent(),
+                allowedErrorIsAbsolute: Source::absent(),
+                numSignErrorsMatched: Source::absent(),
+                numPeriodicSetMatchesRequired: Source::absent(),
+                caseInsensitiveMatch: Source::absent(),
+                matchBlanks: Source::absent(),
+                splitSymbols: Source::absent(),
+                parseScientificNotation: Source::absent(),
             });
             self.tables[t.index()].plans[a.index()].props = award_wiring.finish().0;
             planned.push(a);
@@ -1884,6 +1930,9 @@ impl<'a> Planning<'a> {
                     // Its default (`plan_display`).
                     labelPosition: Source::absent(),
                     label: Source::absent(),
+                    labelIsName: Source::absent(),
+                    asToggleButton: Source::absent(),
+                    positionFromAnchor: Source::absent(),
                 }
                 .into_vec();
                 bi
@@ -1980,6 +2029,21 @@ impl<'a> Planning<'a> {
                     numFeedbacks: feedback.count,
                     feedback: feedback.first,
                     feedbacks: feedback.all,
+                    matchPartial: Source::absent(),
+                    symbolicEquality: Source::absent(),
+                    expandOnCompare: Source::absent(),
+                    simplifyOnCompare: Source::absent(),
+                    unorderedCompare: Source::absent(),
+                    matchByExactPositions: Source::absent(),
+                    allowedErrorInNumbers: Source::absent(),
+                    includeErrorInNumberExponents: Source::absent(),
+                    allowedErrorIsAbsolute: Source::absent(),
+                    numSignErrorsMatched: Source::absent(),
+                    numPeriodicSetMatchesRequired: Source::absent(),
+                    caseInsensitiveMatch: Source::absent(),
+                    matchBlanks: Source::absent(),
+                    splitSymbols: Source::absent(),
+                    parseScientificNotation: Source::absent(),
                 });
                 self.tables[t.index()].plans[a.index()].props = award_wiring.finish().0;
                 planned.push(a);
@@ -2015,6 +2079,19 @@ impl<'a> Planning<'a> {
             let mut wiring = ElemWiring::of(Role::When.ty());
             wiring.set_public_sources(when::Props {
                 value: Source::constant(0.0),
+                symbolicEquality: Source::absent(),
+                expandOnCompare: Source::absent(),
+                simplifyOnCompare: Source::absent(),
+                unorderedCompare: Source::absent(),
+                matchByExactPositions: Source::absent(),
+                allowedErrorInNumbers: Source::absent(),
+                includeErrorInNumberExponents: Source::absent(),
+                allowedErrorIsAbsolute: Source::absent(),
+                numSignErrorsMatched: Source::absent(),
+                numPeriodicSetMatchesRequired: Source::absent(),
+                caseInsensitiveMatch: Source::absent(),
+                matchBlanks: Source::absent(),
+                matchPartial: Source::absent(),
             });
             self.tables[t.index()].plans[w.index()].props = wiring.finish().0;
         }
@@ -2034,6 +2111,19 @@ impl<'a> Planning<'a> {
         let port = self.plan_condition_content(t, w, &nodes, compare, &mut when_wiring)?;
         when_wiring.set_public_sources(when::Props {
             value: Source::own(port),
+            symbolicEquality: Source::absent(),
+            expandOnCompare: Source::absent(),
+            simplifyOnCompare: Source::absent(),
+            unorderedCompare: Source::absent(),
+            matchByExactPositions: Source::absent(),
+            allowedErrorInNumbers: Source::absent(),
+            includeErrorInNumberExponents: Source::absent(),
+            allowedErrorIsAbsolute: Source::absent(),
+            numSignErrorsMatched: Source::absent(),
+            numPeriodicSetMatchesRequired: Source::absent(),
+            caseInsensitiveMatch: Source::absent(),
+            matchBlanks: Source::absent(),
+            matchPartial: Source::absent(),
         });
         self.tables[t.index()].plans[w.index()].props = when_wiring.finish().0;
         Ok(())
@@ -2146,6 +2236,21 @@ impl<'a> Planning<'a> {
             numFeedbacks: feedback.count,
             feedback: feedback.first,
             feedbacks: feedback.all,
+            matchPartial: Source::absent(),
+            symbolicEquality: Source::absent(),
+            expandOnCompare: Source::absent(),
+            simplifyOnCompare: Source::absent(),
+            unorderedCompare: Source::absent(),
+            matchByExactPositions: Source::absent(),
+            allowedErrorInNumbers: Source::absent(),
+            includeErrorInNumberExponents: Source::absent(),
+            allowedErrorIsAbsolute: Source::absent(),
+            numSignErrorsMatched: Source::absent(),
+            numPeriodicSetMatchesRequired: Source::absent(),
+            caseInsensitiveMatch: Source::absent(),
+            matchBlanks: Source::absent(),
+            splitSymbols: Source::absent(),
+            parseScientificNotation: Source::absent(),
         });
         self.tables[t.index()].plans[form.e.index()].props = wiring.finish().0;
         Ok(reads)

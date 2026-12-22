@@ -31,6 +31,8 @@ component! {
         numCategories: by_planner,
         numTotal: by_planner,
         numDraws: by_planner,
+        // Attributes read back as the current core shows them (ADR 0124).
+        r#type: echo_choice(&["hypergeometric"]),
     }
     list {
         names: [numbers, values, sampledValues],

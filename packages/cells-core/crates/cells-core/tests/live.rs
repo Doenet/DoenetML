@@ -283,8 +283,10 @@ fn census() {
     // and 1 more instruction. The
     // live cap to 241. A math's `text` and `latex` (#2987), which a
     // choice's interface stand-in chooses among the cases' as it does
-    // every port: 8 more, dead.
-    assert!(golden[0] <= 241 && golden[1] == 472, "{golden:?}");
+    // every port: 8 more, dead. An attribute echoed as a prop (ADR 0124)
+    // that a choice's interface stand-in chooses among its cases' (#3500): 3
+    // more, dead.
+    assert!(golden[0] <= 241 && golden[1] == 475, "{golden:?}");
 }
 
 /// At four seeds, and with every repeat at 0 to 4 iterations, the record
