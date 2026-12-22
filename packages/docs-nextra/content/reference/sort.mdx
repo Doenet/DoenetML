@@ -126,8 +126,8 @@ referenced by name and are sorted in increasing order using the `<sort>{:dn}` co
 expect:
     shows: "Enter three names, not in alphabetical order: [], [], [] Your sorted list is: , ,"
 steps:
-    - { do: typeText, name: n1, value: "Cal" }
-    - { do: typeText, name: n2, value: "Ann" }
+    - { do: typeText, name: n1, value: "Cal", expect: { showsOf: [{ name: n1, shows: "[Cal]" }] } }
+    - { do: typeText, name: n2, value: "Ann", expect: { showsOf: [{ name: n2, shows: "[Ann]" }] } }
     - do: typeText
       name: n3
       value: "Bob"

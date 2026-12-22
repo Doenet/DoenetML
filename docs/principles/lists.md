@@ -870,6 +870,14 @@ doenetML: |
     <setup><indexOf name="i" target="20">$l</indexOf><searchSorted name="s" target="25">$l</searchSorted></setup>
     <p><number>$i + 1</number> <number>$s * 2</number> <boolean>$i = 2</boolean> $l[$i]</p>
 expect: { shows: "10, 20, 30 3 6 true 20" }
+expectedFailures:
+    js:
+        ref: "#4191"
+        reason: "the result is a list of one: a blank in a math, with w0203"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected warning doenet-w0203 at "$i"'
+            - 'after the load: unexpected warning doenet-w0203 at "$s"'
 ```
 
 ```yaml case
@@ -880,12 +888,28 @@ expect:
     diagnostics:
         - { level: error, marks: "$i[1]" }
         - { level: error, marks: $i.numItems }
+expectedFailures:
+    js:
+        ref: "#4191"
+        reason: "the result is a list of one: $i[1] is 2 and $i.numItems 1"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "$i[1]"'
+            - 'after the load: no error at "$i.numItems"'
 ```
 
 ```yaml case
 name: an indexOf of a list target is a list, whatever its count
 doenetML: <list name="t">20</list><setup><indexOf name="i" target="$t">10 20 30</indexOf></setup><p>$i[1] $i.numItems</p>
 expect: { shows: "20 2 1" }
+expectedFailures:
+    cells:
+        ref: "#3984"
+        reason: "a list target of one is read as one value: an index or numItems is an error"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-not-indexable at "$i[1]"'
+            - 'after the load: unexpected error cells-unknown-prop at "$i.numItems"'
 ```
 
 ```yaml case
