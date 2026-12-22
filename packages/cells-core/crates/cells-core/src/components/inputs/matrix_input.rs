@@ -43,7 +43,7 @@ component! {
         // student's write (ADR 0094).
         valueChanged: by_planner { interactive, boolean },
         // Attributes read back as the current core shows them (ADR 0124).
-        labelPosition: echo_choice(&["start", "end"]),
+        labelPosition: choice(crate::components::INPUT_LABEL_POSITIONS) { rendered },
         labelIsName: echo("false"),
         showSizeControls: echo("true"),
         format: echo_choice(&["text", "latex"]),
@@ -104,7 +104,7 @@ pub(crate) mod bound {
             // student's write (ADR 0094).
             valueChanged: by_planner { interactive, boolean },
             // Attributes read back as the current core shows them (ADR 0124).
-            labelPosition: echo_choice(&["start", "end"]),
+            labelPosition: choice(crate::components::INPUT_LABEL_POSITIONS) { rendered },
             labelIsName: echo("false"),
             showSizeControls: echo("true"),
             format: echo_choice(&["text", "latex"]),
