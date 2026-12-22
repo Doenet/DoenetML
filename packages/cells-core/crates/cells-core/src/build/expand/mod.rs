@@ -209,6 +209,9 @@ pub(in crate::build) struct Builder<'c> {
     /// A component standing for whichever branch a conditional content
     /// takes, an interface name -> the branches' components it stands for.
     pub(in crate::build) stand_ins: HashMap<CompIdx, Vec<CompIdx>>,
+    /// By a reactive choice standing for the one component each case
+    /// shows (CHOICES-1.5), the stand-in made for it.
+    pub(in crate::build) shown_stand_ins: HashMap<CompIdx, CompIdx>,
     pub(in crate::build) missing: Option<SlotId>,
     /// One slot per constant an operator or a hold reads, by the value's
     /// bits.
@@ -696,6 +699,7 @@ impl<'c> Builder<'c> {
             choice_insts: Vec::new(),
             comp_choice: HashMap::new(),
             stand_ins: HashMap::new(),
+            shown_stand_ins: HashMap::new(),
             missing: None,
             consts: HashMap::new(),
             holds: Vec::new(),
