@@ -446,6 +446,8 @@ pub mod number {
             hide: display,
             ..anchor
         }
+        // Drawn as math rather than text: the renderer's (#2987).
+        presentation { renderAsMath }
         attributes {
             // Read where its children are planned: a boolean in them is 1
             // or 0, the one place one is (VALUES-1.4).

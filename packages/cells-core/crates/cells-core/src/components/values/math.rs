@@ -103,6 +103,10 @@ component! {
         renderMode: echo_choice(&["inline", "display"]),
         ..anchor
     }
+    combined_props {
+        // Where it is drawn in a graph (#2987).
+        anchor: [anchorX, anchorY],
+    }
     attributes {
         expand: On,
         // `full` (bare, `true`), `none` (`false`), or a level short of

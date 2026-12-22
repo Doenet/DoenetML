@@ -3,10 +3,6 @@
         "ref": "#3508",
         "reason": "cells-unknown-prop: component 'n1' has no prop 'anchor'"
     },
-    "reference/number.mdx#ab345b96c0": {
-        "ref": "#2987",
-        "reason": "cells-unsupported-attribute: attribute 'renderAsMath' is not supported on <number> in this core: nothing reads it, so the tag is made without it"
-    },
     "reference/number.mdx#ca94c5f410": {
         "ref": "#3508",
         "reason": "cells-unknown-prop: component 'n1' has no prop 'draggable'"
