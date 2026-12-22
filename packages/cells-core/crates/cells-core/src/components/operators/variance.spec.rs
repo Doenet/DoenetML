@@ -29,10 +29,11 @@ spec! {
         expect { "v.value" = 1 }
     }
 
-    case "one operand: a sample's has no value; none: no value" {
+    case "one operand: a sample's has no value; none: the blank, with a warning" {
         doenet r#"<variance name="v">5</variance><variance name="p" population>5</variance>
                   <standardDeviation name="s"/>"#;
-        expect { "v.value" = f64::NAN, "p.value" = 0, "s.value" = f64::NAN }
+        diagnostics["doenet-w0268"]
+        expect { "v.value" = f64::NAN, "p.value" = 0, "s.value" = crate::program::MISSING }
     }
 
     case "over math: its expression, when population is written" {
