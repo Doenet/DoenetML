@@ -1756,3 +1756,22 @@ fn a_button_names_its_label_element() {
             .contains_key(&v.id_of(doc.resolve_path("ul").unwrap()).unwrap())
     );
 }
+
+#[test]
+fn the_one_input_in_an_answer_takes_its_label() {
+    let doc = load(
+        r#"<p><answer name="ans"><label>Simplify <m>\frac{-8}{-16}</m></label><mathInput name="mi" /><award>1/2</award></answer></p>
+<p><answer name="two"><label>Both</label><mathInput name="m1" /><mathInput name="m2" /><award>$m1 + $m2 = 2</award></answer></p>
+<p><answer name="own"><label>A</label><mathInput name="mo"><label>B</label></mathInput><award>1</award></answer></p>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let label = |name: &str| props(element(&root, &v, &doc, name))["label"].clone();
+    assert_eq!(label("mi"), Value::from("Simplify \\(\\frac{-8}{-16}\\)"));
+    assert_eq!(
+        props(element(&root, &v, &doc, "mi"))["labelHasLatex"],
+        Value::from(true)
+    );
+    assert_eq!(label("m1"), Value::from(""), "one of two inputs");
+    assert_eq!(label("mo"), Value::from("B"), "its own");
+}

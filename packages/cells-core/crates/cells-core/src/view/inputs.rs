@@ -460,7 +460,38 @@ fn label_of(r: &mut Reader<'_>, c: CompIdx) -> String {
     {
         return label_of(r, parent);
     }
+    // The one input written in an answer, with no label of its own, shows
+    // the answer's, as the JavaScript core gives it (#4194).
+    if let Some(answer) = sole_input_of(doc, c) {
+        return label_of(r, answer);
+    }
     String::new()
+}
+
+/// The answer `c` is the only input of, if it is one: the nearest answer
+/// around it, none of whose other descendants (outside answers within it)
+/// is an input.
+fn sole_input_of(doc: &Document, c: CompIdx) -> Option<CompIdx> {
+    if !doc.component_type(c).is_input() {
+        return None;
+    }
+    let answer = std::iter::successors(doc.parent(c), |&p| doc.parent(p))
+        .find(|&p| is_tag(doc, p, "answer"))?;
+    let mut inputs = 0;
+    let mut todo = vec![answer];
+    while let Some(k) = todo.pop() {
+        for child in doc.children(k) {
+            let Child::Component(m) = child else { continue };
+            if is_tag(doc, m, "answer") {
+                continue;
+            }
+            if doc.component_type(m).is_input() {
+                inputs += 1;
+            }
+            todo.push(m);
+        }
+    }
+    (inputs == 1).then_some(answer)
 }
 
 /// The text of a `<label>`: its text, and math in it as `\(…\)`.
