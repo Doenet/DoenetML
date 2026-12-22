@@ -2644,26 +2644,6 @@ expect: { references: [ { ref: $P, value: "(1,2,3)" } ] }
 steps:
     - { do: click, name: uv, expect: { references: [ { ref: $P, value: "(1,9,3)" } ] } }
     - { do: click, name: uv3, expect: { references: [ { ref: $P, value: "(1,9,8)" } ] } }
-expectedFailures:
-    cells:
-        ref: "#2989"
-        reason: "a point of three coordinates is cells-bad-math, and a point has no xs property: each click changes nothing"
-        fails:
-            - "after the load: $P is"
-            - 'after the load: unexpected error cells-bad-math at "<point name=\"P\"'
-            - 'after the load: unexpected error cells-unknown-prop at "$P.xs[2]"'
-            - 'after the load: unexpected error cells-unknown-prop at "$P.xs[3]"'
-            - "after step 1 (click): $P is"
-            - 'after step 1 (click): unexpected error cells-bad-math at "<point name=\"P\"'
-            - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uv\"'
-            - 'after step 1 (click): unexpected error cells-unknown-prop at "$P.xs[2]"'
-            - 'after step 1 (click): unexpected error cells-unknown-prop at "$P.xs[3]"'
-            - "after step 2 (click): $P is"
-            - 'after step 2 (click): unexpected error cells-bad-math at "<point name=\"P\"'
-            - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uv\"'
-            - 'after step 2 (click): unexpected error cells-unknown-prop at "$P.xs[2]"'
-            - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uv3\"'
-            - 'after step 2 (click): unexpected error cells-unknown-prop at "$P.xs[3]"'
 ```
 
 ```yaml case
@@ -3266,50 +3246,33 @@ expectedFailures:
         ref: "#2989, #3045, #3854"
         reason: "a point has no xs property: every target is an error that doesn't quote it, so no click changes anything, each adding a warning (w0223)"
         fails:
-            - "after the load: shows"
             - 'after the load: no error at "$pts.xs[2]"'
             - 'after the load: no error at "$c.xs[2]"'
             - 'after the load: unexpected error cells-unknown-prop at "$pts.xs[2]"'
             - 'after the load: unexpected error cells-unknown-prop at "$c.xs[2]"'
-            - 'after the load: unexpected error cells-unknown-prop at "$pts[1].xs[2]"'
-            - 'after the load: unexpected error cells-unknown-prop at "$c[1].xs[2]"'
-            - "after step 1 (click): shows"
             - 'after step 1 (click): no error at "$pts.xs[2]"'
             - 'after step 1 (click): no error at "$c.xs[2]"'
             - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uys\"'
             - 'after step 1 (click): unexpected error cells-unknown-prop at "$pts.xs[2]"'
             - 'after step 1 (click): unexpected error cells-unknown-prop at "$c.xs[2]"'
-            - 'after step 1 (click): unexpected error cells-unknown-prop at "$pts[1].xs[2]"'
-            - 'after step 1 (click): unexpected error cells-unknown-prop at "$c[1].xs[2]"'
             - 'after step 2 (click): no error at "$pts.xs[2]"'
             - 'after step 2 (click): no error at "$c.xs[2]"'
             - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uys\"'
             - 'after step 2 (click): unexpected error cells-unknown-prop at "$pts.xs[2]"'
             - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue name=\"ucys\"'
             - 'after step 2 (click): unexpected error cells-unknown-prop at "$c.xs[2]"'
-            - 'after step 2 (click): unexpected error cells-unknown-prop at "$pts[1].xs[2]"'
-            - 'after step 2 (click): unexpected error cells-unknown-prop at "$c[1].xs[2]"'
-            - "after step 3 (click): shows"
             - 'after step 3 (click): no error at "$pts.xs[2]"'
             - 'after step 3 (click): no error at "$c.xs[2]"'
             - 'after step 3 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uys\"'
             - 'after step 3 (click): unexpected error cells-unknown-prop at "$pts.xs[2]"'
             - 'after step 3 (click): unexpected warning doenet-w0223 at "<updateValue name=\"ucys\"'
             - 'after step 3 (click): unexpected error cells-unknown-prop at "$c.xs[2]"'
-            - 'after step 3 (click): unexpected warning doenet-w0223 at "<updateValue name=\"ui\"'
-            - 'after step 3 (click): unexpected error cells-unknown-prop at "$pts[1].xs[2]"'
-            - 'after step 3 (click): unexpected error cells-unknown-prop at "$c[1].xs[2]"'
-            - "after step 4 (click): $A is"
             - 'after step 4 (click): no error at "$pts.xs[2]"'
             - 'after step 4 (click): no error at "$c.xs[2]"'
             - 'after step 4 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uys\"'
             - 'after step 4 (click): unexpected error cells-unknown-prop at "$pts.xs[2]"'
             - 'after step 4 (click): unexpected warning doenet-w0223 at "<updateValue name=\"ucys\"'
             - 'after step 4 (click): unexpected error cells-unknown-prop at "$c.xs[2]"'
-            - 'after step 4 (click): unexpected warning doenet-w0223 at "<updateValue name=\"ui\"'
-            - 'after step 4 (click): unexpected error cells-unknown-prop at "$pts[1].xs[2]"'
-            - 'after step 4 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uci\"'
-            - 'after step 4 (click): unexpected error cells-unknown-prop at "$c[1].xs[2]"'
 ```
 
 ### ACTIONS-1.5: a `<callAction>` runs its target's action, with one `value` read as that action declares
@@ -4057,13 +4020,6 @@ steps:
     - { do: click, name: uv2, expect: { showsOf: [ { name: grp.p1, shows: "Number 3 and point (3,5)." }, { name: grp.p2, shows: "Text hello and line 0 = x - y + 1." } ] } }
     - { do: click, name: uv3, expect: { showsOf: [ { name: grp.p1, shows: "Number 3 and point (3,5)." }, { name: grp.p2, shows: "Text bye and line 0 = x - y + 1." } ] } }
     - { do: click, name: uv4, expect: { showsOf: [ { name: grp.p1, shows: "Number 3 and point (3,5)." }, { name: grp.p2, shows: "Text bye and line 0 = x - 2." } ] } }
-expectedFailures:
-    cells:
-        ref: "#3592"
-        reason: "newValue isn't read as a text: the text is emptied"
-        fails:
-            - "after step 3 (click): grp.p2 shows"
-            - "after step 4 (click): grp.p2 shows"
 ```
 
 ```yaml case

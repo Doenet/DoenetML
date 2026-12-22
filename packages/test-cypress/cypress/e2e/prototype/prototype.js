@@ -60,6 +60,24 @@ export function knownFailure(issue, reason, title, fn) {
     );
 }
 
+/**
+ * Let the page throw `pattern`, an uncaught error recorded in `issue`, without
+ * failing the case; any other uncaught error still fails it. For an error that
+ * comes on some runs and not others, which a `knownFailure` can't hold: the
+ * case's own checks still run. Call it first in the case.
+ */
+export function tolerateUncaught(issue, pattern) {
+    cy.on("uncaught:exception", (err) => {
+        if (pattern.test(err.message)) {
+            Cypress.log({
+                name: "tolerated",
+                message: `${issue}: ${err.message}`,
+            });
+            return false;
+        }
+    });
+}
+
 /** The menu of the inline choice input that is open. */
 export function openInlineChoiceMenu() {
     return cy.get('[id^="react-select-"][id$="-listbox"]:visible').last();

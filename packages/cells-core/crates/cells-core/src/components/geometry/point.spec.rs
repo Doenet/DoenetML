@@ -11,6 +11,16 @@ use crate::spec;
 spec! {
     point;
 
+    // A point in a repeat is attracted to one outside it, named up the
+    // template nesting.
+    case "a point in a repeat attracted to a point outside it" {
+        doenet r#"<graph><point name="g">(5,5)</point>
+                  <repeatForSequence name="r" from="1" to="2" valueName="i"><point name="P" x="1" y="1"><attractTo>$g</attractTo></point></repeatForSequence></graph>"#;
+        expect { "r[1].P.x" = 1, "r[2].P.x" = 1 }
+        request { "r[2].P.x" = 4.8, "r[2].P.y" = 5.1 }
+        expect { "r[2].P.x" = 5, "r[2].P.y" = 5, "r[1].P.x" = 1 }
+    }
+
     // #2962: angles are of a point in the plane; a point of three isn't
     // constrained by them. A piece of their text that is no number is
     // dropped with a warning at the constraint.

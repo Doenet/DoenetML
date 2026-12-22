@@ -1,14 +1,6 @@
 {
-    "reference/md.mdx#0624e87959": {
-        "ref": "#3163",
-        "reason": "cells-unknown-prop: component 'eqBlock' has no prop 'text'"
-    },
     "reference/md.mdx#e7fe93f5fb": {
         "ref": "#2998",
         "reason": "cells-unsupported-attribute: attribute 'derivVariables' is not supported on <derivative> in this core: nothing reads it, so the tag is made without it"
-    },
-    "reference/md.mdx#ffaed6a8d5": {
-        "ref": "#3163",
-        "reason": "cells-unknown-prop: component 'eqBlock' has no prop 'latex'"
     }
 }
