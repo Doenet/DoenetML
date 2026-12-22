@@ -44,12 +44,13 @@ spec! {
         expect { "n.value" = 3, "b.value" = 0 }
     }
 
-    case "an action its target does not have is a warning, and does nothing" {
+    // An action that can never act is an error at its `actionName`, and
+    // an error box in place of the button (ACTIONS-1.5).
+    case "an action its target does not have is an error, and does nothing" {
         doenet r#"<number name="n">1</number>
                   <point name="p">(1, 2)</point>
                   <callAction name="ca" target="$p" actionName="notAnAction"><label>go</label></callAction>"#;
-        diagnostics["doenet-w0102"]
-        act("ca", "trigger")
+        diagnostics["cells-no-such-action"]
         expect { "p.x" = 1, "n.value" = 1 }
     }
 

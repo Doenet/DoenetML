@@ -657,9 +657,9 @@ expect:
 expectedFailures:
     cells:
         ref: "#3913"
-        reason: "reading an empty throughPoints stops the core"
+        reason: "an empty throughPoints is shown as a blank, not as nothing"
         fails:
-            - "does not load"
+            - "after the load: shows"
 ```
 
 ```yaml case
@@ -756,11 +756,8 @@ expectedFailures:
         ref: "#4059, #4162"
         reason: "filled is an unknown property, and draggable an unsupported attribute: an error at the whole tag, and no property"
         fails:
-            - "after the load: $a.filled is"
             - "after the load: $a.draggable is"
-            - "after the load: $b.filled is"
             - "after the load: $b.draggable is"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<circle name=\"b\"'
 ```
 
 ### circle.style-description: its style in words

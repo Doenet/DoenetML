@@ -127,6 +127,27 @@ impl<'a> Planning<'a> {
             return Splice::Value;
         };
         let ty = self.rd.referent_row(rt, x).component_type;
+        // A choice input's `choiceTexts` (or `choiceOrder`), one per
+        // choice: as many entries as the choices written in it, when
+        // nothing else (a repeat, a shuffle) gives it choices (#2995).
+        if let Some(rp) = plan.prop
+            && rp.of == ty
+            && plan.entries.is_empty()
+            && matches!(rp.sel, PropSel::At(PropAt::Sequence(i))
+                if matches!(ty.response(), Some(crate::components::ResponseKind::Index(_)))
+                    && crate::components::ListShape::new(ty, None).sequence_is_full(i))
+        {
+            let kids = self.rd.elem_children(rt, x);
+            let choices = kids
+                .iter()
+                .filter(|&&k| self.rd.own_row(rt, k).component_type.tag() == "choice")
+                .count();
+            return if choices == kids.len() && choices > 0 {
+                Splice::Entries(choices)
+            } else {
+                Splice::Value
+            };
+        }
         if !is_value_list(ty, points) {
             return Splice::Value;
         }
@@ -650,13 +671,88 @@ impl<'a> Planning<'a> {
                     }
                     Splice::Value => match self.rd.array_items_of_plan(&self.ar, t, p)? {
                         Some(n) => out.extend((0..n).map(|k| GivenPoint::Item(p, k))),
-                        None => out.push(GivenPoint::Ref(p)),
+                        None => match self.repeat_point_refs(t, p) {
+                            Some(points) => out.extend(points.into_iter().map(GivenPoint::Ref)),
+                            None => out.push(GivenPoint::Ref(p)),
+                        },
                     },
                 },
             }
         }
         out.truncate(cut_at(out.len(), max));
         Ok(out)
+    }
+
+    /// The points of the repeat reference `p` names by names alone, one
+    /// per iteration, each a reference to that iteration's point, when the
+    /// repeat is a sequence of points whose count is written literally
+    /// (`<repeatForSequence from="1" to="24">` of a `<point>`); None
+    /// otherwise. A count that follows a value is no count to splice.
+    fn repeat_point_refs(&mut self, t: TemplateId, p: RefId) -> Option<Vec<RefId>> {
+        let plan = self.ar.refs[p.index()].clone();
+        if plan.prop.is_some() {
+            return None;
+        }
+        let (st, se) = self.rd.static_target(&self.ar, t, p)?;
+        let point = self
+            .rd
+            .point_per_iteration(st, se, crate::components::Role::ListPoint.ty())?;
+        let row = self.rd.referent_row(st, se);
+        let n = match tag_of(self.rd.dast, row) {
+            Some("repeatForSequence") => self.literal_sequence_count(row)?,
+            // A repeat over one sequence counted literally (`for="$s"`).
+            Some("repeat") => {
+                let d = self.rd.dast;
+                let [m] = super::repeat_literal::refs_of_for(d, row.attr_node(d, "for"))?[..]
+                else {
+                    return None;
+                };
+                let s = self.rd.plan_ref(&mut self.ar, st, row.name_scope, m).ok()?;
+                let (qt, qe) = self.rd.static_target(&self.ar, st, s)?;
+                let seq = self.rd.referent_row(qt, qe);
+                if tag_of(d, seq) != Some("sequence") {
+                    return None;
+                }
+                self.literal_sequence_count(seq)?
+            }
+            _ => return None,
+        };
+        if !(n.is_finite() && n >= 0.0 && n <= crate::limits::MAX_VEC_IN as f64) {
+            return None;
+        }
+        let mut out = Vec::with_capacity(n as usize);
+        for k in 1..=n as i64 {
+            let mut q = plan.clone();
+            q.steps.push(Step::Iter(IndexPlan::constant(k)));
+            q.steps.push(Step::Elem(point));
+            out.push(self.ar.push_ref(q));
+        }
+        Some(out)
+    }
+
+    /// The count of sequence `row` (a `<sequence>`, a
+    /// `<repeatForSequence>`) when its parameters are written literally,
+    /// as numbers, and it excludes none; None otherwise.
+    fn literal_sequence_count(&self, row: &Elem) -> Option<f64> {
+        let d = self.rd.dast;
+        let number = |name: &str| -> Option<Option<f64>> {
+            match d.attr_peek(row.attr_node(d, name), name) {
+                None => Some(None),
+                Some(a) => self.rd.attr_text(a)?.trim().parse::<f64>().ok().map(Some),
+            }
+        };
+        if d.attr_peek(row.attr_node(d, "exclude"), "exclude")
+            .is_some()
+        {
+            return None;
+        }
+        let (_, _, n) = crate::program::sequence_parameters(
+            number("from")?,
+            number("to")?,
+            number("step")?,
+            number("length")?,
+        )?;
+        Some(n)
     }
 
     /// A piece of a point list, `(a, b)`, as its two coordinates.
@@ -783,4 +879,14 @@ fn stands_as_row(child: ComponentType, row: ComponentType) -> bool {
         || matches!((child.tag(), row), ("number", r) if r == Role::Value.ty())
         || matches!((child.tag(), row), ("text", r) if r == Role::TextValue.ty())
         || matches!((child.tag(), row), ("boolean", r) if r == Role::BooleanValue.ty())
+}
+
+/// The tag element `row` is written as: a rebuilt copy's, its source's.
+fn tag_of<'d>(d: &'d crate::dast::Dast, row: &Elem) -> Option<&'d str> {
+    let node = if row.source != NodeId::NONE {
+        row.source
+    } else {
+        row.node
+    };
+    (d.kind(node) == NodeKind::Element).then(|| d.str(node))
 }

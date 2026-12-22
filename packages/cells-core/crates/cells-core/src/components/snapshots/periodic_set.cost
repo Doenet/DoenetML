@@ -1,5 +1,5 @@
 its offsets, period and whether an offset is redundant: cells 28 · essential 0 · constant 28 · instrs 0 · components 4
 a period written with a space is one period, and its listing: cells 31 · essential 0 · constant 31 · instrs 0 · components 4
-matching a given periodic set: cells 56 · essential 14 · constant 23 · instrs 16 · components 8
+matching a given periodic set: cells 57 · essential 15 · constant 23 · instrs 16 · components 8
 offsets from a list math input, one redundant: cells 50 · essential 10 · constant 20 · instrs 16 · components 8
 the most offsets, and one more: cells 79 · essential 0 · constant 79 · instrs 0 · components 3

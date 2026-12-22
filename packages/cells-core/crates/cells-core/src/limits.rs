@@ -17,6 +17,13 @@ pub const MAX_DAST_DEPTH: usize = 100;
 /// The most inputs one vector operator reads.
 pub const MAX_VEC_IN: usize = 64;
 
+/// The most inputs a point's constraint program reads (ADR 0080): wider
+/// than [`MAX_VEC_IN`], so a constraint to many points fits (unit-circle's
+/// `<attractTo>` of a repeat of 24 points beside a `<constrainTo>`); its
+/// count is still a byte. A vector operator reading more than
+/// [`MAX_VEC_IN`] is gathered into a buffer of this size.
+pub(crate) const MAX_WIDE_VEC_IN: usize = u8::MAX as usize;
+
 /// The most vertices of a polygon.
 pub const MAX_VERTICES: usize = 100;
 
@@ -113,6 +120,7 @@ pub(crate) const MAX_REFERENCES: usize = u8::MAX as usize;
 const _: () = {
     let byte = u8::MAX as usize;
     assert!(MAX_VEC_IN <= byte);
+    assert!(MAX_VEC_IN <= MAX_WIDE_VEC_IN && MAX_WIDE_VEC_IN <= byte);
     assert!(
         2 * MAX_RIGID_VERTICES + 2 <= MAX_VEC_IN,
         "a polygon's shape"

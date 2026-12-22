@@ -168,10 +168,14 @@ fn math_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
 /// An operator: its value as math notation, the expression an operator
 /// over math holds (ADR 0043), else its number.
 fn operator_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
-    props([
-        ("latex", expr_or_number_latex(r, c, "expr", "value").into()),
-        ("renderMode", "inline".into()),
-    ])
+    // One that declares number-display settings rounds by them, as a
+    // `<math>`'s value (#4233); another writes every digit.
+    let latex = if r.doc.has_display_settings(c) {
+        r.value_latex(c)
+    } else {
+        expr_or_number_latex(r, c, "expr", "value")
+    };
+    props([("latex", latex.into()), ("renderMode", "inline".into())])
 }
 
 /// A math display's `latexTemplate` and `embeddedInputs`, when it has

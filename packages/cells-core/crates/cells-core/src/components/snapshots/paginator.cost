@@ -1,4 +1,4 @@
-turns its pages, and every page's answers count: cells 137 · essential 36 · constant 43 · instrs 51 · components 23
+turns its pages, and every page's answers count: cells 140 · essential 39 · constant 43 · instrs 51 · components 23
 a page past either end is the last or the first, and no whole number none: cells 20 · essential 1 · constant 17 · instrs 2 · components 5
 the first page is initialPage, held to its pages: cells 44 · essential 4 · constant 32 · instrs 8 · components 13
 an input bound to the page turns it, held to the pages: cells 27 · essential 5 · constant 17 · instrs 5 · components 5

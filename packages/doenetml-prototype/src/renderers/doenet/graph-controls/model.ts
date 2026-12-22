@@ -583,31 +583,6 @@ export function normalizeVectorControlsMode(
 }
 
 /**
- * Remove stale entries from an input state record when active controls change.
- *
- * Returns the original object when no keys were removed so React can avoid
- * unnecessary rerenders caused by identity changes.
- */
-export function pruneRecordByActiveKeys(
-    previousRecord: Record<string, string>,
-    activeKeys: Set<string>,
-): Record<string, string> {
-    const nextRecord: Record<string, string> = {};
-    let changed = false;
-
-    for (const key of Object.keys(previousRecord)) {
-        const value = previousRecord[key];
-        if (activeKeys.has(key)) {
-            nextRecord[key] = value;
-        } else {
-            changed = true;
-        }
-    }
-
-    return changed ? nextRecord : previousRecord;
-}
-
-/**
  * Generate an error message ID for input keys used across graph control families.
  */
 export function makeInputErrorId(

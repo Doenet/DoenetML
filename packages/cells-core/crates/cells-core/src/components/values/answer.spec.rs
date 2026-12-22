@@ -13,6 +13,21 @@ const M: f64 = crate::program::MISSING;
 spec! {
     answer;
 
+    // ANSWERS-1.2, #2982: a value marked isResponse is the answer's one
+    // response, and the singular names it; a function's is its formula.
+    case "a designated value is the singular response, a function by its formula" {
+        doenet r#"<mathInput name="mi" prefill="1"/><number name="n">3</number>
+                  <answer name="a"><award><when>$mi &lt; <math isResponse>$n</math></when></award></answer>
+                  <setup><function name="uf">x^2</function></setup>
+                  <answer name="b"><award><when><function extend="$uf" isResponse/> = <function>x^2</function></when></award></answer>
+                  <number name="cn">$a.currentResponse</number><number name="sn">$a.submittedResponse</number>
+                  <math name="fb">$b.submittedResponse</math>"#;
+        expect { "cn.value" = 3 }
+        act("a", "submitAnswer")
+        act("b", "submitAnswer")
+        expect { "a.credit" = 1, "b.credit" = 1, "sn.value" = 3, "fb.expr" = "x^2" }
+    }
+
     case "response names the input; a submit checks it" {
         doenet r#"<mathInput name="mi"/><answer name="a" response="$mi">x+1</answer>"#;
         expect { "a.credit" = 0, "a.numSubmissions" = 0 }
@@ -136,6 +151,8 @@ spec! {
         expect { "a.credit" = 0, "b.credit" = 1 }
     }
 
+    // The credit is recorded at the submission (#3009): a live value it
+    // was compared with changing after it changes nothing until the next.
     case "a numeric when compares the submitted value with a live one" {
         doenet r#"<mathInput name="mi"/><numberInput name="n" value="3"/>
                   <answer name="a"><award><when>$mi > $n</when></award></answer>"#;
@@ -144,6 +161,8 @@ spec! {
         act("a", "submitAnswer")
         expect { "a.credit" = 1 }
         request { "n.value" = 7 }
+        expect { "a.credit" = 1 }
+        act("a", "submitAnswer")
         expect { "a.credit" = 0 }
     }
 
@@ -695,9 +714,21 @@ spec! {
         diagnostics["doenet-w0078"]
     }
 
-    case "refused: numAwardsCredited given by a reference" {
-        doenet r#"<number name="n">2</number><answer name="a" numAwardsCredited="$n">x</answer>"#;
-        diagnostics["cells-unsupported"]
+    // `numAwardsCredited` given by a reference is read at the submission
+    // (#3760): a change of it changes nothing until the next.
+    case "numAwardsCredited given by a reference, read at the submission" {
+        doenet r#"<mathInput name="n" prefill="1"/><mathInput name="mi"/>
+                  <answer name="ans" numAwardsCredited="$n">
+                    <award name="g1" credit="0.5"><when>$mi > 1</when></award>
+                    <award name="g2" credit="0.3"><when>$mi > 2</when></award>
+                  </answer>"#;
+        request { "mi.expr" = "3" }
+        act("ans", "submitAnswer")
+        expect { "ans.credit" = 0.5, "g1.awarded" = 1, "g2.awarded" = 0 }
+        request { "n.expr" = "2" }
+        expect { "ans.credit" = 0.5, "g2.awarded" = 0 }
+        act("ans", "submitAnswer")
+        expect { "ans.credit" = 0.8, "g1.awarded" = 1, "g2.awarded" = 1 }
     }
 
     case "refused: an award's feedback" {
@@ -1114,11 +1145,12 @@ spec! {
         expect { "a.creditAchieved" = 1 }
     }
 
-    case "refused: considerAsResponses naming an entry" {
+    case "considerAsResponses naming an entry records it (#3680)" {
         doenet r#"<number name="n">3</number><list type="number" name="l">5 6</list>
-                  <answer><considerAsResponses>$n $l[2]</considerAsResponses>
+                  <answer name="a"><considerAsResponses>$n $l[2]</considerAsResponses>
                     <award><when>$n = 3</when></award></answer>"#;
-        diagnostics["cells-unsupported"]
+        act("a", "submitAnswer")
+        expect { "a.numResponses" = 2, "a.credit" = 1 }
     }
 
     case "considerAsResponses naming a text records it (ANSWERS-2.1)" {
@@ -1279,5 +1311,21 @@ spec! {
         request { "ci.selectedIndex" = 3 }
         act("ans", "submitAnswer")
         expect { "cA.disabled" = 1, "cC.disabled" = 1, "ans.credit" = 0.5 }
+    }
+
+    // Its label as text (INHERITANCE-1.9, #2984).
+    case "its label is its label child's text, math in \\( and \\)" {
+        doenet r#"<answer name="a2"><label>Enter <m>y</m>:</label><award>y</award></answer><text name="t">$a2.label</text>"#;
+        expect { "t.value" = "Enter \\(y\\):" }
+    }
+
+    case "its label is its name with labelIsName" {
+        doenet r#"<answer name="enter_z" labelIsName>z</answer><text name="t">$enter_z.label</text>"#;
+        expect { "t.value" = "enter z" }
+    }
+
+    case "the one input written in it takes its label" {
+        doenet r#"<answer name="a1"><mathInput name="mi1"/><label>Enter x:</label><award>x</award></answer><text name="t">$mi1.label</text>"#;
+        expect { "t.value" = "Enter x:" }
     }
 }

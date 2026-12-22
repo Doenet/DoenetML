@@ -191,6 +191,9 @@ const BLOCK_TAGS: &[&str] = &[
     // commas between them (LISTS-2.1, #3977).
     "row",
     "cell",
+    // A list's item sits in no list of values: a repeat making them draws
+    // no commas between them (#4126).
+    "li",
     "spreadsheet",
     "sideBySide",
     "stack",

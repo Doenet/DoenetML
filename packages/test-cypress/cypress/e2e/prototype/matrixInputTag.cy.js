@@ -113,6 +113,18 @@ describe("Prototype matrixInput tag Tests", { tags: ["@group2"] }, function () {
         },
     );
 
+    it("a matrixInput's table is named by a <label for> written apart from it", () => {
+        loadPrototype(`
+    <p><label name="matrixExternalLabel" for="$matExternal">Matrix A</label></p>
+    <p><matrixInput name="matExternal" /></p>
+    `);
+
+        cy.get("#matrixExternalLabel").should("contain.text", "Matrix A");
+        cy.get("#matExternal table")
+            .should("have.attr", "aria-labelledby", "matrixExternalLabel")
+            .and("not.have.attr", "aria-label");
+    });
+
     knownFailure(
         "#3348",
         "the prototype has no labelPosition",

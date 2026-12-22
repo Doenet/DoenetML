@@ -986,7 +986,7 @@ fn a_button_sends_its_style() {
     let doc = load(
         r#"<number name="n">1</number>
 <updateValue name="u" target="$n" newValue="2" styleNumber="2" />
-<callAction name="a" target="$n" actionName="updateValue" />
+<callAction name="a" target="$u" actionName="updateValue" />
 <triggerSet name="t"><updateValue target="$n" newValue="3" /></triggerSet>"#,
     )
     .unwrap();
@@ -1643,6 +1643,18 @@ fn a_ref_to_another_activity_sends_the_activity_and_what_follows_it() {
     assert_eq!(w["url"], Value::from("https://example.com"));
 }
 
+/// A ref to a fragment of the page (`to="#n"`) sends it as its address,
+/// as the current core does (a label holding a control, clickTarget).
+#[test]
+fn a_ref_to_a_fragment_sends_it_as_its_url() {
+    let doc = load(r##"<ref name="f" to="#n">F</ref><p name="n">here</p>"##).unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    assert_eq!(
+        props(element(&root, &v, &doc, "f"))["url"],
+        Value::from("#n")
+    );
+}
+
 #[test]
 fn a_tabular_and_its_rows_send_their_own_alignment_and_borders() {
     let doc = load(
@@ -1831,7 +1843,11 @@ fn an_inputs_and_an_answers_own_label_is_sent_as_an_element_with_its_markup() {
             text_of(&root, id)
         );
         // It is no element's child: nothing draws it twice.
-        assert!(!shown(&root).iter().any(|n| n == "label"));
+        assert!(
+            !shown(&root).iter().any(|n| n == "label"),
+            "{:?}",
+            shown(&root)
+        );
     }
     assert_eq!(
         props(element(&root, &v, &doc, "a"))["label"],
@@ -2175,7 +2191,7 @@ fn a_button_names_its_label_element() {
     let doc = load(
         r#"<number name="n">1</number>
 <updateValue name="u" target="$n" newValue="2"><label name="ul">Add <m>x</m></label></updateValue>
-<callAction name="a" target="$n" actionName="updateValue"><label name="al">Go</label></callAction>
+<callAction name="a" target="$u" actionName="updateValue"><label name="al">Go</label></callAction>
 <updateValue name="plain" target="$n" newValue="3" />"#,
     )
     .unwrap();
@@ -2551,6 +2567,30 @@ fn an_inline_choice_answer_draws_its_choice_input_inline() {
     }
 }
 
+/// An answer's button label where the host hides correctness
+/// (answer.submit-label): `Submit Response` with none written, and a
+/// written one, in either spelling, either way.
+#[test]
+fn an_answer_sends_its_label_without_correctness() {
+    let doc = load(
+        r#"<answer name="a1">x</answer>
+<answer name="a2" submitLabel="Hit it!">x</answer>
+<answer name="a3" submitLabelNoCorrectness="Guess">x</answer>
+<answer name="a4" showCorrectness="false">x</answer>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let prop = |name: &str, p: &str| props(element(&root, &view, &doc, name))[p].clone();
+    assert_eq!(prop("a1", "submitLabel"), "Check Work");
+    assert_eq!(prop("a1", "submitLabelNoCorrectness"), "Submit Response");
+    assert_eq!(prop("a2", "submitLabel"), "Hit it!");
+    assert_eq!(prop("a2", "submitLabelNoCorrectness"), "Hit it!");
+    assert_eq!(prop("a3", "submitLabel"), "Guess");
+    assert_eq!(prop("a3", "submitLabelNoCorrectness"), "Guess");
+    assert_eq!(prop("a4", "submitLabel"), "Submit Response");
+    assert_eq!(prop("a4", "submitLabelNoCorrectness"), "Submit Response");
+}
+
 /// A matching draws its own Check Work button (#3349), as the current
 /// core's `Matching` sends it: unless a section's check work submits it,
 /// with its labels and size as written.
@@ -2806,7 +2846,10 @@ fn a_matrix_inputs_boxes_are_named_by_their_row_and_column() {
 #[test]
 fn an_input_in_a_cell_beside_math_is_drawn() {
     let doc = load(
-        r#"<tabular><row><cell name="c"><mathInput name="q"/><m>\div 2</m></cell></row></tabular>"#,
+        r#"<tabular><row><cell name="c"><mathInput name="q"/><m>\div 2</m></cell></row>
+           <row><cell>
+             <mathInput name="w"/>
+           </cell></row></tabular>"#,
     )
     .unwrap();
     assert!(
@@ -2877,4 +2920,31 @@ fn an_element_names_the_dast_node_it_was_built_from() {
         FlatDastElement::Error { .. } => panic!(),
     };
     assert_eq!(node(&root.elements[&made]), None);
+}
+
+/// A `<label forObject>` written in a graph is the object's label, drawn
+/// with it, not on its own (CORE-REQUESTS row 4).
+#[test]
+fn a_label_for_an_object_is_its_label() {
+    let doc = load(
+        r#"<graph><point name="A">(1,2)</point><label forObject="$A">the <m>A</m></label></graph>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .all(|d| !d.code.starts_with("cells")),
+        "{:?}",
+        doc.diagnostics()
+    );
+    let (v, root) = view(&doc, DisplayFlags::default());
+    assert_eq!(
+        props(element(&root, &v, &doc, "A"))["labelForGraph"],
+        Value::String("the \\(A\\)".into())
+    );
+    assert!(
+        !shown(&root).iter().any(|n| n == "label"),
+        "{:?}",
+        shown(&root)
+    );
 }

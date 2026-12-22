@@ -772,6 +772,7 @@ export function CypressTest() {
                         initialState={initialState}
                         darkMode={darkMode}
                         includeVariantSelector={includeVariantSelector}
+                        doenetImagesUrl={doenetImagesUrl}
                     />
                 </React.Suspense>
             );

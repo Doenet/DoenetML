@@ -28,6 +28,13 @@ component! {
         expr: by_planner { rendered, expr_of: expr },
         population: by_planner,
         value: by_planner { rendered, expr_of: expr },
+        // How its value shows (ADR 0058), as a `<math>`'s (#4233).
+        displayDigits: display,
+        displayDecimals: display,
+        displaySmallAsZero: display,
+        padZeros: display,
+        avoidScientificNotation: display,
+        displayBlanks: display,
         ..anchor
     }
     attributes {
@@ -95,6 +102,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &reduction: &Reduction) -> Result<ElemWiring>
         }
         _ => Wire::absent(),
     };
+    let none_written = pieces.is_empty();
     let args = operands_up_to(
         ctx,
         &mut wiring,
@@ -104,7 +112,11 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &reduction: &Reduction) -> Result<ElemWiring>
         MAX_REDUCED,
     )?;
     let numeric = if args.is_empty() {
-        Wire::absent()
+        // No items written (#4235): the blank, with a warning.
+        if none_written {
+            super::no_items_written(ctx);
+        }
+        Wire::missing()
     } else {
         reduce(ctx, &mut wiring, reduction, Some(at.population), args)?.into()
     };

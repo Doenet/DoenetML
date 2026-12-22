@@ -540,6 +540,14 @@ scalar_ops! {
     }
 }
 
+/// The values of cells `operands` into the start of `inp`.
+#[inline(always)]
+fn gather(cells: &[f64], operands: &[CellIdx], inp: &mut [f64]) {
+    for (slot, &c) in inp.iter_mut().zip(operands) {
+        *slot = cells[c.index()];
+    }
+}
+
 impl Op {
     /// Number of output cells (1 for every scalar operator).
     #[inline(always)]
@@ -558,15 +566,19 @@ impl Op {
             unreachable!()
         };
         let v = vecs[v.index()];
-        let mut inp = [0.0f64; crate::program::MAX_VEC_IN];
         let n_in = n_in as usize;
-        for (k, &c) in operands[start.index()..start.index() + n_in]
-            .iter()
-            .enumerate()
-        {
-            inp[k] = cells[c.index()];
+        let operands = &operands[start.index()..start.index() + n_in];
+        // Most read at most `MAX_VEC_IN`; a point's constraints to many
+        // points read more, gathered into a wider buffer.
+        if n_in <= crate::limits::MAX_VEC_IN {
+            let mut inp = [0.0f64; crate::limits::MAX_VEC_IN];
+            gather(cells, operands, &mut inp);
+            v.eval(&inp[..n_in], out);
+        } else {
+            let mut inp = [0.0f64; crate::limits::MAX_WIDE_VEC_IN];
+            gather(cells, operands, &mut inp);
+            v.eval(&inp[..n_in], out);
         }
-        v.eval(&inp[..n_in], out);
     }
 
     /// Range into [`Program::operands`](crate::program::Program::operands) of inputs kept there (vector and

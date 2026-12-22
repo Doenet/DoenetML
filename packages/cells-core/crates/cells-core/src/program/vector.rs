@@ -896,7 +896,8 @@ pub enum Reduction {
     /// when the sum is within round-off of 1 or more, as the current
     /// core's `creditAchievedIfSubmit`.
     TopSum {
-        /// How many awards are credited.
+        /// How many awards are credited; 0 for the count its first input
+        /// holds.
         k: u8,
     },
     /// The credit award `j` (from 0) earns of an answer that credits `k`
@@ -907,7 +908,8 @@ pub enum Reduction {
     /// an equal one earlier), else 0. An answer's per-input credit
     /// (`colorInputsSeparately`, ADR 0077).
     AwardCredited {
-        /// How many awards are credited.
+        /// How many awards are credited; 0 for the count its first input
+        /// holds.
         k: u8,
         /// Which award.
         j: u8,
@@ -918,7 +920,8 @@ pub enum Reduction {
     /// it, else 0. An award with credit 0 that holds is used while a place
     /// is left (`$aw.awarded`, `answer.awards-credited`).
     AwardUsed {
-        /// How many awards are credited.
+        /// How many awards are credited; 0 for the count its first input
+        /// holds.
         k: u8,
         /// Which award.
         j: u8,
@@ -966,6 +969,24 @@ pub enum Reduction {
 /// as the current core's `awardsUsedIfSubmit` picks them: satisfied at all
 /// and fewer than `k` satisfied awards ranking above it (a greater credit,
 /// or an equal one earlier). `None` for an award past the inputs.
+/// How many awards an answer credits, and the inputs after it: `k`, or,
+/// for `k` 0 (`numAwardsCredited` given by a reference, #3760), the first
+/// input, rounded and at least 1 (1 for a missing count).
+fn award_count(k: u8, inp: &[f64]) -> (u8, &[f64]) {
+    if k != 0 {
+        return (k, inp);
+    }
+    let Some((&count, rest)) = inp.split_first() else {
+        return (1, inp);
+    };
+    let count = if count.is_nan() {
+        1
+    } else {
+        count.round().clamp(1.0, f64::from(u8::MAX)) as u8
+    };
+    (count, rest)
+}
+
 fn award_rank(k: u8, j: u8, inp: &[f64]) -> Option<bool> {
     let m = inp.len() / 2;
     let j = usize::from(j);
@@ -1376,6 +1397,7 @@ impl Reduction {
             }
             Reduction::Statistic(stat) => stat.eval(inp),
             Reduction::TopSum { k } => {
+                let (k, inp) = award_count(k, inp);
                 let mut v: Vec<f64> = inp.iter().copied().filter(|x| !x.is_nan()).collect();
                 v.sort_by(|a, b| b.total_cmp(a));
                 let sum: f64 = v.iter().take(usize::from(k)).sum();
@@ -1388,15 +1410,21 @@ impl Reduction {
             Reduction::ParsonsCredit { needed } => parsons_credit(needed, inp),
             Reduction::PretzelCredit { circuit } => pretzel_credit(circuit, inp),
             Reduction::MatchingCredit { partial } => matching_credit(partial, inp),
-            Reduction::AwardCredited { k, j } => match award_rank(k, j, inp) {
-                Some(true) => inp[usize::from(j)],
-                Some(false) => 0.0,
-                None => f64::NAN,
-            },
-            Reduction::AwardUsed { k, j } => match award_rank(k, j, inp) {
-                Some(used) => f64::from(u8::from(used)),
-                None => f64::NAN,
-            },
+            Reduction::AwardCredited { k, j } => {
+                let (n, rest) = award_count(k, inp);
+                match award_rank(n, j, rest) {
+                    Some(true) => award_count(k, inp).1[usize::from(j)],
+                    Some(false) => 0.0,
+                    None => f64::NAN,
+                }
+            }
+            Reduction::AwardUsed { k, j } => {
+                let (n, rest) = award_count(k, inp);
+                match award_rank(n, j, rest) {
+                    Some(used) => f64::from(u8::from(used)),
+                    None => f64::NAN,
+                }
+            }
             Reduction::Between => match *inp {
                 [x, l1, l2, strict] => {
                     let strict = strict != 0.0 && !strict.is_nan();

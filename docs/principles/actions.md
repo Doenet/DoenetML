@@ -562,12 +562,6 @@ steps:
     - do: click
       name: l
       expect: { shows: "[graph: line, line] 1" }
-expectedFailures:
-    cells:
-        ref: "#3346"
-        reason: "a click on a line isn't an action of the cells core: the click step throws"
-        fails:
-            - "after step 1 (click): Error: the cells bridge has no renderer action line.lineClicked"
 ```
 
 ```yaml case
@@ -927,12 +921,6 @@ steps:
     - do: click
       name: c
       expect: { shows: "1 [graph: circle, circle]" }
-expectedFailures:
-    cells:
-        ref: "#3346"
-        reason: "a click on a circle isn't an action the core API translates"
-        fails:
-            - "after step 1 (click): Error: the cells bridge has no renderer action circle.circleClicked that the core API's adapter translates"
 ```
 
 ### ACTIONS-1.2: `newValue` is evaluated when the action runs, and changes its target as an input would
@@ -2939,14 +2927,11 @@ expectedFailures:
             - 'after step 1 (click): unexpected warning doenet-w0102 at "<callAction name=\"ca\" target=\"$l\"'
     cells:
         ref: "#2690"
-        reason: "value is an unsupported attribute, and a list has no append (w0102)"
+        reason: "a list has no append action: an error at actionName, an error box in place of the button"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<callAction name=\"ca\" target=\"$l\"'
-            - 'after the load: unexpected warning doenet-w0102 at "<callAction name=\"ca\" target=\"$l\"'
-            - "after step 1 (click): shows"
-            - 'after step 1 (click): unexpected error cells-unsupported-attribute at "<callAction name=\"ca\" target=\"$l\"'
-            - 'after step 1 (click): unexpected warning doenet-w0102 at "<callAction name=\"ca\" target=\"$l\"'
+            - 'after the load: unexpected error cells-no-such-action at "actionName=\"append\""'
+            - "after step 1 (click): Error: no click for a <_error>"
 ```
 
 ```yaml case
@@ -2980,16 +2965,6 @@ expectedFailures:
             - 'after the load: no error at "actionName=\"spin\""'
             - 'after step 1 (click): pb shows'
             - 'after step 1 (click): no error at "actionName=\"spin\""'
-    cells:
-        ref: "#3934"
-        reason: "a warning at the callAction, not an error at actionName: it is a button"
-        fails:
-            - 'after the load: pb shows'
-            - 'after the load: no error at "actionName=\"spin\""'
-            - 'after the load: unexpected warning doenet-w0102 at "<callAction name=\"ca\"'
-            - 'after step 1 (click): pb shows'
-            - 'after step 1 (click): no error at "actionName=\"spin\""'
-            - 'after step 1 (click): unexpected warning doenet-w0102 at "<callAction name=\"ca\"'
 ```
 
 ```yaml case
@@ -3028,15 +3003,6 @@ expectedFailures:
             - 'after step 1 (click): pk shows'
             - 'after step 1 (click): no error at "actionName=\"spin\""'
             - 'after step 1 (click): unexpected warning doenet-w0102 at "<callAction name=\"ca\"'
-    cells:
-        ref: "#3934"
-        reason: "a warning at the callAction, not an error at actionName, and what is chained to it runs"
-        fails:
-            - 'after the load: no error at "actionName=\"spin\""'
-            - 'after the load: unexpected warning doenet-w0102 at "<callAction name=\"ca\"'
-            - 'after step 1 (click): no error at "actionName=\"spin\""'
-            - 'after step 1 (click): unexpected warning doenet-w0102 at "<callAction name=\"ca\"'
-            - 'after step 1 (click): pk shows'
 ```
 
 ```yaml case
@@ -3078,18 +3044,6 @@ expectedFailures:
             - 'after step 1 (click): no error at "actionName=\"resample\""'
             - 'after step 1 (click): pi shows'
             - 'after step 1 (click): unexpected warning doenet-w0102 at "<callAction name=\"again2\"'
-    cells:
-        ref: "#3934, #3011"
-        reason: "no resample action at all: a warning (doenet-w0102) at each callAction, not an error at actionName; each is a button, and what is chained to it runs"
-        fails:
-            - 'after the load: pb shows'
-            - 'after the load: no error at "actionName=\"resample\""'
-            - 'after the load: unexpected warning doenet-w0102 at "<callAction name=\"again\" target=\"$s\" actionName=\"resample\"><label>Resample</label></callAction>"'
-            - 'after the load: unexpected warning doenet-w0102 at "<callAction name=\"again2\" target=\"$s\" actionName=\"resample\"/>"'
-            - 'after step 1 (click): no error at "actionName=\"resample\""'
-            - 'after step 1 (click): unexpected warning doenet-w0102 at "<callAction name=\"again\" target=\"$s\" actionName=\"resample\"><label>Resample</label></callAction>"'
-            - 'after step 1 (click): unexpected warning doenet-w0102 at "<callAction name=\"again2\" target=\"$s\" actionName=\"resample\"/>"'
-            - 'after step 1 (click): pi shows'
 ```
 
 ```yaml case
