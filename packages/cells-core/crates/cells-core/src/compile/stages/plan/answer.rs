@@ -1883,6 +1883,7 @@ impl<'a> Planning<'a> {
                     valueChanged: Source::given(0.0),
                     // Its default (`plan_display`).
                     labelPosition: Source::absent(),
+                    label: Source::absent(),
                 }
                 .into_vec();
                 bi
