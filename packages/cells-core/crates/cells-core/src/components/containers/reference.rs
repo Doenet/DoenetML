@@ -69,8 +69,14 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let link_text = match (children, target) {
         (Some(joined), _) if !no_children => Wire::from(joined),
         (None, _) => Wire::absent(),
-        (_, Some(p)) => match ctx.ref_prop(p, "title") {
-            Some(title) => Source::reference(title).into(),
+        // A figure or a table shows its name, "Figure 1", even with a
+        // title (#3001).
+        (_, Some(p)) => match ctx
+            .ref_prop(p, "figureName")
+            .or_else(|| ctx.ref_prop(p, "tableName"))
+            .or_else(|| ctx.ref_prop(p, "title"))
+        {
+            Some(name) => Source::reference(name).into(),
             None => match ctx.ref_prop(p, "equationTag") {
                 // A numbered equation's tag, in parentheses (ADR 0044,
                 // amended): "(1)".

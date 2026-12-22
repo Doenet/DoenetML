@@ -248,7 +248,10 @@ pub(super) const fn aggregate(name: &'static str, op: AggOp, over: Collection) -
                 Collection::ScoredItems
             ) | (
                 AggOp::Count,
-                Collection::SectionsThrough | Collection::Gathered | Collection::Equations
+                Collection::SectionsThrough
+                    | Collection::Gathered
+                    | Collection::Equations
+                    | Collection::Figures
             ) | (AggOp::ProgressCredit, Collection::ScoredItems)
                 | (AggOp::Completed, Collection::Steps)
                 | (AggOp::JustSubmitted, Collection::ScoredItems)

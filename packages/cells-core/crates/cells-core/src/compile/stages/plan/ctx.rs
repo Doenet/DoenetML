@@ -266,6 +266,11 @@ impl<'a> PlanCtx<'_, 'a> {
     ) -> Result<Option<Source>> {
         use crate::components::TextKind;
         let row = self.p.rd.own_row(self.t, k);
+        // One the core makes, written nowhere (an answer's input): no
+        // reference reads it here.
+        if row.node == NodeId::NONE && row.source == NodeId::NONE {
+            return Ok(None);
+        }
         let ty = row.component_type;
         let def = ty.def();
         let (before, after) = match ty.text_kind() {
@@ -310,9 +315,15 @@ impl<'a> PlanCtx<'_, 'a> {
                     let p = self.p.rd.plan_ref(&mut self.p.ar, self.t, scope, node)?;
                     show(self, wiring, p)
                 }
-                Child::Elem(j) => match self.elem_shown(j, wiring, show)? {
-                    Some(source) => source,
+                // One hidden by its own `hide` shows nothing
+                // (INHERITANCE-1.12).
+                Child::Elem(j) => match self.written_hide(j) {
+                    Some(true) => continue,
                     None => return Ok(None),
+                    Some(false) => match self.elem_shown(j, wiring, show)? {
+                        Some(source) => source,
+                        None => return Ok(None),
+                    },
                 },
             };
             parts.push(wiring.hidden(source));
@@ -322,6 +333,68 @@ impl<'a> PlanCtx<'_, 'a> {
             parts.push(wiring.hidden(Source::Leaf(Leaf::GivenText(Some(id)))));
         }
         Ok(self.joined_parts(parts))
+    }
+
+    /// The element's children as they show in text (a `<p>`'s and an
+    /// `<li>`'s `text`, #3837): a text piece as written, a reference's
+    /// value as it shows, an element as it shows in text
+    /// ([`elem_shown`](Self::elem_shown)), an element hidden by its own
+    /// `hide` left out (INHERITANCE-1.12). None when only a build knows:
+    /// an element that shows in no text a join makes (a choice, an input,
+    /// a list), or one whose `hide` is a reference.
+    pub(crate) fn rendered_text(&mut self, wiring: &mut ElemWiring) -> Result<Option<Source>> {
+        let (t, e) = (self.t, self.e);
+        let d = self.p.rd.dast;
+        let scope = self.p.rd.child_scope(t, e);
+        let children = self.elem().children.clone();
+        let show = |ctx: &mut Self, w: &mut ElemWiring, p: RefId| ctx.joined_ref(w, p);
+        let mut parts = Vec::with_capacity(children.len());
+        for ch in children {
+            let source = match ch {
+                Child::Text(s) => {
+                    let id = self.p.ar.intern_literal(d, d.strings.get(s));
+                    Source::Leaf(Leaf::GivenText(Some(id)))
+                }
+                Child::Macro(id) => {
+                    let node = self.p.rd.ref_children(t)[id.index()].node;
+                    let p = self.p.rd.plan_ref(&mut self.p.ar, t, scope, node)?;
+                    show(self, wiring, p)
+                }
+                Child::Elem(k) => match self.written_hide(k) {
+                    Some(true) => continue,
+                    None => return Ok(None),
+                    Some(false) => match self.elem_shown(k, wiring, &show)? {
+                        Some(source) => source,
+                        None => return Ok(None),
+                    },
+                },
+            };
+            parts.push(wiring.hidden(source));
+        }
+        Ok(self.joined_parts(parts))
+    }
+
+    /// Whether element `k` of the template is hidden by the `hide` it
+    /// writes, a literal (`hide`, `hide="true"`): false when it writes
+    /// none; None when it is a reference, which only a build reads.
+    fn written_hide(&self, k: ElemId) -> Option<bool> {
+        let rd = &self.p.rd;
+        let node = rd.own_row(self.t, k).attr_node(rd.dast, "hide");
+        if node == NodeId::NONE {
+            return Some(false);
+        }
+        let Some(a) = rd.dast.attr_peek(node, "hide") else {
+            return Some(false);
+        };
+        let text = rd.attr_text(a)?;
+        let text = text.trim();
+        if text.is_empty() || text.eq_ignore_ascii_case("true") {
+            Some(true)
+        } else if text.eq_ignore_ascii_case("false") {
+            Some(false)
+        } else {
+            None
+        }
     }
 
     /// The element's record: every attribute its type declares and its

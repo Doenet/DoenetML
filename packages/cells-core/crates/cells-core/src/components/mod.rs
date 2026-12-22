@@ -207,7 +207,7 @@ component_types! {
     Title => containers::title::DEFINITION,
     Ref => containers::reference::DEFINITION,
     List => containers::check_work::block::TAGS["ul"],
-    ListItem => containers::check_work::block::TAGS["li"],
+    ListItem => containers::check_work::list_item::TAGS["li"],
     InlineMath => containers::inline_math::DEFINITION,
     DisplayMath => containers::display_math::DEFINITION,
     MathRow => containers::math_row::DEFINITION,
@@ -2134,7 +2134,10 @@ mod tests {
         // condition (`!$p.open`), whose references are planned already.
         // `list_read_opts` reads how a math list reads its items' text, its
         // `splitSymbols` and `functionSymbols` (#2986).
-        const PLAN_CTX_METHODS: usize = 100;
+        // `shows_correctness` is whether an element shows correctness, as
+        // the container around it says (`<matching>`, #3349). `rendered_text` is a
+        // `<p>`'s or an `<li>`'s content as it shows in text (#3837).
+        const PLAN_CTX_METHODS: usize = 102;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

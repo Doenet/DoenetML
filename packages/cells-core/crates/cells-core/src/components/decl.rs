@@ -1576,6 +1576,10 @@ pub enum Collection {
     /// section's counts its siblings; one that is not numbered takes no
     /// number.
     Equations,
+    /// The numbered figures and tables of the document up to and including
+    /// the element, counted as [`Collection::Equations`] are, in one
+    /// count (ADR 0044): one whose `number` is false takes no number (#3001).
+    Figures,
     /// The iterations of a repeat, in order: the item of each, element 0
     /// of its body, standing for its default prop's value.
     Iterations,
