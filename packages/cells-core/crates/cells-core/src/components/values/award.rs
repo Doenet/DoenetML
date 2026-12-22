@@ -30,6 +30,8 @@ component! {
         numFeedbacks: by_planner,
         feedback: by_planner,
     }
+    // Of several `<when>`s, the last (REFERENCES-1.7).
+    read_once { When }
     owner: Answer,
 }
 

@@ -70,7 +70,9 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 "<textInput> with content other than one reference".into(),
             ));
         }
-        (ChildValue::Reference(p), _) | (ChildValue::Blank, Some(p)) => Source::reference(p).into(),
+        (ChildValue::Reference(p), _) | (ChildValue::Blank, Some(p)) => {
+            Source::reference(bound(ctx, p)?).into()
+        }
         (ChildValue::Blank, None) => {
             let id = ctx.intern(&attrs.prefill.unwrap_or_default());
             Wire::given_text(GivenId::Children(0), id)
@@ -83,6 +85,28 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     };
     let empty = ctx.intern("");
     Ok(wiring_of(value, empty))
+}
+
+/// What reference `p` binds the input to: the component it names, or,
+/// for one with no value of its own, what it stands in as (a group of
+/// one's component, a conditional's chosen one; ADR 0076 §5). A group that
+/// stands in as no component is refused with `cells-no-default-prop`: the
+/// input would alias a value its type doesn't have. Any other is bound as
+/// it is, which linking refuses as a value that doesn't fit.
+fn bound(ctx: &mut PlanCtx<'_, '_>, p: RefId) -> Result<RefId> {
+    let Some(ty) = ctx.reference_type(p).ok().flatten() else {
+        return Ok(p);
+    };
+    if ty.default_prop().is_some() {
+        return Ok(p);
+    }
+    match ctx.stand_in(p) {
+        Some(q) => Ok(q),
+        None if ty.plays(crate::components::Role::Group) => {
+            Err(Error::NoDefaultProp(ctx.ref_shown(p)))
+        }
+        None => Ok(p),
+    }
 }
 
 /// A text input's wiring from its `value`: the edit, the value it was

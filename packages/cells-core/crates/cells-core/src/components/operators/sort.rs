@@ -429,13 +429,13 @@ impl ItemType {
     }
 }
 
-/// LISTS-2.5: the operands of a `<sort>` or `<shuffle>` of type `ty` have one
+/// LISTS-2.5: the operands of a `<sort>`, `<shuffle>` or `<tally>` of type `ty` have one
 /// type, decided at load, else `doenet-e0076`. A piece of bare text is
 /// read as the type of the components beside it, so it changes `ops`
 /// (`<sort><text>b</text> a</sort>` is two texts, `<sort>$n x</sort>` two
 /// maths); when `type` is `written`, the pieces have that type and count
 /// among the types.
-fn one_type(ty: ComponentType, ops: &mut [Operand], written: bool) -> Result<()> {
+pub(crate) fn one_type(ty: ComponentType, ops: &mut [Operand], written: bool) -> Result<()> {
     let mut types: Vec<ItemType> = Vec::new();
     for o in ops.iter() {
         let counts = written || !matches!(o.entry, ListEntry::Text(..));

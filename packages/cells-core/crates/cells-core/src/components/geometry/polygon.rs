@@ -26,8 +26,8 @@ component! {
         cx: by_planner { interactive },
         cy: by_planner { interactive },
         // Whether a whole drag, and a vertex's, may move it (ADR 0070).
-        draggable: by_planner { rendered },
-        verticesDraggable: by_planner { rendered },
+        draggable: by_planner { rendered, boolean },
+        verticesDraggable: by_planner { rendered, boolean },
         // Its perimeter and the area it encloses, from its vertices (ADR
         // 0107).
         perimeter: by_planner,

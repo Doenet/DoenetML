@@ -195,6 +195,15 @@ export function cellsDiagnosticRecord(
     return record as DiagnosticRecord;
 }
 
+/** Attribute `name` of DAST element `node`, from either form the DAST
+ * writes its attributes in: a record by name, or a list. */
+function attributeOf(node: any, name: string): any {
+    const attrs = node?.attributes;
+    if (!attrs || typeof attrs !== "object") return undefined;
+    if (Array.isArray(attrs)) return attrs.find((a: any) => a?.name === name);
+    return attrs[name];
+}
+
 /** A document's diagnostics as a viewer's records, in document order (the
  * core lists them by node, which numbers an element after its contents). */
 export function cellsDiagnosticRecords(

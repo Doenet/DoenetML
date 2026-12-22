@@ -267,12 +267,12 @@ spec! {
         expect { "a.credit" = 0 }
     }
 
-    case "an award extends another with attributes of its own" {
+    case "an award copied in the same answer compares under attributes of its own" {
         doenet r#"<mathInput name="mi"/>
                   <answer name="ans" response="$mi">
                     <award allowedErrorInNumbers="0.00001" name="aw">log(32x+c)</award>
-                    <award extend="$aw" credit="0.8" allowedErrorInNumbers="0.0001" />
-                    <award extend="$aw" credit="0.6" allowedErrorInNumbers="0.001" />
+                    <award copy="$aw" credit="0.8" allowedErrorInNumbers="0.0001" />
+                    <award copy="$aw" credit="0.6" allowedErrorInNumbers="0.001" />
                   </answer>"#;
         request { "mi.expr" = "log(32x+c)" }
         act("ans", "submitAnswer")
@@ -715,9 +715,9 @@ spec! {
         diagnostics["cells-unsupported"]
     }
 
-    case "refused: an award outside an answer" {
+    case "an award outside an answer does nothing, and gets no warning" {
         doenet r#"<award>x</award>"#;
-        diagnostics["cells-unsupported"]
+        diagnostics[]
     }
 
     case "refused: an award with both a when and content" {
@@ -730,14 +730,14 @@ spec! {
         diagnostics["cells-unsupported"]
     }
 
-    case "refused: an award extending one with a when" {
+    case "an award extending one with a when is an error at it" {
         doenet r#"<mathInput name="mi"/><answer><award name="aw"><when>$mi=x</when></award><award extend="$aw" credit="0.5"/></answer>"#;
-        diagnostics["cells-unsupported"]
+        diagnostics["doenet-e0078"]
     }
 
-    case "refused: an award extending another with content of its own" {
+    case "an award extending another with content of its own is an error at it" {
         doenet r#"<answer><award name="aw">x</award><award extend="$aw">y</award></answer>"#;
-        diagnostics["cells-unsupported"]
+        diagnostics["doenet-e0078"]
     }
 
     // A point named so is recorded too (ADR 0098), beside the input.

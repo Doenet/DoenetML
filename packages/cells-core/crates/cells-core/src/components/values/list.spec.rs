@@ -34,6 +34,16 @@ spec! {
         expect { "b.hide" = 1, "h2.value" = 1 }
     }
 
+    case "every comma separates two entries (LISTS-1.6)" {
+        doenet r#"<list name="l" type="text">a,,b</list><list name="m" type="text">a, b,</list>"#;
+        expect { "l.numItems" = 3, "m.numItems" = 3 }
+    }
+
+    case "a reference beside text is part of its entry; one with spaces around is its own (LISTS-1.6)" {
+        doenet r#"<math name="a">2</math><list name="l">2$a 2 $a</list><number name="n">$l[1]</number>"#;
+        expect { "l.numItems" = 3, "n.value" = 4 }
+    }
+
     case "entries inside its extend come after the source's (REFERENCES-1.6)" {
         doenet r#"<list name="l">1 2</list><list name="e" extend="$l">3 4</list>
                   <number name="n">$e[4]</number>"#;

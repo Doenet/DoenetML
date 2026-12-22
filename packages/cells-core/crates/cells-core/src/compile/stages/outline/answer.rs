@@ -230,6 +230,7 @@ impl Outlining<'_> {
         }
         let mut inputs = Vec::new();
         let mut awards = Vec::new();
+        let mut boxed_awards = false;
         let mut considered = Vec::new();
         for k in self.rd().elem_children(t, e) {
             if self
@@ -241,7 +242,23 @@ impl Outlining<'_> {
             match self.outlined(t).elems[k.index()].component_type {
                 ty if matches!(ty.response(), Some(ResponseKind::Index(_))) => return Ok(()),
                 ty if ty.response().is_some() => inputs.push(k),
-                ty if ty.plays(Role::Award) => awards.push(k),
+                // One made with `extend` or `copyWithState` is an error
+                // planning boxes in its place (ANSWERS-2.2): no award here.
+                ty if ty.plays(Role::Award) => {
+                    let node = self.outlined(t).elems[k.index()].node;
+                    let d = self.dast;
+                    let by_reference = node != NodeId::NONE
+                        && d.attrs(node).any(|a| {
+                            let name = d.attr_name(a);
+                            name.eq_ignore_ascii_case("extend")
+                                || name.eq_ignore_ascii_case("copyWithState")
+                        });
+                    if by_reference {
+                        boxed_awards = true;
+                    } else {
+                        awards.push(k);
+                    }
+                }
                 ty if ty.plays(Role::ConsiderAsResponses) => considered.push(k),
                 // Content, or a group, holding inputs: the answer's (ANSWERS-1.2).
                 // Content written as a value (ADR 0113).
@@ -269,7 +286,10 @@ impl Outlining<'_> {
         // it makes, as one with content does (ADR 0098).
         let needs_input = !self.rd().answer_content(t, e, el).is_empty()
             || forms.iter().any(|f| f.when.is_none())
-            || (forms.is_empty() && self.rd().hand_graded(el)?);
+            || (forms.is_empty() && self.rd().hand_graded(el)?)
+            // Only awards boxed for how they are made: the answer still has
+            // the input planning gives an answer with nothing to check.
+            || (forms.is_empty() && boxed_awards);
         // Its `forAnswer` inputs (ADR 0094) are its inputs: a response
         // each, first, in document order; then its whens' references
         // only where an award's `referencesAreResponses` names them.

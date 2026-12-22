@@ -381,6 +381,25 @@ impl Arenas {
         self.warn_with(node, code, message, BTreeMap::new())
     }
 
+    /// A warning about the element at `node`, reported as a warning
+    /// whatever its code: one the current core reports as an info in one
+    /// place and as a warning in another (`doenet-i0058`).
+    pub(in crate::compile) fn warn_as_warning(
+        &mut self,
+        node: NodeId,
+        code: &'static str,
+        message: &str,
+    ) {
+        let d = Diagnostic::warning(code, Some(node), message.into());
+        if !self
+            .warnings
+            .iter()
+            .any(|w| w.node == d.node && w.code == d.code && w.message == d.message)
+        {
+            self.warnings.push(d);
+        }
+    }
+
     /// [`Self::warn`], with the values that fill the coded message's
     /// blanks.
     pub(in crate::compile) fn warn_with(

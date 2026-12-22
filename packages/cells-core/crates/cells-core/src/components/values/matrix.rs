@@ -33,6 +33,8 @@ component! {
     combined_props {
         matrixSize: [numRows, numColumns],
     }
+    // Of several `<math>` children, the last (REFERENCES-1.7).
+    read_once { Label, ShortDescription, Math }
     attributes {
         numRows: Value,
         numColumns: Value,
@@ -151,6 +153,8 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let mut maths = 0;
     for piece in attrs.children {
         let kind = match &piece {
+            // A `<math>` the matrix supersedes is not read.
+            ListPiece::Element(p) if ctx.superseded_ref(*p) => continue,
             ListPiece::Element(p) => ctx.reference_type(*p)?,
             _ => None,
         };
@@ -175,21 +179,20 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         simplify: attrs.simplify,
     };
     // A `<math>` beside rows or columns is ignored; of several `<math>`
-    // children and nothing else, the last is used (REFERENCES-1.7). Each
-    // is a warning (`doenet-w0194`).
+    // children, the last is used (REFERENCES-1.7). Each is a warning
+    // (`doenet-w0194`).
     if maths > 0 && !(rows.is_empty() && columns.is_empty()) {
         ctx.warn_with(
             "doenet-w0194",
             "A <math> written beside the <row> or <column> children of a <matrix> is ignored: the rows or columns give the matrix its entries.",
             &[("reason", "rows".into())],
         );
-    } else if maths > 1 && maths == others.len() {
+    } else if ctx.supersedes(crate::components::ComponentType::Math) {
         ctx.warn_with(
             "doenet-w0194",
             "A <matrix> uses one <math> child, the last one written, so the others are ignored. To make one expression from several, write it in one <math>.",
             &[("reason", "several".into())],
         );
-        others.drain(..maths - 1);
     }
     let mut wiring = ElemWiring::of(ctx.component_type());
     // One reference alone, with no row or column: the expression it

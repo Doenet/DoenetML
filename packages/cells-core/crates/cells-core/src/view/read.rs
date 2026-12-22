@@ -198,6 +198,35 @@ pub(crate) fn is_tag(doc: &Document, c: CompIdx, tag: &str) -> bool {
     doc.component_type(c).tag() == tag
 }
 
+/// The children of `c` it supersedes (REFERENCES-1.7): of a child its
+/// type uses only one of, each but the last, as the compile pass marks
+/// them (`ComponentType::superseded`).
+pub(crate) fn superseded_children(doc: &Document, c: CompIdx) -> Vec<CompIdx> {
+    let children: Vec<(CompIdx, crate::components::ComponentType)> = doc
+        .children(c)
+        .filter_map(|child| match child {
+            Child::Component(k) => Some((k, doc.component_type(k))),
+            _ => None,
+        })
+        .collect();
+    doc.component_type(c).superseded(children.into_iter())
+}
+
+/// Whether `k` is a child its parent supersedes (REFERENCES-1.7).
+pub(crate) fn superseded(doc: &Document, k: CompIdx) -> bool {
+    doc.parent(k)
+        .is_some_and(|p| superseded_children(doc, p).contains(&k))
+}
+
+/// The child of `c` of type `tag` that it uses: of several, the one not
+/// superseded (REFERENCES-1.7), the last written.
+pub(crate) fn kept_child(doc: &Document, c: CompIdx, tag: &str) -> Option<CompIdx> {
+    let superseded = superseded_children(doc, c);
+    children_of_type(doc, c, tag)
+        .into_iter()
+        .find(|k| !superseded.contains(k))
+}
+
 /// The component children of `c` of type `tag`.
 pub(crate) fn children_of_type(doc: &Document, c: CompIdx, tag: &str) -> Vec<CompIdx> {
     doc.children(c)

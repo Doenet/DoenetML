@@ -537,6 +537,15 @@ impl<'a> Planning<'a> {
                 self.tables[t.index()].plans[e.index()].settings_from = Some(p);
                 Ok(())
             }
+            // A choice records its input's submissions, so only a copy
+            // writes it again (ANSWERS-2.2).
+            ElemShape::ContainerCopy(_) | ElemShape::ByType(Some(_))
+                if component_type.plays(Role::Choice)
+                    && let Some(error) =
+                        self.made_by_reference(self.rd.own_row(t, e).node, "choiceInput") =>
+            {
+                Err(error)
+            }
             ElemShape::ContainerCopy(p) => self.plan_container_copy(t, e, p),
             // A type that cannot be extended (a choice) is refused before
             // anything plans it (ADR 0034).
@@ -574,13 +583,82 @@ impl<'a> Planning<'a> {
     }
 
     /// An element of an owned type (`flags: [owned]`): planned already by
-    /// what owns it (an award by its answer), or refused, standing free.
+    /// what owns it (an award by its answer), or, standing free, placed
+    /// where no parent uses it. That does nothing, so it is a warning
+    /// (`doenet-w0107`) at the parent that holds it, past the groups,
+    /// repeats and choices that put it there (DIAGNOSTICS-2.1). With no
+    /// parent but the document, it is refused.
     fn plan_owned(&mut self, t: TemplateId, e: ElemId) -> Result<()> {
         if !self.tables[t.index()].plans[e.index()].props.is_empty() {
             return Ok(());
         }
         let component_type = self.rd.own_row(t, e).planned_as;
-        Err(Error::Unsupported(component_type.free_owned_refusal()))
+        let (mut at, mut ae) = (t, e);
+        let parent = loop {
+            match self.rd.enclosing_row(at, ae) {
+                Some((pt, pe, row))
+                    if row.component_type.plays(Role::Group)
+                        || matches!(row.body, Body::Repeat { .. } | Body::Choice(_)) =>
+                {
+                    (at, ae) = (pt, pe);
+                }
+                Some((_, _, row)) if row.node != NodeId::NONE => break Some(row),
+                _ => break None,
+            }
+        };
+        // A part of an award standing free (a `<when>`) is no tag that
+        // does nothing: in an answer, or where a composite puts it, it is
+        // the answer's condition (ANSWERS-1.3), which this core doesn't
+        // read yet, so it stays refused.
+        let award_part = component_type
+            .def()
+            .owner
+            .is_some_and(|owner| owner.plays(Role::Award))
+            && !self
+                .rd
+                .enclosing_row(t, e)
+                .is_some_and(|(_, _, row)| row.component_type.plays(Role::Award));
+        let Some(row) = parent.filter(|_| !award_part) else {
+            return Err(Error::Unsupported(component_type.free_owned_refusal()));
+        };
+        // What a container that never renders (a `<setup>`) holds is there
+        // for references to copy, not placed: nothing to report. Nor is an
+        // award outside an answer, which a copy may write into one
+        // (ANSWERS-2.2).
+        let held = row.component_type.renders() == crate::components::Renders::Never
+            || component_type.plays(Role::Award);
+        let (tag, parent_tag) = (component_type.tag(), row.component_type.tag());
+        let used_by = match component_type.def().owner {
+            Some(owner) => {
+                let a = if owner.tag().starts_with(['a', 'e', 'i', 'o', 'u']) {
+                    "an"
+                } else {
+                    "a"
+                };
+                format!("only {a} `<{}>` uses it", owner.tag())
+            }
+            None => "only what owns it makes it".to_string(),
+        };
+        if !held {
+            self.ar.warn(
+                row.node,
+                "doenet-w0107",
+                &format!("`<{tag}>` does nothing inside `<{parent_tag}>`: {used_by}"),
+            );
+        }
+        // It does nothing, so what it accepts reads as nothing too: its
+        // attributes are not refused one by one (a misspelled one still is).
+        let node = self.rd.own_row(t, e).node;
+        let d = self.rd.dast;
+        if node != NodeId::NONE {
+            for (name, _) in crate::components::accepted_attributes(component_type) {
+                d.attr(node, name);
+            }
+        }
+        let mut props = vec![Source::absent(); component_type.prop_defs().len()];
+        mark_aggregates(component_type, &mut props);
+        self.tables[t.index()].plans[e.index()].props = props;
+        Ok(())
     }
 
     /// An element of a type that names machinery (`machinery:`): the
@@ -829,26 +907,31 @@ impl<'a> Planning<'a> {
 mod tests {
     use crate::testing::dast::{document, el, load, mac};
 
-    /// An owned type standing free is refused, naming what owns it: a
-    /// constraint outside a point, an award outside an answer.
+    /// An owned type standing free does nothing: a warning
+    /// (`doenet-w0107`), a constraint's at outline. An award
+    /// gets none (ANSWERS-2.2, tested in `tests/diagnostics.rs`). A case,
+    /// which only its choice makes, is refused.
     #[test]
-    fn a_free_owned_element_is_refused() {
-        for (free, said) in [
-            // Only a point uses one: left out, with a warning
+    fn a_free_owned_element_is_a_warning() {
+        for (free, code, said) in [
+            // Only a point uses one: left out, with a warning at outline
             // (DIAGNOSTICS-2.1).
             (
                 el("constrainTo").child(mac("c")),
+                "doenet-w0107",
                 "Found invalid children: `<constrainTo>`",
             ),
-            (el("award").text("1"), "an <award> outside an <answer>"),
             (
                 el("case").child(el("number").text("1")),
+                "cells-unsupported",
                 "a <case> outside a <conditionalContent>",
             ),
         ] {
             let doc = load(document([el("circle").name("c"), free])).unwrap();
             assert!(
-                doc.diagnostics().iter().any(|d| d.message.contains(said)),
+                doc.diagnostics()
+                    .iter()
+                    .any(|d| d.code == code && d.message.contains(said)),
                 "{said}: {:?}",
                 doc.diagnostics()
             );

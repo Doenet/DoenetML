@@ -1591,22 +1591,31 @@ impl SourceReader<'_> {
         let mut frags: Vec<PieceFrag> = Vec::new();
         let mut piece = String::new();
         let mut depth = 0i32;
-        // A comma outside brackets separates the entries, and then only a
-        // comma does (`x + 1, y` is two); else the spaces do.
-        let commas = {
-            let mut depth = 0i32;
+        // Brackets that don't balance are ignored: the separators split
+        // the text wherever they are (`doenet-i0058`, which outlining
+        // gives).
+        let text = || {
             nodes
                 .iter()
                 .filter(|&&n| d.kind(n) == NodeKind::Text)
                 .flat_map(|&n| d.str(n).chars())
-                .any(|c| {
-                    match c {
-                        '(' | '[' | '{' => depth += 1,
-                        ')' | ']' | '}' => depth -= 1,
-                        _ => {}
-                    }
-                    c == ',' && depth <= 0
-                })
+        };
+        let balanced = crate::components::values::list::brackets_balance(text());
+        let bracket = |c: char| -> i32 {
+            match c {
+                '(' | '[' | '{' if balanced => 1,
+                ')' | ']' | '}' if balanced => -1,
+                _ => 0,
+            }
+        };
+        // A comma outside brackets separates the entries, and then only a
+        // comma does (`x + 1, y` is two); else the spaces do.
+        let commas = {
+            let mut depth = 0i32;
+            text().any(|c| {
+                depth += bracket(c);
+                c == ',' && depth <= 0
+            })
         };
         fn end(frags: &mut Vec<PieceFrag>, piece: &mut String, pieces: &mut Vec<ListPiece>) {
             if frags.is_empty() {
@@ -1634,26 +1643,41 @@ impl SourceReader<'_> {
             }
             piece.clear();
         }
+        // With commas, every comma separates two entries, so one with
+        // nothing written between is an empty entry (LISTS-1.6): whether an
+        // element has been read since the last comma.
+        let mut element_since = false;
+        let empty_entry = |frags: &[PieceFrag], piece: &str, element_since: bool| {
+            commas && !element_since && frags.is_empty() && piece.trim().is_empty()
+        };
         for &n in nodes {
             match d.kind(n) {
                 NodeKind::Text => {
                     for c in d.str(n).chars() {
-                        match c {
-                            '(' | '[' | '{' => depth += 1,
-                            ')' | ']' | '}' => depth -= 1,
-                            _ => {}
-                        }
+                        depth += bracket(c);
                         let at_top = depth <= 0;
                         if at_top && (if commas { c == ',' } else { c.is_whitespace() }) {
+                            if empty_entry(&frags, &piece, element_since) {
+                                pieces.push(ListPiece::Text(String::new()));
+                            }
+                            element_since = false;
                             end(&mut frags, &mut piece, &mut pieces);
                         } else {
                             piece.push(c);
                         }
                     }
                 }
+                // A reference with spaces around it is an entry of its own;
+                // one beside text is part of that text's entry (`2$a` is
+                // one, LISTS-1.6); two side by side are two (`$a$b`, each
+                // an operand of its own).
                 NodeKind::Macro if depth <= 0 && !commas => {
-                    end(&mut frags, &mut piece, &mut pieces);
-                    pieces.push(ListPiece::Reference(self.plan_ref(ar, t, scope, n)?));
+                    if piece.is_empty() {
+                        end(&mut frags, &mut piece, &mut pieces);
+                    } else {
+                        frags.push(PieceFrag::Text(std::mem::take(&mut piece)));
+                    }
+                    frags.push(PieceFrag::Ref(self.plan_ref(ar, t, scope, n)?));
                 }
                 NodeKind::Macro => {
                     frags.push(PieceFrag::Text(std::mem::take(&mut piece)));
@@ -1667,6 +1691,7 @@ impl SourceReader<'_> {
                 NodeKind::Element if depth <= 0 => {
                     end(&mut frags, &mut piece, &mut pieces);
                     pieces.push(element(ar, n)?);
+                    element_since = true;
                 }
                 NodeKind::Element => {
                     return Err(Error::Unsupported(format!(
@@ -1677,6 +1702,9 @@ impl SourceReader<'_> {
                 }
                 _ => {}
             }
+        }
+        if empty_entry(&frags, &piece, element_since) {
+            pieces.push(ListPiece::Text(String::new()));
         }
         end(&mut frags, &mut piece, &mut pieces);
         Ok(pieces)

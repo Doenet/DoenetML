@@ -6,6 +6,15 @@
 use super::*;
 use crate::program::OpSpec;
 
+/// The children a type uses only one of unless it says otherwise
+/// (REFERENCES-1.7): what describes it.
+pub const DESCRIBING: &[ComponentType] = &[
+    ComponentType::Label,
+    ComponentType::Title,
+    ComponentType::ShortDescription,
+    ComponentType::Caption,
+];
+
 /// What the core knows about a type apart from how it is planned and
 /// expanded: one row per type in `COMPONENT_DEFS`, indexed by discriminant.
 pub struct ComponentDef {
@@ -147,6 +156,13 @@ pub struct ComponentDef {
     /// (ADR 0125): read by the core API, which takes a drag as requests
     /// on the props dragged.
     pub drag: DragDecl,
+    /// The types of child it uses only one of (REFERENCES-1.7): of several
+    /// written, the last is used and the earlier ones are superseded
+    /// ([`ComponentType::superseded`]). By default its `<label>`,
+    /// `<title>`, `<shortDescription>` and `<caption>` ([`DESCRIBING`]);
+    /// a type declares its own with `read_once { .. }`, as the JS core's
+    /// `childGroupsReadOnce`.
+    pub read_once: &'static [ComponentType],
     /// The parameters the type's planner introduces that no attribute gives:
     /// named given leaves a copy shares.
     pub params: &'static [&'static str],

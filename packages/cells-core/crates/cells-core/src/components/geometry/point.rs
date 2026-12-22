@@ -27,7 +27,7 @@ component! {
         // (#3320).
         constraintUsed: by_planner { boolean },
         // Whether a drag may move it (ADR 0070), 0/1.
-        draggable: by_planner { rendered },
+        draggable: by_planner { rendered, boolean },
         // Where its label sits (ADR 0089).
         labelPosition: choice(crate::components::POINT_LABEL_POSITIONS) { rendered },
     }

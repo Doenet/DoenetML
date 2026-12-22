@@ -198,6 +198,7 @@ impl<'a> Planning<'a> {
         let name = HOLD_PROPS[k];
         let row = self.rd.own_row(t, e);
         let (node, extend, cloned) = (row.node, row.extend, row.cloned);
+        let unlinked = row.copy.unlinked();
         if node != NodeId::NONE
             && let Some(attr) = self.rd.dast.attr(node, name)
         {
@@ -220,7 +221,33 @@ impl<'a> Planning<'a> {
                 attr,
                 hops: 0,
             };
-            return self.giver_flag(own, name);
+            let own = self.giver_flag(own, name)?;
+            // A reference is fixed when its source is: `false` written on
+            // it can't unfix a fixed source (INHERITANCE-1.6). A copy's
+            // own decides (INHERITANCE-1.7).
+            let referent = self.tables[t.index()].plans[e.index()].extend.or(extend);
+            if let Some(p) = referent.filter(|_| !unlinked && !cloned)
+                && !is_constant(&own, 1.0)
+                && let Some(of_referent) = self.referent_flag(t, p, name)?
+            {
+                if is_constant(&own, 0.0) {
+                    return Ok(of_referent);
+                }
+                // A named literal is a value of its own a change sets, and a
+                // reload restores (INHERITANCE-1.1, ATTRIBUTES-2.4): a hidden
+                // port saved by the attribute's name, still under its
+                // source's (INHERITANCE-1.6).
+                let own = match own {
+                    Source::Leaf(Leaf::Given(_)) => Some(self.hidden_given_flag(t, e, name, own)),
+                    _ => as_arg(&own),
+                };
+                return Ok(match (own, as_arg(&of_referent)) {
+                    (Some(a), Some(b)) => Source::Flow(Flow::op(OpSpec::Max, vec![a, b])),
+                    (Some(a), None) => Source::Flow(Flow::Alias(a)),
+                    (None, _) => unreachable!("a literal flag is an argument"),
+                });
+            }
+            return Ok(own);
         }
         let around = match self.rd.nearest_attr(t, e, name, true) {
             Some(giver) => Some(self.giver_flag(giver, name)?),
@@ -231,6 +258,13 @@ impl<'a> Planning<'a> {
         let referent = planned.extend.or(extend);
         let of_referent = match referent {
             _ if !is_absent(&given) => Some(given),
+            // A copy (`copy="$P"`) takes what its source writes, nothing
+            // from where the source sits (INHERITANCE-1.7): a point fixed
+            // only by its graph gives a copy that drags.
+            Some(p) if unlinked => match self.written_flag(t, p, name)? {
+                Some(written) => written,
+                None => self.referent_flag(t, p, name)?,
+            },
             Some(p) => self.referent_flag(t, p, name)?,
             None => None,
         };
@@ -251,6 +285,68 @@ impl<'a> Planning<'a> {
             (None, None) if self.flags_named[k] => Source::given(0.0),
             (None, None) => Source::constant(0.0),
         })
+    }
+
+    /// Element `e`'s own flag `name`, a given `source`, in a hidden port
+    /// after its planned ones, saved as the attribute's given leaf is: the
+    /// argument that reads it.
+    fn hidden_given_flag(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        name: &'static str,
+        source: Source,
+    ) -> Arg {
+        let plan = &mut self.tables[t.index()].plans[e.index()];
+        plan.props.push(source);
+        let port = Port::table(plan.props.len() - 1);
+        self.planned
+            .given
+            .entry((t, e))
+            .or_default()
+            .insert(GivenId::Attr(Attr::declared(name, u8::MAX), 0), port);
+        Arg::Own(port)
+    }
+
+    /// Flag `name` as the element `p` names writes it, for a copy of it
+    /// planned from template `t`: `Some(None)` when it writes none, the
+    /// flag it writes when it does. None where that is not known here (a
+    /// referent in another template, or what `p` names is no element),
+    /// for [`Self::referent_flag`] to decide.
+    fn written_flag(
+        &mut self,
+        t: TemplateId,
+        p: RefId,
+        name: &'static str,
+    ) -> Result<Option<Option<Source>>> {
+        let plan = &self.ar.refs[p.index()];
+        if plan.names_nothing() || names_a_flag(plan) || plan.hops != 0 {
+            return Ok(None);
+        }
+        let Some((rt, re)) = self.rd.static_target(&self.ar, t, p) else {
+            return Ok(None);
+        };
+        if rt != t {
+            return Ok(None);
+        }
+        let row = self.rd.referent_row(rt, re);
+        if row.node == NodeId::NONE || row.extend.is_some() {
+            return Ok(None);
+        }
+        let Some(attr) = self.rd.dast.attr(row.node, name) else {
+            return Ok(Some(None));
+        };
+        if self.is_attr_expression(attr) {
+            return Ok(None);
+        }
+        let giver = Giver {
+            t: rt,
+            e: re,
+            row,
+            attr,
+            hops: 0,
+        };
+        Ok(Some(Some(self.giver_flag(giver, name)?)))
     }
 
     /// Flag `name` of what `p` names, the referent of a copy: its flag of
@@ -324,6 +420,31 @@ impl<'a> Planning<'a> {
             self.rd.nearest_attr(t, e, name, true).map(literal)
         };
         let of_referent = match row.extend {
+            // A copy takes only what its source writes (INHERITANCE-1.7).
+            Some(p) if row.copy.unlinked() && !names_a_flag(&self.ar.refs[p.index()]) => {
+                let plan = &self.ar.refs[p.index()];
+                if plan.names_nothing() {
+                    None
+                } else {
+                    let (rt, re) = self.rd.static_target(&self.ar, t, p)?;
+                    let source = self.rd.referent_row(rt, re);
+                    if source.extend.is_some() {
+                        return None;
+                    }
+                    (source.node != NodeId::NONE)
+                        .then(|| self.rd.dast.attr(source.node, name))
+                        .flatten()
+                        .map(|attr| {
+                            literal(Giver {
+                                t: rt,
+                                e: re,
+                                row: source,
+                                attr,
+                                hops: 0,
+                            })
+                        })
+                }
+            }
             Some(p) if depth < 32 && !names_a_flag(&self.ar.refs[p.index()]) => {
                 let plan = &self.ar.refs[p.index()];
                 if plan.names_nothing() {

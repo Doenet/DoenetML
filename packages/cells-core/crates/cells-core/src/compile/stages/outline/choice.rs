@@ -146,6 +146,13 @@ impl Outlining<'_> {
             self.outlined_mut(sub).children = kids;
             templates.push(sub);
         }
+        // A conditional content's names, and those of a select that picks
+        // one, are visible outside it, as a group's are (CHOICES-1.5);
+        // a select that picks several keeps them private, as a repeat
+        // does.
+        if reactive || num_to_select == Some(1) {
+            self.register_branch_names(t, e, &templates);
+        }
         let id = self.settled.choices.len();
         self.settled.choices.push(ChoiceDef {
             at: (t, e),
@@ -167,6 +174,46 @@ impl Outlining<'_> {
         });
         self.outlined_mut(t).elems[e.index()].body = Body::Choice(ChoiceId::from_index(id));
         Ok(())
+    }
+
+    /// Register the names choice `e` of template `t` shows from its
+    /// branches at `e`'s ancestors: each name an element of one of
+    /// `branches` carries and the branch reaches from its root, so a bare
+    /// `$x` finds the choice and is read as `$cc.x` (CHOICES-1.5). Whether
+    /// every branch declares it, with one type, is the interface's to
+    /// check. A name beside the choice and one inside it are ambiguous
+    /// (NAMES-1.2).
+    fn register_branch_names(&mut self, t: TemplateId, e: ElemId, branches: &[TemplateId]) {
+        let names = &mut self.settled.names;
+        let templates = &self.settled.templates;
+        let mut ids: Vec<NameId> = Vec::new();
+        for &b in branches {
+            for el in &templates[b.index()].elems {
+                if el.name != StrId::NONE
+                    && let Some(id) = names.id_of(self.dast, el.name)
+                    && names.entry(b, ROOT_SCOPE, id).is_some()
+                {
+                    ids.push(id);
+                }
+            }
+        }
+        ids.sort_unstable();
+        ids.dedup();
+        let tpl = &templates[t.index()];
+        for id in ids {
+            let mut a = tpl.elems[e.index()].name_scope;
+            loop {
+                names
+                    .by_scope
+                    .entry((t, a, id))
+                    .and_modify(|o| *o = AMBIGUOUS)
+                    .or_insert(e);
+                if a == ROOT_SCOPE {
+                    break;
+                }
+                a = tpl.elems[a.index()].name_scope;
+            }
+        }
     }
 
     /// A case's or option's content. The normalizer wraps a case's children

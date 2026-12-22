@@ -338,13 +338,14 @@ impl Dast {
     }
 
     fn hash_all(&self) -> u64 {
-        fn words(h: u64, xs: &[u32]) -> u64 {
-            let h = xs.iter().fold(h, |h, &x| {
+        fn words(h: u64, xs: impl ExactSizeIterator<Item = u32>) -> u64 {
+            let n = xs.len();
+            let h = xs.fold(h, |h, x| {
                 (h ^ x as u64)
                     .wrapping_mul(0x9e37_79b9_7f4a_7c15)
                     .rotate_left(29)
             });
-            (h ^ xs.len() as u64).wrapping_mul(0xbf58_476d_1ce4_e5b9)
+            (h ^ n as u64).wrapping_mul(0xbf58_476d_1ce4_e5b9)
         }
         let mut h = self
             .strings
@@ -358,31 +359,33 @@ impl Dast {
                     .wrapping_mul(0x9e37_79b9_7f4a_7c15)
                     .rotate_left(29)
             });
-        let kinds: Vec<u32> = self.kind.iter().map(|&k| k as u32).collect();
+        h = words(h, self.strings.offsets.iter().copied());
+        h = words(h, self.kind.iter().map(|&k| k as u32));
+        h = words(h, StrId::u32s(&self.str_));
+        for xs in [&self.a_start, &self.a_count, &self.c_start, &self.c_count] {
+            h = words(h, xs.iter().copied());
+        }
+        h = words(h, StrId::u32s(&self.attr_name));
+        for xs in [&self.attr_c_start, &self.attr_c_count] {
+            h = words(h, xs.iter().copied());
+        }
+        h = words(h, NodeId::u32s(&self.children));
+        h = words(h, StrId::u32s(&self.path));
         for xs in [
-            &self.strings.offsets,
-            &kinds,
-            StrId::as_u32s(&self.str_),
-            &self.a_start,
-            &self.a_count,
-            &self.c_start,
-            &self.c_count,
-            StrId::as_u32s(&self.attr_name),
-            &self.attr_c_start,
-            &self.attr_c_count,
-            NodeId::as_u32s(&self.children),
-            StrId::as_u32s(&self.path),
             &self.path_i_start,
             &self.path_i_count,
             &self.idx_c_start,
             &self.idx_c_count,
         ] {
-            h = words(h, xs);
+            h = words(h, xs.iter().copied());
         }
         // What the parser's error nodes say is part of the source.
         for e in self.parse_errors() {
             let text = format!("{:?}", e);
-            h = words(h, &text.bytes().map(u32::from).collect::<Vec<_>>());
+            h = words(
+                h,
+                text.bytes().map(u32::from).collect::<Vec<_>>().into_iter(),
+            );
         }
         h
     }
