@@ -530,7 +530,11 @@ impl<'a> SourceReader<'a> {
                 if bad {
                     ar.error_at(m, &Error::BadIndex(self.dast.macro_written(m)));
                 }
-                self.info_index_from_input(ar, t, r, m);
+                // Through a record item (`$d.P`) the index is the
+                // iteration's own position, which names something always.
+                if !self.through_record(t, scope, m) {
+                    self.info_index_from_input(ar, t, r, m);
+                }
                 Ok(r)
             }
             other => other,
@@ -586,13 +590,6 @@ impl<'a> SourceReader<'a> {
                 // The attributes a count follows: a repeat's, or what a
                 // type whose count is structural declares (a sequence's).
                 let length = match (&plan.steps[..], plan.entries.is_empty()) {
-                    // By an iteration's own position (a record item's
-                    // `$d.P`, CHOICES-1.5) it names something always.
-                    ([Step::Elem(_), Step::Iter(ip), ..], _)
-                        if ip.terms.iter().all(|t| matches!(t, IndexTerm::Iter(_))) =>
-                    {
-                        None
-                    }
                     ([Step::Elem(x), Step::Iter(_), ..], _) => {
                         self.length_from_input(rt, *x, REPEAT_COUNT_ATTRS)
                     }
@@ -697,6 +694,27 @@ impl<'a> SourceReader<'a> {
 
     /// The walk [`plan_ref_naming`](Self::plan_ref_naming) caches: a
     /// reference's path, element by element, then its prop and entries.
+    /// Whether reference `m`, written in template `t` under `scope`, is a
+    /// name after an item that is a record (`$d.P`, CHOICES-1.5).
+    fn through_record(&self, t: TemplateId, scope: ElemId, m: NodeId) -> bool {
+        let d = self.dast;
+        let names = d.macro_path(m);
+        if names.len() < 2 || self.settled.records.is_empty() {
+            return false;
+        }
+        let doc = if d.has_source_docs() {
+            d.source_doc(m)
+        } else {
+            0
+        };
+        matches!(
+            self.lookup_in_doc(t, scope, names[0], doc),
+            Ok(Some((hops, e0)))
+                if e0 == ElemId::new(0)
+                    && self.settled.records.contains_key(&self.template_up(t, hops))
+        )
+    }
+
     fn walk_ref(&self, ar: &mut Arenas, t: TemplateId, scope: ElemId, m: NodeId) -> Result<RefId> {
         let _s = crate::trace::tally("plan ref");
         let d = self.dast;

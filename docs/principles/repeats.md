@@ -776,15 +776,6 @@ expectedFailures:
 name: a repeat over another repeat goes over records
 doenetML: <repeat name="data" for="1 2" valueName="k"><number name="P">$k^2</number><text name="L">P$k</text></repeat><repeat for="$data" valueName="d"><p>$d.P is labelled $d.L.</p></repeat>
 expect: { shows: "1 P1, 4 P2 1 is labelled P1. 4 is labelled P2." }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a <repeat> whose for is another repeat is cells-unsupported, and $d.P is cells-unknown-prop: error boxes"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$d.P"'
-            - 'after the load: unexpected error cells-unknown-prop at "$d.L"'
-            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$data\" valueName=\"d\"><'
 ```
 
 ```yaml case
