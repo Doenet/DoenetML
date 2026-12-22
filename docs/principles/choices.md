@@ -438,13 +438,6 @@ expect:
     shows: "[3] ⟦e0070⟧"
     diagnostics:
         - { level: error, marks: to="$n", code: doenet-e0070 }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: 'the error marks the whole <selectFromSequence>, not to="$n"'
-        fails:
-            - 'after the load: no error at "to=\"$n\""'
-            - 'after the load: unexpected error cells-choice-not-constant at "<selectFromSequence from=\"1\"'
 ```
 
 ```yaml case
@@ -550,13 +543,6 @@ expect:
     shows: "[graph] ⟦e0070⟧"
     diagnostics:
         - { level: error, marks: to="$P.x", code: doenet-e0070 }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: 'the error marks the whole <selectFromSequence>, not to="$P.x"'
-        fails:
-            - 'after the load: no error at "to=\"$P.x\""'
-            - 'after the load: unexpected error cells-choice-not-constant at "<selectFromSequence from=\"1\"'
 ```
 
 ```yaml case
@@ -569,13 +555,6 @@ expect:
           marks: to="$r"
           quotes: [$r]
           code: doenet-e0070
-expectedFailures:
-    cells:
-        ref: "#3011"
-        reason: "the error is cells-choice-not-constant at the selection, not at the attribute that reads the sampler"
-        fails:
-            - 'after the load: no error at "to=\"$r\"" quoting ["$r"]'
-            - 'after the load: unexpected error cells-choice-not-constant at "<selectFromSequence from=\"1\" to=\"$r\"/>"'
 ```
 
 ```yaml case
@@ -615,21 +594,9 @@ expectedFailures:
         ref: "#3075"
         reason: "the error marks the whole <selectRandomNumbers>, not the parameter"
         fails:
-            - 'after the load: no error at "mean=\"$m\""'
-            - 'after the load: no error at "standardDeviation=\"$sd\""'
-            - 'after the load: no error at "means=\"0 $m\""'
             - 'after the load: no error at "standardDeviations=\"0 $m\""'
             - 'after the load: no error at "weights=\"1 $m\""'
-            - 'after the load: no error at "exclude=\"$m\""'
-            - 'after the load: no error at "numTrials=\"$m\""'
-            - 'after the load: no error at "logMean=\"$m\""'
             - 'after the load: no error at "logStandardDeviation=\"$sd\""'
-            - 'after the load: unexpected error cells-choice-not-constant at "<selectRandomNumbers type=\"gaussian\"'
-            - 'after the load: unexpected error cells-choice-not-constant at "<selectRandomNumbers type=\"poisson\"'
-            - 'after the load: unexpected error cells-choice-not-constant at "<selectRandomNumbers type=\"normalMixture\"'
-            - 'after the load: unexpected error cells-choice-not-constant at "<selectRandomNumbers type=\"discreteUniform\"'
-            - 'after the load: unexpected error cells-choice-not-constant at "<selectRandomNumbers type=\"binomial\"'
-            - 'after the load: unexpected error cells-choice-not-constant at "<selectRandomNumbers type=\"logNormal\"'
 ```
 
 ```yaml case
@@ -639,13 +606,6 @@ expect:
     shows: "[10] ⟦e0070⟧"
     diagnostics:
         - { level: error, marks: to="$m", code: doenet-e0070 }
-expectedFailures:
-    cells:
-        ref: "#3075"
-        reason: "the error marks the whole <selectRandomNumbers>, not to=\"$m\""
-        fails:
-            - 'after the load: no error at "to=\"$m\""'
-            - 'after the load: unexpected error cells-choice-not-constant at "<selectRandomNumbers to=\"$m\"/>"'
 ```
 
 ```yaml case
@@ -655,13 +615,6 @@ expect:
     shows: "[2] ⟦e0070⟧"
     diagnostics:
         - { level: error, marks: numToSelect="$n", code: doenet-e0070 }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "the error marks the whole <selectRandomNumbers>, not numToSelect=\"$n\""
-        fails:
-            - 'after the load: no error at "numToSelect=\"$n\""'
-            - 'after the load: unexpected error cells-choice-not-constant at "<selectRandomNumbers numToSelect=\"$n\"/>'
 ```
 
 ```yaml case
@@ -701,9 +654,7 @@ expectedFailures:
         fails:
             - 'after the load: no error at "length=\"$m\""'
             - 'after the load: no error at "numToSelect=\"$n\""'
-            - 'after the load: no error at "to=\"$m\""'
             - 'after the load: unexpected error cells-unsupported at "<selectFromSequence withReplacement length=\"$m\" numToSelect=\"$n\"/>"'
-            - 'after the load: unexpected error cells-choice-not-constant at "<selectPrimeNumbers to=\"$m\" numToSelect=\"$n\"/>'
 ```
 
 ### CHOICES-2.2: whether a selection exists may depend on the reader

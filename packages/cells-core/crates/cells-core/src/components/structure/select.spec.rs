@@ -54,7 +54,7 @@ spec! {
 
     case "a numToSelect a student can change is refused" {
         doenet r#"<select name="s" numToSelect="$n"><option><number>1</number></option></select><numberInput name="n"/>"#;
-        diagnostics["cells-choice-not-constant"]
+        diagnostics["doenet-e0070"]
     }
 
     case "a numToSelect that differs between iterations is refused" {
