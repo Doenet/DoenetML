@@ -6,7 +6,7 @@ use crate::compile::*;
 
 /// What tells apart the values an answer records (ADR 0098): the element
 /// a reference names, in its template, and the prop it reads; or, for a
-/// reference through an index, its path as [`Reader::value_key`] writes
+/// reference through an index, its path as `Reader::value_key` writes
 /// it (#3679).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(in crate::compile) enum ValueKey {
