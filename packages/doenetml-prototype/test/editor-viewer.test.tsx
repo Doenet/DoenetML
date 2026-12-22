@@ -117,9 +117,11 @@ describe("the editor on the cells core", () => {
             expect(onChange).toHaveBeenLastCalledWith(edited);
             expect(container.textContent).toContain("Two plus three is 5.");
 
-            const refresh = [...container.querySelectorAll("button")].find(
-                (b) => b.textContent?.includes("Refresh"),
+            // DoenetViewer's editor's "Update" button.
+            const refresh = container.querySelector<HTMLButtonElement>(
+                '[data-test="Viewer Update Button"]',
             )!;
+            expect(refresh.textContent).toContain("Update");
             expect(refresh.disabled).toBe(false);
             await act(async () => {
                 refresh.click();

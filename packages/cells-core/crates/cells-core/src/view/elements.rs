@@ -340,6 +340,26 @@ fn contracts() -> &'static [(&'static str, Contract)] {
                     ..Contract::default()
                 },
             ),
+            // Its premises and responses as shown (`matching::shown_children`):
+            // the renderer finds them by slot.
+            (
+                "matching",
+                Contract {
+                    props: Some(super::matching::matching_props),
+                    exclude_child: Some(|doc, k| {
+                        !is_tag(doc, k, "premise") && !is_tag(doc, k, "matchResponse")
+                    }),
+                    ..Contract::default()
+                },
+            ),
+            // A matching's response, by the current core's name for it.
+            (
+                "matchResponse",
+                Contract {
+                    name: Some("response"),
+                    ..Contract::default()
+                },
+            ),
             (
                 "choice",
                 Contract {
