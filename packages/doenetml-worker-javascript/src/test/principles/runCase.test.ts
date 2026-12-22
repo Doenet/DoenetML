@@ -781,6 +781,13 @@ for (const core of ["js", "cells"] as CoreName[]) {
                 expect(await run('<circle name="s"/>', 1, [1, 1], {})).toMatch(
                     /^after step 1 \(drag\): Error: a <circle> has no part 1 to drag$/,
                 );
+                // A vector's parts are named, a shape's numbered.
+                expect(await run('<vector name="s"/>', 2, [1, 1], {})).toMatch(
+                    /^after step 1 \(drag\): Error: a <vector> has no part 2 to drag$/,
+                );
+                expect(await run(polygon, "head" as any, [1, 1], {})).toMatch(
+                    /^after step 1 \(drag\): Error: a <polygon> has no part head to drag$/,
+                );
                 expect(await run(polygon, 1, [[1, 1]] as any, {})).toMatch(
                     /^after step 1 \(drag\): Error: one vertex or endpoint is dragged to a point, \[x, y\]$/,
                 );

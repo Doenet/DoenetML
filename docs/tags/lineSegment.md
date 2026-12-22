@@ -461,7 +461,7 @@ endpoints; `slope`, the rise over the run from the first endpoint to the second 
 segment, `Infinity` going up and `-Infinity` going down, and `NaN` for a segment of length 0, which
 has no direction, VALUES-2.3); and `midpoint`, the point halfway between its endpoints. Whether a midpoint
 worked out from numbers is written exactly or as a decimal is open (#4066), so the cases check only
-midpoints both cores read the same. A segment has no `text`, `latex` or `value` of its own.
+midpoints that are the same either way. A segment has no `text`, `latex` or `value` of its own.
 
 A change to `slope` or `length` through a reference (an input bound to it) moves the endpoints:
 a new `slope` turns the segment about its midpoint, keeping its length, and a new `length` scales
@@ -563,13 +563,14 @@ steps:
 ```
 
 ```yaml case
-name: a segment has no text or latex
-doenetML: <graph><lineSegment name="x"/></graph><p>$x.text</p><p>$x.latex</p>
+name: a segment has no text, latex or value
+doenetML: <graph><lineSegment name="x"/></graph><p>$x.text</p><p>$x.latex</p><p>$x.value</p>
 expect:
-    shows: "[graph] ⟦⟧ ⟦⟧"
+    shows: "[graph] ⟦⟧ ⟦⟧ ⟦⟧"
     diagnostics:
         - { level: error, marks: $x.text }
         - { level: error, marks: $x.latex }
+        - { level: error, marks: $x.value }
 ```
 
 ### lineSegment.attribute-properties: `draggable`, `endpointsDraggable` and `showCoordsWhenDragging` are properties

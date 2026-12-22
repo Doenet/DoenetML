@@ -216,7 +216,7 @@ index reaching one vertex and a second index one coordinate (`$pg.vertices[2]`,
 way its vertices go around, for a polygon whose sides don't cross (no statement is made for one
 whose sides cross); and `center`, the mean of its vertices. Whether a center worked out from
 numbers is written exactly (`8/3`) or as a decimal is open (#4066), so the cases check only centers
-whose value both read the same. A polygon with no vertices has `area` and `perimeter` 0, a sum
+that are the same either way. A polygon with no vertices has `area` and `perimeter` 0, a sum
 over no sides; one with a vertex written but blank has a blank `area` and `perimeter` (VALUES-2.3).
 A polygon has no `text`, `latex` or `value` of its own.
 
@@ -311,16 +311,17 @@ expect:
 ```
 
 ```yaml case
-name: a polygon has no text or latex
-doenetML: <graph><polygon name="x" vertices="(0,0) (4,0) (4,3)"/></graph><p>$x.text</p><p>$x.latex</p>
+name: a polygon has no text, latex or value
+doenetML: <graph><polygon name="x" vertices="(0,0) (4,0) (4,3)"/></graph><p>$x.text</p><p>$x.latex</p><p>$x.value</p>
 expect:
-    shows: "[graph] ⟦⟧ ⟦⟧"
+    shows: "[graph] ⟦⟧ ⟦⟧ ⟦⟧"
     diagnostics:
         - { level: error, marks: $x.text }
         - { level: error, marks: $x.latex }
+        - { level: error, marks: $x.value }
 ```
 
-### polygon.attribute-properties: `filled`, `rigid`, `draggable` and `verticesDraggable` are properties
+### polygon.attribute-properties: `filled`, `rigid`, `preserveSimilarity`, `draggable` and `verticesDraggable` are properties
 
 **Statement.** A polygon's `filled`, `rigid`, `preserveSimilarity`, `draggable` and
 `verticesDraggable` are properties too, booleans, each the attribute's value (PROPERTIES-2.1).
@@ -331,30 +332,35 @@ doenetML: |
     <graph>
       <polygon name="a" vertices="(0,0) (4,0) (4,3)"/>
       <polygon name="b" filled rigid draggable="false" verticesDraggable vertices="(0,0) (4,0) (4,3)"/>
+      <polygon name="c" preserveSimilarity vertices="(0,0) (4,0) (4,3)"/>
     </graph>
 expect:
     references:
         - { ref: $a.filled, value: false }
         - { ref: $a.rigid, value: false }
+        - { ref: $a.preserveSimilarity, value: false }
         - { ref: $a.draggable, value: true }
         - { ref: $a.verticesDraggable, value: true }
         - { ref: $b.filled, value: true }
         - { ref: $b.rigid, value: true }
         - { ref: $b.draggable, value: false }
         - { ref: $b.verticesDraggable, value: true }
+        - { ref: $c.preserveSimilarity, value: true }
 expectedFailures:
     cells:
         ref: "#4059, #3320"
-        reason: "filled and rigid are unknown properties, and draggable and verticesDraggable read as a number, 1 or 0"
+        reason: "filled, rigid and preserveSimilarity are unknown properties, and draggable and verticesDraggable read as a number, 1 or 0"
         fails:
             - "after the load: $a.filled is"
             - "after the load: $a.rigid is"
+            - "after the load: $a.preserveSimilarity is"
             - "after the load: $a.draggable is"
             - "after the load: $a.verticesDraggable is"
             - "after the load: $b.filled is"
             - "after the load: $b.rigid is"
             - "after the load: $b.draggable is"
             - "after the load: $b.verticesDraggable is"
+            - "after the load: $c.preserveSimilarity is"
 ```
 
 ### polygon.style-description: its style in words
@@ -550,7 +556,9 @@ uniformly about its center until that vertex is where it was dropped. `allowTran
 refuses the whole drag; `allowRotation="false"` keeps it from turning, so a polygon with
 `preserveSimilarity` only scales; `allowDilation="false"` keeps it from scaling, so
 `preserveSimilarity` with it is `rigid`. `rotateAround="vertex"` turns it about the vertex
-`rotationVertex` names instead of its center. Which vertices of such a polygon are drawn with a
+`rotationVertex` names instead of its center, and `rotateAround="point"` about the point `rotationCenter` names. A scale stops where the dragged vertex is `minShrink`
+from the center, and vertices written from constrained points make the drag end at the nearest
+allowed move they all accept (INTERACTION-1.4). Which vertices of such a polygon are drawn with a
 handle is open (#3804), so the cases drag only its first vertex and check no `verticesMovable`.
 
 ```yaml case
@@ -655,6 +663,88 @@ steps:
       expect:
           renders:
               pg: { vertices: [[2, 2], [2, 0], [4, 0]] }
+```
+
+```yaml case
+name: rotateAround="point" turns it about the point rotationCenter names
+doenetML: <graph><polygon name="pg" rigid rotateAround="point" rotationCenter="(0,2)" vertices="(0,0) (2,0) (2,2)"/></graph>
+expect:
+    renders:
+        pg: { vertices: [[0, 0], [2, 0], [2, 2]] }
+steps:
+    - do: drag
+      name: pg
+      part: 1
+      to: [2, 2]
+      expect:
+          renders:
+              pg: { vertices: [[2, 2], [2, 4], [0, 4]] }
+```
+
+```yaml case
+name: with preserveSimilarity it scales down only until the dragged vertex is minShrink from the center
+doenetML: |
+    <graph>
+      <polygon name="a" preserveSimilarity minShrink="1" vertices="(2,0) (0,2) (-2,0) (0,-2)"/>
+      <polygon name="b" preserveSimilarity allowRotation="false" minShrink="1" vertices="(2,0) (0,2) (-2,0) (0,-2)"/>
+    </graph>
+expect: {}
+steps:
+    - do: drag
+      name: a
+      part: 1
+      to: [0.5, 0]
+      expect:
+          renders:
+              a: { vertices: [[1, 0], [0, 1], [-1, 0], [0, -1]] }
+    - do: drag
+      name: b
+      part: 1
+      to: [0.5, 0]
+      expect:
+          renders:
+              b: { vertices: [[1, 0], [0, 1], [-1, 0], [0, -1]] }
+expectedFailures:
+    cells:
+        ref: "#4142"
+        reason: "minShrink holds only when the polygon can't turn: one that can is scaled to the drop"
+        fails:
+            - "after step 1 (drag): renders a: vertices"
+```
+
+```yaml case
+name: a rigid polygon with vertices constrained to a grid turns only to where they land on it
+doenetML: |
+    <graph>
+      <point name="B">(2,0)<constrainToGrid/></point>
+      <point name="C">(1,3)<constrainToGrid/></point>
+      <polygon name="pg" rigid vertices="(0,0) $B $C"/>
+    </graph>
+expect: {}
+steps:
+    - do: drag
+      name: pg
+      part: 1
+      to: [0.4, -0.28]
+      expect:
+          renders:
+              pg: { vertices: [[0, 0], [2, 0], [1, 3]] }
+    - do: drag
+      name: pg
+      part: 1
+      to: [1.81, -0.16]
+      expect:
+          renders:
+              pg: { vertices: [[2, 0], [2, 2], [-1, 1]] }
+              B: { coords: [2, 2] }
+              C: { coords: [-1, 1] }
+expectedFailures:
+    cells:
+        ref: "#4142"
+        reason: "the constrained vertices snap and the first goes where it is dropped: the polygon is deformed"
+        fails:
+            - "after step 1 (drag): renders pg: vertices"
+            - "after step 2 (drag): renders pg: vertices"
 ```
 
 ### polygon.reflect: the `reflectPolygon` action flips it across a vertical line through its center

@@ -25,7 +25,8 @@ separated by spaces or by commas, a point written as a reference being that poin
 one vertex per entry, and a vertex written as a number or a symbol, or vertices of different
 dimensions, as a polygon's (polygon.vertex-not-a-point, polygon.dimensions). In a graph the polyline is drawn through them in the order written, from the
 first to the last, with a handle at each vertex. With nothing else written, it has no label and a
-reader can drag it whole and by each vertex. Outside a graph it draws nothing.
+reader can drag it whole and by each vertex. Outside a graph it draws nothing (DIAGNOSTICS-2.1,
+whose cases have shapes among them).
 
 ```yaml case
 name: a polyline through four vertices
@@ -54,6 +55,50 @@ expect:
         c: { vertices: [[1, 2], [3, 4], [5, 0]] }
     references:
         - { ref: $c.numVertices, value: 3 }
+```
+
+```yaml case
+name: a vertex written as a number, as a symbol, or with a third coordinate, as a polygon's
+doenetML: |
+    <graph>
+      <polyline name="a" vertices="(1,2) 3 (5,6)"/>
+      <polyline name="b" vertices="(1,2) A (5,6)"/>
+      <polyline name="d" vertices="(1,2) (4,5,6) (7,8)"/>
+    </graph>
+expect:
+    renders:
+        a: { vertices: [[1, 2], [null, null], [5, 6]] }
+    references:
+        - { ref: $a.numVertices, value: 3 }
+        - { ref: "$b.vertices[2]", value: A }
+        - { ref: $d.numDimensions, value: 3 }
+        - { ref: "$d.vertices[1][3]", value: 0 }
+    diagnostics:
+        - { level: error, marks: 'vertices="(1,2) 3 (5,6)"' }
+        - { level: warning, marks: 'vertices="(1,2) (4,5,6) (7,8)"' }
+expectedFailures:
+    js:
+        ref: "#4070, #4072"
+        reason: "the number is read as the vertex (3, 0) and the symbol as (A, 0), and nothing is diagnosed"
+        fails:
+            - "after the load: renders a: vertices"
+            - "after the load: $b.vertices[2] is"
+            - 'after the load: no error at "vertices='
+            - 'after the load: no warning at "vertices='
+    cells:
+        ref: "#4070, #3441, #2989, #4072"
+        reason: "an error at the whole tag for the number and for the third coordinate, neither polyline made, and the symbol NaN with a warning at the whole tag"
+        fails:
+            - "after the load: renders a: it is not drawn"
+            - "after the load: $a.numVertices is"
+            - "after the load: $b.vertices[2] is"
+            - "after the load: $d.numDimensions is"
+            - "after the load: $d.vertices[1][3] is"
+            - 'after the load: no error at "vertices='
+            - 'after the load: no warning at "vertices='
+            - 'after the load: unexpected error cells-bad-math at "<polyline name=\"a\"'
+            - 'after the load: unexpected warning cells-point-not-numerical at "<polyline name=\"b\"'
+            - 'after the load: unexpected error cells-bad-math at "<polyline name=\"d\"'
 ```
 
 ## Properties

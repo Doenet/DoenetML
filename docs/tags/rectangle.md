@@ -505,8 +505,10 @@ steps:
 
 **Statement.** A rectangle stays upright, so `rigid` and `preserveSimilarity` (polygon.rigid) never
 turn it: dragged by its first corner, a `rigid` rectangle is translated so that corner is where it
-was dropped, and one with `preserveSimilarity` is scaled about its center. Which corners offer a
-handle is open (#3804), so the cases drag only the first corner and check no `verticesMovable`.
+was dropped, and one with `preserveSimilarity` is scaled about its center, or about the vertex or
+the point `rotateAround` names (`rotationVertex`, `rotationCenter`), and only down to where the
+dragged corner is `minShrink` from that center (INTERACTION-1.4). Which corners offer a handle is
+open (#3804), so the cases drag only the first corner and check no `verticesMovable`.
 
 ```yaml case
 name: by its first corner, a rigid rectangle is translated and one with preserveSimilarity scaled
@@ -547,6 +549,64 @@ expectedFailures:
             - "after step 2 (drag): renders s: vertices"
             - 'after step 2 (drag): unexpected error cells-unsupported-attribute at "<rectangle name=\"r\" rigid/>"'
             - 'after step 2 (drag): unexpected error cells-unsupported-attribute at "<rectangle name=\"s\" preserveSimilarity'
+```
+
+```yaml case
+name: with preserveSimilarity it scales about the vertex or the point rotateAround names, and only down to minShrink
+doenetML: |
+    <graph>
+      <rectangle name="s" preserveSimilarity minShrink="1.4142135623730951" center="(0,0)" width="4" height="4"/>
+      <rectangle name="t" preserveSimilarity rotateAround="vertex" rotationVertex="2" vertices="(0,0) (2,2)"/>
+      <rectangle name="u" preserveSimilarity rotateAround="point" rotationCenter="(2,0)" vertices="(0,0) (2,2)"/>
+    </graph>
+expect: {}
+steps:
+    - do: drag
+      name: s
+      part: 1
+      to: [-0.2, -0.2]
+      expect:
+          renders:
+              s: { vertices: [[-1, -1], [1, -1], [1, 1], [-1, 1]] }
+    - do: drag
+      name: t
+      part: 1
+      to: [-2, 0]
+      expect:
+          renders:
+              t: { vertices: [[-2, 0], [2, 0], [2, 4], [-2, 4]] }
+    - do: drag
+      name: u
+      part: 1
+      to: [-2, 0]
+      expect:
+          renders:
+              u: { vertices: [[-2, 0], [2, 0], [2, 4], [-2, 4]] }
+expectedFailures:
+    js:
+        ref: "#4143"
+        reason: "a corner drag with rotateAround=\"point\" throws"
+        fails:
+            - 'after step 3 (drag): Error: The core refused the action "movePolygon"'
+    cells:
+        ref: "#4063"
+        reason: "preserveSimilarity, minShrink, rotateAround, rotationVertex and rotationCenter are unsupported on a rectangle: a corner drag resizes it, holding the opposite corner"
+        fails:
+            - 'after the load: unexpected error cells-unsupported-attribute at "<rectangle name=\"s\"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<rectangle name=\"t\"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<rectangle name=\"u\"'
+            - "after step 1 (drag): renders s: vertices"
+            - 'after step 1 (drag): unexpected error cells-unsupported-attribute at "<rectangle name=\"s\"'
+            - 'after step 1 (drag): unexpected error cells-unsupported-attribute at "<rectangle name=\"t\"'
+            - 'after step 1 (drag): unexpected error cells-unsupported-attribute at "<rectangle name=\"u\"'
+            - "after step 2 (drag): renders t: vertices"
+            - 'after step 2 (drag): unexpected error cells-unsupported-attribute at "<rectangle name=\"s\"'
+            - 'after step 2 (drag): unexpected error cells-unsupported-attribute at "<rectangle name=\"t\"'
+            - 'after step 2 (drag): unexpected error cells-unsupported-attribute at "<rectangle name=\"u\"'
+            - "after step 3 (drag): renders u: vertices"
+            - 'after step 3 (drag): unexpected error cells-unsupported-attribute at "<rectangle name=\"s\"'
+            - 'after step 3 (drag): unexpected error cells-unsupported-attribute at "<rectangle name=\"t\"'
+            - 'after step 3 (drag): unexpected error cells-unsupported-attribute at "<rectangle name=\"u\"'
 ```
 
 ## Drawing
