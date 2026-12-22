@@ -7,10 +7,6 @@
         "ref": "#3163",
         "reason": "cells-duplicate-name: duplicate name 'm1'"
     },
-    "reference/math.mdx#56900949c6": {
-        "ref": "#3163",
-        "reason": "cells-unsupported-attribute: attribute 'referencesAreFunctionSymbols' is not supported on <math> in this core: nothing reads it, so the tag is made without it"
-    },
     "reference/math.mdx#600a8b9fce": {
         "ref": "#3163",
         "reason": "cells-unknown-prop: component 'math1' has no prop 'vector'"
