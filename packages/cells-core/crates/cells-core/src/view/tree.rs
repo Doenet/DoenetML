@@ -164,6 +164,14 @@ impl View {
         if contract(doc.component_type(owner)).is_some_and(|k| k.no_children) {
             return;
         }
+        if let Some(keep) = contract(doc.component_type(owner)).and_then(|k| k.only_children) {
+            for child in self.in_order(r, c) {
+                if matches!(child, Child::Component(k) if keep(doc, k)) {
+                    self.child(r, child, out, owner);
+                }
+            }
+            return;
+        }
         // A step a cascade holds back keeps its heading and shows nothing
         // it holds but a message it is chosen to show (ADR 0062).
         let held = r.revealed(owner) == Revealed::Heading;
