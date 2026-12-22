@@ -803,7 +803,7 @@ describe("Prototype answer tag Tests", { tags: ["@group1"] }, function () {
 
     knownFailure(
         "#2934",
-        "with autoSubmit, answers still draw their check-work buttons: the answer view sends no prop to hide them",
+        "an answer's empty submittedResponses is drawn as ＿ where the original draws nothing (sent to L)",
         "auto submit",
         () => {
             const doenetML = `<document name="doc">
