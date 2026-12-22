@@ -2620,7 +2620,8 @@ impl<'a> Planning<'a> {
         let props = match self.rd.ref_value_kind(&self.ar, t, p) {
             Some(ValueKind::Number | ValueKind::Boolean) => response::Props {
                 response: Source::reference(p),
-                submitted: Source::given(NO_VALUE),
+                // Nothing submitted yet: the missing value, shown blank.
+                submitted: Source::given(crate::program::MISSING),
                 value: Source::own(at.submitted),
                 creditAchieved: Source::absent(),
             },

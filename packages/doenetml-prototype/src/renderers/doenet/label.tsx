@@ -3,6 +3,7 @@ import { BasicComponentWithPassthroughChildren } from "../types";
 import { ResolvedStyleDefinition } from "@doenet/utils";
 import { useTextRendererStyle } from "../../utils/use-renderer-style";
 import { useElementHtmlId } from "./ref";
+import { ClickTarget } from "./_click-target";
 
 type LabelData = {
     props: {
@@ -11,6 +12,8 @@ type LabelData = {
         forTargetElementId?: number;
         /** Whether that is a group of fields, labeled by a span. */
         forTargetIsGroup?: boolean;
+        /** Whether an action waits on a click on it. */
+        clickTarget?: boolean;
     } & Record<string, unknown>;
 };
 
@@ -39,9 +42,17 @@ export const Label: BasicComponentWithPassthroughChildren<LabelData> = ({
             </label>
         );
     }
+    // A click target, as `DoenetViewer`'s label is, when an action waits
+    // on a click on it.
     return (
-        <span id={htmlId} style={style}>
-            {children}
-        </span>
+        <ClickTarget
+            type="label"
+            id={node.data.id}
+            clickTarget={node.data.props.clickTarget}
+        >
+            <span id={htmlId} style={style}>
+                {children}
+            </span>
+        </ClickTarget>
     );
 };

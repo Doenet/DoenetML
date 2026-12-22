@@ -4,7 +4,7 @@ import { useAppDispatch } from "../../state/hooks";
 import { coreActions } from "../../state/redux-slices/core";
 import "../../../../doenetml/src/Viewer/renderers/utils/clickTarget.css";
 
-type ClickTargetType = "text" | "number" | "image";
+type ClickTargetType = "text" | "number" | "image" | "label";
 
 /**
  * Controls a click target can sit in, or bring in with its content (a

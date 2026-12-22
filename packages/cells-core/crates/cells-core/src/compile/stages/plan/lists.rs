@@ -99,9 +99,24 @@ impl<'a> Planning<'a> {
     ) -> Splice {
         let plan = &self.ar.refs[p.index()];
         let mut last = None;
+        // The template the last element is in: where the plan's names are
+        // looked up, or the branch an interface step reaches.
+        let mut rt = self.rd.template_up(t, plan.hops);
         for step in &plan.steps {
             match step {
                 Step::Elem(x) => last = Some(*x),
+                // A name a module copy's interface carries (`$a.binary`):
+                // what it names in the copy's one branch, whose entries are
+                // fixed as a list written there is.
+                Step::Iface(cid, path)
+                    if !path.is_empty() && self.rd.choice(*cid).branches.len() == 1 =>
+                {
+                    let Some((bt, be)) = self.rd.iface_path_target(*cid, path) else {
+                        return Splice::Value;
+                    };
+                    rt = bt;
+                    last = Some(be);
+                }
                 // A reference that names nothing is one missing entry.
                 Step::Iter(_) | Step::Item(..) | Step::Iface(..) | Step::Nothing => {
                     return Splice::Value;
@@ -111,7 +126,6 @@ impl<'a> Planning<'a> {
         let Some(x) = last else {
             return Splice::Value;
         };
-        let rt = self.rd.template_up(t, plan.hops);
         let ty = self.rd.referent_row(rt, x).component_type;
         if !is_value_list(ty, points) {
             return Splice::Value;
@@ -153,6 +167,21 @@ impl<'a> Planning<'a> {
     ) -> Option<usize> {
         if visiting.contains(&(t, x)) {
             return None;
+        }
+        // A clone in a copied container (a module copy's `$a.binary`) has
+        // no record of its own: as many entries as its original.
+        let row = self.rd.own_row(t, x);
+        if row.cloned
+            && self.parsed.record_ref(t, x).is_none()
+            && let Some(q) = row.extend
+        {
+            visiting.push((t, x));
+            let n = match self.splice_within(t, q, visiting, points) {
+                Splice::Entries(n) => Some(n),
+                Splice::Value | Splice::Nothing => None,
+            };
+            visiting.pop();
+            return n;
         }
         let record = self.parsed.record_ref(t, x)?;
         let el = self.rd.referent_row(t, x);
@@ -201,9 +230,13 @@ impl<'a> Planning<'a> {
                 }
                 let less = el.component_type.list_from_children().unwrap_or(0);
                 // An extend of a list has its referent's entries before its
-                // own (REFERENCES-1.6); one of a prop has its own alone.
+                // own (REFERENCES-1.6); one of a prop has its own alone, and
+                // so does one a module's attribute gives (ADR 0117, #4206).
                 match el.extend {
-                    Some(q) if self.ar.refs[q.index()].prop.is_none() => {
+                    Some(q)
+                        if self.ar.refs[q.index()].prop.is_none()
+                            && self.rd.module_attr(&self.ar, t, x).is_none() =>
+                    {
                         match self.splice_within(t, q, visiting, points) {
                             Splice::Entries(k) => Some(k + n.saturating_sub(usize::from(less))),
                             _ => None,

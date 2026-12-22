@@ -1150,9 +1150,9 @@ expectedFailures:
             - 'after step 2 (typeMath): unexpected error cells-arity-mismatch at "<math name=\"m\"'
             - 'after step 2 (typeMath): unexpected error cells-arity-mismatch at "<text name=\"t\"'
             - 'after step 2 (typeMath): unexpected error cells-unsupported-attribute at "<image name=\"im\"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<label name=\"l\" anchor=\"$ai\">b</label>'
-            - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<label name=\"l\" anchor=\"$ai\">b</label>'
-            - 'after step 2 (typeMath): unexpected error cells-arity-mismatch at "<label name=\"l\" anchor=\"$ai\">b</label>'
+            - 'after the load: unexpected error cells-arity-mismatch at "<label name=\"l\" anchor=\"$ai\">b</label>"'
+            - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<label name=\"l\" anchor=\"$ai\">b</label>"'
+            - 'after step 2 (typeMath): unexpected error cells-arity-mismatch at "<label name=\"l\" anchor=\"$ai\">b</label>"'
 ```
 
 ```yaml case

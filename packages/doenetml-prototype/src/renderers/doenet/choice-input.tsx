@@ -2,6 +2,7 @@ import React from "react";
 import Select, {
     components,
     type InputProps,
+    type MenuProps,
     type MultiValue,
     type MultiValueRemoveProps,
     type OptionProps,
@@ -23,6 +24,7 @@ import {
     processLabelWithMath,
 } from "./_labeled-input";
 import {
+    creditSuffix,
     useDelegatedCheckWork,
     useInputCreditClass,
     useInputValidationState,
@@ -31,7 +33,9 @@ import {
 import "../../../../doenetml/src/Viewer/renderers/choiceInput.css";
 import { suffixedId } from "../utils";
 import { useDescription } from "./_description";
+import { useElementHtmlId } from "./ref";
 import { ChoiceOptionContext } from "../../utils/choice-option-context";
+import { CANVAS_DARK_MODE_COLOR } from "@doenet/utils/style";
 import { useT, type Translator } from "../../i18n";
 import {
     useInMathSlot,
@@ -46,8 +50,12 @@ type ChoiceInputData = {
         descriptionElementId?: number;
         /** The text of a `<label for>` written apart from it (#2927). */
         externalLabel?: string;
+        /** The `<label for>` written apart from it, as an element. */
+        externalLabelElementId?: number;
         label: string;
         labelHasLatex: boolean;
+        /** Where its label sits, "start" or "end", as `DoenetViewer`'s. */
+        labelPosition?: string;
         /**
          * 1-based indices into the choiceOrder array indicating which choices
          * are currently selected.
@@ -123,14 +131,6 @@ function MultiValueRemove(props: MultiValueRemoveProps<Option, boolean>) {
 
 /** What a screen reader adds to an inline choice input's name for the
  * credit it shows, as `DoenetViewer`'s. */
-const CREDIT_SUFFIX: Record<string, (t: Translator) => string> = {
-    "input-credit-correct": (t) =>
-        t("validation-correct", undefined, "(Correct)"),
-    "input-credit-incorrect": (t) =>
-        t("validation-incorrect", undefined, "(Incorrect)"),
-    "input-credit-partial": (t) =>
-        t("validation-partially-correct", undefined, "(Partially correct)"),
-};
 
 type OrderedChoice = {
     id: number;
@@ -212,6 +212,9 @@ export const ChoiceInput: BasicComponent<ChoiceInputData> = ({
     const inputType = props.selectMultiple ? "checkbox" : "radio";
     // Its `<label>`, with its markup, as in `DoenetViewer`.
     const displayLabel = ownLabel(props);
+    // A `<label for>` written apart from it names it by its id, after its
+    // own label, as `DoenetViewer`'s (`externalLabelRendererIds`).
+    const externalLabelHtmlId = useElementHtmlId(props.externalLabelElementId);
 
     if (onServer) {
         const selectedIds = orderedChoices
@@ -247,6 +250,8 @@ export const ChoiceInput: BasicComponent<ChoiceInputData> = ({
                 descriptionPopover={description}
                 shortDescription={props.shortDescription}
                 externalLabel={props.externalLabel}
+                labelPosition={props.labelPosition}
+                externalLabelHtmlId={externalLabelHtmlId}
                 onSelect={sendSelected}
             />
         );
@@ -260,11 +265,10 @@ export const ChoiceInput: BasicComponent<ChoiceInputData> = ({
     const labelId = suffixedId(htmlId, "-label");
     // A group of choices: a `<label for>` is drawn as a span, which names
     // nothing natively, so its text names the fieldset.
-    const named = accessibleName({
-        ...props,
-        label: "",
-        externalLabelElementId: undefined,
-    });
+    const named = accessibleName({ ...props, label: "" });
+    const labelledBy = [displayLabel ? labelId : null, externalLabelHtmlId]
+        .filter(Boolean)
+        .join(" ");
     return (
         <fieldset
             id={htmlId}
@@ -279,10 +283,10 @@ export const ChoiceInput: BasicComponent<ChoiceInputData> = ({
                 border: "none",
                 minInlineSize: 0,
             }}
-            aria-labelledby={displayLabel ? labelId : undefined}
-            aria-label={displayLabel ? undefined : named.name}
+            aria-labelledby={labelledBy || undefined}
+            aria-label={labelledBy ? undefined : named.name}
             aria-description={
-                displayLabel
+                labelledBy
                     ? props.shortDescription?.trim() || undefined
                     : named.description
             }
@@ -385,38 +389,114 @@ function keepNestedControlsApart(e: React.MouseEvent<HTMLLabelElement>) {
 /** The value's padding, as `DoenetViewer`'s inline choice input pads it. */
 const VALUE_PADDING = "2px 0px 2px 6px";
 
+/**
+ * `MIN_MENU_HEIGHT` is react-select's default `minMenuHeight`: the shortest
+ * a menu may be made to fit below the control before it opens above
+ * instead. react-select places an open menu again whenever `minMenuHeight`
+ * changes, so the inline choice input alternates it with
+ * `MIN_MENU_HEIGHT_ALT`, no different in effect, to ask for that, as
+ * `DoenetViewer`'s does; see `MenuThatRechecksPlacement`.
+ */
+const MIN_MENU_HEIGHT = 140;
+const MIN_MENU_HEIGHT_ALT = 139.9;
+
+/** Asks the inline choice input to have react-select place its open menu
+ * again. */
+const RecheckMenuPlacementContext = React.createContext<() => void>(() => {});
+
+/**
+ * The inline choice input's menu, as `DoenetViewer`'s. With
+ * `menuPlacement="auto"`, react-select decides once, when the menu opens,
+ * whether it fits below the control, from its height then. Choices with
+ * math grow as they are typeset, so while the menu is open below the
+ * control this watches its height and asks, each time it grows, for the
+ * placement to be made again (#2298). A menu above the control grows
+ * upward and is not watched: placing it again would move it back below.
+ */
+function MenuThatRechecksPlacement(props: MenuProps<Option, boolean>) {
+    const recheckPlacement = React.useContext(RecheckMenuPlacementContext);
+    const { innerRef, placement } = props;
+    const [menuElement, setMenuElement] = React.useState<HTMLDivElement | null>(
+        null,
+    );
+    // react-select measures the menu through `innerRef`, so it must still
+    // be handed the element.
+    const setMenuRef = React.useCallback(
+        (element: HTMLDivElement | null) => {
+            setMenuElement(element);
+            if (typeof innerRef === "function") {
+                innerRef(element);
+            } else if (innerRef) {
+                (
+                    innerRef as React.MutableRefObject<HTMLDivElement | null>
+                ).current = element;
+            }
+        },
+        [innerRef],
+    );
+    React.useEffect(() => {
+        if (
+            !menuElement ||
+            placement !== "bottom" ||
+            typeof ResizeObserver === "undefined"
+        ) {
+            return;
+        }
+        let lastHeight = menuElement.getBoundingClientRect().height;
+        const observer = new ResizeObserver(() => {
+            const height = menuElement.getBoundingClientRect().height;
+            if (height > lastHeight) {
+                recheckPlacement();
+            }
+            lastHeight = height;
+        });
+        observer.observe(menuElement);
+        return () => observer.disconnect();
+    }, [menuElement, placement, recheckPlacement]);
+    return <components.Menu {...props} innerRef={setMenuRef} />;
+}
+
 /** `DoenetViewer`'s react-select styles for an inline choice input. Its
- * menu isn't portaled out of the document here, so the theme's colors
- * reach it. In dark mode the menu is a surface *elevated* above the
- * canvas, as `DoenetViewer`'s is: a lighter color and a border. */
+ * menu is portaled to `document.body`, out of a viewer that may clip it,
+ * as `DoenetViewer`'s is; there the theme's custom properties don't reach,
+ * so its colors come from the document's dark mode, as `DoenetViewer`'s
+ * do (they mirror `--canvas` and `--canvasText`). In dark mode the menu is
+ * a surface *elevated* above the canvas: a lighter color and a border. */
 const SELECT_STYLES = (
     disabled: boolean,
     dark: boolean,
 ): StylesConfig<Option, boolean> => ({
     control: (provided) => ({
         ...provided,
-        background: "var(--canvas)",
-        color: "var(--canvasText)",
+        background: dark ? CANVAS_DARK_MODE_COLOR : "#fff",
+        color: dark ? "#fff" : "#000",
         minHeight: "0.8lh",
         pointerEvents: disabled ? "auto" : undefined,
         boxShadow: "none",
         border: "none",
     }),
-    singleValue: (provided) => ({ ...provided, color: "var(--canvasText)" }),
+    singleValue: (provided) => ({
+        ...provided,
+        color: dark ? "#fff" : "#000",
+    }),
     valueContainer: (provided) => ({ ...provided, padding: VALUE_PADDING }),
     input: (provided) => ({
         ...provided,
         margin: "0px",
-        color: "var(--canvasText)",
+        color: dark ? "#fff" : "#000",
     }),
     indicatorSeparator: () => ({ display: "none" }),
     indicatorsContainer: (provided) => ({ ...provided, height: "0.8lh" }),
     dropdownIndicator: (provided) => ({ ...provided, padding: "2px" }),
     menu: (provided) => ({
         ...provided,
-        backgroundColor: dark ? "#2a2a2a" : "var(--canvas)",
+        backgroundColor: dark ? "#2a2a2a" : "#fff",
         border: dark ? "1px solid #555" : undefined,
-        zIndex: 20,
+    }),
+    menuPortal: (provided) => ({
+        ...provided,
+        fontSize: "80%",
+        zIndex: 9999,
     }),
     option: (provided, state) => ({
         ...provided,
@@ -426,11 +506,11 @@ const SELECT_STYLES = (
             : state.isFocused
               ? dark
                   ? "#3d3d3d"
-                  : "color-mix(in srgb, var(--canvasText) 10%, var(--canvas))"
+                  : "#e9ecef"
               : dark
                 ? "#2a2a2a"
-                : "var(--canvas)",
-        color: state.isSelected ? "#fff" : "var(--canvasText)",
+                : "#fff",
+        color: state.isSelected ? "#fff" : dark ? "#fff" : "#000",
         // As `DoenetViewer`'s: a selected option's content drops its style
         // colors, so its text stays white on the highlight (axe's
         // color-contrast, #2927).
@@ -452,6 +532,8 @@ function InlineChoiceInput({
     descriptionPopover,
     shortDescription,
     externalLabel,
+    labelPosition,
+    externalLabelHtmlId,
     onSelect,
 }: {
     htmlId?: string;
@@ -467,14 +549,32 @@ function InlineChoiceInput({
     descriptionPopover?: React.ReactNode;
     shortDescription: string;
     externalLabel?: string;
+    labelPosition?: string;
+    /** The id of a `<label for>` written apart from it. */
+    externalLabelHtmlId?: string | null;
     onSelect: (selectedIndices: number[]) => void;
 }) {
     const darkMode = useAppSelector(darkModeSelector);
+    // Flipped to have react-select place the open menu again; see
+    // `MenuThatRechecksPlacement`. A request made while one is pending is
+    // left to that one, which places the menu from its height then.
+    const [altMinMenuHeight, setAltMinMenuHeight] = React.useState(false);
+    const menuRecheckPending = React.useRef(false);
+    const recheckMenuPlacement = React.useCallback(() => {
+        if (!menuRecheckPending.current) {
+            menuRecheckPending.current = true;
+            setAltMinMenuHeight((alt) => !alt);
+        }
+    }, []);
+    React.useLayoutEffect(() => {
+        menuRecheckPending.current = false;
+    }, [altMinMenuHeight]);
     // Its description named on react-select's input, as `DoenetViewer`'s.
     const selectComponents = React.useMemo(
         () => ({
             MultiValueRemove,
             Option,
+            Menu: MenuThatRechecksPlacement,
             Input: (inputProps: InputProps<Option, boolean>) => (
                 <components.Input
                     {...inputProps}
@@ -485,9 +585,14 @@ function InlineChoiceInput({
         [descriptionId],
     );
     const inputId = suffixedId(htmlId, "_input");
-    const labelId = suffixedId(htmlId, "_label");
+    // `DoenetViewer`'s id for its label.
+    const labelId = suffixedId(htmlId, "-label");
+    const labelAtEnd = labelPosition === "end";
+    const labelledBy = [label ? labelId : null, externalLabelHtmlId]
+        .filter(Boolean)
+        .join(" ");
     const t = useT();
-    const suffix = creditClass ? CREDIT_SUFFIX[creditClass]?.(t) : undefined;
+    const suffix = creditSuffix(creditClass, t);
     // Its name without a label of its own: a `<label for>` written apart
     // from it, else its short description (#2927), with the credit shown.
     // In an expression, one nothing else names is described by its place in
@@ -495,9 +600,10 @@ function InlineChoiceInput({
     const placement = usePlacementDescription();
     const named = accessibleName({
         label: "",
+        // A `<label for>` drawn as an element names it by its id instead.
+        externalLabel: externalLabelHtmlId ? undefined : externalLabel,
         shortDescription:
             shortDescription || (!label && !externalLabel ? placement : ""),
-        externalLabel,
     });
     const base = named.name ?? "";
     const description = suffix ? (base ? base + " " : "") + suffix : base;
@@ -524,7 +630,13 @@ function InlineChoiceInput({
             id={labelId}
             htmlFor={inputId}
             className={inMathSlot ? "visually-hidden" : undefined}
-            style={inMathSlot ? undefined : { marginInlineEnd: "4px" }}
+            style={
+                inMathSlot
+                    ? undefined
+                    : labelAtEnd
+                      ? { marginInlineStart: "4px" }
+                      : { marginInlineEnd: "4px" }
+            }
         >
             {label}
         </label>
@@ -548,7 +660,7 @@ function InlineChoiceInput({
                 }
             }}
         >
-            {labelComponent}
+            {labelAtEnd ? null : labelComponent}
             <span
                 style={{
                     display: "inline-flex",
@@ -596,50 +708,69 @@ function InlineChoiceInput({
                         ))}
                     </div>
                     <div style={{ gridArea: "1 / 1 / 2 / 2", width: "100%" }}>
-                        <Select<Option, boolean>
-                            id={htmlId}
-                            inputId={inputId}
-                            className={className}
-                            styles={SELECT_STYLES(disabled, darkMode)}
-                            isMulti={selectMultiple}
-                            options={options}
-                            value={value}
-                            getOptionLabel={(option) => option.label}
-                            formatOptionLabel={(option) => option.content}
-                            components={selectComponents}
-                            placeholder={placeHolder}
-                            isDisabled={disabled}
-                            isOptionDisabled={(option) => option.isDisabled}
-                            menuPlacement="auto"
-                            aria-labelledby={label ? labelId : undefined}
-                            aria-label={
-                                label ? undefined : description || undefined
-                            }
-                            aria-description={
-                                label
-                                    ? description || undefined
-                                    : named.description
-                            }
-                            onChange={(selected) => {
-                                const chosen = Array.isArray(selected)
-                                    ? (selected as MultiValue<Option>)
-                                    : selected
-                                      ? [
-                                            selected as NonNullable<
-                                                SingleValue<Option>
-                                            >,
-                                        ]
-                                      : [];
-                                onSelect(chosen.map((option) => option.value));
-                                // A new selection is a new width.
-                                slotEditing.resized();
-                            }}
-                        />
+                        <RecheckMenuPlacementContext.Provider
+                            value={recheckMenuPlacement}
+                        >
+                            <Select<Option, boolean>
+                                id={htmlId}
+                                inputId={inputId}
+                                className={className}
+                                styles={SELECT_STYLES(disabled, darkMode)}
+                                isMulti={selectMultiple}
+                                options={options}
+                                value={value}
+                                getOptionLabel={(option) => option.label}
+                                formatOptionLabel={(option) => option.content}
+                                components={selectComponents}
+                                placeholder={placeHolder}
+                                isDisabled={disabled}
+                                isOptionDisabled={(option) => option.isDisabled}
+                                menuPlacement="auto"
+                                menuPortalTarget={
+                                    typeof document === "undefined"
+                                        ? undefined
+                                        : document.body
+                                }
+                                minMenuHeight={
+                                    altMinMenuHeight
+                                        ? MIN_MENU_HEIGHT_ALT
+                                        : MIN_MENU_HEIGHT
+                                }
+                                aria-labelledby={labelledBy || undefined}
+                                aria-label={
+                                    labelledBy
+                                        ? undefined
+                                        : description || undefined
+                                }
+                                aria-description={
+                                    labelledBy
+                                        ? description || undefined
+                                        : named.description
+                                }
+                                onChange={(selected) => {
+                                    const chosen = Array.isArray(selected)
+                                        ? (selected as MultiValue<Option>)
+                                        : selected
+                                          ? [
+                                                selected as NonNullable<
+                                                    SingleValue<Option>
+                                                >,
+                                            ]
+                                          : [];
+                                    onSelect(
+                                        chosen.map((option) => option.value),
+                                    );
+                                    // A new selection is a new width.
+                                    slotEditing.resized();
+                                }}
+                            />
+                        </RecheckMenuPlacementContext.Provider>
                     </div>
                 </div>
                 {checkWork}
                 {descriptionPopover}
             </span>
+            {labelAtEnd ? labelComponent : null}
         </span>
     );
 }
