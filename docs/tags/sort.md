@@ -9,7 +9,9 @@ What every list does is the principles', and a sort is a list:
 
 - **Its items** are found as a `<list>`'s are, and have one type, decided at load; values compare
   pair by pair, by value where they have one, then by text, and a blank goes last; objects and
-  content need `sortByProp`; an input written as an item is an error (LISTS-2.5). A word needs
+  content need `sortByProp`; an input written as an item is an error; items of two types are an
+  error unless `type` is written, which converts an item of another value type, as on a `<list>`
+  (LISTS-2.5). A word needs
   `type="text"` (TYPES-2.6).
 - **It shows** its items separated by commas, `$s[2]` is its second, and a change to an entry goes
   back to where the entry came from, and the sort sorts again (LISTS-1.1, LISTS-1.2).
@@ -71,6 +73,94 @@ principle: LISTS-2.5
 name: a blank goes after every value
 doenetML: <p><sort><number>3</number><math/><number>1</number></sort></p>
 expect: { shows: "1, 3, ＿" }
+```
+
+```yaml case
+principle: LISTS-2.5
+name: maths sort by their numerical value, not their text, with lists written among them
+doenetML: <p><sort><number>3</number><math>pi</math><math>1</math><math>e</math><math>sqrt(3)</math><list type="number">-3 10 2</list><list type="math">log(2) 1/e sin(2) -2/3</list></sort></p>
+expect: { shows: "-3, -\\frac{2}{3}, \\frac{1}{e}, \\log(2), \\sin(2), 1, \\sqrt{3}, 2, e, 3, \\pi, 10" }
+```
+
+```yaml case
+principle: LISTS-2.11
+name: lists nested in lists in a sort are joined, and their items sorted together
+doenetML: <p><sort><list type="number"><list type="number">3 1</list> 2</list><list type="math"><list type="math">e <list type="math">pi 0</list></list></list></sort></p>
+expect: { shows: "0, 1, 2, e, 3, \\pi" }
+```
+
+```yaml case
+principle: LISTS-1.5
+name: a list's display settings act on its entries in a sort
+doenetML: <p><sort><list type="number" displayDigits="5"><number>sqrt(2)</number> 10 -3</list><math>e</math></sort></p>
+expect: { shows: "-3, 1.4142, e, 10" }
+expectedFailures:
+    cells:
+        ref: "#3857"
+        reason: "the entry's displayDigits from its list is dropped: 1.4142135623730951"
+        fails:
+            - 'after the load: shows'
+```
+
+```yaml case
+principle: TYPES-2.6
+name: items written with type number are numbers
+doenetML: <p><sort type="number">101 542 1/4 51</sort></p>
+expect: { shows: "0.25, 51, 101, 542" }
+```
+
+```yaml case
+principle: LISTS-2.5
+name: texts and lists of texts in a sort sort together
+doenetML: <p><sort><text>banana</text><list type="text">grape 15 cherry</list><text>apple</text><list type="text">orange 3</list></sort></p>
+expect: { shows: "15, 3, apple, banana, cherry, grape, orange" }
+```
+
+```yaml case
+principle: VALUES-1.2
+name: a blank from an index past the end goes last, among numbers or texts, in a list or not
+doenetML: |
+    <setup><list name="l">1 2</list><number name="five">5</number><list name="a" type="number">2 $l[$five] 1</list><list name="t" type="text">b $l[$five] a</list></setup>
+    <p><sort>$l[$five] 3 1</sort></p><p><sort>$a</sort></p><p><sort>$t</sort></p>
+    <p><sort><number>$l[$five]</number> 3 1</sort></p><p><sort><text>b</text><text>$l[$five]</text><text>a</text></sort></p>
+    <p><sortIndices>$l[$five] 3 1</sortIndices></p>
+expect:
+    shows: "1, 3, ＿ 1, 2, ＿ a, b, ＿ 1, 3, ＿ a, b, ＿ 3, 2, 1"
+    diagnostics:
+        - { level: info, marks: "$l[$five]" }
+        - { level: info, marks: "$l[$five]" }
+        - { level: info, marks: "$l[$five]" }
+        - { level: info, marks: "$l[$five]" }
+        - { level: info, marks: "$l[$five]" }
+        - { level: info, marks: "$l[$five]" }
+expectedFailures:
+    js:
+        ref: "#1499"
+        reason: "an index past the end, decided by a value, has no info"
+        fails:
+            - 'after the load: no info at "$l[$five]"'
+    cells:
+        ref: "#3075"
+        reason: "no info"
+        fails:
+            - 'after the load: no info at "$l[$five]"'
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.7
+name: a literal index past the end the DoenetML fixes is an error at the index, its blank sorted last
+doenetML: <setup><list name="l">1 2</list></setup><p><sort>$l[5] 3 1</sort></p>
+expect:
+    shows: "1, 3, ＿ ⟦e0104⟧"
+    diagnostics:
+        - { level: error, marks: "$l[5]" }
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "no error: a blank, sorted last, with no box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "$l[5]"'
 ```
 
 ```yaml case
@@ -161,6 +251,37 @@ expectedFailures:
             - 'after the load: unexpected info cells-request-meets-no-inverse at ""'
 ```
 
+```yaml case
+name: sortByProp sorts again as the property changes, and ties keep the order written
+doenetML: |
+    <mathInput name="cs" prefill="(1,2)"/>
+    <p><sort sortByProp="numDimensions"><point>(a,b)</point><point>(x,y,z)</point><point>(s,t,u,v)</point><point coords="$cs"/></sort></p>
+expect: { shows: "[(1, 2)] (a, b), (1, 2), (x, y, z), (s, t, u, v)" }
+steps:
+    - do: typeMath
+      name: cs
+      value: "(a,b,c,d)"
+      expect: { shows: "[(a, b, c, d)] (a, b), (x, y, z), (s, t, u, v), (a, b, c, d)" }
+    - do: typeMath
+      name: cs
+      value: "(3,4,5)"
+      expect: { shows: "[(3, 4, 5)] (a, b), (x, y, z), (3, 4, 5), (s, t, u, v)" }
+expectedFailures:
+    cells:
+        ref: "#3444"
+        reason: "the point from the input is an arity error (cells-arity-mismatch), so the sort is a mix, an error box"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: unexpected error doenet-e0076 at "<sort sortByProp'
+            - 'after the load: unexpected error cells-arity-mismatch at "<point coords'
+            - 'after step 1 (typeMath): shows'
+            - 'after step 1 (typeMath): unexpected error doenet-e0076 at "<sort sortByProp'
+            - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<point coords'
+            - 'after step 2 (typeMath): shows'
+            - 'after step 2 (typeMath): unexpected error doenet-e0076 at "<sort sortByProp'
+            - 'after step 2 (typeMath): unexpected error cells-arity-mismatch at "<point coords'
+```
+
 ## As the document runs
 
 ### sort.follows: a sort sorts again when an item changes, and when it has more or fewer items
@@ -232,4 +353,218 @@ expectedFailures:
             - 'after the load: unexpected info cells-request-meets-no-inverse at ""'
             - 'after step 1 (drag): unexpected info cells-request-meets-no-inverse at ""'
             - 'after step 2 (drag): unexpected info cells-request-meets-no-inverse at ""'
+```
+
+```yaml case
+name: maths and infinities from inputs sort by value as the inputs change
+doenetML: |
+    <mathInput name="m1" prefill="sqrt(2)"/><mathInput name="m2" prefill="5/6"/><mathInput name="m3" prefill="Infinity"/><mathInput name="m4" prefill="-Infinity"/>
+    <p name="p"><sort>$m1 $m2 $m3 $m4 <number>70</number> <math>-pi</math></sort></p>
+expect:
+    showsOf:
+        - { name: p, shows: "-\\infty, -\\pi, \\frac{5}{6}, \\sqrt{2}, 70, \\infty" }
+steps:
+    - do: typeMath
+      name: m1
+      value: "-5"
+      expect:
+          showsOf:
+              - { name: p, shows: "-\\infty, -5, -\\pi, \\frac{5}{6}, 70, \\infty" }
+    - do: typeMath
+      name: m2
+      value: "e^5"
+      expect:
+          showsOf:
+              - { name: p, shows: "-\\infty, -5, -\\pi, 70, e^{5}, \\infty" }
+    - do: typeMath
+      name: m3
+      value: "-100"
+      expect:
+          showsOf:
+              - { name: p, shows: "-\\infty, -100, -5, -\\pi, 70, e^{5}" }
+    - do: typeMath
+      name: m4
+      value: "0"
+      expect:
+          showsOf:
+              - { name: p, shows: "-100, -5, -\\pi, 0, 70, e^{5}" }
+```
+
+```yaml case
+name: two references to one item are both kept, and a reference to the sort and an index into it follow it
+doenetML: <mathInput name="m" prefill="4"/><setup><math name="a">2</math></setup><p><sort name="s">$a $m $a <math>20</math></sort></p><p>$s</p><p>$s[3]</p>
+expect: { shows: "[4] 2, 2, 4, 20 2, 2, 4, 20 4" }
+steps:
+    - do: typeMath
+      name: m
+      value: "-1"
+      expect: { shows: "[-1] -1, 2, 2, 20 -1, 2, 2, 20 2" }
+```
+
+```yaml case
+principle: LISTS-1.6
+name: text after two references is cut into items, and each reference stays its own item
+doenetML: <mathInput name="m" prefill="4"/><setup><math name="a">2</math></setup><p><sort>$a $m 20</sort></p>
+expect: { shows: "[4] 2, 4, 20" }
+steps:
+    - do: typeMath
+      name: m
+      value: "30"
+      expect: { shows: "[30] 2, 20, 30" }
+expectedFailures:
+    js:
+        ref: "#1980"
+        reason: "the two references are joined into one item, the product 2 4"
+        fails:
+            - "after the load: shows"
+            - "after step 1 (typeMath): shows"
+```
+
+```yaml case
+name: a sort of a referenced sequence is empty, grows, empties and has one item
+doenetML: <mathInput name="n" prefill="0"/><setup><sequence name="seq" to="$n"/></setup><p>[<sort>$seq</sort>]</p>
+expect: { shows: "[0] []" }
+steps:
+    - do: typeMath
+      name: n
+      value: "3"
+      expect: { shows: "[3] [1, 2, 3]" }
+    - do: typeMath
+      name: n
+      value: "5"
+      expect: { shows: "[5] [1, 2, 3, 4, 5]" }
+    - do: typeMath
+      name: n
+      value: "0"
+      expect: { shows: "[0] []" }
+    - do: typeMath
+      name: n
+      value: "1"
+      expect: { shows: "[1] [1]" }
+expectedFailures:
+    cells:
+        ref: "#4176"
+        reason: "a sequence whose end is read from a value, among a sort's items, is an error at the sort (cells-no-default-prop)"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: unexpected error cells-no-default-prop at "<sort>$seq</sort>"'
+            - 'after step 1 (typeMath): shows'
+            - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<sort>$seq</sort>"'
+            - 'after step 2 (typeMath): shows'
+            - 'after step 2 (typeMath): unexpected error cells-no-default-prop at "<sort>$seq</sort>"'
+            - 'after step 3 (typeMath): shows'
+            - 'after step 3 (typeMath): unexpected error cells-no-default-prop at "<sort>$seq</sort>"'
+            - 'after step 4 (typeMath): shows'
+            - 'after step 4 (typeMath): unexpected error cells-no-default-prop at "<sort>$seq</sort>"'
+```
+
+```yaml case
+principle: VALUES-1.2
+name: a blank that comes and goes goes last as the sort sorts again
+doenetML: <setup><list name="l">5 2</list></setup><mathInput name="i" prefill="3"/><p><sort>$l[$i] 3 1</sort></p>
+expect:
+    shows: "[3] 1, 3, ＿"
+    diagnostics:
+        - { level: info, marks: "$l[$i]" }
+steps:
+    - do: typeMath
+      name: i
+      value: "1"
+      expect: { shows: "[1] 1, 3, 5" }
+    - do: typeMath
+      name: i
+      value: "4"
+      expect:
+          shows: "[4] 1, 3, ＿"
+          diagnostics:
+              - { level: info, marks: "$l[$i]" }
+expectedFailures:
+    js:
+        ref: "#1499"
+        reason: "an index past the end has no info"
+        fails:
+            - 'after the load: no info at "$l[$i]"'
+            - 'after step 2 (typeMath): no info at "$l[$i]"'
+    cells:
+        ref: "#3075"
+        reason: "no info"
+        fails:
+            - 'after the load: no info at "$l[$i]"'
+            - 'after step 2 (typeMath): no info at "$l[$i]"'
+```
+
+```yaml case
+principle: LISTS-2.5
+name: numbers with no numerical value go last, and stay last as the sort sorts again
+doenetML: <mathInput name="m" prefill="3"/><setup><list name="nl" type="number">x y</list></setup><p><sort>5 $m 1 $nl</sort></p><p><sort><number>3</number><number>NaN</number><number>1</number></sort></p>
+expect: { shows: "[3] 1, 3, 5, NaN, NaN 1, 3, NaN" }
+steps:
+    - do: typeMath
+      name: m
+      value: "9"
+      expect: { shows: "[9] 1, 5, 9, NaN, NaN 1, 3, NaN" }
+```
+
+```yaml case
+principle: LISTS-2.3
+name: a property after an index into a sort is that item's, and it and a reference to the sort follow points dragged
+doenetML: |
+    <graph><point name="A">(5,0)</point><point name="B">(2,0)</point><point name="C">(9,0)</point></graph>
+    <graph><sort name="s">$A $B $C</sort></graph>
+    <p>$s</p><p>$s[1].x, $s[2].x, $s[3].x</p>
+expect: { shows: "[graph: point, point, point] [graph: point, point, point] (2, 0), (5, 0), (9, 0) 2, 5, 9" }
+steps:
+    - do: drag
+      name: A
+      to: [100, 0]
+      expect: { shows: "[graph: point, point, point] [graph: point, point, point] (2, 0), (9, 0), (100, 0) 2, 9, 100" }
+    - do: drag
+      name: B
+      to: [20, 0]
+      expect: { shows: "[graph: point, point, point] [graph: point, point, point] (9, 0), (20, 0), (100, 0) 9, 20, 100" }
+expectedFailures:
+    cells:
+        ref: "#4313"
+        reason: "an index into a sort of points isn't the point, so a property after it is refused (cells-path-too-deep), with #4175's infos"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: unexpected error cells-path-too-deep at "$s['
+            - 'after the load: unexpected info cells-request-meets-no-inverse at ""'
+            - 'after step 1 (drag): shows'
+            - 'after step 1 (drag): unexpected error cells-path-too-deep at "$s['
+            - 'after step 1 (drag): unexpected info cells-request-meets-no-inverse at ""'
+            - 'after step 2 (drag): shows'
+            - 'after step 2 (drag): unexpected error cells-path-too-deep at "$s['
+            - 'after step 2 (drag): unexpected info cells-request-meets-no-inverse at ""'
+```
+
+```yaml case
+principle: VALUES-1.2
+name: a submitted response among the items, and a reference to the sort, sort again at each submission
+doenetML: |
+    <answer name="ans"><mathInput name="mi"/><award><math>x</math></award></answer>
+    <p><sort name="s"><math>1</math><math>2</math><math extend="$ans.submittedResponse"/><math>4</math></sort></p><p>$s</p>
+expect: { shows: "[answer] 1, 2, 4, ＿ 1, 2, 4, ＿" }
+steps:
+    - do: typeMath
+      name: mi
+      value: "x"
+      expect: { shows: "[answer] 1, 2, 4, ＿ 1, 2, 4, ＿" }
+    - do: submit
+      name: ans
+      expect: { shows: "[answer] 1, 2, 4, x 1, 2, 4, x" }
+    - do: typeMath
+      name: mi
+      value: "3.5"
+      expect: { shows: "[answer] 1, 2, 4, x 1, 2, 4, x" }
+    - do: submit
+      name: ans
+      expect: { shows: "[answer] 1, 2, 3.5, 4 1, 2, 3.5, 4" }
+    - do: typeMath
+      name: mi
+      value: "0"
+      expect: { shows: "[answer] 1, 2, 3.5, 4 1, 2, 3.5, 4" }
+    - do: submit
+      name: ans
+      expect: { shows: "[answer] 0, 1, 2, 4 0, 1, 2, 4" }
 ```
