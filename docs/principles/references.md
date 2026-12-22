@@ -508,7 +508,7 @@ expectedFailures:
 | `<p name="p">a <mathInput name="mi" prefill="1"/></p>$p` | shows `a [1] a [1]`. Type `2` in `mi`: `a [2] a [2]` |
 | `<group name="g"><mathInput name="mi" prefill="7"/></group><p><text>$g</text></p>` | shows `[7] 7` |
 | `<answer name="a"><mathInput name="mi"/><award name="aw"><when>$mi = x</when></award></answer><p>$aw</p>` | shows `[answer] false`. Type `x` in `mi`, submit `a`: `[answer] true` |
-| `<list name="l"><group><math>1</math><math>x</math></group></list><p><sum>$l</sum></p>` | shows `1 x ＿`, a warning at `$l` |
+| `<list name="l"><group><math>1</math><math>x</math></group></list><p><sum>$l</sum></p>` | shows `1 x` and an error box; an error at the `<sum>`, which can't add a group of several (LISTS-2.5) |
 
 **Exceptions.**
 - What a bare `$a` gives for an answer with several responses: ANSWERS-1.2, open (#3192).
@@ -516,7 +516,8 @@ expectedFailures:
 - A hidden input's value is shown: INHERITANCE-2.4.
 - A group of several as an item of a list whose `type` converts its entries, and a group holding a
   list or other collection as an item of a list, a sort or a shuffle: LISTS-2.11 (an error at
-  load). Otherwise a group of several in a list, sort or shuffle is one content item: LISTS-2.5.
+  load). Otherwise a group of several in a list, sort or shuffle is one content item, and one a
+  tag that compares or combines values can't use, an error at the tag: LISTS-2.5.
 
 **Why.** "A reference to an input is the value the reader entered" is a long-standing author idiom;
 `extend` with the input's tag is how to show the input twice.
@@ -528,7 +529,7 @@ LISTS-1.7, VALUES-1.4, ANSWERS-1.2, ANSWERS-2.2, INHERITANCE-2.4.
 violations: #2727 (a `<label>`, `<title>`, `<shortDescription>`, `<choice>` or `<ref>` shows the
 linked input for `$g` where it should read its value; a wrapper of one isn't typed at load as its
 input's value; a wrapper of several is read, not a mismatch, also when it is an item of a list read
-where a value is read (`<sum>$l</sum>`, `<math>($l)</math>`, `<point xs="$l"/>`); what a wrapper
+where a value is read (`<math>($l)</math>`, `<point xs="$l"/>`; in a `<sum>`, #4190); what a wrapper
 holds is counted as the document runs; a wrapper of one input in a `<sort>` is sorted as a linked
 input), #3163 (the cells core: a list holding a group of several, read where a value is read, and a
 wrapper of one input in a list or a sort, are an error for another reason, at the tag that reads
@@ -636,26 +637,20 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a list holding a group of several, in a sum, is a type mismatch
+principle: LISTS-2.5
+name: a list holding a group of several, in a sum, is an error at the sum
 doenetML: <list name="l"><group><math>1</math><math>x</math></group></list><p><sum>$l</sum></p>
 expect:
-    shows: 1 x ＿
+    shows: 1 x ⟦⟧
     diagnostics:
-        - { level: warning, marks: $l, code: doenet-w0203 }
+        - { level: error, marks: <sum>$l</sum> }
 expectedFailures:
     js:
-        ref: "#2727"
-        reason: "the group's maths are read: 1 + x, with no warning"
+        ref: "#4190"
+        reason: "the group's maths are added: 1 + x, with no error"
         fails:
             - "after the load: shows"
-            - 'after the load: no warning at "$l"'
-    cells:
-        ref: "#3163"
-        reason: "an error at the <sum>, for another reason: `l` has no default prop"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "$l"'
-            - 'after the load: unexpected error cells-no-default-prop at "<sum>$l</sum>"'
+            - 'after the load: no error at "<sum>$l</sum>"'
 ```
 
 ```yaml case

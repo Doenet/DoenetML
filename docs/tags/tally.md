@@ -97,18 +97,32 @@ expectedFailures:
 ```yaml case
 principle: LISTS-2.5
 name: "a group of several is one item, which can't be compared: an error at the tally"
-doenetML: <tally><group><number>1</number><number>2</number></group><number>3</number></tally><p>c</p>
+doenetML: <tally><group><number>1</number><number>2</number></group><group><number>3</number><number>4</number></group></tally><p>c</p>
 expect:
     shows: "⟦⟧ c"
     diagnostics:
-        - { level: error, marks: <tally><group><number>1</number><number>2</number></group><number>3</number></tally> }
+        - { level: error, marks: <tally><group><number>1</number><number>2</number></group><group><number>3</number><number>4</number></group></tally> }
 expectedFailures:
     js:
         ref: "#4190"
-        reason: "the group's components are read as items, with no error"
+        reason: "the groups' components are read as items, with no error"
         fails:
             - "after the load: shows"
-            - 'after the load: no error at "<tally><group><number>1</number><number>2</number></group><number>3</number></tally>"'
+            - 'after the load: no error at "<tally><group><number>1</number><number>2</number></group><group><number>3</number><number>4</number></group></tally>"'
+```
+
+```yaml case
+principle: LISTS-2.5
+name: values written beside a component, and a sequence, are items too
+doenetML: <p><tally><number>2</number> 1 2</tally> <tally><sequence length="3"/></tally></p>
+expect: { shows: "1, 2 1, 1, 1" }
+expectedFailures:
+    js:
+        ref: "#4182"
+        reason: "text beside a component is ignored, with w0015"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected warning doenet-w0015 at "<tally><number>2</number> 1 2</tally>"'
 ```
 
 ### tally.categories: `categories` names the categories, in its order
@@ -232,16 +246,3 @@ expectedFailures:
             - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<tally><sequence length=\"$n\"/><number>1</number></tally>"'
 ```
 
-```yaml case
-principle: LISTS-2.5
-name: values written beside a component, and a sequence, are items too
-doenetML: <p><tally><number>2</number> 1 2</tally> <tally><sequence length="3"/></tally></p>
-expect: { shows: "1, 2 1, 1, 1" }
-expectedFailures:
-    js:
-        ref: "#4182"
-        reason: "text beside a component is ignored, with w0015"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected warning doenet-w0015 at "<tally><number>2</number> 1 2</tally>"'
-```

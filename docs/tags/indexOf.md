@@ -95,18 +95,18 @@ expect: { shows: "6.94" }
 ```yaml case
 principle: LISTS-2.5
 name: "a group of several is one item, which can't be compared: an error at the indexOf"
-doenetML: <indexOf target="2"><group><number>1</number><number>2</number></group><number>3</number></indexOf><p>c</p>
+doenetML: <indexOf target="2"><group><number>1</number><number>2</number></group><group><number>3</number><number>4</number></group></indexOf><p>c</p>
 expect:
     shows: "⟦⟧ c"
     diagnostics:
-        - { level: error, marks: <indexOf target="2"><group><number>1</number><number>2</number></group><number>3</number></indexOf> }
+        - { level: error, marks: <indexOf target="2"><group><number>1</number><number>2</number></group><group><number>3</number><number>4</number></group></indexOf> }
 expectedFailures:
     js:
         ref: "#4190"
-        reason: "the group's components are read as items, with no error"
+        reason: "the groups' components are read as items, with no error"
         fails:
             - "after the load: shows"
-            - 'after the load: no error at "<indexOf target=\"2\"><group><number>1</number><number>2</number></group><number>3</number></indexOf>"'
+            - 'after the load: no error at "<indexOf target=\"2\"><group><number>1</number><number>2</number></group><group><number>3</number><number>4</number></group></indexOf>"'
 ```
 
 ### indexOf.targets: one position for each target, in the order of the targets

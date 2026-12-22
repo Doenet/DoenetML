@@ -132,11 +132,11 @@ expectedFailures:
 ```yaml case
 principle: LISTS-2.5
 name: "a group of several is one item, which can't be ordered: an error at the sortIndices"
-doenetML: <sortIndices><group><number>1</number><number>2</number></group><number>3</number></sortIndices><p>c</p>
+doenetML: <sortIndices><group><number>1</number><number>2</number></group><group><number>3</number><number>4</number></group></sortIndices><p>c</p>
 expect:
     shows: "⟦⟧ c"
     diagnostics:
-        - { level: error, marks: <sortIndices><group><number>1</number><number>2</number></group><number>3</number></sortIndices> }
+        - { level: error, marks: <sortIndices><group><number>1</number><number>2</number></group><group><number>3</number><number>4</number></group></sortIndices> }
 ```
 
 ## As the document runs

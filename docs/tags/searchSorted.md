@@ -85,18 +85,18 @@ expectedFailures:
 ```yaml case
 principle: LISTS-2.5
 name: "a group of several is one item, which can't be compared: an error at the searchSorted"
-doenetML: <searchSorted target="2"><group><number>1</number><number>2</number></group><number>3</number></searchSorted><p>c</p>
+doenetML: <searchSorted target="2"><group><number>1</number><number>2</number></group><group><number>3</number><number>4</number></group></searchSorted><p>c</p>
 expect:
     shows: "⟦⟧ c"
     diagnostics:
-        - { level: error, marks: <searchSorted target="2"><group><number>1</number><number>2</number></group><number>3</number></searchSorted> }
+        - { level: error, marks: <searchSorted target="2"><group><number>1</number><number>2</number></group><group><number>3</number><number>4</number></group></searchSorted> }
 expectedFailures:
     js:
         ref: "#4190"
-        reason: "the group's components are read as items, with no error"
+        reason: "the groups' components are read as items, with no error"
         fails:
             - "after the load: shows"
-            - 'after the load: no error at "<searchSorted target=\"2\"><group><number>1</number><number>2</number></group><number>3</number></searchSorted>"'
+            - 'after the load: no error at "<searchSorted target=\"2\"><group><number>1</number><number>2</number></group><group><number>3</number><number>4</number></group></searchSorted>"'
 ```
 
 ### searchSorted.targets: one place for each target, in the order of the targets

@@ -814,7 +814,7 @@ an author, never on how it is built or on how many items it holds as the documen
   `numToSelect`: a `target` written as one value (`target="20"`, or a reference to one value) gives
   one number, which a math or a boolean reads, and after which an index or `numItems` names
   nothing; a `target` of several values, or a reference to a collection, gives a list, whatever its
-  count.
+  count, and an empty `target=""` an empty list.
 - **A `<group>`** holding one component stands for it; holding several, it only holds them
   (LISTS-2.4).
 
@@ -837,7 +837,7 @@ a `<matrix>` behave the same.
 | `<point name="P">(1,2)</point><p>$P[2] $P.x</p>`                                                                                  | shows `(1, 2) 2 1`                                                                                    |
 | `<list name="l" type="point">(1,2) (3,4)</list><p>$l[2].x $l.numItems</p>`                                                        | shows `(1, 2), (3, 4) 3 2`                                                                            |
 | `<list name="l" type="point">(1,2)</list><p>$l.x</p>`                                                                             | shows `(1, 2)` and an error box; an error at `$l.x` (today `w0200`, suggesting `$l[1].x`)                    |
-| `<setup><indexOf name="i" target="20">10 20 30</indexOf></setup><p><number>$i + 1</number> $i[1]</p>` | shows `3` and an error box; an error at `$i[1]`: one target gives one number                            |
+| `<setup><indexOf name="i" target="20">10 20 30</indexOf></setup><p>$i[1]</p><p>$i.numItems</p>` | shows two error boxes; an error at `$i[1]` and at `$i.numItems`: one target gives one number |
 | `<solveEquations name="s">x^2=1</solveEquations><p>$s[1]</p>`                                                                     | shows `＿`, with a warning at `$s[1]` (today `w0182`, suggesting `$s.solutions[1]`)                   |
 | `<math name="m">x+1</math><p>$m.x</p>`                                                                                            | shows `x + 1` and an error box; an error at `$m.x`                                                           |
 | `<math name="v">(1,2)</math><p>$v.z</p>`                                                                                          | shows `(1, 2)` and an error box; an error at `$v.z`                                                          |
@@ -1878,8 +1878,9 @@ over a list: `<sortIndices>`, `<count>`, `<indexOf>`, `<searchSorted>`, `<tally>
   `<searchSorted>`, `<tally>`, `<sum>`, `<mean>`, `<min>`, `<max>`, …) can't use it: an error at
   load, at the tag.
 
-They have one type, decided at load from what is written. Items of more than one type are an
-error at load, at the tag, and it shows an error box. An index into a selection of several whose
+The items of a list, a sort, a shuffle and a tag that compares or combines values have one type,
+decided at load from what is written; `<count>` counts items of any type. Items of more than one
+type are an error at load, at the tag, and it shows an error box. An index into a selection of several whose
 options differ in type (`$sel[1]`) has no one type, so among these items it is an error at the
 reference, decided at load, by the every-option, one-type rule (CHOICES-1.5). The types are:
 
@@ -1917,8 +1918,8 @@ tag that reads its children rather than showing them (REFERENCES-1.3).
 | `<list name="a">5 1</list><list name="b">3</list><sort>$a $b</sort>`                                                                                   | shows `5, 1 3 1, 3, 5`                                                                |
 | `<shuffle><group><math>1</math><math>2</math></group><group><math>1</math><math>2</math></group><group><math>1</math><math>2</math></group></shuffle>` | shows `1 2, 1 2, 1 2`, in every variant                                               |
 | `<sort><group><math>1</math><math>2</math></group><math>3</math></sort>`                                                                               | shows an error box; an error at the `<sort>` (today `e0077`)                                 |
-| `<count><group><math>1</math><math>2</math></group><math>3</math></count>`                                                                             | shows `2`                                                                             |
-| `<sum><group><math>1</math><math>2</math></group><math>3</math></sum>`                                                                                 | shows an error box; an error at the `<sum>`                                                  |
+| `<count><group><math>1</math><math>2</math></group><group><math>3</math><math>4</math></group></count>`                                               | shows `2`                                                                             |
+| `<sum><group><math>1</math><math>2</math></group><group><math>3</math><math>4</math></group></sum>`                                                   | shows an error box; an error at the `<sum>`                                                  |
 | `<sort><p>b</p><p>a</p></sort>`                                                                                                                        | shows an error box; an error at the `<sort>` (today `e0080`, suggesting `sortByProp="text"`) |
 | `<sort sortByProp="text"><p>b</p><p>a</p></sort>`                                                                                                      | shows `a b`                                                                           |
 | `<sort>$nothing 3 1</sort>`                                                                                                                            | shows `1, 3, ＿` and an error box; an error at `$nothing`                                    |
@@ -1944,6 +1945,34 @@ box in the item's place, not `＿` with the box after the list), #3312 (a list o
 shows no commas between its items).
 
 **Cases.**
+
+```yaml case
+name: a count counts a group of several once
+doenetML: <count><group><math>1</math><math>2</math></group><group><math>3</math><math>4</math></group></count>
+expect: { shows: "2" }
+expectedFailures:
+    js:
+        ref: "#4190"
+        reason: "the group's components are counted: 4"
+        fails:
+            - "after the load: shows"
+```
+
+```yaml case
+name: a sum can't add a group of several, an error at the sum
+doenetML: <sum><group><math>1</math><math>2</math></group><group><math>3</math><math>4</math></group></sum>
+expect:
+    shows: "⟦⟧"
+    diagnostics:
+        - { level: error, marks: <sum><group><math>1</math><math>2</math></group><group><math>3</math><math>4</math></group></sum> }
+expectedFailures:
+    js:
+        ref: "#4190"
+        reason: "the groups' maths are added: 10, with no error"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "<sum><group><math>1</math><math>2</math></group><group><math>3</math><math>4</math></group></sum>"'
+```
 
 ```yaml case
 name: integer, number and math are one type
