@@ -4121,10 +4121,8 @@ steps:
 expectedFailures:
     cells:
         ref: "#3704"
-        reason: "a <math> written in an award is compared with the answer's splitSymbols, not its own; parseScientificNotation isn't read on an answer or a <mathInput> (#2986)"
+        reason: "a <math> written in an award is compared with the answer's splitSymbols, not its own"
         fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unsupported-attribute at "<answer name=\"f\" parseScientificNotation>'
             - "after step 4 (submit): shows"
             - "after step 8 (submit): shows"
 ```
@@ -4291,18 +4289,6 @@ steps:
     - { do: submit, name: d, expect: {} }
     - { do: submit, name: e, expect: {} }
     - { do: submit, name: f, expect: { shows: "[answer] [answer] [answer] [answer] [answer] [answer] 1 1 1 1 1 1" } }
-expectedFailures:
-    cells:
-        ref: "#2986"
-        reason: "parseScientificNotation isn't read on an answer"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unsupported-attribute at "<answer name=\"c\" parseScientificNotation>'
-            - 'unexpected error cells-unsupported-attribute at "<answer name=\"d\" parseScientificNotation>'
-            - 'unexpected error cells-unsupported-attribute at "<answer name=\"e\" parseScientificNotation>'
-            - 'unexpected error cells-unsupported-attribute at "<answer name=\"f\" parseScientificNotation>'
-            - "after step 12 (submit): shows"
-            - "after step 24 (submit): shows"
 ```
 
 ```yaml case
@@ -7959,13 +7945,6 @@ expect:
         - { ref: $a1.label, value: "Enter x:" }
         - { ref: $a2.label, value: 'Enter \(y\):' }
         - { ref: $enter_z.label, value: enter z }
-expectedFailures:
-    cells:
-        ref: "#3677, #2984"
-        reason: "a label that holds math reads NaN, and a label from labelIsName is not a property"
-        fails:
-            - "after the load: $a2.label is"
-            - "after the load: $enter_z.label is"
 ```
 
 ```yaml case
@@ -7981,14 +7960,6 @@ expect:
         - { ref: $mi2.label, value: 'Enter \(y\):' }
         - { ref: $mi3.label, value: "" }
         - { ref: $enter_z.label, value: enter z }
-expectedFailures:
-    cells:
-        ref: "#2984"
-        reason: "an input's label, and a label from labelIsName, are not properties"
-        fails:
-            - "after the load: $mi1.label is"
-            - "after the load: $mi2.label is"
-            - "after the load: $enter_z.label is"
 ```
 
 ```yaml case
@@ -8008,13 +7979,10 @@ expect:
 expectedFailures:
     cells:
         ref: "#2984"
-        reason: "an input's label is not a property"
+        reason: "an answer with a math input and no award is unsupported: an error box, and its input has no label"
         fails:
             - "after the load: shows"
-            - "after the load: $in1.label is"
             - "after the load: $in2.label is"
-            - "after the load: $in3.label is"
-            - "after the load: $in4.label is"
             - 'after the load: unexpected error cells-unsupported at "<answer name=\"a2\">'
 ```
 

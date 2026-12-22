@@ -906,6 +906,7 @@ impl<'a> Planning<'a> {
             expanded: Source::absent(),
             showPreview: Source::absent(),
             labelIsName: Source::absent(),
+            label: Source::absent(),
         })
     }
 
@@ -2937,7 +2938,14 @@ impl<'a> Planning<'a> {
         el: NodeId,
         nodes: &[NodeId],
     ) -> Result<ExprId> {
-        match self.rd.answer_math_read(el)? {
+        // Content holding an element is that element's value, which reads
+        // the answer's options itself (`scientific_answer`, #2986).
+        let read = self.rd.answer_math_read(el)?.filter(|_| {
+            !nodes
+                .iter()
+                .any(|&n| self.rd.dast.kind(n) == crate::dast::NodeKind::Element)
+        });
+        match read {
             None => match self.rd.plan_sym_math(&mut self.ar, t, scope, nodes) {
                 // Text this parser does not read, a unit such as `40%` or
                 // `$98.89`, read as a `<math>`'s own text is (`ctx.rs`), so
