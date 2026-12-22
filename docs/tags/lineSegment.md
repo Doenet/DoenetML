@@ -602,17 +602,6 @@ expect:
         - { ref: $b.endpointsDraggable, value: false }
         - { ref: $c.draggable, value: true }
         - { ref: $c.endpointsDraggable, value: false }
-expectedFailures:
-    cells:
-        ref: "#3320"
-        reason: "draggable and endpointsDraggable read as a number, 1 or 0"
-        fails:
-            - "after the load: $a.draggable is"
-            - "after the load: $a.endpointsDraggable is"
-            - "after the load: $b.draggable is"
-            - "after the load: $b.endpointsDraggable is"
-            - "after the load: $c.draggable is"
-            - "after the load: $c.endpointsDraggable is"
 ```
 
 ```yaml case

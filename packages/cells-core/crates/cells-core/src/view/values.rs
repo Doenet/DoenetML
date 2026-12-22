@@ -70,6 +70,10 @@ pub(crate) fn js_number(v: f64) -> String {
 
 /// A number as LaTeX where it is not math: `\infty`, `\mathrm{NaN}`, or
 /// as JavaScript writes it (the bridge's `numberLatex`).
+/// A blank to write on in math notation, as `@doenet/utils`'
+/// `MATH_BLANK_LATEX`: what an empty input written inside it shows.
+pub(crate) const MATH_BLANK_LATEX: &str = "\\underline{\\hspace{2em}}";
+
 pub(crate) fn number_latex(v: f64) -> String {
     if v.is_nan() {
         "\\mathrm{NaN}".into()
@@ -363,7 +367,7 @@ impl Reader<'_> {
                         after_value = false;
                     }
                     Child::Component(k) => {
-                        let latex = self.value_latex(k);
+                        let latex = self.child_latex(k);
                         let latex = latex.trim();
                         if latex.is_empty() {
                             continue;
@@ -382,11 +386,27 @@ impl Reader<'_> {
             .children(c)
             .map(|child| match child {
                 Child::Text(t) => t.trim().to_string(),
-                Child::Component(k) => self.value_latex(k).trim().to_string(),
+                Child::Component(k) => self.child_latex(k).trim().to_string(),
             })
             .filter(|p| !p.is_empty())
             .collect();
         pieces.join(separator)
+    }
+
+    /// LaTeX of `k`, a component written inside math notation: its value,
+    /// except that an input written there and left empty is a blank to
+    /// write on (`MATH_BLANK_LATEX`), as the current core's math notation
+    /// writes one, so the expression keeps the term the author wrote. A
+    /// reference to an input (`$mi`) shows its value, blank or not.
+    fn child_latex(&mut self, k: CompIdx) -> String {
+        let latex = self.value_latex(k);
+        let doc = self.doc;
+        let embedded = matches!(doc.component_type(k).tag(), "mathInput" | "textInput")
+            && doc.components.referent(k).is_none();
+        if embedded && (latex.trim().is_empty() || latex == BLANK) {
+            return MATH_BLANK_LATEX.into();
+        }
+        latex
     }
 
     /// LaTeX of an `<m>`, `<md>` and the like: its rows, each tagged or

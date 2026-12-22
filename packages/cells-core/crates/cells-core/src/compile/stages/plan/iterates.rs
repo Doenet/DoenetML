@@ -326,39 +326,15 @@ impl<'a> Planning<'a> {
             // Items that each hold several components: as many as there
             // are, read only by the names after the item (CHOICES-1.5).
             if let Some(set) = self.rd.record_set(sub) {
-                self.rd.dast.attr(el, "for");
-                let own_type = self.rd.own_row(t, e).component_type;
-                let mut wiring = ElemWiring::of(own_type);
-                let mut count = wiring.hidden(Source::constant(f64::from(set.ones)));
-                for &q in &set.repeats {
-                    crate::compile::read::record_read(&mut self.planned.reads, t, e, q);
-                    let mut counted = self.ar.refs[q.index()].clone();
-                    let Some((rt, re)) = self.rd.static_target(&self.ar, t, q) else {
-                        unreachable!("outlining found the repeat")
-                    };
-                    let ty = self.rd.referent_row(rt, re).component_type;
-                    let at = ty.count_prop().expect("a repeat counts");
-                    counted.prop = Some(RefProp::of(ty, PropSel::At(PropAt::Position(at))));
-                    let n = wiring.hidden(Source::reference(self.ar.push_ref(counted)));
-                    count = wiring.hidden(Source::computed(OpSpec::Add, vec![count, n]));
-                }
-                wiring.set_public_sources(prop::repeat_for::Props {
-                    count: Source::own(count),
-                    numItems: Source::own(prop::repeat_for::Props::PORTS.count),
-                    hide: self.repeat_hide(t, e),
-                });
-                self.tables[t.index()].plans[e.index()].props = wiring.finish().0;
-                if self.has_item(t, e) {
-                    let it = body[0].component_type;
-                    self.tables[sub.index()].plans[0].props =
-                        vec![Source::absent(); it.prop_defs().len()];
-                }
-                return Ok(());
+                return self.plan_record_items(t, e, el, sub, set, body);
             }
             let kind = self.item_kind(t, e)?;
             return self.plan_repeat_for_literal(t, e, kind);
         }
         let m = self.attr_macro(el, "repeat", "for")?;
+        if let Some(set) = self.rd.record_set(sub) {
+            return self.plan_record_items(t, e, el, sub, set, body);
+        }
         // Over a `<select>`, its picks: the item is a bare copy of the
         // component pick `i` holds (REPEATS-2.1).
         if let Some((p, cid)) = self.rd.plan_whole_select(&mut self.ar, t, scope, m) {
@@ -853,6 +829,48 @@ impl<'a> Planning<'a> {
             self.tables[sub.index()].plans[0].props = props;
         }
         Some(())
+    }
+
+    /// Repeat `e` of template `t` (element `el`, body `sub` of rows
+    /// `body`) over items that each hold several components (`set`,
+    /// CHOICES-1.5): as many iterations as there are, the item read only
+    /// by the names after it.
+    fn plan_record_items(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        el: NodeId,
+        sub: TemplateId,
+        set: &RecordSet,
+        body: &[Elem],
+    ) -> Result<()> {
+        self.rd.dast.attr(el, "for");
+        let own_type = self.rd.own_row(t, e).component_type;
+        let mut wiring = ElemWiring::of(own_type);
+        let mut count = wiring.hidden(Source::constant(f64::from(set.ones)));
+        for &q in &set.repeats {
+            crate::compile::read::record_read(&mut self.planned.reads, t, e, q);
+            let mut counted = self.ar.refs[q.index()].clone();
+            let Some((rt, re)) = self.rd.static_target(&self.ar, t, q) else {
+                unreachable!("outlining found the repeat")
+            };
+            let ty = self.rd.referent_row(rt, re).component_type;
+            let at = ty.count_prop().expect("a repeat counts");
+            counted.prop = Some(RefProp::of(ty, PropSel::At(PropAt::Position(at))));
+            let n = wiring.hidden(Source::reference(self.ar.push_ref(counted)));
+            count = wiring.hidden(Source::computed(OpSpec::Add, vec![count, n]));
+        }
+        wiring.set_public_sources(prop::repeat_for::Props {
+            count: Source::own(count),
+            numItems: Source::own(prop::repeat_for::Props::PORTS.count),
+            hide: self.repeat_hide(t, e),
+        });
+        self.tables[t.index()].plans[e.index()].props = wiring.finish().0;
+        if self.has_item(t, e) {
+            let it = body[0].component_type;
+            self.tables[sub.index()].plans[0].props = vec![Source::absent(); it.prop_defs().len()];
+        }
+        Ok(())
     }
 
     /// Repeat `e` of template `t` whose item, element 0 of its body
