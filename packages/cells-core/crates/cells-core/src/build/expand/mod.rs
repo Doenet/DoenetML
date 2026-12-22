@@ -826,6 +826,42 @@ impl<'c> Builder<'c> {
         }
     }
 
+    /// Define every slot of made point `comp` (a point list's, a reference
+    /// child's of two cells): its coordinates, its default prop, alias
+    /// `coords`; the props no element gives are
+    /// [`MADE_POINT`](crate::components::MADE_POINT)'s constants; its
+    /// presentation settings written as a text none (ADR 0089); and every
+    /// other prop of its table the missing value, so a prop a point gains
+    /// is defined here too.
+    fn made_point(&mut self, comp: CompIdx, coords: &[SlotId]) {
+        let ty = Role::ListPoint.ty();
+        let missing = self.missing_slot();
+        for pi in 0..ty.prop_defs().len() {
+            let s = self.slot(comp, pi);
+            self.set_source(s, BuiltSource::Alias(missing));
+        }
+        let parts = ty.default_sel().expect("a point's coordinates");
+        for (&pi, &coord) in parts.parts().iter().zip(coords) {
+            let s = self.slot(comp, usize::from(pi));
+            self.set_source(s, BuiltSource::Alias(coord));
+        }
+        for (name, v) in crate::components::MADE_POINT {
+            if let Some(i) = ty.prop_index(name) {
+                let s = self.slot(comp, i);
+                // As many coordinates as it is given (#2989).
+                let v = match name {
+                    "numDimensions" => coords.len() as f64,
+                    _ => v,
+                };
+                self.set_source(s, BuiltSource::Const(v));
+            }
+        }
+        for i in ty.setting_props() {
+            let s = self.slot(comp, i);
+            self.set_source(s, BuiltSource::Const(crate::program::MISSING));
+        }
+    }
+
     /// The slot of port `prop_index` of `comp`: the one place a port
     /// becomes a slot ([`Slots::slot`]).
     #[inline]
@@ -1543,30 +1579,7 @@ impl<'c> Builder<'c> {
                 let ty = Role::ListPoint.ty();
                 self.components.component_type[idx.index()] = ty;
                 self.allocate_value_slots(idx, ty);
-                let coords = ty.default_sel().expect("a point's coordinates");
-                for (k, &pi) in coords.parts().iter().enumerate() {
-                    let s = self.slot(idx, usize::from(pi));
-                    let source = match targets.get(k) {
-                        Some(&coord) => BuiltSource::Alias(coord),
-                        None => BuiltSource::Const(crate::program::MISSING),
-                    };
-                    self.set_source(s, source);
-                }
-                for (name, v) in crate::components::MADE_POINT {
-                    if let Some(i) = ty.prop_index(name) {
-                        let s = self.slot(idx, i);
-                        let v = match name {
-                            "numDimensions" => targets.len() as f64,
-                            _ => v,
-                        };
-                        self.set_source(s, BuiltSource::Const(v));
-                    }
-                }
-                // Its presentation settings written as a text: none (ADR 0089).
-                for i in ty.setting_props() {
-                    let s = self.slot(idx, i);
-                    self.set_source(s, BuiltSource::Const(crate::program::MISSING));
-                }
+                self.made_point(idx, &targets);
             }
             // A list prop of one cell an entry (`$s.values`, `$l.numbers`)
             // shows as a list of its entries, not its first.
@@ -1578,6 +1591,16 @@ impl<'c> Builder<'c> {
                 self.place_value_list(idx, prop, &targets);
             }
             (target, Some(prop)) => {
+                // A prop its element types, of an element planning decided
+                // reads as a boolean (an answer's `submitted`, #3706).
+                let boolean = match &target {
+                    Resolved::Comp(c) => {
+                        prop.of.prop_by_element(prop.sel)
+                            && self.plan_of(*c).and_then(|p| p.reads_as)
+                                == Some(Role::BooleanValue.ty())
+                    }
+                    _ => false,
+                };
                 let mut targets = self.port_targets(target, Some(prop), plan, Some(1), scope)?;
                 // A list prop of no entries (a multivariate sample's
                 // `means` with no categories) names no cell (#3913).
@@ -1594,6 +1617,7 @@ impl<'c> Builder<'c> {
                 let held = self.value_type(targets[0]);
                 let component_type = match prop.of.shows_as(prop.sel) {
                     Some(role) => role.ty(),
+                    None if boolean => Role::BooleanValue.ty(),
                     None if held == ValueType::Text => Role::TextValue.ty(),
                     None if held == ValueType::Math => Role::MathValue.ty(),
                     None => Role::Value.ty(),
@@ -1832,29 +1856,7 @@ impl<'c> Builder<'c> {
                         inst.scope,
                         n,
                     );
-                    // Its coordinates, its default prop, alias the list's.
-                    let ty = Role::ListPoint.ty();
-                    let coords = ty.default_sel().expect("a list point's coordinates");
-                    for (&pi, coord) in coords.parts().iter().zip([x, y]) {
-                        let s = self.slot(pt, usize::from(pi));
-                        self.set_source(s, BuiltSource::Alias(coord));
-                    }
-                    // A point of the plane (#2989).
-                    if let Some(i) = ty.prop_index("z") {
-                        let s = self.slot(pt, i);
-                        self.set_source(s, BuiltSource::Const(crate::program::MISSING));
-                    }
-                    for (name, v) in crate::components::MADE_POINT {
-                        if let Some(i) = ty.prop_index(name) {
-                            let s = self.slot(pt, i);
-                            self.set_source(s, BuiltSource::Const(v));
-                        }
-                    }
-                    // Its presentation settings written as a text: none (ADR 0089).
-                    for i in ty.setting_props() {
-                        let s = self.slot(pt, i);
-                        self.set_source(s, BuiltSource::Const(crate::program::MISSING));
-                    }
+                    self.made_point(pt, &[x, y]);
                     kids.push(ChildEntry::comp(pt));
                 }
             }

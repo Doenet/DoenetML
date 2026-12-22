@@ -119,6 +119,25 @@ export function mark(root: DastRoot): Marks {
         if (!isElement(node)) return;
         for (const c of node.children) markAll(c as DastNodes, into);
     };
+    // The selects whose options an `<option copy="$s.a">` copies: their
+    // options' content shows through the copy too (COPIES-1.1), so they
+    // are no group of branches that may show one at a time.
+    const copied = new Set<string>();
+    const findCopies = (node: DastNodes) => {
+        if (!isElement(node)) return;
+        const macro =
+            node.name === "option"
+                ? (node.attributes as Record<string, any>).copy?.children?.find(
+                      (c: any) => c.type === "macro",
+                  )
+                : undefined;
+        // A path of two or more names: an option of a named select.
+        const name: string | undefined =
+            macro?.path?.length > 1 ? macro.path[0].name : undefined;
+        if (name) copied.add(name);
+        for (const c of node.children) findCopies(c as DastNodes);
+    };
+    for (const c of root.children) findCopies(c as DastNodes);
     const visit = (node: DastNodes, inPretzel: boolean) => {
         if (!isElement(node)) return;
         const pretzel = inPretzel || node.name === "pretzel";
@@ -160,7 +179,8 @@ export function mark(root: DastRoot): Marks {
                             ["case", "else"].includes((c as DastElement).name),
                     )
                   : [];
-        if (branches.length > 1) {
+        const copiedFrom = copied.has(attrText(node, "name")?.trim() ?? "");
+        if (branches.length > 1 && !copiedFrom) {
             const n = Number(attrText(node, "numToSelect") ?? "1");
             if (node.name === "conditionalContent" || Number.isInteger(n)) {
                 const group = {

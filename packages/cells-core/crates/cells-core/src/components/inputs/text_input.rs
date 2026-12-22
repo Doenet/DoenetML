@@ -52,6 +52,9 @@ component! {
         expanded: by_planner { boolean, rendered },
         width: by_planner { text, rendered },
         height: by_planner { text, rendered },
+        // Its label as text (INHERITANCE-1.9): planned after its planner
+        // (`plan_label`), a reference reading a `<label>` child first.
+        label: display { text },
     }
     attributes {
         prefill: Text,
