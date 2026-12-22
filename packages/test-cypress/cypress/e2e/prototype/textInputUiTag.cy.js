@@ -237,21 +237,14 @@ describe("Prototype textInput UI Tests", { tags: ["@group1"] }, function () {
         });
     });
 
-    knownFailure(
-        "#3677",
-        "the core sends showCorrectness true for a handGraded answer",
-        "labels a handGraded answer's check-work button Submit Response",
-        () => {
-            loadPrototype(`
+    it("labels a handGraded answer's check-work button Submit Response", () => {
+        loadPrototype(`
     <p><answer name="big" handGraded><textInput name="bigTi" expanded /></answer></p>
     `);
-            cy.get("#bigTi_button").should(($btn) => {
-                expect(visibleButtonLabel($btn[0])).to.contain(
-                    "Submit Response",
-                );
-            });
-        },
-    );
+        cy.get("#bigTi_button").should(($btn) => {
+            expect(visibleButtonLabel($btn[0])).to.contain("Submit Response");
+        });
+    });
 
     it("lets forceSmallCheckWorkButton shrink an expanded input's button", () => {
         loadPrototype(`

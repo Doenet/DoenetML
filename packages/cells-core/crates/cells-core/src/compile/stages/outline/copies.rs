@@ -23,9 +23,14 @@ impl Outlining<'_> {
             {
                 continue;
             }
-            if let Err(error) = self.with_clones(|cp| cp.plan_extend(t, e)) {
-                self.boxes
-                    .box_in_place(&self.settled.templates, &mut self.tables, t, e, error);
+            match self.with_clones(|cp| cp.plan_extend(t, e)) {
+                Ok(_) => {}
+                // A response of a value is made with the answer's children.
+                Err(crate::error::Error::NoResponse(_)) => self.response_extends.push((t, e)),
+                Err(error) => {
+                    self.boxes
+                        .box_in_place(&self.settled.templates, &mut self.tables, t, e, error);
+                }
             }
         }
     }
@@ -566,7 +571,7 @@ impl Outlining<'_> {
 
     /// Put element `e` where `$ref` child `id` stands among its owner's
     /// children.
-    fn replace_ref_child(&mut self, t: TemplateId, id: RefChildId, e: ElemId) {
+    pub(super) fn replace_ref_child(&mut self, t: TemplateId, id: RefChildId, e: ElemId) {
         let owner = self.outlined(t).ref_children[id.index()].owner;
         let children = match owner {
             Some(o) => &mut self.outlined_mut(t).elems[o.index()].children,

@@ -6,6 +6,7 @@ import type { Action } from "@doenet/doenetml-worker";
 import { BasicComponentWithPassthroughChildren } from "../types";
 import { DescriptionAsDetails, DescriptionPopover } from "./_description";
 import { useAppDispatch } from "../../state/hooks";
+import { useT } from "../../i18n";
 import { coreActions } from "../../state/redux-slices/core";
 import { useYouTubeApi } from "./_use-youtube-api";
 import {
@@ -70,6 +71,7 @@ export const Video: BasicComponentWithPassthroughChildren<VideoData> = ({
 }) => {
     const props = node.data.props;
     const dispatch = useAppDispatch();
+    const t = useT();
     const id = htmlId ?? `video-${node.data.id}`;
 
     const callAction = React.useCallback(
@@ -405,7 +407,11 @@ export const Video: BasicComponentWithPassthroughChildren<VideoData> = ({
                 aria-details={descriptionId}
             >
                 <source src={props.source} type={videoType(props.source)} />
-                Your browser does not support the &lt;video&gt; tag.
+                {t(
+                    "video-not-supported",
+                    undefined,
+                    "Your browser does not support the <video> tag.",
+                )}
             </video>
         );
     } else {

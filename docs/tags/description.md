@@ -79,12 +79,6 @@ doenetML: <setup><description name="d"><p>A long description</p></description></
 expect:
     renders:
         i: { description: A long description }
-expectedFailures:
-    cells:
-        ref: "#4134"
-        reason: "no description is sent for the image"
-        fails:
-            - "after the load: renders i: description"
 ```
 
 ```yaml case
@@ -133,7 +127,6 @@ expectedFailures:
         ref: "#4134"
         reason: "no description is sent for the image or the input"
         fails:
-            - "after the load: renders i: description"
             - "after the load: renders mi: it is drawn as a mathInput, which has no description"
 ```
 

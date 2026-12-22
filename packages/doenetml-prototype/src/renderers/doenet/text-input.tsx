@@ -27,6 +27,9 @@ type TextInputData = {
         expanded: boolean;
         validationState: ValidationState;
         disabled?: boolean;
+        /** False where its answer doesn't show or color its correctness:
+         * then it wears no correctness class. */
+        colorCorrectness?: boolean;
     } & InputLabelProps;
 };
 
@@ -38,6 +41,7 @@ export const TextInput: BasicComponent<TextInputData> = ({ node, htmlId }) => {
         immediateValue: value,
         expanded,
         disabled = false,
+        colorCorrectness = true,
         ...labelProps
     } = node.data.props;
     const state = useInputValidationState(labelProps.creditAchieved);
@@ -74,8 +78,8 @@ export const TextInput: BasicComponent<TextInputData> = ({ node, htmlId }) => {
         "text-input" +
         (disabled ? " text-input-disabled" : "") +
         // Outside an answer, `DoenetViewer` colors correctness too, so the
-        // field is `unvalidated` there.
-        ` text-input-${state ?? "unvalidated"}`;
+        // field is `unvalidated` there; where its answer doesn't, none.
+        (colorCorrectness ? ` text-input-${state ?? "unvalidated"}` : "");
     const control = {
         id: suffixedId(htmlId, "_input"),
         value: text,

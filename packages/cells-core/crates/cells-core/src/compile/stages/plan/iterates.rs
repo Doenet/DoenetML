@@ -306,17 +306,16 @@ impl<'a> Planning<'a> {
     /// initial value, its entries evaluated from it, and of iteration `k`
     /// the `<functionIterates>`' iteration `k - 1`.
     pub(super) fn plan_repeat_for(&mut self, t: TemplateId, e: ElemId) -> Result<()> {
-        let Elem {
-            node: el,
-            name_scope: scope,
-            ..
-        } = *self.rd.own_row(t, e);
+        let row = self.rd.own_row(t, e).clone();
+        let scope = row.name_scope;
+        // `for` as written, or as the repeat a copy rebuilds writes it.
+        let el = row.attr_node(self.rd.dast, "for");
         let Some((sub, body)) = self.rd.body_rows(t, e) else {
             unreachable!("a repeat has a body template")
         };
         // A literal list in `for` (`for="1 2 3"`): an anonymous static
         // list (ADR 0074).
-        if let Some(kind) = super::literal_for(&self.rd, el) {
+        if let Some(kind) = super::literal_for(&self.rd, &row) {
             return self.plan_repeat_for_literal(t, e, kind);
         }
         // Several references (`for="$l $m8 $m7"`): their items, as a
@@ -324,6 +323,38 @@ impl<'a> Planning<'a> {
         if super::repeat_literal::refs_for(self.rd.dast, el).is_some() {
             // Read, so a written `type` is not refused as unread.
             self.rd.dast.attr(el, "type");
+            // Items that each hold several components: as many as there
+            // are, read only by the names after the item (CHOICES-1.5).
+            if let Some(set) = self.rd.record_set(sub) {
+                self.rd.dast.attr(el, "for");
+                let own_type = self.rd.own_row(t, e).component_type;
+                let mut wiring = ElemWiring::of(own_type);
+                let mut count = wiring.hidden(Source::constant(f64::from(set.ones)));
+                for &q in &set.repeats {
+                    crate::compile::read::record_read(&mut self.planned.reads, t, e, q);
+                    let mut counted = self.ar.refs[q.index()].clone();
+                    let Some((rt, re)) = self.rd.static_target(&self.ar, t, q) else {
+                        unreachable!("outlining found the repeat")
+                    };
+                    let ty = self.rd.referent_row(rt, re).component_type;
+                    let at = ty.count_prop().expect("a repeat counts");
+                    counted.prop = Some(RefProp::of(ty, PropSel::At(PropAt::Position(at))));
+                    let n = wiring.hidden(Source::reference(self.ar.push_ref(counted)));
+                    count = wiring.hidden(Source::computed(OpSpec::Add, vec![count, n]));
+                }
+                wiring.set_public_sources(prop::repeat_for::Props {
+                    count: Source::own(count),
+                    numItems: Source::own(prop::repeat_for::Props::PORTS.count),
+                    hide: self.repeat_hide(t, e),
+                });
+                self.tables[t.index()].plans[e.index()].props = wiring.finish().0;
+                if self.has_item(t, e) {
+                    let it = body[0].component_type;
+                    self.tables[sub.index()].plans[0].props =
+                        vec![Source::absent(); it.prop_defs().len()];
+                }
+                return Ok(());
+            }
             let kind = self.item_kind(t, e)?;
             return self.plan_repeat_for_literal(t, e, kind);
         }
@@ -500,12 +531,10 @@ impl<'a> Planning<'a> {
     /// change (`hide="$h"`), else 0. Any other is not read, so it is
     /// refused (ADR 0021).
     pub(super) fn repeat_hide(&mut self, t: TemplateId, e: ElemId) -> Source {
-        let Elem {
-            node: el,
-            name_scope: scope,
-            ..
-        } = *self.rd.own_row(t, e);
+        let row = self.rd.own_row(t, e);
+        let scope = row.name_scope;
         let d = self.rd.dast;
+        let el = row.attr_node(d, "hide");
         let Some(a) = d.attr_peek(el, "hide") else {
             return Source::constant(0.0);
         };
