@@ -380,11 +380,31 @@ impl<'a> SourceReader<'a> {
     ) -> Result<Option<(u32, ElemId)>> {
         let names = self.names();
         let Some(id) = names.id_of(self.dast, name) else {
-            return Ok(None);
+            return Ok(self.automatic_document_name(t, name));
         };
         let doc = crate::compile::ir::names::elem_doc(self.dast, &self.outlined(t).elems, from);
         self.lookup_id(t, from, id, doc)
             .map_err(|()| Error::AmbiguousName(self.dast.strings.get(name).trim().to_string()))
+    }
+
+    /// The document's automatic name, `_document1`, as the current core
+    /// names it, where no element writes it (CORE-REQUESTS row 51): the
+    /// document, from template `t`, as (hops, element). None for any
+    /// other name.
+    fn automatic_document_name(&self, t: TemplateId, name: StrId) -> Option<(u32, ElemId)> {
+        if self.dast.strings.get(name).trim() != "_document1" {
+            return None;
+        }
+        let root = TemplateId::new(0);
+        let Some(&Child::Elem(doc)) = self.outlined(root).children.first() else {
+            return None;
+        };
+        let (mut at, mut hops) = (t, 0u32);
+        while at != root {
+            at = self.outlined(at).parent?.0;
+            hops += 1;
+        }
+        Some((hops, doc))
     }
 
     /// [`Self::lookup`] for a reference written in source document `doc`
@@ -399,7 +419,7 @@ impl<'a> SourceReader<'a> {
     ) -> Result<Option<(u32, ElemId)>> {
         let names = self.names();
         let Some(id) = names.id_of(self.dast, name) else {
-            return Ok(None);
+            return Ok(self.automatic_document_name(t, name));
         };
         self.lookup_id(t, from, id, doc)
             .map_err(|()| Error::AmbiguousName(self.dast.strings.get(name).trim().to_string()))
@@ -1906,8 +1926,8 @@ impl<'a> SourceReader<'a> {
         // A value's response is the answer's own, whatever path, through
         // an iteration or an index, the reference takes to the value
         // (#3679).
-        let value_read = self.settled.value_reads.contains(&m);
-        let (hops, steps) = match self.submitted(m) {
+        let value_read = self.settled.value_reads.contains(&(t, scope, m));
+        let (hops, steps) = match self.submitted((t, scope, m)) {
             // In an iteration: that iteration's copy, the path's last
             // element the response (ANSWERS-1.2).
             Some(r) if !value_read && steps.iter().any(|s| matches!(s, Step::Iter(_))) => {
@@ -1926,7 +1946,7 @@ impl<'a> SourceReader<'a> {
             (prop, entries)
         };
         // A `$ti` in a text answer's `<when>`: the answer's submitted text.
-        let (hops, steps, prop) = match self.settled.text_reads.get(&m) {
+        let (hops, steps, prop) = match self.settled.text_reads.get(&(t, scope, m)) {
             Some(&a) => {
                 let ty = self.outlined(t).elems[a.index()].component_type;
                 let sel = ty
@@ -2011,19 +2031,38 @@ impl<'a> SourceReader<'a> {
         display: impl std::fmt::Display,
     ) -> Result<IndexPlan> {
         let d = self.dast;
-        let mut macros = expr.iter().filter(|&&n| d.kind(n) == NodeKind::Macro);
-        if let Some(&m) = macros.next() {
-            let only = macros.next().is_none()
-                && expr
-                    .iter()
-                    .all(|&n| d.kind(n) != NodeKind::Text || d.str(n).trim().is_empty());
-            if !only {
-                return Err(Error::DynamicIndex(display.to_string()));
+        // References, with literals: their sum, which the build reads when
+        // the document runs (`$P[$k]`, `$s[$i+$j]`, `$s[$i+1]`, row 8 of
+        // the viewer's core requests). A reference subtracted is
+        // unsupported.
+        if expr.iter().any(|&n| d.kind(n) == NodeKind::Macro) {
+            let mut terms = Vec::new();
+            for &n in expr {
+                match d.kind(n) {
+                    NodeKind::Macro => terms.push(IndexTerm::Cell(self.plan_ref(ar, t, scope, n)?)),
+                    NodeKind::Text => {
+                        let text: String = d
+                            .str(n)
+                            .chars()
+                            .filter(|c| !c.is_whitespace())
+                            .skip_while(|&c| c == '+')
+                            .collect();
+                        if text.is_empty() {
+                            continue;
+                        }
+                        let text = text.strip_suffix('+').unwrap_or(&text);
+                        if text.ends_with('-') {
+                            return Err(Error::DynamicIndex(display.to_string()));
+                        }
+                        match parse_index(text.chars()) {
+                            Some(k) => terms.push(IndexTerm::Const(k)),
+                            None => return Err(Error::DynamicIndex(display.to_string())),
+                        }
+                    }
+                    _ => return Err(Error::DynamicIndex(display.to_string())),
+                }
             }
-            let p = self.plan_ref(ar, t, scope, m)?;
-            return Ok(IndexPlan {
-                terms: vec![IndexTerm::Cell(p)],
-            });
+            return Ok(IndexPlan { terms });
         }
         // The text of the nodes as one, trimmed: read in place.
         let chars = || {
@@ -2045,9 +2084,10 @@ impl<'a> SourceReader<'a> {
     }
 
     /// An index expression: a sum of literal integers and iteration
-    /// indices, or one reference to a cell (`$r[$n]`), which the build
-    /// reads when the document runs. A cell plus a literal is not read as a
-    /// sum: the reference is the whole index.
+    /// indices, or a sum of references to cells and literal integers
+    /// (`$r[$n]`, `$s[$i+$j]`, `$s[$i-1]`), which the build reads when the
+    /// document runs (row 8 of the viewer's core requests). A cell beside
+    /// an iteration index, or a cell subtracted, is refused.
     pub(in crate::compile) fn plan_index(
         &self,
         ar: &mut Arenas,
@@ -2073,6 +2113,14 @@ impl<'a> SourceReader<'a> {
                         .filter(|c| !c.is_whitespace())
                         .skip_while(|&c| c == '+');
                     let text: String = chars.collect();
+                    // A `+` alone joins the terms around it; a cell
+                    // subtracted is unsupported.
+                    if text.is_empty() {
+                        continue;
+                    }
+                    if text.ends_with('-') {
+                        return Err(Error::DynamicIndex(display.to_string()));
+                    }
                     match parse_index(text.chars()).or_else(|| rounded_index(&text)) {
                         Some(k) => terms.push(IndexTerm::Const(k)),
                         // A number that is not finite: the whole index
@@ -2103,10 +2151,6 @@ impl<'a> SourceReader<'a> {
                         is_index
                     };
                     if !index_name {
-                        // A cell: the whole index.
-                        if !terms.is_empty() {
-                            return Err(Error::DynamicIndex(display.to_string()));
-                        }
                         let p = self.plan_ref(ar, t, scope, n)?;
                         terms.push(IndexTerm::Cell(p));
                     }
@@ -2118,8 +2162,11 @@ impl<'a> SourceReader<'a> {
                 _ => {}
             }
         }
-        // A literal after a cell is as unsupported as one before it.
-        if terms.len() > 1 && terms.iter().any(|t| matches!(t, IndexTerm::Cell(_))) {
+        // A cell beside an iteration's position is unsupported: which
+        // position a build reads is the template graph's to check.
+        if terms.iter().any(|t| matches!(t, IndexTerm::Cell(_)))
+            && terms.iter().any(|t| matches!(t, IndexTerm::Iter(_)))
+        {
             return Err(Error::DynamicIndex(display.to_string()));
         }
         if nothing {

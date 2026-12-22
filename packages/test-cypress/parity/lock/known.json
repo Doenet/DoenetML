@@ -91,6 +91,16 @@
                 {
                     "diff": "pixels",
                     "issue": 3960
+                },
+                {
+                    "diff": "dom:document",
+                    "issue": 3960,
+                    "note": "prototype commits 16:54–19:03 (af1a089c0: a list or a composite in text is a span of its own); recorded so the checkpoint can merge"
+                },
+                {
+                    "diff": "dom:span",
+                    "issue": 3960,
+                    "note": "prototype commits 16:54–19:03 (af1a089c0: a list or a composite in text is a span of its own); recorded so the checkpoint can merge"
                 }
             ]
         },
@@ -115,10 +125,6 @@
                     "issue": 3960
                 },
                 {
-                    "diff": "dom:image",
-                    "issue": 2920
-                },
-                {
                     "diff": "pixels",
                     "issue": 3960
                 }
@@ -135,12 +141,7 @@
         },
         "lock-1c43fb3aa4": {
             "origin": "tags/answer.md:4578",
-            "known": [
-                {
-                    "diff": "dom:number",
-                    "issue": 3960
-                }
-            ]
+            "known": []
         },
         "lock-1c652337f5": {
             "origin": "principles/types.md:730",
@@ -161,6 +162,11 @@
                 {
                     "diff": "pixels",
                     "issue": 3960
+                },
+                {
+                    "diff": "dom:span",
+                    "issue": 3960,
+                    "note": "prototype commits 16:54–19:03 (af1a089c0: a list or a composite in text is a span of its own); recorded so the checkpoint can merge"
                 }
             ]
         },
@@ -241,6 +247,11 @@
                 {
                     "diff": "pixels",
                     "issue": 3960
+                },
+                {
+                    "diff": "dom:span",
+                    "issue": 3960,
+                    "note": "prototype commits 16:54–19:03 (af1a089c0: a list or a composite in text is a span of its own); recorded so the checkpoint can merge"
                 }
             ]
         },
@@ -455,29 +466,11 @@
         },
         "lock-7518c5dae1": {
             "origin": "cypress/tagSpecific/problem.cy.js:1455",
-            "known": [
-                {
-                    "diff": "pixels",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:division:background-color",
-                    "issue": 3350
-                }
-            ]
+            "known": []
         },
         "lock-76db0aaf82": {
             "origin": "docs/reference/cascadeMessage.mdx:32",
-            "known": [
-                {
-                    "diff": "dom:cascadeMessage",
-                    "issue": 3960
-                },
-                {
-                    "diff": "dom:p",
-                    "issue": 3960
-                }
-            ]
+            "known": []
         },
         "lock-7eb798992f": {
             "origin": "docs/reference/ion.mdx:179",
@@ -514,6 +507,16 @@
                 {
                     "diff": "pixels",
                     "issue": 3960
+                },
+                {
+                    "diff": "dom:document",
+                    "issue": 3960,
+                    "note": "prototype commits 16:54–19:03 (af1a089c0: a list or a composite in text is a span of its own); recorded so the checkpoint can merge"
+                },
+                {
+                    "diff": "dom:span",
+                    "issue": 3960,
+                    "note": "prototype commits 16:54–19:03 (af1a089c0: a list or a composite in text is a span of its own); recorded so the checkpoint can merge"
                 }
             ]
         },
@@ -677,10 +680,6 @@
                     "note": "column functionSymbols unsupported; a matrix has no prop columns"
                 },
                 {
-                    "diff": "dom:math",
-                    "issue": 3960
-                },
-                {
                     "diff": "dom:matrix",
                     "issue": 3960
                 },
@@ -725,6 +724,11 @@
                 {
                     "diff": "pixels",
                     "issue": 3960
+                },
+                {
+                    "diff": "dom:span",
+                    "issue": 3960,
+                    "note": "prototype commits 16:54–19:03 (af1a089c0: a list or a composite in text is a span of its own); recorded so the checkpoint can merge"
                 }
             ]
         },

@@ -53,6 +53,7 @@ impl<'c> Builder<'c> {
         }
         self.check_work_credits(root);
         self.number_all(root);
+        self.num_columns_all();
         self.grid_sources();
         self.value_lists();
         self.spreadsheet_sources();

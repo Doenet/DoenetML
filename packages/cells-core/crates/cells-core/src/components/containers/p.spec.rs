@@ -34,4 +34,17 @@ spec! {
         expect { "c.value" = 3, "b.value" = 2 }
         diagnostics["cells-unsupported-attribute"]
     }
+
+    case "its text is its content's, as it shows, a hidden child left out" {
+        doenet r#"<p name="a">Hello <em>there</em>, <number>3</number><nbsp/>x</p>
+                  <p name="b">a<text hide>b</text><text>c</text></p>
+                  <p name="c" hide>a<text>b</text><text hide>x</text></p>
+                  <p>$a.text $b.text $c.text</p>"#;
+        expect { "a.text" = "Hello there, 3\u{a0}x", "b.text" = "ac", "c.text" = "ab" }
+    }
+
+    case "a text only a build knows is not made, with a warning" {
+        doenet r#"<booleanInput name="h"/><p name="a">a<text hide="$h">b</text></p><p>$a.text</p>"#;
+        diagnostics["cells-unsupported"]
+    }
 }

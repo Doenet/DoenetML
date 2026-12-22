@@ -74,7 +74,7 @@ fn size_number(size: Option<Size>) -> Option<f64> {
 
 /// The component children of `c`, looked through those that stand as
 /// their children.
-fn child_components(doc: &Document, c: CompIdx) -> Vec<CompIdx> {
+pub(super) fn child_components(doc: &Document, c: CompIdx) -> Vec<CompIdx> {
     let mut out = Vec::new();
     for child in doc.children(c) {
         if let Child::Component(k) = child {
@@ -104,12 +104,7 @@ fn parent_of_type(doc: &Document, c: CompIdx, tag: &str) -> Option<CompIdx> {
     None
 }
 
-const VALIGNS: &[&str] = &["top", "middle", "bottom"];
-const HALIGNS: &[&str] = &["start", "center", "end", "justify"];
-const BORDERS: &[&str] = &["none", "minor", "medium", "major"];
-
-/// The largest `colSpan` a cell has, as HTML clamps `colspan`.
-const MAX_COLSPAN: usize = 1000;
+use crate::components::containers::table_layout::{self, BORDERS, HALIGNS, VALIGNS};
 
 /// What a side-by-side or an sbsGroup resolves to. Widths and margins are
 /// percents of the row.
@@ -317,16 +312,16 @@ fn tabular_setting(
     vocabulary(&doc.attr_through(t?, name)?, values, None)
 }
 
-/// A row's or a cell's setting as written: its value, or `fallback` when
-/// it is no value of the vocabulary; none when not written.
+/// A row's or a cell's setting as written and valid, or none: one that is
+/// no value of the vocabulary is read as not written (DIAGNOSTICS-2.8).
 fn own_setting(
     doc: &Document,
     c: Option<CompIdx>,
     name: &str,
     values: &[&str],
-    fallback: &str,
+    _default: &str,
 ) -> Option<String> {
-    vocabulary(&doc.attr_through(c?, name)?, values, Some(fallback))
+    vocabulary(&doc.attr_through(c?, name)?, values, None)
 }
 
 /// One `<column>`'s settings: each none when not written (or no value).
@@ -362,24 +357,40 @@ fn column_layout(doc: &Document, col: CompIdx) -> ColumnSpec {
     }
 }
 
-/// The settings of each `<column>` of tabular `t`, in order.
+/// The settings each column of tabular `t` takes from its `<column>`s, by
+/// column (from 0): each `<column>` lands at its `colNum`, else one past
+/// the one before it, and of two at one column the later wins a setting
+/// both write (`tabular.column-placement`).
 fn column_attributes(doc: &Document, t: CompIdx) -> Vec<ColumnSpec> {
-    child_components(doc, t)
+    let columns: Vec<CompIdx> = child_components(doc, t)
         .into_iter()
         .filter(|&k| is_tag(doc, k, "column"))
-        .map(|k| column_layout(doc, k))
-        .collect()
+        .collect();
+    let landed = table_layout::place_columns(
+        columns
+            .iter()
+            .map(|&k| table_layout::col_num(doc.attr_through(k, "colNum").as_deref())),
+    );
+    let mut out: Vec<ColumnSpec> = Vec::new();
+    for (k, at) in columns.into_iter().zip(landed) {
+        let Some(at) = at else { continue };
+        if out.len() < at {
+            out.resize(at, ColumnSpec::default());
+        }
+        let spec = column_layout(doc, k);
+        let to = &mut out[at - 1];
+        to.width = spec.width.or(to.width);
+        to.halign = spec.halign.or(to.halign.take());
+        to.top_border = spec.top_border.or(to.top_border.take());
+        to.end_border = spec.end_border.or(to.end_border.take());
+    }
+    out
 }
 
-/// How many columns a cell covers: a whole number from 1 to `MAX_COLSPAN`.
+/// How many columns a cell covers: its `colSpan` rounded, from 1 to 1000
+/// (`tabular.num-columns`).
 fn col_span_of(doc: &Document, cell: CompIdx) -> usize {
-    let Some(text) = doc.attr_through(cell, "colSpan") else {
-        return 1;
-    };
-    match text.trim().parse::<f64>() {
-        Ok(n) if n.fract() == 0.0 && n > 0.0 => (n as usize).min(MAX_COLSPAN),
-        _ => 1,
-    }
+    table_layout::col_span(doc.attr_through(cell, "colSpan").as_deref())
 }
 
 fn cells_of(doc: &Document, row: CompIdx) -> Vec<CompIdx> {
@@ -401,8 +412,8 @@ fn row_columns(doc: &Document, row: CompIdx) -> (Vec<usize>, usize) {
     (starts, next)
 }
 
-/// A tabular's columns: its `<column>`s, or the furthest a row reaches,
-/// whichever is more.
+/// A tabular's columns: the furthest column a `<column>` lands at or a
+/// row reaches, whichever is more.
 fn num_columns(doc: &Document, t: CompIdx) -> usize {
     let mut n = column_attributes(doc, t).len();
     for k in child_components(doc, t) {
@@ -415,10 +426,13 @@ fn num_columns(doc: &Document, t: CompIdx) -> usize {
 
 /// A tabular's column settings, one per column; none without a `<column>`.
 fn column_specs(doc: &Document, t: CompIdx) -> Vec<ColumnSpec> {
-    let cols = column_attributes(doc, t);
-    if cols.is_empty() {
+    let has_column = child_components(doc, t)
+        .into_iter()
+        .any(|k| is_tag(doc, k, "column"));
+    if !has_column {
         return Vec::new();
     }
+    let cols = column_attributes(doc, t);
     let n = num_columns(doc, t);
     (0..n)
         .map(|i| cols.get(i).cloned().unwrap_or_default())
@@ -800,7 +814,7 @@ fn held_in_sheet(doc: &Document, cell: CompIdx, sheet: CompIdx) -> bool {
 }
 
 /// The furthest row or column a spreadsheet places a cell at, as the
-/// current core bounds a tabular's columns (`MAX_COLSPAN`).
+/// current core bounds a tabular's columns (`table_layout::MAX_COLUMNS`).
 const MAX_GRID: i64 = 1000;
 
 /// A list of 1-based numbers as written (`hiddenRows="1 2"`).

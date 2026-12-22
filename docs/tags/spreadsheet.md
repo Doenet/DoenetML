@@ -49,7 +49,7 @@ each cell, its headers, its hidden and fixed rows and columns, its width and hei
 cells a reader can type into. The statements are checked both ways: through what is drawn, and
 through the properties that hold it (`$s.numRows`, `$s.cellB3.text`). A cell is reached as a
 `<cell>`, not as a value, so a reference check reads its `text`, `math` or `number`. A reader's
-typing into a cell isn't a step of the case format yet, so what is typed has no cases.
+typing into a cell is the step `typeCell` (`docs/tags/README.md`).
 
 ## The grid
 
@@ -983,6 +983,58 @@ expectedFailures:
             - "cells-banned at"
 ```
 
+```yaml case
+name: typing into a cell prefilled from a reference leaves what it references as it was
+doenetML: |
+    <math name="m1">x^2</math> <text name="t1">hello</text> <number name="n1">5</number> <boolean name="b1">true</boolean>
+    <spreadsheet name="s" minNumRows="2" minNumColumns="4">
+      <row><cell prefill="$m1"/><cell prefill="$t1"/><cell prefill="$n1"/><cell prefill="$b1"/></row>
+    </spreadsheet>
+expect:
+    shows: "x^{2} hello 5 true"
+    renders:
+        s: { kind: spreadsheet, rows: [[x², hello, "5", "true"], ["", "", "", ""]] }
+steps:
+    - do: typeCell
+      name: s
+      cell: A1
+      value: "3(-"
+      expect:
+          shows: "x^{2} hello 5 true"
+    - do: typeCell
+      name: s
+      cell: B1
+      value: "bye"
+      expect:
+          shows: "x^{2} hello 5 true"
+    - do: typeCell
+      name: s
+      cell: C1
+      value: "ab"
+      expect:
+          shows: "x^{2} hello 5 true"
+    - do: typeCell
+      name: s
+      cell: D1
+      value: "1+q"
+      expect:
+          shows: "x^{2} hello 5 true"
+          renders:
+              s: { kind: spreadsheet, rows: [["3(-", bye, ab, "1+q"], ["", "", "", ""]] }
+expectedFailures:
+    cells:
+        ref: "#4286, #2970, #3367, #4032"
+        reason: "a spreadsheet is drawn as a plain table, one a reader can't type into, with no action that takes an edit: the step is refused, and a reference in a cell's prefill is refused (cells-banned)"
+        fails:
+            - "after the load: shows"
+            - "after the load: renders s"
+            - 'after the load: unexpected error cells-banned at "<cell prefill=\"$m1\"/>"'
+            - 'after the load: unexpected error cells-banned at "<cell prefill=\"$t1\"/>"'
+            - 'after the load: unexpected error cells-banned at "<cell prefill=\"$n1\"/>"'
+            - 'after the load: unexpected error cells-banned at "<cell prefill=\"$b1\"/>"'
+            - 'after step 1 (typeCell)'
+```
+
 ## What the reader types
 
 ### spreadsheet.reader-edits: a reader types into any cell, and what they type is the cell's text
@@ -1150,6 +1202,282 @@ expect:
             headerCells: [C3]
 ```
 
+```yaml case
+name: a reader types into a cell written in it and into a place no cell fills, and the cell and its references follow
+doenetML: |
+    <spreadsheet name="s" minNumRows="3" minNumColumns="3">
+      <row><cell>a</cell><cell name="b">2</cell></row>
+    </spreadsheet>
+    <cell name="e" extend="$s.cellB1"/>
+    <p>[$b.text] [$e.text]</p>
+expect:
+    shows: "[2] [2]"
+    renders:
+        s: { kind: spreadsheet, rows: [[a, "2", ""], ["", "", ""], ["", "", ""]] }
+steps:
+    - do: typeCell
+      name: s
+      cell: B1
+      value: "5"
+      expect:
+          shows: "[5] [5]"
+          renders:
+              s: { kind: spreadsheet, rows: [[a, "5", ""], ["", "", ""], ["", "", ""]] }
+    - do: typeCell
+      name: s
+      cell: C3
+      value: "x"
+      expect:
+          renders:
+              s: { kind: spreadsheet, rows: [[a, "5", ""], ["", "", ""], ["", "", x]] }
+expectedFailures:
+    cells:
+        ref: "#4286, #2970, #3367"
+        reason: "a spreadsheet is drawn as a plain table, one a reader can't type into, with no action that takes an edit: the step is refused"
+        fails:
+            - "after the load: shows"
+            - 'after the load: renders s'
+            - 'after the load: unexpected error cells-unknown-prop at "$s.cellB1"'
+            - 'after step 1 (typeCell)'
+```
+
+```yaml case
+name: a formula typed is computed, and clearing a cell leaves the empty text, through a reload
+doenetML: |
+    <spreadsheet name="s" minNumRows="2" minNumColumns="2">
+      <row><cell name="a">3</cell></row>
+    </spreadsheet>
+    <p>[$a.text]</p>
+expect:
+    shows: "[3]"
+steps:
+    - do: typeCell
+      name: s
+      cell: B1
+      value: "=A1*2"
+      expect:
+          renders:
+              s: { kind: spreadsheet, rows: [["3", "6"], ["", ""]] }
+    - do: typeCell
+      name: s
+      cell: A1
+      value: ""
+      expect:
+          shows: "[]"
+          renders:
+              s: { kind: spreadsheet, rows: [["", "0"], ["", ""]] }
+    - do: reload
+      expect:
+          shows: "[]"
+          renders:
+              s: { kind: spreadsheet, rows: [["", "0"], ["", ""]] }
+expectedFailures:
+    cells:
+        ref: "#4286, #2970, #3367"
+        reason: "a spreadsheet is drawn as a plain table, one a reader can't type into, with no action that takes an edit: the step is refused"
+        fails:
+            - "after the load: shows"
+            - 'after step 1 (typeCell)'
+```
+
+```yaml case
+name: a cell copied into another spreadsheet is the same cell, so typing into either changes both
+doenetML: |
+    <spreadsheet name="s" minNumRows="1" minNumColumns="1"><cell name="c">1</cell></spreadsheet>
+    <spreadsheet name="t" minNumRows="1" minNumColumns="1"><cell extend="$c"/></spreadsheet>
+    <p>[$c.text]</p>
+expect:
+    shows: "[1]"
+steps:
+    - do: typeCell
+      name: t
+      cell: A1
+      value: "7"
+      expect:
+          shows: "[7]"
+          renders:
+              s: { kind: spreadsheet, rows: [["7"]] }
+              t: { kind: spreadsheet, rows: [["7"]] }
+expectedFailures:
+    cells:
+        ref: "#4286, #2970, #3367"
+        reason: "a spreadsheet is drawn as a plain table, one a reader can't type into, with no action that takes an edit: the step is refused"
+        fails:
+            - "after the load: shows"
+            - 'after step 1 (typeCell)'
+```
+
+```yaml case
+name: what a reader types is read through the cell as its text, its math and its number
+doenetML: |
+    <spreadsheet name="s" minNumRows="2" minNumColumns="2"><cell>1</cell></spreadsheet>
+    <p><text>$s.cellA1 B</text>; <math simplify>$s.cellA1+1</math>; <number>$s.cellA1+1</number>; <math simplify>$s.cellA1+$s.cellA2</math>; <number>$s.cellA1+$s.cellA2</number></p>
+expect:
+    shows: "1 B; 2; 2; 1+＿; NaN"
+steps:
+    - do: typeCell
+      name: s
+      cell: A1
+      value: "5"
+      expect:
+          renders:
+              s: { kind: spreadsheet, rows: [["5", ""], ["", ""]] }
+    - do: typeCell
+      name: s
+      cell: A2
+      value: "7"
+      expect:
+          renders:
+              s: { kind: spreadsheet, rows: [["5", ""], ["7", ""]] }
+          shows: "5 B; 6; 6; 12; 12"
+    - do: typeCell
+      name: s
+      cell: A1
+      value: "x"
+      expect:
+          renders:
+              s: { kind: spreadsheet, rows: [["x", ""], ["7", ""]] }
+    - do: typeCell
+      name: s
+      cell: A2
+      value: "y"
+      expect:
+          renders:
+              s: { kind: spreadsheet, rows: [["x", ""], ["y", ""]] }
+          shows: "x B; x+1; NaN; x+y; NaN"
+    - do: typeCell
+      name: s
+      cell: A1
+      value: "q("
+      expect:
+          renders:
+              s: { kind: spreadsheet, rows: [["q(", ""], ["y", ""]] }
+    - do: typeCell
+      name: s
+      cell: A2
+      value: "sin(w)"
+      expect:
+          renders:
+              s: { kind: spreadsheet, rows: [["q(", ""], ["sin(w)", ""]] }
+          shows: "q( B; ＿+1; NaN; ＿+\\sin(w); NaN"
+    - do: typeCell
+      name: s
+      cell: A1
+      value: ""
+      expect:
+          renders:
+              s: { kind: spreadsheet, rows: [["", ""], ["sin(w)", ""]] }
+    - do: typeCell
+      name: s
+      cell: A2
+      value: "5"
+      expect:
+          renders:
+              s: { kind: spreadsheet, rows: [["", ""], ["5", ""]] }
+          shows: " B; ＿+1; NaN; ＿+5; NaN"
+expectedFailures:
+    cells:
+        ref: "#4286, #2970, #3367"
+        reason: "a spreadsheet is drawn as a plain table, one a reader can't type into, with no action that takes an edit: the step is refused"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unknown-prop at "$s.cellA1"'
+            - 'after the load: unexpected error cells-unknown-prop at "$s.cellA2"'
+            - 'after step 1 (typeCell)'
+```
+
+```yaml case
+name: a cell extended from a place no cell fills, into a tabular too, follows what is typed there
+doenetML: |
+    <spreadsheet name="s" minNumRows="2" minNumColumns="2"><cell>1</cell></spreadsheet>
+    <cell name="e" extend="$s.cellB2"/>
+    <tabular><row><cell extend="$s.cellA1" name="f"/><cell extend="$s.cellB2" name="g"/></row></tabular>
+expect:
+    references:
+        - { ref: $e.text, value: "" }
+        - { ref: $f.text, value: "1" }
+        - { ref: $g.text, value: "" }
+steps:
+    - do: typeCell
+      name: s
+      cell: A1
+      value: "A"
+      expect:
+          references:
+              - { ref: $f.text, value: A }
+    - do: typeCell
+      name: s
+      cell: B2
+      value: "C"
+      expect:
+          references:
+              - { ref: $e.text, value: C }
+              - { ref: $f.text, value: A }
+              - { ref: $g.text, value: C }
+          renders:
+              s: { kind: spreadsheet, rows: [[A, ""], ["", C]] }
+expectedFailures:
+    cells:
+        ref: "#4286, #2970, #3367"
+        reason: "a spreadsheet is drawn as a plain table, one a reader can't type into, with no action that takes an edit: the step is refused"
+        fails:
+            - "after the load: $f.text is"
+            - 'after the load: unexpected error cells-unknown-prop at "$s.cellA1"'
+            - 'after the load: unexpected error cells-unknown-prop at "$s.cellB2"'
+            - 'after step 1 (typeCell)'
+```
+
+```yaml case
+name: an edit to a fixed cell, a fixed row's cell or a fixed spreadsheet is refused, and others are taken
+principle: [INHERITANCE-1.1, INHERITANCE-1.4]
+doenetML: |
+    <spreadsheet name="s" minNumRows="2" minNumColumns="2">
+      <row><cell fixed>a</cell><cell>b</cell></row>
+      <row fixed><cell>c</cell></row>
+    </spreadsheet>
+    <spreadsheet name="f" fixed minNumRows="1" minNumColumns="1"/>
+expect:
+    renders:
+        s: { kind: spreadsheet, rows: [[a, b], [c, ""]] }
+steps:
+    - { do: typeCell, name: s, cell: A1, value: "1", expect: { renders: { s: { kind: spreadsheet, rows: [[a, b], [c, ""]] } } } }
+    - { do: typeCell, name: s, cell: A2, value: "2", expect: { renders: { s: { kind: spreadsheet, rows: [[a, b], [c, ""]] } } } }
+    - { do: typeCell, name: s, cell: B2, value: "3", expect: { renders: { s: { kind: spreadsheet, rows: [[a, b], [c, "3"]] } } } }
+    - { do: typeCell, name: s, cell: B1, value: "4", expect: { renders: { s: { kind: spreadsheet, rows: [[a, "4"], [c, "3"]] } } } }
+    - { do: typeCell, name: f, cell: A1, value: "5", expect: { renders: { f: { kind: spreadsheet, rows: [[""]] } } } }
+expectedFailures:
+    cells:
+        ref: "#4286, #2970"
+        reason: "a spreadsheet is drawn as a plain table, with no action that takes an edit: the step is refused"
+        fails:
+            - "after the load: renders s"
+            - "after step 1 (typeCell)"
+```
+
+```yaml case
+name: an edit to a disabled cell is refused
+principle: [INHERITANCE-1.1, INHERITANCE-1.4]
+doenetML: <spreadsheet name="d" minNumRows="1" minNumColumns="2"><cell disabled>q</cell></spreadsheet>
+expect:
+    renders:
+        d: { kind: spreadsheet, rows: [[q, ""]] }
+steps:
+    - { do: typeCell, name: d, cell: B1, value: "6", expect: { renders: { d: { kind: spreadsheet, rows: [[q, "6"]] } } } }
+    - { do: typeCell, name: d, cell: A1, value: "5", expect: { renders: { d: { kind: spreadsheet, rows: [[q, "6"]] } } } }
+expectedFailures:
+    js:
+        ref: "#4156"
+        reason: "disabled on a cell doesn't keep the reader from typing into it"
+        fails:
+            - "after step 2 (typeCell): renders d"
+    cells:
+        ref: "#4286, #2970"
+        reason: "disabled is refused on a cell, and the spreadsheet is drawn as a plain table with no action that takes an edit"
+        fails:
+            - "after the load: renders d"
+            - "after step 1 (typeCell)"
+```
+
 ## Copies
 
 ### spreadsheet.extend: `<spreadsheet extend="$s"/>` is the source's cells, shared, then its own rows; a copy's are unlinked
@@ -1290,6 +1618,60 @@ expectedFailures:
         fails:
             - "after the load: $u.evaluatedCellB2.text is"
             - "after step 1 (typeText): $u.evaluatedCellB2.text is"
+```
+
+```yaml case
+name: what is typed into a spreadsheet, its extend or an extend of that, at a written cell or a place no cell fills, is in all three
+doenetML: |
+    <spreadsheet name="s" minNumRows="2" minNumColumns="2"><cell name="c">a</cell></spreadsheet>
+    <spreadsheet name="t" extend="$s"/>
+    <spreadsheet name="u" extend="$t"/>
+    <p>[$c.text]</p>
+expect:
+    shows: "[a]"
+    renders:
+        s: { kind: spreadsheet, rows: [[a, ""], ["", ""]] }
+        t: { kind: spreadsheet, rows: [[a, ""], ["", ""]] }
+        u: { kind: spreadsheet, rows: [[a, ""], ["", ""]] }
+steps:
+    - do: typeCell
+      name: t
+      cell: A1
+      value: "b"
+      expect:
+          shows: "[b]"
+          renders:
+              s: { kind: spreadsheet, rows: [[b, ""], ["", ""]] }
+              t: { kind: spreadsheet, rows: [[b, ""], ["", ""]] }
+              u: { kind: spreadsheet, rows: [[b, ""], ["", ""]] }
+    - do: typeCell
+      name: u
+      cell: B2
+      value: "c"
+      expect:
+          renders:
+              s: { kind: spreadsheet, rows: [[b, ""], ["", c]] }
+              t: { kind: spreadsheet, rows: [[b, ""], ["", c]] }
+              u: { kind: spreadsheet, rows: [[b, ""], ["", c]] }
+    - do: typeCell
+      name: s
+      cell: B2
+      value: "d"
+      expect:
+          renders:
+              s: { kind: spreadsheet, rows: [[b, ""], ["", d]] }
+              t: { kind: spreadsheet, rows: [[b, ""], ["", d]] }
+              u: { kind: spreadsheet, rows: [[b, ""], ["", d]] }
+expectedFailures:
+    cells:
+        ref: "#4286, #2970, #3367"
+        reason: "a spreadsheet is drawn as a plain table, one a reader can't type into, with no action that takes an edit: the step is refused"
+        fails:
+            - "after the load: shows"
+            - "after the load: renders s"
+            - "after the load: renders t"
+            - "after the load: renders u"
+            - 'after step 1 (typeCell)'
 ```
 
 ### spreadsheet.copied-cells: cells, rows, columns and ranges copied into a spreadsheet are placed there, and stay linked
@@ -1537,18 +1919,77 @@ expectedFailures:
             - "after step 2 (typeMath): unexpected error cells-unsupported at \"$s.rows[$n]\""
 ```
 
+```yaml case
+name: typing into a copied range, row, column or cell changes its source, a place no cell fills too, and typing into the source changes the copy
+doenetML: |
+    <spreadsheet name="s" minNumRows="2" minNumColumns="2">
+      <row><cell>a</cell><cell>b</cell></row>
+      <row><cell>c</cell></row>
+    </spreadsheet>
+    <spreadsheet name="t" minNumRows="2" minNumColumns="2">$s.rangeA1B2</spreadsheet>
+    <spreadsheet name="u" minNumRows="2" minNumColumns="2">
+      <row extend="$s.row2"/>
+      <column extend="$s.columnB" colNum="3"/>
+      <cell extend="$s.cellA1" rowNum="2" colNum="1"/>
+    </spreadsheet>
+expect:
+    renders:
+        s: { kind: spreadsheet, rows: [[a, b], [c, ""]] }
+        t: { kind: spreadsheet, rows: [[a, b], [c, ""]] }
+        u: { kind: spreadsheet, rows: [[c, "", b], [a, "", ""]] }
+steps:
+    - do: typeCell
+      name: t
+      cell: A1
+      value: "1"
+      expect:
+          renders:
+              s: { kind: spreadsheet, rows: [["1", b], [c, ""]] }
+              t: { kind: spreadsheet, rows: [["1", b], [c, ""]] }
+              u: { kind: spreadsheet, rows: [[c, "", b], ["1", "", ""]] }
+    - do: typeCell
+      name: u
+      cell: B1
+      value: "2"
+      expect:
+          renders:
+              s: { kind: spreadsheet, rows: [["1", b], [c, "2"]] }
+              t: { kind: spreadsheet, rows: [["1", b], [c, "2"]] }
+              u: { kind: spreadsheet, rows: [[c, "2", b], ["1", "", "2"]] }
+    - do: typeCell
+      name: s
+      cell: B1
+      value: "3"
+      expect:
+          renders:
+              s: { kind: spreadsheet, rows: [["1", "3"], [c, "2"]] }
+              t: { kind: spreadsheet, rows: [["1", "3"], [c, "2"]] }
+              u: { kind: spreadsheet, rows: [[c, "2", "3"], ["1", "", "2"]] }
+expectedFailures:
+    cells:
+        ref: "#4286, #2970, #3367"
+        reason: "a spreadsheet is drawn as a plain table, one a reader can't type into, with no action that takes an edit: the step is refused"
+        fails:
+            - "after the load: renders s: rows[2]"
+            - "after the load: renders t"
+            - "after the load: renders u: rows[1]"
+            - "after the load: renders u: rows[2][1]"
+            - "after the load: renders u: rows[2][3]"
+            - 'after the load: unexpected error cells-unknown-prop at "$s.rangeA1B2"'
+            - 'after the load: unexpected error cells-unknown-prop at "$s.row2"'
+            - 'after the load: unexpected error cells-unknown-prop at "$s.columnB"'
+            - 'after the load: unexpected error cells-unknown-prop at "$s.cellA1"'
+            - 'after step 1 (typeCell)'
+```
+
 ## Open items
 
-- **Typing into a cell.** The case format has no step for a reader typing into a spreadsheet's cell
-  (the format feature `a step that types into a spreadsheet cell`), so `spreadsheet.reader-edits`
-  is checked only through what is drawn, which cells a reader can type into: what they type, and
-  that `fixed` and `disabled` refuse it, have no cases yet.
 - **A column's width** in a spreadsheet, as drawn, isn't read by `renders`: no statement yet.
 - **Size properties.** `$s.width` and `$s.height` show nothing on the JavaScript core (#4006): no
   case reads them.
 - **A word in `rowNum` or `colNum`** that isn't letters (`!`): no statement yet.
 - **`copyWithState`** of a spreadsheet starts from what the reader typed into the source
-  (COPIES-1.2): typing into a cell has no step yet, so no case reads it.
+  (COPIES-1.2): no case checks it with `typeCell` yet.
 - **A copy's copied formula.** `spreadsheet.extend` has every formula in a copy see its cells; no
   case reads a formula copied from the source over the copy's own rows.
 - **An index into a range** (`$s.rangeB2C3[1][2]`): no statement yet.

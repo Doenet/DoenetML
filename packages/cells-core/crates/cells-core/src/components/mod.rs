@@ -12,6 +12,7 @@
 //! and children, is [`decl`]'s.
 
 pub(crate) mod containers;
+pub(crate) mod current_actions;
 mod decl;
 pub(crate) mod define;
 pub(crate) mod derived;
@@ -206,14 +207,14 @@ component_types! {
     Title => containers::title::DEFINITION,
     Ref => containers::reference::DEFINITION,
     List => containers::check_work::block::TAGS["ul"],
-    ListItem => containers::check_work::block::TAGS["li"],
+    ListItem => containers::check_work::list_item::TAGS["li"],
     InlineMath => containers::inline_math::DEFINITION,
     DisplayMath => containers::display_math::DEFINITION,
     MathRow => containers::math_row::DEFINITION,
     Aside => containers::aside::DEFINITION,
     SideBySide => containers::side_by_side::DEFINITION,
     Stack => containers::stack::DEFINITION,
-    Tabular => containers::tabular::DEFINITION,
+    Tabular => containers::tabular::TABULAR,
     Spreadsheet => containers::spreadsheet::DEFINITION,
     SpreadsheetGrid => containers::spreadsheet::grid::DEFINITION,
     SpreadsheetRow => containers::spreadsheet::grid_row::DEFINITION,
@@ -782,6 +783,15 @@ impl ComponentType {
 
     /// A prop name with the current core's spellings mapped to ours.
     pub fn canonical_prop(self, name: &str) -> &str {
+        // `numValues` alone needs the table read (`alternate_names`).
+        if name != "numValues" {
+            return self
+                .def()
+                .alternate_names
+                .iter()
+                .find(|(from, _)| *from == name)
+                .map_or(name, |(_, to)| to);
+        }
         self.alternate_names()
             .find(|(from, _)| *from == name)
             .map_or(name, |(_, to)| to)
@@ -1669,6 +1679,18 @@ impl ComponentType {
         matches!(self.encloses(), Some(Encloses::Notation))
     }
 
+    /// The part of a tabular the type is (`docs/tags/tabular.md`): where a
+    /// table's layout reads it (#4023).
+    pub fn table_part(self) -> Option<TablePart> {
+        match self {
+            ComponentType::Tabular => Some(TablePart::Tabular),
+            ComponentType::Row => Some(TablePart::Row),
+            ComponentType::Cell => Some(TablePart::Cell),
+            ComponentType::Col => Some(TablePart::Column),
+            _ => None,
+        }
+    }
+
     /// Whether the type is a sticky group ([`Encloses::Sticky`]).
     pub fn is_sticky_group(self) -> bool {
         matches!(self.encloses(), Some(Encloses::Sticky { .. }))
@@ -2138,10 +2160,21 @@ mod tests {
         // condition (`!$p.open`), whose references are planned already.
         // `list_read_opts` reads how a math list reads its items' text, its
         // `splitSymbols` and `functionSymbols` (#2986).
+        // A label's text with its elements shown (`children_shown`,
+        // #2984) one more.
+        // `shows_correctness` reads whether an element writing no
+        // `showCorrectness` shows it, a matching's item feedback (#3349).
+        // `object_refs` reads a constraint's objects through a `<group>`
+        // (PLACEMENT-1.2).
+        // `element_refs` was dropped again (object_refs replaced it,
+        // 852498180).
+        // `rendered_text` is a `<p>`'s or an `<li>`'s content as it shows
+        // in text (#3837). `ref_written_tag` and `ref_written_text` read the
+        // tag and the heading flags written on a ref's target (#4150).
         // `own_elem` names the element a spreadsheet plans, whose grid's
         // counts alias its own (ADR 0131). `within` says a `<cell>` sits in
         // a spreadsheet, whose cells a reader types into (ADR 0131).
-        const PLAN_CTX_METHODS: usize = 102;
+        const PLAN_CTX_METHODS: usize = 107;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

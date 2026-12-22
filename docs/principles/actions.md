@@ -1978,13 +1978,6 @@ steps:
     - do: click
       name: uv
       expect: { shows: "" }
-expectedFailures:
-    cells:
-        ref: "#3461"
-        reason: "the emptied list saves as the text of a blank, and reloads as one blank item"
-        fails:
-            - "after a save and reload: <document>"
-            - "after a save and reload: it saves"
 ```
 
 ```yaml case
@@ -2621,7 +2614,7 @@ expectedFailures:
             - 'after the load: no error at "<updateValue name=\"three\"'
             - "after step 1 (click): shows"
             - 'after step 1 (click): no error at "<updateValue name=\"three\"'
-            - "after a save and reload: <document>"
+            - "after a save and reload: <span>"
 ```
 
 ```yaml case
@@ -2927,14 +2920,11 @@ expectedFailures:
             - 'after step 1 (click): unexpected warning doenet-w0102 at "<callAction name=\"ca\" target=\"$l\"'
     cells:
         ref: "#2690"
-        reason: "value is an unsupported attribute, and a list has no append (w0102)"
+        reason: "a list has no append action: an error at actionName, an error box in place of the button"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<callAction name=\"ca\" target=\"$l\"'
-            - 'after the load: unexpected warning doenet-w0102 at "<callAction name=\"ca\" target=\"$l\"'
-            - "after step 1 (click): shows"
-            - 'after step 1 (click): unexpected error cells-unsupported-attribute at "<callAction name=\"ca\" target=\"$l\"'
-            - 'after step 1 (click): unexpected warning doenet-w0102 at "<callAction name=\"ca\" target=\"$l\"'
+            - 'after the load: unexpected error cells-no-such-action at "actionName=\"append\""'
+            - "after step 1 (click): Error: no click for a <_error>"
 ```
 
 ```yaml case
@@ -2968,16 +2958,6 @@ expectedFailures:
             - 'after the load: no error at "actionName=\"spin\""'
             - 'after step 1 (click): pb shows'
             - 'after step 1 (click): no error at "actionName=\"spin\""'
-    cells:
-        ref: "#3934"
-        reason: "a warning at the callAction, not an error at actionName: it is a button"
-        fails:
-            - 'after the load: pb shows'
-            - 'after the load: no error at "actionName=\"spin\""'
-            - 'after the load: unexpected warning doenet-w0102 at "<callAction name=\"ca\"'
-            - 'after step 1 (click): pb shows'
-            - 'after step 1 (click): no error at "actionName=\"spin\""'
-            - 'after step 1 (click): unexpected warning doenet-w0102 at "<callAction name=\"ca\"'
 ```
 
 ```yaml case
@@ -3016,15 +2996,6 @@ expectedFailures:
             - 'after step 1 (click): pk shows'
             - 'after step 1 (click): no error at "actionName=\"spin\""'
             - 'after step 1 (click): unexpected warning doenet-w0102 at "<callAction name=\"ca\"'
-    cells:
-        ref: "#3934"
-        reason: "a warning at the callAction, not an error at actionName, and what is chained to it runs"
-        fails:
-            - 'after the load: no error at "actionName=\"spin\""'
-            - 'after the load: unexpected warning doenet-w0102 at "<callAction name=\"ca\"'
-            - 'after step 1 (click): no error at "actionName=\"spin\""'
-            - 'after step 1 (click): unexpected warning doenet-w0102 at "<callAction name=\"ca\"'
-            - 'after step 1 (click): pk shows'
 ```
 
 ```yaml case
@@ -3066,18 +3037,6 @@ expectedFailures:
             - 'after step 1 (click): no error at "actionName=\"resample\""'
             - 'after step 1 (click): pi shows'
             - 'after step 1 (click): unexpected warning doenet-w0102 at "<callAction name=\"again2\"'
-    cells:
-        ref: "#3934, #3011"
-        reason: "no resample action at all: a warning (doenet-w0102) at each callAction, not an error at actionName; each is a button, and what is chained to it runs"
-        fails:
-            - 'after the load: pb shows'
-            - 'after the load: no error at "actionName=\"resample\""'
-            - 'after the load: unexpected warning doenet-w0102 at "<callAction name=\"again\" target=\"$s\" actionName=\"resample\"><label>Resample</label></callAction>"'
-            - 'after the load: unexpected warning doenet-w0102 at "<callAction name=\"again2\" target=\"$s\" actionName=\"resample\"/>"'
-            - 'after step 1 (click): no error at "actionName=\"resample\""'
-            - 'after step 1 (click): unexpected warning doenet-w0102 at "<callAction name=\"again\" target=\"$s\" actionName=\"resample\"><label>Resample</label></callAction>"'
-            - 'after step 1 (click): unexpected warning doenet-w0102 at "<callAction name=\"again2\" target=\"$s\" actionName=\"resample\"/>"'
-            - 'after step 1 (click): pi shows'
 ```
 
 ```yaml case

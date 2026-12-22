@@ -127,7 +127,7 @@ expect: { shows: "«a» «b» «a» «b» «a» «b» «a» «b» «a» «b»" }
 expectedFailures:
     cells:
         ref: "#3893"
-        reason: 'an extend of a <select> is refused (cells-banned), and an extend of a <p> holding one shows nothing'
+        reason: 'an extend of a <select> is refused (cells-banned), and so is an extend of a <p> holding one (cells-uncopyable-type: rebuilt, it would draw again, #3839)'
         fails:
             - "after the load (variant 1): shows"
             - "after the load (variant 2): shows"
@@ -136,6 +136,8 @@ expectedFailures:
             - 'unexpected error cells-banned at "<select extend=\"$b\" name=\"b2\"/>"'
             - 'unexpected error cells-banned at "<select extend=\"$a2\"/>"'
             - 'unexpected error cells-banned at "<select extend=\"$b2\"/>"'
+            - 'unexpected error cells-uncopyable-type at "<p extend=\"$p1\" name=\"p2\"/>"'
+            - 'unexpected error cells-boxed-referent at "<p extend=\"$p2\"/>"'
 ```
 
 ```yaml case
@@ -1408,14 +1410,14 @@ steps:
 expectedFailures:
     cells:
         ref: "#3837"
-        reason: "a <p> has no text property"
+        reason: "a <p>'s text through a conditional is not known before a build: a warning, and no text"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$p.text"'
+            - 'after the load: unexpected warning cells-unsupported at "<p name=\"p\"><conditionalContent>\n  <case condition=\"$n > 0\"><text>dog</text> mouse <text>cat</text></case>\n  <else><text>bird</text><text>fish</text></else>\n</conditionalContent></p>"'
             - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$p.text"'
+            - 'after step 1 (typeMath): unexpected warning cells-unsupported at "<p name=\"p\"><conditionalContent>\n  <case condition=\"$n > 0\"><text>dog</text> mouse <text>cat</text></case>\n  <else><text>bird</text><text>fish</text></else>\n</conditionalContent></p>"'
             - "after step 2 (typeMath): shows"
-            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$p.text"'
+            - 'after step 2 (typeMath): unexpected warning cells-unsupported at "<p name=\"p\"><conditionalContent>\n  <case condition=\"$n > 0\"><text>dog</text> mouse <text>cat</text></case>\n  <else><text>bird</text><text>fish</text></else>\n</conditionalContent></p>"'
 ```
 
 ```yaml case
@@ -1442,19 +1444,6 @@ steps:
           {
               shows: "[false] Hidden: false. Greeting: Hello! [true] Hidden: false. Greeting: Hello!",
           }
-expectedFailures:
-    cells:
-        ref: "#3868"
-        reason: "a bare reference to a <group> is refused"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-uncopyable-type at ""'
-            - "after step 1 (setBoolean): shows"
-            - 'after step 1 (setBoolean): unexpected error cells-uncopyable-type at ""'
-            - "after step 2 (setBoolean): shows"
-            - 'after step 2 (setBoolean): unexpected error cells-uncopyable-type at ""'
-            - "after step 3 (setBoolean): shows"
-            - 'after step 3 (setBoolean): unexpected error cells-uncopyable-type at ""'
 ```
 
 ```yaml case
@@ -2197,12 +2186,6 @@ expect:
     diagnostics:
         - { level: error, marks: $sec2.cc.x, code: doenet-e0093 }
         - { level: error, marks: "$outer[1].cc.x", code: doenet-e0093 }
-expectedFailures:
-    cells:
-        ref: "#3839"
-        reason: "the copied section's conditional shows nothing"
-        fails:
-            - 'after the load: shows'
 ```
 
 ```yaml case

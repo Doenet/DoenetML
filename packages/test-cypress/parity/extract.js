@@ -118,6 +118,17 @@ function extractDocument({ unwrapComposites = false } = {}) {
                     n.type === "element" &&
                     typeof n.name === "string"
                 ) {
+                    // the cells core sends a spreadsheet as a `tabular`
+                    // with its grid of cells, which the prototype draws as
+                    // a spreadsheet (`TabularOrSpreadsheet`): it is one
+                    if (
+                        n.name === "tabular" &&
+                        n.data?.props &&
+                        typeof n.data.props === "object" &&
+                        "cells" in n.data.props
+                    ) {
+                        return "spreadsheet";
+                    }
                     return n.name;
                 }
             }
@@ -144,11 +155,23 @@ function extractDocument({ unwrapComposites = false } = {}) {
      * sequence, a repeat and its instances, a group, a collect, a select...):
      * `<span id={compositeName}>`, keyed by that name
      * (`doenetml`'s `renderers/utils/composites.tsx`), so that a link to the
-     * composite scrolls to it. The prototype draws a composite's items in
-     * place with no element of their own, so with `unwrapComposites` (the
-     * JavaScript viewer's render) the span is left out: its children and its
-     * text (the `", "` between list items) stand where it stood. Only a span
-     * with an id and no other attribute, whose React key is that id, is one.
+     * composite scrolls to it. The prototype draws a list or a composite in
+     * text as a span with its id too (the cells view's `span` element,
+     * #4042), but not around each instance of a repeat or a copy of a
+     * composite. So with `unwrapComposites` the span is left out on both
+     * sides: its children and its text (the `", "` between list items) stand
+     * where it stood. Only a span with an id and no other attribute is one:
+     * in the JavaScript viewer one whose React key is that id, in the
+     * prototype one drawn for the view's `span` element.
+     *
+     * Accepted difference (user decision, 2026-12-22, from the span count
+     * on the sample): the prototype does not add the span for an unnamed
+     * composite (`_id_N`: a copy of a composite, a repeat and its
+     * instances). It is invisible to layout (inline, no attributes or
+     * styling), to CSS (no DoenetViewer rule selects a bare span outside a
+     * feedback) and to the accessibility tree (role generic, no name), and
+     * no author's ref can target an unnamed composite. Named lists and
+     * composites keep a wrapper with their id in the prototype (Y2).
      */
     function isCompositeSpan(el) {
         if (!unwrapComposites || el.tagName !== "SPAN") return false;
@@ -159,7 +182,31 @@ function extractDocument({ unwrapComposites = false } = {}) {
         // composite's
         if (el.parentElement?.closest("label")) return false;
         const f = fiberOf(el);
-        return !!f && f.key === el.id;
+        if (!f) return false;
+        // the JavaScript viewer's: keyed by the composite's name
+        if (f.key === el.id) return true;
+        // the prototype's (#4042): the cells view sends a list or a
+        // composite in text as a `span` element carrying its id
+        // (the host fiber's props are the element's; the view's node is on
+        // the component that drew it)
+        let g = f.return;
+        while (g && typeof g.type === "string") g = g.return;
+        const n = g?.memoizedProps?.node;
+        // An author's own `<span>` is a `span` element too. For a view
+        // that doesn't mark its wrapper yet, tell them apart by what they hold and their
+        // names: the wrapper holds its items (components) and carries the
+        // list's or composite's id, an author's unnamed span a generated
+        // `_id_N` (an author's named span holding components is the case
+        // this gets wrong)
+        if (!n || typeof n !== "object" || n.type !== "element") return false;
+        // the view marks its wrapper with the wrapped tag (Y2, #4042)
+        if (n.data?.props?.wraps) return true;
+        return (
+            n.name === "span" &&
+            !/^_id_/.test(el.id) &&
+            Array.isArray(n.children) &&
+            n.children.some((c) => c && typeof c === "object")
+        );
     }
     function ownText(el) {
         let t = "";
@@ -266,7 +313,21 @@ function extractDocument({ unwrapComposites = false } = {}) {
         }
         if (el.classList.contains("jxgbox")) {
             push(el, d, sigOf(el), "", cs);
+            // a label JSXGraph keeps in the board but hides (a point's
+            // label switched off, an object hidden or off the board) is not
+            // drawn: leave it out, as an element of the page is
             const labels = [...el.querySelectorAll(".JXGtext")]
+                .filter((t) => {
+                    if (getComputedStyle(t).visibility === "hidden") {
+                        return false;
+                    }
+                    for (let e = t; e && e !== el; e = e.parentElement) {
+                        if (getComputedStyle(e).display === "none") {
+                            return false;
+                        }
+                    }
+                    return true;
+                })
                 .map((t) => t.textContent.replace(/\s+/g, " ").trim())
                 .filter(Boolean)
                 .sort();

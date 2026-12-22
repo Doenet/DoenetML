@@ -18,6 +18,11 @@ pub(crate) const PER_SCOPE: u8 = 4;
 pub(crate) const BLOCK: u8 = 8;
 /// Has no view of its own.
 pub(crate) const OMITTED: u8 = 16;
+/// Stands as its children, but in text (out of a graph, a table, a
+/// side-by-side or an input) in a span of its own carrying its id, as
+/// DoenetViewer draws a list or a composite (`<span id="nl"><span
+/// id="nl:1">…</span>, …</span>`): the user's decision on #4042.
+pub(crate) const WRAPPED: u8 = 32;
 
 /// The kinds of type `ty`, as bits.
 pub(crate) fn kinds(ty: ComponentType) -> u8 {
@@ -48,8 +53,51 @@ fn of_tag(tag: &str) -> u8 {
     if OMITTED_TAGS.contains(&tag) {
         k |= OMITTED;
     }
+    if WRAPPED_TAGS.contains(&tag) {
+        k |= WRAPPED;
+    }
     k
 }
+
+/// The lists and composites drawn in a span of their own: all that stand
+/// as their children but a label, a case, a postponed container, a sticky
+/// group, a spreadsheet's cell block, an `asList` and a module, which
+/// DoenetViewer draws as their children alone.
+const WRAPPED_TAGS: &[&str] = &[
+    "repeat",
+    "repeatForSequence",
+    "collect",
+    "group",
+    "select",
+    "conditionalContent",
+    "pointList",
+    "numberList",
+    "textList",
+    "booleanList",
+    "mathList",
+    "matrixRow",
+    "matrixColumn",
+    "cumulativeSum",
+    "cumulativeProduct",
+    "cumulativeMin",
+    "cumulativeMax",
+    "differences",
+    "sort",
+    "shuffle",
+    "sequence",
+    "selectRandomNumbers",
+    "sampleRandomNumbers",
+    "selectPrimeNumbers",
+    "samplePrimeNumbers",
+    "intervalList",
+    "selectFromSequence",
+    "intersection",
+    "sampleMultivariateRandomNumber",
+    "sortIndices",
+    "tally",
+    "binCounts",
+    "split",
+];
 
 const TRANSPARENT_TAGS: &[&str] = &[
     "repeat",
@@ -71,6 +119,8 @@ const TRANSPARENT_TAGS: &[&str] = &[
     "textList",
     "booleanList",
     "mathList",
+    "matrixRow",
+    "matrixColumn",
     "cumulativeSum",
     "cumulativeProduct",
     "cumulativeMin",
@@ -112,6 +162,8 @@ const LIST_LIKE_TAGS: &[&str] = &[
     "textList",
     "booleanList",
     "mathList",
+    "matrixRow",
+    "matrixColumn",
     "cumulativeSum",
     "cumulativeProduct",
     "cumulativeMin",
@@ -145,6 +197,9 @@ const BLOCK_TAGS: &[&str] = &[
     // commas between them (LISTS-2.1, #3977).
     "row",
     "cell",
+    // A list's item sits in no list of values: a repeat making them draws
+    // no commas between them (#4126).
+    "li",
     "spreadsheet",
     "sideBySide",
     "stack",

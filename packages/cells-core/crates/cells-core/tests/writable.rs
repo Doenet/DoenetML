@@ -128,14 +128,16 @@ fn census() {
     assert_eq!(golden.0, 537, "the golden set as Context counted it");
     // A label drawn where it is written has an anchor (a label in a
     // graph), two author's values at their defaults: `sir.doenet`'s three
-    // legend labels count two each here.
+    // legend labels count two each here. A label's `<m>` is its LaTeX, a
+    // given text of the label's join as its written text is (#2984):
+    // `sir.doenet`'s three count one each.
     // A spreadsheet's grid (ADR 0131) holds what a reader types at each
     // place no `<cell>` fills, essential and written by `onChange`:
     // `sir.doenet`'s table of 202 rows by 4 columns counts its 808 places
     // here, and its four literal heading cells, now text a reader may type
     // over, one each; its spreadsheet's `fixed`, which `onChange` reads,
     // one.
-    assert_eq!(sir.0, 2771, "sir.doenet as Context counted it");
+    assert_eq!(sir.0, 2774, "sir.doenet as Context counted it");
     // A collapsible section's open state is the reader's to write (ADR
     // 0084): one each, where a section is collapsible or may be. An
     // answer's `justSubmitted` (ADR 0097, amended): one each. A typed

@@ -1335,6 +1335,71 @@ fn copies_1_4_an_answer_in_a_copied_section_grades_its_own_input() {
     assert_eq!(v(&doc, "s2.a", "creditAchieved"), 1.0);
 }
 
+/// COPIES-1.4 (#3839): a conditional inside a copied section is the
+/// copy's own, deciding its case from the copy's input.
+#[test]
+fn copies_1_4_a_conditional_in_a_copied_section_reads_its_own_input() {
+    let mut doc = load(
+        r#"<section name="s"><booleanInput name="b"/><p name="p"><conditionalContent><case condition="$b">yes</case><else>no</else></conditionalContent></p></section>
+           <section copy="$s" name="s2"/>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "s.p"), "no");
+    assert_eq!(text(&doc, "s2.p"), "no");
+    set(&mut doc, "s.b", "value", 1.0);
+    assert_eq!(text(&doc, "s.p"), "yes");
+    assert_eq!(text(&doc, "s2.p"), "no");
+    set(&mut doc, "s2.b", "value", 1.0);
+    assert_eq!(text(&doc, "s2.p"), "yes");
+}
+
+/// REFERENCES-1.9 (#3839): an extend of what holds a conditional shows
+/// the case its original shows; one whose cases hold an input is refused,
+/// since its cases would be made anew.
+#[test]
+fn references_1_9_an_extend_of_what_holds_a_conditional() {
+    let mut doc = load(
+        r#"<booleanInput name="b"/><p name="p">G: <conditionalContent><case condition="$b">hi</case><else>bye</else></conditionalContent></p>
+           <p extend="$p" name="q"/>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "q"), "G: bye");
+    set(&mut doc, "b", "value", 1.0);
+    assert_eq!(text(&doc, "q"), "G: hi");
+    let doc = load(
+        r#"<booleanInput name="b"/><group name="g"><conditionalContent condition="$b"><mathInput/></conditionalContent></group>
+           <p>$g</p>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .any(|d| d.code == "cells-unsupported" && d.message.contains("conditional")),
+        "{:?}",
+        doc.diagnostics()
+    );
+}
+
+/// REFERENCES-1.2 (#3868): a bare `$g` written in a case shows the group
+/// again, as it does outside one.
+#[test]
+fn references_1_2_a_bare_group_reference_in_a_case_shows_it() {
+    let mut doc = load(
+        r#"<p name="a"><group name="g">Hello $n</group></p><number name="n">1</number>
+           <booleanInput name="b"/>
+           <p name="q"><conditionalContent condition="$b">$g</conditionalContent></p>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .all(|d| d.kind != DiagnosticKind::Error)
+    );
+    assert_eq!(text(&doc, "q"), "");
+    set(&mut doc, "b", "value", 1.0);
+    assert_eq!(text(&doc, "q"), "Hello 1");
+}
+
 /// COPIES-1.1 (#3015): a copy of an answer is a new answer, its input its
 /// own: each grades what is submitted to it alone.
 #[test]

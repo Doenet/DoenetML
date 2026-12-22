@@ -33,6 +33,9 @@ macro_rules! containers {
 
 pub(crate) mod image;
 pub(crate) mod layout;
+pub(crate) mod table_layout;
+pub(crate) mod tabular;
+pub(crate) use tabular::row;
 pub(crate) mod markup;
 pub(crate) mod media;
 pub(crate) mod reference;
@@ -88,10 +91,6 @@ mod side_by_side_spec;
 #[cfg(all(test, feature = "testing"))]
 #[path = "stack.spec.rs"]
 mod stack_spec;
-
-#[cfg(all(test, feature = "testing"))]
-#[path = "tabular.spec.rs"]
-mod tabular_spec;
 
 #[cfg(all(test, feature = "testing"))]
 #[path = "row.spec.rs"]
@@ -361,26 +360,6 @@ containers! {
 
     /// `<stack>`: its children one above the other.
     stack: ["stack"];
-
-    /// `<tabular>`: a table of `<row>`s, after its `<column>`s. Its size,
-    /// alignment and borders are presentation, as written (ADR 0089); a
-    /// cell's alignment and borders fall back on its row's, its column's
-    /// and the tabular's.
-    tabular: ["tabular"] {
-        list_item: Top,
-        presentation { width, height, halign, valign, topBorder, startBorder, bottomBorder, endBorder }
-    };
-
-    /// `<row>` of a tabular or spreadsheet: where it lands (`rowNum`), its
-    /// alignment and borders, and whether it is a header, are
-    /// presentation, as written (ADR 0089).
-    row: ["row"] {
-        props {
-            // Shown or not, a display setting (ADR 0071, #2982).
-            hide: display,
-        }
-        presentation { rowNum, header, halign, valign, startBorder, bottomBorder }
-    };
 
     /// `<legend>` of a graph: one `<label>` per curve, in the order the
     /// graph's curves appear.

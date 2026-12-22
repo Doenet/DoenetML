@@ -36,6 +36,19 @@ function byName(root: any, name: string) {
     );
 }
 
+/** `children` with a list's or a composite's own span (#4042) looked
+ * through, to what it holds: for a test of what a list shows, not of the
+ * span ("draws a list or a composite as a span of its own"). */
+function through(root: any, children: any[]): any[] {
+    return children.flatMap((c: any) => {
+        if (typeof c === "string") return [c];
+        const el = root.elements[c.id];
+        return el?.type === "element" && el.name === "span"
+            ? through(root, el.children)
+            : [c];
+    });
+}
+
 /** What a graphical object in a graph sends of a label it doesn't have
  * (#3344): no text, and where its label would sit, its default; with its
  * style and whether a drag may move it (#3292), here one nothing holds. */
@@ -49,17 +62,41 @@ const noLabel = (labelPosition?: string) => ({
 
 describe("flat DAST", () => {
     /** The children of each `<p>`, each element as `<name>` and the text
-     * its props show. */
+     * its props show. A list's or a composite's own span (#4042) is looked
+     * through, to what it holds; "draws a list or a composite as a span of
+     * its own" tests the span. */
     function paragraphs(root: any) {
-        return byName(root, "p").map((e: any) =>
-            e.children.map((c: any) => {
-                if (typeof c === "string") return c;
+        const content = (children: any[]): string[] =>
+            children.flatMap((c: any) => {
+                if (typeof c === "string") return [c];
                 const el = root.elements[c.id] as any;
+                if (el.name === "span") return content(el.children);
                 const props = el.data.props ?? {};
-                return `<${el.name}>${props.text ?? props.value ?? props.latex ?? props.coordsLatex ?? ""}`;
-            }),
-        );
+                return [
+                    `<${el.name}>${props.text ?? props.value ?? props.latex ?? props.coordsLatex ?? ""}`,
+                ];
+            });
+        return byName(root, "p").map((e: any) => content(e.children));
     }
+
+    it("draws a list or a composite as a span of its own, holding its items and their commas (#4042)", async () => {
+        const bridge = await load(`<p><numberList name="nl">1 2</numberList></p>
+<p><group name="g">a <text>b</text></group></p>`);
+        const root = bridge.flatDast();
+        const [p1, p2] = byName(root, "p");
+        const span = (p: any) => root.elements[p.children[0].id];
+        expect(p1.children).toHaveLength(1);
+        expect(span(p1)).toMatchObject({
+            name: "span",
+            data: { htmlId: "nl" },
+        });
+        expect(
+            span(p1).children.map((c: any) =>
+                typeof c === "string" ? c : root.elements[c.id].data.htmlId,
+            ),
+        ).toEqual(["nl:1", ", ", "nl:2"]);
+        expect(span(p2)).toMatchObject({ name: "span", data: { htmlId: "g" } });
+    });
 
     it("draws each entry of a value list by its own renderer, separated by commas (ADR 0041)", async () => {
         const bridge = await load(`<p><list type="number">1 2.5 3</list></p>
@@ -328,9 +365,10 @@ showBorder="false" displayMode="inline" />`),
         const root = bridge.flatDast();
         const [doc] = byName(root, "document");
         const texts = byName(root, "text").map((e) => e.data.id);
-        expect(doc.children.filter((c) => typeof c !== "string")).toEqual(
-            texts.map((id) => ({ id, annotation: "original" })),
-        );
+        // The group is a span of its own (#4042), holding its texts.
+        expect(
+            through(root, doc.children).filter((c) => typeof c !== "string"),
+        ).toEqual(texts.map((id) => ({ id, annotation: "original" })));
         expect(byName(root, "number")).toEqual([]);
     });
 
@@ -432,7 +470,7 @@ describe("values and lists", () => {
 <p name="rn"><repeatForSequence from="1" to="2" valueName="w" asList="false">$w</repeatForSequence></p>`);
         const root = bridge.flatDast();
         const texts = (e: any) =>
-            e.children.map((c: any) => {
+            through(root, e.children).map((c: any) => {
                 if (typeof c === "string") return c;
                 const el = root.elements[c.id] as any;
                 return `<${el.name}>${el.data.props?.text ?? el.data.props?.value ?? el.data.props?.latex ?? ""}`;
@@ -472,7 +510,7 @@ describe("values and lists", () => {
 <p><repeatForSequence from="1" to="2" valueName="v"> $v </repeatForSequence></p>`);
         const root = bridge.flatDast();
         const ps = byName(root, "p").map((e: any) =>
-            e.children.map((c: any) =>
+            through(root, e.children).map((c: any) =>
                 typeof c === "string"
                     ? c
                     : `<${(root.elements[c.id] as any).name}>`,
@@ -1027,9 +1065,11 @@ describe("renderer actions", () => {
 
     it("shows a case's children when it becomes active", async () => {
         const bridge = await load(`<booleanInput name="b"/>
-<conditionalContent><case condition="$b"><text>shown</text></case></conditionalContent>`);
+<conditionalContent name="cc"><case condition="$b"><text>shown</text></case></conditionalContent>`);
         const root = bridge.flatDast();
-        const [doc] = byName(root, "document");
+        // The named conditional content is a span of its own (#4042),
+        // which takes the case's children.
+        const [content] = byName(root, "span");
         const [input] = byName(root, "booleanInput");
         const { payload } = bridge.dispatch({
             component: "booleanInput",
@@ -1037,7 +1077,7 @@ describe("renderer actions", () => {
             componentIdx: input.data.id,
             args: { boolean: true },
         }) as { payload: Record<number, ElementUpdate> };
-        const children = payload[doc.data.id].newChildren!;
+        const children = payload[content.data.id].newChildren!;
         const added = children.find(
             (c) => typeof c !== "string" && c.id !== input.data.id,
         ) as { id: number };
@@ -1051,9 +1091,11 @@ describe("renderer actions", () => {
 describe("rebuilds", () => {
     it("keeps element ids and sends the new iterations as new elements", async () => {
         const bridge = await load(`<numberInput name="n" value="2"/>
-<repeatForSequence length="$n" valueName="v"><number>$v</number></repeatForSequence>`);
+<repeatForSequence name="rp" length="$n" valueName="v"><number>$v</number></repeatForSequence>`);
         const root = bridge.flatDast();
-        const [doc] = byName(root, "document");
+        // The named repeat is a span of its own (#4042), holding the
+        // iterations.
+        const [doc] = byName(root, "span");
         const before = byName(root, "number").map((e) => e.data.id);
         expect(before).toHaveLength(2);
 
@@ -1084,8 +1126,8 @@ describe("rebuilds", () => {
         const after = children
             .map((c) => c.id)
             .filter((id) => id !== doc.data.id);
-        expect(after.slice(1, 3)).toEqual(before);
-        const added = after[3];
+        expect(after.slice(0, 2)).toEqual(before);
+        const added = after[2];
         expect(payload[added].newFlatDastElement).toMatchObject({
             name: "number",
             data: { props: { text: "3" } },
@@ -2143,7 +2185,7 @@ describe("the layout containers and the formatted values", () => {
         /** An element's children: text as written, an element as
          * `<name>` and its text or value prop. */
         const children = (e: any) =>
-            e.children.map((c: any) => {
+            through(root, e.children).map((c: any) => {
                 if (typeof c === "string") return c;
                 const el = root.elements[c.id] as any;
                 return `<${el.name}>${el.data.props?.text ?? el.data.props?.value ?? ""}`;
@@ -2393,7 +2435,7 @@ describe("random selections, sequences, reordering and list operators", () => {
         // separated by commas (ADR 0041, decision 4).
         const texts = () =>
             all("p").map((p: any) =>
-                p.children
+                through(root, p.children)
                     .map((c: any) => {
                         if (typeof c === "string") return c;
                         const props = (root.elements[c.id] as any).data.props;
@@ -2412,7 +2454,7 @@ describe("random selections, sequences, reordering and list operators", () => {
     }
 
     it("draws computed lists of numbers as the text of their entries, without their operands", async () => {
-        const { all, texts, send } = await open(`
+        const { bridge, all, texts, send } = await open(`
 <numberInput name="a" value="5"/>
 <p><cumulativeSum>1 $a 2</cumulativeSum></p>
 <p><cumulativeProduct>1 2 3</cumulativeProduct></p>
@@ -2445,7 +2487,7 @@ describe("random selections, sequences, reordering and list operators", () => {
         const payload = send("numberInput", "updateValue", { value: 10 });
         const [sum] = all("p") as any[];
         expect(
-            sum.children
+            through(bridge.flatDast(), sum.children)
                 .filter((c: any) => typeof c !== "string")
                 .map((c: any) => payload[c.id]?.changedState),
         ).toEqual([undefined, { latex: "11" }, { latex: "13" }]);
@@ -2986,7 +3028,7 @@ describe("number display settings", () => {
         const root = bridge.flatDast();
         const [p] = byName(root, "p");
         expect(
-            (p as any).children.map((c: any) =>
+            through(root, (p as any).children).map((c: any) =>
                 typeof c === "string" ? c : "<n>",
             ),
         ).toEqual(["<n>", ", ", "<n>", " "]);
@@ -3057,7 +3099,7 @@ describe("a list over a math value (ADR 0063, LISTS-1.7)", () => {
         const drawn = () => {
             root = bridge.flatDast();
             return byName(root, "p").map((p: any) =>
-                (p.children as any[])
+                through(root, p.children)
                     .filter((c) => typeof c !== "string")
                     .map((c) => (root.elements[c.id] as any).data.props.latex),
             );
@@ -3081,7 +3123,7 @@ describe("sequences of letters and math, a literal repeat, a point list of an en
     /** Each paragraph's drawn children as `<name>value`. */
     function drawn(root: any) {
         return byName(root, "p").map((p: any) =>
-            (p.children as any[])
+            through(root, p.children)
                 .filter((c) => typeof c !== "string")
                 .map((c) => {
                     const el = root.elements[c.id] as any;
@@ -3805,7 +3847,13 @@ describe("values, chemistry, markup and math operators", () => {
             ["<p>", "<substitute>y^{2} + y", ";", "<text>a dog"],
             ["<p>", "<convertSetToList>1, 2, 3"],
             ["<p>", "<matchesPattern>true", ",", "<hasSameFactoring>true"],
-            ["<p>", "<text>one", ",", "<text>two", ";", "<text>two"],
+            // The split is a span of its own (#4042).
+            [
+                "<p>",
+                ["<span>", "<text>one", ",", "<text>two"],
+                ";",
+                "<text>two",
+            ],
         ]);
     });
 });

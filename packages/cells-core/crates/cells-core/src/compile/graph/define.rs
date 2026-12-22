@@ -457,7 +457,7 @@ impl Defined {
                 let GraphOp::Spec(spec) = **op else {
                     unreachable!("matched above")
                 };
-                swapped(spec).map(|turned| (turned, inputs[0], inputs[1]))
+                spec.swapped().map(|turned| (turned, inputs[0], inputs[1]))
             }
             _ => None,
         };
@@ -557,17 +557,4 @@ impl At {
             At::Later(i) => &mut g.later[i].1,
         }
     }
-}
-
-/// The operator computing the same value with its two inputs swapped, for
-/// the binary operators whose inverse writes their first input.
-fn swapped(spec: OpSpec) -> Option<OpSpec> {
-    Some(match spec {
-        OpSpec::Add | OpSpec::Mul | OpSpec::Min | OpSpec::Max => spec,
-        OpSpec::Sub => OpSpec::RSub,
-        OpSpec::RSub => OpSpec::Sub,
-        OpSpec::Div => OpSpec::RDiv,
-        OpSpec::RDiv => OpSpec::Div,
-        _ => return None,
-    })
 }
