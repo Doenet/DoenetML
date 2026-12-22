@@ -1060,7 +1060,7 @@ describe("Warning Tests @group4", async () => {
         expect(
             diagnosticsByType.infos.some((info) =>
                 info.message.includes(
-                    "Unique variants for select disabled if have an option with selectWeight or selectForVariants specified",
+                    "because of `selectWeight` or `selectForVariants` on its options",
                 ),
             ),
         ).eq(true);

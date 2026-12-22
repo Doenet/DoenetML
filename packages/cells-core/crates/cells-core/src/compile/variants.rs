@@ -18,6 +18,7 @@
 use crate::compile::*;
 use crate::components::VariantDecl;
 use crate::program::texts::{letters, letters_number};
+use std::collections::BTreeMap;
 
 /// The most unique variants a document enumerates: past it, as in the
 /// current core, its variants draw independently.
@@ -771,6 +772,48 @@ struct Control {
     unique: Option<bool>,
 }
 
+/// The page an info about unique variants links to (CHOICES-2.10).
+pub(crate) const UNIQUE_VARIANTS_PAGE: &str =
+    "https://docs.doenet.org/concepts/variants#unique-variants";
+
+/// A selection's (length, excluded positions, numToSelect,
+/// withReplacement, from, step), counted.
+type SequenceCount = (u64, Vec<u64>, u32, bool, f64, f64);
+
+/// What stops the count of a selection's unique variants (CHOICES-2.10):
+/// the info's code, as the current core's, and the attribute that stops
+/// it, by name.
+#[derive(Debug, Clone, Copy)]
+struct Stop {
+    code: &'static str,
+    attribute: &'static str,
+}
+
+impl Stop {
+    /// Every code a stop is reported with.
+    const CODES: [&'static str; 7] = [
+        "doenet-i0023",
+        "doenet-i0024",
+        "doenet-i0025",
+        "doenet-i0026",
+        "doenet-i0027",
+        "doenet-i0032",
+        "doenet-i0034",
+    ];
+
+    /// A reference, or a value that is no literal, in `attribute`: its
+    /// code by the attribute, as the current core's.
+    fn not_literal(attribute: &'static str) -> Stop {
+        let code = match attribute {
+            "numToSelect" => "doenet-i0023",
+            "withReplacement" => "doenet-i0024",
+            "exclude" => "doenet-i0034",
+            _ => "doenet-i0027",
+        };
+        Stop { code, attribute }
+    }
+}
+
 impl<'a> Analysis<'a> {
     fn elem(&self, t: TemplateId, e: ElemId) -> &'a Elem {
         &self.settled.templates[t.index()].elems[e.index()]
@@ -784,6 +827,34 @@ impl<'a> Analysis<'a> {
         }
         self.out.nodes.push(node);
         k
+    }
+
+    /// The info at selection `n` that its variants may repeat, as
+    /// `stop` says why (CHOICES-2.10): the parameter named as written, in
+    /// plain words, with the page on unique variants; the current core's
+    /// wording for its code.
+    fn stop_info(&mut self, n: NodeId, stop: Stop) {
+        let tag = self.rd.dast.str(n).to_string();
+        let what = match stop.code {
+            // A weight is written on the options.
+            "doenet-i0025" => "`selectWeight` or `selectForVariants` on its options".to_string(),
+            _ => format!("its `{}`", stop.attribute),
+        };
+        let mut args: BTreeMap<&'static str, String> = [("component", tag.clone())].into();
+        if stop.code == "doenet-i0027" {
+            args.insert("attribute", stop.attribute.to_string());
+        }
+        self.out.diagnostics.push(crate::Diagnostic {
+            kind: crate::DiagnosticKind::Info,
+            level: None,
+            code: stop.code,
+            message: format!(
+                "Some variants of this document may repeat: Doenet can't count how many different selections this <{tag}> can make, because of {what}. To learn more, see {UNIQUE_VARIANTS_PAGE}"
+            ),
+            node: Some(n),
+            args,
+            attribute: None,
+        });
     }
 
     /// The words of attribute `name` of `n`, read; None when absent or not
@@ -1038,13 +1109,18 @@ impl<'a> Analysis<'a> {
                 self.opaque((t, e), under)
             }
             V::Sequence => self.sequence(t, e),
-            V::Uncounted => self.push(VNode {
-                node: NodeId::NONE,
-                at: (t, e),
-                kind: VKind::Product,
-                children: Vec::new(),
-                count: None,
-            }),
+            V::Uncounted(stops) => {
+                if let Some(stop) = self.uncounted_stop(n, stops) {
+                    self.stop_info(n, stop);
+                }
+                self.push(VNode {
+                    node: NodeId::NONE,
+                    at: (t, e),
+                    kind: VKind::Product,
+                    children: Vec::new(),
+                    count: None,
+                })
+            }
             V::Sampler => {
                 // Every sample is the variant's in this core: whether the
                 // variant determines it decides only how many variants
@@ -1203,6 +1279,33 @@ impl<'a> Analysis<'a> {
             _ => None,
         }
         .filter(|&v| v > 0.0);
+        // What stops the count, said in an info (CHOICES-2.10): a weight,
+        // or a parameter that is no literal. An invalid literal is an
+        // error, which says enough.
+        let not_literal = |name: &str| {
+            d.attr_peek(n, name)
+                .is_some_and(|a| self.rd.attr_text(a).is_none())
+        };
+        let stop = if weighted {
+            let attribute = if def.for_variants.is_empty() {
+                "selectWeight"
+            } else {
+                "selectForVariants"
+            };
+            Some(Stop {
+                code: "doenet-i0025",
+                attribute,
+            })
+        } else if num.is_none() && not_literal("numToSelect") {
+            Some(Stop::not_literal("numToSelect"))
+        } else if with_replacement.is_none() && not_literal("withReplacement") {
+            Some(Stop::not_literal("withReplacement"))
+        } else {
+            None
+        };
+        if let Some(stop) = stop {
+            self.stop_info(n, stop);
+        }
         self.push(VNode {
             node: NodeId::NONE,
             at: (t, e),
@@ -1217,8 +1320,12 @@ impl<'a> Analysis<'a> {
 
     /// A selection from a sequence, its parameters literal.
     fn sequence(&mut self, t: TemplateId, e: ElemId) -> usize {
-        let counted = self.sequence_count(self.elem(t, e).node);
-        let (kind, count) = match counted {
+        let n = self.elem(t, e).node;
+        let counted = self.sequence_count(n);
+        if let Err(Some(stop)) = counted {
+            self.stop_info(n, stop);
+        }
+        let (kind, count) = match counted.ok() {
             Some((n_options, exclude, num_to_select, with_replacement, from, step)) => {
                 let left = (n_options - exclude.len() as u64) as f64;
                 let count = if with_replacement || num_to_select == 1 {
@@ -1259,44 +1366,108 @@ impl<'a> Analysis<'a> {
         })
     }
 
-    /// A selection's (length, excluded positions, numToSelect,
-    /// withReplacement), from literal attributes as the current core reads
-    /// them; None when it cannot tell.
-    #[allow(clippy::type_complexity)]
-    fn sequence_count(&self, n: NodeId) -> Option<(u64, Vec<u64>, u32, bool, f64, f64)> {
+    /// What would stop the count of the uncounted selection at `n`
+    /// (CHOICES-2.10), as `stops` says which of its parameters do: the
+    /// first, in the current core's order.
+    fn uncounted_stop(&self, n: NodeId, stops: crate::components::UncountedStops) -> Option<Stop> {
+        use crate::components::UncountedStops as S;
         let d = self.rd.dast;
-        let text = |name: &str| -> Option<Option<String>> {
+        let not_literal = |name: &str| {
+            d.attr_peek(n, name)
+                .is_some_and(|a| self.rd.attr_text(a).is_none())
+        };
+        match stops {
+            S::Parameters => {
+                if not_literal("numToSelect") {
+                    return Some(Stop::not_literal("numToSelect"));
+                }
+                for name in ["from", "to"] {
+                    if not_literal(name) {
+                        return Some(Stop::not_literal(name));
+                    }
+                }
+                if d.attr_peek(n, "excludeCombinations").is_some() {
+                    return Some(Stop {
+                        code: "doenet-i0032",
+                        attribute: "excludeCombinations",
+                    });
+                }
+                not_literal("exclude").then(|| Stop::not_literal("exclude"))
+            }
+            S::DiscreteNumToSelect => {
+                let discrete = d
+                    .attr_peek(n, "type")
+                    .and_then(|a| self.rd.attr_text(a))
+                    .is_some_and(|t| {
+                        matches!(
+                            t.trim().to_lowercase().as_str(),
+                            "discreteuniform" | "binomial" | "poisson" | "hypergeometric"
+                        )
+                    });
+                (discrete && not_literal("numToSelect")).then(|| Stop::not_literal("numToSelect"))
+            }
+        }
+    }
+
+    /// A selection's (length, excluded positions, numToSelect,
+    /// withReplacement, from, step), from literal attributes as the
+    /// current core reads them; when it cannot tell, what stops the count,
+    /// none for an invalid literal, which is an error.
+    fn sequence_count(&self, n: NodeId) -> std::result::Result<SequenceCount, Option<Stop>> {
+        let d = self.rd.dast;
+        // An attribute's text, None when absent; a reference stops the
+        // count, said in an info.
+        let text = |name: &'static str| -> std::result::Result<Option<String>, Option<Stop>> {
             match d.attr_peek(n, name) {
-                None => Some(None),
-                Some(a) => self.rd.attr_text(a).map(|t| Some(t.trim().to_string())),
+                None => Ok(None),
+                Some(a) => match self.rd.attr_text(a) {
+                    Some(t) => Ok(Some(t.trim().to_string())),
+                    None => Err(Some(Stop::not_literal(name))),
+                },
             }
         };
+        // An invalid literal is an error, which says enough: no info.
+        let invalid = || None::<Stop>;
         let kind = text("type")?.map(|s| s.to_lowercase());
         let letters_type = match kind.as_deref() {
             None | Some("number") => false,
             Some("letters") => true,
-            _ => return None,
+            _ => return Err(invalid()),
         };
         let num = match text("numToSelect")? {
             None => 1.0,
             Some(s) => s
                 .parse::<f64>()
                 .ok()
-                .filter(|v| *v >= 0.0 && v.fract() == 0.0)?,
+                .filter(|v| *v >= 0.0 && v.fract() == 0.0)
+                .ok_or_else(invalid)?,
         } as u32;
         let with_replacement = match text("withReplacement")?.map(|s| s.to_lowercase()) {
             None => false,
             Some(s) if s.is_empty() || s == "true" => true,
             Some(s) if s == "false" => false,
-            Some(_) => return None,
+            Some(_) => return Err(invalid()),
         };
         if d.attr_peek(n, "excludeCombinations").is_some() {
-            return None;
+            return Err(Some(Stop {
+                code: "doenet-i0032",
+                attribute: "excludeCombinations",
+            }));
         }
         // Coprime picks are counted only when `coprime` is literally false,
-        // as the current core counts them (ADR 0079).
-        if text("coprime")?.is_some_and(|s| !s.eq_ignore_ascii_case("false")) {
-            return None;
+        // as the current core counts them (ADR 0079), or does nothing: one
+        // pick is coprime alone, and letters have no factors (CHOICES-2.10).
+        let coprime = d.attr_peek(n, "coprime").map(|a| self.rd.attr_text(a));
+        let coprime_stops = match coprime {
+            None => false,
+            Some(None) => true,
+            Some(Some(t)) => !t.trim().eq_ignore_ascii_case("false") && num > 1 && !letters_type,
+        };
+        if coprime_stops {
+            return Err(Some(Stop {
+                code: "doenet-i0026",
+                attribute: "coprime",
+            }));
         }
         let value = |s: &str| -> Option<f64> {
             if letters_type {
@@ -1307,35 +1478,45 @@ impl<'a> Analysis<'a> {
         };
         let from = text("from")?
             .map(|s| value(&s))
-            .map_or(Some(None), |v| v.map(Some))?;
+            .map_or(Some(None), |v| v.map(Some))
+            .ok_or_else(invalid)?;
         let to = text("to")?
             .map(|s| value(&s))
-            .map_or(Some(None), |v| v.map(Some))?;
+            .map_or(Some(None), |v| v.map(Some))
+            .ok_or_else(invalid)?;
         let step = text("step")?
             .map(|s| s.parse::<f64>().ok().filter(|v| v.is_finite()))
-            .map_or(Some(None), |v| v.map(Some))?;
+            .map_or(Some(None), |v| v.map(Some))
+            .ok_or_else(invalid)?;
         let length = text("length")?
             .map(|s| s.parse::<f64>().ok().filter(|v| v.fract() == 0.0))
-            .map_or(Some(None), |v| v.map(Some))?;
+            .map_or(Some(None), |v| v.map(Some))
+            .ok_or_else(invalid)?;
         if letters_type && step.is_some_and(|s| s.fract() != 0.0) {
-            return None;
+            return Err(invalid());
         }
         // The current core's sort, when given, must be literal, and of one
         // pick only.
-        if let Some(sort) = text("sort")?
+        // Not counted yet, but sorted picks can be: no info (CHOICES-2.10).
+        if let Some(sort) = text("sort").map_err(|_| None)?
             && sort.to_lowercase() != "unsorted"
             && num > 1
         {
-            return None;
+            return Err(None);
         }
         let (from, step, length) =
-            crate::program::sequence_parameters(from, to, step, length.map(|l| l.max(0.0)))?;
+            crate::program::sequence_parameters(from, to, step, length.map(|l| l.max(0.0)))
+                .ok_or_else(invalid)?;
         if !(length.is_finite() && length >= 0.0) {
-            return None;
+            return Err(invalid());
         }
         let mut exclude: Vec<u64> = Vec::new();
         if let Some(words) = text("exclude")? {
-            let mut xs: Vec<f64> = words.split_whitespace().map(value).collect::<Option<_>>()?;
+            let mut xs: Vec<f64> = words
+                .split_whitespace()
+                .map(value)
+                .collect::<Option<_>>()
+                .ok_or_else(invalid)?;
             xs.sort_by(f64::total_cmp);
             xs.dedup();
             for x in xs {
@@ -1352,9 +1533,9 @@ impl<'a> Analysis<'a> {
             }
         }
         if length as u64 <= exclude.len() as u64 {
-            return None;
+            return Err(invalid());
         }
-        Some((length as u64, exclude, num, with_replacement, from, step))
+        Ok((length as u64, exclude, num, with_replacement, from, step))
     }
 
     /// The document, or a section: `getNumVariants` and
@@ -1414,7 +1595,20 @@ impl<'a> Analysis<'a> {
             }
         }
         let control = control.map(|c| self.control(c)).unwrap_or_default();
+        let mark = self.out.diagnostics.len();
         let under = self.gather(t, &kids);
+        if control.unique == Some(false) {
+            // Variants that don't ask to be unique aren't counted, so
+            // nothing in them stops a count (CHOICES-2.10).
+            let mut i = mark;
+            while i < self.out.diagnostics.len() {
+                if Stop::CODES.contains(&self.out.diagnostics[i].code) {
+                    self.out.diagnostics.remove(i);
+                } else {
+                    i += 1;
+                }
+            }
+        }
         let product = under
             .iter()
             .try_fold(1.0, |a, &k| self.out.nodes[k].count.map(|c| a * c))

@@ -248,6 +248,20 @@ impl Error {
             Error::NoSuchAction {
                 action, reference, ..
             } => BTreeMap::from([("action", action.clone()), ("reference", reference.clone())]),
+            Error::ChoiceNotConstant {
+                tag,
+                attr,
+                reference,
+                changeable: Some(changeable),
+                sampler,
+                ..
+            } => BTreeMap::from([
+                ("attribute", attr.clone()),
+                ("componentType", tag.clone()),
+                ("reference", reference.clone()),
+                ("changeableType", changeable.clone()),
+                ("kind", if *sampler { "sampler" } else { "other" }.into()),
+            ]),
             _ => BTreeMap::new(),
         }
     }
@@ -358,6 +372,10 @@ impl Error {
             NameMissingInBranch { .. } => "doenet-e0093",
             // reference-name-type-changes-with-branch
             NameTypeChangesWithBranch { .. } => "doenet-e0094",
+            ChoiceNotConstant {
+                changeable: Some(_),
+                ..
+            } => "doenet-e0070",
             ChoiceNotConstant { .. } => "cells-choice-not-constant",
             ChoiceDomain { .. } => "cells-choice-domain",
             UnusableParameters { code, .. } => code,

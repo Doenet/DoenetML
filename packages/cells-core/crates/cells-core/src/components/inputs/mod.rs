@@ -227,6 +227,9 @@ pub mod choice {
         roles: [Choice],
         default_prop: submitted,
         props {
+            // Shown or not, a display setting (ADR 0071): a hidden choice
+            // is not drawn among its input's (CORE-REQUESTS row 15).
+            hide: display,
             credit: attr(0.0) { read_by_action },
             text: by_planner { text, rendered },
             // Whether it is chosen: of a `selectMultiple` input, whether

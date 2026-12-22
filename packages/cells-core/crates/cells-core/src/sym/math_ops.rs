@@ -69,6 +69,19 @@ pub(crate) fn unsubstitute(
 /// A set's distinct entries, in order, as a list (two the same as written,
 /// up to reordering, as the current core's `equalsViaSyntax`); anything
 /// else as it is.
+/// `h`'s entries as a list: a tuple's or a vector's, a list itself, and
+/// anything else a list of it (a math input's `list`, #2996).
+pub(crate) fn entries_list(engine: &mut Engine, h: Handle) -> Handle {
+    let e = match engine.expr(h) {
+        Expr::Seq(SeqKind::List, _) => return h,
+        Expr::Seq(SeqKind::Tuple | SeqKind::Vector | SeqKind::AltVector, xs) => {
+            Expr::Seq(SeqKind::List, xs.clone())
+        }
+        other => Expr::Seq(SeqKind::List, vec![other.clone()]),
+    };
+    engine.store(e)
+}
+
 pub(crate) fn set_to_list(engine: &mut Engine, h: Handle) -> Handle {
     let Expr::Seq(SeqKind::Set, xs) = engine.expr(h) else {
         return h;
