@@ -2377,3 +2377,16 @@ fn a_label_for_in_a_conditional_content_names_its_input() {
         Some(&element_id(&root, &view, &doc, "mi").into())
     );
 }
+
+#[test]
+fn a_matrix_input_shows_its_size_controls_unless_written_false() {
+    let doc = load(
+        r#"<p><matrixInput name="a" /><matrixInput name="b" showSizeControls="false" /><matrixInput name="c" showSizeControls /></p>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let shown = |name: &str| props(element(&root, &v, &doc, name))["showSizeControls"].clone();
+    assert_eq!(shown("a"), Value::from(true));
+    assert_eq!(shown("b"), Value::from(false));
+    assert_eq!(shown("c"), Value::from(true));
+}

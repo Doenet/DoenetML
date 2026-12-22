@@ -709,7 +709,8 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
             Contract {
                 props: Some(|r, c| {
                     let (rows, columns) = (r.num(c, "numRows"), r.num(c, "numColumns"));
-                    let show = flag(r.doc, c, "showSizeControls");
+                    // Shown unless written false: the core's default (`echo("true")`).
+                    let show = super::graph::flag_or(r.doc, c, "showSizeControls", true);
                     let mut out = input_with(
                         r,
                         c,
