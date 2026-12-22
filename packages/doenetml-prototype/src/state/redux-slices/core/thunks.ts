@@ -309,9 +309,16 @@ export const coreThunks = {
             try {
                 // The worker returns the updates the action caused.
                 const updates = await worker.dispatchAction(action);
-                dispatch(
-                    _dastReducerActions.processElementUpdates(updates.payload),
-                );
+                // An action that changed nothing on screen (an Enter that
+                // committed what the core already had) is no store update:
+                // every rendered element's selector would run for nothing.
+                if (Object.keys(updates.payload).length > 0) {
+                    dispatch(
+                        _dastReducerActions.processElementUpdates(
+                            updates.payload,
+                        ),
+                    );
+                }
             } catch (e) {
                 enterErrorState(dispatch, instance);
                 console.warn("Error while dispatching action", e);
