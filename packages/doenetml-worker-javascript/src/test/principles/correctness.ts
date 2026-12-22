@@ -33,6 +33,17 @@
  * prototype's renderer draws as a box of several lines, at its own size.
  * A size a core doesn't send is `undefined`: "not sent".
  *
+ * It says how it is labeled too: its `label`, typeset, whether that has
+ * LaTeX (`labelHasLatex`), and the side of the box the label is on
+ * (`labelPosition`, `start` or `end`), all as both cores send them. A
+ * choice input drawn as a list of buttons (not `inline`) has no
+ * `labelPosition`, its label being above them, and a boolean input drawn
+ * as a toggle button none, its label being in it, whatever is sent. An
+ * answer's description has these of the one input drawn in it, the one it
+ * makes for itself, which no path names, or one written in it. They are
+ * what the renderer is sent: that it draws the label on that side is the
+ * viewer's to check.
+ *
  * The JavaScript core sends each element what its renderer reads
  * (`checkWork.tsx`): `justSubmitted`, `creditAchieved` (a container's
  * check work its `creditAchievedForCheckWork` when it sends one),
@@ -116,8 +127,20 @@ export type AnswerDescription = {
     /** Its first input's short description (`./descriptions.ts`),
      * `undefined` when it has no input or none is sent. */
     shortDescription?: string;
+} & LabelDescription;
+/** How an input is labeled. */
+export type LabelDescription = {
+    /** Its label as typeset, math in `\(…\)`; `""` when it has none. */
+    label?: string;
+    labelHasLatex?: boolean;
+    /** The side of the box its label is on, `start` or `end`; no field for
+     * a list of buttons, whose label is above them, nor for a toggle button,
+     * whose label is in it. */
+    labelPosition?: string;
+    /** A choice input's: whether it is a dropdown, not a list of buttons. */
+    inline?: boolean;
 };
-export type InputDescription = {
+export type InputDescription = LabelDescription & {
     kind: string;
     correctness: InputCorrectness;
     /** The text of its `<description>` (`./descriptions.ts`). */
@@ -192,6 +215,10 @@ export const PRESENTATION_FIELDS = new Set([
     "width",
     "height",
     "minWidth",
+    "label",
+    "labelHasLatex",
+    "labelPosition",
+    "inline",
 ]);
 export const CHECK_WORK_FIELDS = new Set([
     "state",
@@ -479,6 +506,46 @@ function inputPresentation(
     return {};
 }
 
+/** How the input `element` is labeled, as the core tells its renderer: a
+ * field the core doesn't send is `undefined`. */
+function inputLabel(element: HeadlessFlatDastElement): LabelDescription {
+    const props = propsOf(element);
+    const isChoice = element.name === "choiceInput";
+    const inline = props.inline === true;
+    // Its label is above a list of buttons, and in a toggle button.
+    const hasNoSide = isChoice ? !inline : props.asToggleButton === true;
+    return {
+        ...(isChoice ? { inline } : {}),
+        label: props.label,
+        labelHasLatex: props.labelHasLatex,
+        ...(hasNoSide ? {} : { labelPosition: props.labelPosition }),
+    };
+}
+
+/** The one input drawn inside `answer`: the one it makes for itself, or one
+ * written in it; `null` when it has none, or several. An input inside
+ * another is part of it: a matrix input's boxes, which the cells core sends
+ * as math inputs, or an input in a choice. */
+function oneInput(
+    flatDast: HeadlessFlatDast,
+    answer: HeadlessFlatDastElement,
+): HeadlessFlatDastElement | null {
+    const inputs: HeadlessFlatDastElement[] = [];
+    function visit(children: HeadlessFlatDastContent[]) {
+        for (const child of children) {
+            if (typeof child === "string") continue;
+            const el = flatDast.elements[child.id] as Element | undefined;
+            if (el?.type !== "element" || propsOf(el).hidden === true) continue;
+            // Every input tag's name ends so, one with no correctness of its
+            // own to show (`INPUTS`) too.
+            if (/Input$/.test(el.name)) inputs.push(el);
+            else visit(el.children ?? []);
+        }
+    }
+    visit(answer.children ?? []);
+    return inputs.length === 1 ? inputs[0] : null;
+}
+
 /** What `element`, outside a graph, shows of a submission's correctness;
  * `null` for an element that shows none. */
 export function describeCorrectness(
@@ -511,9 +578,11 @@ export function describeCorrectness(
         if (description === "") {
             description = descriptionOf(flatDast, element, textOf);
         }
+        const input = oneInput(flatDast, element);
         return {
             kind: "answer",
             checkWork: answerCheckWork(flatDast, element),
+            ...(input ? inputLabel(input) : {}),
             ...(description === "" ? {} : { description }),
             shortDescription,
         };
@@ -528,6 +597,7 @@ export function describeCorrectness(
             element.name === "fractionInput"
                 ? { boxesNamed: boxesNamed(flatDast, element) }
                 : {}),
+            ...inputLabel(element),
             // Only when it has one, so the description stays out of the
             // rest of an input's checks.
             ...(descriptionOf(flatDast, element, textOf) === ""

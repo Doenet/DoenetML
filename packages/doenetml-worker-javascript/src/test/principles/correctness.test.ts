@@ -543,6 +543,137 @@ describe("a container's check work and title", () => {
     });
 });
 
+/** What an input's description has of its label when none is sent. */
+const NO_LABEL_SENT = {
+    label: undefined,
+    labelHasLatex: undefined,
+    labelPosition: undefined,
+};
+
+describe("how an input is labeled", () => {
+    const labeled = (labelPosition: string, more: object = {}) => ({
+        ...jsProps,
+        label: "L \\(x\\)",
+        labelHasLatex: true,
+        labelPosition,
+        ...more,
+    });
+
+    it("its label and the side of the box it is on, as sent, and no side for a list of buttons", () => {
+        const d = dast([
+            ["document", {}, [1, 2, 3]],
+            ["mathInput", labeled("start")],
+            ["choiceInput", labeled("end", { inline: true })],
+            ["choiceInput", labeled("start", { inline: false })],
+        ]);
+        const label = { label: "L \\(x\\)", labelHasLatex: true };
+        expect(described(d, 1)).toMatchObject({
+            ...label,
+            labelPosition: "start",
+        });
+        expect(described(d, 2)).toMatchObject({
+            ...label,
+            labelPosition: "end",
+        });
+        expect(described(d, 2)).toMatchObject({ inline: true });
+        expect(described(d, 3)).toMatchObject({ ...label, inline: false });
+        expect(described(d, 1)).not.toHaveProperty("inline");
+        expect(described(d, 3)).not.toHaveProperty("labelPosition");
+        expect(
+            rendersDifferences({ labelPosition: "start" }, described(d, 3)!),
+        ).toEqual([
+            "it is drawn as a list of buttons, with its label above them: no labelPosition",
+        ]);
+        expect(
+            rendersDifferences(
+                { label: "L", labelPosition: "start" },
+                described(d, 2)!,
+            ),
+        ).toEqual([
+            'label is "L \\\\(x\\\\)", expected "L"',
+            'labelPosition is "end", expected "start"',
+        ]);
+    });
+
+    it("no side for a toggle button, whose label is in it", () => {
+        const d = dast([
+            ["document", {}, [1, 2, 3]],
+            ["booleanInput", labeled("start", { asToggleButton: true })],
+            ["booleanInput", labeled("start", { asToggleButton: false })],
+            ["answer", { ...jsProps }, [4]],
+            ["booleanInput", labeled("start", { asToggleButton: true })],
+        ]);
+        for (const toggle of [1, 3]) {
+            expect(
+                rendersDifferences(
+                    { labelPosition: "start" },
+                    described(d, toggle)!,
+                ),
+            ).toEqual([
+                "it is drawn as a toggle button, with its label in it: no labelPosition",
+            ]);
+        }
+        expect(rendersDifferences({ inline: true }, described(d, 3)!)).toEqual([
+            "its input isn't a choice input: no inline",
+        ]);
+        expect(described(d, 2)).toMatchObject({ labelPosition: "start" });
+    });
+
+    it("an answer's is that of a matrix input, not of its boxes, and of an input that shows no correctness", () => {
+        const d = dast([
+            ["document", {}, [1, 5]],
+            ["answer", { ...jsProps }, [2]],
+            ["matrixInput", labeled("start", { label: "M" }), [3, 4]],
+            ["mathInput", labeled("start", { label: "" })],
+            ["mathInput", labeled("start", { label: "" })],
+            ["answer", { ...jsProps }, [6]],
+            ["subsetOfRealsInput", labeled("start", { label: "S" })],
+        ]);
+        expect(described(d, 1)).toMatchObject({ label: "M" });
+        expect(described(d, 5)).toMatchObject({ label: "S" });
+    });
+
+    it("an answer in a graph has no description, whatever input it has", () => {
+        expect(rendersDifferences({ label: "L" }, { kind: "answer" })).toEqual([
+            "it is drawn as an answer, which has no description yet: no label to check",
+        ]);
+    });
+
+    it("an answer's is that of the one input drawn in it, and it has none with no input or several", () => {
+        const d = dast([
+            ["document", {}, [1, 3, 6, 7, 10]],
+            ["answer", { ...jsProps, label: "the answer's" }, [2]],
+            ["mathInput", labeled("end")],
+            ["answer", { ...jsProps }, [4, 5]],
+            ["mathInput", labeled("start")],
+            ["mathInput", labeled("start")],
+            ["answer", { ...jsProps, label: "the answer's" }, []],
+            ["answer", { ...jsProps }, [8, 9]],
+            ["textInput", labeled("start", { hidden: true })],
+            ["textInput", labeled("end", { label: "shown" })],
+            ["answer", { ...jsProps }, [11]],
+            ["choiceInput", labeled("start", { inline: false })],
+        ]);
+        expect(described(d, 1)).toMatchObject({
+            label: "L \\(x\\)",
+            labelPosition: "end",
+        });
+        for (const several of [3, 6]) {
+            expect(
+                rendersDifferences({ label: "L" }, described(d, several)!),
+            ).toEqual([
+                "it has no one input drawn in it (none, or several): no label",
+            ]);
+        }
+        expect(described(d, 7)).toMatchObject({ label: "shown" });
+        expect(
+            rendersDifferences({ labelPosition: "start" }, described(d, 10)!),
+        ).toEqual([
+            "it is drawn as a list of buttons, with its label above them: no labelPosition",
+        ]);
+    });
+});
+
 describe("how an input is presented", () => {
     it("on the JavaScript core: a text input's expanded, width and, when expanded, height, and a math input's minWidth, as CSS lengths", () => {
         const d = dast([
@@ -583,6 +714,7 @@ describe("how an input is presented", () => {
             expanded: false,
             width: "300px",
             shortDescription: undefined,
+            ...NO_LABEL_SENT,
         });
         expect(described(d, 3)).toMatchObject({ minWidth: "120px" });
         expect(described(d, 4)).toMatchObject({ minWidth: "0px" });
@@ -623,12 +755,14 @@ describe("how an input is presented", () => {
             width: undefined,
             height: undefined,
             shortDescription: undefined,
+            ...NO_LABEL_SENT,
         });
         expect(described(d, 2)).toStrictEqual({
             kind: "mathInput",
             correctness: "none",
             minWidth: undefined,
             shortDescription: undefined,
+            ...NO_LABEL_SENT,
         });
     });
 

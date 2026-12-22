@@ -45,6 +45,12 @@ searched directly. The values themselves are left as they are.
 <p>200 belongs at position <searchSorted target="200">$cutoffs</searchSorted></p>
 ```
 
+```yaml expect
+expect:
+    shows: "30, 75, 87, 147 Sorted values: 30, 75, 87, 147 1 belongs at position 1 31 belongs at position 2 200 belongs at position 5"
+```
+
+
 
 
 A target smaller than everything gives 1; a target larger than everything gives 5, one
@@ -68,6 +74,14 @@ past the last index.
 
 <p>The same position in one step: <searchSorted allowUnsorted target="80">$scores</searchSorted></p>
 ```
+
+```yaml expect
+expect:
+    shows: "30, 87, 75, 147 As written: 0 30, 75, 87, 147 Sorted first: 30, 75, 87, 147 Position in the sorted list: 3 The same position in one step: 3"
+    diagnostics:
+        - { level: warning, marks: '<searchSorted target="80">$scores</searchSorted>' }
+```
+
 
 
 
@@ -168,6 +182,12 @@ interesting.
 <p>side="right": <searchSorted target="2" side="right">$nl</searchSorted></p>
 ```
 
+```yaml expect
+expect:
+    shows: "1, 2, 2, 2, 3 Values: 1, 2, 2, 2, 3 side=\"left\": 2 side=\"right\": 5"
+```
+
+
 
 
 When the target equals several entries, `side` chooses which end of that run to report:
@@ -187,6 +207,12 @@ When the target equals several entries, `side` chooses which end of that run to 
 <p>"cherry" would be inserted at position
    <searchSorted type="text" target="cherry">$words</searchSorted>.</p>
 ```
+
+```yaml expect
+expect:
+    shows: "apple, banana, fig, pear Words: apple, banana, fig, pear \"cherry\" would be inserted at position 3."
+```
+
 
 
 
@@ -211,6 +237,12 @@ Only an ordering is needed, not arithmetic, so a sorted text list works the same
 <p>Written out: <searchSorted type="text" target="New York">$cities</searchSorted></p>
 <p>Referenced: <searchSorted type="text" target="$wanted">$cities</searchSorted></p>
 ```
+
+```yaml expect
+expect:
+    shows: "Boston, Chicago, New York New York Written out: 3, 4 Referenced: 3"
+```
+
 
 
 

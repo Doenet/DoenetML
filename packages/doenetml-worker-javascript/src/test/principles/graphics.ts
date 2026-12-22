@@ -1198,6 +1198,46 @@ function sameValue(field: string, want: unknown, got: unknown): boolean {
     return want === got;
 }
 
+/** What to say of a `field` a check names that `got`, what is drawn,
+ * doesn't have. `showsCorrectness`: `got` is described by
+ * `./correctness.ts`. */
+function noField(
+    field: string,
+    got: GraphicalDescription | CorrectnessDescription,
+    showsCorrectness: boolean,
+): string {
+    const fields = got as Record<string, unknown>;
+    if (got.kind === "graph" && Object.keys(fields).length === 1) {
+        return `it is drawn as a graph inside a graph, which is described by its kind alone: no ${field} to check`;
+    }
+    if (showsCorrectness && /^titleColor/.test(field)) {
+        return `its title isn't drawn in a colored bar (it is neither boxed nor collapsible): no ${field}`;
+    }
+    if (field === "height" && fields.expanded === false) {
+        return `it isn't expanded: a one-line input is drawn a line tall, with no height`;
+    }
+    // How an input, or the one input in an answer, is labeled.
+    if (showsCorrectness && got.kind === "answer") {
+        if (/^(label|inline)/.test(field) && !("label" in fields)) {
+            return `it has no one input drawn in it (none, or several): no ${field}`;
+        }
+        if (field === "inline") {
+            return `its input isn't a choice input: no inline`;
+        }
+    }
+    if (showsCorrectness && field === "labelPosition") {
+        if (fields.inline === false) {
+            return `it is drawn as a list of buttons, with its label above them: no labelPosition`;
+        }
+        if (got.kind === "answer" || got.kind === "booleanInput") {
+            return `it is drawn as a toggle button, with its label in it: no labelPosition`;
+        }
+    }
+    return DESCRIBED[got.kind] || showsCorrectness
+        ? `it is drawn as ${aKind(got.kind)}, which has no ${field}`
+        : `it is drawn as ${aKind(got.kind)}, which has no description yet: no ${field} to check`;
+}
+
 /**
  * How `got` differs from `want` in the fields `want` names, each as a
  * sentence (`style.markerColor is "#1f5dff", expected "#D4042D"`); none
@@ -1223,17 +1263,7 @@ export function rendersDifferences(
             continue;
         }
         if (!(field in gotFields)) {
-            differences.push(
-                got.kind === "graph" && Object.keys(gotFields).length === 1
-                    ? `it is drawn as a graph inside a graph, which is described by its kind alone: no ${field} to check`
-                    : showsCorrectness && /^titleColor/.test(field)
-                      ? `its title isn't drawn in a colored bar (it is neither boxed nor collapsible): no ${field}`
-                      : field === "height" && gotFields.expanded === false
-                        ? `it isn't expanded: a one-line input is drawn a line tall, with no height`
-                        : DESCRIBED[got.kind] || showsCorrectness
-                          ? `it is drawn as ${aKind(got.kind)}, which has no ${field}`
-                          : `it is drawn as ${aKind(got.kind)}, which has no description yet: no ${field} to check`,
-            );
+            differences.push(noField(field, got, showsCorrectness));
             continue;
         }
         if (field === "checkWork") {

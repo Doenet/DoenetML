@@ -242,8 +242,9 @@ Whether such a tag is still drawn depends on the tag: one that means something o
 where it is (a `<p>` written directly in an `<ol>`, a `<section>` in a `<p>`, a `<table>`, a
 `<tabular>` or a `<spreadsheet>` in a `<p>`, a `<label>` that labels nothing), and one that exists
 only to serve its parent isn't drawn (a `<description>`, a `<shortDescription>`, an `<xLabel>`, a
-`<yLabel>`, a `<constrainToGrid>`). Whether a `<row>` or a `<cell>` outside a table is drawn is open.
-A value tag leaving out a child it can't use is not covered here.
+`<yLabel>`, a `<constrainToGrid>`, a `<cascadeMessage>` anywhere but directly in a cascade or
+directly in a division step of one). Whether a `<row>` or a `<cell>` outside a table is drawn is
+open. A value tag leaving out a child it can't use is not covered here.
 
 **Examples.**
 | Written | Result |
