@@ -562,12 +562,6 @@ steps:
     - do: click
       name: l
       expect: { shows: "[graph: line, line] 1" }
-expectedFailures:
-    cells:
-        ref: "#3346"
-        reason: "a click on a line isn't an action of the cells core: the click step throws"
-        fails:
-            - "after step 1 (click): Error: the cells bridge has no renderer action line.lineClicked"
 ```
 
 ```yaml case
@@ -927,12 +921,6 @@ steps:
     - do: click
       name: c
       expect: { shows: "1 [graph: circle, circle]" }
-expectedFailures:
-    cells:
-        ref: "#3346"
-        reason: "a click on a circle isn't an action the core API translates"
-        fails:
-            - "after step 1 (click): Error: the cells bridge has no renderer action circle.circleClicked that the core API's adapter translates"
 ```
 
 ### ACTIONS-1.2: `newValue` is evaluated when the action runs, and changes its target as an input would
