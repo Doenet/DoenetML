@@ -788,6 +788,79 @@ expectedFailures:
             - "after the load: shows"
 ```
 
+```yaml case
+name: a polygon's and a polyline's vertices read a list of points as its entries
+doenetML: |
+    <list type="point" name="l">(1,2) (3,4) (5,0)</list>
+    <graph>
+      <polygon name="pg" vertices="$l"/>
+      <polyline name="c" vertices="$l"/>
+    </graph>
+expect:
+    renders:
+        pg: { vertices: [[1, 2], [3, 4], [5, 0]] }
+        c: { vertices: [[1, 2], [3, 4], [5, 0]] }
+    references:
+        - { ref: $pg.numVertices, value: 3 }
+        - { ref: $c.numVertices, value: 3 }
+expectedFailures:
+    cells:
+        ref: "#4058"
+        reason: "a list of points gives only its first point as vertices"
+        fails:
+            - "after the load: renders pg: vertices"
+            - "after the load: renders c: vertices"
+            - "after the load: $pg.numVertices is"
+            - "after the load: $c.numVertices is"
+```
+
+```yaml case
+name: a polygon's and a polyline's vertices read the points of a repeat, and follow it as it grows
+doenetML: |
+    <mathInput name="n" prefill="2"/>
+    <graph>
+      <repeatForSequence name="r" from="1" length="$n" valueName="x"><point>($x, 2$x)</point></repeatForSequence>
+      <polygon name="pg" vertices="$r"/>
+      <polyline name="c" vertices="$r"/>
+    </graph>
+    <p>$pg.numVertices $c.numVertices</p>
+expect:
+    shows: "[2] [graph: point, point, polygon, polyline] 2 2"
+    renders:
+        pg: { vertices: [[1, 2], [2, 4]] }
+        c: { vertices: [[1, 2], [2, 4]] }
+steps:
+    - do: typeMath
+      name: n
+      value: "4"
+      expect:
+          shows: "[4] [graph: point, point, point, point, polygon, polyline] 4 4"
+          renders:
+              pg: { vertices: [[1, 2], [2, 4], [3, 6], [4, 8]] }
+              c: { vertices: [[1, 2], [2, 4], [3, 6], [4, 8]] }
+    - do: typeMath
+      name: n
+      value: "0"
+      expect:
+          shows: "[0] [graph: polygon, polyline] 0 0"
+```
+
+```yaml case
+name: a line segment's endpoints read a list of two points as its entries
+doenetML: |
+    <list type="point" name="l">(1,2) (3,4)</list>
+    <graph><lineSegment name="s" endpoints="$l"/></graph>
+expect:
+    renders:
+        s: { endpoints: [[1, 2], [3, 4]] }
+expectedFailures:
+    cells:
+        ref: "#4058"
+        reason: "a list of points gives only its first point as an endpoint"
+        fails:
+            - "after the load: renders s: endpoints"
+```
+
 ### LISTS-1.3: one thing or many things
 
 **Rule.** What an index, a name or a property after a tag reaches depends on what the tag is to

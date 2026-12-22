@@ -977,6 +977,101 @@ steps:
               g3.w: { tail: [0, 0], head: [7, -2] }
 ```
 
+```yaml case
+principle: REFERENCES-1.5
+name: a polygon and its extend drag together; a rectangle's extend that writes its height keeps it
+doenetML: |
+    <graph>
+      <polygon name="pg" vertices="(0,0) (2,0) (0,2)"/>
+      <polygon name="q" extend="$pg" styleNumber="2"/>
+      <rectangle name="r" width="2"/>
+      <rectangle name="s" extend="$r" height="3"/>
+    </graph>
+expect:
+    renders:
+        q: { vertices: [[0, 0], [2, 0], [0, 2]], style: { lineColor: "#D4042D" } }
+        s: { vertices: [[0, 0], [2, 0], [2, 3], [0, 3]] }
+steps:
+    - do: drag
+      name: q
+      part: 2
+      to: [3, 1]
+      expect:
+          renders:
+              pg: { vertices: [[0, 0], [3, 1], [0, 2]] }
+              q: { vertices: [[0, 0], [3, 1], [0, 2]] }
+    - do: drag
+      name: pg
+      to: [[1, 1], [4, 2], [1, 3]]
+      expect:
+          renders:
+              q: { vertices: [[1, 1], [4, 2], [1, 3]] }
+    - do: drag
+      name: s
+      part: 3
+      to: [5, 5]
+      expect:
+          renders:
+              s: { vertices: [[0, 0], [5, 0], [5, 5], [0, 5]] }
+              r: { vertices: [[0, 0], [5, 0], [5, 1], [0, 1]] }
+```
+
+```yaml case
+name: a segment's extend that writes its first endpoint keeps it, and shares the second
+doenetML: |
+    <graph>
+      <lineSegment name="l" endpoints="(-5,9)"/>
+      <lineSegment name="m" extend="$l" endpoints="(4,-2)"/>
+    </graph>
+expect:
+    renders:
+        l: { endpoints: [[-5, 9], [0, 0]] }
+        m: { endpoints: [[4, -2], [0, 0]] }
+steps:
+    - do: drag
+      name: l
+      part: 2
+      to: [-1, -4]
+      expect:
+          renders:
+              l: { endpoints: [[-5, 9], [-1, -4]] }
+              m: { endpoints: [[4, -2], [-1, -4]] }
+    - do: drag
+      name: m
+      to: [[5, -1], [0, -3]]
+      expect:
+          renders:
+              l: { endpoints: [[-5, 9], [0, -3]] }
+              m: { endpoints: [[5, -1], [0, -3]] }
+```
+
+```yaml case
+name: a polyline, its extend in another graph and the extend in an extend of that graph drag together
+doenetML: |
+    <graph name="g1"><polyline name="c" vertices="(0,0) (2,0) (0,2)"/></graph>
+    <graph name="g2"><polyline name="c" extend="$g1.c"/></graph>
+    <graph name="g3" extend="$g2"/>
+expect:
+    renders:
+        g3.c: { vertices: [[0, 0], [2, 0], [0, 2]] }
+steps:
+    - do: drag
+      name: g3.c
+      part: 2
+      to: [3, 1]
+      expect:
+          renders:
+              g1.c: { vertices: [[0, 0], [3, 1], [0, 2]] }
+              g2.c: { vertices: [[0, 0], [3, 1], [0, 2]] }
+    - do: drag
+      name: g2.c
+      to: [[1, 1], [4, 2], [1, 3]]
+      expect:
+          renders:
+              g1.c: { vertices: [[1, 1], [4, 2], [1, 3]] }
+              g3.c: { vertices: [[1, 1], [4, 2], [1, 3]] }
+```
+
 ## What an extend may change
 
 ### REFERENCES-1.5: an attribute written on an extend replaces the source's; the rest come from the source
