@@ -373,7 +373,8 @@ expectedFailures:
 
 **Statement.** An empty `<shortDescription/>`, or one holding only spaces, gives its component no
 name: it is named as with none, `""`. It still counts as the last one written, so it replaces one
-written before it (`shortDescription.last`).
+written before it (`shortDescription.last`). What the accessibility diagnostic makes of one that is a
+reference whose value is blank at load: DIAGNOSTICS-2.10.
 
 ```yaml case
 name: an empty or blank short description names nothing, and replaces one written before it
@@ -902,3 +903,10 @@ expectedFailures:
             - "after the load: $d.decorative is"
             - 'after the load: unexpected error cells-unsupported-attribute at "<chart name=\"c\" type=\"bar\" decorative><number>1</number></chart>"'
 ```
+
+## Open items
+
+- **`<matching>` and `<cardSort>`.** Each takes a `<shortDescription>` as its accessible name on the
+  JavaScript core, and one with neither a short description nor a label gets an accessibility
+  diagnostic there. Neither tag has a spec yet, and whether `shortDescription.names` and
+  DIAGNOSTICS-2.10 cover them isn't stated (#3250).

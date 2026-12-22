@@ -2007,8 +2007,8 @@ only after a reload), #2729 (the editor's diagnostics from load are never decide
 `<slider>`, or the input an `<answer>` makes) that has no short description and no label, and isn't
 `decorative`, gets an accessibility diagnostic at its opening tag (`<graph`), of level 1: a reader
 using a screen reader would meet it with no name. A short description or a label with no text in it
-(empty, blank, or a reference whose value is blank at load) is none. A `<label for>` naming the
-input is its label, and so is `labelIsName` on an input that has a name. A copy or an extend that
+(empty or blank) is none. So is one that is a reference whose value is blank at load. A `<label
+for>` naming the input is its label, and so is `labelIsName` on an input that has a name. A copy or an extend that
 has its source's short description has one (`shortDescription.copy`). The input an answer makes is
 reported at the `<answer`. A `<video>` has no label and isn't `decorative`: only a short description
 names it.
@@ -2035,6 +2035,9 @@ accessibility diagnostic draws nothing: no error box, and the component is drawn
   advisory of level 2 at the `<shortDescription` (`shortDescription.math`), not this rule.
 - An accessibility diagnostic about something else, as a division's heading color that is too
   faint to read, isn't covered here.
+- A `<matching>` and a `<cardSort>` take a short description and a label too, and the JavaScript
+  core reports one with neither in the same way; whether this rule covers them isn't stated yet
+  (#3250).
 
 **Why.** A reader using a screen reader can't use what has no name, and a reader meets content an
 author's document reveals later (a later step, a case chosen by an answer): reporting it only once it

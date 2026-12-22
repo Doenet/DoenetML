@@ -2493,7 +2493,9 @@ input with a short description of its own, it names none: a warning at load at t
 **Status.** Known violations: #2580 (an input written inside a `<group>` in the answer, or with
 `copy`, doesn't take the label, with no warning), #2754 (a copy's own hidden `<label>` falls
 through to the source's), #4249 (an answer's `<shortDescription>` goes to no input written in
-it, with no warning).
+it, with no warning). Open: #3250 (whether an answer's `<description>` goes to the one input written
+in it the same way, with the same warnings; `description.written` names only the input an answer
+makes).
 
 **Cases.**
 
