@@ -300,6 +300,92 @@ expectedFailures:
             - "after the load: $r.vertices[3] is"
 ```
 
+```yaml case
+principle: [PROPERTIES-1.3, PROPERTIES-1.5]
+name: a property after a vertex is that vertex's, by index or by its entry name, after a drag too
+doenetML: |
+    <graph><rectangle name="r"/></graph>
+    <p name="p1">$r.vertex1.x, $r.vertex1.y</p>
+    <p name="p2">$r.vertices[2].x, $r.vertices[2].y</p>
+    <p name="p3">$r.vertex3.x, $r.vertex3.y</p>
+    <p name="p4">$r.vertices[4].x, $r.vertices[4].y</p>
+expect:
+    showsOf:
+        - { name: p1, shows: "0, 0" }
+        - { name: p2, shows: "1, 0" }
+        - { name: p3, shows: "1, 1" }
+        - { name: p4, shows: "0, 1" }
+    diagnostics:
+        - { level: warning, marks: $r.vertex1.x }
+        - { level: warning, marks: $r.vertex1.y }
+        - { level: warning, marks: $r.vertex3.x }
+        - { level: warning, marks: $r.vertex3.y }
+steps:
+    - do: drag
+      name: r
+      part: 2
+      to: [9, -3]
+      expect:
+          renders:
+              r: { vertices: [[0, -3], [9, -3], [9, 1], [0, 1]] }
+          diagnostics:
+              - { level: warning, marks: $r.vertex1.x }
+              - { level: warning, marks: $r.vertex1.y }
+              - { level: warning, marks: $r.vertex3.x }
+              - { level: warning, marks: $r.vertex3.y }
+    - do: drag
+      name: r
+      part: 4
+      to: [-5, 2]
+      expect:
+          showsOf:
+              - { name: p1, shows: "-5, -3" }
+              - { name: p2, shows: "9, -3" }
+              - { name: p3, shows: "9, 2" }
+              - { name: p4, shows: "-5, 2" }
+          diagnostics:
+              - { level: warning, marks: $r.vertex1.x }
+              - { level: warning, marks: $r.vertex1.y }
+              - { level: warning, marks: $r.vertex3.x }
+              - { level: warning, marks: $r.vertex3.y }
+expectedFailures:
+    js:
+        ref: "#3446"
+        reason: "an entry name is read with no warning"
+        fails:
+            - 'after the load: no warning at "$r.vertex1.x"'
+            - 'after the load: no warning at "$r.vertex1.y"'
+            - 'after the load: no warning at "$r.vertex3.x"'
+            - 'after the load: no warning at "$r.vertex3.y"'
+            - 'after step 1 (drag): no warning at "$r.vertex1.x"'
+            - 'after step 1 (drag): no warning at "$r.vertex1.y"'
+            - 'after step 1 (drag): no warning at "$r.vertex3.x"'
+            - 'after step 1 (drag): no warning at "$r.vertex3.y"'
+            - 'after step 2 (drag): no warning at "$r.vertex1.x"'
+            - 'after step 2 (drag): no warning at "$r.vertex1.y"'
+            - 'after step 2 (drag): no warning at "$r.vertex3.x"'
+            - 'after step 2 (drag): no warning at "$r.vertex3.y"'
+    cells:
+        ref: "#3448, #3369"
+        reason: "an entry name is read with no warning, and a drag of the second corner moves the fourth too"
+        fails:
+            - 'after the load: no warning at "$r.vertex1.x"'
+            - 'after the load: no warning at "$r.vertex1.y"'
+            - 'after the load: no warning at "$r.vertex3.x"'
+            - 'after the load: no warning at "$r.vertex3.y"'
+            - "after step 1 (drag): renders r: vertices"
+            - 'after step 1 (drag): no warning at "$r.vertex1.x"'
+            - 'after step 1 (drag): no warning at "$r.vertex1.y"'
+            - 'after step 1 (drag): no warning at "$r.vertex3.x"'
+            - 'after step 1 (drag): no warning at "$r.vertex3.y"'
+            - "after step 2 (drag): p2 shows"
+            - "after step 2 (drag): p3 shows"
+            - 'after step 2 (drag): no warning at "$r.vertex1.x"'
+            - 'after step 2 (drag): no warning at "$r.vertex1.y"'
+            - 'after step 2 (drag): no warning at "$r.vertex3.x"'
+            - 'after step 2 (drag): no warning at "$r.vertex3.y"'
+```
+
 ## Dragging
 
 ### rectangle.drag: a reader drags the whole rectangle, or one corner, which holds the opposite corner
@@ -319,6 +405,9 @@ doenetML: <graph><rectangle name="r"/></graph>
 expect:
     renders:
         r: { vertices: [[0, 0], [1, 0], [1, 1], [0, 1]] }
+    references:
+        - { ref: $r.area, value: 1 }
+        - { ref: $r.perimeter, value: 4 }
 steps:
     - do: drag
       name: r
@@ -339,6 +428,8 @@ steps:
           references:
               - { ref: $r.width, value: 3 }
               - { ref: $r.height, value: 4 }
+              - { ref: $r.area, value: 12 }
+              - { ref: $r.perimeter, value: 14 }
     - do: drag
       name: r
       part: 2
@@ -507,11 +598,19 @@ doenetML: |
       <point name="Q">(1,3)</point>
       <point name="C">(6,5)<constrainToGrid dx="3" dy="2"/></point>
       <rectangle name="s" vertices="$Q" center="$C"/>
+      <point name="P2">(1,3)<constrainToGrid dx="3" dy="2"/></point>
+      <point name="Q2">(6,5)</point>
+      <rectangle name="t" vertices="$P2 $Q2"/>
+      <point name="P3">(1,3)<constrainToGrid dx="3" dy="2"/></point>
+      <point name="C3">(6,5)</point>
+      <rectangle name="u" vertices="$P3" center="$C3"/>
     </graph>
 expect:
     renders:
         r: { vertices: [[0, 4], [1, 4], [1, 5], [0, 5]] }
         s: { vertices: [[1, 3], [11, 3], [11, 9], [1, 9]] }
+        t: { vertices: [[0, 4], [6, 4], [6, 5], [0, 5]] }
+        u: { vertices: [[0, 4], [12, 4], [12, 6], [0, 6]] }
 steps:
     - do: drag
       name: r
@@ -527,6 +626,4865 @@ steps:
           renders:
               C: { coords: [6, 8] }
               s: { vertices: [[1, 5], [11, 5], [11, 11], [1, 11]] }
+    - do: drag
+      name: t
+      to: [[-8, -9], [-2, -9], [-2, -8], [-8, -8]]
+      expect:
+          renders:
+              P2: { coords: [-9, -8] }
+              Q2: { coords: [-3, -7] }
+              t: { vertices: [[-9, -8], [-3, -8], [-3, -7], [-9, -7]] }
+    - do: drag
+      name: u
+      to: [[-8, -9], [4, -9], [4, -7], [-8, -7]]
+      expect:
+          renders:
+              P3: { coords: [-9, -8] }
+              C3: { coords: [-3, -7] }
+              u: { vertices: [[-9, -8], [3, -8], [3, -6], [-9, -6]] }
+```
+
+```yaml case
+name: the default rectangle, dragged by each corner and whole, by points extending its center and each corner, and through its extends
+doenetML: |
+    <graph><rectangle name="r"/></graph>
+    <graph>
+      <point name="C" extend="$r.center"/>
+      <point name="V1" extend="$r.vertices[1]"/>
+      <point name="V2" extend="$r.vertices[2]"/>
+      <point name="V3" extend="$r.vertices[3]"/>
+      <point name="V4" extend="$r.vertices[4]"/>
+    </graph>
+    <graph name="g3"><rectangle name="rc" extend="$r"/></graph>
+    <graph name="g4" extend="$g3"/>
+expect:
+    renders:
+        r: { vertices: [[0, 0], [1, 0], [1, 1], [0, 1]] }
+        g3.rc: { vertices: [[0, 0], [1, 0], [1, 1], [0, 1]] }
+        g4.rc: { vertices: [[0, 0], [1, 0], [1, 1], [0, 1]] }
+        C: { coords: [0.5, 0.5] }
+        V1: { coords: [0, 0] }
+        V2: { coords: [1, 0] }
+        V3: { coords: [1, 1] }
+        V4: { coords: [0, 1] }
+    references:
+        - { ref: $r.width, value: 1 }
+        - { ref: $r.height, value: 1 }
+steps:
+    - do: drag
+      name: r
+      part: 1
+      to: [2, -1]
+      expect:
+          renders:
+              r: { vertices: [[2, -1], [1, -1], [1, 1], [2, 1]] }
+              g3.rc: { vertices: [[2, -1], [1, -1], [1, 1], [2, 1]] }
+              g4.rc: { vertices: [[2, -1], [1, -1], [1, 1], [2, 1]] }
+              C: { coords: [1.5, 0] }
+              V1: { coords: [2, -1] }
+              V2: { coords: [1, -1] }
+              V3: { coords: [1, 1] }
+              V4: { coords: [2, 1] }
+          references:
+              - { ref: $r.width, value: 1 }
+              - { ref: $r.height, value: 2 }
+    - do: drag
+      name: r
+      part: 2
+      to: [0, 2]
+      expect:
+          renders:
+              r: { vertices: [[2, 2], [0, 2], [0, 1], [2, 1]] }
+              g3.rc: { vertices: [[2, 2], [0, 2], [0, 1], [2, 1]] }
+              g4.rc: { vertices: [[2, 2], [0, 2], [0, 1], [2, 1]] }
+              C: { coords: [1, 1.5] }
+              V1: { coords: [2, 2] }
+              V2: { coords: [0, 2] }
+              V3: { coords: [0, 1] }
+              V4: { coords: [2, 1] }
+          references:
+              - { ref: $r.width, value: 2 }
+              - { ref: $r.height, value: 1 }
+    - do: drag
+      name: r
+      part: 3
+      to: [-4, -5]
+      expect:
+          renders:
+              r: { vertices: [[2, 2], [-4, 2], [-4, -5], [2, -5]] }
+              g3.rc: { vertices: [[2, 2], [-4, 2], [-4, -5], [2, -5]] }
+              g4.rc: { vertices: [[2, 2], [-4, 2], [-4, -5], [2, -5]] }
+              C: { coords: [-1, -1.5] }
+              V1: { coords: [2, 2] }
+              V2: { coords: [-4, 2] }
+              V3: { coords: [-4, -5] }
+              V4: { coords: [2, -5] }
+          references:
+              - { ref: $r.width, value: 6 }
+              - { ref: $r.height, value: 7 }
+    - do: drag
+      name: r
+      part: 4
+      to: [3, 4]
+      expect:
+          renders:
+              r: { vertices: [[3, 2], [-4, 2], [-4, 4], [3, 4]] }
+              g3.rc: { vertices: [[3, 2], [-4, 2], [-4, 4], [3, 4]] }
+              g4.rc: { vertices: [[3, 2], [-4, 2], [-4, 4], [3, 4]] }
+              C: { coords: [-0.5, 3] }
+              V1: { coords: [3, 2] }
+              V2: { coords: [-4, 2] }
+              V3: { coords: [-4, 4] }
+              V4: { coords: [3, 4] }
+          references:
+              - { ref: $r.width, value: 7 }
+              - { ref: $r.height, value: 2 }
+    - do: drag
+      name: r
+      to: [[4, 3], [-3, 3], [-3, 5], [4, 5]]
+      expect:
+          renders:
+              r: { vertices: [[4, 3], [-3, 3], [-3, 5], [4, 5]] }
+              g3.rc: { vertices: [[4, 3], [-3, 3], [-3, 5], [4, 5]] }
+              g4.rc: { vertices: [[4, 3], [-3, 3], [-3, 5], [4, 5]] }
+              C: { coords: [0.5, 4] }
+              V1: { coords: [4, 3] }
+              V2: { coords: [-3, 3] }
+              V3: { coords: [-3, 5] }
+              V4: { coords: [4, 5] }
+          references:
+              - { ref: $r.width, value: 7 }
+              - { ref: $r.height, value: 2 }
+    - do: drag
+      name: C
+      to: [0, 0]
+      expect:
+          renders:
+              r: { vertices: [[3.5, -1], [-3.5, -1], [-3.5, 1], [3.5, 1]] }
+              g3.rc: { vertices: [[3.5, -1], [-3.5, -1], [-3.5, 1], [3.5, 1]] }
+              g4.rc: { vertices: [[3.5, -1], [-3.5, -1], [-3.5, 1], [3.5, 1]] }
+              C: { coords: [0, 0] }
+              V1: { coords: [3.5, -1] }
+              V2: { coords: [-3.5, -1] }
+              V3: { coords: [-3.5, 1] }
+              V4: { coords: [3.5, 1] }
+          references:
+              - { ref: $r.width, value: 7 }
+              - { ref: $r.height, value: 2 }
+    - do: drag
+      name: V1
+      to: [0, 0]
+      expect:
+          renders:
+              r: { vertices: [[0, 0], [-3.5, 0], [-3.5, 1], [0, 1]] }
+              g3.rc: { vertices: [[0, 0], [-3.5, 0], [-3.5, 1], [0, 1]] }
+              g4.rc: { vertices: [[0, 0], [-3.5, 0], [-3.5, 1], [0, 1]] }
+              C: { coords: [-1.75, 0.5] }
+              V1: { coords: [0, 0] }
+              V2: { coords: [-3.5, 0] }
+              V3: { coords: [-3.5, 1] }
+              V4: { coords: [0, 1] }
+          references:
+              - { ref: $r.width, value: 3.5 }
+              - { ref: $r.height, value: 1 }
+    - do: drag
+      name: V2
+      to: [1, -1]
+      expect:
+          renders:
+              r: { vertices: [[0, -1], [1, -1], [1, 1], [0, 1]] }
+              g3.rc: { vertices: [[0, -1], [1, -1], [1, 1], [0, 1]] }
+              g4.rc: { vertices: [[0, -1], [1, -1], [1, 1], [0, 1]] }
+              C: { coords: [0.5, 0] }
+              V1: { coords: [0, -1] }
+              V2: { coords: [1, -1] }
+              V3: { coords: [1, 1] }
+              V4: { coords: [0, 1] }
+          references:
+              - { ref: $r.width, value: 1 }
+              - { ref: $r.height, value: 2 }
+    - do: drag
+      name: V3
+      to: [2.25, 2.25]
+      expect:
+          renders:
+              r: { vertices: [[0, -1], [2.25, -1], [2.25, 2.25], [0, 2.25]] }
+              g3.rc: { vertices: [[0, -1], [2.25, -1], [2.25, 2.25], [0, 2.25]] }
+              g4.rc: { vertices: [[0, -1], [2.25, -1], [2.25, 2.25], [0, 2.25]] }
+              C: { coords: [1.125, 0.625] }
+              V1: { coords: [0, -1] }
+              V2: { coords: [2.25, -1] }
+              V3: { coords: [2.25, 2.25] }
+              V4: { coords: [0, 2.25] }
+          references:
+              - { ref: $r.width, value: 2.25 }
+              - { ref: $r.height, value: 3.25 }
+    - do: drag
+      name: V4
+      to: [-1, -5]
+      expect:
+          renders:
+              r: { vertices: [[-1, -1], [2.25, -1], [2.25, -5], [-1, -5]] }
+              g3.rc: { vertices: [[-1, -1], [2.25, -1], [2.25, -5], [-1, -5]] }
+              g4.rc: { vertices: [[-1, -1], [2.25, -1], [2.25, -5], [-1, -5]] }
+              C: { coords: [0.625, -3] }
+              V1: { coords: [-1, -1] }
+              V2: { coords: [2.25, -1] }
+              V3: { coords: [2.25, -5] }
+              V4: { coords: [-1, -5] }
+          references:
+              - { ref: $r.width, value: 3.25 }
+              - { ref: $r.height, value: 4 }
+    - do: drag
+      name: g3.rc
+      to: [[0, 5], [3.25, 5], [3.25, 1], [0, 1]]
+      expect:
+          renders:
+              r: { vertices: [[0, 5], [3.25, 5], [3.25, 1], [0, 1]] }
+              g3.rc: { vertices: [[0, 5], [3.25, 5], [3.25, 1], [0, 1]] }
+              g4.rc: { vertices: [[0, 5], [3.25, 5], [3.25, 1], [0, 1]] }
+              C: { coords: [1.625, 3] }
+              V1: { coords: [0, 5] }
+              V2: { coords: [3.25, 5] }
+              V3: { coords: [3.25, 1] }
+              V4: { coords: [0, 1] }
+          references:
+              - { ref: $r.width, value: 3.25 }
+              - { ref: $r.height, value: 4 }
+    - do: drag
+      name: g3.rc
+      part: 1
+      to: [2, -1]
+      expect:
+          renders:
+              r: { vertices: [[2, -1], [3.25, -1], [3.25, 1], [2, 1]] }
+              g3.rc: { vertices: [[2, -1], [3.25, -1], [3.25, 1], [2, 1]] }
+              g4.rc: { vertices: [[2, -1], [3.25, -1], [3.25, 1], [2, 1]] }
+              C: { coords: [2.625, 0] }
+              V1: { coords: [2, -1] }
+              V2: { coords: [3.25, -1] }
+              V3: { coords: [3.25, 1] }
+              V4: { coords: [2, 1] }
+          references:
+              - { ref: $r.width, value: 1.25 }
+              - { ref: $r.height, value: 2 }
+    - do: drag
+      name: g3.rc
+      part: 2
+      to: [0, 2]
+      expect:
+          renders:
+              r: { vertices: [[2, 2], [0, 2], [0, 1], [2, 1]] }
+              g3.rc: { vertices: [[2, 2], [0, 2], [0, 1], [2, 1]] }
+              g4.rc: { vertices: [[2, 2], [0, 2], [0, 1], [2, 1]] }
+              C: { coords: [1, 1.5] }
+              V1: { coords: [2, 2] }
+              V2: { coords: [0, 2] }
+              V3: { coords: [0, 1] }
+              V4: { coords: [2, 1] }
+          references:
+              - { ref: $r.width, value: 2 }
+              - { ref: $r.height, value: 1 }
+    - do: drag
+      name: g3.rc
+      part: 3
+      to: [-4, -5]
+      expect:
+          renders:
+              r: { vertices: [[2, 2], [-4, 2], [-4, -5], [2, -5]] }
+              g3.rc: { vertices: [[2, 2], [-4, 2], [-4, -5], [2, -5]] }
+              g4.rc: { vertices: [[2, 2], [-4, 2], [-4, -5], [2, -5]] }
+              C: { coords: [-1, -1.5] }
+              V1: { coords: [2, 2] }
+              V2: { coords: [-4, 2] }
+              V3: { coords: [-4, -5] }
+              V4: { coords: [2, -5] }
+          references:
+              - { ref: $r.width, value: 6 }
+              - { ref: $r.height, value: 7 }
+    - do: drag
+      name: g3.rc
+      part: 4
+      to: [3, 4]
+      expect:
+          renders:
+              r: { vertices: [[3, 2], [-4, 2], [-4, 4], [3, 4]] }
+              g3.rc: { vertices: [[3, 2], [-4, 2], [-4, 4], [3, 4]] }
+              g4.rc: { vertices: [[3, 2], [-4, 2], [-4, 4], [3, 4]] }
+              C: { coords: [-0.5, 3] }
+              V1: { coords: [3, 2] }
+              V2: { coords: [-4, 2] }
+              V3: { coords: [-4, 4] }
+              V4: { coords: [3, 4] }
+          references:
+              - { ref: $r.width, value: 7 }
+              - { ref: $r.height, value: 2 }
+    - do: drag
+      name: g4.rc
+      to: [[1, -1], [-6, -1], [-6, 1], [1, 1]]
+      expect:
+          renders:
+              r: { vertices: [[1, -1], [-6, -1], [-6, 1], [1, 1]] }
+              g3.rc: { vertices: [[1, -1], [-6, -1], [-6, 1], [1, 1]] }
+              g4.rc: { vertices: [[1, -1], [-6, -1], [-6, 1], [1, 1]] }
+              C: { coords: [-2.5, 0] }
+              V1: { coords: [1, -1] }
+              V2: { coords: [-6, -1] }
+              V3: { coords: [-6, 1] }
+              V4: { coords: [1, 1] }
+          references:
+              - { ref: $r.width, value: 7 }
+              - { ref: $r.height, value: 2 }
+    - do: drag
+      name: g4.rc
+      part: 1
+      to: [2, -1]
+      expect:
+          renders:
+              r: { vertices: [[2, -1], [-6, -1], [-6, 1], [2, 1]] }
+              g3.rc: { vertices: [[2, -1], [-6, -1], [-6, 1], [2, 1]] }
+              g4.rc: { vertices: [[2, -1], [-6, -1], [-6, 1], [2, 1]] }
+              C: { coords: [-2, 0] }
+              V1: { coords: [2, -1] }
+              V2: { coords: [-6, -1] }
+              V3: { coords: [-6, 1] }
+              V4: { coords: [2, 1] }
+          references:
+              - { ref: $r.width, value: 8 }
+              - { ref: $r.height, value: 2 }
+    - do: drag
+      name: g4.rc
+      part: 2
+      to: [0, 2]
+      expect:
+          renders:
+              r: { vertices: [[2, 2], [0, 2], [0, 1], [2, 1]] }
+              g3.rc: { vertices: [[2, 2], [0, 2], [0, 1], [2, 1]] }
+              g4.rc: { vertices: [[2, 2], [0, 2], [0, 1], [2, 1]] }
+              C: { coords: [1, 1.5] }
+              V1: { coords: [2, 2] }
+              V2: { coords: [0, 2] }
+              V3: { coords: [0, 1] }
+              V4: { coords: [2, 1] }
+          references:
+              - { ref: $r.width, value: 2 }
+              - { ref: $r.height, value: 1 }
+    - do: drag
+      name: g4.rc
+      part: 3
+      to: [-4, -5]
+      expect:
+          renders:
+              r: { vertices: [[2, 2], [-4, 2], [-4, -5], [2, -5]] }
+              g3.rc: { vertices: [[2, 2], [-4, 2], [-4, -5], [2, -5]] }
+              g4.rc: { vertices: [[2, 2], [-4, 2], [-4, -5], [2, -5]] }
+              C: { coords: [-1, -1.5] }
+              V1: { coords: [2, 2] }
+              V2: { coords: [-4, 2] }
+              V3: { coords: [-4, -5] }
+              V4: { coords: [2, -5] }
+          references:
+              - { ref: $r.width, value: 6 }
+              - { ref: $r.height, value: 7 }
+    - do: drag
+      name: g4.rc
+      part: 4
+      to: [3, 4]
+      expect:
+          renders:
+              r: { vertices: [[3, 2], [-4, 2], [-4, 4], [3, 4]] }
+              g3.rc: { vertices: [[3, 2], [-4, 2], [-4, 4], [3, 4]] }
+              g4.rc: { vertices: [[3, 2], [-4, 2], [-4, 4], [3, 4]] }
+              C: { coords: [-0.5, 3] }
+              V1: { coords: [3, 2] }
+              V2: { coords: [-4, 2] }
+              V3: { coords: [-4, 4] }
+              V4: { coords: [3, 4] }
+          references:
+              - { ref: $r.width, value: 7 }
+              - { ref: $r.height, value: 2 }
+expectedFailures:
+    js:
+        ref: "#4390"
+        reason: "a point extending the first or fourth corner translates the rectangle, or keeps its width, instead of holding the opposite corner"
+        fails:
+            - "after step 7 (drag): renders"
+            - "after step 7 (drag): $r.width is"
+            - "after step 7 (drag): $r.height is"
+            - "after step 10 (drag): renders"
+            - "after step 10 (drag): $r.width is"
+    cells:
+        ref: "#3369, #4390"
+        reason: "a drag of the first, second or fourth corner, or of a point extending the first or fourth, doesn't hold the opposite corner"
+        fails:
+            - "after step 1 (drag): renders"
+            - "after step 1 (drag): $r.height is"
+            - "after step 2 (drag): renders"
+            - "after step 4 (drag): renders"
+            - "after step 4 (drag): $r.width is"
+            - "after step 7 (drag): renders"
+            - "after step 7 (drag): $r.width is"
+            - "after step 7 (drag): $r.height is"
+            - "after step 10 (drag): renders"
+            - "after step 10 (drag): $r.width is"
+            - "after step 12 (drag): renders"
+            - "after step 12 (drag): $r.width is"
+            - "after step 12 (drag): $r.height is"
+            - "after step 13 (drag): renders"
+            - "after step 13 (drag): $r.height is"
+            - "after step 15 (drag): renders"
+            - "after step 15 (drag): $r.width is"
+            - "after step 17 (drag): renders"
+            - "after step 17 (drag): $r.width is"
+            - "after step 18 (drag): renders"
+            - "after step 18 (drag): $r.height is"
+            - "after step 20 (drag): renders"
+            - "after step 20 (drag): $r.width is"
+```
+
+```yaml case
+name: a rectangle given by its height alone, dragged by each corner and whole, by points extending its center and each corner, and through its extends
+doenetML: |
+    <graph><rectangle name="r" height="-3"/></graph>
+    <graph>
+      <point name="C" extend="$r.center"/>
+      <point name="V1" extend="$r.vertices[1]"/>
+      <point name="V2" extend="$r.vertices[2]"/>
+      <point name="V3" extend="$r.vertices[3]"/>
+      <point name="V4" extend="$r.vertices[4]"/>
+    </graph>
+    <graph name="g3"><rectangle name="rc" extend="$r"/></graph>
+    <graph name="g4" extend="$g3"/>
+expect:
+    renders:
+        r: { vertices: [[0, 0], [1, 0], [1, -3], [0, -3]] }
+        g3.rc: { vertices: [[0, 0], [1, 0], [1, -3], [0, -3]] }
+        g4.rc: { vertices: [[0, 0], [1, 0], [1, -3], [0, -3]] }
+        C: { coords: [0.5, -1.5] }
+        V1: { coords: [0, 0] }
+        V2: { coords: [1, 0] }
+        V3: { coords: [1, -3] }
+        V4: { coords: [0, -3] }
+    references:
+        - { ref: $r.width, value: 1 }
+        - { ref: $r.height, value: 3 }
+steps:
+    - do: drag
+      name: r
+      part: 1
+      to: [2, -1]
+      expect:
+          renders:
+              r: { vertices: [[2, -1], [1, -1], [1, -3], [2, -3]] }
+              g3.rc: { vertices: [[2, -1], [1, -1], [1, -3], [2, -3]] }
+              g4.rc: { vertices: [[2, -1], [1, -1], [1, -3], [2, -3]] }
+              C: { coords: [1.5, -2] }
+              V1: { coords: [2, -1] }
+              V2: { coords: [1, -1] }
+              V3: { coords: [1, -3] }
+              V4: { coords: [2, -3] }
+          references:
+              - { ref: $r.width, value: 1 }
+              - { ref: $r.height, value: 2 }
+    - do: drag
+      name: r
+      part: 2
+      to: [0, 2]
+      expect:
+          renders:
+              r: { vertices: [[2, 2], [0, 2], [0, -3], [2, -3]] }
+              g3.rc: { vertices: [[2, 2], [0, 2], [0, -3], [2, -3]] }
+              g4.rc: { vertices: [[2, 2], [0, 2], [0, -3], [2, -3]] }
+              C: { coords: [1, -0.5] }
+              V1: { coords: [2, 2] }
+              V2: { coords: [0, 2] }
+              V3: { coords: [0, -3] }
+              V4: { coords: [2, -3] }
+          references:
+              - { ref: $r.width, value: 2 }
+              - { ref: $r.height, value: 5 }
+    - do: drag
+      name: r
+      part: 3
+      to: [-4, -5]
+      expect:
+          renders:
+              r: { vertices: [[2, 2], [-4, 2], [-4, -5], [2, -5]] }
+              g3.rc: { vertices: [[2, 2], [-4, 2], [-4, -5], [2, -5]] }
+              g4.rc: { vertices: [[2, 2], [-4, 2], [-4, -5], [2, -5]] }
+              C: { coords: [-1, -1.5] }
+              V1: { coords: [2, 2] }
+              V2: { coords: [-4, 2] }
+              V3: { coords: [-4, -5] }
+              V4: { coords: [2, -5] }
+          references:
+              - { ref: $r.width, value: 6 }
+              - { ref: $r.height, value: 7 }
+    - do: drag
+      name: r
+      part: 4
+      to: [3, 4]
+      expect:
+          renders:
+              r: { vertices: [[3, 2], [-4, 2], [-4, 4], [3, 4]] }
+              g3.rc: { vertices: [[3, 2], [-4, 2], [-4, 4], [3, 4]] }
+              g4.rc: { vertices: [[3, 2], [-4, 2], [-4, 4], [3, 4]] }
+              C: { coords: [-0.5, 3] }
+              V1: { coords: [3, 2] }
+              V2: { coords: [-4, 2] }
+              V3: { coords: [-4, 4] }
+              V4: { coords: [3, 4] }
+          references:
+              - { ref: $r.width, value: 7 }
+              - { ref: $r.height, value: 2 }
+    - do: drag
+      name: r
+      to: [[4, 3], [-3, 3], [-3, 5], [4, 5]]
+      expect:
+          renders:
+              r: { vertices: [[4, 3], [-3, 3], [-3, 5], [4, 5]] }
+              g3.rc: { vertices: [[4, 3], [-3, 3], [-3, 5], [4, 5]] }
+              g4.rc: { vertices: [[4, 3], [-3, 3], [-3, 5], [4, 5]] }
+              C: { coords: [0.5, 4] }
+              V1: { coords: [4, 3] }
+              V2: { coords: [-3, 3] }
+              V3: { coords: [-3, 5] }
+              V4: { coords: [4, 5] }
+          references:
+              - { ref: $r.width, value: 7 }
+              - { ref: $r.height, value: 2 }
+    - do: drag
+      name: C
+      to: [0, 0]
+      expect:
+          renders:
+              r: { vertices: [[3.5, -1], [-3.5, -1], [-3.5, 1], [3.5, 1]] }
+              g3.rc: { vertices: [[3.5, -1], [-3.5, -1], [-3.5, 1], [3.5, 1]] }
+              g4.rc: { vertices: [[3.5, -1], [-3.5, -1], [-3.5, 1], [3.5, 1]] }
+              C: { coords: [0, 0] }
+              V1: { coords: [3.5, -1] }
+              V2: { coords: [-3.5, -1] }
+              V3: { coords: [-3.5, 1] }
+              V4: { coords: [3.5, 1] }
+          references:
+              - { ref: $r.width, value: 7 }
+              - { ref: $r.height, value: 2 }
+    - do: drag
+      name: V1
+      to: [0, 0]
+      expect:
+          renders:
+              r: { vertices: [[0, 0], [-3.5, 0], [-3.5, 1], [0, 1]] }
+              g3.rc: { vertices: [[0, 0], [-3.5, 0], [-3.5, 1], [0, 1]] }
+              g4.rc: { vertices: [[0, 0], [-3.5, 0], [-3.5, 1], [0, 1]] }
+              C: { coords: [-1.75, 0.5] }
+              V1: { coords: [0, 0] }
+              V2: { coords: [-3.5, 0] }
+              V3: { coords: [-3.5, 1] }
+              V4: { coords: [0, 1] }
+          references:
+              - { ref: $r.width, value: 3.5 }
+              - { ref: $r.height, value: 1 }
+    - do: drag
+      name: V2
+      to: [1, -1]
+      expect:
+          renders:
+              r: { vertices: [[0, -1], [1, -1], [1, 1], [0, 1]] }
+              g3.rc: { vertices: [[0, -1], [1, -1], [1, 1], [0, 1]] }
+              g4.rc: { vertices: [[0, -1], [1, -1], [1, 1], [0, 1]] }
+              C: { coords: [0.5, 0] }
+              V1: { coords: [0, -1] }
+              V2: { coords: [1, -1] }
+              V3: { coords: [1, 1] }
+              V4: { coords: [0, 1] }
+          references:
+              - { ref: $r.width, value: 1 }
+              - { ref: $r.height, value: 2 }
+    - do: drag
+      name: V3
+      to: [2.25, 2.25]
+      expect:
+          renders:
+              r: { vertices: [[0, -1], [2.25, -1], [2.25, 2.25], [0, 2.25]] }
+              g3.rc: { vertices: [[0, -1], [2.25, -1], [2.25, 2.25], [0, 2.25]] }
+              g4.rc: { vertices: [[0, -1], [2.25, -1], [2.25, 2.25], [0, 2.25]] }
+              C: { coords: [1.125, 0.625] }
+              V1: { coords: [0, -1] }
+              V2: { coords: [2.25, -1] }
+              V3: { coords: [2.25, 2.25] }
+              V4: { coords: [0, 2.25] }
+          references:
+              - { ref: $r.width, value: 2.25 }
+              - { ref: $r.height, value: 3.25 }
+    - do: drag
+      name: V4
+      to: [-1, -5]
+      expect:
+          renders:
+              r: { vertices: [[-1, -1], [2.25, -1], [2.25, -5], [-1, -5]] }
+              g3.rc: { vertices: [[-1, -1], [2.25, -1], [2.25, -5], [-1, -5]] }
+              g4.rc: { vertices: [[-1, -1], [2.25, -1], [2.25, -5], [-1, -5]] }
+              C: { coords: [0.625, -3] }
+              V1: { coords: [-1, -1] }
+              V2: { coords: [2.25, -1] }
+              V3: { coords: [2.25, -5] }
+              V4: { coords: [-1, -5] }
+          references:
+              - { ref: $r.width, value: 3.25 }
+              - { ref: $r.height, value: 4 }
+    - do: drag
+      name: g3.rc
+      to: [[0, 5], [3.25, 5], [3.25, 1], [0, 1]]
+      expect:
+          renders:
+              r: { vertices: [[0, 5], [3.25, 5], [3.25, 1], [0, 1]] }
+              g3.rc: { vertices: [[0, 5], [3.25, 5], [3.25, 1], [0, 1]] }
+              g4.rc: { vertices: [[0, 5], [3.25, 5], [3.25, 1], [0, 1]] }
+              C: { coords: [1.625, 3] }
+              V1: { coords: [0, 5] }
+              V2: { coords: [3.25, 5] }
+              V3: { coords: [3.25, 1] }
+              V4: { coords: [0, 1] }
+          references:
+              - { ref: $r.width, value: 3.25 }
+              - { ref: $r.height, value: 4 }
+    - do: drag
+      name: g3.rc
+      part: 1
+      to: [2, -1]
+      expect:
+          renders:
+              r: { vertices: [[2, -1], [3.25, -1], [3.25, 1], [2, 1]] }
+              g3.rc: { vertices: [[2, -1], [3.25, -1], [3.25, 1], [2, 1]] }
+              g4.rc: { vertices: [[2, -1], [3.25, -1], [3.25, 1], [2, 1]] }
+              C: { coords: [2.625, 0] }
+              V1: { coords: [2, -1] }
+              V2: { coords: [3.25, -1] }
+              V3: { coords: [3.25, 1] }
+              V4: { coords: [2, 1] }
+          references:
+              - { ref: $r.width, value: 1.25 }
+              - { ref: $r.height, value: 2 }
+    - do: drag
+      name: g3.rc
+      part: 2
+      to: [0, 2]
+      expect:
+          renders:
+              r: { vertices: [[2, 2], [0, 2], [0, 1], [2, 1]] }
+              g3.rc: { vertices: [[2, 2], [0, 2], [0, 1], [2, 1]] }
+              g4.rc: { vertices: [[2, 2], [0, 2], [0, 1], [2, 1]] }
+              C: { coords: [1, 1.5] }
+              V1: { coords: [2, 2] }
+              V2: { coords: [0, 2] }
+              V3: { coords: [0, 1] }
+              V4: { coords: [2, 1] }
+          references:
+              - { ref: $r.width, value: 2 }
+              - { ref: $r.height, value: 1 }
+    - do: drag
+      name: g3.rc
+      part: 3
+      to: [-4, -5]
+      expect:
+          renders:
+              r: { vertices: [[2, 2], [-4, 2], [-4, -5], [2, -5]] }
+              g3.rc: { vertices: [[2, 2], [-4, 2], [-4, -5], [2, -5]] }
+              g4.rc: { vertices: [[2, 2], [-4, 2], [-4, -5], [2, -5]] }
+              C: { coords: [-1, -1.5] }
+              V1: { coords: [2, 2] }
+              V2: { coords: [-4, 2] }
+              V3: { coords: [-4, -5] }
+              V4: { coords: [2, -5] }
+          references:
+              - { ref: $r.width, value: 6 }
+              - { ref: $r.height, value: 7 }
+    - do: drag
+      name: g3.rc
+      part: 4
+      to: [3, 4]
+      expect:
+          renders:
+              r: { vertices: [[3, 2], [-4, 2], [-4, 4], [3, 4]] }
+              g3.rc: { vertices: [[3, 2], [-4, 2], [-4, 4], [3, 4]] }
+              g4.rc: { vertices: [[3, 2], [-4, 2], [-4, 4], [3, 4]] }
+              C: { coords: [-0.5, 3] }
+              V1: { coords: [3, 2] }
+              V2: { coords: [-4, 2] }
+              V3: { coords: [-4, 4] }
+              V4: { coords: [3, 4] }
+          references:
+              - { ref: $r.width, value: 7 }
+              - { ref: $r.height, value: 2 }
+    - do: drag
+      name: g4.rc
+      to: [[1, -1], [-6, -1], [-6, 1], [1, 1]]
+      expect:
+          renders:
+              r: { vertices: [[1, -1], [-6, -1], [-6, 1], [1, 1]] }
+              g3.rc: { vertices: [[1, -1], [-6, -1], [-6, 1], [1, 1]] }
+              g4.rc: { vertices: [[1, -1], [-6, -1], [-6, 1], [1, 1]] }
+              C: { coords: [-2.5, 0] }
+              V1: { coords: [1, -1] }
+              V2: { coords: [-6, -1] }
+              V3: { coords: [-6, 1] }
+              V4: { coords: [1, 1] }
+          references:
+              - { ref: $r.width, value: 7 }
+              - { ref: $r.height, value: 2 }
+    - do: drag
+      name: g4.rc
+      part: 1
+      to: [2, -1]
+      expect:
+          renders:
+              r: { vertices: [[2, -1], [-6, -1], [-6, 1], [2, 1]] }
+              g3.rc: { vertices: [[2, -1], [-6, -1], [-6, 1], [2, 1]] }
+              g4.rc: { vertices: [[2, -1], [-6, -1], [-6, 1], [2, 1]] }
+              C: { coords: [-2, 0] }
+              V1: { coords: [2, -1] }
+              V2: { coords: [-6, -1] }
+              V3: { coords: [-6, 1] }
+              V4: { coords: [2, 1] }
+          references:
+              - { ref: $r.width, value: 8 }
+              - { ref: $r.height, value: 2 }
+    - do: drag
+      name: g4.rc
+      part: 2
+      to: [0, 2]
+      expect:
+          renders:
+              r: { vertices: [[2, 2], [0, 2], [0, 1], [2, 1]] }
+              g3.rc: { vertices: [[2, 2], [0, 2], [0, 1], [2, 1]] }
+              g4.rc: { vertices: [[2, 2], [0, 2], [0, 1], [2, 1]] }
+              C: { coords: [1, 1.5] }
+              V1: { coords: [2, 2] }
+              V2: { coords: [0, 2] }
+              V3: { coords: [0, 1] }
+              V4: { coords: [2, 1] }
+          references:
+              - { ref: $r.width, value: 2 }
+              - { ref: $r.height, value: 1 }
+    - do: drag
+      name: g4.rc
+      part: 3
+      to: [-4, -5]
+      expect:
+          renders:
+              r: { vertices: [[2, 2], [-4, 2], [-4, -5], [2, -5]] }
+              g3.rc: { vertices: [[2, 2], [-4, 2], [-4, -5], [2, -5]] }
+              g4.rc: { vertices: [[2, 2], [-4, 2], [-4, -5], [2, -5]] }
+              C: { coords: [-1, -1.5] }
+              V1: { coords: [2, 2] }
+              V2: { coords: [-4, 2] }
+              V3: { coords: [-4, -5] }
+              V4: { coords: [2, -5] }
+          references:
+              - { ref: $r.width, value: 6 }
+              - { ref: $r.height, value: 7 }
+    - do: drag
+      name: g4.rc
+      part: 4
+      to: [3, 4]
+      expect:
+          renders:
+              r: { vertices: [[3, 2], [-4, 2], [-4, 4], [3, 4]] }
+              g3.rc: { vertices: [[3, 2], [-4, 2], [-4, 4], [3, 4]] }
+              g4.rc: { vertices: [[3, 2], [-4, 2], [-4, 4], [3, 4]] }
+              C: { coords: [-0.5, 3] }
+              V1: { coords: [3, 2] }
+              V2: { coords: [-4, 2] }
+              V3: { coords: [-4, 4] }
+              V4: { coords: [3, 4] }
+          references:
+              - { ref: $r.width, value: 7 }
+              - { ref: $r.height, value: 2 }
+expectedFailures:
+    js:
+        ref: "#4390"
+        reason: "a point extending the first or fourth corner translates the rectangle, or keeps its width, instead of holding the opposite corner"
+        fails:
+            - "after step 7 (drag): renders"
+            - "after step 7 (drag): $r.width is"
+            - "after step 7 (drag): $r.height is"
+            - "after step 10 (drag): renders"
+            - "after step 10 (drag): $r.width is"
+    cells:
+        ref: "#3369, #4390"
+        reason: "a drag of the first, second or fourth corner, or of a point extending the first or fourth, doesn't hold the opposite corner"
+        fails:
+            - "after step 1 (drag): renders"
+            - "after step 1 (drag): $r.height is"
+            - "after step 2 (drag): renders"
+            - "after step 2 (drag): $r.height is"
+            - "after step 4 (drag): renders"
+            - "after step 4 (drag): $r.width is"
+            - "after step 7 (drag): renders"
+            - "after step 7 (drag): $r.width is"
+            - "after step 7 (drag): $r.height is"
+            - "after step 10 (drag): renders"
+            - "after step 10 (drag): $r.width is"
+            - "after step 12 (drag): renders"
+            - "after step 12 (drag): $r.width is"
+            - "after step 12 (drag): $r.height is"
+            - "after step 13 (drag): renders"
+            - "after step 13 (drag): $r.height is"
+            - "after step 15 (drag): renders"
+            - "after step 15 (drag): $r.width is"
+            - "after step 17 (drag): renders"
+            - "after step 17 (drag): $r.width is"
+            - "after step 18 (drag): renders"
+            - "after step 18 (drag): $r.height is"
+            - "after step 20 (drag): renders"
+            - "after step 20 (drag): $r.width is"
+```
+
+```yaml case
+name: a rectangle given by its width and height, dragged by each corner and whole, by points extending its center and each corner, and through its extends
+doenetML: |
+    <graph><rectangle name="r" width="3" height="5"/></graph>
+    <graph>
+      <point name="C" extend="$r.center"/>
+      <point name="V1" extend="$r.vertices[1]"/>
+      <point name="V2" extend="$r.vertices[2]"/>
+      <point name="V3" extend="$r.vertices[3]"/>
+      <point name="V4" extend="$r.vertices[4]"/>
+    </graph>
+    <graph name="g3"><rectangle name="rc" extend="$r"/></graph>
+    <graph name="g4" extend="$g3"/>
+expect:
+    renders:
+        r: { vertices: [[0, 0], [3, 0], [3, 5], [0, 5]] }
+        g3.rc: { vertices: [[0, 0], [3, 0], [3, 5], [0, 5]] }
+        g4.rc: { vertices: [[0, 0], [3, 0], [3, 5], [0, 5]] }
+        C: { coords: [1.5, 2.5] }
+        V1: { coords: [0, 0] }
+        V2: { coords: [3, 0] }
+        V3: { coords: [3, 5] }
+        V4: { coords: [0, 5] }
+    references:
+        - { ref: $r.width, value: 3 }
+        - { ref: $r.height, value: 5 }
+steps:
+    - do: drag
+      name: r
+      part: 1
+      to: [2, -1]
+      expect:
+          renders:
+              r: { vertices: [[2, -1], [3, -1], [3, 5], [2, 5]] }
+              g3.rc: { vertices: [[2, -1], [3, -1], [3, 5], [2, 5]] }
+              g4.rc: { vertices: [[2, -1], [3, -1], [3, 5], [2, 5]] }
+              C: { coords: [2.5, 2] }
+              V1: { coords: [2, -1] }
+              V2: { coords: [3, -1] }
+              V3: { coords: [3, 5] }
+              V4: { coords: [2, 5] }
+          references:
+              - { ref: $r.width, value: 1 }
+              - { ref: $r.height, value: 6 }
+    - do: drag
+      name: r
+      part: 2
+      to: [0, 2]
+      expect:
+          renders:
+              r: { vertices: [[2, 2], [0, 2], [0, 5], [2, 5]] }
+              g3.rc: { vertices: [[2, 2], [0, 2], [0, 5], [2, 5]] }
+              g4.rc: { vertices: [[2, 2], [0, 2], [0, 5], [2, 5]] }
+              C: { coords: [1, 3.5] }
+              V1: { coords: [2, 2] }
+              V2: { coords: [0, 2] }
+              V3: { coords: [0, 5] }
+              V4: { coords: [2, 5] }
+          references:
+              - { ref: $r.width, value: 2 }
+              - { ref: $r.height, value: 3 }
+    - do: drag
+      name: r
+      part: 3
+      to: [-4, -5]
+      expect:
+          renders:
+              r: { vertices: [[2, 2], [-4, 2], [-4, -5], [2, -5]] }
+              g3.rc: { vertices: [[2, 2], [-4, 2], [-4, -5], [2, -5]] }
+              g4.rc: { vertices: [[2, 2], [-4, 2], [-4, -5], [2, -5]] }
+              C: { coords: [-1, -1.5] }
+              V1: { coords: [2, 2] }
+              V2: { coords: [-4, 2] }
+              V3: { coords: [-4, -5] }
+              V4: { coords: [2, -5] }
+          references:
+              - { ref: $r.width, value: 6 }
+              - { ref: $r.height, value: 7 }
+    - do: drag
+      name: r
+      part: 4
+      to: [3, 4]
+      expect:
+          renders:
+              r: { vertices: [[3, 2], [-4, 2], [-4, 4], [3, 4]] }
+              g3.rc: { vertices: [[3, 2], [-4, 2], [-4, 4], [3, 4]] }
+              g4.rc: { vertices: [[3, 2], [-4, 2], [-4, 4], [3, 4]] }
+              C: { coords: [-0.5, 3] }
+              V1: { coords: [3, 2] }
+              V2: { coords: [-4, 2] }
+              V3: { coords: [-4, 4] }
+              V4: { coords: [3, 4] }
+          references:
+              - { ref: $r.width, value: 7 }
+              - { ref: $r.height, value: 2 }
+    - do: drag
+      name: r
+      to: [[4, 3], [-3, 3], [-3, 5], [4, 5]]
+      expect:
+          renders:
+              r: { vertices: [[4, 3], [-3, 3], [-3, 5], [4, 5]] }
+              g3.rc: { vertices: [[4, 3], [-3, 3], [-3, 5], [4, 5]] }
+              g4.rc: { vertices: [[4, 3], [-3, 3], [-3, 5], [4, 5]] }
+              C: { coords: [0.5, 4] }
+              V1: { coords: [4, 3] }
+              V2: { coords: [-3, 3] }
+              V3: { coords: [-3, 5] }
+              V4: { coords: [4, 5] }
+          references:
+              - { ref: $r.width, value: 7 }
+              - { ref: $r.height, value: 2 }
+    - do: drag
+      name: C
+      to: [0, 0]
+      expect:
+          renders:
+              r: { vertices: [[3.5, -1], [-3.5, -1], [-3.5, 1], [3.5, 1]] }
+              g3.rc: { vertices: [[3.5, -1], [-3.5, -1], [-3.5, 1], [3.5, 1]] }
+              g4.rc: { vertices: [[3.5, -1], [-3.5, -1], [-3.5, 1], [3.5, 1]] }
+              C: { coords: [0, 0] }
+              V1: { coords: [3.5, -1] }
+              V2: { coords: [-3.5, -1] }
+              V3: { coords: [-3.5, 1] }
+              V4: { coords: [3.5, 1] }
+          references:
+              - { ref: $r.width, value: 7 }
+              - { ref: $r.height, value: 2 }
+    - do: drag
+      name: V1
+      to: [0, 0]
+      expect:
+          renders:
+              r: { vertices: [[0, 0], [-3.5, 0], [-3.5, 1], [0, 1]] }
+              g3.rc: { vertices: [[0, 0], [-3.5, 0], [-3.5, 1], [0, 1]] }
+              g4.rc: { vertices: [[0, 0], [-3.5, 0], [-3.5, 1], [0, 1]] }
+              C: { coords: [-1.75, 0.5] }
+              V1: { coords: [0, 0] }
+              V2: { coords: [-3.5, 0] }
+              V3: { coords: [-3.5, 1] }
+              V4: { coords: [0, 1] }
+          references:
+              - { ref: $r.width, value: 3.5 }
+              - { ref: $r.height, value: 1 }
+    - do: drag
+      name: V2
+      to: [1, -1]
+      expect:
+          renders:
+              r: { vertices: [[0, -1], [1, -1], [1, 1], [0, 1]] }
+              g3.rc: { vertices: [[0, -1], [1, -1], [1, 1], [0, 1]] }
+              g4.rc: { vertices: [[0, -1], [1, -1], [1, 1], [0, 1]] }
+              C: { coords: [0.5, 0] }
+              V1: { coords: [0, -1] }
+              V2: { coords: [1, -1] }
+              V3: { coords: [1, 1] }
+              V4: { coords: [0, 1] }
+          references:
+              - { ref: $r.width, value: 1 }
+              - { ref: $r.height, value: 2 }
+    - do: drag
+      name: V3
+      to: [2.25, 2.25]
+      expect:
+          renders:
+              r: { vertices: [[0, -1], [2.25, -1], [2.25, 2.25], [0, 2.25]] }
+              g3.rc: { vertices: [[0, -1], [2.25, -1], [2.25, 2.25], [0, 2.25]] }
+              g4.rc: { vertices: [[0, -1], [2.25, -1], [2.25, 2.25], [0, 2.25]] }
+              C: { coords: [1.125, 0.625] }
+              V1: { coords: [0, -1] }
+              V2: { coords: [2.25, -1] }
+              V3: { coords: [2.25, 2.25] }
+              V4: { coords: [0, 2.25] }
+          references:
+              - { ref: $r.width, value: 2.25 }
+              - { ref: $r.height, value: 3.25 }
+    - do: drag
+      name: V4
+      to: [-1, -5]
+      expect:
+          renders:
+              r: { vertices: [[-1, -1], [2.25, -1], [2.25, -5], [-1, -5]] }
+              g3.rc: { vertices: [[-1, -1], [2.25, -1], [2.25, -5], [-1, -5]] }
+              g4.rc: { vertices: [[-1, -1], [2.25, -1], [2.25, -5], [-1, -5]] }
+              C: { coords: [0.625, -3] }
+              V1: { coords: [-1, -1] }
+              V2: { coords: [2.25, -1] }
+              V3: { coords: [2.25, -5] }
+              V4: { coords: [-1, -5] }
+          references:
+              - { ref: $r.width, value: 3.25 }
+              - { ref: $r.height, value: 4 }
+    - do: drag
+      name: g3.rc
+      to: [[0, 5], [3.25, 5], [3.25, 1], [0, 1]]
+      expect:
+          renders:
+              r: { vertices: [[0, 5], [3.25, 5], [3.25, 1], [0, 1]] }
+              g3.rc: { vertices: [[0, 5], [3.25, 5], [3.25, 1], [0, 1]] }
+              g4.rc: { vertices: [[0, 5], [3.25, 5], [3.25, 1], [0, 1]] }
+              C: { coords: [1.625, 3] }
+              V1: { coords: [0, 5] }
+              V2: { coords: [3.25, 5] }
+              V3: { coords: [3.25, 1] }
+              V4: { coords: [0, 1] }
+          references:
+              - { ref: $r.width, value: 3.25 }
+              - { ref: $r.height, value: 4 }
+    - do: drag
+      name: g3.rc
+      part: 1
+      to: [2, -1]
+      expect:
+          renders:
+              r: { vertices: [[2, -1], [3.25, -1], [3.25, 1], [2, 1]] }
+              g3.rc: { vertices: [[2, -1], [3.25, -1], [3.25, 1], [2, 1]] }
+              g4.rc: { vertices: [[2, -1], [3.25, -1], [3.25, 1], [2, 1]] }
+              C: { coords: [2.625, 0] }
+              V1: { coords: [2, -1] }
+              V2: { coords: [3.25, -1] }
+              V3: { coords: [3.25, 1] }
+              V4: { coords: [2, 1] }
+          references:
+              - { ref: $r.width, value: 1.25 }
+              - { ref: $r.height, value: 2 }
+    - do: drag
+      name: g3.rc
+      part: 2
+      to: [0, 2]
+      expect:
+          renders:
+              r: { vertices: [[2, 2], [0, 2], [0, 1], [2, 1]] }
+              g3.rc: { vertices: [[2, 2], [0, 2], [0, 1], [2, 1]] }
+              g4.rc: { vertices: [[2, 2], [0, 2], [0, 1], [2, 1]] }
+              C: { coords: [1, 1.5] }
+              V1: { coords: [2, 2] }
+              V2: { coords: [0, 2] }
+              V3: { coords: [0, 1] }
+              V4: { coords: [2, 1] }
+          references:
+              - { ref: $r.width, value: 2 }
+              - { ref: $r.height, value: 1 }
+    - do: drag
+      name: g3.rc
+      part: 3
+      to: [-4, -5]
+      expect:
+          renders:
+              r: { vertices: [[2, 2], [-4, 2], [-4, -5], [2, -5]] }
+              g3.rc: { vertices: [[2, 2], [-4, 2], [-4, -5], [2, -5]] }
+              g4.rc: { vertices: [[2, 2], [-4, 2], [-4, -5], [2, -5]] }
+              C: { coords: [-1, -1.5] }
+              V1: { coords: [2, 2] }
+              V2: { coords: [-4, 2] }
+              V3: { coords: [-4, -5] }
+              V4: { coords: [2, -5] }
+          references:
+              - { ref: $r.width, value: 6 }
+              - { ref: $r.height, value: 7 }
+    - do: drag
+      name: g3.rc
+      part: 4
+      to: [3, 4]
+      expect:
+          renders:
+              r: { vertices: [[3, 2], [-4, 2], [-4, 4], [3, 4]] }
+              g3.rc: { vertices: [[3, 2], [-4, 2], [-4, 4], [3, 4]] }
+              g4.rc: { vertices: [[3, 2], [-4, 2], [-4, 4], [3, 4]] }
+              C: { coords: [-0.5, 3] }
+              V1: { coords: [3, 2] }
+              V2: { coords: [-4, 2] }
+              V3: { coords: [-4, 4] }
+              V4: { coords: [3, 4] }
+          references:
+              - { ref: $r.width, value: 7 }
+              - { ref: $r.height, value: 2 }
+    - do: drag
+      name: g4.rc
+      to: [[1, -1], [-6, -1], [-6, 1], [1, 1]]
+      expect:
+          renders:
+              r: { vertices: [[1, -1], [-6, -1], [-6, 1], [1, 1]] }
+              g3.rc: { vertices: [[1, -1], [-6, -1], [-6, 1], [1, 1]] }
+              g4.rc: { vertices: [[1, -1], [-6, -1], [-6, 1], [1, 1]] }
+              C: { coords: [-2.5, 0] }
+              V1: { coords: [1, -1] }
+              V2: { coords: [-6, -1] }
+              V3: { coords: [-6, 1] }
+              V4: { coords: [1, 1] }
+          references:
+              - { ref: $r.width, value: 7 }
+              - { ref: $r.height, value: 2 }
+    - do: drag
+      name: g4.rc
+      part: 1
+      to: [2, -1]
+      expect:
+          renders:
+              r: { vertices: [[2, -1], [-6, -1], [-6, 1], [2, 1]] }
+              g3.rc: { vertices: [[2, -1], [-6, -1], [-6, 1], [2, 1]] }
+              g4.rc: { vertices: [[2, -1], [-6, -1], [-6, 1], [2, 1]] }
+              C: { coords: [-2, 0] }
+              V1: { coords: [2, -1] }
+              V2: { coords: [-6, -1] }
+              V3: { coords: [-6, 1] }
+              V4: { coords: [2, 1] }
+          references:
+              - { ref: $r.width, value: 8 }
+              - { ref: $r.height, value: 2 }
+    - do: drag
+      name: g4.rc
+      part: 2
+      to: [0, 2]
+      expect:
+          renders:
+              r: { vertices: [[2, 2], [0, 2], [0, 1], [2, 1]] }
+              g3.rc: { vertices: [[2, 2], [0, 2], [0, 1], [2, 1]] }
+              g4.rc: { vertices: [[2, 2], [0, 2], [0, 1], [2, 1]] }
+              C: { coords: [1, 1.5] }
+              V1: { coords: [2, 2] }
+              V2: { coords: [0, 2] }
+              V3: { coords: [0, 1] }
+              V4: { coords: [2, 1] }
+          references:
+              - { ref: $r.width, value: 2 }
+              - { ref: $r.height, value: 1 }
+    - do: drag
+      name: g4.rc
+      part: 3
+      to: [-4, -5]
+      expect:
+          renders:
+              r: { vertices: [[2, 2], [-4, 2], [-4, -5], [2, -5]] }
+              g3.rc: { vertices: [[2, 2], [-4, 2], [-4, -5], [2, -5]] }
+              g4.rc: { vertices: [[2, 2], [-4, 2], [-4, -5], [2, -5]] }
+              C: { coords: [-1, -1.5] }
+              V1: { coords: [2, 2] }
+              V2: { coords: [-4, 2] }
+              V3: { coords: [-4, -5] }
+              V4: { coords: [2, -5] }
+          references:
+              - { ref: $r.width, value: 6 }
+              - { ref: $r.height, value: 7 }
+    - do: drag
+      name: g4.rc
+      part: 4
+      to: [3, 4]
+      expect:
+          renders:
+              r: { vertices: [[3, 2], [-4, 2], [-4, 4], [3, 4]] }
+              g3.rc: { vertices: [[3, 2], [-4, 2], [-4, 4], [3, 4]] }
+              g4.rc: { vertices: [[3, 2], [-4, 2], [-4, 4], [3, 4]] }
+              C: { coords: [-0.5, 3] }
+              V1: { coords: [3, 2] }
+              V2: { coords: [-4, 2] }
+              V3: { coords: [-4, 4] }
+              V4: { coords: [3, 4] }
+          references:
+              - { ref: $r.width, value: 7 }
+              - { ref: $r.height, value: 2 }
+expectedFailures:
+    js:
+        ref: "#4390"
+        reason: "a point extending the first or fourth corner translates the rectangle, or keeps its width, instead of holding the opposite corner"
+        fails:
+            - "after step 7 (drag): renders"
+            - "after step 7 (drag): $r.width is"
+            - "after step 7 (drag): $r.height is"
+            - "after step 10 (drag): renders"
+            - "after step 10 (drag): $r.width is"
+    cells:
+        ref: "#3369, #4390"
+        reason: "a drag of the first, second or fourth corner, or of a point extending the first or fourth, doesn't hold the opposite corner"
+        fails:
+            - "after step 1 (drag): renders"
+            - "after step 1 (drag): $r.width is"
+            - "after step 1 (drag): $r.height is"
+            - "after step 2 (drag): renders"
+            - "after step 2 (drag): $r.height is"
+            - "after step 4 (drag): renders"
+            - "after step 4 (drag): $r.width is"
+            - "after step 7 (drag): renders"
+            - "after step 7 (drag): $r.width is"
+            - "after step 7 (drag): $r.height is"
+            - "after step 10 (drag): renders"
+            - "after step 10 (drag): $r.width is"
+            - "after step 12 (drag): renders"
+            - "after step 12 (drag): $r.width is"
+            - "after step 12 (drag): $r.height is"
+            - "after step 13 (drag): renders"
+            - "after step 13 (drag): $r.height is"
+            - "after step 15 (drag): renders"
+            - "after step 15 (drag): $r.width is"
+            - "after step 17 (drag): renders"
+            - "after step 17 (drag): $r.width is"
+            - "after step 18 (drag): renders"
+            - "after step 18 (drag): $r.height is"
+            - "after step 20 (drag): renders"
+            - "after step 20 (drag): $r.width is"
+```
+
+```yaml case
+name: a rectangle given by its center alone, dragged by each corner and whole, by points extending its center and each corner, and through its extends
+doenetML: |
+    <graph><rectangle name="r" center="(-1,5)"/></graph>
+    <graph>
+      <point name="C" extend="$r.center"/>
+      <point name="V1" extend="$r.vertices[1]"/>
+      <point name="V2" extend="$r.vertices[2]"/>
+      <point name="V3" extend="$r.vertices[3]"/>
+      <point name="V4" extend="$r.vertices[4]"/>
+    </graph>
+    <graph name="g3"><rectangle name="rc" extend="$r"/></graph>
+    <graph name="g4" extend="$g3"/>
+expect:
+    renders:
+        r: { vertices: [[-1.5, 4.5], [-0.5, 4.5], [-0.5, 5.5], [-1.5, 5.5]] }
+        g3.rc: { vertices: [[-1.5, 4.5], [-0.5, 4.5], [-0.5, 5.5], [-1.5, 5.5]] }
+        g4.rc: { vertices: [[-1.5, 4.5], [-0.5, 4.5], [-0.5, 5.5], [-1.5, 5.5]] }
+        C: { coords: [-1, 5] }
+        V1: { coords: [-1.5, 4.5] }
+        V2: { coords: [-0.5, 4.5] }
+        V3: { coords: [-0.5, 5.5] }
+        V4: { coords: [-1.5, 5.5] }
+    references:
+        - { ref: $r.width, value: 1 }
+        - { ref: $r.height, value: 1 }
+steps:
+    - do: drag
+      name: r
+      part: 1
+      to: [2, -1]
+      expect:
+          renders:
+              r: { vertices: [[2, -1], [-0.5, -1], [-0.5, 5.5], [2, 5.5]] }
+              g3.rc: { vertices: [[2, -1], [-0.5, -1], [-0.5, 5.5], [2, 5.5]] }
+              g4.rc: { vertices: [[2, -1], [-0.5, -1], [-0.5, 5.5], [2, 5.5]] }
+              C: { coords: [0.75, 2.25] }
+              V1: { coords: [2, -1] }
+              V2: { coords: [-0.5, -1] }
+              V3: { coords: [-0.5, 5.5] }
+              V4: { coords: [2, 5.5] }
+          references:
+              - { ref: $r.width, value: 2.5 }
+              - { ref: $r.height, value: 6.5 }
+    - do: drag
+      name: r
+      part: 2
+      to: [0, 2]
+      expect:
+          renders:
+              r: { vertices: [[2, 2], [0, 2], [0, 5.5], [2, 5.5]] }
+              g3.rc: { vertices: [[2, 2], [0, 2], [0, 5.5], [2, 5.5]] }
+              g4.rc: { vertices: [[2, 2], [0, 2], [0, 5.5], [2, 5.5]] }
+              C: { coords: [1, 3.75] }
+              V1: { coords: [2, 2] }
+              V2: { coords: [0, 2] }
+              V3: { coords: [0, 5.5] }
+              V4: { coords: [2, 5.5] }
+          references:
+              - { ref: $r.width, value: 2 }
+              - { ref: $r.height, value: 3.5 }
+    - do: drag
+      name: r
+      part: 3
+      to: [-4, -5]
+      expect:
+          renders:
+              r: { vertices: [[2, 2], [-4, 2], [-4, -5], [2, -5]] }
+              g3.rc: { vertices: [[2, 2], [-4, 2], [-4, -5], [2, -5]] }
+              g4.rc: { vertices: [[2, 2], [-4, 2], [-4, -5], [2, -5]] }
+              C: { coords: [-1, -1.5] }
+              V1: { coords: [2, 2] }
+              V2: { coords: [-4, 2] }
+              V3: { coords: [-4, -5] }
+              V4: { coords: [2, -5] }
+          references:
+              - { ref: $r.width, value: 6 }
+              - { ref: $r.height, value: 7 }
+    - do: drag
+      name: r
+      part: 4
+      to: [3, 4]
+      expect:
+          renders:
+              r: { vertices: [[3, 2], [-4, 2], [-4, 4], [3, 4]] }
+              g3.rc: { vertices: [[3, 2], [-4, 2], [-4, 4], [3, 4]] }
+              g4.rc: { vertices: [[3, 2], [-4, 2], [-4, 4], [3, 4]] }
+              C: { coords: [-0.5, 3] }
+              V1: { coords: [3, 2] }
+              V2: { coords: [-4, 2] }
+              V3: { coords: [-4, 4] }
+              V4: { coords: [3, 4] }
+          references:
+              - { ref: $r.width, value: 7 }
+              - { ref: $r.height, value: 2 }
+    - do: drag
+      name: r
+      to: [[4, 3], [-3, 3], [-3, 5], [4, 5]]
+      expect:
+          renders:
+              r: { vertices: [[4, 3], [-3, 3], [-3, 5], [4, 5]] }
+              g3.rc: { vertices: [[4, 3], [-3, 3], [-3, 5], [4, 5]] }
+              g4.rc: { vertices: [[4, 3], [-3, 3], [-3, 5], [4, 5]] }
+              C: { coords: [0.5, 4] }
+              V1: { coords: [4, 3] }
+              V2: { coords: [-3, 3] }
+              V3: { coords: [-3, 5] }
+              V4: { coords: [4, 5] }
+          references:
+              - { ref: $r.width, value: 7 }
+              - { ref: $r.height, value: 2 }
+    - do: drag
+      name: C
+      to: [0, 0]
+      expect:
+          renders:
+              r: { vertices: [[3.5, -1], [-3.5, -1], [-3.5, 1], [3.5, 1]] }
+              g3.rc: { vertices: [[3.5, -1], [-3.5, -1], [-3.5, 1], [3.5, 1]] }
+              g4.rc: { vertices: [[3.5, -1], [-3.5, -1], [-3.5, 1], [3.5, 1]] }
+              C: { coords: [0, 0] }
+              V1: { coords: [3.5, -1] }
+              V2: { coords: [-3.5, -1] }
+              V3: { coords: [-3.5, 1] }
+              V4: { coords: [3.5, 1] }
+          references:
+              - { ref: $r.width, value: 7 }
+              - { ref: $r.height, value: 2 }
+    - do: drag
+      name: V1
+      to: [0, 0]
+      expect:
+          renders:
+              r: { vertices: [[0, 0], [-3.5, 0], [-3.5, 1], [0, 1]] }
+              g3.rc: { vertices: [[0, 0], [-3.5, 0], [-3.5, 1], [0, 1]] }
+              g4.rc: { vertices: [[0, 0], [-3.5, 0], [-3.5, 1], [0, 1]] }
+              C: { coords: [-1.75, 0.5] }
+              V1: { coords: [0, 0] }
+              V2: { coords: [-3.5, 0] }
+              V3: { coords: [-3.5, 1] }
+              V4: { coords: [0, 1] }
+          references:
+              - { ref: $r.width, value: 3.5 }
+              - { ref: $r.height, value: 1 }
+    - do: drag
+      name: V2
+      to: [1, -1]
+      expect:
+          renders:
+              r: { vertices: [[0, -1], [1, -1], [1, 1], [0, 1]] }
+              g3.rc: { vertices: [[0, -1], [1, -1], [1, 1], [0, 1]] }
+              g4.rc: { vertices: [[0, -1], [1, -1], [1, 1], [0, 1]] }
+              C: { coords: [0.5, 0] }
+              V1: { coords: [0, -1] }
+              V2: { coords: [1, -1] }
+              V3: { coords: [1, 1] }
+              V4: { coords: [0, 1] }
+          references:
+              - { ref: $r.width, value: 1 }
+              - { ref: $r.height, value: 2 }
+    - do: drag
+      name: V3
+      to: [2.25, 2.25]
+      expect:
+          renders:
+              r: { vertices: [[0, -1], [2.25, -1], [2.25, 2.25], [0, 2.25]] }
+              g3.rc: { vertices: [[0, -1], [2.25, -1], [2.25, 2.25], [0, 2.25]] }
+              g4.rc: { vertices: [[0, -1], [2.25, -1], [2.25, 2.25], [0, 2.25]] }
+              C: { coords: [1.125, 0.625] }
+              V1: { coords: [0, -1] }
+              V2: { coords: [2.25, -1] }
+              V3: { coords: [2.25, 2.25] }
+              V4: { coords: [0, 2.25] }
+          references:
+              - { ref: $r.width, value: 2.25 }
+              - { ref: $r.height, value: 3.25 }
+    - do: drag
+      name: V4
+      to: [-1, -5]
+      expect:
+          renders:
+              r: { vertices: [[-1, -1], [2.25, -1], [2.25, -5], [-1, -5]] }
+              g3.rc: { vertices: [[-1, -1], [2.25, -1], [2.25, -5], [-1, -5]] }
+              g4.rc: { vertices: [[-1, -1], [2.25, -1], [2.25, -5], [-1, -5]] }
+              C: { coords: [0.625, -3] }
+              V1: { coords: [-1, -1] }
+              V2: { coords: [2.25, -1] }
+              V3: { coords: [2.25, -5] }
+              V4: { coords: [-1, -5] }
+          references:
+              - { ref: $r.width, value: 3.25 }
+              - { ref: $r.height, value: 4 }
+    - do: drag
+      name: g3.rc
+      to: [[0, 5], [3.25, 5], [3.25, 1], [0, 1]]
+      expect:
+          renders:
+              r: { vertices: [[0, 5], [3.25, 5], [3.25, 1], [0, 1]] }
+              g3.rc: { vertices: [[0, 5], [3.25, 5], [3.25, 1], [0, 1]] }
+              g4.rc: { vertices: [[0, 5], [3.25, 5], [3.25, 1], [0, 1]] }
+              C: { coords: [1.625, 3] }
+              V1: { coords: [0, 5] }
+              V2: { coords: [3.25, 5] }
+              V3: { coords: [3.25, 1] }
+              V4: { coords: [0, 1] }
+          references:
+              - { ref: $r.width, value: 3.25 }
+              - { ref: $r.height, value: 4 }
+    - do: drag
+      name: g3.rc
+      part: 1
+      to: [2, -1]
+      expect:
+          renders:
+              r: { vertices: [[2, -1], [3.25, -1], [3.25, 1], [2, 1]] }
+              g3.rc: { vertices: [[2, -1], [3.25, -1], [3.25, 1], [2, 1]] }
+              g4.rc: { vertices: [[2, -1], [3.25, -1], [3.25, 1], [2, 1]] }
+              C: { coords: [2.625, 0] }
+              V1: { coords: [2, -1] }
+              V2: { coords: [3.25, -1] }
+              V3: { coords: [3.25, 1] }
+              V4: { coords: [2, 1] }
+          references:
+              - { ref: $r.width, value: 1.25 }
+              - { ref: $r.height, value: 2 }
+    - do: drag
+      name: g3.rc
+      part: 2
+      to: [0, 2]
+      expect:
+          renders:
+              r: { vertices: [[2, 2], [0, 2], [0, 1], [2, 1]] }
+              g3.rc: { vertices: [[2, 2], [0, 2], [0, 1], [2, 1]] }
+              g4.rc: { vertices: [[2, 2], [0, 2], [0, 1], [2, 1]] }
+              C: { coords: [1, 1.5] }
+              V1: { coords: [2, 2] }
+              V2: { coords: [0, 2] }
+              V3: { coords: [0, 1] }
+              V4: { coords: [2, 1] }
+          references:
+              - { ref: $r.width, value: 2 }
+              - { ref: $r.height, value: 1 }
+    - do: drag
+      name: g3.rc
+      part: 3
+      to: [-4, -5]
+      expect:
+          renders:
+              r: { vertices: [[2, 2], [-4, 2], [-4, -5], [2, -5]] }
+              g3.rc: { vertices: [[2, 2], [-4, 2], [-4, -5], [2, -5]] }
+              g4.rc: { vertices: [[2, 2], [-4, 2], [-4, -5], [2, -5]] }
+              C: { coords: [-1, -1.5] }
+              V1: { coords: [2, 2] }
+              V2: { coords: [-4, 2] }
+              V3: { coords: [-4, -5] }
+              V4: { coords: [2, -5] }
+          references:
+              - { ref: $r.width, value: 6 }
+              - { ref: $r.height, value: 7 }
+    - do: drag
+      name: g3.rc
+      part: 4
+      to: [3, 4]
+      expect:
+          renders:
+              r: { vertices: [[3, 2], [-4, 2], [-4, 4], [3, 4]] }
+              g3.rc: { vertices: [[3, 2], [-4, 2], [-4, 4], [3, 4]] }
+              g4.rc: { vertices: [[3, 2], [-4, 2], [-4, 4], [3, 4]] }
+              C: { coords: [-0.5, 3] }
+              V1: { coords: [3, 2] }
+              V2: { coords: [-4, 2] }
+              V3: { coords: [-4, 4] }
+              V4: { coords: [3, 4] }
+          references:
+              - { ref: $r.width, value: 7 }
+              - { ref: $r.height, value: 2 }
+    - do: drag
+      name: g4.rc
+      to: [[1, -1], [-6, -1], [-6, 1], [1, 1]]
+      expect:
+          renders:
+              r: { vertices: [[1, -1], [-6, -1], [-6, 1], [1, 1]] }
+              g3.rc: { vertices: [[1, -1], [-6, -1], [-6, 1], [1, 1]] }
+              g4.rc: { vertices: [[1, -1], [-6, -1], [-6, 1], [1, 1]] }
+              C: { coords: [-2.5, 0] }
+              V1: { coords: [1, -1] }
+              V2: { coords: [-6, -1] }
+              V3: { coords: [-6, 1] }
+              V4: { coords: [1, 1] }
+          references:
+              - { ref: $r.width, value: 7 }
+              - { ref: $r.height, value: 2 }
+    - do: drag
+      name: g4.rc
+      part: 1
+      to: [2, -1]
+      expect:
+          renders:
+              r: { vertices: [[2, -1], [-6, -1], [-6, 1], [2, 1]] }
+              g3.rc: { vertices: [[2, -1], [-6, -1], [-6, 1], [2, 1]] }
+              g4.rc: { vertices: [[2, -1], [-6, -1], [-6, 1], [2, 1]] }
+              C: { coords: [-2, 0] }
+              V1: { coords: [2, -1] }
+              V2: { coords: [-6, -1] }
+              V3: { coords: [-6, 1] }
+              V4: { coords: [2, 1] }
+          references:
+              - { ref: $r.width, value: 8 }
+              - { ref: $r.height, value: 2 }
+    - do: drag
+      name: g4.rc
+      part: 2
+      to: [0, 2]
+      expect:
+          renders:
+              r: { vertices: [[2, 2], [0, 2], [0, 1], [2, 1]] }
+              g3.rc: { vertices: [[2, 2], [0, 2], [0, 1], [2, 1]] }
+              g4.rc: { vertices: [[2, 2], [0, 2], [0, 1], [2, 1]] }
+              C: { coords: [1, 1.5] }
+              V1: { coords: [2, 2] }
+              V2: { coords: [0, 2] }
+              V3: { coords: [0, 1] }
+              V4: { coords: [2, 1] }
+          references:
+              - { ref: $r.width, value: 2 }
+              - { ref: $r.height, value: 1 }
+    - do: drag
+      name: g4.rc
+      part: 3
+      to: [-4, -5]
+      expect:
+          renders:
+              r: { vertices: [[2, 2], [-4, 2], [-4, -5], [2, -5]] }
+              g3.rc: { vertices: [[2, 2], [-4, 2], [-4, -5], [2, -5]] }
+              g4.rc: { vertices: [[2, 2], [-4, 2], [-4, -5], [2, -5]] }
+              C: { coords: [-1, -1.5] }
+              V1: { coords: [2, 2] }
+              V2: { coords: [-4, 2] }
+              V3: { coords: [-4, -5] }
+              V4: { coords: [2, -5] }
+          references:
+              - { ref: $r.width, value: 6 }
+              - { ref: $r.height, value: 7 }
+    - do: drag
+      name: g4.rc
+      part: 4
+      to: [3, 4]
+      expect:
+          renders:
+              r: { vertices: [[3, 2], [-4, 2], [-4, 4], [3, 4]] }
+              g3.rc: { vertices: [[3, 2], [-4, 2], [-4, 4], [3, 4]] }
+              g4.rc: { vertices: [[3, 2], [-4, 2], [-4, 4], [3, 4]] }
+              C: { coords: [-0.5, 3] }
+              V1: { coords: [3, 2] }
+              V2: { coords: [-4, 2] }
+              V3: { coords: [-4, 4] }
+              V4: { coords: [3, 4] }
+          references:
+              - { ref: $r.width, value: 7 }
+              - { ref: $r.height, value: 2 }
+```
+
+```yaml case
+name: a rectangle given by its center and width, dragged by each corner and whole, by points extending its center and each corner, and through its extends
+doenetML: |
+    <graph><rectangle name="r" width="-2" center="(-4,2)"/></graph>
+    <graph>
+      <point name="C" extend="$r.center"/>
+      <point name="V1" extend="$r.vertices[1]"/>
+      <point name="V2" extend="$r.vertices[2]"/>
+      <point name="V3" extend="$r.vertices[3]"/>
+      <point name="V4" extend="$r.vertices[4]"/>
+    </graph>
+    <graph name="g3"><rectangle name="rc" extend="$r"/></graph>
+    <graph name="g4" extend="$g3"/>
+expect:
+    renders:
+        r: { vertices: [[-3, 1.5], [-5, 1.5], [-5, 2.5], [-3, 2.5]] }
+        g3.rc: { vertices: [[-3, 1.5], [-5, 1.5], [-5, 2.5], [-3, 2.5]] }
+        g4.rc: { vertices: [[-3, 1.5], [-5, 1.5], [-5, 2.5], [-3, 2.5]] }
+        C: { coords: [-4, 2] }
+        V1: { coords: [-3, 1.5] }
+        V2: { coords: [-5, 1.5] }
+        V3: { coords: [-5, 2.5] }
+        V4: { coords: [-3, 2.5] }
+    references:
+        - { ref: $r.width, value: 2 }
+        - { ref: $r.height, value: 1 }
+steps:
+    - do: drag
+      name: r
+      part: 1
+      to: [2, -1]
+      expect:
+          renders:
+              r: { vertices: [[2, -1], [-5, -1], [-5, 2.5], [2, 2.5]] }
+              g3.rc: { vertices: [[2, -1], [-5, -1], [-5, 2.5], [2, 2.5]] }
+              g4.rc: { vertices: [[2, -1], [-5, -1], [-5, 2.5], [2, 2.5]] }
+              C: { coords: [-1.5, 0.75] }
+              V1: { coords: [2, -1] }
+              V2: { coords: [-5, -1] }
+              V3: { coords: [-5, 2.5] }
+              V4: { coords: [2, 2.5] }
+          references:
+              - { ref: $r.width, value: 7 }
+              - { ref: $r.height, value: 3.5 }
+    - do: drag
+      name: r
+      part: 2
+      to: [0, 2]
+      expect:
+          renders:
+              r: { vertices: [[2, 2], [0, 2], [0, 2.5], [2, 2.5]] }
+              g3.rc: { vertices: [[2, 2], [0, 2], [0, 2.5], [2, 2.5]] }
+              g4.rc: { vertices: [[2, 2], [0, 2], [0, 2.5], [2, 2.5]] }
+              C: { coords: [1, 2.25] }
+              V1: { coords: [2, 2] }
+              V2: { coords: [0, 2] }
+              V3: { coords: [0, 2.5] }
+              V4: { coords: [2, 2.5] }
+          references:
+              - { ref: $r.width, value: 2 }
+              - { ref: $r.height, value: 0.5 }
+    - do: drag
+      name: r
+      part: 3
+      to: [-4, -5]
+      expect:
+          renders:
+              r: { vertices: [[2, 2], [-4, 2], [-4, -5], [2, -5]] }
+              g3.rc: { vertices: [[2, 2], [-4, 2], [-4, -5], [2, -5]] }
+              g4.rc: { vertices: [[2, 2], [-4, 2], [-4, -5], [2, -5]] }
+              C: { coords: [-1, -1.5] }
+              V1: { coords: [2, 2] }
+              V2: { coords: [-4, 2] }
+              V3: { coords: [-4, -5] }
+              V4: { coords: [2, -5] }
+          references:
+              - { ref: $r.width, value: 6 }
+              - { ref: $r.height, value: 7 }
+    - do: drag
+      name: r
+      part: 4
+      to: [3, 4]
+      expect:
+          renders:
+              r: { vertices: [[3, 2], [-4, 2], [-4, 4], [3, 4]] }
+              g3.rc: { vertices: [[3, 2], [-4, 2], [-4, 4], [3, 4]] }
+              g4.rc: { vertices: [[3, 2], [-4, 2], [-4, 4], [3, 4]] }
+              C: { coords: [-0.5, 3] }
+              V1: { coords: [3, 2] }
+              V2: { coords: [-4, 2] }
+              V3: { coords: [-4, 4] }
+              V4: { coords: [3, 4] }
+          references:
+              - { ref: $r.width, value: 7 }
+              - { ref: $r.height, value: 2 }
+    - do: drag
+      name: r
+      to: [[4, 3], [-3, 3], [-3, 5], [4, 5]]
+      expect:
+          renders:
+              r: { vertices: [[4, 3], [-3, 3], [-3, 5], [4, 5]] }
+              g3.rc: { vertices: [[4, 3], [-3, 3], [-3, 5], [4, 5]] }
+              g4.rc: { vertices: [[4, 3], [-3, 3], [-3, 5], [4, 5]] }
+              C: { coords: [0.5, 4] }
+              V1: { coords: [4, 3] }
+              V2: { coords: [-3, 3] }
+              V3: { coords: [-3, 5] }
+              V4: { coords: [4, 5] }
+          references:
+              - { ref: $r.width, value: 7 }
+              - { ref: $r.height, value: 2 }
+    - do: drag
+      name: C
+      to: [0, 0]
+      expect:
+          renders:
+              r: { vertices: [[3.5, -1], [-3.5, -1], [-3.5, 1], [3.5, 1]] }
+              g3.rc: { vertices: [[3.5, -1], [-3.5, -1], [-3.5, 1], [3.5, 1]] }
+              g4.rc: { vertices: [[3.5, -1], [-3.5, -1], [-3.5, 1], [3.5, 1]] }
+              C: { coords: [0, 0] }
+              V1: { coords: [3.5, -1] }
+              V2: { coords: [-3.5, -1] }
+              V3: { coords: [-3.5, 1] }
+              V4: { coords: [3.5, 1] }
+          references:
+              - { ref: $r.width, value: 7 }
+              - { ref: $r.height, value: 2 }
+    - do: drag
+      name: V1
+      to: [0, 0]
+      expect:
+          renders:
+              r: { vertices: [[0, 0], [-3.5, 0], [-3.5, 1], [0, 1]] }
+              g3.rc: { vertices: [[0, 0], [-3.5, 0], [-3.5, 1], [0, 1]] }
+              g4.rc: { vertices: [[0, 0], [-3.5, 0], [-3.5, 1], [0, 1]] }
+              C: { coords: [-1.75, 0.5] }
+              V1: { coords: [0, 0] }
+              V2: { coords: [-3.5, 0] }
+              V3: { coords: [-3.5, 1] }
+              V4: { coords: [0, 1] }
+          references:
+              - { ref: $r.width, value: 3.5 }
+              - { ref: $r.height, value: 1 }
+    - do: drag
+      name: V2
+      to: [1, -1]
+      expect:
+          renders:
+              r: { vertices: [[0, -1], [1, -1], [1, 1], [0, 1]] }
+              g3.rc: { vertices: [[0, -1], [1, -1], [1, 1], [0, 1]] }
+              g4.rc: { vertices: [[0, -1], [1, -1], [1, 1], [0, 1]] }
+              C: { coords: [0.5, 0] }
+              V1: { coords: [0, -1] }
+              V2: { coords: [1, -1] }
+              V3: { coords: [1, 1] }
+              V4: { coords: [0, 1] }
+          references:
+              - { ref: $r.width, value: 1 }
+              - { ref: $r.height, value: 2 }
+    - do: drag
+      name: V3
+      to: [2.25, 2.25]
+      expect:
+          renders:
+              r: { vertices: [[0, -1], [2.25, -1], [2.25, 2.25], [0, 2.25]] }
+              g3.rc: { vertices: [[0, -1], [2.25, -1], [2.25, 2.25], [0, 2.25]] }
+              g4.rc: { vertices: [[0, -1], [2.25, -1], [2.25, 2.25], [0, 2.25]] }
+              C: { coords: [1.125, 0.625] }
+              V1: { coords: [0, -1] }
+              V2: { coords: [2.25, -1] }
+              V3: { coords: [2.25, 2.25] }
+              V4: { coords: [0, 2.25] }
+          references:
+              - { ref: $r.width, value: 2.25 }
+              - { ref: $r.height, value: 3.25 }
+    - do: drag
+      name: V4
+      to: [-1, -5]
+      expect:
+          renders:
+              r: { vertices: [[-1, -1], [2.25, -1], [2.25, -5], [-1, -5]] }
+              g3.rc: { vertices: [[-1, -1], [2.25, -1], [2.25, -5], [-1, -5]] }
+              g4.rc: { vertices: [[-1, -1], [2.25, -1], [2.25, -5], [-1, -5]] }
+              C: { coords: [0.625, -3] }
+              V1: { coords: [-1, -1] }
+              V2: { coords: [2.25, -1] }
+              V3: { coords: [2.25, -5] }
+              V4: { coords: [-1, -5] }
+          references:
+              - { ref: $r.width, value: 3.25 }
+              - { ref: $r.height, value: 4 }
+    - do: drag
+      name: g3.rc
+      to: [[0, 5], [3.25, 5], [3.25, 1], [0, 1]]
+      expect:
+          renders:
+              r: { vertices: [[0, 5], [3.25, 5], [3.25, 1], [0, 1]] }
+              g3.rc: { vertices: [[0, 5], [3.25, 5], [3.25, 1], [0, 1]] }
+              g4.rc: { vertices: [[0, 5], [3.25, 5], [3.25, 1], [0, 1]] }
+              C: { coords: [1.625, 3] }
+              V1: { coords: [0, 5] }
+              V2: { coords: [3.25, 5] }
+              V3: { coords: [3.25, 1] }
+              V4: { coords: [0, 1] }
+          references:
+              - { ref: $r.width, value: 3.25 }
+              - { ref: $r.height, value: 4 }
+    - do: drag
+      name: g3.rc
+      part: 1
+      to: [2, -1]
+      expect:
+          renders:
+              r: { vertices: [[2, -1], [3.25, -1], [3.25, 1], [2, 1]] }
+              g3.rc: { vertices: [[2, -1], [3.25, -1], [3.25, 1], [2, 1]] }
+              g4.rc: { vertices: [[2, -1], [3.25, -1], [3.25, 1], [2, 1]] }
+              C: { coords: [2.625, 0] }
+              V1: { coords: [2, -1] }
+              V2: { coords: [3.25, -1] }
+              V3: { coords: [3.25, 1] }
+              V4: { coords: [2, 1] }
+          references:
+              - { ref: $r.width, value: 1.25 }
+              - { ref: $r.height, value: 2 }
+    - do: drag
+      name: g3.rc
+      part: 2
+      to: [0, 2]
+      expect:
+          renders:
+              r: { vertices: [[2, 2], [0, 2], [0, 1], [2, 1]] }
+              g3.rc: { vertices: [[2, 2], [0, 2], [0, 1], [2, 1]] }
+              g4.rc: { vertices: [[2, 2], [0, 2], [0, 1], [2, 1]] }
+              C: { coords: [1, 1.5] }
+              V1: { coords: [2, 2] }
+              V2: { coords: [0, 2] }
+              V3: { coords: [0, 1] }
+              V4: { coords: [2, 1] }
+          references:
+              - { ref: $r.width, value: 2 }
+              - { ref: $r.height, value: 1 }
+    - do: drag
+      name: g3.rc
+      part: 3
+      to: [-4, -5]
+      expect:
+          renders:
+              r: { vertices: [[2, 2], [-4, 2], [-4, -5], [2, -5]] }
+              g3.rc: { vertices: [[2, 2], [-4, 2], [-4, -5], [2, -5]] }
+              g4.rc: { vertices: [[2, 2], [-4, 2], [-4, -5], [2, -5]] }
+              C: { coords: [-1, -1.5] }
+              V1: { coords: [2, 2] }
+              V2: { coords: [-4, 2] }
+              V3: { coords: [-4, -5] }
+              V4: { coords: [2, -5] }
+          references:
+              - { ref: $r.width, value: 6 }
+              - { ref: $r.height, value: 7 }
+    - do: drag
+      name: g3.rc
+      part: 4
+      to: [3, 4]
+      expect:
+          renders:
+              r: { vertices: [[3, 2], [-4, 2], [-4, 4], [3, 4]] }
+              g3.rc: { vertices: [[3, 2], [-4, 2], [-4, 4], [3, 4]] }
+              g4.rc: { vertices: [[3, 2], [-4, 2], [-4, 4], [3, 4]] }
+              C: { coords: [-0.5, 3] }
+              V1: { coords: [3, 2] }
+              V2: { coords: [-4, 2] }
+              V3: { coords: [-4, 4] }
+              V4: { coords: [3, 4] }
+          references:
+              - { ref: $r.width, value: 7 }
+              - { ref: $r.height, value: 2 }
+    - do: drag
+      name: g4.rc
+      to: [[1, -1], [-6, -1], [-6, 1], [1, 1]]
+      expect:
+          renders:
+              r: { vertices: [[1, -1], [-6, -1], [-6, 1], [1, 1]] }
+              g3.rc: { vertices: [[1, -1], [-6, -1], [-6, 1], [1, 1]] }
+              g4.rc: { vertices: [[1, -1], [-6, -1], [-6, 1], [1, 1]] }
+              C: { coords: [-2.5, 0] }
+              V1: { coords: [1, -1] }
+              V2: { coords: [-6, -1] }
+              V3: { coords: [-6, 1] }
+              V4: { coords: [1, 1] }
+          references:
+              - { ref: $r.width, value: 7 }
+              - { ref: $r.height, value: 2 }
+    - do: drag
+      name: g4.rc
+      part: 1
+      to: [2, -1]
+      expect:
+          renders:
+              r: { vertices: [[2, -1], [-6, -1], [-6, 1], [2, 1]] }
+              g3.rc: { vertices: [[2, -1], [-6, -1], [-6, 1], [2, 1]] }
+              g4.rc: { vertices: [[2, -1], [-6, -1], [-6, 1], [2, 1]] }
+              C: { coords: [-2, 0] }
+              V1: { coords: [2, -1] }
+              V2: { coords: [-6, -1] }
+              V3: { coords: [-6, 1] }
+              V4: { coords: [2, 1] }
+          references:
+              - { ref: $r.width, value: 8 }
+              - { ref: $r.height, value: 2 }
+    - do: drag
+      name: g4.rc
+      part: 2
+      to: [0, 2]
+      expect:
+          renders:
+              r: { vertices: [[2, 2], [0, 2], [0, 1], [2, 1]] }
+              g3.rc: { vertices: [[2, 2], [0, 2], [0, 1], [2, 1]] }
+              g4.rc: { vertices: [[2, 2], [0, 2], [0, 1], [2, 1]] }
+              C: { coords: [1, 1.5] }
+              V1: { coords: [2, 2] }
+              V2: { coords: [0, 2] }
+              V3: { coords: [0, 1] }
+              V4: { coords: [2, 1] }
+          references:
+              - { ref: $r.width, value: 2 }
+              - { ref: $r.height, value: 1 }
+    - do: drag
+      name: g4.rc
+      part: 3
+      to: [-4, -5]
+      expect:
+          renders:
+              r: { vertices: [[2, 2], [-4, 2], [-4, -5], [2, -5]] }
+              g3.rc: { vertices: [[2, 2], [-4, 2], [-4, -5], [2, -5]] }
+              g4.rc: { vertices: [[2, 2], [-4, 2], [-4, -5], [2, -5]] }
+              C: { coords: [-1, -1.5] }
+              V1: { coords: [2, 2] }
+              V2: { coords: [-4, 2] }
+              V3: { coords: [-4, -5] }
+              V4: { coords: [2, -5] }
+          references:
+              - { ref: $r.width, value: 6 }
+              - { ref: $r.height, value: 7 }
+    - do: drag
+      name: g4.rc
+      part: 4
+      to: [3, 4]
+      expect:
+          renders:
+              r: { vertices: [[3, 2], [-4, 2], [-4, 4], [3, 4]] }
+              g3.rc: { vertices: [[3, 2], [-4, 2], [-4, 4], [3, 4]] }
+              g4.rc: { vertices: [[3, 2], [-4, 2], [-4, 4], [3, 4]] }
+              C: { coords: [-0.5, 3] }
+              V1: { coords: [3, 2] }
+              V2: { coords: [-4, 2] }
+              V3: { coords: [-4, 4] }
+              V4: { coords: [3, 4] }
+          references:
+              - { ref: $r.width, value: 7 }
+              - { ref: $r.height, value: 2 }
+```
+
+```yaml case
+name: a rectangle given by one corner, dragged by each corner and whole, by points extending its center and each corner, and through its extends
+doenetML: |
+    <graph><rectangle name="r" vertices="(2,3)"/></graph>
+    <graph>
+      <point name="C" extend="$r.center"/>
+      <point name="V1" extend="$r.vertices[1]"/>
+      <point name="V2" extend="$r.vertices[2]"/>
+      <point name="V3" extend="$r.vertices[3]"/>
+      <point name="V4" extend="$r.vertices[4]"/>
+    </graph>
+    <graph name="g3"><rectangle name="rc" extend="$r"/></graph>
+    <graph name="g4" extend="$g3"/>
+expect:
+    renders:
+        r: { vertices: [[2, 3], [3, 3], [3, 4], [2, 4]] }
+        g3.rc: { vertices: [[2, 3], [3, 3], [3, 4], [2, 4]] }
+        g4.rc: { vertices: [[2, 3], [3, 3], [3, 4], [2, 4]] }
+        C: { coords: [2.5, 3.5] }
+        V1: { coords: [2, 3] }
+        V2: { coords: [3, 3] }
+        V3: { coords: [3, 4] }
+        V4: { coords: [2, 4] }
+    references:
+        - { ref: $r.width, value: 1 }
+        - { ref: $r.height, value: 1 }
+steps:
+    - do: drag
+      name: r
+      part: 1
+      to: [2, -1]
+      expect:
+          renders:
+              r: { vertices: [[2, -1], [3, -1], [3, 4], [2, 4]] }
+              g3.rc: { vertices: [[2, -1], [3, -1], [3, 4], [2, 4]] }
+              g4.rc: { vertices: [[2, -1], [3, -1], [3, 4], [2, 4]] }
+              C: { coords: [2.5, 1.5] }
+              V1: { coords: [2, -1] }
+              V2: { coords: [3, -1] }
+              V3: { coords: [3, 4] }
+              V4: { coords: [2, 4] }
+          references:
+              - { ref: $r.width, value: 1 }
+              - { ref: $r.height, value: 5 }
+    - do: drag
+      name: r
+      part: 2
+      to: [0, 2]
+      expect:
+          renders:
+              r: { vertices: [[2, 2], [0, 2], [0, 4], [2, 4]] }
+              g3.rc: { vertices: [[2, 2], [0, 2], [0, 4], [2, 4]] }
+              g4.rc: { vertices: [[2, 2], [0, 2], [0, 4], [2, 4]] }
+              C: { coords: [1, 3] }
+              V1: { coords: [2, 2] }
+              V2: { coords: [0, 2] }
+              V3: { coords: [0, 4] }
+              V4: { coords: [2, 4] }
+          references:
+              - { ref: $r.width, value: 2 }
+              - { ref: $r.height, value: 2 }
+    - do: drag
+      name: r
+      part: 3
+      to: [-4, -5]
+      expect:
+          renders:
+              r: { vertices: [[2, 2], [-4, 2], [-4, -5], [2, -5]] }
+              g3.rc: { vertices: [[2, 2], [-4, 2], [-4, -5], [2, -5]] }
+              g4.rc: { vertices: [[2, 2], [-4, 2], [-4, -5], [2, -5]] }
+              C: { coords: [-1, -1.5] }
+              V1: { coords: [2, 2] }
+              V2: { coords: [-4, 2] }
+              V3: { coords: [-4, -5] }
+              V4: { coords: [2, -5] }
+          references:
+              - { ref: $r.width, value: 6 }
+              - { ref: $r.height, value: 7 }
+    - do: drag
+      name: r
+      part: 4
+      to: [3, 4]
+      expect:
+          renders:
+              r: { vertices: [[3, 2], [-4, 2], [-4, 4], [3, 4]] }
+              g3.rc: { vertices: [[3, 2], [-4, 2], [-4, 4], [3, 4]] }
+              g4.rc: { vertices: [[3, 2], [-4, 2], [-4, 4], [3, 4]] }
+              C: { coords: [-0.5, 3] }
+              V1: { coords: [3, 2] }
+              V2: { coords: [-4, 2] }
+              V3: { coords: [-4, 4] }
+              V4: { coords: [3, 4] }
+          references:
+              - { ref: $r.width, value: 7 }
+              - { ref: $r.height, value: 2 }
+    - do: drag
+      name: r
+      to: [[4, 3], [-3, 3], [-3, 5], [4, 5]]
+      expect:
+          renders:
+              r: { vertices: [[4, 3], [-3, 3], [-3, 5], [4, 5]] }
+              g3.rc: { vertices: [[4, 3], [-3, 3], [-3, 5], [4, 5]] }
+              g4.rc: { vertices: [[4, 3], [-3, 3], [-3, 5], [4, 5]] }
+              C: { coords: [0.5, 4] }
+              V1: { coords: [4, 3] }
+              V2: { coords: [-3, 3] }
+              V3: { coords: [-3, 5] }
+              V4: { coords: [4, 5] }
+          references:
+              - { ref: $r.width, value: 7 }
+              - { ref: $r.height, value: 2 }
+    - do: drag
+      name: C
+      to: [0, 0]
+      expect:
+          renders:
+              r: { vertices: [[3.5, -1], [-3.5, -1], [-3.5, 1], [3.5, 1]] }
+              g3.rc: { vertices: [[3.5, -1], [-3.5, -1], [-3.5, 1], [3.5, 1]] }
+              g4.rc: { vertices: [[3.5, -1], [-3.5, -1], [-3.5, 1], [3.5, 1]] }
+              C: { coords: [0, 0] }
+              V1: { coords: [3.5, -1] }
+              V2: { coords: [-3.5, -1] }
+              V3: { coords: [-3.5, 1] }
+              V4: { coords: [3.5, 1] }
+          references:
+              - { ref: $r.width, value: 7 }
+              - { ref: $r.height, value: 2 }
+    - do: drag
+      name: V1
+      to: [0, 0]
+      expect:
+          renders:
+              r: { vertices: [[0, 0], [-3.5, 0], [-3.5, 1], [0, 1]] }
+              g3.rc: { vertices: [[0, 0], [-3.5, 0], [-3.5, 1], [0, 1]] }
+              g4.rc: { vertices: [[0, 0], [-3.5, 0], [-3.5, 1], [0, 1]] }
+              C: { coords: [-1.75, 0.5] }
+              V1: { coords: [0, 0] }
+              V2: { coords: [-3.5, 0] }
+              V3: { coords: [-3.5, 1] }
+              V4: { coords: [0, 1] }
+          references:
+              - { ref: $r.width, value: 3.5 }
+              - { ref: $r.height, value: 1 }
+    - do: drag
+      name: V2
+      to: [1, -1]
+      expect:
+          renders:
+              r: { vertices: [[0, -1], [1, -1], [1, 1], [0, 1]] }
+              g3.rc: { vertices: [[0, -1], [1, -1], [1, 1], [0, 1]] }
+              g4.rc: { vertices: [[0, -1], [1, -1], [1, 1], [0, 1]] }
+              C: { coords: [0.5, 0] }
+              V1: { coords: [0, -1] }
+              V2: { coords: [1, -1] }
+              V3: { coords: [1, 1] }
+              V4: { coords: [0, 1] }
+          references:
+              - { ref: $r.width, value: 1 }
+              - { ref: $r.height, value: 2 }
+    - do: drag
+      name: V3
+      to: [2.25, 2.25]
+      expect:
+          renders:
+              r: { vertices: [[0, -1], [2.25, -1], [2.25, 2.25], [0, 2.25]] }
+              g3.rc: { vertices: [[0, -1], [2.25, -1], [2.25, 2.25], [0, 2.25]] }
+              g4.rc: { vertices: [[0, -1], [2.25, -1], [2.25, 2.25], [0, 2.25]] }
+              C: { coords: [1.125, 0.625] }
+              V1: { coords: [0, -1] }
+              V2: { coords: [2.25, -1] }
+              V3: { coords: [2.25, 2.25] }
+              V4: { coords: [0, 2.25] }
+          references:
+              - { ref: $r.width, value: 2.25 }
+              - { ref: $r.height, value: 3.25 }
+    - do: drag
+      name: V4
+      to: [-1, -5]
+      expect:
+          renders:
+              r: { vertices: [[-1, -1], [2.25, -1], [2.25, -5], [-1, -5]] }
+              g3.rc: { vertices: [[-1, -1], [2.25, -1], [2.25, -5], [-1, -5]] }
+              g4.rc: { vertices: [[-1, -1], [2.25, -1], [2.25, -5], [-1, -5]] }
+              C: { coords: [0.625, -3] }
+              V1: { coords: [-1, -1] }
+              V2: { coords: [2.25, -1] }
+              V3: { coords: [2.25, -5] }
+              V4: { coords: [-1, -5] }
+          references:
+              - { ref: $r.width, value: 3.25 }
+              - { ref: $r.height, value: 4 }
+    - do: drag
+      name: g3.rc
+      to: [[0, 5], [3.25, 5], [3.25, 1], [0, 1]]
+      expect:
+          renders:
+              r: { vertices: [[0, 5], [3.25, 5], [3.25, 1], [0, 1]] }
+              g3.rc: { vertices: [[0, 5], [3.25, 5], [3.25, 1], [0, 1]] }
+              g4.rc: { vertices: [[0, 5], [3.25, 5], [3.25, 1], [0, 1]] }
+              C: { coords: [1.625, 3] }
+              V1: { coords: [0, 5] }
+              V2: { coords: [3.25, 5] }
+              V3: { coords: [3.25, 1] }
+              V4: { coords: [0, 1] }
+          references:
+              - { ref: $r.width, value: 3.25 }
+              - { ref: $r.height, value: 4 }
+    - do: drag
+      name: g3.rc
+      part: 1
+      to: [2, -1]
+      expect:
+          renders:
+              r: { vertices: [[2, -1], [3.25, -1], [3.25, 1], [2, 1]] }
+              g3.rc: { vertices: [[2, -1], [3.25, -1], [3.25, 1], [2, 1]] }
+              g4.rc: { vertices: [[2, -1], [3.25, -1], [3.25, 1], [2, 1]] }
+              C: { coords: [2.625, 0] }
+              V1: { coords: [2, -1] }
+              V2: { coords: [3.25, -1] }
+              V3: { coords: [3.25, 1] }
+              V4: { coords: [2, 1] }
+          references:
+              - { ref: $r.width, value: 1.25 }
+              - { ref: $r.height, value: 2 }
+    - do: drag
+      name: g3.rc
+      part: 2
+      to: [0, 2]
+      expect:
+          renders:
+              r: { vertices: [[2, 2], [0, 2], [0, 1], [2, 1]] }
+              g3.rc: { vertices: [[2, 2], [0, 2], [0, 1], [2, 1]] }
+              g4.rc: { vertices: [[2, 2], [0, 2], [0, 1], [2, 1]] }
+              C: { coords: [1, 1.5] }
+              V1: { coords: [2, 2] }
+              V2: { coords: [0, 2] }
+              V3: { coords: [0, 1] }
+              V4: { coords: [2, 1] }
+          references:
+              - { ref: $r.width, value: 2 }
+              - { ref: $r.height, value: 1 }
+    - do: drag
+      name: g3.rc
+      part: 3
+      to: [-4, -5]
+      expect:
+          renders:
+              r: { vertices: [[2, 2], [-4, 2], [-4, -5], [2, -5]] }
+              g3.rc: { vertices: [[2, 2], [-4, 2], [-4, -5], [2, -5]] }
+              g4.rc: { vertices: [[2, 2], [-4, 2], [-4, -5], [2, -5]] }
+              C: { coords: [-1, -1.5] }
+              V1: { coords: [2, 2] }
+              V2: { coords: [-4, 2] }
+              V3: { coords: [-4, -5] }
+              V4: { coords: [2, -5] }
+          references:
+              - { ref: $r.width, value: 6 }
+              - { ref: $r.height, value: 7 }
+    - do: drag
+      name: g3.rc
+      part: 4
+      to: [3, 4]
+      expect:
+          renders:
+              r: { vertices: [[3, 2], [-4, 2], [-4, 4], [3, 4]] }
+              g3.rc: { vertices: [[3, 2], [-4, 2], [-4, 4], [3, 4]] }
+              g4.rc: { vertices: [[3, 2], [-4, 2], [-4, 4], [3, 4]] }
+              C: { coords: [-0.5, 3] }
+              V1: { coords: [3, 2] }
+              V2: { coords: [-4, 2] }
+              V3: { coords: [-4, 4] }
+              V4: { coords: [3, 4] }
+          references:
+              - { ref: $r.width, value: 7 }
+              - { ref: $r.height, value: 2 }
+    - do: drag
+      name: g4.rc
+      to: [[1, -1], [-6, -1], [-6, 1], [1, 1]]
+      expect:
+          renders:
+              r: { vertices: [[1, -1], [-6, -1], [-6, 1], [1, 1]] }
+              g3.rc: { vertices: [[1, -1], [-6, -1], [-6, 1], [1, 1]] }
+              g4.rc: { vertices: [[1, -1], [-6, -1], [-6, 1], [1, 1]] }
+              C: { coords: [-2.5, 0] }
+              V1: { coords: [1, -1] }
+              V2: { coords: [-6, -1] }
+              V3: { coords: [-6, 1] }
+              V4: { coords: [1, 1] }
+          references:
+              - { ref: $r.width, value: 7 }
+              - { ref: $r.height, value: 2 }
+    - do: drag
+      name: g4.rc
+      part: 1
+      to: [2, -1]
+      expect:
+          renders:
+              r: { vertices: [[2, -1], [-6, -1], [-6, 1], [2, 1]] }
+              g3.rc: { vertices: [[2, -1], [-6, -1], [-6, 1], [2, 1]] }
+              g4.rc: { vertices: [[2, -1], [-6, -1], [-6, 1], [2, 1]] }
+              C: { coords: [-2, 0] }
+              V1: { coords: [2, -1] }
+              V2: { coords: [-6, -1] }
+              V3: { coords: [-6, 1] }
+              V4: { coords: [2, 1] }
+          references:
+              - { ref: $r.width, value: 8 }
+              - { ref: $r.height, value: 2 }
+    - do: drag
+      name: g4.rc
+      part: 2
+      to: [0, 2]
+      expect:
+          renders:
+              r: { vertices: [[2, 2], [0, 2], [0, 1], [2, 1]] }
+              g3.rc: { vertices: [[2, 2], [0, 2], [0, 1], [2, 1]] }
+              g4.rc: { vertices: [[2, 2], [0, 2], [0, 1], [2, 1]] }
+              C: { coords: [1, 1.5] }
+              V1: { coords: [2, 2] }
+              V2: { coords: [0, 2] }
+              V3: { coords: [0, 1] }
+              V4: { coords: [2, 1] }
+          references:
+              - { ref: $r.width, value: 2 }
+              - { ref: $r.height, value: 1 }
+    - do: drag
+      name: g4.rc
+      part: 3
+      to: [-4, -5]
+      expect:
+          renders:
+              r: { vertices: [[2, 2], [-4, 2], [-4, -5], [2, -5]] }
+              g3.rc: { vertices: [[2, 2], [-4, 2], [-4, -5], [2, -5]] }
+              g4.rc: { vertices: [[2, 2], [-4, 2], [-4, -5], [2, -5]] }
+              C: { coords: [-1, -1.5] }
+              V1: { coords: [2, 2] }
+              V2: { coords: [-4, 2] }
+              V3: { coords: [-4, -5] }
+              V4: { coords: [2, -5] }
+          references:
+              - { ref: $r.width, value: 6 }
+              - { ref: $r.height, value: 7 }
+    - do: drag
+      name: g4.rc
+      part: 4
+      to: [3, 4]
+      expect:
+          renders:
+              r: { vertices: [[3, 2], [-4, 2], [-4, 4], [3, 4]] }
+              g3.rc: { vertices: [[3, 2], [-4, 2], [-4, 4], [3, 4]] }
+              g4.rc: { vertices: [[3, 2], [-4, 2], [-4, 4], [3, 4]] }
+              C: { coords: [-0.5, 3] }
+              V1: { coords: [3, 2] }
+              V2: { coords: [-4, 2] }
+              V3: { coords: [-4, 4] }
+              V4: { coords: [3, 4] }
+          references:
+              - { ref: $r.width, value: 7 }
+              - { ref: $r.height, value: 2 }
+expectedFailures:
+    js:
+        ref: "#4390"
+        reason: "a point extending the first or fourth corner translates the rectangle, or keeps its width, instead of holding the opposite corner"
+        fails:
+            - "after step 7 (drag): renders"
+            - "after step 7 (drag): $r.width is"
+            - "after step 7 (drag): $r.height is"
+            - "after step 10 (drag): renders"
+            - "after step 10 (drag): $r.width is"
+    cells:
+        ref: "#3369, #4390"
+        reason: "a drag of the first, second or fourth corner, or of a point extending the first or fourth, doesn't hold the opposite corner"
+        fails:
+            - "after step 1 (drag): renders"
+            - "after step 1 (drag): $r.height is"
+            - "after step 2 (drag): renders"
+            - "after step 2 (drag): $r.height is"
+            - "after step 4 (drag): renders"
+            - "after step 4 (drag): $r.width is"
+            - "after step 7 (drag): renders"
+            - "after step 7 (drag): $r.width is"
+            - "after step 7 (drag): $r.height is"
+            - "after step 10 (drag): renders"
+            - "after step 10 (drag): $r.width is"
+            - "after step 12 (drag): renders"
+            - "after step 12 (drag): $r.width is"
+            - "after step 12 (drag): $r.height is"
+            - "after step 13 (drag): renders"
+            - "after step 13 (drag): $r.height is"
+            - "after step 15 (drag): renders"
+            - "after step 15 (drag): $r.width is"
+            - "after step 17 (drag): renders"
+            - "after step 17 (drag): $r.width is"
+            - "after step 18 (drag): renders"
+            - "after step 18 (drag): $r.height is"
+            - "after step 20 (drag): renders"
+            - "after step 20 (drag): $r.width is"
+```
+
+```yaml case
+name: a rectangle given by one corner and its height, dragged by each corner and whole, by points extending its center and each corner, and through its extends
+doenetML: |
+    <graph><rectangle name="r" height="6" vertices="(-3,4)"/></graph>
+    <graph>
+      <point name="C" extend="$r.center"/>
+      <point name="V1" extend="$r.vertices[1]"/>
+      <point name="V2" extend="$r.vertices[2]"/>
+      <point name="V3" extend="$r.vertices[3]"/>
+      <point name="V4" extend="$r.vertices[4]"/>
+    </graph>
+    <graph name="g3"><rectangle name="rc" extend="$r"/></graph>
+    <graph name="g4" extend="$g3"/>
+expect:
+    renders:
+        r: { vertices: [[-3, 4], [-2, 4], [-2, 10], [-3, 10]] }
+        g3.rc: { vertices: [[-3, 4], [-2, 4], [-2, 10], [-3, 10]] }
+        g4.rc: { vertices: [[-3, 4], [-2, 4], [-2, 10], [-3, 10]] }
+        C: { coords: [-2.5, 7] }
+        V1: { coords: [-3, 4] }
+        V2: { coords: [-2, 4] }
+        V3: { coords: [-2, 10] }
+        V4: { coords: [-3, 10] }
+    references:
+        - { ref: $r.width, value: 1 }
+        - { ref: $r.height, value: 6 }
+steps:
+    - do: drag
+      name: r
+      part: 1
+      to: [2, -1]
+      expect:
+          renders:
+              r: { vertices: [[2, -1], [-2, -1], [-2, 10], [2, 10]] }
+              g3.rc: { vertices: [[2, -1], [-2, -1], [-2, 10], [2, 10]] }
+              g4.rc: { vertices: [[2, -1], [-2, -1], [-2, 10], [2, 10]] }
+              C: { coords: [0, 4.5] }
+              V1: { coords: [2, -1] }
+              V2: { coords: [-2, -1] }
+              V3: { coords: [-2, 10] }
+              V4: { coords: [2, 10] }
+          references:
+              - { ref: $r.width, value: 4 }
+              - { ref: $r.height, value: 11 }
+    - do: drag
+      name: r
+      part: 2
+      to: [0, 2]
+      expect:
+          renders:
+              r: { vertices: [[2, 2], [0, 2], [0, 10], [2, 10]] }
+              g3.rc: { vertices: [[2, 2], [0, 2], [0, 10], [2, 10]] }
+              g4.rc: { vertices: [[2, 2], [0, 2], [0, 10], [2, 10]] }
+              C: { coords: [1, 6] }
+              V1: { coords: [2, 2] }
+              V2: { coords: [0, 2] }
+              V3: { coords: [0, 10] }
+              V4: { coords: [2, 10] }
+          references:
+              - { ref: $r.width, value: 2 }
+              - { ref: $r.height, value: 8 }
+    - do: drag
+      name: r
+      part: 3
+      to: [-4, -5]
+      expect:
+          renders:
+              r: { vertices: [[2, 2], [-4, 2], [-4, -5], [2, -5]] }
+              g3.rc: { vertices: [[2, 2], [-4, 2], [-4, -5], [2, -5]] }
+              g4.rc: { vertices: [[2, 2], [-4, 2], [-4, -5], [2, -5]] }
+              C: { coords: [-1, -1.5] }
+              V1: { coords: [2, 2] }
+              V2: { coords: [-4, 2] }
+              V3: { coords: [-4, -5] }
+              V4: { coords: [2, -5] }
+          references:
+              - { ref: $r.width, value: 6 }
+              - { ref: $r.height, value: 7 }
+    - do: drag
+      name: r
+      part: 4
+      to: [3, 4]
+      expect:
+          renders:
+              r: { vertices: [[3, 2], [-4, 2], [-4, 4], [3, 4]] }
+              g3.rc: { vertices: [[3, 2], [-4, 2], [-4, 4], [3, 4]] }
+              g4.rc: { vertices: [[3, 2], [-4, 2], [-4, 4], [3, 4]] }
+              C: { coords: [-0.5, 3] }
+              V1: { coords: [3, 2] }
+              V2: { coords: [-4, 2] }
+              V3: { coords: [-4, 4] }
+              V4: { coords: [3, 4] }
+          references:
+              - { ref: $r.width, value: 7 }
+              - { ref: $r.height, value: 2 }
+    - do: drag
+      name: r
+      to: [[4, 3], [-3, 3], [-3, 5], [4, 5]]
+      expect:
+          renders:
+              r: { vertices: [[4, 3], [-3, 3], [-3, 5], [4, 5]] }
+              g3.rc: { vertices: [[4, 3], [-3, 3], [-3, 5], [4, 5]] }
+              g4.rc: { vertices: [[4, 3], [-3, 3], [-3, 5], [4, 5]] }
+              C: { coords: [0.5, 4] }
+              V1: { coords: [4, 3] }
+              V2: { coords: [-3, 3] }
+              V3: { coords: [-3, 5] }
+              V4: { coords: [4, 5] }
+          references:
+              - { ref: $r.width, value: 7 }
+              - { ref: $r.height, value: 2 }
+    - do: drag
+      name: C
+      to: [0, 0]
+      expect:
+          renders:
+              r: { vertices: [[3.5, -1], [-3.5, -1], [-3.5, 1], [3.5, 1]] }
+              g3.rc: { vertices: [[3.5, -1], [-3.5, -1], [-3.5, 1], [3.5, 1]] }
+              g4.rc: { vertices: [[3.5, -1], [-3.5, -1], [-3.5, 1], [3.5, 1]] }
+              C: { coords: [0, 0] }
+              V1: { coords: [3.5, -1] }
+              V2: { coords: [-3.5, -1] }
+              V3: { coords: [-3.5, 1] }
+              V4: { coords: [3.5, 1] }
+          references:
+              - { ref: $r.width, value: 7 }
+              - { ref: $r.height, value: 2 }
+    - do: drag
+      name: V1
+      to: [0, 0]
+      expect:
+          renders:
+              r: { vertices: [[0, 0], [-3.5, 0], [-3.5, 1], [0, 1]] }
+              g3.rc: { vertices: [[0, 0], [-3.5, 0], [-3.5, 1], [0, 1]] }
+              g4.rc: { vertices: [[0, 0], [-3.5, 0], [-3.5, 1], [0, 1]] }
+              C: { coords: [-1.75, 0.5] }
+              V1: { coords: [0, 0] }
+              V2: { coords: [-3.5, 0] }
+              V3: { coords: [-3.5, 1] }
+              V4: { coords: [0, 1] }
+          references:
+              - { ref: $r.width, value: 3.5 }
+              - { ref: $r.height, value: 1 }
+    - do: drag
+      name: V2
+      to: [1, -1]
+      expect:
+          renders:
+              r: { vertices: [[0, -1], [1, -1], [1, 1], [0, 1]] }
+              g3.rc: { vertices: [[0, -1], [1, -1], [1, 1], [0, 1]] }
+              g4.rc: { vertices: [[0, -1], [1, -1], [1, 1], [0, 1]] }
+              C: { coords: [0.5, 0] }
+              V1: { coords: [0, -1] }
+              V2: { coords: [1, -1] }
+              V3: { coords: [1, 1] }
+              V4: { coords: [0, 1] }
+          references:
+              - { ref: $r.width, value: 1 }
+              - { ref: $r.height, value: 2 }
+    - do: drag
+      name: V3
+      to: [2.25, 2.25]
+      expect:
+          renders:
+              r: { vertices: [[0, -1], [2.25, -1], [2.25, 2.25], [0, 2.25]] }
+              g3.rc: { vertices: [[0, -1], [2.25, -1], [2.25, 2.25], [0, 2.25]] }
+              g4.rc: { vertices: [[0, -1], [2.25, -1], [2.25, 2.25], [0, 2.25]] }
+              C: { coords: [1.125, 0.625] }
+              V1: { coords: [0, -1] }
+              V2: { coords: [2.25, -1] }
+              V3: { coords: [2.25, 2.25] }
+              V4: { coords: [0, 2.25] }
+          references:
+              - { ref: $r.width, value: 2.25 }
+              - { ref: $r.height, value: 3.25 }
+    - do: drag
+      name: V4
+      to: [-1, -5]
+      expect:
+          renders:
+              r: { vertices: [[-1, -1], [2.25, -1], [2.25, -5], [-1, -5]] }
+              g3.rc: { vertices: [[-1, -1], [2.25, -1], [2.25, -5], [-1, -5]] }
+              g4.rc: { vertices: [[-1, -1], [2.25, -1], [2.25, -5], [-1, -5]] }
+              C: { coords: [0.625, -3] }
+              V1: { coords: [-1, -1] }
+              V2: { coords: [2.25, -1] }
+              V3: { coords: [2.25, -5] }
+              V4: { coords: [-1, -5] }
+          references:
+              - { ref: $r.width, value: 3.25 }
+              - { ref: $r.height, value: 4 }
+    - do: drag
+      name: g3.rc
+      to: [[0, 5], [3.25, 5], [3.25, 1], [0, 1]]
+      expect:
+          renders:
+              r: { vertices: [[0, 5], [3.25, 5], [3.25, 1], [0, 1]] }
+              g3.rc: { vertices: [[0, 5], [3.25, 5], [3.25, 1], [0, 1]] }
+              g4.rc: { vertices: [[0, 5], [3.25, 5], [3.25, 1], [0, 1]] }
+              C: { coords: [1.625, 3] }
+              V1: { coords: [0, 5] }
+              V2: { coords: [3.25, 5] }
+              V3: { coords: [3.25, 1] }
+              V4: { coords: [0, 1] }
+          references:
+              - { ref: $r.width, value: 3.25 }
+              - { ref: $r.height, value: 4 }
+    - do: drag
+      name: g3.rc
+      part: 1
+      to: [2, -1]
+      expect:
+          renders:
+              r: { vertices: [[2, -1], [3.25, -1], [3.25, 1], [2, 1]] }
+              g3.rc: { vertices: [[2, -1], [3.25, -1], [3.25, 1], [2, 1]] }
+              g4.rc: { vertices: [[2, -1], [3.25, -1], [3.25, 1], [2, 1]] }
+              C: { coords: [2.625, 0] }
+              V1: { coords: [2, -1] }
+              V2: { coords: [3.25, -1] }
+              V3: { coords: [3.25, 1] }
+              V4: { coords: [2, 1] }
+          references:
+              - { ref: $r.width, value: 1.25 }
+              - { ref: $r.height, value: 2 }
+    - do: drag
+      name: g3.rc
+      part: 2
+      to: [0, 2]
+      expect:
+          renders:
+              r: { vertices: [[2, 2], [0, 2], [0, 1], [2, 1]] }
+              g3.rc: { vertices: [[2, 2], [0, 2], [0, 1], [2, 1]] }
+              g4.rc: { vertices: [[2, 2], [0, 2], [0, 1], [2, 1]] }
+              C: { coords: [1, 1.5] }
+              V1: { coords: [2, 2] }
+              V2: { coords: [0, 2] }
+              V3: { coords: [0, 1] }
+              V4: { coords: [2, 1] }
+          references:
+              - { ref: $r.width, value: 2 }
+              - { ref: $r.height, value: 1 }
+    - do: drag
+      name: g3.rc
+      part: 3
+      to: [-4, -5]
+      expect:
+          renders:
+              r: { vertices: [[2, 2], [-4, 2], [-4, -5], [2, -5]] }
+              g3.rc: { vertices: [[2, 2], [-4, 2], [-4, -5], [2, -5]] }
+              g4.rc: { vertices: [[2, 2], [-4, 2], [-4, -5], [2, -5]] }
+              C: { coords: [-1, -1.5] }
+              V1: { coords: [2, 2] }
+              V2: { coords: [-4, 2] }
+              V3: { coords: [-4, -5] }
+              V4: { coords: [2, -5] }
+          references:
+              - { ref: $r.width, value: 6 }
+              - { ref: $r.height, value: 7 }
+    - do: drag
+      name: g3.rc
+      part: 4
+      to: [3, 4]
+      expect:
+          renders:
+              r: { vertices: [[3, 2], [-4, 2], [-4, 4], [3, 4]] }
+              g3.rc: { vertices: [[3, 2], [-4, 2], [-4, 4], [3, 4]] }
+              g4.rc: { vertices: [[3, 2], [-4, 2], [-4, 4], [3, 4]] }
+              C: { coords: [-0.5, 3] }
+              V1: { coords: [3, 2] }
+              V2: { coords: [-4, 2] }
+              V3: { coords: [-4, 4] }
+              V4: { coords: [3, 4] }
+          references:
+              - { ref: $r.width, value: 7 }
+              - { ref: $r.height, value: 2 }
+    - do: drag
+      name: g4.rc
+      to: [[1, -1], [-6, -1], [-6, 1], [1, 1]]
+      expect:
+          renders:
+              r: { vertices: [[1, -1], [-6, -1], [-6, 1], [1, 1]] }
+              g3.rc: { vertices: [[1, -1], [-6, -1], [-6, 1], [1, 1]] }
+              g4.rc: { vertices: [[1, -1], [-6, -1], [-6, 1], [1, 1]] }
+              C: { coords: [-2.5, 0] }
+              V1: { coords: [1, -1] }
+              V2: { coords: [-6, -1] }
+              V3: { coords: [-6, 1] }
+              V4: { coords: [1, 1] }
+          references:
+              - { ref: $r.width, value: 7 }
+              - { ref: $r.height, value: 2 }
+    - do: drag
+      name: g4.rc
+      part: 1
+      to: [2, -1]
+      expect:
+          renders:
+              r: { vertices: [[2, -1], [-6, -1], [-6, 1], [2, 1]] }
+              g3.rc: { vertices: [[2, -1], [-6, -1], [-6, 1], [2, 1]] }
+              g4.rc: { vertices: [[2, -1], [-6, -1], [-6, 1], [2, 1]] }
+              C: { coords: [-2, 0] }
+              V1: { coords: [2, -1] }
+              V2: { coords: [-6, -1] }
+              V3: { coords: [-6, 1] }
+              V4: { coords: [2, 1] }
+          references:
+              - { ref: $r.width, value: 8 }
+              - { ref: $r.height, value: 2 }
+    - do: drag
+      name: g4.rc
+      part: 2
+      to: [0, 2]
+      expect:
+          renders:
+              r: { vertices: [[2, 2], [0, 2], [0, 1], [2, 1]] }
+              g3.rc: { vertices: [[2, 2], [0, 2], [0, 1], [2, 1]] }
+              g4.rc: { vertices: [[2, 2], [0, 2], [0, 1], [2, 1]] }
+              C: { coords: [1, 1.5] }
+              V1: { coords: [2, 2] }
+              V2: { coords: [0, 2] }
+              V3: { coords: [0, 1] }
+              V4: { coords: [2, 1] }
+          references:
+              - { ref: $r.width, value: 2 }
+              - { ref: $r.height, value: 1 }
+    - do: drag
+      name: g4.rc
+      part: 3
+      to: [-4, -5]
+      expect:
+          renders:
+              r: { vertices: [[2, 2], [-4, 2], [-4, -5], [2, -5]] }
+              g3.rc: { vertices: [[2, 2], [-4, 2], [-4, -5], [2, -5]] }
+              g4.rc: { vertices: [[2, 2], [-4, 2], [-4, -5], [2, -5]] }
+              C: { coords: [-1, -1.5] }
+              V1: { coords: [2, 2] }
+              V2: { coords: [-4, 2] }
+              V3: { coords: [-4, -5] }
+              V4: { coords: [2, -5] }
+          references:
+              - { ref: $r.width, value: 6 }
+              - { ref: $r.height, value: 7 }
+    - do: drag
+      name: g4.rc
+      part: 4
+      to: [3, 4]
+      expect:
+          renders:
+              r: { vertices: [[3, 2], [-4, 2], [-4, 4], [3, 4]] }
+              g3.rc: { vertices: [[3, 2], [-4, 2], [-4, 4], [3, 4]] }
+              g4.rc: { vertices: [[3, 2], [-4, 2], [-4, 4], [3, 4]] }
+              C: { coords: [-0.5, 3] }
+              V1: { coords: [3, 2] }
+              V2: { coords: [-4, 2] }
+              V3: { coords: [-4, 4] }
+              V4: { coords: [3, 4] }
+          references:
+              - { ref: $r.width, value: 7 }
+              - { ref: $r.height, value: 2 }
+expectedFailures:
+    js:
+        ref: "#4390"
+        reason: "a point extending the first or fourth corner translates the rectangle, or keeps its width, instead of holding the opposite corner"
+        fails:
+            - "after step 7 (drag): renders"
+            - "after step 7 (drag): $r.width is"
+            - "after step 7 (drag): $r.height is"
+            - "after step 10 (drag): renders"
+            - "after step 10 (drag): $r.width is"
+    cells:
+        ref: "#3369, #4390"
+        reason: "a drag of the first, second or fourth corner, or of a point extending the first or fourth, doesn't hold the opposite corner"
+        fails:
+            - "after step 1 (drag): renders"
+            - "after step 1 (drag): $r.width is"
+            - "after step 1 (drag): $r.height is"
+            - "after step 2 (drag): renders"
+            - "after step 2 (drag): $r.height is"
+            - "after step 4 (drag): renders"
+            - "after step 4 (drag): $r.width is"
+            - "after step 7 (drag): renders"
+            - "after step 7 (drag): $r.width is"
+            - "after step 7 (drag): $r.height is"
+            - "after step 10 (drag): renders"
+            - "after step 10 (drag): $r.width is"
+            - "after step 12 (drag): renders"
+            - "after step 12 (drag): $r.width is"
+            - "after step 12 (drag): $r.height is"
+            - "after step 13 (drag): renders"
+            - "after step 13 (drag): $r.height is"
+            - "after step 15 (drag): renders"
+            - "after step 15 (drag): $r.width is"
+            - "after step 17 (drag): renders"
+            - "after step 17 (drag): $r.width is"
+            - "after step 18 (drag): renders"
+            - "after step 18 (drag): $r.height is"
+            - "after step 20 (drag): renders"
+            - "after step 20 (drag): $r.width is"
+```
+
+```yaml case
+name: a rectangle given by its center, width and height, dragged by each corner and whole, by points extending its center and each corner, and through its extends
+doenetML: |
+    <graph><rectangle name="r" width="6" height="-3" center="(-3,-4)"/></graph>
+    <graph>
+      <point name="C" extend="$r.center"/>
+      <point name="V1" extend="$r.vertices[1]"/>
+      <point name="V2" extend="$r.vertices[2]"/>
+      <point name="V3" extend="$r.vertices[3]"/>
+      <point name="V4" extend="$r.vertices[4]"/>
+    </graph>
+    <graph name="g3"><rectangle name="rc" extend="$r"/></graph>
+    <graph name="g4" extend="$g3"/>
+expect:
+    renders:
+        r: { vertices: [[-6, -2.5], [0, -2.5], [0, -5.5], [-6, -5.5]] }
+        g3.rc: { vertices: [[-6, -2.5], [0, -2.5], [0, -5.5], [-6, -5.5]] }
+        g4.rc: { vertices: [[-6, -2.5], [0, -2.5], [0, -5.5], [-6, -5.5]] }
+        C: { coords: [-3, -4] }
+        V1: { coords: [-6, -2.5] }
+        V2: { coords: [0, -2.5] }
+        V3: { coords: [0, -5.5] }
+        V4: { coords: [-6, -5.5] }
+    references:
+        - { ref: $r.width, value: 6 }
+        - { ref: $r.height, value: 3 }
+steps:
+    - do: drag
+      name: r
+      part: 1
+      to: [2, -1]
+      expect:
+          renders:
+              r: { vertices: [[2, -1], [0, -1], [0, -5.5], [2, -5.5]] }
+              g3.rc: { vertices: [[2, -1], [0, -1], [0, -5.5], [2, -5.5]] }
+              g4.rc: { vertices: [[2, -1], [0, -1], [0, -5.5], [2, -5.5]] }
+              C: { coords: [1, -3.25] }
+              V1: { coords: [2, -1] }
+              V2: { coords: [0, -1] }
+              V3: { coords: [0, -5.5] }
+              V4: { coords: [2, -5.5] }
+          references:
+              - { ref: $r.width, value: 2 }
+              - { ref: $r.height, value: 4.5 }
+    - do: drag
+      name: r
+      part: 2
+      to: [0, 2]
+      expect:
+          renders:
+              r: { vertices: [[2, 2], [0, 2], [0, -5.5], [2, -5.5]] }
+              g3.rc: { vertices: [[2, 2], [0, 2], [0, -5.5], [2, -5.5]] }
+              g4.rc: { vertices: [[2, 2], [0, 2], [0, -5.5], [2, -5.5]] }
+              C: { coords: [1, -1.75] }
+              V1: { coords: [2, 2] }
+              V2: { coords: [0, 2] }
+              V3: { coords: [0, -5.5] }
+              V4: { coords: [2, -5.5] }
+          references:
+              - { ref: $r.width, value: 2 }
+              - { ref: $r.height, value: 7.5 }
+    - do: drag
+      name: r
+      part: 3
+      to: [-4, -5]
+      expect:
+          renders:
+              r: { vertices: [[2, 2], [-4, 2], [-4, -5], [2, -5]] }
+              g3.rc: { vertices: [[2, 2], [-4, 2], [-4, -5], [2, -5]] }
+              g4.rc: { vertices: [[2, 2], [-4, 2], [-4, -5], [2, -5]] }
+              C: { coords: [-1, -1.5] }
+              V1: { coords: [2, 2] }
+              V2: { coords: [-4, 2] }
+              V3: { coords: [-4, -5] }
+              V4: { coords: [2, -5] }
+          references:
+              - { ref: $r.width, value: 6 }
+              - { ref: $r.height, value: 7 }
+    - do: drag
+      name: r
+      part: 4
+      to: [3, 4]
+      expect:
+          renders:
+              r: { vertices: [[3, 2], [-4, 2], [-4, 4], [3, 4]] }
+              g3.rc: { vertices: [[3, 2], [-4, 2], [-4, 4], [3, 4]] }
+              g4.rc: { vertices: [[3, 2], [-4, 2], [-4, 4], [3, 4]] }
+              C: { coords: [-0.5, 3] }
+              V1: { coords: [3, 2] }
+              V2: { coords: [-4, 2] }
+              V3: { coords: [-4, 4] }
+              V4: { coords: [3, 4] }
+          references:
+              - { ref: $r.width, value: 7 }
+              - { ref: $r.height, value: 2 }
+    - do: drag
+      name: r
+      to: [[4, 3], [-3, 3], [-3, 5], [4, 5]]
+      expect:
+          renders:
+              r: { vertices: [[4, 3], [-3, 3], [-3, 5], [4, 5]] }
+              g3.rc: { vertices: [[4, 3], [-3, 3], [-3, 5], [4, 5]] }
+              g4.rc: { vertices: [[4, 3], [-3, 3], [-3, 5], [4, 5]] }
+              C: { coords: [0.5, 4] }
+              V1: { coords: [4, 3] }
+              V2: { coords: [-3, 3] }
+              V3: { coords: [-3, 5] }
+              V4: { coords: [4, 5] }
+          references:
+              - { ref: $r.width, value: 7 }
+              - { ref: $r.height, value: 2 }
+    - do: drag
+      name: C
+      to: [0, 0]
+      expect:
+          renders:
+              r: { vertices: [[3.5, -1], [-3.5, -1], [-3.5, 1], [3.5, 1]] }
+              g3.rc: { vertices: [[3.5, -1], [-3.5, -1], [-3.5, 1], [3.5, 1]] }
+              g4.rc: { vertices: [[3.5, -1], [-3.5, -1], [-3.5, 1], [3.5, 1]] }
+              C: { coords: [0, 0] }
+              V1: { coords: [3.5, -1] }
+              V2: { coords: [-3.5, -1] }
+              V3: { coords: [-3.5, 1] }
+              V4: { coords: [3.5, 1] }
+          references:
+              - { ref: $r.width, value: 7 }
+              - { ref: $r.height, value: 2 }
+    - do: drag
+      name: V1
+      to: [0, 0]
+      expect:
+          renders:
+              r: { vertices: [[0, 0], [-3.5, 0], [-3.5, 1], [0, 1]] }
+              g3.rc: { vertices: [[0, 0], [-3.5, 0], [-3.5, 1], [0, 1]] }
+              g4.rc: { vertices: [[0, 0], [-3.5, 0], [-3.5, 1], [0, 1]] }
+              C: { coords: [-1.75, 0.5] }
+              V1: { coords: [0, 0] }
+              V2: { coords: [-3.5, 0] }
+              V3: { coords: [-3.5, 1] }
+              V4: { coords: [0, 1] }
+          references:
+              - { ref: $r.width, value: 3.5 }
+              - { ref: $r.height, value: 1 }
+    - do: drag
+      name: V2
+      to: [1, -1]
+      expect:
+          renders:
+              r: { vertices: [[0, -1], [1, -1], [1, 1], [0, 1]] }
+              g3.rc: { vertices: [[0, -1], [1, -1], [1, 1], [0, 1]] }
+              g4.rc: { vertices: [[0, -1], [1, -1], [1, 1], [0, 1]] }
+              C: { coords: [0.5, 0] }
+              V1: { coords: [0, -1] }
+              V2: { coords: [1, -1] }
+              V3: { coords: [1, 1] }
+              V4: { coords: [0, 1] }
+          references:
+              - { ref: $r.width, value: 1 }
+              - { ref: $r.height, value: 2 }
+    - do: drag
+      name: V3
+      to: [2.25, 2.25]
+      expect:
+          renders:
+              r: { vertices: [[0, -1], [2.25, -1], [2.25, 2.25], [0, 2.25]] }
+              g3.rc: { vertices: [[0, -1], [2.25, -1], [2.25, 2.25], [0, 2.25]] }
+              g4.rc: { vertices: [[0, -1], [2.25, -1], [2.25, 2.25], [0, 2.25]] }
+              C: { coords: [1.125, 0.625] }
+              V1: { coords: [0, -1] }
+              V2: { coords: [2.25, -1] }
+              V3: { coords: [2.25, 2.25] }
+              V4: { coords: [0, 2.25] }
+          references:
+              - { ref: $r.width, value: 2.25 }
+              - { ref: $r.height, value: 3.25 }
+    - do: drag
+      name: V4
+      to: [-1, -5]
+      expect:
+          renders:
+              r: { vertices: [[-1, -1], [2.25, -1], [2.25, -5], [-1, -5]] }
+              g3.rc: { vertices: [[-1, -1], [2.25, -1], [2.25, -5], [-1, -5]] }
+              g4.rc: { vertices: [[-1, -1], [2.25, -1], [2.25, -5], [-1, -5]] }
+              C: { coords: [0.625, -3] }
+              V1: { coords: [-1, -1] }
+              V2: { coords: [2.25, -1] }
+              V3: { coords: [2.25, -5] }
+              V4: { coords: [-1, -5] }
+          references:
+              - { ref: $r.width, value: 3.25 }
+              - { ref: $r.height, value: 4 }
+    - do: drag
+      name: g3.rc
+      to: [[0, 5], [3.25, 5], [3.25, 1], [0, 1]]
+      expect:
+          renders:
+              r: { vertices: [[0, 5], [3.25, 5], [3.25, 1], [0, 1]] }
+              g3.rc: { vertices: [[0, 5], [3.25, 5], [3.25, 1], [0, 1]] }
+              g4.rc: { vertices: [[0, 5], [3.25, 5], [3.25, 1], [0, 1]] }
+              C: { coords: [1.625, 3] }
+              V1: { coords: [0, 5] }
+              V2: { coords: [3.25, 5] }
+              V3: { coords: [3.25, 1] }
+              V4: { coords: [0, 1] }
+          references:
+              - { ref: $r.width, value: 3.25 }
+              - { ref: $r.height, value: 4 }
+    - do: drag
+      name: g3.rc
+      part: 1
+      to: [2, -1]
+      expect:
+          renders:
+              r: { vertices: [[2, -1], [3.25, -1], [3.25, 1], [2, 1]] }
+              g3.rc: { vertices: [[2, -1], [3.25, -1], [3.25, 1], [2, 1]] }
+              g4.rc: { vertices: [[2, -1], [3.25, -1], [3.25, 1], [2, 1]] }
+              C: { coords: [2.625, 0] }
+              V1: { coords: [2, -1] }
+              V2: { coords: [3.25, -1] }
+              V3: { coords: [3.25, 1] }
+              V4: { coords: [2, 1] }
+          references:
+              - { ref: $r.width, value: 1.25 }
+              - { ref: $r.height, value: 2 }
+    - do: drag
+      name: g3.rc
+      part: 2
+      to: [0, 2]
+      expect:
+          renders:
+              r: { vertices: [[2, 2], [0, 2], [0, 1], [2, 1]] }
+              g3.rc: { vertices: [[2, 2], [0, 2], [0, 1], [2, 1]] }
+              g4.rc: { vertices: [[2, 2], [0, 2], [0, 1], [2, 1]] }
+              C: { coords: [1, 1.5] }
+              V1: { coords: [2, 2] }
+              V2: { coords: [0, 2] }
+              V3: { coords: [0, 1] }
+              V4: { coords: [2, 1] }
+          references:
+              - { ref: $r.width, value: 2 }
+              - { ref: $r.height, value: 1 }
+    - do: drag
+      name: g3.rc
+      part: 3
+      to: [-4, -5]
+      expect:
+          renders:
+              r: { vertices: [[2, 2], [-4, 2], [-4, -5], [2, -5]] }
+              g3.rc: { vertices: [[2, 2], [-4, 2], [-4, -5], [2, -5]] }
+              g4.rc: { vertices: [[2, 2], [-4, 2], [-4, -5], [2, -5]] }
+              C: { coords: [-1, -1.5] }
+              V1: { coords: [2, 2] }
+              V2: { coords: [-4, 2] }
+              V3: { coords: [-4, -5] }
+              V4: { coords: [2, -5] }
+          references:
+              - { ref: $r.width, value: 6 }
+              - { ref: $r.height, value: 7 }
+    - do: drag
+      name: g3.rc
+      part: 4
+      to: [3, 4]
+      expect:
+          renders:
+              r: { vertices: [[3, 2], [-4, 2], [-4, 4], [3, 4]] }
+              g3.rc: { vertices: [[3, 2], [-4, 2], [-4, 4], [3, 4]] }
+              g4.rc: { vertices: [[3, 2], [-4, 2], [-4, 4], [3, 4]] }
+              C: { coords: [-0.5, 3] }
+              V1: { coords: [3, 2] }
+              V2: { coords: [-4, 2] }
+              V3: { coords: [-4, 4] }
+              V4: { coords: [3, 4] }
+          references:
+              - { ref: $r.width, value: 7 }
+              - { ref: $r.height, value: 2 }
+    - do: drag
+      name: g4.rc
+      to: [[1, -1], [-6, -1], [-6, 1], [1, 1]]
+      expect:
+          renders:
+              r: { vertices: [[1, -1], [-6, -1], [-6, 1], [1, 1]] }
+              g3.rc: { vertices: [[1, -1], [-6, -1], [-6, 1], [1, 1]] }
+              g4.rc: { vertices: [[1, -1], [-6, -1], [-6, 1], [1, 1]] }
+              C: { coords: [-2.5, 0] }
+              V1: { coords: [1, -1] }
+              V2: { coords: [-6, -1] }
+              V3: { coords: [-6, 1] }
+              V4: { coords: [1, 1] }
+          references:
+              - { ref: $r.width, value: 7 }
+              - { ref: $r.height, value: 2 }
+    - do: drag
+      name: g4.rc
+      part: 1
+      to: [2, -1]
+      expect:
+          renders:
+              r: { vertices: [[2, -1], [-6, -1], [-6, 1], [2, 1]] }
+              g3.rc: { vertices: [[2, -1], [-6, -1], [-6, 1], [2, 1]] }
+              g4.rc: { vertices: [[2, -1], [-6, -1], [-6, 1], [2, 1]] }
+              C: { coords: [-2, 0] }
+              V1: { coords: [2, -1] }
+              V2: { coords: [-6, -1] }
+              V3: { coords: [-6, 1] }
+              V4: { coords: [2, 1] }
+          references:
+              - { ref: $r.width, value: 8 }
+              - { ref: $r.height, value: 2 }
+    - do: drag
+      name: g4.rc
+      part: 2
+      to: [0, 2]
+      expect:
+          renders:
+              r: { vertices: [[2, 2], [0, 2], [0, 1], [2, 1]] }
+              g3.rc: { vertices: [[2, 2], [0, 2], [0, 1], [2, 1]] }
+              g4.rc: { vertices: [[2, 2], [0, 2], [0, 1], [2, 1]] }
+              C: { coords: [1, 1.5] }
+              V1: { coords: [2, 2] }
+              V2: { coords: [0, 2] }
+              V3: { coords: [0, 1] }
+              V4: { coords: [2, 1] }
+          references:
+              - { ref: $r.width, value: 2 }
+              - { ref: $r.height, value: 1 }
+    - do: drag
+      name: g4.rc
+      part: 3
+      to: [-4, -5]
+      expect:
+          renders:
+              r: { vertices: [[2, 2], [-4, 2], [-4, -5], [2, -5]] }
+              g3.rc: { vertices: [[2, 2], [-4, 2], [-4, -5], [2, -5]] }
+              g4.rc: { vertices: [[2, 2], [-4, 2], [-4, -5], [2, -5]] }
+              C: { coords: [-1, -1.5] }
+              V1: { coords: [2, 2] }
+              V2: { coords: [-4, 2] }
+              V3: { coords: [-4, -5] }
+              V4: { coords: [2, -5] }
+          references:
+              - { ref: $r.width, value: 6 }
+              - { ref: $r.height, value: 7 }
+    - do: drag
+      name: g4.rc
+      part: 4
+      to: [3, 4]
+      expect:
+          renders:
+              r: { vertices: [[3, 2], [-4, 2], [-4, 4], [3, 4]] }
+              g3.rc: { vertices: [[3, 2], [-4, 2], [-4, 4], [3, 4]] }
+              g4.rc: { vertices: [[3, 2], [-4, 2], [-4, 4], [3, 4]] }
+              C: { coords: [-0.5, 3] }
+              V1: { coords: [3, 2] }
+              V2: { coords: [-4, 2] }
+              V3: { coords: [-4, 4] }
+              V4: { coords: [3, 4] }
+          references:
+              - { ref: $r.width, value: 7 }
+              - { ref: $r.height, value: 2 }
+```
+
+```yaml case
+name: a rectangle given by one corner, its width and its height, dragged by each corner and whole, by points extending its center and each corner, and through its extends
+doenetML: |
+    <graph><rectangle name="r" width="7" height="4" vertices="(-1,2)"/></graph>
+    <graph>
+      <point name="C" extend="$r.center"/>
+      <point name="V1" extend="$r.vertices[1]"/>
+      <point name="V2" extend="$r.vertices[2]"/>
+      <point name="V3" extend="$r.vertices[3]"/>
+      <point name="V4" extend="$r.vertices[4]"/>
+    </graph>
+    <graph name="g3"><rectangle name="rc" extend="$r"/></graph>
+    <graph name="g4" extend="$g3"/>
+expect:
+    renders:
+        r: { vertices: [[-1, 2], [6, 2], [6, 6], [-1, 6]] }
+        g3.rc: { vertices: [[-1, 2], [6, 2], [6, 6], [-1, 6]] }
+        g4.rc: { vertices: [[-1, 2], [6, 2], [6, 6], [-1, 6]] }
+        C: { coords: [2.5, 4] }
+        V1: { coords: [-1, 2] }
+        V2: { coords: [6, 2] }
+        V3: { coords: [6, 6] }
+        V4: { coords: [-1, 6] }
+    references:
+        - { ref: $r.width, value: 7 }
+        - { ref: $r.height, value: 4 }
+steps:
+    - do: drag
+      name: r
+      part: 1
+      to: [2, -1]
+      expect:
+          renders:
+              r: { vertices: [[2, -1], [6, -1], [6, 6], [2, 6]] }
+              g3.rc: { vertices: [[2, -1], [6, -1], [6, 6], [2, 6]] }
+              g4.rc: { vertices: [[2, -1], [6, -1], [6, 6], [2, 6]] }
+              C: { coords: [4, 2.5] }
+              V1: { coords: [2, -1] }
+              V2: { coords: [6, -1] }
+              V3: { coords: [6, 6] }
+              V4: { coords: [2, 6] }
+          references:
+              - { ref: $r.width, value: 4 }
+              - { ref: $r.height, value: 7 }
+    - do: drag
+      name: r
+      part: 2
+      to: [0, 2]
+      expect:
+          renders:
+              r: { vertices: [[2, 2], [0, 2], [0, 6], [2, 6]] }
+              g3.rc: { vertices: [[2, 2], [0, 2], [0, 6], [2, 6]] }
+              g4.rc: { vertices: [[2, 2], [0, 2], [0, 6], [2, 6]] }
+              C: { coords: [1, 4] }
+              V1: { coords: [2, 2] }
+              V2: { coords: [0, 2] }
+              V3: { coords: [0, 6] }
+              V4: { coords: [2, 6] }
+          references:
+              - { ref: $r.width, value: 2 }
+              - { ref: $r.height, value: 4 }
+    - do: drag
+      name: r
+      part: 3
+      to: [-4, -5]
+      expect:
+          renders:
+              r: { vertices: [[2, 2], [-4, 2], [-4, -5], [2, -5]] }
+              g3.rc: { vertices: [[2, 2], [-4, 2], [-4, -5], [2, -5]] }
+              g4.rc: { vertices: [[2, 2], [-4, 2], [-4, -5], [2, -5]] }
+              C: { coords: [-1, -1.5] }
+              V1: { coords: [2, 2] }
+              V2: { coords: [-4, 2] }
+              V3: { coords: [-4, -5] }
+              V4: { coords: [2, -5] }
+          references:
+              - { ref: $r.width, value: 6 }
+              - { ref: $r.height, value: 7 }
+    - do: drag
+      name: r
+      part: 4
+      to: [3, 4]
+      expect:
+          renders:
+              r: { vertices: [[3, 2], [-4, 2], [-4, 4], [3, 4]] }
+              g3.rc: { vertices: [[3, 2], [-4, 2], [-4, 4], [3, 4]] }
+              g4.rc: { vertices: [[3, 2], [-4, 2], [-4, 4], [3, 4]] }
+              C: { coords: [-0.5, 3] }
+              V1: { coords: [3, 2] }
+              V2: { coords: [-4, 2] }
+              V3: { coords: [-4, 4] }
+              V4: { coords: [3, 4] }
+          references:
+              - { ref: $r.width, value: 7 }
+              - { ref: $r.height, value: 2 }
+    - do: drag
+      name: r
+      to: [[4, 3], [-3, 3], [-3, 5], [4, 5]]
+      expect:
+          renders:
+              r: { vertices: [[4, 3], [-3, 3], [-3, 5], [4, 5]] }
+              g3.rc: { vertices: [[4, 3], [-3, 3], [-3, 5], [4, 5]] }
+              g4.rc: { vertices: [[4, 3], [-3, 3], [-3, 5], [4, 5]] }
+              C: { coords: [0.5, 4] }
+              V1: { coords: [4, 3] }
+              V2: { coords: [-3, 3] }
+              V3: { coords: [-3, 5] }
+              V4: { coords: [4, 5] }
+          references:
+              - { ref: $r.width, value: 7 }
+              - { ref: $r.height, value: 2 }
+    - do: drag
+      name: C
+      to: [0, 0]
+      expect:
+          renders:
+              r: { vertices: [[3.5, -1], [-3.5, -1], [-3.5, 1], [3.5, 1]] }
+              g3.rc: { vertices: [[3.5, -1], [-3.5, -1], [-3.5, 1], [3.5, 1]] }
+              g4.rc: { vertices: [[3.5, -1], [-3.5, -1], [-3.5, 1], [3.5, 1]] }
+              C: { coords: [0, 0] }
+              V1: { coords: [3.5, -1] }
+              V2: { coords: [-3.5, -1] }
+              V3: { coords: [-3.5, 1] }
+              V4: { coords: [3.5, 1] }
+          references:
+              - { ref: $r.width, value: 7 }
+              - { ref: $r.height, value: 2 }
+    - do: drag
+      name: V1
+      to: [0, 0]
+      expect:
+          renders:
+              r: { vertices: [[0, 0], [-3.5, 0], [-3.5, 1], [0, 1]] }
+              g3.rc: { vertices: [[0, 0], [-3.5, 0], [-3.5, 1], [0, 1]] }
+              g4.rc: { vertices: [[0, 0], [-3.5, 0], [-3.5, 1], [0, 1]] }
+              C: { coords: [-1.75, 0.5] }
+              V1: { coords: [0, 0] }
+              V2: { coords: [-3.5, 0] }
+              V3: { coords: [-3.5, 1] }
+              V4: { coords: [0, 1] }
+          references:
+              - { ref: $r.width, value: 3.5 }
+              - { ref: $r.height, value: 1 }
+    - do: drag
+      name: V2
+      to: [1, -1]
+      expect:
+          renders:
+              r: { vertices: [[0, -1], [1, -1], [1, 1], [0, 1]] }
+              g3.rc: { vertices: [[0, -1], [1, -1], [1, 1], [0, 1]] }
+              g4.rc: { vertices: [[0, -1], [1, -1], [1, 1], [0, 1]] }
+              C: { coords: [0.5, 0] }
+              V1: { coords: [0, -1] }
+              V2: { coords: [1, -1] }
+              V3: { coords: [1, 1] }
+              V4: { coords: [0, 1] }
+          references:
+              - { ref: $r.width, value: 1 }
+              - { ref: $r.height, value: 2 }
+    - do: drag
+      name: V3
+      to: [2.25, 2.25]
+      expect:
+          renders:
+              r: { vertices: [[0, -1], [2.25, -1], [2.25, 2.25], [0, 2.25]] }
+              g3.rc: { vertices: [[0, -1], [2.25, -1], [2.25, 2.25], [0, 2.25]] }
+              g4.rc: { vertices: [[0, -1], [2.25, -1], [2.25, 2.25], [0, 2.25]] }
+              C: { coords: [1.125, 0.625] }
+              V1: { coords: [0, -1] }
+              V2: { coords: [2.25, -1] }
+              V3: { coords: [2.25, 2.25] }
+              V4: { coords: [0, 2.25] }
+          references:
+              - { ref: $r.width, value: 2.25 }
+              - { ref: $r.height, value: 3.25 }
+    - do: drag
+      name: V4
+      to: [-1, -5]
+      expect:
+          renders:
+              r: { vertices: [[-1, -1], [2.25, -1], [2.25, -5], [-1, -5]] }
+              g3.rc: { vertices: [[-1, -1], [2.25, -1], [2.25, -5], [-1, -5]] }
+              g4.rc: { vertices: [[-1, -1], [2.25, -1], [2.25, -5], [-1, -5]] }
+              C: { coords: [0.625, -3] }
+              V1: { coords: [-1, -1] }
+              V2: { coords: [2.25, -1] }
+              V3: { coords: [2.25, -5] }
+              V4: { coords: [-1, -5] }
+          references:
+              - { ref: $r.width, value: 3.25 }
+              - { ref: $r.height, value: 4 }
+    - do: drag
+      name: g3.rc
+      to: [[0, 5], [3.25, 5], [3.25, 1], [0, 1]]
+      expect:
+          renders:
+              r: { vertices: [[0, 5], [3.25, 5], [3.25, 1], [0, 1]] }
+              g3.rc: { vertices: [[0, 5], [3.25, 5], [3.25, 1], [0, 1]] }
+              g4.rc: { vertices: [[0, 5], [3.25, 5], [3.25, 1], [0, 1]] }
+              C: { coords: [1.625, 3] }
+              V1: { coords: [0, 5] }
+              V2: { coords: [3.25, 5] }
+              V3: { coords: [3.25, 1] }
+              V4: { coords: [0, 1] }
+          references:
+              - { ref: $r.width, value: 3.25 }
+              - { ref: $r.height, value: 4 }
+    - do: drag
+      name: g3.rc
+      part: 1
+      to: [2, -1]
+      expect:
+          renders:
+              r: { vertices: [[2, -1], [3.25, -1], [3.25, 1], [2, 1]] }
+              g3.rc: { vertices: [[2, -1], [3.25, -1], [3.25, 1], [2, 1]] }
+              g4.rc: { vertices: [[2, -1], [3.25, -1], [3.25, 1], [2, 1]] }
+              C: { coords: [2.625, 0] }
+              V1: { coords: [2, -1] }
+              V2: { coords: [3.25, -1] }
+              V3: { coords: [3.25, 1] }
+              V4: { coords: [2, 1] }
+          references:
+              - { ref: $r.width, value: 1.25 }
+              - { ref: $r.height, value: 2 }
+    - do: drag
+      name: g3.rc
+      part: 2
+      to: [0, 2]
+      expect:
+          renders:
+              r: { vertices: [[2, 2], [0, 2], [0, 1], [2, 1]] }
+              g3.rc: { vertices: [[2, 2], [0, 2], [0, 1], [2, 1]] }
+              g4.rc: { vertices: [[2, 2], [0, 2], [0, 1], [2, 1]] }
+              C: { coords: [1, 1.5] }
+              V1: { coords: [2, 2] }
+              V2: { coords: [0, 2] }
+              V3: { coords: [0, 1] }
+              V4: { coords: [2, 1] }
+          references:
+              - { ref: $r.width, value: 2 }
+              - { ref: $r.height, value: 1 }
+    - do: drag
+      name: g3.rc
+      part: 3
+      to: [-4, -5]
+      expect:
+          renders:
+              r: { vertices: [[2, 2], [-4, 2], [-4, -5], [2, -5]] }
+              g3.rc: { vertices: [[2, 2], [-4, 2], [-4, -5], [2, -5]] }
+              g4.rc: { vertices: [[2, 2], [-4, 2], [-4, -5], [2, -5]] }
+              C: { coords: [-1, -1.5] }
+              V1: { coords: [2, 2] }
+              V2: { coords: [-4, 2] }
+              V3: { coords: [-4, -5] }
+              V4: { coords: [2, -5] }
+          references:
+              - { ref: $r.width, value: 6 }
+              - { ref: $r.height, value: 7 }
+    - do: drag
+      name: g3.rc
+      part: 4
+      to: [3, 4]
+      expect:
+          renders:
+              r: { vertices: [[3, 2], [-4, 2], [-4, 4], [3, 4]] }
+              g3.rc: { vertices: [[3, 2], [-4, 2], [-4, 4], [3, 4]] }
+              g4.rc: { vertices: [[3, 2], [-4, 2], [-4, 4], [3, 4]] }
+              C: { coords: [-0.5, 3] }
+              V1: { coords: [3, 2] }
+              V2: { coords: [-4, 2] }
+              V3: { coords: [-4, 4] }
+              V4: { coords: [3, 4] }
+          references:
+              - { ref: $r.width, value: 7 }
+              - { ref: $r.height, value: 2 }
+    - do: drag
+      name: g4.rc
+      to: [[1, -1], [-6, -1], [-6, 1], [1, 1]]
+      expect:
+          renders:
+              r: { vertices: [[1, -1], [-6, -1], [-6, 1], [1, 1]] }
+              g3.rc: { vertices: [[1, -1], [-6, -1], [-6, 1], [1, 1]] }
+              g4.rc: { vertices: [[1, -1], [-6, -1], [-6, 1], [1, 1]] }
+              C: { coords: [-2.5, 0] }
+              V1: { coords: [1, -1] }
+              V2: { coords: [-6, -1] }
+              V3: { coords: [-6, 1] }
+              V4: { coords: [1, 1] }
+          references:
+              - { ref: $r.width, value: 7 }
+              - { ref: $r.height, value: 2 }
+    - do: drag
+      name: g4.rc
+      part: 1
+      to: [2, -1]
+      expect:
+          renders:
+              r: { vertices: [[2, -1], [-6, -1], [-6, 1], [2, 1]] }
+              g3.rc: { vertices: [[2, -1], [-6, -1], [-6, 1], [2, 1]] }
+              g4.rc: { vertices: [[2, -1], [-6, -1], [-6, 1], [2, 1]] }
+              C: { coords: [-2, 0] }
+              V1: { coords: [2, -1] }
+              V2: { coords: [-6, -1] }
+              V3: { coords: [-6, 1] }
+              V4: { coords: [2, 1] }
+          references:
+              - { ref: $r.width, value: 8 }
+              - { ref: $r.height, value: 2 }
+    - do: drag
+      name: g4.rc
+      part: 2
+      to: [0, 2]
+      expect:
+          renders:
+              r: { vertices: [[2, 2], [0, 2], [0, 1], [2, 1]] }
+              g3.rc: { vertices: [[2, 2], [0, 2], [0, 1], [2, 1]] }
+              g4.rc: { vertices: [[2, 2], [0, 2], [0, 1], [2, 1]] }
+              C: { coords: [1, 1.5] }
+              V1: { coords: [2, 2] }
+              V2: { coords: [0, 2] }
+              V3: { coords: [0, 1] }
+              V4: { coords: [2, 1] }
+          references:
+              - { ref: $r.width, value: 2 }
+              - { ref: $r.height, value: 1 }
+    - do: drag
+      name: g4.rc
+      part: 3
+      to: [-4, -5]
+      expect:
+          renders:
+              r: { vertices: [[2, 2], [-4, 2], [-4, -5], [2, -5]] }
+              g3.rc: { vertices: [[2, 2], [-4, 2], [-4, -5], [2, -5]] }
+              g4.rc: { vertices: [[2, 2], [-4, 2], [-4, -5], [2, -5]] }
+              C: { coords: [-1, -1.5] }
+              V1: { coords: [2, 2] }
+              V2: { coords: [-4, 2] }
+              V3: { coords: [-4, -5] }
+              V4: { coords: [2, -5] }
+          references:
+              - { ref: $r.width, value: 6 }
+              - { ref: $r.height, value: 7 }
+    - do: drag
+      name: g4.rc
+      part: 4
+      to: [3, 4]
+      expect:
+          renders:
+              r: { vertices: [[3, 2], [-4, 2], [-4, 4], [3, 4]] }
+              g3.rc: { vertices: [[3, 2], [-4, 2], [-4, 4], [3, 4]] }
+              g4.rc: { vertices: [[3, 2], [-4, 2], [-4, 4], [3, 4]] }
+              C: { coords: [-0.5, 3] }
+              V1: { coords: [3, 2] }
+              V2: { coords: [-4, 2] }
+              V3: { coords: [-4, 4] }
+              V4: { coords: [3, 4] }
+          references:
+              - { ref: $r.width, value: 7 }
+              - { ref: $r.height, value: 2 }
+expectedFailures:
+    js:
+        ref: "#4390"
+        reason: "a point extending the first or fourth corner translates the rectangle, or keeps its width, instead of holding the opposite corner"
+        fails:
+            - "after step 7 (drag): renders"
+            - "after step 7 (drag): $r.width is"
+            - "after step 7 (drag): $r.height is"
+            - "after step 10 (drag): renders"
+            - "after step 10 (drag): $r.width is"
+    cells:
+        ref: "#3369, #4390"
+        reason: "a drag of the first, second or fourth corner, or of a point extending the first or fourth, doesn't hold the opposite corner"
+        fails:
+            - "after step 1 (drag): renders"
+            - "after step 1 (drag): $r.width is"
+            - "after step 1 (drag): $r.height is"
+            - "after step 4 (drag): renders"
+            - "after step 4 (drag): $r.width is"
+            - "after step 7 (drag): renders"
+            - "after step 7 (drag): $r.width is"
+            - "after step 7 (drag): $r.height is"
+            - "after step 10 (drag): renders"
+            - "after step 10 (drag): $r.width is"
+            - "after step 12 (drag): renders"
+            - "after step 12 (drag): $r.width is"
+            - "after step 12 (drag): $r.height is"
+            - "after step 13 (drag): renders"
+            - "after step 13 (drag): $r.height is"
+            - "after step 15 (drag): renders"
+            - "after step 15 (drag): $r.width is"
+            - "after step 17 (drag): renders"
+            - "after step 17 (drag): $r.width is"
+            - "after step 18 (drag): renders"
+            - "after step 18 (drag): $r.height is"
+            - "after step 20 (drag): renders"
+            - "after step 20 (drag): $r.width is"
+```
+
+```yaml case
+name: a rectangle given by one corner and its center, dragged by each corner and whole, by points extending its center and each corner, and through its extends
+doenetML: |
+    <graph><rectangle name="r" vertices="(-2,-4)" center="(1,-1)"/></graph>
+    <graph>
+      <point name="C" extend="$r.center"/>
+      <point name="V1" extend="$r.vertices[1]"/>
+      <point name="V2" extend="$r.vertices[2]"/>
+      <point name="V3" extend="$r.vertices[3]"/>
+      <point name="V4" extend="$r.vertices[4]"/>
+    </graph>
+    <graph name="g3"><rectangle name="rc" extend="$r"/></graph>
+    <graph name="g4" extend="$g3"/>
+expect:
+    renders:
+        r: { vertices: [[-2, -4], [4, -4], [4, 2], [-2, 2]] }
+        g3.rc: { vertices: [[-2, -4], [4, -4], [4, 2], [-2, 2]] }
+        g4.rc: { vertices: [[-2, -4], [4, -4], [4, 2], [-2, 2]] }
+        C: { coords: [1, -1] }
+        V1: { coords: [-2, -4] }
+        V2: { coords: [4, -4] }
+        V3: { coords: [4, 2] }
+        V4: { coords: [-2, 2] }
+    references:
+        - { ref: $r.width, value: 6 }
+        - { ref: $r.height, value: 6 }
+steps:
+    - do: drag
+      name: r
+      part: 1
+      to: [2, -1]
+      expect:
+          renders:
+              r: { vertices: [[2, -1], [4, -1], [4, 2], [2, 2]] }
+              g3.rc: { vertices: [[2, -1], [4, -1], [4, 2], [2, 2]] }
+              g4.rc: { vertices: [[2, -1], [4, -1], [4, 2], [2, 2]] }
+              C: { coords: [3, 0.5] }
+              V1: { coords: [2, -1] }
+              V2: { coords: [4, -1] }
+              V3: { coords: [4, 2] }
+              V4: { coords: [2, 2] }
+          references:
+              - { ref: $r.width, value: 2 }
+              - { ref: $r.height, value: 3 }
+    - do: drag
+      name: r
+      part: 2
+      to: [0, 2]
+      expect:
+          renders:
+              r: { vertices: [[2, 2], [0, 2], [0, 2], [2, 2]] }
+              g3.rc: { vertices: [[2, 2], [0, 2], [0, 2], [2, 2]] }
+              g4.rc: { vertices: [[2, 2], [0, 2], [0, 2], [2, 2]] }
+              C: { coords: [1, 2] }
+              V1: { coords: [2, 2] }
+              V2: { coords: [0, 2] }
+              V3: { coords: [0, 2] }
+              V4: { coords: [2, 2] }
+          references:
+              - { ref: $r.width, value: 2 }
+              - { ref: $r.height, value: 0 }
+    - do: drag
+      name: r
+      part: 3
+      to: [-4, -5]
+      expect:
+          renders:
+              r: { vertices: [[2, 2], [-4, 2], [-4, -5], [2, -5]] }
+              g3.rc: { vertices: [[2, 2], [-4, 2], [-4, -5], [2, -5]] }
+              g4.rc: { vertices: [[2, 2], [-4, 2], [-4, -5], [2, -5]] }
+              C: { coords: [-1, -1.5] }
+              V1: { coords: [2, 2] }
+              V2: { coords: [-4, 2] }
+              V3: { coords: [-4, -5] }
+              V4: { coords: [2, -5] }
+          references:
+              - { ref: $r.width, value: 6 }
+              - { ref: $r.height, value: 7 }
+    - do: drag
+      name: r
+      part: 4
+      to: [3, 4]
+      expect:
+          renders:
+              r: { vertices: [[3, 2], [-4, 2], [-4, 4], [3, 4]] }
+              g3.rc: { vertices: [[3, 2], [-4, 2], [-4, 4], [3, 4]] }
+              g4.rc: { vertices: [[3, 2], [-4, 2], [-4, 4], [3, 4]] }
+              C: { coords: [-0.5, 3] }
+              V1: { coords: [3, 2] }
+              V2: { coords: [-4, 2] }
+              V3: { coords: [-4, 4] }
+              V4: { coords: [3, 4] }
+          references:
+              - { ref: $r.width, value: 7 }
+              - { ref: $r.height, value: 2 }
+    - do: drag
+      name: r
+      to: [[4, 3], [-3, 3], [-3, 5], [4, 5]]
+      expect:
+          renders:
+              r: { vertices: [[4, 3], [-3, 3], [-3, 5], [4, 5]] }
+              g3.rc: { vertices: [[4, 3], [-3, 3], [-3, 5], [4, 5]] }
+              g4.rc: { vertices: [[4, 3], [-3, 3], [-3, 5], [4, 5]] }
+              C: { coords: [0.5, 4] }
+              V1: { coords: [4, 3] }
+              V2: { coords: [-3, 3] }
+              V3: { coords: [-3, 5] }
+              V4: { coords: [4, 5] }
+          references:
+              - { ref: $r.width, value: 7 }
+              - { ref: $r.height, value: 2 }
+    - do: drag
+      name: C
+      to: [0, 0]
+      expect:
+          renders:
+              r: { vertices: [[3.5, -1], [-3.5, -1], [-3.5, 1], [3.5, 1]] }
+              g3.rc: { vertices: [[3.5, -1], [-3.5, -1], [-3.5, 1], [3.5, 1]] }
+              g4.rc: { vertices: [[3.5, -1], [-3.5, -1], [-3.5, 1], [3.5, 1]] }
+              C: { coords: [0, 0] }
+              V1: { coords: [3.5, -1] }
+              V2: { coords: [-3.5, -1] }
+              V3: { coords: [-3.5, 1] }
+              V4: { coords: [3.5, 1] }
+          references:
+              - { ref: $r.width, value: 7 }
+              - { ref: $r.height, value: 2 }
+    - do: drag
+      name: V1
+      to: [0, 0]
+      expect:
+          renders:
+              r: { vertices: [[0, 0], [-3.5, 0], [-3.5, 1], [0, 1]] }
+              g3.rc: { vertices: [[0, 0], [-3.5, 0], [-3.5, 1], [0, 1]] }
+              g4.rc: { vertices: [[0, 0], [-3.5, 0], [-3.5, 1], [0, 1]] }
+              C: { coords: [-1.75, 0.5] }
+              V1: { coords: [0, 0] }
+              V2: { coords: [-3.5, 0] }
+              V3: { coords: [-3.5, 1] }
+              V4: { coords: [0, 1] }
+          references:
+              - { ref: $r.width, value: 3.5 }
+              - { ref: $r.height, value: 1 }
+    - do: drag
+      name: V2
+      to: [1, -1]
+      expect:
+          renders:
+              r: { vertices: [[0, -1], [1, -1], [1, 1], [0, 1]] }
+              g3.rc: { vertices: [[0, -1], [1, -1], [1, 1], [0, 1]] }
+              g4.rc: { vertices: [[0, -1], [1, -1], [1, 1], [0, 1]] }
+              C: { coords: [0.5, 0] }
+              V1: { coords: [0, -1] }
+              V2: { coords: [1, -1] }
+              V3: { coords: [1, 1] }
+              V4: { coords: [0, 1] }
+          references:
+              - { ref: $r.width, value: 1 }
+              - { ref: $r.height, value: 2 }
+    - do: drag
+      name: V3
+      to: [2.25, 2.25]
+      expect:
+          renders:
+              r: { vertices: [[0, -1], [2.25, -1], [2.25, 2.25], [0, 2.25]] }
+              g3.rc: { vertices: [[0, -1], [2.25, -1], [2.25, 2.25], [0, 2.25]] }
+              g4.rc: { vertices: [[0, -1], [2.25, -1], [2.25, 2.25], [0, 2.25]] }
+              C: { coords: [1.125, 0.625] }
+              V1: { coords: [0, -1] }
+              V2: { coords: [2.25, -1] }
+              V3: { coords: [2.25, 2.25] }
+              V4: { coords: [0, 2.25] }
+          references:
+              - { ref: $r.width, value: 2.25 }
+              - { ref: $r.height, value: 3.25 }
+    - do: drag
+      name: V4
+      to: [-1, -5]
+      expect:
+          renders:
+              r: { vertices: [[-1, -1], [2.25, -1], [2.25, -5], [-1, -5]] }
+              g3.rc: { vertices: [[-1, -1], [2.25, -1], [2.25, -5], [-1, -5]] }
+              g4.rc: { vertices: [[-1, -1], [2.25, -1], [2.25, -5], [-1, -5]] }
+              C: { coords: [0.625, -3] }
+              V1: { coords: [-1, -1] }
+              V2: { coords: [2.25, -1] }
+              V3: { coords: [2.25, -5] }
+              V4: { coords: [-1, -5] }
+          references:
+              - { ref: $r.width, value: 3.25 }
+              - { ref: $r.height, value: 4 }
+    - do: drag
+      name: g3.rc
+      to: [[0, 5], [3.25, 5], [3.25, 1], [0, 1]]
+      expect:
+          renders:
+              r: { vertices: [[0, 5], [3.25, 5], [3.25, 1], [0, 1]] }
+              g3.rc: { vertices: [[0, 5], [3.25, 5], [3.25, 1], [0, 1]] }
+              g4.rc: { vertices: [[0, 5], [3.25, 5], [3.25, 1], [0, 1]] }
+              C: { coords: [1.625, 3] }
+              V1: { coords: [0, 5] }
+              V2: { coords: [3.25, 5] }
+              V3: { coords: [3.25, 1] }
+              V4: { coords: [0, 1] }
+          references:
+              - { ref: $r.width, value: 3.25 }
+              - { ref: $r.height, value: 4 }
+    - do: drag
+      name: g3.rc
+      part: 1
+      to: [2, -1]
+      expect:
+          renders:
+              r: { vertices: [[2, -1], [3.25, -1], [3.25, 1], [2, 1]] }
+              g3.rc: { vertices: [[2, -1], [3.25, -1], [3.25, 1], [2, 1]] }
+              g4.rc: { vertices: [[2, -1], [3.25, -1], [3.25, 1], [2, 1]] }
+              C: { coords: [2.625, 0] }
+              V1: { coords: [2, -1] }
+              V2: { coords: [3.25, -1] }
+              V3: { coords: [3.25, 1] }
+              V4: { coords: [2, 1] }
+          references:
+              - { ref: $r.width, value: 1.25 }
+              - { ref: $r.height, value: 2 }
+    - do: drag
+      name: g3.rc
+      part: 2
+      to: [0, 2]
+      expect:
+          renders:
+              r: { vertices: [[2, 2], [0, 2], [0, 1], [2, 1]] }
+              g3.rc: { vertices: [[2, 2], [0, 2], [0, 1], [2, 1]] }
+              g4.rc: { vertices: [[2, 2], [0, 2], [0, 1], [2, 1]] }
+              C: { coords: [1, 1.5] }
+              V1: { coords: [2, 2] }
+              V2: { coords: [0, 2] }
+              V3: { coords: [0, 1] }
+              V4: { coords: [2, 1] }
+          references:
+              - { ref: $r.width, value: 2 }
+              - { ref: $r.height, value: 1 }
+    - do: drag
+      name: g3.rc
+      part: 3
+      to: [-4, -5]
+      expect:
+          renders:
+              r: { vertices: [[2, 2], [-4, 2], [-4, -5], [2, -5]] }
+              g3.rc: { vertices: [[2, 2], [-4, 2], [-4, -5], [2, -5]] }
+              g4.rc: { vertices: [[2, 2], [-4, 2], [-4, -5], [2, -5]] }
+              C: { coords: [-1, -1.5] }
+              V1: { coords: [2, 2] }
+              V2: { coords: [-4, 2] }
+              V3: { coords: [-4, -5] }
+              V4: { coords: [2, -5] }
+          references:
+              - { ref: $r.width, value: 6 }
+              - { ref: $r.height, value: 7 }
+    - do: drag
+      name: g3.rc
+      part: 4
+      to: [3, 4]
+      expect:
+          renders:
+              r: { vertices: [[3, 2], [-4, 2], [-4, 4], [3, 4]] }
+              g3.rc: { vertices: [[3, 2], [-4, 2], [-4, 4], [3, 4]] }
+              g4.rc: { vertices: [[3, 2], [-4, 2], [-4, 4], [3, 4]] }
+              C: { coords: [-0.5, 3] }
+              V1: { coords: [3, 2] }
+              V2: { coords: [-4, 2] }
+              V3: { coords: [-4, 4] }
+              V4: { coords: [3, 4] }
+          references:
+              - { ref: $r.width, value: 7 }
+              - { ref: $r.height, value: 2 }
+    - do: drag
+      name: g4.rc
+      to: [[1, -1], [-6, -1], [-6, 1], [1, 1]]
+      expect:
+          renders:
+              r: { vertices: [[1, -1], [-6, -1], [-6, 1], [1, 1]] }
+              g3.rc: { vertices: [[1, -1], [-6, -1], [-6, 1], [1, 1]] }
+              g4.rc: { vertices: [[1, -1], [-6, -1], [-6, 1], [1, 1]] }
+              C: { coords: [-2.5, 0] }
+              V1: { coords: [1, -1] }
+              V2: { coords: [-6, -1] }
+              V3: { coords: [-6, 1] }
+              V4: { coords: [1, 1] }
+          references:
+              - { ref: $r.width, value: 7 }
+              - { ref: $r.height, value: 2 }
+    - do: drag
+      name: g4.rc
+      part: 1
+      to: [2, -1]
+      expect:
+          renders:
+              r: { vertices: [[2, -1], [-6, -1], [-6, 1], [2, 1]] }
+              g3.rc: { vertices: [[2, -1], [-6, -1], [-6, 1], [2, 1]] }
+              g4.rc: { vertices: [[2, -1], [-6, -1], [-6, 1], [2, 1]] }
+              C: { coords: [-2, 0] }
+              V1: { coords: [2, -1] }
+              V2: { coords: [-6, -1] }
+              V3: { coords: [-6, 1] }
+              V4: { coords: [2, 1] }
+          references:
+              - { ref: $r.width, value: 8 }
+              - { ref: $r.height, value: 2 }
+    - do: drag
+      name: g4.rc
+      part: 2
+      to: [0, 2]
+      expect:
+          renders:
+              r: { vertices: [[2, 2], [0, 2], [0, 1], [2, 1]] }
+              g3.rc: { vertices: [[2, 2], [0, 2], [0, 1], [2, 1]] }
+              g4.rc: { vertices: [[2, 2], [0, 2], [0, 1], [2, 1]] }
+              C: { coords: [1, 1.5] }
+              V1: { coords: [2, 2] }
+              V2: { coords: [0, 2] }
+              V3: { coords: [0, 1] }
+              V4: { coords: [2, 1] }
+          references:
+              - { ref: $r.width, value: 2 }
+              - { ref: $r.height, value: 1 }
+    - do: drag
+      name: g4.rc
+      part: 3
+      to: [-4, -5]
+      expect:
+          renders:
+              r: { vertices: [[2, 2], [-4, 2], [-4, -5], [2, -5]] }
+              g3.rc: { vertices: [[2, 2], [-4, 2], [-4, -5], [2, -5]] }
+              g4.rc: { vertices: [[2, 2], [-4, 2], [-4, -5], [2, -5]] }
+              C: { coords: [-1, -1.5] }
+              V1: { coords: [2, 2] }
+              V2: { coords: [-4, 2] }
+              V3: { coords: [-4, -5] }
+              V4: { coords: [2, -5] }
+          references:
+              - { ref: $r.width, value: 6 }
+              - { ref: $r.height, value: 7 }
+    - do: drag
+      name: g4.rc
+      part: 4
+      to: [3, 4]
+      expect:
+          renders:
+              r: { vertices: [[3, 2], [-4, 2], [-4, 4], [3, 4]] }
+              g3.rc: { vertices: [[3, 2], [-4, 2], [-4, 4], [3, 4]] }
+              g4.rc: { vertices: [[3, 2], [-4, 2], [-4, 4], [3, 4]] }
+              C: { coords: [-0.5, 3] }
+              V1: { coords: [3, 2] }
+              V2: { coords: [-4, 2] }
+              V3: { coords: [-4, 4] }
+              V4: { coords: [3, 4] }
+          references:
+              - { ref: $r.width, value: 7 }
+              - { ref: $r.height, value: 2 }
+expectedFailures:
+    js:
+        ref: "#4390"
+        reason: "a point extending the first or fourth corner translates the rectangle, or keeps its width, instead of holding the opposite corner"
+        fails:
+            - "after step 7 (drag): renders"
+            - "after step 7 (drag): $r.width is"
+            - "after step 7 (drag): $r.height is"
+            - "after step 10 (drag): renders"
+            - "after step 10 (drag): $r.width is"
+    cells:
+        ref: "#3369, #4390"
+        reason: "a drag of the first, second or fourth corner, or of a point extending the first or fourth, doesn't hold the opposite corner"
+        fails:
+            - "after step 1 (drag): renders"
+            - "after step 1 (drag): $r.height is"
+            - "after step 2 (drag): renders"
+            - "after step 2 (drag): $r.height is"
+            - "after step 4 (drag): renders"
+            - "after step 4 (drag): $r.width is"
+            - "after step 7 (drag): renders"
+            - "after step 7 (drag): $r.width is"
+            - "after step 7 (drag): $r.height is"
+            - "after step 10 (drag): renders"
+            - "after step 10 (drag): $r.width is"
+            - "after step 12 (drag): renders"
+            - "after step 12 (drag): $r.width is"
+            - "after step 12 (drag): $r.height is"
+            - "after step 13 (drag): renders"
+            - "after step 13 (drag): $r.height is"
+            - "after step 15 (drag): renders"
+            - "after step 15 (drag): $r.width is"
+            - "after step 17 (drag): renders"
+            - "after step 17 (drag): $r.width is"
+            - "after step 18 (drag): renders"
+            - "after step 18 (drag): $r.height is"
+            - "after step 20 (drag): renders"
+            - "after step 20 (drag): $r.width is"
+```
+
+```yaml case
+name: a rectangle given by two corners, dragged by each corner and whole, by points extending its center and each corner, and through its extends
+doenetML: |
+    <graph><rectangle name="r" vertices="(-5,-9) (-1,-2)"/></graph>
+    <graph>
+      <point name="C" extend="$r.center"/>
+      <point name="V1" extend="$r.vertices[1]"/>
+      <point name="V2" extend="$r.vertices[2]"/>
+      <point name="V3" extend="$r.vertices[3]"/>
+      <point name="V4" extend="$r.vertices[4]"/>
+    </graph>
+    <graph name="g3"><rectangle name="rc" extend="$r"/></graph>
+    <graph name="g4" extend="$g3"/>
+expect:
+    renders:
+        r: { vertices: [[-5, -9], [-1, -9], [-1, -2], [-5, -2]] }
+        g3.rc: { vertices: [[-5, -9], [-1, -9], [-1, -2], [-5, -2]] }
+        g4.rc: { vertices: [[-5, -9], [-1, -9], [-1, -2], [-5, -2]] }
+        C: { coords: [-3, -5.5] }
+        V1: { coords: [-5, -9] }
+        V2: { coords: [-1, -9] }
+        V3: { coords: [-1, -2] }
+        V4: { coords: [-5, -2] }
+    references:
+        - { ref: $r.width, value: 4 }
+        - { ref: $r.height, value: 7 }
+steps:
+    - do: drag
+      name: r
+      part: 1
+      to: [2, -1]
+      expect:
+          renders:
+              r: { vertices: [[2, -1], [-1, -1], [-1, -2], [2, -2]] }
+              g3.rc: { vertices: [[2, -1], [-1, -1], [-1, -2], [2, -2]] }
+              g4.rc: { vertices: [[2, -1], [-1, -1], [-1, -2], [2, -2]] }
+              C: { coords: [0.5, -1.5] }
+              V1: { coords: [2, -1] }
+              V2: { coords: [-1, -1] }
+              V3: { coords: [-1, -2] }
+              V4: { coords: [2, -2] }
+          references:
+              - { ref: $r.width, value: 3 }
+              - { ref: $r.height, value: 1 }
+    - do: drag
+      name: r
+      part: 2
+      to: [0, 2]
+      expect:
+          renders:
+              r: { vertices: [[2, 2], [0, 2], [0, -2], [2, -2]] }
+              g3.rc: { vertices: [[2, 2], [0, 2], [0, -2], [2, -2]] }
+              g4.rc: { vertices: [[2, 2], [0, 2], [0, -2], [2, -2]] }
+              C: { coords: [1, 0] }
+              V1: { coords: [2, 2] }
+              V2: { coords: [0, 2] }
+              V3: { coords: [0, -2] }
+              V4: { coords: [2, -2] }
+          references:
+              - { ref: $r.width, value: 2 }
+              - { ref: $r.height, value: 4 }
+    - do: drag
+      name: r
+      part: 3
+      to: [-4, -5]
+      expect:
+          renders:
+              r: { vertices: [[2, 2], [-4, 2], [-4, -5], [2, -5]] }
+              g3.rc: { vertices: [[2, 2], [-4, 2], [-4, -5], [2, -5]] }
+              g4.rc: { vertices: [[2, 2], [-4, 2], [-4, -5], [2, -5]] }
+              C: { coords: [-1, -1.5] }
+              V1: { coords: [2, 2] }
+              V2: { coords: [-4, 2] }
+              V3: { coords: [-4, -5] }
+              V4: { coords: [2, -5] }
+          references:
+              - { ref: $r.width, value: 6 }
+              - { ref: $r.height, value: 7 }
+    - do: drag
+      name: r
+      part: 4
+      to: [3, 4]
+      expect:
+          renders:
+              r: { vertices: [[3, 2], [-4, 2], [-4, 4], [3, 4]] }
+              g3.rc: { vertices: [[3, 2], [-4, 2], [-4, 4], [3, 4]] }
+              g4.rc: { vertices: [[3, 2], [-4, 2], [-4, 4], [3, 4]] }
+              C: { coords: [-0.5, 3] }
+              V1: { coords: [3, 2] }
+              V2: { coords: [-4, 2] }
+              V3: { coords: [-4, 4] }
+              V4: { coords: [3, 4] }
+          references:
+              - { ref: $r.width, value: 7 }
+              - { ref: $r.height, value: 2 }
+    - do: drag
+      name: r
+      to: [[4, 3], [-3, 3], [-3, 5], [4, 5]]
+      expect:
+          renders:
+              r: { vertices: [[4, 3], [-3, 3], [-3, 5], [4, 5]] }
+              g3.rc: { vertices: [[4, 3], [-3, 3], [-3, 5], [4, 5]] }
+              g4.rc: { vertices: [[4, 3], [-3, 3], [-3, 5], [4, 5]] }
+              C: { coords: [0.5, 4] }
+              V1: { coords: [4, 3] }
+              V2: { coords: [-3, 3] }
+              V3: { coords: [-3, 5] }
+              V4: { coords: [4, 5] }
+          references:
+              - { ref: $r.width, value: 7 }
+              - { ref: $r.height, value: 2 }
+    - do: drag
+      name: C
+      to: [0, 0]
+      expect:
+          renders:
+              r: { vertices: [[3.5, -1], [-3.5, -1], [-3.5, 1], [3.5, 1]] }
+              g3.rc: { vertices: [[3.5, -1], [-3.5, -1], [-3.5, 1], [3.5, 1]] }
+              g4.rc: { vertices: [[3.5, -1], [-3.5, -1], [-3.5, 1], [3.5, 1]] }
+              C: { coords: [0, 0] }
+              V1: { coords: [3.5, -1] }
+              V2: { coords: [-3.5, -1] }
+              V3: { coords: [-3.5, 1] }
+              V4: { coords: [3.5, 1] }
+          references:
+              - { ref: $r.width, value: 7 }
+              - { ref: $r.height, value: 2 }
+    - do: drag
+      name: V1
+      to: [0, 0]
+      expect:
+          renders:
+              r: { vertices: [[0, 0], [-3.5, 0], [-3.5, 1], [0, 1]] }
+              g3.rc: { vertices: [[0, 0], [-3.5, 0], [-3.5, 1], [0, 1]] }
+              g4.rc: { vertices: [[0, 0], [-3.5, 0], [-3.5, 1], [0, 1]] }
+              C: { coords: [-1.75, 0.5] }
+              V1: { coords: [0, 0] }
+              V2: { coords: [-3.5, 0] }
+              V3: { coords: [-3.5, 1] }
+              V4: { coords: [0, 1] }
+          references:
+              - { ref: $r.width, value: 3.5 }
+              - { ref: $r.height, value: 1 }
+    - do: drag
+      name: V2
+      to: [1, -1]
+      expect:
+          renders:
+              r: { vertices: [[0, -1], [1, -1], [1, 1], [0, 1]] }
+              g3.rc: { vertices: [[0, -1], [1, -1], [1, 1], [0, 1]] }
+              g4.rc: { vertices: [[0, -1], [1, -1], [1, 1], [0, 1]] }
+              C: { coords: [0.5, 0] }
+              V1: { coords: [0, -1] }
+              V2: { coords: [1, -1] }
+              V3: { coords: [1, 1] }
+              V4: { coords: [0, 1] }
+          references:
+              - { ref: $r.width, value: 1 }
+              - { ref: $r.height, value: 2 }
+    - do: drag
+      name: V3
+      to: [2.25, 2.25]
+      expect:
+          renders:
+              r: { vertices: [[0, -1], [2.25, -1], [2.25, 2.25], [0, 2.25]] }
+              g3.rc: { vertices: [[0, -1], [2.25, -1], [2.25, 2.25], [0, 2.25]] }
+              g4.rc: { vertices: [[0, -1], [2.25, -1], [2.25, 2.25], [0, 2.25]] }
+              C: { coords: [1.125, 0.625] }
+              V1: { coords: [0, -1] }
+              V2: { coords: [2.25, -1] }
+              V3: { coords: [2.25, 2.25] }
+              V4: { coords: [0, 2.25] }
+          references:
+              - { ref: $r.width, value: 2.25 }
+              - { ref: $r.height, value: 3.25 }
+    - do: drag
+      name: V4
+      to: [-1, -5]
+      expect:
+          renders:
+              r: { vertices: [[-1, -1], [2.25, -1], [2.25, -5], [-1, -5]] }
+              g3.rc: { vertices: [[-1, -1], [2.25, -1], [2.25, -5], [-1, -5]] }
+              g4.rc: { vertices: [[-1, -1], [2.25, -1], [2.25, -5], [-1, -5]] }
+              C: { coords: [0.625, -3] }
+              V1: { coords: [-1, -1] }
+              V2: { coords: [2.25, -1] }
+              V3: { coords: [2.25, -5] }
+              V4: { coords: [-1, -5] }
+          references:
+              - { ref: $r.width, value: 3.25 }
+              - { ref: $r.height, value: 4 }
+    - do: drag
+      name: g3.rc
+      to: [[0, 5], [3.25, 5], [3.25, 1], [0, 1]]
+      expect:
+          renders:
+              r: { vertices: [[0, 5], [3.25, 5], [3.25, 1], [0, 1]] }
+              g3.rc: { vertices: [[0, 5], [3.25, 5], [3.25, 1], [0, 1]] }
+              g4.rc: { vertices: [[0, 5], [3.25, 5], [3.25, 1], [0, 1]] }
+              C: { coords: [1.625, 3] }
+              V1: { coords: [0, 5] }
+              V2: { coords: [3.25, 5] }
+              V3: { coords: [3.25, 1] }
+              V4: { coords: [0, 1] }
+          references:
+              - { ref: $r.width, value: 3.25 }
+              - { ref: $r.height, value: 4 }
+    - do: drag
+      name: g3.rc
+      part: 1
+      to: [2, -1]
+      expect:
+          renders:
+              r: { vertices: [[2, -1], [3.25, -1], [3.25, 1], [2, 1]] }
+              g3.rc: { vertices: [[2, -1], [3.25, -1], [3.25, 1], [2, 1]] }
+              g4.rc: { vertices: [[2, -1], [3.25, -1], [3.25, 1], [2, 1]] }
+              C: { coords: [2.625, 0] }
+              V1: { coords: [2, -1] }
+              V2: { coords: [3.25, -1] }
+              V3: { coords: [3.25, 1] }
+              V4: { coords: [2, 1] }
+          references:
+              - { ref: $r.width, value: 1.25 }
+              - { ref: $r.height, value: 2 }
+    - do: drag
+      name: g3.rc
+      part: 2
+      to: [0, 2]
+      expect:
+          renders:
+              r: { vertices: [[2, 2], [0, 2], [0, 1], [2, 1]] }
+              g3.rc: { vertices: [[2, 2], [0, 2], [0, 1], [2, 1]] }
+              g4.rc: { vertices: [[2, 2], [0, 2], [0, 1], [2, 1]] }
+              C: { coords: [1, 1.5] }
+              V1: { coords: [2, 2] }
+              V2: { coords: [0, 2] }
+              V3: { coords: [0, 1] }
+              V4: { coords: [2, 1] }
+          references:
+              - { ref: $r.width, value: 2 }
+              - { ref: $r.height, value: 1 }
+    - do: drag
+      name: g3.rc
+      part: 3
+      to: [-4, -5]
+      expect:
+          renders:
+              r: { vertices: [[2, 2], [-4, 2], [-4, -5], [2, -5]] }
+              g3.rc: { vertices: [[2, 2], [-4, 2], [-4, -5], [2, -5]] }
+              g4.rc: { vertices: [[2, 2], [-4, 2], [-4, -5], [2, -5]] }
+              C: { coords: [-1, -1.5] }
+              V1: { coords: [2, 2] }
+              V2: { coords: [-4, 2] }
+              V3: { coords: [-4, -5] }
+              V4: { coords: [2, -5] }
+          references:
+              - { ref: $r.width, value: 6 }
+              - { ref: $r.height, value: 7 }
+    - do: drag
+      name: g3.rc
+      part: 4
+      to: [3, 4]
+      expect:
+          renders:
+              r: { vertices: [[3, 2], [-4, 2], [-4, 4], [3, 4]] }
+              g3.rc: { vertices: [[3, 2], [-4, 2], [-4, 4], [3, 4]] }
+              g4.rc: { vertices: [[3, 2], [-4, 2], [-4, 4], [3, 4]] }
+              C: { coords: [-0.5, 3] }
+              V1: { coords: [3, 2] }
+              V2: { coords: [-4, 2] }
+              V3: { coords: [-4, 4] }
+              V4: { coords: [3, 4] }
+          references:
+              - { ref: $r.width, value: 7 }
+              - { ref: $r.height, value: 2 }
+    - do: drag
+      name: g4.rc
+      to: [[1, -1], [-6, -1], [-6, 1], [1, 1]]
+      expect:
+          renders:
+              r: { vertices: [[1, -1], [-6, -1], [-6, 1], [1, 1]] }
+              g3.rc: { vertices: [[1, -1], [-6, -1], [-6, 1], [1, 1]] }
+              g4.rc: { vertices: [[1, -1], [-6, -1], [-6, 1], [1, 1]] }
+              C: { coords: [-2.5, 0] }
+              V1: { coords: [1, -1] }
+              V2: { coords: [-6, -1] }
+              V3: { coords: [-6, 1] }
+              V4: { coords: [1, 1] }
+          references:
+              - { ref: $r.width, value: 7 }
+              - { ref: $r.height, value: 2 }
+    - do: drag
+      name: g4.rc
+      part: 1
+      to: [2, -1]
+      expect:
+          renders:
+              r: { vertices: [[2, -1], [-6, -1], [-6, 1], [2, 1]] }
+              g3.rc: { vertices: [[2, -1], [-6, -1], [-6, 1], [2, 1]] }
+              g4.rc: { vertices: [[2, -1], [-6, -1], [-6, 1], [2, 1]] }
+              C: { coords: [-2, 0] }
+              V1: { coords: [2, -1] }
+              V2: { coords: [-6, -1] }
+              V3: { coords: [-6, 1] }
+              V4: { coords: [2, 1] }
+          references:
+              - { ref: $r.width, value: 8 }
+              - { ref: $r.height, value: 2 }
+    - do: drag
+      name: g4.rc
+      part: 2
+      to: [0, 2]
+      expect:
+          renders:
+              r: { vertices: [[2, 2], [0, 2], [0, 1], [2, 1]] }
+              g3.rc: { vertices: [[2, 2], [0, 2], [0, 1], [2, 1]] }
+              g4.rc: { vertices: [[2, 2], [0, 2], [0, 1], [2, 1]] }
+              C: { coords: [1, 1.5] }
+              V1: { coords: [2, 2] }
+              V2: { coords: [0, 2] }
+              V3: { coords: [0, 1] }
+              V4: { coords: [2, 1] }
+          references:
+              - { ref: $r.width, value: 2 }
+              - { ref: $r.height, value: 1 }
+    - do: drag
+      name: g4.rc
+      part: 3
+      to: [-4, -5]
+      expect:
+          renders:
+              r: { vertices: [[2, 2], [-4, 2], [-4, -5], [2, -5]] }
+              g3.rc: { vertices: [[2, 2], [-4, 2], [-4, -5], [2, -5]] }
+              g4.rc: { vertices: [[2, 2], [-4, 2], [-4, -5], [2, -5]] }
+              C: { coords: [-1, -1.5] }
+              V1: { coords: [2, 2] }
+              V2: { coords: [-4, 2] }
+              V3: { coords: [-4, -5] }
+              V4: { coords: [2, -5] }
+          references:
+              - { ref: $r.width, value: 6 }
+              - { ref: $r.height, value: 7 }
+    - do: drag
+      name: g4.rc
+      part: 4
+      to: [3, 4]
+      expect:
+          renders:
+              r: { vertices: [[3, 2], [-4, 2], [-4, 4], [3, 4]] }
+              g3.rc: { vertices: [[3, 2], [-4, 2], [-4, 4], [3, 4]] }
+              g4.rc: { vertices: [[3, 2], [-4, 2], [-4, 4], [3, 4]] }
+              C: { coords: [-0.5, 3] }
+              V1: { coords: [3, 2] }
+              V2: { coords: [-4, 2] }
+              V3: { coords: [-4, 4] }
+              V4: { coords: [3, 4] }
+          references:
+              - { ref: $r.width, value: 7 }
+              - { ref: $r.height, value: 2 }
+```
+
+```yaml case
+name: in each way it is written, a width or a height typed keeps the center, a whole drag translates it, and a drag of the third corner holds the first
+doenetML: |
+    <graph>
+      <rectangle name="R1" draggable verticesDraggable/>
+      <rectangle name="R2" width="4" height="2" draggable verticesDraggable/>
+      <rectangle name="R3" width="4" center="(1,3)" draggable verticesDraggable/>
+      <rectangle name="R4" center="(1,3)" draggable verticesDraggable/>
+      <rectangle name="R5" vertices="(2,3)" draggable verticesDraggable/>
+      <rectangle name="R6" vertices="(2,3)" width="5" height="7" draggable verticesDraggable/>
+      <rectangle name="R7" vertices="(2,3)" center="(4,5)" draggable verticesDraggable/>
+      <rectangle name="R8" vertices="(2,3) (6,9)" draggable verticesDraggable/>
+    </graph>
+    <mathInput name="w1" bindValueTo="$R1.width"/><mathInput name="h1" bindValueTo="$R1.height"/>
+    <mathInput name="w2" bindValueTo="$R2.width"/><mathInput name="h2" bindValueTo="$R2.height"/>
+    <mathInput name="w3" bindValueTo="$R3.width"/><mathInput name="h3" bindValueTo="$R3.height"/>
+    <mathInput name="w4" bindValueTo="$R4.width"/><mathInput name="h4" bindValueTo="$R4.height"/>
+    <mathInput name="w5" bindValueTo="$R5.width"/><mathInput name="h5" bindValueTo="$R5.height"/>
+    <mathInput name="w6" bindValueTo="$R6.width"/><mathInput name="h6" bindValueTo="$R6.height"/>
+    <mathInput name="w7" bindValueTo="$R7.width"/><mathInput name="h7" bindValueTo="$R7.height"/>
+    <mathInput name="w8" bindValueTo="$R8.width"/><mathInput name="h8" bindValueTo="$R8.height"/>
+expect:
+    renders:
+        R1: { vertices: [[0, 0], [1, 0], [1, 1], [0, 1]] }
+        R2: { vertices: [[0, 0], [4, 0], [4, 2], [0, 2]] }
+        R3: { vertices: [[-1, 2.5], [3, 2.5], [3, 3.5], [-1, 3.5]] }
+        R4: { vertices: [[0.5, 2.5], [1.5, 2.5], [1.5, 3.5], [0.5, 3.5]] }
+        R5: { vertices: [[2, 3], [3, 3], [3, 4], [2, 4]] }
+        R6: { vertices: [[2, 3], [7, 3], [7, 10], [2, 10]] }
+        R7: { vertices: [[2, 3], [6, 3], [6, 7], [2, 7]] }
+        R8: { vertices: [[2, 3], [6, 3], [6, 9], [2, 9]] }
+    references:
+        - { ref: $R1.width, value: 1 }
+        - { ref: $R1.height, value: 1 }
+        - { ref: $R1.center, value: "(1/2,1/2)" }
+        - { ref: $R2.width, value: 4 }
+        - { ref: $R2.height, value: 2 }
+        - { ref: $R2.center, value: "(2,1)" }
+        - { ref: $R3.width, value: 4 }
+        - { ref: $R3.height, value: 1 }
+        - { ref: $R3.center, value: "(1,3)" }
+        - { ref: $R4.width, value: 1 }
+        - { ref: $R4.height, value: 1 }
+        - { ref: $R4.center, value: "(1,3)" }
+        - { ref: $R5.width, value: 1 }
+        - { ref: $R5.height, value: 1 }
+        - { ref: $R5.center, value: "(5/2,7/2)" }
+        - { ref: $R6.width, value: 5 }
+        - { ref: $R6.height, value: 7 }
+        - { ref: $R6.center, value: "(9/2,13/2)" }
+        - { ref: $R7.width, value: 4 }
+        - { ref: $R7.height, value: 4 }
+        - { ref: $R7.center, value: "(4,5)" }
+        - { ref: $R8.width, value: 4 }
+        - { ref: $R8.height, value: 6 }
+        - { ref: $R8.center, value: "(4,6)" }
+steps:
+    - do: typeMath
+      name: w1
+      value: "10"
+      expect:
+          renders:
+              R1: { vertices: [[-4.5, 0], [5.5, 0], [5.5, 1], [-4.5, 1]] }
+          references:
+              - { ref: $R1.width, value: 10 }
+              - { ref: $R1.height, value: 1 }
+              - { ref: $R1.center, value: "(1/2,1/2)" }
+    - do: typeMath
+      name: w2
+      value: "10"
+      expect:
+          renders:
+              R2: { vertices: [[-3, 0], [7, 0], [7, 2], [-3, 2]] }
+          references:
+              - { ref: $R2.width, value: 10 }
+              - { ref: $R2.height, value: 2 }
+              - { ref: $R2.center, value: "(2,1)" }
+    - do: typeMath
+      name: w3
+      value: "10"
+      expect:
+          renders:
+              R3: { vertices: [[-4, 2.5], [6, 2.5], [6, 3.5], [-4, 3.5]] }
+          references:
+              - { ref: $R3.width, value: 10 }
+              - { ref: $R3.height, value: 1 }
+              - { ref: $R3.center, value: "(1,3)" }
+    - do: typeMath
+      name: w4
+      value: "10"
+      expect:
+          renders:
+              R4: { vertices: [[-4, 2.5], [6, 2.5], [6, 3.5], [-4, 3.5]] }
+          references:
+              - { ref: $R4.width, value: 10 }
+              - { ref: $R4.height, value: 1 }
+              - { ref: $R4.center, value: "(1,3)" }
+    - do: typeMath
+      name: w5
+      value: "10"
+      expect:
+          renders:
+              R5: { vertices: [[-2.5, 3], [7.5, 3], [7.5, 4], [-2.5, 4]] }
+          references:
+              - { ref: $R5.width, value: 10 }
+              - { ref: $R5.height, value: 1 }
+              - { ref: $R5.center, value: "(5/2,7/2)" }
+    - do: typeMath
+      name: w6
+      value: "10"
+      expect:
+          renders:
+              R6: { vertices: [[-0.5, 3], [9.5, 3], [9.5, 10], [-0.5, 10]] }
+          references:
+              - { ref: $R6.width, value: 10 }
+              - { ref: $R6.height, value: 7 }
+              - { ref: $R6.center, value: "(9/2,13/2)" }
+    - do: typeMath
+      name: w7
+      value: "10"
+      expect:
+          renders:
+              R7: { vertices: [[-1, 3], [9, 3], [9, 7], [-1, 7]] }
+          references:
+              - { ref: $R7.width, value: 10 }
+              - { ref: $R7.height, value: 4 }
+              - { ref: $R7.center, value: "(4,5)" }
+    - do: typeMath
+      name: w8
+      value: "10"
+      expect:
+          renders:
+              R8: { vertices: [[-1, 3], [9, 3], [9, 9], [-1, 9]] }
+          references:
+              - { ref: $R8.width, value: 10 }
+              - { ref: $R8.height, value: 6 }
+              - { ref: $R8.center, value: "(4,6)" }
+    - do: load
+      expect:
+          renders:
+              R1: { vertices: [[0, 0], [1, 0], [1, 1], [0, 1]] }
+    - do: typeMath
+      name: h1
+      value: "12"
+      expect:
+          renders:
+              R1: { vertices: [[0, -5.5], [1, -5.5], [1, 6.5], [0, 6.5]] }
+          references:
+              - { ref: $R1.width, value: 1 }
+              - { ref: $R1.height, value: 12 }
+              - { ref: $R1.center, value: "(1/2,1/2)" }
+    - do: typeMath
+      name: h2
+      value: "12"
+      expect:
+          renders:
+              R2: { vertices: [[0, -5], [4, -5], [4, 7], [0, 7]] }
+          references:
+              - { ref: $R2.width, value: 4 }
+              - { ref: $R2.height, value: 12 }
+              - { ref: $R2.center, value: "(2,1)" }
+    - do: typeMath
+      name: h3
+      value: "12"
+      expect:
+          renders:
+              R3: { vertices: [[-1, -3], [3, -3], [3, 9], [-1, 9]] }
+          references:
+              - { ref: $R3.width, value: 4 }
+              - { ref: $R3.height, value: 12 }
+              - { ref: $R3.center, value: "(1,3)" }
+    - do: typeMath
+      name: h4
+      value: "12"
+      expect:
+          renders:
+              R4: { vertices: [[0.5, -3], [1.5, -3], [1.5, 9], [0.5, 9]] }
+          references:
+              - { ref: $R4.width, value: 1 }
+              - { ref: $R4.height, value: 12 }
+              - { ref: $R4.center, value: "(1,3)" }
+    - do: typeMath
+      name: h5
+      value: "12"
+      expect:
+          renders:
+              R5: { vertices: [[2, -2.5], [3, -2.5], [3, 9.5], [2, 9.5]] }
+          references:
+              - { ref: $R5.width, value: 1 }
+              - { ref: $R5.height, value: 12 }
+              - { ref: $R5.center, value: "(5/2,7/2)" }
+    - do: typeMath
+      name: h6
+      value: "12"
+      expect:
+          renders:
+              R6: { vertices: [[2, 0.5], [7, 0.5], [7, 12.5], [2, 12.5]] }
+          references:
+              - { ref: $R6.width, value: 5 }
+              - { ref: $R6.height, value: 12 }
+              - { ref: $R6.center, value: "(9/2,13/2)" }
+    - do: typeMath
+      name: h7
+      value: "12"
+      expect:
+          renders:
+              R7: { vertices: [[2, -1], [6, -1], [6, 11], [2, 11]] }
+          references:
+              - { ref: $R7.width, value: 4 }
+              - { ref: $R7.height, value: 12 }
+              - { ref: $R7.center, value: "(4,5)" }
+    - do: typeMath
+      name: h8
+      value: "12"
+      expect:
+          renders:
+              R8: { vertices: [[2, 0], [6, 0], [6, 12], [2, 12]] }
+          references:
+              - { ref: $R8.width, value: 4 }
+              - { ref: $R8.height, value: 12 }
+              - { ref: $R8.center, value: "(4,6)" }
+    - do: load
+      expect:
+          renders:
+              R1: { vertices: [[0, 0], [1, 0], [1, 1], [0, 1]] }
+    - do: drag
+      name: R1
+      to: [[5, 3], [6, 3], [6, 4], [5, 4]]
+      expect:
+          renders:
+              R1: { vertices: [[5, 3], [6, 3], [6, 4], [5, 4]] }
+          references:
+              - { ref: $R1.width, value: 1 }
+              - { ref: $R1.height, value: 1 }
+              - { ref: $R1.center, value: "(11/2,7/2)" }
+    - do: drag
+      name: R2
+      to: [[5, 3], [9, 3], [9, 5], [5, 5]]
+      expect:
+          renders:
+              R2: { vertices: [[5, 3], [9, 3], [9, 5], [5, 5]] }
+          references:
+              - { ref: $R2.width, value: 4 }
+              - { ref: $R2.height, value: 2 }
+              - { ref: $R2.center, value: "(7,4)" }
+    - do: drag
+      name: R3
+      to: [[4, 5.5], [8, 5.5], [8, 6.5], [4, 6.5]]
+      expect:
+          renders:
+              R3: { vertices: [[4, 5.5], [8, 5.5], [8, 6.5], [4, 6.5]] }
+          references:
+              - { ref: $R3.width, value: 4 }
+              - { ref: $R3.height, value: 1 }
+              - { ref: $R3.center, value: "(6,6)" }
+    - do: drag
+      name: R4
+      to: [[5.5, 5.5], [6.5, 5.5], [6.5, 6.5], [5.5, 6.5]]
+      expect:
+          renders:
+              R4: { vertices: [[5.5, 5.5], [6.5, 5.5], [6.5, 6.5], [5.5, 6.5]] }
+          references:
+              - { ref: $R4.width, value: 1 }
+              - { ref: $R4.height, value: 1 }
+              - { ref: $R4.center, value: "(6,6)" }
+    - do: drag
+      name: R5
+      to: [[7, 6], [8, 6], [8, 7], [7, 7]]
+      expect:
+          renders:
+              R5: { vertices: [[7, 6], [8, 6], [8, 7], [7, 7]] }
+          references:
+              - { ref: $R5.width, value: 1 }
+              - { ref: $R5.height, value: 1 }
+              - { ref: $R5.center, value: "(15/2,13/2)" }
+    - do: drag
+      name: R6
+      to: [[7, 6], [12, 6], [12, 13], [7, 13]]
+      expect:
+          renders:
+              R6: { vertices: [[7, 6], [12, 6], [12, 13], [7, 13]] }
+          references:
+              - { ref: $R6.width, value: 5 }
+              - { ref: $R6.height, value: 7 }
+              - { ref: $R6.center, value: "(19/2,19/2)" }
+    - do: drag
+      name: R7
+      to: [[7, 6], [11, 6], [11, 10], [7, 10]]
+      expect:
+          renders:
+              R7: { vertices: [[7, 6], [11, 6], [11, 10], [7, 10]] }
+          references:
+              - { ref: $R7.width, value: 4 }
+              - { ref: $R7.height, value: 4 }
+              - { ref: $R7.center, value: "(9,8)" }
+    - do: drag
+      name: R8
+      to: [[7, 6], [11, 6], [11, 12], [7, 12]]
+      expect:
+          renders:
+              R8: { vertices: [[7, 6], [11, 6], [11, 12], [7, 12]] }
+          references:
+              - { ref: $R8.width, value: 4 }
+              - { ref: $R8.height, value: 6 }
+              - { ref: $R8.center, value: "(9,9)" }
+    - do: load
+      expect:
+          renders:
+              R1: { vertices: [[0, 0], [1, 0], [1, 1], [0, 1]] }
+    - do: drag
+      name: R1
+      part: 3
+      to: [6, 4]
+      expect:
+          renders:
+              R1: { vertices: [[0, 0], [6, 0], [6, 4], [0, 4]] }
+          references:
+              - { ref: $R1.width, value: 6 }
+              - { ref: $R1.height, value: 4 }
+              - { ref: $R1.center, value: "(3,2)" }
+    - do: drag
+      name: R2
+      part: 3
+      to: [9, 5]
+      expect:
+          renders:
+              R2: { vertices: [[0, 0], [9, 0], [9, 5], [0, 5]] }
+          references:
+              - { ref: $R2.width, value: 9 }
+              - { ref: $R2.height, value: 5 }
+              - { ref: $R2.center, value: "(9/2,5/2)" }
+    - do: drag
+      name: R3
+      part: 3
+      to: [8, 6.5]
+      expect:
+          renders:
+              R3: { vertices: [[-1, 2.5], [8, 2.5], [8, 6.5], [-1, 6.5]] }
+          references:
+              - { ref: $R3.width, value: 9 }
+              - { ref: $R3.height, value: 4 }
+              - { ref: $R3.center, value: "(7/2,9/2)" }
+    - do: drag
+      name: R4
+      part: 3
+      to: [6.5, 6.5]
+      expect:
+          renders:
+              R4: { vertices: [[0.5, 2.5], [6.5, 2.5], [6.5, 6.5], [0.5, 6.5]] }
+          references:
+              - { ref: $R4.width, value: 6 }
+              - { ref: $R4.height, value: 4 }
+              - { ref: $R4.center, value: "(7/2,9/2)" }
+    - do: drag
+      name: R5
+      part: 3
+      to: [8, 7]
+      expect:
+          renders:
+              R5: { vertices: [[2, 3], [8, 3], [8, 7], [2, 7]] }
+          references:
+              - { ref: $R5.width, value: 6 }
+              - { ref: $R5.height, value: 4 }
+              - { ref: $R5.center, value: "(5,5)" }
+    - do: drag
+      name: R6
+      part: 3
+      to: [12, 13]
+      expect:
+          renders:
+              R6: { vertices: [[2, 3], [12, 3], [12, 13], [2, 13]] }
+          references:
+              - { ref: $R6.width, value: 10 }
+              - { ref: $R6.height, value: 10 }
+              - { ref: $R6.center, value: "(7,8)" }
+    - do: drag
+      name: R7
+      part: 3
+      to: [11, 10]
+      expect:
+          renders:
+              R7: { vertices: [[2, 3], [11, 3], [11, 10], [2, 10]] }
+          references:
+              - { ref: $R7.width, value: 9 }
+              - { ref: $R7.height, value: 7 }
+              - { ref: $R7.center, value: "(13/2,13/2)" }
+    - do: drag
+      name: R8
+      part: 3
+      to: [11, 12]
+      expect:
+          renders:
+              R8: { vertices: [[2, 3], [11, 3], [11, 12], [2, 12]] }
+          references:
+              - { ref: $R8.width, value: 9 }
+              - { ref: $R8.height, value: 9 }
+              - { ref: $R8.center, value: "(13/2,15/2)" }
+```
+
+```yaml case
+principle: [REFERENCES-1.4, REFERENCES-1.5]
+name: a chain of extends, each writing a corner, a width or a center, keeps what it writes and passes the rest back, in an extend of their group too
+doenetML: |
+    <group name="g1">
+      <graph><rectangle name="r1"/></graph>
+      <graph><rectangle name="r2" extend="$r1" vertices="(3,4)" styleNumber="2"/></graph>
+      <graph><rectangle name="r3" extend="$r2" width="5" styleNumber="3"/></graph>
+      <graph><rectangle name="r4" extend="$r3" center="(4,5)" styleNumber="4"/></graph>
+    </group>
+    <group name="g2" extend="$g1"/>
+expect:
+    renders:
+        g1.r1: { vertices: [[0, 0], [1, 0], [1, 1], [0, 1]] }
+        g1.r2: { vertices: [[3, 4], [4, 4], [4, 5], [3, 5]] }
+        g1.r3: { vertices: [[3, 4], [8, 4], [8, 5], [3, 5]] }
+        g1.r4: { vertices: [[3, 4], [5, 4], [5, 6], [3, 6]] }
+        g2.r1: { vertices: [[0, 0], [1, 0], [1, 1], [0, 1]] }
+        g2.r2: { vertices: [[3, 4], [4, 4], [4, 5], [3, 5]] }
+        g2.r3: { vertices: [[3, 4], [8, 4], [8, 5], [3, 5]] }
+        g2.r4: { vertices: [[3, 4], [5, 4], [5, 6], [3, 6]] }
+steps:
+    - do: drag
+      name: g1.r1
+      to: [[-2, 4], [-1, 4], [-1, 5], [-2, 5]]
+      expect:
+          renders:
+              g1.r1: { vertices: [[-2, 4], [-1, 4], [-1, 5], [-2, 5]] }
+              g1.r2: { vertices: [[3, 4], [4, 4], [4, 5], [3, 5]] }
+              g1.r3: { vertices: [[3, 4], [8, 4], [8, 5], [3, 5]] }
+              g1.r4: { vertices: [[3, 4], [5, 4], [5, 6], [3, 6]] }
+              g2.r1: { vertices: [[-2, 4], [-1, 4], [-1, 5], [-2, 5]] }
+              g2.r2: { vertices: [[3, 4], [4, 4], [4, 5], [3, 5]] }
+              g2.r3: { vertices: [[3, 4], [8, 4], [8, 5], [3, 5]] }
+              g2.r4: { vertices: [[3, 4], [5, 4], [5, 6], [3, 6]] }
+    - do: drag
+      name: g2.r1
+      part: 1
+      to: [1, 8]
+      expect:
+          renders:
+              g1.r1: { vertices: [[1, 8], [-1, 8], [-1, 5], [1, 5]] }
+              g1.r2: { vertices: [[3, 4], [1, 4], [1, 1], [3, 1]] }
+              g1.r3: { vertices: [[3, 4], [8, 4], [8, 1], [3, 1]] }
+              g1.r4: { vertices: [[3, 4], [5, 4], [5, 6], [3, 6]] }
+              g2.r1: { vertices: [[1, 8], [-1, 8], [-1, 5], [1, 5]] }
+              g2.r2: { vertices: [[3, 4], [1, 4], [1, 1], [3, 1]] }
+              g2.r3: { vertices: [[3, 4], [8, 4], [8, 1], [3, 1]] }
+              g2.r4: { vertices: [[3, 4], [5, 4], [5, 6], [3, 6]] }
+    - do: drag
+      name: g1.r2
+      part: 1
+      to: [-5, -2]
+      expect:
+          renders:
+              g1.r1: { vertices: [[1, 8], [7, 8], [7, 11], [1, 11]] }
+              g1.r2: { vertices: [[-5, -2], [1, -2], [1, 1], [-5, 1]] }
+              g1.r3: { vertices: [[-5, -2], [0, -2], [0, 1], [-5, 1]] }
+              g1.r4: { vertices: [[-5, -2], [13, -2], [13, 12], [-5, 12]] }
+              g2.r1: { vertices: [[1, 8], [7, 8], [7, 11], [1, 11]] }
+              g2.r2: { vertices: [[-5, -2], [1, -2], [1, 1], [-5, 1]] }
+              g2.r3: { vertices: [[-5, -2], [0, -2], [0, 1], [-5, 1]] }
+              g2.r4: { vertices: [[-5, -2], [13, -2], [13, 12], [-5, 12]] }
+    - do: drag
+      name: g2.r2
+      part: 2
+      to: [-3, 3]
+      expect:
+          renders:
+              g1.r1: { vertices: [[1, 8], [3, 8], [3, 6], [1, 6]] }
+              g1.r2: { vertices: [[-5, 3], [-3, 3], [-3, 1], [-5, 1]] }
+              g1.r3: { vertices: [[-5, 3], [0, 3], [0, 1], [-5, 1]] }
+              g1.r4: { vertices: [[-5, 3], [13, 3], [13, 7], [-5, 7]] }
+              g2.r1: { vertices: [[1, 8], [3, 8], [3, 6], [1, 6]] }
+              g2.r2: { vertices: [[-5, 3], [-3, 3], [-3, 1], [-5, 1]] }
+              g2.r3: { vertices: [[-5, 3], [0, 3], [0, 1], [-5, 1]] }
+              g2.r4: { vertices: [[-5, 3], [13, 3], [13, 7], [-5, 7]] }
+    - do: drag
+      name: g1.r3
+      part: 3
+      to: [-8, -6]
+      expect:
+          renders:
+              g1.r1: { vertices: [[1, 8], [3, 8], [3, -1], [1, -1]] }
+              g1.r2: { vertices: [[-5, 3], [-3, 3], [-3, -6], [-5, -6]] }
+              g1.r3: { vertices: [[-5, 3], [-8, 3], [-8, -6], [-5, -6]] }
+              g1.r4: { vertices: [[-5, 3], [13, 3], [13, 7], [-5, 7]] }
+              g2.r1: { vertices: [[1, 8], [3, 8], [3, -1], [1, -1]] }
+              g2.r2: { vertices: [[-5, 3], [-3, 3], [-3, -6], [-5, -6]] }
+              g2.r3: { vertices: [[-5, 3], [-8, 3], [-8, -6], [-5, -6]] }
+              g2.r4: { vertices: [[-5, 3], [13, 3], [13, 7], [-5, 7]] }
+    - do: drag
+      name: g2.r3
+      part: 4
+      to: [7, -5]
+      expect:
+          renders:
+              g1.r1: { vertices: [[1, 8], [3, 8], [3, 0], [1, 0]] }
+              g1.r2: { vertices: [[7, 3], [9, 3], [9, -5], [7, -5]] }
+              g1.r3: { vertices: [[7, 3], [-8, 3], [-8, -5], [7, -5]] }
+              g1.r4: { vertices: [[7, 3], [1, 3], [1, 7], [7, 7]] }
+              g2.r1: { vertices: [[1, 8], [3, 8], [3, 0], [1, 0]] }
+              g2.r2: { vertices: [[7, 3], [9, 3], [9, -5], [7, -5]] }
+              g2.r3: { vertices: [[7, 3], [-8, 3], [-8, -5], [7, -5]] }
+              g2.r4: { vertices: [[7, 3], [1, 3], [1, 7], [7, 7]] }
+    - do: drag
+      name: g1.r4
+      part: 2
+      to: [-9, 8]
+      expect:
+          renders:
+              g1.r1: { vertices: [[1, 8], [3, 8], [3, 0], [1, 0]] }
+              g1.r2: { vertices: [[7, 8], [9, 8], [9, 0], [7, 0]] }
+              g1.r3: { vertices: [[7, 8], [-8, 8], [-8, 0], [7, 0]] }
+              g1.r4: { vertices: [[7, 8], [-9, 8], [-9, 7], [7, 7]] }
+              g2.r1: { vertices: [[1, 8], [3, 8], [3, 0], [1, 0]] }
+              g2.r2: { vertices: [[7, 8], [9, 8], [9, 0], [7, 0]] }
+              g2.r3: { vertices: [[7, 8], [-8, 8], [-8, 0], [7, 0]] }
+              g2.r4: { vertices: [[7, 8], [-9, 8], [-9, 7], [7, 7]] }
+    - do: drag
+      name: g1.r4
+      part: 3
+      to: [2, -5]
+      expect:
+          renders:
+              g1.r1: { vertices: [[1, 8], [3, 8], [3, 0], [1, 0]] }
+              g1.r2: { vertices: [[7, 8], [9, 8], [9, 0], [7, 0]] }
+              g1.r3: { vertices: [[7, 8], [-8, 8], [-8, 0], [7, 0]] }
+              g1.r4: { vertices: [[7, 8], [2, 8], [2, -5], [7, -5]] }
+              g2.r1: { vertices: [[1, 8], [3, 8], [3, 0], [1, 0]] }
+              g2.r2: { vertices: [[7, 8], [9, 8], [9, 0], [7, 0]] }
+              g2.r3: { vertices: [[7, 8], [-8, 8], [-8, 0], [7, 0]] }
+              g2.r4: { vertices: [[7, 8], [2, 8], [2, -5], [7, -5]] }
+expectedFailures:
+    cells:
+        ref: "#3369"
+        reason: "a drag of the first corner translates the rectangle, and after earlier drags a corner dragged moves the opposite corner too"
+        fails:
+            - "after step 2 (drag): renders"
+            - "after step 3 (drag): renders"
+            - "after step 4 (drag): renders"
+            - "after step 6 (drag): renders"
+            - "after step 7 (drag): renders"
+            - "after step 8 (drag): renders"
+```
+
+```yaml case
+name: a rectangle whose height reads its own width, or whose width reads its height, is translated by a whole drag
+doenetML: |
+    <graph>
+      <rectangle name="a" width="4" height="$a.width" draggable/>
+      <rectangle name="b" width="4" height="$b.width" draggable/>
+      <rectangle name="c" vertices="(2,3)" width="4" height="$c.width" draggable verticesDraggable/>
+      <rectangle name="d" center="(1,2)" width="4" height="$d.width" draggable verticesDraggable/>
+      <rectangle name="e" height="4" width="$e.height" draggable/>
+    </graph>
+expect:
+    renders:
+        a: { vertices: [[0, 0], [4, 0], [4, 4], [0, 4]] }
+        c: { vertices: [[2, 3], [6, 3], [6, 7], [2, 7]] }
+        d: { vertices: [[-1, 0], [3, 0], [3, 4], [-1, 4]] }
+        e: { vertices: [[0, 0], [4, 0], [4, 4], [0, 4]] }
+steps:
+    - do: drag
+      name: a
+      to: [[5, 3], [9, 3], [9, 7], [5, 7]]
+      expect:
+          renders:
+              a: { vertices: [[5, 3], [9, 3], [9, 7], [5, 7]] }
+          references:
+              - { ref: $a.width, value: 4 }
+              - { ref: $a.height, value: 4 }
+    - do: drag
+      name: b
+      to: [[0.1, 0.1], [4.1, 0.1], [4.1, 4.1], [0.1, 4.1]]
+      expect:
+          renders:
+              b: { vertices: [[0.1, 0.1], [4.1, 0.1], [4.1, 4.1], [0.1, 4.1]] }
+    - do: drag
+      name: c
+      to: [[7, 6], [11, 6], [11, 10], [7, 10]]
+      expect:
+          renders:
+              c: { vertices: [[7, 6], [11, 6], [11, 10], [7, 10]] }
+          references:
+              - { ref: $c.width, value: 4 }
+              - { ref: $c.height, value: 4 }
+    - do: drag
+      name: d
+      to: [[4, 3], [8, 3], [8, 7], [4, 7]]
+      expect:
+          renders:
+              d: { vertices: [[4, 3], [8, 3], [8, 7], [4, 7]] }
+          references:
+              - { ref: $d.width, value: 4 }
+              - { ref: $d.height, value: 4 }
+    - do: drag
+      name: e
+      to: [[5, 3], [9, 3], [9, 7], [5, 7]]
+      expect:
+          renders:
+              e: { vertices: [[5, 3], [9, 3], [9, 7], [5, 7]] }
+          references:
+              - { ref: $e.width, value: 4 }
+              - { ref: $e.height, value: 4 }
 ```
 
 ### rectangle.rigid: a `rigid` rectangle is only moved; one with `preserveSimilarity` is scaled

@@ -141,12 +141,17 @@ expectedFailures:
 
 ```yaml case
 name: endpoints written as symbols keep their math, with no diagnostic
-doenetML: <graph><lineSegment name="s" endpoints="A B"/></graph>
+doenetML: |
+    <graph>
+      <lineSegment name="s" endpoints="A B"/>
+      <lineSegment name="t" endpoints="A"/>
+    </graph>
 expect:
-    shows: "[graph: lineSegment]"
+    shows: "[graph: lineSegment, lineSegment]"
     references:
         - { ref: "$s.endpoints[1]", value: A }
         - { ref: "$s.endpoints[2]", value: B }
+        - { ref: "$t.endpoints[1]", value: A }
 expectedFailures:
     js:
         ref: "#4070"
@@ -154,13 +159,16 @@ expectedFailures:
         fails:
             - "after the load: $s.endpoints[1] is"
             - "after the load: $s.endpoints[2] is"
+            - "after the load: $t.endpoints[1] is"
     cells:
         ref: "#4070, #3441"
         reason: "each endpoint is NaN, with a warning at the whole tag"
         fails:
             - "after the load: $s.endpoints[1] is"
             - "after the load: $s.endpoints[2] is"
+            - "after the load: $t.endpoints[1] is"
             - 'after the load: unexpected warning cells-point-not-numerical at "<lineSegment name=\"s\"'
+            - 'after the load: unexpected warning cells-point-not-numerical at "<lineSegment name=\"t\"'
 ```
 
 ```yaml case
@@ -180,6 +188,30 @@ expectedFailures:
             - "after the load: $s.endpoints[1] is"
             - "after the load: $s.length is"
             - "after the load: $s.midpoint is"
+```
+
+```yaml case
+name: a coordinate from an input keeps a symbol, and takes a number typed
+doenetML: |
+    <mathInput name="x" prefill="q"/>
+    <graph><lineSegment name="s" endpoints="($x,2) (-2,3)"/></graph>
+expect:
+    references:
+        - { ref: "$s.endpoints[1]", value: "(q,2)" }
+        - { ref: "$s.endpoints[2]", value: "(-2,3)" }
+steps:
+    - do: typeMath
+      name: x
+      value: "5"
+      expect:
+          renders:
+              s: { endpoints: [[5, 2], [-2, 3]] }
+expectedFailures:
+    cells:
+        ref: "#3441"
+        reason: "the coordinate that isn't a number is NaN"
+        fails:
+            - "after the load: $s.endpoints[1] is"
 ```
 
 ### lineSegment.dimensions: a segment's endpoints may have three coordinates
@@ -233,6 +265,31 @@ expectedFailures:
             - 'after the load: unexpected error cells-bad-math at "<lineSegment name=\"s\"'
 ```
 
+```yaml case
+name: one endpoint and a midpoint in three dimensions
+doenetML: |
+    <point name="P">(1,2,3)</point>
+    <point name="T">(4,5,6)</point>
+    <graph><lineSegment name="s" endpoints="$P" midpoint="$T"/></graph>
+expect:
+    references:
+        - { ref: $s.numDimensions, value: 3 }
+        - { ref: "$s.endpoints[1]", value: "(1,2,3)" }
+        - { ref: "$s.endpoints[2]", value: "(7,8,9)" }
+        - { ref: $s.midpoint, value: "(4,5,6)" }
+expectedFailures:
+    cells:
+        ref: "#2989"
+        reason: "a third coordinate is refused: an error at each point, and the segment has no endpoints"
+        fails:
+            - "after the load: $s.numDimensions is"
+            - "after the load: $s.endpoints[1] is"
+            - "after the load: $s.endpoints[2] is"
+            - "after the load: $s.midpoint is"
+            - 'after the load: unexpected error cells-bad-math at "<point name=\"P\">'
+            - 'after the load: unexpected error cells-bad-math at "<point name=\"T\">'
+```
+
 ## Midpoint, slope and length
 
 ### lineSegment.defined-by: with fewer than two endpoints, `midpoint`, `slope` and `length` place it
@@ -259,6 +316,8 @@ doenetML: <graph><lineSegment name="s" endpoints="(1,2)" midpoint="(2,3)"/></gra
 expect:
     renders:
         s: { endpoints: [[1, 2], [3, 4]] }
+    references:
+        - { ref: $s.midpoint, value: "(2,3)" }
 ```
 
 ```yaml case
@@ -415,17 +474,31 @@ expectedFailures:
 name: slope and length beside an endpoint and a midpoint, and midpointOffset with no midpoint, are ignored, with a warning at each
 doenetML: |
     <graph>
-      <lineSegment name="s" endpoints="(1,2)" midpoint="(4,5)" slope="2" length="3" midpointOffset="0.5"/>
+      <lineSegment name="s" endpoints="(1,2)" midpoint="(4,5)" slope="2" length="$L" midpointOffset="0.5"/>
       <lineSegment name="t" midpointOffset="1"/>
     </graph>
+    <mathInput name="L" prefill="3"/>
 expect:
     renders:
         s: { endpoints: [[1, 2], [5, 6]] }
         t: { endpoints: [[1, 0], [0, 0]] }
     diagnostics:
         - { level: warning, marks: 'slope="2"' }
-        - { level: warning, marks: 'length="3"' }
+        - { level: warning, marks: 'length="$L"' }
         - { level: warning, marks: 'midpointOffset="1"' }
+steps:
+    - do: typeMath
+      name: L
+      value: "100"
+      expect:
+          renders:
+              s: { endpoints: [[1, 2], [5, 6]] }
+          references:
+              - { ref: $s.length, value: 5.656854249492381 }
+          diagnostics:
+              - { level: warning, marks: 'slope="2"' }
+              - { level: warning, marks: 'length="$L"' }
+              - { level: warning, marks: 'midpointOffset="1"' }
 expectedFailures:
     js:
         ref: "#4071"
@@ -436,6 +509,11 @@ expectedFailures:
             - 'after the load: no warning at "midpointOffset='
             - 'after the load: unexpected info doenet-i0002 at "<lineSegment name=\"t\"'
             - 'after the load: unexpected info doenet-i0003 at "<lineSegment name=\"s\"'
+            - 'after step 1 (typeMath): no warning at "slope='
+            - 'after step 1 (typeMath): no warning at "length='
+            - 'after step 1 (typeMath): no warning at "midpointOffset='
+            - 'after step 1 (typeMath): unexpected info doenet-i0002 at "<lineSegment name=\"t\"'
+            - 'after step 1 (typeMath): unexpected info doenet-i0003 at "<lineSegment name=\"s\"'
     cells:
         ref: "#4071"
         reason: "an info at the whole tag, not a warning at each ignored attribute"
@@ -445,6 +523,11 @@ expectedFailures:
             - 'after the load: no warning at "midpointOffset='
             - 'after the load: unexpected info doenet-i0002 at "<lineSegment name=\"t\"'
             - 'after the load: unexpected info doenet-i0003 at "<lineSegment name=\"s\"'
+            - 'after step 1 (typeMath): no warning at "slope='
+            - 'after step 1 (typeMath): no warning at "length='
+            - 'after step 1 (typeMath): no warning at "midpointOffset='
+            - 'after step 1 (typeMath): unexpected info doenet-i0002 at "<lineSegment name=\"t\"'
+            - 'after step 1 (typeMath): unexpected info doenet-i0003 at "<lineSegment name=\"s\"'
 ```
 
 ```yaml case
@@ -578,6 +661,129 @@ steps:
       expect:
           renders:
               b: { endpoints: [[-1, 0], [5, 0]] }
+```
+
+```yaml case
+name: a slope or a length written turns or scales a segment placed by a midpoint, a slope or a length, about its midpoint
+doenetML: |
+    <number name="m">0</number>
+    <graph>
+      <lineSegment name="a" endpoints="(0,0)" midpoint="(2,0)"/>
+      <lineSegment name="b" endpoints="(0,0)" midpoint="(2,0)"/>
+      <lineSegment name="c" endpoints="(0,0)" slope="0" length="4"/>
+      <lineSegment name="d" endpoints="(0,0)" slope="0" length="4"/>
+      <lineSegment name="e" midpoint="(2,0)" slope="0" length="4"/>
+      <lineSegment name="f" midpoint="(2,0)" slope="0" length="4"/>
+      <lineSegment name="g" slope="0" length="4"/>
+      <lineSegment name="h" slope="$m" length="4"/>
+    </graph>
+    <mathInput name="ia">$a.slope</mathInput>
+    <mathInput name="ib">$b.length</mathInput>
+    <mathInput name="ic">$c.slope</mathInput>
+    <mathInput name="id">$d.length</mathInput>
+    <mathInput name="ie">$e.slope</mathInput>
+    <mathInput name="if">$f.length</mathInput>
+    <mathInput name="ig">$g.length</mathInput>
+    <mathInput name="ih">$h.slope</mathInput>
+expect:
+    renders:
+        a: { endpoints: [[0, 0], [4, 0]] }
+        c: { endpoints: [[0, 0], [4, 0]] }
+        e: { endpoints: [[0, 0], [4, 0]] }
+        g: { endpoints: [[0, 0], [4, 0]] }
+        h: { endpoints: [[0, 0], [4, 0]] }
+steps:
+    - do: typeMath
+      name: ia
+      value: "1"
+      expect:
+          renders:
+              a:
+                  endpoints:
+                      [
+                          [0.5857864376269049, -1.4142135623730951],
+                          [3.414213562373095, 1.4142135623730951],
+                      ]
+    - do: typeMath
+      name: ib
+      value: "6"
+      expect:
+          renders:
+              b: { endpoints: [[-1, 0], [5, 0]] }
+    - do: typeMath
+      name: ic
+      value: "1"
+      expect:
+          renders:
+              c:
+                  endpoints:
+                      [
+                          [0.5857864376269049, -1.4142135623730951],
+                          [3.414213562373095, 1.4142135623730951],
+                      ]
+    - do: typeMath
+      name: id
+      value: "6"
+      expect:
+          renders:
+              d: { endpoints: [[-1, 0], [5, 0]] }
+    - do: typeMath
+      name: ie
+      value: "1"
+      expect:
+          renders:
+              e:
+                  endpoints:
+                      [
+                          [0.5857864376269049, -1.4142135623730951],
+                          [3.414213562373095, 1.4142135623730951],
+                      ]
+    - do: typeMath
+      name: if
+      value: "6"
+      expect:
+          renders:
+              f: { endpoints: [[-1, 0], [5, 0]] }
+    - do: typeMath
+      name: ig
+      value: "6"
+      expect:
+          renders:
+              g: { endpoints: [[-1, 0], [5, 0]] }
+    - do: typeMath
+      name: ih
+      value: "1"
+      expect:
+          renders:
+              h:
+                  endpoints:
+                      [
+                          [0.5857864376269049, -1.4142135623730951],
+                          [3.414213562373095, 1.4142135623730951],
+                      ]
+          references:
+              - { ref: $h.slope, value: 1 }
+              - { ref: $h.length, value: 4 }
+```
+
+```yaml case
+name: an index from an input reaches an endpoint, and a second one its coordinate
+doenetML: |
+    <graph><lineSegment name="l" endpoints="(2,-3) (3,4)"/></graph>
+    <mathInput name="n" prefill="1"/>
+    <p name="a">$l.endpoints[$n]</p>
+    <p name="b">$l.endpoints[2][$n]</p>
+expect: { shows: "[graph: lineSegment] [1] (2,-3) 3" }
+steps:
+    - { do: typeMath, name: n, value: "2", expect: { shows: "[graph: lineSegment] [2] (3,4) 4" } }
+    - { do: typeMath, name: n, value: "3", expect: { shows: "[graph: lineSegment] [3] ＿ ＿" } }
+expectedFailures:
+    cells:
+        ref: "#3447"
+        reason: "an index into endpoints gives that endpoint's first coordinate, not the endpoint"
+        fails:
+            - "after the load: shows"
+            - "after step 1 (typeMath): shows"
 ```
 
 ```yaml case
@@ -741,6 +947,44 @@ expect:
         c: { labelPosition: bottom }
         d: { labelPosition: lowerright }
         e: { labelPosition: right }
+```
+
+```yaml case
+name: a label and a labelPosition from inputs follow them
+doenetML: |
+    <graph>
+      <lineSegment name="s" endpoints="(1,2) (3,4)" labelPosition="$pos"><label>$lab</label></lineSegment>
+    </graph>
+    <textInput name="lab" prefill="line"/>
+    <textInput name="pos" prefill="upperRight"/>
+expect:
+    renders:
+        s: { label: line, labelPosition: upperright }
+steps:
+    - do: typeText
+      name: lab
+      value: l
+      expect:
+          renders:
+              s: { label: l, labelPosition: upperright }
+    - do: typeText
+      name: pos
+      value: upperLeft
+      expect:
+          renders:
+              s: { label: l, labelPosition: upperleft }
+    - do: typeText
+      name: pos
+      value: lowerRight
+      expect:
+          renders:
+              s: { labelPosition: lowerright }
+    - do: typeText
+      name: pos
+      value: lowerLeft
+      expect:
+          renders:
+              s: { labelPosition: lowerleft }
 ```
 
 ```yaml case
@@ -1041,6 +1285,399 @@ steps:
 ```
 
 ```yaml case
+name: a drag writes back a vertical slope as Infinity, a length as the distance, and both where both are written
+doenetML: |
+    <number name="m">2</number>
+    <number name="L">3</number>
+    <number name="n">0</number>
+    <number name="k">1</number>
+    <number name="K">2</number>
+    <graph>
+      <lineSegment name="s" slope="$m"/>
+      <lineSegment name="t" length="$L"/>
+      <lineSegment name="v" midpoint="(0,0)" slope="$n" length="4"/>
+      <lineSegment name="w" slope="$k" length="$K"/>
+    </graph>
+expect:
+    renders:
+        v: { endpoints: [[-2, 0], [2, 0]] }
+        w: { endpoints: [[0, 0], [1.4142135623730951, 1.4142135623730951]] }
+steps:
+    - do: drag
+      name: s
+      part: 2
+      to: [0, 3]
+      expect:
+          renders:
+              s: { endpoints: [[0, 0], [0, 3]] }
+          references:
+              - { ref: $m, value: .inf }
+    - do: drag
+      name: s
+      part: 2
+      to: [-2, 0]
+      expect:
+          renders:
+              s: { endpoints: [[0, 0], [-2, 0]] }
+          references:
+              - { ref: $m, value: 0 }
+    - do: drag
+      name: s
+      part: 1
+      to: [1, 1]
+      expect:
+          renders:
+              s: { endpoints: [[1, 1], [-2, 0]] }
+          references:
+              - { ref: $m, value: 0.3333333333333333 }
+              - { ref: $s.length, value: 3.1622776601683795 }
+    - do: drag
+      name: s
+      to: [[2, 1], [-1, 0]]
+      expect:
+          renders:
+              s: { endpoints: [[2, 1], [-1, 0]] }
+          references:
+              - { ref: $m, value: 0.3333333333333333 }
+    - do: drag
+      name: t
+      part: 2
+      to: [0, 4]
+      expect:
+          renders:
+              t: { endpoints: [[0, 0], [0, 4]] }
+          references:
+              - { ref: $L, value: 4 }
+    - do: drag
+      name: t
+      part: 2
+      to: [0, -4]
+      expect:
+          renders:
+              t: { endpoints: [[0, 0], [0, -4]] }
+          references:
+              - { ref: $L, value: 4 }
+    - do: drag
+      name: v
+      part: 2
+      to: [0, 2]
+      expect:
+          renders:
+              v: { endpoints: [[-2, 0], [0, 2]] }
+          references:
+              - { ref: $n, value: 1 }
+    - do: drag
+      name: v
+      part: 2
+      to: [-3, 0]
+      expect:
+          renders:
+              v: { endpoints: [[-2, 0], [-3, 0]] }
+          references:
+              - { ref: $n, value: 0 }
+    - do: drag
+      name: w
+      part: 2
+      to: [3, 0]
+      expect:
+          renders:
+              w: { endpoints: [[0, 0], [3, 0]] }
+          references:
+              - { ref: $k, value: 0 }
+              - { ref: $K, value: 3 }
+    - do: drag
+      name: w
+      part: 1
+      to: [1, 0]
+      expect:
+          renders:
+              w: { endpoints: [[1, 0], [3, 0]] }
+          references:
+              - { ref: $k, value: 0 }
+              - { ref: $K, value: 2 }
+expectedFailures:
+    cells:
+        ref: "#3369, #4125"
+        reason: "a drag of the first endpoint translates a segment placed by a slope, and a vertical segment reloads with no endpoints"
+        fails:
+            - "after step 3 (drag): renders s: endpoints"
+            - "after step 3 (drag): $m is"
+            - "after step 3 (drag): $s.length is"
+            - "after step 10 (drag): renders w: endpoints"
+            - "after step 10 (drag): $K is"
+            - "after a save and reload: <graph>"
+```
+
+```yaml case
+name: a drag writes back an endpoint and a slope, or an endpoint and a midpoint, written from points and numbers
+doenetML: |
+    <point name="P">(2,3)</point>
+    <number name="m">0</number>
+    <point name="Q">(1,2)</point>
+    <point name="T">(4,6)</point>
+    <graph>
+      <lineSegment name="s" endpoints="$P" slope="$m"/>
+      <lineSegment name="t" endpoints="$Q" midpoint="$T"/>
+    </graph>
+expect:
+    renders:
+        s: { endpoints: [[2, 3], [3, 3]] }
+        t: { endpoints: [[1, 2], [7, 10]] }
+    references:
+        - { ref: $t.midpoint, value: "(4,6)" }
+steps:
+    - do: drag
+      name: s
+      part: 2
+      to: [2, 6]
+      expect:
+          renders:
+              s: { endpoints: [[2, 3], [2, 6]] }
+          references:
+              - { ref: $m, value: .inf }
+              - { ref: $P, value: "(2,3)" }
+    - do: drag
+      name: s
+      part: 1
+      to: [0, 0]
+      expect:
+          renders:
+              s: { endpoints: [[0, 0], [2, 6]] }
+          references:
+              - { ref: $P, value: "(0,0)" }
+              - { ref: $m, value: 3 }
+    - do: drag
+      name: t
+      part: 2
+      to: [7, 1]
+      expect:
+          renders:
+              t: { endpoints: [[1, 2], [7, 1]] }
+          references:
+              - { ref: $T, value: "(4,1.5)" }
+              - { ref: $Q, value: "(1,2)" }
+    - do: drag
+      name: t
+      part: 1
+      to: [-1, 0]
+      expect:
+          renders:
+              t: { endpoints: [[-1, 0], [7, 1]] }
+          references:
+              - { ref: $Q, value: "(-1,0)" }
+              - { ref: $T, value: "(3,0.5)" }
+expectedFailures:
+    cells:
+        ref: "#3369, #4125"
+        reason: "a drag of the first endpoint translates a segment placed by an endpoint and a slope, and the slope written back as Infinity reloads as NaN"
+        fails:
+            - "after step 2 (drag): renders s: endpoints"
+            - "after step 2 (drag): $m is"
+            - "after a save and reload: <document>"
+```
+
+```yaml case
+name: a segment placed by a midpoint alone from a point, dragged by an endpoint, moves the point
+doenetML: |
+    <graph>
+      <point name="W">(2,3)</point>
+      <lineSegment name="s" midpoint="$W"/>
+    </graph>
+expect:
+    renders:
+        s: { endpoints: [[1.5, 3], [2.5, 3]] }
+steps:
+    - do: drag
+      name: s
+      part: 2
+      to: [2.5, 4]
+      expect:
+          renders:
+              s: { endpoints: [[1.5, 3], [2.5, 4]] }
+              W: { coords: [2, 3.5] }
+          references:
+              - { ref: $s.slope, value: 1 }
+              - { ref: $s.length, value: 1.4142135623730951 }
+```
+
+```yaml case
+name: an endpoint from a fixed point holds through a point extending it, and through extends of the segment
+doenetML: |
+    <graph name="g1">
+      <point name="p" hide fixed>(-5,9)</point>
+      <lineSegment name="l" endpoints="$p"/>
+      <point name="P1" extend="$l.endpoints[1]"/>
+      <point name="P2" extend="$l.endpoints[2]"/>
+    </graph>
+    <graph name="g2"><lineSegment name="l" extend="$g1.l"/></graph>
+    <graph name="g3" extend="$g2"/>
+expect:
+    renders:
+        g1.l: { endpoints: [[-5, 9], [0, 0]] }
+        g3.l: { endpoints: [[-5, 9], [0, 0]] }
+steps:
+    - do: drag
+      name: g1.P1
+      to: [7, -3]
+      expect:
+          renders:
+              g1.l: { endpoints: [[-5, 9], [0, 0]] }
+              g1.P1: { coords: [-5, 9] }
+    - do: drag
+      name: g1.P2
+      to: [-1, -4]
+      expect:
+          renders:
+              g1.l: { endpoints: [[-5, 9], [-1, -4]] }
+              g2.l: { endpoints: [[-5, 9], [-1, -4]] }
+              g3.l: { endpoints: [[-5, 9], [-1, -4]] }
+    - do: drag
+      name: g2.l
+      to: [[0, 18], [4, 5]]
+      expect:
+          renders:
+              g1.l: { endpoints: [[-5, 9], [-1, -4]] }
+              g2.l: { endpoints: [[-5, 9], [-1, -4]] }
+    - do: drag
+      name: g3.l
+      part: 1
+      to: [-3, 7]
+      expect:
+          renders:
+              g1.l: { endpoints: [[-5, 9], [-1, -4]] }
+              g3.l: { endpoints: [[-5, 9], [-1, -4]] }
+    - do: drag
+      name: g3.l
+      part: 2
+      to: [-8, -4]
+      expect:
+          renders:
+              g1.l: { endpoints: [[-5, 9], [-8, -4]] }
+              g2.l: { endpoints: [[-5, 9], [-8, -4]] }
+              g3.l: { endpoints: [[-5, 9], [-8, -4]] }
+              g1.P2: { coords: [-8, -4] }
+    - do: drag
+      name: g3.l
+      to: [[-13, 7], [-16, -6]]
+      expect:
+          renders:
+              g1.l: { endpoints: [[-5, 9], [-8, -4]] }
+              g3.l: { endpoints: [[-5, 9], [-8, -4]] }
+```
+
+```yaml case
+name: draggable and endpointsDraggable from inputs follow them
+doenetML: |
+    <graph>
+      <lineSegment name="s" endpoints="(1,3) (5,7)" draggable="$d" endpointsDraggable="$e"/>
+    </graph>
+    <booleanInput name="d"/>
+    <booleanInput name="e"/>
+expect:
+    renders:
+        s: { endpoints: [[1, 3], [5, 7]], movable: false, endpointsMovable: false }
+steps:
+    - do: drag
+      name: s
+      part: 1
+      to: [4, 7]
+      expect:
+          renders:
+              s: { endpoints: [[1, 3], [5, 7]] }
+    - do: drag
+      name: s
+      part: 2
+      to: [4, 7]
+      expect:
+          renders:
+              s: { endpoints: [[1, 3], [5, 7]] }
+    - do: drag
+      name: s
+      to: [[4, 7], [8, 11]]
+      expect:
+          renders:
+              s: { endpoints: [[1, 3], [5, 7]] }
+    - do: setBoolean
+      name: e
+      value: true
+      expect:
+          renders:
+              s: { movable: false, endpointsMovable: true }
+    - do: drag
+      name: s
+      part: 1
+      to: [4, 7]
+      expect:
+          renders:
+              s: { endpoints: [[4, 7], [5, 7]] }
+    - do: drag
+      name: s
+      part: 2
+      to: [-5, -1]
+      expect:
+          renders:
+              s: { endpoints: [[4, 7], [-5, -1]] }
+    - do: drag
+      name: s
+      to: [[3, 8], [-6, 0]]
+      expect:
+          renders:
+              s: { endpoints: [[4, 7], [-5, -1]] }
+    - do: setBoolean
+      name: d
+      value: true
+      expect:
+          renders:
+              s: { movable: true, endpointsMovable: true }
+    - do: drag
+      name: s
+      part: 1
+      to: [-3, 2]
+      expect:
+          renders:
+              s: { endpoints: [[-3, 2], [-5, -1]] }
+    - do: drag
+      name: s
+      part: 2
+      to: [-9, 0]
+      expect:
+          renders:
+              s: { endpoints: [[-3, 2], [-9, 0]] }
+    - do: drag
+      name: s
+      to: [[3, 8], [-3, 6]]
+      expect:
+          renders:
+              s: { endpoints: [[3, 8], [-3, 6]] }
+    - do: setBoolean
+      name: e
+      value: false
+      expect:
+          renders:
+              s: { movable: true, endpointsMovable: false }
+    - do: drag
+      name: s
+      part: 1
+      to: [9, 3]
+      expect:
+          renders:
+              s: { endpoints: [[3, 8], [-3, 6]] }
+    - do: drag
+      name: s
+      part: 2
+      to: [9, 3]
+      expect:
+          renders:
+              s: { endpoints: [[3, 8], [-3, 6]] }
+    - do: drag
+      name: s
+      to: [[-4, 1], [-10, -1]]
+      expect:
+          renders:
+              s: { endpoints: [[-4, 1], [-10, -1]] }
+```
+
+```yaml case
 name: a point written from the midpoint, dragged, translates the segment
 doenetML: |
     <graph>
@@ -1065,4 +1702,89 @@ steps:
       expect:
           renders:
               M: { coords: [1, 0] }
+    - do: drag
+      name: l
+      to: [[0, 0], [6, 2]]
+      expect:
+          renders:
+              M: { coords: [3, 1] }
+          references:
+              - { ref: $l.midpoint.x, value: 3 }
+```
+
+```yaml case
+name: a point written from the midpoint of a segment placed by a midpoint, a slope or a length, dragged, translates it
+doenetML: |
+    <graph>
+      <lineSegment name="a" endpoints="(1,2)" midpoint="(2,3)"/>
+      <point name="A">$a.midpoint</point>
+      <lineSegment name="b" endpoints="(1,2)" slope="1" length="3"/>
+      <point name="B">$b.midpoint</point>
+      <point name="T">(2,3)</point>
+      <lineSegment name="c" midpoint="$T" slope="0" length="4"/>
+      <point name="C">$c.midpoint</point>
+      <lineSegment name="d" slope="1" length="2"/>
+      <point name="D">$d.midpoint</point>
+    </graph>
+expect:
+    renders:
+        a: { endpoints: [[1, 2], [3, 4]] }
+        c: { endpoints: [[0, 3], [4, 3]] }
+steps:
+    - do: drag
+      name: A
+      to: [5, 3]
+      expect:
+          renders:
+              a: { endpoints: [[4, 2], [6, 4]] }
+    - do: drag
+      name: A
+      to: [5, 7]
+      expect:
+          renders:
+              a: { endpoints: [[4, 6], [6, 8]] }
+    - do: drag
+      name: A
+      to: [0, 0]
+      expect:
+          renders:
+              a: { endpoints: [[-1, -1], [1, 1]] }
+    - do: drag
+      name: B
+      to: [0, 0]
+      expect:
+          renders:
+              b:
+                  endpoints:
+                      [
+                          [-1.0606601717798212, -1.0606601717798212],
+                          [1.0606601717798212, 1.0606601717798212],
+                      ]
+          references:
+              - { ref: $b.slope, value: 1 }
+              - { ref: $b.length, value: 3 }
+    - do: drag
+      name: C
+      to: [6, -2]
+      expect:
+          renders:
+              c: { endpoints: [[4, -2], [8, -2]] }
+              T: { coords: [6, -2] }
+          references:
+              - { ref: $c.slope, value: 0 }
+              - { ref: $c.length, value: 4 }
+    - do: drag
+      name: D
+      to: [0, 0]
+      expect:
+          renders:
+              d:
+                  endpoints:
+                      [
+                          [-0.7071067811865476, -0.7071067811865476],
+                          [0.7071067811865476, 0.7071067811865476],
+                      ]
+          references:
+              - { ref: $d.slope, value: 1 }
+              - { ref: $d.length, value: 2 }
 ```

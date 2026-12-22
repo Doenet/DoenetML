@@ -924,6 +924,25 @@ steps:
       expect:
           renders:
               P: { coords: [1, 2] }
+    - do: drag
+      name: sq
+      to: [[0, -2], [2, -2], [2, 0], [0, 0]]
+      expect:
+          renders:
+              P: { coords: [1, 0] }
+    - do: drag
+      name: sq
+      part: 3
+      to: [2, 6]
+      expect:
+          renders:
+              P: { coords: [1, 2] }
+    - do: drag
+      name: P
+      to: [3, -3]
+      expect:
+          renders:
+              P: { coords: [2, -2] }
 ```
 
 ```yaml case
@@ -934,11 +953,14 @@ doenetML: |
       <polyline name="pl" vertices="(0,0) (4,0) (4,4)"/>
       <point name="P" xs="1 2"><constrainTo>$pg</constrainTo></point>
       <point name="Q" xs="1 2"><constrainTo>$pl</constrainTo></point>
+      <triangle name="t" vertices="(0,0) (6,0) (0,6)"/>
+      <point name="R" xs="10 10"><constrainTo>$t</constrainTo></point>
     </graph>
 expect:
     renders:
         P: { coords: [1.5, 1.5] }
         Q: { coords: [1, 0] }
+        R: { coords: [3, 3] }
 steps:
     - do: drag
       name: P
@@ -958,6 +980,86 @@ steps:
       expect:
           renders:
               P: { coords: [2, 1] }
+    - do: drag
+      name: pg
+      part: 1
+      to: [0, -3]
+      expect:
+          renders:
+              P: { coords: [1.6, 0.2] }
+    - do: drag
+      name: R
+      to: [-3, 8]
+      expect:
+          renders:
+              R: { coords: [0, 6] }
+    - do: drag
+      name: R
+      to: [8, 4]
+      expect:
+          renders:
+              R: { coords: [5, 1] }
+    - do: drag
+      name: R
+      to: [1, 3]
+      expect:
+          renders:
+              R: { coords: [0, 3] }
+    - do: drag
+      name: R
+      to: [-5, 4]
+      expect:
+          renders:
+              R: { coords: [0, 4] }
+    - do: drag
+      name: R
+      to: [-7, -3]
+      expect:
+          renders:
+              R: { coords: [0, 0] }
+    - do: drag
+      name: R
+      to: [8, -8]
+      expect:
+          renders:
+              R: { coords: [6, 0] }
+    - do: drag
+      name: R
+      to: [1.5, 3.5]
+      expect:
+          renders:
+              R: { coords: [2, 4] }
+    - do: drag
+      name: Q
+      to: [3, 2.5]
+      expect:
+          renders:
+              Q: { coords: [4, 2.5] }
+    - do: drag
+      name: Q
+      to: [-1, 0.5]
+      expect:
+          renders:
+              Q: { coords: [0, 0] }
+    - do: drag
+      name: Q
+      to: [5, 6]
+      expect:
+          renders:
+              Q: { coords: [4, 4] }
+    - do: drag
+      name: pl
+      to: [[-1, 0], [3, 0], [3, 4]]
+      expect:
+          renders:
+              Q: { coords: [3, 4] }
+    - do: drag
+      name: pl
+      part: 3
+      to: [3, 2]
+      expect:
+          renders:
+              Q: { coords: [3, 2] }
 ```
 
 ```yaml case
@@ -2092,6 +2194,12 @@ steps:
       expect:
           renders:
               P: { coords: [3, 0.3] }
+    - do: drag
+      name: P
+      to: [-0.2, 0.5]
+      expect:
+          renders:
+              P: { coords: [0, 0.3] }
 ```
 
 ```yaml case
@@ -2163,6 +2271,74 @@ steps:
       expect:
           renders:
               P: { coords: [5, 1] }
+    - do: drag
+      name: P
+      to: [5.2, 4.3]
+      expect:
+          renders:
+              P: { coords: [5, 4] }
+    - do: drag
+      name: P
+      to: [6, 5.2]
+      expect:
+          renders:
+              P: { coords: [6, 5.2] }
+    - do: drag
+      name: pg
+      part: 3
+      to: [6, 5]
+      expect:
+          renders:
+              P: { coords: [6, 5] }
+    - do: drag
+      name: Q
+      to: [2, 0.3]
+      expect:
+          renders:
+              Q: { coords: [2, 0] }
+    - do: drag
+      name: Q
+      to: [-0.2, 0.3]
+      expect:
+          renders:
+              Q: { coords: [0, 0] }
+    - do: drag
+      name: Q
+      to: [-1, 0.2]
+      expect:
+          renders:
+              Q: { coords: [-1, 0.2] }
+    - do: drag
+      name: Q
+      to: [4.2, 4.3]
+      expect:
+          renders:
+              Q: { coords: [4, 4] }
+    - do: drag
+      name: Q
+      to: [4.3, 5.5]
+      expect:
+          renders:
+              Q: { coords: [4.3, 5.5] }
+    - do: drag
+      name: Q
+      to: [5.3, 2]
+      expect:
+          renders:
+              Q: { coords: [5.3, 2] }
+    - do: drag
+      name: pl
+      to: [[1, 0], [5, 0], [5, 4]]
+      expect:
+          renders:
+              Q: { coords: [5, 2] }
+    - do: drag
+      name: pl
+      part: 3
+      to: [5, 1.8]
+      expect:
+          renders:
+              Q: { coords: [5, 1.8] }
 ```
 
 ```yaml case
