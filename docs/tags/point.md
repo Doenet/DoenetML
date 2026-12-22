@@ -674,7 +674,8 @@ as every attribute is (PROPERTIES-2.1). The cases, on points, are under those pr
 ### point.constraints: a constraint written in a point holds it where the constraint says
 
 **Statement.** A point takes constraints as children: `<constrainToGrid/>`, `<constrainTo>` an
-object (a line, a point, a segment, a circle, a function's graph), `<constrainToGraph/>`,
+object (a line, a point, a segment, a circle, a function's graph, the sides of a polygon or a
+polyline), `<constrainToGraph/>`,
 `<constrainToInterior>` an object that has an inside (a polygon, a circle). The point shows its
 coordinates as the constraints put them, and `$P.constraintUsed` is `true`. `<constrainTo>` puts
 the point at the nearest point of the object, and with several objects in it, the nearest of them.
@@ -858,6 +859,40 @@ steps:
       expect:
           renders:
               P: { coords: [1, 2] }
+```
+
+```yaml case
+name: constrained to the sides of a polygon or a polyline, and following the polygon when it moves
+doenetML: |
+    <graph>
+      <polygon name="pg" vertices="(0,0) (4,0) (4,4)"/>
+      <polyline name="pl" vertices="(0,0) (4,0) (4,4)"/>
+      <point name="P" xs="1 2"><constrainTo>$pg</constrainTo></point>
+      <point name="Q" xs="1 2"><constrainTo>$pl</constrainTo></point>
+    </graph>
+expect:
+    renders:
+        P: { coords: [1.5, 1.5] }
+        Q: { coords: [1, 0] }
+steps:
+    - do: drag
+      name: P
+      to: [5, 6]
+      expect:
+          renders:
+              P: { coords: [4, 4] }
+    - do: drag
+      name: P
+      to: [2, -3]
+      expect:
+          renders:
+              P: { coords: [2, 0] }
+    - do: drag
+      name: pg
+      to: [[0, 1], [4, 1], [4, 5]]
+      expect:
+          renders:
+              P: { coords: [2, 1] }
 ```
 
 ```yaml case
@@ -1121,7 +1156,7 @@ object only when it is near: for a grid, within its `xThreshold` and `yThreshold
 of a grid point; for an object, within its `threshold` (0.5 by default) of it. Elsewhere the point
 stays where it is put, and `$P.constraintUsed` is `false`. With several objects in one `<attractTo>`, the point is
 attracted to the nearest. An attraction applies wherever the point is put, by a drag of it or
-through another point written from it, and its attributes may come from other values, as a
+through another point written from it, and again when the object moves, and its attributes may come from other values, as a
 constraint's may. With `includeGridlines`, each coordinate
 near its own grid line snaps to it.
 
@@ -1201,6 +1236,58 @@ steps:
       expect:
           renders:
               a: { coords: [-4.1, 7.4] }
+```
+
+```yaml case
+name: attracted to the sides of a polygon or a polyline, and to the polygon where it moves
+doenetML: |
+    <graph>
+      <polygon name="pg" vertices="(0,0) (4,0) (4,4)"/>
+      <polyline name="pl" vertices="(0,0) (4,0) (4,4)"/>
+      <point name="P" xs="1 3"><attractTo>$pg</attractTo></point>
+      <point name="Q" xs="1 3"><attractTo>$pl</attractTo></point>
+    </graph>
+expect:
+    renders:
+        P: { coords: [1, 3] }
+        Q: { coords: [1, 3] }
+steps:
+    - do: drag
+      name: P
+      to: [2, 0.3]
+      expect:
+          renders:
+              P: { coords: [2, 0] }
+    - do: drag
+      name: P
+      to: [1.2, 1.5]
+      expect:
+          renders:
+              P: { coords: [1.35, 1.35] }
+    - do: drag
+      name: Q
+      to: [1.2, 1.5]
+      expect:
+          renders:
+              Q: { coords: [1.2, 1.5] }
+    - do: drag
+      name: Q
+      to: [3.7, 2]
+      expect:
+          renders:
+              Q: { coords: [4, 2] }
+    - do: drag
+      name: P
+      to: [5.3, 1]
+      expect:
+          renders:
+              P: { coords: [5.3, 1] }
+    - do: drag
+      name: pg
+      to: [[1, 0], [5, 0], [5, 4]]
+      expect:
+          renders:
+              P: { coords: [5, 1] }
 ```
 
 ```yaml case

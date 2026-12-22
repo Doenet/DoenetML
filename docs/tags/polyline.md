@@ -226,7 +226,8 @@ expectedFailures:
 ### polyline.drag: a reader drags the whole polyline, or one vertex alone
 
 **Statement.** A polyline is dragged as a polygon is (polygon.drag): by a side, the whole polyline
-moves; by one vertex, that vertex moves and the others stay. Which parts a reader may drag, and
+moves (by where its constrained vertices land, as a polygon's); by one vertex, that vertex moves
+and the others stay. Which parts a reader may drag, and
 where a drag lands, are the principles' (INHERITANCE-1.3, INHERITANCE-1.1, INHERITANCE-1.2,
 INTERACTION-1.2, INTERACTION-1.4), as is a reload (SAVING-2.1).
 
@@ -250,6 +251,36 @@ steps:
       expect:
           renders:
               c: { vertices: [[2, 2], [4, 4], [7, 8]] }
+```
+
+```yaml case
+name: a whole polyline with vertices from points constrained to a grid moves by where they land
+doenetML: |
+    <graph>
+      <point name="A">(3,5)<constrainToGrid dx="3" dy="4"/></point>
+      <point name="B">(5,2)<constrainToGrid dx="3" dy="4"/></point>
+      <polyline name="c" vertices="$A $B (-3,4)"/>
+    </graph>
+expect:
+    renders:
+        c: { vertices: [[3, 4], [6, 4], [-3, 4]] }
+steps:
+    - do: drag
+      name: c
+      to: [[7, 7], [10, 7], [1, 7]]
+      expect:
+          renders:
+              A: { coords: [6, 8] }
+              B: { coords: [9, 8] }
+              c: { vertices: [[6, 8], [9, 8], [0, 8]] }
+    - do: drag
+      name: c
+      part: 1
+      to: [4, 1]
+      expect:
+          renders:
+              A: { coords: [3, 0] }
+              c: { vertices: [[3, 0], [9, 8], [0, 8]] }
 ```
 
 ### polyline.rigid: `rigid` and `preserveSimilarity` keep its shape, as a polygon's

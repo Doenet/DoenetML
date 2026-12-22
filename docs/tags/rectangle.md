@@ -281,7 +281,9 @@ by a side, the whole rectangle moves and keeps its size; dragged by one corner, 
 where it is dropped and the opposite corner stays where it is, so the rectangle stays upright
 (INTERACTION-1.4) and its width, its height and its center change. A rectangle given by its center
 or a corner and its size is dragged the same way, and a drag writes its corner, its center, its
-width and its height back to what each is written from (INTERACTION-1.2).
+width and its height back to what each is written from (INTERACTION-1.2). A point extending its
+center or a vertex drags it as that part would be dragged. A width or a height changed through the
+property (an input bound to `$r.width`, PROPERTIES-1.2) keeps its center, whatever it is given by.
 
 ```yaml case
 name: a corner dragged holds the opposite corner, after a whole drag too
@@ -403,6 +405,100 @@ expectedFailures:
         fails:
             - "after step 1 (drag): renders r: vertices"
             - "after step 1 (drag): $r.width is"
+```
+
+```yaml case
+# Pinning: no principle decides which point a rectangle keeps when its width or height is changed
+# through the property. Both cores keep its center, whatever it is given by.
+name: a width or a height changed through an input keeps the center
+doenetML: |
+    <graph>
+      <rectangle name="r" vertices="(2,3) (6,9)"/>
+      <rectangle name="s" width="4" height="2"/>
+    </graph>
+    <mathInput name="w" bindValueTo="$r.width"/>
+    <mathInput name="h" bindValueTo="$r.height"/>
+    <mathInput name="sw" bindValueTo="$s.width"/>
+expect:
+    renders:
+        r: { vertices: [[2, 3], [6, 3], [6, 9], [2, 9]] }
+steps:
+    - do: typeMath
+      name: w
+      value: "10"
+      expect:
+          renders:
+              r: { vertices: [[-1, 3], [9, 3], [9, 9], [-1, 9]] }
+    - do: typeMath
+      name: h
+      value: "12"
+      expect:
+          renders:
+              r: { vertices: [[-1, 0], [9, 0], [9, 12], [-1, 12]] }
+    - do: typeMath
+      name: sw
+      value: "10"
+      expect:
+          renders:
+              s: { vertices: [[-3, 0], [7, 0], [7, 2], [-3, 2]] }
+```
+
+```yaml case
+name: a point extending the center or a corner drags the rectangle
+doenetML: |
+    <graph>
+      <rectangle name="r" vertices="(2,3) (6,9)"/>
+      <point name="C" extend="$r.center"/>
+      <point name="V" extend="$r.vertices[2]"/>
+    </graph>
+expect:
+    renders:
+        C: { coords: [4, 6] }
+        V: { coords: [6, 3] }
+steps:
+    - do: drag
+      name: C
+      to: [5, 7]
+      expect:
+          renders:
+              r: { vertices: [[3, 4], [7, 4], [7, 10], [3, 10]] }
+    - do: drag
+      name: V
+      to: [12, 0]
+      expect:
+          renders:
+              r: { vertices: [[3, 0], [12, 0], [12, 10], [3, 10]] }
+```
+
+```yaml case
+name: a whole rectangle with a corner or its center from a point constrained to a grid moves by where it lands
+doenetML: |
+    <graph>
+      <point name="P">(1,3)<constrainToGrid dx="3" dy="2"/></point>
+      <rectangle name="r" vertices="$P"/>
+      <point name="Q">(1,3)</point>
+      <point name="C">(6,5)<constrainToGrid dx="3" dy="2"/></point>
+      <rectangle name="s" vertices="$Q" center="$C"/>
+    </graph>
+expect:
+    renders:
+        r: { vertices: [[0, 4], [1, 4], [1, 5], [0, 5]] }
+        s: { vertices: [[1, 3], [11, 3], [11, 9], [1, 9]] }
+steps:
+    - do: drag
+      name: r
+      to: [[8, 9], [9, 9], [9, 10], [8, 10]]
+      expect:
+          renders:
+              P: { coords: [9, 10] }
+              r: { vertices: [[9, 10], [10, 10], [10, 11], [9, 11]] }
+    - do: drag
+      name: s
+      to: [[2, 4], [12, 4], [12, 10], [2, 10]]
+      expect:
+          renders:
+              C: { coords: [6, 8] }
+              s: { vertices: [[1, 5], [11, 5], [11, 11], [1, 11]] }
 ```
 
 ### rectangle.rigid: a `rigid` rectangle is only moved; one with `preserveSimilarity` is scaled

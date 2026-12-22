@@ -1037,6 +1037,33 @@ steps:
               r: { vertices: [[0, 0], [5, 0], [5, 1], [0, 1]] }
 ```
 
+```yaml case
+name: a polyline, its extend in another graph and the extend in an extend of that graph drag together
+doenetML: |
+    <graph name="g1"><polyline name="c" vertices="(0,0) (2,0) (0,2)"/></graph>
+    <graph name="g2"><polyline name="c" extend="$g1.c"/></graph>
+    <graph name="g3" extend="$g2"/>
+expect:
+    renders:
+        g3.c: { vertices: [[0, 0], [2, 0], [0, 2]] }
+steps:
+    - do: drag
+      name: g3.c
+      part: 2
+      to: [3, 1]
+      expect:
+          renders:
+              g1.c: { vertices: [[0, 0], [3, 1], [0, 2]] }
+              g2.c: { vertices: [[0, 0], [3, 1], [0, 2]] }
+    - do: drag
+      name: g2.c
+      to: [[1, 1], [4, 2], [1, 3]]
+      expect:
+          renders:
+              g1.c: { vertices: [[1, 1], [4, 2], [1, 3]] }
+              g3.c: { vertices: [[1, 1], [4, 2], [1, 3]] }
+```
+
 ## What an extend may change
 
 ### REFERENCES-1.5: an attribute written on an extend replaces the source's; the rest come from the source

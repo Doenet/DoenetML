@@ -2459,6 +2459,87 @@ steps:
 ```
 
 ```yaml case
+principle: INTERACTION-1.2
+name: a polygon's and a polyline's vertices written as formulas run backward to what they read
+doenetML: |
+    <math name="m" fixed>(-3,2)</math>
+    <math name="k">-1</math>
+    <graph>
+      <point name="P">(2,1)</point>
+      <polygon name="pg" vertices="2(2,-3)+(3,4) 3$P $P+2$m (-4,$k)"/>
+      <polyline name="c" vertices="$P+2$m (0,0) (1,1)"/>
+    </graph>
+expect:
+    renders:
+        pg: { vertices: [[7, -2], [6, 3], [-4, 5], [-4, -1]] }
+        c: { vertices: [[-4, 5], [0, 0], [1, 1]] }
+steps:
+    - do: drag
+      name: pg
+      part: 1
+      to: [3, 5]
+      expect:
+          renders:
+              pg: { vertices: [[3, 5], [6, 3], [-4, 5], [-4, -1]] }
+    - do: drag
+      name: pg
+      part: 2
+      to: [-9, -6]
+      expect:
+          renders:
+              P: { coords: [-3, -2] }
+              pg: { vertices: [[3, 5], [-9, -6], [-9, 2], [-4, -1]] }
+              c: { vertices: [[-9, 2], [0, 0], [1, 1]] }
+    - do: drag
+      name: c
+      part: 1
+      to: [-3, 1]
+      expect:
+          renders:
+              P: { coords: [3, -3] }
+              pg: { vertices: [[3, 5], [9, -9], [-3, 1], [-4, -1]] }
+    - do: drag
+      name: pg
+      part: 4
+      to: [2, 7]
+      expect:
+          renders:
+              pg: { vertices: [[3, 5], [9, -9], [-3, 1], [2, 7]] }
+          references:
+              - { ref: $k, value: 7 }
+```
+
+```yaml case
+name: a vertex written from the polygon's other vertices runs backward to the one that isn't fixed
+doenetML: |
+    <setup>
+      <point name="A" extend="$pg.vertices[1]" fixed/>
+      <point name="C" extend="$pg.vertices[3]" fixed/>
+    </setup>
+    <graph>
+      <polygon name="pg" vertices="(1,2) (3,4) (-5,6) ($A.x+$C.x-$pg.vertices[2].x, $A.y+$C.y-$pg.vertices[2].y)"/>
+    </graph>
+expect:
+    renders:
+        pg: { vertices: [[1, 2], [3, 4], [-5, 6], [-7, 4]] }
+steps:
+    - do: drag
+      name: pg
+      part: 1
+      to: [-4, -1]
+      expect:
+          renders:
+              pg: { vertices: [[-4, -1], [3, 4], [-5, 6], [-12, 1]] }
+    - do: drag
+      name: pg
+      part: 4
+      to: [7, 0]
+      expect:
+          renders:
+              pg: { vertices: [[-4, -1], [-16, 5], [-5, 6], [7, 0]] }
+```
+
+```yaml case
 name: a vector's head scaled by a fixed value runs backward to the vector it is written from
 doenetML: |
     <point name="zero" fixed>(0,0)</point>

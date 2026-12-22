@@ -434,9 +434,10 @@ expectedFailures:
 when filled), the whole polygon moves: every vertex moves by the same amount. Dragged by one
 vertex, that vertex moves where it is dropped and the others stay. Where the drag lands is what
 every change does (INTERACTION-1.2): a vertex written from a point moves that point. A whole
-polygon moves rigidly, or not at all (INTERACTION-1.4). Which parts a reader may drag:
-`draggable` holds the whole polygon and `verticesDraggable` each vertex alone, `verticesDraggable`
-being `draggable` unless written (INHERITANCE-1.3); `fixed` and `fixLocation` hold both
+polygon moves rigidly, or not at all (INTERACTION-1.4): when vertices written from points with
+constraints land elsewhere than dropped, every vertex moves by where they land. Which parts a
+reader may drag: `draggable` holds the whole polygon and `verticesDraggable` each vertex alone,
+`verticesDraggable` being `draggable` unless written (INHERITANCE-1.3); `fixed` and `fixLocation` hold both
 (INHERITANCE-1.1, INHERITANCE-1.2). A reload restores the polygon where the drag left it
 (SAVING-2.1). The cases of those principles have polygons among them.
 
@@ -462,6 +463,43 @@ steps:
               pg: { vertices: [[2, 2], [7, 8], [-4, 6]] }
           references:
               - { ref: "$pg.vertices[2].x", value: 7 }
+```
+
+```yaml case
+name: a whole polygon with vertices from points constrained to a grid moves by where they land
+doenetML: |
+    <graph>
+      <point name="A">(3,5)<constrainToGrid dx="3" dy="4"/></point>
+      <point name="B">(5,2)<constrainToGrid dx="3" dy="4"/></point>
+      <polygon name="pg" vertices="$A $B (-3,4)"/>
+    </graph>
+expect:
+    renders:
+        pg: { vertices: [[3, 4], [6, 4], [-3, 4]] }
+steps:
+    - do: drag
+      name: pg
+      to: [[7, 7], [10, 7], [1, 7]]
+      expect:
+          renders:
+              A: { coords: [6, 8] }
+              B: { coords: [9, 8] }
+              pg: { vertices: [[6, 8], [9, 8], [0, 8]] }
+    - do: drag
+      name: pg
+      part: 3
+      to: [1, 2]
+      expect:
+          renders:
+              pg: { vertices: [[6, 8], [9, 8], [1, 2]] }
+    - do: drag
+      name: pg
+      part: 1
+      to: [4, 1]
+      expect:
+          renders:
+              A: { coords: [3, 0] }
+              pg: { vertices: [[3, 0], [9, 8], [1, 2]] }
 ```
 
 ### polygon.rigid: `rigid` and `preserveSimilarity` keep its shape

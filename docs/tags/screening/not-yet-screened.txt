@@ -215,14 +215,9 @@ tagSpecific/pegboard.test.ts
 tagSpecific/periodicset.test.ts
 tagSpecific/piecewisefunction.test.ts
 tagSpecific/pluralize.test.ts
-tagSpecific/polygon.test.ts
-tagSpecific/polygonTriangleCenter.test.ts
-tagSpecific/polyline.test.ts
 tagSpecific/pretzel.test.ts
 tagSpecific/problem.test.ts
 tagSpecific/ray.test.ts
-tagSpecific/rectangle-characterization.test.ts
-tagSpecific/rectangle.test.ts
 tagSpecific/ref.test.ts
 tagSpecific/regionBetweenCurves.test.ts
 tagSpecific/regularPolygon.test.ts
