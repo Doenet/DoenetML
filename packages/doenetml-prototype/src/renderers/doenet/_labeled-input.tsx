@@ -223,14 +223,17 @@ function inputLabel(
     );
 }
 
-/** The Aria attributes of an input's control: those of `ariaProps`, and
- * `aria-labelledby` its label when it has one, as `DoenetViewer`'s. */
+/** The Aria attributes of an input's control (a text or boolean input's
+ * `<input>`): those of `ariaProps`, and `aria-labelledby` its label when it
+ * has one, as `DoenetViewer`'s. A `<label for>` written apart from it names
+ * the control natively, so, as `DoenetViewer`'s, its text is no
+ * `aria-label` (2b3e0c63 draws that label as a `<label for>`). */
 export function controlAriaProps(
     htmlId: string | undefined,
     labelProps: InputLabelProps,
 ) {
     return {
-        ...ariaProps(labelProps),
+        ...ariaProps({ ...labelProps, externalLabel: undefined }),
         "aria-labelledby": labelProps.label?.trim()
             ? inputLabelId(htmlId)
             : undefined,
