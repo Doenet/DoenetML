@@ -214,7 +214,7 @@ component_types! {
     Aside => containers::aside::DEFINITION,
     SideBySide => containers::side_by_side::DEFINITION,
     Stack => containers::stack::DEFINITION,
-    Tabular => containers::tabular::DEFINITION,
+    Tabular => containers::tabular::TABULAR,
     Spreadsheet => containers::spreadsheet::DEFINITION,
     Row => containers::row::DEFINITION,
     Cell => containers::cell::DEFINITION,
@@ -1651,6 +1651,18 @@ impl ComponentType {
     /// drawn only in a graph is rendered inside it, as its value.
     pub fn is_notation(self) -> bool {
         matches!(self.encloses(), Some(Encloses::Notation))
+    }
+
+    /// The part of a tabular the type is (`docs/tags/tabular.md`): where a
+    /// table's layout reads it (#4023).
+    pub fn table_part(self) -> Option<TablePart> {
+        match self {
+            ComponentType::Tabular => Some(TablePart::Tabular),
+            ComponentType::Row => Some(TablePart::Row),
+            ComponentType::Cell => Some(TablePart::Cell),
+            ComponentType::Col => Some(TablePart::Column),
+            _ => None,
+        }
     }
 
     /// Whether the type is a sticky group ([`Encloses::Sticky`]).

@@ -855,6 +855,18 @@ steps:
 ```
 
 ```yaml case
+name: a conditional inside a copy decides its case from the copy's own input
+doenetML: |
+    <section name="sec"><booleanInput name="b"/><conditionalContent><case condition="$b">yes</case><else><text>no</text></else></conditionalContent></section>
+    <section copy="$sec" name="sec2"/>
+expect: { shows: "[false] no [false] no" }
+steps:
+    - { do: setBoolean, name: sec.b, value: true, expect: { shows: "[true] yes [false] no" } }
+    - { do: setBoolean, name: sec2.b, value: true, expect: { shows: "[true] yes [true] yes" } }
+    - { do: setBoolean, name: sec.b, value: false, expect: { shows: "[false] no [true] yes" } }
+```
+
+```yaml case
 name: "through the source's own name too: the rule goes by referent, not spelling"
 doenetML: <p name="P"><mathInput name="h" prefill="1"/> $P.h</p><p copy="$P" name="c"/>
 expect: { shows: "[1] 1 [1] 1" }
