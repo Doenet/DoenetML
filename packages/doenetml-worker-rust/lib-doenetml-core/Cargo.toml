@@ -40,21 +40,7 @@ bitvec = { workspace = true }
 getrandom = { version = "0.2", features = ["js"] }
 
 [dev-dependencies]
-criterion = "0.5"
-pprof = { version = "0.13.0", features = [
-    "flamegraph",
-    "criterion",
-    "protobuf-codec"
-] }
 tempfile = "3.10"
-
-[[bench]]
-name = "core_benchmark"
-harness = false
-
-[[bench]]
-name = "micro_benchmarks"
-harness = false
 
 [features]
 # The web feature makes the log! macro additionally go to web-sys:console

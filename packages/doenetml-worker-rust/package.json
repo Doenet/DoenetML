@@ -31,8 +31,7 @@
         "build:rust": "wireit",
         "build:rust-wasm-test": "wireit",
         "build:js": "wireit",
-        "build": "wireit",
-        "bench": "cargo bench -p doenetml-core"
+        "build": "wireit"
     },
     "wireit": {
         "build": {
