@@ -4,10 +4,14 @@ import ControlsStack from "../primitives/ControlsStack";
 import ControlCard from "../primitives/ControlCard";
 import ScalarControlCoordinator from "../primitives/ScalarControlCoordinator";
 import PointControlCoordinator from "../primitives/PointControlCoordinator";
+import type { Translator } from "../../../../i18n";
 import {
+    CircleControlsMode,
+    GraphControlCircle,
+    GraphControlRegularPolygon,
     GraphControlsFamilyProps,
     PointMoveRole,
-    RegularPolygonControlsMode,
+    normalizeCircleControlsMode,
     normalizeGraphControlsMode,
     normalizeRegularPolygonControlsMode,
     selectGraphControlsByType,
@@ -18,14 +22,12 @@ import {
 } from "../mathFormatParse";
 import { accessibleLabelText, renderLabelWithLatex } from "../labelWithLatex";
 
-type RegularPolygonSectionConfig = {
+type SectionConfig = {
     kind: "center" | "radius";
     sectionHeadingHasDivider: boolean;
 };
 
-function getRegularPolygonSections(
-    mode: RegularPolygonControlsMode,
-): RegularPolygonSectionConfig[] {
+function getSections(mode: CircleControlsMode): SectionConfig[] {
     if (mode === "center") {
         return [{ kind: "center", sectionHeadingHasDivider: false }];
     }
@@ -44,28 +46,84 @@ function getRegularPolygonSections(
     return [];
 }
 
-export default React.memo(function RegularPolygonControlsFamily({
+type RoundShape = GraphControlCircle | GraphControlRegularPolygon;
+
+/**
+ * A shape whose controls move its center and change its radius: a circle
+ * or a regular polygon. Its words are `t` calls with literal keys, as the
+ * catalogs are checked.
+ */
+type RoundShapeKind = {
+    type: "circle" | "regularPolygon";
+    /** The role its center's moves name, and the action they send. */
+    centerRole: PointMoveRole;
+    moveAction: string;
+    number: (shape: RoundShape) => number;
+    normalizeMode: (value: unknown) => CircleControlsMode;
+    /** How a failed commit of its radius names it. */
+    errorName: string;
+    cardLabel: (t: Translator, number: number) => string;
+    stackLabel: (t: Translator) => string;
+};
+
+const CIRCLE: RoundShapeKind = {
+    type: "circle",
+    centerRole: "center",
+    moveAction: "moveCircle",
+    number: (shape) => (shape as GraphControlCircle).circleNumber,
+    normalizeMode: normalizeCircleControlsMode,
+    errorName: "circle",
+    cardLabel: (t, number) =>
+        t("graph-controls-circle", { number }, `Circle ${number}`),
+    stackLabel: (t) =>
+        t("graph-controls-circles", undefined, "Circle controls"),
+};
+
+const REGULAR_POLYGON: RoundShapeKind = {
+    type: "regularPolygon",
+    centerRole: "regularPolygon",
+    moveAction: "movePolygonCenter",
+    number: (shape) =>
+        (shape as GraphControlRegularPolygon).regularPolygonNumber,
+    normalizeMode: normalizeRegularPolygonControlsMode,
+    errorName: "regular polygon",
+    cardLabel: (t, number) =>
+        t(
+            "graph-controls-regular-polygon",
+            { number },
+            `Regular polygon ${number}`,
+        ),
+    stackLabel: (t) =>
+        t(
+            "graph-controls-regular-polygons",
+            undefined,
+            "Regular polygon controls",
+        ),
+};
+
+function RoundShapeControlsFamily({
+    kind,
     id,
     SVs,
     callAction,
     isGraphControlExpanded,
     toggleGraphControlExpanded,
-}: GraphControlsFamilyProps) {
+}: GraphControlsFamilyProps & { kind: RoundShapeKind }) {
     const t = useT();
     const graphControlsMode = normalizeGraphControlsMode(SVs.addControls);
     if (graphControlsMode === "none") {
         return null;
     }
 
-    const regularPolygons = selectGraphControlsByType(
+    const shapes: RoundShape[] = selectGraphControlsByType(
         SVs.graphicalDescendantsForControls,
-        "regularPolygon",
+        kind.type,
     );
-    if (regularPolygons.length === 0) {
+    if (shapes.length === 0) {
         return null;
     }
 
-    async function moveRegularPolygonCenter({
+    async function moveCenter({
         componentIdx,
         pointRole,
         x,
@@ -80,32 +138,32 @@ export default React.memo(function RegularPolygonControlsFamily({
         transient: boolean;
         skippable: boolean;
     }) {
-        if (pointRole !== "regularPolygon") {
+        if (pointRole !== kind.centerRole) {
             return;
         }
 
         try {
             await callAction({
                 action: {
-                    actionName: "movePolygonCenter",
+                    actionName: kind.moveAction,
                     componentIdx,
                 },
                 args: {
                     center: [x, y],
-                    pointRole: "regularPolygon",
+                    pointRole: kind.centerRole,
                     transient,
                     skippable,
                 },
             });
         } catch (error) {
             console.error(
-                `[graph-controls] movePolygonCenter failed for component ${componentIdx}`,
+                `[graph-controls] ${kind.moveAction} failed for component ${componentIdx}`,
                 error,
             );
         }
     }
 
-    async function changeRegularPolygonRadius({
+    async function changeRadius({
         componentIdx,
         scalarRole,
         value,
@@ -150,59 +208,53 @@ export default React.memo(function RegularPolygonControlsFamily({
         Math.abs(SVs.yMax - SVs.yMin),
     );
 
-    const cards = regularPolygons
-        .map((regularPolygon) => {
-            const mode = normalizeRegularPolygonControlsMode(
-                regularPolygon.addControls,
-            );
-            const sections = getRegularPolygonSections(mode);
+    const cards = shapes
+        .map((shape) => {
+            const mode = kind.normalizeMode(shape.addControls);
+            const sections = getSections(mode);
             if (sections.length === 0) {
                 return null;
             }
 
-            const fallbackLabel = t(
-                "graph-controls-regular-polygon",
-                { number: regularPolygon.regularPolygonNumber },
-                `Regular polygon ${regularPolygon.regularPolygonNumber}`,
-            );
+            const fallbackLabel = kind.cardLabel(t, kind.number(shape));
             const labelForAria = accessibleLabelText({
-                label: regularPolygon.label,
-                labelHasLatex: regularPolygon.labelHasLatex,
+                label: shape.label,
+                labelHasLatex: shape.labelHasLatex,
                 fallback: fallbackLabel,
             });
-            const labelForDisplay = regularPolygon.label.trim()
+            const labelForDisplay = shape.label.trim()
                 ? renderLabelWithLatex({
-                      label: regularPolygon.label,
-                      labelHasLatex: regularPolygon.labelHasLatex,
+                      label: shape.label,
+                      labelHasLatex: shape.labelHasLatex,
                   })
                 : fallbackLabel;
 
-            const radiusMax = Math.max(defaultRadiusMax, regularPolygon.radius);
+            const radiusMax = Math.max(defaultRadiusMax, shape.radius);
             const radiusStep = radiusMax > 0 ? radiusMax / 100 : 1;
+
+            const headingId = `${id}-${kind.type}-${shape.componentIdx}-heading`;
 
             return (
                 <ControlCard
-                    key={regularPolygon.componentIdx}
-                    id={`${id}-regularPolygon-${regularPolygon.componentIdx}`}
-                    headingId={`${id}-regularPolygon-${regularPolygon.componentIdx}-heading`}
-                    contentId={`${id}-regularPolygon-${regularPolygon.componentIdx}-content`}
+                    key={shape.componentIdx}
+                    id={`${id}-${kind.type}-${shape.componentIdx}`}
+                    headingId={headingId}
+                    contentId={`${id}-${kind.type}-${shape.componentIdx}-content`}
                     heading={labelForDisplay}
                     disclosureControlLabel={labelForAria}
-                    isExpanded={isGraphControlExpanded(
-                        regularPolygon.componentIdx,
-                    )}
+                    isExpanded={isGraphControlExpanded(shape.componentIdx)}
                     onToggleExpanded={() =>
-                        toggleGraphControlExpanded(regularPolygon.componentIdx)
+                        toggleGraphControlExpanded(shape.componentIdx)
                     }
                 >
                     {sections.map((section) =>
                         section.kind === "center" ? (
                             <PointControlCoordinator
-                                key={`${regularPolygon.componentIdx}-center`}
+                                key={`${shape.componentIdx}-center`}
                                 id={id}
-                                controlId={`regularPolygon-${regularPolygon.componentIdx}-center`}
-                                componentIdx={regularPolygon.componentIdx}
-                                pointRole="regularPolygon"
+                                controlId={`${kind.type}-${shape.componentIdx}-center`}
+                                componentIdx={shape.componentIdx}
+                                pointRole={kind.centerRole}
                                 sectionHeading={t(
                                     "graph-controls-center",
                                     undefined,
@@ -243,26 +295,23 @@ export default React.memo(function RegularPolygonControlsFamily({
                                 )}
                                 graphControlsMode={graphControlsMode}
                                 pointControlsMode="both"
-                                x={regularPolygon.center.x}
-                                y={regularPolygon.center.y}
+                                x={shape.center.x}
+                                y={shape.center.y}
                                 xMin={SVs.xMin}
                                 xMax={SVs.xMax}
                                 yMin={SVs.yMin}
                                 yMax={SVs.yMax}
                                 formatCoordinate={(value) =>
-                                    formatCoordinateForControls(
-                                        value,
-                                        regularPolygon,
-                                    )
+                                    formatCoordinateForControls(value, shape)
                                 }
-                                onMovePointLike={moveRegularPolygonCenter}
+                                onMovePointLike={moveCenter}
                             />
                         ) : (
                             <ScalarControlCoordinator
-                                key={`${regularPolygon.componentIdx}-radius`}
+                                key={`${shape.componentIdx}-radius`}
                                 id={id}
-                                controlId={`regularPolygon-${regularPolygon.componentIdx}-radius`}
-                                componentIdx={regularPolygon.componentIdx}
+                                controlId={`${kind.type}-${shape.componentIdx}-radius`}
+                                componentIdx={shape.componentIdx}
                                 scalarRole="radius"
                                 sectionHeading={t(
                                     "graph-controls-radius",
@@ -278,18 +327,15 @@ export default React.memo(function RegularPolygonControlsFamily({
                                     "radius",
                                 )}
                                 graphControlsMode={graphControlsMode}
-                                value={regularPolygon.radius}
+                                value={shape.radius}
                                 min={0}
                                 max={radiusMax}
                                 step={radiusStep}
                                 formatValue={(value) =>
-                                    formatCoordinateForControls(
-                                        value,
-                                        regularPolygon,
-                                    )
+                                    formatCoordinateForControls(value, shape)
                                 }
                                 parseValue={parseSingleMathNumber}
-                                controlFamily="regularPolygon"
+                                controlFamily={kind.type}
                                 sliderAriaLabel={t(
                                     "graph-controls-radius-for",
                                     { label: labelForAria },
@@ -300,8 +346,8 @@ export default React.memo(function RegularPolygonControlsFamily({
                                     { label: labelForAria },
                                     `radius input for ${labelForAria}`,
                                 )}
-                                commitErrorContext={`[graph-controls] failed to commit regular polygon ${regularPolygon.componentIdx} radius input`}
-                                onUpdateScalar={changeRegularPolygonRadius}
+                                commitErrorContext={`[graph-controls] failed to commit ${kind.errorName} ${shape.componentIdx} radius input`}
+                                onUpdateScalar={changeRadius}
                             />
                         ),
                     )}
@@ -316,14 +362,22 @@ export default React.memo(function RegularPolygonControlsFamily({
 
     return (
         <ControlsStack
-            id={`${id}-regularPolygons`}
-            ariaLabel={t(
-                "graph-controls-regular-polygons",
-                undefined,
-                "Regular polygon controls",
-            )}
+            id={`${id}-${kind.type}s`}
+            ariaLabel={kind.stackLabel(t)}
         >
             {cards}
         </ControlsStack>
     );
+}
+
+export const CircleControlsFamily = React.memo(function CircleControlsFamily(
+    props: GraphControlsFamilyProps,
+) {
+    return <RoundShapeControlsFamily kind={CIRCLE} {...props} />;
 });
+
+export const RegularPolygonControlsFamily = React.memo(
+    function RegularPolygonControlsFamily(props: GraphControlsFamilyProps) {
+        return <RoundShapeControlsFamily kind={REGULAR_POLYGON} {...props} />;
+    },
+);
