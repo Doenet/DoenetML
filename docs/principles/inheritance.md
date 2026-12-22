@@ -5497,6 +5497,43 @@ expectedFailures:
             - "after the load: shows"
 ```
 
+```yaml case
+name: a math's displayDecimals and displaySmallAsZero follow an extend or a copy of its value, and one written there wins
+principle: COPIES-1.5
+doenetML: |
+    <setup><math name="a" displayDigits="2">8.5203845251</math><math name="b" displayDecimals="4">8.5203845251</math><math name="z" displaySmallAsZero="false">0.000000000000000015382487</math></setup>
+    <p><math extend="$b.value"/>|<math extend="$z.value"/></p>
+    <p><math copy="$a.value"/>|<math copy="$a.value" displayDigits="5"/>|<math copy="$b.value"/>|<math copy="$z.value"/>|<math copy="$z.value" displaySmallAsZero="true"/></p>
+expect: { shows: "8.5204|1.54 10^{-17} 8.5|8.5204|8.5204|1.54 10^{-17}|0" }
+expectedFailures:
+    cells:
+        ref: "#3477"
+        reason: "a copy of a math's value as a math is unsupported"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported at "<math copy=\"$a.value\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<math copy=\"$a.value\" displayDigits=\"5\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<math copy=\"$b.value\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<math copy=\"$z.value\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<math copy=\"$z.value\" displaySmallAsZero=\"true\"/>"'
+```
+
+```yaml case
+name: a setting written on an extend or a copy of a math's value wins over the source's
+principle: REFERENCES-1.5
+doenetML: |
+    <setup><math name="b" displayDecimals="4">8.5203845251</math><math name="z" displaySmallAsZero="false">0.000000000000000015382487</math></setup>
+    <p><math extend="$b.value" displayDecimals="6"/>|<math extend="$z.value" displaySmallAsZero="true"/></p><p><math copy="$b.value" displayDecimals="6"/></p>
+expect: { shows: "8.520385|0 8.520385" }
+expectedFailures:
+    cells:
+        ref: "#3477"
+        reason: "a copy of a math's value as a math is unsupported"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported at "<math copy=\"$b.value\" displayDecimals=\"6\"/>"'
+```
+
 
 ### INHERITANCE-1.9: an object's label, and the label of a reference to it
 
