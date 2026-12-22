@@ -629,6 +629,7 @@ expectedFailures:
 **Statement.** A repeat's index `$i` is the integer k in iteration k: `<integer extend="$i"/>` is an
 integer. It is generated, whatever `for` holds, so it is fixed (INHERITANCE-2.3): a change to it, from
 an input bound to it, an `<updateValue>` or a drag of what reads it, is refused, as decided on #3792.
+An `<updateValue>` aimed at it can never act, so it is an error at load (ACTIONS-1.2).
 
 ```yaml case
 principle: INHERITANCE-1.6
@@ -865,50 +866,39 @@ expectedFailures:
 
 ```yaml case
 principle: [INHERITANCE-2.3, ACTIONS-1.2]
-name: an updateValue on the index of a literal for is refused, with a warning
+name: an updateValue on the index of a literal for is an error at load
 doenetML: |
     <repeat for="a b" indexName="i" name="r"><p>$i</p></repeat>
     <updateValue name="uv" target="$r[2].i" newValue="7"/>
     <number name="free">0</number><updateValue name="freeClick" target="$free" newValue="$free+1"/>
 expect:
-    shows: "1 2 0"
+    shows: "1 2 ⟦⟧ 0"
     diagnostics:
-        - {
-              level: warning,
-              marks: '<updateValue name="uv" target="$r[2].i" newValue="7"/>',
-          }
+        - { level: error, marks: '<updateValue name="uv" target="$r[2].i" newValue="7"/>' }
 steps:
-    - do: click
-      name: uv
-      expect:
-          shows: "1 2 0"
-          diagnostics:
-              - {
-                    level: warning,
-                    marks: '<updateValue name="uv" target="$r[2].i" newValue="7"/>',
-                }
     - do: click
       name: freeClick
       expect:
-          shows: "1 2 1"
+          shows: "1 2 ⟦⟧ 1"
           diagnostics:
-              - {
-                    level: warning,
-                    marks: '<updateValue name="uv" target="$r[2].i" newValue="7"/>',
-                }
+              - { level: error, marks: '<updateValue name="uv" target="$r[2].i" newValue="7"/>' }
 expectedFailures:
     js:
-        ref: "#3178"
-        reason: "no warning at the updateValue: the click silently changes nothing"
+        ref: "#4120"
+        reason: "no error at load: the updateValue is a button whose click silently changes nothing"
         fails:
-            - 'after the load: no warning at "<updateValue name=\"uv\"'
-            - 'after step 1 (click): no warning at "<updateValue name=\"uv\"'
-            - 'after step 2 (click): no warning at "<updateValue name=\"uv\"'
+            - "after the load: shows"
+            - 'after the load: no error at "<updateValue name=\"uv\"'
+            - "after step 1 (click): shows"
+            - 'after step 1 (click): no error at "<updateValue name=\"uv\"'
     cells:
-        ref: "#3178"
-        reason: "the warning comes only once the updateValue is clicked"
+        ref: "#4120"
+        reason: "no error at load: the updateValue is a button"
         fails:
-            - 'after the load: no warning at "<updateValue name=\"uv\"'
+            - "after the load: shows"
+            - 'after the load: no error at "<updateValue name=\"uv\"'
+            - "after step 1 (click): shows"
+            - 'after step 1 (click): no error at "<updateValue name=\"uv\"'
 ```
 
 ```yaml case
@@ -1181,8 +1171,10 @@ expectedFailures:
 would through the same DoenetML written once (INTERACTION-1.2, INTERACTION-1.3): to the entry of a
 list the template reads at the index (`$l[$i]`), to the item that is `$v`
 (repeat.value-takes-change), and to a value read from outside the repeat, which then changes in
-every iteration. The index takes none (repeat.index). Where the template combines more than one value
-that can change, the change is refused and the iteration snaps back (INTERACTION-2.2).
+every iteration. The index takes none (repeat.index), nor does a generated value, so an
+`<updateValue>` aimed at either is an error at load (ACTIONS-1.2). Where the template combines
+more than one value that can change, the change is refused and the iteration snaps back
+(INTERACTION-2.2).
 
 ```yaml case
 name: a drag of a point in an iteration changes the values it reads from outside the repeat
@@ -1634,47 +1626,38 @@ expectedFailures:
 ```
 
 ```yaml case
-name: an updateValue with no type writes an iteration's entry as a number; one on a generated value warns and changes nothing
+name: an updateValue with no type writes an iteration's entry as a number; one on a generated value is an error at load
 principle: [ACTIONS-1.3, ACTIONS-1.2, INHERITANCE-2.3]
 doenetML: <list name="l" type="number">1 2 3</list><p><repeat name="r" for="$l" valueName="v"><number>$v + 10</number></repeat></p><updateValue name="u" target="$r[2]" newValue="$r[2]+1"/><p><repeatForSequence name="s" from="1" to="3" valueName="v"><number>$v</number></repeatForSequence></p><updateValue name="u2" target="$s[2]" newValue="9"/>
 expect:
-    shows: "1, 2, 3 11, 12, 13 1, 2, 3"
+    shows: "1, 2, 3 11, 12, 13 1, 2, 3 ⟦⟧"
     diagnostics:
-        - {
-              level: warning,
-              marks: '<updateValue name="u2" target="$s[2]" newValue="9"/>',
-          }
+        - { level: error, marks: '<updateValue name="u2" target="$s[2]" newValue="9"/>' }
 steps:
-    - do: click
-      name: u2
-      expect:
-          shows: "1, 2, 3 11, 12, 13 1, 2, 3"
-          diagnostics:
-              - {
-                    level: warning,
-                    marks: '<updateValue name="u2" target="$s[2]" newValue="9"/>',
-                }
     - do: click
       name: u
       expect:
-          shows: "1, 3, 3 11, 13, 13 1, 2, 3"
+          shows: "1, 3, 3 11, 13, 13 1, 2, 3 ⟦⟧"
           diagnostics:
-              - {
-                    level: warning,
-                    marks: '<updateValue name="u2" target="$s[2]" newValue="9"/>',
-                }
+              - { level: error, marks: '<updateValue name="u2" target="$s[2]" newValue="9"/>' }
 expectedFailures:
     js:
-        ref: "#3178"
-        reason: "no warning at the <updateValue> whose target is a generated value"
+        ref: "#4120"
+        reason: "no error at load: the updateValue on the generated value is a button"
         fails:
-            - 'after the load: no warning at "<updateValue name=\"u2\"'
-            - 'after step 1 (click): no warning at "<updateValue name=\"u2\"'
-            - 'after step 2 (click): no warning at "<updateValue name=\"u2\"'
+            - "after the load: shows"
+            - 'after the load: no error at "<updateValue name=\"u2\"'
+            - "after step 1 (click): shows"
+            - 'after step 1 (click): no error at "<updateValue name=\"u2\"'
     cells:
-        ref: "#3462"
-        reason: "the list entry written is lost at the save-and-reload round trip"
+        ref: "#4120, #3462"
+        reason: "no error at load: the updateValue on the generated value is a button, with a warning (w0223); and the list entry written is lost at the save-and-reload round trip"
         fails:
+            - "after the load: shows"
+            - 'after the load: no error at "<updateValue name=\"u2\"'
+            - 'unexpected warning doenet-w0223 at "<updateValue name=\"u2\"'
+            - "after step 1 (click): shows"
+            - 'after step 1 (click): no error at "<updateValue name=\"u2\"'
             - "after a save and reload: <document>"
             - "after a save and reload: it saves"
 ```
