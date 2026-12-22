@@ -2173,7 +2173,14 @@ mod tests {
         // (#4240).
         // `warn_at_member` marks a constraint's own warning at it
         // (`doenet-w0222` at a `<constrainToAngles>`, #2962).
-        const PLAN_CTX_METHODS: usize = 108;
+        // `warn_at_child_attribute` marks a child's attribute, a choice's
+        // ignored `preSelect` (choiceInput.preselect).
+        // `extend_input_in` finds an input in a referent's choice, which
+        // an inline extend can't show (choiceInput.inline), and
+        // `extend_attr_text` the `inline` its referent writes.
+        // `notation_latex` is math notation's LaTeX, an `<m>`'s and an
+        // `<md>`'s `latex` (#4266).
+        const PLAN_CTX_METHODS: usize = 112;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

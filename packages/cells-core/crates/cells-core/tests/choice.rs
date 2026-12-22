@@ -125,8 +125,9 @@ fn an_extend_of_a_reactive_choice_is_of_its_cases_one_component() {
         (
             r#"<case condition="$b"><number>3</number></case><else><number>4</number></else>"#,
             "number",
-            ("3", "6"),
-            ("4", "8"),
+            // A math shows what is written, the number in it (#3471).
+            ("3", "2 * 3"),
+            ("4", "2 * 4"),
         ),
         (
             r#"<case condition="$b"><number>3</number></case><else><math>x+1</math></else>"#,
