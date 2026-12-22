@@ -6,7 +6,7 @@ named constants and division by zero are numbers: cells 8 · essential 0 · cons
 an indeterminate form is NaN: cells 8 · essential 0 · constant 8 · instrs 0 · components 7
 a number reading a math cell holds the number its expression is: cells 46 · essential 10 · constant 25 · instrs 11 · components 16
 an input bound to a literal number writes it: cells 20 · essential 5 · constant 11 · instrs 4 · components 5
-an updateValue targeting a literal number sets it: cells 9 · essential 1 · constant 8 · instrs 0 · components 5
+an updateValue targeting a literal number sets it: cells 11 · essential 1 · constant 10 · instrs 0 · components 5
 dragging a point whose coordinate is a literal number writes it: cells 25 · essential 6 · constant 19 · instrs 0 · components 4
 a request through a lowered expression lands on the number it reads: cells 22 · essential 5 · constant 12 · instrs 5 · components 5
 a text inside its math is the number it writes: cells 12 · essential 0 · constant 12 · instrs 0 · components 5
