@@ -1080,7 +1080,7 @@ fn run_text(
             let words = matches!(
                 kind,
                 SymKind::JoinWith {
-                    sep: texts::Sep::Words,
+                    sep: texts::Sep::Words | texts::Sep::Commas,
                     ..
                 }
             );

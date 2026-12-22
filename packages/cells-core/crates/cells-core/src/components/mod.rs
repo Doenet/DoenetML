@@ -2173,7 +2173,9 @@ mod tests {
         // (#4240).
         // `warn_at_member` marks a constraint's own warning at it
         // (`doenet-w0222` at a `<constrainToAngles>`, #2962).
-        const PLAN_CTX_METHODS: usize = 108;
+        // `answer_list_entry`: a choice input that selects several reads
+        // each place its answer submitted, its response's texts (#3762).
+        const PLAN_CTX_METHODS: usize = 109;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text
