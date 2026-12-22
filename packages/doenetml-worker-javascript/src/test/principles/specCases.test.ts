@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { principles } from "./registry";
-import { caseProblems, casesFromMarkdown, readCaseFiles } from "./specCases";
+import {
+    caseProblems,
+    casesFromMarkdown,
+    docsExpectationProblems,
+    readCaseFiles,
+} from "./specCases";
 import { namedFailuresProblem } from "./namedFailures";
 
 const spec = [
@@ -233,6 +238,40 @@ describe("Spec-file cases", () => {
         ).eqls(["step 1: only a choose step has a text or an index"]);
     });
 
+    it("a typeCell gives a cell's address and a text, and only it has a cell", () => {
+        const problems = (step: any) =>
+            caseProblems({
+                name: "x",
+                doenetML: "",
+                expect: {},
+                steps: [{ ...step, expect: {} }],
+            });
+        expect(
+            problems({ do: "typeCell", name: "s", cell: "B3", value: "5" }),
+        ).eqls([]);
+        expect(
+            problems({ do: "typeCell", name: "s", cell: "AA12", value: "" }),
+        ).eqls([]);
+        for (const cell of [undefined, "b3", "B0", "3B", "B", 3]) {
+            expect(
+                problems({ do: "typeCell", name: "s", cell, value: "5" }),
+            ).eqls([
+                "step 1 (typeCell): cell is not a cell's address, column letters then a row from 1 (B3)",
+            ]);
+        }
+        expect(
+            problems({ do: "typeCell", name: "s", cell: "B3", value: 5 }),
+        ).eqls([
+            'step 1 (typeCell): value is not text (quote it; "" clears the cell)',
+        ]);
+        expect(problems({ do: "typeCell", cell: "B3", value: "5" })).eqls([
+            "step 1 (typeCell) names no spreadsheet",
+        ]);
+        expect(problems({ do: "click", name: "b", cell: "B3" })).eqls([
+            "step 1: only a typeCell step has a cell",
+        ]);
+    });
+
     it("a wait gives its ms, a number above 0, and nothing else does", () => {
         const problems = (step: any) =>
             caseProblems({
@@ -289,6 +328,30 @@ describe("Spec-file cases", () => {
             ]);
         }
         expect(drag(2, "click")).eqls(["step 1: only a drag has a part"]);
+    });
+
+    it("checks a drag's path: places, on a drag only", () => {
+        const drag = (path: unknown, step: string = "drag") =>
+            caseProblems({
+                name: "x",
+                doenetML: "",
+                expect: {},
+                steps: [{ do: step, name: "P", to: [1, 2], path, expect: {} }],
+            });
+        expect(
+            drag([
+                [2, 5],
+                [4, 5],
+            ]),
+        ).eqls([]);
+        for (const path of [[], [[1]], [[1, "2"]], [1, 2], "[[1, 2]]"]) {
+            expect(drag(path)).eqls([
+                "step 1: path is not a list of places, [[x1, y1], [x2, y2], …]",
+            ]);
+        }
+        expect(drag([[1, 2]], "click")).eqls([
+            "step 1: only a drag has a path",
+        ]);
     });
 
     it("refuses an expected failure that doesn't name what fails, naming its line", () => {
@@ -598,6 +661,100 @@ describe("Spec-file cases", () => {
         ]);
     });
 
+    it("checks the form of a reader's style overrides", () => {
+        const problems = (styleOverrides: unknown) =>
+            caseProblems({
+                name: "x",
+                doenetML: "",
+                expect: {},
+                styleOverrides,
+            });
+        expect(
+            problems({
+                palette: "grayscale",
+                styles: {
+                    0: { textColor: "red" },
+                    "12": { markerColor: "purple", lineWidth: 3 },
+                },
+            }),
+        ).eqls([]);
+        expect(problems({})).eqls([]);
+        expect(problems(null)).eqls([
+            "styleOverrides is not a mapping with a palette or styles",
+        ]);
+        expect(problems({ palette: 2, colors: {} })).eqls([
+            'styleOverrides: unknown key "colors"',
+            "styleOverrides: palette is not a palette's name",
+        ]);
+        expect(problems({ styles: [] })).eqls([
+            "styleOverrides: styles is not a mapping from style numbers to values",
+        ]);
+        expect(
+            problems({
+                styles: { one: {}, "-1": { lineColor: "red" }, 2: "red" },
+            }),
+        ).eqls([
+            "styleOverrides: styles.2 is not a mapping from style keys to values",
+            'styleOverrides: styles: "one" is not a style number',
+            'styleOverrides: styles: "-1" is not a style number',
+        ]);
+        expect(problems({ styles: { 1: { markerColor: ["red"] } } })).eqls([
+            "styleOverrides: styles.1.markerColor is not a number, a text or a boolean",
+        ]);
+        // `markerFilled` is a reader's to give, and a boolean.
+        expect(
+            problems({ styles: { 1: { markerFilled: false, lineWidth: 4 } } }),
+        ).eqls([]);
+        // A docs example is shown as an author sees it.
+        expect(
+            docsExpectationProblems({
+                expect: {},
+                styleOverrides: { palette: "grayscale" },
+            }),
+        ).eqls([
+            'no "styleOverrides" in an expectation: an example is shown as an author sees it, with no reader\'s style overrides',
+        ]);
+    });
+
+    it("a setStyleOverrides gives its styleOverrides, or null, and nothing else does", () => {
+        const problems = (step: any) =>
+            caseProblems({
+                name: "x",
+                doenetML: "",
+                expect: {},
+                steps: [{ ...step, expect: {} }],
+            });
+        expect(
+            problems({
+                do: "setStyleOverrides",
+                styleOverrides: { palette: "grayscale" },
+            }),
+        ).eqls([]);
+        expect(
+            problems({ do: "setStyleOverrides", styleOverrides: null }),
+        ).eqls([]);
+        expect(problems({ do: "setStyleOverrides" })).eqls([
+            "step 1 (setStyleOverrides): no styleOverrides (null clears them)",
+        ]);
+        expect(
+            problems({ do: "setStyleOverrides", styleOverrides: "grayscale" }),
+        ).eqls([
+            "step 1 (setStyleOverrides): styleOverrides is not a mapping with a palette or styles",
+        ]);
+        expect(
+            problems({
+                do: "setStyleOverrides",
+                name: "P",
+                styleOverrides: null,
+            }),
+        ).eqls([
+            "step 1: a setStyleOverrides has no name: the overrides are the whole document's",
+        ]);
+        expect(
+            problems({ do: "reload", styleOverrides: { palette: "x" } }),
+        ).eqls(["step 1: only a setStyleOverrides has styleOverrides"]);
+    });
+
     it("refuses a «≠a» whose «a» nothing before it writes", () => {
         const problems = (c: Record<string, unknown>) =>
             caseProblems({ name: "x", doenetML: "", ...c });
@@ -701,6 +858,32 @@ describe("Spec-file cases", () => {
             "expect: renders s: center is not a list of numbers",
             "expect: renders s: verticesMovable is not a list of booleans",
             "expect: renders s: radius is not a number",
+        ]);
+        expect(
+            problems({
+                f: {
+                    extent: [0, null],
+                    passesThrough: [
+                        [1, 2],
+                        [3, null],
+                    ],
+                },
+            }),
+        ).eqls([]);
+        expect(problems({ f: { extent: null } })).eqls([]);
+        expect(
+            problems({
+                f: {
+                    extent: [0],
+                    passesThrough: [
+                        [1, "2"],
+                        [null, 1],
+                    ],
+                },
+            }),
+        ).eqls([
+            "expect: renders f: extent is not two numbers (null for an end at the graph's edge), or null (drawn over no x range within the graph)",
+            "expect: renders f: passesThrough is not a list of points [x, y] (y null where it isn't drawn)",
         ]);
         expect(
             problems({

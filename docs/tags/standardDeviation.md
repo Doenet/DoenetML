@@ -21,12 +21,6 @@ info when a value leaves it none for now (DIAGNOSTICS-2.2).
 name: the sample standard deviation, or the population's
 doenetML: <p><standardDeviation>2 4 4 4 5 5 7 9</standardDeviation> <standardDeviation population>2 4 4 4 5 5 7 9</standardDeviation></p>
 expect: { shows: "2.14 2" }
-expectedFailures:
-    cells:
-        ref: "#4233"
-        reason: "every digit is shown, not the default rounding"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -45,12 +39,6 @@ expectedFailures:
 name: a reference to a list is its entries
 doenetML: <list name="l" type="number">4 1 3 2</list><p><standardDeviation>$l</standardDeviation></p>
 expect: { shows: "4, 1, 3, 2 1.29" }
-expectedFailures:
-    cells:
-        ref: "#4233"
-        reason: "every digit is shown, not the default rounding"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -61,18 +49,6 @@ expect:
     shows: "a＿b"
     diagnostics:
         - { level: warning, marks: <standardDeviation/> }
-expectedFailures:
-    js:
-        ref: "#4235"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<standardDeviation/>"'
-    cells:
-        ref: "#4235"
-        reason: "NaN, with no warning"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "<standardDeviation/>"'
 ```
 
 ```yaml case

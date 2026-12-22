@@ -4,7 +4,7 @@
  * draws a graph (`loadGraphRenderers` in `renderers.ts`), so a page
  * without one does not fetch JSXGraph.
  */
-import { Graph } from "./doenet/graph";
+import { Graph, GraphInGraph } from "./doenet/graph";
 import { AngleInGraph } from "./doenet/graph-angle";
 import { CircleInGraph } from "./doenet/graph-circle";
 import { CobwebPolylineInGraph } from "./doenet/graph-cobweb-polyline";
@@ -50,6 +50,7 @@ export const GRAPH_RENDERERS = {
     // A `<label>` the core sends: in a graph a text at its anchor,
     // elsewhere DoenetViewer's span (`./doenet/label`).
     // Inputs and buttons, over the board's corner (see `inGraphControl`).
+    GraphInGraph,
     BooleanInputInGraph: inGraphControl(BooleanInput),
     ButtonInGraph: inGraphControl(Button),
     ChoiceInputInGraph: inGraphControl(ChoiceInput),

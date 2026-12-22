@@ -231,8 +231,6 @@ expectedFailures:
         reason: "an error at the whole slider, which is not made"
         fails:
             - "after the load: renders s: it is"
-            - 'after the load: no error at "initialValue=\"x\""'
-            - 'after the load: unexpected error cells-bad-attribute-value at "<slider name=\"s\"'
 ```
 
 ```yaml case
@@ -825,8 +823,8 @@ expectedFailures:
             - "after step 1 (slide): renders s: valueShown"
             - 'after step 1 (slide): unexpected error cells-bad-attribute-value at "initialValue=\"b\""'
             - 'after step 1 (slide): unexpected error cells-unknown-prop at "$s.items"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "type=\"text\""'
-            - 'after step 1 (slide): unexpected error cells-unsupported-attribute at "type=\"text\""'
+            - 'after the load: unexpected error cells-bad-attribute-value at "initialValue=\"b\""'
+            - 'after step 1 (slide): unexpected error cells-bad-attribute-value at "initialValue=\"b\""'
 ```
 
 ```yaml case
@@ -897,8 +895,6 @@ expectedFailures:
         reason: "a slider takes no type, so any text is an error, at the whole slider, which is not made"
         fails:
             - "after the load: renders t: it is"
-            - 'after the load: no error at "initialValue=\"z\""'
-            - 'after the load: unexpected error cells-bad-attribute-value at "<slider name=\"t\"'
 ```
 
 ```yaml case
@@ -958,10 +954,7 @@ expectedFailures:
         reason: "width, showValue and showTicks are refused, and none of what they set is sent"
         fails:
             - "after the load: renders a: valueShown"
-            - "after the load: renders a: ticks"
             - "after the load: renders a: width"
-            - "after the load: renders b: valueShown"
-            - "after the load: renders b: ticks"
             - "after the load: renders b: width"
             - "after the load: renders c: valueShown"
             - "after the load: renders c: width"
@@ -995,16 +988,6 @@ steps:
       name: free
       to: 5
       expect: { renders: { free: { value: 5 } } }
-expectedFailures:
-    cells:
-        ref: "#4264"
-        reason: "a slider takes no disabled, and moves"
-        fails:
-            - 'after the load: unexpected error cells-unsupported-attribute at "<slider name=\"d\" disabled/>"'
-            - "after step 1 (slide): renders d: value"
-            - 'after step 1 (slide): unexpected error cells-unsupported-attribute at "<slider name=\"d\" disabled/>"'
-            - 'after step 2 (slide): unexpected error cells-unsupported-attribute at "<slider name=\"d\" disabled/>"'
-            - 'after step 3 (slide): unexpected error cells-unsupported-attribute at "<slider name=\"d\" disabled/>"'
 ```
 
 ```yaml case
@@ -1023,15 +1006,6 @@ steps:
       name: free
       to: 5
       expect: { renders: { free: { value: 5 } } }
-expectedFailures:
-    cells:
-        ref: "#2982"
-        reason: "a section takes no disabled, and the slider moves"
-        fails:
-            - 'after the load: unexpected error cells-unsupported-attribute at "<section disabled><slider name=\"g\"/></section>"'
-            - "after step 1 (slide): renders g: value"
-            - 'after step 1 (slide): unexpected error cells-unsupported-attribute at "<section disabled><slider name=\"g\"/></section>"'
-            - 'after step 2 (slide): unexpected error cells-unsupported-attribute at "<section disabled><slider name=\"g\"/></section>"'
 ```
 
 ```yaml case

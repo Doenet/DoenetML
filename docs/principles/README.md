@@ -384,6 +384,14 @@ expectedFailures:
   created with them, at the load and at every `reload` and `load` step. Without it, each core has
   the viewer's defaults. A docs expectation has none: an example is shown with the flags as they
   are.
+- `styleOverrides` (optional): a reader's style overrides, as a host gives them to the viewer: a
+  palette, by name, the whole document is drawn in (`palette: grayscale`), and values for a style
+  number, each a number, a text or a boolean (`styles: { 1: { markerColor: purple } }`):
+  `styleOverrides: { palette: grayscale, styles: { 1: { markerColor: purple } } }`. They are the
+  host's, not the document's: each core is created with them at the load and at every `reload`
+  and `load` step, as they are then (a `setStyleOverrides` step changes them). A core that doesn't
+  take them fails the case at the load (`does not load: Error: the cells core takes no reader's
+  style overrides`). A docs expectation has none: an example is shown as an author sees it.
 - `expect`: what must hold after the load.
 - `steps` (optional): what the reader does next, each followed by its own `expect`.
 - `expectedFailures` (optional): `{ js: { ref, reason, fails }, cells: { ref, reason, fails } }`,
@@ -454,12 +462,14 @@ single quotes, where a backslash is only itself. The runner refuses an expected 
 | `setBoolean` | `name`, `value` (`true`, `false`) | checks or unchecks the boolean input `name` |
 | `slide` | `name`, `to` | moves the handle of the slider `name` to `to`, a number (or the text, in a slider of texts), and lets go; the slider goes to the nearest value it takes, and takes no text it doesn't hold |
 | `choose` | `name`, and `text` or `index` | chooses in the choice input `name`: the choice drawn with the text `text`, or drawn at the place `index`, from 1, in the order shown; with `selectMultiple`, a list of them, which is then every choice selected (`text: [cat, dog]`; `text: []` unchecks them all) |
-| `click` | `name` | clicks the button `name` (an `<updateValue>`, `<callAction>` or `<triggerSet>`), or the point, polygon (a `<triangle>`, a `<rectangle>`, a `<regularPolygon>`), line segment or polyline `name` |
+| `click` | `name` | clicks the button `name` (an `<updateValue>`, `<callAction>` or `<triggerSet>`), or the point, polygon (a `<triangle>`, a `<rectangle>`, a `<regularPolygon>`), line segment, polyline, line or circle `name` |
 | `submit` | `name` | clicks the check-work button of the answer `name` (or of a `<pretzel>`, `<matching>` or `<cardSort>`, graded as one), or of the container `name` with section-wide check work, which submits every answer in it |
-| `drag` | `name`, `to`, `part` (optional) | drags the object `name` and lets go: a point to `to`, `[x, y]`; a vector by its `part`, `head` (the default) or `tail` to `to`, `[x, y]`, or `whole`, by the arrow, until its tail and head are `to`, `[[x1, y1], [x2, y2]]` (the arrow moves rigidly: `to` must keep the displacement the vector is drawn with, or the step fails, unless a check has failed before it); a circle by its center to `to`; a whole line or segment until its two points are `to`, `[[x1, y1], [x2, y2]]`; a whole polygon (a `<triangle>`, a `<rectangle>`, a `<regularPolygon>`) or `<polyline>` until its vertices are `to`, every one (a whole line, segment, polygon or polyline moves rigidly too: `to` must move each point drawn as it moves the first, or the step fails, unless a check has failed before it); with `part` a number, from 1, one vertex of a polygon or a polyline, or one endpoint of a segment, alone, to `to`, `[x, y]` (`part: 2`, the second; the step fails for a vertex past the last one drawn, unless a check has failed before it); what a graph places at an anchor (a text, a math, an `<m>` or another display math, a number, a label, an input, a button, an image) by its anchor to `to` |
+| `drag` | `name`, `to`, `part` (optional), `path` (optional) | drags the object `name` and lets go: a point to `to`, `[x, y]`, and with `path`, `[[x1, y1], [x2, y2], …]`, in one drag that passes through those places on the way, from press to release (the moves each core's renderer sends while the pointer moves, transient on the JavaScript core; the step fails for a `path` on anything but a point; without `path`, each drag step is a drag of its own, sending only its end); a vector by its `part`, `head` (the default) or `tail` to `to`, `[x, y]`, or `whole`, by the arrow, until its tail and head are `to`, `[[x1, y1], [x2, y2]]` (the arrow moves rigidly: `to` must keep the displacement the vector is drawn with, or the step fails, unless a check has failed before it); a circle by its center to `to`, `[x, y]` (the points it passes through move with it, the whole circle as its center); a whole line or segment until its two points are `to`, `[[x1, y1], [x2, y2]]`; a whole polygon (a `<triangle>`, a `<rectangle>`, a `<regularPolygon>`) or `<polyline>` until its vertices are `to`, every one (a whole line, segment, polygon or polyline moves rigidly too: `to` must move each point drawn as it moves the first, or the step fails, unless a check has failed before it); with `part` a number, from 1, one vertex of a polygon or a polyline, or one endpoint of a segment, alone, to `to`, `[x, y]` (`part: 2`, the second; the step fails for a vertex past the last one drawn, unless a check has failed before it); what a graph places at an anchor (a text, a math, an `<m>` or another display math, a number, a label, an input, a button, an image) by its anchor to `to` |
+| `typeCell` | `name`, `cell`, `value` (text) | types `value` into the cell at `cell`, an address (`B3`, column letters then a row from 1), of the spreadsheet `name`, and leaves the cell: a cell a `<cell>` is written at or a place none fills; `value: ""` clears it. It edits one cell, as a reader typing does (not a paste over a range). The step fails, unless a check has failed before it, on what isn't a spreadsheet's grid drawn now, and on a cell outside the grid or in a hidden row or column, which no reader can reach. An edit the core refuses (a fixed cell or spreadsheet) leaves the cell as it was; the step itself doesn't fail, so the case checks what is drawn after it |
 | `navigate` | `name`, `to` | pans or zooms the graph `name` until its bounds are `to`, `[xMin, xMax, yMin, yMax]`, four finite numbers |
 | `open`, `close` | `name` | clicks the heading of the solution, hint or collapsible division `name` to open it, or to close it |
 | `wait` | `ms` (a number above 0) | waits `ms` milliseconds: each running animation (`<animateFromSequence>`) takes the steps due in that time, in the order they are due; steps due at the same time run in an order that differs between the cores. The time is the core's own clock, not the test's: it passes only in a `wait`, so between waits an animation stands still however long the case takes |
+| `setStyleOverrides` | `styleOverrides` (as the case's, or `null`) | the host gives the document a reader's new style overrides, or clears them with `null`, as a reader who picks other colors; they stay the host's from then on, at a later `reload` or `load` too |
 | `reload` | | the document is saved, and loaded again from what was saved |
 | `load` | `doenetML`, `variant` (both optional) | the document is loaded again with nothing saved: as the case writes it, or as `doenetML`, an edit the author made; in the same variant, or in variant `variant`. Later steps read that DoenetML. A `«name»` bound before keeps its value, so a load in another variant can say what stays the same, or, with `«≠name»`, what changes |
 
@@ -493,14 +503,17 @@ disabled input refuses what is typed into it and an entry the same as the value 
 its range, too, which a renderer rounds first but the core API can be sent); for `click`, the button's own action on both (`updateValue`,
 `callAction`, `triggerActions`), or an object's click naming the object clicked (`componentIdx`), as
 the JavaScript renderers send it, on both: a point's `pointClicked`, a polygon's (and a triangle's, a
-rectangle's and a regular polygon's) `polygonClicked`, a segment's `lineSegmentClicked` and a
-polyline's `polylineClicked` (the cells prototype's renderers send no click for a shape yet, and the
+rectangle's and a regular polygon's) `polygonClicked`, a segment's `lineSegmentClicked`, a
+polyline's `polylineClicked`, a line's `lineClicked` and a circle's `circleClicked` (the cells prototype's renderers send no click for a shape yet, and the
 core API's adapter has none to translate: a shape's click step throws on the cells core, #3346); for `submit`, `submitAnswer` on
 both for an answer, a pretzel, a matching or a card sort (and for a component a core refused, an error box), and
 `submitAllAnswers` for any other component, a container's check-work button; for `drag`, a point's `movePoint` (the cells core's `move`) with `x` and `y`, and on both
-`moveVector` with `headcoords` (a head), `tailcoords` (a tail) or both (a whole vector), `moveCircle` with `center`, `moveLine` or `moveLineSegment` with
+`moveVector` with `headcoords` (a head), `tailcoords` (a tail) or both (a whole vector), `moveCircle` with `center` (the JavaScript renderer sends the radius and the angles of the points the circle passes through as they were when the drag began too, which the core reads from its state when they aren't sent, and finds the same there; the cells prototype's renderer sends the center alone), `moveLine` or `moveLineSegment` with
 `point1coords` and `point2coords` (one of them alone for one endpoint), `movePolygon` (a polygon, a triangle, a rectangle, a regular polygon) or `movePolyline` with `pointCoords`, every vertex, or for one vertex that vertex alone keyed by its index from 0 with `sourceDetails: { vertex }`, as a renderer sends at the
-end of a drag, and for what is placed at an anchor, `moveText`, `moveMath`, `moveNumber`, `moveLabel`, `moveInput`, `moveButton` or `moveImage` with `x` and `y`; for `navigate`, the graph's `changeAxisLimits` (the cells core's
+end of a drag, and for what is placed at an anchor, `moveText`, `moveMath`, `moveNumber`, `moveLabel`, `moveInput`, `moveButton` or `moveImage` with `x` and `y`; for `typeCell`, the spreadsheet's `onChange` with `changes: [[row, column, previous,
+value]]`, row and column from 0, `previous` sent as `null` (the core doesn't read it) and `value`
+`null` for a cleared cell, as the JavaScript viewer's grid sends it when a reader leaves an edited
+cell (the cells core has no such action, #4286); for `navigate`, the graph's `changeAxisLimits` (the cells core's
 `changeBoundingBox`) with `xMin`, `xMax`, `yMin` and `yMax`, as a renderer sends when a pan or a
 zoom changes the bounds; for `open` and `close`, `revealSolution`/`closeSolution` on a solution,
 `revealSection`/`closeSection` on a division, and on a hint `revealHint`/`closeHint` (the cells
@@ -510,9 +523,13 @@ checks what is drawn after it. On the cells core, the core API's `HeadlessCore` 
 request or the call it means. `wait` is no action: it is `advanceTime`, which each core's
 `HeadlessCore` has for its own clock (on the cells core, the core API's `setTime`). After a `reload` partway through
 an animation's interval, the JavaScript core waits a whole interval, as in a browser, and the cells
-core what was left of it, so a case that waits again reloads just after a step. `reload` is `serializeState`, then a new core created with that as its
-`savedState`; `load` is a new core created with no `savedState`. Each core is created with the
-case's `flags`.
+core what was left of it, so a case that waits again reloads just after a step.
+`setStyleOverrides` is no action of a component either: it is the `HeadlessCore`'s
+`setStyleOverrides`, which the JavaScript core's runs as the document-level action the viewer sends
+when its host's overrides change; the cells core has none (#2929), and the step fails there.
+`reload` is `serializeState`, then a new core created with that as its `savedState`; `load` is a
+new core created with no `savedState`. Each core is created with the case's `flags`, and with the
+reader's style overrides the host gives then.
 
 ### Checks
 
@@ -636,6 +653,17 @@ An `expect` has any of:
       it. No `labelPosition`.
     - A `<polyline>`'s, `kind: polyline`: `vertices` and `verticesMovable`, as a polygon's. No
       fill and no `labelPosition`.
+  - A `<function>`'s, `kind: curve`, drawn as the curve of its values: `label`, `labelHasLatex`,
+    `labelPosition` (`upperright` by default) and `style` (its line's, as a line's), with no
+    `movable`; `extent`, `[a, b]`, the `x` range it is drawn over, its domain within the graph,
+    `null` for an end at or past the graph's edge (so `[null, null]` with no domain, whatever the
+    graph's bounds), and `null` itself when it is drawn over no `x` range within the graph (its
+    domain empty, or past an edge of the graph); and `passesThrough`, points `[x, y]` it is drawn through, compared to within
+    1e-2 (1e-2 of `y`'s size, for a `y` larger than 1), `y` `null` where it isn't drawn at `x`.
+    The JavaScript core draws a function through a curve of its own, with its formula; the cells
+    core sends 200 points along it (#3292), read between them on a line. On the JavaScript core,
+    a function's curve is the element its flat DAST records as adapted from the function
+    (`adapted_from`).
 
   A circle's and a polygon's `filled` is a field of its own, not of its `style` as a point's
   `filled` is: it says whether the shape is filled, which is written on it, not how a marker is
@@ -718,8 +746,8 @@ An `expect` has any of:
     - `movable`: whether a reader can drag it: not when `draggable="false"`, `fixLocation` or
       `fixed` holds it.
 
-  Every other kind (a `curve`, an `angle`) has no description yet: `renders` can check only its
-  `kind`.
+  Every other kind (a `<curve>` not drawn from a function, an `angle`) has no description yet:
+  `renders` can check only its `kind`, and a curve's label and style.
 
   Outside a graph, `renders` describes how a submission's correctness is shown, how an input is
   presented, and what a division, a solution and a hint draw, as the renderers draw it from what
@@ -924,7 +952,9 @@ An `expect` has any of:
     - `value`: what it is, exactly, compared in a form both cores share: a number at
       full precision (`32.252609`, where `shows` would read `32`; an infinity, `.inf`, only as
       itself); a math, written as text,
-      compared as math through math-expressions (`"(2,3)"`); a boolean or a text as it is; a
+      compared as math through math-expressions (`"(2,3)"`), a math that is a number, or a
+      coordinate that is, within the tolerance a number gets (1e-12, or 1e-12 of its size), so a
+      rounding error a core leaves near 0 doesn't count; a boolean or a text as it is; a
       list, entry by entry (`[2, 3]`).
 
   Before the document is loaded, the runner writes each of the case's reference checks into the
@@ -951,7 +981,7 @@ The rendered document as one line of text, in document order:
 - A value (a math, a number, a text, a list) shows its text, `＿` for a blank. So does an operator
   whose value is a math, a number, a boolean or a text (`<variance>`, `<and>`, `<pluralize>`), a
   function (`<function>`, `<derivative>`), drawn as its formula, and any other element drawn as
-  math (`<interval>`, `<atom>`, a `<line>` outside a graph).
+  math (`<interval>`, `<atom>`, a `<line>` outside a graph, the names in a line's `variables`).
 - An input shows its value in brackets: `[2]`, `[]` when empty, `[true]` for a checked boolean
   input. A `<choiceInput>` shows the texts of the choices selected, in the order it sends them,
   with `, ` between them (`[dog]`, `[cat, dog]`), and `[]` with none selected: its choices

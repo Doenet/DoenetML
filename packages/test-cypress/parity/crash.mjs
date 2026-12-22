@@ -3,7 +3,8 @@
  * those that look like a crash, rather than comparing viewers. Not run in
  * CI. See README.md ("Crash scan").
  *
- *   node parity/crash.mjs [--interact] [--harsh] [--sources docs,spec,cypress]
+ *   node parity/crash.mjs [--interact] [--harsh] [--roundtrip] [--unentered]
+ *       [--local] [--sources docs,spec,cypress]
  *       [--sample N] [--seed S] [--only TEXT] [--fixtures] [--jobs J]
  *       [--url URL] [--dist DIR] [--out FILE]
  *
@@ -19,6 +20,14 @@
  * each button. Any of the above, an action failing other than for being
  * hidden or covered, the page not answering within 8 s, or the document
  * disappearing is flagged, with the step it followed.
+ *
+ * `--roundtrip` (every document, not only interactive ones) then checks
+ * that saved state reloads to the same document: it keeps the state the
+ * page reports, as a host does, loads the document in a fresh page with it
+ * as `initialState`, and flags any difference in what is drawn or in a
+ * control's value, and a state that does not load. `--unentered` also
+ * types into each field last, with no Enter or blur. `--local` keeps the
+ * state in IndexedDB (`allowLocalState`) instead of through the host.
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -33,6 +42,9 @@ const PKG = path.resolve(here, "..");
 function parseArgs(argv) {
     const o = {
         interact: false,
+        roundtrip: false,
+        unentered: false,
+        local: false,
         harsh: false,
         sources: ["docs", "spec", "cypress"],
         sample: 0,
@@ -48,6 +60,10 @@ function parseArgs(argv) {
         const a = argv[i];
         const v = () => argv[++i];
         if (a === "--interact") o.interact = true;
+        else if (a === "--roundtrip") o.roundtrip = o.interact = true;
+        else if (a === "--unentered")
+            o.unentered = o.roundtrip = o.interact = true;
+        else if (a === "--local") o.local = true;
         else if (a === "--harsh") o.harsh = true;
         else if (a === "--fixtures") o.fixtures = true;
         else if (a === "--sources")
@@ -72,6 +88,16 @@ const INTERACTIVE =
 
 /** Small documents for the paths the corpus rarely reaches. */
 const FIXTURES = [
+    // What a round trip must keep: an answer typed, and one typed and
+    // left (--unentered), in each kind of field.
+    {
+        origin: "fixture:roundtrip-mathInput-answer",
+        doenetML: `<answer name="a"><mathInput name="n"/><award><when>$n=1</when></award></answer><p>$n $a.creditAchieved</p>`,
+    },
+    {
+        origin: "fixture:roundtrip-textInput-answer",
+        doenetML: `<answer name="a"><textInput name="t"/><award><when>$t=hello</when></award></answer><p>$t $a.creditAchieved</p>`,
+    },
     {
         origin: "fixture:inline-choiceInput",
         doenetML: `<p>Pick: <choiceInput inline name="c"><choice>a</choice><choice>b</choice><choice>c</choice></choiceInput> $c</p>`,
@@ -106,6 +132,150 @@ function withTimeout(p, ms) {
     ]);
 }
 
+const extractSource = fs.readFileSync(
+    new URL("./extract.js", import.meta.url),
+    "utf8",
+);
+
+/**
+ * What the reader sees of the document, for a round trip: the drawn
+ * elements as `extract.js` lists them (tag, classes, role, `aria-*`, own
+ * text; no boxes or styles), and the state of each control, which
+ * `extract.js` does not read: a field's value, a box's checked state, a
+ * dropdown's choice, a MathQuill field's LaTeX.
+ */
+async function snapshot(page) {
+    const { nodes } = await page.evaluate(
+        `(${extractSource.replace(/^[\s\S]*?(function extractDocument)/, "$1")})(${JSON.stringify({ unwrapComposites: false })})`,
+    );
+    const controls = await page.evaluate(() => {
+        const D = document.querySelector(".doenet-document");
+        if (!D) return [];
+        const out = [];
+        const name = (el) =>
+            el.id || el.closest("[id]")?.id || el.tagName.toLowerCase();
+        for (const el of D.querySelectorAll("input, textarea, select")) {
+            if (el.closest(".mq-editable-field")) continue;
+            const v =
+                el.type === "checkbox" || el.type === "radio"
+                    ? String(el.checked)
+                    : el.value;
+            out.push(`${name(el)}=${v}`);
+        }
+        for (const el of D.querySelectorAll(".mq-editable-field")) {
+            out.push(
+                `${name(el)}=${el.querySelector(".mq-root-block")?.textContent ?? ""}`,
+            );
+        }
+        for (const el of D.querySelectorAll(
+            "[class*=singleValue], [class*=multiValue]",
+        )) {
+            out.push(`${name(el)}~${el.textContent}`);
+        }
+        return out;
+    });
+    // A board draws the tick labels a pan brings in after the others, and
+    // a fresh one in order, and can keep a label twice where a fresh
+    // board draws it once: each run of a board's labels is compared as a
+    // set.
+    const lines = nodes.map(
+        (n) => `${"  ".repeat(n.d)}${n.sig}|${n.text ?? ""}`,
+    );
+    const out = [];
+    for (let i = 0; i < lines.length;) {
+        let j = i;
+        while (j < lines.length && lines[j].includes("jxg-label")) j++;
+        if (j > i) {
+            out.push(...[...new Set(lines.slice(i, j))].sort());
+            i = j;
+        } else {
+            out.push(lines[i++]);
+        }
+    }
+    return { nodes: out, controls };
+}
+
+/** Where two snapshots first differ, or null when they match. */
+function snapshotDiff(before, after) {
+    const out = [];
+    for (const key of ["controls", "nodes"]) {
+        const a = before[key];
+        const b = after[key];
+        if (a.length === b.length && a.every((x, i) => x === b[i])) continue;
+        let i = 0;
+        while (i < a.length && i < b.length && a[i] === b[i]) i++;
+        out.push(
+            `${key} differ at ${i} of ${a.length}/${b.length}: ` +
+                `before ${JSON.stringify(a.slice(i, i + 2))} ` +
+                `after ${JSON.stringify(b.slice(i, i + 2))}`,
+        );
+    }
+    return out.length ? out.join("; ") : null;
+}
+
+/**
+ * Save and load state for a round trip, starting from none. As a host
+ * does (the default): the page reports its state with
+ * `SPLICE.reportScoreAndState`, kept here, and the next load gets it back
+ * as `initialState`. With `local`, the worker keeps it in IndexedDB
+ * itself (`allowLocalState`), where every document shares the attempt's
+ * key. Off again with `on` false.
+ */
+async function useSavedState(page, base, on, local) {
+    await page.goto(base, { waitUntil: "load" });
+    await page.evaluate(
+        async ([on, local]) => {
+            const s = JSON.parse(localStorage.getItem("test settings") ?? "{}");
+            s.allowSaveState = on && !local;
+            s.allowLoadState = on && !local;
+            s.allowLocalState = on && local;
+            localStorage.setItem("test settings", JSON.stringify(s));
+            await new Promise((res) => {
+                const r = indexedDB.deleteDatabase("keyval-store");
+                r.onsuccess = r.onerror = r.onblocked = () => res();
+            });
+        },
+        [on, local],
+    );
+}
+
+/** Keep the latest state the page reports, as `window.__savedState`. */
+const KEEP_REPORTED_STATE = () =>
+    window.addEventListener("message", (e) => {
+        if (e.data?.subject === "SPLICE.reportScoreAndState") {
+            window.__savedState = e.data.state;
+        }
+    });
+
+/**
+ * The state the host holds once the page has reported what it holds
+ * back (`SPLICE.flushState`), or null when nothing was reported.
+ */
+async function flushedState(page) {
+    return page.evaluate(
+        () =>
+            new Promise((res) => {
+                const id = `flush-${Math.random()}`;
+                const done = () => res(window.__savedState ?? null);
+                const timer = setTimeout(done, 4000);
+                window.addEventListener("message", (e) => {
+                    if (
+                        e.data?.subject === "SPLICE.flushState.response" &&
+                        e.data.message_id === id
+                    ) {
+                        clearTimeout(timer);
+                        // The report goes out before the response; let it land.
+                        setTimeout(done, 50);
+                    }
+                });
+                window.postMessage(
+                    { subject: "SPLICE.flushState", message_id: id },
+                    "*",
+                );
+            }),
+    );
+}
+
 async function scanOne(context, base, doc, opts) {
     const page = await context.newPage();
     const issues = [];
@@ -116,32 +286,48 @@ async function scanOne(context, base, doc, opts) {
             step: steps.at(-1) ?? "load",
             text: String(text).slice(0, 400),
         });
-    page.on("pageerror", (e) => note("pageerror", e.message));
-    page.on("console", (m) => {
-        const t = m.text();
-        if ((m.type() === "error" || CRASH.test(t)) && !NOISE.test(t)) {
-            note("console", t);
-        }
-    });
-    page.on("worker", (w) =>
-        w.on("console", (m) => {
-            if (m.type() === "error" || CRASH.test(m.text())) {
-                note("worker", m.text());
+    const listen = (page) => {
+        page.on("pageerror", (e) => note("pageerror", e.message));
+        page.on("console", (m) => {
+            const t = m.text();
+            if ((m.type() === "error" || CRASH.test(t)) && !NOISE.test(t)) {
+                note("console", t);
             }
-        }),
-    );
-    page.on("dialog", (d) => d.dismiss().catch(() => {}));
+        });
+        page.on("worker", (w) =>
+            w.on("console", (m) => {
+                if (m.type() === "error" || CRASH.test(m.text())) {
+                    note("worker", m.text());
+                } else if (/did not restore the saved state/.test(m.text())) {
+                    note("notrestored", m.text());
+                }
+            }),
+        );
+        page.on("dialog", (d) => d.dismiss().catch(() => {}));
+    };
+    listen(page);
     const D = ".doenet-document";
-    try {
+    // A text field: the prototype's has no `type`.
+    const TEXT =
+        ":is(input:not([type]), input[type=text]):not([readonly]):not([role=combobox])";
+    /** Load the document in `page`; whether it loaded. */
+    const open = async (page, initialState) => {
         await page.goto(base, { waitUntil: "load" });
         await page.waitForSelector("#root > div", {
             timeout: 20000,
             state: "attached",
         });
         await page.evaluate(
-            (doenetML) =>
-                window.postMessage({ doenetML, usePrototype: true }, "*"),
-            doc.doenetML,
+            ([doenetML, initialState]) =>
+                window.postMessage(
+                    {
+                        doenetML,
+                        usePrototype: true,
+                        ...(initialState ? { initialState } : {}),
+                    },
+                    "*",
+                ),
+            [doc.doenetML, initialState],
         );
         await page.waitForSelector(`${D}, .doenet-load-failed`, {
             timeout: 20000,
@@ -149,8 +335,16 @@ async function scanOne(context, base, doc, opts) {
         });
         if (await page.$(".doenet-load-failed")) {
             note("loadfailed", await page.textContent(".doenet-load-failed"));
-            return { issues, steps };
+            return false;
         }
+        return true;
+    };
+    try {
+        if (opts.roundtrip) {
+            await useSavedState(page, base, true, opts.local);
+            await page.addInitScript(KEEP_REPORTED_STATE);
+        }
+        if (!(await open(page))) return { issues, steps };
         await page.waitForTimeout(700);
         const blank = await page.evaluate(
             (D) =>
@@ -180,9 +374,7 @@ async function scanOne(context, base, doc, opts) {
             : ["x+1", "2x^2", "/3"];
 
         for (const [i, el] of (
-            await all(
-                "input[type=text]:not([readonly]):not([role=combobox]), textarea:not(.mq-textarea textarea)",
-            )
+            await all(`${TEXT}, textarea:not(.mq-textarea textarea)`)
         ).entries()) {
             await act(`text#${i}`, async () => {
                 await el.click({ timeout: 2000 });
@@ -257,6 +449,21 @@ async function scanOne(context, base, doc, opts) {
         for (const [i, el] of (await all("button", 10)).entries()) {
             await act(`button#${i}`, () => el.click({ timeout: 2000 }));
         }
+        if (opts.unentered) {
+            // Typed, then left: no Enter and no blur, as when a reader
+            // closes the tab. The edit is the state to keep.
+            for (const [i, el] of (
+                await all(
+                    `${TEXT}, textarea:not(.mq-textarea textarea), .mq-editable-field`,
+                )
+            ).entries()) {
+                await act(`unentered#${i}`, async () => {
+                    await el.click({ timeout: 2000 });
+                    await page.keyboard.press("End");
+                    await page.keyboard.type("5", { delay: 10 });
+                });
+            }
+        }
         steps.push("settle");
         await page.waitForTimeout(1000);
         const alive = await withTimeout(
@@ -273,10 +480,45 @@ async function scanOne(context, base, doc, opts) {
                     : "the document disappeared",
             );
         }
+        if (opts.roundtrip && alive === true) {
+            // The state as the worker keeps it, a second after the last
+            // change; then the document again, in a fresh page, from it.
+            let state = null;
+            if (opts.local) {
+                // The worker keeps its state a second after the last change.
+                await page.waitForTimeout(2200);
+            } else {
+                state = await flushedState(page);
+                if (!state) note("nostate", "the page reported no state");
+            }
+            // Then the page as a reload should draw it: with nothing being
+            // edited, and an edit not entered entered (SAVING-2.4, "an
+            // input that isn't being edited shows its edit entered"). The
+            // state is already taken, so this changes only what is compared.
+            await page.evaluate(() => document.activeElement?.blur?.());
+            await page.waitForTimeout(700);
+            const before = await snapshot(page);
+            const again = await context.newPage();
+            listen(again);
+            steps.push("restore");
+            try {
+                if (await open(again, state)) {
+                    await again.waitForTimeout(1500);
+                    const after = await snapshot(again);
+                    const diff = snapshotDiff(before, after);
+                    if (diff) note("roundtrip", diff);
+                }
+            } finally {
+                await again.close().catch(() => {});
+            }
+        }
         return { issues, steps, blank };
     } catch (e) {
         note("failed", e.message.split("\n")[0]);
     } finally {
+        if (opts.roundtrip) {
+            await useSavedState(page, base, false).catch(() => {});
+        }
         await page.close().catch(() => {});
     }
     return { issues, steps };
@@ -311,12 +553,16 @@ async function startPreview(dist) {
 async function main() {
     const opts = parseArgs(process.argv.slice(2));
     let docs = collectCorpus({ sources: opts.sources });
-    if (opts.interact) docs = docs.filter((d) => INTERACTIVE.test(d.doenetML));
+    if (opts.interact && !opts.roundtrip) {
+        docs = docs.filter((d) => INTERACTIVE.test(d.doenetML));
+    }
     docs = sampleCorpus(docs, opts.sample, opts.seed);
     if (opts.fixtures) docs.push(...FIXTURES);
     if (opts.only) {
         docs = docs.filter(
-            (d) => d.key.includes(opts.only) || d.origin.includes(opts.only),
+            (d) =>
+                (d.key ?? "").includes(opts.only) ||
+                d.origin.includes(opts.only),
         );
     }
     const server = opts.url ? null : await startPreview(opts.dist);

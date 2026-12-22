@@ -2634,13 +2634,45 @@ steps:
 expectedFailures:
     cells:
         ref: "#3579, #3488"
-        reason: "a text's anchor and draggable have no value, and an anchor from an input is refused"
+        reason: "a text's anchor and draggable have no value; a positionFromAnchor from an input isn't read, and a text whose anchor is an input's math is drawn movable while fixLocation holds it"
         fails:
-            - "after the load: renders t: it is"
-            - 'after the load: unexpected error cells-arity-mismatch at "<text name=\"t\"'
             - 'after the load: unexpected error cells-unknown-prop at "$u.anchor"'
             - 'after the load: unexpected error cells-unknown-prop at "$u.draggable"'
-            - "after step 1 (drag): Error"
+            - "after the load: renders t: positionFromAnchor is"
+            - 'after step 1 (drag): unexpected error cells-unknown-prop at "$u.anchor"'
+            - 'after step 1 (drag): unexpected error cells-unknown-prop at "$u.draggable"'
+            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$u.anchor"'
+            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$u.draggable"'
+            - "after step 3 (drag): ba shows"
+            - 'after step 3 (drag): unexpected error cells-unknown-prop at "$u.anchor"'
+            - 'after step 3 (drag): unexpected error cells-unknown-prop at "$u.draggable"'
+            - "after step 4 (typeMath): renders u: anchor is"
+            - 'after step 4 (typeMath): unexpected error cells-unknown-prop at "$u.anchor"'
+            - 'after step 4 (typeMath): unexpected error cells-unknown-prop at "$u.draggable"'
+            - "after step 5 (setBoolean): renders u: movable is"
+            - 'after step 5 (setBoolean): unexpected error cells-unknown-prop at "$u.anchor"'
+            - 'after step 5 (setBoolean): unexpected error cells-unknown-prop at "$u.draggable"'
+            - "after step 6 (setBoolean): renders t: movable is"
+            - 'after step 6 (setBoolean): unexpected error cells-unknown-prop at "$u.anchor"'
+            - 'after step 6 (setBoolean): unexpected error cells-unknown-prop at "$u.draggable"'
+            - 'after step 7 (setBoolean): unexpected error cells-unknown-prop at "$u.anchor"'
+            - 'after step 7 (setBoolean): unexpected error cells-unknown-prop at "$u.draggable"'
+            - "after step 8 (setBoolean): renders t: movable is"
+            - 'after step 8 (setBoolean): unexpected error cells-unknown-prop at "$u.anchor"'
+            - 'after step 8 (setBoolean): unexpected error cells-unknown-prop at "$u.draggable"'
+            - 'after step 9 (setBoolean): unexpected error cells-unknown-prop at "$u.anchor"'
+            - 'after step 9 (setBoolean): unexpected error cells-unknown-prop at "$u.draggable"'
+            - "after step 10 (setBoolean): renders t: movable is"
+            - 'after step 10 (setBoolean): unexpected error cells-unknown-prop at "$u.anchor"'
+            - 'after step 10 (setBoolean): unexpected error cells-unknown-prop at "$u.draggable"'
+            - "after step 11 (drag): renders t: anchor is"
+            - 'after step 11 (drag): unexpected error cells-unknown-prop at "$u.anchor"'
+            - 'after step 11 (drag): unexpected error cells-unknown-prop at "$u.draggable"'
+            - 'after step 12 (setBoolean): unexpected error cells-unknown-prop at "$u.anchor"'
+            - 'after step 12 (setBoolean): unexpected error cells-unknown-prop at "$u.draggable"'
+            - "after step 13 (drag): renders t: anchor is"
+            - 'after step 13 (drag): unexpected error cells-unknown-prop at "$u.anchor"'
+            - 'after step 13 (drag): unexpected error cells-unknown-prop at "$u.draggable"'
 ```
 
 ```yaml case
@@ -2728,42 +2760,29 @@ steps:
 expectedFailures:
     cells:
         ref: "#3579, #3488, #4237"
-        reason: "a text's anchor and positionFromAnchor have no value, an anchor from an input is refused, and fixLocation and fixed aren't sent"
+        reason: "a text's anchor and positionFromAnchor have no value, a positionFromAnchor from an input isn't read, and a text whose anchor is an input's math is drawn movable while fixLocation holds it"
         fails:
-            - "after the load: renders t: it is"
             - "after the load: renders u: movable"
-            - 'after the load: unexpected error cells-arity-mismatch at "<text name=\"t\"'
             - 'after the load: unexpected error cells-unknown-prop at "$u.anchor"'
-            - "after step 1 (typeMath): renders t: it is"
-            - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<text name=\"t\"'
             - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$u.anchor"'
-            - 'after step 2 (typeMath): unexpected error cells-arity-mismatch at "<text name=\"t\"'
             - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$u.anchor"'
-            - "after step 3 (typeText): renders t: it is"
-            - 'after step 3 (typeText): unexpected error cells-arity-mismatch at "<text name=\"t\"'
             - 'after step 3 (typeText): unexpected error cells-unknown-prop at "$u.anchor"'
-            - 'after step 4 (typeText): unexpected error cells-arity-mismatch at "<text name=\"t\"'
             - 'after step 4 (typeText): unexpected error cells-unknown-prop at "$u.anchor"'
-            - 'after step 5 (setBoolean): unexpected error cells-arity-mismatch at "<text name=\"t\"'
             - 'after step 5 (setBoolean): unexpected error cells-unknown-prop at "$u.anchor"'
             - "after step 6 (typeText): renders u: positionFromAnchor"
-            - 'after step 6 (typeText): unexpected error cells-arity-mismatch at "<text name=\"t\"'
             - 'after step 6 (typeText): unexpected error cells-unknown-prop at "$u.anchor"'
             - "after step 7 (typeMath): renders u: anchor"
-            - 'after step 7 (typeMath): unexpected error cells-arity-mismatch at "<text name=\"t\"'
             - 'after step 7 (typeMath): unexpected error cells-unknown-prop at "$u.anchor"'
             - "after step 8 (setBoolean): renders u: movable"
-            - 'after step 8 (setBoolean): unexpected error cells-arity-mismatch at "<text name=\"t\"'
             - 'after step 8 (setBoolean): unexpected error cells-unknown-prop at "$u.anchor"'
             - "after step 9 (typeMath): renders u: anchor"
-            - 'after step 9 (typeMath): unexpected error cells-arity-mismatch at "<text name=\"t\"'
             - 'after step 9 (typeMath): unexpected error cells-unknown-prop at "$u.anchor"'
             - "after step 10 (typeText): renders u: positionFromAnchor"
-            - 'after step 10 (typeText): unexpected error cells-arity-mismatch at "<text name=\"t\"'
             - 'after step 10 (typeText): unexpected error cells-unknown-prop at "$u.anchor"'
-            - "after step 11 (typeMath): renders t: it is"
-            - 'after step 11 (typeMath): unexpected error cells-arity-mismatch at "<text name=\"t\"'
             - 'after step 11 (typeMath): unexpected error cells-unknown-prop at "$u.anchor"'
+            - "after the load: renders t: positionFromAnchor is"
+            - "after the load: renders t: movable is"
+            - "after step 3 (typeText): renders t: positionFromAnchor is"
 ```
 
 ```yaml case
@@ -2838,6 +2857,35 @@ steps:
       expect:
           renders:
               d: { anchor: [0, 1] }
+```
+
+```yaml case
+name: an me is drawn at its anchor and dragged by it, and a fixed one stays
+doenetML: |
+    <graph><me name="e" anchor="(1,2)" positionFromAnchor="left">\frac{\partial f}{\partial x}</me><me name="f" anchor="(3,4)" fixed>y</me></graph>
+expect:
+    renders:
+        e: { anchor: [1, 2], positionFromAnchor: left, movable: true }
+        f: { anchor: [3, 4], movable: false }
+steps:
+    - do: drag
+      name: e
+      to: [5, 6]
+      expect:
+          renders:
+              e: { anchor: [5, 6] }
+    - do: drag
+      name: f
+      to: [0, 1]
+      expect:
+          renders:
+              f: { anchor: [3, 4] }
+expectedFailures:
+    cells:
+        ref: "#4237"
+        reason: "fixed isn't sent, so the fixed me is drawn as movable"
+        fails:
+            - "after the load: renders f: movable"
 ```
 
 ```yaml case

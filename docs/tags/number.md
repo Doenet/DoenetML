@@ -338,13 +338,6 @@ expect:
     references:
         - { ref: $a.renderAsMath, value: true }
         - { ref: $b.renderAsMath, value: false }
-expectedFailures:
-    cells:
-        ref: "#2987"
-        reason: "renderAsMath is an unsupported attribute, and the number shows as text"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "renderAsMath"'
 ```
 
 ## Properties

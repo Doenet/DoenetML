@@ -25,7 +25,9 @@ separated by spaces or by commas, a point written as a reference being that poin
 one vertex per entry, and a vertex written as a number or a symbol, or vertices of different
 dimensions, as a polygon's (polygon.vertex-not-a-point, polygon.dimensions). In a graph the polyline is drawn through them in the order written, from the
 first to the last, with a handle at each vertex. With nothing else written, it has no label and a
-reader can drag it whole and by each vertex. Outside a graph it draws nothing (DIAGNOSTICS-2.1,
+reader can drag it whole and by each vertex. An empty `vertices` (`vertices=""`) is a list of no
+points, a value a polyline takes, with no diagnostic: the polyline has no vertices, as with none
+written (polyline.properties). Outside a graph it draws nothing (DIAGNOSTICS-2.1,
 whose cases have shapes among them).
 
 ```yaml case
@@ -137,6 +139,24 @@ expectedFailures:
 ```yaml case
 name: with no vertices the length is 0
 doenetML: <graph><polyline name="c"/></graph><p>$c.numVertices $c.length</p>
+expect:
+    shows: "[graph] 0 0"
+    references:
+        - { ref: $c.length, value: 0 }
+expectedFailures:
+    cells:
+        ref: "#4140"
+        reason: "the length is NaN"
+        fails:
+            - "after the load: shows"
+            - "after the load: $c.length is"
+```
+
+```yaml case
+# Pinning: what an empty list makes is decided on #3250 (a list of no points, with no diagnostic,
+# what it lacks coming from the defaults). Both cores agree, but for the cells core's length.
+name: an empty vertices is no vertices, with no diagnostic
+doenetML: <graph><polyline name="c" vertices=""/></graph><p>$c.numVertices $c.length</p>
 expect:
     shows: "[graph] 0 0"
     references:
@@ -410,10 +430,12 @@ steps:
 ### polyline.reflect: the `reflectPolyline` action flips it across a vertical line through its center
 
 **Statement.** The action `reflectPolyline` flips a polyline as `reflectPolygon` flips a polygon
-(polygon.reflect); with `allowReflection="false"`, it does nothing.
+(polygon.reflect), and `allowReflection` refuses it as it refuses that one: written `false`, a
+`<callAction>` of `reflectPolyline` on the polyline is an error at load, with an error box in its
+place (ACTIONS-1.5).
 
 ```yaml case
-name: a polyline flipped, and one with allowReflection="false" that isn't
+name: a polyline flipped, and one with allowReflection="false" that is an error at load
 doenetML: |
     <graph>
       <polyline name="c" vertices="(0,0) (6,0) (6,2) (0,6)"/>
@@ -422,28 +444,32 @@ doenetML: |
     <callAction name="flipC" target="$c" actionName="reflectPolyline"><label>flip c</label></callAction>
     <callAction name="flipD" target="$d" actionName="reflectPolyline"><label>flip d</label></callAction>
 expect:
-    shows: "[graph: polyline, polyline] flip c flip d"
+    shows: "[graph: polyline, polyline] flip c ⟦⟧"
+    diagnostics:
+        - { level: error, marks: '<callAction name="flipD"' }
 steps:
-    - do: click
-      name: flipD
-      expect:
-          renders:
-              d: { vertices: [[0, 0], [6, 0], [6, 2], [0, 6]] }
     - do: click
       name: flipC
       expect:
           renders:
               c: { vertices: [[6, 0], [0, 0], [0, 2], [6, 6]] }
+              d: { vertices: [[0, 0], [6, 0], [6, 2], [0, 6]] }
 expectedFailures:
-    cells:
-        ref: "#4065"
-        reason: "reflectPolyline isn't an action of a polyline: a warning at each callAction, and nothing flips"
+    js:
+        ref: "#4120"
+        reason: "the callAction is a button whose click changes nothing, with no diagnostic"
         fails:
+            - "after the load: shows"
+            - 'after the load: no error at "<callAction name=\"flipD\""'
+    cells:
+        ref: "#4065, #4120"
+        reason: "reflectPolyline isn't an action of a polyline: a warning at each callAction, no error, and nothing flips"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "<callAction name=\"flipD\""'
             - 'after the load: unexpected warning doenet-w0102 at "<callAction name=\"flipC\"'
             - 'after the load: unexpected warning doenet-w0102 at "<callAction name=\"flipD\"'
+            - "after step 1 (click): renders c: vertices"
             - 'after step 1 (click): unexpected warning doenet-w0102 at "<callAction name=\"flipC\"'
             - 'after step 1 (click): unexpected warning doenet-w0102 at "<callAction name=\"flipD\"'
-            - "after step 2 (click): renders c: vertices"
-            - 'after step 2 (click): unexpected warning doenet-w0102 at "<callAction name=\"flipC\"'
-            - 'after step 2 (click): unexpected warning doenet-w0102 at "<callAction name=\"flipD\"'
 ```

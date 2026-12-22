@@ -7,6 +7,7 @@ import { renderImageAttribution } from "./_image-attribution";
 import { useT } from "../../i18n";
 import { doenetImageUrl } from "../../host";
 import { useAppStore } from "../../state/hooks";
+import { useElementId } from "../utils";
 
 /** What an image is laid out by in the flow (ADR 0078). */
 type MediaLayout = {
@@ -70,8 +71,8 @@ export const Image: BasicComponentWithPassthroughChildren<ImageData> = ({
 }) => {
     const props = node.data.props;
     const store = useAppStore();
+    const id = useElementId(htmlId);
     if (props.hidden) return null;
-    const id = htmlId ?? `image-${node.data.id}`;
     // As `DoenetViewer`'s `getUrlForImage`: a `doenet:` source names an
     // image of the host's media library, or, in another form, nothing.
     const url = props.imageId
@@ -147,6 +148,7 @@ export const Image: BasicComponentWithPassthroughChildren<ImageData> = ({
             id={node.data.id}
             clickTarget={props.clickTarget && !!alt}
             block={!inline}
+            ariaDetails={descriptionId}
         >
             {img}
         </ClickTarget>

@@ -3850,16 +3850,6 @@ steps:
   - { do: submit, name: a, expect: { shows: "(-4.1,7.4) (6.8,9.1) [graph: point, point] [answer] 0.5" } }
   - { do: drag, name: A, to: [6.9, 9], expect: {} }
   - { do: submit, name: a, expect: { shows: "(-4.1,7.4) (6.8,9.1) [graph: point, point] [answer] 1" } }
-expectedFailures:
-    cells:
-        ref: "#3668"
-        reason: "a <list> inside a <when> is cells-unsupported"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-arity-mismatch at "<list>$A $B</list>"'
-            - 'after step 2 (submit): shows'
-            - 'after step 4 (submit): shows'
-            - 'after step 6 (submit): shows'
 ```
 
 ```yaml case
@@ -4141,9 +4131,8 @@ steps:
 expectedFailures:
     cells:
         ref: "#3704"
-        reason: "a <math> written in an award is compared with the answer's splitSymbols, not its own; parseScientificNotation isn't read on an answer or a <mathInput> (#2986)"
+        reason: "a <math> written in an award is compared with the answer's splitSymbols, not its own"
         fails:
-            - "after the load: shows"
             - "after step 4 (submit): shows"
             - "after step 8 (submit): shows"
             - 'after the load: unexpected error cells-unsupported-attribute at "parseScientificNotation"'
@@ -4316,39 +4305,6 @@ steps:
     - { do: submit, name: d, expect: {} }
     - { do: submit, name: e, expect: {} }
     - { do: submit, name: f, expect: { shows: "[answer] [answer] [answer] [answer] [answer] [answer] 1 1 1 1 1 1" } }
-expectedFailures:
-    cells:
-        ref: "#2986"
-        reason: "parseScientificNotation isn't read on an answer"
-        fails:
-            - "after the load: shows"
-            - "after step 12 (submit): shows"
-            - "after step 24 (submit): shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "parseScientificNotation"'
-            - 'after step 1 (typeMath): unexpected error cells-unsupported-attribute at "parseScientificNotation"'
-            - 'after step 2 (typeMath): unexpected error cells-unsupported-attribute at "parseScientificNotation"'
-            - 'after step 3 (typeMath): unexpected error cells-unsupported-attribute at "parseScientificNotation"'
-            - 'after step 4 (typeMath): unexpected error cells-unsupported-attribute at "parseScientificNotation"'
-            - 'after step 5 (typeMath): unexpected error cells-unsupported-attribute at "parseScientificNotation"'
-            - 'after step 6 (typeMath): unexpected error cells-unsupported-attribute at "parseScientificNotation"'
-            - 'after step 7 (submit): unexpected error cells-unsupported-attribute at "parseScientificNotation"'
-            - 'after step 8 (submit): unexpected error cells-unsupported-attribute at "parseScientificNotation"'
-            - 'after step 9 (submit): unexpected error cells-unsupported-attribute at "parseScientificNotation"'
-            - 'after step 10 (submit): unexpected error cells-unsupported-attribute at "parseScientificNotation"'
-            - 'after step 11 (submit): unexpected error cells-unsupported-attribute at "parseScientificNotation"'
-            - 'after step 12 (submit): unexpected error cells-unsupported-attribute at "parseScientificNotation"'
-            - 'after step 13 (typeMath): unexpected error cells-unsupported-attribute at "parseScientificNotation"'
-            - 'after step 14 (typeMath): unexpected error cells-unsupported-attribute at "parseScientificNotation"'
-            - 'after step 15 (typeMath): unexpected error cells-unsupported-attribute at "parseScientificNotation"'
-            - 'after step 16 (typeMath): unexpected error cells-unsupported-attribute at "parseScientificNotation"'
-            - 'after step 17 (typeMath): unexpected error cells-unsupported-attribute at "parseScientificNotation"'
-            - 'after step 18 (typeMath): unexpected error cells-unsupported-attribute at "parseScientificNotation"'
-            - 'after step 19 (submit): unexpected error cells-unsupported-attribute at "parseScientificNotation"'
-            - 'after step 20 (submit): unexpected error cells-unsupported-attribute at "parseScientificNotation"'
-            - 'after step 21 (submit): unexpected error cells-unsupported-attribute at "parseScientificNotation"'
-            - 'after step 22 (submit): unexpected error cells-unsupported-attribute at "parseScientificNotation"'
-            - 'after step 23 (submit): unexpected error cells-unsupported-attribute at "parseScientificNotation"'
-            - 'after step 24 (submit): unexpected error cells-unsupported-attribute at "parseScientificNotation"'
 ```
 
 ```yaml case
@@ -4423,16 +4379,11 @@ expectedFailures:
             - 'after step 6 (typeMath): no info at "credit=\"$$f($x)\"'
             - 'after step 7 (submit): no info at "credit=\"$$f($x)\"'
     cells:
-        ref: "#3009"
-        reason: "credit follows the response before a submission, a blank before any response; NaN for one that isn't a number, with no info (#3734)"
+        ref: "#3734"
+        reason: "no info while the credit isn't a number"
         fails:
-            - "after the load: shows"
-            - "after step 1 (submit): shows"
-            - "after step 2 (typeMath): shows"
             - 'after step 6 (typeMath): no info at "credit=\"$$f($x)\"'
-            - "after step 7 (submit): shows"
             - 'after step 7 (submit): no info at "credit=\"$$f($x)\"'
-            - "after step 8 (typeMath): shows"
 ```
 
 ```yaml case
@@ -4534,11 +4485,9 @@ expectedFailures:
             - 'after step 4 (submit): no info at "credit=\"$$f($x)\"'
     cells:
         ref: "#3734"
-        reason: "the credit is NaN, with no info; it shows a blank before a submission (#3701)"
+        reason: "no info while the credit is not a number"
         fails:
-            - "after the load: shows"
             - 'after step 3 (typeMath): no info at "credit=\"$$f($x)\"'
-            - "after step 4 (submit): shows"
             - 'after step 4 (submit): no info at "credit=\"$$f($x)\"'
 ```
 
@@ -4578,11 +4527,9 @@ expectedFailures:
             - 'unexpected warning doenet-w0203 at "<boolean name=\"bm\">not $z</boolean>'
     cells:
         ref: "#3701"
-        reason: "a blank credit is a blank, with no warning (#3734), and credit shows before any submission (#3009)"
+        reason: "a blank credit gives no warning (#3734)"
         fails:
-            - "after the load: shows"
             - 'no warning at "credit=\"$z\"'
-            - "after step 4 (submit): shows"
 ```
 
 ## C. Responses and submission
@@ -4815,7 +4762,7 @@ expectedFailures:
             - 'after the load: no warning at "isResponse'
     cells:
         ref: "#2982"
-        reason: "a <p> has no isResponse property"
+        reason: "a <p> has no isResponse property: a derived prop (ADR 0127) is declared per type, and isResponse would be one of every type, true where an award designates the component"
         fails:
             - "after the load: $r[1].p.isResponse is"
             - "after the load: $r[2].p.isResponse is"
@@ -4993,14 +4940,6 @@ steps:
     - { do: submit, name: a1, expect: {} }
     - { do: submit, name: a2, expect: {} }
     - { do: submit, name: a3, expect: { shows: "[1] [] [answer] [answer] [answer] 1 1 1 | 1 1 1" } }
-expectedFailures:
-    cells:
-        ref: "#3679"
-        reason: "an index written as a reference plus a literal (`$j - 1`) into a collect is refused (cells-dynamic-index)"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-dynamic-index at "<answer name=\"a2\"><award'
-            - "after step 3 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
 ```
 
 ```yaml case
@@ -5021,15 +4960,6 @@ steps:
     - { do: submit, name: a1, expect: {} }
     - { do: submit, name: a2, expect: {} }
     - { do: submit, name: a3, expect: { shows: "[1] [] [answer] [answer] [answer] 0 0 0 | 1 1 1" } }
-expectedFailures:
-    cells:
-        ref: "#3679"
-        reason: "an index written as a reference plus a literal (`$j - 1`) into a collect is refused (cells-dynamic-index)"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-dynamic-index at "<answer name=\"a2\"><award'
-            - 'unexpected error cells-dynamic-index at "<answer name=\"a3\"><award'
-            - "after step 3 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
 ```
 
 ```yaml case
@@ -5090,10 +5020,9 @@ steps:
 expectedFailures:
     cells:
         ref: "#3680"
-        reason: "a considerAsResponses naming an input in a case is refused"
+        reason: "an input in a case that considerAsResponses names is recorded as a value, which currentResponses does not reach by its name"
         fails:
             - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<answer name=\"a\"><mathInput name=\"m1\"/><'
             - 'unexpected error doenet-e0101 at "$a.currentResponses.m2'
             - "after step 1 (setBoolean): shows"
             - "after step 2 (typeMath): shows"
@@ -5122,10 +5051,9 @@ expectedFailures:
             - "after step 2 (reload): shows"
     cells:
         ref: "#3680"
-        reason: "a blank text response shows empty, not a blank, and a matrix response is read back after a reload as a tuple"
+        reason: "a blank text response shows empty, not a blank"
         fails:
             - "after the load: shows"
-            - 'after step 2 (reload): shows'
 ```
 
 ```yaml case
@@ -6062,9 +5990,8 @@ steps:
 expectedFailures:
     cells:
         ref: "#3759"
-        reason: "a boolean credit is a type-mix warning, a boolean expression NaN; credit shows before a submission (#3009)"
+        reason: "a boolean credit is a type-mix warning, and a boolean expression NaN"
         fails:
-            - "after the load: shows"
             - 'unexpected warning doenet-w0203 at "$t"'
             - 'unexpected warning doenet-w0203 at "$f"'
             - "after step 6 (submit): shows"
@@ -6110,12 +6037,8 @@ expectedFailures:
         ref: "#3759"
         reason: "a boolean expression as a credit is NaN on an award and 0 on a choice"
         fails:
-            - "after the load: shows"
             - "after step 4 (submit): shows"
-            - "after step 8 (submit): shows"
-            - "after step 9 (typeText): shows"
             - "after step 11 (submit): shows"
-            - "after step 15 (submit): shows"
 ```
 
 ### answer.awards-credited: the answer's credit is the largest credit of its awards that hold, or the sum of `numAwardsCredited` of them
@@ -6171,14 +6094,6 @@ steps:
     - { do: submit, name: a, expect: { shows: "[2] [0.2] [4] [5] [answer] 0.8: true true false false false" } }
     - { do: typeMath, name: nAwards, value: "3", expect: {} }
     - { do: submit, name: a, expect: { shows: "[3] [0.2] [4] [5] [answer] 1: true true true false false" } }
-expectedFailures:
-    cells:
-        ref: "#3760"
-        reason: "numAwardsCredited given by reference makes the answer cells-unsupported"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<answer numAwardsCredited=\"$nAwards\" name=\"a\">'
-            - "after step 2 (submit): Error: the"
 ```
 
 ```yaml case
@@ -6526,12 +6441,6 @@ steps:
     - { do: typeMath, name: catCredit, value: "0.2", expect: {} }
     - { do: choose, name: ci, text: cat, expect: {} }
     - { do: submit, name: a, expect: { shows: "[0.2] [mouse] [answer] 0.2" } }
-expectedFailures:
-    cells:
-        ref: "#3009"
-        reason: "the credit follows the choice's credit before a submission"
-        fails:
-            - "after step 3 (typeMath): shows"
 ```
 
 ```yaml case
@@ -8039,13 +7948,6 @@ expect:
         - { ref: $a1.label, value: "Enter x:" }
         - { ref: $a2.label, value: 'Enter \(y\):' }
         - { ref: $enter_z.label, value: enter z }
-expectedFailures:
-    cells:
-        ref: "#3677, #2984"
-        reason: "a label that holds math reads NaN, and a label from labelIsName is not a property"
-        fails:
-            - "after the load: $a2.label is"
-            - "after the load: $enter_z.label is"
 ```
 
 ```yaml case
@@ -8061,14 +7963,6 @@ expect:
         - { ref: $mi2.label, value: 'Enter \(y\):' }
         - { ref: $mi3.label, value: "" }
         - { ref: $enter_z.label, value: enter z }
-expectedFailures:
-    cells:
-        ref: "#2984"
-        reason: "an input's label, and a label from labelIsName, are not properties"
-        fails:
-            - "after the load: $mi1.label is"
-            - "after the load: $mi2.label is"
-            - "after the load: $enter_z.label is"
 ```
 
 ```yaml case
@@ -8088,13 +7982,10 @@ expect:
 expectedFailures:
     cells:
         ref: "#2984"
-        reason: "an input's label is not a property"
+        reason: "an answer with a math input and no award is unsupported: an error box, and its input has no label"
         fails:
             - "after the load: shows"
-            - "after the load: $in1.label is"
             - "after the load: $in2.label is"
-            - "after the load: $in3.label is"
-            - "after the load: $in4.label is"
             - 'after the load: unexpected error cells-unsupported at "<answer name=\"a2\">'
 ```
 

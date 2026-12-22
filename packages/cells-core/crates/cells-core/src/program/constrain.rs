@@ -31,8 +31,9 @@
 //! `CIRCLE` (its center and radius), `PARABOLA` (its coefficients `a`,
 //! `b`, `c`, ADR 0100), `HALF_PLANE` (whether its boundary is vertical,
 //! the boundary's value, whether it is the greater side; no nearest point
-//! from inside it), and `POLYGON` and `POLYLINE` (`n`, then `n`
-//! points). `sx`, `sy` are the graph's scales when the constraint
+//! from inside it), `POLYGON` and `POLYLINE` (`n`, then `n`
+//! points), and `POINTS` (`n`, then `n` points, each a target of its own:
+//! a repeat of points, `<constrainTo>$points</constrainTo>`). `sx`, `sy` are the graph's scales when the constraint
 //! is `relativeToGraphScales`, else 1: a line, a segment and a ray are
 //! projected in them, and an attraction's distance is measured in them,
 //! as in the current core.
@@ -84,6 +85,9 @@ pub mod code {
     /// vertical line `x = value` (1) or the horizontal one `y = value`
     /// (0), the value, and whether it is the side greater than it (1).
     pub const HALF_PLANE: f64 = 24.0;
+    /// Points, each a target of its own: how many, then each. One code
+    /// for them all, so many points fit a program (a repeat of points).
+    pub const POINTS: f64 = 25.0;
 
     /// How many operands a target of `code` reads after its code, given
     /// the count that follows a polygon's; None for no target's code.
@@ -92,7 +96,7 @@ pub mod code {
             LINE | SEGMENT | RAY => 4,
             POINT => 2,
             CIRCLE | PARABOLA | HALF_PLANE => 3,
-            POLYGON | POLYLINE => 1 + 2 * count as usize,
+            POLYGON | POLYLINE | POINTS => 1 + 2 * count as usize,
             _ => return None,
         })
     }
@@ -276,19 +280,25 @@ fn apply_one(c: f64, r: &mut Reader<'_>, mut p: [f64; 2]) -> Option<([f64; 2], b
                 if c == code::INTERIOR && contains(t, ops, p) {
                     inside = true;
                 }
-                let Some(q) = nearest(t, ops, p, scales) else {
-                    continue;
+                // The nearest is the nearest in the scales, which are 1
+                // unless the constraint is `relativeToGraphScales` (#4251:
+                // the current core compares a constraint's objects in the
+                // graph's coordinates).
+                let [wx, wy] = scales;
+                let mut consider = |q: [f64; 2]| {
+                    let d2 = ((p[0] - q[0]) / wx).powi(2) + ((p[1] - q[1]) / wy).powi(2);
+                    if best.is_none_or(|(_, b)| d2 < b) {
+                        best = Some((q, d2));
+                    }
                 };
-                // An attraction measures in the scales; a constraint
-                // does not, as in the current core.
-                let (wx, wy) = if c == code::ATTRACT {
-                    (scales[0], scales[1])
-                } else {
-                    (1.0, 1.0)
-                };
-                let d2 = ((p[0] - q[0]) / wx).powi(2) + ((p[1] - q[1]) / wy).powi(2);
-                if best.is_none_or(|(_, b)| d2 < b) {
-                    best = Some((q, d2));
+                if t == code::POINTS {
+                    for q in ops[1..].chunks_exact(2) {
+                        if let Some(q) = nearest(code::POINT, q, p, scales) {
+                            consider(q);
+                        }
+                    }
+                } else if let Some(q) = nearest(t, ops, p, scales) {
+                    consider(q);
                 }
             }
             if inside {
@@ -675,6 +685,27 @@ mod tests {
         ];
         assert_eq!(apply(3.0, 4.0, &program), (1.0, 5.0, true));
         assert_eq!(apply(3.0, 1.0, &program), (3.0, 0.0, true));
+    }
+
+    #[test]
+    fn the_nearest_in_the_scales_wins() {
+        // y = 30 and x = 5, in a graph 20 wide and 200 tall.
+        let lines = [LINE, 0.0, 30.0, 1.0, 30.0, LINE, 5.0, 0.0, 5.0, 1.0];
+        let mut program = vec![NEAREST, 20.0, 200.0, 2.0];
+        program.extend(lines);
+        assert_eq!(apply(0.0, 0.0, &program), (0.0, 30.0, true));
+        let mut program = vec![NEAREST, 1.0, 1.0, 2.0];
+        program.extend(lines);
+        assert_eq!(apply(0.0, 0.0, &program), (5.0, 0.0, true));
+    }
+
+    #[test]
+    fn the_nearest_of_points_wins() {
+        let program = [
+            NEAREST, 1.0, 1.0, 1.0, POINTS, 3.0, 1.0, 0.0, 2.0, 0.0, 3.0, 0.0,
+        ];
+        assert_eq!(apply(2.2, 0.4, &program), (2.0, 0.0, true));
+        assert_eq!(apply(2.9, 0.3, &program), (3.0, 0.0, true));
     }
 
     #[test]

@@ -125,6 +125,35 @@ impl Document {
         groups: &[Vec<PointRequest>],
         checked: bool,
     ) -> TickOutcome {
+        let mut out = self.tick_once(requests, groups, checked);
+        // A submission's credit is recorded once its tick has settled what
+        // the submitted responses earn (#3009): a tick of its own.
+        let stores = self.credit_stores(&out.changed, out.rebuilt);
+        if !stores.is_empty() {
+            let more = self.tick_once(&stores, &[], false);
+            if more.rebuilt {
+                out.rebuilt = true;
+                out.changed.clear();
+            } else if !out.rebuilt {
+                for c in more.changed {
+                    if !out.changed.contains(&c) {
+                        out.changed.push(c);
+                    }
+                }
+            }
+            out.dropped.extend(more.dropped);
+        }
+        out
+    }
+
+    /// One tick: the requests inverted and applied, and what they change
+    /// recomputed.
+    fn tick_once(
+        &mut self,
+        requests: &[Request],
+        groups: &[Vec<PointRequest>],
+        checked: bool,
+    ) -> TickOutcome {
         let mut tick = TickOutcome::default();
         // A request on a cell that is not an input's is refused (ADR 0018),
         // as is a reader's on a disabled input's (ADR 0122),

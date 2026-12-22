@@ -1,19 +1,94 @@
 //! Values derived from a type's props where a reference reads them, no
 //! port of the type's own (ADR 0127): a `<number>`'s `text`, `latex` and
-//! `math`. A port, even one nothing reads, costs every element of its type
-//! at the load; one of these costs only the reference that reads it.
+//! `math`, and the attributes some types echo as props (ADR 0124), a
+//! `<point>`'s `maskLabel`, and a graph's, image's or video's
+//! `shortDescription` where it has no `<shortDescription>` child. A port, even one nothing reads, costs every
+//! element of its type at the load; one of these costs only the reference
+//! that reads it.
 
 use super::{ComponentType, MAX_PARTS, PropSel};
 use crate::program::{OpSpec, SymKind};
 
 /// A derived prop: of type `of`, named `name`, the operator `spec` over
-/// the props `args`.
+/// the props `args`; or, with `echo`, the attribute of that name as the
+/// element writes it (ADR 0124), with no operator and no args.
 pub(crate) struct Derived {
     pub(crate) of: ComponentType,
     pub(crate) name: &'static str,
     pub(crate) spec: OpSpec,
     pub(crate) args: &'static [&'static str],
+    pub(crate) echo: Option<Echo>,
 }
+
+/// An attribute echoed where a reference reads it (ADR 0124, 0127): what
+/// the element writes, else what its extend's referent writes, else
+/// `default`, read as `crate::components::define::echo` and `echo_choice`
+/// read it for a table prop.
+#[derive(Clone, Copy)]
+pub(crate) struct Echo {
+    /// Written as an author writes the attribute: `"false"`, `"0"`, a
+    /// keyword.
+    pub(crate) default: &'static str,
+    /// The keywords a keyword attribute takes (`written=value`), the first
+    /// its default.
+    pub(crate) choices: Option<&'static [&'static str]>,
+}
+
+impl Echo {
+    /// A flag: shows `true` or `false`.
+    pub(crate) fn boolean(self) -> bool {
+        self.choices.is_none() && matches!(self.default, "true" | "false")
+    }
+    /// A text: a keyword, or a default no number reads.
+    pub(crate) fn text(self) -> bool {
+        self.choices.is_some() || (!self.boolean() && self.default.parse::<f64>().is_err())
+    }
+}
+
+/// The row of an echo of `of` named `name`.
+const fn echo(of: ComponentType, name: &'static str, default: &'static str) -> Derived {
+    Derived {
+        of,
+        name,
+        spec: OpSpec::Copy,
+        args: &[],
+        echo: Some(Echo {
+            default,
+            choices: None,
+        }),
+    }
+}
+
+/// The row of a keyword echo of `of` named `name`.
+const fn echo_choice(
+    of: ComponentType,
+    name: &'static str,
+    choices: &'static [&'static str],
+) -> Derived {
+    Derived {
+        of,
+        name,
+        spec: OpSpec::Copy,
+        args: &[],
+        echo: Some(Echo {
+            default: super::define::choice_value(choices[0]),
+            choices: Some(choices),
+        }),
+    }
+}
+
+/// Where a label sits from an anchor, as the current core spells it.
+const POSITIONS: &[&str] = &[
+    "center",
+    "upperright=upperRight",
+    "upperleft=upperLeft",
+    "lowerright=lowerRight",
+    "lowerleft=lowerLeft",
+    "top",
+    "bottom",
+    "left",
+    "right",
+];
 
 /// A number's display settings, after its value twice, as
 /// `SymKind::MathText` reads them.
@@ -28,6 +103,9 @@ const NUMBER_SHOWN: &[&str] = &[
     "displayBlanks",
 ];
 
+/// The empty text.
+const NOTHING_WRITTEN: OpSpec = OpSpec::Sym(SymKind::EmptyText);
+
 /// Every derived prop.
 pub(crate) const DERIVED: &[Derived] = &[
     Derived {
@@ -38,6 +116,7 @@ pub(crate) const DERIVED: &[Derived] = &[
             number: true,
         }),
         args: NUMBER_SHOWN,
+        echo: None,
     },
     Derived {
         of: ComponentType::Number,
@@ -47,14 +126,98 @@ pub(crate) const DERIVED: &[Derived] = &[
             number: true,
         }),
         args: NUMBER_SHOWN,
+        echo: None,
     },
     Derived {
         of: ComponentType::Number,
         name: "math",
         spec: OpSpec::Sym(SymKind::NumberAsMath),
         args: &["value"],
+        echo: None,
+    },
+    // A point's attributes read back (ADR 0124): six on every point, which
+    // as table ports cost each point a fifth of its load.
+    echo(ComponentType::Point, "labelIsName", "false"),
+    echo(ComponentType::Point, "applyStyleToLabel", "false"),
+    echo(ComponentType::Point, "maskLabel", "false"),
+    echo(ComponentType::Point, "showCoordsWhenDragging", "true"),
+    echo_choice(
+        ComponentType::Point,
+        "addControls",
+        &[
+            "both",
+            "none",
+            "xonly=xOnly",
+            "yonly=yOnly",
+            "true",
+            "false",
+        ],
+    ),
+    echo(ComponentType::Point, "controlOrder", "0"),
+    echo(ComponentType::Number, "renderAsMath", "false"),
+    echo_choice(ComponentType::Number, "positionFromAnchor", POSITIONS),
+    // A math's size read as a matrix's (#2987): rows and columns of the
+    // value it holds, a tuple a column, anything else 1 by 1.
+    Derived {
+        of: ComponentType::Math,
+        name: "numRows",
+        spec: OpSpec::Sym(SymKind::MatrixSize {
+            cols: false,
+            remembers: false,
+        }),
+        args: &["expr"],
+        echo: None,
+    },
+    Derived {
+        of: ComponentType::Math,
+        name: "numColumns",
+        spec: OpSpec::Sym(SymKind::MatrixSize {
+            cols: true,
+            remembers: false,
+        }),
+        args: &["expr"],
+        echo: None,
+    },
+    echo_choice(ComponentType::Math, "positionFromAnchor", POSITIONS),
+    // No `<shortDescription>` child: the empty text (ADR 0075).
+    Derived {
+        of: ComponentType::Graph,
+        name: "shortDescription",
+        spec: NOTHING_WRITTEN,
+        args: &[],
+        echo: None,
+    },
+    // No `<shortDescription>` child: the empty text (ADR 0075).
+    Derived {
+        of: ComponentType::Image,
+        name: "shortDescription",
+        spec: NOTHING_WRITTEN,
+        args: &[],
+        echo: None,
+    },
+    // No `<shortDescription>` child: the empty text (ADR 0075).
+    Derived {
+        of: ComponentType::Video,
+        name: "shortDescription",
+        spec: NOTHING_WRITTEN,
+        args: &[],
+        echo: None,
     },
 ];
+
+/// The echo of row `op`, if it is one.
+pub(crate) fn echo_of(op: u8) -> Option<Echo> {
+    DERIVED[op as usize].echo
+}
+
+/// The rows that are echoes of `ty`, with their places.
+pub(crate) fn echoes_of(ty: ComponentType) -> impl Iterator<Item = (u8, &'static Derived)> {
+    DERIVED
+        .iter()
+        .enumerate()
+        .filter(move |(_, d)| d.of == ty && d.echo.is_some())
+        .map(|(i, d)| (i as u8, d))
+}
 
 impl ComponentType {
     /// The derived prop `name` of this type, as a selection.
@@ -77,6 +240,9 @@ impl ComponentType {
 
 /// What derived prop `op` holds: 2 a text, 1 a math, 0 a number.
 pub(crate) fn holds(op: u8) -> u8 {
+    if let Some(echo) = echo_of(op) {
+        return if echo.text() { 2 } else { 0 };
+    }
     match DERIVED[op as usize].spec {
         OpSpec::Sym(kind) if kind.makes_text() => 2,
         OpSpec::Sym(kind) if kind.makes_math() => 1,

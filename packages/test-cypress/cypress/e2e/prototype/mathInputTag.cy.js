@@ -160,6 +160,55 @@ describe("Prototype mathInput tag Tests", { tags: ["@group1"] }, function () {
         }
         cy.get("#mi .mq-editable-field").should("not.contain.text", "\uff3f");
     });
+
+    it("a math label kept out of sight is not a tab stop", () => {
+        // MathJax gives every expression it typesets a tab stop; the hidden
+        // label's is taken away, so a keyboard user does not land on nothing.
+        loadPrototype(`
+    <p><m name="m">y = <textInput name="ti">
+      <label>the <m>x^2</m> coefficient</label>
+    </textInput> x^2</m></p>
+    <p><m name="m2">z = <mathInput name="mi">
+      <label>the <m>z</m> value</label>
+    </mathInput></m></p>
+    `);
+
+        cy.get("#m .doenet-math-slot label mjx-container").should(
+            "have.attr",
+            "tabindex",
+            "-1",
+        );
+        cy.get("#m .doenet-math-slot input").should(
+            "have.attr",
+            "aria-labelledby",
+        );
+        cy.get("#m2 .doenet-math-slot label mjx-container").should(
+            "have.attr",
+            "tabindex",
+            "-1",
+        );
+    });
+
+    it("an expression slow to typeset stays typeset while an input in it is typed in", () => {
+        // An expression whose typeset takes longer than a frame is typeset
+        // asynchronously while its input is edited. Handed to the
+        // library's asynchronous typeset in the same commit as its
+        // synchronous one, it stayed raw LaTeX for good, with no MathJax
+        // output in it.
+        loadPrototype(String.raw`
+    <p><m name="md">\int_0^1 \frac{x^2+\sqrt{x}}{1+x^3} dx + \sum_{k=1}^{n} \binom{n}{k} \frac{a_k}{b_k} + \prod_{j=1}^{m} \left(1+\frac{1}{j^2}\right) + \lim_{h \to 0}\frac{f(x+h)-f(x)}{h} = <mathInput name="mi" /></m></p>
+    <p><textInput name="ti" /></p>
+    `);
+
+        cy.get("#md mjx-container").should("exist");
+        cy.get("#mi textarea").type("a", { force: true });
+        cy.get("#mi .mq-root-block").should("contain.text", "a");
+        cy.wait(500);
+        cy.get("#md mjx-container").should("exist");
+        cy.get("#mi textarea").type("b", { force: true });
+        cy.get("#ti_input").focus();
+        cy.get("#md mjx-container").should("exist");
+    });
 });
 
 describe(

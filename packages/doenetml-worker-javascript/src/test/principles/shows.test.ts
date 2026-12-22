@@ -108,11 +108,12 @@ describe("shows", () => {
 
     it("shows a function and any other element drawn as math as a value", () => {
         // What each core sends under these names (#3590): the JavaScript
-        // core a function, an interval, a set of reals, a system of ODEs and
-        // the chemistry tags under their own names; the cells core a line
-        // outside a graph, a substitute and a tuple. Each with a `latex` of
-        // the kind it sends (the JavaScript core sends `＿` for a clamp or a
-        // periodic wrap function).
+        // core a function, an interval, a set of reals, a system of ODEs,
+        // a variable's name (`_variableName`, an entry of a line's
+        // `variables`) and the chemistry tags under their own names; the
+        // cells core a line outside a graph, a substitute and a tuple. Each
+        // with a `latex` of the kind it sends (the JavaScript core sends `＿`
+        // for a clamp or a periodic wrap function).
         const sent: [string, string][] = [
             ["function", "x^{2}"],
             ["piecewiseFunction", "x"],
@@ -125,6 +126,7 @@ describe("shows", () => {
             ["odeSystem", "x(0) &= 0"],
             ["rightHandSide", "x^{2}"],
             ["tuple", "\\left( 2, 2 \\right)"],
+            ["_variableName", "t"],
             ["atom", "\\text{H}"],
             ["ion", "\\text{Na}^+"],
             ["ionicCompound", "\\text{Na} \\text{Cl}"],
@@ -146,6 +148,7 @@ describe("shows", () => {
             "x(0) &= 0",
             "x^{2}",
             "( 2, 2 )",
+            "t",
             "\\text{H}",
             "\\text{Na}^+",
             "\\text{Na} \\text{Cl}",

@@ -986,6 +986,16 @@ impl<'s, 'a> Types<'s, 'a> {
                 }
                 // What its operator makes, made where the reference is
                 // read (ADR 0127).
+                // An echo holds what its attribute is read as (ADR 0124).
+                PropSel::Derived { op, .. }
+                    if crate::components::derived::echo_of(op).is_some() =>
+                {
+                    let ty = match crate::components::derived::holds(op) {
+                        2 => PortType::Text,
+                        _ => PortType::Num,
+                    };
+                    cells.types[0] = cells.types[0].join(ty);
+                }
                 PropSel::Derived { op, .. } => {
                     let OpSpec::Sym(kind) = crate::components::derived::DERIVED[op as usize].spec
                     else {

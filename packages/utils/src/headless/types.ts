@@ -1,4 +1,5 @@
 import type { DiagnosticRecord, Position } from "../diagnostics/types";
+import type { ReaderStyleOverrides } from "../style/readerOverrides";
 
 /**
  * The interface between `@doenet/doenetml-headless` and a DoenetML core.
@@ -153,6 +154,19 @@ export interface HeadlessCore {
      */
     advanceTime?(ms: number): Promise<void>;
 
+    /**
+     * Replace the reader's style overrides the document is drawn with
+     * (`HeadlessCoreOptions.styleOverrides`), as a viewer does when its host
+     * changes them: every style they touch is drawn anew, and `null` clears
+     * them. Resolves when the document has settled. They are the host's, not
+     * the document's: the state saved (`serializeState`) doesn't hold them,
+     * so a core made from it has them only if its caller gives them again.
+     * Present only on a core whose `capabilities.styleOverrides` is `true`.
+     */
+    setStyleOverrides?(
+        styleOverrides: ReaderStyleOverrides | null,
+    ): Promise<void>;
+
     /** Release everything the core holds. The core cannot be used after. */
     terminate(): Promise<void>;
 }
@@ -174,6 +188,13 @@ export type HeadlessCoreCapabilities = {
     readonly showReference: boolean;
     /** Whether `advanceTime` is implemented; left out, it is not. */
     readonly clock?: boolean;
+    /**
+     * Whether the core draws a document with a reader's style overrides:
+     * it takes `HeadlessCoreOptions.styleOverrides` and implements
+     * `setStyleOverrides`. Left out, it does neither, and a core may ignore
+     * the option.
+     */
+    readonly styleOverrides?: boolean;
 };
 
 export type HeadlessCoreOptions = {
@@ -199,6 +220,16 @@ export type HeadlessCoreOptions = {
      * `showReference` rejects a reference and place not declared here.
      */
     references?: HeadlessReferenceSite[];
+    /**
+     * A reader's style overrides, as `DoenetViewer` takes them
+     * (`styleOverrides`): a palette the whole document is drawn with and
+     * values for each style number, which win over the author's
+     * `<stylePalette>` and `<styleDefinition>`s. They are the host's, not
+     * the document's: not in its saved state. Only a core whose
+     * `capabilities.styleOverrides` is `true` draws them; another may
+     * ignore them.
+     */
+    styleOverrides?: ReaderStyleOverrides | null;
 };
 
 /** A reference and its place, as `showReference` takes them. */

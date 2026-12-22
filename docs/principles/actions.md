@@ -546,6 +546,25 @@ steps:
 ```
 
 ```yaml case
+name: triggerWhenObjectsClicked fires when a line is clicked, and only for the line named
+doenetML: |
+    <graph>
+      <line name="l" through="(0,0) (1,1)"/>
+      <line name="k">y = 2x + 1</line>
+    </graph>
+    <number name="n">0</number>
+    <updateValue triggerWhenObjectsClicked="$l" target="$n" newValue="$n+1"/>
+expect: { shows: "[graph: line, line] 0" }
+steps:
+    - do: click
+      name: k
+      expect: { shows: "[graph: line, line] 0" }
+    - do: click
+      name: l
+      expect: { shows: "[graph: line, line] 1" }
+```
+
+```yaml case
 name: a disabled action doesn't act by a click or by any trigger, and acts once enabled
 doenetML: |
     <graph><point name="P">(1,2)</point></graph>
@@ -882,6 +901,26 @@ doenetML: |
     <updateValue target="$n" newValue="$n+1" triggerWhen="$b"><label>U1</label></updateValue>
 expect:
     shows: "[graph: point] [false] 0 U C0 T0"
+```
+
+```yaml case
+name: triggerWhenObjectsClicked on a circle counts its clicks, and not another circle's
+doenetML: |
+    <number name="n">0</number>
+    <graph>
+      <circle name="c" radius="1"/>
+      <circle name="d" center="(3,3)" radius="1"/>
+    </graph>
+    <updateValue target="$n" newValue="$n+1" type="number" triggerWhenObjectsClicked="$c"/>
+expect:
+    shows: "0 [graph: circle, circle]"
+steps:
+    - do: click
+      name: d
+      expect: { shows: "0 [graph: circle, circle]" }
+    - do: click
+      name: c
+      expect: { shows: "1 [graph: circle, circle]" }
 ```
 
 ### ACTIONS-1.2: `newValue` is evaluated when the action runs, and changes its target as an input would
@@ -1939,13 +1978,6 @@ steps:
     - do: click
       name: uv
       expect: { shows: "" }
-expectedFailures:
-    cells:
-        ref: "#3461"
-        reason: "the emptied list saves as the text of a blank, and reloads as one blank item"
-        fails:
-            - "after a save and reload: <document>"
-            - "after a save and reload: it saves"
 ```
 
 ```yaml case
@@ -2818,6 +2850,13 @@ other actions of a `<triggerSet>` it is in still run (DIAGNOSTICS-2.5). Where a 
 change picks the target, it is an info instead (DIAGNOSTICS-2.2), given when the target picked
 lacks the action, and the `<callAction>` then counts as having acted (ACTIONS-1.1).
 
+An action the target has, but that the DoenetML shows it refuses whenever it runs, as
+`reflectPolygon` on a polygon whose `allowReflection` is written `false` (polygon.reflect), can
+never act either: an error at load, at the `<callAction>`, with an error box in its place, and
+nothing chained to it runs. Where a value that can change decides the refusal
+(`allowReflection="$b"`), a click while it refuses does nothing, with an info at the `<callAction>`
+(DIAGNOSTICS-2.2).
+
 A list has its own actions: `append` and `prepend`, each taking a list of the entry type, and
 `removeFirst`, `removeLast` and `clear`, taking none. Each is the `<updateValue>` write it stands
 for (`append` of `$x` is `newValue="$l $x"`, `prepend` is `"$x $l"`, `clear` is `""`, and a removal
@@ -2831,6 +2870,7 @@ changes the count is refused, naming the list of its own to add to.
 | `<list name="l">1 2 3</list><callAction name="ca" target="$l" actionName="append" value="4 5"/>` | click `ca`: `1, 2, 3, 4, 5` |
 | `<number name="n">1</number><callAction name="ca" target="$n" actionName="spin"/>` | an error at `actionName="spin"`, at load, an error box in place of `ca`: `1` |
 | `<selectRandomNumbers name="s"/><callAction name="ca" target="$s" actionName="resample"/>` | an error at `actionName="resample"`, at load: a selection is made once, so it has no `resample` (`sampleRandomNumbers.select-no-resample`), an error box in place of `ca` |
+| `<graph><polygon name="q" allowReflection="false" vertices="(0,0) (6,0) (0,6)"/></graph><callAction name="ca" target="$q" actionName="reflectPolygon"/>` | an error at the `<callAction>`, at load, an error box in its place: the polygon never flips |
 
 **Exceptions.** What a list write can and can't change: ACTIONS-1.4. An entry read in the same
 `<triggerSet>` after a removal: ACTIONS-2.1. `addChildren` and `deleteChildren` on a `fixed`
@@ -2846,7 +2886,8 @@ DIAGNOSTICS-2.5, DIAGNOSTICS-2.8.
 `number` or `numbers`, which the converter, #2457, will rewrite); #3934 (an
 action the target's tag doesn't have is a button with a warning, given at the click by the
 JavaScript core and at load by the cells core, not an error at load, and what is chained to it
-runs).
+runs); #4120 (a `<callAction>` of an action its target refuses as written, as
+`reflectPolygon` with `allowReflection="false"`, is a button whose click changes nothing).
 
 **Cases.**
 
@@ -2879,14 +2920,11 @@ expectedFailures:
             - 'after step 1 (click): unexpected warning doenet-w0102 at "<callAction name=\"ca\" target=\"$l\"'
     cells:
         ref: "#2690"
-        reason: "value is an unsupported attribute, and a list has no append (w0102)"
+        reason: "a list has no append action: an error at actionName, an error box in place of the button"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected warning doenet-w0102 at "<callAction name=\"ca\" target=\"$l\"'
-            - "after step 1 (click): shows"
-            - 'after step 1 (click): unexpected warning doenet-w0102 at "<callAction name=\"ca\" target=\"$l\"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "value=\"4 5\""'
-            - 'after step 1 (click): unexpected error cells-unsupported-attribute at "value=\"4 5\""'
+            - 'after the load: unexpected error cells-no-such-action at "actionName=\"append\""'
+            - "after step 1 (click): Error: no click for a <_error>"
 ```
 
 ```yaml case
@@ -2920,16 +2958,6 @@ expectedFailures:
             - 'after the load: no error at "actionName=\"spin\""'
             - 'after step 1 (click): pb shows'
             - 'after step 1 (click): no error at "actionName=\"spin\""'
-    cells:
-        ref: "#3934"
-        reason: "a warning at the callAction, not an error at actionName: it is a button"
-        fails:
-            - 'after the load: pb shows'
-            - 'after the load: no error at "actionName=\"spin\""'
-            - 'after the load: unexpected warning doenet-w0102 at "<callAction name=\"ca\"'
-            - 'after step 1 (click): pb shows'
-            - 'after step 1 (click): no error at "actionName=\"spin\""'
-            - 'after step 1 (click): unexpected warning doenet-w0102 at "<callAction name=\"ca\"'
 ```
 
 ```yaml case
@@ -2968,15 +2996,6 @@ expectedFailures:
             - 'after step 1 (click): pk shows'
             - 'after step 1 (click): no error at "actionName=\"spin\""'
             - 'after step 1 (click): unexpected warning doenet-w0102 at "<callAction name=\"ca\"'
-    cells:
-        ref: "#3934"
-        reason: "a warning at the callAction, not an error at actionName, and what is chained to it runs"
-        fails:
-            - 'after the load: no error at "actionName=\"spin\""'
-            - 'after the load: unexpected warning doenet-w0102 at "<callAction name=\"ca\"'
-            - 'after step 1 (click): no error at "actionName=\"spin\""'
-            - 'after step 1 (click): unexpected warning doenet-w0102 at "<callAction name=\"ca\"'
-            - 'after step 1 (click): pk shows'
 ```
 
 ```yaml case
@@ -3018,18 +3037,6 @@ expectedFailures:
             - 'after step 1 (click): no error at "actionName=\"resample\""'
             - 'after step 1 (click): pi shows'
             - 'after step 1 (click): unexpected warning doenet-w0102 at "<callAction name=\"again2\"'
-    cells:
-        ref: "#3934, #3011"
-        reason: "no resample action at all: a warning (doenet-w0102) at each callAction, not an error at actionName; each is a button, and what is chained to it runs"
-        fails:
-            - 'after the load: pb shows'
-            - 'after the load: no error at "actionName=\"resample\""'
-            - 'after the load: unexpected warning doenet-w0102 at "<callAction name=\"again\" target=\"$s\" actionName=\"resample\"><label>Resample</label></callAction>"'
-            - 'after the load: unexpected warning doenet-w0102 at "<callAction name=\"again2\" target=\"$s\" actionName=\"resample\"/>"'
-            - 'after step 1 (click): no error at "actionName=\"resample\""'
-            - 'after step 1 (click): unexpected warning doenet-w0102 at "<callAction name=\"again\" target=\"$s\" actionName=\"resample\"><label>Resample</label></callAction>"'
-            - 'after step 1 (click): unexpected warning doenet-w0102 at "<callAction name=\"again2\" target=\"$s\" actionName=\"resample\"/>"'
-            - 'after step 1 (click): pi shows'
 ```
 
 ```yaml case

@@ -2546,6 +2546,11 @@ deprecated-typed-list-tag =
        *[other] [deprecation] `<{ $tag }>` is deprecated; use `<list type="{ $type }">` instead.
     }
 
+# An operator over its items (`<sum>`, `<mean>`, `<min>`, …) with none
+# written: a `<sum/>` is 0, the others have no value. $component is its tag.
+
+operator-no-items = `<{ $component }>` has no items to compute from.
+
 # An index that selects a child of a container, rather than one of the items a
 # component makes, which an index is for: `$g[2]` on a `<group>`, or `$r[2][1]`
 # on an iteration of a `<repeat>` that holds several components. It still

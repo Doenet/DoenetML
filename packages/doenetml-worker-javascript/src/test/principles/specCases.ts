@@ -123,6 +123,10 @@ export type Step = (
     | { do: "typeText"; name: string; value: string }
     | { do: "editText"; name: string; value: string }
     | { do: "setBoolean"; name: string; value: boolean }
+    /** A reader typing `value` into the cell at `cell` (`B3`) of the
+     * spreadsheet `name`, and leaving it; an empty `value` clears it. The
+     * cell may be one a `<cell>` is written at or a place none fills. */
+    | { do: "typeCell"; name: string; cell: string; value: string }
     | {
           do: "choose";
           name: string;
@@ -154,6 +158,9 @@ export type Step = (
            * endpoint alone, to `to`, `[x, y]`; without one, the whole
            * shape. */
           part?: DragPart | number;
+          /** For a point, the places one drag passes through, in order,
+           * before it is let go at `to`: `[[x1, y1], [x2, y2], …]`. */
+          path?: number[][];
       }
     | {
           do: "navigate";
@@ -165,6 +172,9 @@ export type Step = (
     /** Time passing, `ms` milliseconds by the core's own clock: each
      * running animation takes the steps due in it. */
     | { do: "wait"; ms: number }
+    /** A reader's style overrides changed by the host, as a viewer is
+     * given new ones: `null` clears them. */
+    | { do: "setStyleOverrides"; styleOverrides: CaseStyleOverrides | null }
     | { do: "reload" }
     | { do: "load"; doenetML?: string; variant?: number }
 ) & { expect: Expectation };
@@ -190,6 +200,11 @@ export type Case = {
      * `showCorrectness`): each core is created with them, at the load and
      * at every `reload` and `load` step. */
     flags?: Record<string, CaseFlag>;
+    /** A reader's style overrides, as a host gives them to the viewer
+     * (`styleOverrides`): each core is created with them, at the load and
+     * at every `reload` and `load` step, as they are then (a
+     * `setStyleOverrides` step changes them). */
+    styleOverrides?: CaseStyleOverrides;
     expect: Expectation;
     steps?: Step[];
     expectedFailures?: Partial<Record<CoreName, ExpectedFailure>>;
@@ -203,6 +218,16 @@ export type CaseFile = { file: string; cases: Case[] };
  * infinities), a text, a boolean, or `null`. */
 export type CaseFlag = number | string | boolean | null;
 
+/** A reader's style overrides, as YAML writes them: a palette's name, and
+ * by style number (`1`, from 0) the values a style takes, each a number, a
+ * text or a boolean (`{ markerColor: purple }`, `{ markerFilled: false }`).
+ * The shape `ReaderStyleOverrides` (`@doenet/utils`) has, with what the core
+ * ignores (an unknown palette or key) left to the core. */
+export type CaseStyleOverrides = {
+    palette?: string;
+    styles?: Record<string, Record<string, number | string | boolean>>;
+};
+
 /** The info string of a fenced case in a spec file. */
 export const CASE_FENCE_INFO = "yaml case";
 
@@ -212,6 +237,7 @@ const CASE_KEYS = new Set([
     "doenetML",
     "variants",
     "flags",
+    "styleOverrides",
     "expect",
     "steps",
     "expectedFailures",
@@ -303,6 +329,11 @@ export function caseProblems(c: any): string[] {
             }
         }
     }
+    if (c.styleOverrides !== undefined) {
+        problems.push(
+            ...styleOverridesProblems(c.styleOverrides, "styleOverrides"),
+        );
+    }
     const expectations: [string, any][] = [["expect", c.expect]];
     if (c.steps !== undefined && !Array.isArray(c.steps)) {
         problems.push("steps is not a list");
@@ -313,6 +344,11 @@ export function caseProblems(c: any): string[] {
         }
         if (step?.do === "navigate") {
             problems.push(...navigateProblems(step, i));
+        }
+        if (step?.do === "typeCell") {
+            problems.push(...typeCellProblems(step, i));
+        } else if (step?.cell !== undefined) {
+            problems.push(`step ${i + 1}: only a typeCell step has a cell`);
         }
         if (step?.do === "choose") {
             problems.push(...chooseProblems(step, i));
@@ -335,6 +371,29 @@ export function caseProblems(c: any): string[] {
         } else if (step?.ms !== undefined) {
             problems.push(`step ${i + 1}: only a wait has ms`);
         }
+        if (step?.do === "setStyleOverrides") {
+            if (!("styleOverrides" in step)) {
+                problems.push(
+                    `step ${i + 1} (setStyleOverrides): no styleOverrides (null clears them)`,
+                );
+            } else if (step.styleOverrides !== null) {
+                problems.push(
+                    ...styleOverridesProblems(
+                        step.styleOverrides,
+                        `step ${i + 1} (setStyleOverrides): styleOverrides`,
+                    ),
+                );
+            }
+            if (step.name !== undefined) {
+                problems.push(
+                    `step ${i + 1}: a setStyleOverrides has no name: the overrides are the whole document's`,
+                );
+            }
+        } else if (step?.styleOverrides !== undefined) {
+            problems.push(
+                `step ${i + 1}: only a setStyleOverrides has styleOverrides`,
+            );
+        }
         if (
             step?.do === "slide" &&
             !Number.isFinite(step.to) &&
@@ -353,6 +412,24 @@ export function caseProblems(c: any): string[] {
             ) {
                 problems.push(
                     `step ${i + 1}: part is not one of ${DRAG_PARTS.join(", ")} or a vertex's number, from 1`,
+                );
+            }
+        }
+        if (step?.path !== undefined) {
+            if (step.do !== "drag") {
+                problems.push(`step ${i + 1}: only a drag has a path`);
+            } else if (
+                !Array.isArray(step.path) ||
+                step.path.length === 0 ||
+                step.path.some(
+                    (at: unknown) =>
+                        !Array.isArray(at) ||
+                        at.length !== 2 ||
+                        at.some((c) => typeof c !== "number"),
+                )
+            ) {
+                problems.push(
+                    `step ${i + 1}: path is not a list of places, [[x1, y1], [x2, y2], …]`,
                 );
             }
         }
@@ -525,6 +602,30 @@ function entriesProblems(value: unknown): string[] {
     return problems;
 }
 
+/** A cell's address as a reader sees it: column letters, then a row
+ * number from 1 (`B3`, `AA12`). */
+export const CELL_ADDRESS = /^[A-Z]+[1-9][0-9]*$/;
+
+/** What is wrong with a `typeCell` step, `i` its place among the steps. */
+function typeCellProblems(step: any, i: number): string[] {
+    const problems: string[] = [];
+    const where = `step ${i + 1} (typeCell)`;
+    if (typeof step.name !== "string") {
+        problems.push(`${where} names no spreadsheet`);
+    }
+    if (typeof step.cell !== "string" || !CELL_ADDRESS.test(step.cell)) {
+        problems.push(
+            `${where}: cell is not a cell's address, column letters then a row from 1 (B3)`,
+        );
+    }
+    if (typeof step.value !== "string") {
+        problems.push(
+            `${where}: value is not text (quote it; "" clears the cell)`,
+        );
+    }
+    return problems;
+}
+
 /** What is wrong with the `choose` step `step`, the `i`-th (from 0): it
  * chooses by `text` or by `index`, not both, each one value or a list of
  * them, texts or whole numbers from 1. */
@@ -574,6 +675,8 @@ const NOT_IN_DOCS_EXPECTATIONS: Record<string, string> = {
     principle:
         "the docs are independent of the spec files and don't cite their ids",
     flags: "an example is shown with the viewer's flags as they are",
+    styleOverrides:
+        "an example is shown as an author sees it, with no reader's style overrides",
     expectedFailures:
         "a core's known failures are listed in the docs-example runner (knownFailures/expectations.ts), not on the page",
 };
@@ -626,6 +729,56 @@ function expectedFailuresProblems(expectedFailures: unknown): string[] {
         }
         const form = failsProblem(failure.fails);
         if (form) problems.push(`${where}: ${form}`);
+    }
+    return problems;
+}
+
+/** What is wrong with a reader's style overrides (`CaseStyleOverrides`),
+ * `where` they are written, as sentences. */
+function styleOverridesProblems(value: unknown, where: string): string[] {
+    if (!isMapping(value)) {
+        return [`${where} is not a mapping with a palette or styles`];
+    }
+    const problems: string[] = [];
+    for (const key of Object.keys(value)) {
+        if (key !== "palette" && key !== "styles") {
+            problems.push(`${where}: unknown key "${key}"`);
+        }
+    }
+    if (value.palette !== undefined && typeof value.palette !== "string") {
+        problems.push(`${where}: palette is not a palette's name`);
+    }
+    if (value.styles !== undefined) {
+        if (!isMapping(value.styles)) {
+            problems.push(
+                `${where}: styles is not a mapping from style numbers to values`,
+            );
+        } else {
+            for (const [number, values] of Object.entries(value.styles)) {
+                if (!/^(0|[1-9][0-9]*)$/.test(number)) {
+                    problems.push(
+                        `${where}: styles: "${number}" is not a style number`,
+                    );
+                }
+                if (!isMapping(values)) {
+                    problems.push(
+                        `${where}: styles.${number} is not a mapping from style keys to values`,
+                    );
+                    continue;
+                }
+                for (const [key, v] of Object.entries(values)) {
+                    if (
+                        typeof v !== "number" &&
+                        typeof v !== "string" &&
+                        typeof v !== "boolean"
+                    ) {
+                        problems.push(
+                            `${where}: styles.${number}.${key} is not a number, a text or a boolean`,
+                        );
+                    }
+                }
+            }
+        }
     }
     return problems;
 }
@@ -791,6 +944,34 @@ function rendersProblems(renders: unknown, where: string): string[] {
             ) {
                 problems.push(
                     `${where}: renders ${name}: ${field} is not a CSS length in px, % or em, such as "300px", "50%" or "10em"`,
+                );
+            } else if (
+                field === "extent" &&
+                value !== null &&
+                !(
+                    Array.isArray(value) &&
+                    value.length === 2 &&
+                    value.every((c) => typeof c === "number" || c === null)
+                )
+            ) {
+                problems.push(
+                    `${where}: renders ${name}: extent is not two numbers (null for an end at the graph's edge), or null (drawn over no x range within the graph)`,
+                );
+            } else if (
+                field === "passesThrough" &&
+                !(
+                    Array.isArray(value) &&
+                    value.every(
+                        (p) =>
+                            Array.isArray(p) &&
+                            p.length === 2 &&
+                            typeof p[0] === "number" &&
+                            (typeof p[1] === "number" || p[1] === null),
+                    )
+                )
+            ) {
+                problems.push(
+                    `${where}: renders ${name}: passesThrough is not a list of points [x, y] (y null where it isn't drawn)`,
                 );
             } else if (
                 field === "radius" &&

@@ -443,7 +443,14 @@ impl Document {
                 .map(|v| v.split_whitespace().map(str::to_string).collect::<Vec<_>>())
         };
         let list = self.takes_list(input);
-        let scientific = flag(self, "parseScientificNotation");
+        // Its own `parseScientificNotation`, else its answer's (#2986).
+        let scientific = match self.attr_text(input, "parseScientificNotation") {
+            Some(_) => flag(self, "parseScientificNotation"),
+            None => std::iter::successors(self.parent(input), |&p| self.parent(p))
+                .find(|&p| self.component_type(p).takes_submissions())
+                .and_then(|a| self.attr_text(a, "parseScientificNotation"))
+                .is_some_and(|v| !v.trim().eq_ignore_ascii_case("false")),
+        };
         let removed =
             latex_input::remove_strings(latex, &words(self, "removeStrings").unwrap_or_default());
         let normalized = latex_input::normalize(&removed, flag(self, "unionFromU"));
@@ -563,6 +570,20 @@ impl Document {
             (self.math.engine.text(h), self.math.engine.latex(h))
         } else {
             (String::new(), String::new())
+        }
+    }
+
+    /// The expression math cell `cell` holds as a saved state keeps it
+    /// ([`crate::sym::Engine::saved_form`]): its text, or its tree where
+    /// text can't say it; `scratch` reads the text back.
+    pub(crate) fn saved_math(
+        &self,
+        cell: CellIdx,
+        scratch: &mut crate::sym::Engine,
+    ) -> serde_json::Value {
+        match self.math_at(cell) {
+            MathAt::Expr(h) => self.math.engine.saved_form(h, scratch),
+            _ => serde_json::Value::String(self.math_text(cell)),
         }
     }
 

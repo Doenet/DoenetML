@@ -127,7 +127,7 @@ expect: { shows: "«a» «b» «a» «b» «a» «b» «a» «b» «a» «b»" }
 expectedFailures:
     cells:
         ref: "#3893"
-        reason: 'an extend of a <select> is refused (cells-banned), and an extend of a <p> holding one shows nothing'
+        reason: 'an extend of a <select> is refused (cells-banned), and so is an extend of a <p> holding one (cells-uncopyable-type: rebuilt, it would draw again, #3839)'
         fails:
             - "after the load (variant 1): shows"
             - "after the load (variant 2): shows"
@@ -136,6 +136,8 @@ expectedFailures:
             - 'unexpected error cells-banned at "<select extend=\"$b\" name=\"b2\"/>"'
             - 'unexpected error cells-banned at "<select extend=\"$a2\"/>"'
             - 'unexpected error cells-banned at "<select extend=\"$b2\"/>"'
+            - 'unexpected error cells-uncopyable-type at "<p extend=\"$p1\" name=\"p2\"/>"'
+            - 'unexpected error cells-boxed-referent at "<p extend=\"$p2\"/>"'
 ```
 
 ```yaml case
@@ -156,14 +158,14 @@ expectedFailures:
         ref: "#3868"
         reason: "a repeat with a select or a sampler in its iterations, extended or referenced bare, is refused (cells-unsupported): rebuilt, it would draw again (ADR 0128)"
         fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-unsupported at "<p extend=\"$p1\"/>"'
-            - 'after step 1 (typeMath): shows'
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<p extend=\"$p1\"/>"'
-            - 'after step 2 (typeMath): shows'
-            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<p extend=\"$p1\"/>"'
-            - 'after step 3 (typeMath): shows'
-            - 'after step 3 (typeMath): unexpected error cells-unsupported at "<p extend=\"$p1\"/>"'
+            - "after the load: shows"
+            - "after step 1 (typeMath): shows"
+            - "after step 2 (typeMath): shows"
+            - "after step 3 (typeMath): shows"
+            - 'after the load: unexpected error cells-unsupported at "<p extend=\"$p1\"/>'
+            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<p extend=\"$p1\"/>'
+            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<p extend=\"$p1\"/>'
+            - 'after step 3 (typeMath): unexpected error cells-unsupported at "<p extend=\"$p1\"/>'
 ```
 
 ```yaml case
@@ -610,6 +612,13 @@ expect:
     shows: "[2] ⟦e0070⟧"
     diagnostics:
         - { level: error, marks: numToSelect="$n", code: doenet-e0070 }
+expectedFailures:
+    cells:
+        ref: "#3163"
+        reason: "the error marks the whole <selectRandomNumbers>, not numToSelect=\"$n\""
+        fails:
+            - 'after the load: no error at "numToSelect=\"$n\""'
+            - 'after the load: unexpected error cells-choice-not-constant at "<selectRandomNumbers numToSelect=\"$n\"/>'
 ```
 
 ```yaml case
@@ -650,6 +659,7 @@ expectedFailures:
             - 'after the load: no error at "length=\"$m\""'
             - 'after the load: no error at "numToSelect=\"$n\""'
             - 'after the load: unexpected error cells-unsupported at "<selectFromSequence withReplacement length=\"$m\" numToSelect=\"$n\"/>"'
+            - 'after the load: unexpected error cells-choice-not-constant at "<selectPrimeNumbers to=\"$m\" numToSelect=\"$n\"/>'
 ```
 
 ### CHOICES-2.2: whether a selection exists may depend on the reader
@@ -2150,12 +2160,6 @@ expect:
     diagnostics:
         - { level: error, marks: $sec2.cc.x, code: doenet-e0093 }
         - { level: error, marks: "$outer[1].cc.x", code: doenet-e0093 }
-expectedFailures:
-    cells:
-        ref: "#3839"
-        reason: "the copied section's conditional shows nothing"
-        fails:
-            - 'after the load: shows'
 ```
 
 ```yaml case

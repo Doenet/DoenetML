@@ -154,7 +154,11 @@ description the case is about: the others aren't compared. A point's are `kind`,
 and size, whether it is filled, its opacity and its label's color), described in the principles'
 README ([Checks](../principles/README.md#checks)). A vector's are `kind`, `tail`, `head`,
 `label`, `labelHasLatex`, `labelPosition`, `movable`, `headMovable`, `tailMovable` and `style`
-(its line's resolved colors, width, dash and opacity, and its label's color). A `<legend>`'s are
+(its line's resolved colors, width, dash and opacity, and its label's color). A `<function>`'s,
+drawn as a `curve`, are `kind`, `label`, `labelHasLatex`, `labelPosition`, `style` (as a vector's),
+`extent`, the `x` range it is drawn over, `[0, 2]`, `null` for an end at or past the graph's edge,
+or `null` when it is drawn over none of the graph, and `passesThrough`, points `[x, y]` it is drawn through, compared to within 1e-2, `y` `null`
+where it isn't drawn (`passesThrough: [[1, 2], [3, null]]`). A `<legend>`'s are
 `kind`, `position`, `boxed` and `entries`, one per label drawn, each with its `swatch` (`line`,
 `marker` or `rectangle`), `label`, `labelHasLatex` and `style` (the swatch's colors, width, dash,
 marker shape and size, fill). A `<graph>` drawn outside a graph is described itself: `kind`, its
@@ -305,7 +309,8 @@ expect:
   document's end. In a repeat (`$r[2]`), it is written in the template, so in every iteration, and
   the check reads the iteration the path names.
 - `value`: what it is, exactly: a number at full precision; a math, written as text, compared as
-  math through math-expressions; a boolean or a text as it is; a list, entry by entry.
+  math through math-expressions (a coordinate that is a number to within a number's tolerance, so a
+  rounding error near 0 doesn't count); a boolean or a text as it is; a list, entry by entry.
 
 Before the case's document is loaded, the runner writes each of its reference checks into the
 source, in a `<setup>` that is the last child of the element `at` names (or at the document's
@@ -352,14 +357,17 @@ source.
   among its fields). In a graph, what is rendered is checked, through `renders`, only for a
   `<point>`, a `<vector>`, a `<line>`, a
   `<lineSegment>`, a `<ray>`, a `<circle>`, a `<polygon>` (with a `<triangle>`, a `<rectangle>` and
-  a `<regularPolygon>`), a `<polyline>`, a `<legend>` and what is placed at an anchor (a text, a
-  math, a number, a label, an input, a button, an image): another graphical object (a curve, a
-  function, an angle) has no description yet, a graph drawn in a
+  a `<regularPolygon>`), a `<polyline>`, a `<function>` (its curve), a `<legend>` and what is placed
+  at an anchor (a text, a math, a number, a label, an input, a button, an image): another graphical
+  object (a `<curve>` not drawn from a function, an angle) has no description yet, a graph drawn in a
   graph is described by its kind alone, and an off-graph indicator isn't described. A graph's tick
   scale factors and its controls (`addControls`) aren't described. Grading isn't checked yet.
 - `renders` reads what a core sends. A vertex or an endpoint with a coordinate that isn't a number
   (`(a,4)`) isn't drawn, but the cores send it differently (one coordinate `null`, or both), so a
   case checks such a vertex's value, with a reference check, not what it `renders`.
+- A line written as an equation is drawn through two points a core picks, and the cores pick
+  different ones, after a drag too: a case checks such a line's `slope`, `equation` and intercepts,
+  never the `points` it `renders` or `$l.points`.
 
 ## Running them
 
@@ -504,14 +512,8 @@ The features of the case format a row may name, as `open: needs a format feature
   (`documentLocale`), which the case's `flags` can't set.
 - `a load with a host's initial counters`: a load with the counters a hosting page starts the
   document's numbering at (`initializeCounters`), which the case's `flags` can't set.
-- `a load with a reader's style overrides`: a load with the style overrides a host gives the
-  document (`styleOverrides`: a reader's palette, or values for a style), which the case's `flags`
-  can't set, and a step that changes them as a reader does (`setStyleOverrides`), which no step
-  does yet.
 - `a load from the variant a document reports`: a `load` step in the variant an earlier load
   reported to its host (its `generatedVariantInfo`), not by index.
-- `a step that types into a spreadsheet cell`: a reader typing into, or clearing, a cell of a
-  `<spreadsheet>`, at a place a `<cell>` is written or one no cell fills, which no step does yet.
 - `a step that reports a video's playback`: what a video's player reports to the core as it plays
   (ready with a duration, started, a segment watched, paused, ended, a new source), which no step
   makes, so a case can't read a video's `time`, `duration`, `secondsWatched` or `fractionWatched`

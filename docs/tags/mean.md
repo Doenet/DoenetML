@@ -22,12 +22,6 @@ info when a value leaves it none for now (DIAGNOSTICS-2.2).
 name: numbers give a number
 doenetML: <p><mean>1 2 3 4</mean> <mean><number>2</number> 4</mean> <mean forceNumeric>1 2 2</mean></p>
 expect: { shows: "2.5 3 1.67" }
-expectedFailures:
-    cells:
-        ref: "#4233"
-        reason: "every digit is shown, not the default rounding"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -62,18 +56,6 @@ expect:
     shows: "a＿b"
     diagnostics:
         - { level: warning, marks: <mean/> }
-expectedFailures:
-    js:
-        ref: "#4235"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<mean/>"'
-    cells:
-        ref: "#4235"
-        reason: "NaN, with no warning"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "<mean/>"'
 ```
 
 ```yaml case

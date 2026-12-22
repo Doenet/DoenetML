@@ -4,7 +4,7 @@ each tag's label names its title: cells 85 · essential 12 · constant 73 · ins
 boxed is the renderer's: cells 18 · essential 2 · constant 16 · instrs 0 · components 4
 a division given by its type: cells 18 · essential 2 · constant 16 · instrs 0 · components 3
 only a section shows its parent's number by default: cells 54 · essential 8 · constant 46 · instrs 0 · components 9
-questions and activities aggregate scores; theorems do not: cells 118 · essential 23 · constant 40 · instrs 47 · components 10
+questions and activities aggregate scores; theorems do not: cells 121 · essential 25 · constant 41 · instrs 47 · components 10
 problems and exercises are numbered among the divisions, their problems among themselves: cells 48 · essential 6 · constant 42 · instrs 0 · components 7
 problems and exercises take includeParentNumber: cells 54 · essential 7 · constant 47 · instrs 0 · components 8
 the parts of a problem count from 1: cells 50 · essential 7 · constant 43 · instrs 0 · components 8
@@ -33,6 +33,6 @@ every division names its title by its tag: cells 102 · essential 15 · constant
 sections in inactive cases take no number: cells 46 · essential 7 · constant 29 · instrs 10 · components 13
 hidden sections keep their number: cells 26 · essential 3 · constant 23 · instrs 0 · components 6
 repeated sections number in order: cells 31 · essential 4 · constant 27 · instrs 0 · components 6
-sections aggregate only when asked and are transparent otherwise: cells 277 · essential 68 · constant 58 · instrs 133 · components 20
-inactive answers do not count: cells 159 · essential 38 · constant 33 · instrs 83 · components 18
+sections aggregate only when asked and are transparent otherwise: cells 284 · essential 75 · constant 58 · instrs 133 · components 20
+inactive answers do not count: cells 163 · essential 42 · constant 33 · instrs 83 · components 18
 refused: a flag given by a reference: cells 10 · essential 2 · constant 8 · instrs 0 · components 4

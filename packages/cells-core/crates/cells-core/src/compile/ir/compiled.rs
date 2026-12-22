@@ -35,6 +35,11 @@ pub(crate) struct CompiledRef<'a> {
 #[derive(Debug)]
 pub(crate) struct Plans {
     pub(crate) templates: Vec<Template>,
+    /// The echoes elements write, by DAST node and echo row, as the hidden
+    /// ports holding them; and each read row's default (ADR 0124, 0127):
+    /// see [`crate::compile::ir::planned::Planned::echoes`].
+    pub(crate) echoes: HashMap<(crate::dast::NodeId, u8), crate::compile::ir::Port>,
+    pub(crate) echo_defaults: HashMap<u8, f64>,
     pub(crate) refs: Vec<RefPlan>,
     /// Expression templates: cell leaves hold plan ids.
     pub(crate) arena: Arena<RefId>,

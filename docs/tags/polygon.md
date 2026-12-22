@@ -25,7 +25,9 @@ to the first, and a handle at each vertex. A vertex may be a reference to a poin
 (ATTRIBUTES-1.2: a drag of the vertex moves the point, INTERACTION-1.2), or a vertex of another
 polygon; a list of points written as `vertices` gives one vertex per entry (LISTS-2.2). With
 nothing else written, a polygon isn't filled, has no label, and a reader can drag it whole and by
-each vertex. Outside a graph a polygon draws nothing, and its properties can still be read: at
+each vertex. An empty `vertices` (`vertices=""`) is a list of no points, a value a polygon takes,
+with no diagnostic: the polygon has no vertices, as with none written (polygon.properties). Outside
+a graph a polygon draws nothing, and its properties can still be read: at
 the document's top level with no diagnostic, and in a paragraph with a warning that it does
 nothing there (DIAGNOSTICS-2.1, whose cases have shapes among them).
 
@@ -249,6 +251,26 @@ expectedFailures:
 ```yaml case
 name: with no vertices the area and the perimeter are 0
 doenetML: <graph><polygon name="x"/></graph><p>$x.numVertices $x.area $x.perimeter</p>
+expect:
+    shows: "[graph] 0 0 0"
+    references:
+        - { ref: $x.area, value: 0 }
+        - { ref: $x.perimeter, value: 0 }
+expectedFailures:
+    cells:
+        ref: "#4140"
+        reason: "the area and the perimeter are NaN"
+        fails:
+            - "after the load: shows"
+            - "after the load: $x.area is"
+            - "after the load: $x.perimeter is"
+```
+
+```yaml case
+# Pinning: what an empty list makes is decided on #3250 (a list of no points, with no diagnostic,
+# what it lacks coming from the defaults). Both cores agree, but for the cells core's area and perimeter.
+name: an empty vertices is no vertices, with no diagnostic
+doenetML: <graph><polygon name="x" vertices=""/></graph><p>$x.numVertices $x.area $x.perimeter</p>
 expect:
     shows: "[graph] 0 0 0"
     references:
@@ -548,6 +570,9 @@ refuses the whole drag; `allowRotation="false"` keeps it from turning, so a poly
 from the center, and vertices written from constrained points make the drag end at the nearest
 allowed move they all accept, or, when there is none, leave it where it was (INTERACTION-1.4). Which vertices of such a polygon are drawn with a
 handle is open (#3804), so the cases drag only its first vertex and check no `verticesMovable`.
+How far a rigid polygon with a vertex held in place turns about that vertex, when its first vertex
+is dragged and it may be translated, is open too (noted on #4142): the angle a turn about its
+center would take, or toward the drop as seen from the held vertex. No case checks it.
 
 ```yaml case
 name: a rigid polygon dragged whole is translated, and by its first vertex turns about its center
@@ -786,41 +811,164 @@ expectedFailures:
 ### polygon.reflect: the `reflectPolygon` action flips it across a vertical line through its center
 
 **Statement.** The action `reflectPolygon` (called by a `<callAction>`) flips a polygon across the
-vertical line through its center, the mean of its vertices. With `allowReflection="false"`, the
-action does nothing.
+vertical line through its center, the mean of its vertices, whether or not it is `rigid` or has
+`preserveSimilarity`. `allowReflection="false"` refuses the action, whether or not the polygon is
+`rigid` or has `preserveSimilarity`. Written `false`, it makes an action the DoenetML proves can
+never act: a `<callAction>` of `reflectPolygon` on that polygon is an error at load, at the
+`<callAction>`, with an error box in its place (ACTIONS-1.5). Where a value that can change decides
+`allowReflection` (`allowReflection="$b"`), a click while it is false does nothing, with an info at
+the `<callAction>` (DIAGNOSTICS-2.2), and once it is true the click flips the polygon.
 
 ```yaml case
-name: a polygon flipped, and one with allowReflection="false" that isn't
+name: a polygon flipped, and a rigid one
 doenetML: |
     <graph>
       <polygon name="pg" vertices="(0,0) (6,0) (6,2) (0,6)"/>
-      <polygon name="q" allowReflection="false" vertices="(0,0) (6,0) (6,2) (0,6)"/>
+      <polygon name="r" rigid vertices="(0,0) (6,0) (6,2) (0,6)"/>
     </graph>
     <callAction name="flipP" target="$pg" actionName="reflectPolygon"><label>flip pg</label></callAction>
-    <callAction name="flipQ" target="$q" actionName="reflectPolygon"><label>flip q</label></callAction>
+    <callAction name="flipR" target="$r" actionName="reflectPolygon"><label>flip r</label></callAction>
 expect:
-    shows: "[graph: polygon, polygon] flip pg flip q"
+    shows: "[graph: polygon, polygon] flip pg flip r"
 steps:
-    - do: click
-      name: flipQ
-      expect:
-          renders:
-              q: { vertices: [[0, 0], [6, 0], [6, 2], [0, 6]] }
     - do: click
       name: flipP
       expect:
           renders:
               pg: { vertices: [[6, 0], [0, 0], [0, 2], [6, 6]] }
+    - do: click
+      name: flipR
+      expect:
+          renders:
+              r: { vertices: [[6, 0], [0, 0], [0, 2], [6, 6]] }
 expectedFailures:
     cells:
         ref: "#4065"
         reason: "reflectPolygon isn't an action of a polygon: a warning at each callAction, and nothing flips"
         fails:
             - 'after the load: unexpected warning doenet-w0102 at "<callAction name=\"flipP\"'
-            - 'after the load: unexpected warning doenet-w0102 at "<callAction name=\"flipQ\"'
+            - 'after the load: unexpected warning doenet-w0102 at "<callAction name=\"flipR\"'
+            - "after step 1 (click): renders pg: vertices"
             - 'after step 1 (click): unexpected warning doenet-w0102 at "<callAction name=\"flipP\"'
-            - 'after step 1 (click): unexpected warning doenet-w0102 at "<callAction name=\"flipQ\"'
-            - "after step 2 (click): renders pg: vertices"
+            - 'after step 1 (click): unexpected warning doenet-w0102 at "<callAction name=\"flipR\"'
+            - "after step 2 (click): renders r: vertices"
             - 'after step 2 (click): unexpected warning doenet-w0102 at "<callAction name=\"flipP\"'
-            - 'after step 2 (click): unexpected warning doenet-w0102 at "<callAction name=\"flipQ\"'
+            - 'after step 2 (click): unexpected warning doenet-w0102 at "<callAction name=\"flipR\"'
+```
+
+```yaml case
+name: reflectPolygon on a polygon with allowReflection="false" written is an error at load, an error box in its place, rigid or not
+principle: ACTIONS-1.5
+doenetML: |
+    <graph>
+      <polygon name="q" allowReflection="false" vertices="(0,0) (6,0) (6,2) (0,6)"/>
+      <polygon name="r" rigid allowReflection="false" vertices="(0,0) (6,0) (6,2) (0,6)"/>
+      <polygon name="s" preserveSimilarity allowReflection="false" vertices="(0,0) (6,0) (6,2) (0,6)"/>
+      <polygon name="free" vertices="(0,0) (6,0) (6,2) (0,6)"/>
+    </graph>
+    <callAction name="flipQ" target="$q" actionName="reflectPolygon"><label>flip q</label></callAction>
+    <callAction name="flipR" target="$r" actionName="reflectPolygon"><label>flip r</label></callAction>
+    <callAction name="flipS" target="$s" actionName="reflectPolygon"><label>flip s</label></callAction>
+    <callAction name="flipFree" target="$free" actionName="reflectPolygon"><label>flip free</label></callAction>
+expect:
+    shows: "[graph: polygon, polygon, polygon, polygon] ⟦⟧ ⟦⟧ ⟦⟧ flip free"
+    diagnostics:
+        - { level: error, marks: '<callAction name="flipQ"' }
+        - { level: error, marks: '<callAction name="flipR"' }
+        - { level: error, marks: '<callAction name="flipS"' }
+steps:
+    - do: click
+      name: flipFree
+      expect:
+          renders:
+              free: { vertices: [[6, 0], [0, 0], [0, 2], [6, 6]] }
+              q: { vertices: [[0, 0], [6, 0], [6, 2], [0, 6]] }
+expectedFailures:
+    js:
+        ref: "#4120"
+        reason: "each callAction is a button whose click changes nothing, with no diagnostic"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "<callAction name=\"flipQ\""'
+            - 'after the load: no error at "<callAction name=\"flipR\""'
+            - 'after the load: no error at "<callAction name=\"flipS\""'
+    cells:
+        ref: "#4065, #4120"
+        reason: "reflectPolygon isn't an action of a polygon: a warning at each callAction, no error, and nothing flips"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "<callAction name=\"flipQ\""'
+            - 'after the load: no error at "<callAction name=\"flipR\""'
+            - 'after the load: no error at "<callAction name=\"flipS\""'
+            - 'after the load: unexpected warning doenet-w0102 at "<callAction name=\"flipQ\"'
+            - 'after the load: unexpected warning doenet-w0102 at "<callAction name=\"flipR\"'
+            - 'after the load: unexpected warning doenet-w0102 at "<callAction name=\"flipS\"'
+            - 'after the load: unexpected warning doenet-w0102 at "<callAction name=\"flipFree\"'
+            - "after step 1 (click): renders free: vertices"
+            - 'after step 1 (click): unexpected warning doenet-w0102 at "<callAction name=\"flipQ\"'
+            - 'after step 1 (click): unexpected warning doenet-w0102 at "<callAction name=\"flipR\"'
+            - 'after step 1 (click): unexpected warning doenet-w0102 at "<callAction name=\"flipS\"'
+            - 'after step 1 (click): unexpected warning doenet-w0102 at "<callAction name=\"flipFree\"'
+```
+
+```yaml case
+name: with allowReflection from a value, a click while it is false does nothing, rigid or not, with an info
+principle: DIAGNOSTICS-2.2
+doenetML: |
+    <booleanInput name="b"/>
+    <graph>
+      <polygon name="pg" allowReflection="$b" vertices="(0,0) (6,0) (6,2) (0,6)"/>
+      <polygon name="r" rigid allowReflection="$b" vertices="(0,0) (6,0) (6,2) (0,6)"/>
+    </graph>
+    <callAction name="flipP" target="$pg" actionName="reflectPolygon"><label>flip pg</label></callAction>
+    <callAction name="flipR" target="$r" actionName="reflectPolygon"><label>flip r</label></callAction>
+expect:
+    shows: "[false] [graph: polygon, polygon] flip pg flip r"
+steps:
+    - do: click
+      name: flipP
+      expect:
+          renders:
+              pg: { vertices: [[0, 0], [6, 0], [6, 2], [0, 6]] }
+          diagnostics:
+              - { level: info, marks: '<callAction name="flipP"' }
+    - do: click
+      name: flipR
+      expect:
+          renders:
+              r: { vertices: [[0, 0], [6, 0], [6, 2], [0, 6]] }
+          diagnostics:
+              - { level: info, marks: '<callAction name="flipP"' }
+              - { level: info, marks: '<callAction name="flipR"' }
+    - do: setBoolean
+      name: b
+      value: true
+      expect: {}
+    - do: click
+      name: flipP
+      expect:
+          renders:
+              pg: { vertices: [[6, 0], [0, 0], [0, 2], [6, 6]] }
+    - do: click
+      name: flipR
+      expect:
+          renders:
+              r: { vertices: [[6, 0], [0, 0], [0, 2], [6, 6]] }
+expectedFailures:
+    js:
+        ref: "#4139"
+        reason: "a click refused while allowReflection is false gives no info"
+        fails:
+            - 'after step 1 (click): no info at "<callAction name=\"flipP\""'
+            - 'after step 2 (click): no info at "<callAction name=\"flipP\""'
+            - 'after step 2 (click): no info at "<callAction name=\"flipR\""'
+    cells:
+        ref: "#4189"
+        reason: "allowReflection written as a reference is an error at load: neither polygon is drawn, and each callAction is an error"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error doenet-e0090 at "allowReflection=\"$b\""'
+            - 'after the load: unexpected error cells-boxed-referent at "<callAction name=\"flipP\"'
+            - 'after the load: unexpected error cells-boxed-referent at "<callAction name=\"flipR\"'
+            - "after step 1 (click): Error: no click for a <_error>"
 ```

@@ -125,7 +125,6 @@ tagSpecific/booleanlist.test.ts
 tagSpecific/booleanoperators.test.ts
 tagSpecific/booleanoperatorsonmath.test.ts
 tagSpecific/cardSort.test.ts
-tagSpecific/circle.test.ts
 tagSpecific/clickTarget.test.ts
 tagSpecific/codeEditor.test.ts
 tagSpecific/compositesInTypedContainers.test.ts
@@ -149,13 +148,11 @@ tagSpecific/fixedFalseDrags.test.ts
 tagSpecific/fractioninput.test.ts
 tagSpecific/functionAndListLeftovers.test.ts
 tagSpecific/functionTag.test.ts
-tagSpecific/functioniterates.test.ts
 tagSpecific/functionoperators.test.ts
 tagSpecific/indexAfterProperty.test.ts
 tagSpecific/intersection.test.ts
 tagSpecific/intervallist.test.ts
 tagSpecific/latex.test.ts
-tagSpecific/line.test.ts
 tagSpecific/list.test.ts
 tagSpecific/listEntryHide.test.ts
 tagSpecific/listEntryReadsOneEntry.test.ts
@@ -173,14 +170,9 @@ tagSpecific/listsInMathAndInputs.test.ts
 tagSpecific/lorem.test.ts
 tagSpecific/matchespattern.test.ts
 tagSpecific/matching.test.ts
-tagSpecific/mathCommas.test.ts
-tagSpecific/mathEmbeddedInputs.test.ts
-tagSpecific/mathdisplay.test.ts
-tagSpecific/mathlist.test.ts
 tagSpecific/mathoperators.test.ts
 tagSpecific/matrix.test.ts
 tagSpecific/matrixinput.test.ts
-tagSpecific/numberlist.test.ts
 tagSpecific/page.test.ts
 tagSpecific/paginator.test.ts
 tagSpecific/parabola.test.ts
@@ -200,8 +192,6 @@ tagSpecific/split.test.ts
 tagSpecific/subsetofreals.test.ts
 tagSpecific/substitute.test.ts
 tagSpecific/textPiecesAreMaths.test.ts
-tagSpecific/textlist.test.ts
-tagSpecific/triangle.test.ts
 tagSpecific/unenteredEdits.test.ts
 tagSpecific/when.test.ts
 tagSpecific/withheldContent.test.ts

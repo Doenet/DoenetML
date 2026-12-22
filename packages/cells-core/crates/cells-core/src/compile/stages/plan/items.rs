@@ -145,8 +145,6 @@ impl Planning<'_> {
                     hide: Source::absent(),
                     anchorX: Source::constant(0.0),
                     anchorY: Source::constant(0.0),
-                    renderAsMath: Source::absent(),
-                    positionFromAnchor: Source::absent(),
                 }
                 .into_vec(),
                 _ => continue,

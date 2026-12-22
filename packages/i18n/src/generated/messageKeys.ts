@@ -753,6 +753,7 @@ export type MessageKey =
     | "deprecated-attribute-value-renamed"
     | "deprecated-attribute-modify-indirectly"
     | "deprecated-typed-list-tag"
+    | "operator-no-items"
     | "deprecated-index-selects-child"
     | "pluralize-english-only"
     | "schema-element-unrecognized"
@@ -1709,6 +1710,7 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "deprecated-attribute-value-renamed",
     "deprecated-attribute-modify-indirectly",
     "deprecated-typed-list-tag",
+    "operator-no-items",
     "deprecated-index-selects-child",
     "pluralize-english-only",
     "schema-element-unrecognized",

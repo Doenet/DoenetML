@@ -40,13 +40,6 @@ component! {
         // Its label as text (INHERITANCE-1.9): planned after its planner
         // (`plan_label`), a reference reading a `<label>` child first.
         label: display { text },
-        // Attributes read back as the current core shows them (ADR 0124).
-        labelIsName: echo("false"),
-        applyStyleToLabel: echo("false"),
-        maskLabel: echo("false"),
-        showCoordsWhenDragging: echo("true"),
-        addControls: echo_choice(&["both", "none", "xonly=xOnly", "yonly=yOnly", "true", "false"]),
-        controlOrder: echo("0"),
     }
     combined_props {
         // Its first `numDimensions` (`TextKind::Coords`).
@@ -302,12 +295,6 @@ pub(super) fn plan_as(
         z,
         numDimensions: Wire::constant(n as f64),
         label: Wire::absent(),
-        labelIsName: Wire::absent(),
-        applyStyleToLabel: Wire::absent(),
-        maskLabel: Wire::absent(),
-        showCoordsWhenDragging: Wire::absent(),
-        addControls: Wire::absent(),
-        controlOrder: Wire::absent(),
     };
     wiring.set_public(
         own.into_iter()
@@ -320,9 +307,6 @@ pub(super) fn plan_as(
                     || component_type.prop_index("labelPosition") == Some(i))
                     && (i != Props::AT.label || component_type.prop_index("label") == Some(i))
                     && (i != Props::AT.z && i != Props::AT.numDimensions || any_dims)
-                    // Its echoes (ADR 0124) are planned after, as display
-                    // settings.
-                    && i < Props::AT.labelIsName
             })
             .map(|(_, w)| w)
             .chain(extra),
@@ -372,10 +356,10 @@ fn constrain(
         program.push(ctx, wiring, c)?;
     }
     let n_in = program.args.len();
-    if n_in > crate::program::MAX_VEC_IN {
+    if n_in > crate::limits::MAX_WIDE_VEC_IN {
         return Err(Error::Unsupported(format!(
             "constraints on a point reading {n_in} values, more than {}",
-            crate::program::MAX_VEC_IN
+            crate::limits::MAX_WIDE_VEC_IN
         )));
     }
     let op = VecOp::Constrain { n_in: n_in as u8 };
@@ -588,9 +572,57 @@ impl Program {
         wiring: &mut ElemWiring,
         targets: &[RefId],
     ) -> Result<()> {
-        self.code(targets.len() as f64);
+        // A target that is no constraint target itself but stands for
+        // points (a repeat of them, `$points`): each of its points is a
+        // target (unit-circle's `<constrainTo>$points</constrainTo>`).
+        enum Resolved {
+            Target(RefId, ConstrainTarget),
+            Points(Vec<GivenPoint>),
+        }
+        let mut resolved = Vec::with_capacity(targets.len());
         for &p in targets {
-            match ctx.constrain_target(p)? {
+            // A group of one object, or a choice's case of one, stands in
+            // as that object (ADR 0076 §5).
+            let p = match ctx.constrain_target(p) {
+                Err(Error::Unsupported(_)) => ctx.stand_in(p).unwrap_or(p),
+                _ => p,
+            };
+            match ctx.constrain_target(p) {
+                Ok(target) => resolved.push(Resolved::Target(p, target)),
+                Err(error @ Error::Unsupported(_)) => {
+                    let points = ctx
+                        .point_entries(vec![ListPiece::Reference(p)], f64::INFINITY)
+                        .unwrap_or_default();
+                    // Spliced: each a point of an iteration, not the
+                    // reference itself back.
+                    let spliced = !points.is_empty()
+                        && points
+                            .iter()
+                            .all(|pt| matches!(*pt, GivenPoint::Ref(q) if q != p));
+                    if !spliced {
+                        return Err(error);
+                    }
+                    resolved.push(Resolved::Points(points));
+                }
+                Err(error) => return Err(error),
+            }
+        }
+        self.code(resolved.len() as f64);
+        for item in resolved {
+            let (p, target) = match item {
+                Resolved::Target(p, target) => (p, target),
+                Resolved::Points(points) => {
+                    self.code(code::POINTS);
+                    self.code(points.len() as f64);
+                    for point in points {
+                        for j in 0..2 {
+                            self.args.push(Arg::Own(wiring.hidden(point.coord(j))));
+                        }
+                    }
+                    continue;
+                }
+            };
+            match target {
                 ConstrainTarget::Project { props, shape } => {
                     self.code(shape.code());
                     for pr in props {
@@ -710,11 +742,14 @@ fn angles(
 fn targets(ctx: &mut PlanCtx<'_, '_>, children: &ValueChildren, tag: &str) -> Result<Vec<RefId>> {
     let unsupported = || Error::Unsupported(format!("<{tag}> without a reference"));
     match children.value {
-        ChildValue::Reference(p) => Ok(vec![p]),
-        // Elements alone, each a target, as the references would be.
-        ChildValue::Math if children.element.is_some() && children.references == 0 => {
-            ctx.element_refs(&children.nodes)
-        }
+        // One element or reference (an element is read as a reference
+        // to it, ADR 0113), unless it is a `<group>`, looked through
+        // (PLACEMENT-1.2).
+        ChildValue::Reference(p) => Ok(ctx.object_refs(&children.nodes, true)?.unwrap_or(vec![p])),
+        // Elements and references, each a target, and those in a group.
+        ChildValue::Math if children.element.is_some() => ctx
+            .object_refs(&children.nodes, false)?
+            .ok_or_else(unsupported),
         ChildValue::Math if children.element.is_none() && children.references > 1 => {
             let (toks, _) = ctx.math_tokens(&children.nodes)?;
             toks.iter()
@@ -757,7 +792,14 @@ fn ride_graph(
         }
         _ => return Ok(None),
     };
-    let (expr, function, flipped) = match ctx.constrain_target(p)? {
+    // A target that is no constraint target itself (a repeat of points)
+    // rides no graph: the constraint program reads its points.
+    let target = match ctx.constrain_target(p) {
+        Ok(target) => target,
+        Err(Error::Unsupported(_)) => return Ok(None),
+        Err(error) => return Err(error),
+    };
+    let (expr, function, flipped) = match target {
         ConstrainTarget::Graph {
             expr,
             function,

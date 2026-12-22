@@ -24,6 +24,9 @@
  * core with no saved state, from the case's DoenetML or the one the step
  * gives. A wait moves the core's own clock (`advanceTime`), so an animation
  * steps by the times the case gives and not by how long the test takes.
+ * A reader's style overrides are the host's: each core is created with
+ * those the case gives, or the last a `setStyleOverrides` step set
+ * (`styleOverrides`), and that step is the core's `setStyleOverrides`.
  *
  * On the cells core, each variant ends with a save and reload round trip
  * (`roundTrip`, exit criterion 4): the state saved after the last step
@@ -36,6 +39,8 @@
 import type {
     HeadlessAction,
     HeadlessCore,
+    HeadlessCoreFactory,
+    HeadlessCoreOptions,
     HeadlessFlatDast,
 } from "@doenet/utils";
 import { headlessFactory, type CoreName } from "../utils/headless-cores";
@@ -46,12 +51,18 @@ import {
     showsOfElement,
     UnboundDiffers,
 } from "./shows";
-import { isSpreadsheetCheck, spreadsheetFailures } from "./spreadsheets";
 import {
+    describeSpreadsheet,
+    isSpreadsheetCheck,
+    spreadsheetFailures,
+} from "./spreadsheets";
+import {
+    adaptedInGraphs,
     aKind,
     describe as describeDrawn,
     describeGraph,
     elementInGraph,
+    placeInGraph,
     rendersDifferences,
 } from "./graphics";
 import {
@@ -68,6 +79,7 @@ import { TABLE_KINDS, describeTableLike, tableDifferences } from "./tables";
 import { splitTextStyle, textStyleFailures } from "./textStyles";
 import type {
     Case,
+    CaseStyleOverrides,
     DragPart,
     ExpectedAccessibility,
     ExpectedDiagnostic,
@@ -81,11 +93,14 @@ import type {
  * example. */
 export type RunnableCase = Pick<
     Case,
-    "doenetML" | "expect" | "steps" | "variants" | "flags"
+    "doenetML" | "expect" | "steps" | "variants" | "flags" | "styleOverrides"
 >;
 
 /** A step that acts on one component, which it names. */
-type ComponentStep = Exclude<Step, { do: "reload" | "load" | "wait" }>;
+type ComponentStep = Exclude<
+    Step,
+    { do: "reload" | "load" | "wait" | "setStyleOverrides" }
+>;
 
 // ---- The cores ---------------------------------------------------------------
 
@@ -93,8 +108,12 @@ type ComponentStep = Exclude<Step, { do: "reload" | "load" | "wait" }>;
  * `<updateValue>`'s `updateValue`, a `<callAction>`'s `callAction`, a
  * `<triggerSet>`'s `triggerActions`; a point's `pointClicked`; a shape's,
  * as the JavaScript renderers send it (`polygon.tsx`, `lineSegment.tsx`,
- * `polyline.tsx`): `polygonClicked` for a polygon and each kind drawn by
- * its renderer, `lineSegmentClicked`, `polylineClicked`. The cells
+ * `polyline.tsx`, `line.tsx`, `circle.tsx`): `polygonClicked` for a polygon
+ * and each kind drawn by its renderer, `lineSegmentClicked`,
+ * `polylineClicked`, `lineClicked`, `circleClicked`. A line's renderer
+ * sends `switchLine` first only when the line is `switchable`, which only
+ * an `<equilibriumLine>` is, so a `<line>`'s click is `lineClicked`
+ * alone. The cells
  * prototype's renderers send no click for a shape yet (#3346): the step
  * sends the JavaScript renderer's action there too, as it does a point's. */
 function clickAction(componentType: string): string {
@@ -116,6 +135,10 @@ function clickAction(componentType: string): string {
             return "lineSegmentClicked";
         case "polyline":
             return "polylineClicked";
+        case "line":
+            return "lineClicked";
+        case "circle":
+            return "circleClicked";
         default:
             throw Error(`no click for a <${componentType}>`);
     }
@@ -132,6 +155,8 @@ const CLICKED_OBJECTS = new Set([
     "regularPolygon",
     "lineSegment",
     "polyline",
+    "line",
+    "circle",
 ]);
 
 /** What `coreName`'s renderer sends when a reader opens (`open`) or closes
@@ -205,6 +230,40 @@ function typeMath(componentIdx: number, value: string): HeadlessAction[] {
         ...editMath(componentIdx, value),
         { componentIdx, actionName: "updateValue" },
     ];
+}
+
+/** A reader typing `value` into the cell at row `row` and column `col`,
+ * both from 1, of a spreadsheet, and leaving it: the change its renderer
+ * (Handsontable) sends, `[row, col, previous, value]` with row and column
+ * from 0, and `null` for a cleared cell. The previous value isn't read by
+ * the core, so it is sent as `null`. */
+function typeCell(
+    componentIdx: number,
+    row: number,
+    col: number,
+    value: string,
+): HeadlessAction[] {
+    return [
+        {
+            componentIdx,
+            actionName: "onChange",
+            args: {
+                changes: [
+                    [row - 1, col - 1, null, value === "" ? null : value],
+                ],
+            },
+        },
+    ];
+}
+
+/** The row and column of the cell at `address` (`B3`), both from 1. */
+export function cellPlace(address: string): { row: number; col: number } {
+    const match = /^([A-Z]+)([1-9][0-9]*)$/.exec(address);
+    if (!match)
+        throw Error(`${JSON.stringify(address)} is not a cell's address`);
+    let col = 0;
+    for (const letter of match[1]) col = col * 26 + (letter.charCodeAt(0) - 64);
+    return { row: Number(match[2]), col };
 }
 
 /** A keystroke in a math input's editor: the LaTeX it now holds, with no
@@ -286,8 +345,60 @@ const ANCHOR_DRAGS: Record<string, string> = {
  * line's or a segment's two points, or a polygon's or a polyline's
  * vertices, every one. A vector has parts to drag (`head`, `tail`,
  * `whole`); a polygon, a polyline and a segment have numbered ones, its
- * vertices or endpoints from 1, each dragged alone to `to`, `[x, y]`. */
+ * vertices or endpoints from 1, each dragged alone to `to`, `[x, y]`.
+ *
+ * A point's drag may pass through `path` on its way to `to`, in one drag
+ * from press to release: the moves each core's renderer sends while the
+ * pointer moves (`inProgress`, for each place of `path`), then the one it
+ * sends at the end. The JavaScript renderer (`point.tsx`) sends a
+ * transient move at each place the pointer reaches, `to` included, and
+ * at the release the last one again, not transient (`atRelease`); the
+ * cells prototype's (`graph-point.tsx`) sends a `move` for each place, and
+ * nothing more when the pointer is let go. */
 function drag(
+    pointAction: string,
+    inProgress: (at: number[]) => Record<string, unknown>,
+    atRelease: boolean,
+): (
+    componentIdx: number,
+    componentType: string,
+    to: number[] | number[][],
+    part: DragPart | number | undefined,
+    path?: number[][],
+) => HeadlessAction[] {
+    const released = dragReleased(pointAction);
+    return (componentIdx, componentType, to, part, path) => {
+        if (path === undefined) {
+            return released(componentIdx, componentType, to, part);
+        }
+        if (componentType !== "point") {
+            throw Error(
+                `a drag passes through a path only for a point, not a <${componentType}>`,
+            );
+        }
+        if (
+            !Array.isArray(path) ||
+            path.length === 0 ||
+            path.some((at) => !isPoint(at) || at.length !== 2)
+        ) {
+            throw Error(
+                "a drag's path is a list of the places it passes through, [[x1, y1], [x2, y2], …]",
+            );
+        }
+        return [
+            ...(atRelease ? [...path, to as number[]] : path).map((at) => ({
+                componentIdx,
+                actionName: pointAction,
+                args: inProgress(at),
+            })),
+            ...released(componentIdx, componentType, to, part),
+        ];
+    };
+}
+
+/** A drag released at `to`, with no path: the one action each core's
+ * renderer sends at the end of it (`drag`). */
+function dragReleased(
     pointAction: string,
 ): (
     componentIdx: number,
@@ -351,7 +462,27 @@ function drag(
                 },
             ];
         }
+        if (componentType === "circle" && !isPoint(to)) {
+            throw Error("a circle is dragged by its center to a point, [x, y]");
+        }
+        if (
+            (componentType === "line" || componentType === "lineSegment") &&
+            !(to.length === 2 && to.every((p) => isPoint(p)))
+        ) {
+            throw Error(
+                `a whole <${componentType}> is dragged to its two points, [[x1, y1], [x2, y2]]`,
+            );
+        }
         const [first, second] = to as number[][];
+        // A circle's: its center. The JavaScript renderer (`circle.tsx`)
+        // sends with it the radius and the angles of the points it passes
+        // through as they were when the drag began, which the core reads
+        // from its own state when they aren't sent, and finds the same
+        // there, with no pointer between; the cells prototype's
+        // (`graph-circle.tsx`) sends the center alone. A circle given by
+        // points it passes through moves them with its center, each at the
+        // same angle and distance: the whole circle moves as its center
+        // does.
         const args: Record<string, unknown> =
             componentType === "point"
                 ? { x: to[0], y: to[1] }
@@ -587,6 +718,12 @@ const DRIVERS: Record<
         typeText(componentIdx: number, value: string): HeadlessAction[];
         editText(componentIdx: number, value: string): HeadlessAction[];
         setBoolean(componentIdx: number, value: boolean): HeadlessAction[];
+        typeCell(
+            componentIdx: number,
+            row: number,
+            col: number,
+            value: string,
+        ): HeadlessAction[];
         click(componentIdx: number, componentType: string): HeadlessAction[];
         submit(componentIdx: number, componentType: string): HeadlessAction[];
         drag(
@@ -594,6 +731,7 @@ const DRIVERS: Record<
             componentType: string,
             to: number[] | number[][],
             part: DragPart | number | undefined,
+            path?: number[][],
         ): HeadlessAction[];
         navigate(
             componentIdx: number,
@@ -625,7 +763,17 @@ const DRIVERS: Record<
             },
         ],
         submit: submitAnswer,
-        drag: drag("movePoint"),
+        typeCell: typeCell,
+        drag: drag(
+            "movePoint",
+            ([x, y]) => ({
+                x,
+                y,
+                transient: true,
+                skippable: true,
+            }),
+            true,
+        ),
         navigate: navigate("changeAxisLimits"),
     },
     cells: {
@@ -651,7 +799,8 @@ const DRIVERS: Record<
             },
         ],
         submit: submitAnswer,
-        drag: drag("move"),
+        typeCell: typeCell,
+        drag: drag("move", ([x, y]) => ({ x, y }), false),
         navigate: navigate("changeBoundingBox"),
     },
 };
@@ -687,6 +836,10 @@ export function stepActions(
             return driver.editMath(componentIdx, step.value);
         case "setBoolean":
             return driver.setBoolean(componentIdx, step.value);
+        case "typeCell": {
+            const { row, col } = cellPlace(step.cell);
+            return driver.typeCell(componentIdx, row, col, step.value);
+        }
         case "slide":
             // What each core's slider sends when its handle is let go.
             if (componentType !== "slider") {
@@ -702,7 +855,13 @@ export function stepActions(
         case "submit":
             return driver.submit(componentIdx, componentType);
         case "drag":
-            return driver.drag(componentIdx, componentType, step.to, step.part);
+            return driver.drag(
+                componentIdx,
+                componentType,
+                step.to,
+                step.part,
+                step.path,
+            );
         case "click":
             return driver.click(componentIdx, componentType);
         case "navigate":
@@ -811,7 +970,22 @@ async function check(
                 }
                 continue;
             }
-            const element = elementInGraph(flatDast, idx);
+            let place = placeInGraph(flatDast, idx);
+            // A component the JavaScript core draws in a graph through an
+            // element of its own (a `<function>`'s curve), whose id isn't
+            // the component's: the element its flat DAST records as adapted
+            // from it (`adaptedInGraphs`).
+            if (place === null) {
+                const adapted = adaptedInGraphs(flatDast, idx);
+                if (adapted.length > 1) {
+                    failures.push(
+                        `${when}: renders ${name}: ${adapted.length} elements in the graphs are drawn for it, which a check of one can't choose between`,
+                    );
+                    continue;
+                }
+                place = adapted[0] ?? null;
+            }
+            const element = place?.element ?? null;
             // Outside a graph, how it shows a submission's correctness.
             const outside =
                 element === null ? elementDrawn(flatDast, idx) : null;
@@ -827,7 +1001,11 @@ async function check(
                 continue;
             }
             const described = element
-                ? describeDrawn(element, () => showsOfElement(flatDast, idx))
+                ? describeDrawn(
+                      element,
+                      () => showsOfElement(flatDast, idx),
+                      place?.graph,
+                  )
                 : outside?.name === "graph"
                   ? describeGraph(
                         outside.data?.props ?? {},
@@ -1180,6 +1358,50 @@ export async function answersOwnInput(
     return inputs[0];
 }
 
+/** Throw unless `componentIdx` is a spreadsheet drawn now as a grid, and
+ * `cell` is a cell of it drawn (in the grid, not in a hidden row or
+ * column), one a reader could click into. Whether the core takes an edit to a cell drawn
+ * fixed is the core's to decide, as a drag of a fixed point is: the step
+ * sends it, and the case checks what is drawn after it. */
+async function checkTypeable(
+    core: HeadlessCore,
+    componentIdx: number,
+    componentType: string,
+    name: string,
+    cell: string,
+): Promise<void> {
+    if (componentType !== "spreadsheet") {
+        throw Error(
+            `can't type into a cell of "${name}": a <${componentType}> is not a spreadsheet`,
+        );
+    }
+    const flatDast = await core.getFlatDast();
+    const element = elementDrawn(flatDast, componentIdx);
+    if (element === null) {
+        throw Error(`can't type into "${name}": it isn't drawn`);
+    }
+    const drawn =
+        element.name === "spreadsheet"
+            ? describeSpreadsheet(flatDast, element)
+            : null;
+    if (drawn === null) {
+        throw Error(
+            `can't type into "${name}": it isn't drawn as a spreadsheet's grid`,
+        );
+    }
+    const { row, col } = cellPlace(cell);
+    if (
+        row > drawn.numRows ||
+        col > drawn.numColumns ||
+        drawn.hiddenRows.includes(row) ||
+        drawn.hiddenColumns.includes(col)
+    ) {
+        throw Error(
+            `can't type into ${cell} of "${name}": the cell isn't drawn`,
+        );
+    }
+}
+
 /** Throw unless a reader could make the click `step` names on what
  * `componentIdx` draws now: a division's heading is a button only when it
  * is collapsible, a solution whose `canBeClosed` is false ignores a click
@@ -1229,8 +1451,9 @@ async function checkDisclosable(
  * `load` or a `wait`), on `core`, as `coreName`'s renderer would. With `checkDrag`,
  * a drag of a whole vector or shape must be one its renderer can send
  * (`checkRigid`, `checkTranslation`), and a drag of one vertex must name
- * a vertex drawn (`checkVertex`); a run leaves them out once the core has
- * drawn something the case didn't claim, from which the case's drag isn't
+ * a vertex drawn (`checkVertex`), and a typed cell must be in a drawn
+ * spreadsheet (`checkTypeable`); a run leaves them out once the core has
+ * drawn something the case didn't claim, from which the case's step isn't
  * one a reader can make. */
 export async function takeStep(
     core: HeadlessCore,
@@ -1270,6 +1493,9 @@ export async function takeStep(
     if (step.do === "open" || step.do === "close") {
         await checkDisclosable(core, idx, step.do, step.name);
     }
+    if (checkDrag && step.do === "typeCell") {
+        await checkTypeable(core, idx, componentType, step.name, step.cell);
+    }
     const places =
         step.do === "choose"
             ? await chosenPlaces(core, idx, componentType, step)
@@ -1290,6 +1516,43 @@ export async function wait(
         throw Error(`the ${coreName} core has no clock, so a case can't wait`);
     }
     await core.advanceTime(ms);
+}
+
+/** A new core of `coreName`, made by `made` with `options`, drawn with the
+ * reader's style overrides `styleOverrides`, the host's, when there are
+ * any. A core that doesn't draw them (`capabilities.styleOverrides`) is
+ * let go, and this throws: a case with them can't run on it. */
+export async function createCore(
+    made: HeadlessCoreFactory,
+    coreName: CoreName,
+    options: HeadlessCoreOptions,
+    styleOverrides: CaseStyleOverrides | null | undefined,
+): Promise<HeadlessCore> {
+    const core = await made.create(
+        styleOverrides ? { ...options, styleOverrides } : options,
+    );
+    if (styleOverrides && !core.capabilities.styleOverrides) {
+        await core.terminate();
+        throw Error(
+            `the ${coreName} core takes no reader's style overrides, so a case can't load with them`,
+        );
+    }
+    return core;
+}
+
+/** Give `core` the reader's style overrides `styleOverrides` (`null`
+ * clears them), as a host gives a viewer new ones. */
+export async function setStyleOverrides(
+    core: HeadlessCore,
+    coreName: CoreName,
+    styleOverrides: CaseStyleOverrides | null,
+): Promise<void> {
+    if (!core.capabilities.styleOverrides || !core.setStyleOverrides) {
+        throw Error(
+            `the ${coreName} core takes no reader's style overrides, so a case can't change them`,
+        );
+    }
+    await core.setStyleOverrides(styleOverrides);
 }
 
 /** Leave each input named in `edited`, one with an edit typed and not
@@ -1367,15 +1630,23 @@ export async function runCase(
         let injected: InjectedSource;
         // The variant loaded now: the case's, or a `load` step's.
         let current = variant;
+        // The reader's style overrides the host gives now: the case's, or
+        // the last a `setStyleOverrides` step set.
+        let overrides: CaseStyleOverrides | null | undefined = c.styleOverrides;
         let core: HeadlessCore;
         try {
             injected = asWritten(doenetML);
-            core = await made.create({
-                doenetML,
-                variantIndex: variant,
-                flags: c.flags,
-                references: sites[segment],
-            });
+            core = await createCore(
+                made,
+                coreName,
+                {
+                    doenetML,
+                    variantIndex: variant,
+                    flags: c.flags,
+                    references: sites[segment],
+                },
+                overrides,
+            );
         } catch (e) {
             failures.push(`does not load${v}: ${e}`);
             continue;
@@ -1415,25 +1686,43 @@ export async function runCase(
                     if (step.do === "reload") {
                         const savedState = await core.serializeState();
                         await core.terminate();
-                        core = await made.create({
-                            doenetML,
-                            variantIndex: current,
-                            flags: c.flags,
-                            savedState,
-                            references: sites[segment],
-                        });
+                        core = await createCore(
+                            made,
+                            coreName,
+                            {
+                                doenetML,
+                                variantIndex: current,
+                                flags: c.flags,
+                                savedState,
+                                references: sites[segment],
+                            },
+                            overrides,
+                        );
                     } else if (step.do === "load") {
                         await core.terminate();
                         doenetML = step.doenetML ?? c.doenetML;
                         injected = asWritten(doenetML);
-                        core = await made.create({
-                            doenetML,
-                            variantIndex: (current = step.variant ?? current),
-                            flags: c.flags,
-                            references: sites[++segment],
-                        });
+                        core = await createCore(
+                            made,
+                            coreName,
+                            {
+                                doenetML,
+                                variantIndex: (current =
+                                    step.variant ?? current),
+                                flags: c.flags,
+                                references: sites[++segment],
+                            },
+                            overrides,
+                        );
                     } else if (step.do === "wait") {
                         await wait(core, coreName, step.ms);
+                    } else if (step.do === "setStyleOverrides") {
+                        await setStyleOverrides(
+                            core,
+                            coreName,
+                            step.styleOverrides,
+                        );
+                        overrides = step.styleOverrides;
                     } else {
                         await takeStep(
                             core,
@@ -1476,13 +1765,18 @@ export async function runCase(
                             ? savedState
                             : await core.serializeState();
                     await core.terminate();
-                    core = await made.create({
-                        doenetML,
-                        variantIndex: current,
-                        flags: c.flags,
-                        savedState,
-                        references: sites[segment],
-                    });
+                    core = await createCore(
+                        made,
+                        coreName,
+                        {
+                            doenetML,
+                            variantIndex: current,
+                            flags: c.flags,
+                            savedState,
+                            references: sites[segment],
+                        },
+                        overrides,
+                    );
                     failures.push(
                         ...entered.map((e) => `${when}: ${e}`),
                         ...(await roundTrip(core, before, expected, when)),

@@ -781,15 +781,6 @@ steps:
           shows: '2 x_{1} y_{23} + z_{456} - a_{7 + 8 - 90} a_{2} - b^{2}'
           references:
               - { ref: $m3.text, value: a₂ - b² }
-expectedFailures:
-    cells:
-        ref: "#2987"
-        reason: "a math's text is computed with no way back: a write to it changes nothing, with a warning"
-        fails:
-            - "after the load: unexpected warning doenet-w0223 at"
-            - "after step 1 (click): shows"
-            - "after step 1 (click): $m3.text is"
-            - "after step 1 (click): unexpected warning doenet-w0223 at"
 ```
 
 ### math.number: `number`, `isNumber` and `isNumeric`
@@ -858,13 +849,6 @@ expect:
         - { ref: "$M[2][1]", value: 3 }
         - { ref: "$A[1][2]", value: 8 }
         - { ref: "$C[2][1]", value: 8 }
-expectedFailures:
-    cells:
-        ref: "#2987"
-        reason: "a math has no numRows or numColumns"
-        fails:
-            - "after the load: $M.numRows is"
-            - "after the load: $M.numColumns is"
 ```
 
 ```yaml case
@@ -1056,14 +1040,6 @@ expect:
         - { ref: $m.anchor, value: "(3,4)" }
         - { ref: $n.anchor, value: "(0,0)" }
         - { ref: $m.positionFromAnchor, value: left }
-expectedFailures:
-    cells:
-        ref: "#2987"
-        reason: "a math has no anchor or positionFromAnchor property"
-        fails:
-            - "after the load: $m.anchor is"
-            - "after the load: $n.anchor is"
-            - "after the load: $m.positionFromAnchor is"
 ```
 
 ```yaml case
@@ -1132,27 +1108,17 @@ expectedFailures:
             - "after the load: $l.anchor is"
             - "after the load: $im.anchor is"
             - 'after the load: no info at "anchor=\"$ai\""'
-            - 'after the load: unexpected error cells-arity-mismatch at "<math name=\"m\"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<text name=\"t\"'
-            - "after step 1 (typeMath): $m.anchor is"
+            - 'after the load: unexpected error cells-unsupported-attribute at "<image name=\"im\"'
             - "after step 1 (typeMath): $t.anchor is"
             - "after step 1 (typeMath): $l.anchor is"
             - "after step 1 (typeMath): $im.anchor is"
-            - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<math name=\"m\"'
-            - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<text name=\"t\"'
+            - 'after step 1 (typeMath): unexpected error cells-unsupported-attribute at "<image name=\"im\"'
             - "after step 2 (typeMath): $m.anchor is"
             - "after step 2 (typeMath): $t.anchor is"
             - "after step 2 (typeMath): $l.anchor is"
             - "after step 2 (typeMath): $im.anchor is"
             - 'after step 2 (typeMath): no info at "anchor=\"$ai\""'
-            - 'after step 2 (typeMath): unexpected error cells-arity-mismatch at "<math name=\"m\"'
-            - 'after step 2 (typeMath): unexpected error cells-arity-mismatch at "<text name=\"t\"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<label name=\"l\" anchor=\"$ai\">b</label>"'
-            - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<label name=\"l\" anchor=\"$ai\">b</label>"'
-            - 'after step 2 (typeMath): unexpected error cells-arity-mismatch at "<label name=\"l\" anchor=\"$ai\">b</label>"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "anchor=\"$ai\""'
-            - 'after step 1 (typeMath): unexpected error cells-unsupported-attribute at "anchor=\"$ai\""'
-            - 'after step 2 (typeMath): unexpected error cells-unsupported-attribute at "anchor=\"$ai\""'
+            - 'after step 2 (typeMath): unexpected error cells-unsupported-attribute at "<image name=\"im\"'
 ```
 
 ```yaml case

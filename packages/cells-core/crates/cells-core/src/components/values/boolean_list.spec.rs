@@ -16,6 +16,16 @@ spec! {
         expect { "l.booleans" = [0, 1] }
     }
 
+    // An entry written as math text with references is a condition, as
+    // in a <boolean> (`!$p.open`, the venn benchmark's).
+    case "an entry written as a condition is its value" {
+        doenet r#"<booleanInput name="o"/><booleanInput name="q" prefill="true"/>
+                  <list type="boolean" name="b">!$o.value !$q</list>"#;
+        expect { "b.boolean1" = 1, "b.boolean2" = 0 }
+        request { "o.value" = 1 }
+        expect { "b.boolean1" = 0 }
+    }
+
     case "an entry by a cell, and a reference as an entry" {
         doenet r#"<numberInput name="k" value="1"><label>k</label></numberInput>
                   <booleanInput name="b"><label>b</label></booleanInput>

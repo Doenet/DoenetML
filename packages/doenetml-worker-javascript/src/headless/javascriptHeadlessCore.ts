@@ -140,6 +140,7 @@ export async function createJavascriptHeadlessCore({
     variantIndex = 1,
     flags = {},
     savedState,
+    styleOverrides,
     wasm,
 }: JavascriptHeadlessCoreOptions): Promise<HeadlessCore> {
     await ensureWasmInitialized(wasm);
@@ -252,6 +253,8 @@ export async function createJavascriptHeadlessCore({
                 // What production does with an error reported after load:
                 // keep it as a diagnostic rather than fail.
                 errorsAfterLoad: "warn",
+                // The reader's, from the host, as the viewer passes them.
+                styleOverrides: styleOverrides ?? null,
             },
             () => {},
             (report) => {
@@ -428,6 +431,7 @@ export async function createJavascriptHeadlessCore({
             grading: true,
             showReference: true,
             clock: true,
+            styleOverrides: true,
         },
         variantIndex:
             typeof generatedVariant.index === "number"
@@ -613,6 +617,27 @@ export async function createJavascriptHeadlessCore({
                 }
             }
             now = end;
+        },
+
+        async setStyleOverrides(overrides) {
+            if (terminated) {
+                throw Error("This headless core has been terminated.");
+            }
+            // What the change is refused isn't the last action's.
+            refusedChanges = [];
+            // The document-level action the viewer sends when its host
+            // changes them: no component, and nothing saved.
+            const result: any = await jsCore.requestAction({
+                componentIdx: undefined,
+                actionName: "setStyleOverrides",
+                args: { styleOverrides: overrides ?? null },
+            });
+            if (result && result.success === false) {
+                throw Error(
+                    "The core refused the reader's style overrides" +
+                        (result.errMsg ? `: ${result.errMsg}` : "."),
+                );
+            }
         },
 
         async serializeState() {

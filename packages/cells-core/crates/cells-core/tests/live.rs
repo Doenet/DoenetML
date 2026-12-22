@@ -287,8 +287,9 @@ fn census() {
     // one or its `hide` is true (#2982), with the cells it reads through:
     // 10 more, dead. An attribute echoed as a prop (ADR 0124) that a
     // choice's interface stand-in chooses among its cases' (#3500): 3
-    // more, dead.
-    assert!(golden[0] <= 241 && golden[1] == 477, "{golden:?}");
+    // more, dead. A point's and a number's echoes are read where a
+    // reference names them, no ports (ADR 0127): 2 fewer.
+    assert!(golden[0] <= 241 && golden[1] == 475, "{golden:?}");
 }
 
 /// At four seeds, and with every repeat at 0 to 4 iterations, the record

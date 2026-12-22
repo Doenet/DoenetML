@@ -249,7 +249,10 @@ without changing the document; one that cannot says so with
 with a clock (`capabilities.clock`) has `advanceTime(ms)`, which lets that much
 time pass for the document, so its running animations take the steps due in it;
 time passes only then, so an animation stands still in a core whose caller never
-calls it. A
+calls it. A core that draws a reader's style overrides
+(`capabilities.styleOverrides`) takes them when it is made (`styleOverrides`, as
+`DoenetViewer` takes them) and has `setStyleOverrides`, which changes or clears
+them; they are the host's, not in the state it saves. A
 `HeadlessCoreFactory` makes cores and says
 which `data_format_version` they read, so a state is checked before a core is
 made from it.

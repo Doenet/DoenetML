@@ -522,7 +522,6 @@ expectedFailures:
         ref: "#3982"
         reason: "for is refused on a label (an error), and an answer's own input with no name isn't reported (#4246)"
         fails:
-            - 'after the load: unexpected error cells-unsupported-attribute at "<label for=\"$ansLabeled\">1+1=</label>"'
             - 'after the load: no accessibility level 1 at "<answer"'
 ```
 
@@ -543,8 +542,6 @@ expectedFailures:
         reason: "for is refused on a label: an error, and no warning; the answer is refused (two text inputs)"
         fails:
             - 'after the load: no warning at "<label for=\"$ans\">Prompt</label>"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<label for=\"$ans\">Prompt</label>"'
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"ans\" handGraded><textInput name=\"first\"/><textInput name=\"second\"/></answer>"'
 ```
 
 ```yaml case
@@ -753,6 +750,10 @@ only to serve its parent isn't drawn (a `<description>`, a `<shortDescription>`,
 directly in a division step of one). Whether a `<row>` or a `<cell>` outside a table is drawn is
 open. A value tag leaving out a child it can't use is not covered here.
 
+Inside typeset math (an `<m>`, an `<me>`, or an `<mrow>` of an `<md>`), only what can be written in
+LaTeX is drawn. A block tag there, such as a `<p>` or a `<section>`, isn't drawn, and there is a
+warning at the tag that holds it (`m.block-tags`, decided on #3250).
+
 **Examples.**
 | Written | Result |
 |---|---|
@@ -764,6 +765,7 @@ open. A value tag leaving out a child it can't use is not covered here.
 | `<ol><li>a</li><p>b</p></ol>` | shows `a b`; warning `w0107` at the `<ol>`: the `<p>` means something on its own, so it is still drawn (`ol.content`) |
 | `<p>a <tabular><row><cell>1</cell></row></tabular> b</p>` | warning `w0107` at the `<p>`: a paragraph doesn't hold a tabular |
 | `<p>a <spreadsheet><cell>1</cell></spreadsheet> b</p>` | the spreadsheet is drawn; warning `w0107` at the `<p>`: a paragraph doesn't hold a spreadsheet |
+| `<p>a <m>x <p>y</p></m> b</p>` | shows `a x b`; warning `w0107` at the `<m>`: a paragraph can't be typeset inside LaTeX (`m.block-tags`) |
 | `<list name="l">1 2 3</list><mathInput name="i"/><p>$l[$i]</p>` | shows `＿`; info `w0104` at `$l[$i]` |
 | `<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><section name="S"><math>x</math></section></case></conditionalContent><collect from="$cc.S" componentType="math"/>` | shows nothing; info `w0072` at the `<collect>` |
 | `<graph name="g"><point>(1,2)</point></graph><p>\|<collect from="$g"/>\|</p>` | error at the `<collect>`: with no `componentType` it can't do what it is for; an error box in its place (`collect.no-component-type`) |
@@ -937,18 +939,24 @@ expectedFailures:
 name: a shape outside a graph draws nothing; at the top level it is silent, in a paragraph a warning
 doenetML: |
     <polygon name="pg" vertices="(1,2) (3,4) (5,0)"/><rectangle name="r" width="2"/>
-    <p>x <polygon vertices="(1,2) (3,4) (5,0)"/> <polyline vertices="(1,2) (3,4)"/> <rectangle/> y</p>
+    <p>x <polygon vertices="(1,2) (3,4) (5,0)"/> y</p>
+    <p>u <polyline vertices="(1,2) (3,4)"/> v</p>
+    <p>w <rectangle/> z</p>
     <p>$r.area</p>
 expect:
-    shows: "x y 2"
+    shows: "x y u v w z 2"
     diagnostics:
-        - { level: warning, marks: '<p>x <polygon vertices="(1,2) (3,4) (5,0)"/> <polyline vertices="(1,2) (3,4)"/> <rectangle/> y</p>', code: doenet-w0107 }
+        - { level: warning, marks: '<p>x <polygon vertices="(1,2) (3,4) (5,0)"/> y</p>', code: doenet-w0107 }
+        - { level: warning, marks: '<p>u <polyline vertices="(1,2) (3,4)"/> v</p>', code: doenet-w0107 }
+        - { level: warning, marks: "<p>w <rectangle/> z</p>", code: doenet-w0107 }
 expectedFailures:
     cells:
         ref: "#4061"
         reason: "no warning for a shape in a paragraph"
         fails:
             - 'after the load: no warning at "<p>x <polygon'
+            - 'after the load: no warning at "<p>u <polyline'
+            - 'after the load: no warning at "<p>w <rectangle'
 ```
 
 ```yaml case
@@ -1022,6 +1030,30 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "<p>a <table>'
             - 'after the load: no warning at "<p>c <tabular>'
+```
+
+```yaml case
+name: a circle, a triangle and a half plane outside a graph draw nothing; at the top level silent, in a paragraph a warning
+doenetML: |
+    <circle name="c" radius="2"/><triangle name="t"/><regionHalfPlane name="r"/>
+    <p>x <circle radius="1"/> y</p>
+    <p>u <triangle/> v</p>
+    <p>w <regionHalfPlane/> z</p>
+    <p>$c.radius $t.numVertices</p>
+expect:
+    shows: "x y u v w z 2 3"
+    diagnostics:
+        - { level: warning, marks: "<p>x <circle radius=\"1\"/> y</p>", code: doenet-w0107 }
+        - { level: warning, marks: "<p>u <triangle/> v</p>", code: doenet-w0107 }
+        - { level: warning, marks: "<p>w <regionHalfPlane/> z</p>", code: doenet-w0107 }
+expectedFailures:
+    cells:
+        ref: "#4061"
+        reason: "no warning for a shape in a paragraph"
+        fails:
+            - 'after the load: no warning at "<p>x <circle'
+            - 'after the load: no warning at "<p>u <triangle'
+            - 'after the load: no warning at "<p>w <regionHalfPlane'
 ```
 
 ```yaml case
@@ -2304,6 +2336,8 @@ expectedFailures:
   overspecifies (`w0007`, `w0202`), or one written twice (`w0201`).
 - **An attribute the tag has that does nothing as written** (a mode it doesn't apply to) is a
   warning saying which mode reads it (`w0217`), never silence.
+- **An empty attribute read as a number, a math or a point** (`slope=""`) is read as not written,
+  with a warning at it.
 - **An attribute an `extend` can't apply** follows REFERENCES-1.9.
 
 **Examples.**
@@ -2315,6 +2349,7 @@ expectedFailures:
 | `<list type="banana">1 2</list>` | a list of maths, `1, 2`, typed from what it holds; `e0099` at `type="banana"` |
 | `<vector tail="(1,2)" head="(3,4)" displacement="(1,1)"/>` | shows `(1, 1)`; `w0007` at `head="(3,4)"` |
 | `<sampleRandomNumbers type="uniform" mean="3"/>` | `w0217` at `mean="3"`: "a `<sampleRandomNumbers>` reads it only when `type` is `gaussian` or `poisson`" |
+| `<graph><line slope=""/></graph>` | the line written with no slope, the x-axis; warning at `slope=""` |
 
 **Exceptions.** A value that comes from a reference that can change is judged as the document
 runs: while it is invalid, the attribute is read as not written, with an info (DIAGNOSTICS-2.2).
@@ -2333,7 +2368,8 @@ tag without it keeps what can still be shown (DIAGNOSTICS-2.5).
 `type` are warning `i0048` at the whole tag, and `displayDigits="abc"` and `draggable="maybe"` are
 silent; so are an alignment or a border a table tag doesn't take, read as the default and not as
 not written), #2825 (no error box after a tag with an attribute in error), #4037 (`rowNum` and
-`colNum` on a row or a cell of a `<tabular>` are ignored with no warning), #4261 (a `<slider>`'s
+`colNum` on a row or a cell of a `<tabular>` are ignored with no warning), #4169 (an empty `slope`
+or `equation` of a `<line>` is read as a blank, with no warning), #4261 (a `<slider>`'s
 `step` of 0 or less is no error), #4270 (one blank for now isn't read as not written), #4271 (`from`,
 `to` and `step` on a `<slider>` holding numbers are ignored with no warning), #4229 (a style attribute
 written empty on an object, or `styleNumber=""`, is read as no value or `NaN`, with no warning).
@@ -2445,6 +2481,49 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: no error at "simplify=\"banana\""'
             - 'after the load: unexpected info doenet-i0048 at "<math simplify=\"banana\">x+x</math>"'
+```
+
+```yaml case
+name: an empty attribute read as a math is as if not written, with a warning at it
+doenetML: |
+    <graph>
+      <line name="l" slope=""/>
+      <line name="m" equation=""/>
+    </graph>
+expect:
+    shows: "[graph: line, line]"
+    renders:
+        l: { points: [[1, 0], [0, 0]] }
+        m: { points: [[1, 0], [0, 0]] }
+    references:
+        - { ref: $l.slope, value: 0 }
+        - { ref: $m.slope, value: 0 }
+    diagnostics:
+        - { level: warning, marks: 'slope=""' }
+        - { level: warning, marks: 'equation=""' }
+expectedFailures:
+    js:
+        ref: "#4169"
+        reason: "an empty slope or equation is read as a blank, with no warning: the line isn't drawn"
+        fails:
+            - "after the load: renders l: points"
+            - "after the load: renders m: points"
+            - "after the load: $l.slope is"
+            - "after the load: $m.slope is"
+            - 'after the load: no warning at "slope=\"\""'
+            - 'after the load: no warning at "equation=\"\""'
+    cells:
+        ref: "#4169, #4170"
+        reason: "an empty slope is read as a blank, with no warning; an empty equation is an error at the whole tag, and the line isn't made"
+        fails:
+            - "after the load: shows"
+            - "after the load: renders l: points"
+            - "after the load: renders m: it is not drawn"
+            - "after the load: $l.slope is"
+            - "after the load: $m.slope is"
+            - 'after the load: no warning at "slope=\"\""'
+            - 'after the load: no warning at "equation=\"\""'
+            - 'after the load: unexpected error cells-bad-math at "<line name=\"m\"'
 ```
 
 ```yaml case

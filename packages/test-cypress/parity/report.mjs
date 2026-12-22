@@ -18,6 +18,41 @@ const PAGE_COMPS = new Set(["(page)", "document"]);
  * share of a document's differing pixels. */
 const PIXEL_SHARE = 0.1;
 
+/** Components that only hold a refusal's error box: the box the
+ * prototype draws where the cells core refuses an attribute or a reference,
+ * and the banner above the document. */
+const MASK_COMPS = new Set(["(page)", "document", "_error"]);
+/** A line of an error box the prototype draws inside a renderer: the
+ * message, its bold "Error", its line break, its "Found on line" note and
+ * its bare box. */
+export function isErrorBoxLine(d) {
+    return (
+        d.side === "new" &&
+        (/^div ": /.test(d.line) ||
+            d.line === 'b "Error"' ||
+            d.line === "br" ||
+            /^em "Found on line/.test(d.line) ||
+            d.line === "div")
+    );
+}
+/** The differences left once every attribute and reference is supported:
+ * the DOM lines and styles outside error boxes, the banner and the frame. */
+export function maskedDiffs(r) {
+    const dom = r.dom.filter(
+        (d) => !MASK_COMPS.has(d.comp) && !isErrorBoxLine(d),
+    );
+    const styles = r.styles.filter((s) => !MASK_COMPS.has(s.comp));
+    return { dom, styles, boxes: r.dom.length - dom.length };
+}
+/** Same with errors masked: no visible difference, or no markup or style
+ * difference left outside the error boxes (pixels then aside, since an
+ * error box moves every pixel after it). */
+export function maskedSame(r) {
+    if (!r.visible) return true;
+    const m = maskedDiffs(r);
+    return !m.dom.length && !m.styles.length;
+}
+
 function stripText(line) {
     return line.replace(/ ".*"$/, "");
 }
@@ -47,8 +82,12 @@ export function aggregate(results) {
         return comps.get(name);
     }
     for (const r of ok) {
+        // ranked on what's left with error boxes masked; a document's
+        // pixels count only when it holds no error box, since a box moves
+        // every pixel after it
+        const m = maskedDiffs(r);
         const byComp = new Map();
-        for (const d of r.dom) {
+        for (const d of m.dom) {
             if (!byComp.has(d.comp)) byComp.set(d.comp, { old: [], new: [] });
             byComp.get(d.comp)[d.side].push(stripText(d.line));
         }
@@ -61,7 +100,7 @@ export function aggregate(results) {
             if (!c.example && !r.private) c.example = r.origin;
         }
         const seenStyle = new Set();
-        for (const s of r.styles) {
+        for (const s of m.styles) {
             const c = comp(s.comp);
             c.style.add(r.key);
             c.docs.add(r.key);
@@ -74,7 +113,7 @@ export function aggregate(results) {
             if (!c.example && !r.private) c.example = r.origin;
         }
         for (const [name, share] of Object.entries(r.pixel.comps)) {
-            if (share < PIXEL_SHARE) continue;
+            if (share < PIXEL_SHARE || m.boxes || name === "_error") continue;
             const c = comp(name);
             c.pixel.add(r.key);
             c.docs.add(r.key);
@@ -125,15 +164,18 @@ export function aggregate(results) {
         : null;
 
     const same = ok.filter((r) => !r.visible).length;
+    const masked = ok.filter(maskedSame).length;
+    const maskedFixed = ok.filter((r) => !r.random && maskedSame(r)).length;
     const sameAligned = ok.filter((r) => !r.visibleAligned).length;
     const fixed = ok.filter((r) => !r.random);
     const sameFixed = fixed.filter((r) => !r.visible).length;
     const sameFixedAligned = fixed.filter((r) => !r.visibleAligned).length;
     const bySource = {};
     for (const r of ok) {
-        const s = (bySource[r.source] ??= { docs: 0, same: 0 });
+        const s = (bySource[r.source] ??= { docs: 0, same: 0, masked: 0 });
         s.docs++;
         if (!r.visible) s.same++;
+        if (maskedSame(r)) s.masked++;
     }
     return {
         total: results.length,
@@ -145,6 +187,9 @@ export function aggregate(results) {
                 origin: r.private ? "(private)" : r.origin,
                 failed: r.failed,
             })),
+        masked,
+        maskedShare: ok.length ? masked / ok.length : 0,
+        maskedFixed,
         same,
         share: ok.length ? same / ok.length : 0,
         sameAligned,
@@ -180,7 +225,14 @@ export function writeReport(results, outDir, meta = {}) {
     L.push("# Viewer parity report: JavaScript viewer vs prototype (cells)");
     L.push("");
     L.push(
-        `**Headline:** ${a.same} of ${a.compared} documents (${pct(a.share)}) show no visible difference ` +
+        `**Headline (errors masked):** ${a.masked} of ${a.compared} documents (${pct(a.maskedShare)}) show no visible difference, or differ only where ` +
+            `the cells core refuses an attribute or reference: no markup or style difference is left once its error boxes ` +
+            `and banner are set aside. Every attribute is to be supported before students see the viewer, so this is the ` +
+            `number that tracks the renderers. Leaving out random content: ${a.maskedFixed} of ${a.notRandom}.`,
+    );
+    L.push("");
+    L.push(
+        `Unmasked: ${a.same} of ${a.compared} documents (${pct(a.share)}) show no visible difference ` +
             `(at most ${pct(PIXEL_TOLERANCE)} of pixels differ, 1000px viewport, deviceScaleFactor 1).`,
     );
     L.push("");
@@ -196,7 +248,10 @@ export function writeReport(results, outDir, meta = {}) {
     L.push("");
     L.push(
         `Corpus: ${Object.entries(a.bySource)
-            .map(([s, v]) => `${s} ${v.same}/${v.docs} same`)
+            .map(
+                ([s, v]) =>
+                    `${s} ${v.masked}/${v.docs} masked, ${v.same} unmasked`,
+            )
             .join(
                 ", ",
             )}; ${a.failed.length} documents failed to render in a viewer. ` +
@@ -235,7 +290,11 @@ export function writeReport(results, outDir, meta = {}) {
         }
     }
     L.push("");
-    L.push("## By renderer (ranked by documents that differ)");
+    L.push("## By renderer (ranked by documents that differ, errors masked)");
+    L.push("");
+    L.push(
+        "Rows count a document when the renderer differs outside the error boxes; pixels count only in documents with no error box.",
+    );
     L.push("");
     L.push("| # | component | owner | docs | DOM | style | pixels | example |");
     L.push("|---|---|---|---|---|---|---|---|");
@@ -290,7 +349,7 @@ export function writeReport(results, outDir, meta = {}) {
     // the console summary
     const S = [];
     S.push(
-        `Parity: ${a.same}/${a.compared} documents (${pct(a.share)}) with no visible difference (${a.sameAligned}, ${pct(a.shareAligned)}, with the page frame aligned); ${a.failed.length} failed.`,
+        `Parity: ${a.masked}/${a.compared} documents (${pct(a.maskedShare)}) the same with errors masked; ${a.same}/${a.compared} (${pct(a.share)}) with no visible difference (${a.sameAligned}, ${pct(a.shareAligned)}, with the page frame aligned); ${a.failed.length} failed.`,
     );
     for (const r of a.ranked.slice(0, 25)) {
         S.push(

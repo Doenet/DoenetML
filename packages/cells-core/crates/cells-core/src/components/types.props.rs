@@ -36,6 +36,8 @@ pub const COMMON: &[(&str, PropType)] = &[
     ("hide", Is(C::Boolean)),
     ("anchorX", Is(C::Number)),
     ("anchorY", Is(C::Number)),
+    // Where a value is drawn in a graph, both coordinates (#2987).
+    ("anchor", Is(C::Point)),
     // How a number shows (ADR 0058).
     ("displayDigits", Is(C::Integer)),
     ("displayDecimals", Is(C::Integer)),
@@ -45,6 +47,15 @@ pub const COMMON: &[(&str, PropType)] = &[
     ("displayBlanks", Is(C::Boolean)),
     // An object's label, as text (INHERITANCE-1.9).
     ("label", Is(C::Text)),
+    // A table's layout settings, as their words (`<tabular>`, `<row>`,
+    // `<cell>`).
+    ("hAlign", Is(C::Text)),
+    ("vAlign", Is(C::Text)),
+    ("topBorder", Is(C::Text)),
+    ("startBorder", Is(C::Text)),
+    ("bottomBorder", Is(C::Text)),
+    ("endBorder", Is(C::Text)),
+    ("header", Is(C::Boolean)),
     // Attributes read back as props (ADR 0124).
     ("actionName", Is(C::Text)),
     ("addControls", Is(C::Text)),
@@ -304,9 +315,21 @@ pub const COMMON: &[(&str, PropType)] = &[
     ("submitLabel", Is(C::Text)),
 ];
 
-/// The type of `name` in [`COMMON`].
+/// The type of `name` in [`COMMON`]: looked up in a sorted copy, as
+/// every reference's and planner's prop is (the table holds a few hundred).
 fn common(name: &str) -> Option<PropType> {
-    COMMON.iter().find(|(n, _)| *n == name).map(|&(_, t)| t)
+    static SORTED: std::sync::OnceLock<Vec<(&'static str, PropType)>> = std::sync::OnceLock::new();
+    let sorted = SORTED.get_or_init(|| {
+        let mut v = COMMON.to_vec();
+        // The first of a name, as `find` read it.
+        v.sort_by_key(|&(n, _)| n);
+        v.dedup_by_key(|&mut (n, _)| n);
+        v
+    });
+    sorted
+        .binary_search_by(|&(n, _)| n.cmp(name))
+        .ok()
+        .map(|i| sorted[i].1)
 }
 
 impl ComponentType {
@@ -487,6 +510,8 @@ impl ComponentType {
                 ("responseOrder", Is(Math)),
                 ("allowMultipleMatches", Is(Boolean)),
                 ("showItemFeedback", Is(Boolean)),
+                ("itemFeedback", Is(Math)),
+                ("numItemFeedback", Is(Integer)),
                 ("premisesLabel", Is(Text)),
                 ("responsesLabel", Is(Text)),
                 ("creditAchievedIfSubmit", Is(Number)),

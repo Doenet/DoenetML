@@ -427,7 +427,7 @@ mod tests {
     fn a_ref_child_that_cannot_be_planned_is_boxed_in_planning_table() {
         let json = crate::testing::test_utils::dast_json(
             r#"<repeatForSequence name="r" length="2"><number name="x">1</number></repeatForSequence>
-               <numberInput name="k"/><p name="p">$r[$k+1].x</p>"#,
+               <numberInput name="k"/><p name="p">$r[2-$k].x</p>"#,
         );
         let dast = crate::dast::load(json.as_bytes()).unwrap();
         let compiled = crate::testing::compile(&dast).unwrap();

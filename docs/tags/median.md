@@ -67,18 +67,6 @@ expect:
     shows: "a＿b"
     diagnostics:
         - { level: warning, marks: <median/> }
-expectedFailures:
-    js:
-        ref: "#4235"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<median/>"'
-    cells:
-        ref: "#4235"
-        reason: "NaN, with no warning"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "<median/>"'
 ```
 
 ```yaml case

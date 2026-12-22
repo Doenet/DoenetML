@@ -573,8 +573,10 @@ fn ref_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         .and_then(|t| t.strip_prefix("doenet:"))
         .map(|rest| rest.split_at(rest.find(['?', '#']).unwrap_or(rest.len())))
         .map(|(id, postfix)| (id.to_string(), postfix.to_string()));
+    // A web address, or a fragment of this page (`#n`), which the current
+    // core sends as written.
     let url = to
-        .filter(|t| t.starts_with("http:") || t.starts_with("https:"))
+        .filter(|t| t.starts_with("http:") || t.starts_with("https:") || t.starts_with('#'))
         .map_or(Value::Null, Value::from);
     let target = r
         .doc
@@ -585,6 +587,9 @@ fn ref_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     let mut out = props([
         ("url", url),
         ("targetId", target),
+        // What it shows when it has no content (ref.text, #4150): what
+        // the reader sees on its target, as its `linkText` holds it.
+        ("linkText", r.text(c, "linkText").into()),
         // Drawn as a button (#3350).
         (
             "createButton",
@@ -620,11 +625,6 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
             ])
         }),
         no_children: true,
-        ..Contract::default()
-    };
-    let math_input_box = || Contract {
-        name: Some("mathInput"),
-        props: Some(math_input_props),
         ..Contract::default()
     };
     vec![
@@ -790,7 +790,28 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                 ..Contract::default()
             },
         ),
-        ("_fractionInputComponent", math_input_box()),
+        // A box of a fraction input: a math input showing its fraction
+        // input's credit, as the current core's box mirrors its parent's.
+        (
+            "_fractionInputComponent",
+            Contract {
+                name: Some("mathInput"),
+                props: Some(|r, c| {
+                    let mut out = math_input_props(r, c);
+                    if let Some(parent) = r.doc.parent(c) {
+                        input_credit(r, parent, &mut out);
+                    }
+                    // Its fraction input says the credit; the box's own
+                    // description stays its part.
+                    out.insert(
+                        "includeValidationStateInShortDescription".into(),
+                        false.into(),
+                    );
+                    out
+                }),
+                ..Contract::default()
+            },
+        ),
         // A cascade (ADR 0062): a block around the steps it shows, its
         // `<title>` not drawn; a message, when shown, a paragraph, as the
         // current core's `cascadeMessage` is a `<p>` (`Aliases.js`).

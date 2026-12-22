@@ -86,6 +86,51 @@ impl Planning<'_> {
             };
             self.tables[t.index()].plans[e.index()].props[pi] = source;
         }
+        // An attribute echoed where a reference reads it, no port of the
+        // type's (ADR 0127): what the element writes, in a hidden port, in
+        // a document that reads a prop of its name; what it does not
+        // write is its referent's or the default, read by the reference.
+        for (op, row) in crate::components::derived::echoes_of(component_type) {
+            let Some(echo) = row.echo else {
+                continue;
+            };
+            if !crate::compile::name_read(row.name) {
+                continue;
+            }
+            if !self.planned.echo_defaults.contains_key(&op) {
+                let default = match echo.choices {
+                    Some(_) => self.echo_text_value(echo.default),
+                    None => match echo_value(echo_kind(echo), echo.default) {
+                        Some(v) => v,
+                        None => self.echo_text_value(echo.default),
+                    },
+                };
+                self.planned.echo_defaults.insert(op, default);
+            }
+            if node == NodeId::NONE {
+                continue;
+            }
+            let Some(a) = d.attr_peek(node, row.name) else {
+                continue;
+            };
+            let kind = component_type
+                .prop_type(row.name)
+                .and_then(|ty| ty.value_kind())
+                .or(echo_kind(echo));
+            let source = match self.rd.attr_text(a) {
+                Some(text) if echo.choices.is_some() => {
+                    let picked =
+                        pick_choice(echo.choices.unwrap_or(&[]), &text).unwrap_or(echo.default);
+                    self.choice_text(picked)
+                }
+                Some(text) => self.echo_literal(kind, &text),
+                None => self.echo_reference(t, e, a, row.name, kind)?,
+            };
+            let props = &mut self.tables[t.index()].plans[e.index()].props;
+            let port = Port::saturating(props.len());
+            props.push(source);
+            self.planned.echoes.insert((node, op), port);
+        }
         if node == NodeId::NONE {
             return Ok(());
         }
@@ -484,6 +529,11 @@ impl Planning<'_> {
     }
 
     /// A given text cell holding `text`.
+    /// Text `text` as a string id's value, for an echo's default.
+    fn echo_text_value(&mut self, text: &str) -> f64 {
+        self.ar.intern_literal(self.rd.dast, text).to_value()
+    }
+
     fn choice_text(&mut self, text: &str) -> Source {
         let id = self.ar.intern_literal(self.rd.dast, text);
         Source::Leaf(Leaf::GivenText(Some(id)))
@@ -831,5 +881,16 @@ impl Planning<'_> {
             OpSpec::Vec(VecOp::Choose { n: 2 }),
             vec![pick, no, yes],
         )))
+    }
+}
+
+/// What an echo row reads its attribute as: a flag, a number, or a text.
+fn echo_kind(echo: crate::components::derived::Echo) -> Option<ValueKind> {
+    if echo.boolean() {
+        Some(ValueKind::Boolean)
+    } else if echo.text() {
+        Some(ValueKind::Text)
+    } else {
+        Some(ValueKind::Number)
     }
 }

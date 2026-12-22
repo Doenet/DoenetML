@@ -1729,8 +1729,6 @@ expectedFailures:
         ref: "#3163"
         reason: "a comparison in credit doesn't parse: an error"
         fails:
-            - "after the load: shows"
-            - "after step 1 (typeMath): shows"
             - "after step 2 (submit): shows"
 ```
 

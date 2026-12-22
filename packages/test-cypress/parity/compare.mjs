@@ -276,6 +276,9 @@ const ALIASES = new Map([
     // the cells core has no `_mathListInput`: an answer whose award is a
     // list makes a `mathInput`, drawn with the same markup
     ["_mathListInput", "mathInput"],
+    // the cells view sends a cascade's message as a paragraph (fe20dd03d),
+    // drawn with the markup DoenetViewer's cascadeMessage draws
+    ["cascadeMessage", "p"],
 ]);
 export function canonicalComp(comp) {
     return ALIASES.get(comp) ?? comp;

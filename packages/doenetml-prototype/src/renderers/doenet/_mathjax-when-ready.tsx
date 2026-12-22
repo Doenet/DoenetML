@@ -10,6 +10,7 @@ const started = new WeakSet<object>();
 /** The parts of a started MathJax 3/4 an `immediate` typeset uses. */
 type StartedMathJax = {
     typeset(nodes: HTMLElement[]): void;
+    typesetPromise(nodes: HTMLElement[]): Promise<void>;
     typesetClear(nodes: HTMLElement[]): void;
 };
 
@@ -17,9 +18,9 @@ type StartedMathJax = {
 const startedMathJax = new WeakMap<object, StartedMathJax>();
 
 /**
- * How long an `immediate` typeset may take (ms) before the math goes back
- * to the library's asynchronous typeset for the rest of the edit, as
- * `DoenetViewer`'s `DynamicMath`: about a frame.
+ * How long an `immediate` typeset may take (ms) before the math is typeset
+ * asynchronously for the rest of the edit, as `DoenetViewer`'s
+ * `DynamicMath`: about a frame.
  */
 const IMMEDIATE_BUDGET_MS = 12;
 
@@ -95,11 +96,15 @@ export function MathJaxWhenReady({
     if (!ready) {
         return <span style={{ display: "inline" }}>{children}</span>;
     }
-    if (immediate && !overBudget && mathJax) {
+    // Too slow, it stays the same span, typeset asynchronously: handing
+    // it to `<MathJax>` in the commit that typeset it synchronously left
+    // the library's typeset with no effect, the LaTeX shown as text.
+    if (immediate && mathJax) {
         return (
             <ImmediateMath
                 mathJax={mathJax}
                 onTypeset={onTypeset}
+                deferred={overBudget}
                 onOverBudget={() => setOverBudget(true)}
             >
                 {children}
@@ -115,18 +120,20 @@ export function MathJaxWhenReady({
 
 /**
  * The math typeset synchronously, in the layout phase, each time it
- * changes. Its span's content is MathJax's alone: React draws it empty and
- * this puts the LaTeX in and typesets it.
+ * changes, or, `deferred`, asynchronously. Its span's content is MathJax's
+ * alone: React draws it empty and this puts the LaTeX in and typesets it.
  */
 function ImmediateMath({
     children,
     mathJax,
     onTypeset,
+    deferred,
     onOverBudget,
 }: {
     children: string;
     mathJax: StartedMathJax;
     onTypeset?: () => void;
+    deferred: boolean;
     onOverBudget: () => void;
 }) {
     const ref = React.useRef<HTMLSpanElement>(null);
@@ -137,6 +144,38 @@ function ImmediateMath({
     React.useLayoutEffect(() => {
         const element = ref.current;
         if (!element) return;
+        if (deferred) {
+            // As `DoenetViewer`'s `DynamicMath`: the new LaTeX is typeset in
+            // a hidden buffer on the page, and what it showed stays until
+            // the output is moved in. MathJax's record of the buffer's math
+            // is dropped while the output is still in it.
+            let live = true;
+            const buffer = document.createElement("span");
+            buffer.setAttribute("aria-hidden", "true");
+            Object.assign(buffer.style, {
+                position: "absolute",
+                visibility: "hidden",
+                left: "-9999px",
+                top: "0",
+            });
+            buffer.textContent = children;
+            document.body.appendChild(buffer);
+            mathJax
+                .typesetPromise([buffer])
+                .then(() => {
+                    mathJax.typesetClear([buffer]);
+                    if (live) {
+                        mathJax.typesetClear([element]);
+                        element.replaceChildren(...buffer.childNodes);
+                        onTypesetRef.current?.();
+                    }
+                })
+                .catch(() => {})
+                .finally(() => buffer.remove());
+            return () => {
+                live = false;
+            };
+        }
         const start = performance.now();
         try {
             mathJax.typesetClear([element]);
@@ -152,7 +191,7 @@ function ImmediateMath({
         if (performance.now() - start > IMMEDIATE_BUDGET_MS) {
             onOverBudgetRef.current();
         }
-    }, [children, mathJax]);
+    }, [children, mathJax, deferred]);
     React.useLayoutEffect(() => {
         const element = ref.current;
         return () => {

@@ -1,6 +1,7 @@
 import React from "react";
 import { MATH_INPUT_SLOT_PATTERN } from "@doenet/utils";
 import me from "math-expressions";
+import { mathAssets } from "@doenet/static-assets/math-assets";
 
 /**
  * Inputs drawn over the slots of a typeset expression, as `DoenetViewer`
@@ -149,22 +150,20 @@ function superSubscriptsToUnicode(text: string) {
         .replace(/\^\(([\d +-]+)\)/g, sup);
 }
 
+/** `DoenetViewer`'s core's LaTeX parser: its applied functions (`\sum`,
+ * `\prod`, `\lim`, ...) and LaTeX symbols, from the shared math assets. */
+const latexToAst = new me.converters.latexToAstObj({
+    appliedFunctionSymbols: mathAssets.appliedFunctionSymbolsDefaultLatex,
+    allowedLatexSymbols: mathAssets.allowedLatexSymbols,
+});
+
 /** The LaTeX read as text, as `DoenetViewer`'s core `latexToText`; LaTeX
- * that doesn't parse comes back as it is. A display's rows (`\\`) are
- * read one by one, without their `\notag`, a row's `\tag{n}` read as
- * " (n)" after it, as the current core's `<md>` text. */
+ * that doesn't parse comes back as it is. */
 function latexAsText(latex: string) {
-    const rows = latex.replace(/\\notag/g, "").split("\\\\");
     try {
-        return rows
-            .map((row) => {
-                const tagged = row.match(/\\tag\{(\w+)\}(.*)/s);
-                const text = superSubscriptsToUnicode(
-                    me.fromLatex(tagged ? tagged[2] : row).toString(),
-                );
-                return tagged ? `${text} (${tagged[1]})` : text;
-            })
-            .join("\\\\\n");
+        return superSubscriptsToUnicode(
+            me.fromAst(latexToAst.convert(latex)).toString(),
+        );
     } catch {
         return latex;
     }
@@ -185,23 +184,31 @@ export function describeSlotsAsBlanks(
 ): Map<number, string> {
     const descriptions = new Map<number, string>();
     if (ids.length === 0) return descriptions;
-    const described = latexAsText(
-        stripAlignmentMarkers(template).replace(
-            MATH_INPUT_SLOT_PATTERN,
-            BLANK_PLACEHOLDER,
-        ),
-    ).trim();
-    const plainBlank = describeSlot(1, 1);
-    ids.forEach((id, index) => {
-        const thisBlank =
-            ids.length > 1 ? describeSlot(index + 1, ids.length) : plainBlank;
-        let position = 0;
-        const named = described.replace(
-            new RegExp(BLANK_PLACEHOLDER, "g"),
-            () => (position++ === index ? thisBlank : plainBlank),
-        );
-        descriptions.set(id, named || thisBlank);
-    });
+    // A display's input is a gap in its row, as `DoenetViewer`'s, whose
+    // input reads the template of its `<mrow>`: only that row is read, its
+    // tag left out, and its blanks counted in it.
+    for (const row of template.split("\\\\")) {
+        const rowIds = slotIdsInTemplate(row).filter((id) => ids.includes(id));
+        if (rowIds.length === 0) continue;
+        const described = latexAsText(
+            stripAlignmentMarkers(
+                row.replace(/\\notag(?![a-zA-Z])|\\tag\{[^}]*\}/g, ""),
+            ).replace(MATH_INPUT_SLOT_PATTERN, BLANK_PLACEHOLDER),
+        ).trim();
+        const plainBlank = describeSlot(1, 1);
+        rowIds.forEach((id, index) => {
+            const thisBlank =
+                rowIds.length > 1
+                    ? describeSlot(index + 1, rowIds.length)
+                    : plainBlank;
+            let position = 0;
+            const named = described.replace(
+                new RegExp(BLANK_PLACEHOLDER, "g"),
+                () => (position++ === index ? thisBlank : plainBlank),
+            );
+            descriptions.set(id, named || thisBlank);
+        });
+    }
     return descriptions;
 }
 
@@ -507,9 +514,23 @@ export function MathSlot({
     const reserved = React.useRef<SlotBox | null>(null);
     const revision = React.useRef(0);
     const [heightAboveBaseline, setHeightAboveBaseline] = React.useState(0);
+    // The height above its baseline each revision of its box had. The
+    // expression is placed around the box it was typeset with, which lags
+    // behind the field while the typeset is asynchronous: the field is set
+    // on the baseline with that box's height, so it doesn't jump up a frame
+    // while the expression catches up, as in `DoenetViewer`.
+    const heightOfRevision = React.useRef(new Map<number, number>());
 
     const reportSize = context?.reportSize;
     const position = context?.positions.get(id);
+    // Once the expression is typeset around a revision, the older ones are
+    // done with.
+    React.useEffect(() => {
+        if (position === undefined) return;
+        for (const kept of heightOfRevision.current.keys()) {
+            if (kept < position.revision) heightOfRevision.current.delete(kept);
+        }
+    }, [position]);
 
     const measure = React.useCallback(() => {
         const wrapper = wrapperRef.current;
@@ -528,6 +549,7 @@ export function MathSlot({
             reserved.current = box;
             revision.current += 1;
         }
+        heightOfRevision.current.set(revision.current, box.height);
         setHeightAboveBaseline(box.height);
         reportSize(id, box, revision.current);
     }, [id, reportSize]);
@@ -582,7 +604,11 @@ export function MathSlot({
                 position
                     ? {
                           left: position.left,
-                          top: position.baseline - heightAboveBaseline,
+                          top:
+                              position.baseline -
+                              (heightOfRevision.current.get(
+                                  position.revision,
+                              ) ?? heightAboveBaseline),
                       }
                     : { left: 0, top: 0, visibility: "hidden" }
             }

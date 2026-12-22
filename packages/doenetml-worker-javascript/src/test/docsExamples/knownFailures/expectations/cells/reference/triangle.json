@@ -1,0 +1,18 @@
+{
+    "reference/triangle.mdx#2c91a48ba2": {
+        "ref": "#3616, #2983",
+        "reason": "filled is an unsupported attribute on a triangle, and the style descriptions are unknown properties: an error box for each",
+        "fails": [
+            "after the load: shows",
+            "after the load: unexpected error cells-unknown-prop at \"$tri1.styleDescription\"",
+            "after the load: unexpected error cells-unknown-prop at \"$tri1.styleDescriptionWithNoun\"",
+            "after the load: unexpected error cells-unknown-prop at \"$tri1.fillStyleDescription\"",
+            "after the load: unexpected error cells-unknown-prop at \"$tri1.borderStyleDescription\""
+        ]
+    },
+    "reference/triangle.mdx#be0fa95b4f": {
+        "ref": "#3447",
+        "reason": "vertices gives one coordinate, not points",
+        "fails": ["after the load: shows"]
+    }
+}

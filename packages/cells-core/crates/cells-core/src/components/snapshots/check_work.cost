@@ -1,10 +1,10 @@
-a paragraph with section-wide check work submits its answers at once: cells 147 · essential 37 · constant 29 · instrs 73 · components 11
-an answer is not just submitted after a change of what its credit depends on: cells 60 · essential 20 · constant 14 · instrs 25 · components 9
-the attempts of a section-wide check work are its answers': cells 64 · essential 11 · constant 19 · instrs 30 · components 4
-an outer section-wide check work controls the inner one: cells 85 · essential 13 · constant 26 · instrs 39 · components 5
-an answer's own attempts outside a section-wide check work: cells 38 · essential 9 · constant 12 · instrs 16 · components 3
-a section-wide check work given by a reference: cells 99 · essential 22 · constant 20 · instrs 52 · components 10
-a list, its item, a span and a div hold check work: cells 199 · essential 39 · constant 35 · instrs 109 · components 15
-the check work credit of answers that weigh nothing: cells 135 · essential 29 · constant 24 · instrs 73 · components 9
-a zero-weight problem passes its check work credit up: cells 98 · essential 20 · constant 21 · instrs 50 · components 6
+a paragraph with section-wide check work submits its answers at once: cells 151 · essential 41 · constant 29 · instrs 73 · components 11
+an answer is not just submitted after a change of what its credit depends on: cells 61 · essential 21 · constant 14 · instrs 25 · components 9
+the attempts of a section-wide check work are its answers': cells 65 · essential 12 · constant 19 · instrs 30 · components 4
+an outer section-wide check work controls the inner one: cells 86 · essential 14 · constant 26 · instrs 39 · components 5
+an answer's own attempts outside a section-wide check work: cells 39 · essential 10 · constant 12 · instrs 16 · components 3
+a section-wide check work given by a reference: cells 101 · essential 24 · constant 20 · instrs 52 · components 10
+a list, its item, a span and a div hold check work: cells 203 · essential 43 · constant 35 · instrs 109 · components 15
+the check work credit of answers that weigh nothing: cells 138 · essential 32 · constant 24 · instrs 73 · components 9
+a zero-weight problem passes its check work credit up: cells 100 · essential 22 · constant 21 · instrs 50 · components 6
 a section-wide check work by reference must aggregate otherwise: cells 10 · essential 2 · constant 8 · instrs 0 · components 3

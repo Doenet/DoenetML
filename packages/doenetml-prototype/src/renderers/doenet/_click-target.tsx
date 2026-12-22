@@ -1,8 +1,6 @@
 import React from "react";
-import type { Action } from "@doenet/doenetml-worker";
-import { useAppDispatch } from "../../state/hooks";
-import { coreActions } from "../../state/redux-slices/core";
 import "../../../../doenetml/src/Viewer/renderers/utils/clickTarget.css";
+import { useCoreAction } from "./_core-action";
 
 type ClickTargetType = "text" | "number" | "image" | "label";
 
@@ -14,23 +12,6 @@ type ClickTargetType = "text" | "number" | "image" | "label";
  */
 const CONTROL_SELECTOR =
     'a[href], button, input, select, textarea, label, [role="button"], [role="option"], [contenteditable="true"]';
-
-/** Send the core `<type><event>` for the component `id`. */
-function useSendClickAction(type: ClickTargetType, id: number) {
-    const dispatch = useAppDispatch();
-    return React.useCallback(
-        (actionName: string) => {
-            const action: Action = {
-                component: type,
-                actionName,
-                componentIdx: id,
-                args: {},
-            };
-            dispatch(coreActions.dispatchAction(action));
-        },
-        [dispatch, type, id],
-    );
-}
 
 /**
  * A click target drawn as the JS viewer's `ClickTargetButton` draws it: a
@@ -45,15 +26,21 @@ export function ClickTarget({
     id,
     clickTarget,
     block = false,
+    ariaDetails,
     children,
 }: {
     type: ClickTargetType;
     id: number;
     clickTarget: boolean | undefined;
     block?: boolean;
+    /** The id of its content's description: the button, whose content is
+     * presentational to a screen reader, carries it, as `DoenetViewer`'s
+     * `ClickTargetButton`'s `ariaDetails`. */
+    ariaDetails?: string;
     children: React.ReactNode;
 }) {
-    const send = useSendClickAction(type, id);
+    // Sends the core `<type><event>` for the component `id`.
+    const send = useCoreAction(type, id);
     const spacePressed = React.useRef(false);
     const ref = React.useRef<HTMLSpanElement>(null);
     const [inControl, setInControl] = React.useState(false);
@@ -83,6 +70,7 @@ export function ClickTarget({
             ref={ref}
             role="button"
             tabIndex={0}
+            aria-details={ariaDetails}
             className={
                 block
                     ? "doenet-click-target doenet-click-target--block"
