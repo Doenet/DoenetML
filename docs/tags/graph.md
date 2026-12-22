@@ -2448,13 +2448,6 @@ steps:
           renders:
               P: { coords: [2, 1] }
               t: { anchor: [4, 1] }
-expectedFailures:
-    cells:
-        ref: "#3608"
-        reason: "an info at load at the text, whose x can't run backward"
-        fails:
-            - 'after the load: unexpected info cells-request-meets-no-inverse at "<text name=\"t\"'
-            - 'after step 1 (drag): unexpected info cells-request-meets-no-inverse at "<text name=\"t\"'
 ```
 
 ```yaml case
@@ -2786,48 +2779,36 @@ expectedFailures:
             - "after the load: renders u: movable"
             - 'after the load: unexpected error cells-arity-mismatch at "<text name=\"t\"'
             - 'after the load: unexpected error cells-unknown-prop at "$u.anchor"'
-            - 'after the load: unexpected error cells-unknown-prop at "$u.positionFromAnchor"'
             - "after step 1 (typeMath): renders t: it is"
             - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<text name=\"t\"'
             - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$u.anchor"'
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$u.positionFromAnchor"'
             - 'after step 2 (typeMath): unexpected error cells-arity-mismatch at "<text name=\"t\"'
             - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$u.anchor"'
-            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$u.positionFromAnchor"'
             - "after step 3 (typeText): renders t: it is"
             - 'after step 3 (typeText): unexpected error cells-arity-mismatch at "<text name=\"t\"'
             - 'after step 3 (typeText): unexpected error cells-unknown-prop at "$u.anchor"'
-            - 'after step 3 (typeText): unexpected error cells-unknown-prop at "$u.positionFromAnchor"'
             - 'after step 4 (typeText): unexpected error cells-arity-mismatch at "<text name=\"t\"'
             - 'after step 4 (typeText): unexpected error cells-unknown-prop at "$u.anchor"'
-            - 'after step 4 (typeText): unexpected error cells-unknown-prop at "$u.positionFromAnchor"'
             - 'after step 5 (setBoolean): unexpected error cells-arity-mismatch at "<text name=\"t\"'
             - 'after step 5 (setBoolean): unexpected error cells-unknown-prop at "$u.anchor"'
-            - 'after step 5 (setBoolean): unexpected error cells-unknown-prop at "$u.positionFromAnchor"'
             - "after step 6 (typeText): renders u: positionFromAnchor"
             - 'after step 6 (typeText): unexpected error cells-arity-mismatch at "<text name=\"t\"'
             - 'after step 6 (typeText): unexpected error cells-unknown-prop at "$u.anchor"'
-            - 'after step 6 (typeText): unexpected error cells-unknown-prop at "$u.positionFromAnchor"'
             - "after step 7 (typeMath): renders u: anchor"
             - 'after step 7 (typeMath): unexpected error cells-arity-mismatch at "<text name=\"t\"'
             - 'after step 7 (typeMath): unexpected error cells-unknown-prop at "$u.anchor"'
-            - 'after step 7 (typeMath): unexpected error cells-unknown-prop at "$u.positionFromAnchor"'
             - "after step 8 (setBoolean): renders u: movable"
             - 'after step 8 (setBoolean): unexpected error cells-arity-mismatch at "<text name=\"t\"'
             - 'after step 8 (setBoolean): unexpected error cells-unknown-prop at "$u.anchor"'
-            - 'after step 8 (setBoolean): unexpected error cells-unknown-prop at "$u.positionFromAnchor"'
             - "after step 9 (typeMath): renders u: anchor"
             - 'after step 9 (typeMath): unexpected error cells-arity-mismatch at "<text name=\"t\"'
             - 'after step 9 (typeMath): unexpected error cells-unknown-prop at "$u.anchor"'
-            - 'after step 9 (typeMath): unexpected error cells-unknown-prop at "$u.positionFromAnchor"'
             - "after step 10 (typeText): renders u: positionFromAnchor"
             - 'after step 10 (typeText): unexpected error cells-arity-mismatch at "<text name=\"t\"'
             - 'after step 10 (typeText): unexpected error cells-unknown-prop at "$u.anchor"'
-            - 'after step 10 (typeText): unexpected error cells-unknown-prop at "$u.positionFromAnchor"'
             - "after step 11 (typeMath): renders t: it is"
             - 'after step 11 (typeMath): unexpected error cells-arity-mismatch at "<text name=\"t\"'
             - 'after step 11 (typeMath): unexpected error cells-unknown-prop at "$u.anchor"'
-            - 'after step 11 (typeMath): unexpected error cells-unknown-prop at "$u.positionFromAnchor"'
 ```
 
 ```yaml case
@@ -2925,18 +2906,6 @@ steps:
           renders:
               P: { coords: [-1, -2] }
               l: { anchor: [-1, -2] }
-expectedFailures:
-    cells:
-        ref: "#3293"
-        reason: "a label in a graph isn't drawn, and its anchor and positionFromAnchor are refused"
-        fails:
-            - "after the load: shows"
-            - "after the load: renders l: it is"
-            - "after the load: renders k: it is"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<label name=\"l\"'
-            - "after step 1 (drag): renders P: coords"
-            - "after step 1 (drag): renders l: it is"
-            - 'after step 1 (drag): unexpected error cells-unsupported-attribute at "<label name=\"l\"'
 ```
 
 ```yaml case
@@ -3059,35 +3028,7 @@ expectedFailures:
         ref: "#4252"
         reason: "a text input takes no disabled, and a text input and a button have no disabled property"
         fails:
-            - "after the load: $ti.disabled is"
-            - "after the load: $uv.disabled is"
-            - "after the load: $ti2.disabled is"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<textInput name=\"ti2\"'
-            - 'after the load: unexpected error cells-unknown-prop at "$ti.disabled"'
-            - 'after the load: unexpected error cells-unknown-prop at "$uv.disabled"'
-            - "after step 1 (setBoolean): $ti.disabled is"
-            - 'after step 1 (setBoolean): unexpected error cells-unsupported-attribute at "<textInput name=\"ti2\"'
-            - 'after step 1 (setBoolean): unexpected error cells-unknown-prop at "$ti.disabled"'
-            - 'after step 1 (setBoolean): unexpected error cells-unknown-prop at "$uv.disabled"'
-            - "after step 2 (setBoolean): $uv.disabled is"
-            - 'after step 2 (setBoolean): unexpected error cells-unsupported-attribute at "<textInput name=\"ti2\"'
-            - 'after step 2 (setBoolean): unexpected error cells-unknown-prop at "$ti.disabled"'
-            - 'after step 2 (setBoolean): unexpected error cells-unknown-prop at "$uv.disabled"'
-            - 'after step 3 (setBoolean): unexpected error cells-unsupported-attribute at "<textInput name=\"ti2\"'
-            - 'after step 3 (setBoolean): unexpected error cells-unknown-prop at "$ti.disabled"'
-            - 'after step 3 (setBoolean): unexpected error cells-unknown-prop at "$uv.disabled"'
-            - "after step 4 (setBoolean): $ti.disabled is"
-            - 'after step 4 (setBoolean): unexpected error cells-unsupported-attribute at "<textInput name=\"ti2\"'
-            - 'after step 4 (setBoolean): unexpected error cells-unknown-prop at "$ti.disabled"'
-            - 'after step 4 (setBoolean): unexpected error cells-unknown-prop at "$uv.disabled"'
             - "after step 5 (setBoolean): $uv.disabled is"
-            - 'after step 5 (setBoolean): unexpected error cells-unsupported-attribute at "<textInput name=\"ti2\"'
-            - 'after step 5 (setBoolean): unexpected error cells-unknown-prop at "$ti.disabled"'
-            - 'after step 5 (setBoolean): unexpected error cells-unknown-prop at "$uv.disabled"'
-            - "after step 6 (setBoolean): $ti2.disabled is"
-            - 'after step 6 (setBoolean): unexpected error cells-unsupported-attribute at "<textInput name=\"ti2\"'
-            - 'after step 6 (setBoolean): unexpected error cells-unknown-prop at "$ti.disabled"'
-            - 'after step 6 (setBoolean): unexpected error cells-unknown-prop at "$uv.disabled"'
 ```
 
 ```yaml case
