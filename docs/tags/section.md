@@ -403,7 +403,6 @@ expectedFailures:
         ref: "#4085"
         reason: "the open property shows as 0; and the section can't be opened (#4084)"
         fails:
-            - "after the load: shows"
             - "after step 1 (open): Error: the cells bridge has no renderer action"
 ```
 

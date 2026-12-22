@@ -164,8 +164,8 @@ type the path has reached (ADR 0032). `[k]` is always `Item(k)` on the
 sequence the path has reached. An index is a constant, an iteration index
 or one cell. It names an entry when its value is an integer from 1 to the
 count, and otherwise names the missing value: zero, a negative, a
-non-integer (`$r[3.4]`), past the end, not a number. An index is never
-rounded. The rule is the same on a component (`$P[2]`) and on a prop
+non-integer (`$r[3.4]`), past the end, not a number. A literal index is never
+rounded; one read live is (Migration 9). The rule is the same on a component (`$P[2]`) and on a prop
 (`$P.xs[2]`). A `name` after an index is a port of the entry's type.
 
 How `Item(k)` is bound follows the layout of decision 2, not the step: an

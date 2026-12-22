@@ -2,8 +2,8 @@
 //!
 //! Each branch (a case or an option) is its own template, so the names
 //! inside it are private. The rest of the document may reach the branch
-//! interface: the names every branch declares, each with the same type in
-//! every branch. A select picks its options at build time from the
+//! interface, bare (`$x`) or through the choice (`$cc.x`): the names every
+//! branch declares, with types that join (CHOICES-1.5). A select picks its options at build time from the
 //! document seed; a conditional content's `choice` cell is the first case
 //! whose condition holds, and every case is built.
 

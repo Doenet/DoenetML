@@ -40,9 +40,9 @@ component! {
         // What a drag may move (ADR 0070): the whole vector, its head
         // alone and its tail alone, 0/1 cells, each end's as given, else
         // the vector's.
-        draggable: by_planner { rendered },
-        headDraggable: by_planner { rendered },
-        tailDraggable: by_planner { rendered },
+        draggable: by_planner { rendered, boolean },
+        headDraggable: by_planner { rendered, boolean },
+        tailDraggable: by_planner { rendered, boolean },
         // Where its label sits (ADR 0089).
         labelPosition: choice(crate::components::LINE_LABEL_POSITIONS) { rendered },
         // The third coordinates, the blank for a vector of fewer (#2989).
