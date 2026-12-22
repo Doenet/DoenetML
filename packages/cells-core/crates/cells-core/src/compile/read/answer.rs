@@ -325,6 +325,25 @@ impl SourceReader<'_> {
         }
     }
 
+    /// How math list `el` reads the text of its items (#2986): its
+    /// literal `splitSymbols` and `functionSymbols`, read; none when it
+    /// writes neither (or neither literally).
+    pub(in crate::compile) fn list_read_opts(&self, el: NodeId) -> Option<crate::sym::ParseOpts> {
+        let d = self.dast;
+        let text = |name: &str| d.attr(el, name).and_then(|a| self.attr_text(a));
+        let opts = crate::sym::ParseOpts {
+            no_split: text("splitSymbols").is_some_and(|s| s.trim().eq_ignore_ascii_case("false")),
+            function_symbols: text("functionSymbols").map(|s| {
+                s.split(|c: char| c.is_whitespace() || c == ',')
+                    .filter(|f| !f.is_empty())
+                    .map(str::to_string)
+                    .collect()
+            }),
+            ..Default::default()
+        };
+        (!opts.is_default()).then_some(opts)
+    }
+
     /// Whether answer `el` is hand graded (ADR 0098): `handGraded`, a
     /// literal flag; one written with a reference is refused.
     pub(in crate::compile) fn hand_graded(&self, el: NodeId) -> Result<bool> {
