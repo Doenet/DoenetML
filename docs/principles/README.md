@@ -804,8 +804,8 @@ An `expect` has any of:
   graph, a text, a math, a number, a label, and a point, a line, a vector or an angle drawn as
   math; in a graph, a text, a math, a number or a label); else from the nearest enclosing
   element whose color is read so, as CSS inherits it (not in a graph, whose board draws each text
-  on its own, and not past a footnote, which draws its content in the page's color); else the
-  page's text, style 0's colors, `black` and `white`. No renderer reads a
+  on its own, and not past a footnote or a `<prefigure>`, which draw their content in the page's
+  color); else the page's text, style 0's colors, `black` and `white`. No renderer reads a
   container's style today, so a `<p styleNumber="2">`'s own words read as the page's (#911). A
   division's title is read inside its division, where its heading is drawn. The background is the
   element's own, else `none`. A color is compared without case:

@@ -24,7 +24,7 @@
  * Which renderer draws an element is its kind's (`RENDERER_OF`, the
  * JavaScript core's `rendererType`); the cells core sends the same element
  * names, and today sends no style for any text, in prose or in a graph
- * (#2983), so its texts read as the page's.
+ * (#4227), so its texts read as the page's.
  *
  * Not described (the check fails saying so): what an input, a button or an
  * answer draws, and anything inside one (their renderers draw a label's and

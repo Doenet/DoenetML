@@ -358,7 +358,7 @@ describe("describeTextStyle, in the JavaScript core's form", () => {
 });
 
 describe("describeTextStyle, in the cells core's form", () => {
-    it("reads every text as the page's: the cells core sends no style for text (#2983)", () => {
+    it("reads every text as the page's: the cells core sends no style for text (#4227)", () => {
         const d = dast([
             ["document", {}, [1, 3]],
             ["p", {}, [2]],
