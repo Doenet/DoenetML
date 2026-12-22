@@ -2446,3 +2446,42 @@ fn a_matrix_inputs_boxes_are_named_by_their_row_and_column() {
     .collect();
     assert_eq!(names, want);
 }
+
+#[test]
+fn an_element_names_the_dast_node_it_was_built_from() {
+    // An attribute nothing reads gives a diagnostic on the element's node.
+    let doc = load(
+        r#"<p name="p" bogusP="1">one <math name="m" bogusM="1">x</math></p>
+<p><answer name="a"><label>A</label>x</answer></p>"#,
+    )
+    .unwrap();
+    let node_of = |attr: &str| {
+        doc.diagnostics()
+            .iter()
+            .find(|d| d.message.contains(attr))
+            .and_then(|d| serde_json::to_value(d.node).ok())
+            .unwrap_or_else(|| panic!("no diagnostic for {attr}"))
+    };
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let node = |e: &FlatDastElement| match e {
+        FlatDastElement::Element { data, .. } => data.node,
+        FlatDastElement::Error { data, .. } => data.node,
+    };
+    let p = node(element(&root, &v, &doc, "p"));
+    let m = node(element(&root, &v, &doc, "m"));
+    assert!(p.is_some() && m.is_some() && p != m);
+    assert_eq!(Value::from(p.unwrap()), node_of("bogusP"));
+    assert_eq!(Value::from(m.unwrap()), node_of("bogusM"));
+    // The input the answer makes is built from no node of its own.
+    let made = match element(&root, &v, &doc, "a") {
+        FlatDastElement::Element { children, .. } => children
+            .iter()
+            .find_map(|c| match c {
+                FlatDastContent::Element(e) => Some(e.id),
+                FlatDastContent::Text(_) => None,
+            })
+            .unwrap(),
+        FlatDastElement::Error { .. } => panic!(),
+    };
+    assert_eq!(node(&root.elements[&made]), None);
+}
