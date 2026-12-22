@@ -4091,13 +4091,6 @@ expect:
         - { ref: $cx.label, value: Select an option }
         - { ref: $cy.label, value: Select another option }
         - { ref: $color.label, value: color }
-expectedFailures:
-    cells:
-        ref: "#3692"
-        reason: "an extend of a choice input has no label; labelIsName gives no label (#2984)"
-        fails:
-            - "after the load: $cx.label is"
-            - "after the load: $color.label is"
 ```
 
 ```yaml case

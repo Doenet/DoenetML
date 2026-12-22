@@ -119,8 +119,6 @@ expectedFailures:
             - "after the load: shows"
             - "after the load: renders g: it is not drawn"
             - "after the load: $g.xMin is"
-            - 'after the load: no error at "xMin=\"abc\""'
-            - 'after the load: unexpected error cells-bad-attribute-value at "<graph name=\"g\" xMin=\"abc\"/>"'
 ```
 
 ```yaml case
@@ -534,14 +532,6 @@ expect:
         - { ref: $g2.fixAxes, value: true }
         - { ref: $g3.fixAxes, value: true }
         - { ref: $g3.fixed, value: true }
-expectedFailures:
-    cells:
-        ref: "#3320"
-        reason: "a graph's boolean property is 0 or 1"
-        fails:
-            - "after the load: $g1.fixAxes is"
-            - "after the load: $g2.fixAxes is"
-            - "after the load: $g3.fixAxes is"
 ```
 
 ```yaml case
@@ -642,7 +632,6 @@ expectedFailures:
         ref: "#4080, #3320"
         reason: "no warning, and $g.fixAxes is 1"
         fails:
-            - "after the load: $g.fixAxes is"
             - 'after the load: no warning at "fixAxes=\"false\""'
 ```
 
@@ -814,12 +803,6 @@ expect:
         - { name: md, shows: "[-10]" }
         - { name: mx, shows: "[20]" }
         - { name: mn, shows: "[10]" }
-expectedFailures:
-    cells:
-        ref: "#2982"
-        reason: "disabled isn't supported on <mathInput>: an error"
-        fails:
-            - 'after the load: unexpected error cells-unsupported-attribute at "<mathInput name=\"md\"'
 ```
 
 ## Changes through an input
@@ -1122,7 +1105,6 @@ expectedFailures:
         ref: "#3000"
         reason: "a graph has no axis labels: none is drawn, and $g.xLabel and $g.yLabel are unknown properties"
         fails:
-            - "after the load: renders g: xLabel"
             - 'after the load: unexpected error cells-unknown-prop at "$g.xLabel"'
             - 'after the load: unexpected error cells-unknown-prop at "$g.yLabel"'
             - "after step 1 (typeText): renders g: xLabel"
@@ -1313,17 +1295,6 @@ expect:
         - { ref: $g.displayXAxisTickLabels, value: true }
         - { ref: $g.showBorder, value: false }
         - { ref: $g.showNavigation, value: true }
-expectedFailures:
-    cells:
-        ref: "#3320"
-        reason: "a graph's boolean property is 0 or 1"
-        fails:
-            - "after the load: $g.displayXAxis is"
-            - "after the load: $g.displayYAxis is"
-            - "after the load: $g.displayXAxisTicks is"
-            - "after the load: $g.displayXAxisTickLabels is"
-            - "after the load: $g.showBorder is"
-            - "after the load: $g.showNavigation is"
 ```
 
 ### graph.grid: `grid` draws grid lines, `medium` or `dense`, or at the spacings written
@@ -2050,14 +2021,6 @@ expect:
         - { ref: $g.xLabelPosition, value: left }
         - { ref: $g.yLabelPosition, value: bottom }
         - { ref: $g.yLabelAlignment, value: right }
-expectedFailures:
-    cells:
-        ref: "#3294"
-        reason: "the placements are properties, but aren't sent to the renderer"
-        fails:
-            - "after the load: renders g: xLabelPosition"
-            - "after the load: renders g: yLabelPosition"
-            - "after the load: renders g: yLabelAlignment"
 ```
 
 ```yaml case
@@ -2102,14 +2065,6 @@ steps:
               g: { yLabelAlignment: left }
           references:
               - { ref: $g.yLabelAlignment, value: left }
-expectedFailures:
-    cells:
-        ref: "#3294"
-        reason: "the placements are properties, but aren't sent to the renderer"
-        fails:
-            - "after the load: renders g: xLabelPosition"
-            - "after the load: renders g: yLabelPosition"
-            - "after the load: renders g: yLabelAlignment"
 ```
 
 ```yaml case

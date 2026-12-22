@@ -8234,7 +8234,6 @@ expectedFailures:
         fails:
             - "after the load: $mi1.label is"
             - "after the load: $mi2.label is"
-            - "after the load: $mi3.label is"
             - "after the load: $enterZ.label is"
 ```
 
@@ -8279,13 +8278,6 @@ expect:
     diagnostics:
         - { level: warning, marks: <label>the label</label>, code: doenet-w0209 }
         - { level: warning, marks: <label>Speed</label>, code: doenet-w0209 }
-expectedFailures:
-    cells:
-        ref: "#2984"
-        reason: "an input's label is not a property"
-        fails:
-            - "after the load: $in1.label is"
-            - "after the load: $in2.label is"
 ```
 
 ```yaml case

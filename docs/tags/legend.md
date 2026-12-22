@@ -216,13 +216,9 @@ expectedFailures:
         ref: "#2982, #4068"
         reason: "hide is refused on a line, with an error box, and the entries have no style"
         fails:
-            - "after the load: shows"
             - "after the load: renders lg: entries has"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<line through=\"(0,0) (1,1)\" hide=\"$b\"/>"'
-            - "after step 1 (setBoolean): shows"
             - "after step 1 (setBoolean): renders lg: entry 1: style.lineColor"
             - "after step 1 (setBoolean): renders lg: entry 2: style.lineColor"
-            - 'after step 1 (setBoolean): unexpected error cells-unsupported-attribute at "<line through=\"(0,0) (1,1)\" hide=\"$b\"/>"'
 ```
 
 ### legend.unpaired-labels: a label with no style left to take isn't drawn, with a warning at it
