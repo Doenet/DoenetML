@@ -48,6 +48,18 @@ component! {
         padZeros: display,
         avoidScientificNotation: display,
         displayBlanks: display,
+        // Its text and its LaTeX, rounded and written as its display
+        // settings ask (#2987).
+        text: computed(
+            OpSpec::Sym(SymKind::MathText { latex: false }),
+            [expr, value, displayDigits, displayDecimals, displaySmallAsZero, padZeros,
+                avoidScientificNotation, displayBlanks]
+        ) { text },
+        latex: computed(
+            OpSpec::Sym(SymKind::MathText { latex: true }),
+            [expr, value, displayDigits, displayDecimals, displaySmallAsZero, padZeros,
+                avoidScientificNotation, displayBlanks]
+        ) { text },
         // Shown neither drawn nor in its parent's text; planned as a
         // display setting is (ADR 0071).
         hide: display,

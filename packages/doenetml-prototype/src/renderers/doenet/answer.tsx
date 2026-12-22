@@ -52,10 +52,16 @@ type AnswerData = {
     };
 };
 
-/** What an answer's button needs of the one input it sits with: its HTML
- * id, and whether it takes a block of its own (a choice input that is
- * not inline, an expanded text input). */
-type InputChild = { htmlId: string; block: boolean; drawsButton: boolean };
+/** What an answer needs of the one input it sits with: its HTML id,
+ * whether it takes a block of its own (a choice input that is not inline:
+ * the JS core's `haveBlockInputChild`), and whether its button is the
+ * labelled one by default (that, or an expanded text input). */
+type InputChild = {
+    htmlId: string;
+    block: boolean;
+    fullButton: boolean;
+    drawsButton: boolean;
+};
 
 /** The inputs that draw a delegated check-work button in their own row
  * (`LabeledInput`), as `DoenetViewer`'s do. */
@@ -102,7 +108,8 @@ function useInputChild(
                     drawsButton:
                         DRAWS_BUTTON.has(element.name) ||
                         element.name === "choiceInput",
-                    block:
+                    block: element.name === "choiceInput" && !props.inline,
+                    fullButton:
                         (element.name === "choiceInput" && !props.inline) ||
                         (element.name === "textInput" &&
                             Boolean(props.expanded)),
@@ -113,6 +120,7 @@ function useInputChild(
         (a, b) =>
             a?.htmlId === b?.htmlId &&
             a?.block === b?.block &&
+            a?.fullButton === b?.fullButton &&
             a?.drawsButton === b?.drawsButton,
     );
     return React.useMemo(
@@ -217,7 +225,7 @@ export const Answer: BasicComponentWithPassthroughChildren<AnswerData> = ({
     // Beside a word-sized input, the compact button; on a line of its
     // own (no input to sit with, or one taking a block), the labelled
     // one. Forcing the full button wins over forcing the small one.
-    const fullByDefault = !toInput || Boolean(input?.block);
+    const fullByDefault = !toInput || Boolean(input?.fullButton);
     const showText = fullByDefault
         ? Boolean(forceFullCheckWorkButton) || !forceSmallCheckWorkButton
         : Boolean(forceFullCheckWorkButton);

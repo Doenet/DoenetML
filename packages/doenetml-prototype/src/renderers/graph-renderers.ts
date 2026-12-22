@@ -19,6 +19,7 @@ import { PolylineInGraph } from "./doenet/graph-polyline";
 import { RayInGraph } from "./doenet/graph-ray";
 import { RegionInGraph } from "./doenet/graph-region";
 import { ValueInGraph } from "./doenet/graph-value";
+import { Label } from "./doenet/label";
 import { VectorInGraph } from "./doenet/graph-vector";
 import { inGraphControl } from "./doenet/in-graph-control";
 import { BooleanInput } from "./doenet/boolean-input";
@@ -47,6 +48,9 @@ export const GRAPH_RENDERERS = {
     RegionInGraph,
     ValueInGraph,
     VectorInGraph,
+    // A `<label>` the core sends: in a graph a text at its anchor,
+    // elsewhere DoenetViewer's span (`./doenet/label`).
+    Label,
     // Inputs and buttons, over the board's corner (see `inGraphControl`).
     BooleanInputInGraph: inGraphControl(BooleanInput),
     ButtonInGraph: inGraphControl(Button),

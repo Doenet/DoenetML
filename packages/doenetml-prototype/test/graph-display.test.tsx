@@ -249,3 +249,62 @@ describe("a graph's navigation", () => {
         expect((board as any).attr.zoom.wheel).toBe(true);
     });
 });
+
+describe("a graph's controls panel (#3345)", () => {
+    const point = (addControls: string) => ({
+        controlType: "point",
+        componentIdx: 12,
+        pointNumber: 1,
+        controlOrder: 0,
+        x: 3,
+        y: 4,
+        addControls,
+        label: "P",
+        labelHasLatex: false,
+        displayDigits: 3,
+        displayDecimals: -1,
+        displaySmallAsZero: 1e-14,
+        padZeros: false,
+        avoidScientificNotation: false,
+    });
+    const inputs = (type: string) =>
+        host.querySelectorAll(`#g-controls input[type="${type}"]`).length;
+
+    test("draws a point's sliders and inputs by the graph's mode, as DoenetViewer's", () => {
+        drawGraph({
+            addControls: "all",
+            controlsPosition: "left",
+            graphicalDescendantsForControls: [point("both")],
+        });
+        expect([inputs("range"), inputs("text")]).toEqual([2, 2]);
+        expect(
+            host.querySelector('[id^="g-controls_control_"][id$="-points"]'),
+        ).not.toBeNull();
+        // A graph with controls is a group.
+        expect(host.querySelector("#g-description")!.getAttribute("role")).toBe(
+            "group",
+        );
+        redraw({
+            addControls: "slidersOnly",
+            graphicalDescendantsForControls: [point("both")],
+        });
+        expect([inputs("range"), inputs("text")]).toEqual([2, 0]);
+        redraw({
+            addControls: "inputsOnly",
+            graphicalDescendantsForControls: [point("both")],
+        });
+        expect([inputs("range"), inputs("text")]).toEqual([0, 1]);
+    });
+
+    test("draws none without the mode or anything to control", () => {
+        drawGraph({
+            addControls: "none",
+            graphicalDescendantsForControls: [point("both")],
+        });
+        expect(host.querySelector("#g-controls")).toBeNull();
+        redraw({ addControls: "all", graphicalDescendantsForControls: [] });
+        expect(host.querySelector("#g-controls")).toBeNull();
+        // The board is still drawn.
+        expect(host.querySelector(".jxgbox#g")).not.toBeNull();
+    });
+});

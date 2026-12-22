@@ -251,6 +251,16 @@ impl<'a> Outlining<'a> {
                 && !self.tables[t.index()].is_box(e)
             {
                 self.outlined_mut(t).elems[e.index()].cloned = true;
+                // A copy is a clone of its referent, planned as it is with
+                // what it plans remapped to the copy's own rows (#4073,
+                // COPIES-1.1); an extend is the same answer, aliased.
+                if self.outlined(t).elems[e.index()].copy.unlinked()
+                    && let Some(map) = self.work.clones.maps.get(&(t, e))
+                    && let Some((&r, _)) = map.elems.iter().find(|&(_, &c)| c == e)
+                {
+                    let from = map.from;
+                    self.work.clones.of.insert((t, e), ((from, r), e));
+                }
             }
         }
         crate::trace::span("inner inputs").run(|| self.add_inner_inputs());
@@ -795,11 +805,9 @@ impl<'a> Outlining<'a> {
                 None => None,
             };
             match error {
-                // A copy is refused for now, as before (the planner's ban):
-                // its clone of the referent's record doesn't yet map the
-                // responses and implicit input outlining makes for an
-                // answer, so it would grade against the referent's.
-                _ if !linked => {}
+                // A copy that writes what grades or more content is refused
+                // for now, as before (the planner's ban).
+                Some(_) if !linked => {}
                 // Boxed once its children are made.
                 Some(error) => self.answer_errors.push((t, e, error)),
                 // Its clones are made once its referent's own children are
