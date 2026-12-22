@@ -2369,7 +2369,7 @@ doenetML: |
     <tabular><row><cell><graph><point>(1,2)</point></graph></cell></row></tabular>
     <ol><li><graph><point>(1,2)</point></graph></li></ol>
 expect:
-    shows: "[graph: point] t[graph: point] [graph: point] [graph: point]"
+    shows: "[graph: point]Figure 1 t[graph: point] [graph: point] [graph: point]"
 ```
 
 ### graph.in-paragraph: a graph in a `<p>` is drawn, with a warning
