@@ -281,8 +281,10 @@ fn census() {
     // A section that does not aggregate holds its items' credit all the
     // same (ANSWERS-1.5, #3656): 1 more live; #3653's props, 1 more live
     // and 1 more instruction. The
-    // live cap to 241.
-    assert!(golden[0] <= 241 && golden[1] == 464, "{golden:?}");
+    // live cap to 241. A math's `text` and `latex` (#2987), which a
+    // choice's interface stand-in chooses among the cases' as it does
+    // every port: 8 more, dead.
+    assert!(golden[0] <= 241 && golden[1] == 472, "{golden:?}");
 }
 
 /// At four seeds, and with every repeat at 0 to 4 iterations, the record

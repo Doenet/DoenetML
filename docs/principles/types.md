@@ -595,12 +595,12 @@ steps:
 expectedFailures:
     cells:
         ref: "#3715"
-        reason: "a <select> inside a <when> is refused, and a copy of an answer too (#3015)"
+        reason: "a <select> inside a <when> is refused, so the copy of that answer is refused with it"
         fails:
             - "after the load: shows"
             - 'after the load: no error at "$a1'
             - 'unexpected error cells-unsupported at "<answer name=\"a1\"><award><when><select><'
-            - 'unexpected error cells-banned at "<answer name=\"a2\" copy=\"$a1\"/>'
+            - 'unexpected error cells-boxed-referent at "<answer name=\"a2\" copy=\"$a1\"/>'
             - "after step 1 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
 ```
 

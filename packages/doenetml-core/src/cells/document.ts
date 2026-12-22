@@ -15,7 +15,7 @@ import type { DastElement, DastNodes, DastRoot } from "@doenet/parser";
 import { savedStateMismatch } from "./bridge/savedState";
 import { CellsBridge } from "./bridge/bridge";
 import { parseView } from "./bridge/viewJson";
-import { cellsDiagnosticRecords } from "./bridge/diagnostics";
+import { cellsDiagnosticRecords, dastNodes } from "./bridge/diagnostics";
 import {
     loadCellsDocumentNow,
     type CellsLoadOptions,
@@ -797,6 +797,20 @@ export class CellsDocument implements DoenetDocument {
                               (part.index ?? []).map((i) => `[${i}]`).join(""),
                       )
                       .join(".");
+        // From the document, as `$path` resolves it: a name several
+        // components bear is not unique, and what a repeat makes is
+        // reached through its iteration (`r[1].a`). From `origin`, as a
+        // reference written there resolves (#2947).
+        if (origin === undefined) {
+            const c = bridge.core.resolve_root_path(written);
+            if (c === -2) return { status: "notUnique" };
+            const id = c < 0 ? undefined : bridge._idByComponent.get(c);
+            if (id === undefined) return { status: "notFound" };
+            return {
+                status: "resolved",
+                component: this._component(bridge, id),
+            };
+        }
         const id = bridge.resolveName(written, origin);
         if (id === -1) return { status: "notFound" };
         return { status: "resolved", component: this._component(bridge, id) };
@@ -874,11 +888,22 @@ export class CellsDocument implements DoenetDocument {
 
     getAnswers(): DocumentAnswer[] {
         const bridge = this._loaded();
+        const nodes = this._dast ? dastNodes(this._dast) : [];
         return bridge.answers().flatMap((c) => {
             const answer = this._answer(bridge, c);
             if (!answer) return [];
             const { maxNumAttempts, numAttemptsLeft, ...rest } = answer;
-            return [rest];
+            const path = pathOfRootName(answer.rootName);
+            const reaches =
+                path !== undefined && bridge.core.resolve_root_path(path) === c;
+            const position = (nodes[bridge.table.node(c)] as any)?.position;
+            return [
+                {
+                    ...rest,
+                    ...(reaches ? { path } : {}),
+                    ...(position ? { position } : {}),
+                },
+            ];
         });
     }
 
@@ -1276,6 +1301,7 @@ export class CellsDocument implements DoenetDocument {
             component: id,
             ...(answerNumber !== undefined ? { answerNumber } : {}),
             ...(name ? { name } : {}),
+            rootName: bridge.rootName(c),
             creditAchieved: bridge.credit(c),
             numSubmissions: value("numSubmissions") || 0,
             ...(Number.isFinite(maxNumAttempts) ? { maxNumAttempts } : {}),
@@ -1294,11 +1320,17 @@ export class CellsDocument implements DoenetDocument {
                 this._reportedCounts,
                 this._answerNumbers,
             )) {
-                const { response, responseText, componentTypes } =
+                const {
+                    response,
+                    responseText,
+                    responseSources,
+                    componentTypes,
+                } =
                     event.result as unknown as Required<AnswerChange>["submitted"];
                 submitted.set(event.object.componentIdx as number, {
                     response,
                     responseText,
+                    responseSources,
                     componentTypes,
                 });
             }
@@ -2005,3 +2037,13 @@ function hasAny(o: object): boolean {
 
 /** The most animation steps one `setTime` takes. */
 const MAX_TIME_STEPS = 1_000_000;
+
+/** The path `resolvePath` takes to a component, from its root name (its
+ * html id): `r:2.a` is `r[2].a`. None for an id that is no path: an
+ * element's own (`_id_<n>`) or an opaque one (`_oid_…`). */
+function pathOfRootName(rootName: string): string | undefined {
+    if (rootName.startsWith("_id_") || rootName.startsWith("_oid_")) {
+        return undefined;
+    }
+    return rootName.replace(/:(\d+)/g, "[$1]");
+}

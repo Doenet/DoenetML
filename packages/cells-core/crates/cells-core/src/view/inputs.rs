@@ -165,11 +165,19 @@ pub(crate) fn text_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     // The edit being typed, else the value (ADR 0118), as the bridge sends.
     let mut out = props([("immediateValue", r.text(c, "immediateValue").into())]);
     presentation(r, c, &mut out);
-    // Several lines: written on it, or, on the input an answer made
-    // (ADR 0077), on that answer, which accepts `expanded` for it.
-    let expanded = flag(r.doc, c, "expanded")
-        || made_by_answer(r.doc, c).is_some_and(|a| flag(r.doc, a, "expanded"));
+    let expanded = r.num(c, "expanded") == 1.0;
     out.insert("expanded".into(), expanded.into());
+    // Each size as its renderer draws it (`sizeToCSS`): a number of
+    // pixels, or a percentage; one in em, which it can't draw, is not sent.
+    for name in ["width", "height"] {
+        let text = r.text(c, name);
+        let size = crate::components::inputs::text_input::read_size(&text)
+            .filter(|&(_, unit)| unit != "em")
+            .map(|(v, unit)| serde_json::json!({ "size": v, "isAbsolute": unit == "px" }));
+        if let Some(size) = size {
+            out.insert(name.into(), size);
+        }
+    }
     out.insert("validationState".into(), "unvalidated".into());
     input_credit(r, c, &mut out);
     out
@@ -383,7 +391,7 @@ pub(crate) fn label(r: &mut Reader<'_>, c: CompIdx) -> String {
 /// Record every cell of `c` and of what it holds: the text of a
 /// component in a label is read whole (`Document::rendered_text`), not
 /// through the reader.
-fn record_all(r: &mut Reader<'_>, c: CompIdx) {
+pub(crate) fn record_all(r: &mut Reader<'_>, c: CompIdx) {
     let doc = r.doc;
     let mut todo = vec![c];
     while let Some(k) = todo.pop() {

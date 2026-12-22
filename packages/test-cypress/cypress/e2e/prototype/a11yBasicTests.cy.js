@@ -539,16 +539,12 @@ describe(
             });
         });
 
-        knownFailure(
-            "#2927",
-            "a label in a paragraph isn't drawn",
-            "answers with external labels",
-            () => {
-                cy.window().then(async (win) => {
-                    win.postMessage(
-                        {
-                            usePrototype: true,
-                            doenetML: `
+        it("answers with external labels", () => {
+            cy.window().then(async (win) => {
+                win.postMessage(
+                    {
+                        usePrototype: true,
+                        doenetML: `
         <p name="p"><label for="$a1">1+1=</label></p>
         <p><answer name="a1">2</answer></p>
 
@@ -604,18 +600,17 @@ describe(
         <p><answer name="a10" type="boolean">true</answer></p>
 
     `,
-                        },
-                        "*",
-                    );
-                });
+                    },
+                    "*",
+                );
+            });
 
-                cy.get("#p").should("be.visible");
+            cy.get("#p").should("be.visible");
 
-                cy.checkAccessibility([".doenet-document"], {
-                    onlyWarnImpacts: ["moderate", "minor"],
-                });
-            },
-        );
+            cy.checkAccessibility([".doenet-document"], {
+                onlyWarnImpacts: ["moderate", "minor"],
+            });
+        });
 
         it("inputs with labels", () => {
             cy.window().then(async (win) => {
@@ -675,16 +670,12 @@ describe(
             });
         });
 
-        knownFailure(
-            "#2927",
-            "a label in a paragraph isn't drawn",
-            "inputs with external labels",
-            () => {
-                cy.window().then(async (win) => {
-                    win.postMessage(
-                        {
-                            usePrototype: true,
-                            doenetML: `
+        it("inputs with external labels", () => {
+            cy.window().then(async (win) => {
+                win.postMessage(
+                    {
+                        usePrototype: true,
+                        doenetML: `
         <p name="p"><label for="$mi">1+1=</label></p>
         <p><mathInput name="mi"/></p>
 
@@ -725,18 +716,17 @@ describe(
         <p><fractionInput name="frac"/></p>
 
     `,
-                        },
-                        "*",
-                    );
-                });
+                    },
+                    "*",
+                );
+            });
 
-                cy.get("#p").should("be.visible");
+            cy.get("#p").should("be.visible");
 
-                cy.checkAccessibility([".doenet-document"], {
-                    onlyWarnImpacts: ["moderate", "minor"],
-                });
-            },
-        );
+            cy.checkAccessibility([".doenet-document"], {
+                onlyWarnImpacts: ["moderate", "minor"],
+            });
+        });
 
         it("inputs with descriptions", () => {
             cy.window().then(async (win) => {

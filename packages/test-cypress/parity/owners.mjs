@@ -16,9 +16,7 @@ const TABLE = [
         3348,
         [
             "mathInput",
-            "answer",
             "award",
-            "feedback",
             "considerAsResponses",
             "slider",
             "label",
@@ -100,6 +98,9 @@ const TABLE = [
     ["W", 3349, ["matchTask", "cardSort"]],
     // W: choice inputs, under the general look issue
     ["W", 3960, ["choiceInput", "choice"]],
+    // W: an answer and its feedback (Cells: answer UI and record attributes
+    // and props); H keeps the inputs, labels and the check-work button
+    ["W", 2991, ["answer", "feedback"]],
     // Y has no umbrella issue yet: the general look issue until it does
     [
         "Y",

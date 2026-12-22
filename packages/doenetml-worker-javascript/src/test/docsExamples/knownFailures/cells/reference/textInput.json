@@ -1,8 +1,4 @@
 {
-    "reference/textInput.mdx#00e043c9cb": {
-        "ref": "#2995",
-        "reason": "cells-unsupported-attribute: attribute 'expanded' is not supported on <textInput> in this core: nothing reads it, so the tag is made without it"
-    },
     "reference/textInput.mdx#08213df71f": {
         "ref": "#2995",
         "reason": "cells-unsupported-attribute: attribute 'width' is not supported on <textInput> in this core: nothing reads it, so the tag is made without it"
@@ -14,26 +10,6 @@
     "reference/textInput.mdx#6cc66ec05f": {
         "ref": "#2995",
         "reason": "cells-unsupported-attribute: attribute 'forAnswer' is not supported on <textInput> in this core: nothing reads it, so the tag is made without it"
-    },
-    "reference/textInput.mdx#785e5ab633": {
-        "ref": "#2995",
-        "reason": "cells-unsupported-attribute: attribute 'expanded' is not supported on <textInput> in this core: nothing reads it, so the tag is made without it"
-    },
-    "reference/textInput.mdx#8cf4932ce3": {
-        "ref": "#2995",
-        "reason": "cells-unsupported-attribute: attribute 'width' is not supported on <textInput> in this core: nothing reads it, so the tag is made without it"
-    },
-    "reference/textInput.mdx#a45c55c7de": {
-        "ref": "#2995",
-        "reason": "cells-unsupported-attribute: attribute 'expanded' is not supported on <textInput> in this core: nothing reads it, so the tag is made without it"
-    },
-    "reference/textInput.mdx#ae49782d14": {
-        "ref": "#2995",
-        "reason": "cells-unsupported-attribute: attribute 'expanded' is not supported on <textInput> in this core: nothing reads it, so the tag is made without it"
-    },
-    "reference/textInput.mdx#c13fa36a1f": {
-        "ref": "#2995",
-        "reason": "cells-unsupported-attribute: attribute 'expanded' is not supported on <textInput> in this core: nothing reads it, so the tag is made without it"
     },
     "reference/textInput.mdx#d11cc77237": {
         "ref": "#2985",

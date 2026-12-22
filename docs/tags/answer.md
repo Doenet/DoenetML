@@ -5220,12 +5220,9 @@ expectedFailures:
             - "after step 2 (reload): shows"
     cells:
         ref: "#3680"
-        reason: "a considerAsResponses naming a label, a matrix or an angle is refused"
+        reason: "a blank text response shows empty, not a blank, and a matrix response is read back after a reload as a tuple"
         fails:
             - "after the load: shows"
-            - 'unexpected error doenet-e0101 at "<text extend=\"$ans.submittedResponses.L\"/>'
-            - 'unexpected error doenet-e0101 at "<math extend=\"$ans.submittedResponses.A\"/>'
-            - 'after step 1 (submit): shows'
             - 'after step 2 (reload): shows'
 ```
 
@@ -5946,16 +5943,6 @@ expectedFailures:
         reason: "the copy's submission is lost at the reload"
         fails:
             - "after step 5 (reload): shows"
-    cells:
-        ref: "#3015"
-        reason: "an extend of an answer is the same answer, as it should be; a copy of an answer is still refused (cells-banned)"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-banned at "<answer copy=\"$a1\" name=\"a3\" />"'
-            - 'after step 1 (typeMath): unexpected error cells-banned at "<answer copy=\"$a1\" name=\"a3\" />"'
-            - 'after step 2 (submit): shows'
-            - 'after step 2 (submit): unexpected error cells-banned at "<answer copy=\"$a1\" name=\"a3\" />"'
-            - 'after step 3 (typeMath): Error: "a3.mi" does not resolve: notFound'
 ```
 
 ```yaml case

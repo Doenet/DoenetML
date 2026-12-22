@@ -275,12 +275,25 @@ showBorder="false" displayMode="inline" />`),
             expect.objectContaining({ id: title.data.id }),
         );
 
+        // What each draws, without the style a selection is drawn in (#3348),
+        // which these don't test.
         const props = (name: string) =>
-            byName(root, name).map((e) => (e.data as any).props);
-        expect(props("text")).toEqual([{ value: "hello", clickTarget: false }]);
+            byName(root, name).map((e) => {
+                const { selectedStyle: _style, ...p } = (e.data as any).props;
+                return p;
+            });
+        expect(props("text")).toEqual([
+            {
+                value: "hello",
+                clickTarget: false,
+            },
+        ]);
         expect(props("number")).toEqual([{ text: "3.25", clickTarget: false }]);
         expect(props("math")).toEqual([
-            { latex: "x + 1", renderMode: "inline" },
+            {
+                latex: "x + 1",
+                renderMode: "inline",
+            },
         ]);
         expect(props("boolean")).toEqual([{ value: true }]);
         // In text a point is its coordinates' LaTeX; in a graph, its
@@ -290,7 +303,6 @@ showBorder="false" displayMode="inline" />`),
             {
                 x: { math_object: "3" },
                 y: { math_object: "4" },
-                selectedStyle: expect.any(Object),
             },
         ]);
         expect(props("graph")[0]).toMatchObject({ xMin: -5 });
@@ -1759,8 +1771,8 @@ describe("step 3 components", () => {
         expect(all("pre")[0].children).toEqual(["  y  z"]);
         // The items of an `<ol>` are numbered.
         expect(all("li").map((e) => (e.data as any).props)).toEqual([
-            { label: "1." },
-            { label: "2." },
+            { label: "1.", firstChildListItemAlignment: "none" },
+            { label: "2.", firstChildListItemAlignment: "none" },
         ]);
         expect(props("ol")).toEqual({
             listDepth: { Ol: 1 },
@@ -2026,6 +2038,8 @@ describe("sectioning and document-structure blocks", () => {
             figureName: "Figure 1",
             figureNamePrefix: "Figure 1: ",
             suppressFigureNameInCaption: false,
+            listItemInlineAlignment: "none",
+            renderInlineForListItem: false,
         });
         expect(childIds("figure")).not.toContain(caption);
         expect(props("figure", 1)).toMatchObject({
@@ -2097,8 +2111,13 @@ describe("the layout containers and the formatted values", () => {
         const bridge = await load(source);
         const root = bridge.flatDast();
         const all = (name: string) => byName(root, name);
+        // What each draws, without the style a selection is drawn in (#3348),
+        // which these don't test.
         const props = (name: string) =>
-            all(name).map((e) => (e.data as any).props);
+            all(name).map((e) => {
+                const { selectedStyle: _style, ...p } = (e.data as any).props;
+                return p;
+            });
         /** An element's children: text as written, an element as
          * `<name>` and its text or value prop. */
         const children = (e: any) =>

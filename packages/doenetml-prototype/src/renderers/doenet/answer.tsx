@@ -46,13 +46,22 @@ type AnswerData = {
         forceSmallCheckWorkButton?: boolean;
         /** False when the host hides correctness. */
         showCorrectness?: boolean;
+        /** Written `inline`: it flows with the sentence whatever it holds
+         * (not sent by the cells core yet, #2991). */
+        inline?: boolean;
     };
 };
 
-/** What an answer's button needs of the one input it sits with: its HTML
- * id, and whether it takes a block of its own (a choice input that is
- * not inline, an expanded text input). */
-type InputChild = { htmlId: string; block: boolean; drawsButton: boolean };
+/** What an answer needs of the one input it sits with: its HTML id,
+ * whether it takes a block of its own (a choice input that is not inline:
+ * the JS core's `haveBlockInputChild`), and whether its button is the
+ * labelled one by default (that, or an expanded text input). */
+type InputChild = {
+    htmlId: string;
+    block: boolean;
+    fullButton: boolean;
+    drawsButton: boolean;
+};
 
 /** The inputs that draw a delegated check-work button in their own row
  * (`LabeledInput`), as `DoenetViewer`'s do. */
@@ -99,7 +108,8 @@ function useInputChild(
                     drawsButton:
                         DRAWS_BUTTON.has(element.name) ||
                         element.name === "choiceInput",
-                    block:
+                    block: element.name === "choiceInput" && !props.inline,
+                    fullButton:
                         (element.name === "choiceInput" && !props.inline) ||
                         (element.name === "textInput" &&
                             Boolean(props.expanded)),
@@ -110,6 +120,7 @@ function useInputChild(
         (a, b) =>
             a?.htmlId === b?.htmlId &&
             a?.block === b?.block &&
+            a?.fullButton === b?.fullButton &&
             a?.drawsButton === b?.drawsButton,
     );
     return React.useMemo(
@@ -119,6 +130,26 @@ function useInputChild(
                 : found,
         [found, prefix],
     );
+}
+
+/** Whether an answer stacks its inputs and button, as `DoenetViewer`'s
+ * (`haveBlockInputChild`): one of its inputs is a choice input that is not
+ * inline. An expanded text input leaves the answer inline. */
+function useHasBlockInput(children: readonly unknown[]): boolean {
+    return useAppSelector((state) => {
+        const elements = elementsArraySelector(state) as unknown[];
+        return children.some((child) => {
+            if (typeof child !== "object" || child === null) return false;
+            const id = (child as { id?: unknown }).id;
+            if (typeof id !== "number") return false;
+            const element = elements[id] as StoredElement | undefined;
+            return (
+                element?.type === "element" &&
+                element.name === "choiceInput" &&
+                !element.data?.props?.inline
+            );
+        });
+    });
 }
 
 /**
@@ -166,6 +197,7 @@ export const Answer: BasicComponentWithPassthroughChildren<AnswerData> = ({
 
     const toInput = Boolean(delegateCheckWorkToInput);
     const input = useInputChild(node.children, toInput);
+    const stacked = useHasBlockInput(node.children) && !node.data.props.inline;
 
     // Its inputs show their credit while what it was submitted with is
     // what they hold (ADR 0077, ADR 0097).
@@ -183,7 +215,7 @@ export const Answer: BasicComponentWithPassthroughChildren<AnswerData> = ({
     // A container's section-wide check work submits it.
     if (onServer || (delegateCheckWork && !toInput)) {
         return (
-            <span id={htmlId} style={answerStyle(false)}>
+            <span id={htmlId} style={answerStyle(stacked)}>
                 {inputs}
                 {onServer ? null : responses}
             </span>
@@ -193,7 +225,7 @@ export const Answer: BasicComponentWithPassthroughChildren<AnswerData> = ({
     // Beside a word-sized input, the compact button; on a line of its
     // own (no input to sit with, or one taking a block), the labelled
     // one. Forcing the full button wins over forcing the small one.
-    const fullByDefault = !toInput || Boolean(input?.block);
+    const fullByDefault = !toInput || Boolean(input?.fullButton);
     const showText = fullByDefault
         ? Boolean(forceFullCheckWorkButton) || !forceSmallCheckWorkButton
         : Boolean(forceFullCheckWorkButton);
@@ -225,7 +257,7 @@ export const Answer: BasicComponentWithPassthroughChildren<AnswerData> = ({
         : null;
 
     return (
-        <span id={htmlId} style={answerStyle(Boolean(input?.block))}>
+        <span id={htmlId} style={answerStyle(stacked)}>
             <AnswerSubmitContext.Provider
                 value={disabled ? null : submitWithPending}
             >
@@ -240,8 +272,8 @@ export const Answer: BasicComponentWithPassthroughChildren<AnswerData> = ({
 };
 
 /** An answer's box, as `DoenetViewer`'s: inline, so its inputs and button
- * flow with the sentence around them, unless it holds a block input,
- * which stacks them. */
+ * flow with the sentence around them, unless it holds a choice input that
+ * is not inline, which stacks them. */
 function answerStyle(block: boolean): React.CSSProperties {
     return {
         marginBottom: "4px",

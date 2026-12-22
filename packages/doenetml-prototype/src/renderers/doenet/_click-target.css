@@ -1,8 +1,0 @@
-/* A text, a number or an image a click is waited on (ADR 0092). */
-:where(.doenet-document) .click-target {
-    cursor: pointer;
-}
-:where(.doenet-document) .click-target:focus-visible {
-    outline: 2px solid var(--mainBlue, #1a5a99);
-    outline-offset: 2px;
-}

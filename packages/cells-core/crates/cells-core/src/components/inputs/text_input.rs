@@ -47,10 +47,18 @@ component! {
         numCharacters: by_planner,
         numWords: by_planner,
         numListItems: by_planner,
+        // Whether it is a box of several lines, and its sizes in their
+        // normal form, `300px` or `50%` (textInput.size, #2995).
+        expanded: by_planner { boolean, rendered },
+        width: by_planner { text, rendered },
+        height: by_planner { text, rendered },
     }
     attributes {
         prefill: Text,
         bindValueTo: Ref,
+        expanded: OptFlag,
+        width: Text,
+        height: Text,
     }
     actions {
         updateImmediateValue: update_immediate_value [Edit],
@@ -87,7 +95,137 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         }
     };
     let empty = ctx.intern("");
-    Ok(wiring_of(value, empty))
+    // Written on it, else an expanded answer's input is expanded
+    // (textInput.expanded).
+    let expanded = match (&attrs.expanded, ctx.written_attr_text("expanded")) {
+        (Some(_), Some(text)) => !text.trim().eq_ignore_ascii_case("false"),
+        (Some(_), None) => true,
+        (None, _) => ctx.parent_flag("expanded"),
+    };
+    let width = size(ctx, "width", attrs.width.as_deref(), expanded);
+    let height = size(ctx, "height", attrs.height.as_deref(), expanded);
+    let sizes = Sizes {
+        expanded,
+        width: ctx.intern(&width),
+        height: ctx.intern(&height),
+    };
+    Ok(wiring_of(value, empty, sizes))
+}
+
+/// A text input's form: whether it is expanded, and its width and height
+/// as string ids of their normal form.
+pub(crate) struct Sizes {
+    pub(crate) expanded: bool,
+    pub(crate) width: crate::dast::StrId,
+    pub(crate) height: crate::dast::StrId,
+}
+
+/// The default `name` (`width` or `height`) of a one-line or an expanded
+/// input (textInput.size, as decided on #2995).
+pub(crate) fn default_size(name: &str, expanded: bool) -> &'static str {
+    match (name, expanded) {
+        ("width", false) => "100px",
+        ("width", true) => "100%",
+        _ => "120px",
+    }
+}
+
+/// Size attribute `name` as written, in its normal form: a length in
+/// pixels or em, or a percentage of at most 100% (a warning past it); a
+/// size that can't be read is an error at the attribute, and the default
+/// is taken. A size that does nothing as written is a warning at it
+/// (DIAGNOSTICS-2.8): a height on a one-line input.
+fn size(ctx: &mut PlanCtx<'_, '_>, name: &str, written: Option<&str>, expanded: bool) -> String {
+    let default = default_size(name, expanded).to_string();
+    let Some(text) = written else {
+        return default;
+    };
+    let Some((v, unit)) = read_size(text) else {
+        ctx.error_not_boxing(&Error::BadSize {
+            attr: name.into(),
+            text: text.into(),
+        });
+        return default;
+    };
+    if name == "height" && !expanded {
+        ctx.warn_at_attribute(
+            name,
+            "doenet-w0217",
+            "The `height` attribute is ignored: a `<textInput>` reads it only when `expanded` is `true`, and here `expanded` is `false`",
+            &[
+                ("attribute", name.into()),
+                ("componentType", "textInput".into()),
+                ("mode", "expanded".into()),
+                ("values", "`true`".into()),
+                ("value", "false".into()),
+                (
+                    "written",
+                    ctx.written_attr_text("expanded").is_some().to_string(),
+                ),
+            ],
+        );
+    }
+    if unit == "%" && v > 100.0 {
+        ctx.warn_at_attribute(
+            name,
+            "doenet-w0220",
+            &format!(
+                "The `{name}` attribute is `{}`, more than all the space available, so it is read as `100%`",
+                text.trim()
+            ),
+            &[("attribute", name.into()), ("value", text.trim().into())],
+        );
+        return "100%".into();
+    }
+    format!("{}{unit}", number_text(v))
+}
+
+/// A size as a number and its unit, `px`, `%` or `em`: a bare number is
+/// pixels, and `in`, `cm`, `mm` and `pt` are converted to pixels at CSS's
+/// ratios. None for one that can't be read or is negative.
+pub(crate) fn read_size(text: &str) -> Option<(f64, &'static str)> {
+    let text = text.trim();
+    let b = text.as_bytes();
+    // A number, in scientific notation too (`1e2px`), as in CSS.
+    let mut end = usize::from(matches!(b.first(), Some(b'-' | b'+')));
+    while end < b.len() && (b[end].is_ascii_digit() || b[end] == b'.') {
+        end += 1;
+    }
+    if end < b.len() && matches!(b[end], b'e' | b'E') {
+        let mut k = end + 1;
+        if k < b.len() && matches!(b[k], b'-' | b'+') {
+            k += 1;
+        }
+        if k < b.len() && b[k].is_ascii_digit() {
+            while k < b.len() && b[k].is_ascii_digit() {
+                k += 1;
+            }
+            end = k;
+        }
+    }
+    let v: f64 = text[..end].parse().ok()?;
+    if !v.is_finite() || v < 0.0 {
+        return None;
+    }
+    let px = |k: f64| Some((v * k, "px"));
+    // A unit in any case, spelled short or out, after a space or not.
+    match text[end..].trim().to_ascii_lowercase().as_str() {
+        "" | "px" | "pixel" | "pixels" => px(1.0),
+        "%" => Some((v, "%")),
+        "em" => Some((v, "em")),
+        "in" | "inch" | "inches" => px(96.0),
+        "cm" | "centimeter" | "centimeters" => px(96.0 / 2.54),
+        "mm" | "millimeter" | "millimeters" => px(96.0 / 25.4),
+        "pt" => px(96.0 / 72.0),
+        _ => None,
+    }
+}
+
+/// A size's number as text, rounded past what a conversion's floating
+/// point leaves (`2.54cm` is `96`).
+fn number_text(v: f64) -> String {
+    let r = (v * 1e9).round() / 1e9;
+    format!("{r}")
 }
 
 /// What reference `p` binds the input to: the component it names, or,
@@ -116,7 +254,7 @@ fn bound(ctx: &mut PlanCtx<'_, '_>, p: RefId) -> Result<RefId> {
 /// typed over, and `immediateValue` choosing between them. `empty` is the
 /// string id of "", the edit before any is typed. The implicit input of a
 /// text answer is planned with it too (ADR 0067).
-pub(crate) fn wiring_of(value: Wire, empty: crate::dast::StrId) -> ElemWiring {
+pub(crate) fn wiring_of(value: Wire, empty: crate::dast::StrId, sizes: Sizes) -> ElemWiring {
     let mut wiring = ElemWiring::of(ComponentType::TextInput);
     let at = Props::PORTS;
     // 2 (the edit) while it was typed over the current value, else 1.
@@ -146,6 +284,9 @@ pub(crate) fn wiring_of(value: Wire, empty: crate::dast::StrId) -> ElemWiring {
         numCharacters: count(SplitBy::Character),
         numWords: count(SplitBy::TextWord),
         numListItems: count(SplitBy::ListItem),
+        expanded: Source::constant(f64::from(u8::from(sizes.expanded))).into(),
+        width: Source::Leaf(Leaf::GivenText(Some(sizes.width))).into(),
+        height: Source::Leaf(Leaf::GivenText(Some(sizes.height))).into(),
     });
     wiring
 }
@@ -191,3 +332,28 @@ fn update_value(view: &ActionView<'_>, _args: &[f64]) -> Vec<Request> {
 #[cfg(all(test, feature = "testing"))]
 #[path = "text_input.spec.rs"]
 mod spec;
+
+#[cfg(test)]
+mod size_tests {
+    use super::read_size;
+
+    /// A size reads as pixels, a percentage or em; `in`, `cm`, `mm` and
+    /// `pt` convert at CSS's ratios; a negative or unreadable one is none
+    /// (textInput.size).
+    #[test]
+    fn a_size_reads_in_its_units() {
+        assert_eq!(read_size("300"), Some((300.0, "px")));
+        assert_eq!(read_size(" 300px "), Some((300.0, "px")));
+        assert_eq!(read_size("50%"), Some((50.0, "%")));
+        assert_eq!(read_size("2in"), Some((192.0, "px")));
+        assert_eq!(read_size("36pt"), Some((48.0, "px")));
+        assert_eq!(read_size("10em"), Some((10.0, "em")));
+        assert_eq!(read_size("-20px"), None);
+        assert_eq!(read_size("abc"), None);
+        assert_eq!(read_size("3furlongs"), None);
+        assert_eq!(read_size("600 pixels"), Some((600.0, "px")));
+        assert_eq!(read_size("6IN"), Some((576.0, "px")));
+        assert_eq!(read_size("1e2px"), Some((100.0, "px")));
+        assert_eq!(read_size("wide"), None);
+    }
+}

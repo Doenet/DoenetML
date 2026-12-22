@@ -166,6 +166,12 @@ impl View {
         self.ids.get(c.index()).copied().filter(|&id| id != NO_ID)
     }
 
+    /// The html id of component `c` in this build (its element's
+    /// `htmlId`), if it has one.
+    pub fn html_id(&self, c: CompIdx) -> Option<&str> {
+        self.html_id_of.get(c.index())?.as_deref()
+    }
+
     /// The component of element `id`, in this build.
     pub fn component_of(&self, id: u32) -> Option<CompIdx> {
         self.comp_by_id.get(&id).copied()

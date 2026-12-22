@@ -62,6 +62,10 @@ struct Outlining<'a> {
     /// The extends of an answer: clones of their referent, made once the
     /// answers' own children are (`add_answer_children`).
     answer_extends: Vec<(TemplateId, ElemId)>,
+    /// Extends that name a response an answer records of a value
+    /// (`$a.submittedResponses.L`, ADR 0098): planned again once the
+    /// answers' responses are made.
+    response_extends: Vec<(TemplateId, ElemId)>,
     /// The extends of an answer that write what they can't, with the error.
     answer_errors: Vec<(TemplateId, ElemId, Error)>,
     /// The lists that read as one reference, each a list over a math
@@ -149,6 +153,7 @@ impl<'a> Outlining<'a> {
             repeat_items: Vec::new(),
             unnamed_refs: Vec::new(),
             answer_extends: Vec::new(),
+            response_extends: Vec::new(),
             answer_errors: Vec::new(),
             over_values: Vec::new(),
             lists: Vec::new(),
@@ -223,6 +228,12 @@ impl<'a> Outlining<'a> {
         crate::trace::span("over values").run(|| self.settle_over_values());
         crate::trace::span("over iterations").run(|| self.settle_over_iterations());
         crate::trace::span("answer children").run(|| self.add_answer_children());
+        for (t, e) in std::mem::take(&mut self.response_extends) {
+            if let Err(error) = self.with_clones(|cp| cp.plan_extend(t, e)) {
+                self.boxes
+                    .box_in_place(&self.settled.templates, &mut self.tables, t, e, error);
+            }
+        }
         crate::trace::span("answer clones").run(|| self.clone_answer_children());
         // An extend of an answer: its clones, of the answer's children and
         // of those outlining made for it, and the clone it then is; or the
@@ -240,6 +251,16 @@ impl<'a> Outlining<'a> {
                 && !self.tables[t.index()].is_box(e)
             {
                 self.outlined_mut(t).elems[e.index()].cloned = true;
+                // A copy is a clone of its referent, planned as it is with
+                // what it plans remapped to the copy's own rows (#4073,
+                // COPIES-1.1); an extend is the same answer, aliased.
+                if self.outlined(t).elems[e.index()].copy.unlinked()
+                    && let Some(map) = self.work.clones.maps.get(&(t, e))
+                    && let Some((&r, _)) = map.elems.iter().find(|&(_, &c)| c == e)
+                {
+                    let from = map.from;
+                    self.work.clones.of.insert((t, e), ((from, r), e));
+                }
             }
         }
         crate::trace::span("inner inputs").run(|| self.add_inner_inputs());
@@ -784,11 +805,9 @@ impl<'a> Outlining<'a> {
                 None => None,
             };
             match error {
-                // A copy is refused for now, as before (the planner's ban):
-                // its clone of the referent's record doesn't yet map the
-                // responses and implicit input outlining makes for an
-                // answer, so it would grade against the referent's.
-                _ if !linked => {}
+                // A copy that writes what grades or more content is refused
+                // for now, as before (the planner's ban).
+                Some(_) if !linked => {}
                 // Boxed once its children are made.
                 Some(error) => self.answer_errors.push((t, e, error)),
                 // Its clones are made once its referent's own children are
