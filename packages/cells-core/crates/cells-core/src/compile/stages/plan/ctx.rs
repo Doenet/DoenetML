@@ -741,8 +741,19 @@ impl<'a> PlanCtx<'_, 'a> {
     /// `constrain_target` declaration; an error when it names
     /// no component in this template or one of a type that is no target.
     pub(crate) fn constrain_target(&mut self, p: RefId) -> Result<ConstrainTarget> {
-        let target = self.reference_type(p)?.ok_or_else(|| {
-            Error::Unsupported("<constrainTo> must name a component in the same scope".into())
+        // In this template, or up the template nesting by names alone (a
+        // point in a repeat attracted to one outside it).
+        let target = match self.reference_type(p)? {
+            Some(target) => Some(target),
+            None => self
+                .p
+                .rd
+                .static_target(&self.p.ar, self.t, p)
+                .filter(|_| self.p.ar.refs[p.index()].prop.is_none())
+                .map(|(rt, re)| self.p.rd.referent_row(rt, re).component_type),
+        };
+        let target = target.ok_or_else(|| {
+            Error::Unsupported("a constraint's object must name a component by its names".into())
         })?;
         let declared = target
             .def()
