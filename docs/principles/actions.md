@@ -37,14 +37,22 @@ act, by a click or by any trigger, and nothing chained to it acts. An action in 
 shown (a case not shown, an iteration a shorter repeat withholds) doesn't act either, and a
 reference to it is not a click target; it acts again once shown. An action whose target isn't
 shown does nothing, with an info at the action. When the DoenetML shows its target is never shown
-(a `<conditionalContent>` whose one case's `condition` is written `false`), the action can never
-act: an error at load, at the action, with an error box in its place (ACTIONS-1.2).
+(the `<conditionalContent>` or a component named in it, whose one case's `condition` is written
+`false`), the action can never act: an error at load, at the action, with an error box in its
+place (ACTIONS-1.2).
 
 An action clicked or triggered while it can act (shown, not `disabled`) counts as having acted even
 when its target gives it nothing to do, so what is chained to it with `triggerWith` runs
-(DIAGNOSTICS-2.5). This covers a target that lacks the named action (ACTIONS-1.5) and a target that
-isn't shown (the info above). A `disabled` action, or one in content that isn't shown, doesn't act,
+(DIAGNOSTICS-2.5). This covers a target that lacks the named action (ACTIONS-1.5) and a target a
+value hides (the info above). A `disabled` action, or one in content that isn't shown, doesn't act,
 and nothing chained to it acts.
+
+The two don't conflict. A target a value hides can be shown again, so the action that does nothing
+now changes it then, and the info lasts only while the value hides it (DIAGNOSTICS-2.2). A case
+whose `condition` is written `false` is never chosen: what is named in it is a blank wherever it is
+referenced (CHOICES-1.5), and since an action whose target isn't shown changes nothing, nothing the
+action does could ever show. That is an action the DoenetML proves can never act, as one whose
+target is `fixed` (ACTIONS-1.2): it is an error, with no button, and nothing is chained to it.
 
 **Examples.**
 | Written | Result |
@@ -78,7 +86,8 @@ the value it has); #3726 (both cores fire when a choice input is given the choic
 whose target isn't shown); #3942 (the JavaScript core fires an action in a repeat iteration that isn't
 shown, and what is chained to it); #3941 (the cells core warns, instead of the
 info, at an action whose target isn't shown); #4120 (the JavaScript core: an action whose target
-the DoenetML never shows is a button, not an error at load).
+the DoenetML never shows is a button, not an error at load); #4017 (the cells core: a name
+declared in a case is an unknown reference outside it).
 
 **Cases.**
 
@@ -453,12 +462,47 @@ steps:
 expectedFailures:
     js:
         ref: "#4120"
-        reason: "no error at load: the updateValue is a button whose click changes nothing"
+        reason: "no error at load: the updateValue is a button whose click changes nothing, with a warning (w0043) that it can't find its target"
         fails:
             - "after the load: shows"
             - 'after the load: no error at "<updateValue name=\"uc\" target=\"$cc\" newValue=\"5\"/>"'
             - "after step 1 (click): shows"
             - 'after step 1 (click): no error at "<updateValue name=\"uc\" target=\"$cc\" newValue=\"5\"/>"'
+```
+
+```yaml case
+name: an action whose target is a component named in a case the DoenetML never shows is an error at load, an error box in its place
+# The component is made and named (CHOICES-1.5: $n is a blank while no case is shown), but an action
+# whose target isn't shown changes nothing, so nothing this one does could ever show.
+doenetML: <conditionalContent><case condition="false"><number name="n">1</number></case></conditionalContent><updateValue name="uc" target="$n" newValue="5"/><number name="free">0</number><updateValue name="freeClick" target="$free" newValue="$free+1"/>
+expect:
+    shows: "⟦⟧ 0"
+    diagnostics:
+        - { level: error, marks: '<updateValue name="uc" target="$n" newValue="5"/>' }
+steps:
+    - do: click
+      name: freeClick
+      expect:
+          shows: "⟦⟧ 1"
+          diagnostics:
+              - { level: error, marks: '<updateValue name="uc" target="$n" newValue="5"/>' }
+expectedFailures:
+    js:
+        ref: "#4120"
+        reason: "no error at load: the updateValue is a button whose click changes nothing, with a warning (w0043) that it can't find its target"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "<updateValue name=\"uc\" target=\"$n\" newValue=\"5\"/>"'
+            - "after step 1 (click): shows"
+            - 'after step 1 (click): no error at "<updateValue name=\"uc\" target=\"$n\" newValue=\"5\"/>"'
+    cells:
+        ref: "#4017, #4120"
+        reason: "$n, named in the one case, is an unknown reference (an error box at it), and the updateValue stays a button"
+        fails:
+            - 'after the load: no error at "<updateValue name=\"uc\" target=\"$n\" newValue=\"5\"/>"'
+            - 'after the load: unexpected error doenet-w0104 at "$n"'
+            - 'after step 1 (click): no error at "<updateValue name=\"uc\" target=\"$n\" newValue=\"5\"/>"'
+            - 'after step 1 (click): unexpected error doenet-w0104 at "$n"'
 ```
 
 ```yaml case
@@ -1506,7 +1550,7 @@ expectedFailures:
             - "after step 2 (typeText): shows"
     cells:
         ref: "#4147"
-        reason: "the click writes a wrong number (6 for hello, 15 for 5), with no info"
+        reason: "the click writes a wrong number (6 for hello, then 15 for 5 over the 6), with no info"
         fails:
             - "after step 1 (click): shows"
             - 'after step 1 (click): no info at "<updateValue name=\"uv\" target=\"$n\" newValue=\"$t\"/>"'

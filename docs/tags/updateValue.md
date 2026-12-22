@@ -11,7 +11,8 @@ an `<updateValue>`; a statement here names the principle:
 
 - it acts when clicked or triggered (`triggerWhen`, `triggerWith`, `triggerWhenObjectsClicked`,
   `triggerWhenObjectsFocused`), and not when it is `disabled` or in content that isn't shown; a
-  target that isn't shown gives an info, and what is chained to it still runs (ACTIONS-1.1);
+  target that isn't shown gives an info, and what is chained to it still runs, and one the
+  DoenetML never shows is an error at load (ACTIONS-1.1);
 - `newValue` is evaluated when it acts, written as an input would write it, through a formula
   backward, and saved; a target that the DoenetML shows can never take a change is an error at
   load, with an error box in its place, and one `fixed` by a value that can change an info when

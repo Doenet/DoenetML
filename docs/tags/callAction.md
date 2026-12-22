@@ -31,8 +31,8 @@ a button shows its label, and a graph is `[graph: …]`, listing what it draws.
 ### callAction.action-name: `actionName` is a keyword, read in any letter case
 
 **Statement.** `actionName` names one of the actions its target's tag has, as a keyword is read
-(ATTRIBUTES-1.1): in any letter case, so `actionName="reSamplE"` runs `resample`, and
-`actionName="UpDateVALUE"` on an `<updateValue>` runs `updateValue`, with no diagnostic.
+(ATTRIBUTES-1.1): in any letter case, so `actionName="UpDateVALUE"` and
+`actionName="updatevalue"` on an `<updateValue>` run `updateValue`, with no diagnostic.
 
 ```yaml case
 name: "actionName is read in any letter case: UpDateVALUE and updatevalue run updateValue"
@@ -54,8 +54,8 @@ reload keeps them, with where a reader dragged them. `actionName="deleteChildren
 `number="n"` removes the last `n` children that `addChildren` added, the last added first; it
 never removes a child written in the target, so with none added it does nothing. A child removed
 and added again comes back as the `<callAction>` writes it, not where it was dragged before. The
-targets that take them: a `<graph>`, a `<stickyGroup>`, a `<tabular>`, a `<spreadsheet>` and the
-sectioning tags. What children added to a `fixed` container get: INTERACTION-1.5.
+targets that take them include a `<graph>`, a `<stickyGroup>`, a `<tabular>` and the sectioning
+tags. What children added to a `fixed` container get: INTERACTION-1.5.
 
 ```yaml case
 name: each click adds the callAction's children after the target's own, an extend of the target shows them, and a reload keeps them
@@ -90,6 +90,59 @@ expectedFailures:
             - 'after step 2 (click): unexpected warning cells-action-unsupported at "<callAction name=\"add\"'
             - "after step 3 (reload): shows"
             - 'after step 3 (reload): unexpected warning cells-action-unsupported at "<callAction name=\"add\"'
+```
+
+```yaml case
+name: a section, a tabular and a stickyGroup take addChildren too
+doenetML: |
+    <section name="sec"><title>S</title><p>a</p></section>
+    <tabular name="t"><row><cell>c</cell></row></tabular>
+    <graph><stickyGroup name="sg"><point>(1,2)</point></stickyGroup></graph>
+    <p name="ps"><collect componentType="point" from="$sg"/></p>
+    <callAction name="a1" target="$sec" actionName="addChildren"><label>A1</label><p>b</p></callAction>
+    <callAction name="a2" target="$t" actionName="addChildren"><label>A2</label><row><cell>d</cell></row></callAction>
+    <callAction name="a3" target="$sg" actionName="addChildren"><label>A3</label><point>(3,4)</point></callAction>
+expect:
+    showsOf:
+        - { name: sec, shows: "S a" }
+        - { name: t, shows: "c" }
+        - { name: ps, shows: "(1, 2)" }
+steps:
+    - do: click
+      name: a1
+      expect:
+          showsOf:
+              - { name: sec, shows: "S a b" }
+    - do: click
+      name: a2
+      expect:
+          showsOf:
+              - { name: t, shows: "c d" }
+    - do: click
+      name: a3
+      expect:
+          showsOf:
+              - { name: ps, shows: "(1, 2), (3, 4)" }
+expectedFailures:
+    cells:
+        ref: "#3013"
+        reason: "addChildren is refused, with a warning (cells-action-unsupported): a click adds nothing"
+        fails:
+            - 'after the load: unexpected warning cells-action-unsupported at "<callAction name=\"a1\"'
+            - 'after the load: unexpected warning cells-action-unsupported at "<callAction name=\"a2\"'
+            - 'after the load: unexpected warning cells-action-unsupported at "<callAction name=\"a3\"'
+            - "after step 1 (click): sec shows"
+            - 'after step 1 (click): unexpected warning cells-action-unsupported at "<callAction name=\"a1\"'
+            - 'after step 1 (click): unexpected warning cells-action-unsupported at "<callAction name=\"a2\"'
+            - 'after step 1 (click): unexpected warning cells-action-unsupported at "<callAction name=\"a3\"'
+            - "after step 2 (click): t shows"
+            - 'after step 2 (click): unexpected warning cells-action-unsupported at "<callAction name=\"a1\"'
+            - 'after step 2 (click): unexpected warning cells-action-unsupported at "<callAction name=\"a2\"'
+            - 'after step 2 (click): unexpected warning cells-action-unsupported at "<callAction name=\"a3\"'
+            - "after step 3 (click): ps shows"
+            - 'after step 3 (click): unexpected warning cells-action-unsupported at "<callAction name=\"a1\"'
+            - 'after step 3 (click): unexpected warning cells-action-unsupported at "<callAction name=\"a2\"'
+            - 'after step 3 (click): unexpected warning cells-action-unsupported at "<callAction name=\"a3\"'
 ```
 
 ```yaml case
