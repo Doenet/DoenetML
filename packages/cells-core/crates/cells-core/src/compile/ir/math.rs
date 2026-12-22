@@ -119,12 +119,6 @@ pub(crate) enum SymText {
     Leaf(RefId),
     /// Text the compile spelled already (a condition's operand).
     Spelled(String),
-    /// Constant text read with options (a math list's item, its list's
-    /// `splitSymbols` and `functionSymbols`, #2986): no references.
-    Read {
-        text: String,
-        opts: Box<crate::sym::ParseOpts>,
-    },
 }
 
 impl SymText {
@@ -134,7 +128,6 @@ impl SymText {
         match self {
             SymText::Nodes { plans, .. } => plans.to_vec(),
             SymText::Leaf(p) => vec![*p],
-            SymText::Read { .. } => Vec::new(),
             SymText::Spelled(text) => text
                 .split(|c: char| !c.is_ascii_alphanumeric())
                 .filter_map(|w| w.strip_prefix("cellN").or_else(|| w.strip_prefix("cellM")))
@@ -167,7 +160,7 @@ impl SymText {
                 text
             }
             SymText::Leaf(p) => leaf(*p),
-            SymText::Spelled(text) | SymText::Read { text, .. } => text.clone(),
+            SymText::Spelled(text) => text.clone(),
         }
     }
 
@@ -186,7 +179,6 @@ impl SymText {
                     .collect();
                 Some(std::borrow::Cow::Owned(opts.with_function_leaves(&leaves)))
             }
-            SymText::Read { opts, .. } => Some(std::borrow::Cow::Borrowed(opts)),
             _ => None,
         }
     }

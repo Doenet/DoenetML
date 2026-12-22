@@ -368,7 +368,6 @@ impl Share<'_> {
             None => String::new(),
             Some(SymText::Leaf(p)) => format!("\u{1}{}", self.refs.class(&self.c.refs, *p)),
             Some(SymText::Spelled(s)) => format!("\u{2}{s}"),
-            Some(SymText::Read { text, opts }) => format!("\u{4}{opts:?}{text}"),
             Some(SymText::Nodes { nodes, plans, opts }) => {
                 // Text read with options is not the same text read without.
                 let mut text = opts

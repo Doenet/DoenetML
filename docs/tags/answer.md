@@ -4131,10 +4131,8 @@ steps:
 expectedFailures:
     cells:
         ref: "#3704"
-        reason: "a <math> written in an award is compared with the answer's splitSymbols, not its own; parseScientificNotation isn't read on an answer or a <mathInput> (#2986)"
+        reason: "a <math> written in an award is compared with the answer's splitSymbols, not its own"
         fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unsupported-attribute at "<answer name=\"f\" parseScientificNotation>'
             - "after step 4 (submit): shows"
             - "after step 8 (submit): shows"
 ```
@@ -4301,18 +4299,6 @@ steps:
     - { do: submit, name: d, expect: {} }
     - { do: submit, name: e, expect: {} }
     - { do: submit, name: f, expect: { shows: "[answer] [answer] [answer] [answer] [answer] [answer] 1 1 1 1 1 1" } }
-expectedFailures:
-    cells:
-        ref: "#2986"
-        reason: "parseScientificNotation isn't read on an answer"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unsupported-attribute at "<answer name=\"c\" parseScientificNotation>'
-            - 'unexpected error cells-unsupported-attribute at "<answer name=\"d\" parseScientificNotation>'
-            - 'unexpected error cells-unsupported-attribute at "<answer name=\"e\" parseScientificNotation>'
-            - 'unexpected error cells-unsupported-attribute at "<answer name=\"f\" parseScientificNotation>'
-            - "after step 12 (submit): shows"
-            - "after step 24 (submit): shows"
 ```
 
 ```yaml case

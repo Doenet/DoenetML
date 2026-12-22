@@ -308,21 +308,40 @@ impl SourceReader<'_> {
     /// multi-letter symbols whole; one written with a reference is
     /// refused.
     pub(in crate::compile) fn answer_math_read(&self, el: NodeId) -> Result<Option<MathRead>> {
-        let Some(a) = self.dast.attr(el, "splitSymbols") else {
-            return Ok(None);
+        // A literal flag, else refused (only a literal is modelled).
+        let flag = |name: &str, on_when: fn(&str) -> bool| -> Result<bool> {
+            let Some(a) = self.dast.attr(el, name) else {
+                return Ok(false);
+            };
+            match self.attr_text(a) {
+                Some(text) => Ok(on_when(text.trim())),
+                None => Err(Error::Unsupported(format!(
+                    "<answer {name}> written with a reference: only a literal is modelled"
+                ))),
+            }
         };
-        match self.attr_text(a) {
-            Some(text) if text.trim().eq_ignore_ascii_case("false") => Ok(Some(MathRead {
-                opts: Some(crate::sym::ParseOpts {
-                    no_split: true,
-                    ..Default::default()
-                }),
-            })),
-            Some(_) => Ok(None),
-            None => Err(Error::Unsupported(
-                "<answer splitSymbols> written with a reference: only a literal is modelled".into(),
-            )),
+        let no_split = flag("splitSymbols", |t| t.eq_ignore_ascii_case("false"))?;
+        // `parseScientificNotation` (#2986): `2E3` is 2000. One written
+        // with a reference is left unread, an error at the answer, and its
+        // math read without it.
+        let literal = self
+            .dast
+            .attr_peek(el, "parseScientificNotation")
+            .is_some_and(|a| self.attr_text(a).is_some());
+        let scientific = literal
+            && flag("parseScientificNotation", |t| {
+                !t.eq_ignore_ascii_case("false")
+            })?;
+        if !no_split && !scientific {
+            return Ok(None);
         }
+        Ok(Some(MathRead {
+            opts: Some(crate::sym::ParseOpts {
+                no_split,
+                scientific,
+                ..Default::default()
+            }),
+        }))
     }
 
     /// How math list `el` reads the text of its items (#2986): its

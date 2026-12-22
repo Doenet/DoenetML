@@ -54,20 +54,6 @@ const dastSlice = createSlice({
             state.flatDastRoot = action.payload;
         },
         /**
-         * Upsert elements in flatDastRoot. Payload should be an array of
-         * pairs [id, newElement].
-         */
-        updateElements: (
-            state,
-            action: PayloadAction<
-                [number, FlatDastRootWithErrors["elements"][number]][]
-            >,
-        ) => {
-            for (const [index, element] of action.payload) {
-                state.flatDastRoot.elements[index] = element;
-            }
-        },
-        /**
          * Process an `elementUpdate` coming from Core.
          */
         processElementUpdates: (state, action: PayloadAction<ElementUpdates>) =>
@@ -156,8 +142,6 @@ export const dastReducer: typeof dastSlice.reducer = (state, action) =>
 export const _dastReducerActions = { ...dastSlice.actions };
 
 const selfSelector = (state: RootState) => state.dast;
-export const dastSelector = (state: RootState) =>
-    selfSelector(state).dastFromSource;
 export const flatDastSelector = (state: RootState) =>
     selfSelector(state).flatDastRoot;
 export const doenetSourceSelector = (state: RootState) =>

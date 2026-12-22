@@ -11,10 +11,6 @@
         "ref": "#3015",
         "reason": "cells-uncopyable-type: cannot copy a <collect>"
     },
-    "reference/collect.mdx#56ed0a1f95": {
-        "ref": "#3163",
-        "reason": "cells-unknown-prop: component 'c' has no prop 'numItems'"
-    },
     "reference/collect.mdx#6773163b59": {
         "ref": "#3163",
         "reason": "cells-unsupported-attribute: attribute 'anchor' is not supported on <callAction> in this core: nothing reads it, so the tag is made without it"
