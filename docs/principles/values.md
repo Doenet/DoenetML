@@ -2039,12 +2039,6 @@ expectedFailures:
         reason: "parseScientificNotation is an invalid attribute on <number> (e0004)"
         fails:
             - 'after the load: unexpected error doenet-e0004 at "parseScientificNotation"'
-    cells:
-        ref: "#1849"
-        reason: "parseScientificNotation is unsupported on <number>, a box, and NaN"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<number parseScientificNotation>1E3</'
 ```
 
 ### VALUES-2.9: `<isNumber>` and `isnumber()` read the expression as written
