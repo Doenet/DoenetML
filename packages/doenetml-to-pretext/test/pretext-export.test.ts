@@ -168,10 +168,7 @@ describe("Pretext export", async () => {
         );
     });
 
-    failsOnCells(
-        "#2952",
-        "an expanded input is an error box on the cells core, so no room to write, handout or worksheet is made",
-    )("an expanded input becomes room to write inside a handout", async () => {
+    it("an expanded input becomes room to write inside a handout", async () => {
         // A text area is a place to write a long answer, which on paper is blank
         // space. PreTeXt only leaves that space inside a printout division.
         source = `<p>Explain your reasoning: <textInput expanded /></p>`;
@@ -183,28 +180,19 @@ describe("Pretext export", async () => {
             `);
     });
 
-    failsOnCells(
-        "#2952",
-        "an expanded input is an error box on the cells core, so no room to write, handout or worksheet is made",
-    )("room to write is sized by the input's height", async () => {
+    it("room to write is sized by the input's height", async () => {
         source = `<p>Explain: <textInput expanded height="3in" /></p>`;
         expect(await coreRunner.processToFlatDastAsFragment(source)).toContain(
             `<p workspace="3in">`,
         );
     });
 
-    failsOnCells(
-        "#2952",
-        "an expanded input is an error box on the cells core, so no room to write, handout or worksheet is made",
-    )(
-        "two expanded inputs in a paragraph each get their own room",
-        async () => {
-            source = `<p>A <textInput expanded /> B <textInput expanded height="2in" /></p>`;
-            expect(
-                await coreRunner.processToFlatDastAsFragment(source),
-            ).toContain(`<p workspace="3.25in">`);
-        },
-    );
+    it("two expanded inputs in a paragraph each get their own room", async () => {
+        source = `<p>A <textInput expanded /> B <textInput expanded height="2in" /></p>`;
+        expect(await coreRunner.processToFlatDastAsFragment(source)).toContain(
+            `<p workspace="3.25in">`,
+        );
+    });
 
     it("a hand-graded answer written on its own gets room to write in", async () => {
         // The `expanded` answer sugars in an expanded text input, but is written
@@ -243,10 +231,7 @@ describe("Pretext export", async () => {
             `);
     });
 
-    failsOnCells(
-        "#2952",
-        "an expanded input is an error box on the cells core, so no room to write, handout or worksheet is made",
-    )("an expanded input keeps the label written on it", async () => {
+    it("an expanded input keeps the label written on it", async () => {
         // The input is replaced by the space, so a label written on the input itself
         // would go with it. Nothing else is left to ask the question — unlike an
         // `<answer>`'s label, which the answer stays behind to draw — so it takes the
@@ -370,10 +355,7 @@ describe("Pretext export", async () => {
         );
     });
 
-    failsOnCells(
-        "#2952",
-        "an expanded input is an error box on the cells core, so no room to write, handout or worksheet is made",
-    )("a hidden expanded input claims no room to write", async () => {
+    it("a hidden expanded input claims no room to write", async () => {
         // An input the reader never sees asks them nothing, so it needs no room
         // and the document holding it is not made into a handout.
         source = `<p>Explain: <textInput expanded hide /></p>`;
@@ -396,29 +378,19 @@ describe("Pretext export", async () => {
         },
     );
 
-    failsOnCells(
-        "#2952",
-        "an expanded input is an error box on the cells core, so no room to write, handout or worksheet is made",
-    )(
-        "a section with no title of its own is not given one when it becomes a handout",
-        async () => {
-            // PreTeXt heads an untitled `<handout>` with its default title for the division,
-            // the bare word "Handout", where the same section left alone would have carried
-            // no heading text at all. The empty title suppresses it, so becoming a printout
-            // does not invent a heading the author never wrote.
-            source = `<section><p>Why? <textInput expanded /></p></section>`;
-            const exported =
-                await coreRunner.processToFlatDastAsFragment(source);
-            expect(exported).toContain(`<handout xml:id="doenet-id-1">`);
-            expect(exported).toContain(`<title></title>`);
-            expect(exported.match(/<title>/g)).toHaveLength(1);
-        },
-    );
+    it("a section with no title of its own is not given one when it becomes a handout", async () => {
+        // PreTeXt heads an untitled `<handout>` with its default title for the division,
+        // the bare word "Handout", where the same section left alone would have carried
+        // no heading text at all. The empty title suppresses it, so becoming a printout
+        // does not invent a heading the author never wrote.
+        source = `<section><p>Why? <textInput expanded /></p></section>`;
+        const exported = await coreRunner.processToFlatDastAsFragment(source);
+        expect(exported).toContain(`<handout xml:id="doenet-id-1">`);
+        expect(exported).toContain(`<title></title>`);
+        expect(exported.match(/<title>/g)).toHaveLength(1);
+    });
 
-    failsOnCells(
-        "#2952",
-        "an expanded input is an error box on the cells core, so no room to write, handout or worksheet is made",
-    )("a section's own title is kept when it becomes a handout", async () => {
+    it("a section's own title is kept when it becomes a handout", async () => {
         // Only a division with no title of its own is given the empty one.
         source = `<section><title>A</title><p>Why? <textInput expanded /></p></section>`;
         const exported = await coreRunner.processToFlatDastAsFragment(source);
@@ -426,50 +398,33 @@ describe("Pretext export", async () => {
         expect(exported.match(/<title>/g)).toHaveLength(1);
     });
 
-    failsOnCells(
-        "#2952",
-        "an expanded input is an error box on the cells core, so no room to write, handout or worksheet is made",
-    )(
-        "a section holding sections of its own is served by the document handout",
-        async () => {
-            // The section cannot become the handout itself, since it would then hold a
-            // division. The handout goes around the whole document instead, which serves the
-            // input and leaves both sections standing where they were written.
-            source = `<section><title>A</title><p>Why? <textInput expanded /></p><section><title>B</title><p>Inner</p></section></section>`;
-            const exported =
-                await coreRunner.processToFlatDastAsFragment(source);
-            expect(exported).toContain(`<p workspace="1.25in">Why? </p>`);
-            // The handout around the document carries no `xml:id`, where a section retagged
-            // as one would; both sections are still written as sections.
-            expect(exported).toContain(`<handout>`);
-            expect(exported).toContain(`<section xml:id="doenet-id-1">`);
-            expect(exported).toContain(`<section xml:id="doenet-id-5">`);
-            expect(exported).not.toContain(`<fillin`);
-        },
-    );
+    it("a section holding sections of its own is served by the document handout", async () => {
+        // The section cannot become the handout itself, since it would then hold a
+        // division. The handout goes around the whole document instead, which serves the
+        // input and leaves both sections standing where they were written.
+        source = `<section><title>A</title><p>Why? <textInput expanded /></p><section><title>B</title><p>Inner</p></section></section>`;
+        const exported = await coreRunner.processToFlatDastAsFragment(source);
+        expect(exported).toContain(`<p workspace="1.25in">Why? </p>`);
+        // The handout around the document carries no `xml:id`, where a section retagged
+        // as one would; both sections are still written as sections.
+        expect(exported).toContain(`<handout>`);
+        expect(exported).toContain(`<section xml:id="doenet-id-1">`);
+        expect(exported).toContain(`<section xml:id="doenet-id-5">`);
+        expect(exported).not.toContain(`<fillin`);
+    });
 
-    failsOnCells(
-        "#2952",
-        "the cells core's flat DAST exports differently here",
-    )(
-        "a section that could have held the space is left a section when another input cannot use it",
-        async () => {
-            // The choice is made for the document as a whole, so a section that would have
-            // become the handout on its own is left alone once a second input is found
-            // outside it. One handout around the document serves both.
-            source = `<section><title>A</title><p>Q1 <textInput expanded /></p></section><p>Q2 <textInput expanded /></p>`;
-            const exported =
-                await coreRunner.processToFlatDastAsFragment(source);
-            expect(exported.match(/<handout/g)).toHaveLength(1);
-            expect(exported).toContain(`<section xml:id="doenet-id-1">`);
-            expect(exported.match(/workspace="1.25in"/g)).toHaveLength(2);
-        },
-    );
+    it("a section that could have held the space is left a section when another input cannot use it", async () => {
+        // The choice is made for the document as a whole, so a section that would have
+        // become the handout on its own is left alone once a second input is found
+        // outside it. One handout around the document serves both.
+        source = `<section><title>A</title><p>Q1 <textInput expanded /></p></section><p>Q2 <textInput expanded /></p>`;
+        const exported = await coreRunner.processToFlatDastAsFragment(source);
+        expect(exported.match(/<handout/g)).toHaveLength(1);
+        expect(exported).toContain(`<section xml:id="doenet-id-1">`);
+        expect(exported.match(/workspace="1.25in"/g)).toHaveLength(2);
+    });
 
-    failsOnCells(
-        "#2952",
-        "an expanded input is an error box on the cells core, so no room to write, handout or worksheet is made",
-    )("a problem written beside a section gets room to write", async () => {
+    it("a problem written beside a section gets room to write", async () => {
         // A `<problem>` is not a division and so cannot become a handout itself. The
         // handout goes around the whole document, which serves it.
         source = `<section><title>S</title><p>x</p></section><problem><p>Q <textInput expanded /></p></problem>`;
@@ -479,52 +434,33 @@ describe("Pretext export", async () => {
         expect(exported).not.toContain(`<fillin`);
     });
 
-    failsOnCells(
-        "#2952",
-        "an expanded input is an error box on the cells core, so no room to write, handout or worksheet is made",
-    )(
-        "a run of problems beside a section shares a single handout",
-        async () => {
-            // One handout for the document, rather than one apiece, so the printed page is
-            // not broken up by a heading before every problem.
-            source = `<section><title>S</title><p>x</p></section><problem><p>Q1 <textInput expanded /></p></problem><problem><p>Q2 <textInput expanded /></p></problem>`;
-            const exported =
-                await coreRunner.processToFlatDastAsFragment(source);
-            expect(exported.match(/<handout/g)).toHaveLength(1);
-            expect(exported.match(/workspace="1.25in"/g)).toHaveLength(2);
-        },
-    );
+    it("a run of problems beside a section shares a single handout", async () => {
+        // One handout for the document, rather than one apiece, so the printed page is
+        // not broken up by a heading before every problem.
+        source = `<section><title>S</title><p>x</p></section><problem><p>Q1 <textInput expanded /></p></problem><problem><p>Q2 <textInput expanded /></p></problem>`;
+        const exported = await coreRunner.processToFlatDastAsFragment(source);
+        expect(exported.match(/<handout/g)).toHaveLength(1);
+        expect(exported.match(/workspace="1.25in"/g)).toHaveLength(2);
+    });
 
-    failsOnCells(
-        "#2952",
-        "an expanded input is an error box on the cells core, so no room to write, handout or worksheet is made",
-    )(
-        "a division nested inside a block is still served by the document handout",
-        async () => {
-            // A handout may hold divisions, so however the sections are arranged around the
-            // input, the one around the document reaches it.
-            source = `<problem><p>Q <textInput expanded /></p><section><title>B</title><p>x</p></section></problem><section><title>C</title><p>y</p></section>`;
-            const exported =
-                await coreRunner.processToFlatDastAsFragment(source);
-            expect(exported).toContain(`<handout>`);
-            expect(exported).toContain(`<p workspace="1.25in">Q </p>`);
-            expect(exported).not.toContain(`<fillin`);
-        },
-    );
+    it("a division nested inside a block is still served by the document handout", async () => {
+        // A handout may hold divisions, so however the sections are arranged around the
+        // input, the one around the document reaches it.
+        source = `<problem><p>Q <textInput expanded /></p><section><title>B</title><p>x</p></section></problem><section><title>C</title><p>y</p></section>`;
+        const exported = await coreRunner.processToFlatDastAsFragment(source);
+        expect(exported).toContain(`<handout>`);
+        expect(exported).toContain(`<p workspace="1.25in">Q </p>`);
+        expect(exported).not.toContain(`<fillin`);
+    });
 
-    failsOnCells(
-        "#2952",
-        "an expanded input is an error box on the cells core, so no room to write, handout or worksheet is made",
-    )(
-        "the handout wrapped around a whole document is left untitled",
-        async () => {
-            // The document's title stays on the `<article>`, which needs one. The handout is
-            // given an empty title rather than a copy: untitled, PreTeXt would head it with
-            // its default title for the division — the bare word "Handout" — and a copy
-            // would print the activity's title twice. Neither is a title the author wrote.
-            source = `<title>My activity</title><p>Why? <textInput expanded /></p>`;
-            expect(await coreRunner.processToFlatDast(source))
-                .toMatchInlineSnapshot(`
+    it("the handout wrapped around a whole document is left untitled", async () => {
+        // The document's title stays on the `<article>`, which needs one. The handout is
+        // given an empty title rather than a copy: untitled, PreTeXt would head it with
+        // its default title for the division — the bare word "Handout" — and a copy
+        // would print the activity's title twice. Neither is a title the author wrote.
+        source = `<title>My activity</title><p>Why? <textInput expanded /></p>`;
+        expect(await coreRunner.processToFlatDast(source))
+            .toMatchInlineSnapshot(`
               "<?xml version="1.0" encoding="UTF-8"?>
               <pretext>
               <article>
@@ -534,8 +470,7 @@ describe("Pretext export", async () => {
               </article>
               </pretext>"
             `);
-        },
-    );
+    });
 
     failsOnCells(
         "#2952",
@@ -573,19 +508,13 @@ describe("Pretext export", async () => {
         },
     );
 
-    failsOnCells(
-        "#2952",
-        "an expanded input is an error box on the cells core, so no room to write, handout or worksheet is made",
-    )(
-        "writing space on a page is served by the worksheet, not a handout of its own",
-        async () => {
-            source = `<page><problem><p>Q <textInput expanded height="2in" /></p></problem></page>`;
-            const exported = await coreRunner.processToFlatDast(source);
-            expect(exported.match(/<worksheet>/g)).toHaveLength(1);
-            expect(exported).not.toContain(`<handout`);
-            expect(exported).toContain(`<p workspace="2in">Q </p>`);
-        },
-    );
+    it("writing space on a page is served by the worksheet, not a handout of its own", async () => {
+        source = `<page><problem><p>Q <textInput expanded height="2in" /></p></problem></page>`;
+        const exported = await coreRunner.processToFlatDast(source);
+        expect(exported.match(/<worksheet>/g)).toHaveLength(1);
+        expect(exported).not.toContain(`<handout`);
+        expect(exported).toContain(`<p workspace="2in">Q </p>`);
+    });
 
     it("a problem that is not a list item stays a problem on a page", async () => {
         source = `<page><problem><p>A</p></problem></page>`;
@@ -969,18 +898,15 @@ describe("Pretext export", async () => {
         },
     );
 
-    failsOnCells("#2952", "the document is an error box on the cells core")(
-        "a blank text input prints its label and is as wide as on screen",
-        async () => {
-            // 200px at PreTeXt's 5/11 em a character, with 16px text: 28 characters.
-            source = `<p><textInput width="200px"><label>Name (print):</label></textInput></p>`;
-            expect(
-                await coreRunner.processToFlatDastAsFragment(source),
-            ).toMatchInlineSnapshot(
-                `"<p>Name (print): <fillin characters="28"></fillin></p>"`,
-            );
-        },
-    );
+    it("a blank text input prints its label and is as wide as on screen", async () => {
+        // 200px at PreTeXt's 5/11 em a character, with 16px text: 28 characters.
+        source = `<p><textInput width="200px"><label>Name (print):</label></textInput></p>`;
+        expect(
+            await coreRunner.processToFlatDastAsFragment(source),
+        ).toMatchInlineSnapshot(
+            `"<p>Name (print): <fillin characters="28"></fillin></p>"`,
+        );
+    });
 
     it("a text input's label with math writes the math as <m>", async () => {
         source = `<p><textInput><label>Value of <m>x</m>:</label></textInput></p>`;
@@ -991,36 +917,30 @@ describe("Pretext export", async () => {
         );
     });
 
-    failsOnCells(
-        "#2952",
-        "a label's markup (emphasis, insert, delete) is not exported, or an input's label is not printed",
-    )(
-        "an answer's label is kept apart from an input written inside it",
-        async () => {
-            // An input written out inside an `<answer>` does not inherit its label, so the
-            // space after the label must come from the answer.
-            source = `<p><answer><label>Pick:</label><choiceInput inline preselectChoice="1"><choice credit="1">yes</choice><choice>no</choice></choiceInput></answer></p>`;
-            expect(
-                await coreRunner.processToFlatDastAsFragment(source),
-            ).toContain(`Pick: <em>yes</em>`);
+    it("an answer's label is kept apart from an input written inside it", async () => {
+        // An input written out inside an `<answer>` does not inherit its label, so the
+        // space after the label must come from the answer.
+        source = `<p><answer><label>Pick:</label><choiceInput inline preselectChoice="1"><choice credit="1">yes</choice><choice>no</choice></choiceInput></answer></p>`;
+        expect(await coreRunner.processToFlatDastAsFragment(source)).toContain(
+            `Pick: <em>yes</em>`,
+        );
 
-            source = `<p><answer><label>A:</label><mathInput /><award>x</award></answer></p>`;
-            expect(
-                await coreRunner.processToFlatDastAsFragment(source),
-            ).toContain(`A: <m><fillin`);
+        source = `<p><answer><label>A:</label><mathInput /><award>x</award></answer></p>`;
+        expect(await coreRunner.processToFlatDastAsFragment(source)).toContain(
+            `A: <m><fillin`,
+        );
 
-            source = `<p><answer><label>A:</label><textInput /><award>x</award></answer></p>`;
-            expect(
-                await coreRunner.processToFlatDastAsFragment(source),
-            ).toContain(`A: <fillin`);
+        source = `<p><answer><label>A:</label><textInput /><award>x</award></answer></p>`;
+        expect(await coreRunner.processToFlatDastAsFragment(source)).toContain(
+            `A: <fillin`,
+        );
 
-            // An input with a label of its own draws it after the answer's.
-            source = `<p><answer><label>A</label><textInput><label>B</label></textInput><award>x</award></answer></p>`;
-            expect(
-                await coreRunner.processToFlatDastAsFragment(source),
-            ).toContain(`A B <fillin`);
-        },
-    );
+        // An input with a label of its own draws it after the answer's.
+        source = `<p><answer><label>A</label><textInput><label>B</label></textInput><award>x</award></answer></p>`;
+        expect(await coreRunner.processToFlatDastAsFragment(source)).toContain(
+            `A B <fillin`,
+        );
+    });
 
     it("a text input leaves the label it inherits to its answer", async () => {
         // The answer draws the label; the input it was sugared into must not repeat it.
@@ -1159,43 +1079,32 @@ describe("Pretext export", async () => {
         ).toMatchInlineSnapshot(`"<p>Pick one <em>no</em></p>"`);
     });
 
-    failsOnCells(
-        "#2952",
-        "a label's markup (emphasis, insert, delete) is not exported, or an input's label is not printed",
-    )(
-        "the label of a choice input that is not inline heads its list",
-        async () => {
-            // Where the list stands on its own, the label is a paragraph of its own above it.
-            source = `<problem><choiceInput><label>Which <em>one</em>?</label><choice>A</choice><choice>B</choice></choiceInput></problem>`;
-            expect(
-                await coreRunner.processToFlatDastAsFragment(source),
-            ).toContain(
-                `<p>Which <em>one</em>? </p><ol><li>◯ A</li><li>◯ B</li></ol>`,
-            );
+    it("the label of a choice input that is not inline heads its list", async () => {
+        // Where the list stands on its own, the label is a paragraph of its own above it.
+        source = `<problem><choiceInput><label>Which <em>one</em>?</label><choice>A</choice><choice>B</choice></choiceInput></problem>`;
+        expect(await coreRunner.processToFlatDastAsFragment(source)).toContain(
+            `<p>Which <em>one</em>? </p><ol><li>◯ A</li><li>◯ B</li></ol>`,
+        );
 
-            // Inside a paragraph, it is written into that paragraph.
-            source = `<p>First: <choiceInput><label>Which?</label><choice>A</choice><choice>B</choice></choiceInput></p>`;
-            expect(
-                await coreRunner.processToFlatDastAsFragment(source),
-            ).toMatchInlineSnapshot(
-                `"<p>First: Which? <ol><li>◯ A</li><li>◯ B</li></ol></p>"`,
-            );
+        // Inside a paragraph, it is written into that paragraph.
+        source = `<p>First: <choiceInput><label>Which?</label><choice>A</choice><choice>B</choice></choiceInput></p>`;
+        expect(
+            await coreRunner.processToFlatDastAsFragment(source),
+        ).toMatchInlineSnapshot(
+            `"<p>First: Which? <ol><li>◯ A</li><li>◯ B</li></ol></p>"`,
+        );
 
-            // A list item holds blocks of its own, even in a list inside a paragraph.
-            source = `<p>Questions: <ol><li>Which? <choiceInput><label>L</label><choice>A</choice><choice>B</choice></choiceInput></li></ol></p>`;
-            expect(
-                await coreRunner.processToFlatDastAsFragment(source),
-            ).toContain(
-                `<p>Which?</p><p>L </p><ol><li>◯ A</li><li>◯ B</li></ol>`,
-            );
+        // A list item holds blocks of its own, even in a list inside a paragraph.
+        source = `<p>Questions: <ol><li>Which? <choiceInput><label>L</label><choice>A</choice><choice>B</choice></choiceInput></li></ol></p>`;
+        expect(await coreRunner.processToFlatDastAsFragment(source)).toContain(
+            `<p>Which?</p><p>L </p><ol><li>◯ A</li><li>◯ B</li></ol>`,
+        );
 
-            // A label it inherits from its answer is printed once, by the answer.
-            source = `<p><answer><label>Pick</label><choiceInput><choice>A</choice><choice>B</choice></choiceInput></answer></p>`;
-            const exported =
-                await coreRunner.processToFlatDastAsFragment(source);
-            expect(exported.match(/Pick/g)).toHaveLength(1);
-        },
-    );
+        // A label it inherits from its answer is printed once, by the answer.
+        source = `<p><answer><label>Pick</label><choiceInput><choice>A</choice><choice>B</choice></choiceInput></answer></p>`;
+        const exported = await coreRunner.processToFlatDastAsFragment(source);
+        expect(exported.match(/Pick/g)).toHaveLength(1);
+    });
 
     failsOnCells(
         "#2952",
@@ -1220,24 +1129,15 @@ describe("Pretext export", async () => {
         );
     });
 
-    failsOnCells(
-        "#2952",
-        "a label copied from another is printed again where the first one is, and the second comes out empty",
-    )(
-        "a label copied from another prints a lone \\( or \\) as written",
-        async () => {
-            // A label with no children of its own has only its string to print.
-            source = `<textInput name="t"><label>a \\) b</label></textInput><p>$t.label</p><p><label extend="$t.label"/></p>`;
-            expect(
-                await coreRunner.processToFlatDastAsFragment(source),
-            ).toContain(`<p>a \\) b</p><p>a \\) b</p>`);
-        },
-    );
+    it("a label copied from another prints a lone \\( or \\) as written", async () => {
+        // A label with no children of its own has only its string to print.
+        source = `<textInput name="t"><label>a \\) b</label></textInput><p>$t.label</p><p><label extend="$t.label"/></p>`;
+        expect(await coreRunner.processToFlatDastAsFragment(source)).toContain(
+            `<p>a \\) b</p><p>a \\) b</p>`,
+        );
+    });
 
-    failsOnCells(
-        "#2952",
-        "a label's markup (emphasis, insert, delete) is not exported, or an input's label is not printed",
-    )("an answer's label keeps its markup and is printed once", async () => {
+    it("an answer's label keeps its markup and is printed once", async () => {
         source = `<p><answer><label>Enter <delete>y</delete> <m>x</m>:</label>x</answer></p>`;
         const exported = await coreRunner.processToFlatDastAsFragment(source);
         expect(exported).toContain(
@@ -1246,26 +1146,19 @@ describe("Pretext export", async () => {
         expect(exported.match(/<delete>/g)).toHaveLength(1);
     });
 
-    failsOnCells(
-        "#2952",
-        "an expanded input is an error box on the cells core, so no room to write, handout or worksheet is made",
-    )(
-        "the label left in place of an expanded input keeps its markup",
-        async () => {
-            source = `<textInput expanded height="0.5in"><label>Your <em>full</em> name:</label></textInput>`;
-            expect(
-                await coreRunner.processToFlatDastAsFragment(source),
-            ).toContain(`<p workspace="0.5in">Your <em>full</em> name: </p>`);
+    it("the label left in place of an expanded input keeps its markup", async () => {
+        source = `<textInput expanded height="0.5in"><label>Your <em>full</em> name:</label></textInput>`;
+        expect(await coreRunner.processToFlatDastAsFragment(source)).toContain(
+            `<p workspace="0.5in">Your <em>full</em> name: </p>`,
+        );
 
-            source = `<answer type="text" handGraded expanded><label>Explain <delete>why</delete></label></answer>`;
-            const exported =
-                await coreRunner.processToFlatDastAsFragment(source);
-            expect(exported).toContain(
-                `<p workspace="1.25in">Explain <delete>why</delete> </p>`,
-            );
-            expect(exported.match(/<delete>/g)).toHaveLength(1);
-        },
-    );
+        source = `<answer type="text" handGraded expanded><label>Explain <delete>why</delete></label></answer>`;
+        const exported = await coreRunner.processToFlatDastAsFragment(source);
+        expect(exported).toContain(
+            `<p workspace="1.25in">Explain <delete>why</delete> </p>`,
+        );
+        expect(exported.match(/<delete>/g)).toHaveLength(1);
+    });
 
     it("a label that comes from no `<label>` is printed from its string", async () => {
         source = `<p><textInput name="yourName" labelIsName /></p>`;
@@ -1292,21 +1185,13 @@ describe("Pretext export", async () => {
         );
     });
 
-    failsOnCells(
-        "#2952",
-        "an expanded input is an error box on the cells core, so no room to write, handout or worksheet is made",
-    )(
-        "a text input given a share of the page gets the default blank",
-        async () => {
-            // A percentage says nothing about paper, so it gets the blank as long as a math one.
-            source = `<p><textInput width="50%" /></p>`;
-            expect(
-                await coreRunner.processToFlatDastAsFragment(source),
-            ).toMatchInlineSnapshot(
-                `"<p><fillin characters="21"></fillin></p>"`,
-            );
-        },
-    );
+    it("a text input given a share of the page gets the default blank", async () => {
+        // A percentage says nothing about paper, so it gets the blank as long as a math one.
+        source = `<p><textInput width="50%" /></p>`;
+        expect(
+            await coreRunner.processToFlatDastAsFragment(source),
+        ).toMatchInlineSnapshot(`"<p><fillin characters="21"></fillin></p>"`);
+    });
 
     it("a footnote exports as PreTeXt's <fn>", async () => {
         // PreTeXt spells a footnote `<fn>`. Left unmapped, `<footnote>` reaches the
@@ -2009,15 +1894,12 @@ describe("Pretext export", async () => {
         ).toMatchInlineSnapshot(`"\\frac{1}{2}"`);
     });
 
-    failsOnCells("#2952", "a label exports nothing")(
-        "<label> renders its value text",
-        async () => {
-            source = `<label>My label text</label>`;
-            expect(
-                await coreRunner.processToFlatDastAsFragment(source),
-            ).toMatchInlineSnapshot(`"My label text"`);
-        },
-    );
+    it("<label> renders its value text", async () => {
+        source = `<label>My label text</label>`;
+        expect(
+            await coreRunner.processToFlatDastAsFragment(source),
+        ).toMatchInlineSnapshot(`"My label text"`);
+    });
 
     it("<displayDoenetML> renders its DoenetML source text", async () => {
         source = `<displayDoenetML><m>x+y</m></displayDoenetML>`;
@@ -2300,10 +2182,7 @@ describe("Pretext export", async () => {
         );
     });
 
-    failsOnCells(
-        "#2952",
-        'a table is exported with width="100%" and its cells\' text or settings differ',
-    )("a cell with no children still exports its text", async () => {
+    it("a cell with no children still exports its text", async () => {
         // `<cell prefill>` sets the cell's content without giving it a child,
         // so the fallback to the cell's `text` is what carries it across.
         source = `<tabular>

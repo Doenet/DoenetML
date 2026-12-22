@@ -264,7 +264,8 @@ export const TEXT_MODE_COMPONENTS: RendererObject = {
     c: { component: C, passthroughChildren: true },
     callAction: { component: Button },
     ceil: { component: M },
-    choice: PassThroughWithoutTagConverter,
+    // A span, as the JavaScript viewer draws it (`containerInline`).
+    choice: passThroughWithRenamedTag("span"),
     choiceInput: { component: ChoiceInput },
     circle: GraphOnly,
     curve: GraphOnly,

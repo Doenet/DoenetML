@@ -32,6 +32,7 @@ import { isMacPlatform, isSaveShortcutKeydown } from "@doenet/utils";
 import { RxUpdate } from "react-icons/rx";
 import { BsExclamationTriangleFill } from "react-icons/bs";
 import VariantSelect from "./_variant-select";
+import { useT } from "../../i18n";
 import "./code-editor.css";
 import "./code-editor-help.css";
 
@@ -256,7 +257,13 @@ export const CodeEditor: BasicComponent<CodeEditorData> = ({
             setViewerResetNum((n) => n + 1);
         }
     }, [codeChanged, documentInteracted, text, commit]);
-    const updateWord = codeChanged ? "Update" : "Reset";
+    const t = useT();
+    const updateAction = codeChanged ? "update" : "reset";
+    const updateWord = t(
+        "editor-update-viewer",
+        { action: updateAction },
+        codeChanged ? "Update" : "Reset",
+    );
     const shortcut = isMacPlatform() ? "cmd+s" : "ctrl+s";
     // Cmd/Ctrl+S in the editor updates the viewer, as the current viewer's.
     const onKeyDown = (event: React.KeyboardEvent) => {
@@ -469,11 +476,16 @@ export const CodeEditor: BasicComponent<CodeEditorData> = ({
                     <UiButton
                         data-test="Viewer Update Button"
                         disabled={!codeChanged && !documentInteracted}
-                        title={
+                        title={t(
+                            "editor-update-viewer-title",
+                            {
+                                word: updateWord,
+                                shortcut: codeChanged ? shortcut : "none",
+                            },
                             codeChanged
                                 ? `${updateWord} Viewer ${shortcut}`
-                                : `${updateWord} Viewer`
-                        }
+                                : `${updateWord} Viewer`,
+                        )}
                         onClick={updateViewer}
                     >
                         <RxUpdate /> {updateWord}{" "}

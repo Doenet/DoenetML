@@ -14,11 +14,17 @@ import {
     CheckWorkButton,
     useSubmitWithPending,
     validationState,
+    defaultSubmitLabel,
 } from "./_check-work";
 import { IdPrefixContext, suffixedId } from "../utils";
+import { useContentT } from "../../i18n";
+import { AnswerResponseButton } from "./_answer-responses";
 
 type AnswerData = {
     props: {
+        /** The id its submitted event names it by, which the host's
+         * response counts are keyed by; null when it has none (#3996). */
+        rootName?: string | null;
         /** The credit the last submission earned, from 0 to 1; absent
          * when the host hides correctness. */
         creditAchieved?: number;
@@ -134,6 +140,7 @@ export const Answer: BasicComponentWithPassthroughChildren<AnswerData> = ({
     children,
     htmlId,
 }) => {
+    const tContent = useContentT();
     const onServer = useAppSelector(renderingOnServerSelector);
     const id = node.data.id;
     const {
@@ -149,6 +156,7 @@ export const Answer: BasicComponentWithPassthroughChildren<AnswerData> = ({
         forceFullCheckWorkButton,
         forceSmallCheckWorkButton,
         showCorrectness = true,
+        rootName,
     } = node.data.props;
 
     const dispatch = useAppDispatch();
@@ -176,11 +184,16 @@ export const Answer: BasicComponentWithPassthroughChildren<AnswerData> = ({
         </AnswerJustSubmittedContext.Provider>
     );
 
+    const responses = (
+        <AnswerResponseButton rootName={rootName} componentIdx={id} />
+    );
+
     // A container's section-wide check work submits it.
     if (onServer || (delegateCheckWork && !toInput)) {
         return (
             <span id={htmlId} style={answerStyle(false)}>
                 {inputs}
+                {onServer ? null : responses}
             </span>
         );
     }
@@ -194,7 +207,7 @@ export const Answer: BasicComponentWithPassthroughChildren<AnswerData> = ({
         : Boolean(forceFullCheckWorkButton);
     const label =
         (showCorrectness ? submitLabel : submitLabelNoCorrectness) ??
-        (showCorrectness ? "Check Work" : "Submit Response");
+        defaultSubmitLabel(tContent, showCorrectness);
 
     const button = (
         <CheckWorkButton
@@ -229,6 +242,7 @@ export const Answer: BasicComponentWithPassthroughChildren<AnswerData> = ({
                 </DelegatedCheckWorkContext.Provider>
             </AnswerSubmitContext.Provider>
             {delegated ? null : button}
+            {responses}
         </span>
     );
 };

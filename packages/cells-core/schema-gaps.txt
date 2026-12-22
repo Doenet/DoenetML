@@ -69,7 +69,6 @@ premise.text                       #3349
 *@displayValues                    #2866
 *@displayWithAngleBrackets         #2866
 *@dz                               #2866
-*@expanded                         #2866
 *@expandOnCompare                  #2866
 *@extrapolateBackward              #2866
 *@extrapolateForward               #2866
@@ -392,13 +391,11 @@ premise.text                       #3349
 *.widths                           #2866
 *.words                            #2866
 *.xCriticalPoints                  #2866
-*.xIntercept                       #2866
 *.xLabel                           #2866
 *.xs                               #2866
 *.xThreshold                       #2866
 *.xTickScaleFactor                 #2866
 *.yCriticalPoints                  #2866
-*.yIntercept                       #2866
 *.yLabel                           #2866
 *.yThreshold                       #2866
 *.yTickScaleFactor                 #2866
@@ -1361,7 +1358,6 @@ lineSegment.styleNumber            #2866
 list@functionSymbols               #2866
 list@parseScientificNotation       #2866
 list@splitSymbols                  #2866
-list@unordered                     #2866
 list.numItems                      #2866
 list.styleNumber                   #2866
 lorem.styleNumber                  #2866
@@ -2201,15 +2197,11 @@ text.styleNumber                   #2866
 textInput@anchor                   #2866
 textInput@draggable                #2866
 textInput@forAnswer                #2866
-textInput@height                   #2866
 textInput@positionFromAnchor       #2866
-textInput@width                    #2866
 textInput.draggable                #2866
-textInput.height                   #2866
 textInput.prefill                  #2866
 textInput.styleNumber              #2866
 textInput.text                     #2866
-textInput.width                    #2866
 theorem.styleNumber                #2866
 title.styleNumber                  #2866
 title.text                         #2866

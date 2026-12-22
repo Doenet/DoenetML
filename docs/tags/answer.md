@@ -2830,12 +2830,6 @@ steps:
     - { do: submit, name: ansW, expect: {} }
     - { do: submit, name: ansF, expect: {} }
     - { do: submit, name: ansN, expect: { showsOf: [{ name: cr, shows: "1 1 1" }] } }
-expectedFailures:
-    cells:
-        ref: "#3667"
-        reason: "a <when> inside a <when> is refused (a <when> outside an <award>)"
-        fails:
-            - "after step 15 (submit): cr shows"
 ```
 
 ```yaml case
@@ -5226,12 +5220,9 @@ expectedFailures:
             - "after step 2 (reload): shows"
     cells:
         ref: "#3680"
-        reason: "a considerAsResponses naming a label, a matrix or an angle is refused"
+        reason: "a blank text response shows empty, not a blank, and a matrix response is read back after a reload as a tuple"
         fails:
             - "after the load: shows"
-            - 'unexpected error doenet-e0101 at "<text extend=\"$ans.submittedResponses.L\"/>'
-            - 'unexpected error doenet-e0101 at "<math extend=\"$ans.submittedResponses.A\"/>'
-            - 'after step 1 (submit): shows'
             - 'after step 2 (reload): shows'
 ```
 

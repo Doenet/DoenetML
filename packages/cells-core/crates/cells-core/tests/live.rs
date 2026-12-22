@@ -278,7 +278,11 @@ fn census() {
     // `scoring.doenet`'s nine have 63 more, all dead. A text's counts of
     // characters, words and list items, its math and its number (#2988):
     // 12 more, all dead.
-    assert!(golden[0] <= 239 && golden[1] == 463, "{golden:?}");
+    // A section that does not aggregate holds its items' credit all the
+    // same (ANSWERS-1.5, #3656): 1 more live; #3653's props, 1 more live
+    // and 1 more instruction. The
+    // live cap to 241.
+    assert!(golden[0] <= 241 && golden[1] == 464, "{golden:?}");
 }
 
 /// At four seeds, and with every repeat at 0 to 4 iterations, the record

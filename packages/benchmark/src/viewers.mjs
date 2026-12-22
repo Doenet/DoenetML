@@ -125,3 +125,33 @@ export function summarize(rows) {
         };
     });
 }
+
+/**
+ * What each viewer drew of each document, the median over its rounds of
+ * its settled page's elements (`dom_nodes`) and error boxes
+ * (`error_boxes`): times compare only where both drew the document.
+ */
+export function drawn(records) {
+    const by = new Map();
+    for (const r of records) {
+        if ((r.core !== OLD && r.core !== NEW) || r.dom_nodes == null) continue;
+        if (!by.has(r.fixture))
+            by.set(r.fixture, {
+                fixture: r.fixture,
+                [OLD]: { nodes: [], errors: [] },
+                [NEW]: { nodes: [], errors: [] },
+            });
+        const v = by.get(r.fixture)[r.core];
+        v.nodes.push(r.dom_nodes);
+        v.errors.push(r.error_boxes ?? 0);
+    }
+    const mid = (xs) => (xs.length ? median(xs) : null);
+    return [...by.values()]
+        .map((d) => ({
+            fixture: d.fixture,
+            old_nodes: mid(d[OLD].nodes),
+            new_nodes: mid(d[NEW].nodes),
+            new_errors: mid(d[NEW].errors),
+        }))
+        .sort((a, b) => a.fixture.localeCompare(b.fixture));
+}
