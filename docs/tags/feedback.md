@@ -131,43 +131,6 @@ steps:
           references:
               - { ref: $f1.hidden, value: false }
               - { ref: $f2.hidden, value: false }
-expectedFailures:
-    cells:
-        ref: "#2982"
-        reason: "a feedback has no hidden property"
-        fails:
-            - "after the load (variant 1): $f1.hidden is"
-            - "after the load (variant 1): $f2.hidden is"
-            - "after step 1 (submit) (variant 1): $f1.hidden is"
-            - "after step 1 (submit) (variant 1): $f2.hidden is"
-            - "after step 2 (submit) (variant 1): $f1.hidden is"
-            - "after step 2 (submit) (variant 1): $f2.hidden is"
-            - "after step 3 (reload) (variant 1): $f1.hidden is"
-            - "after step 3 (reload) (variant 1): $f2.hidden is"
-            - "after the load (variant 2): $f1.hidden is"
-            - "after the load (variant 2): $f2.hidden is"
-            - "after step 1 (submit) (variant 2): $f1.hidden is"
-            - "after step 1 (submit) (variant 2): $f2.hidden is"
-            - "after step 2 (submit) (variant 2): $f1.hidden is"
-            - "after step 2 (submit) (variant 2): $f2.hidden is"
-            - "after step 3 (reload) (variant 2): $f1.hidden is"
-            - "after step 3 (reload) (variant 2): $f2.hidden is"
-            - "after the load (variant 3): $f1.hidden is"
-            - "after the load (variant 3): $f2.hidden is"
-            - "after step 1 (submit) (variant 3): $f1.hidden is"
-            - "after step 1 (submit) (variant 3): $f2.hidden is"
-            - "after step 2 (submit) (variant 3): $f1.hidden is"
-            - "after step 2 (submit) (variant 3): $f2.hidden is"
-            - "after step 3 (reload) (variant 3): $f1.hidden is"
-            - "after step 3 (reload) (variant 3): $f2.hidden is"
-            - "after the load (variant 4): $f1.hidden is"
-            - "after the load (variant 4): $f2.hidden is"
-            - "after step 1 (submit) (variant 4): $f1.hidden is"
-            - "after step 1 (submit) (variant 4): $f2.hidden is"
-            - "after step 2 (submit) (variant 4): $f1.hidden is"
-            - "after step 2 (submit) (variant 4): $f2.hidden is"
-            - "after step 3 (reload) (variant 4): $f1.hidden is"
-            - "after step 3 (reload) (variant 4): $f2.hidden is"
 ```
 
 ### feedback.no-condition: a feedback with no condition is always shown

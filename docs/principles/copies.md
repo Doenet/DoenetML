@@ -1273,12 +1273,6 @@ doenetML: |
     <p><repeatForSequence copy="$rN"><text>x</text></repeatForSequence></p>
     <p><repeatForSequence copy="$r1"><text>y</text></repeatForSequence></p>
 expect: { shows: "1, 2 7, 7 1x, 2x 7x, 7x 1xy, 2xy" }
-expectedFailures:
-    cells:
-        ref: "#3015"
-        reason: "a copy of a <repeatForSequence> is refused (`cells-banned`), as if it were an extend"
-        fails:
-            - "after the load: shows"
 ```
 
 ### COPIES-1.11: a `<label>` or description written on a copy replaces only the source's

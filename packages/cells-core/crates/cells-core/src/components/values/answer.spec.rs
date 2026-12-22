@@ -1194,4 +1194,27 @@ spec! {
         act("b", "submitAnswer")
         expect { "b.credit" = 1 }
     }
+
+    case "creditByAttempt lowers the credit after each incorrect submission (#3760)" {
+        doenet r#"<answer name="a" creditByAttempt="1 0.8 0.7"><mathInput name="mi"/>x</answer>"#;
+        request { "mi.expr" = "x" }
+        act("a", "submitAnswer")
+        expect { "a.credit" = 1, "a.numIncorrectSubmissions" = 0 }
+        request { "mi.expr" = "y" }
+        act("a", "submitAnswer")
+        expect { "a.credit" = 0 }
+        request { "mi.expr" = "x" }
+        act("a", "submitAnswer")
+        expect { "a.credit" = 0.8, "a.numIncorrectSubmissions" = 1, "a.creditFactorUsed" = 0.8 }
+        request { "mi.expr" = "z" }
+        act("a", "submitAnswer")
+        request { "mi.expr" = "x" }
+        act("a", "submitAnswer")
+        expect { "a.credit" = 0.7 }
+        request { "mi.expr" = "z" }
+        act("a", "submitAnswer")
+        request { "mi.expr" = "x" }
+        act("a", "submitAnswer")
+        expect { "a.credit" = 0.7, "a.numIncorrectSubmissions" = 3 }
+    }
 }

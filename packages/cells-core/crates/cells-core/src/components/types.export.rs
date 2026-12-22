@@ -338,6 +338,9 @@ pub fn accepted_attributes(t: ComponentType) -> Vec<(&'static str, Option<AttrKi
     for &name in PRESENTATION_ATTRS {
         add(name, None);
     }
+    // `isResponse` designates a component written in an award, and is
+    // ignored with a warning anywhere else (#2982): every type takes it.
+    add("isResponse", Some(AttrKind::Flag { default: false }));
     out
 }
 

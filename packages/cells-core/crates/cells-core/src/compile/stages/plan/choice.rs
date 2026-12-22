@@ -97,9 +97,15 @@ impl<'a> Planning<'a> {
             },
             conds,
         ));
+        let at = conditional_content::Props::PORTS;
+        let zero = wiring.hidden(Source::constant(0.0));
         wiring.set_public_sources(conditional_content::Props {
             choice: Source::own(first),
             hide,
+            // Whether it shows nothing (#2982).
+            notChosen: Source::computed(OpSpec::Not, vec![at.choice]),
+            hideWritten: Source::computed(OpSpec::NanTo, vec![at.hide, zero]),
+            hidden: Source::computed(OpSpec::Max, vec![at.notChosen, at.hideWritten]),
         });
         self.tables[t.index()].plans[e.index()].props = wiring.finish().0;
         Ok(())
