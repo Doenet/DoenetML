@@ -9,9 +9,10 @@
 import "../src/index";
 import React, { act } from "react";
 import { createRoot } from "react-dom/client";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { createDoenetStore } from "../src/state/store";
 import { DoenetMLWithStore } from "../src/DoenetML";
+import { cidFromText } from "@doenet/utils";
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -88,7 +89,15 @@ async function answer(data: Record<string, unknown>) {
     });
 }
 
-const saved = { coreKind: "cells", state: "{}" };
+/** A state saved for `<p>a</p>`, the source every case loads. */
+let saved: Record<string, unknown>;
+beforeAll(async () => {
+    saved = {
+        coreKind: "cells",
+        state: "{}",
+        cid: await cidFromText("<p>a</p>"),
+    };
+});
 
 describe("SPLICE.getState", () => {
     it("asks for the saved state, and restarts from the answer", async () => {
@@ -108,9 +117,18 @@ describe("SPLICE.getState", () => {
         expect(requests[0].cid).toEqual(expect.any(String));
         expect(worker.initialize.mock.calls[0][0].initialState).toBe(undefined);
 
-        // Another request's answer, an error, and an answer with nothing
-        // saved leave the request open.
+        // Another request's answer, an error, an answer with nothing saved,
+        // and a state saved for another source (or for none named) leave
+        // the request open.
         await answer({ message_id: "other", state: saved });
+        await answer({
+            message_id: requests[0].message_id,
+            state: { ...saved, cid: await cidFromText("<p>a</p>hello") },
+        });
+        await answer({
+            message_id: requests[0].message_id,
+            state: { coreKind: "cells", state: "{}" },
+        });
         await answer({ message_id: requests[0].message_id, error: "x" });
         await answer({ message_id: requests[0].message_id, state: null });
         expect(worker.initialize).toHaveBeenCalledTimes(1);
@@ -124,7 +142,7 @@ describe("SPLICE.getState", () => {
         // One request, one answer.
         await answer({
             message_id: requests[0].message_id,
-            state: { coreKind: "cells", state: "later" },
+            state: { ...saved, state: "later" },
         });
         expect(worker.initialize).toHaveBeenCalledTimes(2);
     });
@@ -140,5 +158,31 @@ describe("SPLICE.getState", () => {
             await new Promise((r) => setTimeout(r, 20));
             expect(requests, JSON.stringify(props)).toHaveLength(0);
         }
+    });
+
+    it("writes the source's cid into each state it reports", async () => {
+        const { worker, requests } = await mount({
+            flags: { allowSaveState: true },
+        });
+        const posted: any[] = [];
+        const spy = window.postMessage as unknown as ReturnType<typeof vi.fn>;
+        spy.mockImplementation((data: any) => {
+            if (data?.subject === "SPLICE.reportScoreAndState")
+                posted.push(data);
+            if (data?.subject === "SPLICE.getState") requests.push(data);
+        });
+        const reporter = worker.setStateReporter.mock.calls.at(-1)![0] as (
+            r: unknown,
+        ) => Promise<void>;
+        await reporter({
+            score: 0.5,
+            state: { coreKind: "cells", state: "s" },
+        });
+        expect(posted).toHaveLength(1);
+        expect(posted[0].state).toEqual({
+            coreKind: "cells",
+            state: "s",
+            cid: await cidFromText("<p>a</p>"),
+        });
     });
 });
