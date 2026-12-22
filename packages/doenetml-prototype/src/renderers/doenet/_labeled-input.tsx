@@ -61,6 +61,7 @@ export function LabeledInput({
     className,
     bare = false,
     wrapTrailing = false,
+    stacked = false,
     htmlId,
     labelProps,
     server,
@@ -74,6 +75,9 @@ export function LabeledInput({
     /** The check-work button in an inline-flex span of its own, as
      * `DoenetViewer`'s text input puts its trailing controls. */
     wrapTrailing?: boolean;
+    /** The control and its check-work button in a column, capped at the
+     * text's width, as `DoenetViewer` stacks an expanded text input's. */
+    stacked?: boolean;
     htmlId?: string;
     labelProps: InputLabelProps;
     server: React.ReactNode;
@@ -82,7 +86,9 @@ export function LabeledInput({
     const checkWork = useDelegatedCheckWork(htmlId);
     if (onServer) {
         return (
-            <span className={className} id={htmlId}>
+            // Bare, the class is the control's (DoenetViewer's styles for
+            // it would land on this span too).
+            <span className={bare ? undefined : className} id={htmlId}>
                 {server}
             </span>
         );
@@ -99,6 +105,9 @@ export function LabeledInput({
             <span
                 style={{
                     display: "inline-flex",
+                    ...(stacked
+                        ? { flexDirection: "column", maxWidth: "100%" }
+                        : {}),
                     alignItems: "flex-start",
                     verticalAlign: "baseline",
                 }}
@@ -118,48 +127,6 @@ export function LabeledInput({
                 )}
             </span>
             {end ? label : null}
-        </span>
-    );
-}
-
-/**
- * A control inside its label, the label's text before it (or after it, as
- * `labelPosition` says): the prototype's own markup, which the slider
- * keeps until it is drawn as `DoenetViewer` draws it. The label names the
- * control even when the label is empty, by the text the control shows. On
- * a server it renders as `server`, with no control.
- */
-export function WrappedLabeledInput({
-    className,
-    htmlId,
-    labelProps,
-    server,
-    children,
-}: React.PropsWithChildren<{
-    className: string;
-    htmlId?: string;
-    labelProps: InputLabelProps;
-    server: React.ReactNode;
-}>) {
-    const onServer = useAppSelector(renderingOnServerSelector);
-    if (onServer) {
-        return (
-            <span className={className} id={htmlId}>
-                {server}
-            </span>
-        );
-    }
-    return (
-        <span className={`${className} input`} id={htmlId}>
-            <label className={`input-label-${labelProps.labelPosition}`}>
-                <span className="input-label">
-                    {processLabelWithMath(
-                        labelProps.label,
-                        labelProps.labelHasLatex,
-                    )}
-                </span>
-                {children}
-            </label>
         </span>
     );
 }
@@ -184,7 +151,13 @@ function inputLabel(htmlId: string | undefined, labelProps: InputLabelProps) {
                 end ? { marginInlineStart: "2px" } : { marginInlineEnd: "2px" }
             }
         >
-            {processLabelWithMath(labelProps.label, labelProps.labelHasLatex)}
+            {/* `DoenetViewer`'s `<label>` component draws its own span. */}
+            <span>
+                {processLabelWithMath(
+                    labelProps.label,
+                    labelProps.labelHasLatex,
+                )}
+            </span>
         </label>
     );
 }

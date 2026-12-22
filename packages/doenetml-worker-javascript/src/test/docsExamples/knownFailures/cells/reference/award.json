@@ -3,16 +3,8 @@
         "ref": "#2990",
         "reason": "cells-unsupported: unsupported: <award caseInsensitiveMatch>"
     },
-    "reference/award.mdx#5563d3bef2": {
-        "ref": "#2993",
-        "reason": "cells-unsupported-attribute: attribute 'feedbackText' is not supported on <award> in this core: nothing reads it, so the tag is made without it"
-    },
     "reference/award.mdx#d92c804de9": {
         "ref": "#2993",
         "reason": "cells-unsupported-attribute: attribute 'feedbackText' is not supported on <award> in this core: nothing reads it, so the tag is made without it"
-    },
-    "reference/award.mdx#f5b18be343": {
-        "ref": "#2993",
-        "reason": "cells-unsupported-attribute: attribute 'feedbackCodes' is not supported on <award> in this core: nothing reads it, so the tag is made without it"
     }
 }

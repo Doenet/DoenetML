@@ -30,30 +30,30 @@ export const Document: BasicComponentWithPassthroughChildren<DocumentData> = ({
         },
         [store],
     );
-    // The frame, as `DoenetViewer` draws it: `div.doenet-viewer` (whose
-    // styles the old renderers' CSS is scoped to) around the document. It
-    // names the theme as `DoenetViewer`'s host does, so the document's
-    // colors follow the `darkMode` setting. The document names it too: as
-    // a root of the prototype's CSS (postcss.config.js), it takes the
-    // theme's variables itself rather than inheriting them.
+    // The frame, as `DoenetViewer` draws it: a `div[data-theme]` naming
+    // the theme (so the document's colors follow the `darkMode` setting),
+    // holding `div.doenet-viewer` (whose styles the old renderers' CSS is
+    // scoped to) and then `div.before-keyboard`. Inside the viewer, first
+    // the `role="status"` region where `DoenetViewer` reports saved work it
+    // could not load (the prototype has no such report yet, so it is
+    // empty), then the document.
     const theme = useAppSelector(darkModeSelector) ? "dark" : "light";
     const titleId = node.data.props?.title;
     return (
-        <div className="doenet-viewer" data-theme={theme}>
-            <div
-                className="doenet-document"
-                id={htmlId}
-                data-theme={theme}
-                ref={onMount}
-            >
-                {titleId != null ? (
-                    <h1 className="heading document-title">
-                        <Element id={titleId} ancestors={ancestors} />
-                    </h1>
-                ) : null}
-                {children}
-                <SubmitAllButton node={node as any} htmlId={htmlId} />
+        <div data-theme={theme}>
+            <div className="doenet-viewer">
+                <div role="status" />
+                <div className="doenet-document" id={htmlId} ref={onMount}>
+                    {titleId != null ? (
+                        <h1 className="heading document-title">
+                            <Element id={titleId} ancestors={ancestors} />
+                        </h1>
+                    ) : null}
+                    {children}
+                    <SubmitAllButton node={node as any} htmlId={htmlId} />
+                </div>
             </div>
+            <div className="before-keyboard" />
         </div>
     );
 };

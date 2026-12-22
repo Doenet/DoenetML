@@ -94,14 +94,24 @@ describe("scoping the prototype's CSS", () => {
         ).toBe(css);
     });
 
-    it("puts DoenetML.css's dark theme on the roots that carry it", async () => {
+    it("puts DoenetML.css's dark theme on the roots inside a themed element", async () => {
         const { selectors } = await scope(
             `[data-theme="dark"] { --canvas: #121212 }
+             [data-theme="dark"] .smart-label-pure { color: white }
              .doenet-viewer h1 { font-size: 2em }`,
             "src/styles/layout.css",
         );
         expect(selectors).toEqual([
-            [`${ROOTS}[data-theme="dark"]`, `${ROOTS} [data-theme="dark"]`],
+            [
+                `[data-theme="dark"] ${ROOTS}`,
+                `${ROOTS}[data-theme="dark"]`,
+                `${ROOTS} [data-theme="dark"]`,
+            ],
+            [
+                `[data-theme="dark"] ${ROOTS} .smart-label-pure`,
+                `${ROOTS}[data-theme="dark"] .smart-label-pure`,
+                `${ROOTS} [data-theme="dark"] .smart-label-pure`,
+            ],
             [".doenet-viewer h1"],
         ]);
     });

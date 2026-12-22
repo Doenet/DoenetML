@@ -7,10 +7,6 @@
         "ref": "#2991",
         "reason": "cells-unsupported-attribute: attribute 'displayDigitsForResponses' is not supported on <answer> in this core: nothing reads it, so the tag is made without it"
     },
-    "reference/answer.mdx#60c21927bd": {
-        "ref": "#2991",
-        "reason": "cells-unknown-prop: component 'ans' has no prop 'feedbacks'"
-    },
     "reference/answer.mdx#72315f3549": {
         "ref": "#2991",
         "reason": "cells-unsupported-attribute: attribute 'disableAfterCorrect' is not supported on <answer> in this core: nothing reads it, so the tag is made without it"
