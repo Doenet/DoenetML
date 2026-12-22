@@ -1,12 +1,4 @@
 {
-    "reference/choiceInput.mdx#342e344ce8": {
-        "ref": "#2995",
-        "reason": "preselectChoice is an unsupported attribute: nothing starts selected",
-        "fails": [
-            "after the load: shows",
-            "after the load: unexpected error cells-unsupported-attribute at \"<choiceInput name=\\\"preselected\\\" preselectChoice=\\\"2\\\">"
-        ]
-    },
     "reference/choiceInput.mdx#463bb80c2a": {
         "ref": "#2995",
         "reason": "bindValueTo is an unsupported attribute: the choice input is bound to nothing",
@@ -22,27 +14,15 @@
         "reason": "selectedValues shows only the first chosen, and a blank with none",
         "fails": ["after the load: shows", "after step 1 (choose): shows"]
     },
-    "reference/choiceInput.mdx#7e6f8c35a8": {
-        "ref": "#2995",
-        "reason": "numChoices is not a property",
-        "fails": [
-            "after the load: shows",
-            "after the load: unexpected error cells-unknown-prop at \"$question1.numChoices\""
-        ]
-    },
     "reference/choiceInput.mdx#8208a0cb40": {
         "ref": "#3691",
         "reason": "selectedIndices shows only the first chosen, and a blank with none",
         "fails": ["after the load: shows", "after step 1 (choose): shows"]
     },
     "reference/choiceInput.mdx#b32cbdf077": {
-        "ref": "#2993, #2995",
-        "reason": "a choice's feedbackText is refused, and a choice input has no feedbacks property",
+        "ref": "#3755",
+        "reason": "a choice of a selectMultiple input is not submitted, so the submitted choices give no feedbacks",
         "fails": [
-            "after the load: shows",
-            "unexpected error cells-unsupported-attribute at",
-            "unexpected error cells-unknown-prop at",
-            "after step 1 (choose): shows",
             "after step 2 (submit): shows",
             "after step 4 (submit): shows"
         ]
@@ -60,14 +40,10 @@
     },
     "reference/choiceInput.mdx#bec8664973": {
         "ref": "#3536",
-        "reason": "a list in a comparison is an error, so no case is shown",
+        "reason": "a list of one isn't equal to its entry, so no case shows after a choice",
         "fails": [
-            "after the load: shows",
-            "after the load: unexpected error cells-bad-math at \"<conditionalContent>",
             "after step 1 (choose): shows",
-            "after step 1 (choose): unexpected error cells-bad-math at \"<conditionalContent>",
-            "after step 2 (choose): shows",
-            "after step 2 (choose): unexpected error cells-bad-math at \"<conditionalContent>"
+            "after step 2 (choose): shows"
         ]
     },
     "reference/choiceInput.mdx#cc7932e804": {
@@ -81,10 +57,6 @@
     "reference/choiceInput.mdx#dc8339258e": {
         "ref": "#2995",
         "reason": "choiceTexts is not a property",
-        "fails": [
-            "after the load: shows",
-            "after the load: unexpected error cells-unknown-prop at \"$question1.choiceTexts\"",
-            "after the load: unexpected error cells-unknown-prop at \"$question1.choiceTexts[2]\""
-        ]
+        "fails": ["after the load: shows"]
     }
 }

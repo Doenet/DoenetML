@@ -198,17 +198,46 @@ pub(super) fn plan_random(
                         "<{tag}> with a `from` or `step` that is no number needs a `to`"
                     ))
                 })?;
-            let dist = Dist::Sequence {
-                replace: true,
-                order: Order::Unsorted,
-                avoid: Avoid::Nothing,
-            };
-            (dist, vec![from, step, to], p.exclude)
+            if let Some(at) = empty_sequence(&from, &step, &to, &p.exclude) {
+                ctx.unusable_parameters(
+                    "cells-choice-domain",
+                    Some(at),
+                    &format!(
+                        "<{tag} type=\"discreteUniform\">: its from, step, to and exclude leave no value to draw, so nothing can be drawn"
+                    ),
+                );
+                // Draws of no distribution: blanks (DIAGNOSTICS-2.5).
+                (
+                    Dist::Uniform,
+                    vec![Source::absent(), Source::absent()],
+                    Vec::new(),
+                )
+            } else {
+                // A step of 0 from a `from` that is `to`: that one value
+                // (#3935), as a step of 1 makes it.
+                let step = match step {
+                    Source::Leaf(Leaf::Given(v) | Leaf::Const(v)) if v == 0.0 => {
+                        Source::constant(1.0)
+                    }
+                    step => step,
+                };
+                let dist = Dist::Sequence {
+                    replace: true,
+                    order: Order::Unsorted,
+                    avoid: Avoid::Nothing,
+                };
+                (dist, vec![from, step, to], p.exclude)
+            }
         }
         "gaussian" => {
             refuse_unused(&range_attrs, "gaussian")?;
             refuse_unused(&more_attrs, "gaussian")?;
             let mean = p.mean.unwrap_or_else(|| Source::constant(0.0));
+            let spread = if p.standard_deviation.is_some() || p.variance.is_none() {
+                "standardDeviation"
+            } else {
+                "variance"
+            };
             let sd = match (p.standard_deviation, p.variance) {
                 (Some(sd), _) => sd,
                 (None, None) => Source::constant(1.0),
@@ -229,8 +258,10 @@ pub(super) fn plan_random(
             if let (Some(m), Some(d)) = (literal(&mean), literal(&sd))
                 && !crate::program::dists::valid_normal(m, d)
             {
-                ctx.warn(
+                let at = if m.is_finite() { spread } else { "mean" };
+                ctx.unusable_parameters(
                     "doenet-w0126",
+                    Some(at),
                     &format!(
                         "Invalid mean ({m}) or standardDeviation ({d}) for a gaussian random variable. The mean must be a finite number, and the standardDeviation (or the variance it is derived from) must be finite and non-negative. No numbers can be sampled."
                     ),
@@ -292,6 +323,47 @@ pub(super) fn plan_random(
         probability: report("probability"),
     };
     Ok((wiring, props))
+}
+
+/// The attribute at fault when a discrete uniform's `from`, `step`, `to`
+/// and excludes, all literals, leave no value to draw; None when they
+/// leave one, or are not all literals.
+fn empty_sequence(
+    from: &Source,
+    step: &Source,
+    to: &Source,
+    excludes: &[Source],
+) -> Option<&'static str> {
+    let literal = |s: &Source| match s {
+        Source::Leaf(Leaf::Given(v) | Leaf::Const(v)) => Some(*v),
+        _ => None,
+    };
+    let (f, s, t) = (literal(from)?, literal(step)?, literal(to)?);
+    let excluded: Vec<f64> = excludes.iter().map(literal).collect::<Option<_>>()?;
+    if !f.is_finite() {
+        return Some("from");
+    }
+    if !t.is_finite() {
+        return Some(if s.is_finite() { "to" } else { "step" });
+    }
+    // A step of 0 makes the one value `from` when `to` is it (#3935).
+    if !s.is_finite() || (s == 0.0 && (f != t || excluded.contains(&f))) {
+        return Some("step");
+    }
+    if s == 0.0 {
+        return None;
+    }
+    let count = crate::program::sequence_count(f, s, t);
+    if count.is_nan() || count < 1.0 {
+        return Some("to");
+    }
+    if count <= excluded.len() as f64 {
+        let left = (0..count as u64).any(|k| !excluded.contains(&(f + s * k as f64)));
+        if !left {
+            return Some("exclude");
+        }
+    }
+    None
 }
 
 /// A discrete uniform sampler's `from`, `step` and `to`, defaulted as the
@@ -409,6 +481,12 @@ pub(super) fn plan_draws_avoiding(
             n: byte(n),
             n_exclude,
         };
+        // A sampler's draw drawn again as many times as it was resampled
+        // (#3011).
+        let draw = match on.resample {
+            Some(count) => wiring.hidden(Source::computed(OpSpec::Reseed, vec![draw, count])),
+            None => draw,
+        };
         let mut args = vec![draw];
         args.extend(&inputs);
         let head = wiring.entry(0);
@@ -432,7 +510,7 @@ fn moments(wiring: &mut ElemWiring, dist: Dist, inputs: Vec<Port>) -> [Port; 3] 
 /// props from what that reports. Each sampler's `Attrs`, `attr` and
 /// `Planned` are its own, so this is a macro over their names.
 macro_rules! plan_random_sampler {
-    ($ctx:ident, $attrs:ident, $n:ident, $count:ident) => {{
+    ($ctx:ident, $attrs:ident, $n:ident, $count:ident, $resample:expr $(, $extra:ident: $val:expr)*) => {{
         let more = $crate::components::structure::distributions::MoreParams {
             log_mean: $attrs.logMean,
             log_standard_deviation: $attrs.logStandardDeviation,
@@ -482,6 +560,7 @@ macro_rules! plan_random_sampler {
                     attr::probability,
                 ],
                 children: false,
+                resample: $resample,
             },
         };
         let (mut wiring, p) = plan_random($ctx, $n, params)?;
@@ -497,6 +576,7 @@ macro_rules! plan_random_sampler {
             numDraws: p.num_draws,
             numTrials: p.num_trials,
             probability: p.probability,
+            $($extra: $val,)*
         });
         Ok(wiring)
     }};
@@ -508,7 +588,7 @@ pub(super) use plan_random_sampler;
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let attrs = Attrs::of(ctx.record());
     let n = draw_count("numToSelect", attrs.numToSelect)?;
-    plan_random_sampler!(ctx, attrs, n, numToSelect)
+    plan_random_sampler!(ctx, attrs, n, numToSelect, None)
 }
 
 #[cfg(test)]

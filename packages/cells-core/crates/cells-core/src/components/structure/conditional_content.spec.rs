@@ -31,7 +31,7 @@ spec! {
                     <case condition="$n > 0"><number name="x">1</number></case>
                     <else><number name="x">0</number></else>
                   </conditionalContent>"#;
-        request { "n.value" = f64::NAN }
+        request { "n.value" = crate::program::MISSING }
         expect { "cc.choice" = 2, "cc.x.value" = 0 }
     }
 
@@ -94,7 +94,7 @@ spec! {
                   </conditionalContent>
                   <number name="out">$cc.r</number>"#;
         expect { "out.value" = 5 }
-        request { "n.value" = f64::NAN }
+        request { "n.value" = crate::program::MISSING }
         expect { "out.value" = 1 }
         request { "n.value" = 3 }
         expect { "out.value" = 2 }
@@ -187,6 +187,40 @@ spec! {
                   </conditionalContent>
                   <number>$cc.x</number>"#;
         diagnostics["doenet-e0093"]
+    }
+
+    case "a one-pick select stands for the component it picks in a branch" {
+        doenet r#"<boolean name="b">true</boolean>
+                  <conditionalContent name="cc">
+                    <case condition="$b"><select name="x"><option><number>1</number></option><option><number>1</number></option></select></case>
+                    <else><number name="x">2</number></else>
+                  </conditionalContent>
+                  <number name="m">$cc.x</number>"#;
+        expect { "m.value" = 1 }
+    }
+
+    case "a conditional whose every case shows a number stands for the one it shows in a branch" {
+        doenet r#"<boolean name="b">true</boolean>
+                  <conditionalContent name="cc">
+                    <case condition="$b"><conditionalContent name="x"><case condition="false"><number>1</number></case><else><number>7</number></else></conditionalContent></case>
+                    <else><number name="x">2</number></else>
+                  </conditionalContent>
+                  <conditionalContent name="dd">
+                    <case condition="$b"><conditionalContent name="y"><case condition="false"><number>1</number></case></conditionalContent></case>
+                    <else><number name="y">2</number></else>
+                  </conditionalContent>
+                  <number name="m">$cc.x</number><number name="n">$dd.y</number>"#;
+        expect { "m.value" = 7, "n.value" = crate::program::MISSING }
+    }
+
+    case "a one-pick select of a text and one of a number differ" {
+        doenet r#"<boolean name="b">true</boolean>
+                  <conditionalContent name="cc">
+                    <case condition="$b"><select name="x"><option><text>a</text></option></select></case>
+                    <else><select name="x"><option><number>1</number></option></select></else>
+                  </conditionalContent>
+                  <p>$cc.x</p>"#;
+        diagnostics["doenet-e0094"]
     }
 
     case "a group of one component stands for it in a branch" {

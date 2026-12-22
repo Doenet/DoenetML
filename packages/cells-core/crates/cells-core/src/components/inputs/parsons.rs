@@ -70,7 +70,7 @@ component! {
         partialCredit: by_planner,
         // Whether a student changed it: the bridge writes 1 with a
         // student's write (ADR 0094), and so does `updateArrangement`.
-        valueChanged: by_planner { interactive },
+        valueChanged: by_planner { interactive, boolean },
     }
     alternate_names {
         immediateValueChanged: valueChanged,
@@ -290,6 +290,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         let draw = wiring.draw(DrawOn {
             attrs: &[attr::shuffle],
             children: true,
+            resample: None,
         });
         let mut args = vec![draw];
         args.extend((1..=n).map(|k| wiring.hidden(Source::constant(k as f64))));

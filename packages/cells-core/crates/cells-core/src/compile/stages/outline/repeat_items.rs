@@ -347,6 +347,7 @@ impl Outlining<'_> {
     ) {
         let rd = Reader::new(self.dast, &self.settled);
         let Some((bt, x)) = rd.one_per_iteration(rt, re) else {
+            self.record_item(t, e, sub, p, rt, re);
             return;
         };
         let item = self.outlined(bt).elems[x.index()].component_type;
@@ -362,6 +363,54 @@ impl Outlining<'_> {
         it.planned_as = item;
         // A path through the item walked before it was typed (`$w.x`) is
         // walked again.
+        self.ar.forget_walks();
+    }
+
+    /// The item of repeat `e` of template `t` (body `sub`), whose `for`
+    /// (`p`) names repeat `re` of template `rt` or a group holding only
+    /// it, whose iterations each hold several components: a record, each
+    /// name after it (`$d.P`) naming that component of the iteration
+    /// (CHOICES-1.5). Not when the path to it holds a dynamic index,
+    /// which is planned where the repeat sits.
+    fn record_item(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        sub: TemplateId,
+        p: RefId,
+        rt: TemplateId,
+        re: ElemId,
+    ) {
+        let Body::Repeat { template: body } = self.outlined(rt).elems[re.index()].body else {
+            return;
+        };
+        let base = &self.ar.refs[p.index()];
+        let dynamic = |s: &Step| match s {
+            Step::Iter(ix) | Step::Item(_, ix) => {
+                ix.terms.iter().any(|t| matches!(t, IndexTerm::Cell(_)))
+            }
+            _ => false,
+        };
+        if base.steps.iter().any(dynamic) {
+            return;
+        }
+        let at_group =
+            Reader::new(self.dast, &self.settled).static_target(&self.ar, t, p) != Some((rt, re));
+        let mut steps: Vec<Step> = base.steps.iter().map(|s| s.shifted(1)).collect();
+        if at_group {
+            steps.pop();
+            steps.push(Step::Elem(re));
+        }
+        steps.push(Step::Iter(IndexPlan {
+            terms: vec![IndexTerm::Iter(0)],
+        }));
+        let record = Record {
+            hops: base.hops + 1,
+            steps,
+            body,
+        };
+        crate::compile::read::record_read(&mut self.work.reads, t, e, p);
+        self.settled.records.insert(sub, record);
         self.ar.forget_walks();
     }
 

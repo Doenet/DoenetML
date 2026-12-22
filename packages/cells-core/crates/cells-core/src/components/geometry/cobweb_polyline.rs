@@ -123,7 +123,10 @@ const INVALID_POINT: (&str, &str) = (
 /// no point; None when not given.
 fn point_attr(ctx: &mut PlanCtx<'_, '_>, p: Option<PointAttr>) -> Result<Option<GivenPoint>> {
     Ok(match p {
-        Some(PointAttr::NotAPoint(crate::error::Error::BadMath { .. })) => {
+        Some(
+            PointAttr::NotAPoint(crate::error::Error::BadMath { .. })
+            | PointAttr::OtherDims(_, crate::error::Error::BadMath { .. }),
+        ) => {
             let w = ctx.warn(INVALID_POINT.0, INVALID_POINT.1);
             Some(GivenPoint::Tuple([
                 Source::undefined(w),
@@ -165,14 +168,8 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let given_n = wiring.hidden_wire(
         Wire::attr(attr::numPoints, attrs.numPoints.clone()).unwrap_or_else(|| Wire::constant(1.0)),
     );
-    let at_least = wiring.hidden(Source::op(
-        OpSpec::Max,
-        vec![Arg::Own(given_n), Arg::Const(0.0)],
-    ));
-    let live = wiring.hidden(Source::op(
-        OpSpec::Min,
-        vec![Arg::Own(at_least), Arg::Const(cap as f64)],
-    ));
+    let at_least = wiring.hidden(Source::computed_k(OpSpec::Max, given_n, 0.0));
+    let live = wiring.hidden(Source::computed_k(OpSpec::Min, at_least, cap as f64));
     let threshold = wiring.hidden_wire(
         Wire::attr(attr::attractThreshold, attrs.attractThreshold.clone())
             .unwrap_or_else(|| Wire::constant(0.5)),
@@ -232,10 +229,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                     let b: Vec<Port> = b.into_iter().map(|s| wiring.hidden(s)).collect();
                     let mut mid = |lo: Port, hi: Port| {
                         let sum = wiring.hidden(Source::computed(OpSpec::Add, vec![lo, hi]));
-                        wiring.hidden(Source::op(
-                            OpSpec::Mul,
-                            vec![Arg::Own(sum), Arg::Const(0.5)],
-                        ))
+                        wiring.hidden(Source::computed_k(OpSpec::Mul, sum, 0.5))
                     };
                     [mid(b[0], b[1]), mid(b[2], b[3])]
                 }
@@ -278,10 +272,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                     let y = wiring.hidden(y);
                     [
                         Wire::from(x),
-                        Wire::from(Source::op(
-                            OpSpec::BlankTo,
-                            vec![Arg::Own(y), Arg::Const(0.0)],
-                        )),
+                        Wire::from(Source::computed_k(OpSpec::BlankTo, y, 0.0)),
                     ]
                 }
                 // Another math: its value, `y` 0.
@@ -304,10 +295,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         // the current core reads it.
         let (ax, ay) = if k % 2 == 1 {
             let ax = if k == 1 {
-                wiring.hidden(Source::op(
-                    OpSpec::BlankTo,
-                    vec![Arg::Own(px), Arg::Const(NO_VALUE)],
-                ))
+                wiring.hidden(Source::computed_k(OpSpec::BlankTo, px, NO_VALUE))
             } else {
                 px
             };
@@ -386,21 +374,12 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         });
     }
     let count = count.unwrap_or_else(|| wiring.hidden_wire(Wire::constant(0.0)));
-    let graded = wiring.hidden(Source::op(
-        OpSpec::Sub,
-        vec![Arg::Own(live), Arg::Const(1.0)],
-    ));
-    let graded = wiring.hidden(Source::op(
-        OpSpec::Max,
-        vec![Arg::Own(graded), Arg::Const(0.0)],
-    ));
+    let graded = wiring.hidden(Source::computed_k(OpSpec::Sub, live, 1.0));
+    let graded = wiring.hidden(Source::computed_k(OpSpec::Max, graded, 0.0));
     // `count / of`, 0 with none graded.
     let fraction = |wiring: &mut ElemWiring, of: Port| {
         let q = wiring.hidden(Source::computed(OpSpec::Div, vec![count, of]));
-        Wire::from(Source::op(
-            OpSpec::NanTo,
-            vec![Arg::Own(q), Arg::Const(0.0)],
-        ))
+        Wire::from(Source::computed_k(OpSpec::NanTo, q, 0.0))
     };
     let fraction_correct = fraction(&mut wiring, graded);
     let required = wiring.hidden_wire(
@@ -411,14 +390,8 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         .unwrap_or_else(|| Wire::constant(0.0)),
     );
     // `2 r - 1` vertices for `r > 0` iterations, else none.
-    let twice = wiring.hidden(Source::op(
-        OpSpec::Mul,
-        vec![Arg::Own(required), Arg::Const(2.0)],
-    ));
-    let less = wiring.hidden(Source::op(
-        OpSpec::Sub,
-        vec![Arg::Own(twice), Arg::Const(1.0)],
-    ));
+    let twice = wiring.hidden(Source::computed_k(OpSpec::Mul, required, 2.0));
+    let less = wiring.hidden(Source::computed_k(OpSpec::Sub, twice, 1.0));
     let adjusted = wiring.hidden(Source::computed(OpSpec::Max, vec![graded, less]));
     let fraction_adjusted = fraction(&mut wiring, adjusted);
 
@@ -439,11 +412,8 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         })
         .collect();
     wiring.set_sequence("iterateValues", iterates);
-    let n1 = wiring.hidden(Source::op(
-        OpSpec::Add,
-        vec![Arg::Own(live), Arg::Const(1.0)],
-    ));
-    let halved = wiring.hidden(Source::op(OpSpec::Mul, vec![Arg::Own(n1), Arg::Const(0.5)]));
+    let n1 = wiring.hidden(Source::computed_k(OpSpec::Add, live, 1.0));
+    let halved = wiring.hidden(Source::computed_k(OpSpec::Mul, n1, 0.5));
     let n_iterates = Wire::computed(OpSpec::Ceil, vec![halved]);
 
     // A row past the live length hides, and every row with the cobweb.
@@ -455,7 +425,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let rows = wiring.hidden(Source::computed(OpSpec::Mul, vec![live, not_hidden]));
     wiring.set_hides(
         (1..=cap)
-            .map(|k| Source::op(OpSpec::Lt, vec![Arg::Own(rows), Arg::Const(k as f64)]).into())
+            .map(|k| Source::computed_k(OpSpec::Lt, rows, k as f64).into())
             .collect(),
     );
     let [variable, curve, xmin, xmax, samples] = function_curve;

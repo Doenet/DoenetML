@@ -2,25 +2,25 @@ import React from "react";
 import { BasicComponentWithPassthroughChildren } from "../types";
 import { SubmitAllButton } from "./_check-work";
 import type { PPropsInText } from "@doenet/doenetml-worker";
+import { useAppSelector } from "../../state/hooks";
+import { elementsArraySelector } from "../../state/redux-slices/dast";
 
 export const P: BasicComponentWithPassthroughChildren<{
     props: PPropsInText;
-}> = ({ children, node, htmlId }) => {
-    const ref = React.useRef<HTMLDivElement>(null);
-    const leads = useLeadsListItem(ref);
+}> = ({ children, node, ancestors, htmlId }) => {
+    const leadsListItem = useAppSelector((state) =>
+        leadsItsListItem(node.data.id, ancestors, elementsArraySelector(state)),
+    );
+    // As `DoenetViewer`'s: a `<div>` with the paragraph role, which a
+    // `<div>` lacks. The paragraph that leads a list item is presentational
+    // instead, so the item's marker stays part of its text for a screen
+    // reader, and sits level with the marker.
     return (
         <div
             className="para"
             id={htmlId}
-            ref={ref}
-            // A `<div>` is an anonymous `generic` node, so a paragraph has
-            // its role written out, as in `DoenetViewer` (#2927). The one that
-            // leads a list item is presentational instead, to keep the item's
-            // marker in its text run;
-            role={leads ? "presentation" : "paragraph"}
-            // and, as there, its top margin is dropped, so it sits on the
-            // marker's line.
-            style={leads ? { marginTop: 0 } : undefined}
+            role={leadsListItem ? "presentation" : "paragraph"}
+            style={leadsListItem ? { marginTop: 0 } : undefined}
         >
             {children}
             <SubmitAllButton node={node as any} htmlId={htmlId} />
@@ -29,35 +29,20 @@ export const P: BasicComponentWithPassthroughChildren<{
 };
 
 /**
- * Whether the element `ref` holds is what its `<li>` draws first, past the
- * whitespace an author indents with: as `DoenetViewer`'s `list.tsx` marks
- * the leading paragraph of a list item. A paragraph that isn't drawn (a
- * hidden one) isn't in the page, so the next one leads. Looked at again as
- * the item's children change.
+ * Whether the paragraph `id` is the first thing in its parent, a list item
+ * (text that is only white space aside). The parent is the closest ancestor
+ * in the chain (`<id>(<annotation>)-…`).
  */
-function useLeadsListItem(ref: React.RefObject<HTMLElement | null>) {
-    const [leads, setLeads] = React.useState(false);
-    React.useLayoutEffect(() => {
-        const el = ref.current;
-        const item = el?.parentElement;
-        if (!el || item?.tagName !== "LI") {
-            setLeads(false);
-            return;
-        }
-        const check = () => {
-            const first = Array.from(item.childNodes).find(
-                (child) =>
-                    !(
-                        child.nodeType === Node.TEXT_NODE &&
-                        (child.textContent ?? "").trim() === ""
-                    ) && child.nodeType !== Node.COMMENT_NODE,
-            );
-            setLeads(first === el);
-        };
-        check();
-        const observer = new MutationObserver(check);
-        observer.observe(item, { childList: true });
-        return () => observer.disconnect();
-    }, [ref]);
-    return leads;
+function leadsItsListItem(
+    id: number,
+    ancestors: string,
+    elements: readonly any[],
+): boolean {
+    const parentId = Number(ancestors.match(/^(\d+)\(/)?.[1]);
+    const parent = Number.isNaN(parentId) ? undefined : elements[parentId];
+    if (parent?.name !== "li") return false;
+    const first = (parent.children ?? []).find(
+        (child: unknown) => !(typeof child === "string" && child.trim() === ""),
+    );
+    return typeof first === "object" && first != null && first.id === id;
 }

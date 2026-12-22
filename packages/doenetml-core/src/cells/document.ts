@@ -12,11 +12,7 @@
  */
 import { Core } from "@doenet/cells-core/pkg/cells_wasm.js";
 import type { DastElement, DastNodes, DastRoot } from "@doenet/parser";
-import { savedStateMismatch } from "@doenet/utils/saved-state";
-// The flags' source alone: the package's index brings a math engine, which
-// the cells worker, which takes this document, must not carry.
-import { defaultFlags } from "../../../utils/src/flags/flags";
-import type { DiagnosticRecord as UtilsDiagnosticRecord } from "@doenet/utils";
+import { savedStateMismatch } from "./bridge/savedState";
 import { CellsBridge } from "./bridge/bridge";
 import { parseView } from "./bridge/viewJson";
 import { cellsDiagnosticRecords } from "./bridge/diagnostics";
@@ -77,8 +73,11 @@ import type {
 import type { CellsCoreHandle } from "./handle";
 
 /** The flags a document loads with when its input sets none: the viewer's
- * defaults, so every consumer loads alike. */
-const DEFAULT_FLAGS: Required<
+ * defaults (`defaultFlags` of `@doenet/utils`), so every consumer loads
+ * alike. They are written out here, as the API depends on cells-core and
+ * the parser alone; a test of the worker's (`flags.test.ts`) holds them
+ * equal. */
+export const DEFAULT_FLAGS: Required<
     Pick<
         Flags,
         | "showCorrectness"
@@ -88,11 +87,11 @@ const DEFAULT_FLAGS: Required<
         | "readOnly"
     >
 > = {
-    showCorrectness: defaultFlags.showCorrectness,
-    showFeedback: defaultFlags.showFeedback,
-    showHints: defaultFlags.showHints,
-    solutionDisplayMode: defaultFlags.solutionDisplayMode,
-    readOnly: defaultFlags.readOnly,
+    showCorrectness: true,
+    showFeedback: true,
+    showHints: true,
+    solutionDisplayMode: "button",
+    readOnly: false,
 };
 
 /** Source text as the viewer parses it: normalized, with each external
@@ -208,6 +207,14 @@ export class CellsDocument implements DoenetDocument {
      * before holds and `readOnly`, by component: they change only with a
      * rebuild. */
     _writableCache = new Map<number, string[]>();
+    /** The cells the ticks since the last result changed: whose components
+     * (`_cellOwner`) may have another `writable`. */
+    _changedCells = new Set<number>();
+    /** Whether a tick rebuilt since answers were last reported. */
+    _rebuiltSinceReport = false;
+    /** Each cell's component, by cell, built when first needed after a
+     * load or a rebuild (`_ownerOfCells`). */
+    _cellOwner: Int32Array | undefined;
     /** The warnings the ticks since the load reported, as the core
      * reports them (`last_warnings`). */
     _tickWarnings: Parameters<typeof cellsDiagnosticRecords>[0] = [];
@@ -315,6 +322,7 @@ export class CellsDocument implements DoenetDocument {
         this._sent.clear();
         this._sentRoot = "";
         this._sentDiagnostics = "";
+        this._sentDiagnosticRecords = undefined;
         this._sentWritable.clear();
         this._wholeDiff = true;
         this._answerNumbers = answerNumbers(this._dast);
@@ -901,7 +909,7 @@ export class CellsDocument implements DoenetDocument {
     }
 
     getDiagnostics(): DiagnosticRecord[] {
-        return this._diagnostics(this._loaded());
+        return [...this._diagnostics(this._loaded())];
     }
 
     getDocumentStructure(): DocumentStructure {
@@ -951,7 +959,12 @@ export class CellsDocument implements DoenetDocument {
      * dropped. */
     _tick(bridge: CellsBridge, changed: Uint32Array) {
         bridge._afterTick(changed);
-        if (bridge.core.last_rebuilt()) this._writableCache.clear();
+        if (bridge.core.last_rebuilt()) {
+            this._writableCache.clear();
+            this._cellOwner = undefined;
+            this._rebuiltSinceReport = true;
+        }
+        for (const cell of changed) this._changedCells.add(cell);
         // The warnings the tick reported as it ran (an `<updateValue>`
         // whose write changed nothing): the core keeps only the last
         // tick's, so the document keeps them, until the next load.
@@ -1144,10 +1157,10 @@ export class CellsDocument implements DoenetDocument {
      * whose drag flags let them move; none on a read-only document. Of a
      * list whose items differ, the entry says which items may be written
      * alone (`items`) and whether the whole may (`whole: false`, #3369). */
-    _writable(bridge: CellsBridge, c: number): WritableProp[] {
-        if (this._readOnly()) return [];
-        const core = bridge.core;
-        if (core.comp_disabled(c)) return [];
+    /** The public props of component `c` a request could write at all
+     * (`is_writable_prop`), cached per component: what `_writable` narrows
+     * by what holds them now. */
+    _writableCandidates(bridge: CellsBridge, c: number): string[] {
         let candidates = this._writableCache.get(c);
         if (candidates === undefined) {
             candidates = [];
@@ -1155,7 +1168,7 @@ export class CellsDocument implements DoenetDocument {
                 bridge.table.componentType(c),
             )) {
                 if (
-                    core.is_writable_prop(
+                    bridge.core.is_writable_prop(
                         c,
                         targetProp(bridge, c, name, property),
                     )
@@ -1165,6 +1178,14 @@ export class CellsDocument implements DoenetDocument {
             }
             this._writableCache.set(c, candidates);
         }
+        return candidates;
+    }
+
+    _writable(bridge: CellsBridge, c: number): WritableProp[] {
+        if (this._readOnly()) return [];
+        const core = bridge.core;
+        if (core.comp_disabled(c)) return [];
+        const candidates = this._writableCandidates(bridge, c);
         const type = bridge.table.componentType(c);
         const properties = propertiesOf(type);
         const free = (prop: string) =>
@@ -1283,7 +1304,17 @@ export class CellsDocument implements DoenetDocument {
             }
         }
         const changes: AnswerChange[] = [];
+        // An answer's report changes only with its own cells, an
+        // ancestor's (a container's attempt cap) or a descendant's (its
+        // inputs), among the cells the ticks changed; each is reported
+        // the first time, and one submitted is reported again.
+        // After a rebuild the cells are numbered anew: every answer.
+        const all =
+            this._reportedAnswers.size === 0 || this._rebuiltSinceReport;
+        this._rebuiltSinceReport = false;
+        const near = all ? null : this._answersNear(bridge);
         for (const c of bridge.answers()) {
+            if (near && !near.has(c) && !submitted.has(c)) continue;
             const answer = this._answer(bridge, c);
             if (!answer) continue;
             const json = JSON.stringify(answer);
@@ -1327,6 +1358,12 @@ export class CellsDocument implements DoenetDocument {
             prune: this._prune && this._references.sites.length === 0,
             words: words.core,
             sites: this._references.sites,
+            // A change of it is a new load (`setFlags`): the planners read
+            // it (answer.show-correctness).
+            showCorrectness: this._display().showCorrectness !== false,
+            // So is `showFeedback`: the planners give no feedback without
+            // it (#2993).
+            showFeedback: this._display().showFeedback !== false,
         };
         this._unrestorable = undefined;
         const memory = this._core.memory();
@@ -1353,6 +1390,8 @@ export class CellsDocument implements DoenetDocument {
         this.dispose();
         this._bridge = bridge;
         this._writableCache.clear();
+        this._cellOwner = undefined;
+        this._changedCells.clear();
         this._tickWarnings = [];
         this._generation = this._core.generation();
         bridge.words = words.bridge;
@@ -1503,12 +1542,20 @@ export class CellsDocument implements DoenetDocument {
                     wake === -Infinity ? (this._now ?? 0) : wake;
             }
             const diagnostics = this._diagnostics(bridge);
-            const json = JSON.stringify(diagnostics);
+            // The same records as the last sent are not compared again.
+            const same = diagnostics === this._sentDiagnosticRecords;
+            const json = same
+                ? this._sentDiagnostics
+                : JSON.stringify(diagnostics);
             if (alwaysDiagnostics || json !== this._sentDiagnostics) {
-                result.diagnostics = diagnostics;
+                result.diagnostics = [...diagnostics];
                 this._sentDiagnostics = json;
             }
+            this._sentDiagnosticRecords = diagnostics;
         });
+        // What the ticks changed is read: the credit's report and the
+        // diff have used it.
+        this._changedCells.clear();
         return failed ?? result;
     }
 
@@ -1540,11 +1587,21 @@ export class CellsDocument implements DoenetDocument {
             }
         }
         // What a request may change follows what holds it (`fixed="$b"`),
-        // which any tick may change.
+        // which any tick may change: a component's own flags (`fixed`,
+        // `disabled`, its drag flags), or an ancestor's, among the cells
+        // the ticks changed. What holds its cells changes only in a rebuild,
+        // whose whole elements are sent again. So a component none of whose
+        // cells, nor an ancestor's, changed keeps its `writable`, and the
+        // work is bounded by what the ticks changed, not by the document.
+        const touched = this._touchedComponents(bridge);
         for (const [id, before] of this._sentWritable) {
             if (diff.elements[id]?.newFlatDastElement) continue;
             const c = bridge._componentById.get(id);
             if (c === undefined || c === NONE) continue;
+            // A component with no prop a request could ever write has
+            // none writable after any tick: most of a document's elements.
+            if (this._writableCandidates(bridge, c).length === 0) continue;
+            if (!this._touched(bridge, c, touched)) continue;
             const writable = this._writable(bridge, c);
             const now = JSON.stringify(writable);
             if (now === before) continue;
@@ -1552,6 +1609,68 @@ export class CellsDocument implements DoenetDocument {
             (diff.elements[id] ??= {}).writable = writable;
         }
         return diff;
+    }
+
+    /** The answers a cell the ticks changed is near: of the answer, of
+     * an ancestor of it, or of a descendant of it. */
+    _answersNear(bridge: CellsBridge): Set<number> {
+        const touched = this._touchedComponents(bridge);
+        const out = new Set<number>();
+        if (touched.size === 0) return out;
+        const answers = new Set(bridge.answers());
+        for (const c of answers) {
+            if (this._touched(bridge, c, touched)) out.add(c);
+        }
+        // An answer above a touched component (its inputs).
+        for (const t of touched) {
+            for (
+                let k: number | null = t;
+                k !== null;
+                k = bridge.table.parent(k)
+            ) {
+                if (answers.has(k)) out.add(k);
+            }
+        }
+        return out;
+    }
+
+    /** The components a cell the ticks changed belongs to. */
+    _touchedComponents(bridge: CellsBridge): Set<number> {
+        const owner = this._ownerOfCells(bridge);
+        const out = new Set<number>();
+        for (const cell of this._changedCells) {
+            const c = owner[cell];
+            if (c !== undefined && c >= 0) out.add(c);
+        }
+        return out;
+    }
+
+    /** Whether `c` or an ancestor of it is among `touched`. */
+    _touched(bridge: CellsBridge, c: number, touched: Set<number>): boolean {
+        if (touched.size === 0) return false;
+        for (let k: number | null = c; k !== null; k = bridge.table.parent(k)) {
+            if (touched.has(k)) return true;
+        }
+        return false;
+    }
+
+    /** Each cell's component (`propBase`/`propCells` of the table), -1 for
+     * a cell of none; built once per load or rebuild. */
+    _ownerOfCells(bridge: CellsBridge): Int32Array {
+        if (this._cellOwner) return this._cellOwner;
+        bridge.table.sync();
+        const { propBase, propCells } = bridge.table.cols;
+        const owner = new Int32Array(bridge.table.cols.cells.length).fill(-1);
+        for (let c = 0; c < propBase.length; c++) {
+            const end =
+                c + 1 < propBase.length ? propBase[c + 1] : propCells.length;
+            for (let i = propBase[c]; i < end; i++) {
+                const cell = propCells[i];
+                if (cell < owner.length) owner[cell] = c;
+            }
+        }
+        this._cellOwner = owner;
+        return owner;
     }
 
     /** Whole elements that differ from `_sent`, the root's children when
@@ -1586,7 +1705,21 @@ export class CellsDocument implements DoenetDocument {
 
     _diagnostics(bridge: CellsBridge): DiagnosticRecord[] {
         const failure = bridge.rebuildFailure?.diagnostic;
-        return cellsDiagnosticRecords(
+        // The same as the last time while what they are made from is: the
+        // build's (replaced at a build), its failure (replaced at a
+        // rebuild) and the tick warnings (which only grow). A tick changes
+        // none of them, mostly, and making the records reads the DAST.
+        const memo = this._diagnosticsMemo;
+        if (
+            memo &&
+            memo.build === bridge.diagnostics &&
+            memo.failure === failure &&
+            memo.warnings === this._tickWarnings &&
+            memo.count === this._tickWarnings.length
+        ) {
+            return memo.records;
+        }
+        const records = cellsDiagnosticRecords(
             [
                 ...bridge.diagnostics,
                 ...(failure ? [failure] : []),
@@ -1594,8 +1727,30 @@ export class CellsDocument implements DoenetDocument {
             ],
             this._dast,
             this._source,
-        ).map(toApiDiagnostic);
+        );
+        this._diagnosticsMemo = {
+            build: bridge.diagnostics,
+            failure,
+            warnings: this._tickWarnings,
+            count: this._tickWarnings.length,
+            records,
+        };
+        return records;
     }
+
+    /** The records `_sentDiagnostics` is the JSON of. */
+    _sentDiagnosticRecords: DiagnosticRecord[] | undefined;
+
+    /** What `_diagnostics` last made, and from what. */
+    _diagnosticsMemo:
+        | {
+              build: unknown;
+              failure: unknown;
+              warnings: unknown;
+              count: number;
+              records: DiagnosticRecord[];
+          }
+        | undefined;
 
     _loaded(): CellsBridge {
         if (this._fatal) {
@@ -1836,11 +1991,6 @@ function latexOf(value: unknown): string | undefined {
     const keys = Object.keys(value);
     const { latex } = value as { latex?: unknown };
     return keys.length === 1 && typeof latex === "string" ? latex : undefined;
-}
-
-/** A `@doenet/utils` record as the API's: the same fields. */
-function toApiDiagnostic(record: UtilsDiagnosticRecord): DiagnosticRecord {
-    return record as unknown as DiagnosticRecord;
 }
 
 function stripUndefined<T extends object>(o: T): Partial<T> {

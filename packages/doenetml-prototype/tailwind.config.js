@@ -7,4 +7,7 @@ export default {
         extend: {},
     },
     plugins: [],
+    // The preflight comes from `@editor-preflight` (postcss.config.js),
+    // for the editor alone.
+    corePlugins: { preflight: false },
 };

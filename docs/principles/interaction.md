@@ -535,7 +535,6 @@ expectedFailures:
         ref: "#3649"
         reason: "the prefill is a binding: unchecking b unchecks a, and b keeps following a, after a reload too; valueChanged is 0 and never set (#3612)"
         fails:
-            - "after step 1 (setBoolean): $b.valueChanged is"
             - "after step 2 (setBoolean): shows"
             - "after step 2 (setBoolean): $b.valueChanged is"
             - "after step 4 (setBoolean): shows"
@@ -759,12 +758,6 @@ steps:
       name: i
       value: "y"
       expect: { shows: "y x [y]" }
-expectedFailures:
-    cells:
-        ref: "#3486"
-        reason: "two maths written the same share the value written to one"
-        fails:
-            - "after step 1 (typeMath): shows"
 ```
 
 ### INTERACTION-1.8: what is typed is an input's immediateValue; only what is entered becomes its value
@@ -975,21 +968,8 @@ expectedFailures:
         ref: "#3612"
         reason: "valueChanged and immediateValueChanged are 1 or 0, not booleans, and checking a boolean input never sets its valueChanged"
         fails:
-            - "after the load: $a.valueChanged is"
-            - "after the load: $a.immediateValueChanged is"
-            - "after the load: $b.valueChanged is"
-            - "after the load: $c.valueChanged is"
-            - "after step 1 (editText): $a.valueChanged is"
-            - "after step 1 (editText): $a.immediateValueChanged is"
-            - "after step 1 (editText): $b.immediateValueChanged is"
-            - "after step 2 (typeText): $a.valueChanged is"
-            - "after step 2 (typeText): $b.valueChanged is"
             - "after step 3 (setBoolean): $c.valueChanged is"
-            - "after step 4 (reload): $a.valueChanged is"
-            - "after step 4 (reload): $b.valueChanged is"
             - "after step 4 (reload): $c.valueChanged is"
-            - "after step 5 (load): $a.valueChanged is"
-            - "after step 5 (load): $c.valueChanged is"
 ```
 
 ```yaml case
@@ -1050,11 +1030,6 @@ expectedFailures:
         ref: "#3612"
         reason: "valueChanged is 1 or 0, not a boolean, and checking a boolean input never sets its valueChanged"
         fails:
-            - "after step 1 (typeText): $a.valueChanged is"
-            - "after step 2 (setBoolean): $c.valueChanged is"
-            - "after step 3 (setBoolean): $g.valueChanged is"
-            - "after step 4 (typeText): $a.valueChanged is"
-            - "after step 5 (typeText): $a.valueChanged is"
             - "after step 6 (setBoolean): $c.valueChanged is"
             - "after step 7 (setBoolean): $c.valueChanged is"
 ```
@@ -1085,18 +1060,6 @@ steps:
           references:
               - { ref: $m.valueChanged, value: true }
               - { ref: $k.valueChanged, value: false }
-expectedFailures:
-    cells:
-        ref: "#3599"
-        reason: "a math input's valueChanged is 0, and never becomes true"
-        fails:
-            - "after the load: $m.valueChanged is"
-            - "after the load: $k.valueChanged is"
-            - "after step 1 (typeMath): $m.valueChanged is"
-            - "after step 2 (typeMath): $m.valueChanged is"
-            - "after step 2 (typeMath): $k.valueChanged is"
-            - "after step 3 (reload): $m.valueChanged is"
-            - "after step 3 (reload): $k.valueChanged is"
 ```
 
 ```yaml case
@@ -1164,18 +1127,7 @@ expectedFailures:
         ref: "#3612"
         reason: "valueChanged and immediateValueChanged are 1 or 0, not booleans, and checking a boolean input never sets its valueChanged"
         fails:
-            - "after step 1 (editText): $c.immediateValueChanged is"
-            - "after step 1 (editText): $a.immediateValueChanged is"
-            - "after step 2 (typeText): $c.valueChanged is"
-            - "after step 2 (typeText): $a.valueChanged is"
-            - "after step 2 (typeText): $a.immediateValueChanged is"
             - "after step 3 (setBoolean): $y.valueChanged is"
-            - "after step 3 (setBoolean): $x.valueChanged is"
-            - "after step 4 (click): $t.valueChanged is"
-            - "after step 4 (click): $t.immediateValueChanged is"
-            - "after step 5 (typeText): $q.valueChanged is"
-            - "after step 5 (typeText): $p.valueChanged is"
-            - "after step 5 (typeText): $p.immediateValueChanged is"
 ```
 
 ```yaml case
@@ -1228,16 +1180,8 @@ expectedFailures:
         ref: "#3696"
         reason: "valueChanged is 1 or 0, not a boolean; preselectChoice is an unsupported attribute (#2995)"
         fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<choiceInput name=\"ci\" preselectChoice=\"2\">'
             - "after step 1 (choose): shows"
-            - 'after step 1 (choose): unexpected error cells-unsupported-attribute at "<choiceInput name=\"ci\" preselectChoice=\"2\">'
             - "after step 2 (choose): shows"
-            - 'after step 2 (choose): unexpected error cells-unsupported-attribute at "<choiceInput name=\"ci\" preselectChoice=\"2\">'
-            - "after step 3 (choose): shows"
-            - 'after step 3 (choose): unexpected error cells-unsupported-attribute at "<choiceInput name=\"ci\" preselectChoice=\"2\">'
-            - "after step 4 (reload): shows"
-            - 'after step 4 (reload): unexpected error cells-unsupported-attribute at "<choiceInput name=\"ci\" preselectChoice=\"2\">'
 ```
 
 ```yaml case
@@ -1324,11 +1268,10 @@ steps:
 expectedFailures:
     cells:
         ref: "#3610"
-        reason: "<mathInput list> bound by its content is an error, as the value has two entries"
+        reason: "<mathInput list> bound by its content writes each entry, and keeps the list's count: typing a third entry snaps back"
         fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-arity-mismatch at "<mathInput name=\"mi\" list>$l</'
-            - "after step 1 (typeMath): Error: the cells bridge has no renderer action"
+            - "after step 1 (typeMath): shows"
+            - "after step 2 (reload): shows"
 ```
 
 ```yaml case
@@ -1344,14 +1287,6 @@ steps:
       name: mi
       value: 7,8,9
       expect: { shows: "5 6 5, 6 [5, 6]" }
-expectedFailures:
-    cells:
-        ref: "#3610"
-        reason: "<mathInput list> bound by its content is an error, as the value has two entries"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-arity-mismatch at "<mathInput name=\"mi\" list>$l</'
-            - "after step 1 (typeMath): Error: the cells bridge has no renderer action"
 ```
 
 ```yaml case
@@ -1369,14 +1304,6 @@ steps:
       expect:
           showsOf:
               - { name: free, shows: "[1]" }
-expectedFailures:
-    cells:
-        ref: "#3610"
-        reason: "<mathInput list> bound by its content is an error, as the value has two entries"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-arity-mismatch at "<mathInput name=\"mi\" list>$l</'
-            - "after step 1 (typeMath): Error: the cells bridge has no renderer action"
 ```
 
 ```yaml case
@@ -1548,12 +1475,6 @@ steps:
       name: mi
       value: y,z
       expect: { shows: "y [y]" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "typing two entries makes the math a list of two"
-        fails:
-            - "after step 2 (typeMath): shows"
 ```
 
 ### INTERACTION-1.6: a change never changes an object's dimension
@@ -1710,13 +1631,11 @@ steps:
 expectedFailures:
     cells:
         ref: "#2989"
-        reason: "a point has two coordinates: z is refused"
+        reason: "a drag writes two coordinates to a point of three, and the core API refuses a write of fewer values than the prop has cells"
         fails:
-            - "after the load: $A is"
-            - "after the load: $B is"
-            - 'after the load: unexpected error cells-unsupported at "<point name=\"A\" z=\"7\" xs=\"1\"/>"'
-            - 'after the load: unexpected error cells-bad-math at "<point name=\"B\" z=\"7\">(1)</point>"'
-            - "after step 1 (drag): Error: no drag for a <_error>"
+            - "after step 1 (drag): $A is"
+            - "after step 2 (drag): $A is"
+            - "after step 2 (drag): $B is"
 ```
 
 ```yaml case
@@ -1740,15 +1659,12 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: unexpected error cells-arity-mismatch at "<point name=\"P\" coords=\"$m\"/>"'
             - 'after the load: unexpected error cells-boxed-referent at "<point name=\"Q\" extend=\"$P\"/>"'
-            - 'after the load: unexpected error cells-unknown-prop at "$Q.numDimensions"'
             - "after step 1 (typeMath): shows"
             - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<point name=\"P\" coords=\"$m\"/>"'
             - 'after step 1 (typeMath): unexpected error cells-boxed-referent at "<point name=\"Q\" extend=\"$P\"/>"'
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$Q.numDimensions"'
             - "after step 2 (typeMath): shows"
             - 'after step 2 (typeMath): unexpected error cells-arity-mismatch at "<point name=\"P\" coords=\"$m\"/>"'
             - 'after step 2 (typeMath): unexpected error cells-boxed-referent at "<point name=\"Q\" extend=\"$P\"/>"'
-            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$Q.numDimensions"'
 ```
 
 ```yaml case
@@ -1784,12 +1700,11 @@ steps:
               free: { coords: [1, 1] }
 expectedFailures:
     cells:
-        ref: "#2989"
-        reason: "a vector has two coordinates: three are an error, cells-bad-math"
+        ref: "#2989, #3441"
+        reason: "a drag writes two coordinates to a vector's ends of three, which the core API refuses; and a coordinate that isn't a number, a, is NaN"
         fails:
-            - 'after the load: $v1.head is'
-            - 'after the load: unexpected error cells-bad-math at'
-            - 'after step 1 (drag): Error: no drag for a <_error>'
+            - "after step 1 (drag): $v1.head is"
+            - "after step 2 (drag): $v3.head is"
 ```
 
 ```yaml case
@@ -2583,16 +2498,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - "after step 1 (setBoolean): shows"
-    cells:
-        ref: "#3211, #3208"
-        reason: "xor in an expression isn't read as an operator (#3211): x is false, a warning at $b and one at the input"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected warning doenet-w0203 at "$b"'
-            - "after step 1 (setBoolean): shows"
-            - 'after step 1 (setBoolean): unexpected warning doenet-w0203 at "$b"'
-            - 'after the load: unexpected warning cells-request-lands-nowhere at "<booleanInput name=\"bi\">$x</booleanInput>'
-            - 'after step 1 (setBoolean): unexpected warning cells-request-lands-nowhere at "<booleanInput name=\"bi\">$x</booleanInput>'
 ```
 
 ```yaml case
@@ -2630,13 +2535,6 @@ expectedFailures:
             - 'after the load: no warning at "<booleanInput name=\"bi\">$x</booleanInput>"'
             - 'after step 1 (setBoolean): no warning at "<booleanInput name=\"bi\">$x</booleanInput>"'
             - 'after step 2 (setBoolean): no warning at "<booleanInput name=\"bi\">$x</booleanInput>"'
-    cells:
-        ref: "#3178, #3211"
-        reason: "xor in an expression isn't read as an operator, a warning at $a"
-        fails:
-            - 'after the load: unexpected warning doenet-w0203 at "$a"'
-            - 'after step 1 (setBoolean): unexpected warning doenet-w0203 at "$a"'
-            - 'after step 2 (setBoolean): unexpected warning doenet-w0203 at "$a"'
 ```
 
 ```yaml case

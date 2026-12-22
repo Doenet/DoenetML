@@ -4,18 +4,44 @@ import { elementsArraySelector } from "../state/redux-slices/dast";
 import { DastErrorComponent } from "./error";
 import { ComponentConstraint, getComponent } from "./get-component";
 import { VisibilitySensor } from "./visibility-sensor";
+import { RendererErrorBoundary } from "./renderer-error-boundary";
 import type {
     ElementRefAnnotation,
     FlatDastElementContent,
 } from "@doenet/doenetml-worker";
-import { AncestorChain, extendAncestorChain, generateHtmlId } from "./utils";
-import { renderModeSelector } from "../state/redux-slices/global";
 import {
-    PRETEXT_GRAPH_MODE_COMPONENTS,
-    PRETEXT_TEXT_MODE_COMPONENTS,
-} from "./renderers";
+    AncestorChain,
+    IdPrefixContext,
+    extendAncestorChain,
+    generateHtmlId,
+} from "./utils";
+import { renderModeSelector } from "../state/redux-slices/global";
+import type { RendererObject } from "./renderers";
 
 const NO_ELEMENTS = Symbol("NO_ELEMENTS");
+
+/**
+ * The PreTeXt renderers, for the `pretext` render mode. They come from
+ * `@doenet/doenetml-to-pretext`, whose chunk is several megabytes, so they
+ * are loaded only when a page first renders in that mode, never for a page
+ * that only views a document.
+ */
+let pretextRenderers: {
+    textMode: RendererObject;
+    graphMode: RendererObject;
+} | null = null;
+let pretextLoad: Promise<unknown> | null = null;
+function loadPretextRenderers() {
+    pretextLoad ??= import("@doenet/doenetml-to-pretext/pretext-xml").then(
+        (m) => {
+            pretextRenderers = {
+                textMode: m.PRETEXT_TEXT_MODE_COMPONENTS,
+                graphMode: m.PRETEXT_GRAPH_MODE_COMPONENTS,
+            };
+        },
+    );
+    return pretextLoad;
+}
 
 /**
  * Render a DoenetML element by id. This assumes that the element exists in the Redux store.
@@ -40,6 +66,13 @@ export const Element = React.memo(
             return elementsArray[id];
         });
         const renderMode = useAppSelector(renderModeSelector);
+        const idPrefix = React.useContext(IdPrefixContext);
+        // Rendered again once the PreTeXt renderers have loaded.
+        const [, pretextLoaded] = React.useReducer((n: number) => n + 1, 0);
+        const waitsForPretext = renderMode !== "doenet" && !pretextRenderers;
+        React.useEffect(() => {
+            if (waitsForPretext) loadPretextRenderers().then(pretextLoaded);
+        }, [waitsForPretext]);
 
         if (value === NO_ELEMENTS) {
             // If there are no elements at all, we silently do nothing (we're probably waiting for
@@ -81,13 +114,13 @@ export const Element = React.memo(
             ancestors = "";
         }
 
+        if (waitsForPretext) {
+            return null;
+        }
         const Component =
-            renderMode === "doenet"
+            renderMode === "doenet" || !pretextRenderers
                 ? getComponent(value, constraint)
-                : getComponent(value, constraint, {
-                      textMode: PRETEXT_TEXT_MODE_COMPONENTS,
-                      graphMode: PRETEXT_GRAPH_MODE_COMPONENTS,
-                  });
+                : getComponent(value, constraint, pretextRenderers);
 
         // We should render the children and pass them into the component
         const children = Component.passthroughChildren
@@ -98,31 +131,39 @@ export const Element = React.memo(
               )
             : undefined;
 
-        const htmlId = generateHtmlId(value, annotation, ancestors);
+        const unprefixedId = generateHtmlId(value, annotation, ancestors);
+        const htmlId =
+            unprefixedId == null ? undefined : idPrefix + unprefixedId;
 
         if (Component.monitorVisibility) {
             return (
-                <VisibilitySensor
-                    component={Component.component}
-                    id={id}
+                <RendererErrorBoundary node={value}>
+                    <VisibilitySensor
+                        component={Component.component}
+                        id={id}
+                        node={value}
+                        children={children}
+                        annotation={annotation}
+                        ancestors={ancestors}
+                        htmlId={htmlId}
+                    />
+                </RendererErrorBoundary>
+            );
+        }
+
+        // If we make it here, the component will handle the rendering of its own children.
+        // A renderer that throws is shown as an error box in its place;
+        // the rest of the page is still drawn.
+        return (
+            <RendererErrorBoundary node={value}>
+                <Component.component
                     node={value}
                     children={children}
                     annotation={annotation}
                     ancestors={ancestors}
                     htmlId={htmlId}
                 />
-            );
-        }
-
-        // If we make it here, the component will handle the rendering of its own children.
-        return (
-            <Component.component
-                node={value}
-                children={children}
-                annotation={annotation}
-                ancestors={ancestors}
-                htmlId={htmlId}
-            />
+            </RendererErrorBoundary>
         );
     },
 );

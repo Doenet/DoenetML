@@ -9,6 +9,7 @@ import {
     finite,
     isPoints,
     setTextCoords,
+    sendClicked,
     setVisible,
     useGraphObjects,
 } from "./jsxgraph/use-graph-objects";
@@ -66,6 +67,14 @@ export function moveActionOf(name: string): string {
     return "moveMath";
 }
 
+/** The core's click action of each value drawn in a graph that has one
+ * (#3346); math has none. */
+const CLICKED: Record<string, string> = {
+    label: "labelClicked",
+    text: "textClicked",
+    number: "numberClicked",
+};
+
 /** What a value shows: its LaTeX, typeset, or its text. */
 function content({
     latex,
@@ -114,7 +123,7 @@ export function inlineLatex(
  * as a label at its anchor, which a drag moves. Drawn only when the core
  * sends its anchor (`numericalAnchor`).
  */
-export const ValueInGraph: BasicComponent<ValueData> = ({ node }) => {
+export const ValueInGraph: BasicComponent<ValueData> = ({ node, htmlId }) => {
     const board = React.useContext(GraphContext);
     const dispatch = useAppDispatch();
     const id = node.data.id;
@@ -153,6 +162,9 @@ export const ValueInGraph: BasicComponent<ValueData> = ({ node }) => {
                 dispatch(coreActions.dispatchAction(action));
             });
             label.on("up", resync);
+            if (CLICKED[name]) {
+                sendClicked(label, dispatch, id, name, CLICKED[name]);
+            }
             return { objects: [label], label, shown: content(props) };
         },
         update: (made, props) => {
@@ -166,5 +178,6 @@ export const ValueInGraph: BasicComponent<ValueData> = ({ node }) => {
             setTextCoords(made.label, x, y);
         },
     });
-    return null;
+    // Its anchor, as in production: the board draws the rest.
+    return <span id={htmlId} />;
 };

@@ -3,10 +3,6 @@
         "ref": "#3163",
         "reason": "cells-unknown-prop: component 'segment1' has no prop 'numDimensions'"
     },
-    "reference/lineSegment.mdx#3cbab03d40": {
-        "ref": "#2985",
-        "reason": "cells-unsupported-attribute: attribute 'applyStyleToLabel' is not supported on <lineSegment> in this core: nothing reads it, so the tag is made without it"
-    },
     "reference/lineSegment.mdx#6769a279b4": {
         "ref": "#3163",
         "reason": "cells-unknown-prop: component 'segment1' has no prop 'points'"

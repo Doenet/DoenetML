@@ -163,11 +163,88 @@ function attributePixels(px, nodesA, nodesB, ox, oy) {
     return counts;
 }
 
+/** The document's root: `.doenet-document` where the viewer has one (the
+ * prototype's `document` renderer also draws the `div.doenet-viewer` frame
+ * around it), else the first element the `document` renderer drew. */
+function rootOf(nodes) {
+    return (
+        nodes.find(
+            (n) => n.comp === "document" && /\.doenet-document\b/.test(n.sig),
+        ) ?? nodes.find((n) => n.comp === "document")
+    );
+}
+
+/** Components by their canonical names, and the frame the `document`
+ * renderer draws around the root as page chrome, as it is in the
+ * JavaScript viewer, where `DoenetViewer` draws it. */
+function frameAsPage(nodes) {
+    nodes = nodes.map((n) => {
+        const comp = canonicalComp(n.comp);
+        return comp === n.comp ? n : { ...n, comp };
+    });
+    const root = rootOf(nodes);
+    if (!root) return nodes;
+    const i = nodes.indexOf(root);
+    if (!nodes.slice(0, i).some((n) => n.comp === "document")) return nodes;
+    return nodes.map((n, k) =>
+        k < i && n.comp === "document" ? { ...n, comp: "(page)" } : n,
+    );
+}
+
+/**
+ * One name per renderer in both viewers. The cells core's parser writes
+ * `<section>`, `<problem>` and the other sectioning tags as `<division>`
+ * (cells-core's `containers/section.rs`), `<integer>` as `<number>` and
+ * `<me>` as `<md>`, so the prototype names their elements by the canonical
+ * tag; the JavaScript viewer names them by the author's tag.
+ */
+const SECTION_TAGS = [
+    "section",
+    "subsection",
+    "subsubsection",
+    "problem",
+    "exercise",
+    "example",
+    "question",
+    "activity",
+    "definition",
+    "note",
+    "theorem",
+    "paragraphs",
+    "objectives",
+    "part",
+    "task",
+    "problems",
+    "exercises",
+];
+const ALIASES = new Map([
+    ...SECTION_TAGS.map((t) => [t, "division"]),
+    ["integer", "number"],
+    ["me", "md"],
+]);
+export function canonicalComp(comp) {
+    return ALIASES.get(comp) ?? comp;
+}
+
 /** Compare two renders (`js`, `prototype`) of one document. */
 export function compareRenders(js, proto) {
-    const A = js.nodes;
-    const B = proto.nodes;
-    const parts = diffArrays(A.map(lineOf), B.map(lineOf));
+    const A = frameAsPage(js.nodes);
+    const B = frameAsPage(proto.nodes);
+    // Elements are matched within one renderer: a bare `div` of the JS
+    // viewer's document root must not pair with a bare `div` the prototype's
+    // graph draws, or a timing change in one renderer's markup moves which
+    // elements pair, and their style differences with it.
+    // The two document roots are one line whatever their markup (`div` and
+    // `div.doenet-document`), so the root can't pair with a graph's bare
+    // `div` and shift every element after it; a difference in the roots'
+    // markup is reported once below.
+    const rootA = rootOf(A);
+    const rootB = rootOf(B);
+    const key = (n) =>
+        n === rootA || n === rootB
+            ? "\0document root"
+            : `${n.comp}\0${lineOf(n)}`;
+    const parts = diffArrays(A.map(key), B.map(key));
     const dom = []; // {side, comp, line}
     const styles = []; // {comp, sig, prop, old, new}
     // old index → new index of the elements the diff matched, and their
@@ -178,8 +255,10 @@ export function compareRenders(js, proto) {
     // what differs between the two document roots: an inherited difference
     // equal to one of these comes from the page, not from the renderer it
     // shows up in (the roots themselves rarely match: `div` vs `article`)
-    const rootA = A.find((n) => n.comp === "document");
-    const rootB = B.find((n) => n.comp === "document");
+    if (rootA && rootB && lineOf(rootA) !== lineOf(rootB)) {
+        dom.push({ side: "old", comp: "document", line: lineOf(rootA) });
+        dom.push({ side: "new", comp: "document", line: lineOf(rootB) });
+    }
     const pageDiff =
         (rootA && rootB && styleDiff(rootA.style, rootB.style)) || {};
     for (const [prop, [o, v]] of Object.entries(pageDiff)) {
@@ -214,6 +293,8 @@ export function compareRenders(js, proto) {
         } else {
             for (let k = 0; k < n; k++, ia++, ib++) {
                 matched.set(ia, ib);
+                // the roots' style differences are the page's, reported above
+                if (A[ia] === rootA) continue;
                 const sd = styleDiff(A[ia].style, B[ib].style);
                 if (!sd) continue;
                 diffs.set(ia, sd);

@@ -259,17 +259,6 @@ steps:
       expect: { shows: "«s2»|«t» new true" }
     - do: reload
       expect: { shows: "«s2»|«t» new true" }
-expectedFailures:
-    cells:
-        ref: "#3011"
-        reason: "resample is refused, with a warning, and the button isn't drawn"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected warning cells-action-unsupported at "<callAction name=\"b\"'
-            - "after step 1 (click): shows"
-            - 'after step 1 (click): unexpected warning cells-action-unsupported at "<callAction name=\"b\"'
-            - "after step 2 (reload): shows"
-            - 'after step 2 (reload): unexpected warning cells-action-unsupported at "<callAction name=\"b\"'
 ```
 
 ```yaml case
@@ -345,14 +334,6 @@ steps:
       expect:
           showsOf:
               - { name: p, shows: "«≠a»" }
-expectedFailures:
-    cells:
-        ref: "#3011"
-        reason: "resample is refused, with a warning"
-        fails:
-            - 'after the load: unexpected warning cells-action-unsupported at "<callAction name=\"b\"'
-            - "after step 1 (click): p shows"
-            - 'after step 1 (click): unexpected warning cells-action-unsupported at "<callAction name=\"b\"'
 ```
 
 ```yaml case
@@ -373,9 +354,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#3011"
-        reason: "a sampler's parameters may not read an input: an error box"
+        reason: "a change of range draws the same primes while they stay in it: a draw depends only on its seed"
         fails:
-            - 'after the load: unexpected error cells-choice-not-constant at "<samplePrimeNumbers name=\"s\"'
-            - "after step 1 (typeMath): p shows"
-            - 'after step 1 (typeMath): unexpected error cells-choice-not-constant at "<samplePrimeNumbers name=\"s\"'
+            - 'after step 1 (typeMath): p shows'
 ```

@@ -444,9 +444,15 @@ impl ComponentType {
                 prop: "awarded",
                 ty: Boolean,
             })),
+            // A choice shows whether it was submitted, and nothing further
+            // (#3979).
+            Choice => Named(Typing::of(Object).stands_in(StandsIn::Shows {
+                prop: "submitted",
+                ty: Boolean,
+            })),
             Circle | LineSegment | Polygon | Polyline | Ray | Parabola | Curve
             | Function | Answer | UpdateValue | CallAction | TriggerSet
-            | Choice | ConstrainTo | ConstrainToGrid | AttractTo | AttractToGrid
+            | ConstrainTo | ConstrainToGrid | AttractTo | AttractToGrid
             | ConstrainToGraph | ConstrainToInterior | ConstrainToAngles | AttractToAngles
             | BezierControls | ControlVectors
             | FractionInputPart | MatrixInputRow | BoundMatrixInputRow | MatrixInputCell
@@ -526,6 +532,7 @@ impl ComponentType {
             | Error
             | Hint
             | Setup
+            | LooseOption
             | StyleDefinition
             | StylePalette
             | StyleDefinitions

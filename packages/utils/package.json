@@ -28,9 +28,6 @@
         },
         "./mathjax": {
             "import": "./dist/mathjax.js"
-        },
-        "./saved-state": {
-            "import": "./dist/savedState.js"
         }
     },
     "scripts": {

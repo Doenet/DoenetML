@@ -300,14 +300,12 @@ impl Planning<'_> {
         let [port] = item.entry_ports()[..] else {
             unreachable!("a value's row has one entry port")
         };
-        let repeat = self.ar.push_ref(RefPlan {
-            hops: 1,
-            steps: vec![Step::Elem(e)],
-            prop: None,
-            entries: Vec::new(),
-            display: RefDisplay::Spelled("(repeat)".into()),
-            node: NodeId::NONE,
-        });
+        let repeat = self.ar.push_ref(RefPlan::made(
+            1,
+            vec![Step::Elem(e)],
+            None,
+            RefDisplay::Spelled("(repeat)".into()),
+        ));
         let n_table = item.prop_defs().len();
         // Hidden ports of the item after its table: the position, then
         // an alias of each piece (a text is read by the choose only as

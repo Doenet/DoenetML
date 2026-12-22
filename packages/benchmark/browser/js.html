@@ -38,7 +38,7 @@
             while (!window.renderDoenetViewerToContainer || window.renderDoenetViewerToContainer.__doenetPendingRenderStub) {
                 await new Promise((ok) => setTimeout(ok, 20));
             }
-            const t0 = performance.now();
+            const t0 = (this.loadStart = performance.now());
             await new Promise((ok, fail) => {
                 window.renderDoenetViewerToContainer(document.getElementById("viewer"), text, {
                     addVirtualKeyboard: false,
@@ -86,7 +86,9 @@
             for (const o of b.objectsList) {
                 if (o.elType !== "point" || o.visProp.fillopacity === 0 || !o.visProp.visible) continue;
                 const d = Math.hypot(o.coords.scrCoords[1] - c[1], o.coords.scrCoords[2] - c[2]);
-                if (d < bestD) { best = o; bestD = d; }
+                // On a tie the later point, drawn on top, is the one the
+                // pointer grabs (unit-circle-labeling's P over its copies).
+                if (d <= bestD) { best = o; bestD = d; }
             }
             (this._pts ??= new Map()).set(name, { board: b, el: best });
             return this.position(name);

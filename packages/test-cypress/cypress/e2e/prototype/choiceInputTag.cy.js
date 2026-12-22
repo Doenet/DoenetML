@@ -311,7 +311,7 @@ describe("Prototype choiceInput tag Tests", { tags: ["@group3"] }, function () {
 
     knownFailure(
         "#3691",
-        "an empty selectedIndices is drawn as a blank",
+        "the cells core shows an empty selectedIndices as a blank, ＿, not as nothing",
         "clicking embedded inline choiceInputs does not activate non-inline choices",
         () => {
             loadPrototype(`

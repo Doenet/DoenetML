@@ -1,4 +1,5 @@
 import React from "react";
+import { createPortal } from "react-dom";
 import { type DrawnLabel, syncAxisLabel } from "./jsxgraph/label";
 import {
     type GraphDisplay,
@@ -6,21 +7,11 @@ import {
     noAxes,
     syncAxes,
 } from "./jsxgraph/axes";
-import {
-    VscChevronDown,
-    VscChevronLeft,
-    VscChevronRight,
-    VscChevronUp,
-    VscScreenNormal,
-    VscTarget,
-    VscZoomIn,
-    VscZoomOut,
-} from "react-icons/vsc";
+import { addNavigationButtons } from "./jsxgraph/navigation";
 import * as JSG from "jsxgraph";
 import { JSXGraph } from "jsxgraph";
 import { BasicComponent } from "../types";
 import "./graph.css";
-import { Toolbar, ToolbarItem } from "@ariakit/react";
 import { Element } from "../element";
 import { Action, GraphPropsInText } from "@doenet/doenetml-worker";
 import { useAppDispatch } from "../../state/hooks";
@@ -87,49 +78,68 @@ type GraphLayout = {
     showNavigation?: boolean;
     /** A pan or a zoom is refused. */
     fixAxes?: boolean;
+    /** What it shows, for a screen reader, when a core sends it. */
+    shortDescription?: string;
 };
 
-/** The style of a graph's box: its width, its ratio and its border. */
+/** The style of a graph's board, as `DoenetViewer`'s `GraphFrame` gives
+ * it: its width and ratio (425 pixels and square when a core doesn't say),
+ * no wider than the line, its border, 12 pixels above and below, and the
+ * canvas colors. */
 export function graphBoxStyle(props: GraphLayout): React.CSSProperties {
-    const style: React.CSSProperties = {};
     const width = props.width;
-    if (width && Number.isFinite(width.size) && width.size > 0) {
-        style.width = width.isAbsolute ? `${width.size}px` : `${width.size}%`;
-    }
-    if (
-        props.aspectRatio !== undefined &&
-        Number.isFinite(props.aspectRatio) &&
-        props.aspectRatio > 0
-    ) {
-        style.aspectRatio = String(props.aspectRatio);
-    }
-    if (props.showBorder === false) {
-        style.borderStyle = "none";
-    }
+    const style: React.CSSProperties = {
+        width:
+            width && Number.isFinite(width.size) && width.size > 0
+                ? width.isAbsolute
+                    ? `${width.size}px`
+                    : `${width.size}%`
+                : "425px",
+        aspectRatio:
+            props.aspectRatio !== undefined &&
+            Number.isFinite(props.aspectRatio) &&
+            props.aspectRatio > 0
+                ? String(props.aspectRatio)
+                : "1",
+        maxWidth: "100%",
+        border:
+            props.showBorder === false ? "none" : "2px solid var(--canvasText)",
+        marginBottom: "12px",
+        marginTop: "12px",
+        backgroundColor: "var(--canvas)",
+        color: "var(--canvasText)",
+    };
     return style;
 }
 
-/** The class of the box around a graph: in the line of text, or a block
- * aligned left, center or right. */
-export function graphPlacementClass(props: GraphLayout): string {
+/** The style of the box around a graph, as `DoenetViewer`'s `GraphFrame`
+ * gives it: in the line of text, or a block aligned left, center or
+ * right. */
+export function graphPlacementStyle(props: GraphLayout): React.CSSProperties {
     if (props.displayMode === "inline") {
-        return "graph-placement graph-inline";
+        return { display: "inline-block", verticalAlign: "middle" };
     }
     const align = ["left", "center", "right"].includes(
         props.horizontalAlign ?? "",
     )
         ? props.horizontalAlign
         : "center";
-    return `graph-placement graph-block graph-${align}`;
+    return { display: "flex", justifyContent: align };
 }
 type BoundingBox = [x1: number, y1: number, x2: number, y2: number];
 
 export const Graph: BasicComponent<GraphData> = ({ node, htmlId }) => {
-    const boardId = "jsxgraph-board-" + node.data.id;
+    // The board is the element named as the graph, as `DoenetViewer`'s is,
+    // so JSXGraph names its parts after it (`<id>_navigationbar`).
+    const boardId = htmlId ?? "jsxgraph-board-" + node.data.id;
     const boardRef = React.useRef<HTMLDivElement>(null);
     const [board, setBoard] = React.useState<JSG.Board | null>(null);
     const previousBoundingBox = React.useRef<BoundingBox | null>(null);
     const [controls, setControls] = React.useState<HTMLDivElement | null>(null);
+    // Where what is drawn over the board goes once JSXGraph has made it:
+    // an element in the board, since JSXGraph empties the board's element
+    // when it starts.
+    const [overBoard, setOverBoard] = React.useState<HTMLElement | null>(null);
 
     const dispatch = useAppDispatch();
     const fixAxes = Boolean(node.data.props.fixAxes);
@@ -147,6 +157,8 @@ export const Graph: BasicComponent<GraphData> = ({ node, htmlId }) => {
         ];
         previousBoundingBox.current = boundingBox;
 
+        JSG.Options.navbar.highlightFillColor = "var(--canvasText)";
+        JSG.Options.navbar.strokeColor = "var(--canvasText)";
         const board = JSXGraph.initBoard(boardRef.current, {
             axis: false,
             grid: false,
@@ -191,9 +203,14 @@ export const Graph: BasicComponent<GraphData> = ({ node, htmlId }) => {
             }
         });
 
+        const over = boardRef.current.ownerDocument.createElement("div");
+        over.className = "graph-over-board";
+        boardRef.current.appendChild(over);
+        setOverBoard(over);
         setBoard(board);
 
         return () => {
+            over.remove();
             board.off("boundingbox");
         };
     }, [boardRef]);
@@ -291,124 +308,71 @@ export const Graph: BasicComponent<GraphData> = ({ node, htmlId }) => {
 
     // Navigation buttons, unless they are turned off or the axes are fixed.
     const showNavigation = (props.showNavigation ?? true) && !fixAxes;
+    React.useEffect(() => {
+        if (!board || !showNavigation) return;
+        return addNavigationButtons(board);
+    }, [board, showNavigation]);
+    const inline = props.displayMode === "inline";
 
+    // The inputs placed in it and its children (a legend draws itself), in
+    // the board once it is made; before that (on a server), beside it.
+    const drawnOver = (
+        <>
+            <div className="graph-controls" ref={setControls}></div>
+            <GraphContext.Provider value={board}>
+                <GraphControlsContext.Provider value={controls}>
+                    {elementChildrenIds.map((id) => (
+                        <Element key={id} id={id} constraint="graph" />
+                    ))}
+                </GraphControlsContext.Provider>
+            </GraphContext.Provider>
+        </>
+    );
+
+    // As `DoenetViewer`'s `GraphFrame` and `JSXGraphRenderer` draw it: the
+    // placement, `<id>-container`; the description, `<id>-description`;
+    // and the board, `<id>` itself, `jxgbox`, which JSXGraph draws in. The
+    // inputs placed in it and its legend are in the board too, over what
+    // JSXGraph draws, as `DoenetViewer`'s are.
     return (
-        <div className={graphPlacementClass(props)}>
+        <div
+            style={graphPlacementStyle(props)}
+            id={htmlId ? `${htmlId}-container` : undefined}
+        >
             <div
-                className="graph-container"
-                id={htmlId}
-                style={graphBoxStyle(props)}
+                style={
+                    inline
+                        ? {
+                              display: "inline-flex",
+                              alignItems: "start",
+                              width: "100%",
+                          }
+                        : { maxWidth: "100%" }
+                }
             >
                 <div
-                    className="jsxgraph-container"
-                    id={boardId}
-                    ref={boardRef}
-                ></div>
-                <div className="graph-controls" ref={setControls}></div>
-                <GraphContext.Provider value={board}>
-                    <GraphControlsContext.Provider value={controls}>
-                        {elementChildrenIds.map((id) => (
-                            <Element key={id} id={id} constraint="graph" />
-                        ))}
-                    </GraphControlsContext.Provider>
-                </GraphContext.Provider>
-                {showNavigation && <NavButtons board={board} />}
+                    id={htmlId ? `${htmlId}-description` : undefined}
+                    // Named for a screen reader only when a core sends what
+                    // it shows; an image with no name is an axe violation.
+                    role={props.shortDescription ? "img" : undefined}
+                    aria-label={props.shortDescription || undefined}
+                    // Written out, as DoenetViewer's is (until `decorative`).
+                    aria-hidden={false}
+                    style={{ maxWidth: "100%" }}
+                >
+                    <div
+                        className="jxgbox"
+                        id={boardId}
+                        ref={boardRef}
+                        style={graphBoxStyle(props)}
+                        // Coordinates and mathematical notation stay
+                        // left-to-right in a right-to-left language, as in
+                        // `DoenetViewer`.
+                        dir="ltr"
+                    ></div>
+                    {overBoard ? createPortal(drawnOver, overBoard) : drawnOver}
+                </div>
             </div>
         </div>
     );
 };
-
-function NavButtons({ board }: { board: JSG.Board | null }) {
-    if (!board) {
-        return "No Board";
-    }
-    return (
-        <div className="jsxgraph-nav-buttons">
-            <Toolbar className="toolbar grouped-buttons">
-                <ToolbarItem
-                    className="button"
-                    title="Zoom Out"
-                    onClick={() => {
-                        board.zoomOut();
-                    }}
-                >
-                    <VscZoomOut />
-                </ToolbarItem>
-                <ToolbarItem
-                    className="button"
-                    title="Reset Zoom"
-                    onClick={() => {
-                        board.zoom100();
-                    }}
-                >
-                    <VscScreenNormal />
-                </ToolbarItem>
-                <ToolbarItem
-                    className="button"
-                    title="Zoom In"
-                    onClick={() => {
-                        board.zoomIn();
-                    }}
-                >
-                    <VscZoomIn />
-                </ToolbarItem>
-            </Toolbar>
-            <Toolbar className="toolbar pan-buttons">
-                <ToolbarItem
-                    className="button west"
-                    title="Pan Left"
-                    onClick={() => {
-                        board.clickLeftArrow();
-                    }}
-                >
-                    <VscChevronLeft />
-                </ToolbarItem>
-                <ToolbarItem
-                    className="button east"
-                    title="Pan Right"
-                    onClick={() => {
-                        board.clickRightArrow();
-                    }}
-                >
-                    <VscChevronRight />
-                </ToolbarItem>
-                <ToolbarItem
-                    className="button north"
-                    title="Pan Down"
-                    onClick={() => {
-                        board.clickDownArrow();
-                    }}
-                >
-                    <VscChevronUp />
-                </ToolbarItem>
-                <ToolbarItem
-                    className="button south"
-                    title="Pan Up"
-                    onClick={() => {
-                        board.clickUpArrow();
-                    }}
-                >
-                    <VscChevronDown />
-                </ToolbarItem>
-                <ToolbarItem
-                    className="button center"
-                    title="Center"
-                    onClick={() => {
-                        const [xMin, yMax, xMax, yMin] = board.getBoundingBox();
-                        const width = xMax - xMin;
-                        const height = yMax - yMin;
-
-                        board.setBoundingBox([
-                            -width / 2,
-                            height / 2,
-                            width / 2,
-                            -height / 2,
-                        ]);
-                    }}
-                >
-                    <VscTarget />
-                </ToolbarItem>
-            </Toolbar>
-        </div>
-    );
-}

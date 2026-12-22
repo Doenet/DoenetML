@@ -101,6 +101,7 @@ pub const COMMON: &[(&str, PropType)] = &[
     // Coordinates and measures of a shape.
     ("x", Is(C::Number)),
     ("y", Is(C::Number)),
+    ("z", Is(C::Number)),
     ("x1", Is(C::Number)),
     ("y1", Is(C::Number)),
     ("x2", Is(C::Number)),
@@ -163,6 +164,14 @@ pub const COMMON: &[(&str, PropType)] = &[
     ("delegateCheckWorkToAncestor", Is(C::Boolean)),
     ("delegateCheckWorkToInput", Is(C::Boolean)),
     ("creditAchievedForCheckWork", Is(C::Number)),
+    // Whether an answer, or the answers in a container, show correctness
+    // and color their inputs (answer.show-correctness,
+    // answer.color-correctness), and the `colorCorrectness` written.
+    ("showCorrectness", Is(C::Boolean)),
+    ("colorCorrectness", Is(C::Boolean)),
+    ("colorCorrectnessWritten", Is(C::Boolean)),
+    // What a check-work button says (answer.submit-label).
+    ("submitLabel", Is(C::Text)),
 ];
 
 /// The type of `name` in [`COMMON`].
@@ -218,6 +227,7 @@ impl ComponentType {
             | Error
             | Hint
             | Setup
+            | LooseOption
             | StyleDefinition
             | FeedbackDefinition
             | Module
@@ -644,6 +654,10 @@ impl ComponentType {
             MathInput => &[
                 ("value", Is(Math)),
                 ("immediateValue", Is(Math)),
+                ("x", Is(Math)),
+                ("y", Is(Math)),
+                ("z", Is(Math)),
+                ("vector", Is(Math)),
                 ("valueChanged", Is(Boolean)),
                 ("immediateValueChanged", Is(Boolean)),
             ],
@@ -662,14 +676,28 @@ impl ComponentType {
                 ("preliminaryIndex", Is(Integer)),
                 ("selectedIndex", Is(Integer)),
                 ("selectedChoice", Is(Integer)),
+                ("submittedChoice", Is(Integer)),
                 ("selectedValue", Is(Text)),
                 ("valueChanged", Is(Boolean)),
                 ("selectMultiple", Is(Boolean)),
                 ("numSelectedIndices", Is(Integer)),
                 ("selectedIndices", ListOf(Integer)),
                 ("selectedValues", ListOf(Text)),
+                ("choiceTexts", ListOf(Text)),
+                ("numChoices", Is(Integer)),
+                // Its submitted choice's feedbacks (#2993).
+                ("feedbacks", Is(Text)),
+                ("numFeedbacks", Is(Integer)),
             ],
-            Choice => &[("selected", Is(Boolean)), ("selectedRank", Is(Integer))],
+            Choice => &[
+                ("selected", Is(Boolean)),
+                ("selectedRank", Is(Integer)),
+                ("submitted", Is(Boolean)),
+                // Its feedbacks, while submitted (#2993).
+                ("feedbackText", Is(Text)),
+                ("feedbacks", Is(Text)),
+                ("numFeedbacks", Is(Integer)),
+            ],
             Angle => &[
                 ("radians", Is(Math)),
                 ("degrees", Is(Math)),
@@ -696,6 +724,10 @@ impl ComponentType {
                 ("responseHasBeenSubmitted", Is(Boolean)),
                 // Whether it colors each input by its own credit (ADR 0077).
                 ("colorInputsSeparately", Is(Boolean)),
+                // Whether one of its inputs has focus.
+                ("focused", Is(Boolean)),
+                ("numSubmittedResponses", Is(Integer)),
+                ("numResponses", Is(Integer)),
                 // A list response, live and as submitted: the places a
                 // `<choiceInput selectMultiple>` chose (ADR 0077, amended).
                 ("responseIndices", ListOf(Integer)),
@@ -703,6 +735,7 @@ impl ComponentType {
                 // Its awards' feedbacks (the structure-pages group).
                 ("feedback", Is(Text)),
                 ("numFeedbacks", Is(Integer)),
+                ("feedbacks", Is(Text)),
             ],
             Response => &[
                 ("response", ByElement),
@@ -716,6 +749,7 @@ impl ComponentType {
                 ("feedback", Is(Text)),
                 ("feedbackText", Is(Text)),
                 ("numFeedbacks", Is(Integer)),
+                ("feedbacks", Is(Text)),
             ],
             UpdateValue => &[
                 // The reference it writes, and a value of its type (ACTIONS-1.3).
@@ -773,6 +807,8 @@ impl ComponentType {
                 ("tailY", Is(Number)),
                 ("headX", Is(Number)),
                 ("headY", Is(Number)),
+                ("tailZ", Is(Number)),
+                ("headZ", Is(Number)),
                 ("magnitude", Is(Number)),
                 ("tail", Is(Point)),
                 ("head", Is(Point)),
@@ -1169,6 +1205,11 @@ impl PropType {
     /// reads a text as the number it writes (REFERENCES-2.2; ADR 0064 §3).
     pub(crate) fn is_number(self) -> bool {
         matches!(self, Is(t) if super::is_a(t, C::Number))
+    }
+
+    /// Whether a value of this type is true or false.
+    pub(crate) fn is_boolean(self) -> bool {
+        matches!(self, Is(t) if super::is_a(t, C::Boolean))
     }
 
     /// The type of `[k]` on a value of this type (ADR 0076 §6): an entry of

@@ -49,6 +49,9 @@ pub(crate) enum AttrValue {
 pub(crate) enum PointAttr {
     Point(GivenPoint),
     NotAPoint(Error),
+    /// A point of one or three coordinates (#2989): its coordinates, and
+    /// the error a type that takes a point of two meets reading it.
+    OtherDims(Vec<Source>, Error),
 }
 
 impl PointAttr {
@@ -56,19 +59,16 @@ impl PointAttr {
     pub(crate) fn point(self) -> Result<GivenPoint> {
         match self {
             PointAttr::Point(p) => Ok(p),
-            PointAttr::NotAPoint(e) => Err(e),
+            PointAttr::NotAPoint(e) | PointAttr::OtherDims(_, e) => Err(e),
         }
     }
 }
 
 /// An element's declared attributes, parsed, by the attribute's position
-/// among its type's declarations, and whether each is the element's own or
-/// taken from what it extends; and its children, as its type reads them.
+/// among its type's declarations; and its children, as its type reads them.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct Record {
     values: Vec<AttrValue>,
-    /// Which values the element wrote itself.
-    own: Vec<bool>,
     children: Children,
     /// The tag the element is written with (`division` for a section).
     tag: String,
@@ -172,7 +172,6 @@ impl Record {
         for (i, decl) in component_type.def().attributes.iter().enumerate() {
             if names.contains(&decl.name) && i < self.values.len() {
                 self.values[i] = AttrValue::Absent;
-                self.own[i] = false;
             }
         }
         self
@@ -222,12 +221,6 @@ pub(crate) struct Member {
 impl Record {
     fn get(&self, attr: Attr) -> &AttrValue {
         self.values.get(attr.index()).unwrap_or(&AttrValue::Absent)
-    }
-
-    /// Whether the element wrote attribute `attr` itself.
-    #[allow(dead_code)]
-    pub(crate) fn is_own(&self, attr: Attr) -> bool {
-        self.own.get(attr.index()).copied().unwrap_or(false)
     }
 
     pub(crate) fn scalar(&self, attr: Attr) -> Option<Source> {
@@ -419,7 +412,6 @@ impl Record {
     pub(crate) fn merged_over(mut self, referent: &Record) -> Record {
         let n = self.values.len().max(referent.values.len());
         self.values.resize(n, AttrValue::Absent);
-        self.own.resize(n, false);
         for (i, v) in referent.values.iter().enumerate() {
             if matches!(self.values[i], AttrValue::Absent) {
                 self.values[i] = v.clone();
@@ -454,7 +446,6 @@ impl Record {
     pub(crate) fn given_attr(mut self, i: usize, value: AttrValue) -> Record {
         if self.values.len() <= i {
             self.values.resize(i + 1, AttrValue::Absent);
-            self.own.resize(i + 1, false);
         }
         if matches!(self.values[i], AttrValue::Absent) {
             self.values[i] = value;
@@ -545,8 +536,21 @@ impl Record {
             }
         }
         // Children name nodes planned where the referent sits, which a
-        // path cannot rewrite: a copy through a path takes none of them.
-        self.children = Children::default();
+        // path cannot rewrite: a copy through a path takes none of them,
+        // but math text alone (`<point>(1, 2)</point>`), which names no
+        // node and reads the same from any template.
+        let text = match &self.children.content {
+            Content::Math(nodes) => rw.text_only(nodes),
+            _ => false,
+        };
+        self.children = if text {
+            Children {
+                content: std::mem::take(&mut self.children.content),
+                groups: Vec::new(),
+            }
+        } else {
+            Children::default()
+        };
     }
 }
 
@@ -659,7 +663,6 @@ impl Reader<'_> {
             };
             return Ok(Record {
                 values: vec![AttrValue::Absent; decls.len()],
-                own: vec![false; decls.len()],
                 children,
                 tag: String::new(),
             });
@@ -758,7 +761,6 @@ impl Reader<'_> {
             let decls = planned_as.def().attributes;
             return Ok(Record {
                 values: vec![AttrValue::Absent; decls.len()],
-                own: vec![false; decls.len()],
                 children,
                 tag: String::new(),
             });
@@ -959,13 +961,11 @@ impl Reader<'_> {
         let decls: &'static [AttrDecl] = def.attributes;
         let mut record = Record {
             values: Vec::with_capacity(decls.len()),
-            own: Vec::with_capacity(decls.len()),
             children: Children::default(),
             tag: self.dast.str(node).to_string(),
         };
         for decl in decls {
             let value = self.parse_attr(ar, t, scope, node, decl)?;
-            record.own.push(!matches!(value, AttrValue::Absent));
             record.values.push(value);
         }
         record.children = self.parse_children(
@@ -1430,7 +1430,10 @@ impl Reader<'_> {
                 // Not a point (`center="A"`): the planner's to warn about
                 // or refuse.
                 Err(e @ Error::BadMath { .. }) if self.single_macro(a).is_none() => {
-                    PointAttr::NotAPoint(e)
+                    match self.plan_other_dims(ar, t, scope, d.attr_children(a))? {
+                        Some(coords) => PointAttr::OtherDims(coords, e),
+                        None => PointAttr::NotAPoint(e),
+                    }
                 }
                 Err(e) => return Err(e),
             }),
@@ -1608,10 +1611,19 @@ impl SourceReader<'_> {
                     c == ',' && depth <= 0
                 })
         };
-        fn end(frags: &mut Vec<PieceFrag>, piece: &mut String, pieces: &mut Vec<ListPiece>) {
+        // With commas, every comma separates two entries, so `a,,b` has
+        // an empty one in the middle (LISTS-1.6); `filled` is whether an
+        // element child was the entry since the last comma.
+        let mut filled = false;
+        fn end(
+            frags: &mut Vec<PieceFrag>,
+            piece: &mut String,
+            pieces: &mut Vec<ListPiece>,
+            empty: bool,
+        ) {
             if frags.is_empty() {
                 let text = piece.trim();
-                if !text.is_empty() {
+                if !text.is_empty() || empty {
                     pieces.push(ListPiece::Text(text.to_string()));
                 }
             } else if let [PieceFrag::Ref(p)] = frags[..]
@@ -1645,15 +1657,25 @@ impl SourceReader<'_> {
                         }
                         let at_top = depth <= 0;
                         if at_top && (if commas { c == ',' } else { c.is_whitespace() }) {
-                            end(&mut frags, &mut piece, &mut pieces);
+                            end(&mut frags, &mut piece, &mut pieces, commas && !filled);
+                            filled = false;
                         } else {
                             piece.push(c);
                         }
                     }
                 }
+                // Split by spaces, a reference with no space beside it is
+                // part of the entry the text there is (`2$a` is one
+                // entry, `2 $a` two; LISTS-1.6), and right after another
+                // reference an entry of its own (`$a$b` is two).
                 NodeKind::Macro if depth <= 0 && !commas => {
-                    end(&mut frags, &mut piece, &mut pieces);
-                    pieces.push(ListPiece::Reference(self.plan_ref(ar, t, scope, n)?));
+                    if piece.is_empty() && !frags.is_empty() {
+                        end(&mut frags, &mut piece, &mut pieces, false);
+                    }
+                    if !piece.is_empty() {
+                        frags.push(PieceFrag::Text(std::mem::take(&mut piece)));
+                    }
+                    frags.push(PieceFrag::Ref(self.plan_ref(ar, t, scope, n)?));
                 }
                 NodeKind::Macro => {
                     frags.push(PieceFrag::Text(std::mem::take(&mut piece)));
@@ -1665,8 +1687,9 @@ impl SourceReader<'_> {
                         .is_some_and(crate::components::values::list::is_list)
                         && crate::components::values::list::leaves_out(d.str(n)) => {}
                 NodeKind::Element if depth <= 0 => {
-                    end(&mut frags, &mut piece, &mut pieces);
+                    end(&mut frags, &mut piece, &mut pieces, false);
                     pieces.push(element(ar, n)?);
+                    filled = true;
                 }
                 NodeKind::Element => {
                     return Err(Error::Unsupported(format!(
@@ -1678,7 +1701,7 @@ impl SourceReader<'_> {
                 _ => {}
             }
         }
-        end(&mut frags, &mut piece, &mut pieces);
+        end(&mut frags, &mut piece, &mut pieces, commas && !filled);
         Ok(pieces)
     }
 }
@@ -1823,14 +1846,12 @@ mod tests {
             component_type: ComponentType::from_tag("constrainToGrid").unwrap(),
             record: Record {
                 values: vec![AttrValue::Literal(Ok(v))],
-                own: vec![true],
                 children: Children::default(),
                 tag: String::new(),
             },
         };
         let record = |content: Content, members: Vec<Member>| Record {
             values: Vec::new(),
-            own: Vec::new(),
             children: Children {
                 content,
                 groups: vec![members],

@@ -267,9 +267,16 @@ fn census() {
     // `immediateValue` is computed too in a document that renders, so a
     // typed edit through the core API is accepted there (ADR 0120): its
     // operators and the cells they read, 26 more live, a raise of the cap
-    // from 200 the user approved. `disabled` is a hold prop the renderer
-    // draws (#3305): 1 more live, and 1 more cell, a raise to 227 approved.
-    assert!(golden[0] <= 227 && golden[1] == 376, "{golden:?}");
+    // from 200 the user approved. An answer's `numSubmittedResponses`,
+    // its count of responses once it was submitted: 6 more, dead. An
+    // answer's credit is 0 until it is submitted (ANSWERS-1.9, #3009):
+    // its credit times whether it was, 6 more, live, with the cells they
+    // read. `disabled` is a hold prop the renderer draws (#3305): 1 more
+    // live, and 1 more cell. A raise of the live cap to 239.
+    // A math input's entries `x`, `y` and `z`, and `numItems`, its
+    // list's count, none when blank (#2996): seven a math input,
+    // `scoring.doenet`'s nine have 63 more, all dead.
+    assert!(golden[0] <= 239 && golden[1] == 451, "{golden:?}");
 }
 
 /// At four seeds, and with every repeat at 0 to 4 iterations, the record

@@ -649,6 +649,14 @@ impl<'s, 'a> Types<'s, 'a> {
                             LegacyCheck::MixedShapes(self.seal.ar.ref_display(self.seal.dast, p)),
                         ));
                     }
+                    // A list in brackets is its items written there
+                    // (LISTS-2.9).
+                    let shape = match (shape, self.seal.ar.list_brackets.get(&p)) {
+                        (LeafShape::List { width, .. }, Some(&bracket)) => {
+                            LeafShape::List { width, bracket }
+                        }
+                        _ => shape,
+                    };
                     self.leaf_shapes.insert(p, shape);
                     cells.types.contains(&PortType::Text)
                 }
@@ -854,18 +862,29 @@ impl<'s, 'a> Types<'s, 'a> {
             let shape = self.seal.view(ct).plan(ce).shape(ty);
             // A tuple's entries are as many as its constant count says.
             let leaf_shape = match (sel, ty.text_kind()) {
-                (PropSel::Parts { .. }, Some(crate::components::TextKind::Tuple(n, _))) => {
-                    match self.seal.view(ct).plan(ce).props.get(n) {
-                        Some(Source::Leaf(Leaf::Const(len))) => Some(LeafShape::Tuple {
-                            len: byte(*len as usize),
-                        }),
-                        _ => sel_shape(sel, shape.width(), shape),
-                    }
-                }
+                (
+                    PropSel::Parts { .. },
+                    Some(
+                        crate::components::TextKind::Tuple(n, _)
+                        | crate::components::TextKind::Coords(n, ..),
+                    ),
+                ) => match self.seal.view(ct).plan(ce).props.get(n) {
+                    Some(Source::Leaf(Leaf::Const(len))) => Some(LeafShape::Tuple {
+                        len: byte(*len as usize),
+                    }),
+                    _ => sel_shape(sel, shape.width(), shape),
+                },
                 _ => sel_shape(sel, shape.width(), shape),
             };
             cells.join_shape(leaf_shape, k == 0);
             let n_points = n_public.map(|n| shape.list_len(n));
+            // A point's coordinates are as many as it has (#2989).
+            let sel_len = |sel, width, shape, n_points| match sel {
+                PropSel::Parts { .. } => {
+                    Some(ty.parts_used(sel, Some(&self.seal.view(ct).plan(ce).props)))
+                }
+                _ => sel_len(sel, width, shape, n_points),
+            };
             let Some(len) = sel_len(sel, shape.width(), shape, n_points) else {
                 // As many as the referent has: known only when built.
                 cells.known = false;
@@ -880,7 +899,7 @@ impl<'s, 'a> Types<'s, 'a> {
                     cells.at.push((ct, ce, i));
                 }
                 PropSel::Parts { .. } => {
-                    for (k, &i) in sel.parts().iter().enumerate() {
+                    for (k, &i) in sel.parts().iter().take(len).enumerate() {
                         cells.types[k] = cells.types[k].join(self.port(ct, ce, i as usize));
                     }
                 }
@@ -1056,11 +1075,14 @@ impl<'s, 'a> Types<'s, 'a> {
                     let iface = &self.seal.choice_seals[cid.index()].iface;
                     let def = &self.seal.choices[cid.index()];
                     match iface.get(&name) {
+                        // A select or conditional standing for one
+                        // component is each it may show (CHOICES-1.5).
                         Some((_, elems)) => Walk::Elems(
                             def.branches
                                 .iter()
                                 .copied()
                                 .zip(elems.iter().copied())
+                                .flat_map(|(b, x)| self.seal.shown_members(b, x))
                                 .collect(),
                         ),
                         None => Walk::Missing,
@@ -1209,11 +1231,14 @@ impl<'s, 'a> Types<'s, 'a> {
                 let Some((component_type, elems)) = seal.iface.get(name) else {
                     continue;
                 };
+                // A select or conditional standing for one component is
+                // each component it may show (CHOICES-1.5).
                 let members: Vec<(TemplateId, ElemId)> = def
                     .branches
                     .iter()
                     .copied()
                     .zip(elems.iter().copied())
+                    .flat_map(|(b, x)| self.seal.shown_members(b, x))
                     .collect();
                 self.members_agree(t, e, *component_type, &members, &format!("'{name}'"))?;
             }
@@ -1421,9 +1446,13 @@ fn sel_shape(sel: PropSel, width: usize, shape: ListShape) -> Option<LeafShape> 
         PropSel::At(PropAt::Item(_)) => {
             (width > 1).then_some(LeafShape::Tuple { len: byte(width) })
         }
-        PropSel::At(PropAt::List) => Some(LeafShape::List { width: byte(width) }),
+        PropSel::At(PropAt::List) => Some(LeafShape::List {
+            width: byte(width),
+            bracket: Bracketed::None,
+        }),
         PropSel::At(PropAt::Sequence(s)) => Some(LeafShape::List {
             width: byte(shape.sequence_width(s)),
+            bracket: Bracketed::None,
         }),
         PropSel::Parts { len, .. } => Some(LeafShape::Tuple { len }),
     }

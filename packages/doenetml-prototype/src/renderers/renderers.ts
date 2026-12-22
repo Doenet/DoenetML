@@ -69,6 +69,11 @@ import {
     SummaryStatistics,
     Image,
     Video,
+    Embed,
+    Spreadsheet,
+    Insert,
+    Delete,
+    Matching,
     // inputs viewer group
     SubsetOfRealsInput,
     CodeEditor,
@@ -89,10 +94,6 @@ import {
     Chart,
     OrbitalDiagramInput,
 } from "./doenet";
-export {
-    PRETEXT_TEXT_MODE_COMPONENTS,
-    PRETEXT_GRAPH_MODE_COMPONENTS,
-} from "@doenet/doenetml-to-pretext/pretext-xml";
 
 export type CommonProps = {
     monitorVisibility?: boolean;
@@ -216,7 +217,8 @@ export const TEXT_MODE_COMPONENTS: RendererObject = {
     table: { component: Table, passthroughChildren: true },
     tabular: { component: Tabular, passthroughChildren: true },
     cell: { component: Cell, passthroughChildren: true },
-    caption: PassThroughWithoutTagConverter,
+    // A span, as the JavaScript viewer draws it (`containerInline`).
+    caption: passThroughWithRenamedTag("span"),
     conclusion: passThroughWithRenamedTag("div"),
     // cell: passThroughWithRenamedTag("td"),
     _fragment: { component: _Fragment, passthroughChildren: true },
@@ -303,6 +305,19 @@ export const TEXT_MODE_COMPONENTS: RendererObject = {
     lsq: renderAs("‘"),
     m: { component: M, passthroughChildren: true },
     matchesPattern: { component: Boolean },
+    // Drawn by the current core's flat DAST (`flatDastFromJS`): the cells
+    // core has no matching or card sort yet (#3349).
+    matching: { component: Matching },
+    cardSort: { component: Matching },
+    // Its items, each a block of its content (the current core's
+    // `containerBlock`).
+    premise: passThroughWithRenamedTag("div"),
+    response: passThroughWithRenamedTag("div"),
+    card: passThroughWithRenamedTag("div"),
+    // A `<description>` its owner draws where it belongs (a video's
+    // disclosure, a matching's popover): a block of its content, as the
+    // current core's `containerBlock`.
+    description: passThroughWithRenamedTag("div"),
     math: { component: M },
     mathInput: { component: MathInput },
     matrixInput: { component: MatrixInput, passthroughChildren: true },
@@ -383,14 +398,19 @@ export const TEXT_MODE_COMPONENTS: RendererObject = {
     updateValue: { component: Button },
     variance: { component: M },
     vector: { component: M },
-    video: { component: Video },
+    video: { component: Video, passthroughChildren: true },
+    // A GeoGebra material; the cells core has no `<embed>` yet (#2920).
+    embed: { component: Embed },
+    // A Handsontable grid; the cells core sends a spreadsheet as a
+    // `tabular` for now (#2923).
+    spreadsheet: { component: Spreadsheet },
     wrapFunctionPeriodic: { component: M },
     wrapNumberPeriodic: { component: M },
     xor: { component: Boolean },
 
     // markup-text group
-    delete: passThroughWithRenamedTag("del"),
-    insert: passThroughWithRenamedTag("ins"),
+    delete: { component: Delete, passthroughChildren: true },
+    insert: { component: Insert, passthroughChildren: true },
     lorem: { component: Lorem, passthroughChildren: true },
 
     // inputs viewer group
@@ -401,8 +421,9 @@ export const TEXT_MODE_COMPONENTS: RendererObject = {
     _pretzelResponse: { component: PretzelResponse },
     // parsons viewer group
     parsons: { component: Parsons },
-    // A block is drawn by its problem, in the column it sits in.
-    block: PassThroughWithoutTagConverter,
+    // A block is drawn by its problem, in the column it sits in: a span of
+    // its content, as the current viewer's `containerInline`.
+    block: passThroughWithRenamedTag("span"),
     anyOrder: PassThroughWithoutTagConverter,
     // structure viewer group
     paginator: { component: Paginator, passthroughChildren: true },

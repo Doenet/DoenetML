@@ -1,12 +1,4 @@
 {
-    "reference/award.mdx#07f1e7ea1b": {
-        "ref": "#2991",
-        "reason": "numResponses is unknown",
-        "fails": [
-            "after the load: shows",
-            "unexpected error cells-unknown-prop at \"$ans.numResponses"
-        ]
-    },
     "reference/award.mdx#440b599107": {
         "ref": "#3640",
         "reason": "caseInsensitiveMatch on an award is refused",
@@ -14,23 +6,6 @@
             "unexpected error cells-unsupported at \"<answer name=\\\"b\\\" type=\\\"text\\\">",
             "unexpected error cells-unsupported at \"<answer name=\\\"c\\\">",
             "after step 5 (typeText): Error: the cells bridge has no renderer action _error.updateImmediateValue"
-        ]
-    },
-    "reference/award.mdx#5563d3bef2": {
-        "ref": "#2991",
-        "reason": "an answer has no feedbacks property",
-        "fails": [
-            "after the load: shows",
-            "unexpected error cells-unknown-prop at",
-            "after step 2 (submit): shows",
-            "after step 4 (submit): shows"
-        ]
-    },
-    "reference/award.mdx#aca00e6c9b": {
-        "ref": "#3712, #2995",
-        "reason": "simplifyOnCompare isn't applied to an award's content, so x^2+x+x+1 earns nothing; preselectChoice is an error",
-        "fails": [
-            "unexpected error cells-unsupported-attribute at \"<choiceInput name=\\\"simpOnComp\\\""
         ]
     },
     "reference/award.mdx#af6f1b5780": {
@@ -41,25 +16,10 @@
             "after step 8 (submit): $b.creditAchieved is"
         ]
     },
-    "reference/award.mdx#cfff0edcf8": {
-        "ref": "#2993",
-        "reason": "an award has no feedbacks property",
-        "fails": [
-            "after the load: shows",
-            "unexpected error cells-unknown-prop at",
-            "after step 2 (submit): shows",
-            "after step 4 (submit): shows"
-        ]
-    },
     "reference/award.mdx#d6386a438e": {
         "ref": "#3668",
-        "reason": "an award whose content is a list is refused",
-        "fails": [
-            "unexpected error cells-unsupported at \"<answer name=\\\"a\\\">",
-            "unexpected error cells-unsupported at \"<answer name=\\\"b\\\">",
-            "unexpected error cells-unsupported at \"<answer name=\\\"c\\\">",
-            "after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue"
-        ]
+        "reason": "an unordered list compared with matchPartial or a tuple earns nothing at some submits",
+        "fails": [".creditAchieved is [0], expected 1"]
     },
     "reference/award.mdx#d92c804de9": {
         "ref": "#2993",
@@ -77,16 +37,6 @@
             "unexpected error cells-unknown-prop at \"$aw.numPeriodicSetMatchesRequired\"",
             "unexpected error cells-unknown-prop at \"$aw.caseInsensitiveMatch\"",
             "unexpected error cells-unknown-prop at \"$aw.matchBlanks\""
-        ]
-    },
-    "reference/award.mdx#f5b18be343": {
-        "ref": "#2991",
-        "reason": "an answer has no feedbacks property",
-        "fails": [
-            "after the load: shows",
-            "unexpected error cells-unknown-prop at",
-            "after step 2 (submit): shows",
-            "after step 4 (submit): shows"
         ]
     }
 }

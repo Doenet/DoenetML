@@ -248,7 +248,7 @@ pub(crate) fn submit_all(view: &ActionView<'_>, left: usize, count: usize) -> Ve
         // pretzel's.
         let just = match view.type_of(a).scored() {
             Some(crate::components::Scored::Item { just_submitted, .. }) => just_submitted,
-            _ => answer::JUST_SUBMITTED,
+            _ => answer::Props::AT.justSubmitted,
         };
         if view.value_of(a, just) == 1.0 {
             continue;
@@ -260,10 +260,8 @@ pub(crate) fn submit_all(view: &ActionView<'_>, left: usize, count: usize) -> Ve
 }
 
 /// The attributes a renderer reads of a container with check work: how it
-/// shows its answers' correctness, and its button's labels.
-const PRESENTATION: [&str; 5] = [
-    "showCorrectness",
-    "colorCorrectness",
+/// colors its answers' inputs, and its button's labels.
+const PRESENTATION: [&str; 3] = [
     "colorAnswersSeparately",
     "submitLabel",
     "submitLabelNoCorrectness",
@@ -295,11 +293,16 @@ macro_rules! scored_container {
                     createSubmitAllButton: by_planner { rendered, boolean },
                     justSubmitted: aggregate(JustSubmitted, ScoredItems) { rendered, boolean },
                     creditAchievedForCheckWork: by_planner { rendered },
+                    // Whether the answers in it show correctness and color
+                    // their inputs (answer.show-correctness,
+                    // answer.color-correctness): its own, else its
+                    // container's (INHERITANCE-1.5).
+                    showCorrectness: by_planner { boolean },
+                    colorCorrectness: by_planner { boolean },
+                    colorCorrectnessWritten: by_planner { private, boolean },
                     $($($props)*)?
                 }
                 presentation {
-                    showCorrectness,
-                    colorCorrectness,
                     colorAnswersSeparately,
                     submitLabel,
                     submitLabelNoCorrectness,
@@ -309,6 +312,8 @@ macro_rules! scored_container {
                     aggregateScores: LiteralFlag,
                     sectionWideCheckWork: OptFlag,
                     maxNumAttempts: Value,
+                    showCorrectness: OptFlag,
+                    colorCorrectness: OptFlag,
                 }
                 actions { submitAllAnswers: submit_all }
                 planner: Plan(plan),
@@ -336,11 +341,23 @@ macro_rules! scored_container {
                     attrs.sectionWideCheckWork,
                     attrs.maxNumAttempts,
                 );
+                let correctness = ctx.correctness(
+                    (attrs.showCorrectness, attrs.colorCorrectness),
+                    (at.showCorrectness, at.colorCorrectnessWritten),
+                );
                 let aggregate = aggregates(ctx.component_type().tag(), attrs.aggregateScores, false, w.literal)?;
                 warn_unused_weight(ctx, aggregate);
                 wiring.set_planned(Planned {
-                    weight: attrs.weight.map_or(Wire::constant(1.0), Wire::from),
+                    // One that does not aggregate carries no weight.
+                    weight: if aggregate {
+                        attrs.weight.map_or(Wire::constant(1.0), Wire::from)
+                    } else {
+                        Wire::constant(0.0)
+                    },
                     aggregateScores: Wire::constant(f64::from(aggregate)),
+                    showCorrectness: correctness.show.into(),
+                    colorCorrectness: correctness.color.into(),
+                    colorCorrectnessWritten: correctness.color_written.into(),
                     sectionWideCheckWork: w.section_wide,
                     numSubmissions: w.num_submissions,
                     maxNumAttempts: w.max_num_attempts,
@@ -369,14 +386,12 @@ scored_container! {
 
 /// What a renderer reads of a list: its marker, its level (which marker
 /// it takes without one, #3350), and its check work's.
-const LIST_PRESENTATION: [&str; 7] = [
+const LIST_PRESENTATION: [&str; 5] = [
     "marker",
     "level",
     PRESENTATION[0],
     PRESENTATION[1],
     PRESENTATION[2],
-    PRESENTATION[3],
-    PRESENTATION[4],
 ];
 
 scored_container! {

@@ -828,6 +828,17 @@ fn check_sequence(
         })
         .collect();
     let tag = tpl.row(e).component_type.tag();
+    // A sampler draws again when what it reads changes (CHOICES-1.1,
+    // #3011): its parameters may read what a student changes, and ones
+    // that describe nothing to draw from draw nothing then.
+    if tpl
+        .row(e)
+        .component_type
+        .prop_index("resampleCount")
+        .is_some()
+    {
+        return Ok(());
+    }
     // Draw, the parameters, then the excludes; how many values must be
     // left to draw (none for a continuous distribution).
     let (names, need): (&[&str], f64) = match op {

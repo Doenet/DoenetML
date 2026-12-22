@@ -302,6 +302,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         let draw = wiring.draw(DrawOn {
             attrs: &[attr::mode],
             children: true,
+            resample: None,
         });
         let mut args = vec![draw];
         args.extend((fixed + 1..=n).map(|k| wiring.hidden(Source::constant(k as f64))));
@@ -429,16 +430,20 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             ));
         }
     };
+    // Under the host's cap, as an answer's is (#2498).
+    let max_num_attempts = crate::components::containers::check_work::capped_max(
+        &mut wiring,
+        attrs.maxNumAttempts,
+        ctx.host_attempts_cap(),
+    )
+    .unwrap_or(Source::constant(f64::INFINITY));
     wiring.set_planned(Planned {
         numProblems: Wire::constant(n as f64),
         mode: Source::Leaf(Leaf::GivenText(Some(mode))).into(),
         maxNumColumns: max_columns,
         creditAchievedIfSubmit: credit_if_submit,
         weight: attrs.weight.unwrap_or(Source::given(1.0)).into(),
-        maxNumAttempts: attrs
-            .maxNumAttempts
-            .unwrap_or(Source::constant(f64::INFINITY))
-            .into(),
+        maxNumAttempts: max_num_attempts.into(),
         credit: Wire::param(param::CREDIT, 0.0),
         numSubmissions: Wire::param(param::NUM_SUBMISSIONS, 0.0),
         numIncorrectSubmissions: Wire::param(param::NUM_INCORRECT_SUBMISSIONS, 0.0),

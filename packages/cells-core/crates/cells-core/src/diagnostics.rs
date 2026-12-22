@@ -226,6 +226,8 @@ impl Error {
                 Some(attr)
             }
             Error::RepeatForTypes { .. } => Some("for"),
+            Error::UnusableParameters { attr, .. } => attr.as_deref(),
+            Error::AttributeIgnored { attr, .. } => Some(attr),
             _ => None,
         }
     }
@@ -236,6 +238,10 @@ impl Error {
             Error::AttributeWrittenAsReference { attr } => {
                 BTreeMap::from([("attribute", attr.clone())])
             }
+            Error::UnknownName(name) | Error::AmbiguousName(name) => {
+                BTreeMap::from([("reference", format!("${name}"))])
+            }
+            Error::UnsupportedTag(tag) => BTreeMap::from([("componentType", tag.clone())]),
             _ => BTreeMap::new(),
         }
     }
@@ -285,7 +291,6 @@ impl Error {
             ArityMismatch { .. } => "cells-arity-mismatch",
             BadValue { .. } => "cells-bad-attribute-value",
             BadKeyword { .. } => "cells-bad-keyword",
-            BadLiteralParam(_) => "cells-bad-literal-param",
             // composite-circular-dependency
             Cycle(_) | CycleAt { .. } => "doenet-e0005",
             DynamicIndex(_) => "cells-dynamic-index",
@@ -298,6 +303,9 @@ impl Error {
             BadMath { .. } => "cells-bad-math",
             Unsupported(_) => "cells-unsupported",
             ListKindsMix { .. } => "doenet-e0076",
+            // extend-answer-grading-attribute, extend-answer-children
+            ExtendAnswerGrading { .. } => "doenet-e0083",
+            ExtendAnswerChildren => "doenet-e0084",
             // repeat-for-items-of-several-types
             RepeatForTypes { .. } => "doenet-e0081",
             TypeCycle(_) => "cells-type-cycle",
@@ -321,6 +329,8 @@ impl Error {
             NameTypeChangesWithBranch { .. } => "doenet-e0094",
             ChoiceNotConstant { .. } => "cells-choice-not-constant",
             ChoiceDomain { .. } => "cells-choice-domain",
+            UnusableParameters { code, .. } => code,
+            AttributeIgnored { .. } => "cells-attribute-ignored",
             CopyWithStateRedraws { .. } => "doenet-e0068",
             CopyWithStateAddsOptions { .. } => "doenet-e0069",
             TooLarge(_) => "cells-too-large",

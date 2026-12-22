@@ -1,12 +1,4 @@
 {
-    "reference/feedback.mdx#15f46f188e": {
-        "ref": "#3668",
-        "reason": "cells-unsupported: unsupported: a <mathList> inside an <award>"
-    },
-    "reference/feedback.mdx#364a558415": {
-        "ref": "#2993",
-        "reason": "cells-unsupported-attribute: attribute 'feedbackText' is not supported on <choice> in this core: nothing reads it, so the tag is made without it"
-    },
     "reference/feedback.mdx#737d45c2eb": {
         "ref": "#3163",
         "reason": "cells-unsupported: unsupported: the children of <feedback> must be <case> or <else> elements"

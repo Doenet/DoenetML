@@ -83,7 +83,7 @@ const HIDE_HEADER = `#root > div > div:first-child { display: none !important; }
  */
 async function settle(page, viewer, { timeout = 20000, quietMs = 700 } = {}) {
     const selector =
-        viewer === "prototype" ? "article.doenet-document" : ".doenet-viewer";
+        viewer === "prototype" ? ".doenet-document" : ".doenet-viewer";
     await page.waitForSelector(selector, { timeout, state: "attached" });
     await page.evaluate(
         async ({ timeout, quietMs }) => {
@@ -132,6 +132,15 @@ export async function renderOne(context, base, doc, viewer) {
         await page.waitForSelector("#root > div", {
             timeout: 20000,
             state: "attached",
+        });
+        // Load every font face the page declares before the document is
+        // drawn: MathJax scales each expression to the surrounding text's
+        // ex-height when it typesets it, so an expression typeset before the
+        // text's web font arrives is scaled to the fallback font's (16.6px
+        // instead of 19.4px), in either viewer, as a race.
+        await page.evaluate(async () => {
+            await Promise.allSettled([...document.fonts].map((f) => f.load()));
+            await document.fonts.ready;
         });
         await page.evaluate(
             ({ doenetML, usePrototype }) =>

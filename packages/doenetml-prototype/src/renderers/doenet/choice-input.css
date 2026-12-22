@@ -1,29 +1,9 @@
-.doenet-document {
-    .choice-input {
-        .choice-input-label {
-            @apply font-medium mb-1;
-        }
-
-        label {
-            @apply max-w-full block cursor-pointer rounded-md relative;
-
-            &.disabled {
-                @apply opacity-50 cursor-not-allowed;
-            }
-        }
-
-        label:focus-within {
-            @apply dn-outline -outline-offset-1;
-        }
-
-        input[type="radio"] {
-            @apply me-2 ms-6 appearance-none radio;
-        }
-
-        input[type="checkbox"] {
-            @apply me-2 ms-6 appearance-none radio rounded;
-        }
-    }
+/* The document's border reset (layout.css) zeroes every border width, but
+   `DoenetViewer`'s choiceInput.css draws the checkmarks' borders at the
+   browser's default width. */
+.doenet-viewer .radio-checkmark,
+.doenet-viewer .checkbox-checkmark {
+    border-width: medium;
 }
 
 /* An inline choice input, as `DoenetViewer`'s: a dropdown in a sentence,

@@ -25,14 +25,10 @@
     },
     "reference/case.mdx#b7c3ecbf9d": {
         "ref": "#3536",
-        "reason": "a list in a comparison is an error, so no case is shown",
+        "reason": "a list of one isn't equal to its entry, so no case shows after a choice",
         "fails": [
-            "after the load: shows",
-            "after the load: unexpected error cells-bad-math at \"<conditionalContent>",
             "after step 1 (choose): shows",
-            "after step 1 (choose): unexpected error cells-bad-math at \"<conditionalContent>",
-            "after step 2 (choose): shows",
-            "after step 2 (choose): unexpected error cells-bad-math at \"<conditionalContent>"
+            "after step 2 (choose): shows"
         ]
     }
 }

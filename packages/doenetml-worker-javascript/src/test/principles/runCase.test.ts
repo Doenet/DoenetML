@@ -708,6 +708,73 @@ for (const core of ["js", "cells"] as CoreName[]) {
                 );
             });
 
+            it("an empty input written in typeset math shows as ＿, as on the other core", async () => {
+                expect(
+                    await failures(
+                        {
+                            doenetML:
+                                '<p><m>x = <mathInput name="mi"/> + 3</m></p>',
+                            expect: { shows: "x = ＿ + 3" },
+                        },
+                        core,
+                    ),
+                ).eq("");
+            });
+
+            it("a button shows its label, and a section, a subsection, a problem and a part their titles", async () => {
+                for (const [doenetML, shown] of [
+                    [
+                        '<number name="n">1</number><updateValue target="$n" newValue="$n+1"><label>Adjust graph axes to fit</label></updateValue>',
+                        "1 Adjust graph axes to fit",
+                    ],
+                    [
+                        '<number name="n">1</number><updateValue name="uv" target="$n" newValue="$n+1"/><callAction target="$uv" actionName="updateValue"><label>Go</label></callAction>',
+                        "1 Go",
+                    ],
+                    [
+                        '<number name="n">1</number><updateValue target="$n" newValue="$n+1"/>',
+                        "1",
+                    ],
+                    [
+                        "<section><title>Intro <m>x</m></title><p>a</p></section>",
+                        "Intro x a",
+                    ],
+                    [
+                        "<subsection><title>Sub</title><p>a</p></subsection>",
+                        "Sub a",
+                    ],
+                    [
+                        "<problem><title>Prob</title><p>a</p></problem>",
+                        "Prob a",
+                    ],
+                    ["<part><title>Part</title><p>a</p></part>", "Part a"],
+                ]) {
+                    expect(
+                        await failures(
+                            { doenetML, expect: { shows: shown } },
+                            core,
+                        ),
+                        doenetML,
+                    ).eq("");
+                }
+            });
+
+            it("showsOf finds a component inside a section's title", async () => {
+                expect(
+                    await failures(
+                        {
+                            doenetML:
+                                '<section><title><text name="q">Q</text></title><p>a</p></section>',
+                            expect: {
+                                shows: "Q a",
+                                showsOf: [{ name: "q", shows: "Q" }],
+                            },
+                        },
+                        core,
+                    ),
+                ).eq("");
+            });
+
             it("a choice chosen in a shuffled input is the one drawn with that text", async () => {
                 // The place sent is the place the choice is drawn at: a
                 // reader's choice of `c` shows `[c]`, whatever the order.

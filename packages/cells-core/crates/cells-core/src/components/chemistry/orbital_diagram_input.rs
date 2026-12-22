@@ -22,7 +22,7 @@ use crate::program::MISSING;
 use crate::sym::Chem;
 use crate::sym::chemistry::{
     MAX_ARROWS, MAX_BOXES, MAX_ROWS, ROW_CELLS, arrows, box_code, diagram_of_sugar, diagram_rows,
-    empty_diagram, pack, sugar_pieces, unpack,
+    pack, sugar_pieces, unpack,
 };
 use crate::tick::Request;
 
@@ -118,18 +118,7 @@ impl Row {
 /// boxes and arrows past the grid's are dropped.
 fn prefilled(attrs: &Attrs) -> Vec<(String, Vec<String>)> {
     let pieces = sugar_pieces(attrs.prefill.as_deref().unwrap_or(""));
-    let labels: Vec<String> = attrs
-        .prefillLabel
-        .as_deref()
-        .unwrap_or("")
-        .split_whitespace()
-        .map(str::to_string)
-        .collect();
-    let diagram = if pieces.is_empty() {
-        empty_diagram()
-    } else {
-        diagram_of_sugar(&pieces, &labels)
-    };
+    let diagram = diagram_of_sugar(&pieces, attrs.prefillLabel.as_deref());
     let mut rows = diagram_rows(&diagram).unwrap_or_default();
     rows.truncate(MAX_ROWS);
     for (_, boxes) in &mut rows {

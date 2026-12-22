@@ -1,0 +1,161 @@
+/**
+ * Who owns the differences a renderer shows: the stream of #2862's work on
+ * the prototype viewer, and the issue that tracks its parity. The report's
+ * ranking names the owner of each renderer, and the CI lock's known
+ * differences (`lock/known.json`) default to the issue named here.
+ *
+ * Streams: V page layout and text, H inputs and answers, P graph layout and
+ * interaction, G graph objects, W renderers the prototype lacks, X inline
+ * values and text markup, Y tables and layout containers, K keyboard and UI
+ * strings, Z accessibility.
+ */
+
+const TABLE = [
+    [
+        "H",
+        3348,
+        [
+            "mathInput",
+            "textInput",
+            "booleanInput",
+            "choiceInput",
+            "choice",
+            "answer",
+            "award",
+            "feedback",
+            "considerAsResponses",
+            "slider",
+            "label",
+            "callAction",
+            "updateValue",
+            "triggerSet",
+            "matrixInput",
+        ],
+    ],
+    ["P", 3345, ["graph", "board"]],
+    [
+        "G",
+        2921,
+        [
+            "point",
+            "circle",
+            "line",
+            "lineSegment",
+            "ray",
+            "vector",
+            "polygon",
+            "polyline",
+            "triangle",
+            "rectangle",
+            "regularPolygon",
+            "parabola",
+            "angle",
+            "legend",
+            "endpoint",
+            "equilibriumPoint",
+            "equilibriumLine",
+            "equilibriumCurve",
+            "intervalAtX",
+        ],
+    ],
+    [
+        "G",
+        2922,
+        [
+            "curve",
+            "function",
+            "region",
+            "regionBetweenCurves",
+            "regionHalfPlane",
+            "cobwebPolyline",
+            "chart",
+            "slopeField",
+            "vectorField",
+            "bezierControls",
+        ],
+    ],
+    ["W", 2920, ["image", "video", "embed"]],
+    [
+        "W",
+        2923,
+        [
+            "spreadsheet",
+            "subsetOfRealsInput",
+            "codeEditor",
+            "codeViewer",
+            "orbitalDiagramInput",
+            "orbitalDiagram",
+        ],
+    ],
+    [
+        "W",
+        2924,
+        [
+            "paginator",
+            "paginatorControls",
+            "parsons",
+            "pretzelArranger",
+            "pegboard",
+        ],
+    ],
+    ["W", 3349, ["matchTask", "cardSort"]],
+    // Y has no umbrella issue yet: the general look issue until it does
+    [
+        "Y",
+        3960,
+        [
+            "tabular",
+            "table",
+            "row",
+            "cell",
+            "sideBySide",
+            "sbsGroup",
+            "stack",
+            "figure",
+            "blockQuote",
+        ],
+    ],
+    // X: inline values and text markup, under the general look issue
+    [
+        "X",
+        3960,
+        [
+            "number",
+            "math",
+            "m",
+            "me",
+            "md",
+            "men",
+            "text",
+            "c",
+            "term",
+            "alert",
+            "em",
+            "strong",
+            "q",
+            "sq",
+            "code",
+            "tag",
+            "tage",
+            "tagc",
+            "attr",
+            "kbd",
+        ],
+    ],
+    ["V", 3350, ["hint", "footnote", "ref"]],
+    ["V", 3998, ["_error", "_missing"]],
+];
+
+const BY_COMPONENT = new Map();
+for (const [stream, issue, comps] of TABLE) {
+    for (const c of comps) BY_COMPONENT.set(c, { stream, issue });
+}
+
+/** The page frame, base styles, paragraphs, titles, sections, lists and
+ * errors are V's, under #3960, as is any renderer the table doesn't name. */
+const DEFAULT = { stream: "V", issue: 3960 };
+
+/** `{ stream, issue }` for a component type (or `(page)`, `document`). */
+export function ownerOf(comp) {
+    return BY_COMPONENT.get(comp) ?? DEFAULT;
+}

@@ -242,17 +242,17 @@ describe("Prototype answer tag Tests", { tags: ["@group1"] }, function () {
         },
     };
 
-    // The kinds whose input an answer out of attempts, or correct with
-    // `disableAfterCorrect`, doesn't yet disable on the cells core; a choice
-    // input's is.
-    const stillEnabled = new Set(["math", "text", "boolean"]);
-    const unlessDisabled = (kind, issue, reason) =>
-        stillEnabled.has(kind)
-            ? (title, fn) => knownFailure(issue, reason, title, fn)
-            : it;
+    // A choice input draws the answer's disabled state; the other inputs
+    // don't yet.
+    const drawsDisabled = new Set(["choice", "inlineChoice"]);
+    /** An `it`, or a known failure of `issue` for the kinds not yet drawn. */
+    const testOf = (kind, issue, reason) =>
+        drawsDisabled.has(kind)
+            ? it
+            : (title, fn) => knownFailure(issue, reason, title, fn);
 
     for (const [kind, { doenetML, enter, field }] of Object.entries(kinds)) {
-        unlessDisabled(
+        testOf(
             kind,
             "#3305",
             "an answer out of attempts doesn't disable its input and button",
@@ -285,7 +285,7 @@ describe("Prototype answer tag Tests", { tags: ["@group1"] }, function () {
             shows("#two button.check-work", "incorrect");
         });
 
-        unlessDisabled(
+        testOf(
             kind,
             "#2991",
             "an answer has no disableAfterCorrect on the cells core",

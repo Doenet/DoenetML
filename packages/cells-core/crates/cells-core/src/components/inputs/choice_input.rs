@@ -43,7 +43,7 @@ component! {
     needs: Label,
     list_item: Choices,
     default_prop: selectedValue,
-    sequence: [choiceOrder, selectedIndices, selectedValues] quiet [selectedValues],
+    sequence: [choiceOrder, selectedIndices, selectedValues, choiceTexts] quiet [selectedValues, choiceTexts],
     props {
         // Shown or not, a display setting (ADR 0071).
         hide: display,
@@ -54,11 +54,14 @@ component! {
         // The place among its choices, from 1, of the one chosen (the one
         // `choiceOrder` names at `selectedIndex`), 0 for none (ADR 0077).
         selectedChoice: by_planner,
+        // The place among its choices, from 1, of the one its answer
+        // last submitted, 0 for none or outside an answer (#3755, #3979).
+        submittedChoice: by_planner,
         // The chosen choice's text, empty for none (ADR 0077).
         selectedValue: by_planner { text },
         // Whether a student changed it: the bridge writes 1 with a
         // student's write (ADR 0094).
-        valueChanged: by_planner { interactive },
+        valueChanged: by_planner { interactive, boolean },
         // Where its label sits (ADR 0089).
         labelPosition: choice(crate::components::INPUT_LABEL_POSITIONS) { rendered },
         // Whether several may be chosen (ADR 0077, amended).
@@ -66,6 +69,12 @@ component! {
         // How many are chosen: the live length of `selectedIndices` and
         // `selectedValues`.
         numSelectedIndices: by_planner { rendered },
+        // How many choices it has (#2995).
+        numChoices: by_planner,
+        // Its choices' feedbacks, of the one submitted (#2993), joined by
+        // spaces, and how many.
+        feedbacks: by_planner { text },
+        numFeedbacks: by_planner,
     }
     alternate_names {
         immediateValueChanged: valueChanged,
@@ -80,6 +89,8 @@ component! {
         matchPartial: On,
         shuffleOrder: On,
         preserveLastChoice: On,
+        // The place, as shown, it starts chosen at (#2995).
+        preselectChoice: Value,
     }
     actions { updateSelectedIndices: select }
     params { VALUE_CHANGED }
@@ -89,10 +100,6 @@ component! {
     },
     planner: Plan(plan),
 }
-
-/// The position of `selectedIndex`: the 1-based position of the chosen
-/// `<choice>` as shown, missing for none.
-pub const SELECTED_INDEX: usize = Props::AT.selectedIndex;
 
 /// `updateSelectedIndices`: a student's choice of the places `args` (as
 /// shown, from 1), in the order given, which marks the input changed (ADR
@@ -108,7 +115,7 @@ fn select(view: &ActionView<'_>, args: &[f64]) -> Vec<Request> {
     let changed = view.request(Props::AT.valueChanged, 1.0);
     if view.value(Props::AT.selectMultiple) != 1.0 {
         let first = args.first().copied().unwrap_or(0.0);
-        return vec![view.request(SELECTED_INDEX, first), changed];
+        return vec![view.request(Props::AT.selectedIndex, first), changed];
     }
     let choices: Vec<CompIdx> = view
         .children()
@@ -131,7 +138,7 @@ fn select(view: &ActionView<'_>, args: &[f64]) -> Vec<Request> {
     let mut out: Vec<Request> = choices
         .iter()
         .zip(rank)
-        .map(|(&k, r)| view.request_of(k, super::choice::SELECTED_RANK, r))
+        .map(|(&k, r)| view.request_of(k, super::choice::Props::AT.selectedRank, r))
         .collect();
     out.push(changed);
     out
@@ -196,6 +203,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         let draw = wiring.draw(DrawOn {
             attrs: &[attr::shuffleOrder, attr::preserveLastChoice],
             children: true,
+            resample: None,
         });
         let mut args = vec![draw];
         args.extend((1..=shuffled).map(|k| wiring.hidden(Source::constant(k as f64))));
@@ -205,9 +213,13 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     }
     order.extend((order.len() + 1..=n).map(|k| Wire::constant(k as f64)));
     // The order as ports: what is shown at each place, among the choices.
+    // Only a shuffled order is read by its ports: written order is its
+    // places themselves.
     let mut order_ports: Vec<Port> = shuffled_ports.clone();
-    for k in shuffled_ports.len() + 1..=n {
-        order_ports.push(wiring.hidden(Source::constant(k as f64)));
+    if shuffled > 1 {
+        for k in shuffled_ports.len() + 1..=n {
+            order_ports.push(wiring.hidden(Source::constant(k as f64)));
+        }
     }
     // The choice at place `place` (as shown), by its place among the
     // choices: `choiceOrder` there; missing for no place.
@@ -357,6 +369,17 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     };
     let first_choice = choice_at(&mut wiring, first_place);
     let selected_choice = Source::computed_k(OpSpec::NanTo, first_choice, 0.0);
+    // The choice its answer last submitted, by its place among the
+    // choices, as `selectedChoice` reads `selectedIndex`; 0 for none, and
+    // outside an answer or of one choosing several (#3755).
+    let submitted_choice = match ctx.ancestor_prop(|ty| ty == ComponentType::Answer, "submitted") {
+        Some(Some(submitted)) if !multiple => {
+            let place = wiring.hidden(submitted);
+            let choice = choice_at(&mut wiring, place);
+            Source::computed_k(OpSpec::NanTo, choice, 0.0)
+        }
+        _ => Source::constant(0.0),
+    };
     // Its text, the empty text for none (the first branch).
     let selected_value = if texts.is_empty() {
         Source::absent()
@@ -379,24 +402,85 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             text_of(choice)
         })
         .collect();
+    // Where it starts chosen (#2995): its `selectedIndex`; else, in
+    // written order, the first of its choices written `preSelect`; else
+    // its `preselectChoice`, a place as shown, or a value it starts as;
+    // else none.
+    let preselected = attrs
+        .choices
+        .iter()
+        .position(|m| super::choice::Attrs::of(&m.record).preSelect)
+        .filter(|_| shuffled <= 1);
+    let start: Wire = match (attrs.selectedIndex, preselected, attrs.preselectChoice) {
+        (Some(s), _, _) => s.into(),
+        (None, Some(j), _) => Source::given((j + 1) as f64).into(),
+        (
+            None,
+            None,
+            Some(Source::Flow(Flow::Alias(Arg::Ref(p, crate::compile::ir::Sel::Whole)))),
+        ) => Source::Leaf(Leaf::Scope(ScopeConst::Seed(p))).into(),
+        (None, None, Some(s)) => s.into(),
+        (None, None, None) => Source::given(0.0).into(),
+    };
     wiring.set_sequence("choiceOrder", order);
     wiring.set_sequence(
         "selectedIndices",
         indices.into_iter().map(Wire::own).collect(),
     );
     wiring.set_sequence("selectedValues", values);
+    // The choices' texts in the order shown (#2995): in written order,
+    // their own.
+    let shown_texts: Vec<Wire> = if shuffled > 1 {
+        order_ports.iter().map(|&k| text_of(k)).collect()
+    } else if texts.is_empty() {
+        (0..n).map(|_| Wire::absent()).collect()
+    } else {
+        texts.iter().map(|&t| Wire::own(t)).collect()
+    };
+    wiring.set_sequence("choiceTexts", shown_texts);
+    // Its choices' feedbacks: each empty, and none counted, but the
+    // submitted one's (#2993). A copy whose choices are its referent's
+    // has none to read; past what a join reads, none either.
+    let (feedbacks, num_feedbacks) = if own_choices && n <= 64 {
+        let each: Vec<Port> = choices
+            .iter()
+            .map(|c| wiring.hidden(c.port(super::choice::Props::PORTS.feedbacks)))
+            .collect();
+        let counts: Vec<Port> = choices
+            .iter()
+            .map(|c| wiring.hidden(c.port(super::choice::Props::PORTS.numFeedbacks)))
+            .collect();
+        (
+            Wire::from(Source::computed(
+                crate::program::texts::words_joined(n),
+                each,
+            )),
+            Wire::from(Source::vector(
+                VecOp::Reduce {
+                    op: crate::program::Reduction::Sum,
+                    n: byte(n),
+                },
+                counts,
+            )),
+        )
+    } else {
+        (
+            Wire::from(Source::Leaf(Leaf::GivenText(Some(ctx.intern(""))))),
+            Wire::constant(0.0),
+        )
+    };
     wiring.set_planned(Planned {
+        feedbacks,
+        numFeedbacks: num_feedbacks,
         valueChanged: Wire::param(param::VALUE_CHANGED, 0.0),
-        preliminaryIndex: if multiple {
-            Wire::constant(0.0)
-        } else {
-            attrs.selectedIndex.unwrap_or(Source::given(0.0)).into()
-        },
+        preliminaryIndex: if multiple { Wire::constant(0.0) } else { start },
         selectedIndex: first,
         selectedChoice: selected_choice.into(),
+        submittedChoice: submitted_choice.into(),
         selectedValue: selected_value.into(),
         selectMultiple: Wire::constant(if multiple { 1.0 } else { 0.0 }),
         numSelectedIndices: count,
+        numChoices: Wire::constant(n as f64),
     });
     Ok(wiring)
 }

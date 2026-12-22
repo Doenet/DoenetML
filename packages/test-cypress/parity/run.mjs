@@ -64,10 +64,13 @@ function parseArgs(argv) {
 }
 
 /**
- * What a cached render depends on: the built host's asset names, which vite
- * hashes by content. The JavaScript viewer's render ignores the prototype's
- * lazy chunk and the cells worker; the prototype's depends on everything
- * (the page's global stylesheet included).
+ * What a cached render depends on: the content of every file of the built
+ * host the page can load at run time (all of `dist/` but source maps and
+ * type declarations), and the harness's own reading of a page. The
+ * JavaScript viewer's render ignores the prototype's chunks and the cells
+ * worker and wasm; the prototype's depends on everything (the page's global
+ * stylesheet and the JS worker's shared code included), so a change only to
+ * the cells core (its wasm) renders the prototype again.
  */
 function fingerprints() {
     const dist = path.join(PKG, "dist");
@@ -76,33 +79,26 @@ function fingerprints() {
         for (const e of fs.readdirSync(d, { withFileTypes: true })) {
             const p = path.join(d, e.name);
             if (e.isDirectory()) walk(p);
-            else files.push(path.relative(dist, p));
+            else if (!/\.(map|d\.ts)$/.test(e.name)) files.push(p);
         }
     }
-    walk(path.join(dist, "assets"));
-    const worker = path.join(dist, "doenetml-worker");
-    const workerHash = (name) => {
-        const p = path.join(worker, name);
-        return fs.existsSync(p)
-            ? createHash("sha256").update(fs.readFileSync(p)).digest("hex")
-            : "none";
-    };
+    walk(dist);
+    const digest = (p) =>
+        createHash("sha256").update(fs.readFileSync(p)).digest("hex");
+    const entries = files.map((p) => `${path.relative(dist, p)} ${digest(p)}`);
     // the harness's own reading of a page is part of every render
-    const harness = ["extract.js", "render.mjs"].map((f) =>
-        createHash("sha256")
-            .update(fs.readFileSync(path.join(here, f)))
-            .digest("hex"),
-    );
-    files.push(...harness);
-    const isProto = (f) => /PrototypeRenderer|prototype/i.test(f);
+    for (const f of ["extract.js", "render.mjs"]) {
+        entries.push(`${f} ${digest(path.join(here, f))}`);
+    }
+    const isProto = (e) => /PrototypeRenderer|prototype|cells[-_]/i.test(e);
     const h = (list) =>
         createHash("sha256")
             .update(list.sort().join("\n"))
             .digest("hex")
             .slice(0, 12);
     return {
-        js: h([...files.filter((f) => !isProto(f)), workerHash("index.js")]),
-        prototype: h([...files, workerHash("cells-worker.js")]),
+        js: h(entries.filter((e) => !isProto(e))),
+        prototype: h(entries),
     };
 }
 

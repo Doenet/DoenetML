@@ -75,7 +75,81 @@ pub(crate) enum LeafShape {
     List {
         /// Cells per entry: a tuple of them when more than one.
         width: u8,
+        /// Where the reference sits among brackets (LISTS-2.9).
+        bracket: Bracketed,
     },
+}
+
+/// Where a reference to a list sits among brackets in math text (LISTS-2.9):
+/// a list in brackets is its items written there.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Bracketed {
+    /// Not directly inside brackets: the list of its entries.
+    None,
+    /// Alone between a pair of brackets of this kind, `($l)`, `{$l}`: the
+    /// value they make of its items.
+    Alone(Shape),
+    /// One entry among others between brackets, `($l, 7)`: its items are
+    /// entries there, spliced in by [`splice_lists`].
+    Entry,
+}
+
+impl Bracketed {
+    /// The value brackets of kind `kind` make of `entries` written in them,
+    /// as the text written out reads: a set is a set of any count; a tuple,
+    /// an array or a vector of one entry is that entry, of none the
+    /// missing value (`None`, the blank).
+    pub(crate) fn around<L>(kind: Shape, mut entries: Vec<Tree<L>>) -> Option<Tree<L>> {
+        if kind == Shape::Set || entries.len() > 1 {
+            // A set of any count; and a set alone in braces is spliced as
+            // an entry, so `Alone` is never a set.
+            return Some(Tree::Shape(kind, entries));
+        }
+        entries.pop()
+    }
+}
+
+/// `tree` with each list a [`Bracketed::Entry`] reference made
+/// (`Tree::Shape(Shape::List, ..)` inside another shape) spliced into the
+/// shape around it (LISTS-2.9): `($l, 7)` with `l` holding 1 and 2 is
+/// `(1, 2, 7)`. A shape that took a splice is read as the text written
+/// out with the items ([`Bracketed::around`]); where that is the missing
+/// value, `missing`.
+pub(crate) fn splice_lists<L: Clone>(tree: Tree<L>, missing: &impl Fn() -> Tree<L>) -> Tree<L> {
+    let go = |t: Tree<L>| splice_lists(t, missing);
+    let boxed = |t: Box<Tree<L>>| Box::new(splice_lists(*t, missing));
+    match tree {
+        Tree::Shape(kind, entries) if kind != Shape::List => {
+            let mut spliced = false;
+            let mut out = Vec::with_capacity(entries.len());
+            for e in entries {
+                match go(e) {
+                    Tree::Shape(Shape::List, items) => {
+                        spliced = true;
+                        out.extend(items);
+                    }
+                    e => out.push(e),
+                }
+            }
+            if !spliced {
+                return Tree::Shape(kind, out);
+            }
+            Bracketed::around(kind, out).unwrap_or_else(missing)
+        }
+        // A list a reference made that no shape took (none should be
+        // left): with no entries, the missing value.
+        Tree::Shape(Shape::List, entries) if entries.is_empty() => missing(),
+        Tree::Shape(kind, entries) => Tree::Shape(kind, entries.into_iter().map(go).collect()),
+        Tree::Add(xs) => Tree::Add(xs.into_iter().map(go).collect()),
+        Tree::Mul(xs) => Tree::Mul(xs.into_iter().map(go).collect()),
+        Tree::Call(f, xs) => Tree::Call(f, xs.into_iter().map(go).collect()),
+        Tree::Sub(a, b) => Tree::Sub(boxed(a), boxed(b)),
+        Tree::Div(a, b) => Tree::Div(boxed(a), boxed(b)),
+        Tree::Pow(a, b) => Tree::Pow(boxed(a), boxed(b)),
+        Tree::Neg(a) => Tree::Neg(boxed(a)),
+        Tree::Apply(f, a) => Tree::Apply(f, boxed(a)),
+        leaf @ (Tree::Num(_) | Tree::Sym(_) | Tree::Cell { .. } | Tree::Written(_)) => leaf,
+    }
 }
 
 impl LeafShape {
@@ -86,14 +160,19 @@ impl LeafShape {
     /// a tuple of none.
     pub(crate) fn tree<L>(self, mut cells: Vec<Tree<L>>) -> Option<Tree<L>> {
         if cells.is_empty() {
-            return None;
+            return self.empty();
         }
-        let width = match self {
+        let (width, bracket) = match self {
             LeafShape::Tuple { len } => {
                 cells.truncate(usize::from(len));
+                // A tuple of one is its entry: a point of one dimension
+                // (#2989).
+                if cells.len() == 1 {
+                    return cells.pop();
+                }
                 return Some(Tree::Shape(Shape::Tuple, cells));
             }
-            LeafShape::List { width } => usize::from(width.max(1)),
+            LeafShape::List { width, bracket } => (usize::from(width.max(1)), bracket),
         };
         let entry = |cells: Vec<Tree<L>>| match <[Tree<L>; 1]>::try_from(cells) {
             Ok([one]) => one,
@@ -106,10 +185,30 @@ impl LeafShape {
         for _ in 0..n {
             entries.push(entry(rest.by_ref().take(width).collect()));
         }
+        match bracket {
+            Bracketed::Alone(kind) => return Bracketed::around(kind, entries),
+            // Kept a list whatever its count, for the shape around to
+            // splice.
+            Bracketed::Entry => return Some(Tree::Shape(Shape::List, entries)),
+            Bracketed::None => {}
+        }
         match <[Tree<L>; 1]>::try_from(entries) {
             Ok([one]) => Some(one),
             Err(entries) if entries.is_empty() => None,
             Err(entries) => Some(Tree::Shape(Shape::List, entries)),
+        }
+    }
+
+    /// The expression a reference of this shape naming no cells makes:
+    /// an empty list for the shape around to splice in `($l, 7)` and
+    /// `{$l}`, else none, the missing value.
+    pub(crate) fn empty<L>(self) -> Option<Tree<L>> {
+        match self {
+            LeafShape::List {
+                bracket: Bracketed::Entry,
+                ..
+            } => Some(Tree::Shape(Shape::List, Vec::new())),
+            _ => None,
         }
     }
 
@@ -445,6 +544,16 @@ impl<L: Copy + PartialEq + std::fmt::Debug> Arena<L> {
     }
 
     /// Distinct cell leaves, in first-appearance order.
+    /// Whether expression `id` reads no cell: math text with no reference.
+    pub(crate) fn no_cells(&self, id: ExprId) -> bool
+    where
+        L: PartialEq + Copy,
+    {
+        let mut leaves = Vec::new();
+        self.cell_leaves(id, &mut leaves);
+        leaves.is_empty()
+    }
+
     pub(crate) fn cell_leaves(&self, id: ExprId, out: &mut Vec<L>) {
         match self.get(id) {
             Expr::Cell(c) => {

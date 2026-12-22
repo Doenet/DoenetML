@@ -25,5 +25,16 @@
             "target": "set1.p3.ans"
         }
     ],
+    "keys": [
+        {
+            "target": "set1.p3.mi",
+            "keys": ["2", "x", "Enter", "Backspace", "Backspace", "Enter"]
+        },
+        {
+            "target": "set1.p12.ti",
+            "field": "set1.ti_input",
+            "keys": ["a", "b", "Enter", "Backspace", "Backspace"]
+        }
+    ],
     "notes": "homework-x50 (homeworkFixture in src/fixtures.mjs): the title once, the problems and the score in each of 50 sections named set1 to set50. Alternates a correct and an incorrect response on the first section's problem 3, as homework does."
 }

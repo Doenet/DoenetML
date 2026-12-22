@@ -69,9 +69,6 @@ component! {
     planner: Plan(plan),
 }
 
-/// The position of `value`: the first number drawn.
-pub const VALUE: usize = Props::AT.value;
-
 /// What decides its draw: every parameter of the sequence, how many it
 /// draws and whether one may come twice. Not the order it shows them in,
 /// nor whether it is hidden: a copy sorting what its referent drew draws
@@ -90,6 +87,7 @@ const DRAW_ON: DrawOn = DrawOn {
         attr::coprime,
     ],
     children: false,
+    resample: None,
 };
 
 /// `from`, `step` and `to` as the planner wires them: the attributes
@@ -231,10 +229,7 @@ fn avoid_numbers(
     (from, step, to): (&Source, &Source, &Source),
     exclude: &[Source],
 ) -> Result<Avoid> {
-    let lit = |s: &Source| match s {
-        Source::Leaf(Leaf::Given(v) | Leaf::Const(v)) => Some(*v),
-        _ => None,
-    };
+    let lit = Source::literal;
     let domain = |reason: &str| Error::ChoiceDomain {
         tag: "selectFromSequence".into(),
         reason: reason.into(),
@@ -397,6 +392,9 @@ fn plan_typed(
     let entries: Vec<Wire> = match kind {
         SeqKind::Letters => {
             let run = letter_run(&params)?;
+            if let Some(e) = &run.ignored {
+                ctx.error_not_boxing(e);
+            }
             run.interned(ctx)?;
             if 4 + run.exclude.len() > MAX_VEC_IN {
                 return Err(Error::Unsupported(format!(

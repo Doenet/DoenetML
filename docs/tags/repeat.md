@@ -168,17 +168,14 @@ steps:
 expectedFailures:
     cells:
         ref: "#3825"
-        reason: "a for that is another repeat is cells-unsupported and $d.P cells-unknown-prop: an error box, $r[2].d a blank"
+        reason: "an item that holds several components read whole ($d) is cells-unsupported: an error box"
         fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$s\"'
-            - 'after the load: unexpected error cells-unknown-prop at "$d.P"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<repeat for=\"$s\"'
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$d.P"'
-            - "after step 2 (typeMath): shows"
-            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<repeat for=\"$s\"'
-            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$d.P"'
+            - 'after the load: shows'
+            - 'after the load: unexpected error cells-unsupported at "$d"'
+            - 'after step 1 (typeMath): shows'
+            - 'after step 1 (typeMath): unexpected error cells-unsupported at "$d"'
+            - 'after step 2 (typeMath): shows'
+            - 'after step 2 (typeMath): unexpected error cells-unsupported at "$d"'
 ```
 
 ```yaml case
@@ -418,12 +415,6 @@ doenetML: <repeat name="r" for="1 2" valueName="v" hide fixed><math>$v</math></r
 expect:
     shows: "[true] [true]"
     diagnostics: []
-expectedFailures:
-    cells:
-        ref: "#3852"
-        reason: "a repeat's hide reads as a number: $r.hide shows 1"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -1877,9 +1868,7 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error cells-unsupported at "<answer name=\"a\"><award><when><repeat'
-            - 'after the load: unexpected error cells-unknown-prop at "$a.numSubmittedResponses"'
             - "after step 1 (typeMath): shows"
             - 'after step 1 (typeMath): unexpected error cells-unsupported at "<answer'
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$a.numSubmittedResponses"'
             - "after step 2 (submit): Error"
 ```

@@ -530,7 +530,11 @@ impl<'a> SourceReader<'a> {
                 if bad {
                     ar.error_at(m, &Error::BadIndex(self.dast.macro_written(m)));
                 }
-                self.info_index_from_input(ar, t, r, m);
+                // Through a record item (`$d.P`) the index is the
+                // iteration's own position, which names something always.
+                if !self.through_record(t, scope, m) {
+                    self.info_index_from_input(ar, t, r, m);
+                }
                 Ok(r)
             }
             other => other,
@@ -690,6 +694,27 @@ impl<'a> SourceReader<'a> {
 
     /// The walk [`plan_ref_naming`](Self::plan_ref_naming) caches: a
     /// reference's path, element by element, then its prop and entries.
+    /// Whether reference `m`, written in template `t` under `scope`, is a
+    /// name after an item that is a record (`$d.P`, CHOICES-1.5).
+    fn through_record(&self, t: TemplateId, scope: ElemId, m: NodeId) -> bool {
+        let d = self.dast;
+        let names = d.macro_path(m);
+        if names.len() < 2 || self.settled.records.is_empty() {
+            return false;
+        }
+        let doc = if d.has_source_docs() {
+            d.source_doc(m)
+        } else {
+            0
+        };
+        matches!(
+            self.lookup_in_doc(t, scope, names[0], doc),
+            Ok(Some((hops, e0)))
+                if e0 == ElemId::new(0)
+                    && self.settled.records.contains_key(&self.template_up(t, hops))
+        )
+    }
+
     fn walk_ref(&self, ar: &mut Arenas, t: TemplateId, scope: ElemId, m: NodeId) -> Result<RefId> {
         let _s = crate::trace::tally("plan ref");
         let d = self.dast;
@@ -713,6 +738,24 @@ impl<'a> SourceReader<'a> {
         let path = crate::trace::tally("path");
         let mut steps = vec![Step::Elem(e0)];
         let mut at = At::Elem(e0);
+        // A name after an item that is a record (`$d.P`) names that
+        // component of the iteration the item stands for (CHOICES-1.5).
+        let mut hops = hops;
+        if e0 == ElemId::new(0)
+            && let Some(record) = self.settled.records.get(&cur_t)
+        {
+            // Read whole it would be the iteration's components, which a
+            // reference doesn't copy yet.
+            if parts.len() == 1 || d.part_indices(parts[0]).next().is_some() {
+                return Err(Error::Unsupported(format!(
+                    "'${display}' reads whole an item that holds several components; name one, as $d.P"
+                )));
+            }
+            steps = record.steps.iter().map(|s| s.shifted(hops)).collect();
+            hops += record.hops;
+            cur_t = record.body;
+            at = At::Iteration;
+        }
         let mut prop = None;
         let mut entries = Vec::new();
         // Past an interface name only props follow, and names inside it,
@@ -777,7 +820,7 @@ impl<'a> SourceReader<'a> {
                         responses_from = Some((cur_t, e, record.1, steps.len()));
                         continue;
                     }
-                    let (x, sel) = self.response_at(cur_t, e, record.1, field, display)?;
+                    let (x, sel) = self.response_at(ar, cur_t, e, record.1, field, display)?;
                     if x != e {
                         steps.push(Step::Elem(x));
                     }
@@ -2220,6 +2263,7 @@ impl SourceReader<'_> {
     /// naming no response of it, `doenet-e0102` for no field with several.
     fn response_at(
         &self,
+        ar: &Arenas,
         t: TemplateId,
         e: ElemId,
         submitted: bool,
@@ -2268,6 +2312,17 @@ impl SourceReader<'_> {
         }
         let key = (hops, x);
         if let Some(&(_, r)) = made.iter().find(|(k, _)| *k == key) {
+            return prop_of(r);
+        }
+        // A value it records (ADR 0098): the response made for it.
+        if let Some(&(_, r)) = self
+            .settled
+            .value_responses
+            .get(&(t, e))
+            .into_iter()
+            .flatten()
+            .find(|&&(p, _)| self.static_target(ar, t, p) == Some((xt, x)))
+        {
             return prop_of(r);
         }
         // An answer that reads its one input itself: its own response.

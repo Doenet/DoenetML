@@ -165,25 +165,7 @@ impl<'a> Planning<'a> {
         let was = std::mem::replace(&mut self.ar.booleans_in_math, true);
         let r = self.rd.math_tokens(&mut self.ar, t, scope, nodes);
         self.ar.booleans_in_math = was;
-        let (toks, src) = r?;
-        // No element-wise operation on lists: a list written in a
-        // condition stays refused, where a reference to one is read as
-        // it always was (ADR 0113).
-        for tok in &toks {
-            if let Token::Cell(p) = tok {
-                let node = self.ar.refs[p.index()].node;
-                if node != NodeId::NONE
-                    && self.rd.dast.kind(node) == NodeKind::Element
-                    && self.rd.ref_value_kind(&self.ar, t, *p) == Some(ValueKind::List)
-                {
-                    return Err(Error::Unsupported(format!(
-                        "a <{}> inside a condition: a condition does not compare lists entry by entry",
-                        self.rd.dast.str(node)
-                    )));
-                }
-            }
-        }
-        Ok((toks, src))
+        r
     }
 
     /// What each reference among `toks` reads, where the templates tell.
@@ -198,6 +180,8 @@ impl<'a> Planning<'a> {
                     p,
                     kind: self.rd.ref_value_kind(&self.ar, t, p)?,
                     node: self.ar.refs[p.index()].node,
+                    list: self.rd.names_a_list(&self.ar, t, p)
+                        || self.rd.ref_value_kind(&self.ar, t, p) == Some(ValueKind::List),
                 })
             })
             .collect()
@@ -619,6 +603,39 @@ impl<'a> Planning<'a> {
             .collect()
     }
 
+    /// Whether content `nodes`, an award's or an answer's, is one value
+    /// written `unordered` (a `<list unordered>`, or a reference alone to
+    /// one, [`Self::written_unordered`]): compared with the response in any
+    /// order, as such a value alone on a side of a `<when>` is.
+    pub(super) fn content_unordered(&self, t: TemplateId, scope: ElemId, nodes: &[NodeId]) -> bool {
+        let d = self.rd.dast;
+        let mut sole = None;
+        for &n in nodes {
+            match d.kind(n) {
+                NodeKind::Text if d.str(n).trim().is_empty() => {}
+                _ if sole.is_none() => sole = Some(n),
+                _ => return false,
+            }
+        }
+        let Some(n) = sole else {
+            return false;
+        };
+        match d.kind(n) {
+            NodeKind::Element => self
+                .rd
+                .value_elem(t, n)
+                .is_some_and(|e| self.written_unordered(t, e)),
+            NodeKind::Macro if d.macro_path(n).len() == 1 && !d.macro_has_index(n) => {
+                let row = self.rd.referent_row(t, scope);
+                match self.rd.lookup(t, row.name_scope, d.macro_path(n)[0]) {
+                    Ok(Some((hops, e))) => self.written_unordered(self.rd.template_up(t, hops), e),
+                    _ => false,
+                }
+            }
+            _ => false,
+        }
+    }
+
     /// Whether element `e` of template `t` is a math written `unordered`,
     /// or a `<math>` whose content is one bare reference to one (ADR 0104:
     /// `<math name="m">$u</math>` is unordered as `u` is, as its `unordered`
@@ -718,6 +735,8 @@ pub(super) struct RefKind {
     p: RefId,
     kind: ValueKind,
     node: NodeId,
+    /// Whether it names a list, whose entries only the engine compares.
+    list: bool,
 }
 
 /// One side of a comparison: the tokens it spans, and its source when it
@@ -820,8 +839,10 @@ impl<'t> CondParser<'t> {
         self.toks.get(self.pos + k)
     }
 
+    /// Whether the next token is the operator word `w`, in any case
+    /// (VALUES-1.6).
     fn is_word(&self, w: &str) -> bool {
-        matches!(self.peek(0), Some(Token::Ident(s)) if s == w)
+        matches!(self.peek(0), Some(Token::Ident(s)) if s.eq_ignore_ascii_case(w))
     }
 
     fn is_op(&self, k: usize, c: char) -> bool {
@@ -829,7 +850,62 @@ impl<'t> CondParser<'t> {
     }
 
     fn or(&mut self, cp: &mut Planning, wiring: &mut ElemWiring) -> Result<Port> {
-        self.chain(cp, wiring, "or", '|', OpSpec::Max, Self::and)
+        self.chain(cp, wiring, "or", '|', OpSpec::Max, Self::xor)
+    }
+
+    /// `a xor b` (#3211), between `or` and `and`: true when exactly one
+    /// holds. A boolean reference xor a literal is the reference, or its
+    /// `not` when the literal is true, so it runs backward (#3208); two
+    /// changeable operands don't (their comparison has no inverse).
+    fn xor(&mut self, cp: &mut Planning, wiring: &mut ElemWiring) -> Result<Port> {
+        let start = self.pos;
+        let mut lhs = self.and(cp, wiring)?;
+        let mut lhs_span = start..self.pos;
+        while self.is_word("xor") {
+            self.pos += 1;
+            let rstart = self.pos;
+            let rhs = self.and(cp, wiring)?;
+            let rhs_span = rstart..self.pos;
+            let folded = match (self.lone(&lhs_span), self.lone(&rhs_span)) {
+                (Lone::Boolean(p), Lone::Literal(l)) | (Lone::Literal(l), Lone::Boolean(p)) => {
+                    let b = wiring.hidden(Source::reference(p));
+                    Some(if l {
+                        wiring.hidden(Source::computed(OpSpec::Not, vec![b]))
+                    } else {
+                        b
+                    })
+                }
+                _ => None,
+            };
+            lhs = match folded {
+                Some(port) => port,
+                None => {
+                    let a = wiring.hidden(Source::computed(OpSpec::Truthy, vec![lhs]));
+                    let b = wiring.hidden(Source::computed(OpSpec::Truthy, vec![rhs]));
+                    let same = wiring.hidden(Source::computed(OpSpec::Eq, vec![a, b]));
+                    wiring.hidden(Source::computed(OpSpec::Not, vec![same]))
+                }
+            };
+            lhs_span = start..self.pos;
+        }
+        Ok(lhs)
+    }
+
+    /// What the tokens of `span` are alone: one boolean reference, a
+    /// literal `true` or `false`, or anything else.
+    fn lone(&self, span: &std::ops::Range<usize>) -> Lone {
+        match &self.toks[span.clone()] {
+            [Token::Cell(p)]
+                if self
+                    .kind_of(*p)
+                    .is_some_and(|k| k.kind == ValueKind::Boolean) =>
+            {
+                Lone::Boolean(*p)
+            }
+            [Token::Ident(w)] if w.eq_ignore_ascii_case("true") => Lone::Literal(true),
+            [Token::Ident(w)] if w.eq_ignore_ascii_case("false") => Lone::Literal(false),
+            _ => Lone::Other,
+        }
     }
 
     /// With `matchPartial`, the mean of its operands, how far they hold
@@ -995,6 +1071,23 @@ impl<'t> CondParser<'t> {
                 let h = cp.sym_operand(wiring, render_tokens(inner), Post::None);
                 return Ok(wiring.hidden(Source::computed(OpSpec::Sym(SymKind::IsBlank), vec![h])));
             }
+            // `isnumber(v)` and `isinteger(v)`: whether `v`, read as
+            // written, is a finite number, or an integer (VALUES-2.9), the
+            // name in any case (VALUES-1.6): a free symbol is no number, so
+            // `isnumber(x-x)` is false.
+            for (name, op) in [
+                ("isnumber", OpSpec::IsFinite),
+                ("isinteger", OpSpec::IsInteger),
+            ] {
+                if let Some(span) = self.call_of(&a, name) {
+                    let inner = Operand {
+                        numeric: self.numeric_of(cp, span.clone())?,
+                        span,
+                    };
+                    let v = self.number(cp, wiring, &inner);
+                    return Ok(wiring.hidden(Source::computed(op, vec![v])));
+                }
+            }
             // A lone operand holds only when it is a boolean: a number, a
             // math or a text is a type mix (VALUES-1.4).
             if let Some(mix) = self.not_boolean(&a) {
@@ -1150,9 +1243,29 @@ impl<'t> CondParser<'t> {
             }
             self.pos += 1;
         }
-        let toks = &self.toks[start..self.pos];
-        let numeric = match toks {
+        let numeric = self.numeric_of(cp, start..self.pos)?;
+        Ok(Operand {
+            span: start..self.pos,
+            numeric,
+        })
+    }
+
+    /// The tokens in `span` as a lowered numeric source, `None` when the
+    /// engine reads them (a free symbol, a function it reads, or a list).
+    fn numeric_of(
+        &self,
+        cp: &mut Planning,
+        span: std::ops::Range<usize>,
+    ) -> Result<Option<Source>> {
+        let toks = &self.toks[span];
+        // A list is compared in the engine, as a tuple of its entries is
+        // (#3668).
+        let names_list = toks
+            .iter()
+            .any(|tok| matches!(tok, Token::Cell(p) if self.kind_of(*p).is_some_and(|k| k.list)));
+        Ok(match toks {
             [] => return Err(self.err("expected a value".into())),
+            _ if names_list => None,
             [Token::Ident(w)] if w.eq_ignore_ascii_case("true") => Some(Source::constant(1.0)),
             [Token::Ident(w)] if w.eq_ignore_ascii_case("false") => Some(Source::constant(0.0)),
             _ => match crate::compile::ir::lower::parse(toks, &mut cp.ar.arena) {
@@ -1169,10 +1282,6 @@ impl<'t> CondParser<'t> {
                 // `cos`, `mod`) or `e` (ADR 0083): the engine's.
                 _ => None,
             },
-        };
-        Ok(Operand {
-            span: start..self.pos,
-            numeric,
         })
     }
 
@@ -1201,15 +1310,20 @@ impl<'t> CondParser<'t> {
 
     /// The argument of an operand that is one call `isblank(...)`.
     fn is_blank_call(&self, a: &Operand) -> Option<&'t [Token]> {
-        let toks: &'t [Token] = self.toks;
+        self.call_of(a, "isblank").map(|span| &self.toks[span])
+    }
+
+    /// The span of the argument of an operand that is one call `name(...)`,
+    /// the name in any case.
+    fn call_of(&self, a: &Operand, name: &str) -> Option<std::ops::Range<usize>> {
         let span = a.span.clone();
-        match &toks[span.clone()] {
+        match &self.toks[span.clone()] {
             [Token::Ident(w), Token::LParen, .., Token::RParen]
-                if w.eq_ignore_ascii_case("isblank")
+                if w.eq_ignore_ascii_case(name)
                     && self.matching(span.start + 1).ok() == Some(span.end - 1)
                     && span.end - span.start > 3 =>
             {
-                Some(&toks[span.start + 2..span.end - 1])
+                Some(span.start + 2..span.end - 1)
             }
             _ => None,
         }
@@ -1395,7 +1509,12 @@ fn is_condition_token(t: &Token) -> bool {
     match t {
         Token::Eq => true,
         Token::Op(c) => matches!(c, '<' | '>' | '!' | '&' | '|'),
-        Token::Ident(w) => matches!(w.as_str(), "and" | "or" | "not") || set_relation(w).is_some(),
+        Token::Ident(w) => {
+            ["and", "or", "xor", "not"]
+                .iter()
+                .any(|k| w.eq_ignore_ascii_case(k))
+                || set_relation(w).is_some()
+        }
         _ => false,
     }
 }
@@ -1440,4 +1559,11 @@ fn render_tokens(toks: &[Token]) -> String {
         })
         .collect::<Vec<_>>()
         .join(" ")
+}
+
+/// What an operand of `xor` is alone ([`CondParser::lone`]).
+enum Lone {
+    Boolean(RefId),
+    Literal(bool),
+    Other,
 }

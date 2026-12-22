@@ -11,7 +11,6 @@ import init, {
 } from "@doenet/cells-core/pkg/cells_wasm.js";
 import { encodeDast } from "@doenet/cells-core/cdast-encode";
 import type { DastRoot } from "@doenet/parser";
-import { resolveWasmInput } from "../../../../doenetml-worker/src/wasmLoading";
 import { CellsBridge } from "./bridge";
 
 export const CELLS_WASM_FILE_NAME = "cells_wasm_bg.wasm";
@@ -30,17 +29,25 @@ export function cellsCoreGeneration() {
     return generation;
 }
 
-/** Instantiate the cells core's wasm, once; `wasm` overrides where it comes
- * from (the bytes, in a test). */
+/** Where the cells core's wasm comes from: its bytes, its compiled module,
+ * a response or a URL. */
+export type CellsWasmInput =
+    BufferSource | WebAssembly.Module | Response | URL | string;
+
+/** Instantiate the cells core's wasm, once. `wasm` says where it comes
+ * from (the bytes, in a test), or is a function that finds it, called only
+ * when nothing is instantiated yet (the cells worker's fetch beside its
+ * script). With neither, it is the file beside the binding's glue. */
 export function initCellsCore(
-    wasm?: BufferSource | WebAssembly.Module,
+    wasm?: CellsWasmInput | (() => Promise<CellsWasmInput>),
 ): Promise<WebAssembly.Memory> {
     if (!memoryPromise) {
         // Cleared on failure, so a later load can retry the fetch.
         memoryPromise = (async () => {
-            const input =
-                wasm ?? (await resolveWasmInput(CELLS_WASM_FILE_NAME));
-            const output = await init({ module_or_path: input });
+            const input = typeof wasm === "function" ? await wasm() : wasm;
+            const output = await init(
+                input === undefined ? undefined : { module_or_path: input },
+            );
             currentMemory = output.memory;
             return output.memory;
         })().catch((e) => {
@@ -111,6 +118,14 @@ export type CellsLoadOptions = {
     /** The words of the document's language, by `@doenet/i18n` message
      * id (`CellsWords.core`); the core shows English without them. */
     words?: Record<string, string>;
+    /** The host's `showCorrectness` flag: false, no answer shows whether a
+     * response is correct, and a reference to `showCorrectness` reads
+     * false (true by default). */
+    showCorrectness?: boolean;
+    /** The host's `showFeedback` flag: false, no award, choice, choice
+     * input or answer gives feedback, so `$ans.feedbacks` is empty (true by
+     * default). */
+    showFeedback?: boolean;
     /** References to show apart from the document (a core API
      * `showReference`, ADR 0120): each its reference and the path to where
      * it stands, as DAST macro nodes (`./showReference.ts`), the path none
@@ -144,6 +159,8 @@ export function loadCellsDocumentNow(
         prune,
         words,
         sites,
+        showCorrectness,
+        showFeedback,
     }: CellsLoadOptions = {},
 ): CellsBridge {
     const start = performance.now();
@@ -168,6 +185,8 @@ export function loadCellsDocumentNow(
             ? JSON.stringify(words)
             : undefined,
         sites && sites.length > 0 ? JSON.stringify(sites) : undefined,
+        showCorrectness,
+        showFeedback,
     );
     const loaded = performance.now();
     const bridge = new CellsBridge(core, memory);

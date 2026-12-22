@@ -37,7 +37,7 @@ type VectorData = {
  * A vector: an arrow from its tail to its head. Dragging the arrow moves
  * both; dragging an end moves that one, when it may be dragged.
  */
-export const VectorInGraph: BasicComponent<VectorData> = ({ node }) => {
+export const VectorInGraph: BasicComponent<VectorData> = ({ node, htmlId }) => {
     const board = React.useContext(GraphContext);
     const dispatch = useAppDispatch();
     const id = node.data.id;
@@ -55,7 +55,8 @@ export const VectorInGraph: BasicComponent<VectorData> = ({ node }) => {
             });
             const arrow: JSG.Segment = board.create("segment", [tail, head], {
                 ...look.line(),
-                lastArrow: true,
+                // Its head as DoenetViewer's: half JSXGraph's size.
+                lastArrow: { type: 1, size: 3, highlightSize: 3 },
             });
             const move = (args: {
                 tailcoords?: [number, number];
@@ -109,5 +110,6 @@ export const VectorInGraph: BasicComponent<VectorData> = ({ node }) => {
         }),
         label: { of: (made) => made.arrow, kind: "line", color: LINE_COLOR },
     });
-    return null;
+    // Its anchor, as in production: the board draws the rest.
+    return <span id={htmlId} />;
 };

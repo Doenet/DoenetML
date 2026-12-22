@@ -139,4 +139,18 @@ spec! {
         doenet r#"<choiceInput name="ci" selectMultiple selectedIndex="1"><label>c</label><choice>a</choice><choice>b</choice></choiceInput>"#;
         diagnostics["cells-unsupported"]
     }
+
+    // A choice is submitted when its answer's last submission chose it,
+    // and a bare reference to it is that (#3755, #3979).
+    case "a choice is submitted once its answer submits it" {
+        doenet r#"<answer name="ans"><choiceInput name="ci"><choice name="c1" credit="1">A</choice><choice name="c2">B</choice></choiceInput></answer>
+                  <boolean name="b2">$c2</boolean>"#;
+        expect { "c2.submitted" = 0, "b2.value" = 0 }
+        request { "ci.selectedIndex" = 2 }
+        expect { "c2.selected" = 1, "c2.submitted" = 0, "b2.value" = 0 }
+        act("ans", "submitAnswer")
+        expect { "c2.submitted" = 1, "c1.submitted" = 0, "b2.value" = 1 }
+        request { "ci.selectedIndex" = 1 }
+        expect { "c1.selected" = 1, "c1.submitted" = 0, "c2.submitted" = 1 }
+    }
 }

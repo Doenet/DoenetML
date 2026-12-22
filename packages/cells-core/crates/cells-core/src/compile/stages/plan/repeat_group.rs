@@ -197,14 +197,12 @@ impl Planning<'_> {
                         "(item of {})",
                         display_of(self.rd.dast, &self.ar.refs[fp.index()])
                     );
-                    let q = self.ar.push_ref(RefPlan {
-                        hops: 0,
-                        steps: vec![Step::Elem(x)],
-                        prop: None,
-                        entries: Vec::new(),
-                        display: RefDisplay::Spelled(display.into()),
-                        node: NodeId::NONE,
-                    });
+                    let q = self.ar.push_ref(RefPlan::made(
+                        0,
+                        vec![Step::Elem(x)],
+                        None,
+                        RefDisplay::Spelled(display.into()),
+                    ));
                     (q, true)
                 }
                 Child::Macro(id) => {

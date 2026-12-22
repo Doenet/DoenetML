@@ -125,7 +125,7 @@ pub mod boolean_input {
             value: children { attribute: prefill, bind: bindValueTo, interactive, rendered },
             // Whether a student changed it: the bridge writes 1 with a
             // student's write (ADR 0094).
-            valueChanged: by_planner { interactive },
+            valueChanged: by_planner { interactive, boolean },
             // Where its label sits (ADR 0089).
             labelPosition: choice(crate::components::BOOLEAN_INPUT_LABEL_POSITIONS) { rendered },
         }
@@ -140,9 +140,6 @@ pub mod boolean_input {
         children: Value,
         planner: Plan(plan),
     }
-
-    /// The position of `value`: 1 when checked, else 0.
-    pub const VALUE: usize = Props::AT.value;
 
     /// `value` aliases what a lone `$ref` child names, else what
     /// `bindValueTo` names, as the current core reads them; otherwise it
@@ -192,7 +189,10 @@ pub mod choice {
         /// `selected` whether its input has it chosen (ADR 0077).
         tags: ["choice"],
         flags: [container],
+        // A bare reference is whether it was submitted (#3979).
+        reads_as: Boolean,
         roles: [Choice],
+        default_prop: submitted,
         props {
             credit: attr(0.0),
             text: by_planner { text, rendered },
@@ -200,28 +200,35 @@ pub mod choice {
             // its `selectedRank` is set; else whether its input's one
             // choice is it.
             selected: by_planner { boolean },
+            // Whether its answer's last submission chose it (#3755): of
+            // an input that selects one, whether the input's
+            // `submittedChoice` is it; false outside an answer.
+            submitted: by_planner { boolean },
             // Of a choice of a `selectMultiple` input, where it was chosen
             // among those chosen, from 1 (the order the student's
             // selection gave), 0 for not chosen: essential state its
             // input's `updateSelectedIndices` writes (ADR 0077, amended);
             // else 0.
             selectedRank: by_planner { written_by_action },
+            // Its feedback (`feedback.choice-feedback`, #2993): its
+            // `feedbackText` as written; the texts its `feedbackCodes`
+            // name (`feedback.codes`), then its `feedbackText`, joined by
+            // spaces while it is submitted, else empty; and how many.
+            feedbackText: by_planner { text },
+            feedbacks: by_planner { text },
+            numFeedbacks: by_planner,
         }
         attributes {
             credit: Value,
+            // Whether its choice input starts with it chosen (#2995), read
+            // by the input.
+            preSelect: Bool(false),
+            feedbackText: Text,
+            feedbackCodes: Text,
         }
         params { SELECTED_RANK }
         planner: Plan(plan),
     }
-
-    /// The position of `credit`: what choosing it earns.
-    pub const CREDIT: usize = Props::AT.credit;
-    /// The position of `text`: its children's text.
-    pub const TEXT: usize = Props::AT.text;
-    /// The position of `selectedRank`: where it was chosen among those
-    /// chosen, 0 for none, what a choice input's `updateSelectedIndices`
-    /// writes of one that selects several.
-    pub const SELECTED_RANK: usize = Props::AT.selectedRank;
 
     /// Its credit as given; its text, its children's joined
     /// ([`PlanCtx::children_joined`]); selected while the input it is a
@@ -259,6 +266,18 @@ pub mod choice {
             }
             _ => Wire::from(Source::constant(0.0)),
         };
+        let submitted_choice = ctx.ancestor_prop(
+            |ty| matches!(ty.response(), Some(ResponseKind::Index(_))),
+            "submittedChoice",
+        );
+        let submitted = match (submitted_choice, ctx.place_among(Role::Choice)) {
+            (Some(Some(sub)), Some(k)) if !multiple => {
+                let sub = wiring.hidden(sub);
+                let place = wiring.hidden(Source::constant(k as f64));
+                Wire::from(Source::computed(OpSpec::Eq, vec![sub, place]))
+            }
+            _ => Wire::from(Source::constant(0.0)),
+        };
         // Held from 0 to 1, as the current core caps a choice's credit.
         let given = wiring.hidden(attrs.credit.unwrap_or(Source::given(0.0)));
         let lo = wiring.hidden(Source::constant(0.0));
@@ -267,11 +286,58 @@ pub mod choice {
             OpSpec::Vec(crate::program::VecOp::Clamp),
             vec![given, lo, hi],
         );
+        // Its feedback, read when compiled: literal text (a reference
+        // gives none, with a warning).
+        for (name, given) in [
+            ("feedbackText", &attrs.feedbackText),
+            ("feedbackCodes", &attrs.feedbackCodes),
+        ] {
+            if given.is_none() && ctx.written_attr_nodes(name).is_some() {
+                ctx.warn(
+                    "cells-unsupported-attribute",
+                    &format!(
+                        "attribute '{name}' given by a reference is not supported on <choice> in this core: feedback is read when the document is compiled, so the choice shows none"
+                    ),
+                );
+            }
+        }
+        let texts = ctx.feedback_texts(
+            attrs.feedbackCodes.as_deref(),
+            attrs.feedbackText.as_deref(),
+        );
+        let feedback_text = ctx.intern(attrs.feedbackText.as_deref().unwrap_or(""));
+        let (feedbacks, num_feedbacks) = if texts.is_empty() {
+            (
+                Wire::from(Source::Leaf(Leaf::GivenText(Some(ctx.intern(""))))),
+                Wire::constant(0.0),
+            )
+        } else {
+            let at = Props::PORTS;
+            let pick = wiring.hidden(Source::computed_k(OpSpec::Add, at.submitted, 1.0));
+            let none = wiring.hidden(Source::Leaf(Leaf::GivenText(Some(ctx.intern("")))));
+            let all = ctx.intern(&texts.join(" "));
+            let all = wiring.hidden(Source::Leaf(Leaf::GivenText(Some(all))));
+            (
+                Wire::from(Source::computed(
+                    OpSpec::Vec(crate::program::VecOp::Choose { n: 2 }),
+                    vec![pick, none, all],
+                )),
+                Wire::from(Source::computed_k(
+                    OpSpec::Mul,
+                    at.submitted,
+                    texts.len() as f64,
+                )),
+            )
+        };
         wiring.set_planned(Planned {
             credit: credit.into(),
             text,
             selected,
+            submitted,
             selectedRank: rank,
+            feedbackText: Wire::from(Source::Leaf(Leaf::GivenText(Some(feedback_text)))),
+            feedbacks,
+            numFeedbacks: num_feedbacks,
         });
         Ok(wiring)
     }

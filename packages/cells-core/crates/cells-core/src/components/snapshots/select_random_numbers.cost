@@ -4,7 +4,7 @@ discrete uniform: values of the sequence, less what it excludes: cells 20 · ess
 gaussian, about its mean: cells 16 · essential 0 · constant 16 · instrs 0 · components 4
 a parameter from a constant: cells 16 · essential 0 · constant 16 · instrs 0 · components 5
 a parameter a student can change is refused: cells 7 · essential 1 · constant 6 · instrs 0 · components 4
-a discrete sequence that excludes every value is refused: cells 6 · essential 0 · constant 6 · instrs 0 · components 2
+a discrete sequence that excludes every value is an error at exclude, its pick a blank (#3938): cells 11 · essential 0 · constant 11 · instrs 0 · components 3
 an unknown type is refused: cells 6 · essential 0 · constant 6 · instrs 0 · components 2
 a binomial's moments, and its parameters (ADR 0079): cells 20 · essential 0 · constant 20 · instrs 0 · components 7
 another distribution's parameter is refused (ADR 0079): cells 6 · essential 0 · constant 6 · instrs 0 · components 2

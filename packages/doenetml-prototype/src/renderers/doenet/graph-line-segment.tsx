@@ -40,6 +40,7 @@ type LineSegmentData = {
  */
 export const LineSegmentInGraph: BasicComponent<LineSegmentData> = ({
     node,
+    htmlId,
 }) => {
     const board = React.useContext(GraphContext);
     const dispatch = useAppDispatch();
@@ -120,5 +121,6 @@ export const LineSegmentInGraph: BasicComponent<LineSegmentData> = ({
         }),
         label: { of: (made) => made.segment, kind: "line", color: LINE_COLOR },
     });
-    return null;
+    // Its anchor, as in production: the board draws the rest.
+    return <span id={htmlId} />;
 };

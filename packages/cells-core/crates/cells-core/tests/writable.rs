@@ -107,8 +107,16 @@ fn census() {
     // edit (#3277, SAVING-2.4) is three essentials its actions write,
     // `immediateEdit`, `immediateBase` and `immediateValueChanged`: the
     // golden set's nine math inputs and `sir.doenet`'s ten typed inputs
-    // count three each here.
-    assert_eq!(golden.0, 501, "the golden set as Context counted it");
+    // count three each here. What an answer's and a section's check-work
+    // button says (answer.submit-label) is a given text no student's
+    // action writes: the golden set's six answers and seven sections count
+    // one each here. A section that does not aggregate carries weight 0,
+    // a constant (ANSWERS-1.5): the golden set's four such sections no
+    // longer count their weight here. An answer whose awards give no
+    // feedback has the empty text as its `feedbacks` (#2991), a given
+    // text no student's action writes: the golden set's six answers count
+    // one each here.
+    assert_eq!(golden.0, 516, "the golden set as Context counted it");
     assert_eq!(sir.0, 1942, "sir.doenet as Context counted it");
     // A collapsible section's open state is the reader's to write (ADR
     // 0084): one each, where a section is collapsible or may be. An

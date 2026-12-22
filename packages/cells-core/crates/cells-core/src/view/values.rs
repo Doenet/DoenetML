@@ -274,6 +274,9 @@ impl Reader<'_> {
                     self.doc.math_latex(cell)
                 }
             }
+            // A number that is missing is a blank (VALUES-2.3), a type mix
+            // in a list's entry among them (VALUES-1.4).
+            _ if self.missing_cell(cell) => BLANK.into(),
             _ => number_latex(v),
         }
     }
@@ -308,6 +311,13 @@ impl Reader<'_> {
         }
         if tag == "intComma" {
             return group_digits(&self.num_text(c, "value"));
+        }
+        // A list's entry (`<m>$l + 1</m>` shows its items): what it holds,
+        // a math, a number or a text.
+        if tag == "mathValue"
+            && let Some(cell) = prop_cell(doc, c, "value")
+        {
+            return self.held_latex(cell);
         }
         if matches!(tag, "function" | "piecewiseFunction") {
             let Some(cell) = prop_cell(doc, c, "expr") else {

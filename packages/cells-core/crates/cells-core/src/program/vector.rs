@@ -319,7 +319,8 @@ pub enum VecOp {
     Pair {
         /// How the outputs follow from the inputs.
         by: PairBy,
-        /// How many coordinates each point has: 2, or 1 for one axis.
+        /// How many coordinates each point has: 2, 1 for one axis, or 3
+        /// for a vector of three (#2989).
         dim: u8,
     },
     /// Inputs (a, b); output the distance from `a` to `b`: a rectangle's
@@ -589,9 +590,19 @@ pub fn sequence_parameters(
     step: Option<f64>,
     length: Option<f64>,
 ) -> Option<(f64, f64, f64)> {
-    // The count of a run from `a` to `b` by `s`, rounded as the current
-    // core rounds it.
-    let count = |a: f64, b: f64, s: f64| (((b - a) / s + 1.0) * (1.0 + 1e-14)).floor();
+    // The count of a run from `a` to `b` by `s`: a ratio floating point
+    // leaves just short of a whole number is that number, as
+    // [`sequence_count`] counts it (CHOICES-1.3, #3799).
+    let count = |a: f64, b: f64, s: f64| ((b - a) / s + 1e-10).floor() + 1.0;
+    // A length is a whole number, rounded as an integer attribute is
+    // (ATTRIBUTES-1.1, #3799).
+    let length = length.map(|l| {
+        if l.is_finite() {
+            crate::program::js_round(l)
+        } else {
+            l
+        }
+    });
     Some(match (from, to) {
         (None, None) => (1.0, step.unwrap_or(1.0), length.unwrap_or(10.0)),
         (None, Some(to)) => {
@@ -1772,6 +1783,14 @@ fn shuffle(draw: f64, values: &[f64], out: &mut [f64]) {
     }
 }
 
+/// What a draw or a distribution's moment that cannot be is: the blank,
+/// not NaN (DIAGNOSTICS-2.5; #3938).
+fn blank_nan(out: &mut [f64]) {
+    for o in out.iter_mut().filter(|o| o.is_nan()) {
+        *o = crate::program::MISSING;
+    }
+}
+
 /// What a [`VecOp::Draws`] gives, into `out`: one value per output, every
 /// one NaN when the distribution cannot give them.
 fn draws(dist: Dist, draw: f64, params: &[f64], excludes: &[f64], combos: &[f64], out: &mut [f64]) {
@@ -2113,12 +2132,9 @@ fn into_domain(x: f64, d: &[f64]) -> f64 {
     x
 }
 
+/// `x` held between `lo` and `hi`; NaN when any is NaN.
 fn clamp(x: f64, lo: f64, hi: f64) -> f64 {
-    if x.is_nan() || lo.is_nan() || hi.is_nan() {
-        f64::NAN
-    } else {
-        x.max(lo).min(hi)
-    }
+    super::scalar::nan_min(super::scalar::nan_max(x, lo), hi)
 }
 
 /// The input position of the active branch of a `Choose` over `n`
@@ -2631,16 +2647,19 @@ impl VecOp {
                 let excludes = &inp[1 + k..at];
                 let combos = &inp[at..at + dist.n_avoid(n)];
                 draws(dist, inp[0], &inp[1..=k], excludes, combos, out);
+                blank_nan(out);
             }
             VecOp::Moments {
                 dist: Dist::MultivariateHypergeometric,
                 n_exclude,
             } => {
                 multivariate_hypergeometric_moments(inp[0], &inp[1..=n_exclude as usize], out);
+                blank_nan(out);
             }
             VecOp::Moments { dist, n_exclude } => {
                 let k = dist.n_params();
                 moments(dist, &inp[..k], &inp[k..k + n_exclude as usize], out);
+                blank_nan(out);
             }
             VecOp::BestFitLine { n } => {
                 let [m, k] = best_fit_line(&inp[..2 * n as usize]);
@@ -2699,9 +2718,10 @@ impl VecOp {
                     .count() as f64;
             }
             VecOp::SequenceEntry { n_exclude } => {
-                let k = inp[0];
+                // An index is read rounded (NAMES-1.3).
+                let k = inp[0].round();
                 let ex = &inp[4..4 + n_exclude as usize];
-                out[0] = if k >= 1.0 && k.fract() == 0.0 && k <= MAX_SEQUENCE as f64 {
+                out[0] = if k >= 1.0 && k <= MAX_SEQUENCE as f64 {
                     sequence_values(inp[1], inp[2], inp[3], ex)
                         .nth(k as usize - 1)
                         .unwrap_or(crate::program::MISSING)
@@ -3011,7 +3031,7 @@ impl VecOp {
             }
             VecOp::Pair { by, dim } => {
                 let d = dim as usize;
-                let mut next = [0.0; 4];
+                let mut next = [0.0; 6];
                 next[..2 * d].copy_from_slice(&inp[..2 * d]);
                 for j in 0..d {
                     let (asked_a, asked_b) = (desired[j].is_some(), desired[d + j].is_some());
@@ -3033,12 +3053,15 @@ impl VecOp {
                     // relative to it, as the current core's movePolygon
                     // does; a point and an offset move apart.
                     let together = matches!(by, PairBy::Mirror | PairBy::Points);
-                    return write_points(inputs, inp, &next, together, out);
+                    let [a, b, c, d4, ..] = next;
+                    return write_points(inputs, inp, &[a, b, c, d4], together, out);
                 }
-                if next[..2].iter().any(|v| !v.is_finite()) {
+                // One coordinate (a rectangle's axis), or three (a
+                // vector's, #2989): each input written apart.
+                if next[..2 * d].iter().any(|v| !v.is_finite()) {
                     return false;
                 }
-                for i in 0..2 {
+                for i in 0..2 * d {
                     if next[i] != inp[i] {
                         out.write(inputs[i], next[i]);
                     }

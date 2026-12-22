@@ -26,9 +26,6 @@ component! {
     planner: Plan(plan),
 }
 
-/// The position of `value`: 1 for true, 0 for false.
-pub const VALUE: usize = Props::AT.value;
-
 /// Its content: a literal, one reference, or a condition.
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let children = Attrs::of(ctx.record()).children;

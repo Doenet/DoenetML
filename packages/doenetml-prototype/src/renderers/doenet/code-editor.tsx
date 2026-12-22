@@ -8,12 +8,49 @@ import {
     renderingOnServerSelector,
 } from "../../state/redux-slices/global";
 import { doenetGlobalConfig } from "../../global-config";
+import {
+    ResizableCollapsiblePanelPair,
+    ResizablePanelPair,
+    UiButton,
+} from "@doenet/ui-components";
+import { useTabStore } from "@ariakit/react";
+import type { DiagnosticRecord } from "@doenet/utils";
+import { prettyPrint } from "@doenet/parser/pretty-printer";
+import type { LSP } from "@doenet/codemirror";
+import type { HelpContent } from "@doenet/lsp-tools";
+import {
+    AccessibilityStatusButton,
+    EmptyHelpPanel,
+    CodeEditorFooter,
+    CodeEditorTabPanels,
+    diagnosticsByTab,
+    type CodeEditorTabId,
+} from "./_code-editor-panels";
+import { isMacPlatform, isSaveShortcutKeydown } from "@doenet/utils";
+import { RxUpdate } from "react-icons/rx";
+import { BsExclamationTriangleFill } from "react-icons/bs";
 import "./code-editor.css";
+import "./code-editor-help.css";
 
 // The editor is loaded when a document first draws one, so a document
 // without one does not load it.
 const CodeMirror = React.lazy(() =>
     import("@doenet/codemirror").then((m) => ({ default: m.CodeMirror })),
+);
+// Context help, with the schema it describes tags from, is loaded when
+// it is first shown.
+const ContextHelpPanel = React.lazy(() =>
+    import("./_context-help-panel").then((m) => ({
+        default: m.ContextHelpPanel,
+    })),
+);
+/** Where the current viewer's documentation lives (`DEFAULT_DOCS_URL`). */
+const DOCS_URL = "https://docs.doenet.org/0.8";
+const HELP_NONE: HelpContent = { kind: "none" };
+// The results are a document of their own, drawn by `DoenetML` in a store
+// of its own; loaded with the first code editor that shows them.
+const DoenetML = React.lazy(() =>
+    import("../../DoenetML").then((m) => ({ default: m.DoenetML })),
 );
 
 type CodeEditorData = {
@@ -29,7 +66,7 @@ type CodeEditorData = {
         /** Whether the author asked for the DoenetML's results beside it. */
         showResults: boolean;
         showFormatter: boolean;
-        resultsLocation: "bottom" | "start" | "end";
+        resultsLocation: "bottom" | "top" | "start" | "end" | "left" | "right";
     };
 };
 
@@ -41,9 +78,12 @@ const COMMIT_DELAY_MS = 3000;
  * CodeEditor: a DoenetML editor (`@doenet/codemirror`). Each change is the
  * edit in progress (`updateImmediateValue`); it is committed
  * (`updateValue`) when the editor loses focus or typing pauses for three
- * seconds, as the current viewer does. The cells core runs no DoenetML it
- * holds, so where `showResults` asks for the results, a note says they are
- * not available.
+ * seconds, as the current viewer does. Drawn in the current viewer's
+ * editor frame and with its stylesheet: an editor panel, and with
+ * `showResults` a viewer panel beside it (`resultsLocation`), in a
+ * resizable pair. The viewer draws the source as of its Update button
+ * (or Cmd/Ctrl+S) as a document of its own, with its own store and worker,
+ * its ids prefixed by the editor's (`<id>::`).
  */
 export const CodeEditor: BasicComponent<CodeEditorData> = ({
     node,
@@ -59,6 +99,7 @@ export const CodeEditor: BasicComponent<CodeEditorData> = ({
         readOnly,
         showResults,
         resultsLocation,
+        showFormatter,
     } = node.data.props;
     const id = node.data.id;
 
@@ -117,43 +158,275 @@ export const CodeEditor: BasicComponent<CodeEditorData> = ({
         [dispatch, id, commit],
     );
 
+    // The source the viewer draws: the editor's, as of the last Update, as
+    // the current viewer's editor does it.
+    const [viewerSource, setViewerSource] = React.useState(immediateValue);
+    const codeChanged = text !== viewerSource;
+    const updateViewer = React.useCallback(() => {
+        setViewerSource(text);
+        commit();
+    }, [text, commit]);
+    const updateWord = codeChanged ? "Update" : "Reset";
+    const shortcut = isMacPlatform() ? "cmd+s" : "ctrl+s";
+    // Cmd/Ctrl+S in the editor updates the viewer, as the current viewer's.
+    const onKeyDown = (event: React.KeyboardEvent) => {
+        if (showResults && codeChanged && isSaveShortcutKeydown(event)) {
+            event.preventDefault();
+            updateViewer();
+        }
+    };
+
+    // The tab panels below the editor: open on context help, as the
+    // current viewer's are; a footer tab toggles its panel.
+    const tabStore = useTabStore({ defaultSelectedId: "help" });
+    const selectedTabId = tabStore.useState("selectedId");
+    const [panelIsOpen, setPanelIsOpen] = React.useState(true);
+    const activateTab = React.useCallback(
+        (tabId: CodeEditorTabId) => {
+            if (panelIsOpen && selectedTabId === tabId) {
+                setPanelIsOpen(false);
+                return;
+            }
+            tabStore.setSelectedId(tabId);
+            setPanelIsOpen(true);
+        },
+        [panelIsOpen, selectedTabId, tabStore],
+    );
+    const [showInfoAnnotations, setShowInfoAnnotations] = React.useState(false);
+    const [showAccessibilityAnnotations, setShowAccessibilityAnnotations] =
+        React.useState(true);
+    // The diagnostics of the document the viewer draws.
+    const [diagnostics, setDiagnostics] = React.useState<DiagnosticRecord[]>(
+        [],
+    );
+    const byTab = React.useMemo(
+        () => diagnosticsByTab(diagnostics),
+        [diagnostics],
+    );
+    // Context help for the cursor, asked of the editor's language server
+    // while its tab shows, as the current viewer's editor does.
+    const languageServer = React.useRef<{
+        lsp: LSP;
+        documentUri: string;
+    } | null>(null);
+    const [helpContent, setHelpContent] =
+        React.useState<HelpContent>(HELP_NONE);
+    const helpIsVisible = panelIsOpen && selectedTabId === "help";
+    const helpIsVisibleRef = React.useRef(helpIsVisible);
+    helpIsVisibleRef.current = helpIsVisible;
+    const helpRequest = React.useRef(0);
+    const cursorTimer = React.useRef<number | undefined>(undefined);
+    const lastCursor = React.useRef<number | null>(null);
+    const requestHelp = React.useCallback(async (offset: number) => {
+        const mine = ++helpRequest.current;
+        const server = languageServer.current;
+        if (!server) return;
+        try {
+            const result = await server.lsp.requestContextHelp(
+                server.documentUri,
+                offset,
+            );
+            if (mine !== helpRequest.current || !helpIsVisibleRef.current) {
+                return;
+            }
+            setHelpContent(result);
+        } catch (err) {
+            if (mine !== helpRequest.current) return;
+            console.warn("contextHelp request failed", err);
+            setHelpContent(HELP_NONE);
+        }
+    }, []);
+    const onCursorChange = React.useCallback(
+        (selection: { main: { head: number } }) => {
+            const offset = selection.main.head;
+            lastCursor.current = offset;
+            window.clearTimeout(cursorTimer.current);
+            if (!helpIsVisibleRef.current) return;
+            cursorTimer.current = window.setTimeout(
+                () => void requestHelp(offset),
+                150,
+            );
+        },
+        [requestHelp],
+    );
+    // Shown again, the help catches up with the cursor.
+    React.useEffect(() => {
+        if (helpIsVisible && lastCursor.current !== null) {
+            void requestHelp(lastCursor.current);
+        }
+        if (!helpIsVisible) {
+            window.clearTimeout(cursorTimer.current);
+            helpRequest.current += 1;
+        }
+    }, [helpIsVisible, requestHelp]);
+    React.useEffect(() => () => window.clearTimeout(cursorTimer.current), []);
+    const help = (
+        <React.Suspense fallback={<EmptyHelpPanel />}>
+            <ContextHelpPanel content={helpContent} docsURL={DOCS_URL} />
+        </React.Suspense>
+    );
+
+    const onFormat = (asDoenetML: boolean) => {
+        prettyPrint(text, { doenetSyntax: asDoenetML, tabWidth: 2 })
+            .then((printed) => onChange(printed))
+            .catch((err) => console.error("codeEditor: format failed", err));
+    };
+
     const plain = (
-        <pre className="code-editor-plain" style={{ height }}>
+        <pre className="code-editor-plain" style={{ height: "100%" }}>
             {text}
         </pre>
     );
-    const editor = onServer ? (
+    const codeMirror = onServer ? (
         plain
     ) : (
-        <React.Suspense fallback={plain}>
-            <CodeMirror
-                value={text}
-                onChange={onChange}
-                onBlur={commit}
-                readOnly={readOnly}
-                darkMode={darkMode ? "dark" : "light"}
-                doenetWorkerUrl={doenetGlobalConfig.doenetWorkerUrl}
-            />
-        </React.Suspense>
-    );
-    const results = showResults ? (
-        <div className="code-editor-results" role="note">
-            Results of this DoenetML are not available in this viewer: the cells
-            core does not run the DoenetML a code editor holds.
+        // The current viewer's wrapper, where it catches Cmd/Ctrl+click.
+        <div style={{ display: "contents" }}>
+            <React.Suspense fallback={plain}>
+                <CodeMirror
+                    value={text}
+                    onChange={onChange}
+                    onBlur={commit}
+                    onCursorChange={onCursorChange}
+                    languageServerRef={languageServer}
+                    readOnly={readOnly}
+                    darkMode={darkMode ? "dark" : "light"}
+                    doenetWorkerUrl={doenetGlobalConfig.doenetWorkerUrl}
+                />
+            </React.Suspense>
         </div>
-    ) : null;
-    const beside = showResults && resultsLocation !== "bottom";
+    );
+    const editorPanel = (
+        <div className="editor-panel" id={htmlId} onKeyDown={onKeyDown}>
+            <div className="editor-and-collapsible-panel">
+                <ResizableCollapsiblePanelPair
+                    mainPanel={codeMirror}
+                    subPanel={
+                        <CodeEditorTabPanels
+                            store={tabStore}
+                            isOpen={panelIsOpen}
+                            showResponses={showResults}
+                            diagnostics={byTab}
+                            showInfoAnnotations={showInfoAnnotations}
+                            setShowInfoAnnotations={setShowInfoAnnotations}
+                            showAccessibilityAnnotations={
+                                showAccessibilityAnnotations
+                            }
+                            setShowAccessibilityAnnotations={
+                                setShowAccessibilityAnnotations
+                            }
+                            help={help}
+                        />
+                    }
+                    isOpen={panelIsOpen}
+                    setIsOpen={setPanelIsOpen}
+                    defaultSize={25}
+                    collapsedSize={10}
+                />
+            </div>
+            <CodeEditorFooter
+                store={tabStore}
+                isOpen={panelIsOpen}
+                activateTab={activateTab}
+                showResponses={showResults}
+                showFormatter={showFormatter && !readOnly}
+                diagnostics={byTab}
+                submittedResponsesCount={0}
+                onFormat={onFormat}
+            />
+        </div>
+    );
+    const theme = darkMode ? "dark" : "light";
+    const border = "1px solid";
+
+    if (!showResults || onServer) {
+        return (
+            <div>
+                <div data-theme={theme} style={{ display: "contents" }}>
+                    <div
+                        style={{
+                            display: "flex",
+                            width,
+                            height,
+                            border,
+                            boxSizing: "border-box",
+                        }}
+                    >
+                        {editorPanel}
+                    </div>
+                </div>
+            </div>
+        );
+    }
+
+    const viewerPanel = (
+        <div className="viewer-panel" id={`${htmlId}-viewer-panel`}>
+            <div className="viewer-controls" id={`${htmlId}-viewer-controls`}>
+                {!readOnly && (
+                    <UiButton
+                        data-test="Viewer Update Button"
+                        disabled={!codeChanged}
+                        title={
+                            codeChanged
+                                ? `${updateWord} Viewer ${shortcut}`
+                                : `${updateWord} Viewer`
+                        }
+                        onClick={updateViewer}
+                    >
+                        <RxUpdate /> {updateWord}{" "}
+                        {codeChanged ? (
+                            <BsExclamationTriangleFill
+                                fontSize="18px"
+                                color="var(--mainBlue)"
+                            />
+                        ) : undefined}
+                    </UiButton>
+                )}
+                <AccessibilityStatusButton
+                    diagnostics={byTab}
+                    isReportOpen={
+                        panelIsOpen && selectedTabId === "accessibility"
+                    }
+                    onToggle={() => activateTab("accessibility")}
+                />
+            </div>
+            <div className="viewer" id={`${htmlId}-viewer`} tabIndex={-1}>
+                <React.Suspense fallback={null}>
+                    <DoenetML
+                        doenetML={viewerSource}
+                        activityId={`${htmlId ?? id}`}
+                        prefixForIds={`${htmlId ?? `doenet-id-${id}`}::`}
+                        darkMode={theme}
+                        setDiagnosticsCallback={setDiagnostics}
+                    />
+                </React.Suspense>
+            </div>
+        </div>
+    );
+    const location =
+        resultsLocation === "left"
+            ? "start"
+            : resultsLocation === "right"
+              ? "end"
+              : resultsLocation;
+    const viewerFirst = location === "start" || location === "top";
 
     return (
-        <div
-            className={`code-editor${beside ? ` code-editor-${resultsLocation}` : ""}`}
-            id={htmlId}
-            style={{ width }}
-        >
-            <div className="code-editor-source" style={{ height }}>
-                {editor}
+        <div>
+            <div data-theme={theme} style={{ display: "contents" }}>
+                <ResizablePanelPair
+                    panelA={viewerFirst ? viewerPanel : editorPanel}
+                    panelB={viewerFirst ? editorPanel : viewerPanel}
+                    preferredDirection={
+                        location === "bottom" || location === "top"
+                            ? "vertical"
+                            : "horizontal"
+                    }
+                    width={width}
+                    height={height}
+                    border={border}
+                />
             </div>
-            {results}
         </div>
     );
 };

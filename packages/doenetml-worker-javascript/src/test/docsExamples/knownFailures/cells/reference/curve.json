@@ -47,10 +47,6 @@
         "ref": "#3163",
         "reason": "doenet-w0104: unknown reference '$_curve1'"
     },
-    "reference/curve.mdx#c78832cfa9": {
-        "ref": "#2982",
-        "reason": "cells-unsupported-attribute: attribute 'hide' is not supported on <curve> in this core: nothing reads it, so the tag is made without it"
-    },
     "reference/curve.mdx#ce103ea7bf": {
         "ref": "#3163",
         "reason": "cells-unknown-prop: component 'curve1' has no prop 'extrapolateForward'"

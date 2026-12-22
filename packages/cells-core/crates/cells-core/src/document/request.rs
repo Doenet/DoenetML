@@ -69,12 +69,8 @@ impl Document {
 
     /// A tick on any cell, without the check that it is an input's.
     #[cfg_attr(not(feature = "testing"), allow(dead_code))]
-    pub(crate) fn tick_unchecked(
-        &mut self,
-        requests: &[Request],
-        groups: &[Vec<PointRequest>],
-    ) -> TickOutcome {
-        self.tick_and_follow(requests, groups, false, &[])
+    pub(crate) fn tick_unchecked(&mut self, requests: &[Request]) -> TickOutcome {
+        self.tick_and_follow(requests, &[], false, &[])
     }
 
     /// Choose how ticks recompute: "full" or "dirty-closure" (the

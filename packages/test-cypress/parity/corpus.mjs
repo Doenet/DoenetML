@@ -25,6 +25,8 @@ const SPEC_DIRS = [
     ["tags", path.join(REPO, "docs/tags")],
 ];
 const CYPRESS_DIR = path.join(REPO, "packages/test-cypress/cypress/e2e");
+/** The CI lock's fixed documents (`lock/README.md`). */
+export const LOCK_DIR = path.join(here, "lock/documents");
 
 /** The docs' code-block languages that the site renders through a core
  * (as `docsExamples.ts` in the JavaScript worker's tests reads them). */
@@ -158,6 +160,26 @@ function cypressDocs() {
     return docs;
 }
 
+/** The CI lock's documents: copies, so an edit elsewhere doesn't change
+ * the set. The origin is where each was copied from (its first line). */
+function lockDocs() {
+    if (!fs.existsSync(LOCK_DIR)) return [];
+    return fs
+        .readdirSync(LOCK_DIR)
+        .filter((n) => n.endsWith(".doenet"))
+        .sort()
+        .map((n) => {
+            const text = fs.readFileSync(path.join(LOCK_DIR, n), "utf8");
+            const m = /^<!-- from (.+?) -->\n/.exec(text);
+            return {
+                source: "lock",
+                origin: m ? m[1] : `lock:${n}`,
+                doenetML: m ? text.slice(m[0].length) : text,
+                lockFile: n,
+            };
+        });
+}
+
 function dirDocs(dir) {
     return walk(path.resolve(dir), (n) => n.endsWith(".doenet")).map((f) => ({
         source: "dir",
@@ -168,7 +190,8 @@ function dirDocs(dir) {
 }
 
 /**
- * The corpus: `sources` picks among `docs`, `spec`, `cypress`; `dirs` adds
+ * The corpus: `sources` picks among `docs`, `spec`, `cypress` (and `lock`,
+ * the CI lock's fixed set); `dirs` adds
  * directories of `.doenet` files. Documents are deduplicated by their
  * DoenetML (the first origin is kept).
  */
@@ -180,6 +203,7 @@ export function collectCorpus({
     if (sources.includes("docs")) all.push(...docsExamples());
     if (sources.includes("spec")) all.push(...specCases());
     if (sources.includes("cypress")) all.push(...cypressDocs());
+    if (sources.includes("lock")) all.push(...lockDocs());
     for (const d of dirs) all.push(...dirDocs(d));
     const seen = new Map();
     for (const doc of all) {
@@ -200,8 +224,9 @@ export function sampleCorpus(docs, n, seed = 1) {
     }
     const out = [];
     for (const [source, list] of bySource) {
-        // A private directory is always run whole: it is the priority set.
-        if (source === "dir") {
+        // A private directory is always run whole: it is the priority set;
+        // so is the CI lock's fixed set.
+        if (source === "dir" || source === "lock") {
             out.push(...list);
             continue;
         }

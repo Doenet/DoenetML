@@ -211,16 +211,12 @@ describe(
         // pass is what confirms the fieldset is still named for assistive technology
         // without one. The last list here puts an input in an `<li>`, the shape
         // where the `<legend>` was doing visible damage.
-        knownFailure(
-            "#3960",
-            "a choice input in a list item draws no label element",
-            "Lists",
-            () => {
-                cy.window().then(async (win) => {
-                    win.postMessage(
-                        {
-                            usePrototype: true,
-                            doenetML: `
+        it("Lists", () => {
+            cy.window().then(async (win) => {
+                win.postMessage(
+                    {
+                        usePrototype: true,
+                        doenetML: `
                     <ol>
                         <li>apple</li>
                         <li><p>banana</p></li>
@@ -254,22 +250,21 @@ describe(
                         </choiceInput></li>
                     </ol>
   `,
-                        },
-                        "*",
-                    );
-                });
+                    },
+                    "*",
+                );
+            });
 
-                cy.get(".doenet-document").should("contain.text", "apple");
-                // Positively, so a stale id would fail here rather than make the
-                // `not.exist` below pass for the wrong reason.
-                cy.get("#ciInLi > div#ciInLi-label").should("exist");
-                cy.get("#ciInLi > legend").should("not.exist");
+            cy.get(".doenet-document").should("contain.text", "apple");
+            // Positively, so a stale id would fail here rather than make the
+            // `not.exist` below pass for the wrong reason.
+            cy.get("#ciInLi > div#ciInLi-label").should("exist");
+            cy.get("#ciInLi > legend").should("not.exist");
 
-                cy.checkAccessibility([".doenet-document"], {
-                    onlyWarnImpacts: ["moderate", "minor"],
-                });
-            },
-        );
+            cy.checkAccessibility([".doenet-document"], {
+                onlyWarnImpacts: ["moderate", "minor"],
+            });
+        });
 
         it("Images", () => {
             cy.window().then(async (win) => {
@@ -1297,65 +1292,57 @@ describe(
             },
         );
 
-        knownFailure(
-            "#3960",
-            "a feedback has no html id",
-            "feedback, solution, hint",
-            () => {
-                cy.window().then(async (win) => {
-                    win.postMessage(
-                        {
-                            usePrototype: true,
-                            doenetML: `
-    <problem name="prob1">
-        <answer name="ans"><label>What is 2+2?</label>4</answer>
-        <feedback name="feedback1" condition="$ans = 4">Good job!</feedback>
-        <hint>Think about pairs.</hint>
-        <solution>The solution is 4 because 2 plus 2 equals 4.</solution>
-    </problem>
+        it("feedback, solution, hint", () => {
+            cy.window().then(async (win) => {
+                win.postMessage(
+                    {
+                        usePrototype: true,
+                        doenetML: `
+<problem name="prob1">
+    <answer name="ans"><label>What is 2+2?</label>4</answer>
+    <feedback name="feedback1" condition="$ans = 4">Good job!</feedback>
+    <hint>Think about pairs.</hint>
+    <solution>The solution is 4 because 2 plus 2 equals 4.</solution>
+</problem>
 
-    <problem name="prob2">
-        <answer name="ans2"><label>What is 3+3?</label>6</answer>
+<problem name="prob2">
+    <answer name="ans2"><label>What is 3+3?</label>6</answer>
 
-        <hint name="hint2">
-            <title>Clever hint</title>
-            <p>Remember your addition.</p>
-        </hint>
+    <hint name="hint2">
+        <title>Clever hint</title>
+        <p>Remember your addition.</p>
+    </hint>
 
-        <solution name="solution2">
-            <p>The solution is 6 because 3 plus 3 equals 6.</p>
-        </solution>
+    <solution name="solution2">
+        <p>The solution is 6 because 3 plus 3 equals 6.</p>
+    </solution>
 
-    </problem>
+</problem>
   `,
-                        },
-                        "*",
-                    );
-                });
-
-                cy.get("#prob1").should("be.visible");
-
-                cy.get("#ans textarea").type("4{enter}", { force: true });
-
-                cy.get("#feedback1").should("contain.text", "Good job!");
-
-                cy.get("#hint2").click();
-                cy.get("#hint2").should(
-                    "contain.text",
-                    "Remember your addition.",
+                    },
+                    "*",
                 );
+            });
 
-                cy.get("#solution2").click();
-                cy.get("#solution2").should(
-                    "contain.text",
-                    "The solution is 6 because 3 plus 3 equals 6.",
-                );
+            cy.get("#prob1").should("be.visible");
 
-                cy.checkAccessibility([".doenet-document"], {
-                    // onlyWarnImpacts: ["moderate", "minor"],
-                });
-            },
-        );
+            cy.get("#ans textarea").type("4{enter}", { force: true });
+
+            cy.get("#feedback1").should("contain.text", "Good job!");
+
+            cy.get("#hint2").click();
+            cy.get("#hint2").should("contain.text", "Remember your addition.");
+
+            cy.get("#solution2").click();
+            cy.get("#solution2").should(
+                "contain.text",
+                "The solution is 6 because 3 plus 3 equals 6.",
+            );
+
+            cy.checkAccessibility([".doenet-document"], {
+                // onlyWarnImpacts: ["moderate", "minor"],
+            });
+        });
 
         it("sideBySide", () => {
             cy.window().then(async (win) => {
@@ -1450,18 +1437,18 @@ describe(
                     {
                         usePrototype: true,
                         doenetML: `
-    <paginatorControls paginator="$paginator1" />
-    <paginator name="paginator1">
-        <section name="section1">
-            <title>Section 1</title>
-            <p>Content of section 1.</p>
-        </section>
-        <section>
-            <title>Section 2</title>
-            <p>Content of section 2.</p>
-        </section>
-    </paginator>
-    `,
+<paginatorControls paginator="$paginator1" />
+<paginator name="paginator1">
+    <section name="section1">
+        <title>Section 1</title>
+        <p>Content of section 1.</p>
+    </section>
+    <section>
+        <title>Section 2</title>
+        <p>Content of section 2.</p>
+    </section>
+</paginator>
+`,
                     },
                     "*",
                 );

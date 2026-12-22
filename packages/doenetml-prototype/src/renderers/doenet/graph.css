@@ -1,27 +1,19 @@
+/* A graph's board is styled as `DoenetViewer`'s, inline (`graphBoxStyle`);
+   the inputs placed in it and its legend are drawn over it. */
+/* Holds what is drawn over the board; its children are placed against the
+   board. */
+.doenet-document .graph-over-board {
+    display: contents;
+}
+
+.doenet-document .jxgbox {
+    touch-action: none;
+    user-select: none;
+}
+
+/* Kept from the graph's old toolbar: other renderers' buttons
+   (`ref`, `_button`, `paginator`, `parsons`) are drawn with it. */
 .doenet-document {
-    .graph-container {
-        @apply max-w-full aspect-square border-2 border-black rounded-md touch-none select-none w-72 relative;
-        background-color: var(--canvas);
-        color: var(--canvasText);
-    }
-    .jsxgraph-container {
-        @apply w-full h-full;
-    }
-
-    .toolbar {
-        @apply p-0.5 rounded-md hover:bg-slate-300 hover:bg-opacity-40;
-        pointer-events: all;
-    }
-
-    .toolbar.grouped-buttons .button {
-        @apply first:rounded-s-md last:rounded-e-md;
-    }
-
-    .jsxgraph-nav-buttons {
-        @apply flex flex-row justify-between absolute bottom-0 right-0 p-0.5 w-full items-end;
-        pointer-events: none;
-    }
-
     /* styles modified from https://ariakit.org/components/toolbar */
     .button {
         @apply p-1 rounded-none dn-button-transparent secondary;
@@ -29,41 +21,6 @@
 
     .button[data-focus-visible] {
         outline-style: solid;
-    }
-
-    .pan-buttons {
-        @apply rounded-full;
-        display: grid;
-        grid-template-areas:
-            ". north ."
-            "west center east"
-            ". south .";
-        justify-items: center;
-        align-items: center;
-    }
-
-    .pan-buttons > .north {
-        @apply rounded-t-md;
-        grid-area: north;
-    }
-
-    .pan-buttons > .south {
-        @apply rounded-b-md;
-        grid-area: south;
-    }
-
-    .pan-buttons > .east {
-        @apply rounded-r-md;
-        grid-area: east;
-    }
-
-    .pan-buttons > .west {
-        @apply rounded-l-md;
-        grid-area: west;
-    }
-
-    .pan-buttons > .center {
-        grid-area: center;
     }
 }
 
@@ -80,39 +37,4 @@
 .doenet-document .graph-control {
     @apply px-1 rounded-sm;
     background-color: var(--canvas);
-}
-
-.doenet-document .graph-legend {
-    @apply absolute top-2 right-2 text-sm px-2 py-1 border rounded-sm;
-    background-color: var(--canvas);
-    border-color: var(--canvasText);
-    z-index: 10;
-}
-
-.doenet-document .graph-legend-entry {
-    @apply flex items-center gap-1.5;
-}
-
-/* A graph in the flow (#3345): in the line of text, or a block aligned
-   left, center or right, as `DoenetViewer`'s `GraphFrame` places it. */
-.doenet-document .graph-inline {
-    display: inline-block;
-    vertical-align: middle;
-}
-
-.doenet-document .graph-block {
-    display: flex;
-    max-width: 100%;
-}
-
-.doenet-document .graph-left {
-    justify-content: flex-start;
-}
-
-.doenet-document .graph-center {
-    justify-content: center;
-}
-
-.doenet-document .graph-right {
-    justify-content: flex-end;
 }

@@ -281,3 +281,23 @@ fn auto_submit_submits_every_answer_one_change_reaches() {
     }
     assert_eq!(v(&doc, "a99", "creditAchieved"), 1.0);
 }
+
+/// A `<pretzel>` is under the cap, as an answer is: its attempts left
+/// count down from the cap, and none is left after that many.
+#[test]
+fn the_cap_limits_a_pretzel() {
+    let src = r#"<pretzel name="p">
+  <problem><statement>1+1</statement><givenAnswer>2</givenAnswer></problem>
+  <problem><statement>2+2</statement><givenAnswer>4</givenAnswer></problem>
+</pretzel>"#;
+    let doc = capped(src, Some(2.0));
+    assert_eq!(v(&doc, "p", "maxNumAttempts"), 2.0);
+    assert_eq!(v(&doc, "p", "numAttemptsLeft"), 2.0);
+    let doc = capped(
+        &src.replace(r#"name="p""#, r#"name="p" maxNumAttempts="1""#),
+        Some(3.0),
+    );
+    assert_eq!(v(&doc, "p", "maxNumAttempts"), 1.0);
+    let doc = capped(src, None);
+    assert_eq!(v(&doc, "p", "maxNumAttempts"), f64::INFINITY);
+}

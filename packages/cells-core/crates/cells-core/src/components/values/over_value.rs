@@ -43,7 +43,6 @@ macro_rules! over_value {
                     numComponents: by_planner { rendered },
                 }
                 alternate_names {
-                    numValues: numComponents,
                     numPoints: numComponents,
                     numItems: numComponents,
                 }
@@ -221,6 +220,9 @@ fn point_item(ctx: &mut ItemCtx<'_>) -> crate::components::prop::point::Planned 
         // Unconstrained and draggable (ADR 0080, ADR 0070).
         constraintUsed: Wire::constant(0.0),
         draggable: Wire::constant(1.0),
+        // A point of two coordinates (#2989).
+        z: Wire::missing(),
+        numDimensions: Wire::constant(2.0),
     }
 }
 

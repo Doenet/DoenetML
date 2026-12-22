@@ -23,6 +23,7 @@ import { lspRangeToVscodeRange } from "./utils/lsp-range-to-vscode-range";
 
 let client: LanguageClient;
 let doenetWorkerBlobUrl: string | undefined;
+let cellsWasmDataUrl: string | undefined;
 
 export async function activate(context: ExtensionContext) {
     await setupLanguageServer(context);
@@ -68,15 +69,37 @@ async function setupLanguageServer(context: ExtensionContext) {
         );
     }
 
+    // The cells core's WebAssembly, as a `data:` URL (VS Code's web
+    // extension host refuses to fetch `data:` and `blob:` URLs, so the server
+    // decodes it): with it, the server resolves names and reports
+    // diagnostics on the cells core, through the core API, and does not
+    // spawn the worker above.
+    try {
+        cellsWasmDataUrl ??= await readCellsWasmDataUrl(context);
+    } catch (e) {
+        console.warn(
+            "[DoenetML] Could not load the cells core for the language server:",
+            e,
+        );
+    }
+
     // Options to control the language client
     const clientOptions: LanguageClientOptions = {
         // Doenet documents on every filesystem: vscode.dev and github.dev
         // serve their files as `vscode-vfs:`, and a virtual workspace can use
         // any scheme at all.
         documentSelector: [{ language: "doenet" }],
-        initializationOptions: doenetWorkerBlobUrl
-            ? { doenetWorkerUrl: doenetWorkerBlobUrl }
-            : undefined,
+        initializationOptions:
+            doenetWorkerBlobUrl || cellsWasmDataUrl
+                ? {
+                      ...(doenetWorkerBlobUrl
+                          ? { doenetWorkerUrl: doenetWorkerBlobUrl }
+                          : {}),
+                      ...(cellsWasmDataUrl
+                          ? { cellsWasmUrl: cellsWasmDataUrl }
+                          : {}),
+                  }
+                : undefined,
         middleware: {
             provideCompletionItem: provideCompletionItemWithExplicitFlag,
         },
@@ -290,6 +313,25 @@ async function createDoenetWorkerBlobUrl(context: ExtensionContext) {
             type: "application/javascript",
         }),
     );
+}
+
+/** The cells core's WebAssembly, shipped beside the core worker, as a
+ * base64 `data:` URL. */
+async function readCellsWasmDataUrl(context: ExtensionContext) {
+    const bytes = await vscode.workspace.fs.readFile(
+        vscode.Uri.joinPath(
+            context.extensionUri,
+            "build/doenetml-worker/cells_wasm_bg.wasm",
+        ),
+    );
+    // `btoa` takes a binary string; built in chunks, since one
+    // `String.fromCharCode` call cannot take megabytes of arguments.
+    let binary = "";
+    const CHUNK = 0x8000;
+    for (let i = 0; i < bytes.length; i += CHUNK) {
+        binary += String.fromCharCode(...bytes.subarray(i, i + CHUNK));
+    }
+    return `data:application/wasm;base64,${btoa(binary)}`;
 }
 
 function revokeDoenetWorkerBlobUrl() {
