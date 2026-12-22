@@ -158,56 +158,45 @@ describe(
                 });
         });
 
-        knownFailure(
-            "#3348",
-            "an inline choice input's menu is drawn in the canvas color in dark mode",
-            "inline choiceInput control and dropdown menu are dark in dark mode",
-            () => {
-                cy.window().then((win) => {
-                    win.postMessage(
-                        {
-                            usePrototype: true,
-                            doenetML: `<choiceInput inline name="ci"><choice>alpha</choice><choice>beta</choice></choiceInput>`,
-                            darkMode: "dark",
-                        },
-                        "*",
-                    );
+        it("inline choiceInput control and dropdown menu are dark in dark mode", () => {
+            cy.window().then((win) => {
+                win.postMessage(
+                    {
+                        usePrototype: true,
+                        doenetML: `<choiceInput inline name="ci"><choice>alpha</choice><choice>beta</choice></choiceInput>`,
+                        darkMode: "dark",
+                    },
+                    "*",
+                );
+            });
+            cy.get('[data-theme="dark"]').should("exist");
+
+            // The react-select control box should have a dark background, not
+            // the hardcoded white it used to use. (#121212 sums to ~54.)
+            cy.get('.doenet-document [class*="-control"]')
+                .first()
+                .should("exist")
+                .then(($control) => {
+                    const bg = getComputedStyle($control[0]).backgroundColor;
+                    expect(
+                        channelSum(bg),
+                        `control background ${bg}`,
+                    ).to.be.lessThan(150);
+                })
+                // Open the dropdown; its menu portals to <body>.
+                .click();
+
+            cy.get('[class*="-menu"]')
+                .should("exist")
+                .then(($menu) => {
+                    const bg = getComputedStyle($menu[0]).backgroundColor;
+                    const sum = channelSum(bg);
+                    // The menu must be dark, but *elevated* above the #121212
+                    // canvas (~54) so it doesn't disappear into the background.
+                    expect(sum, `menu background ${bg}`).to.be.lessThan(300);
+                    expect(sum, `menu background ${bg}`).to.be.greaterThan(70);
                 });
-                cy.get('[data-theme="dark"]').should("exist");
-
-                // The react-select control box should have a dark background, not
-                // the hardcoded white it used to use. (#121212 sums to ~54.)
-                cy.get('.doenet-document [class*="-control"]')
-                    .first()
-                    .should("exist")
-                    .then(($control) => {
-                        const bg = getComputedStyle(
-                            $control[0],
-                        ).backgroundColor;
-                        expect(
-                            channelSum(bg),
-                            `control background ${bg}`,
-                        ).to.be.lessThan(150);
-                    })
-                    // Open the dropdown; its menu portals to <body>.
-                    .click();
-
-                cy.get('[class*="-menu"]')
-                    .should("exist")
-                    .then(($menu) => {
-                        const bg = getComputedStyle($menu[0]).backgroundColor;
-                        const sum = channelSum(bg);
-                        // The menu must be dark, but *elevated* above the #121212
-                        // canvas (~54) so it doesn't disappear into the background.
-                        expect(sum, `menu background ${bg}`).to.be.lessThan(
-                            300,
-                        );
-                        expect(sum, `menu background ${bg}`).to.be.greaterThan(
-                            70,
-                        );
-                    });
-            },
-        );
+        });
 
         it("subsetOfRealsInput open and closed points are distinct in dark mode", () => {
             cy.window().then((win) => {
