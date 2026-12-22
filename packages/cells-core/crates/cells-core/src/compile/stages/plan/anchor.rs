@@ -41,10 +41,30 @@ impl Planning<'_> {
             .flatten();
         let coords: [Source; 2] = match attr {
             _ if !self.rd.under_graph(t, e) => return Ok(()),
-            Some(a) => {
-                let p = self.rd.plan_point_attr(&mut self.ar, t, scope, a)?;
-                [p.coord(0), p.coord(1)]
-            }
+            Some(a) => match self.rd.plan_point_attr(&mut self.ar, t, scope, a)? {
+                // A math (an input's, `anchor="$ai"`): its `x` and `y`,
+                // its tuple's first and second entries, the blank where it
+                // holds no tuple (#3488).
+                GivenPoint::Ref(p)
+                    if self.rd.ref_value_kind(&self.ar, t, p) == Some(ValueKind::Math) =>
+                {
+                    let x = self.rd.plan_with_prop(&mut self.ar, t, p, "x");
+                    let y = self.rd.plan_with_prop(&mut self.ar, t, p, "y");
+                    match (x, y) {
+                        (Ok(x), Ok(y)) => [x, y].map(|q| {
+                            Source::op(
+                                OpSpec::Sym(crate::program::SymKind::Evaluate),
+                                vec![Arg::Ref(q, Sel::Whole)],
+                            )
+                        }),
+                        _ => {
+                            let given = GivenPoint::Ref(p);
+                            [given.coord(0), given.coord(1)]
+                        }
+                    }
+                }
+                given => [given.coord(0), given.coord(1)],
+            },
             None => match extend {
                 Some(p) => [Source::port_of(p, at[0]), Source::port_of(p, at[1])],
                 None => [Source::given(0.0), Source::given(0.0)],

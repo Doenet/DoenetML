@@ -1478,12 +1478,6 @@ expectedFailures:
         reason: "the error shows no box"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#2986"
-        reason: "splitSymbols and functionSymbols are unsupported on a list: errors at the list, and the maths are read without them"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<list name=\"ml\"'
 ```
 
 ```yaml case
