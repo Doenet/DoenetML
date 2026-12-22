@@ -1773,6 +1773,50 @@ fn the_input_an_answer_makes_puts_its_label_where_its_tag_does() {
     );
 }
 
+#[test]
+fn a_button_names_its_label_element() {
+    let doc = load(
+        r#"<number name="n">1</number>
+<updateValue name="u" target="$n" newValue="2"><label name="ul">Add <m>x</m></label></updateValue>
+<callAction name="a" target="$n" actionName="updateValue"><label name="al">Go</label></callAction>
+<updateValue name="plain" target="$n" newValue="3" />"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let id_of = |name: &str| Value::from(v.id_of(doc.resolve_path(name).unwrap()).unwrap());
+    let sent = |name: &str| {
+        props(element(&root, &v, &doc, name))
+            .get("labelElementId")
+            .cloned()
+    };
+    assert_eq!(sent("u"), Some(id_of("ul")));
+    assert_eq!(sent("a"), Some(id_of("al")));
+    assert_eq!(sent("plain"), None);
+    assert!(
+        root.elements
+            .contains_key(&v.id_of(doc.resolve_path("ul").unwrap()).unwrap())
+    );
+}
+
+#[test]
+fn the_one_input_in_an_answer_takes_its_label() {
+    let doc = load(
+        r#"<p><answer name="ans"><label>Simplify <m>\frac{-8}{-16}</m></label><mathInput name="mi" /><award>1/2</award></answer></p>
+<p><answer name="two"><label>Both</label><mathInput name="m1" /><mathInput name="m2" /><award>$m1 + $m2 = 2</award></answer></p>
+<p><answer name="own"><label>A</label><mathInput name="mo"><label>B</label></mathInput><award>1</award></answer></p>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let label = |name: &str| props(element(&root, &v, &doc, name))["label"].clone();
+    assert_eq!(label("mi"), Value::from("Simplify \\(\\frac{-8}{-16}\\)"));
+    assert_eq!(
+        props(element(&root, &v, &doc, "mi"))["labelHasLatex"],
+        Value::from(true)
+    );
+    assert_eq!(label("m1"), Value::from(""), "one of two inputs");
+    assert_eq!(label("mo"), Value::from("B"), "its own");
+}
+
 /// A matching's premises and responses as its own children, in the order
 /// shown, each named by its slot (#3349): a slot's child, text and
 /// matches are the item's shown there, so the order written is not told.
