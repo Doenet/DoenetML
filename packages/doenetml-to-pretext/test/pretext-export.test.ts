@@ -1094,10 +1094,7 @@ describe("Pretext export", async () => {
         expect(exported.match(/Pick/g)).toHaveLength(1);
     });
 
-    failsOnCells(
-        "#2952",
-        "a label's markup (emphasis, insert, delete) is not exported, or an input's label is not printed",
-    )("a label keeps its markup", async () => {
+    it("a label keeps its markup", async () => {
         // The label is printed from the `<label>` element, not the `label` string, which
         // has only the text.
         source = `<p><textInput><label>Keep <delete>A</delete> <insert>B</insert> <em>C</em></label></textInput></p>`;
