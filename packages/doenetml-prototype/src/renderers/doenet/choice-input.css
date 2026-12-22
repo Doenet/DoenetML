@@ -1,3 +1,11 @@
+/* The document's border reset (layout.css) zeroes every border width, but
+   `DoenetViewer`'s choiceInput.css draws the checkmarks' borders at the
+   browser's default width. */
+.doenet-viewer .radio-checkmark,
+.doenet-viewer .checkbox-checkmark {
+    border-width: medium;
+}
+
 /* An inline choice input, as `DoenetViewer`'s: a dropdown in a sentence,
    as wide as its widest choice, bordered by the credit it shows. */
 .doenet-document {

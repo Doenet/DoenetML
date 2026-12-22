@@ -232,6 +232,10 @@ export const ChoiceInput: BasicComponent<ChoiceInputData> = ({
             <ul
                 style={{
                     listStyleType: "none",
+                    // The browser's list indent and flow, as in
+                    // `DoenetViewer`, not the document's lists' (ul.css).
+                    position: "static",
+                    paddingInlineStart: "40px",
                     marginTop: displayLabel ? "10px" : "0px",
                     marginBottom: checkWork ? "10px" : "0px",
                 }}
