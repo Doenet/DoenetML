@@ -861,7 +861,9 @@ pub(crate) fn spreadsheet_props(
     let num_cols = least("minNumColumns").max(placed_cols).max(widths.len());
     let mut cells = vec![vec![Value::from(""); num_cols]; num_rows];
     let mut in_header = vec![vec![Value::Bool(false); num_cols]; num_rows];
-    let mut fixed = vec![vec![Value::Bool(false); num_cols]; num_rows];
+    // A fixed spreadsheet fixes every cell, a written one or not.
+    let all_fixed = flag(doc, s, "fixed");
+    let mut fixed = vec![vec![Value::Bool(all_fixed); num_cols]; num_rows];
     for (&(row, col), &cell) in &grid.at {
         let (row, col) = (row as usize, col as usize);
         super::inputs::record_all(r, cell);
@@ -874,10 +876,12 @@ pub(crate) fn spreadsheet_props(
         in_header[row][col] = parent_of_type(doc, cell, "row")
             .is_some_and(|row| row_header(doc, row))
             .into();
-        // Fixed as written on the cell or its row (INHERITANCE-1.1).
+        // Fixed as written on the cell, its row or the spreadsheet
+        // (INHERITANCE-1.1).
         fixed[row][col] = (flag(doc, cell, "fixed")
-            || parent_of_type(doc, cell, "row").is_some_and(|row| flag(doc, row, "fixed")))
-        .into();
+            || parent_of_type(doc, cell, "row").is_some_and(|row| flag(doc, row, "fixed"))
+            || all_fixed)
+            .into();
     }
     // How many rows and columns stay in view as it scrolls: a whole
     // number, 0 or more, 0 unless written (the current core's integer,

@@ -47,10 +47,9 @@ export function useElementHtmlId(id: number | null | undefined) {
     return id == null ? null : prefix + (htmlId ?? defaultHtmlId(id));
 }
 
-/** Scroll the element `target` names into view, without changing the
- * page's address, which a host may own; false when there is none. A host
- * that scrolls for the document (`requestScrollTo`, as the editor's
- * viewer pane, or a page around an iframe) is asked to, with the
+/** Scroll the element `target` names into view; false when there is
+ * none. A host that scrolls for the document (`requestScrollTo`, as the
+ * editor's viewer pane, or a page around an iframe) is asked to, with the
  * element's offset, as `DoenetViewer`'s ref does. */
 function scrollTo(
     target: string,
@@ -118,7 +117,11 @@ export const Ref: BasicComponentWithPassthroughChildren<RefData> = ({
                 id={htmlId}
                 href={`#${target}`}
                 onClick={(e) => {
-                    if (scrollTo(target, requestScrollTo)) e.preventDefault();
+                    // As DoenetViewer's: the link goes to its target, setting
+                    // the page's hash, unless a host scrolls for the document.
+                    if (requestScrollTo && scrollTo(target, requestScrollTo)) {
+                        e.preventDefault();
+                    }
                 }}
             >
                 {children}

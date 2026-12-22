@@ -736,9 +736,10 @@ impl<'a> Outlining<'a> {
         // type, told from its literal `type` (ADR 0032).
         let component_type =
             component_type.substituted(d.attr_peek(el, "type").map(|a| self.rd().attr_text(a)))?;
-        // A `<slider>` holding `<number>`s takes them as its values
-        // (slider.items).
-        let component_type = component_type.with_items(|tag| {
+        // A `<slider type="text">` takes the texts in it as its values, and
+        // one holding `<number>`s the numbers (slider.items).
+        let written_type = d.attr_peek(el, "type").and_then(|a| self.rd().attr_text(a));
+        let component_type = component_type.with_items(written_type.as_deref(), |tag| {
             d.children(el)
                 .iter()
                 .any(|&k| d.kind(k) == crate::dast::NodeKind::Element && d.str(k) == tag)
