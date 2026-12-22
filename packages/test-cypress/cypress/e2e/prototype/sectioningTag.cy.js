@@ -254,7 +254,7 @@ describe("Prototype Sectioning Tag Tests", { tags: ["@group3"] }, function () {
 
     knownFailure(
         "#2934",
-        "an untitled aside's title is drawn as ＿ where the original gives Aside 1 (sent to L)",
+        "an untitled aside's title is drawn as ＿ where the original gives Aside 1 (CORE-REQUESTS row 106)",
         "Add auto name to aside",
         () => {
             cy.window().then(async (win) => {
@@ -503,7 +503,7 @@ describe("Prototype Sectioning Tag Tests", { tags: ["@group3"] }, function () {
 
     knownFailure(
         "#2934",
-        "a division has no boxed prop (sent to L)",
+        "a division has no boxed prop (CORE-REQUESTS row 107)",
         "Objectives",
         () => {
             cy.window().then(async (win) => {
@@ -537,7 +537,7 @@ describe("Prototype Sectioning Tag Tests", { tags: ["@group3"] }, function () {
 
     knownFailure(
         "#2934",
-        "a division has no boxed prop (sent to L)",
+        "a division has no boxed prop (CORE-REQUESTS row 107)",
         "Activity",
         () => {
             cy.window().then(async (win) => {
@@ -571,7 +571,7 @@ describe("Prototype Sectioning Tag Tests", { tags: ["@group3"] }, function () {
 
     knownFailure(
         "#2934",
-        "a division has no boxed prop (sent to L)",
+        "a division has no boxed prop (CORE-REQUESTS row 107)",
         "Definition",
         () => {
             cy.window().then(async (win) => {
@@ -605,7 +605,7 @@ describe("Prototype Sectioning Tag Tests", { tags: ["@group3"] }, function () {
 
     knownFailure(
         "#2934",
-        "a division has no boxed prop (sent to L)",
+        "a division has no boxed prop (CORE-REQUESTS row 107)",
         "Note",
         () => {
             cy.window().then(async (win) => {
@@ -951,7 +951,7 @@ describe("Prototype Sectioning Tag Tests", { tags: ["@group3"] }, function () {
     // divisions around it through, and so does the heading drawn from it.
     knownFailure(
         "#2934",
-        "a ref to an untitled section draws no text where the original shows Section 2.3 (sent to L)",
+        "a ref to an untitled section draws no text where the original shows Section 2.3 (CORE-REQUESTS row 105)",
         "headings number the divisions in a div or cascade among the ones beside it",
         () => {
             cy.window().then(async (win) => {

@@ -441,7 +441,7 @@ reload/host cases, which move to family 7.
      17 pass, its skipped theorem case kept skipped as in the original) and
      `prototype/labelTag.cy.js` (`tagSpecific/label.cy.js`, 3 of 6). Known failures: in
      sectioning, an untitled aside's title, the `boxed` prop and a ref to an untitled
-     section (sent to L), and postponeRendering and an untitled problem's list id (#3960,
+     section (CORE-REQUESTS rows 105–107), and postponeRendering and an untitled problem's list id (#3960,
      Y2); in label, markup inside an input's label keeps no ids (#3348, H).
    - **Ported** whole after all: `prototype/tabularTag.cy.js` (`tagSpecific/tabular.cy.js`,
      the cell padding, all 5 pass) and `prototype/mathdisplayTag.cy.js`
