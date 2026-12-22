@@ -1,7 +1,0 @@
-/* The document's border reset (layout.css) zeroes every border width, but
-   `DoenetViewer`'s choiceInput.css draws the checkmarks' borders at the
-   browser's default width. */
-.doenet-viewer .radio-checkmark,
-.doenet-viewer .checkbox-checkmark {
-    border-width: medium;
-}

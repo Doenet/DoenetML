@@ -23,7 +23,7 @@ impl Outlining<'_> {
                 continue;
             }
             let el = &self.outlined(t).elems[e.index()];
-            let (node, name_scope) = (el.node, el.name_scope);
+            let (node, name_scope) = (el.attr_node(self.dast, "for"), el.name_scope);
             let Body::Repeat { template: sub } = el.body else {
                 continue;
             };
@@ -37,7 +37,10 @@ impl Outlining<'_> {
             }
             // Over a literal list (`for="1 2 3"`), a value of its type
             // (ADR 0074).
-            if let Some(kind) = crate::compile::stages::plan::literal_for(&self.rd(), node) {
+            if let Some(kind) = crate::compile::stages::plan::literal_for(
+                &self.rd(),
+                &self.outlined(t).elems[e.index()],
+            ) {
                 // The references beside the literals are typed with them,
                 // unless `type` types every item.
                 let macros: Vec<NodeId> = self
@@ -71,6 +74,11 @@ impl Outlining<'_> {
                     let it = &mut self.outlined_mut(sub).elems[0];
                     it.component_type = item;
                     it.planned_as = item;
+                } else if !self.tables[t.index()].is_box(e)
+                    && let Some(set) = self.record_set(t, e, name_scope, &macros)
+                {
+                    self.settled.record_sets.insert(sub, set);
+                    self.ar.forget_walks();
                 }
                 continue;
             }
@@ -257,6 +265,13 @@ impl Outlining<'_> {
     }
 }
 
+/// What a group holds, as an item of a `for` ([`Outlining::group_shape`]).
+enum GroupShape {
+    Empty,
+    One,
+    Several,
+}
+
 /// Whether row `el` is a `<group>` that is no choice: a container whose
 /// children are its items.
 fn is_plain_group(el: &Elem) -> bool {
@@ -412,6 +427,84 @@ impl Outlining<'_> {
         crate::compile::read::record_read(&mut self.work.reads, t, e, p);
         self.settled.records.insert(sub, record);
         self.ar.forget_walks();
+    }
+
+    /// The items of repeat `e` of template `t`, whose `for` is the
+    /// references `macros` planned in `scope`, when each holds several
+    /// components (CHOICES-1.5): each a group of several, a repeat whose
+    /// iterations hold several or one such group; an empty group is no
+    /// item. None when any is else.
+    fn record_set(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        scope: ElemId,
+        macros: &[NodeId],
+    ) -> Option<RecordSet> {
+        let mut set = RecordSet::default();
+        for &m in macros {
+            let rd = Reader::new(self.dast, &self.settled);
+            let q = rd.plan_ref_naming(&mut self.ar, t, scope, m).ok()?;
+            let plan = &self.ar.refs[q.index()];
+            if plan.prop.is_some() || !plan.entries.is_empty() {
+                return None;
+            }
+            let (rt, re) = rd.static_target(&self.ar, t, q)?;
+            crate::compile::read::record_read(&mut self.work.reads, t, e, q);
+            let el = &self.outlined(rt).elems[re.index()];
+            if is_plain_group(el) {
+                match self.group_shape(rt, re) {
+                    GroupShape::Empty => {}
+                    GroupShape::Several => {
+                        set.sources.push((rt, re));
+                        set.ones += 1;
+                    }
+                    GroupShape::One => return None,
+                }
+                continue;
+            }
+            let Body::Repeat { template: body } = el.body else {
+                return None;
+            };
+            if !matches!(
+                el.component_type.structure_kind(),
+                Some(StructureKind::Repeat { .. })
+            ) || !self.repeat_has_body(rt, re)
+            {
+                return None;
+            }
+            match Reader::new(self.dast, &self.settled).one_per_iteration(rt, re) {
+                None => set.sources.push((body, ROOT_SCOPE)),
+                Some((bt, x))
+                    if is_plain_group(&self.outlined(bt).elems[x.index()])
+                        && matches!(self.group_shape(bt, x), GroupShape::Several) =>
+                {
+                    set.sources.push((bt, x));
+                }
+                Some(_) => return None,
+            }
+            set.repeats.push(q);
+        }
+        (!set.sources.is_empty()).then_some(set)
+    }
+
+    /// What `<group>` `g` of template `t` holds, beside blank text and a
+    /// `<setup>`: nothing, one component, or several.
+    fn group_shape(&self, t: TemplateId, g: ElemId) -> GroupShape {
+        let n = self.outlined(t).elems[g.index()]
+            .children
+            .iter()
+            .filter(|c| match c {
+                Child::Text(s) => !self.dast.strings.get(*s).trim().is_empty(),
+                Child::Elem(x) => self.outlined(t).elems[x.index()].component_type.tag() != "setup",
+                Child::Macro(_) => true,
+            })
+            .count();
+        match n {
+            0 => GroupShape::Empty,
+            1 => GroupShape::One,
+            _ => GroupShape::Several,
+        }
     }
 
     /// The one repeat-like element with a body of its own that `<group>`

@@ -750,3 +750,85 @@ fn a_list_input_bound_by_its_content_to_one_math_sees_one_entry() {
     type_into(&mut doc, "mi", "y,z");
     assert_eq!(doc.value("m", "expr").unwrap(), y);
 }
+
+/// The text a path shows.
+fn shows(doc: &cells_core::Document, path: &str) -> String {
+    doc.rendered_text(doc.resolve_path(path).unwrap())
+}
+
+/// A copy of a repeat is the repeat rebuilt from its DoenetML
+/// (COPIES-1.10): a bare `$r` shows its iterations again (#3425).
+#[test]
+fn a_bare_reference_to_a_repeat_rebuilds_it() {
+    let doc = load(
+        r#"<repeatForSequence name="rs" from="1" to="3" valueName="v"><number>$v</number></repeatForSequence>
+<p name="p">$rs</p>
+<p name="q"><repeat name="r" for="1 2" valueName="v">$v</repeat></p><p name="q2">$r</p>
+<p name="l"><repeatForSequence name="ls" type="letters" from="a" to="c" valueName="v">$v</repeatForSequence></p><p name="l2">$ls</p>"#,
+    )
+    .unwrap();
+    no_errors(&doc);
+    assert_eq!(shows(&doc, "p"), "1, 2, 3");
+    assert_eq!(shows(&doc, "q2"), "1, 2");
+    assert_eq!(shows(&doc, "l2"), "a, b, c");
+}
+
+/// `copy="$r"` takes the attributes it writes, the referent's for the
+/// rest, and adds its children to every iteration (COPIES-1.10).
+#[test]
+fn a_copy_of_a_repeat_writes_its_own_attributes_and_children() {
+    let doc = load(
+        r#"<p name="a"><repeatForSequence name="r" from="1" to="2" valueName="v"><number>$v</number></repeatForSequence></p>
+<p name="b"><repeatForSequence copy="$r"><text>x</text></repeatForSequence></p>
+<p name="c"><repeatForSequence copy="$r" to="3"/></p>
+<p name="d"><repeat name="s" for="1 2" valueName="v">$v</repeat></p><p name="e"><repeat copy="$s"/></p>"#,
+    )
+    .unwrap();
+    no_errors(&doc);
+    assert_eq!(shows(&doc, "a"), "1, 2");
+    assert_eq!(shows(&doc, "b"), "1x, 2x");
+    assert_eq!(shows(&doc, "c"), "1, 2, 3");
+    assert_eq!(shows(&doc, "e"), "1, 2");
+}
+
+/// A rebuilt repeat counts its own iterations: its count follows the
+/// value the referent's does, and a copy's attribute replaces it; nothing
+/// is shared with the referent's iterations.
+#[test]
+fn a_rebuilt_repeat_counts_its_own_iterations() {
+    let mut doc = load(
+        r#"<numberInput name="n" value="2"/>
+<p name="a"><repeatForSequence name="r" length="$n" valueName="v" indexName="i">($v,$i)</repeatForSequence></p>
+<p name="b">$r</p>
+<p name="c"><repeatForSequence copy="$r" from="5"/></p>"#,
+    )
+    .unwrap();
+    assert_eq!(shows(&doc, "b"), "(1,1), (2,2)");
+    assert_eq!(shows(&doc, "c"), "(5,1), (6,2)");
+    set(&mut doc, "n", "value", 3.0);
+    assert_eq!(shows(&doc, "a"), "(1,1), (2,2), (3,3)");
+    assert_eq!(shows(&doc, "b"), "(1,1), (2,2), (3,3)");
+    assert_eq!(shows(&doc, "c"), "(5,1), (6,2), (7,3)");
+}
+
+/// A copy of a repeat inside that repeat would rebuild itself without
+/// end: an error; an extend of a repeat stays refused (REFERENCES-1.9).
+#[test]
+fn a_repeat_copy_inside_itself_and_an_extend_are_refused() {
+    let doc = load(r#"<repeatForSequence name="r" from="1" to="2"><p>$r</p></repeatForSequence>"#)
+        .unwrap();
+    assert!(
+        doc.diagnostics().iter().any(|d| d.code == "doenet-e0005"),
+        "{:?}",
+        doc.diagnostics()
+    );
+    let doc = load(
+        r#"<repeatForSequence name="r" from="1" to="2" valueName="v">$v</repeatForSequence><repeatForSequence extend="$r"/>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics().iter().any(|d| d.code == "cells-banned"),
+        "{:?}",
+        doc.diagnostics()
+    );
+}

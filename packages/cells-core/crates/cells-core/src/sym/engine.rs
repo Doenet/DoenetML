@@ -188,6 +188,21 @@ impl Engine {
         self.push(e)
     }
 
+    /// The expression `latex` is, read as LaTeX, stored once: a `<text
+    /// isLatex>`'s `math` (#2988). LaTeX that is no math is the blank
+    /// expression, as [`Engine::math_of_text`]'s text is.
+    pub fn math_of_latex(&mut self, latex: &str) -> Handle {
+        let e = if latex.trim().is_empty() {
+            Expr::Blank
+        } else {
+            let mut p = me::LatexToAst::new(latex_options());
+            p.convert(latex)
+                .map(me::expr::flatten)
+                .unwrap_or(Expr::Blank)
+        };
+        self.push(e)
+    }
+
     fn convert_text(&mut self, text: &str) -> Result<Expr, String> {
         if text.trim().is_empty() {
             return Ok(Expr::Blank);

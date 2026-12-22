@@ -381,6 +381,7 @@ pub(super) const fn definition(
             collapsible: false,
             no_num_values: false,
             derived_items: false,
+            rebuilt_on_copy: false,
             warns_when_dropped: false,
             presses_in_turn: false,
             warns_at_dangling_operator: false,
@@ -758,6 +759,11 @@ impl ComponentDef {
     /// Its items are wired from its table alone ([`super::Flags::derived_items`]).
     pub(super) const fn derived_items(mut self) -> Self {
         self.flags.derived_items = true;
+        self
+    }
+    /// A copy of it is it rebuilt ([`super::Flags::rebuilt_on_copy`]).
+    pub(super) const fn rebuilt_on_copy(mut self) -> Self {
+        self.flags.rebuilt_on_copy = true;
         self
     }
     /// Where a component of the type is drawn.

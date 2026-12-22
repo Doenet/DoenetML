@@ -142,77 +142,69 @@ describe("Prototype accessibility mathInputAriaLabelledby Tests", () => {
         },
     );
 
-    knownFailure(
-        "#2927",
-        "the MathQuill textarea is labelled by its own label only",
-        "textarea aria-labelledby includes shortDescription without duplicates",
-        () => {
-            cy.window().then(async (win) => {
-                win.postMessage(
-                    {
-                        usePrototype: true,
-                        doenetML: `
+    it("textarea aria-labelledby includes shortDescription without duplicates", () => {
+        cy.window().then(async (win) => {
+            win.postMessage(
+                {
+                    usePrototype: true,
+                    doenetML: `
         <p name="p3">
             <mathInput name="mi3" prefill="a+b">
                 <shortDescription>Sum of two variables</shortDescription>
             </mathInput>
         </p>
     `,
-                    },
-                    "*",
-                );
-            });
+                },
+                "*",
+            );
+        });
 
-            cy.get("#p3").should("be.visible");
+        cy.get("#p3").should("be.visible");
 
-            // Find the textarea within the mathInput
-            cy.get("#mi3").within(() => {
-                cy.get("textarea")
-                    .should("exist")
-                    .then(($textarea) => {
-                        const ariaLabelledBy =
-                            $textarea.attr("aria-labelledby");
+        // Find the textarea within the mathInput
+        cy.get("#mi3").within(() => {
+            cy.get("textarea")
+                .should("exist")
+                .then(($textarea) => {
+                    const ariaLabelledBy = $textarea.attr("aria-labelledby");
 
-                        // Should have aria-labelledby set
-                        expect(ariaLabelledBy).to.exist;
-                        const ids = ariaLabelledBy.split(" ");
-                        expect(ids.length).to.be.greaterThan(1);
+                    // Should have aria-labelledby set
+                    expect(ariaLabelledBy).to.exist;
+                    const ids = ariaLabelledBy.split(" ");
+                    expect(ids.length).to.be.greaterThan(1);
 
-                        // Check for NO duplicates
-                        const uniqueIds = new Set(ids);
-                        expect(uniqueIds.size).to.equal(
-                            ids.length,
-                            "aria-labelledby should not contain duplicate IDs",
+                    // Check for NO duplicates
+                    const uniqueIds = new Set(ids);
+                    expect(uniqueIds.size).to.equal(
+                        ids.length,
+                        "aria-labelledby should not contain duplicate IDs",
+                    );
+
+                    // First ID should be the shortDescription span
+                    cy.document().then((doc) => {
+                        const shortDescSpan = doc.getElementById(ids[0]);
+                        expect(shortDescSpan).to.exist;
+                        expect(shortDescSpan.textContent).to.include(
+                            "Sum of two variables",
                         );
 
-                        // First ID should be the shortDescription span
-                        cy.document().then((doc) => {
-                            const shortDescSpan = doc.getElementById(ids[0]);
-                            expect(shortDescSpan).to.exist;
-                            expect(shortDescSpan.textContent).to.include(
-                                "Sum of two variables",
-                            );
+                        // Should be hidden visually while remaining available to aria-labelledby.
+                        expect(
+                            shortDescSpan.classList.contains("visually-hidden"),
+                        ).to.eq(true);
 
-                            // Should be hidden visually while remaining available to aria-labelledby.
-                            expect(
-                                shortDescSpan.classList.contains(
-                                    "visually-hidden",
-                                ),
-                            ).to.eq(true);
-
-                            const autWindow =
-                                shortDescSpan.ownerDocument.defaultView;
-                            expect(autWindow).to.exist;
-                            const computedStyle =
-                                autWindow.getComputedStyle(shortDescSpan);
-                            expect(computedStyle.position).to.equal("absolute");
-                            expect(computedStyle.width).to.equal("1px");
-                            expect(computedStyle.height).to.equal("1px");
-                        });
+                        const autWindow =
+                            shortDescSpan.ownerDocument.defaultView;
+                        expect(autWindow).to.exist;
+                        const computedStyle =
+                            autWindow.getComputedStyle(shortDescSpan);
+                        expect(computedStyle.position).to.equal("absolute");
+                        expect(computedStyle.width).to.equal("1px");
+                        expect(computedStyle.height).to.equal("1px");
                     });
-            });
-        },
-    );
+                });
+        });
+    });
 
     it("mathInput passes accessibility checks with combined aria-labelledby", () => {
         cy.window().then(async (win) => {
