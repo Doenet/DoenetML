@@ -21,9 +21,12 @@ const ERROR_STYLE: React.CSSProperties = {
 export function DastErrorComponent({
     errorNode,
     children,
+    htmlId,
 }: {
     errorNode: DastError;
     children?: React.ReactNode;
+    /** The box's id, on its outer `div` as `DoenetViewer` puts it. */
+    htmlId?: string;
 }) {
     const t = useT();
     if (errorNode.error_type === "warning") {
@@ -57,8 +60,10 @@ export function DastErrorComponent({
         );
     }
     return (
-        <div>
-            <div className="dast-error" style={ERROR_STYLE}>
+        <div id={htmlId}>
+            {/* No class, as `DoenetViewer`'s; marked for tests and styles
+                by a data attribute, which changes nothing it draws. */}
+            <div data-doenet-error="" style={ERROR_STYLE}>
                 <b>{t("error-heading", undefined, "Error")}</b>
                 {`: ${errorNode.message}`}
                 {found != null ? (

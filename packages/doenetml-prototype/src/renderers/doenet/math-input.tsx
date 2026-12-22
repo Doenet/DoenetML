@@ -17,6 +17,7 @@ import {
     ariaProps,
     inputLabelId,
 } from "./_labeled-input";
+import { useDescription } from "./_description";
 // `DoenetViewer`'s own stylesheet for the field, so the two can't drift.
 import "../../../../doenetml/src/Viewer/renderers/mathInput.css";
 import { suffixedId } from "../utils";
@@ -92,6 +93,10 @@ export const MathInput: BasicComponent<MathInputData> = ({ node, htmlId }) => {
         ...labelProps
     } = node.data.props;
     const fromCore = latex ?? text ?? "";
+    const { descriptionId, description } = useDescription(
+        node.data.props,
+        htmlId,
+    );
     const mathField = React.useRef<MathField | null>(null);
     const keyboard = useVirtualKeyboard();
     const suppressSystemKeyboard = useSuppressSystemKeyboard();
@@ -242,6 +247,7 @@ export const MathInput: BasicComponent<MathInputData> = ({ node, htmlId }) => {
             htmlId={htmlId}
             labelProps={labelProps}
             server={text}
+            trailing={description}
         >
             {shortDescriptionId && (
                 <span id={shortDescriptionId} className="visually-hidden">
@@ -291,7 +297,7 @@ export const MathInput: BasicComponent<MathInputData> = ({ node, htmlId }) => {
                         },
                     }}
                     aria-description={aria["aria-description"]}
-                    aria-details={undefined}
+                    aria-details={descriptionId}
                     labelIds={
                         labelProps.label?.trim()
                             ? [inputLabelId(htmlId)]
