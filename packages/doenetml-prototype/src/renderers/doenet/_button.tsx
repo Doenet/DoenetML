@@ -85,7 +85,10 @@ export const Button: BasicComponent<ButtonData> = ({ node, htmlId }) => {
                 value={displayLabel ? undefined : "Button"}
             >
                 {displayLabel ? (
-                    <span className="doenet-button-label">{displayLabel}</span>
+                    <span className="doenet-button-label">
+                        {/* The span `DoenetViewer`'s `<label>` draws. */}
+                        <span>{displayLabel}</span>
+                    </span>
                 ) : undefined}
             </UiComponentsButton>
         </div>
