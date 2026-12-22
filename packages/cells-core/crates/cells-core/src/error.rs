@@ -307,6 +307,24 @@ pub enum Error {
         /// Its text, as written.
         text: String,
     },
+    /// A function's variable written as what is no symbol (`variables="2"`):
+    /// the variable is as if not written (DIAGNOSTICS-2.8).
+    #[error("Invalid value of a variable: `{text}` (in `{attr}`)")]
+    BadVariable {
+        /// The attribute, as written.
+        attr: String,
+        /// The entry, as written.
+        text: String,
+    },
+    /// A `domain` written as what is not the intervals it takes: the
+    /// function is made as if it were not written (DIAGNOSTICS-2.8).
+    #[error("{message}")]
+    BadDomain {
+        /// The attribute, as written.
+        attr: String,
+        /// What is wrong, and what the function is made with.
+        message: String,
+    },
     /// A style attribute holds a value it can't take (a marker shape
     /// that is none, an opacity past 1, text that is no color): the
     /// style keeps its own value (DIAGNOSTICS-2.8).

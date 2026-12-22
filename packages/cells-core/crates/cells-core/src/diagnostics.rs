@@ -227,6 +227,8 @@ impl Error {
             | Error::BadSize { attr, .. }
             | Error::BadNumber { attr, .. }
             | Error::BadStyleValue { attr, .. }
+            | Error::BadVariable { attr, .. }
+            | Error::BadDomain { attr, .. }
             | Error::AtAttr { attr, .. }
             | Error::BadValue { attr, .. } => Some(attr),
             Error::RepeatForTypes { .. } => Some("for"),
@@ -323,6 +325,8 @@ impl Error {
             BadSize { .. } => "cells-bad-size",
             BadNumber { .. } => "cells-bad-number",
             BadStyleValue { .. } => "cells-bad-style-value",
+            BadVariable { .. } => "cells-bad-variable",
+            BadDomain { .. } => "cells-bad-domain",
             // composite-circular-dependency
             Cycle(_) | CycleAt { .. } => "doenet-e0005",
             DynamicIndex(_) => "cells-dynamic-index",

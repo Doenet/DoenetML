@@ -5,7 +5,7 @@ use crate::compile::api::*;
 use crate::components::ConstrainTarget;
 use crate::components::define::*;
 use crate::components::prop::graph;
-use crate::error::Result;
+use crate::error::{Error, Result};
 use crate::program::{Post, SymKind, VecOp};
 use crate::sym::extrema::Pieces;
 use crate::sym::interpolate::{self, Kind};
@@ -240,10 +240,10 @@ pub(crate) fn variables_of(
                 if is_variable_name(&text) {
                     out.push(Some(Variable::symbol(ctx, &text)));
                 } else {
-                    ctx.warn(
-                        "cells-bad-variable",
-                        &format!("Invalid value of a variable: `{text}` (in `{name}`)"),
-                    );
+                    ctx.error_not_boxing(&Error::BadVariable {
+                        attr: name.to_string(),
+                        text,
+                    });
                     out.push(None);
                 }
             }
@@ -427,7 +427,16 @@ pub(crate) fn plan_domains(
                  variable: the function is defined everywhere."
             )
         };
-        ctx.warn("cells-bad-domain", &message);
+        // Written empty, it is as if not written, with a warning
+        // (DIAGNOSTICS-2.8); otherwise an error at it.
+        if ctx.blank_text(nodes) {
+            ctx.warn_at_attribute("domain", "cells-bad-domain", &message, &[]);
+        } else {
+            ctx.error_not_boxing(&Error::BadDomain {
+                attr: "domain".into(),
+                message,
+            });
+        }
         return Ok((whole(), false));
     };
     // An endpoint that is no number stays one: no bound for the function

@@ -179,8 +179,24 @@ impl<'a> Planning<'a> {
                             def.attr_name(),
                             d.attr_children(a),
                             def.ref_prop,
-                        )?;
-                        self.read_at_site(site, v)
+                        );
+                        let node = self.rd.own_row(site.t, site.e).node;
+                        match v {
+                            Ok(v) => self.read_at_site(site, v),
+                            // Literal text that is no number: an error at
+                            // the attribute, and the prop is as if it were
+                            // not written (DIAGNOSTICS-2.8, #3075).
+                            Err(Error::BadValue { text, .. })
+                                if !text.is_empty()
+                                    && node != NodeId::NONE
+                                    && !self.rd.reads_values(d.attr_children(a)) =>
+                            {
+                                let attr = d.attr_name(a).to_string();
+                                self.ar.error_at(node, &Error::BadNumber { attr, text });
+                                default(def.default, pi)
+                            }
+                            Err(e) => return Err(e),
+                        }
                     }
                     None => default(def.default, pi),
                 },
