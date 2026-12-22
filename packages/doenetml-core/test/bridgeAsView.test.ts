@@ -1705,8 +1705,8 @@ describe("step 3 components", () => {
   <function>0</function>
 </piecewiseFunction>
 <me>f(x)=$f</me><me>g(x)=$g</me>`);
-        // An `<me>` is drawn as an `<md>`.
-        const me = all("md").map((e) => (e.data as any).props.latex);
+        // An `<me>` is sent by its own name, as the current core sends it.
+        const me = all("me").map((e) => (e.data as any).props.latex);
         expect(me[0]).toBe("f(x)=x^{2} + 1");
         expect(me[1]).toBe(
             "g(x)=\\begin{cases}\n    1 & \\text{if } x > 0\\\\\n    0 & \\text{otherwise}\n\\end{cases}",
