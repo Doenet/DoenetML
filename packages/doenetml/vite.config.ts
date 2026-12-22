@@ -53,13 +53,13 @@ export default defineConfig(({ mode }) => {
             react(),
             dts({
                 rollupTypes: false,
-                // `@doenet/i18n` stays a package name in the declarations, so
-                // `dist/i18n.d.ts` re-exports it as `@doenet/i18n` rather than
-                // as a path into this repository (`../packages/i18n/dist`),
-                // which doesn't exist from `dist/` and leaves
-                // `@doenet/doenetml/i18n.js` with no exports for a library
-                // that reads its types there, the prototype among them.
-                aliasesExclude: ["@doenet/i18n"],
+                // The `@doenet/*` packages stay package names in the
+                // declarations. Turning tsconfig.build.json's path aliases
+                // into relative paths gave paths into this repository
+                // (`../packages/i18n/dist`, `../packages/utils/dist`, ...),
+                // which don't exist from `dist/`, nor for anyone installing
+                // the package: `dist/i18n.d.ts` then exported nothing.
+                pathsToAliases: false,
             }),
             viteStaticCopy({
                 targets: [
