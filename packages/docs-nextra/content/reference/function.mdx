@@ -55,6 +55,13 @@ The following examples illustrate some of the basic uses of the `<function>{:dn}
 </graph>
 ```
 
+```yaml expect
+expect:
+    shows: 'If f(x) = x^{2} + 3 x - 2, then f(3) = 16 and f(z) = z^{2} + 3 z - 2. If g(t) = \sin(t), then g(0) = 0 and g(z) = \sin(z). The graphs of f and g are shown below. [graph: curve, curve]'
+    diagnostics:
+        - { level: info, marks: 'styleNumber="2"' }
+```
+
 
 
 A single variable function can be defined by giving a formula in the variable $x$ as the child of `<function>{:dn}`.  
@@ -82,6 +89,11 @@ or rendered on a `<graph>{:dn}` using the reference `$f`.
   then <m>f(3,4) = $$f(3,4)</m> 
   and <m>f(a,b) = $$f(a,b)</m>.
 </p>
+```
+
+```yaml expect
+expect:
+    shows: "If f(x,y) = ( x + y, x - y ), then f(3,4) = ( 7, -1 ) and f(a,b) = ( a + b, a - b )."
 ```
 
 
@@ -245,6 +257,11 @@ For symbolic functions (the default), evaluating at a symbolic point ignores the
   <function name="h" variables="y x">x/y</function>
   </m>, <m>h(3,7)=$$h(3,7)</m>
 </p>
+```
+
+```yaml expect
+expect:
+    shows: 'f(x) = \frac{x}{y}, f(3)= \frac{3}{y} g(y) = \frac{x}{y}, g(3)= \frac{x}{3} h(y,x) = \frac{x}{y}, h(3,7)= \frac{7}{3}'
 ```
 
 
@@ -779,6 +796,13 @@ The `yScale` attribute influences the position of extrema when they are specifie
 </graph>
 ```
 
+```yaml expect
+expect:
+    shows: "[graph: curve, curve]"
+    renders:
+        f: { label: f }
+```
+
 
 
 The `labelIsName` attribute will label the graph of function by its name.
@@ -976,6 +1000,11 @@ The `numOutputs` property of a function is the dimension of its range.
 <math expand>f(x) = $f.formula</math>
 ```
 
+```yaml expect
+expect:
+    shows: "Let f(x) = (x + 1) (x - 1). formula for f: (x + 1) (x - 1) Render expanded formula: f(x) = x^{2} - 1"
+```
+
 If a function is defined by a formula, the `formula` property gives that formula.
 If the `expand` or `simplify` attributes are used, these are applied only during evaluation
 , so they do not effect the `formula` property.
@@ -1162,6 +1191,11 @@ interval can be changed with the `xScale` attribute.
 <p>The function <m>f</m> is $f.styleDescription.  It is a $f.styleDescriptionWithNoun.</p>
 <p>The function <m>g</m> is $g.styleDescription.  It is a $g.styleDescriptionWithNoun.</p>
 <p>The function <m>h</m> is $h.styleDescription.  It is a $h.styleDescriptionWithNoun.</p>
+```
+
+```yaml expect
+expect:
+    shows: "[graph: curve, curve, curve] The function f is thick blue. It is a thick blue function. The function g is red. It is a red function. The function h is thin dashed green. It is a thin dashed green function."
 ```
 
 

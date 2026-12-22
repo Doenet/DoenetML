@@ -416,6 +416,60 @@ for (const core of ["js", "cells"] as CoreName[]) {
                 ).toMatch(/^after step 1 \(drag\): renders P: coords is /);
             });
 
+            it("a point dragged along a path: where each point renders", async () => {
+                // `P` passes over `Q`'s place on its way; only `P` moves.
+                // (Which actions the step sends is the unit test's, "a drag
+                // step with a path"; this checks where the drag leaves each
+                // point.)
+                const along = (claim: Expectation): RunnableCase => ({
+                    doenetML:
+                        '<graph><point name="P">(1,2)</point><point name="Q">(3,4)</point></graph>',
+                    expect: {},
+                    steps: [
+                        {
+                            do: "drag",
+                            name: "P",
+                            path: [
+                                [3, 4],
+                                [5, 6],
+                            ],
+                            to: [7, 8],
+                            expect: claim,
+                        },
+                    ],
+                });
+                expect(
+                    await failures(
+                        along({
+                            renders: {
+                                P: { coords: [7, 8] },
+                                Q: { coords: [3, 4] },
+                            },
+                        }),
+                        core,
+                    ),
+                ).eq("");
+                // the wrong point claimed moved
+                expect(
+                    await failures(
+                        along({
+                            renders: {
+                                P: { coords: [1, 2] },
+                                Q: { coords: [7, 8] },
+                            },
+                        }),
+                        core,
+                    ),
+                ).toMatch(/^after step 1 \(drag\): renders P: coords is /);
+                // stopped on the way
+                expect(
+                    await failures(
+                        along({ renders: { P: { coords: [5, 6] } } }),
+                        core,
+                    ),
+                ).toMatch(/^after step 1 \(drag\): renders P: coords is /);
+            });
+
             it("a slider's handle, moved", async () => {
                 const slid = (value: number): RunnableCase => ({
                     name: "a slide",
@@ -2274,6 +2328,64 @@ for (const core of ["js", "cells"] as CoreName[]) {
     );
 }
 
+describe("a drag step with a path", () => {
+    const step = {
+        do: "drag",
+        name: "P",
+        path: [
+            [2, 5],
+            [4, 5],
+        ],
+        to: [5, 5],
+        expect: {},
+    } as Extract<Step, { do: "drag" }>;
+    it("is one drag: each core's moves on the way, then the one at the end", () => {
+        expect(stepActions("js", step, 3, "point")).toEqual([
+            {
+                componentIdx: 3,
+                actionName: "movePoint",
+                args: { x: 2, y: 5, transient: true, skippable: true },
+            },
+            {
+                componentIdx: 3,
+                actionName: "movePoint",
+                args: { x: 4, y: 5, transient: true, skippable: true },
+            },
+            {
+                componentIdx: 3,
+                actionName: "movePoint",
+                args: { x: 5, y: 5, transient: true, skippable: true },
+            },
+            { componentIdx: 3, actionName: "movePoint", args: { x: 5, y: 5 } },
+        ]);
+        expect(stepActions("cells", step, 3, "point")).toEqual([
+            { componentIdx: 3, actionName: "move", args: { x: 2, y: 5 } },
+            { componentIdx: 3, actionName: "move", args: { x: 4, y: 5 } },
+            { componentIdx: 3, actionName: "move", args: { x: 5, y: 5 } },
+        ]);
+    });
+    it("is for a point only", () => {
+        for (const core of ["js", "cells"] as CoreName[]) {
+            expect(() => stepActions(core, step, 3, "circle")).toThrow(
+                /a drag passes through a path only for a point, not a <circle>/,
+            );
+        }
+    });
+    it("refuses a path that isn't places", () => {
+        expect(() =>
+            stepActions(
+                "js",
+                { ...step, path: [[2, 5, "x"]] as unknown as number[][] },
+                3,
+                "point",
+            ),
+        ).toThrow(/a drag's path is a list of the places it passes through/);
+        expect(() =>
+            stepActions("js", { ...step, path: [] }, 3, "point"),
+        ).toThrow(/a drag's path is a list of the places it passes through/);
+    });
+});
+
 describe("a navigate step", () => {
     const step = {
         do: "navigate",
@@ -2569,6 +2681,294 @@ for (const core of ["js", "cells"] as CoreName[]) {
         });
     });
 }
+
+for (const core of ["js", "cells"] as CoreName[]) {
+    describe(`renders a function's curve (${core})`, () => {
+        it("passes a true claim and fails a false one", async () => {
+            const doc = '<graph><function name="f">x^2</function></graph>';
+            expect(
+                await failures(
+                    {
+                        doenetML: doc,
+                        expect: {
+                            renders: {
+                                f: { kind: "curve", passesThrough: [[2, 4]] },
+                            },
+                        },
+                    },
+                    core,
+                ),
+            ).toBe("");
+            expect(
+                await failures(
+                    {
+                        doenetML: doc,
+                        expect: { renders: { f: { passesThrough: [[2, 5]] } } },
+                    },
+                    core,
+                ),
+            ).toMatch(/renders f: passesThrough: it is drawn at \(2, 4/);
+        });
+        it("finds no curve for a function that isn't drawn, though another with its formula is", async () => {
+            const got = await failures(
+                {
+                    doenetML:
+                        '<setup><function name="f">x^2</function></setup><graph><function name="g">x^2</function></graph>',
+                    expect: { renders: { f: { kind: "curve" } } },
+                },
+                core,
+            );
+            expect(got).toMatch(/renders f: it is not drawn/);
+        });
+        it("finds a function's own curve though a reference draws it again in another graph", async () => {
+            const got = await failures(
+                {
+                    doenetML:
+                        '<graph><function name="f" domain="[0,2]">x^2</function></graph><graph>$f</graph>',
+                    expect: {
+                        renders: { f: { kind: "curve", extent: [0, 2] } },
+                    },
+                },
+                core,
+            );
+            expect(got).toBe("");
+        });
+        it("gives the extent of a function whose domain is past the graph's edge as null", async () => {
+            const claim = (extent: unknown) => ({
+                doenetML:
+                    '<graph xMin="-5" xMax="5"><function name="f" domain="[10,20]">x</function><function name="g" domain="[-20,-10]">2x</function></graph>',
+                expect: {
+                    renders: {
+                        f: { extent, passesThrough: [[15, null]] },
+                        g: { extent },
+                    },
+                },
+            });
+            expect(await failures(claim(null), core)).toBe("");
+            expect(await failures(claim([10, null]), core)).toMatch(
+                /renders f: extent is null, expected \[10,null\]/,
+            );
+        });
+        it("finds no curve for a function in a graph that isn't drawn, though a reference or another tag draws its formula", async () => {
+            for (const drawn of [
+                "$f",
+                "<group>$f</group>",
+                '<function name="g">x^2</function>',
+                "<function>x^2</function>",
+            ]) {
+                const got = await failures(
+                    {
+                        doenetML: `<setup><graph><function name="f">x^2</function></graph></setup><graph>${drawn}</graph>`,
+                        expect: { renders: { f: { kind: "curve" } } },
+                    },
+                    core,
+                );
+                expect(got).toMatch(/renders f: it is not drawn/);
+            }
+        });
+        it("describes each of two functions of one formula, an extend among them, in its own style", async () => {
+            const claim = (fColor: string, gColor: string) => ({
+                doenetML:
+                    '<graph><function name="f" styleNumber="2">x^2</function><function name="g" extend="$f" styleNumber="3"/><group>$f</group><function extend="$f"/></graph>',
+                expect: {
+                    renders: {
+                        f: { kind: "curve", style: { lineColor: fColor } },
+                        g: { kind: "curve", style: { lineColor: gColor } },
+                    },
+                },
+            });
+            expect(await failures(claim("#d4042d", "#a6510c"), core)).toBe("");
+            expect(await failures(claim("#a6510c", "#d4042d"), core)).toMatch(
+                /renders f: style.lineColor is "#d4042d", expected "#a6510c"\nafter the load: renders g: style.lineColor is "#a6510c", expected "#d4042d"$/i,
+            );
+        });
+        it("finds a function's curve after its formula changes to another function's", async () => {
+            const got = await failures(
+                {
+                    doenetML:
+                        '<mathInput name="m">1</mathInput><graph><function name="f" styleNumber="2">$m x</function><function name="g">2x</function></graph>',
+                    expect: {
+                        renders: { f: { passesThrough: [[1, 1]] } },
+                    },
+                    steps: [
+                        {
+                            do: "typeMath",
+                            name: "m",
+                            value: "2",
+                            expect: {
+                                renders: {
+                                    f: {
+                                        passesThrough: [[1, 2]],
+                                        style: { lineColor: "#d4042d" },
+                                    },
+                                    g: { style: { lineColor: "#1f5dff" } },
+                                },
+                            },
+                        },
+                    ],
+                },
+                core,
+            );
+            expect(got).toBe("");
+        });
+        it("finds each function of a repeat's template by its own curve, though they have one formula and label", async () => {
+            const got = await failures(
+                {
+                    doenetML:
+                        '<graph><repeat name="r" for="1 2" valueName="v"><function name="f" styleNumber="$v">x^2</function></repeat></graph>',
+                    expect: {
+                        renders: {
+                            "r[1].f": { kind: "curve" },
+                            "r[2].f": { kind: "curve" },
+                        },
+                    },
+                },
+                core,
+            );
+            expect(got).toBe("");
+        });
+    });
+}
+
+// Where a function's curve is looked for by the link the JavaScript core
+// records (`adapted_from`): forms that broke the runner's earlier lookup,
+// which told curves apart by formula, label and where each is written.
+const STYLE_COLOR: Record<number, string> = {
+    1: "#1f5dff",
+    2: "#d4042d",
+    3: "#a6510c",
+};
+for (const core of ["js", "cells"] as CoreName[]) {
+    describe(`finds a function's curve by its own link (${core})`, () => {
+        const drawn = (style: number) => ({
+            kind: "curve",
+            style: { lineColor: STYLE_COLOR[style] },
+        });
+        const notDrawn = (doenetML: string, name: string) =>
+            failures(
+                {
+                    doenetML,
+                    expect: { renders: { [name]: { kind: "curve" } } },
+                },
+                core,
+            );
+        const SECTIONS =
+            '<section name="s1"><graph><function name="f" styleNumber="2">x^2</function></graph></section><section name="s2"><setup><graph><function name="f" styleNumber="3">x^2</function></graph></setup>';
+
+        it("finds none for a function of the same name and formula in a setup graph, in another section", async () => {
+            const doc = `${SECTIONS}</section>`;
+            expect(await notDrawn(doc, "s2.f")).toMatch(
+                /renders s2\.f: it is not drawn/,
+            );
+            expect(
+                await failures(
+                    {
+                        doenetML: doc,
+                        expect: { renders: { "s1.f": drawn(2) } },
+                    },
+                    core,
+                ),
+            ).toBe("");
+        });
+        it("finds none for it though a reference draws it again", async () => {
+            expect(
+                await notDrawn(
+                    `${SECTIONS}<graph>$f</graph></section>`,
+                    "s2.f",
+                ),
+            ).toMatch(/renders s2\.f: it is not drawn/);
+        });
+        it("finds none for a setup function beside a repeat's template of its name, and the template's own", async () => {
+            const doc =
+                '<setup><graph><function name="f" styleNumber="2">x^2</function></graph></setup><graph><repeat name="r" for="1" valueName="v"><function name="f" styleNumber="3">x^2</function></repeat></graph>';
+            expect(await notDrawn(doc, "f")).toMatch(
+                /renders f: it is not drawn/,
+            );
+            expect(
+                await failures(
+                    {
+                        doenetML: doc,
+                        expect: { renders: { "r[1].f": drawn(3) } },
+                    },
+                    core,
+                ),
+            ).toBe("");
+        });
+        it("finds none for a function in a setup graph that a reference shows", async () => {
+            expect(
+                await notDrawn(
+                    '<setup><graph name="G"><function name="f" styleNumber="2">x^2</function></graph></setup>$G',
+                    "f",
+                ),
+            ).toMatch(/renders f: it is not drawn/);
+        });
+        it("finds a function's own curve in a graph a reference shows again", async () => {
+            expect(
+                await failures(
+                    {
+                        doenetML:
+                            '<graph name="G"><function name="f" styleNumber="2">x^2</function></graph>$G',
+                        expect: { renders: { f: drawn(2) } },
+                    },
+                    core,
+                ),
+            ).toBe("");
+        });
+        it("finds each of two functions of one name and formula, in two sections, in its own style", async () => {
+            expect(
+                await failures(
+                    {
+                        doenetML:
+                            '<section name="s1"><graph><function name="f" styleNumber="2">x^2</function></graph></section><section name="s2"><graph><function name="f" styleNumber="3">x^2</function></graph></section>',
+                        expect: {
+                            renders: { "s1.f": drawn(2), "s2.f": drawn(3) },
+                        },
+                    },
+                    core,
+                ),
+            ).toBe("");
+        });
+    });
+}
+
+// The cells core refuses `hide` on a `<function>` (an error, made without
+// it), so this is the JavaScript core's alone.
+describe("renders a hidden function's curve (js)", () => {
+    it("finds no curve for a hidden function, though a drawn one has its formula", async () => {
+        const got = await failures(
+            {
+                doenetML:
+                    '<graph><function name="f" hide>x^2</function><function name="g">x^2</function></graph>',
+                expect: {
+                    renders: { f: { kind: "curve" }, g: { kind: "curve" } },
+                },
+            },
+            "js",
+        );
+        expect(got).toMatch(/renders f: it is not drawn/);
+        expect(got).not.toMatch(/renders g/);
+    });
+    it("follows a condition that hides it", async () => {
+        const got = await failures(
+            {
+                doenetML:
+                    '<booleanInput name="b"/><graph><function name="f" hide="not $b">x^2</function><function name="g">x^2</function></graph>',
+                expect: { renders: { f: { kind: "curve" } } },
+                steps: [
+                    {
+                        do: "setBoolean",
+                        name: "b",
+                        value: true,
+                        expect: { renders: { f: { kind: "curve" } } },
+                    },
+                ],
+            },
+            "js",
+        );
+        expect(got).toMatch(/after the load: renders f: it is not drawn/);
+        expect(got).not.toMatch(/after step 1/);
+    });
+});
 
 describe("a typeCell step", () => {
     const step = (cell: string, value: string): Step =>
