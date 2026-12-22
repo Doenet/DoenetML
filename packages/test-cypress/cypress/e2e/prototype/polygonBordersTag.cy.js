@@ -4,7 +4,6 @@
  * fails for a recorded reason is a known failure naming its issue
  * (`knownFailure` in `./prototype.js`).
  */
-import { knownFailure } from "./prototype";
 describe(
     "Prototype Polygon border and vertex-handler optimizations",
     { tags: ["@group1"] },
@@ -67,16 +66,12 @@ describe(
             cy.get("#v2x").should("have.text", "7");
         });
 
-        knownFailure(
-            "#2921",
-            "a zero line-width polygon still gets border segments",
-            "vertex handlers and borders follow draggability and line width",
-            () => {
-                cy.window().then(async (win) => {
-                    win.postMessage(
-                        {
-                            usePrototype: true,
-                            doenetML: `
+        it("vertex handlers and borders follow draggability and line width", () => {
+            cy.window().then(async (win) => {
+                win.postMessage(
+                    {
+                        usePrototype: true,
+                        doenetML: `
     <text name="a">a</text>
     <setup>
       <styleDefinition styleNumber="5" lineWidth="0" fillColor="blue" lineColor="red" />
@@ -89,80 +84,69 @@ describe(
     </graph>
     <updateValue name="uv" target="$dr" newValue="true" type="boolean"><label>make draggable</label></updateValue>
     `,
-                        },
-                        "*",
-                    );
-                });
+                    },
+                    "*",
+                );
+            });
 
-                cy.get("#a").should("have.text", "a");
-                cy.get("#g").find("svg").should("exist");
+            cy.get("#a").should("have.text", "a");
+            cy.get("#g").find("svg").should("exist");
 
-                const hasDownHandler = (el) =>
-                    (el.eventHandlers.down?.length ?? 0) > 0;
+            const hasDownHandler = (el) =>
+                (el.eventHandlers.down?.length ?? 0) > 0;
 
-                cy.window().should((win) => {
-                    const board = Object.values(win.JXG.boards).find((b) =>
-                        b.objectsList.some((o) => o.elType === "polygon"),
-                    );
-                    expect(board, "board with polygons").to.exist;
-                    const polygons = board.objectsList.filter(
-                        (o) => o.elType === "polygon",
-                    );
-                    expect(polygons.length).to.equal(3);
+            cy.window().should((win) => {
+                const board = Object.values(win.JXG.boards).find((b) =>
+                    b.objectsList.some((o) => o.elType === "polygon"),
+                );
+                expect(board, "board with polygons").to.exist;
+                const polygons = board.objectsList.filter(
+                    (o) => o.elType === "polygon",
+                );
+                expect(polygons.length).to.equal(3);
 
-                    // zero line-width fixed polygon: no border segments were
-                    // created, and no vertex drag handlers were attached
-                    const fixedPg = polygons.find(
-                        (p) => p.borders.length === 0,
-                    );
-                    expect(fixedPg, "borderless polygon").to.exist;
-                    for (const v of fixedPg.vertices.slice(0, -1)) {
-                        expect(
-                            hasDownHandler(v),
-                            "fixed vertex has no handlers",
-                        ).to.be.false;
-                    }
+                // zero line-width fixed polygon: no border segments were
+                // created, and no vertex drag handlers were attached
+                const fixedPg = polygons.find((p) => p.borders.length === 0);
+                expect(fixedPg, "borderless polygon").to.exist;
+                for (const v of fixedPg.vertices.slice(0, -1)) {
+                    expect(hasDownHandler(v), "fixed vertex has no handlers").to
+                        .be.false;
+                }
 
-                    // draggable-vertex polygon: handlers attached, borders exist
-                    const bordered = polygons.filter(
-                        (p) => p.borders.length > 0,
-                    );
-                    const draggablePg = bordered.find((p) =>
+                // draggable-vertex polygon: handlers attached, borders exist
+                const bordered = polygons.filter((p) => p.borders.length > 0);
+                const draggablePg = bordered.find((p) =>
+                    hasDownHandler(p.vertices[0]),
+                );
+                expect(draggablePg, "polygon with vertex handlers").to.exist;
+                expect(draggablePg.borders.length).to.equal(3);
+
+                // the not-yet-draggable polygon has no vertex handlers
+                const togglePg = bordered.find(
+                    (p) => !hasDownHandler(p.vertices[0]),
+                );
+                expect(togglePg, "toggle polygon without handlers").to.exist;
+            });
+
+            // making vertices draggable at runtime attaches handlers lazily
+            cy.get("#uv").click();
+
+            cy.window().should((win) => {
+                const board = Object.values(win.JXG.boards).find((b) =>
+                    b.objectsList.some((o) => o.elType === "polygon"),
+                );
+                const polygons = board.objectsList.filter(
+                    (o) => o.elType === "polygon",
+                );
+                const bordered = polygons.filter((p) => p.borders.length > 0);
+                for (const p of bordered) {
+                    expect(
                         hasDownHandler(p.vertices[0]),
-                    );
-                    expect(draggablePg, "polygon with vertex handlers").to
-                        .exist;
-                    expect(draggablePg.borders.length).to.equal(3);
-
-                    // the not-yet-draggable polygon has no vertex handlers
-                    const togglePg = bordered.find(
-                        (p) => !hasDownHandler(p.vertices[0]),
-                    );
-                    expect(togglePg, "toggle polygon without handlers").to
-                        .exist;
-                });
-
-                // making vertices draggable at runtime attaches handlers lazily
-                cy.get("#uv").click();
-
-                cy.window().should((win) => {
-                    const board = Object.values(win.JXG.boards).find((b) =>
-                        b.objectsList.some((o) => o.elType === "polygon"),
-                    );
-                    const polygons = board.objectsList.filter(
-                        (o) => o.elType === "polygon",
-                    );
-                    const bordered = polygons.filter(
-                        (p) => p.borders.length > 0,
-                    );
-                    for (const p of bordered) {
-                        expect(
-                            hasDownHandler(p.vertices[0]),
-                            "vertex handlers attached after becoming draggable",
-                        ).to.be.true;
-                    }
-                });
-            },
-        );
+                        "vertex handlers attached after becoming draggable",
+                    ).to.be.true;
+                }
+            });
+        });
     },
 );

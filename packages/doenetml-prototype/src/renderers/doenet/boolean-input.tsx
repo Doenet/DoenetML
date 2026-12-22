@@ -15,6 +15,7 @@ import {
     processLabelWithMath,
 } from "./_labeled-input";
 import { useDelegatedCheckWork } from "./_input-credit";
+import { useDescription } from "./_description";
 // `DoenetViewer`'s own stylesheet for the checkbox, so the two can't drift.
 import "../../../../doenetml/src/Viewer/renderers/booleanInput.css";
 import { suffixedId } from "../utils";
@@ -46,6 +47,10 @@ export const BooleanInput: BasicComponent<BooleanInputData> = ({
     const onServer = useAppSelector(renderingOnServerSelector);
     const tContent = useContentT();
     const checkWork = useDelegatedCheckWork(htmlId);
+    const { descriptionId, description } = useDescription(
+        node.data.props,
+        htmlId,
+    );
     const inputRef = React.useRef<HTMLInputElement>(null);
     const {
         immediateValue: fromCore,
@@ -110,7 +115,8 @@ export const BooleanInput: BasicComponent<BooleanInputData> = ({
                 onClick={toggle}
                 value={label as any}
                 disabled={disabled}
-                ariaLabel={labelProps.shortDescription}
+                // None for an empty one, as `DoenetViewer`'s.
+                ariaLabel={labelProps.shortDescription || undefined}
             />
         );
     } else {
@@ -142,19 +148,12 @@ export const BooleanInput: BasicComponent<BooleanInputData> = ({
                     checked={immediateValue}
                     disabled={disabled}
                     onChange={toggle}
-                    // Invisible, as `DoenetViewer`'s, but over the
-                    // checkmark rather than of no size, so a pointer on
-                    // the checkmark is on the checkbox.
-                    style={{
-                        top: 0,
-                        insetInlineStart: 0,
-                        width: "22px",
-                        height: "22px",
-                        zIndex: 1,
-                    }}
+                    // Invisible and of no size, as `DoenetViewer`'s
+                    // (booleanInput.css): the container's click toggles it.
                     aria-label={aria["aria-label"]}
                     aria-description={aria["aria-description"]}
                     aria-labelledby={hasLabel ? labelId : undefined}
+                    aria-details={descriptionId}
                 />
                 <span
                     className={
@@ -176,8 +175,7 @@ export const BooleanInput: BasicComponent<BooleanInputData> = ({
     const labelComponent =
         hasLabel && !asToggleButton ? (
             <label id={labelId} htmlFor={inputId} style={labelStyle}>
-                {/* `DoenetViewer`'s `<label>` component draws its own span. */}
-                <span>{label}</span>
+                {label}
             </label>
         ) : null;
 
@@ -186,6 +184,7 @@ export const BooleanInput: BasicComponent<BooleanInputData> = ({
             {start ? labelComponent : null}
             {input}
             {checkWork}
+            {description}
             {start ? null : labelComponent}
         </span>
     );

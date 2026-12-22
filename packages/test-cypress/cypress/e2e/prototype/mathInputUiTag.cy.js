@@ -233,12 +233,8 @@ describe("Prototype mathInput UI Tests", { tags: ["@group1"] }, function () {
         },
     );
 
-    knownFailure(
-        "#2927",
-        "the prototype draws no description",
-        "with description",
-        () => {
-            loadPrototype(`
+    it("with description", () => {
+        loadPrototype(`
     <mathInput name="mi">
         <shortDescription>Enter something</shortDescription>
         <description>
@@ -249,34 +245,33 @@ describe("Prototype mathInput UI Tests", { tags: ["@group1"] }, function () {
 
     `);
 
-            cy.get("#mi [data-test='Description Button']").should("be.visible");
-            cy.get("#mi [data-test='Description']").should("not.be.visible");
-            cy.get("#m").should("not.be.visible");
+        cy.get("#mi [data-test='Description Button']").should("be.visible");
+        cy.get("#mi [data-test='Description']").should("not.be.visible");
+        cy.get("#m").should("not.be.visible");
 
-            cy.get("#mi textarea").should(
-                "have.attr",
-                "aria-details",
-                `mi-description-content`,
-            );
-            cy.get(`#mi-description-content`).should(
-                "contain.text",
-                "Type what you like.",
-            );
+        cy.get("#mi textarea").should(
+            "have.attr",
+            "aria-details",
+            `mi-description-content`,
+        );
+        cy.get(`#mi-description-content`).should(
+            "contain.text",
+            "Type what you like.",
+        );
 
-            cy.get("#mi [data-test='Description Button']").click();
+        cy.get("#mi [data-test='Description Button']").click();
 
-            cy.get("#mi [data-test='Description']").should(
-                "contain.text",
-                "Type what you like.",
-            );
+        cy.get("#mi [data-test='Description']").should(
+            "contain.text",
+            "Type what you like.",
+        );
 
-            shouldHaveMathText("#m", "x2+1");
+        shouldHaveMathText("#m", "x2+1");
 
-            cy.get("#mi textarea").focus();
-            cy.get("#mi [data-test='Description']").should("not.be.visible");
-            cy.get("#m").should("not.be.visible");
-        },
-    );
+        cy.get("#mi textarea").focus();
+        cy.get("#mi [data-test='Description']").should("not.be.visible");
+        cy.get("#m").should("not.be.visible");
+    });
 
     knownFailure(
         "#2928",

@@ -186,3 +186,46 @@ test("a division is drawn as DoenetViewer draws it: its container, its heading, 
     expect(container.querySelector("#pr")?.tagName).toBe("ARTICLE");
     expect(container.querySelector("#pr_title")?.textContent).toBe("Problem 1");
 });
+
+test("a boxed or collapsible division is drawn as DoenetViewer draws it", async () => {
+    await open(
+        `<section name="b" boxed><title>Boxed</title><p>a</p></section>` +
+            `<aside name="c"><p>b</p></aside>`,
+    );
+    const b = container.querySelector("#b")!;
+    expect(b.tagName).toBe("SECTION");
+    const box = b.firstElementChild!;
+    expect(box.tagName).toBe("DIV");
+    const headingBox = box.firstElementChild!;
+    expect(headingBox.classList).toContain("section-heading-b");
+    expect(headingBox.firstElementChild?.id).toBe("b_title");
+    expect(headingBox.firstElementChild?.textContent).toBe("Boxed");
+    expect(
+        headingBox.nextElementSibling?.firstElementChild?.classList,
+    ).toContain("para");
+    // An aside is collapsible and starts closed.
+    expect(container.querySelector("#c")?.tagName).toBe("ASIDE");
+    const button = container.querySelector("#c_title > button")!;
+    expect(button.getAttribute("aria-expanded")).toBe("false");
+    expect(button.textContent).toContain("Aside 1");
+    expect(button.textContent).toContain("(click to open)");
+    expect(container.querySelector("#c_content")).toBeNull();
+});
+
+test("a division shown as a list item hangs its number", async () => {
+    await open(
+        `<problems><problem name="a"><p>x</p></problem>` +
+            `<problem name="b"><title>T</title><p>y</p></problem></problems>`,
+    );
+    const a = container.querySelector("#a")!;
+    expect(a.querySelector("h1, h2, h3, h4, h5, h6")).toBeNull();
+    expect(a.firstElementChild?.id).toBe("a-content-wrapper");
+    const b = container.querySelector("#b")!;
+    expect(b.firstElementChild?.id).toBe("b-heading-wrapper");
+    expect(container.querySelector("#b_title")?.textContent).toBe("T");
+    const styles = [...document.head.querySelectorAll("style")]
+        .map((s) => s.textContent)
+        .join("\n");
+    expect(styles).toContain("#a::before");
+    expect(styles).toContain("#b-heading-wrapper::before");
+});

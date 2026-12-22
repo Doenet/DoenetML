@@ -22,52 +22,46 @@ const twoAnswers = `
     `;
 
 describe("gradeState", () => {
-    failsOnCells(
-        "#3163",
-        "a math input typed with the JavaScript core's updateRawValue action is not translated, so the answers are not graded as typed",
-    )(
-        "recomputes each answer's credit from the stored inputs, with the stored values beside it",
-        async () => {
-            const state = await stateAfter(twoAnswers, async (core) => {
-                const a = await answerIdx(core, "a");
-                await typeMath(core, a.inputs[0].componentIdx, "x");
-                await submitAnswerAt(core, a.componentIdx);
-                const b = await answerIdx(core, "b");
-                await typeMath(core, b.inputs[0].componentIdx, "z");
-                await submitAnswerAt(core, b.componentIdx);
-            });
+    it("recomputes each answer's credit from the stored inputs, with the stored values beside it", async () => {
+        const state = await stateAfter(twoAnswers, async (core) => {
+            const a = await answerIdx(core, "a");
+            await typeMath(core, a.inputs[0].componentIdx, "x");
+            await submitAnswerAt(core, a.componentIdx);
+            const b = await answerIdx(core, "b");
+            await typeMath(core, b.inputs[0].componentIdx, "z");
+            await submitAnswerAt(core, b.componentIdx);
+        });
 
-            const result = await gradeState(twoAnswers, 1, state);
-            expect(
-                result.answers.map(({ stableKey, credit, stored }) => ({
-                    stableKey,
-                    credit,
-                    stored,
-                })),
-            ).toEqual([
-                {
-                    stableKey: "a",
-                    credit: 1,
-                    stored: { creditAchieved: 1, numSubmissions: 1 },
-                },
-                {
-                    stableKey: "b",
-                    credit: 0,
-                    stored: { creditAchieved: 0, numSubmissions: 1 },
-                },
-            ]);
-            expect(result.document).toEqual({
-                credit: 0.5,
-                stored: { creditAchieved: 0.5 },
-            });
-            expect(result.savedState).toEqual({
-                dataFormatVersion: data_format_version,
-                onSubmission: true,
-            });
-            expect(result.numVariants).toBe(1);
-            expect(result.variantIndex).toBe(1);
-        },
-    );
+        const result = await gradeState(twoAnswers, 1, state);
+        expect(
+            result.answers.map(({ stableKey, credit, stored }) => ({
+                stableKey,
+                credit,
+                stored,
+            })),
+        ).toEqual([
+            {
+                stableKey: "a",
+                credit: 1,
+                stored: { creditAchieved: 1, numSubmissions: 1 },
+            },
+            {
+                stableKey: "b",
+                credit: 0,
+                stored: { creditAchieved: 0, numSubmissions: 1 },
+            },
+        ]);
+        expect(result.document).toEqual({
+            credit: 0.5,
+            stored: { creditAchieved: 0.5 },
+        });
+        expect(result.savedState).toEqual({
+            dataFormatVersion: data_format_version,
+            onSubmission: true,
+        });
+        expect(result.numVariants).toBe(1);
+        expect(result.variantIndex).toBe(1);
+    });
 
     it("accepts the state as stored JSON text", async () => {
         const state = await stateAfter(twoAnswers, async () => {});
