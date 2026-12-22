@@ -22,7 +22,7 @@
  * libraries, not by our renderers.
  */
 // eslint-disable-next-line no-unused-vars
-function extractDocument() {
+function extractDocument({ unwrapComposites = false } = {}) {
     const STYLE_PROPS = [
         "display",
         "position",
@@ -138,11 +138,32 @@ function extractDocument() {
         if (id) return id[1];
         return c;
     }
+    /**
+     * The JavaScript viewer's span around a composite's replacements (a
+     * sequence, a repeat and its instances, a group, a collect, a select...):
+     * `<span id={compositeName}>`, keyed by that name
+     * (`doenetml`'s `renderers/utils/composites.tsx`), so that a link to the
+     * composite scrolls to it. The prototype draws a composite's items in
+     * place with no element of their own, so with `unwrapComposites` (the
+     * JavaScript viewer's render) the span is left out: its children and its
+     * text (the `", "` between list items) stand where it stood. Only a span
+     * with an id and no other attribute, whose React key is that id, is one.
+     */
+    function isCompositeSpan(el) {
+        if (!unwrapComposites || el.tagName !== "SPAN") return false;
+        if (el.attributes.length !== 1 || !el.id) return false;
+        const f = fiberOf(el);
+        return !!f && f.key === el.id;
+    }
     function ownText(el) {
         let t = "";
-        for (const n of el.childNodes) {
-            if (n.nodeType === 3) t += n.nodeValue;
-        }
+        const add = (e) => {
+            for (const n of e.childNodes) {
+                if (n.nodeType === 3) t += n.nodeValue;
+                else if (n.nodeType === 1 && isCompositeSpan(n)) add(n);
+            }
+        };
+        add(el);
         return t.replace(/\s+/g, " ").trim();
     }
     function sigOf(el) {
@@ -254,6 +275,11 @@ function extractDocument() {
                     style: null,
                 });
             }
+            return;
+        }
+        if (isCompositeSpan(el)) {
+            // its text is its parent's; its children are its parent's
+            for (const c of el.children) visit(c, d);
             return;
         }
         push(el, d, sigOf(el), ownText(el), cs);

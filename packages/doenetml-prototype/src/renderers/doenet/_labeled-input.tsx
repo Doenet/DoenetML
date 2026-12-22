@@ -257,7 +257,12 @@ export function processLabelWithMath(
         if (index % 2 === 0) {
             return part;
         } else {
-            return <_ServerSafeMath key={index}>{part}</_ServerSafeMath>;
+            // In the span an `<m>` draws, as `DoenetViewer`'s label holds it.
+            return (
+                <span key={index}>
+                    <_ServerSafeMath>{part}</_ServerSafeMath>
+                </span>
+            );
         }
     });
 }

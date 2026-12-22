@@ -319,7 +319,7 @@ reload/host cases, which move to family 7.
        sizing cases go to family 6.
      - `tagSpecific/answer.cy.js`, about 25
      - `tagSpecific/problem.cy.js`, about 15: section- and document-wide check work
-     - `tagSpecific/fractioninput.cy.js`: the check-work case, if it was not done in family 1
+     - `tagSpecific/fractioninput.cy.js`: ported whole in `prototype/fractionInputTag.cy.js`
      - `tagSpecific/codeeditor.cy.js`: later, once the prototype code editor is ready (about 6)
    - Needs contract item 4 (inputs an answer creates for itself).
    - **Ported** in `prototype/textInputUiTag.cy.js` and `prototype/answerChecksTag.cy.js`: the
@@ -348,15 +348,25 @@ reload/host cases, which move to family 7.
      `mathInputSystemKeyboard.cy.js` 2) follow once the prototype has a virtual keyboard.
    - **Ported** in `prototype/choiceInputTag.cy.js`: `tagSpecific/choiceinput.cy.js` but the
      menu placement cases (layout, family 6) and the non-inline focus case.
+   - **Ported** whole, with the original's reads of state variables left out:
+     `prototype/booleanInputTag.cy.js` (`tagSpecific/booleaninput.cy.js`),
+     `prototype/clickTargetTag.cy.js` (`tagSpecific/clickTarget.cy.js`; the prototype draws a
+     click target as `DoenetViewer` does, a `span.doenet-click-target[role=button]` around it),
+     `prototype/updateValueTag.cy.js` (`tagSpecific/updatevalue.cy.js` but its skipped
+     read-only case) and `prototype/a11yDisclosureToggleAccessibility.cy.js`.
 4. **Sliders and graph controls (drag)**, about 60 tests.
    - Specs:
      - `tagSpecific/slider.cy.js`, 9
      - `tagSpecific/graphicControls.cy.js`, about 45
-     - `tagSpecific/subsetofrealsinput.cy.js`, 1 (number-line click)
+     - `tagSpecific/subsetofrealsinput.cy.js`, 1 (number-line click; it loads beside the
+       editor, so it waits on the prototype's editor wrapper)
      - `accessibility/graphControlsAccessibility.cy.js`, 1
    - **Ported** in `prototype/sliderTag.cy.js`: `tagSpecific/slider.cy.js` but its width case
      (family 6). The prototype's slider is a native range input whose value is the slider's
      value, not its index.
+   - **Ported** whole: `prototype/graphicControlsTag.cy.js` (`tagSpecific/graphicControls.cy.js`;
+     the prototype draws no graph controls panel yet, #3345). `subsetofrealsinput.cy.js` is left
+     for family 7, since it needs host flags and the editor.
    - Add a few new **real pointer drags of JSXGraph points**, because no existing spec covers
      them: the graph specs move objects with `win.callAction1`, not the pointer.
 5. **Accessibility (axe and aria)**, about 100 tests.
@@ -365,6 +375,13 @@ reload/host cases, which move to family 7.
      prototype and axe scoped to `.doenet-document`; and
      `prototype/a11yStyleDefinitionAccessibility.cy.js`, which reads the core's diagnostics
      through `returnDiagnostics1`, given by the prototype's page viewer as `DoenetViewer` gives it.
+   - **Ported** the same way: `prototype/a11yListItemParagraphRoles.cy.js`,
+     `a11yDescriptionAccessibility.cy.js`, `a11yGraphControlsAccessibility.cy.js`,
+     `a11ySectionTitleColorAccessibility.cy.js`, `a11yDarkModeRendererAccessibility.cy.js` and
+     `a11yDarkModeVisibilityRegressions.cy.js`, axe and the theme checks scoped to
+     `.doenet-document`. What the cells core's view doesn't send for them (an input's
+     `<description>`, a `<label for>` written apart, a button's label content, a fixed click
+     target) is asked for on #2927.
    - Specs:
      - `accessibility/basicTests.cy.js`, about 35
      - `accessibility/mathInputAriaLabelledby.cy.js`, 5
@@ -401,7 +418,10 @@ reload/host cases, which move to family 7.
      - `tagSpecific/ref.cy.js`
      - `tagSpecific/blockquote.cy.js`
      - `chemistry/atom.cy.js`
-   - JSXGraph:
+   - JSXGraph. **Ported** whole, in `prototype/`: `graphTag`, `legendTag`, `labelMaskTag`,
+     `lineFamilyLabelsTag`, `slopeFieldTag`, `pegboardTag`, `polygonBordersTag` and
+     `lineSegmentTag` (`.cy.js`).
+     `vennMeasure.cy.js` is skipped in the original, so it isn't ported.
      - `tagSpecific/graph.cy.js`
      - `tagSpecific/legend.cy.js`
      - `tagSpecific/labelMask.cy.js`
