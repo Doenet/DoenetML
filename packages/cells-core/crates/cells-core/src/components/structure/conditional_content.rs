@@ -15,6 +15,11 @@ component! {
         // `hide` hides what the choice shows, not copies of its names.
         choice: by_planner,
         hide: by_planner { rendered },
+        // Whether it shows nothing (#2982): no case holds, or it is
+        // hidden, as the current core's `hidden` of a feedback.
+        notChosen: computed(OpSpec::Not, [choice]),
+        hideWritten: computed(OpSpec::NanTo, [hide, (0.0)]),
+        hidden: computed(OpSpec::Max, [notChosen, hideWritten]) { boolean },
     }
     machinery: Choice,
 }

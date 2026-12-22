@@ -561,9 +561,13 @@ impl Share<'_> {
                 continue;
             }
             let hold = hold_number(self.hold(t, e));
+            // A port past the last one an element holds (an input an
+            // answer adds ports to after it is planned) has no number of
+            // its own: it takes no part.
             let n_ports = self.c.templates[t.index()].tables.plans[e.index()]
                 .props
-                .len();
+                .len()
+                .min(crate::limits::MAX_PORTS);
             let b = nodes.id(Node::Local(e.get(), 0)) as usize;
             self.carried(t, e, &mut carried[b..b + n_ports]);
             for k in 0..n_ports {

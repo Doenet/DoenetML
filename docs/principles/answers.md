@@ -2829,13 +2829,8 @@ steps:
 expectedFailures:
     cells:
         ref: "#3668"
-        reason: "a <list> inside a <when> is cells-unsupported"
+        reason: "lists marked isResponse grade, but after the second submit their responses are errors and counted wrong"
         fails:
-            - 'after the load: shows'
-            - 'unexpected error cells-unsupported-attribute at "<list isResponse>$mi1 $mi2</list>"'
-            - 'unexpected error cells-unsupported-attribute at "<list type=\"boolean\" isResponse>$bi1 $bi2</list>"'
-            - 'after step 6 (submit): shows'
-            - 'after step 12 (submit): shows'
             - 'after step 12 (submit): $a.numSubmittedResponses is [2], expected 1'
             - 'after step 12 (submit): $a.submittedResponse[1] is ["<_error> with no value"], expected "x'
             - 'after step 12 (submit): $a.submittedResponse[2] is ["<_error> with no value"], expected "z'

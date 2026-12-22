@@ -521,6 +521,25 @@ fn a_graph_draws_what_is_in_it() {
     );
 }
 
+/// A graph leading a list item says so, through a `<sideBySide>` too, as
+/// DoenetViewer's graph drops its top margin there (#3345).
+#[test]
+fn a_graph_leading_a_list_item_says_so() {
+    let doc = load(
+        r#"<ol><li><sideBySide><graph name="g1"/><graph name="g2"/></sideBySide></li></ol>
+<graph name="h"/>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let prop = |name: &str| {
+        props(element(&root, &view, &doc, name))
+            .get("renderInlineForListItem")
+            .cloned()
+    };
+    assert_eq!(prop("g1"), Some(true.into()));
+    assert_eq!(prop("h"), Some(false.into()));
+}
+
 /// A graph sends its short description, its accessible name (#3345).
 #[test]
 fn a_graph_sends_its_short_description() {

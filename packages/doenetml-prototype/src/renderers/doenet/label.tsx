@@ -2,8 +2,6 @@ import React from "react";
 import { BasicComponentWithPassthroughChildren } from "../types";
 import { ResolvedStyleDefinition } from "@doenet/utils";
 import { useTextRendererStyle } from "../../utils/use-renderer-style";
-import { GraphContext } from "./graph";
-import { ValueInGraph } from "./graph-value";
 
 type LabelData = {
     props: { selectedStyle?: ResolvedStyleDefinition } & Record<
@@ -13,21 +11,17 @@ type LabelData = {
 };
 
 /**
- * A `<label>` the core sends. In a graph it is a text at its anchor
- * (`ValueInGraph`, #3344). Anywhere else it is `DoenetViewer`'s label
- * renderer's span, holding its text and math. An input's or a graph
- * object's label is drawn by its owner and isn't sent.
+ * A `<label>` outside a graph, as `DoenetViewer`'s label renderer draws one:
+ * a span with its id, in its style, holding its text and markup. An input's
+ * or an answer's own label (`labelElementId`) is drawn this way inside its
+ * `<label for>`. In a graph a label is a text at its anchor (`ValueInGraph`).
  */
-export const Label: BasicComponentWithPassthroughChildren<LabelData> = (
-    props,
-) => {
-    const { node, htmlId, children } = props;
-    const board = React.useContext(GraphContext);
+export const Label: BasicComponentWithPassthroughChildren<LabelData> = ({
+    node,
+    htmlId,
+    children,
+}) => {
     const style = useTextRendererStyle(node.data.props.selectedStyle);
-    if (board) {
-        const { children: _drawnByTheBoard, ...rest } = props;
-        return <ValueInGraph {...(rest as any)} />;
-    }
     return (
         <span id={htmlId} style={style}>
             {children}

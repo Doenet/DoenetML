@@ -3330,7 +3330,6 @@ expectedFailures:
             - "after step 1 (click): p shows"
             - "after step 1 (click): unexpected error cells-unknown-prop"
             - "after step 1 (click): unexpected warning doenet-w0223"
-            - "after step 2 (click): p shows"
             - "after step 2 (click): $n is"
             - "after step 2 (click): unexpected error cells-unknown-prop"
             - "after step 2 (click): unexpected warning doenet-w0223"

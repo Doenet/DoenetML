@@ -712,6 +712,16 @@ An `expect` has any of:
       line tall: a check of its `height` fails saying so). A `<mathInput>`'s `minWidth`, the least
       width of its box. A size a core doesn't send fails the check as not sent
       (`width is not sent, expected "300px"`).
+
+      It says how an input is labeled too: `label`, its label's text, with math in `\(…\)`;
+      `labelHasLatex`; and `labelPosition`, the side of its box the label is on, `start` or `end`.
+      A choice input has `inline` too, whether it is a dropdown; drawn as a list of buttons, it has
+      no `labelPosition`, as its label is above them, nor has a boolean input drawn as a toggle
+      button, whose label is in it. An answer's description has these of the one input drawn in it,
+      so that the input an answer makes, which has no name, is read by the answer's: `a: { label:
+      "Speed:", labelPosition: start }`. An answer with no input, or several, has none. They are
+      what a core sends its renderer: whether the viewer draws the label on that side is not
+      checked here (a Cypress test's to check, as #4200's).
     - An image's, a video's, a graph's, a chart's, an input's and an answer's (its input's)
       `description`, the text of the `<description>` it is drawn with (`descriptions.ts`); an input or
       an answer with none has no such field.
