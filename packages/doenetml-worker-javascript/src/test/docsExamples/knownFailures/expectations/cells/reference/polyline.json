@@ -14,12 +14,12 @@
         ]
     },
     "reference/polyline.mdx#36459f8186": {
-        "ref": "#4065, #3346",
-        "reason": "reflectPolyline isn't an action of a polyline (a warning at each callAction), and a click on a shape isn't an action of the cells core: the click step throws",
+        "ref": "#4065",
+        "reason": "reflectPolyline isn't an action of a polyline (a warning at each callAction, at the load and at each click), so a click reflects nothing",
         "fails": [
-            "after the load: unexpected warning doenet-w0102 at \"<callAction target=\\\"$poly1\\\"",
-            "after the load: unexpected warning doenet-w0102 at \"<callAction target=\\\"$poly2\\\"",
-            "after step 1 (click): Error: the cells bridge has no renderer action polyline.polylineClicked"
+            "unexpected warning doenet-w0102 at \"<callAction target=\\\"$poly1\\\"",
+            "unexpected warning doenet-w0102 at \"<callAction target=\\\"$poly2\\\"",
+            "after step 2 (click): renders poly1: vertices is"
         ]
     }
 }

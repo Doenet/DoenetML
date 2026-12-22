@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 /**
  * Inline values and markup are drawn as `DoenetViewer` draws them (#2862):
- * a number's text in an inline span inside the span with its id, a click
+ * a number's text in an inline span inside the span with its id (a missing
+ * one as the blank `＿`, announced as a blank), a click
  * target as a `span.doenet-click-target` button around the text or number,
  * `<c>` and `<attr>` as `<code>` with a 12px block margin, and `<tag>`,
  * `<tage>` and `<tagc>` as `code.doenet-tag` holding the tag as text.
@@ -54,6 +55,18 @@ describe("inline values", () => {
         expect(inner.tagName).toBe("SPAN");
         expect(inner.style.display).toBe("inline");
         expect(inner.textContent).toBe("13");
+    });
+
+    it("draws a number whose value is missing as a blank announced as one", async () => {
+        const doc = await render(
+            `<p><mathInput name="mi" /> <number name="n">$mi</number> <text name="t">$mi</text></p>`,
+        );
+        const n = doc.querySelector("#n")!;
+        expect(n.getAttribute("role")).toBe("img");
+        expect(n.getAttribute("aria-label")).toBe("blank");
+        expect(n.innerHTML).toBe('<span aria-hidden="true">＿</span>');
+        // A missing text is its text, as the JS viewer draws it.
+        expect(doc.querySelector("#t")!.getAttribute("role")).toBeNull();
     });
 
     it("draws a text as a span with its id", async () => {

@@ -1731,9 +1731,6 @@ expectedFailures:
             - 'unexpected error cells-unsupported-attribute at "<mathInput name=\"mi\" minWidth=\"120\"/>"'
             - 'unexpected error cells-unsupported-attribute at "<mathInput name=\"w\" minWidth=\"300\"/>"'
             - 'unexpected error cells-unsupported-attribute at "<mathInput name=\"z\" extend=\"$mi\" minWidth=\"30\"/>"'
-            - 'unexpected error cells-unknown-prop at "$mi.minWidth"'
-            - 'unexpected error cells-unknown-prop at "$w.minWidth"'
-            - 'unexpected error cells-unknown-prop at "$z.minWidth"'
 ```
 
 ```yaml case
@@ -1755,7 +1752,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - "after the load: renders m: minWidth is not sent"
-            - 'unexpected error cells-unknown-prop at "$m.minWidth"'
 ```
 
 ```yaml case

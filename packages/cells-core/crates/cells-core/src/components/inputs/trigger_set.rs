@@ -21,6 +21,9 @@ component! {
         // Read by the core when a tick settles (ADR 0042).
         triggerWhen: by_planner { read_by_action },
         hide: by_planner { rendered },
+        // Attributes read back as the current core shows them (ADR 0124).
+        positionFromAnchor: echo_choice(&["center", "upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),
+        labelIsName: echo("false"),
     }
     attributes {
         triggerWhen: Content,

@@ -615,9 +615,6 @@ expectedFailures:
         fails:
             - "after the load (variant 1): shows"
             - 'unexpected error cells-unsupported-attribute at "<answer name=\"a\" shuffleOrder preserveLastChoice inline>'
-            - 'unexpected error cells-unknown-prop at "$a.shuffleOrder"'
-            - 'unexpected error cells-unknown-prop at "$a.preserveLastChoice"'
-            - 'unexpected error cells-unknown-prop at "$a.inline"'
             - "after step 1 (choose) (variant 1): shows"
             - "after step 3 (submit) (variant 1): shows"
             - "after the load (variant 2): shows"
@@ -7266,10 +7263,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'unexpected error cells-unsupported-attribute at "<answer name=\"l\" displayDigitsForCreditAchieved=\"8\" numAwardsCredited=\"2\">'
-            - 'unexpected error cells-unknown-prop at "$l.displayDigitsForCreditAchieved"'
-            - 'unexpected error cells-unknown-prop at "$d.displayDigitsForCreditAchieved"'
-            - 'unexpected error cells-unknown-prop at "$d.numAwardsCredited"'
-            - 'unexpected error cells-unknown-prop at "$l.numAwardsCredited"'
             - "after step 4 (submit): shows"
 ```
 
@@ -8239,17 +8232,6 @@ expect:
         bi: { label: "True?", labelPosition: end }
         ci: { label: "Pick:", labelPosition: start }
         a1: { label: 'Enter \(y\):', labelPosition: start }
-expectedFailures:
-    cells:
-        ref: "#4194"
-        reason: "the input written in the answer isn't given its label"
-        fails:
-            - 'after the load: renders mi: label is ""'
-            - 'after the load: renders mi: labelHasLatex is false'
-            - 'after the load: renders ti: label is ""'
-            - 'after the load: renders bi: label is ""'
-            - 'after the load: renders ci: label is ""'
-            - 'after the load: renders a1: label is ""'
 ```
 
 ### answer.focused: an answer is focused while one of its inputs is
