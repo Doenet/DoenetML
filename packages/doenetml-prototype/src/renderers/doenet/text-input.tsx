@@ -100,6 +100,7 @@ export const TextInput: BasicComponent<TextInputData> = ({ node, htmlId }) => {
             className="text-input"
             bare
             wrapTrailing
+            stacked={expanded}
             htmlId={htmlId}
             labelProps={labelProps}
             server={value}

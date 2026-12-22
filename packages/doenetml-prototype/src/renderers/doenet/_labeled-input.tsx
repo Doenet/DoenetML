@@ -61,6 +61,7 @@ export function LabeledInput({
     className,
     bare = false,
     wrapTrailing = false,
+    stacked = false,
     htmlId,
     labelProps,
     server,
@@ -74,6 +75,9 @@ export function LabeledInput({
     /** The check-work button in an inline-flex span of its own, as
      * `DoenetViewer`'s text input puts its trailing controls. */
     wrapTrailing?: boolean;
+    /** The control and its check-work button in a column, capped at the
+     * text's width, as `DoenetViewer` stacks an expanded text input's. */
+    stacked?: boolean;
     htmlId?: string;
     labelProps: InputLabelProps;
     server: React.ReactNode;
@@ -99,6 +103,9 @@ export function LabeledInput({
             <span
                 style={{
                     display: "inline-flex",
+                    ...(stacked
+                        ? { flexDirection: "column", maxWidth: "100%" }
+                        : {}),
                     alignItems: "flex-start",
                     verticalAlign: "baseline",
                 }}
