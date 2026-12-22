@@ -443,7 +443,8 @@ pub(crate) fn standalone_label_props(r: &mut Reader<'_>, c: CompIdx, out: &mut P
 /// is kept, where `label` drops it (the current core's label child). A
 /// label inherited or copied is not `c`'s own: none.
 pub(crate) fn label_element(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
-    if let Some(own) = kept_child(r.doc, c, "label")
+    if let Some(source) = label_source(r.doc, c)
+        && let Some(own) = kept_child(r.doc, source, "label")
         && !hidden_by_hide(r, own)
         && let Some(id) = r.id_of(own)
     {
@@ -530,6 +531,31 @@ fn label_of(r: &mut Reader<'_>, c: CompIdx) -> String {
         return label_of(r, answer);
     }
     String::new()
+}
+
+/// The component whose own `<label>` child is `c`'s label, as `label_of`
+/// finds it: `c`, or the answer whose label `c` shows (the input it makes,
+/// or the one input written in it). None for a label from an attribute,
+/// from `labelIsName` or copied from a referent.
+fn label_source(doc: &Document, c: CompIdx) -> Option<CompIdx> {
+    if kept_child(doc, c, "label").is_some() {
+        return Some(c);
+    }
+    if doc.attr_text(c, "label").is_some()
+        || doc
+            .attr_text(c, "labelIsName")
+            .is_some_and(|v| !v.trim().eq_ignore_ascii_case("false"))
+        || doc.components.referent(c).is_some()
+    {
+        return None;
+    }
+    if doc.components.dast_node[c.index()] == NodeId::NONE
+        && let Some(parent) = doc.parent(c)
+        && is_tag(doc, parent, "answer")
+    {
+        return label_source(doc, parent);
+    }
+    sole_input_of(doc, c).and_then(|answer| label_source(doc, answer))
 }
 
 /// The answer `c` is the only input of, if it is one: the nearest answer

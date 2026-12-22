@@ -387,7 +387,20 @@ async function createCore(
 
         async getChildren(componentIdx) {
             live();
-            return doc.getChildren(componentIdx).map(toComponent);
+            const children = doc.getChildren(componentIdx);
+            // A matrix input's children are its boxes, row by row, as the
+            // JavaScript core gives them; the cells core holds them in a
+            // `_matrixInputRow` a row.
+            const boxes =
+                types.get(componentIdx) === "matrixInput" ||
+                children.some((c) => c.componentType === "_matrixInputRow")
+                    ? children.flatMap((row) =>
+                          row.componentType === "_matrixInputRow"
+                              ? doc.getChildren(row.component)
+                              : [row],
+                      )
+                    : children;
+            return boxes.map(toComponent);
         },
 
         async readProperties(componentIdx, propertyNames) {
@@ -590,6 +603,13 @@ function runAction(
         // entered, read as the input reads it from its editor (#3597), as
         // the cells bridge enters it; an edit made stale by a change of
         // `value` is `value` again. With text, the text is the value.
+        // A matrix input's box (`_matrixComponentInput`) is typed into as
+        // its renderer types into it: its keystrokes and its Enter are the
+        // core's actions on it, which no request reaches (its value is not
+        // writable).
+        case "_matrixComponentInput.updateRawValue":
+        case "_matrixComponentInput.updateValue":
+            return rendererAction(doc, { componentIdx: c, actionName, args });
         case "mathInput.updateValue": {
             if (args.text !== undefined) {
                 return request({ prop: "value", value: String(args.text) });
@@ -870,4 +890,20 @@ function readCoreInfo(coreInfo: unknown): CellsCoreInfo {
     } catch {
         return {};
     }
+}
+
+/** A renderer's action on `doc`, as the viewer sends it: the bridge's
+ * translation of it (`RENDERER_ACTIONS`). A document made by the cells
+ * core's API has one; none, and the action is refused. */
+function rendererAction(
+    doc: DoenetDocument,
+    action: { componentIdx: number; actionName: string; args: object },
+): CallResult {
+    const run = (doc as { _rendererAction?: (a: typeof action) => CallResult })
+        ._rendererAction;
+    if (!run)
+        throw Error(
+            `this document takes no renderer action ${action.actionName}`,
+        );
+    return run.call(doc, action);
 }
