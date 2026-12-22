@@ -1,0 +1,2 @@
+<!-- from principles/interaction.md:2427 -->
+<number name="n">3</number><number name="m">$n^2</number><mathInput name="mi">$m</mathInput><mathInput name="free"/>

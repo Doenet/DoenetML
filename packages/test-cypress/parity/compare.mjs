@@ -163,10 +163,73 @@ function attributePixels(px, nodesA, nodesB, ox, oy) {
     return counts;
 }
 
+/** The document's root: `.doenet-document` where the viewer has one (the
+ * prototype's `document` renderer also draws the `div.doenet-viewer` frame
+ * around it), else the first element the `document` renderer drew. */
+function rootOf(nodes) {
+    return (
+        nodes.find(
+            (n) => n.comp === "document" && /\.doenet-document\b/.test(n.sig),
+        ) ?? nodes.find((n) => n.comp === "document")
+    );
+}
+
+/** Components by their canonical names, and the frame the `document`
+ * renderer draws around the root as page chrome, as it is in the
+ * JavaScript viewer, where `DoenetViewer` draws it. */
+function frameAsPage(nodes) {
+    nodes = nodes.map((n) => {
+        const comp = canonicalComp(n.comp);
+        return comp === n.comp ? n : { ...n, comp };
+    });
+    const root = rootOf(nodes);
+    if (!root) return nodes;
+    const i = nodes.indexOf(root);
+    if (!nodes.slice(0, i).some((n) => n.comp === "document")) return nodes;
+    return nodes.map((n, k) =>
+        k < i && n.comp === "document" ? { ...n, comp: "(page)" } : n,
+    );
+}
+
+/**
+ * One name per renderer in both viewers. The cells core's parser writes
+ * `<section>`, `<problem>` and the other sectioning tags as `<division>`
+ * (cells-core's `containers/section.rs`), `<integer>` as `<number>` and
+ * `<me>` as `<md>`, so the prototype names their elements by the canonical
+ * tag; the JavaScript viewer names them by the author's tag.
+ */
+const SECTION_TAGS = [
+    "section",
+    "subsection",
+    "subsubsection",
+    "problem",
+    "exercise",
+    "example",
+    "question",
+    "activity",
+    "definition",
+    "note",
+    "theorem",
+    "paragraphs",
+    "objectives",
+    "part",
+    "task",
+    "problems",
+    "exercises",
+];
+const ALIASES = new Map([
+    ...SECTION_TAGS.map((t) => [t, "division"]),
+    ["integer", "number"],
+    ["me", "md"],
+]);
+export function canonicalComp(comp) {
+    return ALIASES.get(comp) ?? comp;
+}
+
 /** Compare two renders (`js`, `prototype`) of one document. */
 export function compareRenders(js, proto) {
-    const A = js.nodes;
-    const B = proto.nodes;
+    const A = frameAsPage(js.nodes);
+    const B = frameAsPage(proto.nodes);
     const parts = diffArrays(A.map(lineOf), B.map(lineOf));
     const dom = []; // {side, comp, line}
     const styles = []; // {comp, sig, prop, old, new}
@@ -178,8 +241,8 @@ export function compareRenders(js, proto) {
     // what differs between the two document roots: an inherited difference
     // equal to one of these comes from the page, not from the renderer it
     // shows up in (the roots themselves rarely match: `div` vs `article`)
-    const rootA = A.find((n) => n.comp === "document");
-    const rootB = B.find((n) => n.comp === "document");
+    const rootA = rootOf(A);
+    const rootB = rootOf(B);
     const pageDiff =
         (rootA && rootB && styleDiff(rootA.style, rootB.style)) || {};
     for (const [prop, [o, v]] of Object.entries(pageDiff)) {

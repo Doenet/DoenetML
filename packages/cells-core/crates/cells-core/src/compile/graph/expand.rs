@@ -211,12 +211,33 @@ impl<'c> Stamp<'c> {
                     )));
                     return;
                 }
+                // What a bare reference to it reads as: its type's, else
+                // what planning decided of it (an answer's submitted
+                // response, #4016).
+                let (reads_as, several) = match referent {
+                    Comp::Elem(rt_t, re) => {
+                        let plan = self.c.plans.templates[rt_t.index()].plan(re);
+                        (rt.reads_as().or(plan.reads_as), plan.several_responses)
+                    }
+                    Comp::Made(_) => (rt.reads_as(), false),
+                };
+                if several && !through_iteration {
+                    let name = match referent {
+                        Comp::Elem(rt_t, re) => {
+                            let row = self.c.plans.templates[rt_t.index()].row(re);
+                            self.c.dast.strings.get(row.name).trim().to_string()
+                        }
+                        Comp::Made(_) => String::new(),
+                    };
+                    self.fail(Error::SeveralResponses(name));
+                    return;
+                }
                 // A type a bare reference reads as a value is no copy of it.
-                if !rt.copyable() && (through_iteration || rt.reads_as().is_none()) {
+                if !rt.copyable() && (through_iteration || reads_as.is_none()) {
                     self.fail(Error::UncopyableType(rt.tag().into()));
                     return;
                 }
-                match (through_iteration, rt.reads_as()) {
+                match (through_iteration, reads_as) {
                     (false, Some(as_type)) => {
                         let defs = as_type.prop_defs();
                         self.place_as(m, as_type, defs.len());

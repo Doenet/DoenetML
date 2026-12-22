@@ -23,12 +23,12 @@ spec! {
         }
     }
 
-    case "parameters that describe no population: no value" {
+    case "parameters that describe no population: a blank (#3938)" {
         doenet r#"<sampleMultivariateRandomNumber name="over" type="hypergeometric" numInCategories="5 3 2" numDraws="11"/>
                   <sampleMultivariateRandomNumber name="half" type="hypergeometric" numInCategories="5.5 3" numDraws="2"/>
                   <sampleMultivariateRandomNumber name="none" type="hypergeometric" numInCategories="5 3 2"/>"#;
         expect {
-            "over.number1" = f64::NAN, "half.number2" = f64::NAN, "none.number3" = f64::NAN,
+            "over.number1" = crate::program::MISSING, "half.number2" = crate::program::MISSING, "none.number3" = f64::NAN,
             "none.numCategories" = 3,
         }
     }
@@ -50,7 +50,7 @@ spec! {
         doenet r#"<sampleMultivariateRandomNumber name="over" type="hypergeometric" numInCategories="5 3" numDraws="11"/>
                   <sampleMultivariateRandomNumber name="none" type="hypergeometric" numInCategories="5 3"/>"#;
         expect {
-            "over.means" = [f64::NAN, f64::NAN], "over.variances" = [f64::NAN, f64::NAN],
+            "over.means" = [crate::program::MISSING, crate::program::MISSING], "over.variances" = [crate::program::MISSING, crate::program::MISSING],
             "none.means" = [f64::NAN, f64::NAN],
         }
     }

@@ -3,22 +3,6 @@
         "ref": "#2983",
         "reason": "cells-unknown-prop: component 'fPrime' has no prop 'styleNumber'"
     },
-    "reference/answer.mdx#2379656f86": {
-        "ref": "#2991",
-        "reason": "cells-unknown-prop: component 'ans1' has no prop 'numSubmittedResponses'"
-    },
-    "reference/answer.mdx#299c403431": {
-        "ref": "#2991",
-        "reason": "cells-unknown-prop: component 'ans1' has no prop 'numResponses'"
-    },
-    "reference/answer.mdx#2ef530d298": {
-        "ref": "#2991",
-        "reason": "cells-unsupported-attribute: attribute 'expanded' is not supported on <answer> in this core: nothing reads it, so the tag is made without it"
-    },
-    "reference/answer.mdx#44b9083d12": {
-        "ref": "#2991",
-        "reason": "cells-unknown-prop: component 'ans1' has no prop 'numResponses'"
-    },
     "reference/answer.mdx#5803827a7f": {
         "ref": "#3668",
         "reason": "cells-unsupported: unsupported: a <mathList> inside an <answer>"
@@ -43,17 +27,9 @@
         "ref": "#2991",
         "reason": "cells-unsupported-attribute: attribute 'inline' is not supported on <answer> in this core: nothing reads it, so the tag is made without it"
     },
-    "reference/answer.mdx#b975f26c65": {
-        "ref": "#2991",
-        "reason": "cells-unsupported-attribute: attribute 'expanded' is not supported on <answer> in this core: nothing reads it, so the tag is made without it"
-    },
     "reference/answer.mdx#bdd73946bb": {
         "ref": "#3473",
         "reason": "cells-unsupported: unsupported: an evaluation inside math read with `format`, `splitSymbols` or `functionSymbols`"
-    },
-    "reference/answer.mdx#ce58fce52c": {
-        "ref": "#2991",
-        "reason": "cells-unsupported-attribute: attribute 'expanded' is not supported on <answer> in this core: nothing reads it, so the tag is made without it"
     },
     "reference/answer.mdx#e85e7d8e35": {
         "ref": "#2991",

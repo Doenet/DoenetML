@@ -86,6 +86,14 @@ component! {
         createSubmitAllButton: by_planner { rendered, boolean },
         justSubmitted: aggregate(JustSubmitted, ScoredItems) { rendered, boolean },
         creditAchievedForCheckWork: by_planner { rendered },
+        // Whether the answers in it show correctness and color their
+        // inputs (answer.show-correctness, answer.color-correctness): its
+        // own, else its container's (INHERITANCE-1.5).
+        showCorrectness: by_planner { boolean },
+        colorCorrectness: by_planner { boolean },
+        colorCorrectnessWritten: by_planner { private, boolean },
+        // What its check-work button says (answer.submit-label).
+        submitLabel: by_planner { text },
         // Shown neither drawn nor in its parent's text; planned as a
         // display setting is (ADR 0071).
         hide: display,
@@ -103,8 +111,6 @@ component! {
         inProgressColorDarkMode,
         notStartedColorDarkMode,
         // How its section-wide check work shows (ADR 0097).
-        showCorrectness,
-        colorCorrectness,
         colorAnswersSeparately,
         submitLabel,
         submitLabelNoCorrectness,
@@ -127,6 +133,8 @@ component! {
         startOpen: Flag(true),
         sectionWideCheckWork: OptFlag,
         maxNumAttempts: Value,
+        showCorrectness: OptFlag,
+        colorCorrectness: OptFlag,
     }
     actions { submitAllAnswers: submit_all }
     planner: Plan(plan),
@@ -411,6 +419,13 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         attrs.sectionWideCheckWork.clone(),
         attrs.maxNumAttempts.clone(),
     );
+    let correctness = ctx.correctness(
+        (
+            attrs.showCorrectness.clone(),
+            attrs.colorCorrectness.clone(),
+        ),
+        (at.showCorrectness, at.colorCorrectnessWritten),
+    );
     // One with section-wide check work aggregates its scores (ADR 0097).
     // A step of a cascade aggregates only when its author says so: the
     // cascade tracks its steps' progress and does not change how the
@@ -446,7 +461,13 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     };
     let title = title(ctx, &mut wiring, &attrs, &word);
     wiring.set_planned(Planned {
-        weight: attrs.weight.unwrap_or(Source::given(1.0)).into(),
+        // A section that does not aggregate carries no weight: its answers
+        // count on their own (ANSWERS-1.5).
+        weight: if aggregate {
+            attrs.weight.unwrap_or(Source::given(1.0)).into()
+        } else {
+            Wire::constant(0.0)
+        },
         aggregateScores: Wire::constant(f64::from(aggregate)),
         includeParentNumber: Wire::constant(include),
         label: Wire::constant(label as f64),
@@ -456,6 +477,10 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         title: title.into(),
         collapsible: Wire::scalar(attrs.collapsible, GivenId::Attr(attr::collapsible, 0)),
         openState: Wire::scalar(attrs.startOpen, GivenId::Attr(attr::startOpen, 0)),
+        showCorrectness: correctness.show.into(),
+        colorCorrectness: correctness.color.into(),
+        colorCorrectnessWritten: correctness.color_written.into(),
+        submitLabel: ctx.submit_label().into(),
         sectionWideCheckWork: check.section_wide,
         numSubmissions: check.num_submissions,
         maxNumAttempts: check.max_num_attempts,
