@@ -17,7 +17,7 @@ import {
     validationState,
     defaultSubmitLabel,
 } from "./_check-work";
-import { IdPrefixContext, suffixedId } from "../utils";
+import { defaultHtmlId, IdPrefixContext, suffixedId } from "../utils";
 import { ownLabel } from "./_labeled-input";
 import { useContentT } from "../../i18n";
 import { AnswerResponseButton } from "./_answer-responses";
@@ -107,7 +107,7 @@ function useInputChild(
                 }
                 const props = element.data?.props ?? {};
                 return {
-                    htmlId: element.data?.htmlId ?? `doenet-id-${id}`,
+                    htmlId: element.data?.htmlId ?? defaultHtmlId(id),
                     // A choice input draws it too, inline or not, as
                     // `DoenetViewer`'s.
                     drawsButton:

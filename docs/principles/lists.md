@@ -1273,14 +1273,6 @@ doenetML: |
     <p name="counts">$l.numItems $pl.numItems $sq.numItems $sfs.numItems $srn.numItems $sarn.numItems $spn.numItems $sapn.numItems $cp.numItems $so.numItems $sh.numItems $rp.numItems $rpp.numItems $rfs.numItems</p>
 expect:
     showsOf: [{ name: counts, shows: "3 2 5 3 2 4 2 3 2 3 4 3 2 4" }]
-expectedFailures:
-    cells:
-        ref: "#3003"
-        reason: "a sequence and a collect have no numItems"
-        fails:
-            - "after the load: counts shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$sq.numItems"'
-            - 'after the load: unexpected error cells-unknown-prop at "$cp.numItems"'
 ```
 
 ```yaml case
@@ -1453,12 +1445,11 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0200 at "$sel.numToSelect"'
     cells:
         ref: "#3852"
-        reason: "a collect's maxNumber and a repeat's length are read as properties, and a collect has no numItems"
+        reason: "a collect's maxNumber and a repeat's length are read as properties"
         fails:
             - "after the load: q shows"
             - 'after the load: no error at "$c.maxNumber"'
             - 'after the load: no error at "$r.length"'
-            - 'after the load: unexpected error cells-unknown-prop at "$c.numItems"'
 ```
 
 ```yaml case
@@ -1548,11 +1539,10 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0200 at "$sh.numDimensions"'
     cells:
         ref: "#3852"
-        reason: "a sort's numValues is its count, and a collect has no numItems"
+        reason: "a sort's numValues is its count"
         fails:
             - "after the load: q shows"
             - 'after the load: no error at "$so.numValues"'
-            - 'after the load: unexpected error cells-unknown-prop at "$cp.numItems"'
 ```
 
 ```yaml case
@@ -4264,7 +4254,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error cells-unknown-prop at "$c[1].styleNumber"'
-            - 'after the load: unexpected error cells-unknown-prop at "$c[1].anchor"'
             - 'after the load: unexpected error cells-uncopyable-type at "$ct"'
             - 'after the load: unexpected error cells-unknown-prop at "$ct[1].hidden"'
             - 'after the load: unexpected error cells-uncopyable-type at "$ct2"'

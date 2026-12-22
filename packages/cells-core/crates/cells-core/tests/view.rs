@@ -119,8 +119,9 @@ fn a_feedback_is_a_box_with_a_heading_while_its_condition_holds() {
     .unwrap();
     let (v, root) = view(&doc, DisplayFlags::default());
     // A feedback that holds is its own element; one that does not is
-    // nothing; a conditional content stands as what it shows.
-    assert_eq!(shown(&root), ["document", "feedback", "p", "p"]);
+    // nothing; a conditional content is a span of what it shows, as
+    // DoenetViewer draws a composite (#4042).
+    assert_eq!(shown(&root), ["document", "feedback", "p", "span", "p"]);
     let yes = element(&root, &v, &doc, "yes");
     assert_eq!(props(yes)["heading"], Value::from("Feedback"));
 }
@@ -475,6 +476,112 @@ fn an_inline_answer_says_it_is_inline() {
     assert_eq!(props(element(&root, &v, &doc, "b"))["inline"], false);
 }
 
+/// The html ids and text of an element's content, an element as
+/// `<name#htmlId>`, the way DoenetViewer's markup reads.
+fn markup(root: &FlatDastRoot, id: u32) -> String {
+    let FlatDastElement::Element {
+        name,
+        children,
+        data,
+    } = &root.elements[&id]
+    else {
+        return "error".into();
+    };
+    let inner: String = children
+        .iter()
+        .map(|c| match c {
+            FlatDastContent::Text(t) => t.clone(),
+            FlatDastContent::Element(e) => markup(root, e.id),
+        })
+        .collect();
+    format!(
+        "<{name}#{}>{inner}</>",
+        data.html_id.clone().unwrap_or_default()
+    )
+}
+
+/// A list or a composite in text is a span of its own carrying its id,
+/// its items and their commas inside it, as DoenetViewer draws it
+/// (`<span id="nl"><span id="nl:1">…</span>, …</span>`, #4042), in a
+/// paragraph, an item and a cell alike; one with no name has an id too.
+#[test]
+fn a_list_or_a_composite_in_text_is_a_span_of_its_own() {
+    let doc = load(
+        r#"<p name="p1"><numberList name="nl">1 2</numberList></p>
+           <p name="p2"><group name="g">a <text name="t">b</text></group></p>
+           <p name="p3"><sequence length="2"/></p>
+           <ul><li name="li"><textList name="tl">x y</textList></li></ul>
+           <tabular><row><cell name="c"><group name="gc">a <text name="t2">b</text></group></cell></row></tabular>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let of = |name: &str| markup(&root, element_id(&root, &v, &doc, name));
+    assert_eq!(
+        of("p1"),
+        "<p#p1><span#nl><number#nl:1></>, <number#nl:2></></></>"
+    );
+    assert_eq!(of("p2"), "<p#p2><span#g>a <text#t></></></>");
+    assert_eq!(
+        of("p3"),
+        "<p#p3><span#p3:1><number#p3:1:1></>, <number#p3:1:2></></></>"
+    );
+    assert_eq!(
+        of("li"),
+        "<li#li><span#tl><text#tl:1></>, <text#tl:2></></></>"
+    );
+    assert_eq!(of("c"), "<cell#c><span#gc>a <text#t2></></></>");
+}
+
+/// A label written apart in a composite, which labels nothing, is a label
+/// element of its own, as it is where the composite stands (#4042).
+#[test]
+fn a_label_in_a_composite_is_drawn_where_it_is_written() {
+    let doc = load(
+        r#"<conditionalContent condition="true"><label name="l" for="$mi">L</label></conditionalContent><mathInput name="mi"/>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let FlatDastElement::Element { name, .. } = element(&root, &v, &doc, "l") else {
+        panic!("the label");
+    };
+    assert_eq!(name, "label");
+    assert!(shown(&root).contains(&"label".to_string()));
+}
+
+/// A list that shows nothing is no item of the list it is in: its span
+/// stays, with no comma of its own (LISTS-1.1), as DoenetViewer draws it.
+#[test]
+fn an_empty_list_in_a_list_takes_no_comma() {
+    let doc = load(
+        r#"<p name="m"><group asList><number>1</number><sequence length="0"/><number>2</number></group></p>
+           <p name="s"><group asList><sequence length="0"/><number>1</number><number>2</number></group></p>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let commas = |name: &str| {
+        markup(&root, element_id(&root, &v, &doc, name))
+            .matches(", ")
+            .count()
+    };
+    assert_eq!(commas("m"), 1);
+    assert_eq!(commas("s"), 1);
+}
+
+/// In a graph a list is drawn as its items, each at its place; a table's
+/// rows made by a repeat are its rows, with no span between: as
+/// DoenetViewer draws them.
+#[test]
+fn a_list_in_a_graph_or_a_tables_rows_has_no_span() {
+    let doc = load(
+        r#"<graph name="gr"><group name="g"><point name="P">(1,2)</point></group></graph>
+           <tabular name="tb"><repeat for="1 2" valueName="v"><row><cell>$v</cell></row></repeat></tabular>"#,
+    )
+    .unwrap();
+    let (_v, root) = view(&doc, DisplayFlags::default());
+    let names = shown(&root);
+    assert!(!names.iter().any(|n| n == "span"), "{names:?}");
+}
+
 #[test]
 fn a_list_is_separated_by_commas() {
     let doc =
@@ -484,6 +591,15 @@ fn a_list_is_separated_by_commas() {
     let FlatDastElement::Element { children, .. } = element(&root, &v, &doc, "p") else {
         panic!("a paragraph");
     };
+    // The group is a span of its own in the paragraph (#4042), holding
+    // the items and their commas.
+    let [FlatDastContent::Element(group)] = children.as_slice() else {
+        panic!("the group's span alone: {children:?}");
+    };
+    let FlatDastElement::Element { name, children, .. } = &root.elements[&group.id] else {
+        panic!("the group");
+    };
+    assert_eq!(name, "span");
     let texts: Vec<&str> = children
         .iter()
         .filter_map(|c| match c {
@@ -1525,6 +1641,18 @@ fn a_ref_to_another_activity_sends_the_activity_and_what_follows_it() {
     let w = props(element(&root, &v, &doc, "w"));
     assert!(!w.contains_key("activityId"));
     assert_eq!(w["url"], Value::from("https://example.com"));
+}
+
+/// A ref to a fragment of the page (`to="#n"`) sends it as its address,
+/// as the current core does (a label holding a control, clickTarget).
+#[test]
+fn a_ref_to_a_fragment_sends_it_as_its_url() {
+    let doc = load(r##"<ref name="f" to="#n">F</ref><p name="n">here</p>"##).unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    assert_eq!(
+        props(element(&root, &v, &doc, "f"))["url"],
+        Value::from("#n")
+    );
 }
 
 #[test]
