@@ -627,6 +627,12 @@ function runAction(
         case "_matrixComponentInput.updateRawValue":
         case "_matrixComponentInput.updateValue":
             return rendererAction(doc, { componentIdx: c, actionName, args });
+        // A spreadsheet is typed into as its renderer types into it: its
+        // `changes` are the core's `onChange` on it, which writes the
+        // places a reader types at (ADR 0133); a place no cell fills has
+        // no prop a request names.
+        case "spreadsheet.onChange":
+            return rendererAction(doc, { componentIdx: c, actionName, args });
         case "mathInput.updateValue": {
             if (args.text !== undefined) {
                 return request({ prop: "value", value: String(args.text) });
@@ -669,8 +675,17 @@ function runAction(
         case "booleanInput.updateBoolean":
             return request({ prop: "value", value: Boolean(args.boolean) });
         // The core snaps and clamps (ADR 0003).
-        case "slider.changeValue":
-            return request({ prop: "value", value: Number(args.value) });
+        case "slider.changeValue": {
+            // A slider of texts takes a text (slider.items).
+            const { value } = doc.readProperties(c, ["value"]);
+            return request({
+                prop: "value",
+                value:
+                    typeof value === "string"
+                        ? String(args.value)
+                        : Number(args.value),
+            });
+        }
         case "numberInput.updateValue":
             return request({ prop: "value", value: args.value ?? NaN });
         case "choiceInput.updateSelectedIndices":

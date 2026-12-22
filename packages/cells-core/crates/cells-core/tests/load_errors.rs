@@ -377,8 +377,8 @@ fn a_parameter_a_student_can_change_is_refused_naming_the_input() {
         r#"<number name="k">5</number>
 <graph><point name="p" x="$k" y="0"/></graph>
 <selectFromSequence name="s" from="1" to="$k"/>"#,
-        "cells-choice-not-constant",
-        "'k.value' can be changed by a student through 'p'",
+        "doenet-e0070",
+        "reads `$k`, which reaches a `<point>` that a reader can change",
     );
     let src = r#"<number name="k">5</number>
 <number name="j">$k * 2</number>
@@ -390,8 +390,8 @@ fn a_parameter_a_student_can_change_is_refused_naming_the_input() {
     // An input's value directly.
     refused(
         r#"<numberInput name="n" value="4"/><selectFromSequence to="$n"/>"#,
-        "cells-choice-not-constant",
-        "through 'n'",
+        "doenet-e0070",
+        "reaches a `<numberInput>`",
     );
 }
 
@@ -404,8 +404,8 @@ fn holds_gates_counts_and_indexes_decide_whether_a_parameter_is_constant() {
         r#"<booleanInput name="b"/><number name="k">5</number>
 <number name="m" fixed="$b">$k</number>
 <selectFromSequence to="$m"/>"#,
-        "cells-choice-not-constant",
-        "can be changed by a student",
+        "doenet-e0070",
+        "reaches a `<booleanInput>`",
     );
     accepted(
         r#"<number name="k">5</number>
@@ -419,8 +419,8 @@ fn holds_gates_counts_and_indexes_decide_whether_a_parameter_is_constant() {
   <else><number name="x">6</number></else>
 </conditionalContent>
 <selectFromSequence to="$cc.x"/>"#,
-        "cells-choice-not-constant",
-        "can be changed by a student",
+        "doenet-e0070",
+        "reaches a `<booleanInput>`",
     );
     refused(
         r#"<repeatForSequence name="r" length="3"><number name="x">1</number></repeatForSequence>

@@ -438,6 +438,14 @@ pub enum SymKind {
     /// expression for LaTeX that is no math, the missing value for a
     /// missing text. Reads the strings and makes none.
     LatexAsMath,
+    /// The text of math notation's LaTeX, input 0 (a string id): an
+    /// `<m>`'s, or with `rows` an `<md>`'s, its rows' texts with their
+    /// numbers ([`Engine::notation_text`](crate::sym::Engine::notation_text),
+    /// #4266); a string id it makes, the missing value for a missing text.
+    NotationText {
+        /// An `<md>`'s: its rows apart.
+        rows: bool,
+    },
     /// How many characters the text of input 0 (a string id) holds as a
     /// reader sees it, trimmed and each run of spaces and line breaks one
     /// space (VALUES-2.10): a text's `numCharacters`; NaN for a missing
@@ -638,6 +646,10 @@ pub enum SymKind {
     /// Input 0 a math: a set's distinct entries as a list, in order, as
     /// a `<convertSetToList>`; anything else as it is.
     SetToList,
+    /// Input 0 a math: a tuple's or a vector's entries as a list, a list
+    /// itself, anything else a list of it: a math input's `list` (#2996).
+    /// One-way.
+    EntriesList,
     /// Input 0 a math: the tuple of a numeric square matrix's eigenvalues
     /// and its eigenvectors, each a list ([`crate::sym::eigen`]), both
     /// empty for anything else: an `<eigenDecomposition>`.
@@ -1115,6 +1127,7 @@ impl SymKind {
                 | SymKind::SubstituteText { .. }
                 | SymKind::SplitPiece
                 | SymKind::MathText { .. }
+                | SymKind::NotationText { .. }
                 | SymKind::OdeLatex { .. }
         ) || matches!(self, SymKind::Chem { f } if f.makes_text())
     }
@@ -1167,6 +1180,7 @@ impl SymKind {
                 | SymKind::SplitCount { .. }
                 | SymKind::SplitPiece
                 | SymKind::MathText { .. }
+                | SymKind::NotationText { .. }
                 | SymKind::OdeLatex { .. }
         )
     }
@@ -1238,6 +1252,7 @@ impl SymKind {
                 | SymKind::SolveEquations
                 | SymKind::Substitute { .. }
                 | SymKind::SetToList
+                | SymKind::EntriesList
                 | SymKind::Eigen
                 // Its first output, the matches.
                 | SymKind::MatchPattern { .. }
@@ -1414,6 +1429,7 @@ impl OpSpec {
             OpSpec::Sym(SymKind::TextAsNumber) => 1,
             OpSpec::Sym(SymKind::TextAsMath) => 1,
             OpSpec::Sym(SymKind::LatexAsMath) => 1,
+            OpSpec::Sym(SymKind::NotationText { .. }) => 1,
             OpSpec::Sym(SymKind::TextLength) => 1,
             OpSpec::Sym(SymKind::Letters) => 2,
             OpSpec::Sym(SymKind::LetterNumber) => 1,
@@ -1435,7 +1451,7 @@ impl OpSpec {
             // math-operators group
             OpSpec::Sym(SymKind::SolveEquations) => 5,
             OpSpec::Sym(SymKind::Substitute { .. } | SymKind::SubstituteText { .. }) => 3,
-            OpSpec::Sym(SymKind::SetToList | SymKind::Eigen) => 1,
+            OpSpec::Sym(SymKind::SetToList | SymKind::EntriesList | SymKind::Eigen) => 1,
             OpSpec::Sym(SymKind::MatchPattern { .. }) => 4,
             OpSpec::Sym(SymKind::SameFactoring { .. }) => 3,
             OpSpec::Sym(SymKind::SplitCount { .. }) => 1,
@@ -1713,6 +1729,7 @@ mod arity {
             OpSpec::Sym(SymKind::TextAsNumber),
             OpSpec::Sym(SymKind::TextAsMath),
             OpSpec::Sym(SymKind::LatexAsMath),
+            OpSpec::Sym(SymKind::NotationText { rows: false }),
             OpSpec::Sym(SymKind::TextLength),
             OpSpec::Sym(SymKind::LineEquation),
             OpSpec::Sym(SymKind::NumberAsMath),
@@ -1748,6 +1765,7 @@ mod arity {
                 opts: crate::program::text_ops::ReplaceOpts::default(),
             }),
             OpSpec::Sym(SymKind::SetToList),
+            OpSpec::Sym(SymKind::EntriesList),
             OpSpec::Sym(SymKind::Eigen),
             OpSpec::Sym(SymKind::MatchPattern {
                 opts: crate::sym::PatternOpts::default(),
@@ -1943,12 +1961,14 @@ mod arity {
                     SymKind::TextPlace { .. } => 99,
                     SymKind::MathPlace { .. } => 100,
                     SymKind::NumberPlace { .. } => 101,
+                    SymKind::NotationText { .. } => 102,
+                    SymKind::EntriesList => 103,
                 }
             }
             _ => return None,
         })
     }
-    const N_TAGS: usize = 130;
+    const N_TAGS: usize = 132;
 
     // Each operator binds, evaluates and inverts at the arity it declares,
     // so an arity group that disagrees with the operator's arms (an input

@@ -654,15 +654,6 @@ expect:
 name: merged columns keep the width one writes and the top border another writes
 doenetML: <tabular name="t"><column width="20%" hAlign="center"/><column colNum="1" hAlign="end" topBorder="major"/><column colNum="1" endBorder="minor"/><row><cell>A</cell></row></tabular>
 expect: { renders: { t: { numColumns: 1, columns: [{ width: "20%", topBorder: major }], rows: [{ cells: [{ hAlign: end, endBorder: minor }] }] } } }
-expectedFailures:
-    cells:
-        ref: "#4054"
-        reason: "each column lands one past the one before it"
-        fails:
-            - "after the load: renders t: numColumns"
-            - "after the load: renders t: columns: 3 drawn (a column, a column, a column), expected 1"
-            - "after the load: renders t: rows[1].cells[1].hAlign"
-            - "after the load: renders t: rows[1].cells[1].endBorder"
 ```
 
 ### tabular.column-cells: the cells of a `<column>` in a tabular are not drawn, with a warning at the column
@@ -1339,13 +1330,6 @@ expect:
 expectedFailures:
     js:
         ref: "#3072, #2825"
-        reason: "no diagnostic, and the row is read as none; no box"
-        fails:
-            - "after the load: shows"
-            - "after the load: renders t: rows[1].startBorder"
-            - 'after the load: no error at "startBorder=\"dotted\""'
-    cells:
-        ref: "#4031, #4023"
         reason: "no diagnostic, and the row is read as none; no box"
         fails:
             - "after the load: shows"

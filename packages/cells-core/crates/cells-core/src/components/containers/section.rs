@@ -39,7 +39,7 @@ component! {
         "problems",
         "exercises",
     ],
-    flags: [container, style_scope],
+    flags: [container, style_scope, navigation],
     list_item: Section,
     scored: Aggregates(weight, aggregateScores),
     numbered: Titled(includeParentNumber, label, title_word, listItem, asList, is_block),

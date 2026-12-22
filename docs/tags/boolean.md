@@ -272,8 +272,8 @@ expectedFailures:
         ref: "#3075"
         reason: "no info at an index past an end that can change, and a literal index past a fixed end is silent"
         fails:
-            - 'no info at "$l[$i]"'
             - 'no error at "$l[6]"'
+            - "after step 1 (typeMath): unexpected info doenet-i0054 at \"$l[$i]\""
 ```
 
 ### boolean.compare-text: a text compares as text, exactly

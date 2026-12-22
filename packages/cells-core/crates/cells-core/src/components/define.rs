@@ -256,6 +256,10 @@ pub(super) const fn aggregate(name: &'static str, op: AggOp, over: Collection) -
                 | (AggOp::Completed, Collection::Steps)
                 | (AggOp::JustSubmitted, Collection::ScoredItems)
                 | (AggOp::CarriedWeight, Collection::ScoredItems)
+                | (
+                    AggOp::PlacedRows | AggOp::PlacedColumns | AggOp::PlaceText,
+                    Collection::PlacedCells
+                )
         ),
         "an aggregate's operator does not fit its collection"
     );
@@ -456,6 +460,7 @@ pub(super) const fn definition(
             rebuilt_on_copy: false,
             warns_when_dropped: false,
             presses_in_turn: false,
+            navigation: false,
             warns_at_dangling_operator: false,
             warns_at_blank_content: false,
             joins_elements: false,
@@ -774,6 +779,12 @@ impl ComponentDef {
         self.flags.style_palette = true;
         self
     }
+    /// A reader's navigation ([`super::Flags::navigation`]).
+    pub(super) const fn navigation(mut self) -> Self {
+        self.flags.navigation = true;
+        self
+    }
+
     pub(super) const fn collapsible(mut self) -> Self {
         self.flags.collapsible = true;
         self

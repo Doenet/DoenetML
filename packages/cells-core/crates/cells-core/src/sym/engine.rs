@@ -188,6 +188,49 @@ impl Engine {
         self.push(e)
     }
 
+    /// The text of math notation's LaTeX (an `<m>`'s, or with `rows` an
+    /// `<md>`'s), as the current core writes it (#4266): a blank to write
+    /// on (`\underline{\hspace{2em}}`) read as the blank; with `rows`,
+    /// each row (`\\` apart) read alone, its `\notag` and alignment marks
+    /// dropped and its `\tag{n}` written after it as ` (n)`, the rows'
+    /// texts joined by `\\` and a line break; each read as math and
+    /// written as a math's text is, numbers' subscripts and superscripts in
+    /// Unicode. LaTeX that is no math is itself, as the current core hands
+    /// it back.
+    pub fn notation_text(&self, latex: &str, rows: bool) -> String {
+        let display = super::Display::default();
+        let text_of = |latex: &str| -> Option<String> {
+            let mut p = me::LatexToAst::new(latex_options());
+            let e = p.convert(latex).ok().map(me::expr::flatten)?;
+            Some(display.text(&e))
+        };
+        let blanked = latex.replace(super::MATH_BLANK_LATEX, "\u{ff3f}");
+        let text = if rows {
+            let stripped = strip_alignment_markers(&blanked.replace("\\notag", ""));
+            let texts: Option<Vec<String>> = stripped
+                .split("\\\\")
+                .map(|row| {
+                    let (tag, row) = row_tag(row);
+                    let mut text = text_of(row)?;
+                    if let Some(tag) = tag {
+                        text.push_str(&format!(" ({tag})"));
+                    }
+                    Some(text)
+                })
+                .collect();
+            match texts {
+                Some(texts) => texts.join("\\\\\n"),
+                None => return latex.to_string(),
+            }
+        } else {
+            match text_of(&blanked) {
+                Some(text) => text,
+                None => return blanked,
+            }
+        };
+        super::display::super_subscripts_to_unicode(&text)
+    }
+
     /// The expression `latex` is, read as LaTeX, stored once: a `<text
     /// isLatex>`'s `math` (#2988). LaTeX that is no math is the blank
     /// expression, as [`Engine::math_of_text`]'s text is.
@@ -1616,6 +1659,13 @@ impl Engine {
         super::display::super_subscripts_to_unicode(&display.text(&self.exprs[h.index()]))
     }
 
+    /// `h` as text, rounded and written as `display` asks, its scripts
+    /// written with `_` and `^`: what a math input's box shows of a value
+    /// (#3630).
+    pub fn display_plain_text(&self, h: Handle, display: &super::Display) -> String {
+        display.text(&self.exprs[h.index()])
+    }
+
     /// `h` rounded as `display` asks, as the JavaScript math tree in JSON.
     pub fn display_ast_json(&self, h: Handle, display: &super::Display) -> String {
         me::expr::serde::to_js(&display.round(&self.exprs[h.index()])).to_string()
@@ -2086,6 +2136,55 @@ fn to_tree<L: Leaf>(e: &Expr) -> Option<Tree<L>> {
         },
         _ => return None,
     })
+}
+
+/// `latex` with its alignment marks (`&`, `\amp`) dropped, a row break
+/// (`\\`) and an escaped ampersand (`\&`) kept, as the current core's
+/// `stripAlignmentMarkers`.
+fn strip_alignment_markers(latex: &str) -> String {
+    let mut out = String::with_capacity(latex.len());
+    let mut rest = latex;
+    while let Some(c) = rest.chars().next() {
+        if let Some(after) = rest.strip_prefix("\\\\") {
+            out.push_str("\\\\");
+            rest = after;
+        } else if let Some(after) = rest.strip_prefix("\\&") {
+            out.push_str("\\&");
+            rest = after;
+        } else if let Some(after) = rest
+            .strip_prefix("\\amp")
+            .filter(|a| !a.starts_with(|c: char| c.is_ascii_alphabetic()))
+        {
+            rest = after;
+        } else if let Some(after) = rest.strip_prefix('&') {
+            rest = after;
+        } else {
+            out.push(c);
+            rest = &rest[c.len_utf8()..];
+        }
+    }
+    out
+}
+
+/// A row's `\tag{n}`, as the current core finds it (`\tag\{(\w+)\}(.*)`:
+/// the first, its number of word characters), and the row after it; the
+/// row whole with none.
+fn row_tag(row: &str) -> (Option<&str>, &str) {
+    let mut from = 0;
+    while let Some(at) = row[from..].find("\\tag{") {
+        let start = from + at + "\\tag{".len();
+        let len = row[start..]
+            .find(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))
+            .unwrap_or(row.len() - start);
+        if len > 0 && row[start + len..].starts_with('}') {
+            let rest = &row[start + len + 1..];
+            // `.` stops at a line break.
+            let rest = rest.split('\n').next().unwrap_or("");
+            return (Some(&row[start..start + len]), rest);
+        }
+        from = start;
+    }
+    (None, row)
 }
 
 #[cfg(test)]

@@ -282,8 +282,8 @@ describe(
         });
 
         knownFailure(
-            "#2934",
-            "cmd+clicking a point of a copied graph doesn't report the copy's `$g` range",
+            "CORE-REQUESTS row 85",
+            "cmd+clicking a point of a copied graph finds no source",
             "cmd+clicking a copied point navigates to the copy source, not the original",
             () => {
                 // The copied point still carries the original <point>'s source

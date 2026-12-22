@@ -2,7 +2,6 @@
  * `EditorViewer/autocompletion.cy.js` ported to the prototype viewer on the cells core (#2934):
  * each load is sent to the prototype (`usePrototype`).
  */
-import { knownFailure } from "./prototype";
 describe(
     "Prototype Autocompletion via $ref.member",
     { tags: ["@group3"] },
@@ -17,49 +16,41 @@ describe(
             cy.get("#testRunner_toggleControls").click();
         });
 
-        knownFailure(
-            "#2919",
-            "the editor's first load throws an uncaught MathJax 'Typesetting failed'",
-            "shows member completions for $ref.",
-            () => {
-                cy.window().then(async (win) => {
-                    win.postMessage(
-                        {
-                            usePrototype: true,
-                            doenetML: `<section name="s1"><p name="innerP">hello</p></section>\n`,
-                        },
-                        "*",
-                    );
-                });
-
-                // Wait for content to render in the viewer
-                cy.get(".doenet-viewer", { timeout: 10000 }).should(
-                    "contain.text",
-                    "hello",
+        it("shows member completions for $ref.", () => {
+            cy.window().then(async (win) => {
+                win.postMessage(
+                    {
+                        usePrototype: true,
+                        doenetML: `<section name="s1"><p name="innerP">hello</p></section>\n`,
+                    },
+                    "*",
                 );
+            });
 
-                // Avoid fixed LSP startup sleeps; completion assertions below are retryable.
+            // Wait for content to render in the viewer
+            cy.get(".doenet-viewer", { timeout: 10000 }).should(
+                "contain.text",
+                "hello",
+            );
 
-                // Move cursor to end and type a ref with a dot
-                cy.get(".cm-content").click();
-                cy.get(".cm-activeLine").type("{ctrl+end}$s1.");
-                cy.get(".cm-activeLine").should("contain.text", "$s1.");
+            // Avoid fixed LSP startup sleeps; completion assertions below are retryable.
 
-                // Explicitly trigger autocompletion with Ctrl+Space
-                cy.get(".cm-activeLine").type("{ctrl} ");
+            // Move cursor to end and type a ref with a dot
+            cy.get(".cm-content").click();
+            cy.get(".cm-activeLine").type("{ctrl+end}$s1.");
+            cy.get(".cm-activeLine").should("contain.text", "$s1.");
 
-                // The autocomplete tooltip should appear with member completions
-                cy.get(".cm-tooltip-autocomplete", { timeout: 10000 }).should(
-                    "exist",
-                );
+            // Explicitly trigger autocompletion with Ctrl+Space
+            cy.get(".cm-activeLine").type("{ctrl} ");
 
-                // Should include the named child "innerP" as a completion
-                cy.get(".cm-tooltip-autocomplete").should(
-                    "contain.text",
-                    "innerP",
-                );
-            },
-        );
+            // The autocomplete tooltip should appear with member completions
+            cy.get(".cm-tooltip-autocomplete", { timeout: 10000 }).should(
+                "exist",
+            );
+
+            // Should include the named child "innerP" as a completion
+            cy.get(".cm-tooltip-autocomplete").should("contain.text", "innerP");
+        });
     },
 );
 

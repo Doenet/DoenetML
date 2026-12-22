@@ -2,7 +2,6 @@
  * `EditorViewer/editorViewerClickToNavigate.cy.js` ported to the prototype viewer on the cells core (#2934):
  * each load is sent to the prototype (`usePrototype`).
  */
-import { knownFailure } from "./prototype";
 describe(
     "Prototype EditorViewer Click-to-navigate Tests",
     { tags: ["@group3"] },
@@ -82,14 +81,9 @@ describe(
             );
         }
 
-        knownFailure(
-            "#2919",
-            "the editor's first load throws an uncaught MathJax 'Typesetting failed'",
-            "cmd+clicking a rendered element moves the code editor's cursor to its source",
-            () => {
-                clickAndExpectCursorOnSourceLine("p2", "Second paragraph.");
-            },
-        );
+        it("cmd+clicking a rendered element moves the code editor's cursor to its source", () => {
+            clickAndExpectCursorOnSourceLine("p2", "Second paragraph.");
+        });
 
         it("cmd+clicking a different element moves the cursor to a different, correct line", () => {
             clickAndExpectCursorOnSourceLine("p3", "Third paragraph.");

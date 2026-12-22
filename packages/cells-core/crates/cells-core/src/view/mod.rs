@@ -12,7 +12,7 @@ mod elements;
 mod graph;
 mod ids;
 mod inputs;
-mod kinds;
+pub(crate) mod kinds;
 mod layout;
 mod matching;
 mod math;
@@ -260,6 +260,7 @@ impl View {
                         latex,
                         handle,
                         base,
+                        error: None,
                     },
                 );
             }
@@ -268,6 +269,17 @@ impl View {
             }
         }
         self.typed_changed.push(c);
+    }
+
+    /// Why the LaTeX being typed into math input `c` did not parse, as
+    /// [`Document::parse_math_latex_for`] says: its renderer's preview
+    /// shows it where it shows a preview (`errorMessageRawRenderer`,
+    /// CORE-REQUESTS row 37). Set after [`Self::type_latex`].
+    pub fn type_latex_error(&mut self, c: CompIdx, error: Option<String>) {
+        if let Some(t) = self.typed.get_mut(&c) {
+            t.error = error;
+            self.typed_changed.push(c);
+        }
     }
 
     /// What a tick changed in what the viewer was sent: the elements that

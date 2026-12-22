@@ -736,6 +736,14 @@ impl<'a> Outlining<'a> {
         // type, told from its literal `type` (ADR 0032).
         let component_type =
             component_type.substituted(d.attr_peek(el, "type").map(|a| self.rd().attr_text(a)))?;
+        // A `<slider type="text">` takes the texts in it as its values, and
+        // one holding `<number>`s the numbers (slider.items).
+        let written_type = d.attr_peek(el, "type").and_then(|a| self.rd().attr_text(a));
+        let component_type = component_type.with_items(written_type.as_deref(), |tag| {
+            d.children(el)
+                .iter()
+                .any(|&k| d.kind(k) == crate::dast::NodeKind::Element && d.str(k) == tag)
+        });
         // A case is a branch its choice makes, never an element of its own.
         if component_type.plays(Role::Case) {
             return Err(Error::Unsupported(component_type.free_owned_refusal()));
@@ -874,6 +882,20 @@ impl<'a> Outlining<'a> {
                     let it = self.add_synthetic(sub, value_type, StrId::NONE);
                     self.outlined_mut(sub).children = vec![Child::Elem(it)];
                     self.add_item_body(sub, it);
+                    // Its presentational children (a matrix input's
+                    // `<label>`, CORE-REQUESTS row 20) are components of
+                    // its own, for the renderer to read (ADR 0024).
+                    let presentational: Vec<NodeId> = d
+                        .children(el)
+                        .iter()
+                        .copied()
+                        .filter(|&n| self.rd().is_presentation_child(n))
+                        .collect();
+                    if !presentational.is_empty() {
+                        let kids =
+                            self.add_children(t, Some(e), child_scope, &presentational, false);
+                        self.outlined_mut(t).elems[e.index()].children = kids;
+                    }
                 } else {
                     if let Some(vn) = self.rd().attr_name_str(el, "valueName") {
                         self.add_synthetic(sub, value_type, vn);

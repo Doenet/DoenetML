@@ -151,6 +151,16 @@ const ARGS: Record<string, Record<string, Record<string, unknown>[]>> = {
         updateValue: [{ text: "3" }, {}],
         updateRawValue: [{ rawRendererValue: "\\frac{1}{2}" }],
     },
+    spreadsheet: {
+        onChange: [
+            {
+                changes: [
+                    [0, 1, null, "x"],
+                    [1, 0, "", "2+3"],
+                ],
+            },
+        ],
+    },
     matrixInput: {
         updateNumRows: [{ numRows: 2 }],
         updateNumColumns: [{ numColumns: 3 }],
@@ -359,6 +369,7 @@ const DOC = `
 <setup><number name="hidden">$n + 2</number></setup>
 <fractionInput name="fi" prefillNumerator="1"/>
 <matrixInput name="mxi" prefill="(1,2)"/>
+<spreadsheet name="ss" minNumRows="2" minNumColumns="2"><cell>a</cell></spreadsheet>
 <givenAnswer name="ga"><p>given</p></givenAnswer>
 <subsetOfRealsInput name="sri" prefill="(0, 5)"/>
 <codeEditor name="ce" prefill="&lt;p>x&lt;/p>"/>
