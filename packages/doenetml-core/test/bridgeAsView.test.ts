@@ -277,10 +277,26 @@ showBorder="false" displayMode="inline" />`),
 
         const props = (name: string) =>
             byName(root, name).map((e) => (e.data as any).props);
-        expect(props("text")).toEqual([{ value: "hello", clickTarget: false }]);
-        expect(props("number")).toEqual([{ text: "3.25", clickTarget: false }]);
+        expect(props("text")).toEqual([
+            {
+                value: "hello",
+                clickTarget: false,
+                selectedStyle: expect.any(Object),
+            },
+        ]);
+        expect(props("number")).toEqual([
+            {
+                text: "3.25",
+                clickTarget: false,
+                selectedStyle: expect.any(Object),
+            },
+        ]);
         expect(props("math")).toEqual([
-            { latex: "x + 1", renderMode: "inline" },
+            {
+                latex: "x + 1",
+                renderMode: "inline",
+                selectedStyle: expect.any(Object),
+            },
         ]);
         expect(props("boolean")).toEqual([{ value: true }]);
         // In text a point is its coordinates' LaTeX; in a graph, its
@@ -1537,7 +1553,10 @@ describe("step 3 components", () => {
             label: "Check it",
             labelHasLatex: false,
             disabled: false,
-            selectedStyle: expect.any(Object),
+            // The style DoenetViewer fills it with (#3348).
+            selectedStyle: expect.objectContaining({
+                highContrastColor: expect.any(String),
+            }),
         });
         send("mathInput", "updateValue", { text: "x" });
         const payload = send("callAction", "callAction", {});
@@ -1596,7 +1615,10 @@ describe("step 3 components", () => {
             label: "Add",
             labelHasLatex: false,
             disabled: false,
-            selectedStyle: expect.any(Object),
+            // The style DoenetViewer fills it with (#3348).
+            selectedStyle: expect.objectContaining({
+                highContrastColor: expect.any(String),
+            }),
         });
         let payload = send("updateValue", "updateValue", {});
         expect(changed(payload, "number")).toEqual({ text: "1" });
@@ -1667,7 +1689,7 @@ describe("step 3 components", () => {
 <math>(1, 2, 3)</math>`);
         // Its pieces joined by spaces, each row of a display after
         // `\\notag`, as the current core writes them.
-        expect(props("m").latex).toBe("x^{ 3 }");
+        expect(props("m").latex).toBe("x^{3}");
         expect(all("m")[0].children).toEqual([]);
         expect(props("md")).toEqual({
             latex: "\\notag a\\\\\\notag b",
@@ -1686,9 +1708,9 @@ describe("step 3 components", () => {
 <me>f(x)=$f</me><me>g(x)=$g</me>`);
         // An `<me>` is drawn as an `<md>`.
         const me = all("md").map((e) => (e.data as any).props.latex);
-        expect(me[0]).toBe("f(x)= x^{2} + 1");
+        expect(me[0]).toBe("f(x)=x^{2} + 1");
         expect(me[1]).toBe(
-            "g(x)= \\begin{cases}\n    1 & \\text{if } x > 0\\\\\n    0 & \\text{otherwise}\n\\end{cases}",
+            "g(x)=\\begin{cases}\n    1 & \\text{if } x > 0\\\\\n    0 & \\text{otherwise}\n\\end{cases}",
         );
     });
 
@@ -1751,8 +1773,8 @@ describe("step 3 components", () => {
         expect(all("pre")[0].children).toEqual(["  y  z"]);
         // The items of an `<ol>` are numbered.
         expect(all("li").map((e) => (e.data as any).props)).toEqual([
-            { label: "1." },
-            { label: "2." },
+            { label: "1.", firstChildListItemAlignment: "none" },
+            { label: "2.", firstChildListItemAlignment: "none" },
         ]);
         expect(props("ol")).toEqual({
             listDepth: { Ol: 1 },
@@ -2108,17 +2130,21 @@ describe("the layout containers and the formatted values", () => {
 <pluralize>two mouse</pluralize> <pluralize basedOnNumber="1">dog</pluralize>
 <pluralize>goose</pluralize>
 <latex>\\frac{<number>3</number>}{2}</latex></p>`);
-        expect(props("integer")).toEqual([{ text: "3" }]);
+        expect(props("integer")).toEqual([
+            { text: "3", selectedStyle: expect.any(Object) },
+        ]);
         expect(props("intComma")).toEqual([
-            { text: "25,236,501.35" },
-            { text: "-1,234" },
+            { text: "25,236,501.35", selectedStyle: expect.any(Object) },
+            { text: "-1,234", selectedStyle: expect.any(Object) },
         ]);
         expect(props("pluralize")).toEqual([
-            { text: "two mice" },
-            { text: "dog" },
-            { text: "geese" },
+            { text: "two mice", selectedStyle: expect.any(Object) },
+            { text: "dog", selectedStyle: expect.any(Object) },
+            { text: "geese", selectedStyle: expect.any(Object) },
         ]);
-        expect(props("latex")).toEqual([{ text: "\\frac{ 3 }{2}" }]);
+        expect(props("latex")).toEqual([
+            { text: "\\frac{ 3 }{2}", selectedStyle: expect.any(Object) },
+        ]);
     });
 
     it("shows a displayWithCommas group's children separated by commas", async () => {
@@ -2230,9 +2256,16 @@ describe("the layout containers and the formatted values", () => {
                 width: { size: 80, isAbsolute: false },
                 height: null,
                 topBorder: "minor",
+                // Its own settings, as written or the default, for the
+                // PreTeXt export to write where they were set.
+                hAlign: "end",
+                vAlign: "middle",
+                startBorder: "none",
+                bottomBorder: "medium",
+                endBorder: "none",
                 numColumns: 3,
-                listItemInlineAlignment: "none",
                 renderInlineForListItem: false,
+                listItemInlineAlignment: "none",
                 columnSpecs: [
                     {
                         width: { size: 25, isAbsolute: false },
@@ -2256,8 +2289,20 @@ describe("the layout containers and the formatted values", () => {
             },
         ]);
         expect(props("row")).toEqual([
-            { startBorder: "minor", vAlign: "top" },
-            { startBorder: "none", vAlign: "center" },
+            {
+                startBorder: "minor",
+                hAlign: "end",
+                bottomBorder: "medium",
+                header: true,
+                vAlign: "top",
+            },
+            {
+                startBorder: "none",
+                hAlign: "start",
+                bottomBorder: "medium",
+                header: false,
+                vAlign: "center",
+            },
         ]);
         expect(props("cell")).toEqual([
             {
@@ -2708,7 +2753,9 @@ describe("derived geometry", () => {
 <curve through="(1,2) (3,4)"/>
 <equilibriumCurve stable="false" through="(0,0) (1,1)" switchable/>
 </graph>`);
-        const [f, pw, par, spline, eq] = all("polyline");
+        const [f, pw, par, spline] = all("polyline");
+        // Named for its own type, as DoenetViewer's renderer is.
+        const [eq] = all("equilibriumCurve");
         // Cut to the domain: from 0 to the graph's 2.
         expect(props(f).numericalVertices[0]).toEqual([0, 0]);
         expect(props(f).numericalVertices[199]).toEqual([2, 4]);
@@ -2755,7 +2802,8 @@ describe("derived geometry", () => {
             switchable: false,
         });
         expect(props(end)).toMatchObject({ open: true, switchable: false });
-        const [line] = all("line");
+        // Named for its own type, as DoenetViewer's renderer is.
+        const [line] = all("equilibriumLine");
         expect(props(line)).toEqual({
             numericalPoints: [
                 [0, 1],
@@ -2763,10 +2811,8 @@ describe("derived geometry", () => {
             ],
             dashed: false,
             switchable: true,
-            labelForGraph: "",
-            labelHasLatex: false,
-            movable: true,
-            selectedStyle: expect.any(Object),
+            // Its label and style, as a line's (#2921).
+            ...noLabel(),
         });
 
         let payload = send(stable.data.id, "point", "switchPoint", {});

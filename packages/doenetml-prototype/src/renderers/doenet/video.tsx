@@ -13,6 +13,7 @@ import {
     type VideoSample,
     type VideoWatchRecord,
 } from "./_video-watch-tracker";
+import { blockLayout, inlineLayout } from "./_media-layout";
 import "./video.css";
 
 type VideoData = {
@@ -42,33 +43,6 @@ type VideoData = {
 function widthCss(width: VideoData["props"]["width"] | undefined) {
     if (!width || !Number.isFinite(width.size)) return undefined;
     return width.isAbsolute ? `${width.size}px` : `${width.size}%`;
-}
-
-/** The current viewer's block layout of an image or a video
- * (`getNonInlineMediaLayoutStyles`). */
-function blockLayout(horizontalAlign: string, mediaWidth: string | undefined) {
-    const justifyContent = ["left", "center", "right"].includes(horizontalAlign)
-        ? horizontalAlign
-        : "center";
-    return {
-        outerStyle: {
-            display: "flex",
-            justifyContent,
-            margin: "12px 0",
-        } as React.CSSProperties,
-        innerStyle: { width: "100%" } as React.CSSProperties,
-        mediaContainerStyle: {
-            display: "flex",
-            justifyContent,
-            width: "100%",
-        } as React.CSSProperties,
-        mediaColumnStyle: {
-            display: "flex",
-            flexDirection: "column",
-            width: mediaWidth,
-            maxWidth: "100%",
-        } as React.CSSProperties,
-    };
 }
 
 /** The file type a `<source>` names from its URL's extension. */
@@ -444,13 +418,9 @@ export const Video: BasicComponentWithPassthroughChildren<VideoData> = ({
                 tabIndex={0}
                 className="video"
                 id={`${id}-container`}
-                style={{
-                    display: "inline-block",
-                    verticalAlign: "middle",
-                    margin: "12px 0",
-                }}
+                style={inlineLayout.outerStyle}
             >
-                <div style={{ display: "inline-flex", alignItems: "start" }}>
+                <div style={inlineLayout.innerStyle}>
                     {videoTag}
                     {description}
                 </div>

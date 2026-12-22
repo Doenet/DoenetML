@@ -93,6 +93,19 @@ function grids(board: JSG.Board) {
 }
 
 describe("a graph's layout", () => {
+    test("is named by its short description, as DoenetViewer's is", () => {
+        drawGraph({ shortDescription: "An empty graph" });
+        const description = host.querySelector<HTMLElement>("#g-description")!;
+        expect(description.getAttribute("role")).toBe("img");
+        expect(description.getAttribute("aria-label")).toBe("An empty graph");
+        expect(description.getAttribute("aria-hidden")).toBe("false");
+        // The board is in it, the objects' anchors after the board.
+        expect(description.querySelector(":scope > .jxgbox#g")).not.toBeNull();
+        // Without one, it is not an image (an unnamed one is an axe violation).
+        redraw({ shortDescription: "" });
+        expect(description.getAttribute("role")).toBeNull();
+        expect(description.getAttribute("aria-label")).toBeNull();
+    });
     test("is as wide and as tall as the core settled, with or without a border", () => {
         drawGraph({
             width: { size: 425, isAbsolute: true },

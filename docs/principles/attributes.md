@@ -148,7 +148,7 @@ expectedFailures:
         fails:
             - "after the load: $t.tableName is"
             - "after the load: $u.tableName is"
-            - 'after the load: unexpected error cells-bad-attribute-value at "<table name=\"t\" number>'
+            - 'after the load: unexpected error cells-bad-attribute-value at "number"'
 ```
 
 ```yaml case
@@ -175,8 +175,6 @@ expectedFailures:
         fails:
             - "after the load: $t.tableName is"
             - "after the load: $u.tableName is"
-            - 'after the load: no error at "number=\"maybe\""'
-            - 'after the load: unexpected error cells-bad-attribute-value at "<table name=\"t\" number=\"maybe\">'
 ```
 
 ### ATTRIBUTES-2.1: a reader's change to an attribute written as plain text is kept

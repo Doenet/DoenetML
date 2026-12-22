@@ -40,13 +40,6 @@ def test_malformed_xml_raises_conversion_error():
         convert_doenetml_to_pretext("<<<not valid xml at all>>>")
 
 
-# The converter runs on the cells core by default. Strict, so the test fails
-# once the cells core passes it, and the mark goes.
-@pytest.mark.xfail(
-    strict=True,
-    reason="#2952: on the cells core, an xref's target id is undefined "
-    "(doenet-id-undefined, not fragment0-doenet-id-1)",
-)
 def test_convert_multiple_snapshots():
     """Compare convert_multiple output against approved snapshots."""
     case = SNAPSHOTS["convert_multiple_with_refs"]

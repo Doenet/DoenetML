@@ -245,9 +245,14 @@ export function CheckWorkButton({
 export function SubmitAllButton({
     node,
     htmlId,
+    unwrapped = false,
 }: {
     node: { name: string; data: { id: number; props: CheckWorkProps } };
     htmlId?: string;
+    /** Draw the button alone, without the block around it: a list and a
+     * list item end with it on their own last line, as `DoenetViewer`'s
+     * `list.tsx` draws it. */
+    unwrapped?: boolean;
 }) {
     const onServer = useAppSelector(renderingOnServerSelector);
     const dispatch = useAppDispatch();
@@ -274,28 +279,29 @@ export function SubmitAllButton({
     if (!createSubmitAllButton || onServer) {
         return null;
     }
-    return (
-        <div className="section-check-work">
-            <CheckWorkButton
-                id={suffixedId(htmlId, "_button")}
-                state={validationState({
-                    justSubmitted: justSubmitted && (numSubmissions ?? 0) > 0,
-                    numAttemptsLeft,
-                    creditAchieved,
-                })}
-                creditAchieved={creditAchieved}
-                showCorrectness={showCorrectness}
-                label={
-                    (showCorrectness
-                        ? submitLabel
-                        : submitLabelNoCorrectness) ??
-                    (showCorrectness ? "Check Work" : "Submit Response")
-                }
-                showText={true}
-                numAttemptsLeft={numAttemptsLeft}
-                pending={pending}
-                onSubmit={submitWithPending}
-            />
-        </div>
+    const button = (
+        <CheckWorkButton
+            id={suffixedId(htmlId, "_button")}
+            state={validationState({
+                justSubmitted: justSubmitted && (numSubmissions ?? 0) > 0,
+                numAttemptsLeft,
+                creditAchieved,
+            })}
+            creditAchieved={creditAchieved}
+            showCorrectness={showCorrectness}
+            label={
+                (showCorrectness ? submitLabel : submitLabelNoCorrectness) ??
+                (showCorrectness ? "Check Work" : "Submit Response")
+            }
+            showText={true}
+            numAttemptsLeft={numAttemptsLeft}
+            pending={pending}
+            onSubmit={submitWithPending}
+        />
+    );
+    return unwrapped ? (
+        button
+    ) : (
+        <div className="section-check-work">{button}</div>
     );
 }
