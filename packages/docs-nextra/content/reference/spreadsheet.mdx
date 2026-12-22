@@ -370,8 +370,9 @@ expect:
 
 Add `fixed` to a `<cell>{:dn}` and the user cannot change it: the cell is greyed and clicking it
 opens no editor, though it can still be selected and copied. Use it to protect labels and computed
-results while leaving the data cells open. Adding `fixed` to a `<row>{:dn}` fixes every cell of
-that row, and adding it to the `<spreadsheet>{:dn}` itself makes the whole grid read-only.
+results while leaving the data cells open. Adding `fixed` to a `<row>{:dn}`, a `<column>{:dn}` or
+a `<cellBlock>{:dn}` fixes the cells written inside it, and adding it to the `<spreadsheet>{:dn}`
+itself makes the whole grid read-only.
 
 
 

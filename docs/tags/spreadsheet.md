@@ -32,8 +32,10 @@ here names the principle:
   (PROPERTIES-2.1): `$s.minNumRows`, `$s.rowHeaders`, `$s.hiddenColumns`;
 - a change written to a cell's `math` or `text`, by an input bound to it, changes what the cell
   holds, and the spreadsheet with it (PROPERTIES-1.2);
-- `fixed` and `disabled` on a spreadsheet, a row or a cell, or on a container around them, keep the
-  reader from typing into its cells (INHERITANCE-1.1, INHERITANCE-1.4, INHERITANCE-1.5);
+- `fixed` and `disabled` on a spreadsheet, or on a container around it, keep the reader from typing
+  into its cells (INHERITANCE-1.1, INHERITANCE-1.4, INHERITANCE-1.5); on a `<cell>`, a `<row>`, a
+  `<column>` or a `<cellBlock>`, they keep the reader from typing into the cells written inside that
+  tag, and no others (`spreadsheet.reader-edits`);
 - what a `<repeat>`, a `<group>` or a `<select>` makes in a spreadsheet or a row is cells or rows in
   their places (PLACEMENT-1.1, PLACEMENT-1.2);
 - `<spreadsheet extend="$s"/>` is the spreadsheet again, its cells shared, and rows written inside
@@ -1276,9 +1278,13 @@ every reference to the cell follow it (`$s.cellB3`, `<cell extend="$s.cellB3"/>`
 `<cell>` written at that place, with its references and extends (PROPERTIES-1.2, REFERENCES-1.4); a
 formula typed is computed. Clearing a cell leaves the empty text. A cell copied into another
 spreadsheet is the same cell, so typing into either changes both. What the reader typed is saved
-and restored (SAVING-2.1). A grid a reader can type into is drawn as one; a fixed cell, and a cell of a fixed row, is drawn
-as one they can't type into, and a fixed or disabled spreadsheet as a grid they can't type into
-at all. A cell of a header row can still be typed into.
+and restored (SAVING-2.1). `fixed` or `disabled` on a `<cell>`, a `<row>`, a `<column>` or a
+`<cellBlock>` keeps the reader from typing into the cells written inside that tag, as on the
+spreadsheet itself, and into no others (#3250): a cell a `<row>` places in a fixed column isn't
+inside the `<column>`, so it can still be typed into, and so can a cell placed in a block's rows
+and columns from outside the block, and a place no cell is written in. A grid a reader can type
+into is drawn as one, with each cell they can't type into drawn so; a fixed or disabled spreadsheet
+is drawn as a grid they can't type into at all. A cell of a header row can still be typed into.
 
 ```yaml case
 name: fixed cells, a fixed row's cells, and a fixed or disabled spreadsheet can't be typed into
@@ -1305,6 +1311,131 @@ expectedFailures:
             - "after the load: renders s: editable"
             - "after the load: renders s: fixedCells"
             - 'after the load: unexpected error cells-unsupported-attribute at "<spreadsheet name=\"d\" disabled minNumRows=\"1\" minNumColumns=\"1\"/>"'
+```
+
+```yaml case
+name: fixed on a column or a block keeps typing out of the cells written inside it, not a cell a row places in the column or one placed in the block from outside
+doenetML: |
+    <spreadsheet name="c" minNumRows="3" minNumColumns="3">
+      <column colNum="B" fixed><cell>c1</cell><cell>c2</cell></column>
+      <row rowNum="3"><cell>r1</cell><cell>r2</cell></row>
+      <cell rowNum="1" colNum="C">o</cell>
+    </spreadsheet>
+    <spreadsheet name="b" minNumRows="4" minNumColumns="4">
+      <cellBlock rowNum="2" colNum="B" fixed>
+        <row><cell>a</cell><cell>b</cell></row>
+        <row><cell>c</cell></row>
+      </cellBlock>
+      <cell rowNum="3" colNum="C">out</cell>
+      <row rowNum="4"><cell>r1</cell><cell>r2</cell></row>
+    </spreadsheet>
+expect:
+    renders:
+        c:
+            kind: spreadsheet
+            rows: [["", c1, o], ["", c2, ""], [r1, r2, ""]]
+            editable: true
+            fixedCells: [B1, B2]
+        b:
+            kind: spreadsheet
+            rows: [["", "", "", ""], ["", a, b, ""], ["", c, out, ""], [r1, r2, "", ""]]
+            editable: true
+            fixedCells: [B2, C2, B3]
+expectedFailures:
+    cells:
+        ref: "#2970"
+        reason: "a spreadsheet is drawn as a plain table of its cells in written order, with no headers, least size, hiding, fixed rows or typing"
+        fails:
+            - "after the load: renders c: rows"
+            - "after the load: renders c: editable"
+            - "after the load: renders c: fixedCells"
+            - "after the load: renders b: rows[1]"
+            - "after the load: renders b: rows[2]"
+            - "after the load: renders b: rows[3]"
+            - "after the load: renders b: rows[4]"
+            - "after the load: renders b: editable"
+            - "after the load: renders b: fixedCells"
+```
+
+```yaml case
+name: disabled on a cell, a row, a column or a block keeps typing out of the cells written inside it, and no others
+doenetML: |
+    <spreadsheet name="l" minNumRows="2" minNumColumns="2">
+      <cell disabled>x</cell><cell>y</cell>
+    </spreadsheet>
+    <spreadsheet name="r" minNumRows="2" minNumColumns="3">
+      <row disabled><cell>x</cell><cell>x2</cell></row>
+      <row><cell>y</cell></row>
+    </spreadsheet>
+    <spreadsheet name="c" minNumRows="3" minNumColumns="3">
+      <column colNum="B" disabled><cell>c1</cell><cell>c2</cell></column>
+      <row rowNum="3"><cell>r1</cell><cell>r2</cell></row>
+      <cell rowNum="1" colNum="C">o</cell>
+    </spreadsheet>
+    <spreadsheet name="b" minNumRows="4" minNumColumns="4">
+      <cellBlock rowNum="2" colNum="B" disabled>
+        <row><cell>a</cell><cell>b</cell></row>
+        <row><cell>c</cell></row>
+      </cellBlock>
+      <cell rowNum="3" colNum="C">out</cell>
+      <row rowNum="4"><cell>r1</cell><cell>r2</cell></row>
+    </spreadsheet>
+expect:
+    renders:
+        l:
+            kind: spreadsheet
+            rows: [[x, y], ["", ""]]
+            editable: true
+            fixedCells: [A1]
+        r:
+            kind: spreadsheet
+            rows: [[x, x2, ""], [y, "", ""]]
+            editable: true
+            fixedCells: [A1, B1]
+        c:
+            kind: spreadsheet
+            rows: [["", c1, o], ["", c2, ""], [r1, r2, ""]]
+            editable: true
+            fixedCells: [B1, B2]
+        b:
+            kind: spreadsheet
+            rows: [["", "", "", ""], ["", a, b, ""], ["", c, out, ""], [r1, r2, "", ""]]
+            editable: true
+            fixedCells: [B2, C2, B3]
+expectedFailures:
+    js:
+        ref: "#4156"
+        reason: "disabled on a cell, a row, a column or a block leaves its cells open to typing"
+        fails:
+            - "after the load: renders l: fixedCells"
+            - "after the load: renders r: fixedCells"
+            - "after the load: renders c: fixedCells"
+            - "after the load: renders b: fixedCells"
+    cells:
+        ref: "#2982, #2970"
+        reason: "disabled is unsupported on a cell, a row, a column and a block, and a spreadsheet is drawn as a plain table of its cells in written order, with no least size or typing"
+        fails:
+            - "after the load: renders l: rows"
+            - "after the load: renders l: editable"
+            - "after the load: renders l: fixedCells"
+            - "after the load: renders r: rows"
+            - "after the load: renders r: editable"
+            - "after the load: renders r: fixedCells"
+            - "after the load: renders c: rows[1]"
+            - "after the load: renders c: rows[2]"
+            - "after the load: renders c: rows[3]"
+            - "after the load: renders c: editable"
+            - "after the load: renders c: fixedCells"
+            - "after the load: renders b: rows[1]"
+            - "after the load: renders b: rows[2]"
+            - "after the load: renders b: rows[3]"
+            - "after the load: renders b: rows[4]"
+            - "after the load: renders b: editable"
+            - "after the load: renders b: fixedCells"
+            - 'after the load: unexpected error cells-unsupported-attribute at "<cell disabled>x</cell>"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<row disabled><cell>x</cell><cell>x2</cell></row>"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<column colNum=\"B\" disabled><cell>c1</cell><cell>c2</cell></column>"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<cellBlock rowNum=\"2\" colNum=\"B\" disabled>\n    <row><cell>a</cell><cell>b</cell></row>\n    <row><cell>c</cell></row>\n  </cellBlock>"'
 ```
 
 ```yaml case
@@ -1801,6 +1932,8 @@ expectedFailures:
 - **An index into a range** (`$s.rangeB2C3[1][2]`): no statement yet.
 - **`addChildren` and `deleteChildren`**, the actions that add cells and rows to a spreadsheet, and
   to its extend: no statement yet (#2701).
+- **A spreadsheet as content** (#2701): a list of spreadsheets is `type="content"`, and a
+  `<shuffle>` mixes spreadsheets with `<p>`s: no case yet.
 - **A `<dataFrame>`** in a spreadsheet supplies its cells: it isn't a tag of the schema, and has no
   statement.
 - The meta properties every tag has (`hidden`, `disabled`, `fixed`, `fixLocation`, `styleNumber`,
