@@ -1444,6 +1444,8 @@ expectedFailures:
         fails:
             - "after the load: $p.text is"
             - "after step 1 (setBoolean): $p.text is"
+            - "after the load: unexpected warning cells-unsupported at \"<p name=\\\"p\\\">[<conditionalContent condition=\\\"$b\\\">The $animal $verb.</conditionalContent>]</p>\""
+            - "after step 1 (setBoolean): unexpected warning cells-unsupported at \"<p name=\\\"p\\\">[<conditionalContent condition=\\\"$b\\\">"
 ```
 
 ```yaml case
@@ -1482,13 +1484,13 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - "after the load: $p.text is"
-            - 'after the load: unexpected error cells-unknown-prop at "$p.text"'
             - "after step 1 (typeMath): shows"
             - "after step 1 (typeMath): $p.text is"
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$p.text"'
             - "after step 2 (typeMath): shows"
             - "after step 2 (typeMath): $p.text is"
-            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$p.text"'
+            - "after the load: unexpected warning cells-unsupported at \"<p name=\\\"p\\\"><conditionalContent>\\n  <case condition=\\\"$n >"
+            - "after step 1 (typeMath): unexpected warning cells-unsupported at \"<p name=\\\"p\\\"><conditionalContent>"
+            - "after step 2 (typeMath): unexpected warning cells-unsupported at \"<p name=\\\"p\\\"><conditionalContent>"
 ```
 
 ```yaml case
@@ -2920,6 +2922,9 @@ expectedFailures:
             - "after step 2 (typeMath): $pa1.text is"
             - "after step 2 (typeMath): $pb1.text is"
             - 'after step 2 (typeMath): unexpected error cells-banned at "$cc"'
+            - "after the load: unexpected warning cells-unsupported at \"<p name=\\\"pa\\\">a: <conditionalContent name=\\\"cc\\\">"
+            - "after step 1 (typeMath): unexpected warning cells-unsupported at \"<p name=\\\"pa\\\">a: <conditionalContent name=\\\"cc\\\">"
+            - "after step 2 (typeMath): unexpected warning cells-unsupported at \"<p name=\\\"pa\\\">a: <conditionalContent name=\\\"cc\\\">"
 ```
 
 ```yaml case

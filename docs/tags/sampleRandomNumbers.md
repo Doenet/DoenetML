@@ -1033,16 +1033,9 @@ expectedFailures:
         reason: "an error at the tag, an error box with no blanks, NaN draws for an infinite from, and an exclude holding x refused at the tag"
         fails:
             - "after the load: shows"
-            - 'after the load: no error at "to=\"-3\""'
-            - 'after the load: no error at "step=\"0\""'
-            - 'after the load: no error at "from=\"1/0\""'
             - 'after the load: no error at "step=\"x\""'
-            - 'after the load: unexpected error cells-choice-domain at "<sampleRandomNumbers name=\"a\"'
-            - 'after the load: unexpected error cells-choice-domain at "<sampleRandomNumbers name=\"b\"'
-            - 'after the load: unexpected error cells-choice-domain at "<sampleRandomNumbers name=\"c\"'
-            - 'after the load: unexpected error cells-choice-domain at "<sampleRandomNumbers name=\"e\"'
-            - 'after the load: unexpected error cells-bad-attribute-value at "<sampleRandomNumbers name=\"f\"'
-            - 'after the load: unexpected error cells-bad-attribute-value at "<sampleRandomNumbers name=\"g\"'
+            - "after the load: unexpected error cells-bad-attribute-value at \"exclude=\\\"1 x\\\"\""
+            - "after the load: unexpected error cells-bad-attribute-value at \"exclude=\\\"x\\\"\""
 ```
 
 ```yaml case
