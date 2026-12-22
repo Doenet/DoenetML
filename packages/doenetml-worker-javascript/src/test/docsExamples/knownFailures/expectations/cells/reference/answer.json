@@ -6,7 +6,6 @@
             "unexpected error cells-unsupported-attribute at \"<triggerSet anchor=",
             "unexpected error cells-unknown-prop at \"$fPrime.styleNumber",
             "unexpected error cells-unknown-prop at \"$f.styleNumber",
-            "unexpected error cells-unsupported-attribute at \"<label forObject=",
             "unexpected error cells-unsupported at \"<answer name=\\\"ans1\\\">",
             "after step 1 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
         ]
