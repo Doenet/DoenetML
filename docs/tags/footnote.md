@@ -12,9 +12,9 @@ shows as its marker.
 
 ### footnote.marker: footnotes are numbered in order, and a footnote's `text` is its content
 
-**Statement.** The footnotes of a document are numbered 1, 2, 3, … in the order shown, each drawn
-as its number in brackets, `[1]`, where it is written; its content is shown when the reader asks for
-it. `$f.text` is its content's text.
+**Statement.** The footnotes of a document are numbered 1, 2, 3, … in the order written, each
+drawn as its number in brackets, `[1]`, where it is written; its content is shown when the reader
+asks for it, which no step does yet, so no case checks it. `$f.text` is its content's text.
 
 ```yaml case
 name: footnotes are numbered in order, and drawn as their markers

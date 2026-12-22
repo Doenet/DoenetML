@@ -79,9 +79,9 @@ expect:
 
 ```yaml case
 name: past the width, a panel with no width gets none, and a short vAligns leaves the rest at the top
-doenetML: <sideBySide name="s" widths="50% 50%" vAligns="middle"><p>a</p><p>b</p><p>c</p></sideBySide>
+doenetML: <sideBySide name="s" widths="75% 50%" vAligns="middle"><p>a</p><p>b</p><p>c</p></sideBySide>
 expect:
     shows: a b c
     renders:
-        s: { widths: [50, 50, 0], margins: [0, 0], valigns: [middle, top, top] }
+        s: { widths: [60, 40, 0], margins: [0, 0], valigns: [middle, top, top] }
 ```

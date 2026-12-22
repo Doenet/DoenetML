@@ -12,7 +12,7 @@ and then its caption.
 
 ### figure.caption: figures are numbered in order, and the caption follows the content
 
-**Statement.** The figures of a document are numbered 1, 2, 3, … in the order shown, on one counter
+**Statement.** The figures of a document are numbered 1, 2, 3, … in the order written, on one counter
 shared with the tables, not the sections'. A figure draws its content, then its caption: "Figure 1: " and its `<caption>`, or "Figure
 2" when it has none.
 
