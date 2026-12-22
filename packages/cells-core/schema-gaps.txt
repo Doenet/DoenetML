@@ -515,7 +515,6 @@ binCounts.styleNumber              #2866
 block.styleNumber                  #2866
 blockQuote.styleNumber             #2866
 boolean.styleNumber                #2866
-boolean.text                       #2866
 booleanInput@anchor                #2866
 booleanInput@draggable             #2866
 booleanInput@positionFromAnchor    #2866
@@ -614,7 +613,6 @@ choice.styleNumber                 #2866
 choiceInput@bindValueTo            #2866
 choiceInput.styleNumber            #2866
 choiceInput.values                 #2866
-circle@draggable                   #2866
 circle@flipFunction                #2866
 circle@numDiscretizationPoints     #2866
 circle@splineForm                  #2866
@@ -1187,9 +1185,6 @@ isInteger.styleNumber              #2866
 isInteger.text                     #2866
 isNumber.styleNumber               #2866
 isNumber.text                      #2866
-label@anchor                       #2866
-label@draggable                    #2866
-label@positionFromAnchor           #2866
 label.draggable                    #2866
 label.latex                        #2866
 label.styleNumber                  #2866

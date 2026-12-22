@@ -4,7 +4,6 @@
         "reason": "anchor is an unsupported attribute on a <label> in a graph, which isn't drawn (#3293), and a label has no latex property (#3001)",
         "fails": [
             "after the load: shows",
-            "after the load: unexpected error cells-unsupported-attribute at \"<label anchor",
             "after the load: unexpected error cells-unknown-prop at \"$label1.latex\""
         ]
     },
@@ -20,16 +19,7 @@
         "reason": "anchor is an unsupported attribute on a <label> in a graph, which isn't drawn (#3293), and a label has no text property (#3001)",
         "fails": [
             "after the load: shows",
-            "after the load: unexpected error cells-unsupported-attribute at \"<label anchor",
             "after the load: unexpected error cells-unknown-prop at \"$label1.text\""
-        ]
-    },
-    "reference/label.mdx#4fc520f34f": {
-        "ref": "#3293",
-        "reason": "anchor is an unsupported attribute on a <label> in a graph, which isn't drawn: an error box",
-        "fails": [
-            "after the load: shows",
-            "after the load: unexpected error cells-unsupported-attribute at \"<label anchor"
         ]
     },
     "reference/label.mdx#5ddd6f3498": {
@@ -42,8 +32,6 @@
         "reason": "anchor is an unsupported attribute on a <label> in a graph, which isn't drawn (#3293), and draggable is neither an attribute nor a property of a label (#3001)",
         "fails": [
             "after the load: shows",
-            "after the load: unexpected error cells-unsupported-attribute at \"<label anchor",
-            "after the load: unexpected error cells-unsupported-attribute at \"<label draggable",
             "after the load: unexpected error cells-unknown-prop at \"$label1.draggable\""
         ]
     },
@@ -54,14 +42,6 @@
             "after the load: shows",
             "after step 1 (typeText): shows",
             "unexpected error cells-unsupported-attribute at \"<textInput name=\\\"input\\\" anchor"
-        ]
-    },
-    "reference/label.mdx#9c56f5145f": {
-        "ref": "#3293",
-        "reason": "anchor is an unsupported attribute on a <label> in a graph, which isn't drawn: an error box",
-        "fails": [
-            "after the load: shows",
-            "after the load: unexpected error cells-unsupported-attribute at \"<label anchor"
         ]
     },
     "reference/label.mdx#bc03f29e5b": {

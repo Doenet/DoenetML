@@ -42,6 +42,15 @@ impl<'a> SourceReader<'a> {
         {
             return prop_is_text(self.outlined(bt).elems[be.index()].component_type, None);
         }
+        // A whole `<select type="text">`: the text it picks.
+        if let (Body::Choice(_), [_]) = (&elem.body, names)
+            && elem.node != NodeId::NONE
+            && d.attr_peek(elem.node, "type")
+                .and_then(|a| self.attr_text(a))
+                .is_some_and(|ty| ty.trim().eq_ignore_ascii_case("text"))
+        {
+            return true;
+        }
         let prop = names.get(1).map(|&p| d.strings.get(p).trim());
         prop_is_text(elem.component_type, prop)
     }

@@ -292,6 +292,14 @@ spec! {
         expect { "a.value" = 0, "b.value" = 1, "c.value" = 0, "d.value" = 1 }
     }
 
+    // A `<select type="text">` is the text it picks: compared as a text is.
+    case "a select of texts compares as a text" {
+        doenet r#"<select name="set" type="text">A B</select>
+                  <boolean name="a">$set=A</boolean>
+                  <boolean name="b">$set = A or $set = B</boolean>"#;
+        expect { "b.value" = 1 }
+    }
+
     // VALUES-1.4: a text where a boolean is wanted is a type mix, and false.
     case "a text element alone is a type mix" {
         doenet r#"<boolean name="b"><text>true</text></boolean>"#;

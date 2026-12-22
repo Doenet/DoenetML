@@ -174,6 +174,25 @@ fn operator_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     ])
 }
 
+/// A math display's `latexTemplate` and `embeddedInputs`, when it has
+/// inputs to draw over slots of it.
+fn insert_template(template: Option<(String, Vec<u32>)>, out: &mut Props) {
+    if let Some((template, ids)) = template {
+        out.insert("latexTemplate".into(), template.into());
+        out.insert("embeddedInputs".into(), ids.into());
+    }
+}
+
+/// What a display keeps of its children: an input written in it (an
+/// `<me>`'s), or a row that holds one (an `<md>`'s).
+fn display_input_or_row(doc: &Document, k: CompIdx) -> bool {
+    embedded_input(doc, k)
+        || (doc.component_type(k).tag() == "mrow"
+            && doc
+                .children(k)
+                .any(|child| matches!(child, Child::Component(i) if embedded_input(doc, i))))
+}
+
 /// The contracts of the values and math, by tag.
 pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
     let with = |props: fn(&mut Reader<'_>, CompIdx) -> Props| Contract {
@@ -232,10 +251,7 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                         ("latex", r.children_latex(c, " ").into()),
                         ("renderMode", "inline".into()),
                     ]);
-                    if let Some((template, ids)) = r.children_template(c) {
-                        out.insert("latexTemplate".into(), template.into());
-                        out.insert("embeddedInputs".into(), ids.into());
-                    }
+                    insert_template(r.children_template(c), &mut out);
                     insert_text_style(r, c, &mut out);
                     out
                 }),
@@ -250,38 +266,69 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                 // sent by its own name, as the current core sends it: an
                 // exporter writes its lines as one equation, not as rows.
                 name_of: Some(|doc, c, _| (doc.written_tag(c) == Some("me")).then_some("me")),
+                // An input written in it, or in one of its rows, is drawn
+                // over a slot of the display, as in an `<m>`: its inputs,
+                // or the rows that hold them, are its only children.
+                only_children: Some(display_input_or_row),
+                no_children: false,
                 ..bare_with(|r, c| {
                     let rows = children_of_type(r.doc, c, "mrow").len();
-                    props([
+                    let mut out = props([
                         ("latex", r.md_latex(c).into()),
                         (
                             "renderMode",
                             if rows > 1 { "align" } else { "display" }.into(),
                         ),
-                    ])
+                    ]);
+                    insert_template(r.md_template(c), &mut out);
+                    out
                 })
+            },
+        ),
+        // A row of an `<md>` that holds an input: drawn as nothing of its
+        // own, the display typesets it, but its inputs, its only children,
+        // over their slots in the display's (`typesetByParent`, as the
+        // current core's `<mrow>`).
+        (
+            "mrow",
+            Contract {
+                props: Some(|_, _| props([("typesetByParent", true.into())])),
+                only_children: Some(embedded_input),
+                ..Contract::default()
             },
         ),
         // A numbered equation (ADR 0044, amended): `<men>` is drawn
         // numbered by its tag; `<mdn>` as an `<md>`, its rows tagged.
         (
             "men",
-            bare_with(|r, c| {
-                props([
-                    ("latex", r.children_latex(c, " ").into()),
-                    ("renderMode", "numbered".into()),
-                    ("equationTag", r.text(c, "equationTag").into()),
-                ])
-            }),
+            Contract {
+                only_children: Some(embedded_input),
+                no_children: false,
+                ..bare_with(|r, c| {
+                    let mut out = props([
+                        ("latex", r.children_latex(c, " ").into()),
+                        ("renderMode", "numbered".into()),
+                        ("equationTag", r.text(c, "equationTag").into()),
+                    ]);
+                    insert_template(r.children_template(c), &mut out);
+                    out
+                })
+            },
         ),
         (
             "mdn",
-            bare_with(|r, c| {
-                props([
-                    ("latex", r.md_latex(c).into()),
-                    ("renderMode", "align".into()),
-                ])
-            }),
+            Contract {
+                only_children: Some(display_input_or_row),
+                no_children: false,
+                ..bare_with(|r, c| {
+                    let mut out = props([
+                        ("latex", r.md_latex(c).into()),
+                        ("renderMode", "align".into()),
+                    ]);
+                    insert_template(r.md_template(c), &mut out);
+                    out
+                })
+            },
         ),
         // A number shown as math notation.
         ("clampNumber", with(math_props)),
