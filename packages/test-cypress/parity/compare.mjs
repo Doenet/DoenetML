@@ -182,12 +182,33 @@ function frameAsPage(nodes) {
         const comp = canonicalComp(n.comp);
         return comp === n.comp ? n : { ...n, comp };
     });
+    // A document drawn inside a component (the viewer a `<codeEditor
+    // showResults>` renders) is that component's: its frame and margins
+    // are not the page's.
+    const host = (k) => {
+        for (let q = nodes[k].p; q >= 0 && q < nodes.length; q = nodes[q].p) {
+            const c = nodes[q].comp;
+            if (c !== "document" && c !== "(page)") return c;
+        }
+        return null;
+    };
+    nodes = nodes.map((n, k) => {
+        if (n.comp !== "document") return n;
+        const c = host(k);
+        return c ? { ...n, comp: c } : n;
+    });
     const root = rootOf(nodes);
     if (!root) return nodes;
     const i = nodes.indexOf(root);
-    if (!nodes.slice(0, i).some((n) => n.comp === "document")) return nodes;
+    // what the `document` renderer draws outside the root (the frame
+    // around it, the `div.before-keyboard` after it) is page chrome
+    const inRoot = (k) => {
+        for (let q = k; q >= 0 && q < nodes.length; q = nodes[q].p)
+            if (q === i) return true;
+        return false;
+    };
     return nodes.map((n, k) =>
-        k < i && n.comp === "document" ? { ...n, comp: "(page)" } : n,
+        n.comp === "document" && !inRoot(k) ? { ...n, comp: "(page)" } : n,
     );
 }
 
@@ -255,7 +276,10 @@ export function compareRenders(js, proto) {
     // what differs between the two document roots: an inherited difference
     // equal to one of these comes from the page, not from the renderer it
     // shows up in (the roots themselves rarely match: `div` vs `article`)
-    if (rootA && rootB && lineOf(rootA) !== lineOf(rootB)) {
+    // The prototype's root carries `doenet-document`, which its CSS scoping
+    // and theme variables hang on; the class alone is no difference.
+    const rootLine = (n) => lineOf(n).replace(/\.doenet-document\b/, "");
+    if (rootA && rootB && rootLine(rootA) !== rootLine(rootB)) {
         dom.push({ side: "old", comp: "document", line: lineOf(rootA) });
         dom.push({ side: "new", comp: "document", line: lineOf(rootB) });
     }
@@ -270,56 +294,94 @@ export function compareRenders(js, proto) {
             new: v,
         });
     }
-    let ia = 0;
-    let ib = 0;
-    for (const part of parts) {
-        const n = part.count ?? part.value.length;
-        if (part.added) {
-            for (let k = 0; k < n; k++, ib++) {
-                dom.push({
-                    side: "new",
-                    comp: B[ib].comp,
-                    line: lineOf(B[ib]),
-                });
-            }
-        } else if (part.removed) {
-            for (let k = 0; k < n; k++, ia++) {
-                dom.push({
-                    side: "old",
-                    comp: A[ia].comp,
-                    line: lineOf(A[ia]),
-                });
-            }
-        } else {
-            for (let k = 0; k < n; k++, ia++, ib++) {
-                matched.set(ia, ib);
-                // the roots' style differences are the page's, reported above
-                if (A[ia] === rootA) continue;
-                const sd = styleDiff(A[ia].style, B[ib].style);
-                if (!sd) continue;
-                diffs.set(ia, sd);
-                const pa = A[ia].p;
-                const parentDiff =
-                    pa >= 0 && matched.get(pa) === B[ib].p
-                        ? diffs.get(pa)
-                        : undefined;
-                for (const [prop, [o, v]] of Object.entries(sd)) {
-                    const same = (d) =>
-                        d?.[prop]?.[0] === o && d?.[prop]?.[1] === v;
-                    if (
-                        INHERITED.has(prop) &&
-                        (same(parentDiff) || same(pageDiff))
-                    ) {
-                        continue;
-                    }
-                    styles.push({
-                        comp: A[ia].comp,
-                        sig: A[ia].sig,
-                        prop,
-                        old: o,
-                        new: v,
-                    });
+    // The diff as a list of steps: `[ia, ib]` a matched pair, `[ia, -1]`
+    // an element only the JS viewer drew, `[-1, ib]` one only the
+    // prototype drew. Within each stretch of unmatched elements a second
+    // pass pairs those whose markup is the same though the viewers name
+    // their renderer differently (the cells core's view draws an
+    // `<equilibriumLine>` as a `line`, an `<equilibriumCurve>` as a
+    // `polyline`), so a renderer's name alone isn't a markup difference.
+    const steps = [];
+    {
+        let ia = 0;
+        let ib = 0;
+        let olds = [];
+        let news = [];
+        // only a renamed renderer pairs across names: one whose name the
+        // other viewer's render never uses
+        const compsA = new Set(A.map((n) => n.comp));
+        const compsB = new Set(B.map((n) => n.comp));
+        const flush = () => {
+            const po = olds.filter((x) => !compsB.has(A[x].comp));
+            const pn = news.filter((x) => !compsA.has(B[x].comp));
+            const pairs = new Map();
+            if (po.length && pn.length) {
+                let i = 0;
+                let j = 0;
+                for (const p of diffArrays(
+                    po.map((x) => lineOf(A[x])),
+                    pn.map((x) => lineOf(B[x])),
+                )) {
+                    const n = p.count ?? p.value.length;
+                    if (p.added) j += n;
+                    else if (p.removed) i += n;
+                    else
+                        for (let k = 0; k < n; k++) pairs.set(po[i++], pn[j++]);
                 }
+            }
+            const paired = new Set(pairs.values());
+            for (const x of olds) {
+                if (pairs.has(x)) steps.push([x, pairs.get(x)]);
+                else steps.push([x, -1]);
+            }
+            for (const x of news) if (!paired.has(x)) steps.push([-1, x]);
+            olds = [];
+            news = [];
+        };
+        for (const part of parts) {
+            const n = part.count ?? part.value.length;
+            if (part.added) for (let k = 0; k < n; k++) news.push(ib++);
+            else if (part.removed) for (let k = 0; k < n; k++) olds.push(ia++);
+            else {
+                flush();
+                for (let k = 0; k < n; k++) steps.push([ia++, ib++]);
+            }
+        }
+        flush();
+    }
+    for (const [ia, ib] of steps) {
+        if (ia < 0) {
+            dom.push({ side: "new", comp: B[ib].comp, line: lineOf(B[ib]) });
+        } else if (ib < 0) {
+            dom.push({ side: "old", comp: A[ia].comp, line: lineOf(A[ia]) });
+        } else {
+            matched.set(ia, ib);
+            // the roots' style differences are the page's, reported above
+            if (A[ia] === rootA) continue;
+            const sd = styleDiff(A[ia].style, B[ib].style);
+            if (!sd) continue;
+            diffs.set(ia, sd);
+            const pa = A[ia].p;
+            const parentDiff =
+                pa >= 0 && matched.get(pa) === B[ib].p
+                    ? diffs.get(pa)
+                    : undefined;
+            for (const [prop, [o, v]] of Object.entries(sd)) {
+                const same = (d) =>
+                    d?.[prop]?.[0] === o && d?.[prop]?.[1] === v;
+                if (
+                    INHERITED.has(prop) &&
+                    (same(parentDiff) || same(pageDiff))
+                ) {
+                    continue;
+                }
+                styles.push({
+                    comp: A[ia].comp,
+                    sig: A[ia].sig,
+                    prop,
+                    old: o,
+                    new: v,
+                });
             }
         }
     }

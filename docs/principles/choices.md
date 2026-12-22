@@ -180,13 +180,16 @@ steps:
 expectedFailures:
     cells:
         ref: "#3015"
-        reason: 'a bare reference to a <repeat> is refused (cells-uncopyable-type), and the extend of the <p> holding it shows an error box'
+        reason: 'the bare reference to the <repeat> shows, but the extend of the <p> holding it is refused (cells-uncopyable-type): an error box'
         fails:
             - "after the load: shows"
             - "after step 1 (typeMath): shows"
             - "after step 2 (typeMath): shows"
             - "after step 3 (typeMath): shows"
-            - 'unexpected error cells-uncopyable-type at "$r"'
+            - 'after the load: unexpected error cells-uncopyable-type at "<p extend=\"$p2\"/>"'
+            - 'after step 1 (typeMath): unexpected error cells-uncopyable-type at "<p extend=\"$p2\"/>"'
+            - 'after step 2 (typeMath): unexpected error cells-uncopyable-type at "<p extend=\"$p2\"/>"'
+            - 'after step 3 (typeMath): unexpected error cells-uncopyable-type at "<p extend=\"$p2\"/>"'
 ```
 
 ```yaml case
@@ -794,22 +797,12 @@ expectedFailures:
         ref: "#3015"
         reason: "a bare reference to a repeatForSequence is refused: an error box in its place"
         fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-uncopyable-type at "$r"'
             - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-uncopyable-type at "$r"'
-            - "after step 2 (typeMath): shows"
-            - 'after step 2 (typeMath): unexpected error cells-uncopyable-type at "$r"'
             - "after step 3 (typeMath): shows"
-            - 'after step 3 (typeMath): unexpected error cells-uncopyable-type at "$r"'
             - "after step 4 (typeMath): shows"
-            - 'after step 4 (typeMath): unexpected error cells-uncopyable-type at "$r"'
             - "after step 5 (typeMath): shows"
-            - 'after step 5 (typeMath): unexpected error cells-uncopyable-type at "$r"'
             - "after step 6 (typeMath): shows"
-            - 'after step 6 (typeMath): unexpected error cells-uncopyable-type at "$r"'
             - "after step 7 (reload): shows"
-            - 'after step 7 (reload): unexpected error cells-uncopyable-type at "$r"'
 ```
 
 ```yaml case
@@ -833,22 +826,12 @@ expectedFailures:
         ref: "#3015"
         reason: "a bare reference to a repeatForSequence is refused: an error box in its place"
         fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-uncopyable-type at "$r"'
             - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-uncopyable-type at "$r"'
-            - "after step 2 (typeMath): shows"
-            - 'after step 2 (typeMath): unexpected error cells-uncopyable-type at "$r"'
             - "after step 3 (typeMath): shows"
-            - 'after step 3 (typeMath): unexpected error cells-uncopyable-type at "$r"'
             - "after step 4 (typeMath): shows"
-            - 'after step 4 (typeMath): unexpected error cells-uncopyable-type at "$r"'
             - "after step 5 (typeMath): shows"
-            - 'after step 5 (typeMath): unexpected error cells-uncopyable-type at "$r"'
             - "after step 6 (typeMath): shows"
-            - 'after step 6 (typeMath): unexpected error cells-uncopyable-type at "$r"'
             - "after step 7 (reload): shows"
-            - 'after step 7 (reload): unexpected error cells-uncopyable-type at "$r"'
 ```
 
 ```yaml case

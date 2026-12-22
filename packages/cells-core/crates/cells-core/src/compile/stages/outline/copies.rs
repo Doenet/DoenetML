@@ -566,7 +566,7 @@ impl Outlining<'_> {
 
     /// Put element `e` where `$ref` child `id` stands among its owner's
     /// children.
-    fn replace_ref_child(&mut self, t: TemplateId, id: RefChildId, e: ElemId) {
+    pub(super) fn replace_ref_child(&mut self, t: TemplateId, id: RefChildId, e: ElemId) {
         let owner = self.outlined(t).ref_children[id.index()].owner;
         let children = match owner {
             Some(o) => &mut self.outlined_mut(t).elems[o.index()].children,

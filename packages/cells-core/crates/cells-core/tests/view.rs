@@ -214,6 +214,21 @@ fn a_division_names_its_title_and_does_not_show_it_as_a_child() {
 }
 
 #[test]
+fn a_division_names_the_element_doenetviewer_draws_it_in() {
+    let doc = load(
+        r#"<section name="s"><p>a</p></section><section name="t"><title>Hi</title><p>b</p></section><problem name="pr"><p>c</p></problem><part name="pt"><p>d</p></part><aside name="as"><p>e</p></aside>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let p = |name: &str| props(element(&root, &v, &doc, name)).clone();
+    // As `DoenetViewer` draws each.
+    assert_eq!(p("s")["containerTag"], "section");
+    assert_eq!(p("pr")["containerTag"], "article");
+    assert_eq!(p("pt")["containerTag"], "div");
+    assert_eq!(p("as")["containerTag"], "aside");
+}
+
+#[test]
 fn a_list_is_separated_by_commas() {
     let doc =
         load(r#"<p name="p"><group displayWithCommas><em>a</em><em>b</em><em>c</em></group></p>"#)
@@ -489,6 +504,52 @@ fn a_graph_object_sends_its_style_and_what_holds_it() {
         "its own override over its style"
     );
     assert_eq!(prop("P", "movable"), Some(false.into()));
+}
+
+/// An equilibrium curve and line are named for their own types in a graph,
+/// as DoenetViewer's renderers are; out of one, the line is a line's
+/// equation.
+#[test]
+fn equilibrium_curves_and_lines_are_named_for_their_types() {
+    let doc = load(
+        r#"<graph>
+<equilibriumCurve name="ec" through="(0,0) (1,1)" />
+<equilibriumLine name="el">y=1</equilibriumLine>
+<curve name="c" through="(0,0) (1,1)" />
+</graph>
+<p><equilibriumLine name="out">y=2</equilibriumLine></p>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let name = |n: &str| {
+        let FlatDastElement::Element { name, .. } = element(&root, &view, &doc, n) else {
+            panic!("an error box");
+        };
+        name.clone()
+    };
+    assert_eq!(name("ec"), "equilibriumCurve");
+    assert_eq!(name("el"), "equilibriumLine");
+    assert_eq!(name("c"), "polyline", "a curve is drawn as a polyline");
+    assert_eq!(name("out"), "line");
+}
+
+/// A code editor sends the tab it opens on (#2923), as the core reads it:
+/// lowercased, `first` when unwritten.
+#[test]
+fn a_code_editor_sends_the_tab_it_opens_on() {
+    let doc = load(
+        r#"<codeEditor name="a" initialOpenTab="Warnings"/>
+<codeEditor name="c"/>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let prop = |name: &str| {
+        props(element(&root, &view, &doc, name))
+            .get("initialOpenTab")
+            .cloned()
+    };
+    assert_eq!(prop("a"), Some("warnings".into()));
+    assert_eq!(prop("c"), Some("first".into()));
 }
 
 /// A button sends the style `DoenetViewer` fills it with (#3348): its
@@ -1002,6 +1063,136 @@ fn a_list_in_an_m_shows_its_items() {
     );
 }
 
+/// The props of the only element named `name` the view sends.
+fn only_element<'a>(
+    root: &'a FlatDastRoot,
+    name: &str,
+) -> &'a std::collections::BTreeMap<String, Value> {
+    let found: Vec<_> = root
+        .elements
+        .values()
+        .filter(|e| matches!(e, FlatDastElement::Element { name: n, .. } if n == name))
+        .collect();
+    assert_eq!(found.len(), 1, "one <{name}>");
+    props(found[0])
+}
+
+#[test]
+fn the_input_an_expanded_answer_makes_is_expanded() {
+    // A hand-graded text answer written with no input: the input it makes
+    // takes several lines when the answer says so (`expanded`, which the
+    // answer accepts for it).
+    let doc = load(r#"<answer type="text" handGraded expanded />"#).unwrap();
+    let (_, root) = view(&doc, DisplayFlags::default());
+    assert_eq!(
+        only_element(&root, "textInput")["expanded"],
+        Value::Bool(true)
+    );
+
+    let doc = load(r#"<answer type="text" handGraded />"#).unwrap();
+    let (_, root) = view(&doc, DisplayFlags::default());
+    assert_eq!(
+        only_element(&root, "textInput")["expanded"],
+        Value::Bool(false)
+    );
+
+    // An input written in the answer is expanded too, unless it says
+    // otherwise (textInput.expanded).
+    let doc = load(
+        r#"<answer expanded><textInput name="t"/><award><when>$t = hi</when></award></answer>
+           <answer expanded><textInput name="u" expanded="false"/><award><when>$u = hi</when></award></answer>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    assert_eq!(
+        props(element(&root, &v, &doc, "t"))["expanded"],
+        Value::Bool(true)
+    );
+    assert_eq!(
+        props(element(&root, &v, &doc, "u"))["expanded"],
+        Value::Bool(false)
+    );
+}
+
+#[test]
+fn a_ref_to_another_activity_sends_the_activity_and_what_follows_it() {
+    let doc = load(
+        r#"<ref name="a" to="doenet:abc123">A</ref><ref name="b" to="doenet:abc?x=1#sec">B</ref><ref name="w" to="https://example.com">W</ref>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let a = props(element(&root, &v, &doc, "a"));
+    assert_eq!(a["activityId"], Value::from("abc123"));
+    assert_eq!(a["activityUrlPostfix"], Value::from(""));
+    assert_eq!(a["url"], Value::Null);
+    let b = props(element(&root, &v, &doc, "b"));
+    assert_eq!(b["activityId"], Value::from("abc"));
+    assert_eq!(b["activityUrlPostfix"], Value::from("?x=1#sec"));
+    let w = props(element(&root, &v, &doc, "w"));
+    assert!(!w.contains_key("activityId"));
+    assert_eq!(w["url"], Value::from("https://example.com"));
+}
+
+#[test]
+fn a_tabular_and_its_rows_send_their_own_alignment_and_borders() {
+    let doc = load(
+        r#"<tabular name="t" hAlign="end" topBorder="major" bottomBorder="medium" endBorder="minor">
+  <row name="h" header vAlign="top" bottomBorder="major"><cell>Name</cell></row>
+  <row name="r" startBorder="major"><cell>x</cell></row>
+</tabular>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let t = props(element(&root, &v, &doc, "t"));
+    assert_eq!(t["hAlign"], Value::from("end"));
+    assert_eq!(t["vAlign"], Value::from("middle"));
+    assert_eq!(t["bottomBorder"], Value::from("medium"));
+    assert_eq!(t["endBorder"], Value::from("minor"));
+    assert_eq!(t["startBorder"], Value::from("none"));
+    let h = props(element(&root, &v, &doc, "h"));
+    assert_eq!(h["header"], Value::Bool(true));
+    assert_eq!(h["bottomBorder"], Value::from("major"));
+    assert_eq!(h["hAlign"], Value::from("end"));
+    let r = props(element(&root, &v, &doc, "r"));
+    assert_eq!(r["header"], Value::Bool(false));
+    // Not written on the row: its tabular's.
+    assert_eq!(r["bottomBorder"], Value::from("medium"));
+}
+
+#[test]
+fn an_item_says_how_its_number_lines_up_with_its_lead() {
+    let doc = load(
+        r#"<ol>
+  <li name="g"><graph size="small" /></li>
+  <li name="p"><p>first</p></li>
+  <li name="t">text</li>
+  <li name="d"><div><image source="x.png" /></div></li>
+</ol>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let align = |name: &str| {
+        props(element(&root, &view, &doc, name))["firstChildListItemAlignment"].clone()
+    };
+    assert_eq!(align("g"), Value::from("flex-start"));
+    assert_eq!(align("p"), Value::from("baseline"));
+    assert_eq!(align("t"), Value::from("none"));
+    assert_eq!(align("d"), Value::from("flex-start"));
+}
+
+#[test]
+fn a_list_in_a_division_shown_as_a_list_is_a_level_down() {
+    let doc = load(
+        r#"<ol name="top"><li>a</li></ol>
+<section asList><problem><ol name="inner"><li>b</li></ol></problem></section>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let level = |name: &str| props(element(&root, &view, &doc, name))["level"].clone();
+    assert_eq!(level("top"), Value::from(1));
+    assert_eq!(level("inner"), Value::from(2));
+}
+
 /// A text in typeset math goes into its LaTeX raw, nothing escaped, and
 /// `\text{$t}` gives upright words (VALUES-2.7, #4048).
 #[test]
@@ -1017,4 +1208,58 @@ fn a_text_in_an_m_goes_into_its_latex_raw() {
         props(element(&root, &view, &doc, "b"))["latex"],
         "\\text{two words}"
     );
+}
+
+/// A text, a number, a math, an `<m>` and the values drawn as a text or a
+/// number (`<integer>`, `<intComma>`, `<latex>`, `<pluralize>`,
+/// `<extractMathOperator>`) send their text
+/// colors (`selectedStyle`: `textColor`, `backgroundColor` and their
+/// dark-mode colors, as `textRendererStyle` reads them), each its own, so
+/// a renderer colors it as `DoenetViewer` does (#2862).
+#[test]
+fn values_in_text_send_their_text_colors() {
+    let doc = load(
+        r#"<setup><styleDefinition styleNumber="7" textColor="green" backgroundColor="yellow" /></setup>
+<p><text name="t">hi</text> <number name="n">3</number> <math name="x">x</math> <m name="m">y</m></p>
+<p><text name="t7" styleNumber="7">styled</text> <number name="n7" styleNumber="7">4</number> <math name="x7" styleNumber="7">z</math></p>
+<p><integer name="i">7</integer> <intComma name="ic">12345</intComma> <latex name="l">x^2</latex> <pluralize name="pl">one dog</pluralize></p>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let style = |name: &str| {
+        props(element(&root, &view, &doc, name))
+            .get("selectedStyle")
+            .cloned()
+            .unwrap_or_else(|| panic!("{name} sends no selectedStyle"))
+    };
+    for name in ["t", "n", "x", "m", "t7", "n7", "x7", "i", "ic", "l", "pl"] {
+        let s = style(name);
+        let keys: Vec<&String> = s.as_object().unwrap().keys().collect();
+        for key in &keys {
+            assert!(
+                [
+                    "textColor",
+                    "textColorDarkMode",
+                    "backgroundColor",
+                    "backgroundColorDarkMode"
+                ]
+                .contains(&key.as_str()),
+                "{name} sends only text colors, not {key}"
+            );
+        }
+        assert!(s["textColor"].is_string(), "{name}'s text color");
+        assert!(
+            s["textColorDarkMode"].is_string(),
+            "{name}'s dark text color"
+        );
+    }
+    assert_eq!(style("t")["textColor"], style("n")["textColor"]);
+    for name in ["t7", "n7", "x7"] {
+        assert_eq!(style(name)["textColor"], "green", "{name}'s own style");
+        assert_eq!(
+            style(name)["backgroundColor"],
+            "yellow",
+            "{name}'s own style"
+        );
+    }
 }
