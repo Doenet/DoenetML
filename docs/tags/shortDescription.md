@@ -627,14 +627,16 @@ expect:
     renders:
         g: { shortDescription: From setup }
         h: { shortDescription: From setup }
+    accessibility: []
 expectedFailures:
     cells:
         ref: "#4222"
-        reason: "the reference is drawn as text in the graph, and the graph is sent no short description"
+        reason: "the reference is drawn as text in the graph, and the graph is sent no short description; each graph is reported"
         fails:
             - "after the load: shows"
             - "after the load: renders g: shortDescription"
             - "after the load: renders h: shortDescription"
+            - 'after the load: unexpected accessibility level 1 doenet-a0001 at "<graph"'
 ```
 
 ```yaml case
@@ -648,13 +650,15 @@ expect:
     renders:
         i: { shortDescription: From setup }
         j: { shortDescription: From setup }
+    accessibility: []
 expectedFailures:
     cells:
         ref: "#4222"
-        reason: "the reference is drawn as text beside the image, which is named by nothing"
+        reason: "the reference is drawn as text beside the image, which is named by nothing; each image is reported, the one named by the extend too"
         fails:
             - "after the load: shows"
             - "after the load: renders i: shortDescription"
+            - 'after the load: unexpected accessibility level 1 doenet-a0001 at "<image"'
 ```
 
 ```yaml case
@@ -666,19 +670,22 @@ expect:
     shows: "[]"
     renders:
         ti: { shortDescription: From setup }
+    accessibility: []
 expectedFailures:
     js:
         ref: "#4135"
-        reason: "the reference is read as the input's value: a warning at it, and no short description"
+        reason: "the reference is read as the input's value: a warning at it, and no short description, so the input is reported"
         fails:
             - "after the load: renders ti: shortDescription"
             - 'after the load: unexpected warning doenet-w0107 at "$sd"'
+            - 'after the load: unexpected accessibility level 1 doenet-a0003 at "<textInput"'
     cells:
         ref: "#4222"
-        reason: "the reference becomes the input's value"
+        reason: "the reference becomes the input's value, and the input is reported"
         fails:
             - "after the load: shows"
             - "after the load: renders ti: shortDescription"
+            - 'after the load: unexpected accessibility level 1 doenet-a0003 at "<textInput"'
 ```
 
 ## Placement
@@ -751,15 +758,17 @@ doenetML: |
     <fractionInput name="fi"><shortDescription>A fraction</shortDescription></fractionInput>
 expect:
     renders:
-        mx: { boxesNamed: true }
-        fi: { boxesNamed: true }
+        mx: { boxesNamed: true, shortDescription: The matrix }
+        fi: { boxesNamed: true, shortDescription: A fraction }
 expectedFailures:
     cells:
         ref: "#4219"
-        reason: "each box is sent an empty short description"
+        reason: "each box is sent an empty short description; and the input's own is sent empty (#2927)"
         fails:
             - "after the load: renders mx: boxesNamed"
             - "after the load: renders fi: boxesNamed"
+            - "after the load: renders mx: shortDescription"
+            - "after the load: renders fi: shortDescription"
 ```
 
 ## Attributes

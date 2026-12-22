@@ -1380,12 +1380,14 @@ expectedFailures:
 |---|---|
 | `<list name="l">1 2 3</list><mathInput name="i" prefill="1"/><p>$l[$i]</p>`, with `0` typed, then reloaded | info `w0104` at `$l[$i]`, before and after |
 | `<mathInput name="s" prefill="1"/><sampleRandomNumbers type="gaussian" standardDeviation="$s"/>`, with `-1` typed, then reloaded | info `w0126` at the tag, before and after |
+| `<textInput name="ti1"><label>$ti1</label></textInput>`, with `x` typed, then reloaded | accessibility level 1 at `<textInput`, before and after (decided at load, DIAGNOSTICS-2.10) |
 
-**Related.** SAVING-2.1, DIAGNOSTICS-2.9.
+**Related.** SAVING-2.1, DIAGNOSTICS-2.9, DIAGNOSTICS-2.10.
 
 **Status.** Known violations: #2506 (a warning a component decides, shown and then hidden, isn't
 reported after a reload with it hidden), #1499 (an index past the end of a repeat that shrank),
-#3071 (a copy that made nothing can explain why with another info after a reload).
+#3071 (a copy that made nothing can explain why with another info after a reload), #4285 (an
+accessibility diagnostic decided at load is gone after a reload that gives the component a name).
 
 **Cases.**
 
@@ -1444,6 +1446,38 @@ expectedFailures:
             - 'after step 1 (typeMath): unexpected error cells-choice-not-constant at "<sampleRandomNumbers type=\"gaussian\"'
             - 'after step 2 (reload): no info at "<sampleRandomNumbers type=\"gaussian\"'
             - 'after step 2 (reload): unexpected error cells-choice-not-constant at "<sampleRandomNumbers type=\"gaussian\"'
+```
+
+```yaml case
+name: an accessibility diagnostic decided at load is the same after a value is typed and the page reloaded
+doenetML: <textInput name="ti1"><label>$ti1</label></textInput>
+expect:
+    accessibility:
+        - { level: 1, marks: "<textInput", code: doenet-a0003 }
+steps:
+    - do: typeText
+      name: ti1
+      value: x
+      expect:
+          accessibility:
+              - { level: 1, marks: "<textInput", code: doenet-a0003 }
+    - do: reload
+      expect:
+          accessibility:
+              - { level: 1, marks: "<textInput", code: doenet-a0003 }
+expectedFailures:
+    js:
+        ref: "#4285"
+        reason: "the reload reads the saved value into the label, and the diagnostic decided at load is gone"
+        fails:
+            - 'after step 2 (reload): no accessibility level 1 at "<textInput"'
+    cells:
+        ref: "#4246"
+        reason: "a label holding a reference counts, whatever its value: none at load, nor after"
+        fails:
+            - 'after the load: no accessibility level 1 at "<textInput"'
+            - 'after step 1 (typeText): no accessibility level 1 at "<textInput"'
+            - 'after step 2 (reload): no accessibility level 1 at "<textInput"'
 ```
 
 ---
@@ -2008,7 +2042,8 @@ only after a reload), #2729 (the editor's diagnostics from load are never decide
 `decorative`, gets an accessibility diagnostic at its opening tag (`<graph`), of level 1: a reader
 using a screen reader would meet it with no name. A short description or a label with no text in it
 (empty or blank) is none. So is one that is a reference whose value is blank at load. A `<label
-for>` naming the input is its label, and so is `labelIsName` on an input that has a name. A copy or an extend that
+for>` naming the input is its label (one that is a graph object's label, in a graph, isn't), and so
+is `labelIsName` on an input that has a name. A copy or an extend that
 has its source's short description has one (`shortDescription.copy`). The input an answer makes is
 reported at the `<answer`. A `<video>` has no label and isn't `decorative`: only a short description
 names it.
@@ -2016,7 +2051,7 @@ names it.
 It is decided at load, from what is written, so that the author finds out before a reader does. A
 component hidden for now that may be shown (`hide="$b"`, a step a `<cascade>` holds back, a case of
 a `<conditionalContent>` not chosen now) is reported at load too, and what the reader does adds or
-removes none. A component in a `<setup>`, or one that can never be shown (`hide` written as true,
+removes none, nor does a reload from what was saved (DIAGNOSTICS-2.6). A component in a `<setup>`, or one that can never be shown (`hide` written as true,
 inside something so hidden, a case whose condition is written `false`), isn't reported. An
 accessibility diagnostic draws nothing: no error box, and the component is drawn as without it.
 
@@ -2043,7 +2078,7 @@ accessibility diagnostic draws nothing: no error box, and the component is drawn
 author's document reveals later (a later step, a case chosen by an answer): reporting it only once it
 is shown would tell the author after a reader had met it.
 
-**Related.** DIAGNOSTICS-1.1, DIAGNOSTICS-2.4, DIAGNOSTICS-2.9, ANSWERS-1.7.
+**Related.** DIAGNOSTICS-1.1, DIAGNOSTICS-2.4, DIAGNOSTICS-2.6, DIAGNOSTICS-2.9, ANSWERS-1.7.
 
 **Status.** Known violations: #4244 (a component hidden for now, held back by a cascade, or in a
 case not chosen is reported only once it is shown), #4248 (a `<slider>` with no name isn't
@@ -2103,24 +2138,31 @@ doenetML: |
     <booleanInput/>
     <booleanInput><shortDescription>Agree</shortDescription></booleanInput>
     <booleanInput><label>Agree</label></booleanInput>
+    <booleanInput name="agree" labelIsName/>
+    <booleanInput labelIsName/>
     <choiceInput><choice>a</choice><choice>b</choice></choiceInput>
     <choiceInput><shortDescription>Pick</shortDescription><choice>a</choice><choice>b</choice></choiceInput>
     <choiceInput><label>Pick</label><choice>a</choice><choice>b</choice></choiceInput>
     <choiceInput name="choose" labelIsName><choice>a</choice><choice>b</choice></choiceInput>
+    <choiceInput labelIsName><choice>a</choice><choice>b</choice></choiceInput>
     <matrixInput/>
     <fractionInput/>
     <mathInput/>
     <mathInput><shortDescription>Speed</shortDescription></mathInput>
     <mathInput><label><m>x</m></label></mathInput>
     <mathInput name="speed" labelIsName/>
+    <mathInput labelIsName/>
 expect:
     accessibility:
         - { level: 1, marks: "<textInput", code: doenet-a0003 }
         - { level: 1, marks: "<textInput", code: doenet-a0003 }
         - { level: 1, marks: "<booleanInput", code: doenet-a0003 }
+        - { level: 1, marks: "<booleanInput", code: doenet-a0003 }
+        - { level: 1, marks: "<choiceInput", code: doenet-a0003 }
         - { level: 1, marks: "<choiceInput", code: doenet-a0003 }
         - { level: 1, marks: "<matrixInput", code: doenet-a0003 }
         - { level: 1, marks: "<fractionInput", code: doenet-a0003 }
+        - { level: 1, marks: "<mathInput", code: doenet-a0003 }
         - { level: 1, marks: "<mathInput", code: doenet-a0003 }
 ```
 
