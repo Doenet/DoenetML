@@ -345,7 +345,7 @@ describe("score reports", () => {
         worker.setStateReporter((r) => reports.push(r));
         worker.setEventSender((e) => events.push(e));
         await worker.initialize({ flags: FLAGS });
-        await worker.returnDast();
+        const root: any = await worker.returnDast();
         await worker.submitAllAnswers();
         const { answerCredits } = reports[reports.length - 1];
         expect(answerCredits.slice(0, 2)).toEqual([0, 0]);
@@ -359,9 +359,26 @@ describe("score reports", () => {
             e.result.creditAchieved,
         ]);
         expect(numbers.slice(0, 2)).toEqual([
-            [null, 1, 0],
-            [null, 1, 0],
+            ["_id_2", 1, 0],
+            ["_id_4", 1, 0],
         ]);
+        // Every answer is named, unnamed ones too, each by its own name:
+        // its element's html id, which a host keys its responses by (#3996).
+        const htmlIds = new Map<number, string>(
+            root.elements
+                .filter((e: any) => e?.data?.htmlId)
+                .map((e: any) => [e.data.id, e.data.htmlId]),
+        );
+        const rootNames = submitted.map((e) => e.object.rootName);
+        expect(new Set(rootNames).size).toBe(rootNames.length);
+        // The answer in the case not taken has no element, and keeps its name.
+        const shownAnswers = submitted.filter((e) =>
+            htmlIds.has(e.object.componentIdx),
+        );
+        expect(shownAnswers.length).toBeGreaterThanOrEqual(3);
+        for (const { object } of shownAnswers) {
+            expect(object.rootName).toBe(htmlIds.get(object.componentIdx));
+        }
         // An `<answer extend>` is a copy, which takes no number.
         expect(numbers).toContainEqual(["last", 3, 1]);
     });
@@ -996,6 +1013,7 @@ describe("events for a host", () => {
             result: {
                 response: ["y"],
                 responseText: ["y"],
+                responseSources: ["mi"],
                 componentTypes: ["math"],
                 creditAchieved: 0,
                 numSubmissions: 1,
@@ -1011,6 +1029,33 @@ describe("events for a host", () => {
             numAttemptsLeft: 1,
         });
         expect(Number.isNaN(Date.parse(submitted[0].timestamp))).toBe(false);
+    });
+
+    it("names each response's source as a field of the responses reaches it, null for none", async () => {
+        const sources = async (source: string) => {
+            const { worker, id, parsed } = await recording(source);
+            await worker.dispatchAction({
+                component: "answer",
+                actionName: "submitAnswer",
+                componentIdx: id("answer"),
+                args: {},
+            });
+            return parsed().find((e) => e.verb === "submitted")?.result
+                .responseSources;
+        };
+        expect(
+            await sources(
+                `<answer name="a"><textInput name="ti"/><award>hi</award></answer>`,
+            ),
+        ).toEqual(["ti"]);
+        expect(
+            await sources(`<answer><textInput/><award>hi</award></answer>`),
+        ).toEqual([null]);
+        expect(
+            await sources(
+                `<answer name="a"><p name="s"><mathInput name="m"/></p><award>x</award></answer>`,
+            ),
+        ).toEqual(["s.m"]);
     });
 
     it("records a drag as the JavaScript core does", async () => {

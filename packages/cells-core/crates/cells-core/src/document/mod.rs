@@ -31,6 +31,7 @@ mod list_items;
 mod load;
 mod outputs;
 mod paths;
+pub use paths::RootPath;
 mod request;
 mod sections;
 mod state;

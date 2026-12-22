@@ -9,7 +9,10 @@ import Select, {
 import type { Action } from "@doenet/doenetml-worker";
 import { BasicComponent } from "../types";
 import { useAppDispatch, useAppSelector } from "../../state/hooks";
-import { renderingOnServerSelector } from "../../state/redux-slices/global";
+import {
+    darkModeSelector,
+    renderingOnServerSelector,
+} from "../../state/redux-slices/global";
 import { coreActions } from "../../state/redux-slices/core";
 import { Element } from "../element";
 import { accessibleName, processLabelWithMath } from "./_labeled-input";
@@ -337,8 +340,12 @@ const VALUE_PADDING = "2px 0px 2px 6px";
 
 /** `DoenetViewer`'s react-select styles for an inline choice input. Its
  * menu isn't portaled out of the document here, so the theme's colors
- * reach it and dark mode needs no colors of its own. */
-const SELECT_STYLES = (disabled: boolean): StylesConfig<Option, boolean> => ({
+ * reach it. In dark mode the menu is a surface *elevated* above the
+ * canvas, as `DoenetViewer`'s is: a lighter color and a border. */
+const SELECT_STYLES = (
+    disabled: boolean,
+    dark: boolean,
+): StylesConfig<Option, boolean> => ({
     control: (provided) => ({
         ...provided,
         background: "var(--canvas)",
@@ -360,7 +367,8 @@ const SELECT_STYLES = (disabled: boolean): StylesConfig<Option, boolean> => ({
     dropdownIndicator: (provided) => ({ ...provided, padding: "2px" }),
     menu: (provided) => ({
         ...provided,
-        backgroundColor: "var(--canvas)",
+        backgroundColor: dark ? "#2a2a2a" : "var(--canvas)",
+        border: dark ? "1px solid #555" : undefined,
         zIndex: 20,
     }),
     option: (provided, state) => ({
@@ -369,8 +377,12 @@ const SELECT_STYLES = (disabled: boolean): StylesConfig<Option, boolean> => ({
         backgroundColor: state.isSelected
             ? "#0056b3" // a darker blue, for contrast with white
             : state.isFocused
-              ? "color-mix(in srgb, var(--canvasText) 10%, var(--canvas))"
-              : "var(--canvas)",
+              ? dark
+                  ? "#3d3d3d"
+                  : "color-mix(in srgb, var(--canvasText) 10%, var(--canvas))"
+              : dark
+                ? "#2a2a2a"
+                : "var(--canvas)",
         color: state.isSelected ? "#fff" : "var(--canvasText)",
         // As `DoenetViewer`'s: a selected option's content drops its style
         // colors, so its text stays white on the highlight (axe's
@@ -406,6 +418,7 @@ function InlineChoiceInput({
     externalLabel?: string;
     onSelect: (selectedIndices: number[]) => void;
 }) {
+    const darkMode = useAppSelector(darkModeSelector);
     const inputId = suffixedId(htmlId, "_input");
     const labelId = suffixedId(htmlId, "_label");
     const t = useT();
@@ -500,7 +513,7 @@ function InlineChoiceInput({
                             id={htmlId}
                             inputId={inputId}
                             className={className}
-                            styles={SELECT_STYLES(disabled)}
+                            styles={SELECT_STYLES(disabled, darkMode)}
                             isMulti={selectMultiple}
                             options={options}
                             value={value}

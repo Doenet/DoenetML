@@ -1327,3 +1327,50 @@ fn a_cell_with_no_children_sends_the_text_it_is_prefilled_with() {
     assert!(!props(element(&root, &v, &doc, "e")).contains_key("text"));
     assert!(!props(element(&root, &v, &doc, "c")).contains_key("text"));
 }
+
+#[test]
+fn a_spreadsheet_sends_its_grid_of_cells_as_the_current_core_places_them() {
+    let doc = load(
+        r#"<spreadsheet name="s" minNumRows="3" minNumColumns="2" hiddenRows="1 2" hiddenColumns="2" rowHeaders="false">
+  <column width="30%" />
+  <column colNum="C" width="80px" />
+  <cellBlock rowNum="2" colNum="B">
+    <row header><cell>x</cell><cell>y</cell></row>
+    <row><cell>1</cell><cell colNum="3">2</cell></row>
+  </cellBlock>
+  <row rowNum="1"><cell prefill="p" /></row>
+</spreadsheet>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let s = props(element(&root, &v, &doc, "s"));
+    // Drawn as a table, as before.
+    let FlatDastElement::Element { name, .. } = element(&root, &v, &doc, "s") else {
+        panic!("not an element");
+    };
+    assert_eq!(name, "tabular");
+    assert_eq!(
+        s["cells"],
+        serde_json::json!([["p", "", "", ""], ["", "x", "y", ""], ["", "1", "", "2"],])
+    );
+    assert_eq!(
+        s["cellsInHeader"][1],
+        serde_json::json!([false, true, true, false])
+    );
+    assert_eq!(
+        s["cellsInHeader"][2],
+        serde_json::json!([false, false, false, false])
+    );
+    assert_eq!(s["columnHeaders"], Value::Bool(true));
+    assert_eq!(s["rowHeaders"], Value::Bool(false));
+    assert_eq!(s["hiddenRows"], serde_json::json!([1.0, 2.0]));
+    assert_eq!(s["hiddenColumns"], serde_json::json!([2.0]));
+    assert_eq!(
+        s["columnWidths"],
+        serde_json::json!([
+            { "size": 30.0, "isAbsolute": false },
+            null,
+            { "size": 80.0, "isAbsolute": true },
+        ])
+    );
+}

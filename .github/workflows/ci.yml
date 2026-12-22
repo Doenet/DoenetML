@@ -450,6 +450,9 @@ jobs:
               env:
                   WIREIT_CACHE: "local"
 
+            - name: The comparator's unit cases
+              run: npm run parity:test -w @doenet/test-cypress
+
             - name: Check the parity lock
               run: |
                   export PARITY_CHROMIUM="$(command -v google-chrome || command -v chromium)"

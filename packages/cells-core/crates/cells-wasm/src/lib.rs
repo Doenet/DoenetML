@@ -667,6 +667,21 @@ impl Core {
             .collect()
     }
 
+    /// The source of each response an answer records, in the order of
+    /// `answer_submitted`: the name a field of its responses reaches its
+    /// input by (ANSWERS-1.2), "" for a value it records or an input with
+    /// no name. A submitted event's `responseSources`.
+    pub fn answer_response_sources(&self, answer: u32) -> Vec<String> {
+        if (answer as usize) >= self.doc.n_components() {
+            return Vec::new();
+        }
+        self.doc
+            .answer_response_sources(CompIdx::new(answer))
+            .into_iter()
+            .map(Option::unwrap_or_default)
+            .collect()
+    }
+
     /// An answer's submitted cells, one per response it records (a blank
     /// `response=` records none).
     pub fn answer_submitted(&self, answer: u32) -> Vec<u32> {
@@ -747,6 +762,17 @@ impl Core {
     /// (`"g.Ps[2]"`), or `u32::MAX`.
     pub fn resolve_path(&self, path: &str) -> u32 {
         self.doc.resolve_path(path).map_or(u32::MAX, CompIdx::get)
+    }
+
+    /// Component index of a path from the document as `$path` resolves
+    /// it (no bare name reaches into a repeat): -1 when it names nothing,
+    /// -2 when more than one component bears its name.
+    pub fn resolve_root_path(&self, path: &str) -> f64 {
+        match self.doc.resolve_root_path(path) {
+            cells_core::RootPath::Resolved(c) => c.get() as f64,
+            cells_core::RootPath::NotFound => -1.0,
+            cells_core::RootPath::NotUnique => -2.0,
+        }
     }
 
     /// Component index of a dotted path as the component `origin` sees
@@ -1396,6 +1422,13 @@ impl Core {
     pub fn view_flat_dast_json(&mut self) -> Option<String> {
         let view = self.view.as_mut()?;
         serde_json::to_string(&view.flat_dast(&self.doc)).ok()
+    }
+
+    /// The html id the view gives component `c` (its element's `htmlId`);
+    /// none without a view, or for a component the view gives none.
+    pub fn view_html_id(&self, c: u32) -> Option<String> {
+        let view = self.view.as_ref()?;
+        view.html_id(CompIdx::new(c)).map(str::to_string)
     }
 
     /// What the ticks since the last call changed in the view's flat
