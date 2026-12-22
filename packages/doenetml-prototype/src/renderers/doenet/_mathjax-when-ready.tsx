@@ -121,6 +121,38 @@ export function MathJaxWhenReady({
     );
 }
 
+/** The math each MathJax is to typeset once this task's work is done. */
+type Batch = { elements: Set<HTMLElement>; done: Promise<unknown> };
+const batches = new WeakMap<StartedMathJax, Batch>();
+
+/**
+ * Typeset `element` with the other math drawn in the same task, in one
+ * `typesetPromise` once the task's work is done: all the math a render
+ * changes, whose layout effects run together. MathJax runs its typesets one
+ * after another, each waiting for the last one's speech, so math typeset
+ * one call each, as `<MathJax>` does, was drawn and read out one
+ * expression at a time.
+ */
+function typesetSoon(
+    mathJax: StartedMathJax,
+    element: HTMLElement,
+): Promise<unknown> {
+    let batch = batches.get(mathJax);
+    if (!batch) {
+        const elements = new Set<HTMLElement>();
+        const done = new Promise<unknown>((resolve) =>
+            queueMicrotask(() => {
+                batches.delete(mathJax);
+                resolve(mathJax.typesetPromise([...elements]));
+            }),
+        );
+        batch = { elements, done };
+        batches.set(mathJax, batch);
+    }
+    batch.elements.add(element);
+    return batch.done;
+}
+
 /**
  * The math typeset asynchronously each time it changes, as `<MathJax
  * inline dynamic>` does, but in a span whose content is MathJax's alone.
@@ -149,8 +181,7 @@ function AsyncMath({
         let live = true;
         mathJax.typesetClear([element]);
         element.textContent = children;
-        mathJax
-            .typesetPromise([element])
+        typesetSoon(mathJax, element)
             .then(() => {
                 if (live) onTypesetRef.current?.();
             })
