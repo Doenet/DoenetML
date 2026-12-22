@@ -1,8 +1,4 @@
 {
-    "reference/group.mdx#5f9749096f": {
-        "ref": "#2982",
-        "reason": "cells-unsupported-attribute: attribute 'hide' is not supported on <group> in this core: nothing reads it, so the tag is made without it"
-    },
     "reference/group.mdx#e6bfd15899": {
         "ref": "#3845",
         "reason": "cells-no-default-prop: 'points' has no default prop, so a bare reference to it cannot supply a value"

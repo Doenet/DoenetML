@@ -283,8 +283,10 @@ fn census() {
     // and 1 more instruction. The
     // live cap to 241. A math's `text` and `latex` (#2987), which a
     // choice's interface stand-in chooses among the cases' as it does
-    // every port: 8 more, dead.
-    assert!(golden[0] <= 241 && golden[1] == 472, "{golden:?}");
+    // every port: 8 more, dead. A conditional content's `hidden`, whether
+    // its case is not the chosen one or its `hide` is true (#2982), with
+    // the cells it reads through: 10 more, dead.
+    assert!(golden[0] <= 241 && golden[1] == 482, "{golden:?}");
 }
 
 /// At four seeds, and with every repeat at 0 to 4 iterations, the record

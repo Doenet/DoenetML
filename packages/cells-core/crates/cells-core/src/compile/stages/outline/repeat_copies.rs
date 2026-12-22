@@ -253,6 +253,27 @@ impl Outlining<'_> {
             }
             let keep = self.keeps_blank(source);
             let mut kids = self.add_children(sub, None, ROOT_SCOPE, d.children(source), keep);
+            // A copy of a copy: the children written inside each copy on
+            // the way, the nearest the source first (COPIES-1.10).
+            let mut between = Vec::new();
+            let (mut at_t, mut at_e) = (rt, re);
+            for _ in 0..16 {
+                let row = &self.outlined(at_t).elems[at_e.index()];
+                if row.source == NodeId::NONE || row.node == NodeId::NONE || row.node == source {
+                    break;
+                }
+                between.push(row.node);
+                let Some(q) = row.extend else { break };
+                match self.rd().static_target(&self.ar, at_t, q) {
+                    Some(next) => (at_t, at_e) = next,
+                    None => break,
+                }
+            }
+            for &n in between.iter().rev() {
+                if d.kind(n) == NodeKind::Element {
+                    kids.extend(self.add_children(sub, None, ROOT_SCOPE, d.children(n), keep));
+                }
+            }
             // The children written inside the copy, added to every
             // iteration, as if written at the end of the template.
             if own != NodeId::NONE && d.kind(own) == NodeKind::Element {

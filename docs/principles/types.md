@@ -476,7 +476,6 @@ expectedFailures:
         ref: "#3680"
         reason: "a considerAsResponses naming a choice input or list entries is refused, and isResponse too (#2982)"
         fails:
-            - 'unexpected error cells-unsupported-attribute at "<number isResponse>2$mi</number>'
             - 'unexpected error cells-unsupported at "<answer name=\"a3\"><award><when>true</when><'
             - 'unexpected error cells-unsupported at "<answer name=\"a4\"><award><when>true</when><'
             - 'unexpected error cells-unsupported at "<answer name=\"a5\"><award><when>true</when><'
