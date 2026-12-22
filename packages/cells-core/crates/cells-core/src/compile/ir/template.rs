@@ -560,3 +560,16 @@ impl Kept {
         )
     }
 }
+
+/// The node a repeat or choice element owns its scopes by: its own, or,
+/// for one no DoenetML node is written for (a clone or a rebuild in a
+/// copied container), one made of its element key, past every node a
+/// document has. The build keys its iterations by it, and a saved scope
+/// level names it by its key.
+pub(crate) fn owner_node(node: NodeId, key: ElemKey) -> NodeId {
+    if node != NodeId::NONE {
+        node
+    } else {
+        NodeId::new(0x8000_0000 | key.index() as u32)
+    }
+}

@@ -120,15 +120,6 @@ expectedFailures:
             - "after the load: shows"
             - "after the load: renders pg: vertices"
             - 'after the load: no error at "vertices='
-    cells:
-        ref: "#4070"
-        reason: "an error at the whole tag, and the polygon isn't made"
-        fails:
-            - "after the load: shows"
-            - "after the load: renders pg: it is not drawn"
-            - "after the load: $pg.numVertices is"
-            - 'after the load: no error at "vertices='
-            - 'after the load: unexpected error cells-bad-math at "<polygon name=\"pg\"'
 ```
 
 ```yaml case

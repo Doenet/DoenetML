@@ -16,7 +16,7 @@ describe(
 
         knownFailure(
             "#2934",
-            "a math sequence whose count follows a value is refused (sent to L)",
+            "a math sequence whose count follows a value is refused (CORE-REQUESTS row 96)",
             "draws each value as a number, a math or a text, as their number changes",
             () => {
                 let doenetML = `
@@ -76,7 +76,7 @@ describe(
 
         knownFailure(
             "#2934",
-            "the error for too many values to select has the cells core's wording (sent to L)",
+            "the error for too many values to select has the cells core's wording (CORE-REQUESTS row 98)",
             "a selection that cannot be made shows its error",
             () => {
                 let doenetML = `

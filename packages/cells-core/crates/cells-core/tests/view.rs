@@ -2039,11 +2039,11 @@ fn a_spreadsheet_sends_its_grid_of_cells_as_the_current_core_places_them() {
     .unwrap();
     let (v, root) = view(&doc, DisplayFlags::default());
     let s = props(element(&root, &v, &doc, "s"));
-    // Drawn as a table, as before.
+    // Drawn as a grid, as the current core's spreadsheet is.
     let FlatDastElement::Element { name, .. } = element(&root, &v, &doc, "s") else {
         panic!("not an element");
     };
-    assert_eq!(name, "tabular");
+    assert_eq!(name, "spreadsheet");
     assert_eq!(
         s["cells"],
         serde_json::json!([["p", "", "", ""], ["", "x", "y", ""], ["", "1", "", "2"],])
@@ -2100,6 +2100,41 @@ fn a_spreadsheet_sends_its_height_and_what_stays_fixed() {
         serde_json::json!({ "size": 200.0, "isAbsolute": true })
     );
     assert_eq!(t["fixedRowsTop"], serde_json::json!(0));
+}
+
+/// A spreadsheet's extend that writes nothing of its own shares its
+/// source's grid (ADR 0133): it draws the same cells, typed text included,
+/// and the same fixed ones.
+#[test]
+fn a_spreadsheets_extend_draws_its_sources_cells() {
+    let mut doc = load(
+        r#"<spreadsheet name="s" minNumRows="2" minNumColumns="2">
+  <row><cell fixed>a</cell><cell>b</cell></row>
+</spreadsheet>
+<spreadsheet name="t" extend="$s" />"#,
+    )
+    .unwrap();
+    let s = doc.resolve_path("s").unwrap();
+    let z = doc.typed_text("z");
+    doc.act(s, "onChange", &[1.0, 1.0, z]);
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let t = props(element(&root, &v, &doc, "t"));
+    assert_eq!(t["cells"], serde_json::json!([["a", "b"], ["", "z"]]));
+    // What is typed into the extend is typed into the source.
+    let t_idx = doc.resolve_path("t").unwrap();
+    let y = doc.typed_text("y");
+    doc.act(t_idx, "onChange", &[1.0, 0.0, y]);
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let s_props = props(element(&root, &v, &doc, "s"));
+    assert_eq!(
+        s_props["cells"],
+        serde_json::json!([["a", "b"], ["y", "z"]])
+    );
+    let t = props(element(&root, &v, &doc, "t"));
+    assert_eq!(
+        t["cellsFixed"],
+        serde_json::json!([[true, false], [false, false]])
+    );
 }
 
 /// A cascade's message is drawn as a paragraph, as the current core's
@@ -3169,6 +3204,45 @@ fn a_matrix_row_or_column_in_text_is_its_entries() {
         panic!("the matrix");
     };
     assert_eq!(name, "math");
+}
+
+/// A matching item's text has its white space collapsed to single spaces
+/// and trimmed, as the current core's `clean` (`B: a dog`).
+#[test]
+fn a_matching_items_text_collapses_its_white_space() {
+    let doc = load(
+        r#"<matching name="m" shuffleOrder="false"><match><premise>  big
+   cat </premise><response>  a   dog  </response></match></matching>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let p = props(element(&root, &v, &doc, "m"));
+    assert_eq!(p["premiseSlotTexts"], serde_json::json!(["big cat"]));
+    assert_eq!(p["responseSlotTexts"], serde_json::json!(["a dog"]));
+}
+
+/// A matching with `showItemFeedback` sends the places shown of the
+/// premises to check again just after a submission, as the core computes
+/// them (#3349); none before one.
+#[test]
+fn a_matching_sends_its_item_feedback() {
+    let mut doc = load(
+        r#"<matching name="m" shuffleOrder="false" showItemFeedback><match><premise>A</premise><response>1</response></match><match><premise>B</premise><response>2</response></match></matching>"#,
+    )
+    .unwrap();
+    let m = doc.resolve_path("m").unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let p = props(element(&root, &v, &doc, "m"));
+    assert_eq!(p["itemFeedback"], serde_json::json!([]));
+    assert_eq!(p["numItemFeedback"], 0);
+    // A matched to 2 (wrong), B to 2 (right), then submitted.
+    doc.act(m, "setMatch", &[1.0, 2.0]);
+    doc.act(m, "setMatch", &[2.0, 2.0]);
+    doc.act(m, "submitAnswer", &[]);
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let p = props(element(&root, &v, &doc, "m"));
+    assert_eq!(p["itemFeedback"], serde_json::json!([1]));
+    assert_eq!(p["numItemFeedback"], 1);
 }
 
 /// A reference to a component an action waits on a click of is a click

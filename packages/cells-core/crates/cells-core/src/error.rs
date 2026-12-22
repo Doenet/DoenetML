@@ -541,20 +541,11 @@ pub enum Error {
         /// The container copy's element in that template.
         elem: u32,
     },
-    /// A load-time choice reads a value a student can change (ADR 0037).
-    #[error(
-        "<{tag} {attr}=\"{text}\">: a load-time choice may read only values no student can change, and {reason}"
-    )]
-    ChoiceNotConstant {
-        /// The choice's tag.
-        tag: String,
-        /// The attribute that makes the choice.
-        attr: String,
-        /// The attribute's text.
-        text: String,
-        /// What it reads that a student can change.
-        reason: String,
-    },
+    /// A load-time choice reads a value a student can change (ADR 0037):
+    /// with what it reaches, `doenet-e0070` at the attribute (CHOICES-2.3),
+    /// as the current core words it.
+    #[error("{}", choice_not_constant(.0))]
+    ChoiceNotConstant(Box<ChoiceNotConstant>),
     /// A load-time choice that some draw or some scope could not make
     /// (ADR 0014, ADR 0037).
     #[error("<{tag}>: {reason}")]
@@ -657,5 +648,51 @@ pub type Result<T> = std::result::Result<T, Error>;
 impl From<serde_json::Error> for Error {
     fn from(e: serde_json::Error) -> Error {
         Error::Json(Arc::new(e))
+    }
+}
+
+/// What [`Error::ChoiceNotConstant`] says, boxed to keep [`Error`] small.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ChoiceNotConstant {
+    /// The choice's tag.
+    pub tag: String,
+    /// The attribute that makes the choice.
+    pub attr: String,
+    /// The attribute's text.
+    pub text: String,
+    /// What it reads that a student can change.
+    pub reason: String,
+    /// The reference in the attribute that reaches it, as written.
+    pub reference: String,
+    /// The tag of what it reaches that changes, when known.
+    pub changeable: Option<String>,
+    /// Whether that is a sampler, which draws again.
+    pub sampler: bool,
+}
+
+/// The message of [`Error::ChoiceNotConstant`]: as `doenet-e0070` words it
+/// when what changes is known, else with the reason.
+fn choice_not_constant(c: &ChoiceNotConstant) -> String {
+    let ChoiceNotConstant {
+        tag,
+        attr,
+        text,
+        reason,
+        reference,
+        changeable,
+        sampler,
+    } = c;
+    let sampler = *sampler;
+    const FROM: &str = "What a random selection chooses from must come from what the author wrote: literals, other random selections (not samplers), content that can't change, and a repeat's `indexName`.";
+    match changeable.as_deref() {
+        Some(c) if sampler => format!(
+            "`{attr}` of `<{tag}>` reads `{reference}`, which reaches a `<{c}>`, a sampler, which draws again when what it reads changes or when it is resampled. {FROM}"
+        ),
+        Some(c) => format!(
+            "`{attr}` of `<{tag}>` reads `{reference}`, which reaches a `<{c}>` that a reader can change. {FROM}"
+        ),
+        None => format!(
+            "<{tag} {attr}=\"{text}\">: a load-time choice may read only values no student can change, and {reason}"
+        ),
     }
 }

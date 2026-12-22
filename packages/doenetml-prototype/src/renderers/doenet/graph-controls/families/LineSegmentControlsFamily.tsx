@@ -13,7 +13,7 @@ import {
     selectGraphControlsByType,
 } from "../model";
 import { formatCoordinateForControls } from "../mathFormatParse";
-import { accessibleLabelText, renderLabelWithLatex } from "../labelWithLatex";
+import { cardLabels } from "../labelWithLatex";
 
 type LineSegmentSectionConfig = {
     controlIdSuffix: "endpoint1" | "endpoint2";
@@ -141,17 +141,10 @@ export default React.memo(function LineSegmentControlsFamily({
                 { number: lineSegment.lineSegmentNumber },
                 `Line segment ${lineSegment.lineSegmentNumber}`,
             );
-            const labelForAria = accessibleLabelText({
-                label: lineSegment.label,
-                labelHasLatex: lineSegment.labelHasLatex,
-                fallback: fallbackLabel,
-            });
-            const labelForDisplay = lineSegment.label.trim()
-                ? renderLabelWithLatex({
-                      label: lineSegment.label,
-                      labelHasLatex: lineSegment.labelHasLatex,
-                  })
-                : fallbackLabel;
+            const { labelForAria, labelForDisplay } = cardLabels(
+                lineSegment,
+                fallbackLabel,
+            );
 
             return (
                 <ControlCard

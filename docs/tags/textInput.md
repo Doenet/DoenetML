@@ -696,12 +696,6 @@ steps:
           shows: "[First line.\nSecond line.] [] [First line.\nSecond line.] [First line.\nSecond line.] true false true false"
           references:
               - { ref: $ti, value: "First line.\nSecond line." }
-expectedFailures:
-    cells:
-        ref: "#2995"
-        reason: "an extend that writes an attribute holds a value of its own: what is typed in its source doesn't reach it"
-        fails:
-            - "after step 1 (typeText): shows"
 ```
 
 ```yaml case
