@@ -26,8 +26,9 @@ writes, and the declared default for the rest; one written in a `<setup>` shows 
 reference, and its source's value for the rest: the default, the value written on the definition,
 or, for a copy of a copy, the earlier copy's. A value given by a reference changes as what it names
 changes. Copies are independent of each other: an input in one copy is not the input in another.
-`$c.n` reads a copy's attribute `n`. What a declared attribute named like one of `<module>`'s own
-attributes (`asList`) does is open.
+`$c.n` reads a copy's attribute `n`. A component declared with the name of one of `<module>`'s own
+attributes (`disabled`, `asList`, `isResponse`) is a warning at the declaration: the built-in
+attribute wins, and the declared component keeps its default whatever a copy writes.
 
 ```yaml case
 name: a copy shows the defaults, or the values it sets
@@ -75,6 +76,38 @@ doenetML: <setup><module name="m"><moduleAttributes><number name="n">1</number><
 expect: { shows: "[4 false] {4} {false}" }
 ```
 
+```yaml case
+name: a declared disabled is a warning, and the module's own disabled wins
+doenetML: <module name="m"><moduleAttributes><boolean name="disabled">true</boolean></moduleAttributes><p>[$disabled]</p></module><module copy="$m" disabled="false"/>
+expect:
+    shows: "[true] [true]"
+    diagnostics:
+        - { level: warning, marks: <boolean name="disabled">true</boolean> }
+expectedFailures:
+    cells:
+        ref: "#4226"
+        reason: "no warning, and the copy sets the declared component"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: no warning at "<boolean name=\"disabled\">true</boolean>"'
+```
+
+```yaml case
+name: a declared name the module has for nothing else is a warning too, and keeps its default
+doenetML: <module name="m"><moduleAttributes><text name="isResponse">d</text></moduleAttributes><p>[$isResponse]</p></module><module copy="$m" isResponse="x"/>
+expect:
+    shows: "[d] [d]"
+    diagnostics:
+        - { level: warning, marks: <text name="isResponse">d</text> }
+expectedFailures:
+    cells:
+        ref: "#4226"
+        reason: "no warning, and the copy sets the declared component"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: no warning at "<text name=\"isResponse\">d</text>"'
+```
+
 ## Types
 
 ### module.types: a supplied value is read as the declared attribute's type
@@ -86,7 +119,7 @@ type (PLACEMENT-1.3, ATTRIBUTES-1.1):
   made as if the attribute weren't written;
 - a list, `<list>`, `<list type="number">` or the deprecated `<numberList>` (a warning where it is
   declared), is the list written, which replaces the default, and written empty is the empty list,
-  with no diagnostic;
+  with no diagnostic, since the module can't know whether its content has a use for one;
 - a `<label>` is the label's text.
 
 A `<number>`, or another attribute that takes one value, written empty (`n=""`) is read as not
