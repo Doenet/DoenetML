@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
 /**
- * A graph inside a graph draws no board of its own: its children go on
- * the outer graph's board, after an empty `<span>` with its id, as
- * `DoenetViewer`'s `graph.tsx` draws one (`haveGraphParent`).
+ * Children of a graph that once had no graph renderer, and were dropped:
+ * a graph inside a graph, which draws no board of its own but puts its
+ * children on the outer graph's board, after an empty `<span>` with its
+ * id, as `DoenetViewer`'s `graph.tsx` draws one (`haveGraphParent`); and
+ * an `<me>`, drawn at its anchor as an `<md>` is.
  */
 import "../src/index";
 import React, { act } from "react";
@@ -53,50 +55,70 @@ afterEach(() => {
     unmount = undefined;
 });
 
+/** Draw `source`, a document whose first child is a graph, and return
+ * its host and the board it made. */
+async function draw(source: string) {
+    const store = createDoenetStore();
+    const bridge = await loadCellsDocument(
+        normalizeDocumentDast(lezerToDast(source)),
+    );
+    const view = bridge.flatDast();
+    store.dispatch(_dastReducerActions._setFlatDastRoot(view));
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    const root = createRoot(host);
+    unmount = () => {
+        act(() => root.unmount());
+        host.remove();
+    };
+    const boardsBefore = Object.keys((JXG as any).boards).length;
+    act(() =>
+        root.render(
+            <Provider store={store}>
+                <Element
+                    id={view.children[0].id}
+                    ancestors=""
+                    annotation="original"
+                />
+            </Provider>,
+        ),
+    );
+    const boards = Object.values((JXG as any).boards);
+    return {
+        host,
+        newBoards: boards.length - boardsBefore,
+        board: boards.at(-1) as any,
+    };
+}
+
 describe("a graph in a graph", () => {
     test("draws its children on the outer board", async () => {
-        const store = createDoenetStore();
-        const bridge = await loadCellsDocument(
-            normalizeDocumentDast(
-                lezerToDast(`<graph name="g">
+        const { host, newBoards, board } = await draw(`<graph name="g">
 <graph name="h"><point name="P">(1,2)</point></graph>
 <point name="Q">(3,4)</point>
-</graph>`),
-            ),
-        );
-        const view = bridge.flatDast();
-        store.dispatch(_dastReducerActions._setFlatDastRoot(view));
-        const host = document.createElement("div");
-        document.body.appendChild(host);
-        const root = createRoot(host);
-        unmount = () => {
-            act(() => root.unmount());
-            host.remove();
-        };
-        const boardsBefore = Object.keys((JXG as any).boards).length;
-        act(() =>
-            root.render(
-                <Provider store={store}>
-                    <Element
-                        id={view.children[0].id}
-                        ancestors=""
-                        annotation="original"
-                    />
-                </Provider>,
-            ),
-        );
+</graph>`);
 
-        expect(Object.keys((JXG as any).boards).length).toBe(boardsBefore + 1);
+        expect(newBoards).toBe(1);
         expect(host.querySelectorAll(".jxgbox")).toHaveLength(1);
         const inner = host.querySelector("#h");
         expect(inner?.tagName).toBe("SPAN");
         expect(inner?.childNodes).toHaveLength(0);
-        const board = Object.values((JXG as any).boards).at(-1) as any;
         const points = board.objectsList.filter(
             (o: any) => o.elType === "point" && o.visProp.visible !== false,
         );
         const coords = points.map((p: any) => [p.X(), p.Y()]);
         expect(coords).toContainEqual([1, 2]);
         expect(coords).toContainEqual([3, 4]);
+    });
+});
+
+describe("an me in a graph", () => {
+    test("is drawn at its anchor", async () => {
+        const { board } = await draw(
+            `<graph><me name="e" anchor="(1,2)">x^2</me></graph>`,
+        );
+        const texts = board.objectsList.filter((o: any) => o.elType === "text");
+        const at = texts.map((t: any) => [t.X(), t.Y()]);
+        expect(at).toContainEqual([1, 2]);
     });
 });
