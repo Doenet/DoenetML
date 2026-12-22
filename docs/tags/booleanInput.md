@@ -175,7 +175,8 @@ expectedFailures:
 ### booleanInput.toggle-button: `asToggleButton` draws it as a button that stays pressed, holding the same value
 
 **Statement.** A boolean input is drawn as a checkbox, or, with `asToggleButton`, as a toggle
-button, pressed while it is `true`. The form changes nothing else: it holds the same boolean, the
+button, pressed while it is `true`. A toggle button's label is in it, not beside it
+(`booleanInput.label-position`). The form changes nothing else: it holds the same boolean, the
 reader changes it the same way, and everything said of a boolean input holds of it.
 `$bi.asToggleButton` says which form it has, `false` where it isn't written (PROPERTIES-2.1).
 
@@ -207,4 +208,150 @@ expectedFailures:
             - 'after step 1 (setBoolean): unexpected error cells-unsupported-attribute at "<booleanInput name=\"bi\" asToggleButton/>"'
             - "after step 2 (reload): shows"
             - 'after step 2 (reload): unexpected error cells-unsupported-attribute at "<booleanInput name=\"bi\" asToggleButton/>"'
+```
+
+## Presentation
+
+### booleanInput.label-position: `labelPosition` places the label before or after the box, after it by default
+
+**Statement.** `labelPosition` says which side of its box a boolean input's label is on: `end` (the
+default), after it, or `start`, before it, read in any letter case (ATTRIBUTES-1.1). Before is to
+its left in a left-to-right document, and to its right in a right-to-left one. A value from a
+reference is followed as it changes (ATTRIBUTES-1.2). Another value is an error at `labelPosition`,
+which is read as not written, and one that a value that can change gives is read as not written
+with an info while it is (DIAGNOSTICS-2.8). `$bi.labelPosition` is the position used
+(PROPERTIES-2.1). A toggle button (`booleanInput.toggle-button`) has its label in it, so
+`labelPosition` written on one does nothing, and is a warning at the attribute (DIAGNOSTICS-2.8).
+
+```yaml case
+name: the label is after the box unless labelPosition places it, in any letter case
+doenetML: |
+    <booleanInput name="bi"><label>Side <m>x</m></label></booleanInput>
+    <booleanInput name="biS" labelPosition="start"><label>L</label></booleanInput>
+    <booleanInput name="biE" labelPosition="End"><label>L</label></booleanInput>
+    <p name="p">$bi.labelPosition $biS.labelPosition $biE.labelPosition</p>
+expect:
+    showsOf:
+        - { name: p, shows: "end start end" }
+    renders:
+        bi: { label: 'Side \(x\)', labelHasLatex: true, labelPosition: end }
+        biS: { label: L, labelHasLatex: false, labelPosition: start }
+        biE: { label: L, labelPosition: end }
+```
+
+```yaml case
+principle: ATTRIBUTES-1.2
+name: a labelPosition read from a text input follows it
+doenetML: |
+    <textInput name="ti" prefill="start"/>
+    <booleanInput name="bi" labelPosition="$ti"><label>L</label></booleanInput>
+expect:
+    renders:
+        bi: { label: L, labelPosition: start }
+    diagnostics: []
+steps:
+    - do: typeText
+      name: ti
+      value: end
+      expect:
+          renders:
+              bi: { labelPosition: end }
+          diagnostics: []
+    - do: typeText
+      name: ti
+      value: start
+      expect:
+          renders:
+              bi: { labelPosition: start }
+          diagnostics: []
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.8
+name: a labelPosition that isn't one is an error at it, and is read as not written
+doenetML: <booleanInput name="bi" labelPosition="middle"><label>L</label></booleanInput>
+expect:
+    shows: "[false] ⟦⟧"
+    renders:
+        bi: { label: L, labelPosition: end }
+    diagnostics:
+        - { level: error, marks: labelPosition="middle" }
+expectedFailures:
+    js:
+        ref: "#3072"
+        reason: "an info at the whole tag, not an error at the attribute"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "labelPosition=\"middle\""'
+            - 'after the load: unexpected info doenet-i0048 at "<booleanInput name=\"bi\"'
+    cells:
+        ref: "#3075"
+        reason: "a warning at the whole tag, not an error at the attribute"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "labelPosition=\"middle\""'
+            - 'after the load: unexpected warning cells-invalid-attribute-value at "<booleanInput name=\"bi\"'
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.8
+name: a labelPosition read from a text input that isn't one is read as not written, with an info while it isn't
+doenetML: |
+    <textInput name="ti" prefill="start"/>
+    <booleanInput name="bi" labelPosition="$ti"><label>L</label></booleanInput>
+expect:
+    renders:
+        bi: { label: L, labelPosition: start }
+    diagnostics: []
+steps:
+    - do: typeText
+      name: ti
+      value: middle
+      expect:
+          renders:
+              bi: { labelPosition: end }
+          diagnostics: [ { level: info, marks: 'labelPosition="$ti"' } ]
+    - do: typeText
+      name: ti
+      value: start
+      expect:
+          renders:
+              bi: { labelPosition: start }
+          diagnostics: []
+expectedFailures:
+    js:
+        ref: "#4210"
+        reason: "the info is at the whole tag, and stays once the value is a position"
+        fails:
+            - 'after step 1 (typeText): no info at "labelPosition=\"$ti\""'
+            - 'after step 1 (typeText): unexpected info doenet-i0048 at "<booleanInput name=\"bi\"'
+            - 'after step 2 (typeText): unexpected info doenet-i0048 at "<booleanInput name=\"bi\"'
+    cells:
+        ref: "#4210"
+        reason: "no info"
+        fails:
+            - 'after step 1 (typeText): no info at "labelPosition=\"$ti\""'
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.8
+name: labelPosition on a toggle button is a warning, as its label is in the button
+doenetML: <booleanInput name="bi" asToggleButton labelPosition="start"><label>On</label></booleanInput>
+expect:
+    renders:
+        bi: { label: On }
+    diagnostics:
+        - { level: warning, marks: labelPosition="start" }
+expectedFailures:
+    js:
+        ref: "#4212"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "labelPosition=\"start\""'
+    cells:
+        ref: "#4212, #2995"
+        reason: "no warning, and asToggleButton is an unsupported attribute"
+        fails:
+            - 'after the load: no warning at "labelPosition=\"start\""'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<booleanInput name=\"bi\" asToggleButton'
 ```

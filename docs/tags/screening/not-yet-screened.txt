@@ -98,8 +98,6 @@ dynamicalsystem/equilibriumcurve.test.ts
 dynamicalsystem/equilibriumline.test.ts
 dynamicalsystem/equilibriumpoint.test.ts
 dynamicalsystem/odesystem.test.ts
-graphical/graphreferences.test.ts
-graphical/labels.test.ts
 linearAlgebra/eigenDecomposition.test.ts
 math/appliedFunctionSymbols.test.ts
 math/mathExpressionsEquality.test.ts
@@ -138,13 +136,11 @@ tagSpecific/constrainToAngles.test.ts
 tagSpecific/containerWordsLocale.test.ts
 tagSpecific/contentWordsLocale.test.ts
 tagSpecific/coordinateContentByValue.test.ts
-tagSpecific/countoperators.test.ts
 tagSpecific/curve.bezier.test.ts
 tagSpecific/curve.function.test.ts
 tagSpecific/curve.parametrized.test.ts
 tagSpecific/curve.test.ts
 tagSpecific/deepPropertyChains.test.ts
-tagSpecific/document.test.ts
 tagSpecific/dragLeftovers.test.ts
 tagSpecific/dragWholeObjectWritesDisagree.test.ts
 tagSpecific/dragWritesOneValueTwice.test.ts
@@ -159,14 +155,10 @@ tagSpecific/functionAndListLeftovers.test.ts
 tagSpecific/functionTag.test.ts
 tagSpecific/functioniterates.test.ts
 tagSpecific/functionoperators.test.ts
-tagSpecific/graph.test.ts
 tagSpecific/indexAfterProperty.test.ts
 tagSpecific/intersection.test.ts
 tagSpecific/intervallist.test.ts
-tagSpecific/label.test.ts
-tagSpecific/labelOfHidden.test.ts
 tagSpecific/latex.test.ts
-tagSpecific/legend.test.ts
 tagSpecific/line.test.ts
 tagSpecific/list.test.ts
 tagSpecific/listEntryHide.test.ts
@@ -182,7 +174,6 @@ tagSpecific/listcomponentpointlists.test.ts
 tagSpecific/listcomponents.test.ts
 tagSpecific/listcomponentvaluelists.test.ts
 tagSpecific/listentrytargets.test.ts
-tagSpecific/listoperators.test.ts
 tagSpecific/listsInMathAndInputs.test.ts
 tagSpecific/lorem.test.ts
 tagSpecific/matchespattern.test.ts
@@ -208,13 +199,10 @@ tagSpecific/pretzel.test.ts
 tagSpecific/ray.test.ts
 tagSpecific/regionBetweenCurves.test.ts
 tagSpecific/regularPolygon.test.ts
-tagSpecific/shuffle.test.ts
 tagSpecific/singlecharactercomponents.test.ts
 tagSpecific/slider.test.ts
 tagSpecific/slopeField.test.ts
 tagSpecific/solveequations.test.ts
-tagSpecific/sort.test.ts
-tagSpecific/sortShuffleOneType.test.ts
 tagSpecific/split.test.ts
 tagSpecific/styleDescriptionLocale.test.ts
 tagSpecific/styleOverride.test.ts
@@ -246,7 +234,6 @@ utils/statePersistenceShadows.test.ts
 utils/statePersistenceTimers.test.ts
 utils/validCombinations.test.ts
 utils/valueFunctions.test.ts
-variants/shuffledFirstUniqueIndices.test.ts
 variants/specifySingleVariant.test.ts
 variants/uniqueVariants.test.ts
 variants/unknownVariantNames.test.ts

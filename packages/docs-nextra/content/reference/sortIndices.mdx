@@ -39,6 +39,12 @@ list in the order determined by another.
 <p>Indices in sorted order: <sortIndices>$nl</sortIndices></p>
 ```
 
+```yaml expect
+expect:
+    shows: "30, 10, 20 Values: 30, 10, 20 Sorted: 10, 20, 30 Indices in sorted order: 2, 3, 1"
+```
+
+
 
 
 The smallest value, 10, is in position 2 of the original list, so the result starts
@@ -65,6 +71,12 @@ with 2.
    $names[$perm[1]], $names[$perm[2]], $names[$perm[3]], $names[$perm[4]]</p>
 ```
 
+```yaml expect
+expect:
+    shows: "3, 1, 4, 2 Names: Ann, Bob, Cal, Dee Scores: 72, 91, 65, 88 Names in increasing order of score: Cal, Ann, Dee, Bob"
+```
+
+
 
 
 Sorting one list by the values of another is not expressible with `<sort>{:dn}` alone,
@@ -87,6 +99,12 @@ because `<sort>{:dn}` returns the values it sorted and discards where they came 
 <p>Order by <m>x</m>-coordinate:
    <sortIndices sortByProp="x">$A $B $C</sortIndices></p>
 ```
+
+```yaml expect
+expect:
+    shows: "Order by x-coordinate: 2, 1, 3"
+```
+
 
 
 

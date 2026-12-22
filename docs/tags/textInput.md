@@ -877,3 +877,123 @@ expectedFailures:
             - 'unexpected error cells-unknown-prop at "$t.height"'
             - 'unexpected error cells-unknown-prop at "$u.width"'
 ```
+
+### textInput.label-position: `labelPosition` places the label before or after the box, before it by default
+
+**Statement.** `labelPosition` says which side of its box a text input's label is on: `start` (the
+default), before it, or `end`, after it, read in any letter case (ATTRIBUTES-1.1). Before is to its
+left in a left-to-right document, and to its right in a right-to-left one; for an expanded box that
+fills the width it is in, it is above, and after is below. A value from a reference is followed as
+it changes (ATTRIBUTES-1.2). Another value is an error at `labelPosition`, which is read as not
+written, and one that a value that can change gives is read as not written with an info while it is
+(DIAGNOSTICS-2.8). `$tb.labelPosition` is the position used (PROPERTIES-2.1).
+
+```yaml case
+name: the label is before the box unless labelPosition places it, in any letter case
+doenetML: |
+    <textInput name="tb"><label>Side <m>x</m></label></textInput>
+    <textInput name="tbS" labelPosition="start"><label>L</label></textInput>
+    <textInput name="tbE" labelPosition="End"><label>L</label></textInput>
+    <p name="p">$tb.labelPosition $tbS.labelPosition $tbE.labelPosition</p>
+expect:
+    showsOf:
+        - { name: p, shows: "start start end" }
+    renders:
+        tb: { label: 'Side \(x\)', labelHasLatex: true, labelPosition: start }
+        tbS: { label: L, labelHasLatex: false, labelPosition: start }
+        tbE: { label: L, labelPosition: end }
+```
+
+```yaml case
+principle: ATTRIBUTES-1.2
+name: a labelPosition read from a text input follows it
+doenetML: |
+    <textInput name="ti" prefill="end"/>
+    <textInput name="tb" labelPosition="$ti"><label>L</label></textInput>
+expect:
+    renders:
+        tb: { label: L, labelPosition: end }
+    diagnostics: []
+steps:
+    - do: typeText
+      name: ti
+      value: start
+      expect:
+          renders:
+              tb: { labelPosition: start }
+          diagnostics: []
+    - do: typeText
+      name: ti
+      value: end
+      expect:
+          renders:
+              tb: { labelPosition: end }
+          diagnostics: []
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.8
+name: a labelPosition that isn't one is an error at it, and is read as not written
+doenetML: <textInput name="tb" labelPosition="middle"><label>L</label></textInput>
+expect:
+    shows: "[] ⟦⟧"
+    renders:
+        tb: { label: L, labelPosition: start }
+    diagnostics:
+        - { level: error, marks: labelPosition="middle" }
+expectedFailures:
+    js:
+        ref: "#3072"
+        reason: "an info at the whole tag, not an error at the attribute"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "labelPosition=\"middle\""'
+            - 'after the load: unexpected info doenet-i0048 at "<textInput name=\"tb\"'
+    cells:
+        ref: "#3075"
+        reason: "a warning at the whole tag, not an error at the attribute"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "labelPosition=\"middle\""'
+            - 'after the load: unexpected warning cells-invalid-attribute-value at "<textInput name=\"tb\"'
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.8
+name: a labelPosition read from a text input that isn't one is read as not written, with an info while it isn't
+doenetML: |
+    <textInput name="ti" prefill="end"/>
+    <textInput name="tb" labelPosition="$ti"><label>L</label></textInput>
+expect:
+    renders:
+        tb: { label: L, labelPosition: end }
+    diagnostics: []
+steps:
+    - do: typeText
+      name: ti
+      value: middle
+      expect:
+          renders:
+              tb: { labelPosition: start }
+          diagnostics: [ { level: info, marks: 'labelPosition="$ti"' } ]
+    - do: typeText
+      name: ti
+      value: end
+      expect:
+          renders:
+              tb: { labelPosition: end }
+          diagnostics: []
+expectedFailures:
+    js:
+        ref: "#4210"
+        reason: "the info is at the whole tag, and stays once the value is a position"
+        fails:
+            - 'after step 1 (typeText): no info at "labelPosition=\"$ti\""'
+            - 'after step 1 (typeText): unexpected info doenet-i0048 at "<textInput name=\"tb\"'
+            - 'after step 2 (typeText): unexpected info doenet-i0048 at "<textInput name=\"tb\"'
+    cells:
+        ref: "#4210"
+        reason: "no info"
+        fails:
+            - 'after step 1 (typeText): no info at "labelPosition=\"$ti\""'
+```
