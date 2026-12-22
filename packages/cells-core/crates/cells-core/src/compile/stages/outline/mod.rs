@@ -1241,9 +1241,10 @@ impl<'a> Outlining<'a> {
                         continue;
                     }
                     if self.left_out(t, name_scope, tag) {
-                        // In a `<group>` in its owner, its owner reads it
-                        // (PLACEMENT-1.2): never made, and no warning.
-                        if self.owner_through_groups(t, name_scope, tag) {
+                        // In a `<group>` in its owner, or in a type that
+                        // lends it to its items, that reads it
+                        // (PLACEMENT-1.2, #4255): never made, and no warning.
+                        if self.read_by_owner(t, name_scope, tag) {
                             mark_read(d, n);
                             continue;
                         }
@@ -1310,15 +1311,15 @@ impl<'a> Outlining<'a> {
         ty.is_some_and(|ty| ty.only_in_owner() && ty.def().owner != parent)
     }
 
-    /// Whether `parent` is a `<group>` (a type looked through, choosing
-    /// nothing), or groups nested, written with no attribute but a name,
-    /// whose nearest other ancestor is the owner of a child of tag `tag`:
-    /// the owner reads its members through the groups.
-    fn owner_through_groups(&self, t: TemplateId, parent: ElemId, tag: &str) -> bool {
+    /// Whether a child of tag `tag` of `parent`, of a type only its owner
+    /// uses, is read by what holds it: `parent`, or the nearest ancestor
+    /// past `<group>`s (a type looked through, choosing nothing) written
+    /// with no attribute but a name, is its owner, or lends its items the
+    /// owned children it declares ([`Flags::lends_owned`], #4255).
+    ///
+    /// [`Flags::lends_owned`]: crate::components::Flags::lends_owned
+    fn read_by_owner(&self, t: TemplateId, parent: ElemId, tag: &str) -> bool {
         let d = self.dast;
-        let Some(ty) = ComponentType::from_tag(tag) else {
-            return false;
-        };
         let mut at = parent;
         loop {
             if at == ROOT_SCOPE {
@@ -1327,18 +1328,42 @@ impl<'a> Outlining<'a> {
             let Some(el) = self.outlined(t).elems.get(at.index()) else {
                 return false;
             };
+            let mut holder = el.component_type;
+            // A `<list>` settles later as the list of its literal `type`.
+            if let Some(crate::components::Settle::ListByEntry(settle)) = holder.def().settle
+                && el.node != NodeId::NONE
+                && let Some(written) = d
+                    .attr_peek(el.node, "type")
+                    .and_then(|a| self.rd().attr_text(a))
+                && let Ok(settled) = settle(Some(&written), &[])
+            {
+                holder = settled.ty;
+            }
             let plain_group = matches!(
-                el.component_type.structure_kind(),
+                holder.structure_kind(),
                 Some(StructureKind::Transparent { choice: None })
             ) && el.node != NodeId::NONE
                 && !el.cloned
                 && d.attrs(el.node).all(|a| d.attr_name(a) == "name");
-            if !plain_group {
-                return at != parent
-                    && el.component_type.child_type(tag) == Some(ty)
-                    && ty.def().owner == Some(el.component_type);
+            if plain_group {
+                at = el.name_scope;
+                continue;
             }
-            at = el.name_scope;
+            let Some(ty) = holder
+                .child_type(tag)
+                .or_else(|| ComponentType::from_tag(tag))
+            else {
+                return false;
+            };
+            let owns = at != parent && ty.def().owner == Some(holder);
+            let lends = holder.def().flags.lends_owned
+                && holder
+                    .def()
+                    .children
+                    .groups
+                    .iter()
+                    .any(|g| g.types.contains(&ty));
+            return owns || lends;
         }
     }
 

@@ -40,6 +40,7 @@ import {
     useMathSlotEditing,
 } from "./_math-slots";
 import { useCoreAction } from "./_core-action";
+import { useMathJaxOutOfTabOrder } from "@doenet/doenetml/mathjax-tab-order.js";
 
 type ChoiceInputData = {
     props: {
@@ -623,9 +624,15 @@ function InlineChoiceInput({
     // step with it. Outside a slot these are no-ops.
     const inMathSlot = useInMathSlot();
     const slotEditing = useMathSlotEditing();
+    // Out of sight in a slot, its label's math is no tab stop, as in
+    // `DoenetViewer` (its `useMathJaxOutOfTabOrder`): a keyboard user would
+    // land on nothing they can see. The ref is attached only there.
+    const slotLabelRef = React.useRef<HTMLLabelElement>(null);
+    useMathJaxOutOfTabOrder(slotLabelRef);
 
     const labelComponent = label ? (
         <label
+            ref={inMathSlot ? slotLabelRef : undefined}
             id={labelId}
             htmlFor={inputId}
             className={inMathSlot ? "visually-hidden" : undefined}

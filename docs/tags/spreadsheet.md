@@ -1804,7 +1804,6 @@ expectedFailures:
         reason: "disabled is refused on a cell, and the spreadsheet is drawn as a plain table with no action that takes an edit"
         fails:
             - "after the load: renders d"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<cell disabled>q</cell>"'
             - "after step 1 (typeCell)"
 ```
 

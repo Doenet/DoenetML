@@ -320,12 +320,6 @@ steps:
       expect:
           showsOf:
               - { name: p, shows: '\operatorname{xy0}|\operatorname{xy}' }
-expectedFailures:
-    cells:
-        ref: "#3598"
-        reason: "after a reload, the unsplit entry is read split"
-        fails:
-            - "after step 4 (reload): p shows"
 ```
 
 ```yaml case
@@ -357,13 +351,6 @@ steps:
       expect:
           showsOf:
               - { name: p, shows: "h q|h(q)" }
-expectedFailures:
-    cells:
-        ref: "#2996"
-        reason: "a saved expression is read back with the default reading after a reload, not with the input's functionSymbols"
-        fails:
-            - "after a save and reload: <document> (the document's child 1)'s child 2 is"
-            - "after a save and reload: it saves"
 ```
 
 ```yaml case
@@ -907,12 +894,6 @@ steps:
               - { name: p, shows: "2.43|2.43|2.4296|0 x" }
           references:
               - { ref: $c, value: 0.0000000000000004x }
-expectedFailures:
-    cells:
-        ref: "#3630"
-        reason: "after a reload the edit's small number shows as 4 · 10^-16 x, not 0 x: displaySmallAsZero no longer applies to it"
-        fails:
-            - "after a save and reload: <p>"
 ```
 
 ```yaml case
@@ -936,12 +917,11 @@ steps:
 expectedFailures:
     cells:
         ref: "#3630"
-        reason: "a math's default rounding, and displaySmallAsZero on; the box isn't rounded; after a reload the small number shows 4.74 · 10^-17, not 0"
+        reason: "a math's default rounding, and displaySmallAsZero on; the box isn't rounded"
         fails:
             - "after the load: shows"
             - "after step 1 (typeMath): shows"
             - "after step 2 (typeMath): p shows"
-            - "after a save and reload: <p>"
 ```
 
 ### mathInput.box: the box keeps what was typed, its numbers rounded, and shows a value that changes from elsewhere
@@ -1035,12 +1015,10 @@ steps:
 expectedFailures:
     cells:
         ref: "#2996"
-        reason: "a math input has no props rawRendererValue and text"
+        reason: "a math input has no prop rawRendererValue: the LaTeX its box holds never reaches the core, which receives the expression parsed; and a typed 0.0000000007 reloads as 7 * 10^-10, a product, so its text is in scientific notation after a reload"
         fails:
             - "after the load: shows"
             - 'unexpected error cells-unknown-prop at "$mi.rawRendererValue"'
-            - 'unexpected error cells-unknown-prop at "$mi.text"'
-            - 'unexpected error cells-unknown-prop at "$mj.text"'
             - "after step 1 (editMath): p shows"
             - "after step 2 (typeMath): p shows"
             - "after step 3 (typeMath): p shows"
@@ -1059,15 +1037,6 @@ steps:
       expect:
           showsOf:
               - { name: p, shows: '\frac{1}{3} + 1.23 y|1/3 + 1.23 y' }
-expectedFailures:
-    cells:
-        ref: "#2996"
-        reason: "a math input has no props latex and text"
-        fails:
-            - "after the load: p shows"
-            - 'unexpected error cells-unknown-prop at "$mi.latex"'
-            - 'unexpected error cells-unknown-prop at "$mi.text"'
-            - "after step 1 (typeMath): p shows"
 ```
 
 ```yaml case
