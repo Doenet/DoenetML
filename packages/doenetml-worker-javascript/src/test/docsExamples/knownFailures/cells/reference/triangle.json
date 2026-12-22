@@ -1,6 +1,6 @@
 {
     "reference/triangle.mdx#2c91a48ba2": {
-        "ref": "#3163",
+        "ref": "#3616",
         "reason": "cells-unsupported-attribute: attribute 'filled' is not supported on <triangle> in this core: nothing reads it, so the tag is made without it"
     }
 }

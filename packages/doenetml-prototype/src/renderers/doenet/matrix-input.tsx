@@ -8,6 +8,7 @@ import { elementsArraySelector } from "../../state/redux-slices/dast";
 import { Element } from "../element";
 import { InputLabelProps, processLabelWithMath } from "./_labeled-input";
 import { useDescription } from "./_description";
+import { useElementHtmlId } from "./ref";
 import "@doenet/ui-components/style.css";
 import "../../../../doenetml/src/Viewer/renderers/matrixInput.css";
 import { useT } from "../../i18n";
@@ -43,6 +44,7 @@ export const MatrixInput: BasicComponentWithPassthroughChildren<
         labelPosition,
         labelElementId,
         shortDescription,
+        externalLabelElementId,
         numRows,
         numColumns,
         showSizeControls,
@@ -54,6 +56,9 @@ export const MatrixInput: BasicComponentWithPassthroughChildren<
         ancestors,
     );
     const labelId = `${htmlId}-label`;
+    // A `<label for>` written apart from it, as the element it is drawn as,
+    // names its table, as in `DoenetViewer` (#2927).
+    const externalLabelHtmlId = useElementHtmlId(externalLabelElementId);
     const hasLabel = labelElementId != null || !!label?.trim();
     const end = labelPosition === "end";
     const labelComponent = hasLabel ? (
@@ -152,6 +157,11 @@ export const MatrixInput: BasicComponentWithPassthroughChildren<
     );
 
     const shortDescriptionText = shortDescription?.trim() || undefined;
+    // As `DoenetViewer`'s: its own label, then the `<label for>`.
+    const labelledBy =
+        [hasLabel ? labelId : null, externalLabelHtmlId]
+            .filter(Boolean)
+            .join(" ") || undefined;
     const matrixInputRow = (
         <span
             style={{
@@ -164,10 +174,10 @@ export const MatrixInput: BasicComponentWithPassthroughChildren<
                 to right in every language. */}
             <div className="matrix-input" id={htmlId} dir="ltr">
                 <table
-                    aria-labelledby={hasLabel ? labelId : undefined}
-                    aria-label={hasLabel ? undefined : shortDescriptionText}
+                    aria-labelledby={labelledBy}
+                    aria-label={labelledBy ? undefined : shortDescriptionText}
                     aria-description={
-                        hasLabel ? shortDescriptionText : undefined
+                        labelledBy ? shortDescriptionText : undefined
                     }
                     aria-details={descriptionId}
                 >

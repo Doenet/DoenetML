@@ -2886,6 +2886,35 @@ steps:
 ```
 
 ```yaml case
+name: an me is drawn at its anchor and dragged by it, and a fixed one stays
+doenetML: |
+    <graph><me name="e" anchor="(1,2)" positionFromAnchor="left">\frac{\partial f}{\partial x}</me><me name="f" anchor="(3,4)" fixed>y</me></graph>
+expect:
+    renders:
+        e: { anchor: [1, 2], positionFromAnchor: left, movable: true }
+        f: { anchor: [3, 4], movable: false }
+steps:
+    - do: drag
+      name: e
+      to: [5, 6]
+      expect:
+          renders:
+              e: { anchor: [5, 6] }
+    - do: drag
+      name: f
+      to: [0, 1]
+      expect:
+          renders:
+              f: { anchor: [3, 4] }
+expectedFailures:
+    cells:
+        ref: "#4237"
+        reason: "fixed isn't sent, so the fixed me is drawn as movable"
+        fails:
+            - "after the load: renders f: movable"
+```
+
+```yaml case
 name: a label written in a graph is drawn at its anchor, with its math, and a drag moves the point it is anchored at
 doenetML: |
     <graph>

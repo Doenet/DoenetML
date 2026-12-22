@@ -867,6 +867,17 @@ impl ComponentType {
             {
                 Some(Role::BooleanValue)
             }
+            // A flag echoed where a reference reads it (ADR 0124, 0127).
+            PropSel::Derived { op, .. }
+                if derived::echo_of(op).is_some_and(|e| {
+                    e.boolean()
+                        || self
+                            .prop_type(derived::DERIVED[op as usize].name)
+                            .is_some_and(PropType::is_boolean)
+                }) =>
+            {
+                Some(Role::BooleanValue)
+            }
             _ => None,
         }
     }
@@ -2118,7 +2129,9 @@ mod tests {
         // (#3497) added two more.
         // `holds_input` says a cell's content holds an input it draws
         // (REFERENCES-1.11), which it does not read as math.
-        const PLAN_CTX_METHODS: usize = 98;
+        // `condition_of_tokens` reads a boolean list's entry written as a
+        // condition (`!$p.open`), whose references are planned already.
+        const PLAN_CTX_METHODS: usize = 99;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

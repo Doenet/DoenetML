@@ -14,10 +14,12 @@ import { describe, expect, it, vi } from "vitest";
 import type { CoreName } from "../utils/headless-cores";
 import { headlessFactory } from "../utils/headless-cores";
 import {
+    createCore,
     enterEdits,
     placesChosenIn,
     roundTrip,
     runCase,
+    setStyleOverrides,
     stepActions,
     wait,
     type RunnableCase,
@@ -99,6 +101,14 @@ function dragV(
 
 const credit = (value: number): Expectation => ({
     references: [{ ref: "$a.creditAchieved", value }],
+});
+
+/** A point `P` in style 1, which the author makes green. */
+const STYLED = `<setup><styleDefinition styleNumber="1" markerColor="green"/></setup>
+<graph><point name="P">(1,2)</point></graph>`;
+
+const marker = (color: string): Expectation => ({
+    renders: { P: { style: { markerColor: color } } },
 });
 
 /** Two animations, of `n` each 100 ms and of `m` each 300, started by
@@ -276,6 +286,110 @@ for (const core of ["js", "cells"] as CoreName[]) {
                 await expect(made.advanceTime!(1)).rejects.toThrow(
                     /terminated/,
                 );
+            });
+
+            it("a reader's style overrides: drawn from the load, given again at each reload and load, changed by a step", async () => {
+                const c = (afterClear: string): RunnableCase => ({
+                    doenetML: STYLED,
+                    styleOverrides: {
+                        styles: { 1: { markerColor: "purple" } },
+                    },
+                    expect: marker("purple"),
+                    steps: [
+                        { do: "reload", expect: marker("purple") },
+                        { do: "load", expect: marker("purple") },
+                        {
+                            do: "setStyleOverrides",
+                            styleOverrides: null,
+                            expect: marker(afterClear),
+                        },
+                        { do: "reload", expect: marker("green") },
+                        {
+                            do: "setStyleOverrides",
+                            styleOverrides: { palette: "grayscale" },
+                            expect: marker("#000000"),
+                        },
+                        { do: "reload", expect: marker("#000000") },
+                        { do: "load", expect: marker("#000000") },
+                    ],
+                });
+                if (core === "js") {
+                    expect(await failures(c("green"), core)).toBe("");
+                    expect(await failures(c("purple"), core)).toBe(
+                        'after step 3 (setStyleOverrides): renders P: style.markerColor is "green", expected "purple"',
+                    );
+                } else {
+                    expect(await failures(c("green"), core)).toBe(
+                        "does not load: Error: the cells core takes no reader's style overrides, so a case can't load with them",
+                    );
+                }
+            });
+
+            it("a reader's style overrides: a step on a case loaded with none", async () => {
+                const c: RunnableCase = {
+                    doenetML: STYLED,
+                    expect: marker("green"),
+                    steps: [
+                        {
+                            do: "setStyleOverrides",
+                            styleOverrides: {
+                                styles: { 1: { markerColor: "purple" } },
+                            },
+                            expect: marker("purple"),
+                        },
+                    ],
+                };
+                expect(await failures(c, core)).toBe(
+                    core === "js"
+                        ? ""
+                        : "after step 1 (setStyleOverrides): Error: the cells core takes no reader's style overrides, so a case can't change them",
+                );
+            });
+
+            it("a reader's style overrides: the core says whether it takes them, and they aren't in what it saves", async () => {
+                const factory = await headlessFactory(core);
+                const made = await factory.create({
+                    doenetML: STYLED,
+                    styleOverrides: {
+                        styles: { 1: { markerColor: "purple" } },
+                    },
+                });
+                expect(Boolean(made.capabilities.styleOverrides)).toBe(
+                    core === "js",
+                );
+                expect(made.setStyleOverrides === undefined).toBe(
+                    core === "cells",
+                );
+                const saved = await made.serializeState();
+                expect(JSON.stringify(saved)).not.toContain("purple");
+                await made.terminate();
+                if (core === "js") {
+                    const reloaded = await createCore(
+                        factory,
+                        core,
+                        { doenetML: STYLED, savedState: saved },
+                        undefined,
+                    );
+                    const P = await reloaded.resolvePath("P");
+                    if (P.status !== "resolved") throw Error("no P");
+                    expect(
+                        await reloaded.readProperties(
+                            P.component.componentIdx,
+                            ["styleDescription"],
+                        ),
+                    ).toEqual({ styleDescription: "green" });
+                    await reloaded.terminate();
+                    await expect(
+                        reloaded.setStyleOverrides!(null),
+                    ).rejects.toThrow(/terminated/);
+                } else {
+                    const { setStyleOverrides: _, ...rest } = made;
+                    await expect(
+                        setStyleOverrides(rest, core, null),
+                    ).rejects.toThrow(
+                        "the cells core takes no reader's style overrides",
+                    );
+                }
             });
 
             it("a dragged point: where it renders", async () => {
@@ -768,6 +882,121 @@ for (const core of ["js", "cells"] as CoreName[]) {
                 );
             });
 
+            it("a circle dragged by its center, with the points it passes through", async () => {
+                // `c` passes through `A` and `B`, so its drag moves them with
+                // its center: (0,0) to (1,1) moves A (-2,0) to (-1,1) and
+                // B (2,0) to (3,1), the radius kept.
+                const run = (to: unknown, claimA: string, center: number[]) =>
+                    failures(
+                        {
+                            doenetML:
+                                '<graph><point name="A">(-2,0)</point><point name="B">(2,0)</point><circle name="c" through="$A $B"/><circle name="d" center="(5,5)" radius="1"/></graph>',
+                            expect: {
+                                renders: { c: { center: [0, 0], radius: 2 } },
+                            },
+                            steps: [
+                                {
+                                    do: "drag",
+                                    name: "c",
+                                    to: to as number[],
+                                    expect: {
+                                        renders: {
+                                            c: { center, radius: 2 },
+                                            B: { coords: [3, 1] },
+                                        },
+                                        references: [
+                                            { ref: "$A", value: claimA },
+                                        ],
+                                    },
+                                },
+                                {
+                                    do: "drag",
+                                    name: "d",
+                                    to: [6, 4],
+                                    expect: {
+                                        renders: { d: { center: [6, 4] } },
+                                    },
+                                },
+                            ],
+                        },
+                        core,
+                    );
+                expect(await run([1, 1], "(-1,1)", [1, 1])).eq("");
+                // A false claim fails: where A went, or where the center did.
+                expect(await run([1, 1], "(-2,0)", [1, 1])).toMatch(
+                    /^after step 1 \(drag\): \$A is [^\n]*, expected "\(-2,0\)"$/,
+                );
+                expect(await run([1, 1], "(-1,1)", [0, 0])).toMatch(
+                    /^after step 1 \(drag\): renders c: center is [^\n]*$/,
+                );
+                // A circle is dragged by its center, to one point.
+                expect(
+                    await run(
+                        [
+                            [1, 1],
+                            [2, 2],
+                        ],
+                        "(-1,1)",
+                        [1, 1],
+                    ),
+                ).toMatch(
+                    /^after step 1 \(drag\): Error: a circle is dragged by its center to a point, \[x, y\]$/,
+                );
+            });
+
+            it("a whole line or segment is dragged to its two points", async () => {
+                const run = (to: unknown) =>
+                    failures(
+                        {
+                            doenetML:
+                                '<graph><line name="l" through="(0,0) (4,0)"/></graph>',
+                            expect: {},
+                            steps: [
+                                {
+                                    do: "drag",
+                                    name: "l",
+                                    to: to as number[][],
+                                    expect: {},
+                                },
+                            ],
+                        },
+                        core,
+                    );
+                expect(await run([1, 1])).toMatch(
+                    /^after step 1 \(drag\): Error: a whole <line> is dragged to its two points, \[\[x1, y1\], \[x2, y2\]\]$/,
+                );
+                expect(
+                    await run([
+                        [1, 1],
+                        [5, 1],
+                        [6, 1],
+                    ]),
+                ).toMatch(
+                    /^after step 1 \(drag\): Error: a whole <line> drawn with 2 points is dragged to 2 points, not 3$/,
+                );
+                // A segment, the same.
+                expect(
+                    await failures(
+                        {
+                            doenetML:
+                                '<graph><lineSegment name="s" endpoints="(0,0) (4,0)"/></graph>',
+                            expect: {},
+                            steps: [
+                                {
+                                    do: "drag",
+                                    name: "s",
+                                    to: [1, 1],
+                                    expect: {},
+                                },
+                            ],
+                        },
+                        core,
+                    ),
+                ).toMatch(
+                    /^after step 1 \(drag\): Error: a whole <lineSegment> is dragged to its two points, \[\[x1, y1\], \[x2, y2\]\]$/,
+                );
+            });
+
             it("a whole regular polygon dragged", async () => {
                 const doenetML =
                     '<graph><regularPolygon name="s" numVertices="4" center="(0,0)" circumRadius="1"/></graph>';
@@ -812,7 +1041,7 @@ for (const core of ["js", "cells"] as CoreName[]) {
                 );
             });
 
-            it("a shape clicked: a polygon, a rectangle, a triangle, a regular polygon, a segment, a polyline", async () => {
+            it("a shape clicked: a polygon, a rectangle, a triangle, a regular polygon, a segment, a polyline, a line, a circle", async () => {
                 const shapes = [
                     '<polygon name="s" vertices="(0,0) (1,0) (0,1)"/>',
                     '<rectangle name="s"/>',
@@ -820,6 +1049,8 @@ for (const core of ["js", "cells"] as CoreName[]) {
                     '<regularPolygon name="s" numVertices="4"/>',
                     '<lineSegment name="s"/>',
                     '<polyline name="s" vertices="(0,0) (1,0) (0,1)"/>',
+                    '<line name="s" through="(0,0) (1,1)"/>',
+                    '<circle name="s" center="(0,0)" radius="1"/>',
                 ];
                 // `s` clicked, which counts in `n`, and its count claimed;
                 // the point `P`, which nothing waits on, beside it.
@@ -2046,6 +2277,8 @@ describe("a click step's action", () => {
         ["regularPolygon", "polygonClicked", { componentIdx: 7 }],
         ["lineSegment", "lineSegmentClicked", { componentIdx: 7 }],
         ["polyline", "polylineClicked", { componentIdx: 7 }],
+        ["line", "lineClicked", { componentIdx: 7 }],
+        ["circle", "circleClicked", { componentIdx: 7 }],
     ])("a <%s> clicked sends %s", (componentType, actionName, args) => {
         for (const core of ["js", "cells"] as CoreName[]) {
             expect(
@@ -2065,9 +2298,9 @@ describe("a click step's action", () => {
                 "js",
                 { do: "click", name: "x", expect: {} },
                 7,
-                "circle",
+                "angle",
             ),
-        ).toThrow("no click for a <circle>");
+        ).toThrow("no click for a <angle>");
     });
 });
 

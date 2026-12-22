@@ -305,7 +305,8 @@ expect:
   document's end. In a repeat (`$r[2]`), it is written in the template, so in every iteration, and
   the check reads the iteration the path names.
 - `value`: what it is, exactly: a number at full precision; a math, written as text, compared as
-  math through math-expressions; a boolean or a text as it is; a list, entry by entry.
+  math through math-expressions (a coordinate that is a number to within a number's tolerance, so a
+  rounding error near 0 doesn't count); a boolean or a text as it is; a list, entry by entry.
 
 Before the case's document is loaded, the runner writes each of its reference checks into the
 source, in a `<setup>` that is the last child of the element `at` names (or at the document's
@@ -360,6 +361,9 @@ source.
 - `renders` reads what a core sends. A vertex or an endpoint with a coordinate that isn't a number
   (`(a,4)`) isn't drawn, but the cores send it differently (one coordinate `null`, or both), so a
   case checks such a vertex's value, with a reference check, not what it `renders`.
+- A line written as an equation is drawn through two points a core picks, and the cores pick
+  different ones, after a drag too: a case checks such a line's `slope`, `equation` and intercepts,
+  never the `points` it `renders` or `$l.points`.
 
 ## Running them
 
@@ -504,10 +508,6 @@ The features of the case format a row may name, as `open: needs a format feature
   (`documentLocale`), which the case's `flags` can't set.
 - `a load with a host's initial counters`: a load with the counters a hosting page starts the
   document's numbering at (`initializeCounters`), which the case's `flags` can't set.
-- `a load with a reader's style overrides`: a load with the style overrides a host gives the
-  document (`styleOverrides`: a reader's palette, or values for a style), which the case's `flags`
-  can't set, and a step that changes them as a reader does (`setStyleOverrides`), which no step
-  does yet.
 - `a load from the variant a document reports`: a `load` step in the variant an earlier load
   reported to its host (its `generatedVariantInfo`), not by index.
 - `a step that types into a spreadsheet cell`: a reader typing into, or clearing, a cell of a
