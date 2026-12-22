@@ -16,6 +16,7 @@ import {
 } from "./_video-watch-tracker";
 import { blockLayout, inlineLayout } from "./_media-layout";
 import "./video.css";
+import { useElementId } from "../utils";
 
 type VideoData = {
     props: {
@@ -72,7 +73,7 @@ export const Video: BasicComponentWithPassthroughChildren<VideoData> = ({
     const props = node.data.props;
     const dispatch = useAppDispatch();
     const t = useT();
-    const id = htmlId ?? `video-${node.data.id}`;
+    const id = useElementId(htmlId);
 
     const callAction = React.useCallback(
         (actionName: string, args?: Record<string, unknown>) => {

@@ -1,6 +1,7 @@
 import React from "react";
 import { BasicComponent } from "../types";
 import { useT, type Translator } from "../../i18n";
+import { useElementId } from "../utils";
 
 /**
  * A box's arrows, first to last: each `U` (spin up) or `D` (spin down), up
@@ -73,9 +74,10 @@ export function OrbitalSvgBox({
 }) {
     const marks = arrows.split("").slice(0, 3);
     const boxWidth = marks[2] ? 56 : 40;
+    const boxId = `orbitalbox${name}${rowNumber}-${boxNum}`;
     return (
         <svg
-            id={`orbitalbox${name}${rowNumber}-${boxNum}`}
+            id={boxId}
             tabIndex={-1}
             onClick={onClick}
             width={boxWidth}
@@ -103,7 +105,10 @@ export function OrbitalSvgBox({
                 ARROW_POINTS[place][mark] ? (
                     <polyline
                         key={`orbitalbox${ARROW_ID_PREFIX[place]}${mark}${boxNum}`}
-                        id={`${ARROW_ID_PREFIX[place]}${mark === "U" ? "Up" : "Down"}${boxNum}`}
+                        // The box's id first: `DoenetViewer`'s
+                        // `firstUp<n>` alone repeats in each row and in
+                        // each diagram on the page.
+                        id={`${boxId}-${ARROW_ID_PREFIX[place]}${mark === "U" ? "Up" : "Down"}`}
                         points={ARROW_POINTS[place][mark]}
                         style={ORBITAL_ARROW_STYLE}
                     />
@@ -130,8 +135,8 @@ export const OrbitalDiagram: BasicComponent<OrbitalDiagramData> = ({
     htmlId,
 }) => {
     const value = node.data.props.value;
+    const name = useElementId(htmlId);
     if (!value) return null;
-    const name = htmlId ?? `doenet-id-${node.data.id}`;
     const rows = [...value].reverse();
     return (
         <div

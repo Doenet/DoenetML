@@ -3,7 +3,7 @@ import { BasicComponentWithPassthroughChildren } from "../types";
 import { useAppSelector } from "../../state/hooks";
 import { elementsArraySelector } from "../../state/redux-slices/dast";
 import { activityUrl, useHostUrls } from "../../viewer/host-urls";
-import { IdPrefixContext } from "../utils";
+import { defaultHtmlId, IdPrefixContext } from "../utils";
 import "./_button.css";
 
 type RefData = {
@@ -44,7 +44,7 @@ export function useElementHtmlId(id: number | null | undefined) {
                       { data?: { htmlId?: string } } | undefined
               )?.data?.htmlId,
     );
-    return id == null ? null : prefix + (htmlId ?? `doenet-id-${id}`);
+    return id == null ? null : prefix + (htmlId ?? defaultHtmlId(id));
 }
 
 /** Scroll the element `target` names into view, without changing the

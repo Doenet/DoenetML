@@ -14,7 +14,7 @@ import {
     faCaretDown as twirlIsOpen,
     faCaretRight as twirlIsClosed,
 } from "@fortawesome/free-solid-svg-icons";
-import { suffixedId } from "../utils";
+import { suffixedId, useElementId } from "../utils";
 import { ClickToToggle, DisclosureButton } from "./_disclosure";
 
 import "../../../../doenetml/src/Viewer/renderers/section.css";
@@ -226,7 +226,7 @@ export const Division: BasicComponentWithPassthroughChildren<DivisionData> = ({
         darkMode && titleColorDarkMode != null
             ? titleColorDarkMode
             : titleColor;
-    const id = htmlId ?? String(node.data.id);
+    const id = useElementId(htmlId);
 
     useListItemNumberStyles({
         id: htmlId,

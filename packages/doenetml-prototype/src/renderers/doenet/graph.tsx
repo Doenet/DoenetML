@@ -1,3 +1,4 @@
+import { useElementId } from "../utils";
 import React from "react";
 import { useDescription } from "./_description";
 import { createPortal } from "react-dom";
@@ -150,7 +151,7 @@ type BoundingBox = [x1: number, y1: number, x2: number, y2: number];
 export const Graph: BasicComponent<GraphData> = ({ node, htmlId }) => {
     // The board is the element named as the graph, as `DoenetViewer`'s is,
     // so JSXGraph names its parts after it (`<id>_navigationbar`).
-    const boardId = htmlId ?? "jsxgraph-board-" + node.data.id;
+    const boardId = useElementId(htmlId);
     const boardRef = React.useRef<HTMLDivElement>(null);
     const [board, setBoard] = React.useState<JSG.Board | null>(null);
     const previousBoundingBox = React.useRef<BoundingBox | null>(null);
@@ -430,7 +431,7 @@ export const Graph: BasicComponent<GraphData> = ({ node, htmlId }) => {
                     aria-details={descriptionId}
                 >
                     <GraphWithControls
-                        htmlId={htmlId ?? boardId}
+                        htmlId={boardId}
                         props={props}
                         availableWidth={availableWidth}
                     >

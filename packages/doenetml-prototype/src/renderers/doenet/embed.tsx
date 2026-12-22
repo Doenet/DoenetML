@@ -1,6 +1,7 @@
 import React from "react";
 import { BasicComponent } from "../types";
 import { sizeToCSS } from "../../utils/size-to-css";
+import { useElementId } from "../utils";
 
 /** A size as a core sends it: a CSS length, or the current core's
  * `{ size, isAbsolute }`. */
@@ -31,7 +32,7 @@ export const Embed: BasicComponent<EmbedData> = ({ node, htmlId }) => {
     const { hidden, geogebra, encodedGeogebraContent } = node.data.props;
     const width = cssSize(node.data.props.width);
     const height = cssSize(node.data.props.height);
-    const id = htmlId ?? `doenet-id-${node.data.id}`;
+    const id = useElementId(htmlId);
 
     // The applet, once, as the current viewer injects it.
     React.useEffect(() => {

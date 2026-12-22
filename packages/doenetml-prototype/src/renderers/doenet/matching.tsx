@@ -12,7 +12,7 @@ import { Element } from "../element";
 import { useAppDispatch, useAppSelector } from "../../state/hooks";
 import { renderingOnServerSelector } from "../../state/redux-slices/global";
 import { coreActions } from "../../state/redux-slices/core";
-import { extendAncestorChain, suffixedId } from "../utils";
+import { extendAncestorChain, suffixedId, useElementId } from "../utils";
 import {
     CheckWorkButton,
     useSubmitWithPending,
@@ -161,7 +161,7 @@ export const Matching: BasicComponent<MatchingData> = ({
     const t = useT();
     const dispatch = useAppDispatch();
     const onServer = useAppSelector(renderingOnServerSelector);
-    const id = htmlId ?? `matching-${node.data.id}`;
+    const id = useElementId(htmlId);
     const inner = extendAncestorChain(ancestors, node.data.id, annotation);
 
     const callAction = React.useCallback(
