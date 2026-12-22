@@ -1,10 +1,10 @@
 {
-  "cells": 2029,
+  "cells": 2030,
   "changed": 1003,
   "instructions": 2002,
-  "kept_bytes": 921138,
-  "load_allocs": 612700,
-  "load_bytes": 66501410,
-  "load_peak_bytes": 5725074,
-  "tick_bytes": 51509069
+  "kept_bytes": 921159,
+  "load_allocs": 612702,
+  "load_bytes": 66501766,
+  "load_peak_bytes": 5725122,
+  "tick_bytes": 51509087
 }

@@ -144,35 +144,8 @@ impl<'c> Stamp<'c> {
                 // (#2989); shown as a point of their first two.
                 let expected = (!prop.is_coords()).then_some(2);
                 let (targets, label) = self.port_targets(p, at, Some(prop), label, t, expected);
-                let ty = Role::ListPoint.ty();
-                self.place_value(m, ty);
-                let coords = ty.default_sel().expect("a point's coordinates");
-                for (k, &pi) in coords.parts().iter().enumerate() {
-                    let s = self.slot(Comp::Made(m), usize::from(pi));
-                    match targets.get(k) {
-                        Some(&coord) => {
-                            let coord = self.or_missing(coord);
-                            self.set(s, Def::Alias(coord));
-                            self.label(s, coord, &label);
-                        }
-                        None => self.set(s, Def::Const(Some(crate::program::MISSING))),
-                    }
-                }
-                for (name, v) in MADE_POINT {
-                    if let Some(i) = ty.prop_index(name) {
-                        let s = self.slot(Comp::Made(m), i);
-                        let v = match name {
-                            "numDimensions" => targets.len() as f64,
-                            _ => v,
-                        };
-                        self.set(s, Def::Const(Some(v)));
-                    }
-                }
-                // Its presentation settings written as a text: none (ADR 0089).
-                for i in ty.setting_props() {
-                    let s = self.slot(Comp::Made(m), i);
-                    self.set(s, Def::Const(Some(crate::program::MISSING)));
-                }
+                self.place_value(m, Role::ListPoint.ty());
+                self.made_point(m, &targets, &label);
             }
             (at, Some(prop)) => {
                 let (targets, label) = self.port_targets(p, at, Some(prop), label, t, Some(1));
@@ -278,6 +251,44 @@ impl<'c> Stamp<'c> {
                     }
                 }
             }
+        }
+    }
+
+    /// Define every port of made point `m` (a point list's, a reference
+    /// child's of two cells), as the build's `made_point` does: its
+    /// coordinates, its default prop, alias `coords` with the walk's
+    /// `label`; the props no element gives are [`MADE_POINT`]'s constants;
+    /// its presentation settings written as a text none (ADR 0089); and
+    /// every other prop of its table the missing value, so a prop a point
+    /// gains is defined here too.
+    fn made_point(&mut self, m: u32, coords: &[Option<GraphNode>], label: &[Coord]) {
+        let ty = Role::ListPoint.ty();
+        let missing = self.missing();
+        for pi in 0..ty.prop_defs().len() {
+            let s = self.slot(Comp::Made(m), pi);
+            self.set(s, Def::Alias(missing));
+        }
+        let parts = ty.default_sel().expect("a point's coordinates");
+        for (&pi, &coord) in parts.parts().iter().zip(coords) {
+            let s = self.slot(Comp::Made(m), usize::from(pi));
+            let coord = self.or_missing(coord);
+            self.set(s, Def::Alias(coord));
+            self.label(s, coord, label);
+        }
+        for (name, v) in MADE_POINT {
+            if let Some(i) = ty.prop_index(name) {
+                let s = self.slot(Comp::Made(m), i);
+                // As many coordinates as it is given (#2989).
+                let v = match name {
+                    "numDimensions" => coords.len() as f64,
+                    _ => v,
+                };
+                self.set(s, Def::Const(Some(v)));
+            }
+        }
+        for i in ty.setting_props() {
+            let s = self.slot(Comp::Made(m), i);
+            self.set(s, Def::Const(Some(crate::program::MISSING)));
         }
     }
 
@@ -439,32 +450,9 @@ impl<'c> Stamp<'c> {
             (Some(from), _) => {
                 let (items, label) = self.resolve_items(from, t);
                 for [x, y] in items {
-                    let n = Role::ListPoint.ty().prop_defs().len();
-                    let pt = self.make(Role::ListPoint.ty(), t, n, MadeKind::Alias);
-                    // Its coordinates, its default prop, alias the list's.
                     let ty = Role::ListPoint.ty();
-                    let coords = ty.default_sel().expect("a list point's coordinates");
-                    for (&pi, coord) in coords.parts().iter().zip([x, y]) {
-                        let s = self.slot(Comp::Made(pt), usize::from(pi));
-                        let coord = self.or_missing(coord);
-                        self.set(s, Def::Alias(coord));
-                        self.label(s, coord, &label);
-                    }
-                    // A point of the plane (#2989).
-                    if let Some(i) = ty.prop_index("z") {
-                        let s = self.slot(Comp::Made(pt), i);
-                        self.set(s, Def::Const(Some(crate::program::MISSING)));
-                    }
-                    for (name, v) in MADE_POINT {
-                        if let Some(i) = ty.prop_index(name) {
-                            let s = self.slot(Comp::Made(pt), i);
-                            self.set(s, Def::Const(Some(v)));
-                        }
-                    }
-                    for i in ty.setting_props() {
-                        let s = self.slot(Comp::Made(pt), i);
-                        self.set(s, Def::Const(Some(crate::program::MISSING)));
-                    }
+                    let pt = self.make(ty, t, ty.prop_defs().len(), MadeKind::Alias);
+                    self.made_point(pt, &[x, y], &label);
                     kids.push(Comp::Made(pt));
                 }
             }

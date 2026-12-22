@@ -43,6 +43,8 @@ pub const COMMON: &[(&str, PropType)] = &[
     ("padZeros", Is(C::Boolean)),
     ("avoidScientificNotation", Is(C::Boolean)),
     ("displayBlanks", Is(C::Boolean)),
+    // An object's label, as text (INHERITANCE-1.9).
+    ("label", Is(C::Text)),
     // Counts.
     ("numComponents", Is(C::Integer)),
     ("numVertices", Is(C::Integer)),

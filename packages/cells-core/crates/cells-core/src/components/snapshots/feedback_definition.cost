@@ -1,9 +1,9 @@
 an award's codes read the definitions around it, and its answer the first awarded: cells 78 · essential 8 · constant 26 · instrs 42 · components 16
-a section's definition is over its document's, and a code none defines shows nothing: cells 55 · essential 9 · constant 23 · instrs 21 · components 15
-feedbackText is shown after the codes' feedback: cells 42 · essential 8 · constant 17 · instrs 16 · components 7
+a section's definition is over its document's, and a code none defines shows nothing: cells 56 · essential 9 · constant 24 · instrs 21 · components 15
+feedbackText is shown after the codes' feedback: cells 43 · essential 8 · constant 18 · instrs 16 · components 7
 refused: a definition given by a reference: cells 7 · essential 0 · constant 7 · instrs 0 · components 3
-feedback given by a reference warns, shows none, and the answer is graded: cells 43 · essential 8 · constant 18 · instrs 16 · components 8
-an answer of many awards, few of them with feedback: cells 237 · essential 8 · constant 95 · instrs 133 · components 85
-the most awards with feedback an answer joins: cells 232 · essential 8 · constant 93 · instrs 130 · components 83
-an answer of more awards with feedback shows none: cells 237 · essential 8 · constant 95 · instrs 133 · components 85
-a submitted choice's feedbacks are its input's and its answer's, and awards' join: cells 77 · essential 13 · constant 31 · instrs 31 · components 15
+feedback given by a reference warns, shows none, and the answer is graded: cells 44 · essential 8 · constant 19 · instrs 16 · components 8
+an answer of many awards, few of them with feedback: cells 238 · essential 8 · constant 96 · instrs 133 · components 85
+the most awards with feedback an answer joins: cells 233 · essential 8 · constant 94 · instrs 130 · components 83
+an answer of more awards with feedback shows none: cells 238 · essential 8 · constant 96 · instrs 133 · components 85
+a submitted choice's feedbacks are its input's and its answer's, and awards' join: cells 78 · essential 13 · constant 32 · instrs 31 · components 15
