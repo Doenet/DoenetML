@@ -96,21 +96,75 @@ impl<'c> Stamp<'c> {
                 let missing = self.missing();
                 self.set(s, Def::Alias(missing));
             }
+            // A list prop of one cell an entry (`$s.values`) shows as a
+            // list of its entries, as the build places it.
+            (at @ At::Comp(c), Some(prop))
+                if !entries && self.value_list_width(c, prop.sel) == Some(1) =>
+            {
+                let (targets, label) = self.port_targets(p, at, Some(prop), label, t, None);
+                let held = targets
+                    .first()
+                    .copied()
+                    .flatten()
+                    .map(|n| self.value_type(n));
+                let ty = match (prop.of.shows_as(prop.sel), held) {
+                    (Some(Role::BooleanValue), _) => Role::BooleanValues.ty(),
+                    (_, Some(PortType::Text)) => Role::TextValues.ty(),
+                    (_, Some(PortType::Math)) => Role::MathValues.ty(),
+                    _ => Role::NumberValues.ty(),
+                };
+                let shape = crate::components::ListShape::new(ty, None);
+                let n = ty.prop_defs().len() + shape.list_props(targets.len());
+                self.place_as(m, ty, n);
+                let missing = self.missing();
+                for pi in 0..n {
+                    let s = self.slot(Comp::Made(m), pi);
+                    self.set(s, Def::Alias(missing));
+                }
+                for (k, &target) in targets.iter().enumerate() {
+                    if let Some(pi) = shape.list_slot(n, k + 1, 0) {
+                        let s = self.slot(Comp::Made(m), pi);
+                        let target = self.or_missing(target);
+                        self.set(s, Def::Alias(target));
+                        self.label(s, target, &label);
+                    }
+                }
+                for pi in shape.hide_slots(n) {
+                    let s = self.slot(Comp::Made(m), pi);
+                    self.set(s, Def::Const(Some(0.0)));
+                }
+                let rows = self.rows_of(Comp::Made(m), t, &[]);
+                if !rows.is_empty() {
+                    self.g.made[m as usize].children = rows;
+                }
+            }
             // Two cells that are a point (a circle's `center`) show as one.
             (at, Some(prop)) if !entries && prop.is_pair() => {
-                let (targets, label) = self.port_targets(p, at, Some(prop), label, t, Some(2));
+                // A point's or a vector's coordinates are as many as it has
+                // (#2989); shown as a point of their first two.
+                let expected = (!prop.is_coords()).then_some(2);
+                let (targets, label) = self.port_targets(p, at, Some(prop), label, t, expected);
                 let ty = Role::ListPoint.ty();
                 self.place_value(m, ty);
                 let coords = ty.default_sel().expect("a point's coordinates");
-                for (&pi, &coord) in coords.parts().iter().zip(&targets) {
+                for (k, &pi) in coords.parts().iter().enumerate() {
                     let s = self.slot(Comp::Made(m), usize::from(pi));
-                    let coord = self.or_missing(coord);
-                    self.set(s, Def::Alias(coord));
-                    self.label(s, coord, &label);
+                    match targets.get(k) {
+                        Some(&coord) => {
+                            let coord = self.or_missing(coord);
+                            self.set(s, Def::Alias(coord));
+                            self.label(s, coord, &label);
+                        }
+                        None => self.set(s, Def::Const(Some(crate::program::MISSING))),
+                    }
                 }
                 for (name, v) in MADE_POINT {
                     if let Some(i) = ty.prop_index(name) {
                         let s = self.slot(Comp::Made(m), i);
+                        let v = match name {
+                            "numDimensions" => targets.len() as f64,
+                            _ => v,
+                        };
                         self.set(s, Def::Const(Some(v)));
                     }
                 }
@@ -396,6 +450,11 @@ impl<'c> Stamp<'c> {
                         self.set(s, Def::Alias(coord));
                         self.label(s, coord, &label);
                     }
+                    // A point of the plane (#2989).
+                    if let Some(i) = ty.prop_index("z") {
+                        let s = self.slot(Comp::Made(pt), i);
+                        self.set(s, Def::Const(Some(crate::program::MISSING)));
+                    }
                     for (name, v) in MADE_POINT {
                         if let Some(i) = ty.prop_index(name) {
                             let s = self.slot(Comp::Made(pt), i);
@@ -573,6 +632,34 @@ impl<'c> Stamp<'c> {
                 }
             }
             _ => 1,
+        }
+    }
+}
+
+impl Stamp<'_> {
+    /// How many cells an entry of list prop `sel` of `c` is (a list's, a
+    /// named sequence's); None for a prop that is no list.
+    fn value_list_width(&self, c: Comp, sel: crate::components::PropSel) -> Option<usize> {
+        use crate::components::{PropAt, PropSel};
+        let shape = self.shape(c);
+        // A capped list's live length is a cell: what is past it is no
+        // entry, which a made list of its cells would show. So is a choice
+        // input's places chosen (`numSelectedIndices`), and an answer's
+        // responses.
+        if matches!(
+            shape.ty.response(),
+            Some(crate::components::ResponseKind::Index(_))
+        ) || shape.ty.scored().is_some()
+        {
+            return None;
+        }
+        if !shape.hide_slots(self.n_public(c)).is_empty() {
+            return None;
+        }
+        match sel {
+            PropSel::At(PropAt::List) => Some(shape.width()),
+            PropSel::At(PropAt::Sequence(i)) => Some(shape.sequence_width(i)),
+            _ => None,
         }
     }
 }

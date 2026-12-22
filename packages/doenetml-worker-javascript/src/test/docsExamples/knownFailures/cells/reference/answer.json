@@ -15,10 +15,6 @@
         "ref": "#2991",
         "reason": "cells-unknown-prop: component 'ans' has no prop 'feedbacks'"
     },
-    "reference/answer.mdx#6c9e2b18b1": {
-        "ref": "#3001",
-        "reason": "cells-unsupported-attribute: attribute 'for' is not supported on <label> in this core: nothing reads it, so the tag is made without it"
-    },
     "reference/answer.mdx#72315f3549": {
         "ref": "#2991",
         "reason": "cells-unsupported-attribute: attribute 'disableAfterCorrect' is not supported on <answer> in this core: nothing reads it, so the tag is made without it"
