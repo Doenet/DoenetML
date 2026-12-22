@@ -516,7 +516,8 @@ impl ComponentType {
 
             // Typed from what is written in it.
             Group | Select | ConditionalContent | Case | Collect | RepeatFor
-            | RepeatForSequence | RepeatForTypedSequence | Sequence | SelectFromSequence | Sort
+            | RepeatForSequence | RepeatForTypedSequence | RepeatForStructuralSequence | Sequence
+            | SelectFromSequence | Sort
             | Shuffle | Response => ByElement,
             // Settled as a typed list before anything reads its type.
             UntypedList => ByElement,
