@@ -18,7 +18,7 @@ component! {
     /// `decreasing`. The parameters may read any value no student can
     /// change (ADR 0037), which the check makes sure of, with every draw
     /// possible. A `numToSelect` that is no literal makes it a capped list
-    /// whose live length is the count (ADR 0128). Several primes avoid the combinations
+    /// whose live length is the count (ADR 0129). Several primes avoid the combinations
     /// `excludeCombinations` names (`(2 _)`, `_` any prime), drawn again
     /// until they do (ADR 0079).
     tags: ["selectPrimeNumbers"],

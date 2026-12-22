@@ -453,7 +453,7 @@ pub enum VecOp {
         n_exclude: u8,
         /// Whether a last input, after the combinations avoided, says how
         /// many of the `n` are drawn (a capped list's live length, ADR
-        /// 0128): the rest the missing value. A count that is no whole
+        /// 0129): the rest the missing value. A count that is no whole
         /// number from 0 to `n` draws none.
         counted: bool,
     },
@@ -2724,7 +2724,7 @@ impl VecOp {
                 let excludes = &inp[1 + k..at];
                 let combos = &inp[at..at + dist.n_avoid(n)];
                 // Counted: the first `m` drawn as a draw of `m` is, the
-                // rest missing (ADR 0128).
+                // rest missing (ADR 0129).
                 let m = if counted {
                     let c = inp[at + dist.n_avoid(n)];
                     if c.fract() == 0.0 && (0.0..=n as f64).contains(&c) {
