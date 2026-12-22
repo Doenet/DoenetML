@@ -2353,7 +2353,7 @@ expectedFailures:
             - 'after the load: no warning at "yMax=\"4\""'
 ```
 
-### graph.anchor: a graph places a text, a math or a number at its `anchor`, and a drag moves the anchor
+### graph.anchor: what a graph places at an `anchor` is drawn there, and a drag moves the anchor
 
 **Statement.** What a graph places at an anchor (graph.children lists it) is drawn at its `anchor`,
 a point in the graph's coordinates, the origin unless written. `positionFromAnchor` says which side
@@ -2369,7 +2369,9 @@ a label anchored at a point moves the point, to where the point's own constraint
 that can't be written back stays (INTERACTION-2.2). One with an anchor of its own moves alone, and
 stays there on a reload (SAVING-2.1). An extend that writes no anchor shares its source's, so a drag of
 either moves both (REFERENCES-1.5); one that writes its own moves alone. `draggable="false"`,
-`fixed` and `fixLocation` hold it (INHERITANCE-1.3, INHERITANCE-1.1, INHERITANCE-1.2).
+`fixed` and `fixLocation` hold it (INHERITANCE-1.3, INHERITANCE-1.1, INHERITANCE-1.2). Its anchor and
+its position are its location: `fixed` and `fixLocation` also refuse a change to either from an input
+bound to it, while both still follow what they are written from.
 
 An `anchor` or a `positionFromAnchor` that isn't one is an error at the attribute when the DoenetML
 shows it (`anchor="x"`, `positionFromAnchor="bogus"`), and what it is on is drawn as if the attribute

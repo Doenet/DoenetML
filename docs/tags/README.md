@@ -319,8 +319,9 @@ source.
   short description, and a `<graph>` itself (its `description` among its fields). In a graph, what
   is rendered is checked, through `renders`, only for a `<point>`, a `<vector>`, a `<line>`, a
   `<lineSegment>`, a `<ray>`, a `<circle>`, a `<polygon>` (with a `<triangle>`, a `<rectangle>` and
-  a `<regularPolygon>`), a `<polyline>` and a `<legend>`: another graphical object (a curve, a
-  function, an angle, a `<label>` placed in a graph) has no description yet, a graph drawn in a
+  a `<regularPolygon>`), a `<polyline>`, a `<legend>` and what is placed at an anchor (a text, a
+  math, a number, a label, an input, a button, an image): another graphical object (a curve, a
+  function, an angle) has no description yet, a graph drawn in a
   graph is described by its kind alone, and an off-graph indicator isn't described. A graph's tick
   scale factors, its controls (`addControls`) and its `shortDescription` aren't described. Grading
   isn't checked yet.
