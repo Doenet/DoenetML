@@ -1533,6 +1533,19 @@ impl ComponentType {
         self.prop_type(name) == Some(PropType::Is(ComponentType::Boolean))
     }
 
+    /// The table position of the style number every type has, before the
+    /// flags that hold it (ADR 0126); none on a type with no props (the
+    /// refused box).
+    pub fn style_prop(self) -> Option<usize> {
+        self.hold_prop(0).map(|pi| pi - 1)
+    }
+
+    /// Whether the style number every type has is the type's
+    /// `styleNumber`: it declares none of its own (a `<series>` does).
+    pub fn style_is_trailing(self) -> bool {
+        self.style_prop().is_some() && self.prop_index("styleNumber") == self.style_prop()
+    }
+
     /// The table position of flag `k` of [`HOLD_PROPS`]: `fixed` (0),
     /// `fixLocation` (1) or `disabled` (2), which every table ends with (ADR 0087); none on
     /// a type with no props (the refused box).

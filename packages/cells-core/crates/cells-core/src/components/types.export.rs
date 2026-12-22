@@ -304,6 +304,9 @@ pub fn accepted_attributes(t: ComponentType) -> Vec<(&'static str, Option<AttrKi
             // takes it, which a `<choice>`, a container, does not (ADR 0122).
             PropFrom::Hold if p.name == "disabled" && !t.takes_disabled() => {}
             PropFrom::Hold => add(p.name, Some(AttrKind::Flag { default: false })),
+            // A style number is its own attribute on every element (ADR
+            // 0126), an integer.
+            PropFrom::Style => add(p.name, Some(AttrKind::Scalar)),
             // A value drawn in a graph sits at its `anchor` (ADR 0047).
             PropFrom::Anchor { .. } => add("anchor", Some(AttrKind::Point)),
             _ => {

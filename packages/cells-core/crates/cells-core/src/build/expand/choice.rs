@@ -61,6 +61,11 @@ impl<'c> Builder<'c> {
                     let flag = self.slot(case, at);
                     self.set_source(flag, BuiltSource::Const(0.0));
                 }
+                // Nor does it have a style of its own (ADR 0126).
+                if let Some(at) = Role::Case.ty().style_prop() {
+                    let style = self.slot(case, at);
+                    self.set_source(style, BuiltSource::Const(f64::NAN));
+                }
                 let active = Role::Case.ty().gate_prop().expect("a case is a gate");
                 let active_slot = self.slot(case, active);
                 let source = self.op_source(OpSpec::Eq, &[choice, pos]);

@@ -341,7 +341,7 @@ impl ElemWiring {
         let props = component_type
             .prop_defs()
             .iter()
-            .map(|d| (d.from == PropFrom::Hold).then(Source::absent))
+            .map(|d| matches!(d.from, PropFrom::Hold | PropFrom::Style).then(Source::absent))
             .collect();
         ElemWiring {
             component_type,
@@ -639,7 +639,7 @@ impl ElemWiring {
                 PropFrom::Computed { .. } | PropFrom::Aggregate(_) => {
                     Some(Wire::from_table(ty, Port::table(i)).source)
                 }
-                PropFrom::Anchor { .. } | PropFrom::Display | PropFrom::Hold => {
+                PropFrom::Anchor { .. } | PropFrom::Display | PropFrom::Hold | PropFrom::Style => {
                     Some(Source::absent())
                 }
                 PropFrom::ListLen => Some(Source::constant(self.n_points as f64)),

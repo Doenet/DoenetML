@@ -88,13 +88,6 @@ expect: { shows: "(1, 2) 1, 2 2" }
 name: a property has no label or style of its own
 doenetML: <graph><vector name="v" styleNumber="2" head="(3,4)"><label>V</label></vector><point extend="$v.head" name="H"/></graph><p>label "$H.label", style $H.styleNumber</p>
 expect: { shows: '[graph] label "", style 1' }
-expectedFailures:
-    cells:
-        ref: "principles-alignment.md §6.2"
-        reason: "a point has no label or styleNumber prop (cells-unknown-prop)"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$H.styleNumber"'
 ```
 
 ```yaml case

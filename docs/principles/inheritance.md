@@ -1854,13 +1854,6 @@ steps:
 name: a style written on a reference's source beats the container the reference sits in
 doenetML: <text name="t" styleNumber="2">a</text><group styleNumber="3"><text name="u" extend="$t"/></group><p>$u.styleNumber</p>
 expect: { shows: a a 2 }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "no styleNumber property: an error box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$u.styleNumber"'
 ```
 
 ```yaml case
@@ -1873,12 +1866,6 @@ expectedFailures:
         reason: "the extend takes its source's default style 0, not the 3 of the group it sits in"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#3163"
-        reason: "no styleNumber property: an error box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$u.styleNumber"'
 ```
 
 ```yaml case
@@ -1891,15 +1878,6 @@ expect: { shows: b }
 name: the nearest styleNumber wins
 doenetML: <group styleNumber="3"><text name="t">a</text><group styleNumber="4"><text name="u">b</text></group><text name="v" styleNumber="2">c</text></group><p>$t.styleNumber $u.styleNumber $v.styleNumber</p>
 expect: { shows: a b c 3 4 2 }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "styleNumber isn't a property: $t.styleNumber is an error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$t.styleNumber"'
-            - 'after the load: unexpected error cells-unknown-prop at "$u.styleNumber"'
-            - 'after the load: unexpected error cells-unknown-prop at "$v.styleNumber"'
 ```
 
 ```yaml case
@@ -1917,14 +1895,6 @@ expect:
 name: with no styleNumber, text is style 0 and a graphical object style 1
 doenetML: <text name="t">a</text><graph><point name="P"/></graph><p>$t.styleNumber $P.styleNumber</p>
 expect: { shows: "a [graph] 0 1" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "styleNumber isn't a property: $t.styleNumber is an error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$t.styleNumber"'
-            - 'after the load: unexpected error cells-unknown-prop at "$P.styleNumber"'
 ```
 
 ```yaml case
@@ -1933,11 +1903,10 @@ doenetML: <group styleNumber="2"><text name="t" styleNumber="0">a</text></group>
 expect: { shows: "a 0 black" }
 expectedFailures:
     cells:
-        ref: "#3163"
-        reason: "styleNumber isn't a property: $t.styleNumber is an error"
+        ref: "#2983"
+        reason: "textColor is not a property yet (ADR 0126, decision 2): $x.textColor is an error"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$t.styleNumber"'
             - 'after the load: unexpected error cells-unknown-prop at "$t.textColor"'
 ```
 
@@ -1964,13 +1933,11 @@ doenetML: <text name="t">a</text><graph><text name="u">b</text></graph><p>$t.sty
 expect: { shows: "a [graph] 0 black 0 black" }
 expectedFailures:
     cells:
-        ref: "#3163"
-        reason: "styleNumber isn't a property: $t.styleNumber is an error"
+        ref: "#2983"
+        reason: "textColor is not a property yet (ADR 0126, decision 2): $x.textColor is an error"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$t.styleNumber"'
             - 'after the load: unexpected error cells-unknown-prop at "$t.textColor"'
-            - 'after the load: unexpected error cells-unknown-prop at "$u.styleNumber"'
             - 'after the load: unexpected error cells-unknown-prop at "$u.textColor"'
 ```
 
@@ -1980,11 +1947,10 @@ doenetML: <graph><point name="P"><label name="l">A</label></point></graph><p>$l.
 expect: { shows: "[graph] 1 blue" }
 expectedFailures:
     cells:
-        ref: "#3163"
-        reason: "styleNumber isn't a property: $l.styleNumber is an error"
+        ref: "#2983"
+        reason: "textColor is not a property yet (ADR 0126, decision 2): $x.textColor is an error"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$l.styleNumber"'
             - 'after the load: unexpected error cells-unknown-prop at "$l.textColor"'
 ```
 
@@ -1994,13 +1960,11 @@ doenetML: <graph><point name="P" styleNumber="2"><label name="l" styleNumber="4"
 expect: { shows: "[graph] 4 purple 2 red" }
 expectedFailures:
     cells:
-        ref: "#3163"
-        reason: "styleNumber isn't a property: $l.styleNumber is an error"
+        ref: "#2983"
+        reason: "textColor is not a property yet (ADR 0126, decision 2): $x.textColor is an error"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$l.styleNumber"'
             - 'after the load: unexpected error cells-unknown-prop at "$l.textColor"'
-            - 'after the load: unexpected error cells-unknown-prop at "$m.styleNumber"'
             - 'after the load: unexpected error cells-unknown-prop at "$m.textColor"'
 ```
 
@@ -2008,13 +1972,6 @@ expectedFailures:
 name: a graphical object's default is style 1, in a graph or in prose
 doenetML: <p><point name="P"/></p><p>$P.styleNumber</p>
 expect: { shows: "(0, 0) 1" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "styleNumber isn't a property: $P.styleNumber is an error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$P.styleNumber"'
 ```
 
 ```yaml case
@@ -2026,12 +1983,10 @@ expect:
         - { level: info, marks: styleNumber="3", code: doenet-i0067 }
 expectedFailures:
     cells:
-        ref: "#3163"
-        reason: "styleNumber isn't a property: $P.styleNumber is an error"
+        ref: "#2983"
+        reason: "no info at a styleNumber written on an object drawn as text"
         fails:
-            - "after the load: shows"
             - 'after the load: no info at "styleNumber=\"3\""'
-            - 'after the load: unexpected error cells-unknown-prop at "$P.styleNumber"'
 ```
 
 ```yaml case
@@ -2051,26 +2006,16 @@ expect:
         - { level: error, marks: styleNumber="0", code: doenet-e0108 }
 expectedFailures:
     cells:
-        ref: "#3163"
-        reason: "no error at styleNumber=\"0\", and styleNumber isn't a property"
+        ref: "#2983"
+        reason: 'no error at styleNumber="0" on a graphical object (ADR 0126, decision 5)'
         fails:
-            - "after the load: shows"
             - 'after the load: no error at "styleNumber=\"0\""'
-            - 'after the load: unexpected error cells-unknown-prop at "$P.styleNumber"'
 ```
 
 ```yaml case
 name: an inherited style 0 stops at a graphical object
 doenetML: <section styleNumber="0"><graph><point name="P"/></graph><text name="t">a</text></section><p>$P.styleNumber $t.styleNumber</p>
 expect: { shows: "[graph] a 1 0" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "styleNumber isn't a property: $P.styleNumber is an error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$P.styleNumber"'
-            - 'after the load: unexpected error cells-unknown-prop at "$t.styleNumber"'
 ```
 
 ```yaml case
@@ -2097,19 +2042,10 @@ steps:
 expectedFailures:
     cells:
         ref: "#2983"
-        reason: "styleNumber isn't a property: $P.styleNumber is an error; no info at styleNumber=\"$n\""
+        reason: 'no info at styleNumber="$n": ADR 0126 makes no info that follows a value as the document runs'
         fails:
-            - "after the load: shows"
             - 'after the load: no info at "styleNumber=\"$n\""'
-            - 'after the load: unexpected error cells-unknown-prop at "$P.styleNumber"'
-            - 'after the load: unexpected error cells-unknown-prop at "$Q.styleNumber"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$P.styleNumber"'
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$Q.styleNumber"'
-            - "after step 2 (typeMath): shows"
             - 'after step 2 (typeMath): no info at "styleNumber=\"$n\""'
-            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$P.styleNumber"'
-            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$Q.styleNumber"'
 ```
 
 ```yaml case
@@ -2122,11 +2058,9 @@ expect:
 expectedFailures:
     cells:
         ref: "#2983"
-        reason: "styleNumber isn't a property: $P.styleNumber is an error; no warning at styleNumber=\"$n\""
+        reason: 'no warning at styleNumber="$n", a 0 the compile could decide (ADR 0126, decision 5)'
         fails:
-            - "after the load: shows"
             - 'after the load: no warning at "styleNumber=\"$n\""'
-            - 'after the load: unexpected error cells-unknown-prop at "$P.styleNumber"'
 ```
 
 ```yaml case
@@ -2144,11 +2078,9 @@ expectedFailures:
             - "after the load: shows"
     cells:
         ref: "#2983"
-        reason: "styleNumber isn't a property: $C.styleNumber is an error; no info at styleNumber=\"$mi\""
+        reason: 'no info at styleNumber="$mi": ADR 0126 makes no info that follows a value as the document runs'
         fails:
-            - "after the load: shows"
             - 'after the load: no info at "styleNumber=\"$mi\""'
-            - 'after the load: unexpected error cells-unknown-prop at "$C.styleNumber"'
 ```
 
 ```yaml case
@@ -2158,10 +2090,9 @@ expect: { shows: "(0, 0) 1 blue" }
 expectedFailures:
     cells:
         ref: "#2983"
-        reason: "styleNumber and textColor aren't properties"
+        reason: "textColor is not a property yet (ADR 0126, decision 2): $x.textColor is an error"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$P.styleNumber"'
             - 'after the load: unexpected error cells-unknown-prop at "$P.textColor"'
 ```
 
@@ -2222,14 +2153,10 @@ steps:
           diagnostics: []
 expectedFailures:
     cells:
-        ref: "#3292"
-        reason: 'a point is sent with no label and no style; also no info at styleNumber="$n" (#2983)'
+        ref: "#2983"
+        reason: 'no info at styleNumber="$n": ADR 0126 makes no info that follows a value as the document runs'
         fails:
             - 'after the load: no info at "styleNumber=\"$n\""'
-            - "after step 1 (typeMath): renders P: style.markerColor"
-            - "after step 1 (typeMath): renders P: style.markerColorDarkMode"
-            - "after step 1 (typeMath): renders P: style.labelColor"
-            - "after step 1 (typeMath): renders P: style.labelColorDarkMode"
 ```
 
 ```yaml case
@@ -2283,14 +2210,6 @@ expectedFailures:
 name: a label takes its object's style
 doenetML: <graph><point name="P" styleNumber="2"><label name="l">A</label></point><point><label name="m">B</label></point></graph><p>$l.styleNumber $m.styleNumber</p>
 expect: { shows: "[graph] 2 1" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "styleNumber isn't a property: $l.styleNumber is an error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$l.styleNumber"'
-            - 'after the load: unexpected error cells-unknown-prop at "$m.styleNumber"'
 ```
 
 ```yaml case
@@ -2299,12 +2218,10 @@ doenetML: <group name="g"><text name="a" styleNumber="3">x</text><text name="b">
 expect: { shows: "x y x, y 3 2" }
 expectedFailures:
     cells:
-        ref: "#3163"
-        reason: "styleNumber isn't a property: $c[1].styleNumber is an error"
+        ref: "#2983"
+        reason: "an entry of a collect reads its source's styleNumber, 0, not the collect's"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$c[1].styleNumber"'
-            - 'after the load: unexpected error cells-unknown-prop at "$c[2].styleNumber"'
 ```
 
 ```yaml case
@@ -2320,12 +2237,10 @@ expect: { shows: "[graph] (1,2) [graph] 2 3" }
 expectedFailures:
     cells:
         ref: "#3163"
-        reason: "an extend of a repeat's item with attributes of its own is cells-unsupported, and styleNumber isn't a property: errors"
+        reason: "an extend of a repeat's item with attributes of its own is cells-unsupported"
         fails:
             - 'after the load: shows'
             - 'after the load: unexpected error cells-unsupported at "<point name=\"Q\" extend=\"$P\" styleNumber=\"2\"/>"'
-            - 'after the load: unexpected error cells-unknown-prop at "$r[1].Q.styleNumber"'
-            - 'after the load: unexpected error cells-unknown-prop at "$A.styleNumber"'
 ```
 
 ```yaml case
@@ -2743,15 +2658,6 @@ steps:
       expect:
           renders:
               P: { style: { markerColor: "#a6510c", markerStyle: triangle } }
-expectedFailures:
-    cells:
-        ref: "#3292"
-        reason: "a styleNumber from a reference is read as not written: style 1 at the load and after the change"
-        fails:
-            - "after the load: renders P: style.markerColor"
-            - "after the load: renders P: style.markerStyle"
-            - "after step 1 (typeMath): renders P: style.markerColor"
-            - "after step 1 (typeMath): renders P: style.markerStyle"
 ```
 
 ```yaml case
@@ -2763,13 +2669,6 @@ expect:
         r[1].P: { style: { markerColor: "#1f5dff" } }
         r[2].P: { style: { markerColor: "#D4042D" } }
         r[3].P: { style: { markerColor: "#a6510c" } }
-expectedFailures:
-    cells:
-        ref: "#3292"
-        reason: "a styleNumber from a reference is read as not written: every point is style 1"
-        fails:
-            - "after the load: renders r[2].P: style.markerColor"
-            - "after the load: renders r[3].P: style.markerColor"
 ```
 
 ```yaml case
@@ -2792,13 +2691,6 @@ steps:
       expect:
           renders:
               E: { style: { markerColor: "#a6510c" } }
-expectedFailures:
-    cells:
-        ref: "#3292"
-        reason: "a group's styleNumber from a reference is read as not written: E is style 1"
-        fails:
-            - "after the load: renders E: style.markerColor"
-            - "after step 1 (typeMath): renders E: style.markerColor"
 ```
 
 ```yaml case
@@ -4478,14 +4370,6 @@ expect: { shows: "2" }
 name: an extend takes its style from where it sits, not the source's container
 doenetML: <graph styleNumber="5"><point name="P">(1,2)</point></graph><graph><point name="Q" extend="$P"/></graph><p>$P.styleNumber $Q.styleNumber</p>
 expect: { shows: "[graph] [graph] 5 1" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "styleNumber isn't a property: $P.styleNumber is an error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$P.styleNumber"'
-            - 'after the load: unexpected error cells-unknown-prop at "$Q.styleNumber"'
 ```
 
 ```yaml case
@@ -4791,12 +4675,6 @@ expectedFailures:
         reason: "the copy takes its source's default style 0, not the 3 of the group it sits in"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#3163"
-        reason: "no styleNumber property: an error box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$u.styleNumber"'
 ```
 
 ```yaml case
