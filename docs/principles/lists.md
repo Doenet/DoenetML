@@ -463,12 +463,6 @@ doenetML: |
     </tabular>
     <tabular><row><cell>N</cell><repeat for="5 7" valueName="v"><cell>$v</cell></repeat><cell>end</cell></row></tabular>
 expect: { shows: "H1 H2 1 5 2 7 N 5 7 end" }
-expectedFailures:
-    cells:
-        ref: "#3977"
-        reason: "a comma is drawn between the rows and between the cells a repeat makes"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -478,12 +472,6 @@ doenetML: |
     <tabular><repeatForSequence from="1" to="2" valueName="i"><row><cell>$i</cell></row></repeatForSequence></tabular>
     <tabular><select numToSelect="2"><option><row><cell>a</cell></row></option><option><row><cell>a</cell></row></option></select></tabular>
 expect: { shows: "1 2 a a" }
-expectedFailures:
-    cells:
-        ref: "#3977"
-        reason: "a comma is drawn between the rows a repeatForSequence or a select makes"
-        fails:
-            - "after the load: shows"
 ```
 
 ### LISTS-1.2: a list is read, shown and indexed as its entries

@@ -211,13 +211,6 @@ expect:
         u:
             rows:
                 - cells: [{ text: N, col: 1 }, { text: "5", col: 2 }, { text: "7", col: 3 }, { text: end, col: 4 }]
-expectedFailures:
-    cells:
-        ref: "#3977"
-        reason: "a comma is drawn between the rows and between the cells a repeat or a select makes, as a list"
-        fails:
-            - "after the load: renders t: rows:"
-            - "after the load: renders u: rows[1].cells:"
 ```
 
 ## Columns
