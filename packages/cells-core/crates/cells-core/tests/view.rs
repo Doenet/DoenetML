@@ -3301,3 +3301,23 @@ fn a_graph_says_if_it_is_decorative_and_a_description_is_trimmed() {
         "an image"
     );
 }
+
+/// An extend is a component of its own: a click on it is no click on its
+/// source (REFERENCES-2.3), and it is no click target for an action that
+/// waits on its source.
+#[test]
+fn a_click_on_an_extend_is_its_own() {
+    let mut doc = load(
+        r#"<graph><point name="P">(1,2)</point><point name="Q" extend="$P"/></graph><number name="n">0</number><updateValue target="$n" newValue="$n+1" type="number" triggerWhenObjectsClicked="$P"/>"#,
+    )
+    .unwrap();
+    let (p, q) = (
+        doc.resolve_path("P").unwrap(),
+        doc.resolve_path("Q").unwrap(),
+    );
+    assert!(doc.click_target(p) && !doc.click_target(q));
+    doc.act(q, "pointClicked", &[]);
+    assert_eq!(doc.value("n", "value"), Some(0.0));
+    doc.act(p, "pointClicked", &[]);
+    assert_eq!(doc.value("n", "value"), Some(1.0));
+}
