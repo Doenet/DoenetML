@@ -686,7 +686,8 @@ An `expect` has any of:
   What a graph places at an anchor (a `text`, a `math`, a `number`, a `label`, an input, a button,
   an `image`; `kind` is its element's name) has these fields:
     - `anchor`: where it is anchored, `[x, y]` (`null` for a coordinate that isn't a number, or in
-      place of the pair when the anchor isn't a point).
+      place of the pair when the anchor isn't a point). The renderers draw nothing at an anchor with
+      a `null` in it.
     - `positionFromAnchor`: which side of its anchor it is drawn on, in lowercase (`center`, the
       default, `upperright`, `left`, …).
     - `text`: what it shows, written and compared as `shows` is.
@@ -715,7 +716,7 @@ An `expect` has any of:
       to (inside it, or naming it in `forAnswer`) that the core tells its renderer to show:
       `correct`, `incorrect`, `partial`, or `none` (not just submitted, correctness not shown, or
       `colorCorrectness` off). Which inputs draw it as a color is the renderer's: on the JavaScript
-      core a `<mathInput>`, a `<textInput>` and an inline `<choiceInput>` do, a `<booleanInput>`, a `<matrixInput>` and a `<fractionInput>` don't. An input drawn in a graph isn't described.
+      core a `<mathInput>`, a `<textInput>` and an inline `<choiceInput>` do, a `<booleanInput>`, a `<matrixInput>` and a `<fractionInput>` don't. An input drawn in a graph is described by its anchor instead (above).
 
       The same description says how an input is presented, each size as the CSS length its
       renderer draws it at (`300px`, `50%`, `10em`): a `<textInput>`'s `expanded`, whether it is a box of

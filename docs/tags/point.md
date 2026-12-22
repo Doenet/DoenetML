@@ -700,10 +700,11 @@ of three dimensions.
 A constraint in a `<group>` in the point constrains it, and one in a `<conditionalContent>` does
 while its case is shown (PLACEMENT-1.1, PLACEMENT-1.2); so do objects in a group or a case in the
 constraint. One with no object it can use, as written (`<constrainTo/>`, or one holding a number),
-can never act: it is an error at the constraint, and the point is drawn without it (DIAGNOSTICS-2.5,
-DIAGNOSTICS-2.8). One with no object for now (a `<repeat>` with no items yet) doesn't constrain
-until it has one, with no diagnostic. A constraint outside a point does nothing, with a
-warning at the tag it is in (DIAGNOSTICS-2.1).
+can never act: it is an error at the constraint, and the point is drawn without it (DIAGNOSTICS-2.1,
+DIAGNOSTICS-2.5), as decided on #3250. One that a value leaves with no object for now (a `<repeat>` with no items yet)
+doesn't constrain until it has one, with an info at the constraint meanwhile (DIAGNOSTICS-2.2).
+A constraint in a list of points constrains each of them; anywhere else outside a point it does
+nothing, with a warning at the tag it is in (DIAGNOSTICS-2.1).
 
 ```yaml case
 name: constrained to a grid
@@ -1357,6 +1358,38 @@ steps:
 ```
 
 ```yaml case
+name: with relativeToGraphScales, the nearest of several objects is the nearest as drawn
+doenetML: |
+    <graph yMin="-100" yMax="100">
+        <line name="h" equation="y=30"/><line name="v" equation="x=5"/>
+        <point name="P">(0,0)<constrainTo relativeToGraphScales>$h $v</constrainTo></point>
+        <point name="Q">(0,0)<constrainTo>$h $v</constrainTo></point>
+        <point name="A">(0,0)<attractTo relativeToGraphScales threshold="0.2">$h $v</attractTo></point>
+        <circle name="c" center="(0,40)" radius="4"/><circle name="d" center="(8,0)" radius="2"/>
+        <point name="I">(0,0)<constrainToInterior relativeToGraphScales>$c $d</constrainToInterior></point>
+    </graph>
+expect:
+    renders:
+        P: { coords: [0, 30] }
+        Q: { coords: [5, 0] }
+        A: { coords: [0, 30] }
+        I: { coords: [0, 36] }
+expectedFailures:
+    js:
+        ref: "#4251"
+        reason: "the objects are compared by the distance in the graph's coordinates"
+        fails:
+            - "after the load: renders P: coords"
+            - "after the load: renders I: coords"
+    cells:
+        ref: "#4251"
+        reason: "the objects are compared by the distance in the graph's coordinates"
+        fails:
+            - "after the load: renders P: coords"
+            - "after the load: renders I: coords"
+```
+
+```yaml case
 name: a constraintUnion puts the point at the nearest its constraints would
 doenetML: |
     <graph>
@@ -1473,7 +1506,7 @@ steps:
 
 ```yaml case
 name: a constraint or an attraction with no object it can use is an error, and the point is drawn without it
-principle: [DIAGNOSTICS-2.5, DIAGNOSTICS-2.8]
+principle: [DIAGNOSTICS-2.1, DIAGNOSTICS-2.5]
 doenetML: |
     <number name="n">1</number>
     <graph>
@@ -1531,7 +1564,8 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a constraint whose object is made later applies from then
+name: a constraint whose object is made later applies from then, with an info while it has none
+principle: DIAGNOSTICS-2.2
 doenetML: |
     <graph>
         <point name="P">(1.2,2.9)<constrainTo><repeatForSequence from="1" to="$n" valueName="v"><line equation="y=$v"/></repeatForSequence></constrainTo></point>
@@ -1540,7 +1574,8 @@ doenetML: |
 expect:
     renders:
         P: { coords: [1.2, 2.9] }
-    diagnostics: []
+    diagnostics:
+        - { level: info, marks: '<constrainTo><repeatForSequence from="1" to="$n" valueName="v"><line equation="y=$v"/></repeatForSequence></constrainTo>' }
 steps:
     - do: typeMath
       name: n
@@ -1548,23 +1583,51 @@ steps:
       expect:
           renders:
               P: { coords: [1.2, 2] }
+          diagnostics: []
     - do: typeMath
       name: n
       value: "0"
       expect:
           renders:
               P: { coords: [1.2, 2.9] }
+          diagnostics:
+              - { level: info, marks: '<constrainTo><repeatForSequence from="1" to="$n" valueName="v"><line equation="y=$v"/></repeatForSequence></constrainTo>' }
 expectedFailures:
+    js:
+        ref: "#4240"
+        reason: "no info while the constraint has no object"
+        fails:
+            - 'after the load: no info at "<constrainTo><repeatForSequence from=\"1\" to=\"$n\" valueName=\"v\"><line equation=\"y=$v\"/></repeatForSequence></constrainTo>"'
+            - 'after step 2 (typeMath): no info at "<constrainTo><repeatForSequence from=\"1\" to=\"$n\" valueName=\"v\"><line equation=\"y=$v\"/></repeatForSequence></constrainTo>"'
     cells:
         ref: "#3380"
         reason: "a repeat in a constraint removes the point"
         fails:
             - "after the load: renders P: it is"
+            - 'after the load: no info at "<constrainTo><repeatForSequence from=\"1\" to=\"$n\" valueName=\"v\"><line equation=\"y=$v\"/></repeatForSequence></constrainTo>"'
             - 'after the load: unexpected error cells-unsupported at "<point name=\"P\"'
             - "after step 1 (typeMath): renders P: it is"
             - 'after step 1 (typeMath): unexpected error cells-unsupported at "<point name=\"P\"'
             - "after step 2 (typeMath): renders P: it is"
+            - 'after step 2 (typeMath): no info at "<constrainTo><repeatForSequence from=\"1\" to=\"$n\" valueName=\"v\"><line equation=\"y=$v\"/></repeatForSequence></constrainTo>"'
             - 'after step 2 (typeMath): unexpected error cells-unsupported at "<point name=\"P\"'
+```
+
+```yaml case
+name: a constraint in a list of points constrains each of them
+doenetML: |
+    <graph><list type="point" name="pl"><constrainToGrid/>(1.2,2.1) (3.4,4.4)</list></graph>
+    <p name="p">$pl</p>
+expect:
+    showsOf: [{ name: p, shows: "(1, 2), (3, 4)" }]
+    diagnostics: []
+expectedFailures:
+    cells:
+        ref: "#4255"
+        reason: "the list is refused, with an error"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: unexpected error doenet-e0076 at "<list type=\"point\" name=\"pl\">'
 ```
 
 ```yaml case
@@ -1578,11 +1641,11 @@ expect:
         P: { coords: [1.2, 2.9] }
     showsOf: [{ name: p, shows: a }]
     diagnostics:
-        - { level: warning, marks: "<graph><constrainToGrid/><point name=\"P\">(1.2,2.9)</point></graph>" }
-        - { level: warning, marks: "<p name=\"p\">a<constrainTo>$P</constrainTo></p>" }
+        - { level: warning, marks: '<graph><constrainToGrid/><point name="P">(1.2,2.9)</point></graph>' }
+        - { level: warning, marks: '<p name="p">a<constrainTo>$P</constrainTo></p>' }
 expectedFailures:
     cells:
-        ref: "#4061"
+        ref: "#4254"
         reason: "an error at each constraint, with a box, not a warning"
         fails:
             - "after the load: p shows"
@@ -1662,6 +1725,8 @@ doenetML: |
         <point name="R">(-3,4)<constrainToAngles>0, $a</constrainToAngles></point>
         <point name="S">(-3,4)<constrainToAngles>0 $a</constrainToAngles></point>
         <point name="T">(-3,4)<constrainToAngles>0 / pi</constrainToAngles></point>
+        <point name="U">(-3,4)<constrainToAngles><number>0</number><math>pi</math></constrainToAngles></point>
+        <point name="V">(-3,4)<constrainToAngles><list type="math">0, pi</list></constrainToAngles></point>
     </graph>
 expect:
     renders:
@@ -1670,6 +1735,8 @@ expect:
         R: { coords: [-5, 0] }
         S: { coords: [-5, 0] }
         T: { coords: [-5, 0] }
+        U: { coords: [-5, 0] }
+        V: { coords: [-5, 0] }
     diagnostics:
         - { level: warning, marks: <constrainToAngles>0 / pi</constrainToAngles>, code: doenet-w0222 }
 expectedFailures:
@@ -1682,6 +1749,8 @@ expectedFailures:
             - "after the load: renders R: coords"
             - "after the load: renders S: coords"
             - "after the load: renders T: coords"
+            - "after the load: renders U: coords"
+            - "after the load: renders V: coords"
             - 'after the load: no warning at "<constrainToAngles>0 / pi</constrainToAngles>"'
             - 'after the load: unexpected error doenet-e0002 at "<constrainToAngles>$l</constrainToAngles>"'
             - 'after the load: unexpected error doenet-e0002 at "<constrainToAngles>'
@@ -1691,11 +1760,36 @@ expectedFailures:
 ```
 
 ```yaml case
+name: the nearest angle is found across the negative axis, where an angle is written below 0
+doenetML: <graph><point name="P">(-4,3)<constrainToAngles>-pi, pi/2</constrainToAngles></point></graph>
+expect:
+    renders:
+        P: { coords: [-5, 0] }
+steps:
+    - do: drag
+      name: P
+      to: [-4, -3]
+      expect:
+          renders:
+              P: { coords: [-5, 0] }
+expectedFailures:
+    cells:
+        ref: "#2962"
+        reason: "constrainToAngles isn't supported, and its point has no coordinates"
+        fails:
+            - "after the load: renders P: coords"
+            - 'after the load: unexpected error doenet-e0002 at "<constrainToAngles>-pi, pi/2</constrainToAngles>"'
+            - "after step 1 (drag): renders P: coords"
+            - 'after step 1 (drag): unexpected error doenet-e0002 at "<constrainToAngles>-pi, pi/2</constrainToAngles>"'
+```
+
+```yaml case
 name: no angle that is a number, a center that isn't one, or a point of three dimensions, and the point isn't constrained
 doenetML: |
     <graph>
         <point name="P">(3,4)<constrainToAngles>$a</constrainToAngles></point>
         <point name="N">(3,4)<constrainToAngles center="($a,0)">0</constrainToAngles></point>
+        <point name="M">(3,0.1)<attractToAngles center="($a,0)">0</attractToAngles></point>
     </graph>
     <point name="T" x="3" y="4" z="2"><constrainToAngles>0</constrainToAngles></point>
     <mathInput name="a" prefill="t"/>
@@ -1703,9 +1797,11 @@ expect:
     renders:
         P: { coords: [3, 4] }
         N: { coords: [3, 4] }
+        M: { coords: [3, 0.1] }
     references:
         - { ref: $P.constraintUsed, value: false }
         - { ref: $N.constraintUsed, value: false }
+        - { ref: $M.constraintUsed, value: false }
         - { ref: $T, value: "(3,4,2)" }
     diagnostics:
         - { level: info, marks: <constrainToAngles>$a</constrainToAngles> }
@@ -1720,6 +1816,7 @@ steps:
           references:
               - { ref: $P.constraintUsed, value: true }
               - { ref: $N.constraintUsed, value: true }
+              - { ref: $M.constraintUsed, value: true }
               - { ref: $T, value: "(3,4,2)" }
 expectedFailures:
     js:
@@ -1729,25 +1826,30 @@ expectedFailures:
             - 'after the load: no info at "<constrainToAngles>$a</constrainToAngles>"'
             - 'after the load: unexpected warning doenet-w0222 at "<constrainToAngles>$a</constrainToAngles>"'
     cells:
-        ref: "#2962"
-        reason: "constrainToAngles isn't supported, and its point has no coordinates"
+        ref: "#2962, #2989"
+        reason: "constrainToAngles and attractToAngles aren't supported, and a point has only two coordinates"
         fails:
             - "after the load: renders P: coords"
             - "after the load: renders N: coords"
+            - "after the load: renders M: coords"
             - "after the load: $P.constraintUsed is"
             - "after the load: $N.constraintUsed is"
+            - "after the load: $M.constraintUsed is"
             - "after the load: $T is"
             - 'after the load: no info at "<constrainToAngles>$a</constrainToAngles>"'
             - 'after the load: unexpected error doenet-e0002 at "<constrainToAngles>$a</constrainToAngles>"'
             - 'after the load: unexpected error doenet-e0002 at "<constrainToAngles center=\"($a,0)\">0</constrainToAngles>"'
+            - 'after the load: unexpected error doenet-e0002 at "<attractToAngles center=\"($a,0)\">0</attractToAngles>"'
             - 'after the load: unexpected error cells-bad-math at "<point name=\"T\"'
             - "after step 1 (typeMath): renders P: coords"
             - "after step 1 (typeMath): renders N: coords"
             - "after step 1 (typeMath): $P.constraintUsed is"
             - "after step 1 (typeMath): $N.constraintUsed is"
+            - "after step 1 (typeMath): $M.constraintUsed is"
             - "after step 1 (typeMath): $T is"
             - 'after step 1 (typeMath): unexpected error doenet-e0002 at "<constrainToAngles>$a</constrainToAngles>"'
             - 'after step 1 (typeMath): unexpected error doenet-e0002 at "<constrainToAngles center=\"($a,0)\">0</constrainToAngles>"'
+            - 'after step 1 (typeMath): unexpected error doenet-e0002 at "<attractToAngles center=\"($a,0)\">0</attractToAngles>"'
             - 'after step 1 (typeMath): unexpected error cells-bad-math at "<point name=\"T\"'
 ```
 
@@ -1760,10 +1862,11 @@ stays where it is put, and `$P.constraintUsed` is `false`. With several objects 
 attracted to the nearest. An attraction applies wherever the point is put, by a drag of it or
 through another point written from it, and again when the object moves, and its attributes may come from other values, as a
 constraint's may. With `includeGridlines`, each coordinate
-near its own grid line snaps to it. With `relativeToGraphScales`, how near is measured as drawn: the
-`threshold` is a fraction of the graph's width and height (0.02 by default). `<attractToConstraint>`
+near its own grid line snaps to it. With `relativeToGraphScales` on an `<attractTo>`, how near is
+measured as drawn: the `threshold` is a fraction of the graph's width and height (0.02 by default). `<attractToConstraint>`
 moves the point where the constraint in it would, and `<attractToAngles>` where
-`<constrainToAngles>` would, when that is within the `threshold` of it.
+`<constrainToAngles>` would, when that is within the `threshold` of it (0.5 by default for the
+first, 0.3 for the second).
 
 ```yaml case
 name: attracted to a grid, near and far
@@ -2261,6 +2364,12 @@ steps:
           references:
               - { ref: $A.constraintUsed, value: true }
               - { ref: $A.y, value: 0 }
+    - do: drag
+      name: A
+      to: [5, 0.4]
+      expect:
+          renders:
+              A: { coords: [5, 0.4] }
 expectedFailures:
     cells:
         ref: "#2962"
@@ -2276,6 +2385,9 @@ expectedFailures:
             - "after step 1 (drag): $A.y is"
             - 'after step 1 (drag): unexpected error doenet-e0002 at "<attractToAngles>0</attractToAngles>"'
             - 'after step 1 (drag): unexpected error doenet-e0002 at "<attractToAngles threshold=\"5\">0</attractToAngles>"'
+            - "after step 2 (drag): renders A: coords"
+            - 'after step 2 (drag): unexpected error doenet-e0002 at "<attractToAngles>0</attractToAngles>"'
+            - 'after step 2 (drag): unexpected error doenet-e0002 at "<attractToAngles threshold=\"5\">0</attractToAngles>"'
 ```
 
 ## References

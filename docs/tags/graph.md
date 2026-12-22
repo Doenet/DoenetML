@@ -2364,9 +2364,11 @@ placement.
 
 The anchor may come from other values, and it follows them: anchored at a point (`anchor="$P"`) or
 at a formula of its coordinates, it moves when the point does. A reader drags it by its anchor. The
-drag writes the anchor back to where it comes from (INTERACTION-1.4, INTERACTION-2.2), so dragging
-a label anchored at a point moves the point, to where the point's own constraints allow. One with an
-anchor of its own moves alone, and stays there on a reload (SAVING-2.1). `draggable="false"`,
+drag writes the anchor back to where it comes from (INTERACTION-1.2, INTERACTION-1.3), so dragging
+a label anchored at a point moves the point, to where the point's own constraints allow; a coordinate
+that can't be written back stays (INTERACTION-2.2). One with an anchor of its own moves alone, and
+stays there on a reload (SAVING-2.1). An extend that writes no anchor shares its source's, so a drag of
+either moves both (REFERENCES-1.5); one that writes its own moves alone. `draggable="false"`,
 `fixed` and `fixLocation` hold it (INHERITANCE-1.3, INHERITANCE-1.1, INHERITANCE-1.2).
 
 An `anchor` or a `positionFromAnchor` that isn't one is an error at the attribute when the DoenetML
@@ -2443,7 +2445,7 @@ expect:
 
 ```yaml case
 name: anchored at a point, or a formula of its coordinates, a text follows the point, and a drag of the text moves it
-principle: INTERACTION-1.4
+principle: [INTERACTION-1.2, INTERACTION-1.3]
 doenetML: |
     <graph>
         <point name="P">(2,3)</point>
@@ -2478,6 +2480,31 @@ steps:
               P: { coords: [6, 2] }
               t: { anchor: [6, 2] }
               u: { anchor: [7, 8] }
+```
+
+```yaml case
+name: a coordinate of an anchor that doesn't run backward stays in a drag, and the other moves
+principle: INTERACTION-2.2
+doenetML: |
+    <graph><point name="P">(2,3)</point><text name="t" anchor="($P.x^2, $P.y)">a</text></graph>
+expect:
+    renders:
+        t: { anchor: [4, 3] }
+steps:
+    - do: drag
+      name: t
+      to: [9, 1]
+      expect:
+          renders:
+              P: { coords: [2, 1] }
+              t: { anchor: [4, 1] }
+expectedFailures:
+    cells:
+        ref: "#3608"
+        reason: "an info at load at the text, whose x can't run backward"
+        fails:
+            - 'after the load: unexpected info cells-request-meets-no-inverse at "<text name=\"t\"'
+            - 'after step 1 (drag): unexpected info cells-request-meets-no-inverse at "<text name=\"t\"'
 ```
 
 ```yaml case
@@ -2551,6 +2578,42 @@ steps:
 ```
 
 ```yaml case
+name: an extend that writes no anchor shares its source's, and a drag of either moves both
+principle: REFERENCES-1.5
+doenetML: |
+    <graph><text name="t" anchor="(1,2)">a</text><math name="m">x</math></graph>
+    <graph><text extend="$t" name="t2"/><math extend="$m" name="m2"/><text extend="$t.value" name="t3"/></graph>
+expect:
+    renders:
+        t2: { anchor: [1, 2], text: a }
+        m2: { anchor: [0, 0] }
+        t3: { anchor: [0, 0], text: a }
+steps:
+    - do: drag
+      name: t2
+      to: [3, 4]
+      expect:
+          renders:
+              t: { anchor: [3, 4] }
+              t2: { anchor: [3, 4] }
+              t3: { anchor: [0, 0] }
+    - do: drag
+      name: m
+      to: [-1, 5]
+      expect:
+          renders:
+              m: { anchor: [-1, 5] }
+              m2: { anchor: [-1, 5] }
+    - do: drag
+      name: t3
+      to: [6, 6]
+      expect:
+          renders:
+              t: { anchor: [3, 4] }
+              t3: { anchor: [6, 6] }
+```
+
+```yaml case
 name: texts of a repeat have their own anchors; an extend with its own anchor keeps the rest, and moves alone
 principle: REFERENCES-1.5
 doenetML: |
@@ -2575,7 +2638,7 @@ steps:
 ```
 
 ```yaml case
-name: an anchor, a position and the settings that hold a text, from inputs and changed by inputs bound to them
+name: an anchor, a position and the settings that hold a text, from inputs, and an anchor and draggable changed by inputs bound to them
 principle: [ATTRIBUTES-1.2, INTERACTION-1.1]
 doenetML: |
     <graph>
@@ -2683,6 +2746,141 @@ expectedFailures:
 ```
 
 ```yaml case
+name: a text held by fixLocation or fixed follows the input its anchor is written from, and refuses one bound to it
+principle: [INHERITANCE-1.1, INHERITANCE-1.2]
+doenetML: |
+    <graph>
+        <text name="t" anchor="$a" positionFromAnchor="$pos" fixLocation="$fl" fixed="$f">t</text>
+        <text name="u" anchor="(5,5)" positionFromAnchor="left" fixLocation="$fl" fixed="$f">u</text>
+    </graph>
+    <mathInput name="a" prefill="(1,3)"/><textInput name="pos" prefill="top"/>
+    <booleanInput name="fl" prefill="true"/><booleanInput name="f"/>
+    <mathInput name="ba" bindValueTo="$u.anchor"/><textInput name="bpos" bindValueTo="$u.positionFromAnchor"/>
+expect:
+    renders:
+        t: { anchor: [1, 3], positionFromAnchor: top, movable: false }
+        u: { anchor: [5, 5], positionFromAnchor: left, movable: false }
+steps:
+    - do: typeMath
+      name: a
+      value: "(6,7)"
+      expect:
+          renders:
+              t: { anchor: [6, 7] }
+    - do: typeMath
+      name: ba
+      value: "(8,9)"
+      expect:
+          renders:
+              u: { anchor: [5, 5] }
+    - do: typeText
+      name: pos
+      value: right
+      expect:
+          renders:
+              t: { positionFromAnchor: right }
+    - do: typeText
+      name: bpos
+      value: right
+      expect:
+          renders:
+              u: { positionFromAnchor: left }
+    - do: setBoolean
+      name: fl
+      value: false
+      expect:
+          renders:
+              u: { movable: true }
+    - do: typeText
+      name: bpos
+      value: top
+      expect:
+          renders:
+              u: { positionFromAnchor: top }
+    - do: typeMath
+      name: ba
+      value: "(2,2)"
+      expect:
+          renders:
+              u: { anchor: [2, 2] }
+    - do: setBoolean
+      name: f
+      value: true
+      expect:
+          renders:
+              u: { movable: false }
+    - do: typeMath
+      name: ba
+      value: "(8,9)"
+      expect:
+          renders:
+              u: { anchor: [2, 2] }
+    - do: typeText
+      name: bpos
+      value: right
+      expect:
+          renders:
+              u: { positionFromAnchor: top }
+    - do: typeMath
+      name: a
+      value: "(0,1)"
+      expect:
+          renders:
+              t: { anchor: [0, 1] }
+expectedFailures:
+    cells:
+        ref: "#3579, #3488, #4237"
+        reason: "a text's anchor and positionFromAnchor have no value, an anchor from an input is refused, and fixLocation and fixed aren't sent"
+        fails:
+            - "after the load: renders t: it is"
+            - "after the load: renders u: movable"
+            - 'after the load: unexpected error cells-arity-mismatch at "<text name=\"t\"'
+            - 'after the load: unexpected error cells-unknown-prop at "$u.anchor"'
+            - 'after the load: unexpected error cells-unknown-prop at "$u.positionFromAnchor"'
+            - "after step 1 (typeMath): renders t: it is"
+            - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<text name=\"t\"'
+            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$u.anchor"'
+            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$u.positionFromAnchor"'
+            - 'after step 2 (typeMath): unexpected error cells-arity-mismatch at "<text name=\"t\"'
+            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$u.anchor"'
+            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$u.positionFromAnchor"'
+            - "after step 3 (typeText): renders t: it is"
+            - 'after step 3 (typeText): unexpected error cells-arity-mismatch at "<text name=\"t\"'
+            - 'after step 3 (typeText): unexpected error cells-unknown-prop at "$u.anchor"'
+            - 'after step 3 (typeText): unexpected error cells-unknown-prop at "$u.positionFromAnchor"'
+            - 'after step 4 (typeText): unexpected error cells-arity-mismatch at "<text name=\"t\"'
+            - 'after step 4 (typeText): unexpected error cells-unknown-prop at "$u.anchor"'
+            - 'after step 4 (typeText): unexpected error cells-unknown-prop at "$u.positionFromAnchor"'
+            - 'after step 5 (setBoolean): unexpected error cells-arity-mismatch at "<text name=\"t\"'
+            - 'after step 5 (setBoolean): unexpected error cells-unknown-prop at "$u.anchor"'
+            - 'after step 5 (setBoolean): unexpected error cells-unknown-prop at "$u.positionFromAnchor"'
+            - "after step 6 (typeText): renders u: positionFromAnchor"
+            - 'after step 6 (typeText): unexpected error cells-arity-mismatch at "<text name=\"t\"'
+            - 'after step 6 (typeText): unexpected error cells-unknown-prop at "$u.anchor"'
+            - 'after step 6 (typeText): unexpected error cells-unknown-prop at "$u.positionFromAnchor"'
+            - "after step 7 (typeMath): renders u: anchor"
+            - 'after step 7 (typeMath): unexpected error cells-arity-mismatch at "<text name=\"t\"'
+            - 'after step 7 (typeMath): unexpected error cells-unknown-prop at "$u.anchor"'
+            - 'after step 7 (typeMath): unexpected error cells-unknown-prop at "$u.positionFromAnchor"'
+            - "after step 8 (setBoolean): renders u: movable"
+            - 'after step 8 (setBoolean): unexpected error cells-arity-mismatch at "<text name=\"t\"'
+            - 'after step 8 (setBoolean): unexpected error cells-unknown-prop at "$u.anchor"'
+            - 'after step 8 (setBoolean): unexpected error cells-unknown-prop at "$u.positionFromAnchor"'
+            - "after step 9 (typeMath): renders u: anchor"
+            - 'after step 9 (typeMath): unexpected error cells-arity-mismatch at "<text name=\"t\"'
+            - 'after step 9 (typeMath): unexpected error cells-unknown-prop at "$u.anchor"'
+            - 'after step 9 (typeMath): unexpected error cells-unknown-prop at "$u.positionFromAnchor"'
+            - "after step 10 (typeText): renders u: positionFromAnchor"
+            - 'after step 10 (typeText): unexpected error cells-arity-mismatch at "<text name=\"t\"'
+            - 'after step 10 (typeText): unexpected error cells-unknown-prop at "$u.anchor"'
+            - 'after step 10 (typeText): unexpected error cells-unknown-prop at "$u.positionFromAnchor"'
+            - "after step 11 (typeMath): renders t: it is"
+            - 'after step 11 (typeMath): unexpected error cells-arity-mismatch at "<text name=\"t\"'
+            - 'after step 11 (typeMath): unexpected error cells-unknown-prop at "$u.anchor"'
+            - 'after step 11 (typeMath): unexpected error cells-unknown-prop at "$u.positionFromAnchor"'
+```
+
+```yaml case
 name: draggable="false", fixed and fixLocation hold what is placed at an anchor
 principle: [INHERITANCE-1.1, INHERITANCE-1.2, INHERITANCE-1.3]
 doenetML: |
@@ -2732,6 +2930,28 @@ expectedFailures:
             - "after the load: renders c: movable"
             - "after step 1 (drag): renders a: anchor"
             - "after step 3 (drag): renders c: anchor"
+```
+
+```yaml case
+name: an m and an md are dragged by their anchors
+doenetML: |
+    <graph><m name="m" anchor="(1,2)">x</m><md name="d" anchor="(3,4)" positionFromAnchor="top"><mrow>x=1</mrow></md></graph>
+expect:
+    renders:
+        d: { kind: md, anchor: [3, 4], positionFromAnchor: top }
+steps:
+    - do: drag
+      name: m
+      to: [5, 6]
+      expect:
+          renders:
+              m: { anchor: [5, 6] }
+    - do: drag
+      name: d
+      to: [0, 1]
+      expect:
+          renders:
+              d: { anchor: [0, 1] }
 ```
 
 ```yaml case
@@ -2810,7 +3030,7 @@ steps:
               ti: { positionFromAnchor: top }
 expectedFailures:
     cells:
-        ref: "#2996, #4153"
+        ref: "#2985, #2996, #4153"
         reason: "an input in a graph takes no anchor, positionFromAnchor or draggable"
         fails:
             - "after the load: renders ti: it is"
@@ -2835,6 +3055,89 @@ expectedFailures:
             - 'after step 4 (typeText): unexpected error cells-unsupported-attribute at "<textInput name=\"ti\"'
             - 'after step 4 (typeText): unexpected error cells-unsupported-attribute at "<mathInput name=\"mi\"'
             - 'after step 4 (typeText): unexpected error cells-unsupported-attribute at "<booleanInput name=\"bi\"'
+```
+
+```yaml case
+name: an input's and a button's disabled may change where they are held by fixLocation, not by fixed
+principle: [INHERITANCE-1.1, INHERITANCE-1.2]
+doenetML: |
+    <graph>
+        <textInput name="ti" fixLocation fixed="$f"/>
+        <updateValue name="uv" target="$n" newValue="2" fixLocation fixed="$f"/>
+        <textInput name="ti2" disabled="$d" fixed/>
+    </graph>
+    <number name="n">1</number>
+    <booleanInput name="f"/><booleanInput name="d"/>
+    <booleanInput name="bt" bindValueTo="$ti.disabled"/><booleanInput name="bu" bindValueTo="$uv.disabled"/>
+expect:
+    references:
+        - { ref: $ti.disabled, value: false }
+        - { ref: $uv.disabled, value: false }
+        - { ref: $ti2.disabled, value: false }
+steps:
+    - do: setBoolean
+      name: bt
+      value: true
+      expect:
+          references: [{ ref: $ti.disabled, value: true }]
+    - do: setBoolean
+      name: bu
+      value: true
+      expect:
+          references: [{ ref: $uv.disabled, value: true }]
+    - do: setBoolean
+      name: f
+      value: true
+      expect: {}
+    - do: setBoolean
+      name: bt
+      value: false
+      expect:
+          references: [{ ref: $ti.disabled, value: true }]
+    - do: setBoolean
+      name: bu
+      value: false
+      expect:
+          references: [{ ref: $uv.disabled, value: true }]
+    - do: setBoolean
+      name: d
+      value: true
+      expect:
+          references: [{ ref: $ti2.disabled, value: true }]
+expectedFailures:
+    cells:
+        ref: "#4252"
+        reason: "a text input takes no disabled, and a text input and a button have no disabled property"
+        fails:
+            - "after the load: $ti.disabled is"
+            - "after the load: $uv.disabled is"
+            - "after the load: $ti2.disabled is"
+            - 'after the load: unexpected error cells-unsupported-attribute at "<textInput name=\"ti2\"'
+            - 'after the load: unexpected error cells-unknown-prop at "$ti.disabled"'
+            - 'after the load: unexpected error cells-unknown-prop at "$uv.disabled"'
+            - "after step 1 (setBoolean): $ti.disabled is"
+            - 'after step 1 (setBoolean): unexpected error cells-unsupported-attribute at "<textInput name=\"ti2\"'
+            - 'after step 1 (setBoolean): unexpected error cells-unknown-prop at "$ti.disabled"'
+            - 'after step 1 (setBoolean): unexpected error cells-unknown-prop at "$uv.disabled"'
+            - "after step 2 (setBoolean): $uv.disabled is"
+            - 'after step 2 (setBoolean): unexpected error cells-unsupported-attribute at "<textInput name=\"ti2\"'
+            - 'after step 2 (setBoolean): unexpected error cells-unknown-prop at "$ti.disabled"'
+            - 'after step 2 (setBoolean): unexpected error cells-unknown-prop at "$uv.disabled"'
+            - 'after step 3 (setBoolean): unexpected error cells-unsupported-attribute at "<textInput name=\"ti2\"'
+            - 'after step 3 (setBoolean): unexpected error cells-unknown-prop at "$ti.disabled"'
+            - 'after step 3 (setBoolean): unexpected error cells-unknown-prop at "$uv.disabled"'
+            - "after step 4 (setBoolean): $ti.disabled is"
+            - 'after step 4 (setBoolean): unexpected error cells-unsupported-attribute at "<textInput name=\"ti2\"'
+            - 'after step 4 (setBoolean): unexpected error cells-unknown-prop at "$ti.disabled"'
+            - 'after step 4 (setBoolean): unexpected error cells-unknown-prop at "$uv.disabled"'
+            - "after step 5 (setBoolean): $uv.disabled is"
+            - 'after step 5 (setBoolean): unexpected error cells-unsupported-attribute at "<textInput name=\"ti2\"'
+            - 'after step 5 (setBoolean): unexpected error cells-unknown-prop at "$ti.disabled"'
+            - 'after step 5 (setBoolean): unexpected error cells-unknown-prop at "$uv.disabled"'
+            - "after step 6 (setBoolean): $ti2.disabled is"
+            - 'after step 6 (setBoolean): unexpected error cells-unsupported-attribute at "<textInput name=\"ti2\"'
+            - 'after step 6 (setBoolean): unexpected error cells-unknown-prop at "$ti.disabled"'
+            - 'after step 6 (setBoolean): unexpected error cells-unknown-prop at "$uv.disabled"'
 ```
 
 ```yaml case
@@ -2872,8 +3175,8 @@ steps:
               ts: { anchor: [2, 1] }
 expectedFailures:
     cells:
-        ref: "#4110"
-        reason: "a button in a graph takes no anchor"
+        ref: "#2985, #4110"
+        reason: "a button in a graph takes no anchor or positionFromAnchor"
         fails:
             - "after the load: renders uv: it is"
             - "after the load: renders ca: it is"
@@ -2889,6 +3192,44 @@ expectedFailures:
             - "after step 3 (drag): renders ts: it is"
             - 'after step 3 (drag): unexpected error cells-unsupported-attribute at "<updateValue name=\"uv\"'
             - 'after step 3 (drag): unexpected error cells-unsupported-attribute at "<triggerSet name=\"ts\"'
+```
+
+```yaml case
+name: an image placed at an anchor is dragged by it
+doenetML: |
+    <graph>
+        <image name="im" source="x.png" anchor="(1,2)" positionFromAnchor="lowerRight" decorative/>
+        <image name="k" source="x.png" fixLocation decorative/>
+    </graph>
+expect:
+    renders:
+        im: { kind: image, anchor: [1, 2], positionFromAnchor: lowerright, movable: true }
+        k: { anchor: [0, 0], positionFromAnchor: center, movable: false }
+steps:
+    - do: drag
+      name: im
+      to: [-3, 4]
+      expect:
+          renders:
+              im: { anchor: [-3, 4] }
+    - do: drag
+      name: k
+      to: [-3, 4]
+      expect:
+          renders:
+              k: { anchor: [0, 0] }
+expectedFailures:
+    cells:
+        ref: "#4253"
+        reason: "an image takes no anchor or positionFromAnchor"
+        fails:
+            - "after the load: renders im: it is"
+            - "after the load: renders k: it is"
+            - 'after the load: unexpected error cells-unsupported-attribute at "<image name=\"im\"'
+            - "after step 1 (drag): renders im: it is"
+            - 'after step 1 (drag): unexpected error cells-unsupported-attribute at "<image name=\"im\"'
+            - "after step 2 (drag): renders k: it is"
+            - 'after step 2 (drag): unexpected error cells-unsupported-attribute at "<image name=\"im\"'
 ```
 
 ```yaml case
