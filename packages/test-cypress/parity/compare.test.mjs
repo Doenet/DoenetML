@@ -23,3 +23,64 @@ test("a list style on a list item is a difference", () => {
         },
     );
 });
+
+import { compareRenders } from "./compare.mjs";
+import { PNG } from "pngjs";
+
+const PIXEL = PNG.sync.write(new PNG({ width: 1, height: 1 }));
+
+/** A render of nodes `[comp, sig, text, parent, depth, style]`. */
+function render(rows) {
+    return {
+        png: PIXEL,
+        nodes: rows.map(([comp, sig, text, p, d, style]) => ({
+            comp,
+            sig,
+            text,
+            p,
+            d,
+            rect: [0, 0, 1, 1],
+            style: { display: "inline", ...style },
+        })),
+    };
+}
+
+test("a pair in different contexts doesn't carry the context's styles", () => {
+    // the JS viewer draws "yes" in a title; the prototype draws its one
+    // "yes" in an em, so the two spans pair across contexts
+    const js = render([
+        ["document", "div.doenet-document", "", -1, 0, {}],
+        ["title", "span", "", 0, 1, { "font-size": "24px" }],
+        ["text", "span", "yes", 1, 2, { "font-size": "24px" }],
+    ]);
+    const proto = render([
+        ["document", "div.doenet-document", "", -1, 0, {}],
+        ["em", "em", "", 0, 1, { "font-style": "italic" }],
+        ["text", "span", "yes", 1, 2, { "font-style": "italic" }],
+    ]);
+    const { styles } = compareRenders(js, proto);
+    assert.deepEqual(
+        styles.filter((s) => s.comp === "text"),
+        [],
+    );
+});
+
+test("a pair in the same context keeps its own style difference", () => {
+    const js = render([
+        ["document", "div.doenet-document", "", -1, 0, {}],
+        ["em", "em", "", 0, 1, {}],
+        ["text", "span", "yes", 1, 2, { "font-size": "24px" }],
+    ]);
+    const proto = render([
+        ["document", "div.doenet-document", "", -1, 0, {}],
+        ["em", "em", "", 0, 1, {}],
+        ["text", "span", "yes", 1, 2, { "font-size": "16px" }],
+    ]);
+    const { styles } = compareRenders(js, proto);
+    assert.deepEqual(
+        styles
+            .filter((s) => s.comp === "text")
+            .map((s) => [s.prop, s.old, s.new]),
+        [["font-size", "24px", "16px"]],
+    );
+});

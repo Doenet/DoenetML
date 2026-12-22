@@ -249,6 +249,39 @@ impl Outlining<'_> {
         }
     }
 
+    /// Mark award `a`'s content written as values (ADR 0113), read as
+    /// references to them: its value elements, or a lone math or text
+    /// beside text or references (`$x+<math>y</math>`, #3666).
+    fn mark_award_values(&mut self, t: TemplateId, a: ElemId) {
+        let mut values: Vec<ElemId> = self.rd().answer_value_children(t, a);
+        // A lone math or text beside text or references is read as one
+        // of its values too (`$x+<math>y</math>`, #3666).
+        if values.is_empty() {
+            let node = self.outlined(t).elems[a.index()].node;
+            let typed: Vec<ElemId> = self
+                .rd()
+                .elem_children(t, a)
+                .into_iter()
+                .filter(|&k| {
+                    let ty = self.outlined(t).elems[k.index()].component_type;
+                    matches!(
+                        ty.def().settle,
+                        Some(crate::components::Settle::FromMathText(_))
+                    ) || ty.plays(Role::TextValue)
+                        || ty.plays(Role::BooleanValue)
+                })
+                .collect();
+            if let [k] = typed[..]
+                && node != NodeId::NONE
+                && !self.rd().content_nodes(node).is_empty()
+            {
+                values.push(k);
+            }
+        }
+        let values: Vec<Child> = values.into_iter().map(Child::Elem).collect();
+        self.mark_values(t, &values);
+    }
+
     /// Add answer `e`'s synthetic children. Stops early where the answer's
     /// planner would refuse it.
     fn add_answer_children_of(&mut self, t: TemplateId, e: ElemId) -> Result<()> {
@@ -297,6 +330,14 @@ impl Outlining<'_> {
             if !has_input {
                 self.add_implicit_input(t, e, Role::ImplicitBooleanInput);
             }
+            for a in self.rd().elem_children(t, e) {
+                if self.outlined(t).elems[a.index()]
+                    .component_type
+                    .plays(Role::Award)
+                {
+                    self.mark_award_values(t, a);
+                }
+            }
             return Ok(());
         }
         // A text answer with no input of its own types into one it makes
@@ -310,6 +351,14 @@ impl Outlining<'_> {
             });
             if !has_input {
                 self.add_implicit_input(t, e, Role::ImplicitTextInput);
+            }
+            for a in self.rd().elem_children(t, e) {
+                if self.outlined(t).elems[a.index()]
+                    .component_type
+                    .plays(Role::Award)
+                {
+                    self.mark_award_values(t, a);
+                }
             }
             self.mark_text_reads(t, e)?;
             return Ok(());
@@ -359,13 +408,7 @@ impl Outlining<'_> {
         for &a in &awards {
             // An award's content written as values (ADR 0113), read as
             // references to them.
-            let values: Vec<Child> = self
-                .rd()
-                .answer_value_children(t, a)
-                .into_iter()
-                .map(Child::Elem)
-                .collect();
-            self.mark_values(t, &values);
+            self.mark_award_values(t, a);
             forms.push(self.rd().award_form(&self.ar, t, a)?);
         }
         // A hand-graded answer with nothing to check types into an input
