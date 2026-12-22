@@ -1591,6 +1591,16 @@ impl<'c> Builder<'c> {
                 self.place_value_list(idx, prop, &targets);
             }
             (target, Some(prop)) => {
+                // A prop its element types, of an element planning decided
+                // reads as a boolean (an answer's `submitted`, #3706).
+                let boolean = match &target {
+                    Resolved::Comp(c) => {
+                        prop.of.prop_by_element(prop.sel)
+                            && self.plan_of(*c).and_then(|p| p.reads_as)
+                                == Some(Role::BooleanValue.ty())
+                    }
+                    _ => false,
+                };
                 let mut targets = self.port_targets(target, Some(prop), plan, Some(1), scope)?;
                 // A list prop of no entries (a multivariate sample's
                 // `means` with no categories) names no cell (#3913).
@@ -1607,6 +1617,7 @@ impl<'c> Builder<'c> {
                 let held = self.value_type(targets[0]);
                 let component_type = match prop.of.shows_as(prop.sel) {
                     Some(role) => role.ty(),
+                    None if boolean => Role::BooleanValue.ty(),
                     None if held == ValueType::Text => Role::TextValue.ty(),
                     None if held == ValueType::Math => Role::MathValue.ty(),
                     None => Role::Value.ty(),
