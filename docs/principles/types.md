@@ -654,7 +654,7 @@ steps:
 (`<collect componentType>`, `<dataFrame columnTypes>`), which property to read
 (`<sort sortByProp>`), whether a value is one value or a list (`<choiceInput selectMultiple>`,
 `<mathInput list>`), or how a `<math>` reads its content (`format`, `splitSymbols`,
-`functionSymbols`), a `<mathInput>` its entry (`splitSymbols`, `functionSymbols`,
+`functionSymbols`, `parseScientificNotation`), a `<mathInput>` its entry (`splitSymbols`, `functionSymbols`,
 `parseScientificNotation`, `unionFromU`), and an `<answer>` or an `<award>` its content and the
 input the answer adds (`splitSymbols`, `parseScientificNotation`), is read when the document loads,
 before any reference. A reference there is an error at the
@@ -685,7 +685,7 @@ type is named.
 
 **Status.** Known violations: #2647 (`<collect componentType>` and `<dataFrame columnTypes>` take
 a reference; a type in another case is `w0145` and read as no type), #2756 (`selectMultiple`
-takes a reference), #3482 (a `<math>`'s `format`, `splitSymbols` and `functionSymbols`, and an
+takes a reference), #3482 (a `<math>`'s `format`, `splitSymbols`, `functionSymbols` and `parseScientificNotation`, and an
 `<answer>`'s or an `<award>`'s `splitSymbols` and `parseScientificNotation`, take a reference), #3629 (a `<mathInput>`'s reading
 settings take a reference).
 
@@ -783,6 +783,26 @@ expectedFailures:
         fails:
             - 'after the load: no error at "<point extend=\"$s\"/>"'
             - 'after the load: unexpected info doenet-i0053 at "$s"'
+```
+
+```yaml case
+name: a math's parseScientificNotation written with a reference is an error at the attribute
+doenetML: <boolean name="b">true</boolean><p name="p"><math parseScientificNotation="$b">2E3</math></p>
+expect:
+    showsOf: [{ name: p, shows: '2 \operatorname{E3} ⟦⟧' }]
+    diagnostics: [{ level: error, marks: parseScientificNotation="$b" }]
+expectedFailures:
+    js:
+        ref: "#3482"
+        reason: "the attribute follows its reference, with no error"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no error at "parseScientificNotation=\"$b\""'
+    cells:
+        ref: "#3482"
+        reason: "the math isn't made: its error box stands in its place"
+        fails:
+            - "after the load: p shows"
 ```
 
 ### TYPES-2.6: plain text in a list is maths unless `type` says otherwise, typed at load
