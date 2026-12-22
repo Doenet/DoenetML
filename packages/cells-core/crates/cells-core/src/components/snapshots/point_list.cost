@@ -1,4 +1,5 @@
 pieces of text are the points, by every name: cells 33 · essential 10 · constant 23 · instrs 0 · components 6
+a constraint in the list constrains each point: cells 35 · essential 8 · constant 21 · instrs 2 · components 5
 a drag of an entry lands on the list's own piece: cells 29 · essential 8 · constant 21 · instrs 0 · components 5
 an authored point is its own entry, and a reference's entry is its source's: cells 34 · essential 10 · constant 24 · instrs 0 · components 7
 a point list among the children gives its points: cells 38 · essential 10 · constant 28 · instrs 0 · components 9

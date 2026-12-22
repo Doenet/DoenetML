@@ -118,6 +118,17 @@ function extractDocument({ unwrapComposites = false } = {}) {
                     n.type === "element" &&
                     typeof n.name === "string"
                 ) {
+                    // the cells core sends a spreadsheet as a `tabular`
+                    // with its grid of cells, which the prototype draws as
+                    // a spreadsheet (`TabularOrSpreadsheet`): it is one
+                    if (
+                        n.name === "tabular" &&
+                        n.data?.props &&
+                        typeof n.data.props === "object" &&
+                        "cells" in n.data.props
+                    ) {
+                        return "spreadsheet";
+                    }
                     return n.name;
                 }
             }
@@ -149,6 +160,15 @@ function extractDocument({ unwrapComposites = false } = {}) {
      * JavaScript viewer's render) the span is left out: its children and its
      * text (the `", "` between list items) stand where it stood. Only a span
      * with an id and no other attribute, whose React key is that id, is one.
+     *
+     * Accepted difference (user decision, 2026-12-22, from the span count
+     * on the sample): the prototype does not add the span for an unnamed
+     * composite (`_id_N`: a copy of a composite, a repeat and its
+     * instances). It is invisible to layout (inline, no attributes or
+     * styling), to CSS (no DoenetViewer rule selects a bare span outside a
+     * feedback) and to the accessibility tree (role generic, no name), and
+     * no author's ref can target an unnamed composite. Named lists and
+     * composites keep a wrapper with their id in the prototype (Y2).
      */
     function isCompositeSpan(el) {
         if (!unwrapComposites || el.tagName !== "SPAN") return false;
@@ -266,7 +286,21 @@ function extractDocument({ unwrapComposites = false } = {}) {
         }
         if (el.classList.contains("jxgbox")) {
             push(el, d, sigOf(el), "", cs);
+            // a label JSXGraph keeps in the board but hides (a point's
+            // label switched off, an object hidden or off the board) is not
+            // drawn: leave it out, as an element of the page is
             const labels = [...el.querySelectorAll(".JXGtext")]
+                .filter((t) => {
+                    if (getComputedStyle(t).visibility === "hidden") {
+                        return false;
+                    }
+                    for (let e = t; e && e !== el; e = e.parentElement) {
+                        if (getComputedStyle(e).display === "none") {
+                            return false;
+                        }
+                    }
+                    return true;
+                })
                 .map((t) => t.textContent.replace(/\s+/g, " ").trim())
                 .filter(Boolean)
                 .sort();

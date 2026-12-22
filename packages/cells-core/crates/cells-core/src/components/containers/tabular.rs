@@ -44,6 +44,8 @@ pub(crate) mod tabular_tag {
             // The furthest column a `<column>` lands at, which
             // `numColumns` reads.
             columnsReach: by_planner { private },
+            // Shown or not, a display setting (ADR 0071, #2982).
+            hide: display,
         }
         presentation { width, height, halign, valign, topBorder, startBorder, bottomBorder, endBorder }
         planner: Plan(plan),
