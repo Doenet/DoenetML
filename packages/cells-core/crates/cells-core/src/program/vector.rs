@@ -2811,8 +2811,15 @@ impl VecOp {
                 let (from, to, step, length) = (take(0), take(1), take(2), take(3));
                 let [f, s, l] = sequence_parameters(from, to, step, length)
                     .map_or([f64::NAN; 3], |(f, s, l)| [f, s, l]);
-                // A value that is no number makes no sequence.
-                out.copy_from_slice(&if [f, s, l].iter().all(|v| v.is_finite()) {
+                // A value that is no number makes no sequence; a step
+                // only counts when there is a second value, so a run of
+                // one from `from` to `to` (a step of `(to - from) / 0`) is
+                // `from`, as the current core's `sequenceValueAt` takes it.
+                let step_counts = !(l.is_finite() && l.round() <= 1.0);
+                out.copy_from_slice(&if f.is_finite()
+                    && l.is_finite()
+                    && (s.is_finite() || !step_counts)
+                {
                     [f, s, l]
                 } else {
                     [f, s, 0.0]

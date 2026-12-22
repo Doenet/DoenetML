@@ -8,6 +8,7 @@
 import type { DastRoot } from "@doenet/parser";
 import type { CellsBridge } from "./bridge";
 import { dastNodes } from "./diagnostics";
+import { readProperty } from "./properties";
 
 /** One event as a host receives it: the current core's payload, `object`,
  * `result` and `context` JSON-encoded. */
@@ -139,11 +140,30 @@ export function videoEvent(action: {
  * the prop its text is. */
 export const INPUT_ENTRIES: Record<
     string,
-    { verb: "answered" | "selected"; prop: string; textProp?: string }
+    {
+        verb: "answered" | "selected";
+        prop: string;
+        textProp?: string;
+        /** A box, whose value is its expression (`boxValue`). */
+        box?: true;
+    }
 > = {
     "mathInput.updateValue": { verb: "answered", prop: "value" },
     "textInput.updateValue": { verb: "answered", prop: "value" },
     "codeEditor.updateValue": { verb: "answered", prop: "value" },
+    // A matrix or a fraction input's box: the box, as the current core
+    // records it (`mathComponentInputUpdateValue`); a number input records
+    // nothing there.
+    "_matrixComponentInput.updateValue": {
+        verb: "answered",
+        prop: "expr",
+        box: true,
+    },
+    "_fractionInputComponent.updateValue": {
+        verb: "answered",
+        prop: "expr",
+        box: true,
+    },
     "booleanInput.updateBoolean": { verb: "selected", prop: "value" },
     "choiceInput.updateSelectedIndices": {
         verb: "selected",
@@ -151,6 +171,42 @@ export const INPUT_ENTRIES: Record<
         textProp: "selectedValues",
     },
 };
+
+/**
+ * The component type an action is on, as the table has it: a matrix or a
+ * fraction input's box is rendered as a `mathInput`, so its action names
+ * that, but the current core records the box.
+ */
+export function actionComponentType(
+    bridge: CellsBridge,
+    action: { component: string; componentIdx: number },
+): string {
+    const c = bridge._componentById.get(action.componentIdx);
+    return c === undefined || c === null
+        ? action.component
+        : bridge.table.componentType(c);
+}
+
+/** A box's value, which no public property gives: its expression, as
+ * text. */
+export function boxValue(bridge: CellsBridge, componentIdx: number): unknown {
+    const c = bridge._componentById.get(componentIdx);
+    if (c === undefined || c === null) return undefined;
+    return readProperty(bridge.core, bridge.table, c, "expr", {
+        type: "math",
+        isArray: false,
+    });
+}
+
+/** The entry an action is (`INPUT_ENTRIES`), if any. */
+export function inputEntry(
+    bridge: CellsBridge,
+    action: { component: string; actionName: string; componentIdx: number },
+) {
+    return INPUT_ENTRIES[
+        `${actionComponentType(bridge, action)}.${action.actionName}`
+    ];
+}
 
 /**
  * The `answered` or `selected` event of an input whose value an entry
@@ -165,7 +221,7 @@ export function inputEvent(
     before: unknown,
     after: { value: unknown; text?: unknown },
 ): EventBody | null {
-    const entry = INPUT_ENTRIES[`${action.component}.${action.actionName}`];
+    const entry = inputEntry(bridge, action);
     if (!entry || JSON.stringify(after.value) === JSON.stringify(before)) {
         return null;
     }
@@ -179,7 +235,7 @@ export function inputEvent(
         verb: entry.verb,
         object: {
             componentIdx: action.componentIdx,
-            componentType: action.component,
+            componentType: actionComponentType(bridge, action),
         },
         result: { response: after.value, responseText: text },
     };

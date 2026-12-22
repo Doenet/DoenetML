@@ -1,3 +1,9 @@
+import {
+    SourceNodesContext,
+    dastNodePosition,
+    useSourceNavigation,
+    type SourceNodes,
+} from "./source-navigation";
 import React from "react";
 // `@doenet/utils`'s context, as `DoenetViewer`'s, so a viewer inside the
 // editor, or on a page with MathJax of its own, shares the page's MathJax
@@ -171,7 +177,12 @@ export type DoenetMLProps = {
 
     // Accepted, inactive (the README's table).
     styleOverrides?: ReaderStyleOverrides | null;
+    /** Called with the source range of what a Cmd/Ctrl+click in the
+     * document landed on, as `DoenetViewer`'s (the editor moves its cursor
+     * there). */
     onSourcePositionClick?: (position: SourcePosition) => void;
+    /** A source offset to scroll the document to, as `DoenetViewer`'s: on
+     * each change, so a host repeating a request passes null between. */
     scrollToSourceOffset?: number | null;
 };
 
@@ -238,8 +249,32 @@ export function DoenetMLWithStore({
     showAnswerResponseButton = false,
     answerResponseCounts,
     includeVariantSelector = false,
+    onSourcePositionClick,
+    scrollToSourceOffset,
 }: DoenetMLProps & { store?: DoenetStore }) {
     const store = useDoenetStore(givenStore);
+    // Click-to-navigate for the editor (`source-navigation.ts`): the
+    // elements note their source nodes as they render, and the document's
+    // root, from `onInit`, is where the clicks are heard.
+    const [documentRoot, setDocumentRoot] = React.useState<HTMLElement | null>(
+        null,
+    );
+    const onInitWithRoot = React.useCallback(
+        (element: HTMLElement) => {
+            setDocumentRoot(element);
+            onInit?.(element);
+        },
+        [onInit],
+    );
+    const [sourceNodes] = React.useState<SourceNodes>(() => new Map());
+    useSourceNavigation({
+        root: documentRoot,
+        nodes: sourceNodes,
+        nodePosition: (node) =>
+            dastNodePosition(store.getState().dast.dastFromSource, node),
+        onSourcePositionClick,
+        scrollToSourceOffset,
+    });
     const flags: DoenetMLFlags = { ...defaultFlags, ...specifiedFlags };
     if (
         includeVariantSelector &&
@@ -299,44 +334,48 @@ export function DoenetMLWithStore({
                                         value={answerResponses}
                                     >
                                         {variantSelector.picker}
-                                        <PageViewer
-                                            source={doenetML}
-                                            flags={flags}
-                                            darkMode={darkMode || "system"}
-                                            attempt={{
-                                                activityId,
-                                                docId,
-                                                attemptNumber,
-                                                requestedVariantIndex:
-                                                    includeVariantSelector
-                                                        ? variantSelector.index
-                                                        : requestedVariantIndex,
-                                                initialState,
-                                                localeData: localeDataFor(
-                                                    documentLocale,
-                                                    localeResources,
-                                                ),
-                                            }}
-                                            host={{
-                                                activityId,
-                                                docId,
-                                                attemptNumber,
-                                                userId,
-                                                messageParent:
-                                                    flags.messageParent,
-                                                reportScoreAndStateCallback,
-                                                setIsInErrorState,
-                                                generatedVariantCallback:
-                                                    variantSelector.generatedVariantCallback,
-                                                documentStructureCallback,
-                                                initializedCallback,
-                                                setDiagnosticsCallback,
-                                                coreStartFailedCallback,
-                                                onInit,
-                                                fetchExternalDoenetML,
-                                                doenetImagesUrl,
-                                            }}
-                                        />
+                                        <SourceNodesContext.Provider
+                                            value={sourceNodes}
+                                        >
+                                            <PageViewer
+                                                source={doenetML}
+                                                flags={flags}
+                                                darkMode={darkMode || "system"}
+                                                attempt={{
+                                                    activityId,
+                                                    docId,
+                                                    attemptNumber,
+                                                    requestedVariantIndex:
+                                                        includeVariantSelector
+                                                            ? variantSelector.index
+                                                            : requestedVariantIndex,
+                                                    initialState,
+                                                    localeData: localeDataFor(
+                                                        documentLocale,
+                                                        localeResources,
+                                                    ),
+                                                }}
+                                                host={{
+                                                    activityId,
+                                                    docId,
+                                                    attemptNumber,
+                                                    userId,
+                                                    messageParent:
+                                                        flags.messageParent,
+                                                    reportScoreAndStateCallback,
+                                                    setIsInErrorState,
+                                                    generatedVariantCallback:
+                                                        variantSelector.generatedVariantCallback,
+                                                    documentStructureCallback,
+                                                    initializedCallback,
+                                                    setDiagnosticsCallback,
+                                                    coreStartFailedCallback,
+                                                    onInit: onInitWithRoot,
+                                                    fetchExternalDoenetML,
+                                                    doenetImagesUrl,
+                                                }}
+                                            />
+                                        </SourceNodesContext.Provider>
                                     </AnswerResponsesContext.Provider>
                                 </IdPrefixContext.Provider>
                             </HostUrlsProvider>

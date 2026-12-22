@@ -98,7 +98,7 @@ export type CellsVariant = {
  * hosts shares its one instance. The worker takes a DAST, so its documents
  * have no parser (`CellsDocument._parse`). */
 let handlePromise: Promise<CellsCoreHandle> | undefined;
-function theCore(): Promise<CellsCoreHandle> {
+export function theCore(): Promise<CellsCoreHandle> {
     // The wasm beside the worker's script, found as the Rust core's is
     // (`../wasmLoading.ts`), when nothing loaded it first.
     return (handlePromise ??= cellsCoreHandle(() =>

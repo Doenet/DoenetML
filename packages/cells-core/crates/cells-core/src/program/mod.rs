@@ -987,6 +987,42 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
             }
             .to_value();
         }
+        SymKind::LiveList {
+            n,
+            width,
+            tuple,
+            kinds,
+        } => {
+            let live = cells[inputs[0].index()];
+            let m = if live.fract() == 0.0 && live >= 0.0 {
+                (live as usize).min(n as usize)
+            } else {
+                0
+            };
+            let w = usize::from(width.max(1));
+            let mut entries: Vec<Handle> = Vec::with_capacity(m);
+            for k in 0..m {
+                let mut hs: Vec<Handle> = Vec::with_capacity(w);
+                for j in 0..w {
+                    let i = 1 + k * w + j;
+                    let x = cells[inputs[i].index()];
+                    hs.push(if x.is_nan() {
+                        engine.blank()
+                    } else if texts::kind_at(kinds, i) == texts::KIND_MATH {
+                        Handle::from_value(x)
+                    } else {
+                        engine.num(x)
+                    });
+                }
+                entries.push(if w == 1 { hs[0] } else { engine.tuple(&hs) });
+            }
+            out[0] = match entries.len() {
+                0 => MISSING,
+                1 => entries.pop().map_or(MISSING, Handle::to_value),
+                _ if tuple => engine.tuple(&entries).to_value(),
+                _ => engine.list(&entries).to_value(),
+            };
+        }
         SymKind::ListOfMath => {
             let hs: Vec<Handle> = inputs
                 .iter()

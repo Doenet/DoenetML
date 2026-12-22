@@ -113,6 +113,11 @@ export default defineConfig(({ mode }) => {
                     // This bundle's `@doenet/i18n`, for a library on the
                     // same page to share (src/i18n.ts).
                     i18n: "./src/i18n.ts",
+                    // Click-to-navigate between the source and the
+                    // rendering, for another viewer in the editor (the
+                    // prototype's) to do as `DocViewer` does
+                    // (src/source-navigation.ts).
+                    "source-navigation": "./src/source-navigation.ts",
                 },
                 formats: ["es"],
                 cssFileName: "style",

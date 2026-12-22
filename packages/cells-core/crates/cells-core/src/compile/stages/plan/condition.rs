@@ -1284,9 +1284,11 @@ impl<'t> CondParser<'t> {
         let toks = &self.toks[span];
         // A list is compared in the engine, as a tuple of its entries is
         // (#3668).
-        let names_list = toks
-            .iter()
-            .any(|tok| matches!(tok, Token::Cell(p) if self.kind_of(*p).is_some_and(|k| k.list)));
+        // So is a point, its coordinates a tuple (`$P = $Q`).
+        let names_list = toks.iter().any(|tok| {
+            matches!(tok, Token::Cell(p) if self.kind_of(*p)
+                .is_some_and(|k| k.list || k.kind == ValueKind::Point))
+        });
         Ok(match toks {
             [] => return Err(self.err("expected a value".into())),
             _ if names_list => None,
