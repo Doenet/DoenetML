@@ -698,6 +698,75 @@ fn an_angle_in_degrees_is_shown_in_degrees_through_a_reference() {
 /// changed keeps its change, and one both changed is sent whole, as it
 /// now is.
 #[test]
+fn a_label_that_changes_describes_its_element_again() {
+    let mut doc =
+        load(r#"<booleanInput name="b"/><textInput name="t"><label>Value: $b</label></textInput>"#)
+            .unwrap();
+    let (mut v, root) = view(&doc, DisplayFlags::default());
+    let t = doc.resolve_path("t").unwrap();
+    let id = v.id_of(t).unwrap();
+    assert_eq!(
+        props(&root.elements[&id])["label"],
+        Value::from("Value: false")
+    );
+    let b = doc.resolve_path("b").unwrap();
+    let value = doc.prop_cells(b, "value").unwrap()[0];
+    let tick = doc.request(&[Request {
+        cell: value,
+        value: 1.0,
+    }]);
+    let diff = v.after_tick(&doc, &tick);
+    let changed = &diff.elements[&id];
+    let label = match (&changed.changed_state, &changed.new_flat_dast_element) {
+        (Some(state), _) => state["label"].clone(),
+        (None, Some(whole)) => props(whole)["label"].clone(),
+        _ => panic!("the text input changes"),
+    };
+    assert_eq!(label, Value::from("Value: true"));
+}
+
+#[test]
+fn a_referenced_function_prop_and_a_copied_module_are_shown() {
+    // Once a failed check of what the bridge read (#3527).
+    for source in [
+        r#"<function name="f">x^2</function><p>$f.numInputs</p>"#,
+        r#"<derivative name="f">x^2</derivative><p>$f.numInputs</p>"#,
+        r#"<setup><module name="g"><moduleAttributes><number name="a">1</number></moduleAttributes><p>$a</p></module></setup><module copy="$g" />"#,
+    ] {
+        let doc = load(source).unwrap();
+        let (_, root) = view(&doc, DisplayFlags::default());
+        assert!(
+            shown(&root).ends_with(&["p".into(), "number".into()]),
+            "{source}"
+        );
+        let numbers: Vec<_> = root
+            .elements
+            .values()
+            .filter(|e| matches!(e, FlatDastElement::Element { name, .. } if name == "number"))
+            .collect();
+        assert_eq!(numbers.len(), 1, "{source}");
+        assert_eq!(props(numbers[0])["text"], Value::from("1"), "{source}");
+    }
+}
+
+#[test]
+fn an_image_names_its_doenet_media_id() {
+    let doc = load(
+        r#"<image name="a" source="doenet:abc123"><shortDescription>A</shortDescription></image>
+           <image name="b" source=" DOENET:Xy9 "><shortDescription>B</shortDescription></image>
+           <image name="c" source="doenet:cid=abc"><shortDescription>C</shortDescription></image>
+           <image name="d" source="https://example.com/x.png"><shortDescription>D</shortDescription></image>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let id = |name| props(element(&root, &v, &doc, name))["imageId"].clone();
+    assert_eq!(id("a"), Value::from("abc123"));
+    assert_eq!(id("b"), Value::from("Xy9"));
+    assert_eq!(id("c"), Value::Null);
+    assert_eq!(id("d"), Value::Null);
+}
+
+#[test]
 fn two_ticks_taken_at_once_lose_nothing() {
     let mut doc = load(r#"<hint name="n"><p>N</p></hint><hint name="m"><p>M</p></hint>"#).unwrap();
     let (mut v, _) = view(&doc, DisplayFlags::default());
