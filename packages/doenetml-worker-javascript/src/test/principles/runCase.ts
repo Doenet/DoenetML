@@ -14,7 +14,8 @@
  * (`showsOf`: its element's part of the flat DAST, by `./shows.ts`), what
  * one component renders (`renders`: its element's props, described the
  * same way for every core, by `./graphics.ts` in a graph and by
- * `./correctness.ts` outside one), and what a
+ * `./correctness.ts` outside one; a spreadsheet's, by `./spreadsheets.ts`),
+ * and what a
  * reference is, written where the document doesn't have it: each reference
  * check is declared to the core at the load (`references`) and read with
  * `showReference`, its value compared by `./values.ts`. A reload saves the state
@@ -42,6 +43,7 @@ import {
     showsOfElement,
     UnboundDiffers,
 } from "./shows";
+import { isSpreadsheetCheck, spreadsheetFailures } from "./spreadsheets";
 import {
     aKind,
     describe as describeDrawn,
@@ -78,7 +80,12 @@ export type RunnableCase = Pick<
 
 /** The action a button sends when clicked, the same on both cores: an
  * `<updateValue>`'s `updateValue`, a `<callAction>`'s `callAction`, a
- * `<triggerSet>`'s `triggerActions`; a point's `pointClicked`. */
+ * `<triggerSet>`'s `triggerActions`; a point's `pointClicked`; a shape's,
+ * as the JavaScript renderers send it (`polygon.tsx`, `lineSegment.tsx`,
+ * `polyline.tsx`): `polygonClicked` for a polygon and each kind drawn by
+ * its renderer, `lineSegmentClicked`, `polylineClicked`. The cells
+ * prototype's renderers send no click for a shape yet (#3346): the step
+ * sends the JavaScript renderer's action there too, as it does a point's. */
 function clickAction(componentType: string): string {
     switch (componentType) {
         case "updateValue":
@@ -89,10 +96,32 @@ function clickAction(componentType: string): string {
             return "triggerActions";
         case "point":
             return "pointClicked";
+        case "polygon":
+        case "triangle":
+        case "rectangle":
+        case "regularPolygon":
+            return "polygonClicked";
+        case "lineSegment":
+            return "lineSegmentClicked";
+        case "polyline":
+            return "polylineClicked";
         default:
             throw Error(`no click for a <${componentType}>`);
     }
 }
+
+/** The graphical objects a click step clicks, whose click names the object
+ * clicked (`{ componentIdx }`), as their renderers' clicks do: a core acts
+ * on a click only with it. A button's click carries nothing. */
+const CLICKED_OBJECTS = new Set([
+    "point",
+    "polygon",
+    "triangle",
+    "rectangle",
+    "regularPolygon",
+    "lineSegment",
+    "polyline",
+]);
 
 /** What `coreName`'s renderer sends when a reader opens (`open`) or closes
  * a solution, a hint or a collapsible division by its heading: on the
@@ -203,24 +232,77 @@ function vectorDragArgs(
     }
 }
 
+/** The kinds drawn by the polygon's renderer (`polygon.tsx`), whose drag
+ * it sends as `movePolygon`, and the polyline's (`polyline.tsx`), which
+ * sends `movePolyline`: each with `pointCoords`, every vertex's
+ * coordinates for a whole drag, or, for one vertex's, that vertex's alone
+ * keyed by its index (from 0). */
+const VERTEX_DRAGS: Record<string, string> = {
+    polygon: "movePolygon",
+    triangle: "movePolygon",
+    rectangle: "movePolygon",
+    regularPolygon: "movePolygon",
+    polyline: "movePolyline",
+};
+
 /** A drag of a graphical object, released where it ends: the action each
  * core's renderer sends at the end of the drag, the same on both cores but
  * for a point's (`movePoint` in the JavaScript core, `move` in the cells
  * core). `to` is where it ends: a point's coordinates, a vector's head or
  * tail (or both, for the whole vector, `part`), a circle's center, a
- * line's or a segment's two points, or a polygon's vertices, every one.
- * Only a vector has parts to drag. */
+ * line's or a segment's two points, or a polygon's or a polyline's
+ * vertices, every one. A vector has parts to drag (`head`, `tail`,
+ * `whole`); a polygon, a polyline and a segment have numbered ones, its
+ * vertices or endpoints from 1, each dragged alone to `to`, `[x, y]`. */
 function drag(
     pointAction: string,
 ): (
     componentIdx: number,
     componentType: string,
     to: number[] | number[][],
-    part: DragPart | undefined,
+    part: DragPart | number | undefined,
 ) => HeadlessAction[] {
     return (componentIdx, componentType, to, part) => {
-        if (part !== undefined && componentType !== "vector") {
+        const numbered =
+            componentType in VERTEX_DRAGS || componentType === "lineSegment";
+        if (
+            part !== undefined &&
+            !(componentType === "vector" && typeof part === "string") &&
+            !(numbered && typeof part === "number")
+        ) {
             throw Error(`a <${componentType}> has no part ${part} to drag`);
+        }
+        if (typeof part === "number") {
+            if (!isPoint(to)) {
+                throw Error(
+                    `one vertex or endpoint is dragged to a point, [x, y]`,
+                );
+            }
+            if (componentType === "lineSegment") {
+                if (part > 2) {
+                    throw Error(`a <lineSegment> has no endpoint ${part}`);
+                }
+                // `lineSegment.tsx`'s endpoint handle sends its end alone.
+                return [
+                    {
+                        componentIdx,
+                        actionName: "moveLineSegment",
+                        args: { [`point${part}coords`]: to },
+                    },
+                ];
+            }
+            // The vertex handle's release sends the vertex by its index,
+            // from 0, and names it (`sourceDetails`).
+            return [
+                {
+                    componentIdx,
+                    actionName: VERTEX_DRAGS[componentType],
+                    args: {
+                        pointCoords: { [part - 1]: to },
+                        sourceDetails: { vertex: part - 1 },
+                    },
+                },
+            ];
         }
         const [first, second] = to as number[][];
         const args: Record<string, unknown> =
@@ -233,8 +315,8 @@ function drag(
                     : componentType === "line" ||
                         componentType === "lineSegment"
                       ? { point1coords: first, point2coords: second }
-                      : componentType === "polygon"
-                        ? { pointCoords: { ...(to as number[][]) } }
+                      : componentType in VERTEX_DRAGS
+                        ? { pointCoords: wholeShape(to) }
                         : {};
         const actionName =
             componentType === "point"
@@ -247,12 +329,30 @@ function drag(
                       ? "moveVector"
                       : componentType === "circle"
                         ? "moveCircle"
-                        : componentType === "polygon"
-                          ? "movePolygon"
-                          : undefined;
+                        : VERTEX_DRAGS[componentType];
         if (!actionName) throw Error(`no drag for a <${componentType}>`);
         return [{ componentIdx, actionName, args }];
     };
+}
+
+/** Whether `to` is one point, `[x, y]` (or `[x, y, z]`), of numbers. */
+function isPoint(to: unknown): to is number[] {
+    return (
+        Array.isArray(to) &&
+        to.length >= 2 &&
+        to.every((c) => typeof c === "number")
+    );
+}
+
+/** A whole shape's vertices, every one, as its renderer sends them: a
+ * list of points. */
+function wholeShape(to: number[] | number[][]): number[][] {
+    if (!Array.isArray(to) || to.some((v) => !isPoint(v))) {
+        throw Error(
+            "a whole shape is dragged to its vertices, every one, [[x1, y1], [x2, y2], …]",
+        );
+    }
+    return to as number[][];
 }
 
 /** A choice made in a choice input: the places, as shown, of the choices
@@ -425,7 +525,7 @@ const DRIVERS: Record<
             componentIdx: number,
             componentType: string,
             to: number[] | number[][],
-            part: DragPart | undefined,
+            part: DragPart | number | undefined,
         ): HeadlessAction[];
     }
 > = {
@@ -445,8 +545,10 @@ const DRIVERS: Record<
             {
                 componentIdx,
                 actionName: clickAction(componentType),
-                // A point's click names the point clicked.
-                args: componentType === "point" ? { componentIdx } : {},
+                // An object's click names the object clicked.
+                args: CLICKED_OBJECTS.has(componentType)
+                    ? { componentIdx }
+                    : {},
             },
         ],
         submit: submitAnswer,
@@ -468,8 +570,10 @@ const DRIVERS: Record<
             {
                 componentIdx,
                 actionName: clickAction(componentType),
-                // A point's click names the point clicked.
-                args: componentType === "point" ? { componentIdx } : {},
+                // An object's click names the object clicked.
+                args: CLICKED_OBJECTS.has(componentType)
+                    ? { componentIdx }
+                    : {},
             },
         ],
         submit: submitAnswer,
@@ -598,6 +702,18 @@ async function check(
                 continue;
             }
             const idx = resolved.component.componentIdx;
+            // A check of a spreadsheet (`kind: spreadsheet`): what it
+            // draws (`./spreadsheets.ts`).
+            if (isSpreadsheetCheck(want)) {
+                for (const difference of spreadsheetFailures(
+                    flatDast,
+                    idx,
+                    want,
+                )) {
+                    failures.push(`${when}: renders ${name}: ${difference}`);
+                }
+                continue;
+            }
             const element = elementInGraph(flatDast, idx);
             // Outside a graph, how it shows a submission's correctness.
             const outside =
@@ -799,6 +915,85 @@ async function checkRigid(
     }
 }
 
+/** Throws unless a drag of the whole shape `componentIdx` (a polygon or
+ * one of its kinds, a polyline, a segment, a line) to `to` is one its
+ * renderer can send: as a vector's (`checkRigid`), the renderer moves every
+ * vertex or endpoint drawn (a line's two points) by the same amount and
+ * sends each, so `to` has one point per vertex, each moved as the first
+ * is. A shape not drawn, or drawn with a coordinate that isn't a number,
+ * isn't checked. */
+async function checkTranslation(
+    core: HeadlessCore,
+    componentIdx: number,
+    to: number[] | number[][],
+): Promise<void> {
+    const element = elementInGraph(await core.getFlatDast(), componentIdx);
+    if (!element) return;
+    const drawn = describeDrawn(element);
+    const from =
+        "vertices" in drawn
+            ? drawn.vertices
+            : "endpoints" in drawn
+              ? drawn.endpoints
+              : drawn.kind === "line"
+                ? drawn.points
+                : undefined;
+    if (!from || !Array.isArray(to) || !to.every((v) => isPoint(v))) return;
+    const points = to as number[][];
+    const what =
+        "endpoints" in drawn
+            ? "endpoints"
+            : drawn.kind === "line"
+              ? "points"
+              : "vertices";
+    if (points.length !== from.length) {
+        throw Error(
+            `a whole <${drawn.kind}> drawn with ${from.length} ${what} is dragged to ${from.length} points, not ${points.length}`,
+        );
+    }
+    if (
+        from.some(
+            (v, i) =>
+                v.some((c) => c === null) || v.length !== points[i].length,
+        )
+    ) {
+        return;
+    }
+    const by = (i: number, j: number) => points[i][j] - from[i][j]!;
+    if (
+        points.some((v, i) =>
+            v.some(
+                (_, j) =>
+                    Math.abs(by(i, j) - by(0, j)) >
+                    1e-9 * Math.max(1, Math.abs(by(i, j)), Math.abs(by(0, j))),
+            ),
+        )
+    ) {
+        throw Error(
+            `a whole <${drawn.kind}> is dragged rigidly: from ${JSON.stringify(from)}, its ${what} can't end at ${JSON.stringify(to)}`,
+        );
+    }
+}
+
+/** Throws unless the shape `componentIdx` is drawn with a vertex
+ * `vertex` (from 1) for a reader to drag: its renderer draws a handle on
+ * each vertex it draws, and none beyond. A shape not drawn isn't checked. */
+async function checkVertex(
+    core: HeadlessCore,
+    componentIdx: number,
+    vertex: number,
+): Promise<void> {
+    const element = elementInGraph(await core.getFlatDast(), componentIdx);
+    if (!element) return;
+    const drawn = describeDrawn(element);
+    if (!("vertices" in drawn)) return;
+    if (vertex > drawn.vertices.length) {
+        throw Error(
+            `a <${drawn.kind}> drawn with ${drawn.vertices.length} vertices has no vertex ${vertex} to drag`,
+        );
+    }
+}
+
 /** The steps that type into, set or choose in an input: on an `<answer>`, they act
  * on the answer's own input (`answersOwnInput`). */
 const TYPED_INTO = new Set<string>([
@@ -890,9 +1085,11 @@ async function checkDisclosable(
 
 /** Take `step`, one that acts on a component (not a `reload` or a
  * `load`), on `core`, as `coreName`'s renderer would. With `checkDrag`,
- * a drag of a whole vector must be one its renderer can send
- * (`checkRigid`); a run leaves it out once the core has drawn something
- * the case didn't claim, from which the case's drag isn't rigid. */
+ * a drag of a whole vector or shape must be one its renderer can send
+ * (`checkRigid`, `checkTranslation`), and a drag of one vertex must name
+ * a vertex drawn (`checkVertex`); a run leaves them out once the core has
+ * drawn something the case didn't claim, from which the case's drag isn't
+ * one a reader can make. */
 export async function takeStep(
     core: HeadlessCore,
     coreName: CoreName,
@@ -914,6 +1111,19 @@ export async function takeStep(
         step.part === "whole"
     ) {
         await checkRigid(core, idx, step.to);
+    }
+    if (
+        checkDrag &&
+        step.do === "drag" &&
+        step.part === undefined &&
+        (componentType in VERTEX_DRAGS ||
+            componentType === "lineSegment" ||
+            componentType === "line")
+    ) {
+        await checkTranslation(core, idx, step.to);
+    }
+    if (checkDrag && step.do === "drag" && typeof step.part === "number") {
+        await checkVertex(core, idx, step.part);
     }
     if (step.do === "open" || step.do === "close") {
         await checkDisclosable(core, idx, step.do, step.name);

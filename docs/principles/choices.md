@@ -1843,11 +1843,11 @@ expect: { shows: "[true] [graph: line] (1, 0)" }
 steps:
     - do: drag
       name: cc.l
-      to: [[2, 2], [3, 4]]
+      to: [[2, 2], [1, 2]]
       expect: { shows: "[true] [graph: line] (2, 2)" }
     - do: drag
       name: cc.l
-      to: [[6, 2], [7, 4]]
+      to: [[6, 2], [5, 2]]
       expect: { shows: "[false] [graph: line] done" }
     - do: setBoolean
       name: b
