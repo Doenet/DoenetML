@@ -320,6 +320,11 @@ pub fn accepted_attributes(t: ComponentType) -> Vec<(&'static str, Option<AttrKi
             }
         }
     }
+    // A type whose own text is read as math reads the references named
+    // function symbols in it (`math_read`, #2986).
+    if matches!(def.settle, Some(crate::components::Settle::FromMathText(_))) {
+        add("referencesAreFunctionSymbols", None);
+    }
     // Whether it is hidden: a type with a `hide` prop reads it from its
     // attribute, whatever its planner (`plan_display`).
     if t.prop_index("hide").is_some() {

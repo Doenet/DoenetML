@@ -1,3 +1,4 @@
+import { SourceNodesContext, recordSourceNode } from "../source-navigation";
 import React from "react";
 import { useAppStore } from "../state/hooks";
 import { elementSubscriptions } from "../state/element-subscriptions";
@@ -101,6 +102,7 @@ export const Element = React.memo(
         })();
         const renderMode = renderModeSelector(state);
         const idPrefix = React.useContext(IdPrefixContext);
+        const sourceNodes = React.useContext(SourceNodesContext);
         // Rendered again once the PreTeXt renderers have loaded.
         const [, pretextLoaded] = React.useReducer((n: number) => n + 1, 0);
         const waitsForPretext = renderMode !== "doenet" && !pretextRenderers;
@@ -184,6 +186,8 @@ export const Element = React.memo(
         const unprefixedId = generateHtmlId(value, annotation, ancestors);
         const htmlId =
             unprefixedId == null ? undefined : idPrefix + unprefixedId;
+        // For the editor's click-to-navigate (`source-navigation.ts`).
+        recordSourceNode(sourceNodes, htmlId, value);
 
         if (Component.monitorVisibility) {
             return (
