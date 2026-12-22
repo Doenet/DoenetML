@@ -294,13 +294,6 @@ expect:
           marks: <repeat extend="$r1" for="3 4"/>
           quotes: [<repeat>, $r1]
           code: doenet-e0056
-expectedFailures:
-    cells:
-        ref: "#3045"
-        reason: "the message doesn't quote the reference `$r1`"
-        fails:
-            - 'after the load: no error at "<repeat extend=\"$r1\" for=\"3 4\"/>"'
-            - 'after the load: unexpected error cells-banned at "<repeat extend=\"$r1\" for=\"3 4\"/>"'
 ```
 
 ```yaml case
