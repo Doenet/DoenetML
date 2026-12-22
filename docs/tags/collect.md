@@ -583,18 +583,10 @@ steps:
               - { ref: "$g3.c[1]", value: "(5,6)" }
 expectedFailures:
     cells:
-        ref: "#3868"
-        reason: "an extend of a container holding a collect is refused"
+        ref: "#3851"
+        reason: "a collect's own fixed doesn't fill in its entries' (the extend's collect now gathers as the original's does)"
         fails:
-            - "after the load: shows"
-            - "after the load: $g3.c[2] is"
-            - "after the load: $g3.c[1].fixed is"
-            - 'after the load: unexpected error cells-uncopyable-type at "<graph extend=\"$g2\"'
-            - "after step 1 (setBoolean): $g3.c[2] is"
             - "after step 1 (setBoolean): $g3.c[1].fixed is"
-            - 'after step 1 (setBoolean): unexpected error cells-uncopyable-type at "<graph extend=\"$g2\"'
-            - "after step 2 (drag): $g3.c[1] is"
-            - 'after step 2 (drag): unexpected error cells-uncopyable-type at "<graph extend=\"$g2\"'
 ```
 
 ## Diagnostics

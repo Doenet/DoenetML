@@ -372,6 +372,23 @@ impl Built {
         points && matches!(component_type.prop_at(prop), Some(PropAt::Item(_)))
     }
 
+    /// Whether prop `prop` of `comp` is a point's or a vector's own
+    /// coordinates, as many as it has (`coords`, `head`, `displacement`,
+    /// #2989), which a write of a point in the plane moves.
+    pub fn is_coords_prop(&self, comp: CompIdx, prop: &str) -> bool {
+        let component_type = self.component_type(comp);
+        component_type.combined_prop(prop).is_some_and(|parts| {
+            parts.len() == crate::limits::MAX_POINT_DIMS
+                && !component_type
+                    .resolve_prop(prop)
+                    .is_some_and(|sel| sel.is_list_parts())
+                && matches!(
+                    component_type.text_kind(),
+                    Some(crate::components::TextKind::Coords(..))
+                )
+        })
+    }
+
     /// The name of item `k` (1-based) of list prop `prop` of `comp`
     /// (`vertex2` of `vertices`), when it has one: how the core API writes
     /// one item of a list (`PropChange.index`, ADR 0120).

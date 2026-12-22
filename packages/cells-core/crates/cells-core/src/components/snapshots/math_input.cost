@@ -1,3 +1,4 @@
+numRows and numColumns read its value as a matrix: cells 21 · essential 5 · constant 10 · instrs 6 · components 4
 text and latex are the value, rounded by the input's settings: cells 33 · essential 10 · constant 12 · instrs 11 · components 6
 unbound: what is typed, its value the number it is: cells 22 · essential 5 · constant 11 · instrs 6 · components 4
 a numeric prefill is its value: cells 19 · essential 5 · constant 10 · instrs 4 · components 3

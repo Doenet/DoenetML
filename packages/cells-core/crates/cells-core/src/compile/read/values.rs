@@ -117,6 +117,8 @@ impl<'a> SourceReader<'a> {
                 // Several cells are read as a point's are, whatever they are
                 // to an author: a math the core holds as a tuple (ADR 0064
                 // §1, a fact about its shape, ADR 0105).
+                // A point's `xs` is a list of its coordinates (#2989).
+                Some(PropSel::Parts { list: true, .. }) => return Some(ValueKind::List),
                 Some(PropSel::Parts { .. }) => return Some(ValueKind::Point),
                 // An object with no value of its own to a reference (a
                 // vector, which its reader reads by its displacement).

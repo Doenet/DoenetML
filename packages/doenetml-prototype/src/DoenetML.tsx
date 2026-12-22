@@ -4,6 +4,7 @@ import {
     useSourceNavigation,
     type SourceNodes,
 } from "./source-navigation";
+import { useSpliceSavedState } from "./splice-get-state";
 import React from "react";
 // `@doenet/utils`'s context, as `DoenetViewer`'s, so a viewer inside the
 // editor, or on a page with MathJax of its own, shares the page's MathJax
@@ -351,6 +352,25 @@ export function DoenetMLWithStore({
         includeVariantSelector,
         generatedVariantCallback,
     );
+    // A host that keeps the saved work and passes none is asked for it
+    // (`SPLICE.getState`), as `DoenetViewer` asks: only when the host sets
+    // `allowLoadState` itself (`DoenetViewer`'s default is off) and passes
+    // no `initialState` (`null` asks for none). Not with `allowLocalState`,
+    // whose state, kept in the browser, `DoenetViewer` restores first: the
+    // prototype's worker restores it without saying whether it found one.
+    const spliceState = useSpliceSavedState(
+        specifiedFlags.allowLoadState === true &&
+            !flags.allowLocalState &&
+            initialState === undefined,
+        {
+            doenetML,
+            activityId,
+            docId,
+            attemptNumber,
+            userId,
+            messageParent: flags.messageParent,
+        },
+    );
     const hostUiLocale = resolveHostUiLocale(uiLocale, documentLocale);
     const chromeCatalogs = useLocaleCatalogs([hostUiLocale], localeResources);
     const answerResponses = React.useMemo(
@@ -400,6 +420,14 @@ export function DoenetMLWithStore({
                                             value={sourceNodes}
                                         >
                                             <PageViewer
+                                                // A state the host answers
+                                                // with restarts the document
+                                                // from it.
+                                                key={
+                                                    spliceState
+                                                        ? "restored"
+                                                        : "clean"
+                                                }
                                                 source={doenetML}
                                                 flags={flags}
                                                 darkMode={darkMode || "system"}
@@ -411,7 +439,9 @@ export function DoenetMLWithStore({
                                                         includeVariantSelector
                                                             ? variantSelector.index
                                                             : requestedVariantIndex,
-                                                    initialState,
+                                                    initialState:
+                                                        initialState ??
+                                                        spliceState,
                                                     localeData: localeDataFor(
                                                         documentLocale,
                                                         localeResources,

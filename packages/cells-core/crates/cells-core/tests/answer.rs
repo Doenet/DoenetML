@@ -518,3 +518,24 @@ fn a_response_shows_the_digits_its_answer_asks() {
     let p = doc.resolve_path("p").unwrap();
     assert_eq!(doc.rendered_text(p), "1.23456789 | 1.23 1.23");
 }
+
+/// The response of an answer recording a choice input of its own that
+/// selects one is the choice's text, blank until one is chosen and
+/// submitted: what a reference shows, and what a `<text>` made from it
+/// holds (a text, never the place chosen, a number).
+#[test]
+fn a_choice_answers_response_is_the_choice_text() {
+    let mut doc = load(
+        r#"<answer name="a"><choiceInput name="ci"><choice credit="1">dog</choice><choice>cat</choice></choiceInput></answer>
+        <p name="p"><text extend="$a.submittedResponse"/>|<text extend="$a.currentResponse"/>|$a.submittedResponse</p>"#,
+    )
+    .unwrap();
+    let p = doc.resolve_path("p").unwrap();
+    assert_eq!(doc.rendered_text(p), "＿|＿|＿");
+    let cell = doc.cell("ci", "selectedIndex").unwrap();
+    doc.request(&[cells_core::Request { cell, value: 2.0 }]);
+    assert_eq!(doc.rendered_text(p), "＿|cat|＿");
+    let a = doc.resolve_path("a").unwrap();
+    doc.submit(a);
+    assert_eq!(doc.rendered_text(p), "cat|cat|cat");
+}
