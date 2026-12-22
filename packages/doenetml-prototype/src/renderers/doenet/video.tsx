@@ -15,6 +15,7 @@ import { MediaFrame } from "./_media-layout";
 import "./video.css";
 import { useCoreAction } from "./_core-action";
 import { useElementId } from "../utils";
+import { sizeToCss } from "./_size";
 
 type VideoData = {
     props: {
@@ -39,11 +40,6 @@ type VideoData = {
         time?: number;
     };
 };
-
-function widthCss(width: VideoData["props"]["width"] | undefined) {
-    if (!width || !Number.isFinite(width.size)) return undefined;
-    return width.isAbsolute ? `${width.size}px` : `${width.size}%`;
-}
 
 /** The file type a `<source>` names from its URL's extension. */
 function videoType(source: string) {
@@ -342,7 +338,7 @@ export const Video: BasicComponentWithPassthroughChildren<VideoData> = ({
 
     if (props.hidden) return null;
 
-    const mediaWidth = widthCss(props.width);
+    const mediaWidth = sizeToCss(props.width);
     const videoStyle: React.CSSProperties = {
         maxWidth: "100%",
         width: mediaWidth,

@@ -412,7 +412,7 @@ impl ComponentType {
             // a value (`doenet-e0062`), so none declares a conversion.
             NumberInput | Slider | ItemSlider => input("value", Number),
             BooleanInput => input("value", Boolean),
-            TextInput => input("value", Text),
+            TextInput | TextSlider => input("value", Text),
             // A choice input is the text of its choice (ADR 0077, amended):
             // the current core's `selectedValues`.
             ChoiceInput => input("selectedValue", Text),
@@ -456,6 +456,7 @@ impl ComponentType {
             | ConstrainToGraph | ConstrainToInterior | ConstrainToAngles | AttractToAngles
             | BezierControls | ControlVectors
             | FractionInputPart | MatrixInputRow | BoundMatrixInputRow | MatrixInputCell
+            | SpreadsheetGrid | SpreadsheetRow
             | SummaryStatistics => object(),
             // structure-pages group: a button the host presses on its clock.
             AnimateFromSequence => object(),
@@ -519,9 +520,15 @@ impl ComponentType {
 
             // A label has its text to show (REFERENCES-2.2), as a short
             // description does (#2866), and a title read as a prop of what it
-            // titles (`$h.title`, REFERENCES-1.7).
-            Label | ShortDescription | Title => Named(Typing::of(Content).stands_in(StandsIn::Shows {
+            // titles (`$h.title`, REFERENCES-1.7), and an axis label read as
+            // its graph's (`$g.xLabel`, #3000).
+            Label | ShortDescription | Title | AxisLabel => Named(Typing::of(Content).stands_in(StandsIn::Shows {
                 prop: "value",
+                ty: Text,
+            })),
+            // A spreadsheet's place shows its text (`$s.cellB3`, ADR 0133).
+            SpreadsheetPlace => Named(Typing::of(Content).stands_in(StandsIn::Shows {
+                prop: "text",
                 ty: Text,
             })),
             Document
@@ -595,7 +602,6 @@ impl ComponentType {
             | Pretext
             | Article
             | Book
-            | AxisLabel
             | Col
             | Page
             | Cascade

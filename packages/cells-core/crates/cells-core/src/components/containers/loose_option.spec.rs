@@ -17,6 +17,8 @@ spec! {
         doenet r#"<setup><option name="o1" selectWeight="0"><number>1</number></option></setup>
                   <select name="s"><option copy="$o1"/><option><number>2</number></option></select>
                   <number name="n">$s</number>"#;
+        // Its variants may repeat (CHOICES-2.10).
+        diagnostics["doenet-i0025"]
         expect { "n.value" = 2 }
     }
 

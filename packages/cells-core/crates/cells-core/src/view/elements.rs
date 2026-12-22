@@ -444,18 +444,15 @@ fn contracts() -> &'static [(&'static str, Contract)] {
                     ..Contract::default()
                 },
             ),
-            // A spreadsheet shows as a table, and sends its grid of cells
-            // and settings, as the current core's spreadsheet does, for an
-            // exporter to print.
+            // A spreadsheet sends its grid of cells and settings, as the
+            // current core's spreadsheet does: a renderer draws it as a
+            // grid a reader types into (`onChange`), an exporter prints it.
+            // Its `<cell>`s are drawn only through the grid.
             (
                 "spreadsheet",
                 Contract {
-                    name: Some("tabular"),
-                    props: Some(|r, c| {
-                        let mut out = props_of(layout::tabular_props(r.doc, c));
-                        out.extend(props_of(layout::spreadsheet_props(r, c)));
-                        out
-                    }),
+                    props: Some(|r, c| props_of(layout::spreadsheet_props(r, c))),
+                    exclude_child: Some(|_, _| true),
                     ..Contract::default()
                 },
             ),
@@ -780,8 +777,13 @@ fn list_item_division(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
     let doc = r.doc;
     // A step its cascade holds back shows none of its children, so it is
     // led by none, as the current core's `firstVisibleChild` is null then.
+    // A step its cascade holds back shows only its cascade message, so it
+    // is led by that message, or by nothing when it has none, as the
+    // current core's `firstVisibleChild` is then.
     let held = r.revealed(c) == crate::document::Revealed::Heading;
-    let lead = doc.first_visible_child(c).filter(|_| !held);
+    let lead = doc.first_visible_child(c).filter(|&l| {
+        !held || matches!(l, crate::LeadChild::Component(k) if is_tag(doc, k, "cascadeMessage"))
+    });
     out.insert("isListItem".into(), doc.is_list_item(c).into());
     out.insert("useListItemGridLayout".into(), lead.is_some().into());
     out.insert(
@@ -790,7 +792,7 @@ fn list_item_division(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
     );
     out.insert(
         "firstChildListItemAlignment".into(),
-        if held {
+        if lead.is_none() {
             "none".into()
         } else {
             doc.first_child_list_item_alignment(c).into()

@@ -1,3 +1,5 @@
-a value in a cell follows its source: cells 9 · essential 1 · constant 7 · instrs 1 · components 9
-its layout attributes are presentation: cells 7 · essential 0 · constant 7 · instrs 0 · components 5
-an attribute nothing reads is an error, and the tag is made without it: cells 7 · essential 0 · constant 7 · instrs 0 · components 5
+a value in a cell follows its source: cells 56 · essential 17 · constant 30 · instrs 9 · components 30
+its layout attributes are presentation: cells 46 · essential 13 · constant 29 · instrs 4 · components 22
+an attribute nothing reads is an error, and the tag is made without it: cells 49 · essential 17 · constant 28 · instrs 4 · components 26
+its size is at least the least written, and reaches its cells: cells 118 · essential 35 · constant 71 · instrs 12 · components 50
+rows a repeat makes are placed, and the grid grows with them: cells 54 · essential 8 · constant 32 · instrs 12 · components 30
