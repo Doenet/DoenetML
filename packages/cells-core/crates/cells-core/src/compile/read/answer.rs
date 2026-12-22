@@ -684,15 +684,13 @@ impl SourceReader<'_> {
                     IndexTerm::Cell(q) => {
                         let q_plan = &ar.refs[q.index()];
                         match self.static_target(ar, t, *q) {
-                            Some((qt, x)) => write!(
-                                s,
-                                "c{}.{}.{:?};",
-                                qt.index(),
-                                x.index(),
-                                q_plan.prop
-                            )
-                            .ok()?,
-                            None => write!(s, "({});", self.path_key(ar, t, *q, depth + 1)?).ok()?,
+                            Some((qt, x)) => {
+                                write!(s, "c{}.{}.{:?};", qt.index(), x.index(), q_plan.prop)
+                                    .ok()?
+                            }
+                            None => {
+                                write!(s, "({});", self.path_key(ar, t, *q, depth + 1)?).ok()?
+                            }
                         }
                     }
                 }
