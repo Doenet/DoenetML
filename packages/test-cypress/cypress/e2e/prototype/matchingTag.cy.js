@@ -428,54 +428,42 @@ describe("Prototype Matching Tag Tests", { tags: ["@group3"] }, function () {
             .should("have.focus");
     });
 
-    knownFailure(
-        "#3349",
-        "showItemFeedback draws no marks after Check Work (CORE-REQUESTS row 103)",
-        "item feedback marks the matched items to check, and a move clears the marks",
-        () => {
-            post(datesDoenetML("showItemFeedback"));
-            match(1, "A: 1803");
-            match(2, "C: 1776");
-            // the distractor premise is matched too
-            match(3, "B: 1863");
-            cy.get(`${root} [data-test="matching-feedback"]`).should(
-                "not.exist",
+    it("item feedback marks the matched items to check, and a move clears the marks", () => {
+        post(datesDoenetML("showItemFeedback"));
+        match(1, "A: 1803");
+        match(2, "C: 1776");
+        // the distractor premise is matched too
+        match(3, "B: 1863");
+        cy.get(`${root} [data-test="matching-feedback"]`).should("not.exist");
+        cy.get("#m_button").click();
+        cy.get("#ca").should("contain.text", "0.333");
+        cy.get(live).should("have.text", "Items marked Check this item: 2.");
+        cy.get(`${root} [data-test="matching-feedback"]`).should(
+            "have.length",
+            2,
+        );
+        chip(1).find('[data-test="matching-feedback"]').should("not.exist");
+        for (const index of [2, 3]) {
+            chip(index)
+                .find('[data-test="matching-feedback"]')
+                .should("contain.text", "Check this item");
+        }
+        // the mark is part of the item's name on its controls
+        chip(2)
+            .find('[data-test="matching-chip-apply"]')
+            .should(
+                "have.attr",
+                "aria-label",
+                "Move Battle of Gettysburg (Check this item)",
             );
-            cy.get("#m_button").click();
-            cy.get("#ca").should("contain.text", "0.333");
-            cy.get(live).should(
-                "have.text",
-                "Items marked Check this item: 2.",
-            );
-            cy.get(`${root} [data-test="matching-feedback"]`).should(
-                "have.length",
-                2,
-            );
-            chip(1).find('[data-test="matching-feedback"]').should("not.exist");
-            for (const index of [2, 3]) {
-                chip(index)
-                    .find('[data-test="matching-feedback"]')
-                    .should("contain.text", "Check this item");
-            }
-            // the mark is part of the item's name on its controls
-            chip(2)
-                .find('[data-test="matching-chip-apply"]')
-                .should(
-                    "have.attr",
-                    "aria-label",
-                    "Move Battle of Gettysburg (Check this item)",
-                );
 
-            // any move clears every mark
-            move(2, "B: 1863");
-            cy.get(`${root} [data-test="matching-feedback"]`).should(
-                "not.exist",
-            );
-            chip(2)
-                .find('[data-test="matching-chip-apply"]')
-                .should("have.attr", "aria-label", "Move Battle of Gettysburg");
-        },
-    );
+        // any move clears every mark
+        move(2, "B: 1863");
+        cy.get(`${root} [data-test="matching-feedback"]`).should("not.exist");
+        chip(2)
+            .find('[data-test="matching-chip-apply"]')
+            .should("have.attr", "aria-label", "Move Battle of Gettysburg");
+    });
 
     knownFailure(
         "#3349",
@@ -554,30 +542,25 @@ describe("Prototype Matching Tag Tests", { tags: ["@group3"] }, function () {
         },
     );
 
-    knownFailure(
-        "#3349",
-        "a response's text keeps its runs of spaces in the select's option (B: a   dog), a renderer item with Y2",
-        "a match with no text is named by its letter; the placed list names its match",
-        () => {
-            post(`
+    it("a match with no text is named by its letter; the placed list names its match", () => {
+        post(`
 <matching name="m" shuffleOrder="false">
     <label>Match each word with its picture</label>
     <match><premise>cat</premise><response><image source="cat.png" description="a cat" /></response></match>
     <match><premise>dog</premise><response>  a   dog  </response></match>
 </matching>`);
-            leftPremise(1)
-                .find('[data-test="matching-select"] option')
-                .then(($options) => [...$options].map((o) => o.textContent))
-                .should("deep.equal", ["Not matched", "A", "B: a dog"]);
-            match(1, "A");
-            cy.get(live).should("have.text", "cat matched to A.");
-            response(1)
-                .find(".matching-placed")
-                .should("have.attr", "aria-label", "Items matched to A");
-            match(2, "B: a dog");
-            cy.get(live).should("have.text", "dog matched to B, a dog.");
-        },
-    );
+        leftPremise(1)
+            .find('[data-test="matching-select"] option')
+            .then(($options) => [...$options].map((o) => o.textContent))
+            .should("deep.equal", ["Not matched", "A", "B: a dog"]);
+        match(1, "A");
+        cy.get(live).should("have.text", "cat matched to A.");
+        response(1)
+            .find(".matching-placed")
+            .should("have.attr", "aria-label", "Items matched to A");
+        match(2, "B: a dog");
+        cy.get(live).should("have.text", "dog matched to B, a dog.");
+    });
 
     it("a choice not applied yet is shown, and Check Work waits for it", () => {
         post(datesDoenetML());
