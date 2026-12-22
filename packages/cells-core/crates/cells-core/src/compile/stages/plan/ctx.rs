@@ -1535,6 +1535,29 @@ impl Inner {
 /// What a section reads of the tree around it (ADR 0058): an ancestor's
 /// prop, and its `<title>` child's text.
 impl PlanCtx<'_, '_> {
+    /// The element's feedbacks (a `<choice>`'s, #2993): the texts the
+    /// codes `codes` of its `feedbackCodes` name in the
+    /// `<feedbackDefinition>`s around it (`feedback.codes`), in the order
+    /// written, one that names none giving none, with a warning; then its
+    /// `feedbackText`, `text`. None while the host's `showFeedback` flag
+    /// is false.
+    pub(crate) fn feedback_texts(
+        &mut self,
+        codes: Option<&str>,
+        text: Option<&str>,
+    ) -> Vec<String> {
+        if !self.p.host.show_feedback {
+            return Vec::new();
+        }
+        let node = self.node();
+        let mut texts = match codes {
+            Some(codes) => self.p.feedback_code_texts(self.t, self.e, node, codes),
+            None => Vec::new(),
+        };
+        texts.extend(text.map(str::to_string));
+        texts
+    }
+
     /// Prop `name` of the nearest ancestor of the element whose type
     /// `which` accepts, as a reference up the tree read where the element
     /// sits (ADR 0050: a dependency in the tree), through the repeats and

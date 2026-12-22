@@ -7,10 +7,6 @@
         "ref": "#3015",
         "reason": "cells-uncopyable-type: cannot copy a <p>"
     },
-    "reference/repeat.mdx#78943a734d": {
-        "ref": "#3825",
-        "reason": "cells-unknown-prop: component 'd' has no prop 'P'"
-    },
     "reference/repeat.mdx#e3cc8ee8b1": {
         "ref": "#3015",
         "reason": "cells-uncopyable-type: cannot copy a <repeat>"

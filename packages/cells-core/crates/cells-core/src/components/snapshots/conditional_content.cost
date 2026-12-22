@@ -13,6 +13,7 @@ a name is typed over every branch: a text of a number in each is its text: cells
 a name of another type in another branch is an error at the reference: cells 16 · essential 1 · constant 11 · instrs 4 · components 8
 a name missing from a branch is an error at the reference: cells 13 · essential 1 · constant 8 · instrs 4 · components 8
 a one-pick select stands for the component it picks in a branch: cells 15 · essential 0 · constant 12 · instrs 3 · components 10
+a conditional whose every case shows a number stands for the one it shows in a branch: cells 35 · essential 0 · constant 23 · instrs 12 · components 24
 a one-pick select of a text and one of a number differ: cells 16 · essential 0 · constant 16 · instrs 0 · components 11
 a group of one component stands for it in a branch: cells 15 · essential 0 · constant 12 · instrs 3 · components 11
 without an else, no name is named through it: cells 8 · essential 1 · constant 7 · instrs 0 · components 4

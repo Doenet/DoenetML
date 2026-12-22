@@ -210,12 +210,21 @@ pub mod choice {
             // input's `updateSelectedIndices` writes (ADR 0077, amended);
             // else 0.
             selectedRank: by_planner { written_by_action },
+            // Its feedback (`feedback.choice-feedback`, #2993): its
+            // `feedbackText` as written; the texts its `feedbackCodes`
+            // name (`feedback.codes`), then its `feedbackText`, joined by
+            // spaces while it is submitted, else empty; and how many.
+            feedbackText: by_planner { text },
+            feedbacks: by_planner { text },
+            numFeedbacks: by_planner,
         }
         attributes {
             credit: Value,
             // Whether its choice input starts with it chosen (#2995), read
             // by the input.
             preSelect: Bool(false),
+            feedbackText: Text,
+            feedbackCodes: Text,
         }
         params { SELECTED_RANK }
         planner: Plan(plan),
@@ -277,12 +286,58 @@ pub mod choice {
             OpSpec::Vec(crate::program::VecOp::Clamp),
             vec![given, lo, hi],
         );
+        // Its feedback, read when compiled: literal text (a reference
+        // gives none, with a warning).
+        for (name, given) in [
+            ("feedbackText", &attrs.feedbackText),
+            ("feedbackCodes", &attrs.feedbackCodes),
+        ] {
+            if given.is_none() && ctx.written_attr_nodes(name).is_some() {
+                ctx.warn(
+                    "cells-unsupported-attribute",
+                    &format!(
+                        "attribute '{name}' given by a reference is not supported on <choice> in this core: feedback is read when the document is compiled, so the choice shows none"
+                    ),
+                );
+            }
+        }
+        let texts = ctx.feedback_texts(
+            attrs.feedbackCodes.as_deref(),
+            attrs.feedbackText.as_deref(),
+        );
+        let feedback_text = ctx.intern(attrs.feedbackText.as_deref().unwrap_or(""));
+        let (feedbacks, num_feedbacks) = if texts.is_empty() {
+            (
+                Wire::from(Source::Leaf(Leaf::GivenText(Some(ctx.intern(""))))),
+                Wire::constant(0.0),
+            )
+        } else {
+            let at = Props::PORTS;
+            let pick = wiring.hidden(Source::computed_k(OpSpec::Add, at.submitted, 1.0));
+            let none = wiring.hidden(Source::Leaf(Leaf::GivenText(Some(ctx.intern("")))));
+            let all = ctx.intern(&texts.join(" "));
+            let all = wiring.hidden(Source::Leaf(Leaf::GivenText(Some(all))));
+            (
+                Wire::from(Source::computed(
+                    OpSpec::Vec(crate::program::VecOp::Choose { n: 2 }),
+                    vec![pick, none, all],
+                )),
+                Wire::from(Source::computed_k(
+                    OpSpec::Mul,
+                    at.submitted,
+                    texts.len() as f64,
+                )),
+            )
+        };
         wiring.set_planned(Planned {
             credit: credit.into(),
             text,
             selected,
             submitted,
             selectedRank: rank,
+            feedbackText: Wire::from(Source::Leaf(Leaf::GivenText(Some(feedback_text)))),
+            feedbacks,
+            numFeedbacks: num_feedbacks,
         });
         Ok(wiring)
     }
