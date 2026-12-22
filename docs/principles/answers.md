@@ -463,6 +463,21 @@ steps:
 ```
 
 ```yaml case
+name: a name by position in an award of its own answer is that error, not a cycle
+doenetML: <answer name="two"><mathInput name="m2"/><award><when>$two.currentResponse1 = 5</when></award></answer><p>end</p>
+expect:
+    shows: "[answer] ⟦e0102⟧ end"
+    diagnostics:
+        - { level: error, marks: $two.currentResponse1, code: doenet-e0102 }
+expectedFailures:
+    js:
+        ref: "#3685"
+        reason: "the error is given, but the answer isn't drawn as an answer"
+        fails:
+            - "after the load: shows"
+```
+
+```yaml case
 name: an index that is no position is an error, and one past the end a blank
 doenetML: |
     <answer name="a"><choiceInput name="ci" selectMultiple><choice credit="1">x</choice><choice>y</choice></choiceInput></answer>
@@ -2837,6 +2852,75 @@ expectedFailures:
 ```
 
 ```yaml case
+name: a list tag of maths or of numbers, as the answer's content or an award's, earns per-entry credit under matchPartial, in order, for another count too
+doenetML: |
+    <answer name="a" matchPartial><list>x+y z</list></answer>
+    <answer name="b" matchPartial><award><list>x+y z</list></award></answer>
+    <answer name="c" matchPartial><list type="number">1 2</list></answer>
+    <answer name="d" matchPartial><award><list type="number">1 2</list></award></answer>
+    <p>$a.creditAchieved $b.creditAchieved $c.creditAchieved $d.creditAchieved</p>
+expect: { shows: "[answer] [answer] [answer] [answer] 0 0 0 0" }
+steps:
+    - { do: typeMath, name: a, value: "x, z", expect: {} }
+    - { do: typeMath, name: b, value: "x", expect: {} }
+    - { do: typeMath, name: c, value: "1,2", expect: {} }
+    - { do: typeMath, name: d, value: "31,2", expect: {} }
+    - { do: submit, name: a, expect: {} }
+    - { do: submit, name: b, expect: {} }
+    - { do: submit, name: c, expect: {} }
+    - { do: submit, name: d, expect: { shows: "[answer] [answer] [answer] [answer] 0.5 0 1 0.5" } }
+    - { do: typeMath, name: a, value: "z", expect: {} }
+    - { do: typeMath, name: b, value: "z, x+y", expect: {} }
+    - { do: typeMath, name: c, value: "31", expect: {} }
+    - { do: typeMath, name: d, value: "1", expect: {} }
+    - { do: submit, name: a, expect: {} }
+    - { do: submit, name: b, expect: {} }
+    - { do: submit, name: c, expect: {} }
+    - { do: submit, name: d, expect: { shows: "[answer] [answer] [answer] [answer] 0.5 0.5 0 0.5" } }
+    - { do: typeMath, name: a, value: "abc, x+y", expect: {} }
+    - { do: typeMath, name: b, value: "x+y, z", expect: {} }
+    - { do: typeMath, name: c, value: "2, 1", expect: {} }
+    - { do: typeMath, name: d, value: "1,2", expect: {} }
+    - { do: submit, name: a, expect: {} }
+    - { do: submit, name: b, expect: {} }
+    - { do: submit, name: c, expect: {} }
+    - { do: submit, name: d, expect: { shows: "[answer] [answer] [answer] [answer] 0.5 1 0.5 1" } }
+    - { do: typeMath, name: a, value: "x", expect: {} }
+    - { do: typeMath, name: b, value: "x, z", expect: {} }
+    - { do: typeMath, name: c, value: "1", expect: {} }
+    - { do: typeMath, name: d, value: "2, 1", expect: {} }
+    - { do: submit, name: a, expect: {} }
+    - { do: submit, name: b, expect: {} }
+    - { do: submit, name: c, expect: {} }
+    - { do: submit, name: d, expect: { shows: "[answer] [answer] [answer] [answer] 0 0.5 0.5 0.5" } }
+    - { do: typeMath, name: a, value: "x+y, z", expect: {} }
+    - { do: typeMath, name: b, value: "abc, x+y", expect: {} }
+    - { do: typeMath, name: c, value: "31,2", expect: {} }
+    - { do: typeMath, name: d, value: "31", expect: {} }
+    - { do: submit, name: a, expect: {} }
+    - { do: submit, name: b, expect: {} }
+    - { do: submit, name: c, expect: {} }
+    - do: submit
+      name: d
+      expect:
+          shows: "[answer] [answer] [answer] [answer] 1 0.5 0.5 0"
+          references:
+              - { ref: $a.numSubmittedResponses, value: 1 }
+              - { ref: $c.numSubmittedResponses, value: 1 }
+expectedFailures:
+    cells:
+        ref: "#3668"
+        reason: "a list in an answer or an award is cells-unsupported"
+        fails:
+            - 'after the load: shows'
+            - 'unexpected error cells-unsupported at "<answer name=\"a\" matchPartial><list>'
+            - 'unexpected error cells-unsupported at "<answer name=\"b\" matchPartial><award><list>'
+            - 'unexpected error cells-unsupported at "<answer name=\"c\" matchPartial><list type'
+            - 'unexpected error cells-unsupported at "<answer name=\"d\" matchPartial><award><list type'
+            - 'after step 1 (typeMath): Error: the cells bridge has no renderer action _error.'
+```
+
+```yaml case
 name: a tuple, an interval, an expression with a comma inside, or an equation can be an entry
 doenetML: |
     <answer name="a">(1,2), 3</answer>
@@ -3288,30 +3372,65 @@ doenetML: |
     <answer matchPartial name="b"><award><when><list>$mi1 $mi2</list> = <list>x+y z</list></when></award></answer>
     <booleanInput name="bi1"/><booleanInput name="bi2"/>
     <answer name="c"><award matchPartial matchByExactPositions><when><list type="boolean" isResponse>$bi1 $bi2</list> = <list type="boolean">false true</list></when></award></answer>
-    <p>$a.creditAchieved $b.creditAchieved $c.creditAchieved</p>
-expect: { shows: "[] [] [answer] [answer] [false] [false] [answer] 0 0 0" }
+    <answer name="d"><award matchPartial matchByExactPositions><when><list type="boolean">$bi1 $bi2</list> = <list type="boolean">false true</list></when></award></answer>
+    <p>$a.creditAchieved $b.creditAchieved $c.creditAchieved $d.creditAchieved</p>
+expect: { shows: "[] [] [answer] [answer] [false] [false] [answer] [answer] 0 0 0 0" }
 steps:
     - { do: typeMath, name: mi1, value: "z", expect: {} }
     - { do: setBoolean, name: bi1, value: true, expect: {} }
     - { do: setBoolean, name: bi2, value: true, expect: {} }
     - { do: submit, name: a, expect: {} }
     - { do: submit, name: b, expect: {} }
-    - { do: submit, name: c, expect: { shows: "[z] [] [answer] [answer] [true] [true] [answer] 0.5 0.5 0.5" } }
+    - { do: submit, name: c, expect: {} }
+    - { do: submit, name: d, expect: { shows: "[z] [] [answer] [answer] [true] [true] [answer] [answer] 0.5 0.5 0.5 0.5" } }
     - { do: typeMath, name: mi1, value: "x+y", expect: {} }
     - { do: typeMath, name: mi2, value: "z", expect: {} }
     - { do: setBoolean, name: bi1, value: false, expect: {} }
     - { do: submit, name: a, expect: {} }
     - { do: submit, name: b, expect: {} }
+    - { do: submit, name: c, expect: {} }
     - do: submit
-      name: c
+      name: d
       expect:
-          shows: "[x + y] [z] [answer] [answer] [false] [true] [answer] 1 1 1"
+          shows: "[x + y] [z] [answer] [answer] [false] [true] [answer] [answer] 1 1 1 1"
           references:
               - { ref: $a.numSubmittedResponses, value: 1 }
               - { ref: "$a.submittedResponse[1]", value: x+y }
               - { ref: "$a.submittedResponse[2]", value: z }
               - { ref: $b.numSubmittedResponses, value: 2 }
               - { ref: "$c.submittedResponse[2]", value: true }
+              - { ref: $d.numSubmittedResponses, value: 2 }
+    - { do: typeMath, name: mi1, value: "x", expect: {} }
+    - { do: setBoolean, name: bi1, value: true, expect: {} }
+    - { do: setBoolean, name: bi2, value: false, expect: {} }
+    - { do: submit, name: a, expect: {} }
+    - { do: submit, name: b, expect: {} }
+    - { do: submit, name: c, expect: {} }
+    - { do: submit, name: d, expect: { shows: "[x] [z] [answer] [answer] [true] [false] [answer] [answer] 0.5 0.5 0 0" } }
+    - { do: typeMath, name: mi2, value: "", expect: {} }
+    - { do: setBoolean, name: bi1, value: false, expect: {} }
+    - { do: submit, name: a, expect: {} }
+    - { do: submit, name: b, expect: {} }
+    - { do: submit, name: c, expect: {} }
+    - { do: submit, name: d, expect: { shows: "[x] [] [answer] [answer] [false] [false] [answer] [answer] 0 0 0.5 0.5" } }
+    - { do: typeMath, name: mi1, value: "", expect: {} }
+    - { do: typeMath, name: mi2, value: "z", expect: {} }
+    - { do: submit, name: a, expect: {} }
+    - { do: submit, name: b, expect: { shows: "[] [z] [answer] [answer] [false] [false] [answer] [answer] 0.5 0.5 0.5 0.5" } }
+    - { do: typeMath, name: mi2, value: "x", expect: {} }
+    - { do: submit, name: a, expect: {} }
+    - { do: submit, name: b, expect: { shows: "[] [x] [answer] [answer] [false] [false] [answer] [answer] 0 0 0.5 0.5" } }
+    - { do: typeMath, name: mi2, value: "x+y", expect: {} }
+    - { do: submit, name: a, expect: {} }
+    - { do: submit, name: b, expect: { shows: "[] [x + y] [answer] [answer] [false] [false] [answer] [answer] 0.5 0.5 0.5 0.5" } }
+    - { do: typeMath, name: mi1, value: "x+y", expect: {} }
+    - { do: typeMath, name: mi2, value: "", expect: {} }
+    - { do: submit, name: a, expect: {} }
+    - { do: submit, name: b, expect: { shows: "[x + y] [] [answer] [answer] [false] [false] [answer] [answer] 0.5 0.5 0.5 0.5" } }
+    - { do: typeMath, name: mi1, value: "z", expect: {} }
+    - { do: typeMath, name: mi2, value: "x+y", expect: {} }
+    - { do: submit, name: a, expect: {} }
+    - { do: submit, name: b, expect: { shows: "[z] [x + y] [answer] [answer] [false] [false] [answer] [answer] 0.5 0.5 0.5 0.5" } }
 expectedFailures:
     cells:
         ref: "#3668"
@@ -3321,7 +3440,67 @@ expectedFailures:
             - 'unexpected error cells-unsupported at "<answer matchPartial name=\"a\"><award><'
             - 'unexpected error cells-unsupported at "<answer matchPartial name=\"b\"><award><'
             - 'unexpected error cells-unsupported at "<answer name=\"c\"><award matchPartial'
+            - 'unexpected error cells-unsupported at "<answer name=\"d\"><award matchPartial'
             - 'after step 4 (submit): Error: the cells bridge has no renderer action _error.'
+```
+
+```yaml case
+name: lists of numbers compared in a when compare in order, with partial credit per entry
+doenetML: |
+    <mathInput name="mi1"/><mathInput name="mi2"/>
+    <answer matchPartial name="a"><award><when><list type="number" isResponse>$mi1 $mi2</list> = <list type="number">1 2</list></when></award></answer>
+    <answer matchPartial name="b"><award><when><list type="number">$mi1 $mi2</list> = <list type="number">1 2</list></when></award></answer>
+    <p>$a.creditAchieved $b.creditAchieved</p>
+expect: { shows: "[] [] [answer] [answer] 0 0" }
+steps:
+    - { do: typeMath, name: mi1, value: "3", expect: {} }
+    - { do: typeMath, name: mi2, value: "2", expect: {} }
+    - { do: submit, name: a, expect: {} }
+    - { do: submit, name: b, expect: { shows: "[3] [2] [answer] [answer] 0.5 0.5" } }
+    - { do: typeMath, name: mi2, value: "", expect: {} }
+    - { do: submit, name: a, expect: {} }
+    - { do: submit, name: b, expect: { shows: "[3] [] [answer] [answer] 0 0" } }
+    - { do: typeMath, name: mi1, value: "2", expect: {} }
+    - { do: submit, name: a, expect: {} }
+    - { do: submit, name: b, expect: { shows: "[2] [] [answer] [answer] 0.5 0.5" } }
+    - { do: typeMath, name: mi1, value: "", expect: {} }
+    - { do: typeMath, name: mi2, value: "2", expect: {} }
+    - { do: submit, name: a, expect: {} }
+    - { do: submit, name: b, expect: { shows: "[] [2] [answer] [answer] 0.5 0.5" } }
+    - { do: typeMath, name: mi2, value: "3", expect: {} }
+    - { do: submit, name: a, expect: {} }
+    - { do: submit, name: b, expect: { shows: "[] [3] [answer] [answer] 0 0" } }
+    - { do: typeMath, name: mi2, value: "1", expect: {} }
+    - { do: submit, name: a, expect: {} }
+    - { do: submit, name: b, expect: { shows: "[] [1] [answer] [answer] 0.5 0.5" } }
+    - { do: typeMath, name: mi1, value: "1", expect: {} }
+    - { do: typeMath, name: mi2, value: "", expect: {} }
+    - { do: submit, name: a, expect: {} }
+    - { do: submit, name: b, expect: { shows: "[1] [] [answer] [answer] 0.5 0.5" } }
+    - { do: typeMath, name: mi1, value: "2", expect: {} }
+    - { do: typeMath, name: mi2, value: "1", expect: {} }
+    - { do: submit, name: a, expect: {} }
+    - { do: submit, name: b, expect: { shows: "[2] [1] [answer] [answer] 0.5 0.5" } }
+    - { do: typeMath, name: mi1, value: "1", expect: {} }
+    - { do: typeMath, name: mi2, value: "2", expect: {} }
+    - { do: submit, name: a, expect: {} }
+    - do: submit
+      name: b
+      expect:
+          shows: "[1] [2] [answer] [answer] 1 1"
+          references:
+              - { ref: $a.numSubmittedResponses, value: 1 }
+              - { ref: "$a.submittedResponse[2]", value: 2 }
+              - { ref: $b.numSubmittedResponses, value: 2 }
+expectedFailures:
+    cells:
+        ref: "#3668"
+        reason: "a <list> inside a <when> is cells-unsupported"
+        fails:
+            - 'after the load: shows'
+            - 'unexpected error cells-unsupported at "<answer matchPartial name=\"a\"><award><'
+            - 'unexpected error cells-unsupported at "<answer matchPartial name=\"b\"><award><'
+            - 'after step 3 (submit): Error: the cells bridge has no renderer action _error.'
 ```
 
 ### ANSWERS-1.9: an answer with nothing entered earns no credit
@@ -3587,6 +3766,39 @@ expectedFailures:
             - 'unexpected error cells-unknown-prop at "$a.numSubmittedResponses'
             - 'unexpected error cells-unknown-prop at "$b.numSubmittedResponses'
             - "after step 2 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
+```
+
+```yaml case
+name: copied awards keep their source's referencesAreResponses, naming references they hold, and their credit
+doenetML: |
+    <setup>
+        <award name="aw1" referencesAreResponses="$mi1 $mi2"><when>$mi1+$mi2 = 3x</when></award>
+        <award name="aw2" credit="0.5"><when>$mi1+$mi2 = 3</when></award>
+    </setup>
+    <mathInput name="mi1" /> <mathInput name="mi2"/>
+    <answer name="a"><award copy="$aw1" /><award copy="$aw2" /></answer>
+    <p>$a.numSubmittedResponses $a.creditAchieved</p>
+expect: { shows: "[] [] [answer] 0 0" }
+steps:
+    - { do: typeMath, name: mi1, value: x+y, expect: {} }
+    - { do: typeMath, name: mi2, value: 2x-y, expect: {} }
+    - { do: submit, name: a, expect: { shows: "[x + y] [2 x - y] [answer] 2 1" } }
+    - { do: typeMath, name: mi1, value: x, expect: {} }
+    - { do: typeMath, name: mi2, value: 3-x, expect: {} }
+    - { do: submit, name: a, expect: { shows: "[x] [3 - x] [answer] 2 0.5" } }
+    - { do: typeMath, name: mi1, value: y, expect: {} }
+    - { do: submit, name: a, expect: { shows: "[y] [3 - x] [answer] 2 0" } }
+expectedFailures:
+    cells:
+        ref: "#3705"
+        reason: "an award outside an answer, and a copy of one with a <when>, are refused"
+        fails:
+            - "after the load: shows"
+            - 'unexpected error cells-unsupported at "<award name=\"aw1\"'
+            - 'unexpected error cells-unsupported at "<award name=\"aw2\"'
+            - 'unexpected error cells-unsupported at "<answer name=\"a\"><award copy=\"$aw1\"'
+            - 'unexpected error cells-unknown-prop at "$a.numSubmittedResponses'
+            - "after step 3 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
 ```
 
 ```yaml case

@@ -91,6 +91,20 @@ steps:
           references:
               - { ref: $g.submittedResponse, value: x+y }
               - { ref: $g.numSubmissions, value: 1 }
+    - { do: typeMath, name: a, value: x, expect: {} }
+    - { do: typeMath, name: b, value: x, expect: {} }
+    - { do: typeMath, name: c, value: x, expect: {} }
+    - { do: typeMath, name: d, value: x, expect: {} }
+    - { do: typeMath, name: e, value: x, expect: {} }
+    - { do: typeMath, name: f, value: x+y, expect: {} }
+    - { do: typeMath, name: g, value: x, expect: {} }
+    - { do: submit, name: a, expect: {} }
+    - { do: submit, name: b, expect: {} }
+    - { do: submit, name: c, expect: {} }
+    - { do: submit, name: d, expect: {} }
+    - { do: submit, name: e, expect: {} }
+    - { do: submit, name: f, expect: {} }
+    - { do: submit, name: g, expect: { shows: "[answer] [answer] [answer] [answer] [answer] [answer] [answer] 0 0 0 0 0 1 0" } }
 expectedFailures:
     cells:
         ref: "#3666"
@@ -122,6 +136,12 @@ steps:
     - do: submit
       name: c
       expect: { shows: "[answer] [answer] [answer] 1 1 0" }
+    - { do: typeMath, name: a, value: x, expect: {} }
+    - { do: typeMath, name: b, value: x, expect: {} }
+    - { do: typeMath, name: c, value: x+y, expect: {} }
+    - { do: submit, name: a, expect: {} }
+    - { do: submit, name: b, expect: {} }
+    - { do: submit, name: c, expect: { shows: "[answer] [answer] [answer] 0 0 1" } }
 ```
 
 ```yaml case
@@ -211,6 +231,16 @@ steps:
     - do: submit
       name: e
       expect: { shows: "[answer] [answer] [answer] [answer] [answer] 1 1 1 1 0" }
+    - { do: typeMath, name: a, value: x, expect: {} }
+    - { do: typeMath, name: b, value: x, expect: {} }
+    - { do: typeMath, name: c, value: x, expect: {} }
+    - { do: typeMath, name: d, value: x, expect: {} }
+    - { do: typeMath, name: e, value: x+y, expect: {} }
+    - { do: submit, name: a, expect: {} }
+    - { do: submit, name: b, expect: {} }
+    - { do: submit, name: c, expect: {} }
+    - { do: submit, name: d, expect: {} }
+    - { do: submit, name: e, expect: { shows: "[answer] [answer] [answer] [answer] [answer] 0 0 0 0 1" } }
 expectedFailures:
     cells:
         ref: "#3666"
@@ -232,27 +262,84 @@ doenetML: |
     <answer name="e"><award>$h <text>there</text></award></answer>
     <answer name="f"><award><text>hello</text> there</award></answer>
     <answer name="g"><text extend="$ht"/></answer>
-    <p>$a.creditAchieved $b.creditAchieved $c.creditAchieved $d.creditAchieved $e.creditAchieved $f.creditAchieved $g.creditAchieved</p>
-expect: { shows: "[answer] [answer] [answer] [answer] [answer] [answer] [answer] 0 0 0 0 0 0 0" }
+    <answer name="k" type="text">$ht</answer>
+    <answer name="l" type="text">$h there</answer>
+    <answer name="m"><text>hello there</text></answer>
+    <p>$a.creditAchieved $b.creditAchieved $c.creditAchieved $d.creditAchieved $e.creditAchieved $f.creditAchieved $g.creditAchieved $k.creditAchieved $l.creditAchieved $m.creditAchieved</p>
+expect: { shows: "[answer] [answer] [answer] [answer] [answer] [answer] [answer] [answer] [answer] [answer] 0 0 0 0 0 0 0 0 0 0" }
 steps:
-    - { do: typeText, name: a, value: hello there, expect: {} }
-    - { do: typeText, name: b, value: hello there, expect: {} }
-    - { do: typeText, name: c, value: hello there, expect: {} }
-    - { do: typeText, name: d, value: hello there, expect: {} }
-    - { do: typeText, name: e, value: hello there, expect: {} }
-    - { do: typeText, name: f, value: hello there, expect: {} }
-    - { do: typeText, name: g, value: hello there, expect: {} }
+    - { do: typeText, name: a, value: " hello there ", expect: {} }
+    - { do: typeText, name: b, value: " hello there ", expect: {} }
+    - { do: typeText, name: c, value: " hello there ", expect: {} }
+    - { do: typeText, name: d, value: " hello there ", expect: {} }
+    - { do: typeText, name: e, value: " hello there ", expect: {} }
+    - { do: typeText, name: f, value: " hello there ", expect: {} }
+    - { do: typeText, name: g, value: " hello there ", expect: {} }
+    - { do: typeText, name: k, value: " hello there ", expect: {} }
+    - { do: typeText, name: l, value: " hello there ", expect: {} }
+    - { do: typeText, name: m, value: " hello there ", expect: {} }
     - { do: submit, name: a, expect: {} }
     - { do: submit, name: b, expect: {} }
     - { do: submit, name: c, expect: {} }
     - { do: submit, name: d, expect: {} }
     - { do: submit, name: e, expect: {} }
     - { do: submit, name: f, expect: {} }
+    - { do: submit, name: g, expect: {} }
+    - { do: submit, name: k, expect: {} }
+    - { do: submit, name: l, expect: {} }
     - do: submit
-      name: g
-      expect: { shows: "[answer] [answer] [answer] [answer] [answer] [answer] [answer] 1 1 1 1 1 1 1" }
-    - { do: typeText, name: d, value: hellothere, expect: {} }
-    - { do: submit, name: d, expect: { shows: "[answer] [answer] [answer] [answer] [answer] [answer] [answer] 1 1 1 0 1 1 1" } }
+      name: m
+      expect:
+          shows: "[answer] [answer] [answer] [answer] [answer] [answer] [answer] [answer] [answer] [answer] 1 1 1 1 1 1 1 1 1 1"
+          references:
+              - { ref: $a.submittedResponse, value: " hello there " }
+              - { ref: $k.submittedResponse, value: " hello there " }
+              - { ref: $l.submittedResponse, value: " hello there " }
+    - { do: typeText, name: a, value: "hellothere", expect: {} }
+    - { do: typeText, name: b, value: "hellothere", expect: {} }
+    - { do: typeText, name: c, value: "hellothere", expect: {} }
+    - { do: typeText, name: d, value: "hellothere", expect: {} }
+    - { do: typeText, name: e, value: "hellothere", expect: {} }
+    - { do: typeText, name: f, value: "hellothere", expect: {} }
+    - { do: typeText, name: g, value: "hellothere", expect: {} }
+    - { do: typeText, name: k, value: "hellothere", expect: {} }
+    - { do: typeText, name: l, value: "hellothere", expect: {} }
+    - { do: typeText, name: m, value: "hellothere", expect: {} }
+    - { do: submit, name: a, expect: {} }
+    - { do: submit, name: b, expect: {} }
+    - { do: submit, name: c, expect: {} }
+    - { do: submit, name: d, expect: {} }
+    - { do: submit, name: e, expect: {} }
+    - { do: submit, name: f, expect: {} }
+    - { do: submit, name: g, expect: {} }
+    - { do: submit, name: k, expect: {} }
+    - { do: submit, name: l, expect: {} }
+    - { do: submit, name: m, expect: { shows: "[answer] [answer] [answer] [answer] [answer] [answer] [answer] [answer] [answer] [answer] 0 0 0 0 0 0 0 0 0 0" } }
+    - { do: typeText, name: a, value: "hello  there", expect: {} }
+    - { do: typeText, name: b, value: "hello  there", expect: {} }
+    - { do: typeText, name: c, value: "hello  there", expect: {} }
+    - { do: typeText, name: d, value: "hello  there", expect: {} }
+    - { do: typeText, name: e, value: "hello  there", expect: {} }
+    - { do: typeText, name: f, value: "hello  there", expect: {} }
+    - { do: typeText, name: g, value: "hello  there", expect: {} }
+    - { do: typeText, name: k, value: "hello  there", expect: {} }
+    - { do: typeText, name: l, value: "hello  there", expect: {} }
+    - { do: typeText, name: m, value: "hello  there", expect: {} }
+    - { do: submit, name: a, expect: {} }
+    - { do: submit, name: b, expect: {} }
+    - { do: submit, name: c, expect: {} }
+    - { do: submit, name: d, expect: {} }
+    - { do: submit, name: e, expect: {} }
+    - { do: submit, name: f, expect: {} }
+    - { do: submit, name: g, expect: {} }
+    - { do: submit, name: k, expect: {} }
+    - { do: submit, name: l, expect: {} }
+    - do: submit
+      name: m
+      expect:
+          shows: "[answer] [answer] [answer] [answer] [answer] [answer] [answer] [answer] [answer] [answer] 1 1 1 1 1 1 1 1 1 1"
+          references:
+              - { ref: $m.submittedResponse, value: "hello  there" }
 expectedFailures:
     cells:
         ref: "#3666"
@@ -278,8 +365,9 @@ doenetML: |
     <answer name="i" type="boolean"><award><boolean>true</boolean></award></answer>
     <answer name="j"><award>not <boolean>false</boolean></award></answer>
     <answer name="k"><award><boolean>true</boolean></award></answer>
-    <p>$a.creditAchieved $c.creditAchieved $d.creditAchieved $e.creditAchieved $f.creditAchieved $g.creditAchieved $h.creditAchieved $i.creditAchieved $j.creditAchieved $k.creditAchieved</p>
-expect: { shows: "[answer] [answer] [answer] [answer] [answer] [answer] [answer] [answer] [answer] [answer] 0 0 0 0 0 0 0 0 0 0" }
+    <answer name="l" type="boolean"><award>not <boolean>false</boolean></award></answer>
+    <p>$a.creditAchieved $c.creditAchieved $d.creditAchieved $e.creditAchieved $f.creditAchieved $g.creditAchieved $h.creditAchieved $i.creditAchieved $j.creditAchieved $k.creditAchieved $l.creditAchieved</p>
+expect: { shows: "[answer] [answer] [answer] [answer] [answer] [answer] [answer] [answer] [answer] [answer] [answer] 0 0 0 0 0 0 0 0 0 0 0" }
 steps:
     - { do: setBoolean, name: a, value: true, expect: {} }
     - { do: setBoolean, name: c, value: true, expect: {} }
@@ -291,6 +379,7 @@ steps:
     - { do: setBoolean, name: i, value: true, expect: {} }
     - { do: setBoolean, name: j, value: true, expect: {} }
     - { do: setBoolean, name: k, value: true, expect: {} }
+    - { do: setBoolean, name: l, value: true, expect: {} }
     - { do: submit, name: a, expect: {} }
     - { do: submit, name: c, expect: {} }
     - { do: submit, name: d, expect: {} }
@@ -300,13 +389,42 @@ steps:
     - { do: submit, name: h, expect: {} }
     - { do: submit, name: i, expect: {} }
     - { do: submit, name: j, expect: {} }
+    - { do: submit, name: k, expect: {} }
     - do: submit
-      name: k
+      name: l
       expect:
-          shows: "[answer] [answer] [answer] [answer] [answer] [answer] [answer] [answer] [answer] [answer] 1 1 0 1 1 1 1 1 1 1"
+          shows: "[answer] [answer] [answer] [answer] [answer] [answer] [answer] [answer] [answer] [answer] [answer] 1 1 0 1 1 1 1 1 1 1 1"
           references:
               - { ref: $d.submittedResponse, value: false }
               - { ref: $k.submittedResponse, value: true }
+    - { do: setBoolean, name: a, value: false, expect: {} }
+    - { do: setBoolean, name: c, value: false, expect: {} }
+    - { do: setBoolean, name: d, value: true, expect: {} }
+    - { do: setBoolean, name: e, value: false, expect: {} }
+    - { do: setBoolean, name: f, value: false, expect: {} }
+    - { do: setBoolean, name: g, value: false, expect: {} }
+    - { do: setBoolean, name: h, value: false, expect: {} }
+    - { do: setBoolean, name: i, value: false, expect: {} }
+    - { do: setBoolean, name: j, value: false, expect: {} }
+    - { do: setBoolean, name: k, value: false, expect: {} }
+    - { do: setBoolean, name: l, value: false, expect: {} }
+    - { do: submit, name: a, expect: {} }
+    - { do: submit, name: c, expect: {} }
+    - { do: submit, name: d, expect: {} }
+    - { do: submit, name: e, expect: {} }
+    - { do: submit, name: f, expect: {} }
+    - { do: submit, name: g, expect: {} }
+    - { do: submit, name: h, expect: {} }
+    - { do: submit, name: i, expect: {} }
+    - { do: submit, name: j, expect: {} }
+    - { do: submit, name: k, expect: {} }
+    - do: submit
+      name: l
+      expect:
+          shows: "[answer] [answer] [answer] [answer] [answer] [answer] [answer] [answer] [answer] [answer] [answer] 0 0 1 0 0 0 0 0 0 0 0"
+          references:
+              - { ref: $d.submittedResponse, value: true }
+              - { ref: $k.submittedResponse, value: false }
 expectedFailures:
     cells:
         ref: "#3666"
@@ -314,6 +432,7 @@ expectedFailures:
         fails:
             - 'after the load: shows'
             - 'unexpected error cells-unsupported at "<answer name=\"j\"><award>not <boolean>'
+            - 'unexpected error cells-unsupported at "<answer name=\"l\" type=\"boolean\"><award>not <boolean>'
             - 'after step 9 (setBoolean): Error: the cells bridge has no renderer action _error.'
 ```
 
@@ -339,13 +458,23 @@ doenetML: |
 expect: { shows: "[answer] [answer] [answer] 0 0 0" }
 steps:
     - { do: typeMath, name: a, value: x+y, expect: {} }
-    - { do: typeText, name: t, value: hello there, expect: {} }
+    - { do: typeText, name: t, value: " hello there ", expect: {} }
     - { do: typeMath, name: s, value: x, expect: {} }
     - { do: submit, name: a, expect: {} }
     - { do: submit, name: t, expect: {} }
     - do: submit
       name: s
       expect: { shows: "[answer] [answer] [answer] 1 1 0.5" }
+    - { do: typeMath, name: a, value: x, expect: {} }
+    - { do: typeText, name: t, value: hellothere, expect: {} }
+    - { do: typeMath, name: s, value: x+y, expect: {} }
+    - { do: submit, name: a, expect: {} }
+    - { do: submit, name: t, expect: {} }
+    - { do: submit, name: s, expect: { shows: "[answer] [answer] [answer] 0 0 1" } }
+    - { do: typeText, name: t, value: "hello  there", expect: {} }
+    - { do: typeMath, name: s, value: y, expect: {} }
+    - { do: submit, name: t, expect: {} }
+    - { do: submit, name: s, expect: { shows: "[answer] [answer] [answer] 0 1 0" } }
 expectedFailures:
     cells:
         ref: "#3665"
@@ -368,18 +497,39 @@ expect: { shows: "[answer] [answer] [answer] [answer] 0 0 0 0" }
 steps:
     - { do: typeMath, name: a, value: x, expect: {} }
     - { do: typeText, name: b, value: bye, expect: {} }
-    - { do: typeText, name: c, value: hello there, expect: {} }
-    - { do: typeText, name: d, value: hello there, expect: {} }
+    - { do: typeText, name: c, value: " hello there ", expect: {} }
+    - { do: typeText, name: d, value: " hello there ", expect: {} }
     - { do: submit, name: a, expect: {} }
     - { do: submit, name: b, expect: {} }
     - { do: submit, name: c, expect: {} }
     - do: submit
       name: d
-      expect: { shows: "[answer] [answer] [answer] [answer] 0.5 0.5 1 1" }
+      expect:
+          shows: "[answer] [answer] [answer] [answer] 0.5 0.5 1 1"
+          references:
+              - { ref: $c.submittedResponse, value: " hello there " }
+              - { ref: $d.submittedResponse, value: " hello there " }
     - { do: typeMath, name: a, value: y, expect: {} }
     - { do: typeText, name: d, value: y, expect: {} }
     - { do: submit, name: a, expect: {} }
     - { do: submit, name: d, expect: { shows: "[answer] [answer] [answer] [answer] 0 0.5 1 0" } }
+    - { do: typeMath, name: a, value: x+y, expect: {} }
+    - { do: typeText, name: b, value: " hello there ", expect: {} }
+    - { do: typeText, name: c, value: bye, expect: {} }
+    - { do: typeText, name: d, value: bye, expect: {} }
+    - { do: submit, name: a, expect: {} }
+    - { do: submit, name: b, expect: {} }
+    - { do: submit, name: c, expect: {} }
+    - do: submit
+      name: d
+      expect:
+          shows: "[answer] [answer] [answer] [answer] 1 1 0.5 0.5"
+          references:
+              - { ref: $b.submittedResponse, value: " hello there " }
+    - { do: typeText, name: b, value: y, expect: {} }
+    - { do: typeText, name: c, value: y, expect: {} }
+    - { do: submit, name: b, expect: {} }
+    - { do: submit, name: c, expect: { shows: "[answer] [answer] [answer] [answer] 1 0 0 0.5" } }
 expectedFailures:
     cells:
         ref: "#3665"
@@ -388,6 +538,27 @@ expectedFailures:
             - 'after the load: shows'
             - 'unexpected error cells-unsupported at "<answer name=\"c\"><award><text>hello'
             - 'after step 3 (typeText): Error: the cells bridge has no renderer action _error.'
+```
+
+```yaml case
+name: two inputs written in the answer are its responses, and each award compares them with its credit
+doenetML: |
+    <answer name="a">
+        <mathInput name="mi1"/> <mathInput name="mi2"/>
+        <award><when>$mi1+$mi2 = 3x</when></award>
+        <award credit="0.5"><when>$mi1+$mi2 = 3</when></award>
+    </answer>
+    <p>$a.creditAchieved | $a.submittedResponses.mi1 | $a.submittedResponses.mi2</p>
+expect: { shows: "[answer] 0 | ＿ | ＿" }
+steps:
+    - { do: typeMath, name: mi1, value: x+y, expect: {} }
+    - { do: typeMath, name: mi2, value: 2x-y, expect: {} }
+    - { do: submit, name: a, expect: { shows: "[answer] 1 | x + y | 2 x - y" } }
+    - { do: typeMath, name: mi1, value: x, expect: {} }
+    - { do: typeMath, name: mi2, value: 3-x, expect: {} }
+    - { do: submit, name: a, expect: { shows: "[answer] 0.5 | x | 3 - x" } }
+    - { do: typeMath, name: mi1, value: y, expect: {} }
+    - { do: submit, name: a, expect: { shows: "[answer] 0 | y | 3 - x" } }
 ```
 
 ### answer.text-response: a text answer compares the response trimmed, its runs of spaces one space
@@ -406,30 +577,53 @@ doenetML: |
     <answer name="b"><award><text>  hello there </text></award></answer>
     <answer name="c" type="text"><award>  hello there </award></answer>
     <answer name="d" type="text"><award>hello   there</award></answer>
-    <p>$a.creditAchieved $b.creditAchieved $c.creditAchieved $d.creditAchieved</p>
-expect: { shows: "[answer] [answer] [answer] [answer] 0 0 0 0" }
+    <answer name="e" type="text"><award><text>  hello there </text></award></answer>
+    <p>$a.creditAchieved $b.creditAchieved $c.creditAchieved $d.creditAchieved $e.creditAchieved</p>
+expect: { shows: "[answer] [answer] [answer] [answer] [answer] 0 0 0 0 0" }
 steps:
     - { do: typeText, name: a, value: " hello there ", expect: {} }
     - { do: typeText, name: b, value: "hello  there", expect: {} }
     - { do: typeText, name: c, value: hello there, expect: {} }
     - { do: typeText, name: d, value: hello there, expect: {} }
+    - { do: typeText, name: e, value: " hello there ", expect: {} }
     - { do: submit, name: a, expect: {} }
     - { do: submit, name: b, expect: {} }
     - { do: submit, name: c, expect: {} }
+    - { do: submit, name: d, expect: {} }
     - do: submit
-      name: d
+      name: e
       expect:
-          shows: "[answer] [answer] [answer] [answer] 1 1 1 1"
+          shows: "[answer] [answer] [answer] [answer] [answer] 1 1 1 1 1"
           references:
               - { ref: $a.submittedResponse, value: " hello there " }
+              - { ref: $b.submittedResponse, value: "hello  there" }
+              - { ref: $e.submittedResponse, value: " hello there " }
     - { do: typeText, name: a, value: hellothere, expect: {} }
     - { do: typeText, name: b, value: hellothere, expect: {} }
     - { do: typeText, name: c, value: hellothere, expect: {} }
     - { do: typeText, name: d, value: hellothere, expect: {} }
+    - { do: typeText, name: e, value: hellothere, expect: {} }
     - { do: submit, name: a, expect: {} }
     - { do: submit, name: b, expect: {} }
     - { do: submit, name: c, expect: {} }
-    - { do: submit, name: d, expect: { shows: "[answer] [answer] [answer] [answer] 0 0 0 0" } }
+    - { do: submit, name: d, expect: {} }
+    - { do: submit, name: e, expect: { shows: "[answer] [answer] [answer] [answer] [answer] 0 0 0 0 0" } }
+    - { do: typeText, name: a, value: "hello  there", expect: {} }
+    - { do: typeText, name: b, value: " hello there ", expect: {} }
+    - { do: typeText, name: c, value: " hello there ", expect: {} }
+    - { do: typeText, name: d, value: "hello  there", expect: {} }
+    - { do: typeText, name: e, value: "hello  there", expect: {} }
+    - { do: submit, name: a, expect: {} }
+    - { do: submit, name: b, expect: {} }
+    - { do: submit, name: c, expect: {} }
+    - { do: submit, name: d, expect: {} }
+    - do: submit
+      name: e
+      expect:
+          shows: "[answer] [answer] [answer] [answer] [answer] 1 1 1 1 1"
+          references:
+              - { ref: $a.submittedResponse, value: "hello  there" }
+              - { ref: $b.submittedResponse, value: " hello there " }
 expectedFailures:
     cells:
         ref: "#3665"
@@ -449,6 +643,8 @@ steps:
     - { do: submit, name: d, expect: { shows: "[answer] 1" } }
     - { do: typeText, name: d, value: hellothere, expect: {} }
     - { do: submit, name: d, expect: { shows: "[answer] 0" } }
+    - { do: typeText, name: d, value: " hello there ", expect: {} }
+    - { do: submit, name: d, expect: { shows: "[answer] 1", references: [{ ref: $d.submittedResponse, value: " hello there " }] } }
 expectedFailures:
     cells:
         ref: "#2991"
@@ -457,6 +653,7 @@ expectedFailures:
             - 'after the load: shows'
             - 'after step 2 (submit): shows'
             - 'after step 4 (submit): shows'
+            - 'after step 6 (submit): shows'
             - 'unexpected error cells-unsupported-attribute at "<answer name=\"d\" type=\"text\" expanded>'
 ```
 
@@ -487,6 +684,14 @@ steps:
     - { do: typeText, name: b, value: there, expect: {} }
     - { do: submit, name: a, expect: {} }
     - { do: submit, name: b, expect: { shows: "[answer] [answer] 0 0.5" } }
+    - { do: typeText, name: a, value: "hello,then", expect: {} }
+    - { do: typeText, name: b, value: " hello  , there ", expect: {} }
+    - { do: submit, name: a, expect: {} }
+    - { do: submit, name: b, expect: { shows: "[answer] [answer] 0.5 1" } }
+    - { do: typeText, name: a, value: there, expect: {} }
+    - { do: typeText, name: b, value: hello there, expect: {} }
+    - { do: submit, name: a, expect: {} }
+    - { do: submit, name: b, expect: { shows: "[answer] [answer] 0.5 0" } }
 expectedFailures:
     cells:
         ref: "#3668"
@@ -513,7 +718,14 @@ steps:
     - { do: submit, name: b, expect: { shows: "[hello] [then] [answer] [answer] 0.5 0.5" } }
     - { do: typeText, name: ti2, value: " there ", expect: {} }
     - { do: submit, name: a, expect: {} }
-    - { do: submit, name: b, expect: { shows: "[hello] [there] [answer] [answer] 1 1" } }
+    - do: submit
+      name: b
+      expect:
+          shows: "[hello] [there] [answer] [answer] 1 1"
+          references:
+              - { ref: $a.numSubmittedResponses, value: 1 }
+              - { ref: "$a.submittedResponse[2]", value: " there " }
+              - { ref: $b.numSubmittedResponses, value: 2 }
     - { do: typeText, name: ti1, value: "hello,there", expect: {} }
     - { do: typeText, name: ti2, value: "", expect: {} }
     - { do: submit, name: a, expect: {} }
@@ -624,6 +836,29 @@ steps:
     - do: submit
       name: a
       expect: { shows: "[answer] 0.5" }
+```
+
+```yaml case
+name: an answer with choices and a short description gives the credit of the choice chosen, and names its choice input
+doenetML: |
+    The animal is a <answer name="a">
+        <shortDescription>Which animal is a canine?</shortDescription>
+        <choice credit="0.5">cat</choice>
+        <choice credit="1">dog</choice>
+        <choice>monkey</choice>
+    </answer>
+    <p>$a.creditAchieved</p>
+expect:
+    shows: "The animal is a [answer] 0"
+    renders:
+        a: { shortDescription: "Which animal is a canine?" }
+steps:
+    - { do: choose, name: a, text: dog, expect: {} }
+    - { do: submit, name: a, expect: { shows: "The animal is a [answer] 1" } }
+    - { do: choose, name: a, text: monkey, expect: {} }
+    - { do: submit, name: a, expect: { shows: "The animal is a [answer] 0" } }
+    - { do: choose, name: a, text: cat, expect: {} }
+    - { do: submit, name: a, expect: { shows: "The animal is a [answer] 0.5" } }
 ```
 
 ```yaml case
@@ -766,6 +1001,8 @@ steps:
     - { do: submit, name: b, expect: { shows: "[answer] [answer] 0 1" } }
     - { do: typeMath, name: b, value: "x^2+2x", expect: {} }
     - { do: submit, name: b, expect: { shows: "[answer] [answer] 0 0" } }
+    - { do: typeMath, name: a, value: "x+2\\pi+3\\gamma+4\\mu+5\\xi+6\\eta", expect: {} }
+    - { do: submit, name: a, expect: { shows: "[answer] [answer] 1 0" } }
 ```
 
 ```yaml case
@@ -805,6 +1042,17 @@ steps:
     - { do: submit, name: b, expect: { diagnostics: [{ level: warning, marks: <answer name="a">x^</answer> }, { level: warning, marks: <answer name="b" symbolicEquality>x^</answer> }, { level: warning, marks: <answer name="d" matchBlanks>x^</answer> }] } }
     - do: submit
       name: d
+      expect:
+          shows: "[answer] [answer] [answer] [answer] 0 0 1 0"
+          diagnostics:
+              - { level: warning, marks: <answer name="a">x^</answer> }
+              - { level: warning, marks: <answer name="b" symbolicEquality>x^</answer> }
+              - { level: warning, marks: <answer name="d" matchBlanks>x^</answer> }
+    - { do: typeMath, name: a, value: "", expect: { diagnostics: [{ level: warning, marks: <answer name="a">x^</answer> }, { level: warning, marks: <answer name="b" symbolicEquality>x^</answer> }, { level: warning, marks: <answer name="d" matchBlanks>x^</answer> }] } }
+    - { do: typeMath, name: b, value: "", expect: { diagnostics: [{ level: warning, marks: <answer name="a">x^</answer> }, { level: warning, marks: <answer name="b" symbolicEquality>x^</answer> }, { level: warning, marks: <answer name="d" matchBlanks>x^</answer> }] } }
+    - { do: submit, name: a, expect: { diagnostics: [{ level: warning, marks: <answer name="a">x^</answer> }, { level: warning, marks: <answer name="b" symbolicEquality>x^</answer> }, { level: warning, marks: <answer name="d" matchBlanks>x^</answer> }] } }
+    - do: submit
+      name: b
       expect:
           shows: "[answer] [answer] [answer] [answer] 0 0 1 0"
           diagnostics:
@@ -963,6 +1211,24 @@ steps:
     - { do: submit, name: a, expect: {} }
     - { do: submit, name: b, expect: {} }
     - { do: submit, name: c, expect: { shows: "[answer] [answer] [answer] 0 0 0" } }
+    - { do: typeMath, name: m1, value: "0.5", expect: {} }
+    - { do: typeMath, name: m2, value: "0.5", expect: {} }
+    - { do: typeMath, name: m3, value: "0.99", expect: {} }
+    - { do: submit, name: a, expect: {} }
+    - { do: submit, name: b, expect: {} }
+    - { do: submit, name: c, expect: { shows: "[answer] [answer] [answer] 1 1 1" } }
+    - { do: typeMath, name: m1, value: "-2", expect: {} }
+    - { do: typeMath, name: m2, value: "x", expect: {} }
+    - { do: typeMath, name: m3, value: "-2", expect: {} }
+    - { do: submit, name: a, expect: {} }
+    - { do: submit, name: b, expect: {} }
+    - { do: submit, name: c, expect: { shows: "[answer] [answer] [answer] 0 0 0" } }
+    - { do: typeMath, name: m1, value: "x", expect: {} }
+    - { do: typeMath, name: m2, value: "x-x", expect: {} }
+    - { do: typeMath, name: m3, value: "x-x", expect: {} }
+    - { do: submit, name: a, expect: {} }
+    - { do: submit, name: b, expect: {} }
+    - { do: submit, name: c, expect: { shows: "[answer] [answer] [answer] 0 1 1" } }
 expectedFailures:
     cells:
         ref: "#3699"
@@ -1005,6 +1271,10 @@ steps:
     - { do: typeMath, name: mi2, value: y, expect: {} }
     - { do: typeMath, name: mi3, value: a, expect: {} }
     - { do: submit, name: a, expect: { shows: "[y] [y] [a] [answer] 0" } }
+    - { do: typeMath, name: mi3, value: "7", expect: {} }
+    - { do: submit, name: a, expect: { shows: "[y] [y] [7] [answer] 1" } }
+    - { do: typeMath, name: mi2, value: z, expect: {} }
+    - { do: submit, name: a, expect: { shows: "[y] [z] [7] [answer] 0" } }
 expectedFailures:
     cells:
         ref: "#2982"
@@ -1020,6 +1290,8 @@ expectedFailures:
             - "after step 13 (submit): shows"
             - "after step 15 (submit): shows"
             - "after step 18 (submit): shows"
+            - "after step 20 (submit): shows"
+            - "after step 22 (submit): shows"
 ```
 
 ```yaml case
@@ -1100,6 +1372,24 @@ steps:
     - { do: submit, name: a, expect: { showsOf: [{ name: cr, shows: "1" }] } }
     - { do: typeMath, name: el, value: "4", expect: {} }
     - { do: submit, name: a, expect: { showsOf: [{ name: cr, shows: "0" }] } }
+    - { do: typeMath, name: el, value: c, expect: {} }
+    - { do: submit, name: a, expect: { showsOf: [{ name: cr, shows: "0" }] } }
+    - { do: typeMath, name: s, value: "\\{a,b,c,d,e,f,g\\}", expect: {} }
+    - { do: submit, name: a, expect: { showsOf: [{ name: cr, shows: "1" }] } }
+    - { do: typeMath, name: el, value: g, expect: {} }
+    - { do: submit, name: a, expect: { showsOf: [{ name: cr, shows: "1" }] } }
+    - { do: typeMath, name: el, value: "2", expect: {} }
+    - { do: submit, name: a, expect: { showsOf: [{ name: cr, shows: "0" }] } }
+    - { do: typeMath, name: s, value: "\\{(x+y)/2, e^{x^2+y}, (1,2,3) \\}", expect: {} }
+    - { do: submit, name: a, expect: { showsOf: [{ name: cr, shows: "0" }] } }
+    - { do: typeMath, name: el, value: "(1,2,3)", expect: {} }
+    - { do: submit, name: a, expect: { showsOf: [{ name: cr, shows: "1" }] } }
+    - { do: typeMath, name: el, value: "e^{x^2+y}", expect: {} }
+    - { do: submit, name: a, expect: { showsOf: [{ name: cr, shows: "1" }] } }
+    - { do: typeMath, name: el, value: "e^{x^2}", expect: {} }
+    - { do: submit, name: a, expect: { showsOf: [{ name: cr, shows: "0" }] } }
+    - { do: typeMath, name: el, value: "x+2y-x/2-3y/2", expect: {} }
+    - { do: submit, name: a, expect: { showsOf: [{ name: cr, shows: "1" }] } }
 ```
 
 ```yaml case
@@ -2108,6 +2398,45 @@ expectedFailures:
             - 'unexpected error cells-bad-math at "<answer name=\"c\" matchBlanks><award>'
             - 'unexpected error cells-bad-math at "<answer name=\"d\"><award matchBlanks>'
             - 'unexpected error cells-unsupported-attribute at "<when matchBlanks>$mj = ()_6^14C</when>'
+            - "after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue"
+```
+
+```yaml case
+name: written content with a subscript and no base matches a blank base typed only under matchBlanks, with a warning
+doenetML: |
+    <answer name="a">_6^14C</answer>
+    <answer name="b" matchBlanks>_6^14C</answer>
+    <p>$a.creditAchieved $b.creditAchieved</p>
+expect:
+    shows: "[answer] [answer] 0 0"
+    diagnostics:
+        - { level: warning, marks: <answer name="a">_6^14C</answer> }
+        - { level: warning, marks: <answer name="b" matchBlanks>_6^14C</answer> }
+steps:
+    - { do: typeMath, name: a, value: "_6^{14}C", expect: { diagnostics: [{ level: warning, marks: <answer name="a">_6^14C</answer> }, { level: warning, marks: <answer name="b" matchBlanks>_6^14C</answer> }] } }
+    - { do: typeMath, name: b, value: "_6^{14}C", expect: { diagnostics: [{ level: warning, marks: <answer name="a">_6^14C</answer> }, { level: warning, marks: <answer name="b" matchBlanks>_6^14C</answer> }] } }
+    - { do: submit, name: a, expect: { diagnostics: [{ level: warning, marks: <answer name="a">_6^14C</answer> }, { level: warning, marks: <answer name="b" matchBlanks>_6^14C</answer> }] } }
+    - { do: submit, name: b, expect: { shows: "[answer] [answer] 0 1", diagnostics: [{ level: warning, marks: <answer name="a">_6^14C</answer> }, { level: warning, marks: <answer name="b" matchBlanks>_6^14C</answer> }] } }
+    - { do: typeMath, name: a, value: "C_6^{14}", expect: { diagnostics: [{ level: warning, marks: <answer name="a">_6^14C</answer> }, { level: warning, marks: <answer name="b" matchBlanks>_6^14C</answer> }] } }
+    - { do: typeMath, name: b, value: "C_6^{14}", expect: { diagnostics: [{ level: warning, marks: <answer name="a">_6^14C</answer> }, { level: warning, marks: <answer name="b" matchBlanks>_6^14C</answer> }] } }
+    - { do: submit, name: a, expect: { diagnostics: [{ level: warning, marks: <answer name="a">_6^14C</answer> }, { level: warning, marks: <answer name="b" matchBlanks>_6^14C</answer> }] } }
+    - { do: submit, name: b, expect: { shows: "[answer] [answer] 0 0", diagnostics: [{ level: warning, marks: <answer name="a">_6^14C</answer> }, { level: warning, marks: <answer name="b" matchBlanks>_6^14C</answer> }] } }
+expectedFailures:
+    js:
+        ref: "#3509"
+        reason: "no warning at the missing operand"
+        fails:
+            - 'no warning at "<answer name=\"a\">_6^14C</answer>'
+            - 'no warning at "<answer name=\"b\" matchBlanks>_6^14C</answer>'
+    cells:
+        ref: "#3700"
+        reason: "the answers are refused: cells-bad-math"
+        fails:
+            - "after the load: shows"
+            - 'no warning at "<answer name=\"a\">_6^14C</answer>'
+            - 'no warning at "<answer name=\"b\" matchBlanks>_6^14C</answer>'
+            - 'unexpected error cells-bad-math at "<answer name=\"a\">_6^14C</answer>'
+            - 'unexpected error cells-bad-math at "<answer name=\"b\" matchBlanks>_6^14C</'
             - "after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue"
 ```
 
@@ -4320,6 +4649,10 @@ steps:
     - { do: submit, name: c, expect: { shows: "[answer] [answer] [answer] 0 0 0" } }
     - { do: typeMath, name: a, value: xyz, expect: {} }
     - { do: submit, name: a, expect: { shows: "[answer] [answer] [answer] 1 0 0" } }
+    - { do: typeMath, name: b, value: xyz, expect: {} }
+    - { do: typeMath, name: c, value: xyz, expect: {} }
+    - { do: submit, name: b, expect: {} }
+    - { do: submit, name: c, expect: { shows: "[answer] [answer] [answer] 1 1 1" } }
 ```
 
 ```yaml case
@@ -4520,8 +4853,10 @@ doenetML: |
     <answer name="d" parseScientificNotation><math>4E3</math></answer>
     <answer name="e" parseScientificNotation><award><math>4E3</math></award></answer>
     <answer name="f" parseScientificNotation><mathInput name="mj" /><award><when><math parseScientificNotation>4E3</math> = $mj</when></award></answer>
-    <p>$a.creditAchieved $b.creditAchieved $c.creditAchieved $d.creditAchieved $e.creditAchieved $f.creditAchieved</p>
-expect: { shows: "[answer] [answer] [answer] [answer] [answer] [answer] 0 0 0 0 0 0" }
+    <answer name="g"><math>4E3</math></answer>
+    <answer name="h"><award><math>4E3</math></award></answer>
+    <p>$a.creditAchieved $b.creditAchieved $c.creditAchieved $d.creditAchieved $e.creditAchieved $f.creditAchieved $g.creditAchieved $h.creditAchieved</p>
+expect: { shows: "[answer] [answer] [answer] [answer] [answer] [answer] [answer] [answer] 0 0 0 0 0 0 0 0" }
 steps:
     - { do: typeMath, name: a, value: "4000", expect: {} }
     - { do: typeMath, name: b, value: "4000", expect: {} }
@@ -4529,24 +4864,32 @@ steps:
     - { do: typeMath, name: d, value: "4000", expect: {} }
     - { do: typeMath, name: e, value: "4000", expect: {} }
     - { do: typeMath, name: f, value: "4000", expect: {} }
+    - { do: typeMath, name: g, value: "4000", expect: {} }
+    - { do: typeMath, name: h, value: "4000", expect: {} }
     - { do: submit, name: a, expect: {} }
     - { do: submit, name: b, expect: {} }
     - { do: submit, name: c, expect: {} }
     - { do: submit, name: d, expect: {} }
     - { do: submit, name: e, expect: {} }
-    - { do: submit, name: f, expect: { shows: "[answer] [answer] [answer] [answer] [answer] [answer] 0 0 1 1 1 1" } }
+    - { do: submit, name: f, expect: {} }
+    - { do: submit, name: g, expect: {} }
+    - { do: submit, name: h, expect: { shows: "[answer] [answer] [answer] [answer] [answer] [answer] [answer] [answer] 0 0 1 1 1 1 0 0" } }
     - { do: typeMath, name: a, value: "4E3", expect: {} }
     - { do: typeMath, name: b, value: "4E3", expect: {} }
     - { do: typeMath, name: c, value: "4E3", expect: {} }
     - { do: typeMath, name: d, value: "4E3", expect: {} }
     - { do: typeMath, name: e, value: "4E3", expect: {} }
     - { do: typeMath, name: f, value: "4E3", expect: {} }
+    - { do: typeMath, name: g, value: "4E3", expect: {} }
+    - { do: typeMath, name: h, value: "4E3", expect: {} }
     - { do: submit, name: a, expect: {} }
     - { do: submit, name: b, expect: {} }
     - { do: submit, name: c, expect: {} }
     - { do: submit, name: d, expect: {} }
     - { do: submit, name: e, expect: {} }
-    - { do: submit, name: f, expect: { shows: "[answer] [answer] [answer] [answer] [answer] [answer] 1 1 1 1 1 1" } }
+    - { do: submit, name: f, expect: {} }
+    - { do: submit, name: g, expect: {} }
+    - { do: submit, name: h, expect: { shows: "[answer] [answer] [answer] [answer] [answer] [answer] [answer] [answer] 1 1 1 1 1 1 1 1" } }
 expectedFailures:
     cells:
         ref: "#2986"
@@ -4557,8 +4900,8 @@ expectedFailures:
             - 'unexpected error cells-unsupported-attribute at "<answer name=\"d\" parseScientificNotation>'
             - 'unexpected error cells-unsupported-attribute at "<answer name=\"e\" parseScientificNotation>'
             - 'unexpected error cells-unsupported-attribute at "<answer name=\"f\" parseScientificNotation>'
-            - "after step 12 (submit): shows"
-            - "after step 24 (submit): shows"
+            - "after step 16 (submit): shows"
+            - "after step 32 (submit): shows"
 ```
 
 ```yaml case
@@ -4843,6 +5186,10 @@ steps:
     - do: submit
       name: a
       expect: { shows: "[x] [2x] [answer] 2 1" }
+    - { do: typeMath, name: mi1, value: y, expect: {} }
+    - do: submit
+      name: a
+      expect: { shows: "[y] [2x] [answer] 2 0" }
 expectedFailures:
     cells:
         ref: "#2982"
@@ -4854,6 +5201,7 @@ expectedFailures:
             - 'unexpected error cells-unknown-prop at "$a.numSubmittedResponses'
             - "after step 3 (submit): shows"
             - "after step 5 (submit): shows"
+            - "after step 7 (submit): shows"
 ```
 
 ```yaml case
@@ -4906,6 +5254,14 @@ steps:
     - do: submit
       name: a
       expect: { shows: "[true] [true] [answer] 2 0" }
+    - { do: setBoolean, name: bi1, value: false, expect: {} }
+    - do: submit
+      name: a
+      expect: { shows: "[false] [true] [answer] 2 0" }
+    - { do: setBoolean, name: bi2, value: false, expect: {} }
+    - do: submit
+      name: a
+      expect: { shows: "[false] [false] [answer] 2 0" }
 expectedFailures:
     cells:
         ref: "#3689"
@@ -6091,11 +6447,17 @@ expectedFailures:
 
 ```yaml case
 name: an award reading its own current response is a cycle, an error at the reference
-doenetML: <answer name="ans"><mathInput name="mi" /><award><when>$ans.currentResponses.mi = 5</when></award></answer><p>end</p>
+doenetML: |
+    <answer name="ans"><mathInput name="mi" /><award><when>$ans.currentResponses.mi = 5</when></award></answer>
+    <answer name="a1"><mathInput name="m1" /><award><when>$a1.currentResponse = 5</when></award></answer>
+    <answer name="a2"><mathInput name="m2" /><award><when>$a2.currentResponses = 5</when></award></answer>
+    <p>end</p>
 expect:
-    shows: "[answer] ⟦e0005⟧ end"
+    shows: "[answer] ⟦e0005⟧ [answer] ⟦e0005⟧ [answer] ⟦e0005⟧ end"
     diagnostics:
         - { level: error, marks: $ans.currentResponses.mi, code: doenet-e0005 }
+        - { level: error, marks: $a1.currentResponse, code: doenet-e0005 }
+        - { level: error, marks: $a2.currentResponses, code: doenet-e0005 }
 expectedFailures:
     js:
         ref: "#3685"
@@ -6108,6 +6470,8 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no error at "$ans.currentResponses.mi'
+            - 'after the load: no error at "$a1.currentResponse'
+            - 'after the load: no error at "$a2.currentResponses'
 ```
 
 ```yaml case
