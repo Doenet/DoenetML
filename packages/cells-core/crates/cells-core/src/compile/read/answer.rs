@@ -46,6 +46,10 @@ pub(in crate::compile) struct AwardForm {
     /// The `<when>`s written before the last, which the award does not
     /// read: of several, the last is used.
     pub(in crate::compile) superseded: Vec<ElemId>,
+    /// Whether it writes a `<when>` beside other content, which is then
+    /// content, not its condition (answer.when-condition, #3667): the
+    /// content is the rest.
+    pub(in crate::compile) when_beside: bool,
 }
 
 impl AwardForm {
@@ -658,6 +662,7 @@ impl SourceReader<'_> {
                 from_text: false,
                 based_on: Vec::new(),
                 boolean: None,
+                when_beside: false,
             });
         }
         let content_el = math_child.unwrap_or(el);
@@ -692,12 +697,24 @@ impl SourceReader<'_> {
                 from_text,
                 based_on: Vec::new(),
                 boolean,
+                when_beside: false,
             });
         }
         match (when, nodes.is_empty()) {
-            (Some(_), false) => Err(Error::Unsupported(
-                "an <award> with both a <when> and content".into(),
-            )),
+            // A `<when>` beside other content is content (#3667): the
+            // answer compares the rest, or, beside several inputs, nothing.
+            (Some(_), false) => Ok(AwardForm {
+                superseded,
+                e: a,
+                el,
+                when: None,
+                nodes,
+                content_el,
+                from_text,
+                based_on: Vec::new(),
+                boolean: None,
+                when_beside: true,
+            }),
             (None, true) => Err(Error::Unsupported("an empty <award>".into())),
             _ => Ok(AwardForm {
                 superseded,
@@ -709,6 +726,7 @@ impl SourceReader<'_> {
                 from_text,
                 based_on: Vec::new(),
                 boolean: None,
+                when_beside: false,
             }),
         }
     }
