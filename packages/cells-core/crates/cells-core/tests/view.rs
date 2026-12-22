@@ -1277,3 +1277,34 @@ fn a_label_that_labels_nothing_shows_its_text_where_it_is_written() {
     // An input reads its label: it is not drawn again where it is written.
     assert!(!text_at_top("<p><mathInput><label>Mine</label></mathInput></p>").contains("Mine"));
 }
+
+#[test]
+fn an_inputs_and_an_answers_own_label_is_sent_as_an_element_with_its_markup() {
+    let doc = load(
+        r#"<p><mathInput name="mi"><label>Enter <em>y</em>:</label></mathInput></p>
+<p><answer name="a"><label>Say <m>x</m></label>x</answer></p>
+<p><mathInput name="plain" label="plain" /></p>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    for (name, text) in [("mi", "Enter y:"), ("a", "Say ")] {
+        let p = props(element(&root, &v, &doc, name));
+        let id = p["labelElementId"].as_u64().expect("a label element") as u32;
+        let FlatDastElement::Element { name: tag, .. } = &root.elements[&id] else {
+            panic!("not an element");
+        };
+        assert_eq!(tag, "label");
+        assert!(
+            text_of(&root, id).starts_with(text),
+            "{name}: {}",
+            text_of(&root, id)
+        );
+        // It is no element's child: nothing draws it twice.
+        assert!(!shown(&root).iter().any(|n| n == "label"));
+    }
+    assert_eq!(
+        props(element(&root, &v, &doc, "a"))["label"],
+        Value::from("Say \\(x\\)")
+    );
+    assert!(!props(element(&root, &v, &doc, "plain")).contains_key("labelElementId"));
+}

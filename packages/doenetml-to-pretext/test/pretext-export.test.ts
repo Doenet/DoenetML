@@ -991,36 +991,30 @@ describe("Pretext export", async () => {
         );
     });
 
-    failsOnCells(
-        "#2952",
-        "a label's markup (emphasis, insert, delete) is not exported, or an input's label is not printed",
-    )(
-        "an answer's label is kept apart from an input written inside it",
-        async () => {
-            // An input written out inside an `<answer>` does not inherit its label, so the
-            // space after the label must come from the answer.
-            source = `<p><answer><label>Pick:</label><choiceInput inline preselectChoice="1"><choice credit="1">yes</choice><choice>no</choice></choiceInput></answer></p>`;
-            expect(
-                await coreRunner.processToFlatDastAsFragment(source),
-            ).toContain(`Pick: <em>yes</em>`);
+    it("an answer's label is kept apart from an input written inside it", async () => {
+        // An input written out inside an `<answer>` does not inherit its label, so the
+        // space after the label must come from the answer.
+        source = `<p><answer><label>Pick:</label><choiceInput inline preselectChoice="1"><choice credit="1">yes</choice><choice>no</choice></choiceInput></answer></p>`;
+        expect(await coreRunner.processToFlatDastAsFragment(source)).toContain(
+            `Pick: <em>yes</em>`,
+        );
 
-            source = `<p><answer><label>A:</label><mathInput /><award>x</award></answer></p>`;
-            expect(
-                await coreRunner.processToFlatDastAsFragment(source),
-            ).toContain(`A: <m><fillin`);
+        source = `<p><answer><label>A:</label><mathInput /><award>x</award></answer></p>`;
+        expect(await coreRunner.processToFlatDastAsFragment(source)).toContain(
+            `A: <m><fillin`,
+        );
 
-            source = `<p><answer><label>A:</label><textInput /><award>x</award></answer></p>`;
-            expect(
-                await coreRunner.processToFlatDastAsFragment(source),
-            ).toContain(`A: <fillin`);
+        source = `<p><answer><label>A:</label><textInput /><award>x</award></answer></p>`;
+        expect(await coreRunner.processToFlatDastAsFragment(source)).toContain(
+            `A: <fillin`,
+        );
 
-            // An input with a label of its own draws it after the answer's.
-            source = `<p><answer><label>A</label><textInput><label>B</label></textInput><award>x</award></answer></p>`;
-            expect(
-                await coreRunner.processToFlatDastAsFragment(source),
-            ).toContain(`A B <fillin`);
-        },
-    );
+        // An input with a label of its own draws it after the answer's.
+        source = `<p><answer><label>A</label><textInput><label>B</label></textInput><award>x</award></answer></p>`;
+        expect(await coreRunner.processToFlatDastAsFragment(source)).toContain(
+            `A B <fillin`,
+        );
+    });
 
     it("a text input leaves the label it inherits to its answer", async () => {
         // The answer draws the label; the input it was sugared into must not repeat it.
@@ -1159,43 +1153,32 @@ describe("Pretext export", async () => {
         ).toMatchInlineSnapshot(`"<p>Pick one <em>no</em></p>"`);
     });
 
-    failsOnCells(
-        "#2952",
-        "a label's markup (emphasis, insert, delete) is not exported, or an input's label is not printed",
-    )(
-        "the label of a choice input that is not inline heads its list",
-        async () => {
-            // Where the list stands on its own, the label is a paragraph of its own above it.
-            source = `<problem><choiceInput><label>Which <em>one</em>?</label><choice>A</choice><choice>B</choice></choiceInput></problem>`;
-            expect(
-                await coreRunner.processToFlatDastAsFragment(source),
-            ).toContain(
-                `<p>Which <em>one</em>? </p><ol><li>◯ A</li><li>◯ B</li></ol>`,
-            );
+    it("the label of a choice input that is not inline heads its list", async () => {
+        // Where the list stands on its own, the label is a paragraph of its own above it.
+        source = `<problem><choiceInput><label>Which <em>one</em>?</label><choice>A</choice><choice>B</choice></choiceInput></problem>`;
+        expect(await coreRunner.processToFlatDastAsFragment(source)).toContain(
+            `<p>Which <em>one</em>? </p><ol><li>◯ A</li><li>◯ B</li></ol>`,
+        );
 
-            // Inside a paragraph, it is written into that paragraph.
-            source = `<p>First: <choiceInput><label>Which?</label><choice>A</choice><choice>B</choice></choiceInput></p>`;
-            expect(
-                await coreRunner.processToFlatDastAsFragment(source),
-            ).toMatchInlineSnapshot(
-                `"<p>First: Which? <ol><li>◯ A</li><li>◯ B</li></ol></p>"`,
-            );
+        // Inside a paragraph, it is written into that paragraph.
+        source = `<p>First: <choiceInput><label>Which?</label><choice>A</choice><choice>B</choice></choiceInput></p>`;
+        expect(
+            await coreRunner.processToFlatDastAsFragment(source),
+        ).toMatchInlineSnapshot(
+            `"<p>First: Which? <ol><li>◯ A</li><li>◯ B</li></ol></p>"`,
+        );
 
-            // A list item holds blocks of its own, even in a list inside a paragraph.
-            source = `<p>Questions: <ol><li>Which? <choiceInput><label>L</label><choice>A</choice><choice>B</choice></choiceInput></li></ol></p>`;
-            expect(
-                await coreRunner.processToFlatDastAsFragment(source),
-            ).toContain(
-                `<p>Which?</p><p>L </p><ol><li>◯ A</li><li>◯ B</li></ol>`,
-            );
+        // A list item holds blocks of its own, even in a list inside a paragraph.
+        source = `<p>Questions: <ol><li>Which? <choiceInput><label>L</label><choice>A</choice><choice>B</choice></choiceInput></li></ol></p>`;
+        expect(await coreRunner.processToFlatDastAsFragment(source)).toContain(
+            `<p>Which?</p><p>L </p><ol><li>◯ A</li><li>◯ B</li></ol>`,
+        );
 
-            // A label it inherits from its answer is printed once, by the answer.
-            source = `<p><answer><label>Pick</label><choiceInput><choice>A</choice><choice>B</choice></choiceInput></answer></p>`;
-            const exported =
-                await coreRunner.processToFlatDastAsFragment(source);
-            expect(exported.match(/Pick/g)).toHaveLength(1);
-        },
-    );
+        // A label it inherits from its answer is printed once, by the answer.
+        source = `<p><answer><label>Pick</label><choiceInput><choice>A</choice><choice>B</choice></choiceInput></answer></p>`;
+        const exported = await coreRunner.processToFlatDastAsFragment(source);
+        expect(exported.match(/Pick/g)).toHaveLength(1);
+    });
 
     failsOnCells(
         "#2952",
@@ -1228,10 +1211,7 @@ describe("Pretext export", async () => {
         );
     });
 
-    failsOnCells(
-        "#2952",
-        "a label's markup (emphasis, insert, delete) is not exported, or an input's label is not printed",
-    )("an answer's label keeps its markup and is printed once", async () => {
+    it("an answer's label keeps its markup and is printed once", async () => {
         source = `<p><answer><label>Enter <delete>y</delete> <m>x</m>:</label>x</answer></p>`;
         const exported = await coreRunner.processToFlatDastAsFragment(source);
         expect(exported).toContain(
