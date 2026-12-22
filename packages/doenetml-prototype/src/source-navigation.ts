@@ -47,8 +47,16 @@ export function recordSourceNode(
     }
 }
 
-/** A JSXGraph object drawn on a board: its id and its label's. */
-type BoardObject = { id?: unknown; label?: { id?: unknown } | null };
+/** A JSXGraph object drawn on a board: its id and its label's, and what
+ * JSXGraph's own hit test asks of it. */
+type BoardObject = {
+    id?: unknown;
+    label?: { id?: unknown } | null;
+    elType?: string;
+    visProp?: { visible?: unknown };
+    hasPoint?: (x: number, y: number) => boolean;
+    board?: { getMousePosition?: (e: Event) => number[] };
+};
 
 /** What each board draws, by graph element: the element's source node and
  * the JSXGraph objects it made. */
@@ -81,11 +89,15 @@ export function recordBoardObjectsSource(
 }
 
 /** The source node of the graph element whose JSXGraph object (or its
- * label) `target` is part of, inside `root`; else undefined. */
+ * label) was clicked, inside `root`; else undefined. First the object
+ * whose own node the click is on; else, as JSXGraph's hit test takes
+ * a press near a point (`DoenetViewer`'s objects report from their `up`
+ * handler), the one within its reach, a point before the rest. */
 export function clickedBoardObjectNode(
-    target: Element | null,
+    event: MouseEvent,
     root: Element,
 ): number | undefined {
+    const target = event.target as Element | null;
     let box: Element | null = target;
     while (box && box !== root && !boardObjects.has(box)) {
         box = box.parentElement;
@@ -98,6 +110,21 @@ export function clickedBoardObjectNode(
         const id = el.id.slice(prefix.length);
         for (const [objects, node] of drawn) {
             if (objects.some((o) => o.id === id || o.label?.id === id)) {
+                return node;
+            }
+        }
+    }
+    const entries = [...drawn].reverse();
+    const board = entries.find(([objects]) => objects[0]?.board)?.[0][0]?.board;
+    const at = board?.getMousePosition?.(event);
+    if (!at) return undefined;
+    const hit = (o: BoardObject) =>
+        o.visProp?.visible !== false && o.hasPoint?.(at[0], at[1]) === true;
+    for (const points of [true, false]) {
+        for (const [objects, node] of entries) {
+            if (
+                objects.some((o) => (o.elType === "point") === points && hit(o))
+            ) {
                 return node;
             }
         }
@@ -185,10 +212,7 @@ export function useSourceNavigation({
             // An object drawn on a board reports its own range, unless the
             // graph around it wasn't written there to hold it (a copy like
             // `$g`), as `DoenetViewer`'s `reportGraphElementUp` decides.
-            const objectNode = clickedBoardObjectNode(
-                event.target as Element,
-                element,
-            );
+            const objectNode = clickedBoardObjectNode(event, element);
             const own =
                 objectNode === undefined
                     ? undefined

@@ -1416,9 +1416,8 @@ SAVING-1.1, SAVING-2.4, CHOICES-1.1, DIAGNOSTICS-1.2.
 **Status.** Known violations: #2982 (on the cells core, many tags refuse `hide`, `false` included,
 with an error, and are still drawn: an `<interval>`, a `<function>`, a `<group>`, and graphical
 objects such as a circle, a line segment, a vector and a polygon among them), #3944 (on the cells
-core, `$P.coords` of a hidden point is hidden with it), #3837 (on the cells core, a `<p>` has no `text`
-property), #3947 (on the JavaScript core, a hidden container's `text` leaves out what is hidden only
-through it).
+core, `$P.coords` of a hidden point is hidden with it), #3947 (on the JavaScript core, a hidden
+container's `text` leaves out what is hidden only through it).
 
 **Cases.**
 
@@ -1513,13 +1512,6 @@ expect: { shows: "c y 4 a, x + 1, 3" }
 name: a container's text leaves out a child hidden by its own hide, and keeps a visible one
 doenetML: <p name="p">a<text hide>b</text><text>c</text></p><p>$p.text</p>
 expect: { shows: "ac ac" }
-expectedFailures:
-    cells:
-        ref: "#3837"
-        reason: "a <p> has no text property: an error at the reference"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$p.text"'
 ```
 
 ```yaml case
@@ -1532,12 +1524,6 @@ expectedFailures:
         reason: "the <text> hidden only through the hidden <p> is left out of its text"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#3837"
-        reason: "a <p> has no text property: an error at the reference"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$p.text"'
 ```
 
 ```yaml case
