@@ -2200,6 +2200,38 @@ fn a_math_value_is_written_by_its_display_settings() {
     assert_eq!(latexes("p2"), ["1.05", "1.08", "1.17", "1.13"]);
 }
 
+/// `inline` on an answer of choices draws the choice input it makes
+/// inline, as a dropdown, as written on a `<choiceInput>`.
+#[test]
+fn an_inline_choice_answer_draws_its_choice_input_inline() {
+    for (src, inline) in [
+        (
+            r#"<answer inline><choice>x</choice><choice credit="1">y</choice></answer>"#,
+            true,
+        ),
+        (
+            r#"<answer><choice>x</choice><choice credit="1">y</choice></answer>"#,
+            false,
+        ),
+    ] {
+        let doc = load(src).unwrap();
+        assert!(
+            doc.diagnostics()
+                .iter()
+                .all(|d| !d.code.starts_with("cells")),
+            "{:?}",
+            doc.diagnostics()
+        );
+        let (_, root) = view(&doc, DisplayFlags::default());
+        let json = serde_json::to_value(&root).unwrap();
+        let found = serde_json::to_string(&json).unwrap();
+        assert!(
+            found.contains(&format!("\"inline\":{inline}")),
+            "{src}: {found}"
+        );
+    }
+}
+
 /// A matching draws its own Check Work button (#3349), as the current
 /// core's `Matching` sends it: unless a section's check work submits it,
 /// with its labels and size as written.
@@ -2279,4 +2311,26 @@ fn an_input_in_an_m_is_drawn_over_a_slot_of_its_expression() {
         Value::from(format!("y = \\doenetInputSlot{{{ci}}}"))
     );
     assert_eq!(children("c"), [ci]);
+}
+
+/// A `<label for>` in a group, such as a shown `<conditionalContent>`, is
+/// written where the group stands, so it names its input there too (#2927).
+#[test]
+fn a_label_for_in_a_conditional_content_names_its_input() {
+    let doc = load(
+        r#"<booleanInput name="show" prefill="true"/>
+<conditionalContent condition="$show"><label name="l" for="$mi">Dynamic</label></conditionalContent>
+<p><mathInput name="mi"/></p>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let label = root
+        .elements
+        .values()
+        .find(|e| matches!(e, FlatDastElement::Element { name, .. } if name == "label"))
+        .expect("the label is drawn");
+    assert_eq!(
+        props(label).get("forTargetElementId"),
+        Some(&element_id(&root, &view, &doc, "mi").into())
+    );
 }
