@@ -46,6 +46,7 @@ describe("DoenetViewer (iframe wrapper) on the prototype's standalone bundle", (
                     <DoenetEditor
                         doenetML={`<p>Editor: <number>4*4</number></p>`}
                         height="400px"
+                        viewerLocation="bottom"
                         addVirtualKeyboard={false}
                         {...bundle()}
                     />
@@ -58,5 +59,9 @@ describe("DoenetViewer (iframe wrapper) on the prototype's standalone bundle", (
             .find(".doenet-viewer", { timeout: CONTENT_TIMEOUT })
             .should("contain.text", "Editor: 16");
         frameText("editor").find(".cm-content").should("contain.text", "4*4");
+        // Below the code, as the docs' `doenet-editor` blocks ask.
+        frameText("editor")
+            .find(".resizable-panel-pair")
+            .should("have.class", "vertical");
     });
 });
