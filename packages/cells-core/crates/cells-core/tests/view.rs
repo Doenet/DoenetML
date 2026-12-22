@@ -2439,6 +2439,30 @@ fn an_inline_choice_answer_draws_its_choice_input_inline() {
     }
 }
 
+/// An answer's button label where the host hides correctness
+/// (answer.submit-label): `Submit Response` with none written, and a
+/// written one, in either spelling, either way.
+#[test]
+fn an_answer_sends_its_label_without_correctness() {
+    let doc = load(
+        r#"<answer name="a1">x</answer>
+<answer name="a2" submitLabel="Hit it!">x</answer>
+<answer name="a3" submitLabelNoCorrectness="Guess">x</answer>
+<answer name="a4" showCorrectness="false">x</answer>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let prop = |name: &str, p: &str| props(element(&root, &view, &doc, name))[p].clone();
+    assert_eq!(prop("a1", "submitLabel"), "Check Work");
+    assert_eq!(prop("a1", "submitLabelNoCorrectness"), "Submit Response");
+    assert_eq!(prop("a2", "submitLabel"), "Hit it!");
+    assert_eq!(prop("a2", "submitLabelNoCorrectness"), "Hit it!");
+    assert_eq!(prop("a3", "submitLabel"), "Guess");
+    assert_eq!(prop("a3", "submitLabelNoCorrectness"), "Guess");
+    assert_eq!(prop("a4", "submitLabel"), "Submit Response");
+    assert_eq!(prop("a4", "submitLabelNoCorrectness"), "Submit Response");
+}
+
 /// A matching draws its own Check Work button (#3349), as the current
 /// core's `Matching` sends it: unless a section's check work submits it,
 /// with its labels and size as written.
