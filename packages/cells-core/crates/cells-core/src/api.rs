@@ -401,6 +401,11 @@ pub struct AnswerChange {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "tsify", tsify(optional))]
     pub name: Option<String>,
+    /// Its id in the viewer's page, as its element's `htmlId`: the
+    /// shortest reference to it from the document (`s.P`, `r:2:1`), else
+    /// `_id_<n>`. Never absent, and distinct between answers, so a host
+    /// can record and look up each answer's submissions under it.
+    pub root_name: String,
     /// As last submitted.
     pub credit_achieved: f64,
     /// How many times it was submitted.

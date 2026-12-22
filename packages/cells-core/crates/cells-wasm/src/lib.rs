@@ -1376,6 +1376,13 @@ impl Core {
         serde_json::to_string(&view.flat_dast(&self.doc)).ok()
     }
 
+    /// The html id the view gives component `c` (its element's `htmlId`);
+    /// none without a view, or for a component the view gives none.
+    pub fn view_html_id(&self, c: u32) -> Option<String> {
+        let view = self.view.as_ref()?;
+        view.html_id(CompIdx::new(c)).map(str::to_string)
+    }
+
     /// What the ticks since the last call changed in the view's flat
     /// DAST, as the API's `FlatDastDiff` JSON, every tick's since it was
     /// last taken, merged; none when no tick ran or without a view.

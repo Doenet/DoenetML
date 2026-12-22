@@ -1169,6 +1169,7 @@ describe("verbs and credit", () => {
                 component: a,
                 answerNumber: 1,
                 name: "a",
+                rootName: "a",
                 creditAchieved: 1,
                 numSubmissions: 1,
                 submitted: {
@@ -1183,6 +1184,7 @@ describe("verbs and credit", () => {
                 component: a,
                 answerNumber: 1,
                 name: "a",
+                rootName: "a",
                 creditAchieved: 1,
                 numSubmissions: 1,
             },

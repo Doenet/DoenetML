@@ -1276,6 +1276,7 @@ export class CellsDocument implements DoenetDocument {
             component: id,
             ...(answerNumber !== undefined ? { answerNumber } : {}),
             ...(name ? { name } : {}),
+            rootName: bridge.rootName(c),
             creditAchieved: bridge.credit(c),
             numSubmissions: value("numSubmissions") || 0,
             ...(Number.isFinite(maxNumAttempts) ? { maxNumAttempts } : {}),

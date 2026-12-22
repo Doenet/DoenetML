@@ -264,7 +264,7 @@ function submittedEvent(
             componentIdx: bridge._idByComponent.get(c) ?? -1,
             componentType: "answer",
             answerNumber,
-            rootName: table.name(c),
+            rootName: bridge.rootName(c),
         },
         result: {
             response,
