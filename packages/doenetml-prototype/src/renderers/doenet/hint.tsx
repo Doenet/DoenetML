@@ -9,7 +9,11 @@ import { useAppDispatch } from "../../state/hooks";
 import { coreActions } from "../../state/redux-slices/core";
 import { suffixedId } from "../utils";
 import { useContentT } from "../../i18n";
-import { ClickToToggle, DisclosureButton } from "./_disclosure";
+import {
+    ClickToToggle,
+    DisclosedContent,
+    DisclosureButton,
+} from "./_disclosure";
 import "../../../../doenetml/src/Viewer/renderers/hint.css";
 
 type HintData = {
@@ -92,25 +96,9 @@ export const Hint: BasicComponentWithPassthroughChildren<HintData> = ({
                 />{" "}
                 {heading} <ClickToToggle open={open} />
             </DisclosureButton>
-            <span
-                id={contentId}
-                style={
-                    open
-                        ? {
-                              display: "block",
-                              margin: "0px 4px 12px 4px",
-                              padding: "6px",
-                              border: "2px solid var(--canvasText)",
-                              borderTop: "0px",
-                              borderBottomLeftRadius: "5px",
-                              borderBottomRightRadius: "5px",
-                              backgroundColor: "var(--canvas)",
-                          }
-                        : { display: "none" }
-                }
-            >
-                {open ? content : null}
-            </span>
+            <DisclosedContent id={contentId} open={open}>
+                {content}
+            </DisclosedContent>
         </aside>
     );
 };

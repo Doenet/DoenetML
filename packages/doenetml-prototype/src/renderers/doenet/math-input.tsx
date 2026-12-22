@@ -36,7 +36,7 @@ import {
 import * as Ariakit from "@ariakit/react";
 import {
     useInMathSlot,
-    usePlacementDescription,
+    useShortDescriptionOrPlacement,
     useMathSlotEditing,
 } from "./_math-slots";
 import {
@@ -384,14 +384,11 @@ export const MathInput: BasicComponent<MathInputData> = ({ node, htmlId }) => {
     // an input is described by where it is drawn, as `DoenetViewer`'s core
     // describes it: by the expression it is a gap in ("x = blank + 3"). (A
     // matrix input's boxes get "row r, column c" from the core.)
-    const slotDescription = usePlacementDescription();
+    const ownOrPlacement = useShortDescriptionOrPlacement(labelProps);
     // With the credit its answer shows appended, as `DoenetViewer`'s
     // ("What is x? (Correct)").
     const shortDescription = withValidationState(
-        labelProps.shortDescription?.trim() ||
-            (!labelProps.label?.trim() && !labelProps.externalLabel?.trim()
-                ? slotDescription
-                : undefined),
+        ownOrPlacement,
         node.data.props.includeValidationStateInShortDescription === false
             ? undefined
             : state,
