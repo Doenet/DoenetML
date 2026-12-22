@@ -243,13 +243,6 @@ doenetML: |
     <math name="f">h</math>
     <p><math>$f(x)</math>|<math referencesAreFunctionSymbols="$f">$f(x)</math></p>
 expect: { shows: "h h x|h(x)" }
-expectedFailures:
-    cells:
-        ref: "#2986"
-        reason: "referencesAreFunctionSymbols is an unsupported attribute"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<math referencesAreFunctionSymbols'
 ```
 
 ```yaml case
@@ -269,12 +262,9 @@ expectedFailures:
             - "after the load: shows"
     cells:
         ref: "#2986"
-        reason: "referencesAreFunctionSymbols is an unsupported attribute"
+        reason: "an extend writing referencesAreFunctionSymbols keeps its referent's reading of the content: h x and h(x) as they were"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<math name=\"g\" referencesAreFunctionSymbols'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<math extend=\"$m\" referencesAreFunctionSymbols'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<math extend=\"$g\" referencesAreFunctionSymbols'
 ```
 
 ### math.scientific-notation: `parseScientificNotation` reads `2E3` as 2000
@@ -726,13 +716,6 @@ expect:
         - { ref: $m1.renderMode, value: display }
         - { ref: $m2.renderMode, value: display }
         - { ref: $m3.renderMode, value: inline }
-expectedFailures:
-    cells:
-        ref: "#2986"
-        reason: "renderMode is an unsupported attribute: errors, though its echo reads what is written"
-        fails:
-            - 'after the load: unexpected error cells-unsupported-attribute at "<math name=\"m1\"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<math name=\"m2\"'
 ```
 
 ```yaml case
@@ -751,12 +734,6 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: no error at "renderMode=\"bananas\""'
             - "after the load: unexpected info doenet-i0048 at"
-    cells:
-        ref: "#2986"
-        reason: "renderMode is an unsupported attribute: the error is at the whole tag"
-        fails:
-            - 'after the load: no error at "renderMode=\"bananas\""'
-            - "after the load: unexpected error cells-unsupported-attribute at"
 ```
 
 ## Properties
@@ -1157,7 +1134,6 @@ expectedFailures:
             - 'after the load: no info at "anchor=\"$ai\""'
             - 'after the load: unexpected error cells-arity-mismatch at "<math name=\"m\"'
             - 'after the load: unexpected error cells-arity-mismatch at "<text name=\"t\"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<label name=\"l\"'
             - 'after the load: unexpected error cells-unsupported-attribute at "<image name=\"im\"'
             - "after step 1 (typeMath): $m.anchor is"
             - "after step 1 (typeMath): $t.anchor is"
@@ -1165,7 +1141,6 @@ expectedFailures:
             - "after step 1 (typeMath): $im.anchor is"
             - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<math name=\"m\"'
             - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<text name=\"t\"'
-            - 'after step 1 (typeMath): unexpected error cells-unsupported-attribute at "<label name=\"l\"'
             - 'after step 1 (typeMath): unexpected error cells-unsupported-attribute at "<image name=\"im\"'
             - "after step 2 (typeMath): $m.anchor is"
             - "after step 2 (typeMath): $t.anchor is"
@@ -1174,8 +1149,10 @@ expectedFailures:
             - 'after step 2 (typeMath): no info at "anchor=\"$ai\""'
             - 'after step 2 (typeMath): unexpected error cells-arity-mismatch at "<math name=\"m\"'
             - 'after step 2 (typeMath): unexpected error cells-arity-mismatch at "<text name=\"t\"'
-            - 'after step 2 (typeMath): unexpected error cells-unsupported-attribute at "<label name=\"l\"'
             - 'after step 2 (typeMath): unexpected error cells-unsupported-attribute at "<image name=\"im\"'
+            - 'after the load: unexpected error cells-arity-mismatch at "<label name=\"l\" anchor=\"$ai\">b</label>"'
+            - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<label name=\"l\" anchor=\"$ai\">b</label>"'
+            - 'after step 2 (typeMath): unexpected error cells-arity-mismatch at "<label name=\"l\" anchor=\"$ai\">b</label>"'
 ```
 
 ```yaml case

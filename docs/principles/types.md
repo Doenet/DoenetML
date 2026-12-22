@@ -304,10 +304,10 @@ expect:
 expectedFailures:
     cells:
         ref: "#3163"
-        reason: "a text list entry in a condition is unsupported"
+        reason: "the text a list entry gives, recorded as a response, makes a boolean with no error"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a\"><award><when>$l[3]'
+            - 'after the load: no error at "<boolean extend=\"$a.currentResponse\"/>"'
 ```
 
 ```yaml case

@@ -2317,7 +2317,6 @@ expectedFailures:
         ref: "#4249"
         reason: "no warning; and the input's own short description is sent empty (#2927)"
         fails:
-            - "after the load: renders mi: shortDescription"
             - 'after the load: no warning at "<shortDescription>Speed</shortDescription>"'
 ```
 
@@ -3191,13 +3190,10 @@ steps:
     - { do: submit, name: a2, expect: { shows: "[2] (1,2), (2,2), (3,2) [answer] 0 1" } }
 expectedFailures:
     cells:
-        ref: "#3679"
-        reason: "a referencesAreResponses naming an indexed reference is refused; and the info at an index from an input, decided at compile and kept (#3949)"
+        ref: "#3949"
+        reason: "the info at an index from an input, decided at compile and kept"
         fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<answer name=\"a2\"><award'
-            - "after step 1 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
-            - 'after the load: unexpected info doenet-i0054 at "$r[$i].q.x'
+            - 'unexpected info doenet-i0054 at "$r[$i].q.x'
 ```
 
 ```yaml case

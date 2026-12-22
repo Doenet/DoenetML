@@ -548,6 +548,8 @@ impl Compiler {
             templates, choices, ..
         } = settled;
         let mut plans = Plans {
+            echoes: std::mem::take(&mut planned.echoes),
+            echo_defaults: std::mem::take(&mut planned.echo_defaults),
             templates: (templates.into_iter().zip(tables).zip(sealed))
                 .map(|((outlined, tables), sealed)| Template {
                     outlined,
@@ -630,6 +632,12 @@ thread_local! {
         const { std::cell::RefCell::new(None) };
 }
 
+/// Whether a reference in the document being compiled names a derived
+/// prop of `name` (ADR 0127); outside a compile, every name is read.
+pub(crate) fn name_read(name: &str) -> bool {
+    READ_NAMES.with(|r| r.borrow().as_ref().is_none_or(|read| read.contains(&name)))
+}
+
 /// Whether derived prop `def` goes unread in the document being compiled
 /// (ADR 0127).
 pub(crate) fn unread_derived(def: &crate::components::PropDef) -> bool {
@@ -650,6 +658,13 @@ fn derived_names() -> &'static [&'static str] {
             .flat_map(|ty| ty.prop_defs().iter())
             .filter(|d| d.derived)
             .map(|d| d.name)
+            // And the echoes read where a reference names them.
+            .chain(
+                crate::components::derived::DERIVED
+                    .iter()
+                    .filter(|d| d.echo.is_some())
+                    .map(|d| d.name),
+            )
             .collect();
         names.sort_unstable();
         names.dedup();
@@ -668,10 +683,17 @@ fn read_names(dast: &Dast) -> Vec<&'static str> {
         }
         for &part in dast.macro_path(n) {
             let part = dast.strings.get(part);
-            if let Some(&name) = all.iter().find(|&&a| a == part)
-                && !read.contains(&name)
-            {
-                read.push(name);
+            // A reference to an answer's credit shows the digits its
+            // `displayDigitsForCreditAchieved` asks, which the build reads
+            // through the echo (#3760): reading one reads the other.
+            let implied = matches!(part, "credit" | "creditAchieved")
+                .then_some("displayDigitsForCreditAchieved");
+            for part in std::iter::once(part).chain(implied) {
+                if let Some(&name) = all.iter().find(|&&a| a == part)
+                    && !read.contains(&name)
+                {
+                    read.push(name);
+                }
             }
         }
         if read.len() == all.len() {

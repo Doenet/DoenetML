@@ -439,13 +439,6 @@ steps:
       name: n
       value: "1"
       expect: { shows: "[1] 1 1 1" }
-expectedFailures:
-    cells:
-        ref: "#3015"
-        reason: "a <repeatForSequence extend> of one whose length an input sets shows nothing as the length grows from 0; the extend of the <p> follows"
-        fails:
-            - 'after step 1 (typeMath): shows'
-            - 'after step 2 (typeMath): shows'
 ```
 
 ### REFERENCES-1.3: a reference that names an input is its value; one to what shows content shows it again
@@ -1051,6 +1044,100 @@ steps:
               g3.c: { vertices: [[1, 1], [4, 2], [1, 3]] }
 ```
 
+```yaml case
+name: a line's extend that writes its first point keeps it, and shares the second
+doenetML: |
+    <graph>
+      <line name="l" through="(-5,9)"/>
+      <line name="m" extend="$l" through="(4,-2)"/>
+      <point name="B" extend="$l.points[2]"/>
+    </graph>
+expect:
+    renders:
+        l: { points: [[-5, 9], [0, 0]] }
+        m: { points: [[4, -2], [0, 0]] }
+steps:
+    - do: drag
+      name: B
+      to: [-1, -4]
+      expect:
+          renders:
+              l: { points: [[-5, 9], [-1, -4]] }
+              m: { points: [[4, -2], [-1, -4]] }
+    - do: drag
+      name: m
+      to: [[5, -1], [0, -3]]
+      expect:
+          renders:
+              l: { points: [[-5, 9], [0, -3]] }
+              m: { points: [[5, -1], [0, -3]] }
+```
+
+```yaml case
+name: a line written as an equation, its extend in another graph and the extend in an extend of that graph drag together
+doenetML: |
+    <graph name="g1"><line name="l" equation="y = 2x - 4"/></graph>
+    <graph name="g2"><line name="l" extend="$g1.l"/></graph>
+    <graph name="g3" extend="$g2"/>
+expect:
+    references:
+        - { ref: $g3.l.slope, value: 2 }
+        - { ref: $g3.l.coeff0, value: 4 }
+steps:
+    - do: drag
+      name: g2.l
+      to: [[1.2, -0.6], [1.4, -0.2]]
+      expect:
+          references:
+              - { ref: $g1.l.coeff0, value: 3 }
+              - { ref: $g3.l.coeff0, value: 3 }
+              - { ref: $g1.l.slope, value: 2 }
+    - do: drag
+      name: g3.l
+      to: [[1.2, 0.4], [1.4, 0.8]]
+      expect:
+          references:
+              - { ref: $g1.l.coeff0, value: 2 }
+              - { ref: $g2.l.coeff0, value: 2 }
+```
+
+```yaml case
+name: a circle, its extend in another graph and the extend in an extend of that graph drag together, and so does a point extending its center
+doenetML: |
+    <graph name="g1"><circle name="c" center="(-1,3)" radius="2"/></graph>
+    <graph><point name="C" extend="$g1.c.center"/></graph>
+    <graph name="g2"><circle name="c" extend="$g1.c"/></graph>
+    <graph name="g3" extend="$g2"/>
+expect:
+    renders:
+        g3.c: { center: [-1, 3], radius: 2 }
+        C: { coords: [-1, 3] }
+steps:
+    - do: drag
+      name: g1.c
+      to: [2, 3]
+      expect:
+          renders:
+              g2.c: { center: [2, 3], radius: 2 }
+              g3.c: { center: [2, 3], radius: 2 }
+              C: { coords: [2, 3] }
+    - do: drag
+      name: C
+      to: [-6, -2]
+      expect:
+          renders:
+              g1.c: { center: [-6, -2], radius: 2 }
+              g3.c: { center: [-6, -2], radius: 2 }
+    - do: drag
+      name: g3.c
+      to: [6, -8]
+      expect:
+          renders:
+              g1.c: { center: [6, -8], radius: 2 }
+              g2.c: { center: [6, -8], radius: 2 }
+              C: { coords: [6, -8] }
+```
+
 ## What an extend may change
 
 ### REFERENCES-1.5: an attribute written on an extend replaces the source's; the rest come from the source
@@ -1173,12 +1260,6 @@ doenetML: |
     <boolean name="b">x+x = 2x</boolean>
     <p><boolean name="b1" extend="$b" symbolicEquality/>|<boolean name="b2" extend="$b1" symbolicEquality="false"/>|<boolean name="b3" extend="$b2" symbolicEquality="true"/>|<boolean name="b4" extend="$b1" simplifyOnCompare/>|<boolean name="b5" extend="$b4" simplifyOnCompare="false"/>|<boolean name="b6" extend="$b5" simplifyOnCompare="true"/></p>
 expect: { shows: "true false|true|false|true|false|true" }
-expectedFailures:
-    cells:
-        ref: "#3535"
-        reason: "simplifyOnCompare=\"false\" on an extend doesn't replace the source's: b5 is true"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -1695,12 +1776,6 @@ steps:
     - { do: typeMath, name: count, value: "2", expect: { shows: "1, 4 [1] [2] [2] 1, 4 1, 4 1, 4" } }
     - { do: typeMath, name: to, value: "5", expect: { shows: "1, 25 [1] [5] [2] 1, 25 1, 25 1, 25" } }
     - { do: typeMath, name: count, value: "3", expect: { shows: "1, 9, 25 [1] [5] [3] 1, 9, 25 1, 9, 25 1, 9, 25" } }
-expectedFailures:
-    cells:
-        ref: "#3015"
-        reason: "a <repeat for> over a sequence whose count an input sets shows nothing at a count of one, nor do its extends"
-        fails:
-            - 'after step 1 (typeMath): shows'
 ```
 
 ```yaml case

@@ -646,8 +646,20 @@ impl<'s, 'a> Types<'s, 'a> {
     /// when what it names says no shape (a box, a table list).
     fn shaped_leaf(&mut self, t: TemplateId, p: RefId) -> Option<LeafShape> {
         let cells = self.ref_cells(t, ElemId::NONE, p, false).ok()?;
-        let shape = cells.shape?;
-        (!cells.known || cells.types.len() != 1).then_some(shape)
+        let shape = match cells.shape? {
+            // A capped list of texts read whole is its entries, as any
+            // list's: the live operator reads numbers and math.
+            LeafShape::Live { width, .. } if cells.types.contains(&PortType::Text) => {
+                LeafShape::List {
+                    width,
+                    bracket: Bracketed::None,
+                }
+            }
+            shape => shape,
+        };
+        // A capped list read whole is always its live entries' value.
+        (!cells.known || cells.types.len() != 1 || matches!(shape, LeafShape::Live { .. }))
+            .then_some(shape)
     }
 
     /// Whether the one cell reference `p` names inside math stands for an
@@ -716,9 +728,14 @@ impl<'s, 'a> Types<'s, 'a> {
                     // A list in brackets is its items written there
                     // (LISTS-2.9).
                     let shape = match (shape, self.seal.ar.list_brackets.get(&p)) {
-                        (LeafShape::List { width, .. }, Some(&bracket)) => {
-                            LeafShape::List { width, bracket }
-                        }
+                        (
+                            LeafShape::Live { width, .. },
+                            Some(&Bracketed::Alone(crate::sym::Shape::Tuple)),
+                        ) => LeafShape::Live { width, tuple: true },
+                        (
+                            LeafShape::List { width, .. } | LeafShape::Live { width, .. },
+                            Some(&bracket),
+                        ) => LeafShape::List { width, bracket },
                         _ => shape,
                     };
                     self.leaf_shapes.insert(p, shape);
@@ -969,6 +986,16 @@ impl<'s, 'a> Types<'s, 'a> {
                 }
                 // What its operator makes, made where the reference is
                 // read (ADR 0127).
+                // An echo holds what its attribute is read as (ADR 0124).
+                PropSel::Derived { op, .. }
+                    if crate::components::derived::echo_of(op).is_some() =>
+                {
+                    let ty = match crate::components::derived::holds(op) {
+                        2 => PortType::Text,
+                        _ => PortType::Num,
+                    };
+                    cells.types[0] = cells.types[0].join(ty);
+                }
                 PropSel::Derived { op, .. } => {
                     let OpSpec::Sym(kind) = crate::components::derived::DERIVED[op as usize].spec
                     else {
@@ -1526,6 +1553,11 @@ fn sel_shape(sel: PropSel, width: usize, shape: ListShape) -> Option<LeafShape> 
         PropSel::At(PropAt::Item(_)) => {
             (width > 1).then_some(LeafShape::Tuple { len: byte(width) })
         }
+        // A capped list read whole is its live entries (ADR 0041).
+        PropSel::At(PropAt::List) if shape.capped() => Some(LeafShape::Live {
+            width: byte(width),
+            tuple: false,
+        }),
         PropSel::At(PropAt::List) => Some(LeafShape::List {
             width: byte(width),
             bracket: Bracketed::None,

@@ -2194,6 +2194,33 @@ steps:
               s: { endpoints: [[2, -1], [4, 5]] }
 ```
 
+```yaml case
+name: a circle dragged by its center moves the points it passes through
+doenetML: |
+    <graph>
+      <point name="A">(-2,0)</point>
+      <point name="B">(2,0)</point>
+      <circle name="c" through="$A $B"/>
+    </graph>
+expect:
+    renders:
+        c: { center: [0, 0], radius: 2 }
+steps:
+    - do: drag
+      name: c
+      to: [1, 1]
+      expect:
+          renders:
+              A: { coords: [-1, 1] }
+              B: { coords: [3, 1] }
+              c: { center: [1, 1], radius: 2 }
+    - do: reload
+      expect:
+          renders:
+              A: { coords: [-1, 1] }
+              B: { coords: [3, 1] }
+```
+
 ### INTERACTION-2.1: derived values are never stored
 
 **Rule.** Only the values the author wrote or the reader entered are stored and saved. A value
@@ -3255,6 +3282,35 @@ expectedFailures:
         fails:
             - "after step 1 (drag): $s.endpoints[1][2] is"
             - "after step 1 (drag): $s.endpoints[2] is"
+```
+
+```yaml case
+name: a circle through a fixed point isn't moved by a drag of its center
+doenetML: |
+    <graph>
+      <point name="A" fixed>(-2,0)</point>
+      <point name="B">(2,0)</point>
+      <circle name="c" through="$A $B"/>
+      <circle name="free" radius="1"/>
+    </graph>
+expect:
+    renders:
+        c: { center: [0, 0], radius: 2 }
+steps:
+    - do: drag
+      name: c
+      to: [2, 2]
+      expect:
+          renders:
+              c: { center: [0, 0], radius: 2 }
+              A: { coords: [-2, 0] }
+              B: { coords: [2, 0] }
+    - do: drag
+      name: free
+      to: [2, 2]
+      expect:
+          renders:
+              free: { center: [2, 2] }
 ```
 
 ### INTERACTION-2.3: a value that snaps runs backward by writing the value it shows

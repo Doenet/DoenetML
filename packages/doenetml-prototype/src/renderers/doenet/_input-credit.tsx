@@ -1,5 +1,6 @@
 import React from "react";
 import "./_input-credit.css";
+import type { Translator } from "../../i18n";
 
 /**
  * Whether the answer an input sits in was just submitted: it has been
@@ -84,4 +85,55 @@ export function useInputValidationState(creditAchieved: number | undefined) {
         : creditAchieved > 0
           ? "partialcorrect"
           : "incorrect";
+}
+
+/** What an input's credit adds to its short description once its answer is
+ * checked, as `DoenetViewer`'s `addValidationStateToShortDescription`:
+ * "(Correct)", "(Incorrect)" or "(Partially correct)", by its credit
+ * class (`useInputCreditClass`). */
+const CREDIT_SUFFIX: Record<string, (t: Translator) => string> = {
+    "input-credit-correct": (t) =>
+        t("validation-correct", undefined, "(Correct)"),
+    "input-credit-incorrect": (t) =>
+        t("validation-incorrect", undefined, "(Incorrect)"),
+    "input-credit-partial": (t) =>
+        t("validation-partially-correct", undefined, "(Partially correct)"),
+};
+
+export function creditSuffix(
+    creditClass: string | undefined,
+    t: Translator,
+): string | undefined {
+    return creditClass ? CREDIT_SUFFIX[creditClass]?.(t) : undefined;
+}
+
+/**
+ * A short description with the credit an input shows appended, as
+ * `DoenetViewer`'s `addValidationStateToShortDescription`: "(Correct)",
+ * "(Partially correct)" or "(Incorrect)" once its answer was just
+ * submitted, nothing before. With no short description, the suffix alone;
+ * with neither, `undefined`.
+ */
+export function withValidationState(
+    shortDescription: string | undefined,
+    state: ReturnType<typeof useInputValidationState>,
+    t: Translator,
+): string | undefined {
+    const suffix =
+        state === "correct"
+            ? t("validation-correct", undefined, "(Correct)")
+            : state === "incorrect"
+              ? t("validation-incorrect", undefined, "(Incorrect)")
+              : state === "partialcorrect"
+                ? t(
+                      "validation-partially-correct",
+                      undefined,
+                      "(Partially correct)",
+                  )
+                : null;
+    const written = shortDescription?.trim() || undefined;
+    if (suffix === null) {
+        return written;
+    }
+    return (written ? written + " " : "") + suffix;
 }

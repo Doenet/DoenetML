@@ -213,9 +213,38 @@ pub(crate) fn plan_list_as(
     let n = entries.len();
     ctx.element_rows(&pieces, n);
     let mut wiring = ElemWiring::with_list(component_type, n);
+    // A boolean list's entry written as math text with references
+    // (`!$p.open`, `$a and $b`) is a condition, as in a `<boolean>`.
+    let mut conditions = Vec::new();
+    if kind == EntryKind::Boolean {
+        for piece in &pieces {
+            if let ListPiece::Math(frags) = piece {
+                let mut toks = Vec::new();
+                for frag in frags {
+                    match frag {
+                        crate::compile::api::PieceFrag::Text(text) => {
+                            crate::compile::ir::expr::tokenize(text, &mut toks).map_err(
+                                |reason| crate::error::Error::BadMath {
+                                    text: text.clone(),
+                                    reason,
+                                },
+                            )?
+                        }
+                        crate::compile::api::PieceFrag::Ref(p) => {
+                            toks.push(crate::compile::api::Token::Cell(*p))
+                        }
+                    }
+                }
+                conditions.push(ctx.condition_of_tokens(&toks, &mut wiring)?);
+            }
+        }
+    }
+    let mut conditions = conditions.into_iter();
     // Math text with references inside its brackets is read where math is.
-    if !matches!(kind, EntryKind::Number | EntryKind::Math)
-        && entries.iter().any(|e| matches!(e, ListEntry::Math(_)))
+    if !matches!(
+        kind,
+        EntryKind::Number | EntryKind::Math | EntryKind::Boolean
+    ) && entries.iter().any(|e| matches!(e, ListEntry::Math(_)))
     {
         return Err(crate::error::Error::Unsupported(format!(
             "a reference inside brackets in <{}>",
@@ -236,6 +265,10 @@ pub(crate) fn plan_list_as(
         .zip(fits)
         .map(|(entry, fit)| match (entry, fit) {
             (_, Some(source)) => source.into(),
+            (ListEntry::Math(_), None) if kind == EntryKind::Boolean => match conditions.next() {
+                Some(port) => Wire::own(port),
+                None => Wire::constant(0.0),
+            },
             (entry, None) => entry_wire(ctx, &mut wiring, kind, intervals, entry),
         })
         .collect();
@@ -406,9 +439,6 @@ pub mod number {
             // Shown neither drawn nor in its parent's text; planned as a
             // display setting is (ADR 0071).
             hide: display,
-            // Attributes read back as the current core shows them (ADR 0124).
-            renderAsMath: echo("false"),
-            positionFromAnchor: echo_choice(&["center", "upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),
             ..anchor
         }
         attributes {

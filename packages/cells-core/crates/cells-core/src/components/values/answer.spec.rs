@@ -13,6 +13,21 @@ const M: f64 = crate::program::MISSING;
 spec! {
     answer;
 
+    // ANSWERS-1.2, #2982: a value marked isResponse is the answer's one
+    // response, and the singular names it; a function's is its formula.
+    case "a designated value is the singular response, a function by its formula" {
+        doenet r#"<mathInput name="mi" prefill="1"/><number name="n">3</number>
+                  <answer name="a"><award><when>$mi &lt; <math isResponse>$n</math></when></award></answer>
+                  <setup><function name="uf">x^2</function></setup>
+                  <answer name="b"><award><when><function extend="$uf" isResponse/> = <function>x^2</function></when></award></answer>
+                  <number name="cn">$a.currentResponse</number><number name="sn">$a.submittedResponse</number>
+                  <math name="fb">$b.submittedResponse</math>"#;
+        expect { "cn.value" = 3 }
+        act("a", "submitAnswer")
+        act("b", "submitAnswer")
+        expect { "a.credit" = 1, "b.credit" = 1, "sn.value" = 3, "fb.expr" = "x^2" }
+    }
+
     case "response names the input; a submit checks it" {
         doenet r#"<mathInput name="mi"/><answer name="a" response="$mi">x+1</answer>"#;
         expect { "a.credit" = 0, "a.numSubmissions" = 0 }
@@ -750,6 +765,50 @@ spec! {
         doenet r#"<point name="P"/><mathInput name="mi"/>
                   <answer name="b"><award referencesAreResponses="$P"><when>$mi = $P.x</when></award></answer>"#;
         expect { "b.credit" = 0 }
+    }
+
+    // A reference through an index is a response where a when reads it
+    // by the same path, however its index is written (#3679); one by
+    // another index is no response.
+    case "referencesAreResponses names an indexed reference a when reads" {
+        doenet r#"<p name="inputs"><mathInput name="mi1"/><mathInput name="mi2"/></p>
+                  <setup>
+                    <collect name="mis" componentType="mathInput" from="$inputs"/>
+                    <number name="k">1</number><number name="j">2</number>
+                    <group name="holder"><number name="hk">1</number></group>
+                  </setup>
+                  <answer name="a1"><award referencesAreResponses="$mis[$k]"><when>$mis[$k] = 1</when></award></answer>
+                  <answer name="a3"><award referencesAreResponses="$mis[$holder.hk]"><when>$mis[$hk] = 1</when></award></answer>
+                  <answer name="b"><award referencesAreResponses="$mis[$j]"><when>$mis[$k] = 1</when></award></answer>"#;
+        request { "mi1.expr" = "1" }
+        act("a1", "submitAnswer") act("a3", "submitAnswer") act("b", "submitAnswer")
+        expect {
+            "a1.credit" = 1, "a3.credit" = 1, "b.credit" = 1,
+            "a1.numSubmittedResponses" = 1, "a3.numSubmittedResponses" = 1,
+            "b.numSubmittedResponses" = 0,
+        }
+    }
+
+    case "referencesAreResponses names a reference through an index from an input" {
+        doenet r#"<mathInput name="i" prefill="1"/>
+                  <repeatForSequence name="r" length="3" valueName="v"><point name="q">($v,2)</point></repeatForSequence>
+                  <answer name="a2"><award referencesAreResponses="$r[$i].q.x"><when>$r[$i].q.x = 1</when></award></answer>"#;
+        diagnostics["doenet-i0054", "doenet-i0054"]
+        act("a2", "submitAnswer")
+        expect { "a2.credit" = 1, "a2.numSubmittedResponses" = 1 }
+    }
+
+    // An input a `<math extend>` in a when reads, which
+    // `referencesAreResponses` names, is the one response (#3679).
+    case "referencesAreResponses names an input a math extend in a when reads" {
+        doenet r#"<mathInput name="mi" />
+                  <answer name="a">
+                    <award referencesAreResponses="$mi"><when><math extend="$mi" name="v" /> = x</when></award>
+                    <award credit="0.9"><when>$v = y</when></award>
+                  </answer>"#;
+        request { "mi.expr" = "y" }
+        act("a", "submitAnswer")
+        expect { "a.credit" = 0.9, "a.numSubmittedResponses" = 1 }
     }
 
     case "refused: referencesAreResponses naming an index into a group" {
