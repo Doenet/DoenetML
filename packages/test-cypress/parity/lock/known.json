@@ -1730,6 +1730,10 @@
                     "issue": 2921
                 },
                 {
+                    "diff": "dom:polyline",
+                    "issue": 2921
+                },
+                {
                     "diff": "pixels",
                     "issue": 3960
                 }
@@ -1753,6 +1757,10 @@
                 {
                     "diff": "dom:graph",
                     "issue": 3345
+                },
+                {
+                    "diff": "dom:number",
+                    "issue": 3845
                 },
                 {
                     "diff": "dom:p",
@@ -1815,6 +1823,10 @@
                 {
                     "diff": "dom:label",
                     "issue": 3348
+                },
+                {
+                    "diff": "dom:line",
+                    "issue": 2921
                 },
                 {
                     "diff": "pixels",
