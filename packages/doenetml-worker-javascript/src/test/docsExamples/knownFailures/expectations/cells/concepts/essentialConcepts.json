@@ -1,0 +1,67 @@
+{
+    "concepts/essentialConcepts.mdx#20338cbf15": {
+        "ref": "#2995",
+        "reason": "expanded, width and height are unsupported attributes: error boxes beside the input, and no size is sent",
+        "fails": [
+            "after the load: shows",
+            "after the load: renders essay: width is not sent",
+            "after the load: renders essay: height is not sent",
+            "after the load: unexpected error cells-unsupported-attribute at \"<textInput name=\\\"essay\\\" expanded width="
+        ]
+    },
+    "concepts/essentialConcepts.mdx#7c5aae89a4": {
+        "ref": "#2995",
+        "reason": "expanded and width are unsupported attributes: no width is sent, and an error at the tag, not a diagnostic at the attribute",
+        "fails": [
+            "renders far: width is not sent",
+            "renders word: width is not sent",
+            "renders neg: width is not sent",
+            "renders cp: width is not sent",
+            "renders q: width is not sent",
+            "renders t: width is not sent",
+            "renders r: width is not sent",
+            "no error at \"width=\\\"300 furlongs\\\"\"",
+            "no error at \"width=\\\"wide\\\"\"",
+            "no error at \"width=\\\"-50px\\\"\"",
+            "no error at \"width=\\\"huge\\\"\"",
+            "no warning at \"width=\\\"$m\\\"\"",
+            "no warning at \"width=\\\"$s\\\"\"",
+            "no info at \"width=\\\"$w px\\\"\"",
+            "unexpected error cells-unsupported-attribute at \"<textInput name=\\\"far\\\"",
+            "unexpected error cells-unsupported-attribute at \"<textInput name=\\\"word\\\"",
+            "unexpected error cells-unsupported-attribute at \"<textInput name=\\\"neg\\\"",
+            "unexpected error cells-unsupported-attribute at \"<textInput name=\\\"src\\\"",
+            "unexpected error cells-unsupported-attribute at \"<textInput name=\\\"cp\\\"",
+            "unexpected error cells-unsupported-attribute at \"<textInput name=\\\"q\\\"",
+            "unexpected error cells-unsupported-attribute at \"<textInput name=\\\"t\\\"",
+            "unexpected error cells-unsupported-attribute at \"<textInput name=\\\"r\\\""
+        ]
+    },
+    "concepts/essentialConcepts.mdx#7c79006931": {
+        "ref": "#2995",
+        "reason": "width is an unsupported attribute: error boxes beside the inputs, and no width is sent",
+        "fails": [
+            "after the load: shows",
+            "after the load: renders a: width is not sent",
+            "after the load: renders b: width is not sent",
+            "after the load: renders c: width is not sent",
+            "after the load: renders d: width is not sent",
+            "after the load: renders e: width is not sent",
+            "after the load: unexpected error cells-unsupported-attribute at \"<textInput name=\\\"a\\\" width=",
+            "after the load: unexpected error cells-unsupported-attribute at \"<textInput name=\\\"b\\\" width=",
+            "after the load: unexpected error cells-unsupported-attribute at \"<textInput name=\\\"c\\\" width=",
+            "after the load: unexpected error cells-unsupported-attribute at \"<textInput name=\\\"d\\\" width=",
+            "after the load: unexpected error cells-unsupported-attribute at \"<textInput name=\\\"e\\\" width="
+        ]
+    },
+    "concepts/essentialConcepts.mdx#ee51b5b618": {
+        "ref": "#2995",
+        "reason": "expanded and width are unsupported attributes: error boxes beside the input, no width is sent, and an error, not a warning, at the tag",
+        "fails": [
+            "after the load: shows",
+            "after the load: renders wide: width is not sent",
+            "after the load: no warning at \"width=\\\"150%\\\"\"",
+            "after the load: unexpected error cells-unsupported-attribute at \"<textInput name=\\\"wide\\\" expanded width="
+        ]
+    }
+}

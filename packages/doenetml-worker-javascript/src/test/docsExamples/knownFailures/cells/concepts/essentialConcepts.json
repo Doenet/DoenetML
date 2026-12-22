@@ -1,6 +1,18 @@
 {
+    "concepts/essentialConcepts.mdx#20338cbf15": {
+        "ref": "#2995",
+        "reason": "cells-unsupported-attribute: attribute 'expanded' is not supported on <textInput> in this core: nothing reads it, so the tag is made without it"
+    },
+    "concepts/essentialConcepts.mdx#7c79006931": {
+        "ref": "#2995",
+        "reason": "cells-unsupported-attribute: attribute 'width' is not supported on <textInput> in this core: nothing reads it, so the tag is made without it"
+    },
     "concepts/essentialConcepts.mdx#97d533b67f": {
         "ref": "#3163",
         "reason": "cells-unknown-prop: component 'line1' has no prop 'yIntercept'"
+    },
+    "concepts/essentialConcepts.mdx#ee51b5b618": {
+        "ref": "#2995",
+        "reason": "cells-unsupported-attribute: attribute 'expanded' is not supported on <textInput> in this core: nothing reads it, so the tag is made without it"
     }
 }
