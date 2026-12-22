@@ -29,11 +29,10 @@ heading, a paragraph step, steps of prose, and a nested cascade with no answers 
 [`cascadeMessage.md`](../cascadeMessage.md) states which `<cascadeMessage>` shows (one at a time,
 which the tests read through its `hidden` and a case reads as its content shown), and
 `cascade.hide-future-sections` and `cascade.reveal-all` state those attributes. What the specs don't
-state: `revealAll` on a cascade that is itself held back, `boxAll`, the colors a cascade passes to
-its steps, its `asList`, and `numCompleted` shown as text. A case could check each today, reading
-`shows` and `renders` (a step's `titleColor`, `boxed`, `heading`); these are open. Fourth, a
-hand-graded step and the title colors are the `<answer>` spec's (`answer.hand-graded`), and how a
-cascade weighs in the score is ANSWERS-1.5's.
+state: `boxAll`, the colors a cascade passes to its steps, its `asList`, and `numCompleted` shown as
+text. A case could check each today, reading `shows` and `renders` (a step's `titleColor`, `boxed`,
+`heading`); these are open. Fourth, a hand-graded step and the title colors are the `<answer>`
+spec's (`answer.hand-graded`), and how a cascade weighs in the score is ANSWERS-1.5's.
 
 ## [`cascade.test.ts`](../../../packages/doenetml-worker-javascript/src/test/tagSpecific/cascade.test.ts)
 

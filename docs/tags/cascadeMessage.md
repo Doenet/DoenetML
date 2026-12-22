@@ -21,8 +21,8 @@ shown. So a message between steps shows while the step after it is next, and one
 while any step is held back with no other message after the last step shown. Once every step is
 revealed, no message shows. A nested cascade further down shows none (`cascade.steps`), and
 `cascade.hide-future-sections` changes which show. Where a message may be written is
-`cascadeMessage.placement`. A message written before a cascade's first step is never shown; whether
-that should be a warning is open.
+`cascadeMessage.placement`. A message written before a cascade's first step is never shown, and is a
+warning at load (DIAGNOSTICS-2.1).
 
 ```yaml case
 name: a message between steps shows while the step after it is held back
@@ -90,6 +90,26 @@ expect: { shows: "first [answer] inner" }
 name: a message inside a step of a nested cascade isn't the nested cascade's to show
 doenetML: <cascade><section><p>first</p><answer name="q1"><mathInput name="mi"/><award>x</award></answer></section><cascadeMessage>outer</cascadeMessage><cascade><section><p>i1</p><answer name="q2"><mathInput name="m2"/><award>y</award></answer></section><section><cascadeMessage>i2own</cascadeMessage><p>i2</p></section></cascade></cascade>
 expect: { shows: "first [answer] outer" }
+```
+
+```yaml case
+name: a message before the first step is never shown, with a warning
+doenetML: <cascade><cascadeMessage>early</cascadeMessage><section><p>first</p><answer name="q1"><mathInput name="mi"/><award>x</award></answer></section><section><p>second</p></section></cascade>
+expect:
+    shows: "first [answer]"
+    diagnostics:
+        - { level: warning, marks: <cascadeMessage>early</cascadeMessage> }
+expectedFailures:
+    js:
+        ref: "#4171"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "<cascadeMessage>early</cascadeMessage>"'
+    cells:
+        ref: "#4172"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "<cascadeMessage>early</cascadeMessage>"'
 ```
 
 ## Placement

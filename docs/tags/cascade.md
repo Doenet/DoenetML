@@ -117,9 +117,10 @@ expect: { shows: "first [answer]" }
 
 ### cascade.reveal-all: with `revealAll`, every step shows and no message does
 
-**Statement.** With `revealAll`, every step shows from the start, whatever the reader has done,
-those of cascades nested in it too, and no `<cascadeMessage>` shows. What `revealAll` does on a
-cascade that is itself a step held back by the cascade around it is open.
+**Statement.** With `revealAll`, every step shows from the start, whatever the reader has done, and
+those of cascades nested in it too, unless one sets `revealAll` itself, and no `<cascadeMessage>`
+shows. A nested cascade with its own `revealAll` stays hidden until the cascade around it reaches
+it; from then on all its steps show, and none of its messages.
 
 ```yaml case
 name: with revealAll, every step shows and no message does
@@ -131,4 +132,44 @@ expect: { shows: "first [answer] Two second" }
 name: with revealAll, the steps of a nested cascade show too, and no message
 doenetML: <cascade revealAll><section><p>first</p><answer name="q1"><mathInput name="mi"/><award>x</award></answer></section><cascade><section><p>i1</p><answer name="q2"><mathInput name="m2"/><award>y</award></answer></section><cascadeMessage>inner</cascadeMessage><section><title>In2</title><p>i2</p></section></cascade></cascade>
 expect: { shows: "first [answer] i1 [answer] In2 i2" }
+```
+
+```yaml case
+name: a nested cascade's own revealAll="false" keeps it a cascade
+doenetML: <cascade revealAll><section><p>first</p><answer name="q1"><mathInput name="mi"/><award>x</award></answer></section><cascade revealAll="false"><section><p>i1</p><answer name="q2"><mathInput name="m2"/><award>y</award></answer></section><cascadeMessage>inner</cascadeMessage><section><title>In2</title><p>i2</p></section></cascade><section><p>third</p></section></cascade>
+expect: { shows: "first [answer] i1 [answer] inner In2 third" }
+```
+
+```yaml case
+name: a nested cascade's own revealAll shows all its steps once it is reached
+doenetML: <cascade><section><p>first</p></section><cascade revealAll><section><p>i1</p><answer name="q2"><mathInput name="m2"/><award>y</award></answer></section><cascadeMessage>inner</cascadeMessage><section><title>In2</title><p>i2</p></section></cascade></cascade>
+expect: { shows: "first i1 [answer] In2 i2" }
+```
+
+```yaml case
+name: a nested cascade with its own revealAll stays hidden until it is reached
+doenetML: <cascade><section><p>first</p><answer name="q1"><mathInput name="mi"/><award>x</award></answer></section><cascade revealAll><section><title>In</title><p>i1</p><answer name="q2"><mathInput name="m2"/><award>y</award></answer></section><cascadeMessage>inner</cascadeMessage><section><title>In2</title><p>i2</p></section></cascade></cascade>
+expect: { shows: "first [answer]" }
+steps:
+    - { do: typeMath, name: mi, value: x, expect: { shows: "first [answer]" } }
+    - { do: submit, name: q1, expect: { shows: "first [answer] In i1 [answer] In2 i2" } }
+expectedFailures:
+    js:
+        ref: "#4205"
+        reason: "the nested cascade shows all its steps from the load"
+        fails:
+            - "after the load: shows"
+            - "after step 1 (typeMath): shows"
+```
+
+```yaml case
+name: a nested cascade with its own revealAll, held back, leaves the outer message to show
+doenetML: <cascade><section><p>first</p><answer name="q1"><mathInput name="mi"/><award>x</award></answer></section><cascade revealAll><section><title>In</title><p>i1</p><answer name="q2"><mathInput name="m2"/><award>y</award></answer></section><cascadeMessage>inner</cascadeMessage><section><title>In2</title><p>i2</p></section></cascade><cascadeMessage>outer</cascadeMessage></cascade>
+expect: { shows: "first [answer] outer" }
+expectedFailures:
+    js:
+        ref: "#4205"
+        reason: "the nested cascade shows all its steps from the load"
+        fails:
+            - "after the load: shows"
 ```
