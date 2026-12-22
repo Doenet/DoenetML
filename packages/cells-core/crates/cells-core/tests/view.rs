@@ -491,6 +491,37 @@ fn a_graph_object_sends_its_style_and_what_holds_it() {
     assert_eq!(prop("P", "movable"), Some(false.into()));
 }
 
+/// A button sends the style `DoenetViewer` fills it with (#3348): its
+/// `highContrastColor`, its style number's.
+#[test]
+fn a_button_sends_its_style() {
+    let doc = load(
+        r#"<number name="n">1</number>
+<updateValue name="u" target="$n" newValue="2" styleNumber="2" />
+<callAction name="a" target="$n" actionName="updateValue" />
+<triggerSet name="t"><updateValue target="$n" newValue="3" /></triggerSet>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let style = |name: &str| {
+        props(element(&root, &view, &doc, name))
+            .get("selectedStyle")
+            .cloned()
+            .unwrap_or_else(|| panic!("{name} sends no style"))
+    };
+    for name in ["u", "a", "t"] {
+        assert!(
+            style(name)["highContrastColor"].is_string(),
+            "{name}'s fill color"
+        );
+    }
+    assert_ne!(
+        style("u")["highContrastColor"],
+        style("a")["highContrastColor"],
+        "its style number's"
+    );
+}
+
 /// The lines and curves that other tags make send their label and style in
 /// a graph as a line and a curve do (#2921, #3344).
 #[test]
@@ -931,4 +962,15 @@ fn a_cell_sends_the_column_it_starts_in() {
     assert_eq!(column("a"), Value::from(0));
     assert_eq!(column("b"), Value::from(2));
     assert_eq!(column("c"), Value::Null);
+}
+
+/// A list in an `<m>` shows its items, comma-separated (LISTS-2.1).
+#[test]
+fn a_list_in_an_m_shows_its_items() {
+    let doc = load(r#"<list name="l">1 2 3</list><p><m name="m">$l + 1</m></p>"#).unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    assert_eq!(
+        props(element(&root, &view, &doc, "m"))["latex"],
+        "1, 2, 3 + 1"
+    );
 }

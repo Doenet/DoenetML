@@ -603,6 +603,39 @@ impl<'a> Planning<'a> {
             .collect()
     }
 
+    /// Whether content `nodes`, an award's or an answer's, is one value
+    /// written `unordered` (a `<list unordered>`, or a reference alone to
+    /// one, [`Self::written_unordered`]): compared with the response in any
+    /// order, as such a value alone on a side of a `<when>` is.
+    pub(super) fn content_unordered(&self, t: TemplateId, scope: ElemId, nodes: &[NodeId]) -> bool {
+        let d = self.rd.dast;
+        let mut sole = None;
+        for &n in nodes {
+            match d.kind(n) {
+                NodeKind::Text if d.str(n).trim().is_empty() => {}
+                _ if sole.is_none() => sole = Some(n),
+                _ => return false,
+            }
+        }
+        let Some(n) = sole else {
+            return false;
+        };
+        match d.kind(n) {
+            NodeKind::Element => self
+                .rd
+                .value_elem(t, n)
+                .is_some_and(|e| self.written_unordered(t, e)),
+            NodeKind::Macro if d.macro_path(n).len() == 1 && !d.macro_has_index(n) => {
+                let row = self.rd.referent_row(t, scope);
+                match self.rd.lookup(t, row.name_scope, d.macro_path(n)[0]) {
+                    Ok(Some((hops, e))) => self.written_unordered(self.rd.template_up(t, hops), e),
+                    _ => false,
+                }
+            }
+            _ => false,
+        }
+    }
+
     /// Whether element `e` of template `t` is a math written `unordered`,
     /// or a `<math>` whose content is one bare reference to one (ADR 0104:
     /// `<math name="m">$u</math>` is unordered as `u` is, as its `unordered`

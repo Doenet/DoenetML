@@ -391,11 +391,10 @@ steps:
     - { do: submit, name: ans, expect: { shows: "[answer] 1" } }
 expectedFailures:
     cells:
-        ref: "#2991, #3767"
-        reason: "an answer has no feedbacks, and an extend of a feedback is refused"
+        ref: "#3767"
+        reason: "an extend of a feedback is refused"
         fails:
             - "after the load: shows"
-            - 'unexpected error cells-unknown-prop at "$ans.feedbacks"'
             - 'unexpected error cells-banned at "<feedback extend=\"$aw.feedback\"/>"'
             - "after step 2 (submit): shows"
 ```
@@ -411,16 +410,6 @@ expect: { shows: "[answer] 0" }
 steps:
     - { do: choose, name: ci, text: cat, expect: {} }
     - { do: submit, name: ans, expect: { shows: "[answer] 1" } }
-expectedFailures:
-    cells:
-        ref: "#2993, #2991, #2995"
-        reason: "a choice has no feedbackText, and an answer and a choice input no feedbacks"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unsupported-attribute at "<choice credit=\"1\" feedbackText=\"meow\">cat</choice>"'
-            - 'unexpected error cells-unknown-prop at "$ans.feedbacks"'
-            - 'unexpected error cells-unknown-prop at "$ci.feedbacks"'
-            - "after step 2 (submit): shows"
 ```
 
 ## What a condition reads
@@ -947,14 +936,6 @@ steps:
     - { do: reload, expect: { shows: "[answer] ＿ | Not quite | 0 1" } }
     - { do: typeMath, name: mi, value: x, expect: {} }
     - { do: submit, name: ans, expect: { shows: "[answer] good job! | | 1 0" } }
-expectedFailures:
-    cells:
-        ref: "#2993"
-        reason: "a bare $aw.feedback with none is empty, not missing"
-        fails:
-            - "after the load: shows"
-            - "after step 2 (submit): shows"
-            - "after step 3 (reload): shows"
 ```
 
 ```yaml case
@@ -1055,15 +1036,6 @@ steps:
     - { do: submit, name: ans, expect: {} }
     - { do: choose, name: c, text: "yes", expect: {} }
     - { do: submit, name: c, expect: { shows: "[answer] [answer] Good job!Nice. | Good job! | Good job!Nice." } }
-expectedFailures:
-    cells:
-        ref: "#2993"
-        reason: "feedbackText and feedbackCodes on a choice are unsupported attributes, and an award or an answer has no feedbacks"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unsupported-attribute at "<choice name=\"ch\" credit=\"1\" feedbackText=\"Nice.\" '
-            - 'unexpected error cells-unknown-prop at "$c.feedbacks"'
-            - "after step 4 (submit): shows"
 ```
 
 ### feedback.answer-feedbacks: `$ans.feedbacks` is the feedback of what was awarded at the last submission
@@ -1096,14 +1068,9 @@ steps:
 expectedFailures:
     cells:
         ref: "#2991"
-        reason: "an answer has no feedbacks"
+        reason: "$ans.feedbacks is one text, not a list: its entry $ans.feedbacks[1] with none is empty, not missing"
         fails:
             - "after the load: shows"
-            - 'unexpected error cells-unknown-prop at "$ans.feedbacks"'
-            - 'unexpected error cells-unknown-prop at "$ans.feedbacks[1]"'
-            - "after step 2 (submit): shows"
-            - "after step 4 (submit): shows"
-            - "after step 5 (reload): shows"
             - "after step 7 (submit): shows"
 ```
 
@@ -1123,15 +1090,6 @@ steps:
     - { do: submit, name: ans, expect: { shows: "[answer] all: A B | n: 2 | 1" } }
     - { do: typeMath, name: mi, value: "1.5", expect: {} }
     - { do: submit, name: ans, expect: { shows: "[answer] all: A | n: 1 | 0.4" } }
-expectedFailures:
-    cells:
-        ref: "#2991"
-        reason: "an answer has no feedbacks"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unknown-prop at "$ans.feedbacks"'
-            - "after step 2 (submit): shows"
-            - "after step 4 (submit): shows"
 ```
 
 ### feedback.codes: `feedbackCodes` names texts given by `<feedbackDefinition>`s or built in
@@ -1292,24 +1250,6 @@ steps:
     - { do: submit, name: ans, expect: { shows: "[answer] ans: eek | ci: eek | 1 1 | 0" } }
     - { do: choose, name: ci, text: monkey, expect: {} }
     - { do: submit, name: ans, expect: { shows: "[answer] ans: | ci: | 0 0 | 0" } }
-expectedFailures:
-    cells:
-        ref: "#2993 #2991 #2995"
-        reason: "a choice has no feedbackText or feedbackCodes, and an answer and a choice input no feedbacks"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unsupported-attribute at "<choice feedbackCodes=\"catsays\" credit=\"0.5\">cat</'
-            - 'unexpected error cells-unsupported-attribute at "<choice feedbackCodes=\"DogSays dogalsosays\" credit=\"1\">'
-            - 'unexpected error cells-unsupported-attribute at "<choice feedbackText=\"eek\">mouse</choice>"'
-            - 'unexpected error cells-unknown-prop at "$ans.feedbacks"'
-            - 'unexpected error cells-unknown-prop at "$ci.feedbacks"'
-            - 'unexpected error cells-unknown-prop at "$ci.numFeedbacks"'
-            - "after step 1 (choose): shows"
-            - "after step 2 (submit): shows"
-            - "after step 3 (choose): shows"
-            - "after step 4 (submit): shows"
-            - "after step 6 (submit): shows"
-            - "after step 8 (submit): shows"
 ```
 
 ```yaml case
@@ -1328,15 +1268,4 @@ steps:
     - { do: submit, name: ans, expect: { shows: "[answer] meow | 0.5" } }
     - { do: choose, name: ci, text: dog, expect: {} }
     - { do: submit, name: ans, expect: { shows: "[answer] grr | 0" } }
-expectedFailures:
-    cells:
-        ref: "#2993, #2991"
-        reason: "a choice has no feedbackText, and an answer no feedbacks"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unsupported-attribute at "<choice feedbackText=\"meow\" credit=\"0.5\">cat</choice>"'
-            - 'unexpected error cells-unsupported-attribute at "<choice feedbackText=\"grr\" credit=\"-1\">dog</choice>"'
-            - 'unexpected error cells-unknown-prop at "$ans.feedbacks"'
-            - "after step 2 (submit): shows"
-            - "after step 4 (submit): shows"
 ```
