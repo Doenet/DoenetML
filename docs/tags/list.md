@@ -19,7 +19,9 @@ being phased out (#2678). Each is read as a `<list>` with that `type`, `type="nu
 `"text"`, with a deprecation warning at the tag. Everything a `<list>` of that type does, it does:
 its items are references, values written, the values an operator, a sampler or a repeat makes; its
 entries are read by index, a computed one included, in a formula; `displayDecimals` and the other
-display settings reach its entries; `copy` and `copyWithState` copy it as they copy a list.
+display settings reach its entries; a `<conditionalContent>` among its items stands for the case it
+shows, as one around whole lists shows the list of its case (CHOICES-1.8); `copy` and
+`copyWithState` copy it as they copy a list.
 
 ```yaml case
 name: a numberList's items are references and values, read by a computed index in a formula
@@ -193,7 +195,7 @@ expectedFailures:
 
 ```yaml case
 principle: CHOICES-1.8
-name: "# Pinning: a conditional around whole lists shows the list of the case it shows"
+name: a conditional around whole lists shows the list of the case it shows
 doenetML: |
     <booleanInput name="b"/>
     <conditionalContent><case condition="$b"><textList>a b</textList></case><else><textList>c d e</textList></else></conditionalContent>
