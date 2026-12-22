@@ -785,6 +785,16 @@
                 {
                     "diff": "pixels",
                     "issue": 3960
+                },
+                {
+                    "diff": "style:aside:font-size",
+                    "issue": 3350,
+                    "note": "division port (b9a469f0), Y2 investigating"
+                },
+                {
+                    "diff": "style:aside:vertical-align",
+                    "issue": 3350,
+                    "note": "division port (b9a469f0), Y2 investigating"
                 }
             ]
         },
