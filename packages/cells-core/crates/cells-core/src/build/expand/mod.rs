@@ -119,6 +119,8 @@ pub(in crate::build) enum Resolved {
 #[derive(Debug, Clone)]
 pub(in crate::build) struct ChoiceInst {
     pub(in crate::build) comp: CompIdx,
+    /// The choice it instantiates.
+    pub(in crate::build) cid: ChoiceId,
     /// The scope of each built branch (a select's picks in order; every
     /// case of a reactive choice).
     pub(in crate::build) scopes: Vec<ScopeId>,
