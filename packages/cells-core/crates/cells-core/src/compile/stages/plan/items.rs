@@ -151,7 +151,11 @@ impl Planning<'_> {
         let el = self.rd.own_row(t, e);
         let def = el.component_type.def();
         // A repeat outlining made (a matrix input's row) names nothing.
-        (el.node != NodeId::NONE && self.rd.attr_name_str(el.node, "valueName").is_some())
+        (el.node != NodeId::NONE
+            && self
+                .rd
+                .attr_name_str(el.attr_node(self.rd.dast, "valueName"), "valueName")
+                .is_some())
             || (def.item.is_some() && !def.children.built())
     }
 }
