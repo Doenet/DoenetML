@@ -66,6 +66,9 @@ fn item(ctx: &mut ItemCtx<'_>) -> prop::text::Planned {
     let args = vec![ctx.owner(at.original), ctx.index(), ctx.owner(at.by)];
     prop::text::Planned {
         value: Wire::computed(OpSpec::Sym(SymKind::SplitPiece), args),
+        numCharacters: crate::components::values::text::num_characters(
+            prop::text::Props::PORTS.value,
+        ),
     }
 }
 

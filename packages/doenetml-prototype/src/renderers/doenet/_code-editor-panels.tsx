@@ -37,6 +37,8 @@ import {
     type DiagnosticRecord,
 } from "@doenet/utils";
 import { renderDiagnosticMarkdownHtml } from "@doenet/utils/diagnostics/renderDiagnosticMarkdownHtml";
+import { MathJax } from "better-react-mathjax";
+import me from "math-expressions";
 
 // Injected by vite
 declare const DOENETML_VERSION: string;
@@ -67,6 +69,66 @@ export function diagnosticsByTab(diagnostics: DiagnosticRecord[]) {
     };
 }
 export type DiagnosticsByTab = ReturnType<typeof diagnosticsByTab>;
+
+/** An answer's submission, as the responses tab lists it. */
+export type SubmittedResponse = {
+    answerId: string;
+    response: ReactElement;
+    creditAchieved: number;
+    submittedAt: string;
+};
+
+const MATH_TYPES = ["math", "point", "matrix", "vector"];
+
+/** One value of a response, math typeset, as the current viewer's
+ * `formatResponse` shows it. */
+function formatValue(value: unknown, componentType: string, key: number) {
+    if (MATH_TYPES.includes(componentType)) {
+        const expr = me
+            .fromAst(value as any)
+            .round_numbers_to_precision_plus_decimals(6, 2);
+        return (
+            <MathJax key={key} inline dynamic>
+                {"\\(" + expr.toLatex() + "\\)"}
+            </MathJax>
+        );
+    }
+    return <span key={key}>{String(value)}</span>;
+}
+
+/** A submitted response, as the current viewer's `formatResponse` shows
+ * it: each of its parts on a line, after the name of its source if it
+ * has one, a list's entries with commas. */
+export function formatResponse(
+    response: unknown[],
+    componentTypes: string[],
+    responseSources?: (string | null)[],
+): ReactElement {
+    return (
+        <>
+            {response.map((v, i) => {
+                const componentType = componentTypes[i];
+                const entryType = componentType?.endsWith("List")
+                    ? componentType.slice(0, -"List".length)
+                    : undefined;
+                const source = responseSources?.[i];
+                return (
+                    <div style={{ whiteSpace: "pre-line" }} key={i}>
+                        {source ? `${source}: ` : null}
+                        {entryType !== undefined && Array.isArray(v)
+                            ? v.map((entry, j) => (
+                                  <React.Fragment key={j}>
+                                      {j > 0 ? ", " : null}
+                                      {formatValue(entry, entryType, j)}
+                                  </React.Fragment>
+                              ))
+                            : formatValue(v, componentType, 0)}
+                    </div>
+                );
+            })}
+        </>
+    );
+}
 
 function TabTrigger({
     id,
@@ -383,10 +445,12 @@ export function CodeEditorTabPanels({
     showAccessibilityAnnotations,
     setShowAccessibilityAnnotations,
     help,
+    submittedResponses,
 }: {
     store: TabStore;
     isOpen: boolean;
     showResponses: boolean;
+    submittedResponses: SubmittedResponse[];
     /** Context help's panel. */
     help: ReactNode;
     diagnostics: DiagnosticsByTab;
@@ -508,7 +572,54 @@ export function CodeEditorTabPanels({
                                 tabId="responses"
                                 className="diagnostic-panel"
                             >
-                                <h3>No submitted responses yet</h3>
+                                {submittedResponses.length === 0 ? (
+                                    <h3>No submitted responses yet</h3>
+                                ) : (
+                                    <div style={{ minWidth: "fit-content" }}>
+                                        <table>
+                                            <thead>
+                                                <tr>
+                                                    <th scope="col">
+                                                        Answer Id
+                                                    </th>
+                                                    <th scope="col">
+                                                        Response
+                                                    </th>
+                                                    <th scope="col">Credit</th>
+                                                    <th scope="col">
+                                                        Submitted
+                                                    </th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                {submittedResponses.map(
+                                                    (resp, i) => (
+                                                        <tr key={i}>
+                                                            <td>
+                                                                {resp.answerId}
+                                                            </td>
+                                                            <td>
+                                                                {resp.response}
+                                                            </td>
+                                                            <td>
+                                                                {Math.round(
+                                                                    resp.creditAchieved *
+                                                                        1000,
+                                                                ) / 10}
+                                                                %
+                                                            </td>
+                                                            <td>
+                                                                {
+                                                                    resp.submittedAt
+                                                                }
+                                                            </td>
+                                                        </tr>
+                                                    ),
+                                                )}
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                )}
                             </TabPanel>
                         )}
                         <TabPanel

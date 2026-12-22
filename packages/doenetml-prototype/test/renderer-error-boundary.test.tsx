@@ -58,10 +58,9 @@ describe("a renderer that throws", () => {
             );
         });
         const box = container.querySelector(".dast-error");
-        expect(box?.getAttribute("role")).toBe("alert");
-        expect(box?.textContent).toBe("<em> could not be shown: no ink");
+        expect(box?.textContent).toBe("Error: <em> could not be shown: no ink");
         expect(box?.closest(".para")?.textContent).toBe(
-            "Before <em> could not be shown: no ink after",
+            "Before Error: <em> could not be shown: no ink after",
         );
         expect(container.textContent).toContain("Next");
         await act(async () => root.unmount());

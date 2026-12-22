@@ -169,7 +169,7 @@ spec! {
         expect { "cc.t.value" = "hi" }
     }
 
-    case "a name of another type in another branch is an error at the reference" {
+    case "a name of another type in another branch is an error at the reference (CHOICES-1.5)" {
         doenet r#"<numberInput name="ni"/>
                   <conditionalContent name="cc">
                     <case condition="$ni = 1"><math name="x">a + 2 b</math></case>
@@ -179,7 +179,7 @@ spec! {
         diagnostics["doenet-e0094"]
     }
 
-    case "a name missing from a branch is an error at the reference" {
+    case "a name missing from a branch is an error at the reference (CHOICES-1.5)" {
         doenet r#"<numberInput name="n"/>
                   <conditionalContent name="cc">
                     <case condition="$n > 0"><number name="x">1</number></case>
@@ -233,18 +233,38 @@ spec! {
         expect { "m.value" = 1 }
     }
 
-    case "without an else, no name is named through it" {
+    case "without an else, a name every case declares is missing while none is shown" {
         doenet r#"<numberInput name="n"/>
                   <conditionalContent name="cc" condition="$n > 0"><number name="x">1</number></conditionalContent>
-                  <number>$cc.x</number>"#;
-        diagnostics["cells-not-in-interface"]
+                  <number name="m">$cc.x</number>"#;
+        expect { "m.value" = crate::program::MISSING }
+        request { "n.value" = 3 }
+        expect { "m.value" = 1 }
     }
 
-    case "a bare name inside a branch is private: it names nothing" {
+    case "a number in one case and a math in another are one type, a math" {
+        doenet r#"<booleanInput name="b"/>
+                  <conditionalContent><case condition="$b"><number name="x">1</number></case><else><math name="x">y</math></else></conditionalContent>
+                  <math name="m">$x</math>"#;
+        expect { "m.expr" = "y" }
+        request { "b.value" = 1 }
+        expect { "m.value" = 1 }
+    }
+
+    case "a bare name every branch declares names the active branch's (CHOICES-1.5)" {
         doenet r#"<numberInput name="n"/>
                   <conditionalContent name="cc"><case condition="$n > 0"><number name="x">1</number></case><else><number name="x">2</number></else></conditionalContent>
                   <number name="m">$x</number>"#;
-        diagnostics["doenet-w0104"]
+        expect { "m.value" = 2 }
+        request { "n.value" = 3 }
+        expect { "m.value" = 1 }
+    }
+
+    case "a bare name beside the choice and in it is ambiguous (NAMES-1.2)" {
+        doenet r#"<number name="x">3</number><numberInput name="n"/>
+                  <conditionalContent><case condition="$n > 0"><number name="x">1</number></case><else><number name="x">2</number></else></conditionalContent>
+                  <number name="m">$x</number>"#;
+        diagnostics["doenet-w0105"]
         expect { "m.value" = crate::program::MISSING }
     }
 
