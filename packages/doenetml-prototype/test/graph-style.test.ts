@@ -346,13 +346,13 @@ describe("a style drawn on a board", () => {
             [1, 1],
         ]);
         const sent: any[] = [];
-        sendClicked(line, (a) => sent.push(a), 7, "line", "lineClicked");
+        sendClicked(line, (a) => sent.push(a), "lineClicked");
         const fire = (e: string) =>
             (line as any).triggerEventHandlers([e], [{}]);
         fire("down");
         fire("up");
-        // One request to the core (a thunk that dispatches `lineClicked`).
-        expect(sent).toHaveLength(1);
+        // One request to the core: `lineClicked`.
+        expect(sent).toEqual(["lineClicked"]);
         fire("down");
         fire("drag");
         fire("up");

@@ -1,9 +1,7 @@
 import React from "react";
-import type { Action } from "@doenet/doenetml-worker";
 import { ActionButton, ActionButtonGroup } from "@doenet/ui-components";
 import { BasicComponentWithPassthroughChildren } from "../types";
-import { useAppDispatch, useAppSelector } from "../../state/hooks";
-import { coreActions } from "../../state/redux-slices/core";
+import { useAppSelector } from "../../state/hooks";
 import { elementsArraySelector } from "../../state/redux-slices/dast";
 import { Element } from "../element";
 import { InputLabelProps, processLabelWithMath } from "./_labeled-input";
@@ -12,6 +10,7 @@ import { useElementHtmlId } from "./ref";
 import "@doenet/ui-components/style.css";
 import "../../../../doenetml/src/Viewer/renderers/matrixInput.css";
 import { useT } from "../../i18n";
+import { useCoreAction } from "./_core-action";
 
 type MatrixInputData = {
     props: InputLabelProps & {
@@ -36,7 +35,7 @@ export const MatrixInput: BasicComponentWithPassthroughChildren<
     MatrixInputData
 > = ({ node, htmlId, ancestors }) => {
     const t = useT();
-    const dispatch = useAppDispatch();
+    const send = useCoreAction("matrixInput", node.data.id);
     const elements = useAppSelector(elementsArraySelector);
     const {
         label,
@@ -106,18 +105,6 @@ export const MatrixInput: BasicComponentWithPassthroughChildren<
         </tr>
     ));
 
-    const resize = (
-        actionName: "updateNumRows" | "updateNumColumns",
-        args: Record<string, number>,
-    ) => {
-        const action: Action = {
-            component: "matrixInput",
-            componentIdx: node.data.id,
-            actionName,
-            args,
-        };
-        dispatch(coreActions.dispatchAction(action));
-    };
     const sizeControls = (
         name: "row" | "column",
         n: number,
@@ -129,7 +116,7 @@ export const MatrixInput: BasicComponentWithPassthroughChildren<
                 <ActionButton
                     id={`${htmlId}_${name}Decrement`}
                     value={name === "row" ? "r-" : "c-"}
-                    onClick={() => resize(actionName, { [arg]: n - 1 })}
+                    onClick={() => send(actionName, { [arg]: n - 1 })}
                     disabled={!(n > 1) || disabled}
                     ariaLabel={
                         name === "row"
@@ -144,7 +131,7 @@ export const MatrixInput: BasicComponentWithPassthroughChildren<
                 <ActionButton
                     id={`${htmlId}_${name}Increment`}
                     value={name === "row" ? "r+" : "c+"}
-                    onClick={() => resize(actionName, { [arg]: n + 1 })}
+                    onClick={() => send(actionName, { [arg]: n + 1 })}
                     disabled={disabled}
                     ariaLabel={
                         name === "row"

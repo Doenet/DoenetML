@@ -1,5 +1,4 @@
 import React from "react";
-import type { Action } from "@doenet/doenetml-worker";
 import { BasicComponent } from "../types";
 import {
     AnswerSubmitContext,
@@ -7,8 +6,6 @@ import {
     withValidationState,
 } from "./_input-credit";
 import { useT } from "../../i18n";
-import { useAppDispatch } from "../../state/hooks";
-import { coreActions } from "../../state/redux-slices/core";
 import { useDescription } from "./_description";
 import {
     controlAriaProps,
@@ -21,6 +18,7 @@ import { suffixedId } from "../utils";
 import { useTypedText } from "./_typed-text";
 import { OnBoardContext } from "./on-board";
 import { useMathSlotEditing, usePlacementDescription } from "./_math-slots";
+import { useCoreAction } from "./_core-action";
 
 type TextInputData = {
     props: {
@@ -50,8 +48,8 @@ function sizeToCSS(size: Size | undefined): string | undefined {
 
 /** A text field. Every keystroke is sent; Enter and blur commit it. */
 export const TextInput: BasicComponent<TextInputData> = ({ node, htmlId }) => {
-    const dispatch = useAppDispatch();
     const id = node.data.id;
+    const send = useCoreAction("textInput", id);
     const {
         immediateValue: value,
         expanded: expandedProp,
@@ -95,17 +93,9 @@ export const TextInput: BasicComponent<TextInputData> = ({ node, htmlId }) => {
     );
 
     const sendTyped = React.useCallback(
-        (text: string) => {
-            const action: Action = {
-                component: "textInput",
-                componentIdx: id,
-                actionName: "updateImmediateValue",
-                args: { text },
-            };
-            // Settles once the core's answer is in the store.
-            return dispatch(coreActions.dispatchAction(action));
-        },
-        [dispatch, id],
+        // Settles once the core's answer is in the store.
+        (text: string) => send("updateImmediateValue", { text }),
+        [send],
     );
     const [text, type] = useTypedText(value, sendTyped);
     const submit = React.useContext(AnswerSubmitContext);
@@ -122,12 +112,7 @@ export const TextInput: BasicComponent<TextInputData> = ({ node, htmlId }) => {
     }, [text, slotEditing]);
 
     const updateValue = () => {
-        const action: Action = {
-            component: "textInput",
-            actionName: "updateValue",
-            componentIdx: id,
-        };
-        dispatch(coreActions.dispatchAction(action));
+        send("updateValue");
     };
 
     // `DoenetViewer`'s classes.
