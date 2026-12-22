@@ -21,7 +21,7 @@ describe("Prototype matrixInput tag Tests", { tags: ["@group2"] }, function () {
 
     knownFailure(
         "#2927",
-        "the prototype draws no description on a matrix input",
+        "the prototype's matrix input is no table in an `<id>-container`, as DoenetViewer's is",
         "with description",
         () => {
             loadPrototype(`
@@ -72,7 +72,7 @@ describe("Prototype matrixInput tag Tests", { tags: ["@group2"] }, function () {
 
     knownFailure(
         "#2927",
-        "the prototype draws no description on a matrix input",
+        "the prototype's matrix input is no table in an `<id>-container`, as DoenetViewer's is",
         "without description",
         () => {
             loadPrototype(`
