@@ -1313,6 +1313,15 @@ describe("a graph drawn in a graph", () => {
             "it is drawn as a graph inside a graph, which is described by its kind alone: no xMin to check",
         ]);
     });
+
+    it("isn't said of a graph drawn outside a graph, for a field it doesn't have", () => {
+        expect(
+            rendersDifferences(
+                { position: "upperleft" },
+                describeGraph(JS_GRAPH),
+            ),
+        ).toEqual(["it is drawn as a graph, which has no position"]);
+    });
 });
 
 describe("rendersDifferences", () => {

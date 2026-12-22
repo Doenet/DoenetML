@@ -1203,7 +1203,7 @@ export function rendersDifferences(
         }
         if (!(field in gotFields)) {
             differences.push(
-                got.kind === "graph"
+                got.kind === "graph" && Object.keys(gotFields).length === 1
                     ? `it is drawn as a graph inside a graph, which is described by its kind alone: no ${field} to check`
                     : showsCorrectness && /^titleColor/.test(field)
                       ? `its title isn't drawn in a colored bar (it is neither boxed nor collapsible): no ${field}`
