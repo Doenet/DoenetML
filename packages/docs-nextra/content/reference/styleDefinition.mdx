@@ -53,7 +53,14 @@ The styles a `<styleDefinition>{:dn}` starts from are those of the active **styl
 </graph>
 ```
 
-
+```yaml expect
+expect:
+    renders:
+        thickRedLine: { style: { lineColor: "#D4042D", lineWidth: 4 } }
+        defLine: { style: { lineColor: "#D4042D", lineWidth: 2 } }
+        redCircle: { style: { markerColor: "#D4042D", markerStyle: circle, markerSize: 6 } }
+        defPt: { style: { markerColor: "#D4042D", markerStyle: square } }
+```
 
 In this example, a custom style has been created and assigned a `styleNumber` of $10$. The custom 
 style is an adaptation of the default "red" `styleNumber` of $2$, generating a thicker line and a round rather than a square point. The

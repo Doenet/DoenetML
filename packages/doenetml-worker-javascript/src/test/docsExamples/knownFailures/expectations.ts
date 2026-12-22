@@ -3025,6 +3025,14 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
                 "after step 2 (click): p shows",
             ],
         },
+        "reference/styleDefinition.mdx#3b9dfe50b3": {
+            ref: "#2983",
+            reason: "styleDescriptionWithNoun is no property: the references in the paragraph are errors",
+            fails: [
+                'unexpected error cells-unknown-prop at "$redCircle.styleDescriptionWithNoun"',
+                'unexpected error cells-unknown-prop at "$thickRedLine.styleDescriptionWithNoun"',
+            ],
+        },
         "reference/sort.mdx#ae40cf201b": {
             ref: "#4186",
             reason: "sortByComponent from an input is an error (cells-banned): an error box in place of the sort",
