@@ -6,6 +6,18 @@ use crate::spec;
 spec! {
     text;
 
+    // CHOICES-1.3 (#3837): a text holding a conditional is the text of
+    // the case shown, the empty text while none holds.
+    case "a conditional in a text is the case it shows" {
+        doenet r#"<mathInput name="n" prefill="3"/>
+                  <text name="h"><conditionalContent><case condition="$n > 9">A</case><else>$n</else></conditionalContent></text>
+                  <setup><text name="animal">fox</text></setup><booleanInput name="b"/>
+                  <text name="t">[<conditionalContent condition="$b">The $animal <text>jumps</text>.</conditionalContent>]</text>"#;
+        expect { "h.value" = "3", "t.value" = "[]" }
+        request { "n.value" = 12, "b.value" = 1 }
+        expect { "h.value" = "A", "t.value" = "[The fox jumps.]" }
+    }
+
     case "a copy of a number as a text is the number's text (COPIES-1.8)" {
         doenet r#"<numberInput name="n" value="3"/><text name="t" copy="$n"/>"#;
         // It reads the number as an extend does, so a later change to

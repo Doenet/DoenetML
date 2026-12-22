@@ -106,6 +106,13 @@ component! {
         numSubmittedResponses: by_planner,
         // How many responses it records (#3706).
         numResponses: by_planner,
+        // With several responses, their values joined by commas (the
+        // submitted ones empty before the first submission): what a bare
+        // `$a.currentResponses` and `$a.submittedResponses` show, as the
+        // current core's lists do (row 100). Read by position; planned
+        // only where the document names them (ADR 0127).
+        currentResponses: by_planner { private, derived, text },
+        submittedResponses: by_planner { private, derived, text },
         // What its button says: the `submitLabel` written, else as
         // correctness is shown (answer.submit-label).
         submitLabel: by_planner { text, rendered },
@@ -175,6 +182,9 @@ component! {
         // Whether a choice submitted for less than full credit is disabled
         // (#3760), read by its submit.
         disableWrongChoices: Written,
+        // Whether its math inputs show a preview of what is typed, unless
+        // one writes its own (CORE-REQUESTS row 36), read by the view.
+        showPreview: Written,
     }
     actions { submitAnswer: submit }
     machinery: Answer,

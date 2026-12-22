@@ -344,6 +344,29 @@ export const RENDERER_ACTIONS: Record<string, Record<string, Resolver>> = {
             action: "updateValue",
         }),
     },
+    // What a reader typed into a spreadsheet's grid: Handsontable's
+    // changes, `[row, column, before, after]` each, from 0, as the current
+    // core's `onChange` takes them; a cleared cell is the empty text. The
+    // core writes each place's text (ADR 0133).
+    spreadsheet: {
+        onChange: (t, c, { changes }) => {
+            if (!Array.isArray(changes)) return { kind: "none" };
+            const args: number[] = [];
+            for (const change of changes) {
+                if (!Array.isArray(change)) continue;
+                const [row, col, , value] = change;
+                if (typeof row !== "number" || typeof col !== "number") {
+                    continue;
+                }
+                const text =
+                    value === null || value === undefined ? "" : String(value);
+                args.push(row, col, t.core.typed_text(text));
+            }
+            return args.length
+                ? { kind: "act", component: c, action: "onChange", args }
+                : { kind: "none" };
+        },
+    },
     booleanInput: {
         updateBoolean: (t, c, { boolean }) => ({
             kind: "request",
@@ -510,16 +533,19 @@ export const RENDERER_ACTIONS: Record<string, Record<string, Resolver>> = {
         ),
         reflectPolygon: reflect,
     },
-    // The core snaps and clamps (ADR 0003): a slider of numbers written
-    // in it takes the value on what it is moved to, which its value is the
-    // nearest item to (`write_prop`, slider.items).
+    // The core snaps and clamps (ADR 0003): a slider of values written in
+    // it takes the value on what it is moved to, which its value is the
+    // nearest item to, or the text it is (`write_prop`, slider.items).
     slider: {
-        changeValue: (t, c, { value }) => ({
-            kind: "request",
-            pairs: [
-                [cellOf(t, c, t.core.write_prop(c, "value")), Number(value)],
-            ],
-        }),
+        changeValue: (t, c, { value }) => {
+            const cell = cellOf(t, c, t.core.write_prop(c, "value"));
+            // A slider of texts takes a text.
+            const written =
+                t.core.cell_holds(cell) === "text"
+                    ? t.core.typed_text(String(value))
+                    : Number(value);
+            return { kind: "request", pairs: [[cell, written]] };
+        },
     },
     numberInput: {
         updateValue: (t, c, { value }) => ({

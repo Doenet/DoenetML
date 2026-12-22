@@ -40,11 +40,15 @@ spec! {
     case "a range from a constant" {
         doenet r#"<number name="n">7</number>
                   <selectPrimeNumbers name="s" from="$n" to="$n" />"#;
+        // Its variants may repeat (CHOICES-2.10).
+        diagnostics["doenet-i0027"]
         expect { "s.numbers" = 7 }
     }
 
     case "excluded combinations are avoided (ADR 0079)" {
         doenet r#"<selectPrimeNumbers name="s" numToSelect="2" to="3" excludeCombinations="(2, 3)"/>"#;
+        // Its variants may repeat (CHOICES-2.10).
+        diagnostics["doenet-i0032"]
         expect { "s.numbers" = [3, 2] }
     }
 
@@ -55,6 +59,8 @@ spec! {
 
     case "a numToSelect from a chain of numbers and maths written after it" {
         doenet r#"<selectPrimeNumbers numToSelect="$n" withReplacement name="s" from="1020" to="1050"/><setup><number extend="$n3" name="n2"/><math extend="$num1" name="n"/><math name="num1">$n2+$num2+2</math><math name="num2">$n3+$num3</math><number extend="$num3" name="n3"/><number name="num3">1</number></setup>"#;
+        // Its variants may repeat (CHOICES-2.10).
+        diagnostics["doenet-i0023"]
         expect { "s.numItems" = 5, "s.number6" = crate::program::MISSING }
     }
 }

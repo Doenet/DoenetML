@@ -229,6 +229,12 @@ impl<'a> Rows<'a> {
         &self.whole.outlined(t).ref_children
     }
 
+    /// The children of template `t` itself: a choice's branch's, an
+    /// iteration's.
+    pub(super) fn template_children(&self, t: TemplateId) -> &'a [Child] {
+        &self.whole.outlined(t).children
+    }
+
     /// The repeat or choice template `t` belongs to, with its template.
     pub(super) fn template_parent(&self, t: TemplateId) -> Option<(TemplateId, ElemId)> {
         self.whole.outlined(t).parent

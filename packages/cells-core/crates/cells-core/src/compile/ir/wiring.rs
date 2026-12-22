@@ -727,13 +727,20 @@ impl ElemWiring {
 
     /// Whether `port` is planned as a given value: a number, or an
     /// expression (a math input's typed one, which a copy shares or seeds).
-    /// A given text is not: a text setting a copy doesn't write (a
-    /// `<video>`'s `size`) follows the copy's own settings.
-    pub(in crate::compile) fn is_given(&self, port: Port) -> bool {
-        matches!(
-            self.props[port.index()],
-            Some(Source::Leaf(Leaf::Given(_) | Leaf::GivenMath(_)))
-        )
+    /// A given text is when it is content, or an input's `prefill` (what a
+    /// `<textInput>` holds), and not when a setting: a text setting a copy
+    /// doesn't write (a `<video>`'s `size`) follows the copy's own
+    /// settings.
+    pub(in crate::compile) fn is_given(&self, port: Port, id: GivenId) -> bool {
+        match self.props[port.index()] {
+            Some(Source::Leaf(Leaf::Given(_) | Leaf::GivenMath(_))) => true,
+            Some(Source::Leaf(Leaf::GivenText(_))) => match id {
+                GivenId::Children(_) => true,
+                GivenId::Attr(a, _) => a.name() == "prefill",
+                _ => false,
+            },
+            _ => false,
+        }
     }
 
     /// Every port's source, by [`Port::index`], and how many points the list
