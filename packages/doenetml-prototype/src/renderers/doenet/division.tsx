@@ -11,7 +11,17 @@ import { useAppDispatch, useAppSelector } from "../../state/hooks";
 import { darkModeSelector } from "../../state/redux-slices/global";
 import { coreActions } from "../../state/redux-slices/core";
 
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import type { IconProp } from "@fortawesome/fontawesome-svg-core";
+import {
+    faCaretDown as twirlIsOpen,
+    faCaretRight as twirlIsClosed,
+} from "@fortawesome/free-solid-svg-icons";
+import { suffixedId } from "../utils";
+import { ClickToToggle, DisclosureButton } from "./_disclosure";
+
 import "./division.css";
+import "../../../../doenetml/src/Viewer/renderers/section.css";
 
 type DivisionData = {
     props: {
@@ -156,6 +166,107 @@ export const Division: BasicComponentWithPassthroughChildren<DivisionData> = ({
                 ) : null}
                 {children}
                 <SubmitAllButton node={node as any} htmlId={htmlId} />
+            </Container>
+        );
+    }
+
+    // Collapsible: as `DoenetViewer` draws it (#2927), its container (the
+    // view's `containerTag`) around a bordered box: a heading box, whose
+    // heading (`<id>_title`) holds a native button (`DisclosureButton`)
+    // with a caret, the title and "(click to open)", then its content
+    // (`<id>_content`) while it is open. The button has no handler of its
+    // own: Enter and Space make it fire a `click`, which reaches the
+    // heading box's, so a click anywhere in the box and a key on the button
+    // ask the core alike. Whether it is open is the core's (ADR 0084).
+    if (collapsible) {
+        const Container = node.data.props.containerTag ?? "section";
+        const level = Math.min(
+            Math.max(node.data.props.divisionDepth ?? 1, 0),
+            5,
+        );
+        const Heading = `h${level + 1}` as "h1";
+        const headingText =
+            titleElmId != null ? (
+                <>
+                    {node.data.props.titlePrefix}
+                    {title}
+                </>
+            ) : (
+                `${xrefLabel?.label ?? ""} ${codeNumber ?? ""}`.trim()
+            );
+        const hasTitleText = titleElmId != null || headingText !== "";
+        const contentId = suffixedId(htmlId, "_content");
+        const toggle = () => {
+            const action: Action = {
+                component: elmType,
+                actionName: open ? "closeSection" : "revealSection",
+                componentIdx: node.data.id,
+                args: {},
+            };
+            dispatch(coreActions.dispatchAction(action));
+        };
+        return (
+            <Container
+                id={htmlId}
+                ref={visibilityRef as any}
+                style={{ margin: "12px 0" }}
+            >
+                <div
+                    style={{
+                        border: "var(--mainBorder)",
+                        borderRadius: "var(--mainBorderRadius)",
+                        marginTop: "24px",
+                    }}
+                >
+                    <div
+                        className={`section-heading-${htmlId ?? node.data.id}`}
+                        style={{
+                            padding: "6px",
+                            backgroundColor: headingColor,
+                            borderTopLeftRadius: "var(--mainBorderRadius)",
+                            borderTopRightRadius: "var(--mainBorderRadius)",
+                            cursor: "pointer",
+                            borderBottom: open ? "var(--mainBorder)" : "none",
+                        }}
+                        onClick={toggle}
+                    >
+                        <Heading
+                            id={suffixedId(htmlId, "_title")}
+                            style={{ marginBlockStart: 0, marginBlockEnd: 0 }}
+                        >
+                            <DisclosureButton
+                                className="section-disclosure-button"
+                                open={open}
+                                contentId={contentId}
+                            >
+                                <FontAwesomeIcon
+                                    icon={
+                                        (open
+                                            ? twirlIsOpen
+                                            : twirlIsClosed) as IconProp
+                                    }
+                                />{" "}
+                                {headingText}{" "}
+                                <ClickToToggle
+                                    open={open}
+                                    inName={!hasTitleText}
+                                />
+                            </DisclosureButton>
+                        </Heading>
+                    </div>
+                    {open ? (
+                        <div
+                            id={contentId}
+                            style={{ display: "block", padding: "6px" }}
+                        >
+                            {children}
+                            <SubmitAllButton
+                                node={node as any}
+                                htmlId={htmlId}
+                            />
+                        </div>
+                    ) : null}
+                </div>
             </Container>
         );
     }
