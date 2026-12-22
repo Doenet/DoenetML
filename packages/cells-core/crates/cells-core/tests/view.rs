@@ -83,6 +83,45 @@ fn the_flags_withhold_hints_and_solutions() {
 /// hint's title read as `$h.title`, a copy of the hint, and a reference to
 /// what a solution holds are sent only when what they refer into is.
 #[test]
+fn a_document_names_its_title_as_its_heading_and_does_not_show_it_as_a_child() {
+    let doc = load(
+        r#"<document name="doc"><title name="t1">Draft</title><title name="t">Games of chance</title><p>Text</p></document>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let d = element(&root, &v, &doc, "doc");
+    // Of two titles, the last one written (REFERENCES-1.7).
+    let t = v.id_of(doc.resolve_path("t").unwrap()).unwrap();
+    assert_eq!(props(d)["title"], Value::from(t));
+    // Neither title is drawn in the body.
+    assert_eq!(shown(&root), ["document", "p"]);
+    assert!(root.elements.contains_key(&t));
+
+    let untitled = load(r#"<p name="p">Text</p>"#).unwrap();
+    let (_, root) = view(&untitled, DisplayFlags::default());
+    let FlatDastContent::Element(top) = &root.children[0] else {
+        panic!("the document");
+    };
+    assert_eq!(props(&root.elements[&top.id])["title"], Value::Null);
+}
+
+#[test]
+fn a_feedback_is_a_box_with_a_heading_while_its_condition_holds() {
+    let doc = load(
+        r#"<feedback name="yes" condition="true"><p>Shown</p></feedback>
+           <feedback name="no" condition="false"><p>Not shown</p></feedback>
+           <conditionalContent condition="true"><p>Plain</p></conditionalContent>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    // A feedback that holds is its own element; one that does not is
+    // nothing; a conditional content stands as what it shows.
+    assert_eq!(shown(&root), ["document", "feedback", "p", "p"]);
+    let yes = element(&root, &v, &doc, "yes");
+    assert_eq!(props(yes)["heading"], Value::from("Feedback"));
+}
+
+#[test]
 fn a_reference_into_withheld_content_is_withheld() {
     let doc = load(
         r#"<hint name="h"><title>A</title><title>B</title><p>x</p></hint>
