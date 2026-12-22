@@ -439,10 +439,11 @@ reload/host cases, which move to family 7.
        inputs draw no label element;
    - **Ported** whole: `prototype/sectioningTag.cy.js` (`tagSpecific/sectioning.cy.js`, 7 of
      17 pass, its skipped theorem case kept skipped as in the original) and
-     `prototype/labelTag.cy.js` (`tagSpecific/label.cy.js`, 3 of 6). Known failures: in
+     `prototype/labelTag.cy.js` (`tagSpecific/label.cy.js`, 4 of 6). Known failures: in
      sectioning, an untitled aside's title, the `boxed` prop and a ref to an untitled
      section (CORE-REQUESTS rows 105–107), and postponeRendering and an untitled problem's list id (#3960,
-     Y2); in label, markup inside an input's label keeps no ids (#3348, H).
+     Y2); in label, a matrixInput's label drops its markup ids (#3348, H) and a copy of a
+     label loses its markup (sent to L).
    - **Ported** whole after all: `prototype/tabularTag.cy.js` (`tagSpecific/tabular.cy.js`,
      the cell padding, all 5 pass) and `prototype/mathdisplayTag.cy.js`
      (`tagSpecific/mathdisplay.cy.js`). In mathdisplay, the 4 numbered-equation cases are
@@ -450,9 +451,8 @@ reload/host cases, which move to family 7.
    - MathJax:
      - `tagSpecific/mathdisplay.cy.js`
      - `tagSpecific/mathEmbeddedInputs.cy.js`: **ported** whole in
-       `prototype/mathEmbeddedInputsTag.cy.js`, with the same classes and ids. 21 of 22
-       pass; the known failure is an expression that doesn't follow `$mi.immediateValue`
-       as the reader types into a field embedded in it (CORE-REQUESTS row 39).
+       `prototype/mathEmbeddedInputsTag.cy.js`, with the same classes and ids. All 22
+       pass.
      - `tagSpecific/paragraphmarkup.cy.js`
      - `tagSpecific/label.cy.js`
    - Structure:
