@@ -1638,35 +1638,28 @@ describe(
             });
         });
 
-        knownFailure(
-            "#2928",
-            "the prototype math input has no preview",
-            "MathInput preview open with valid math passes accessibility checks",
-            () => {
-                cy.window().then(async (win) => {
-                    win.postMessage(
-                        {
-                            usePrototype: true,
-                            doenetML: `
+        it("MathInput preview open with valid math passes accessibility checks", () => {
+            cy.window().then(async (win) => {
+                win.postMessage(
+                    {
+                        usePrototype: true,
+                        doenetML: `
     <p><mathInput name="mi" showPreview /></p>
                     `,
-                        },
-                        "*",
-                    );
-                });
-
-                cy.get("#mi textarea").focus().type("x+1", { force: true });
-                cy.wait(600);
-                cy.get("#mi [data-test='MathInput Preview']").should(
-                    "be.visible",
+                    },
+                    "*",
                 );
-                cy.get("#mi-preview .MathJax").should("exist");
+            });
 
-                cy.checkAccessibility([".doenet-document"], {
-                    onlyWarnImpacts: ["moderate", "minor"],
-                });
-            },
-        );
+            cy.get("#mi textarea").focus().type("x+1", { force: true });
+            cy.wait(600);
+            cy.get("#mi [data-test='MathInput Preview']").should("be.visible");
+            cy.get("#mi-preview .MathJax").should("exist");
+
+            cy.checkAccessibility([".doenet-document"], {
+                onlyWarnImpacts: ["moderate", "minor"],
+            });
+        });
 
         it("Virtual keyboard passes accessibility tests", () => {
             // Makes sure keyboard passes basic tests, like color contrast
