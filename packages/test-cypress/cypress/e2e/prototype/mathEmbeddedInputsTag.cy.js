@@ -315,7 +315,7 @@ describe(
 
         knownFailure(
             "#2934",
-            "the expression doesn't show $mi.immediateValue as the reader types into the field embedded in it (sent to H)",
+            "the expression doesn't show $mi.immediateValue as the reader types into the field embedded in it (CORE-REQUESTS row 39)",
             "the expression follows what the reader types, keystroke by keystroke",
             () => {
                 // `$mi.immediateValue` changes with every keystroke, and the expression

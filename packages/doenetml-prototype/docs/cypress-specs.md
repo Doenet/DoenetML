@@ -382,11 +382,11 @@ reload/host cases, which move to family 7.
      read-only case), `prototype/a11yDisclosureToggleAccessibility.cy.js` and
      `prototype/parsonsTag.cy.js` (`tagSpecific/parsons.cy.js`).
    - **Ported** whole: `prototype/matchingTag.cy.js` and `prototype/cardSortTag.cy.js`.
-     Matching passes 12 of 16. Known failures (#3349): item feedback draws no marks, ids
+     Matching passes 12 of 16. Known failures (#3349, CORE-REQUESTS rows 102–104): item feedback draws no marks, ids
      inside the items count up in the order written, a response keeps its runs of
      spaces in a select's option, and a matching's submission sends no `submitted` event.
      All 10 cardSort cases are known failures: the cells core doesn't support `<cardSort>`
-     yet (#3349).
+     yet (#3349, CORE-REQUESTS row 101).
 4. **Sliders and graph controls (drag)**, about 60 tests.
    - Specs:
      - `tagSpecific/slider.cy.js`, 9
@@ -448,7 +448,7 @@ reload/host cases, which move to family 7.
      - `tagSpecific/mathEmbeddedInputs.cy.js`: **ported** whole in
        `prototype/mathEmbeddedInputsTag.cy.js`, with the same classes and ids. 21 of 22
        pass; the known failure is an expression that doesn't follow `$mi.immediateValue`
-       as the reader types into a field embedded in it (sent to H).
+       as the reader types into a field embedded in it (CORE-REQUESTS row 39).
      - `tagSpecific/paragraphmarkup.cy.js`
      - `tagSpecific/label.cy.js`
    - Structure:

@@ -430,7 +430,7 @@ describe("Prototype Matching Tag Tests", { tags: ["@group3"] }, function () {
 
     knownFailure(
         "#3349",
-        "showItemFeedback draws no marks after Check Work (sent to L)",
+        "showItemFeedback draws no marks after Check Work (CORE-REQUESTS row 103)",
         "item feedback marks the matched items to check, and a move clears the marks",
         () => {
             post(datesDoenetML("showItemFeedback"));
@@ -479,7 +479,7 @@ describe("Prototype Matching Tag Tests", { tags: ["@group3"] }, function () {
 
     knownFailure(
         "#3349",
-        "ids inside the items count up in the order written (m:2:1), so the markup gives away which items were written together (sent to L)",
+        "ids inside the items count up in the order written (m:2:1), so the markup gives away which items were written together (CORE-REQUESTS row 104)",
         "the markup does not give away which items were written together",
         () => {
             // Shuffled, unnamed items with markup inside, so every element has
@@ -556,7 +556,7 @@ describe("Prototype Matching Tag Tests", { tags: ["@group3"] }, function () {
 
     knownFailure(
         "#3349",
-        "a response's text keeps its runs of spaces in the select's option (B: a   dog) (sent to L)",
+        "a response's text keeps its runs of spaces in the select's option (B: a   dog), a renderer item with Y2",
         "a match with no text is named by its letter; the placed list names its match",
         () => {
             post(`
@@ -646,7 +646,7 @@ describe("Prototype Matching Tag Tests", { tags: ["@group3"] }, function () {
 
     knownFailure(
         "#3349",
-        "a matching's submission sends no submitted event (the core's result lists no answer for it) (sent to L)",
+        "a matching's submission sends no submitted event (the core's result lists no answer for it) (CORE-REQUESTS row 102)",
         "the response count button is keyed by the submitted event's name",
         () => {
             // An unnamed matching's DOM id is its index; its `submitted` event

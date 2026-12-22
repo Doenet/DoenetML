@@ -176,7 +176,7 @@ describe("Prototype CardSort Tag Tests", { tags: ["@group3"] }, function () {
 
     knownFailure(
         "#3349",
-        "the cells core doesn't support <cardSort> yet",
+        "the cells core doesn't support <cardSort> yet (CORE-REQUESTS row 101)",
         "keyboard only: arrow keys choose a pile, nothing moves until Move, and the sort is solved",
         () => {
             post(sortDoenetML());
@@ -324,7 +324,7 @@ describe("Prototype CardSort Tag Tests", { tags: ["@group3"] }, function () {
 
     knownFailure(
         "#3349",
-        "the cells core doesn't support <cardSort> yet",
+        "the cells core doesn't support <cardSort> yet (CORE-REQUESTS row 101)",
         "pile numbers stay put; an emptied pile is removed and its number reused",
         () => {
             post(sortDoenetML());
@@ -379,7 +379,7 @@ describe("Prototype CardSort Tag Tests", { tags: ["@group3"] }, function () {
 
     knownFailure(
         "#3349",
-        "the cells core doesn't support <cardSort> yet",
+        "the cells core doesn't support <cardSort> yet (CORE-REQUESTS row 101)",
         "drags onto a card, a pile, New pile and the pool",
         () => {
             post(sortDoenetML());
@@ -460,7 +460,7 @@ describe("Prototype CardSort Tag Tests", { tags: ["@group3"] }, function () {
 
     knownFailure(
         "#3349",
-        "the cells core doesn't support <cardSort> yet",
+        "the cells core doesn't support <cardSort> yet (CORE-REQUESTS row 101)",
         "a drop that would change nothing shows no target, and Escape cancels a drag",
         () => {
             post(sortDoenetML());
@@ -516,7 +516,7 @@ describe("Prototype CardSort Tag Tests", { tags: ["@group3"] }, function () {
 
     knownFailure(
         "#3349",
-        "the cells core doesn't support <cardSort> yet",
+        "the cells core doesn't support <cardSort> yet (CORE-REQUESTS row 101)",
         "check work: partial credit, cards not in a pile, and marks that clear on a move",
         () => {
             post(sortDoenetML("matchPartial showItemFeedback showNumPiles"));
@@ -587,7 +587,7 @@ describe("Prototype CardSort Tag Tests", { tags: ["@group3"] }, function () {
 
     knownFailure(
         "#3349",
-        "the cells core doesn't support <cardSort> yet",
+        "the cells core doesn't support <cardSort> yet (CORE-REQUESTS row 101)",
         "reset returns every card, and a reload restores the piles",
         () => {
             enableLocalState();
@@ -623,7 +623,7 @@ describe("Prototype CardSort Tag Tests", { tags: ["@group3"] }, function () {
 
     knownFailure(
         "#3349",
-        "the cells core doesn't support <cardSort> yet",
+        "the cells core doesn't support <cardSort> yet (CORE-REQUESTS row 101)",
         "reflows at 320 px",
         () => {
             post(sortDoenetML());
@@ -653,7 +653,7 @@ describe("Prototype CardSort Tag Tests", { tags: ["@group3"] }, function () {
 
     knownFailure(
         "#3349",
-        "the cells core doesn't support <cardSort> yet",
+        "the cells core doesn't support <cardSort> yet (CORE-REQUESTS row 101)",
         "a card with no text is named by its number",
         () => {
             post(`
@@ -676,7 +676,7 @@ describe("Prototype CardSort Tag Tests", { tags: ["@group3"] }, function () {
 
     knownFailure(
         "#3349",
-        "the cells core doesn't support <cardSort> yet",
+        "the cells core doesn't support <cardSort> yet (CORE-REQUESTS row 101)",
         "the markup does not give away which cards were written together",
         () => {
             // Shuffled, unnamed cards with markup inside, so every element has
@@ -749,7 +749,7 @@ describe("Prototype CardSort Tag Tests", { tags: ["@group3"] }, function () {
 
     knownFailure(
         "#3349",
-        "the cells core doesn't support <cardSort> yet",
+        "the cells core doesn't support <cardSort> yet (CORE-REQUESTS row 101)",
         "passes axe with piles and marks showing",
         () => {
             post(sortDoenetML("matchPartial showItemFeedback"));
