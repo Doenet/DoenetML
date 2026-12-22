@@ -550,18 +550,6 @@ expect:
         - { level: 1, marks: "<choiceInput", code: doenet-a0003 }
         - { level: 1, marks: "<matrixInput", code: doenet-a0003 }
         - { level: 1, marks: "<textInput", code: doenet-a0003 }
-expectedFailures:
-    cells:
-        ref: "#3982"
-        reason: "for is refused on a label: an error at each, and the inputs it names are reported"
-        fails:
-            - 'after the load: unexpected error cells-unsupported-attribute at "<label for=\"$tiLabeled\">Your name</label>"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<label for=\"$ciLabeled\">Pick one</label>"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<label for=\"$miLabeled\">Matrix A</label>"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<label for=\"$tiInGraph\">A</label>"'
-            - 'after the load: unexpected accessibility level 1 doenet-a0003 at "<textInput"'
-            - 'after the load: unexpected accessibility level 1 doenet-a0003 at "<choiceInput"'
-            - 'after the load: unexpected accessibility level 1 doenet-a0003 at "<matrixInput"'
 ```
 
 ```yaml case
