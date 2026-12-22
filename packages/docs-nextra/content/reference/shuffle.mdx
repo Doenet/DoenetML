@@ -30,6 +30,17 @@ component that re-orders a list of referenced components and creates document va
  
 ```
 
+```yaml expect
+# Variants 1 and 2 show different orders: the shuffle is the document's only selection, and variants are unique.
+expect:
+    shows: "1 2 3 4 The shuffled list is: «a»"
+steps:
+    - do: load
+      variant: 2
+      expect: { shows: "1 2 3 4 The shuffled list is: «≠a»" }
+```
+
+
 
 
 Four `<number>{:dn}` components are defined and then re-ordered (which in turn creates document variants) using 
@@ -57,6 +68,17 @@ editor to see different variants of the document.
 </ol>
 ```
 
+```yaml expect
+# Variants 1 and 2 show different orders: the shuffle is the document's only selection, and variants are unique.
+expect:
+    shows: "«a»"
+steps:
+    - do: load
+      variant: 2
+      expect: { shows: "«≠a»" }
+```
+
+
 
 
 Four `<li>{:dn}` (list item) components are defined within an `<ol>{:dn}` (ordered list) and then re-ordered using the `<shuffle>{:dn}` component.
@@ -75,6 +97,17 @@ editor to see different variants of the document.
 
 <p>Hello, <shuffle>$animal</shuffle>!</p>
 ```
+
+```yaml expect
+# Variants 1 and 2 show different orders: the shuffle is the document's only selection, and variants are unique.
+expect:
+    shows: "chicken, duck, goose, cow Hello, «a»!"
+steps:
+    - do: load
+      variant: 2
+      expect: { shows: "chicken, duck, goose, cow Hello, «≠a»!" }
+```
+
 
 A named `<list type="text">{:dn}` is defined, then re-ordered using the `<shuffle>{:dn}` component.
 
@@ -112,6 +145,17 @@ editor to see different variants of the document.
 </tabular>
 ```
 
+```yaml expect
+# Variants 1 and 2 show different orders: the shuffle is the document's only selection, and variants are unique.
+expect:
+    shows: "Rank the flavors from 1 to 4, where 1 is your favorite. «a»"
+steps:
+    - do: load
+      variant: 2
+      expect: { shows: "Rank the flavors from 1 to 4, where 1 is your favorite. «≠a»" }
+```
+
+
 The individual `<row>{:dn}` components within a `<table>{:dn}` can be re-ordered using the `<shuffle>{:dn}` component.
 
 Select a new page variant from the pulldown menu at the top of the 
@@ -133,6 +177,12 @@ editor to see different variants of the document.
   </shuffle>
 </p>
 ```
+
+```yaml expect
+expect:
+    shows: "«a», «b», «c»"
+```
+
 
 
 A `<group>{:dn}` holding several components is moved as one item, so each formula
