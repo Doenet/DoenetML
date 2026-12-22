@@ -29,6 +29,9 @@ import {
     type EventBody,
     eventPayload,
     actionEvent,
+    experiencedEvent,
+    inputEvent,
+    INPUT_ENTRIES,
 } from "../../../doenetml-core/src/cells/bridge/events";
 import type {
     CallResult,
@@ -368,6 +371,11 @@ export class CellsCoreWorker implements DoenetCoreWorker {
                 this._restore = "unrestorable";
             }
             this._lastReported = this._cells.saveState();
+            // The document shown: the current core records it when the
+            // document is first seen; a load is when the viewer draws it.
+            const bridge = this._cells.bridge;
+            const shown = bridge ? experiencedEvent(bridge) : null;
+            if (shown) this._recordEvent(shown);
             return root;
         }
     }
@@ -381,7 +389,31 @@ export class CellsCoreWorker implements DoenetCoreWorker {
             if (reveal && !(await this._solutionViewAllowed(action))) {
                 return { payload: {} };
             }
+            // An input's value, read before an entry and after it: the
+            // current core records an entry that changed it (`answered`,
+            // `selected`).
+            const entry =
+                INPUT_ENTRIES[`${action.component}.${action.actionName}`];
+            const read = (prop?: string) => {
+                if (!prop) return undefined;
+                try {
+                    return this._cells.doc?.readProperties(
+                        action.componentIdx,
+                        [prop],
+                    )[prop];
+                } catch {
+                    return undefined;
+                }
+            };
+            const before = entry ? read(entry.prop) : undefined;
             const { response, result } = this._cells.dispatch(action, current);
+            if (entry && current() && this._cells.bridge) {
+                const event = inputEvent(this._cells.bridge, action, before, {
+                    value: read(entry.prop),
+                    text: read(entry.textProp),
+                });
+                if (event) this._recordEvent(event);
+            }
             if (reveal) {
                 this._recordEvent({
                     verb: "viewed",

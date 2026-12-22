@@ -230,6 +230,10 @@ pub mod choice {
             // #3760): essential state its `disableIfWrong` sets, from that
             // submission on. Its own, not the flag every table ends with.
             disabled: by_planner { written_by_action, read_by_action, boolean },
+            // Of a choice of a `selectMultiple` input in an answer, its
+            // `selectedRank` as the answer last submitted it, which the
+            // answer's submit copies (`submitChoice`, #3755); else 0.
+            submittedRank: by_planner { written_by_action, read_by_action },
             // Attributes read back as the current core shows them (ADR 0124).
         }
         attributes {
@@ -240,9 +244,24 @@ pub mod choice {
             feedbackText: Text,
             feedbackCodes: Text,
         }
-        actions { disableIfWrong: disable_if_wrong }
-        params { SELECTED_RANK, DISABLED }
+        actions { disableIfWrong: disable_if_wrong, submitChoice: submit_choice }
+        params { SELECTED_RANK, DISABLED, SUBMITTED_RANK }
         planner: Plan(plan),
+    }
+
+    /// `submitChoice`, which its answer's submit calls: records where it is
+    /// chosen now as where it was submitted (#3755).
+    fn submit_choice(
+        view: &crate::document::ActionView<'_>,
+        _args: &[f64],
+    ) -> Vec<crate::tick::Request> {
+        let at = Props::AT;
+        let rank = view.value(at.selectedRank);
+        // One that selects one holds no rank, and writes none.
+        if rank == view.value(at.submittedRank) {
+            return Vec::new();
+        }
+        vec![view.request(at.submittedRank, rank)]
     }
 
     /// `disableIfWrong`, which its answer's submit calls with
@@ -300,12 +319,19 @@ pub mod choice {
             |ty| matches!(ty.response(), Some(ResponseKind::Index(_))),
             "submittedChoice",
         );
+        // Of an input that selects several, inside an answer: chosen at
+        // the answer's last submission, its `submittedRank` set (#3755).
+        let in_answer = submitted_choice.as_ref().is_some_and(Option::is_some);
         let submitted = match (submitted_choice, ctx.place_among(Role::Choice)) {
             (Some(Some(sub)), Some(k)) if !multiple => {
                 let sub = wiring.hidden(sub);
                 let place = wiring.hidden(Source::constant(k as f64));
                 Wire::from(Source::computed(OpSpec::Eq, vec![sub, place]))
             }
+            _ if multiple && in_answer => Wire::from(Source::op(
+                OpSpec::Lt,
+                vec![Arg::Const(0.0), Arg::Own(Props::PORTS.submittedRank)],
+            )),
             _ => Wire::from(Source::constant(0.0)),
         };
         // Held from 0 to 1, as the current core caps a choice's credit.
@@ -366,6 +392,11 @@ pub mod choice {
             submitted,
             selectedRank: rank,
             disabled: Wire::param(param::DISABLED, 0.0),
+            submittedRank: if multiple {
+                Wire::param(param::SUBMITTED_RANK, 0.0)
+            } else {
+                Wire::constant(0.0)
+            },
             feedbackText: Wire::from(Source::Leaf(Leaf::GivenText(Some(feedback_text)))),
             feedbacks,
             numFeedbacks: num_feedbacks,

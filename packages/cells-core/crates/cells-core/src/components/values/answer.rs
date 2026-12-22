@@ -191,6 +191,11 @@ fn submit(view: &ActionView<'_>, _args: &[f64]) -> Vec<Request> {
         at.numIncorrectSubmissions,
         view.value(at.numIncorrectSubmissions) + f64::from(u8::from(before)),
     ));
+    // Each choice of an input selecting several records where it is
+    // chosen as submitted (#3755).
+    for c in view.descendants_acting("submitChoice") {
+        requests.extend(view.act(c, "submitChoice"));
+    }
     // With `disableWrongChoices`, each choice submitted for less than
     // full credit is disabled (#3760).
     if view
