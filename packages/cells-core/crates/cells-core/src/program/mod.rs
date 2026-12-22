@@ -748,9 +748,9 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
                 Some(_) => 0.0,
             }
         }
-        SymKind::SetRelation { rel } => {
+        SymKind::SetRelation { rel, lists } => {
             out[0] = match (handle(v(0)), handle(v(1))) {
-                (Some(a), Some(b)) if engine.set_relation(a, b, rel) => 1.0,
+                (Some(a), Some(b)) if engine.set_relation(a, b, rel, lists) => 1.0,
                 _ => 0.0,
             }
         }

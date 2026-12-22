@@ -247,6 +247,39 @@ spec! {
         expect { "f.value" = 1 }
     }
 
+    // boolean.lists (#3536): a `<list>` written in a boolean compares as a
+    // reference to it does, entry by entry.
+    case "a list written in it compares entry by entry (#3536)" {
+        doenet r#"<boolean name="a"><list>1 2</list> = <list>1, 2</list></boolean>
+                  <boolean name="b"><list>1 2</list> = <list>2 1</list></boolean>
+                  <boolean name="c">1 elementof <list>1 2</list></boolean>
+                  <list name="l">1 2</list><boolean name="d">1 elementof $l</boolean>
+                  <boolean name="e"><list>1 2</list> superset <list>1</list></boolean>
+                  <boolean name="f">$l superset <list>1</list></boolean>
+                  <boolean name="g">1 elementof <list>1, 2</list></boolean>
+                  <boolean name="h">(1 elementof <list>1 2</list>)</boolean>
+                  <boolean name="i"><list>1 2</list> = $l</boolean>
+                  <list name="one">5</list><boolean name="j">$one elementof {2, 5}</boolean>"#;
+        expect { "a.value" = 1, "b.value" = 0, "c.value" = 1, "d.value" = 1, "e.value" = 1, "f.value" = 1, "g.value" = 1, "h.value" = 1, "i.value" = 1, "j.value" = 1 }
+    }
+
+    // boolean.sets (#3542): an interval is the set of the reals in it.
+    case "an interval is the set of the reals in it (#3542)" {
+        doenet r#"<boolean name="a">1 elementof [1,2)</boolean>
+                  <boolean name="b">1 elementof (1,2)</boolean>
+                  <boolean name="c">1.5 elementof (1,2)</boolean>
+                  <boolean name="d">3 elementof (1,4) intersect (2,5)</boolean>
+                  <boolean name="e">{1.5} subset (1,2)</boolean>
+                  <boolean name="f">[1,2] subset (1,2)</boolean>
+                  <boolean name="g">[0,3] superset (1,2)</boolean>
+                  <boolean name="h">x elementof (1,2)</boolean>
+                  <boolean name="i">R elementof {a, R}</boolean>"#;
+        expect {
+            "a.value" = 1, "b.value" = 0, "c.value" = 1, "d.value" = 1,
+            "e.value" = 1, "f.value" = 0, "g.value" = 1, "h.value" = 0, "i.value" = 1
+        }
+    }
+
     // VALUES-1.4: a text where a boolean is wanted is a type mix, and false.
     case "a text element alone is a type mix" {
         doenet r#"<boolean name="b"><text>true</text></boolean>"#;
