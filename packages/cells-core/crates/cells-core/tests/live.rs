@@ -281,14 +281,14 @@ fn census() {
     // A section that does not aggregate holds its items' credit all the
     // same (ANSWERS-1.5, #3656): 1 more live; #3653's props, 1 more live
     // and 1 more instruction. The
-    // live cap to 241. A math's `text` and `latex` (#2987), which a
-    // choice's interface stand-in chooses among the cases' as it does
-    // every port: 8 more, dead. A conditional content's `hidden`, whether
-    // its case is not the chosen one or its `hide` is true (#2982), with
-    // the cells it reads through: 10 more, dead. An attribute echoed as a
-    // prop (ADR 0124) that a choice's interface stand-in chooses among its
-    // cases' (#3500): 3 more, dead.
-    assert!(golden[0] <= 241 && golden[1] == 485, "{golden:?}");
+    // live cap to 241. A math's `text` and `latex` (#2987) are derived
+    // props, planned only where the document reads them (ADR 0127): none.
+    // A conditional content's `hidden`, whether its case is not the chosen
+    // one or its `hide` is true (#2982), with the cells it reads through:
+    // 10 more, dead. An attribute echoed as a prop (ADR 0124) that a
+    // choice's interface stand-in chooses among its cases' (#3500): 3
+    // more, dead.
+    assert!(golden[0] <= 241 && golden[1] == 477, "{golden:?}");
 }
 
 /// At four seeds, and with every repeat at 0 to 4 iterations, the record

@@ -19,7 +19,14 @@ const started = new WeakSet<object>();
  * and throws an uncaught "Typesetting failed". Math drawn after startup is
  * typeset within the same task, so it cannot be taken away first.
  */
-export function MathJaxWhenReady({ children }: { children: string }) {
+export function MathJaxWhenReady({
+    children,
+    onTypeset,
+}: {
+    children: string;
+    /** Called once MathJax has typeset it. */
+    onTypeset?: () => void;
+}) {
     const context = React.useContext(MathJaxBaseContext);
     // Without a MathJax context (no page MathJax) the LaTeX stays text:
     // `<MathJax>` would throw.
@@ -48,7 +55,7 @@ export function MathJaxWhenReady({ children }: { children: string }) {
         return <span style={{ display: "inline" }}>{children}</span>;
     }
     return (
-        <MathJax inline dynamic>
+        <MathJax inline dynamic onTypeset={onTypeset}>
             {children}
         </MathJax>
     );

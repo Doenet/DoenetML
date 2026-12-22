@@ -21,6 +21,7 @@ import { createDoenetStore } from "../src/state/store";
 import { _dastReducerActions } from "../src/state/redux-slices/dast";
 import { Element } from "../src/renderers";
 import { initCellsCore, loadCellsDocument } from "./cellsDocument";
+import { substituteSlots } from "../src/renderers/doenet/_math-slots";
 
 const packages = resolve(__dirname, "../..");
 const store = createDoenetStore();
@@ -155,5 +156,54 @@ describe("inline markup", () => {
             expect(code.children).toHaveLength(0);
             expect(code.textContent).toBe(text);
         }
+    });
+});
+
+describe("inputs written in math", () => {
+    it("draws an m's inputs in slots over its expression", async () => {
+        const doc = await render(
+            `<p><m name="a">x = <mathInput name="mi" /> + 3</m> <m name="b">y</m></p>`,
+        );
+        const a = doc.querySelector("#a")!;
+        expect(a.className).toBe("doenet-math-root");
+        const layer = a.querySelector(":scope > .doenet-math-slot-layer")!;
+        expect(layer).not.toBeNull();
+        const slots = layer.querySelectorAll(":scope > .doenet-math-slot");
+        expect(slots).toHaveLength(1);
+        // Laid out hidden until the expression is typeset around it.
+        expect((slots[0] as HTMLElement).style.visibility).toBe("hidden");
+        expect(slots[0].querySelector("#mi")).not.toBeNull();
+        // An m with no input keeps its plain markup.
+        expect(doc.querySelector("#b")!.className).toBe("");
+    });
+
+    it("typesets each slot as a box of its input's size, with a spoken label", () => {
+        const sizes = new Map([
+            [7, { box: { width: 50, height: 20, depth: 4 }, revision: 2 }],
+        ]);
+        const latex = substituteSlots({
+            template: "x = \\doenetInputSlot{7} + \\doenetInputSlot{9}",
+            ids: [7],
+            sizes,
+            slotElementId: (id) => `s${id}`,
+            slotBaselineElementId: (id) => `b${id}`,
+            slotLabel: () => "blank",
+        });
+        expect(latex).toBe(
+            "x = \\cssId{s7}{\\mathord{\\class{doenet-math-slot-label}{\\rlap{\\text{blank}}}" +
+                "\\cssId{b7}{\\Space{0px}{0px}{0px}}" +
+                "\\class{doenet-math-slot-r2}{\\Space{50px}{20px}{4px}}}} + \\doenetInputSlot{9}",
+        );
+        // Not typeset until every slot is measured.
+        expect(
+            substituteSlots({
+                template: "\\doenetInputSlot{7}",
+                ids: [7],
+                sizes: new Map(),
+                slotElementId: String,
+                slotBaselineElementId: String,
+                slotLabel: () => "blank",
+            }),
+        ).toBeNull();
     });
 });

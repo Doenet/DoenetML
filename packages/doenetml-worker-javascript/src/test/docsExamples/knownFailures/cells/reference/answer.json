@@ -11,10 +11,6 @@
         "ref": "#2991",
         "reason": "cells-unsupported-attribute: attribute 'displayDigitsForCreditAchieved' is not supported on <answer> in this core: nothing reads it, so the tag is made without it"
     },
-    "reference/answer.mdx#93772d3103": {
-        "ref": "#2991",
-        "reason": "cells-unsupported-attribute: attribute 'inline' is not supported on <answer> in this core: nothing reads it, so the tag is made without it"
-    },
     "reference/answer.mdx#bdd73946bb": {
         "ref": "#3473",
         "reason": "cells-unsupported: unsupported: an evaluation inside math read with `format`, `splitSymbols` or `functionSymbols`"

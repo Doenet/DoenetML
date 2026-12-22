@@ -1,0 +1,19 @@
+<graph fixAxes displayXAxis="false" displayYAxis="false">
+  <point name="A" coords="(-6,6)" labelIsName />
+  <point name="B" coords="(7,4)"  labelIsName />
+  <point name="C" coords="(0,-5)" labelIsName labelPosition="bottom"/>
+
+  <lineSegment endpoints="$A $B" />
+  <lineSegment endpoints="$B $C" />
+  <lineSegment endpoints="$A $C" />
+  
+  <point name="D" styleNumber="2">($B+$C)/2</point>
+  <point name="E" styleNumber="2">($A+$C)/2</point>
+  <point name="F" styleNumber="2">($A+$B)/2</point>
+
+  <lineSegment name="AD" endpoints="$A $D" styleNumber="3" />
+  <lineSegment name="BE" endpoints="$B $E" styleNumber="3" />
+  <lineSegment name="CF" endpoints="$C $F" styleNumber="3" />
+
+  <intersection styleNumber="5">$AD $BE</intersection>
+</graph>
