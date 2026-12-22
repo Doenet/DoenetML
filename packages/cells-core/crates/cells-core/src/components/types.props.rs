@@ -197,6 +197,7 @@ pub const COMMON: &[(&str, PropType)] = &[
     ("numItems", Is(C::Integer)),
     // A math input's entries (#2996).
     ("list", ListOf(C::Math)),
+    ("matrix", Is(C::Math)),
     // How many characters a text has.
     ("numCharacters", Is(C::Integer)),
     // The most entries a list keeps.
@@ -1194,6 +1195,7 @@ impl ComponentType {
             // Whether it compares in any order (LISTS-2.3).
             NumberList | TextList | BooleanList => &[],
             MathList => &[],
+            CappedNumberList | CappedTextList | CappedBooleanList | CappedMathList => &[],
             Sequence | PointList
             | CumulativeSum | CumulativeProduct | CumulativeMin | CumulativeMax | Differences
             | SelectPrimeNumbers | SamplePrimeNumbers | IntervalList | MatrixRow | MatrixColumn

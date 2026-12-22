@@ -119,6 +119,44 @@ impl ListShape {
             .is_some_and(|n| n.starts_with("selected")))
     }
 
+    /// The table prop holding the live length of list prop `sel` (ADR
+    /// 0041 decision 2), its entries past it missing: a capped list's
+    /// `live`; a named sequence's own (`sequence_lives`), or a choice
+    /// input's places chosen (`numSelectedIndices`). None for a list
+    /// every entry of which holds a value.
+    pub fn live_of(self, sel: super::PropSel) -> Option<Live> {
+        use super::{PropAt, PropSel};
+        match sel {
+            PropSel::At(PropAt::List) => self.ty.live_len().map(Live::Prop),
+            PropSel::At(PropAt::Sequence(i)) => {
+                let name = self.sequence_name(i)?;
+                let own = self
+                    .ty
+                    .list()?
+                    .sequence_lives
+                    .iter()
+                    .find(|(s, _)| *s == name);
+                let lists = self.ty.def().submit.and_then(|s| s.lists);
+                let recorded = lists.is_some_and(|(a, b)| name == a || name == b);
+                // The submitted one is a blank until the first submission.
+                let unsubmitted = lists
+                    .filter(|&(_, b)| name == b)
+                    .and_then(|_| self.ty.prop_index("numSubmissions"));
+                match own {
+                    Some(&(_, live)) => self.ty.prop_index(live).map(Live::Prop),
+                    None if !self.sequence_is_full(i) => {
+                        self.ty.prop_index("numSelectedIndices").map(Live::Prop)
+                    }
+                    // An answer's recorded places, missing past their
+                    // length, which no prop holds.
+                    None if recorded => Some(Live::Counted { unsubmitted }),
+                    None => None,
+                }
+            }
+            _ => None,
+        }
+    }
+
     /// Whether the list is capped, and so has a hide sequence
     /// ([`super::ListProp::live`]).
     pub(crate) fn capped(self) -> bool {
@@ -281,4 +319,18 @@ pub(super) fn entry_row_type(entry: EntryKind) -> ComponentType {
         EntryKind::Point => Role::ListPoint,
     }
     .ty()
+}
+
+/// Where a list's live length is ([`ListShape::live_of`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Live {
+    /// The table prop at this position.
+    Prop(usize),
+    /// Its entries that hold a value, each missing past the length; one
+    /// more, a blank, while the table prop at `unsubmitted` (an answer's
+    /// `numSubmissions`) is 0.
+    Counted {
+        /// The count of submissions, while 0 of which it is a blank.
+        unsubmitted: Option<usize>,
+    },
 }
