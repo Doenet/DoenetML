@@ -4,7 +4,7 @@ import { useAppDispatch } from "../../state/hooks";
 import { coreActions } from "../../state/redux-slices/core";
 import "../../../../doenetml/src/Viewer/renderers/utils/clickTarget.css";
 
-type ClickTargetType = "text" | "number" | "image";
+type ClickTargetType = "text" | "number" | "image" | "label";
 
 /**
  * Controls a click target can sit in, or bring in with its content (a
@@ -45,12 +45,17 @@ export function ClickTarget({
     id,
     clickTarget,
     block = false,
+    ariaDetails,
     children,
 }: {
     type: ClickTargetType;
     id: number;
     clickTarget: boolean | undefined;
     block?: boolean;
+    /** The id of its content's description: the button, whose content is
+     * presentational to a screen reader, carries it, as `DoenetViewer`'s
+     * `ClickTargetButton`'s `ariaDetails`. */
+    ariaDetails?: string;
     children: React.ReactNode;
 }) {
     const send = useSendClickAction(type, id);
@@ -83,6 +88,7 @@ export function ClickTarget({
             ref={ref}
             role="button"
             tabIndex={0}
+            aria-details={ariaDetails}
             className={
                 block
                     ? "doenet-click-target doenet-click-target--block"

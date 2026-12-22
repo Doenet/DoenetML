@@ -1,7 +1,12 @@
 import React from "react";
 import type { Action } from "@doenet/doenetml-worker";
 import { BasicComponent } from "../types";
-import { AnswerSubmitContext, useInputValidationState } from "./_input-credit";
+import {
+    AnswerSubmitContext,
+    useInputValidationState,
+    withValidationState,
+} from "./_input-credit";
+import { useT } from "../../i18n";
 import { useAppDispatch } from "../../state/hooks";
 import { coreActions } from "../../state/redux-slices/core";
 import { useDescription } from "./_description";
@@ -15,7 +20,7 @@ import "../../../../doenetml/src/Viewer/renderers/textInput.css";
 import { suffixedId } from "../utils";
 import { useTypedText } from "./_typed-text";
 import { OnBoardContext } from "./on-board";
-import { useMathSlotEditing } from "./_math-slots";
+import { useMathSlotEditing, usePlacementDescription } from "./_math-slots";
 
 /** Validation state for answer submissions */
 export type ValidationState =
@@ -59,8 +64,21 @@ export const TextInput: BasicComponent<TextInputData> = ({ node, htmlId }) => {
         colorCorrectness = true,
         width: widthProp,
         height: heightProp,
-        ...labelProps
+        ...ownLabelProps
     } = node.data.props;
+    // With no label, no `<label for>` and no short description of its own,
+    // it is described by where it is drawn, as `DoenetViewer`'s core
+    // describes it (Input.js `describeAsMathBlank`): in an expression, by
+    // the expression it is a gap in ("x = blank + 3"), as a mathInput.
+    const placement = usePlacementDescription();
+    const labelProps =
+        placement &&
+        !ownLabelProps.shortDescription?.trim() &&
+        !ownLabelProps.label?.trim() &&
+        !ownLabelProps.externalLabel?.trim() &&
+        ownLabelProps.externalLabelElementId == null
+            ? { ...ownLabelProps, shortDescription: placement }
+            : ownLabelProps;
     // On a graph, as JSXGraph draws it: one line, and a relative width,
     // with no column to be a share of, falls back to 100px
     // (`BOARD_INPUT_FALLBACK_WIDTH`).
@@ -75,6 +93,7 @@ export const TextInput: BasicComponent<TextInputData> = ({ node, htmlId }) => {
     // needs the row stretched to the column to measure itself against.
     const stretch = expanded && widthProp?.isAbsolute !== true;
     const state = useInputValidationState(labelProps.creditAchieved);
+    const t = useT();
     const { descriptionId, description } = useDescription(
         node.data.props,
         htmlId,
@@ -198,7 +217,22 @@ export const TextInput: BasicComponent<TextInputData> = ({ node, htmlId }) => {
                 value={text}
                 disabled={disabled}
                 className={className}
-                {...controlAriaProps(htmlId, labelProps)}
+                // Its short description with the credit it shows appended,
+                // where it colors correctness, as `DoenetViewer`'s
+                // ("(Correct)").
+                {...controlAriaProps(
+                    htmlId,
+                    colorCorrectness
+                        ? {
+                              ...labelProps,
+                              shortDescription: withValidationState(
+                                  labelProps.shortDescription,
+                                  state,
+                                  t,
+                              ),
+                          }
+                        : labelProps,
+                )}
                 aria-details={descriptionId}
                 style={style}
                 {...handlers}

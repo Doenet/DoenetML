@@ -8,7 +8,12 @@ import {
 import "@doenet/ui-components/mathquill.css";
 import me from "math-expressions";
 import { BasicComponent } from "../types";
-import { AnswerSubmitContext, useInputValidationState } from "./_input-credit";
+import {
+    AnswerSubmitContext,
+    useInputValidationState,
+    withValidationState,
+} from "./_input-credit";
+import { useT } from "../../i18n";
 import { useAppDispatch } from "../../state/hooks";
 import { coreActions } from "../../state/redux-slices/core";
 import {
@@ -63,8 +68,14 @@ function PreviewAnchor({
 
 type MathInputData = {
     props: {
+        /** False for a fraction input's box: its fraction input says the
+         * credit, and the box's description stays its part. */
+        includeValidationStateInShortDescription?: boolean;
         /** The expression the core holds, as text. */
         text: string;
+        /** The LaTeX last typed into it, as the field sent it; after an
+         * entry, the core's LaTeX for the expression. */
+        rawRendererValue?: string;
         /** The expression the core holds, as LaTeX: what the field shows. */
         latex?: string;
         /** Whether the field takes no entry (#3305). */
@@ -170,17 +181,53 @@ export const MathInput: BasicComponent<MathInputData> = ({ node, htmlId }) => {
     // While an entry is with the core: what was entered.
     const awaiting = React.useRef<{ entered: string } | null>(null);
     const lastFromCore = React.useRef(fromCore);
+    // The LaTeX the core last had from the field, typed or entered, so a
+    // change the field didn't type (the core's own value set into it) is
+    // not sent back as a keystroke.
+    const typedKnown = React.useRef(fromCore);
+    // What the field has sent as typed since its last entry was answered.
+    // The core's view follows the typing (its LaTeX is the expression being
+    // typed), and its `rawRendererValue` is then what was sent: such a
+    // change is the field's own typing coming back, not a value to show.
+    const sentTyped = React.useRef(new Set<string>());
+    const echoed = sentTyped.current.has(
+        node.data.props.rawRendererValue ?? "",
+    );
     React.useLayoutEffect(() => {
         if (fromCore === lastFromCore.current) return;
         lastFromCore.current = fromCore;
+        if (echoed) return;
         if (awaiting.current) {
             // The core's answer to the student's entry: the field keeps it.
             awaiting.current = null;
             return;
         }
         agreed.current = fromCore;
+        typedKnown.current = fromCore;
+        sentTyped.current.clear();
         setFieldLatex(fromCore);
-    }, [fromCore]);
+    }, [fromCore, echoed]);
+
+    // A keystroke, as `DoenetViewer`'s: the LaTeX as typed goes to the
+    // core (`updateRawValue`, #3359), which parses it as the input's
+    // immediate value, so what depends on it (an answer's Check Work
+    // button, a preview, `$mi.immediateValue`) follows the typing.
+    const sendTyped = React.useCallback(
+        (typed: string) => {
+            if (typed === typedKnown.current) return;
+            typedKnown.current = typed;
+            sentTyped.current.add(typed);
+            dispatch(
+                coreActions.dispatchAction({
+                    component: "mathInput",
+                    componentIdx: node.data.id,
+                    actionName: "updateRawValue",
+                    args: { rawRendererValue: typed },
+                }),
+            );
+        },
+        [dispatch, node.data.id],
+    );
 
     const commit = React.useCallback(() => {
         const field = mathField.current;
@@ -189,6 +236,7 @@ export const MathInput: BasicComponent<MathInputData> = ({ node, htmlId }) => {
         }
         const entered = field.latex();
         agreed.current = entered;
+        typedKnown.current = entered;
         setFieldLatex(entered);
         awaiting.current = { entered };
         const action: Action = {
@@ -206,8 +254,11 @@ export const MathInput: BasicComponent<MathInputData> = ({ node, htmlId }) => {
                 const pending = awaiting.current;
                 if (!pending || pending.entered !== entered) return;
                 awaiting.current = null;
+                // The core has answered the typing before it too.
+                sentTyped.current.clear();
                 const core = lastFromCore.current;
                 agreed.current = core;
+                typedKnown.current = core;
                 setFieldLatex(core);
                 const now = mathField.current;
                 if (now && now.latex() === entered && entered !== core) {
@@ -294,6 +345,7 @@ export const MathInput: BasicComponent<MathInputData> = ({ node, htmlId }) => {
     });
 
     const state = useInputValidationState(labelProps.creditAchieved);
+    const t = useT();
     // A `<label for>` written apart from it, as the element it is drawn
     // as: MathQuill's textarea names it after its own label, as
     // `DoenetViewer`'s (#2927).
@@ -318,11 +370,18 @@ export const MathInput: BasicComponent<MathInputData> = ({ node, htmlId }) => {
     // describes it: by the expression it is a gap in ("x = blank + 3"). (A
     // matrix input's boxes get "row r, column c" from the core.)
     const slotDescription = usePlacementDescription();
-    const shortDescription =
+    // With the credit its answer shows appended, as `DoenetViewer`'s
+    // ("What is x? (Correct)").
+    const shortDescription = withValidationState(
         labelProps.shortDescription?.trim() ||
-        (!labelProps.label?.trim() && !labelProps.externalLabel?.trim()
-            ? slotDescription
-            : undefined);
+            (!labelProps.label?.trim() && !labelProps.externalLabel?.trim()
+                ? slotDescription
+                : undefined),
+        node.data.props.includeValidationStateInShortDescription === false
+            ? undefined
+            : state,
+        t,
+    );
     const shortDescriptionId =
         !labelProps.label?.trim() &&
         !labelProps.externalLabel?.trim() &&
@@ -417,7 +476,14 @@ export const MathInput: BasicComponent<MathInputData> = ({ node, htmlId }) => {
                             return textarea;
                         },
                     }}
-                    aria-description={aria["aria-description"]}
+                    aria-description={
+                        // Labelled, it is described by its short description
+                        // and the credit it shows, as `DoenetViewer`'s.
+                        labelProps.label?.trim() ||
+                        labelProps.externalLabel?.trim()
+                            ? shortDescription
+                            : aria["aria-description"]
+                    }
                     aria-details={
                         [
                             descriptionId,
@@ -434,6 +500,7 @@ export const MathInput: BasicComponent<MathInputData> = ({ node, htmlId }) => {
                         // The field has already been redrawn at its new size.
                         slotEditing.resized();
                         if (showPreview) setTypedLatex(field.latex());
+                        sendTyped(field.latex());
                     }}
                     mathquillDidMount={(field: MathField) => {
                         mathField.current = field;

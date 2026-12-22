@@ -155,3 +155,26 @@ fn a_line_in_text_reads_its_points() {
         assert!(is_output(&doc, cell(&doc, "l", prop)), "l.{prop}");
     }
 }
+
+/// An anchor written as a reference to a math (a math input's) is its
+/// tuple's first and second entries as numbers, for a math, a text and a
+/// label alike, with no error (#3488).
+#[test]
+fn an_anchor_from_a_math_input_is_its_tuple() {
+    let doc = cells_core::testing::test_utils::load(
+        r#"<graph><math name="m" anchor="$ai">x^2</math><text name="t" anchor="$ai">a</text><label name="l" anchor="$ai">b</label></graph>
+           <mathInput name="ai" prefill="(5,7)"/>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .all(|d| !d.code.starts_with("cells")),
+        "{:?}",
+        doc.diagnostics()
+    );
+    for n in ["m", "t", "l"] {
+        assert_eq!(doc.value(n, "anchorX"), Some(5.0), "{n}");
+        assert_eq!(doc.value(n, "anchorY"), Some(7.0), "{n}");
+    }
+}

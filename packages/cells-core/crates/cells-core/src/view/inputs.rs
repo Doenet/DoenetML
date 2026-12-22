@@ -39,6 +39,10 @@ pub(crate) fn answer_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     out.insert("label".into(), text.into());
     label_element(r, c, &mut out);
     description_element(r, c, &mut out);
+    // Written `inline`, it flows with the sentence whatever input it holds,
+    // as the current core's answer does (answerChecksTag: an inline answer
+    // holding a block choice input).
+    out.insert("inline".into(), flag(r.doc, c, "inline").into());
     out
 }
 
@@ -687,6 +691,11 @@ fn input_short_description(doc: &Document, c: CompIdx) -> String {
     }
     if let Some(own) = doc.attr_text(c, "shortDescription") {
         return own;
+    }
+    // A fraction input's box is described by the part it is, "numerator"
+    // or "denominator", as the current core's `_fractionInputComponent`.
+    if is_tag(doc, c, "_fractionInputComponent") {
+        return doc.attr_text(c, "part").unwrap_or_default();
     }
     if doc.components.dast_node[c.index()] == NodeId::NONE
         && let Some(parent) = doc.parent(c)

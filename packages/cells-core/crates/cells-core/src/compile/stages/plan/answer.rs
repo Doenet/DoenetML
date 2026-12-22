@@ -816,7 +816,9 @@ impl<'a> Planning<'a> {
             response,
             correct,
             submitted,
-            credit,
+            // Recorded at a submission, from `creditLive` (#3009).
+            credit: Source::given(0.0),
+            creditLive: credit,
             weight,
             handGraded: Source::constant(if hand { 1.0 } else { 0.0 }),
             responded,
@@ -1400,7 +1402,11 @@ impl<'a> Planning<'a> {
         let holds_input = || {
             self.rd.own_row(t, e).extend.is_some()
                 || kids.iter().any(|&k| {
-                    self.rd.owned_row(t, e, k).component_type.response().is_some()
+                    self.rd
+                        .owned_row(t, e, k)
+                        .component_type
+                        .response()
+                        .is_some()
                         || self
                             .rd
                             .inputs_inside(t, k)
@@ -2455,9 +2461,10 @@ impl<'a> Planning<'a> {
                             || self.rd.answer_response(t, answer_e, key).is_some()
                     });
                     let value = named.is_none()
-                        && self.rd.value_key(&self.ar, t, p).is_some_and(|v| {
-                            matches!(v, ValueKey::Path(_)) || values.contains(&v)
-                        });
+                        && self
+                            .rd
+                            .value_key(&self.ar, t, p)
+                            .is_some_and(|v| matches!(v, ValueKey::Path(_)) || values.contains(&v));
                     if !input && !value {
                         return Err(refused());
                     }
@@ -2620,7 +2627,8 @@ impl<'a> Planning<'a> {
         let props = match self.rd.ref_value_kind(&self.ar, t, p) {
             Some(ValueKind::Number | ValueKind::Boolean) => response::Props {
                 response: Source::reference(p),
-                submitted: Source::given(NO_VALUE),
+                // Nothing submitted yet: the missing value, shown blank.
+                submitted: Source::given(crate::program::MISSING),
                 value: Source::own(at.submitted),
                 creditAchieved: Source::absent(),
             },
