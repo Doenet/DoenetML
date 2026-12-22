@@ -10,7 +10,7 @@ type LoremData = {
 
 /**
  * Lorem: placeholder text whose items are texts. A paragraph is drawn as a
- * `<p>`; sentences and words are separated by spaces, as the current core's
+ * paragraph; sentences and words are separated by spaces, as the current core's
  * replacements are.
  */
 export const Lorem: BasicComponentWithPassthroughChildren<LoremData> = ({
@@ -20,12 +20,22 @@ export const Lorem: BasicComponentWithPassthroughChildren<LoremData> = ({
 }) => {
     const items = Array.isArray(children) ? children : [children];
     if (node.data.props.paragraphs) {
+        // Each a paragraph as `<p>` draws one, with no wrapper, as
+        // `DoenetViewer` draws the current core's replacement `<p>`s; the
+        // first carries the lorem's id, so a reference to it lands there.
         return (
-            <div id={htmlId}>
+            <>
                 {items.map((child, index) => (
-                    <p key={index}>{child}</p>
+                    <div
+                        key={index}
+                        className="para"
+                        role="paragraph"
+                        id={index === 0 ? htmlId : undefined}
+                    >
+                        {child}
+                    </div>
                 ))}
-            </div>
+            </>
         );
     }
     return (
