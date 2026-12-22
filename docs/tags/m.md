@@ -149,9 +149,8 @@ expectedFailures:
 `<choiceInput>` is drawn is open): while it is empty, the LaTeX has a blank in its place, and once
 it is filled, its value; cleared, it is a blank again. `$m.latex` holds the value of each input and
 reference in it. An `<m>` is a value (VALUES-1.5), so a hidden input or math written in it still
-takes part in it (INHERITANCE-1.12): a filled hidden input's value goes in. What an empty hidden
-input leaves, a blank or nothing, is open. A `<shortDescription>` in the input changes nothing
-drawn.
+takes part in it (INHERITANCE-1.12): a filled hidden input's value goes in, and an empty one leaves
+a blank. A `<shortDescription>` in the input changes nothing drawn.
 
 ```yaml case
 name: an empty input is a blank, a filled one its value, and cleared a blank again
@@ -243,6 +242,18 @@ doenetML: <m>x = <mathInput hide prefill="2"/> + <math hide>y</math></m>
 expect: { shows: "x = 2 + y" }
 ```
 
+```yaml case
+name: an empty hidden input is a blank
+doenetML: <m>x = <mathInput hide/></m>
+expect: { shows: "x = ＿" }
+expectedFailures:
+    js:
+        ref: "#4308"
+        reason: "an empty hidden input leaves nothing, not a blank"
+        fails:
+            - "after the load: shows"
+```
+
 ## As a value
 
 ### m.as-value: an `<m>` read as a math or a text is its math, and an input bound to it writes back
@@ -314,8 +325,5 @@ expectedFailures:
 These are not decided, so no case pins them:
 - **`$m.text` for LaTeX that doesn't read as a math** (`\approx`, a chain of `\div`): `text` is
   pinned only for LaTeX that reads as a math.
-- **An empty hidden input in an `<m>`** (`<mathInput hide/>`): a blank, if it takes part as a value
-  does (VALUES-1.5, INHERITANCE-1.12), or nothing, as nothing is drawn for it to fill. #4268 has the
-  cells side.
 - **A `<choiceInput>` inside an `<m>`**: how it is drawn in the math. That a reader can choose in
   it is #4269.
