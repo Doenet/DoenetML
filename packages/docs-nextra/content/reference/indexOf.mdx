@@ -31,6 +31,12 @@ whether it is there at all, use [`<searchSorted>{:dn}`](searchSorted).
 <p>Position of 25: <indexOf target="25">$nl</indexOf></p>
 ```
 
+```yaml expect
+expect:
+    shows: "10, 20, 30, 20 Values: 10, 20, 30, 20 First position of 20: 2 Position of 25: 0"
+```
+
+
 
 
 The value 20 occurs twice and the first occurrence is reported. A value that is absent
@@ -50,6 +56,12 @@ gives 0, which is a position no list entry has.
 <p>Cal is in position <indexOf type="text" target="Cal">$names</indexOf>.</p>
 <p>Eve is in position <indexOf type="text" target="Eve">$names</indexOf>.</p>
 ```
+
+```yaml expect
+expect:
+    shows: "Ann, Bob, Cal, Dee Names: Ann, Bob, Cal, Dee Cal is in position 3. Eve is in position 0."
+```
+
 
 
 
@@ -71,6 +83,12 @@ math, as it reads any text written in it.
 <p>Looking for: $wanted</p>
 <p>Positions: <indexOf type="text" target="$wanted">$names</indexOf></p>
 ```
+
+```yaml expect
+expect:
+    shows: "Ann, Bob, Cal, Dee Cal, Ann, Eve Roster: Ann, Bob, Cal, Dee Looking for: Cal, Ann, Eve Positions: 3, 1, 0"
+```
+
 
 
 
@@ -95,6 +113,12 @@ roster, so her slot is 0 while the others keep their positions.
 <p>The atomic mass of Li is $masses[$which].</p>
 ```
 
+```yaml expect
+expect:
+    shows: "3 The atomic mass of Li is 6.94."
+```
+
+
 
 
 Finding a position in one list and reading it out of another is the usual reason to
@@ -116,6 +140,12 @@ want `<indexOf>{:dn}` rather than a test for membership.
 <p>The atomic mass of Li is $masses[<indexOf type="text" target="Li">$symbols</indexOf>].</p>
 <p>Its site is at x = $sites[<indexOf type="text" target="Li">$symbols</indexOf>].x.</p>
 ```
+
+```yaml expect
+expect:
+    shows: "The atomic mass of Li is 6.94. Its site is at x = 0."
+```
+
 
 
 
@@ -148,6 +178,12 @@ index.
 <p>Written out: <indexOf type="text" target="New York">$cities</indexOf></p>
 <p>Referenced: <indexOf type="text" target="$wanted">$cities</indexOf></p>
 ```
+
+```yaml expect
+expect:
+    shows: "Boston, New York, Chicago New York Written out: 0, 0 Referenced: 2"
+```
+
 
 
 

@@ -6,6 +6,7 @@ import {
     DialogHeading,
     useDialogStore,
 } from "@ariakit/react";
+import { useT } from "../../../i18n";
 import "./modal.css";
 
 export type ModalSize = "sm" | "md" | "lg" | "xl";
@@ -52,11 +53,15 @@ export function ModalHeader({
     closeButton?: boolean;
     children: React.ReactNode;
 }) {
+    const t = useT();
     return (
         <div className="ui-modal-header">
             <div className="ui-modal-header-content">{children}</div>
             {closeButton && (
-                <DialogDismiss className="ui-modal-close" aria-label="Close">
+                <DialogDismiss
+                    className="ui-modal-close"
+                    aria-label={t("editor-close")}
+                >
                     ×
                 </DialogDismiss>
             )}

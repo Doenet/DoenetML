@@ -42,8 +42,8 @@ is its content, with or without commas.
 **Exceptions.**
 - Several items that a tag repeats, picks or gathers are a list: they show with commas, and in a
   `<math>` outside brackets a list is a blank: LISTS-1.1.
-- In a `<list>`, a `<sort>` or a `<shuffle>`, a `<group>` of several components is one item, not
-  its components: LISTS-2.5.
+- In a `<list>`, a `<sort>`, a `<shuffle>` or any tag that computes over a list, a `<group>` of
+  several components is one item, not its components: LISTS-2.5.
 - A `<setup>` shows nothing, wherever it is written: PLACEMENT-1.4.
 - Which names inside such a tag can be reached from outside it: NAMES-1.4, CHOICES-1.5.
 
