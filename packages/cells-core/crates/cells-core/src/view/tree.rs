@@ -7,7 +7,7 @@ use crate::api::{ElementData, ErrorData, ErrorType, FlatDastContent, FlatDastEle
 use crate::document::{BoxPlace, Child, CompIdx, Document, Revealed};
 
 use super::elements::{Props, check_work_props, contract, is_feedback};
-use super::kinds::{BLOCK, LIST_LIKE, OMITTED, PER_SCOPE, TRANSPARENT, is};
+use super::kinds::{BLOCK, LIST_LIKE, OMITTED, PER_SCOPE, TRANSPARENT, WRAPPED, is};
 use super::read::{Reader, hidden_by_hide, is_tag, list_cells, prop_cell};
 use super::{View, element_ref};
 
@@ -118,17 +118,42 @@ impl View {
             {
                 super::inputs::standalone_label_props(&mut r, c, &mut props);
             }
-            self.children(&mut r, c, &mut children, c);
+            // A list or a composite drawn in a span of its own shows what
+            // it would splice in: its items, comma-separated where it is
+            // a list.
+            let wrapped = is(ty, WRAPPED) && !in_graph && !is_feedback(doc, c);
+            if wrapped && self.is_list(doc, c, c) {
+                self.list_items(&mut r, c, &mut children, c);
+            } else {
+                self.children(&mut r, c, &mut children, c);
+            }
+            // An item of a list keeps no whitespace a comma takes the
+            // place of (LISTS-1.1), inside its span as when it was spliced.
+            if wrapped && let Some((first, last)) = self.list_place(doc, c) {
+                if !first {
+                    let lead = children.iter().take_while(|e| is_space(e)).count();
+                    children.drain(..lead);
+                }
+                if !last {
+                    while children.last().is_some_and(is_space) {
+                        children.pop();
+                    }
+                }
+            }
             // A label's text with the white space at either end trimmed,
             // as its value is.
             if tag == "label" {
                 trim_ends(&mut children, 0);
             }
             FlatDastElement::Element {
-                name: contract
-                    .and_then(|k| k.name_of.and_then(|f| f(doc, c, in_graph)).or(k.name))
-                    .unwrap_or(tag)
-                    .to_string(),
+                name: if wrapped {
+                    "span"
+                } else {
+                    contract
+                        .and_then(|k| k.name_of.and_then(|f| f(doc, c, in_graph)).or(k.name))
+                        .unwrap_or(tag)
+                }
+                .to_string(),
                 children: children.clone(),
                 data: ElementData {
                     id,
@@ -350,7 +375,14 @@ impl View {
         // labels nothing shows its text.
         // A label written in a graph, labeling nothing, is drawn there at
         // its anchor, as a text is.
-        let graph_label = tag == "label" && doc.component_type(owner).tag() == "graph";
+        // One for an object (`forObject`) is drawn as that object's label.
+        let graph_label = tag == "label"
+            && doc.component_type(owner).tag() == "graph"
+            && doc
+                .components
+                .linked(k, crate::components::containers::label::FOR_OBJECT)
+                .next()
+                .is_none();
         if is(ty, OMITTED)
             && !graph_label
             && !(tag == "description"
@@ -401,6 +433,15 @@ impl View {
         // A label that labels nothing is an element of its own, drawn
         // where it is written as DoenetViewer draws it: a span, or a
         // `<label for>` its target's field (#3982).
+        // A list or a composite in text is a span of its own (#4042).
+        if is(ty, WRAPPED)
+            && !feedback
+            && wraps_in(doc, owner)
+            && let Some(id) = self.id_of(k)
+        {
+            out.push(element_ref(id));
+            return;
+        }
         if is(ty, TRANSPARENT)
             && !feedback
             && !(tag == "label" && (graph_label || labels_nothing(doc, owner)))
@@ -493,6 +534,25 @@ impl View {
         if shown.len() == n { shown } else { children }
     }
 
+    /// Whether `c` is the first and the last of the items of the list it
+    /// is a child of, when it is one of a list's gathered or grouped
+    /// children (not an iteration's or a pick's).
+    fn list_place(&self, doc: &Document, c: CompIdx) -> Option<(bool, bool)> {
+        let p = doc.parent(c)?;
+        let ty = doc.component_type(p);
+        if !is(ty, TRANSPARENT) || is(ty, PER_SCOPE) || !self.is_list(doc, p, p) {
+            return None;
+        }
+        let items: Vec<CompIdx> = doc
+            .children(p)
+            .filter_map(|ch| match ch {
+                Child::Component(k) => Some(k),
+                Child::Text(_) => None,
+            })
+            .collect();
+        Some((items.first() == Some(&c), items.last() == Some(&c)))
+    }
+
     /// Whether `k`, which stands as its children, shows them as a list: a
     /// repeat, a select or a collect unless `asList="false"`, a group only
     /// with `asList`, and never inside a graph.
@@ -520,6 +580,8 @@ impl View {
         let doc = r.doc;
         let by_scope = is(doc.component_type(k), PER_SCOPE);
         let mut items: Vec<Vec<FlatDastContent>> = Vec::new();
+        // Empty spans before the first item.
+        let mut lead: Vec<FlatDastContent> = Vec::new();
         let children = self.in_order(r, k);
         // Where each iteration's children are a run of the same length,
         // text included, each run is one item, as the core's text has it
@@ -540,6 +602,17 @@ impl View {
             };
             let mut part = Vec::new();
             self.child(r, child, &mut part, owner);
+            // A list's or a composite's own span that shows nothing is no
+            // item: it stays, with no comma of its own (LISTS-1.1).
+            if let Child::Component(c) = child
+                && self.is_empty_span(r, c, &part)
+            {
+                match items.last_mut() {
+                    Some(last) => last.extend(part),
+                    None => lead.extend(part),
+                }
+                continue;
+            }
             if part.is_empty() {
                 // An empty part still begins its iteration's item.
                 if chunk.is_some() && scope != last_scope {
@@ -582,12 +655,39 @@ impl View {
                 .is_some_and(|c| is(doc.component_type(c), BLOCK)),
             FlatDastContent::Text(_) => false,
         });
+        out.extend(lead);
         for (i, item) in items.into_iter().enumerate() {
             if i > 0 && !block {
                 out.push(FlatDastContent::Text(", ".into()));
             }
             out.extend(item);
         }
+    }
+
+    /// Whether `part`, what child `c` put in a list, is `c`'s own span
+    /// (#4042) and that span shows nothing but white space.
+    fn is_empty_span<'d>(
+        &mut self,
+        r: &mut Reader<'d>,
+        c: CompIdx,
+        part: &[FlatDastContent],
+    ) -> bool {
+        let doc = r.doc;
+        let Some(id) = self.id_of(c) else {
+            return false;
+        };
+        if !is(doc.component_type(c), WRAPPED)
+            || !matches!(part, [FlatDastContent::Element(e)] if e.id == id)
+        {
+            return false;
+        }
+        let mut probe = Vec::new();
+        if self.is_list(doc, c, c) {
+            self.list_items(r, c, &mut probe, c);
+        } else {
+            self.children(r, c, &mut probe, c);
+        }
+        probe.iter().all(is_space)
     }
 }
 
@@ -661,6 +761,11 @@ fn is_list_item(doc: &Document, k: CompIdx) -> bool {
 /// instead, and the label is drawn with it (or not at all).
 pub(super) fn labels_nothing(doc: &Document, owner: CompIdx) -> bool {
     let ty = doc.component_type(owner);
+    // A list's or a composite's own span (#4042) labels what the element
+    // it is shown in labels.
+    if is(ty, WRAPPED) {
+        return super::read::shown_parent(doc, owner).is_none_or(|p| labels_nothing(doc, p));
+    }
     let tag = ty.tag();
     if matches!(
         tag,
@@ -742,4 +847,25 @@ fn lead_props(r: &mut Reader<'_>, c: CompIdx, props: &mut Props) {
     for (key, value) in super::layout::list_item_lead(doc, c) {
         props.entry(key.to_string()).or_insert(value);
     }
+}
+
+/// Whether a list or a composite shown in `owner`'s element is a span of
+/// its own: not in a graph, which draws each child at its place, nor in a
+/// table, a side-by-side or an input, whose children are their rows,
+/// columns or options, as DoenetViewer draws them.
+fn wraps_in(doc: &Document, owner: CompIdx) -> bool {
+    if contract(doc.component_type(owner)).is_some_and(|c| c.graph) {
+        return false;
+    }
+    !matches!(
+        doc.component_type(owner).tag(),
+        "tabular"
+            | "row"
+            | "spreadsheet"
+            | "cellBlock"
+            | "sideBySide"
+            | "sbsGroup"
+            | "choiceInput"
+            | "matching"
+    )
 }

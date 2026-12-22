@@ -1107,14 +1107,6 @@ steps:
       expect:
           renders:
               P: { coords: [-4, 3] }
-expectedFailures:
-    cells:
-        ref: "#3380"
-        reason: "a <repeat> in <constrainTo> is refused, so the point is an error"
-        fails:
-            - "after the load: renders P: it is not drawn"
-            - 'after the load: unexpected error cells-unsupported at "<point name=\"P\" xs=\"3 2\">'
-            - "after step 1 (drag): Error: no drag for a <_error>"
 ```
 
 ```yaml case
@@ -1177,14 +1169,11 @@ steps:
 expectedFailures:
     cells:
         ref: "#3981"
-        reason: "a constraint whose object isn't a reference removes its point"
+        reason: "an object in a case of a conditionalContent in the constraint removes its point"
         fails:
-            - "after the load: renders P: it is"
             - "after the load: renders Q: it is"
-            - 'after the load: unexpected error cells-unsupported at "<point name=\"P\"'
             - 'after the load: unexpected error cells-unsupported at "<point name=\"Q\"'
             - "after step 1 (setBoolean): renders Q: it is"
-            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<point name=\"P\"'
             - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<point name=\"Q\"'
 ```
 
@@ -1211,13 +1200,6 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0107 at "<constrainToGrid/>"'
             - "after step 1 (drag): renders P: coords"
             - 'after step 1 (drag): unexpected warning doenet-w0107 at "<constrainToGrid/>"'
-    cells:
-        ref: "#4239"
-        reason: "the point is an error, and isn't drawn"
-        fails:
-            - "after the load: renders P: it is"
-            - 'after the load: unexpected error cells-unsupported at "<point name=\"P\"'
-            - "after step 1 (drag): Error"
 ```
 
 ```yaml case
@@ -1313,12 +1295,6 @@ expect:
         I: { coords: [0, 36] }
 expectedFailures:
     js:
-        ref: "#4251"
-        reason: "the objects are compared by the distance in the graph's coordinates"
-        fails:
-            - "after the load: renders P: coords"
-            - "after the load: renders I: coords"
-    cells:
         ref: "#4251"
         reason: "the objects are compared by the distance in the graph's coordinates"
         fails:
@@ -2150,14 +2126,6 @@ steps:
       expect:
           renders:
               P: { coords: [-9.05, -2.05] }
-expectedFailures:
-    cells:
-        ref: "#3380"
-        reason: "a <repeat> in <attractTo> is refused, so the point is an error"
-        fails:
-            - "after the load: renders P: it is not drawn"
-            - 'after the load: unexpected error cells-unsupported at "<point name=\"P\" xs=\"3 2\">'
-            - "after step 1 (drag): Error: no drag for a <_error>"
 ```
 
 ```yaml case

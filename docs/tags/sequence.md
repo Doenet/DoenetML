@@ -850,12 +850,6 @@ expect:
     references:
         - { ref: "$s[4]", value: 0.3 }
         - { ref: $s.numItems, value: 11 }
-expectedFailures:
-    cells:
-        ref: "#3003"
-        reason: "a sequence has no numItems"
-        fails:
-            - "after the load: $s.numItems is"
 ```
 
 ```yaml case

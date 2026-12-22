@@ -128,8 +128,10 @@ fn census() {
     assert_eq!(golden.0, 537, "the golden set as Context counted it");
     // A label drawn where it is written has an anchor (a label in a
     // graph), two author's values at their defaults: `sir.doenet`'s three
-    // legend labels count two each here.
-    assert_eq!(sir.0, 1958, "sir.doenet as Context counted it");
+    // legend labels count two each here. A label's `<m>` is its LaTeX, a
+    // given text of the label's join as its written text is (#2984):
+    // `sir.doenet`'s three count one each.
+    assert_eq!(sir.0, 1961, "sir.doenet as Context counted it");
     // A collapsible section's open state is the reader's to write (ADR
     // 0084): one each, where a section is collapsible or may be. An
     // answer's `justSubmitted` (ADR 0097, amended): one each. A typed
