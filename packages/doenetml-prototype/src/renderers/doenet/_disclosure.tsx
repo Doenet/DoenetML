@@ -1,5 +1,6 @@
 import React from "react";
 import { useT } from "../../i18n";
+import { useMathJaxOutOfTabOrder } from "@doenet/doenetml/mathjax-tab-order.js";
 
 /**
  * The control that opens and closes a disclosure (a collapsible section or
@@ -26,27 +27,7 @@ export function DisclosureButton({
 > &
     Record<`data-${string}`, string>) {
     const ref = React.useRef<HTMLButtonElement>(null);
-    React.useEffect(() => {
-        const root = ref.current;
-        if (!root) return;
-        const untab = () =>
-            root
-                .querySelectorAll('[tabindex]:not([tabindex="-1"])')
-                .forEach((node) => {
-                    if (node.tagName.startsWith("MJX-")) {
-                        node.setAttribute("tabindex", "-1");
-                    }
-                });
-        untab();
-        const observer = new MutationObserver(untab);
-        observer.observe(root, {
-            childList: true,
-            subtree: true,
-            attributes: true,
-            attributeFilter: ["tabindex"],
-        });
-        return () => observer.disconnect();
-    }, []);
+    useMathJaxOutOfTabOrder(ref);
     return (
         <button
             ref={ref}

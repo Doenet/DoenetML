@@ -35,6 +35,7 @@ export const RayInGraph: BasicComponent<RayData> = ({ node, htmlId }) => {
     const id = node.data.id;
 
     useGraphObjects(board, node.data.props, {
+        source: node,
         ready: ({ numericalEndpoint, numericalThroughpoint }) =>
             isPoints([numericalEndpoint, numericalThroughpoint]),
         create: (board, _props, resync) => {
