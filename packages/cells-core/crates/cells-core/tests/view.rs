@@ -2649,6 +2649,24 @@ fn a_matrix_inputs_boxes_are_named_by_their_row_and_column() {
     assert_eq!(names, want);
 }
 
+/// An input written in a cell beside other content is drawn there, with no
+/// error: the cell's content is then no math (REFERENCES-1.11; the
+/// benchmark's hardware-assignment-2).
+#[test]
+fn an_input_in_a_cell_beside_math_is_drawn() {
+    let doc = load(
+        r#"<tabular><row><cell name="c"><mathInput name="q"/><m>\div 2</m></cell></row></tabular>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics().iter().all(|d| d.code != "doenet-e0100"),
+        "{:?}",
+        doc.diagnostics()
+    );
+    let (_, root) = view(&doc, DisplayFlags::default());
+    assert!(shown(&root).contains(&"mathInput".to_string()));
+}
+
 /// A definition's value written as a reference to a `<text>` of literal
 /// text, the one element of its name, is that text, known at load
 /// (styleDefinition.reference).
