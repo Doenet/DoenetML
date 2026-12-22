@@ -190,7 +190,7 @@ describe("a ref with createButton", () => {
         ]);
         const button = container.querySelector("button.ref-button")!;
         expect(button.textContent).toBe("go");
-        expect(container.querySelector("a.ref")).toBeNull();
+        expect(container.querySelector("a")).toBeNull();
     });
 });
 

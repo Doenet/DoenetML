@@ -519,11 +519,7 @@
                     "issue": 3960
                 },
                 {
-                    "diff": "dom:div",
-                    "issue": 3960
-                },
-                {
-                    "diff": "pixels",
+                    "diff": "dom:p",
                     "issue": 3960
                 }
             ]

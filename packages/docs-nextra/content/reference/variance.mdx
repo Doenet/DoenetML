@@ -34,6 +34,11 @@ $$\mathbf{Var}(x) = \frac{\sum_{i=1}^n (x_{i} - \bar x)^2}{n}$$
 <variance>1 2 3 4 -1</variance>    
 ```
 
+```yaml expect
+expect:
+    shows: "3.7"
+```
+
 
 
 The `<variance>{:dn}` component renders the variance of a list of numbers separated by spaces.
@@ -51,6 +56,11 @@ The `<variance>{:dn}` component renders the variance of a list of numbers separa
 </list>
 
 <p><m>\mathbf{Var}(x) = <variance>$numList</variance></m></p>  
+```
+
+```yaml expect
+expect:
+    shows: '3, 5, 4, 5, 4, 6 \mathbf{Var}(x) = 1.1'
 ```
 
 

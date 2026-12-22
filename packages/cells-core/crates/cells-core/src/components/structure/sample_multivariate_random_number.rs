@@ -131,6 +131,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         vec![num_draws],
         attrs.numInCategories,
         DRAW_ON,
+        None,
     )?;
     // Each category's mean and variance (`VecOp::Moments` of the
     // multivariate hypergeometric, ADR 0086).

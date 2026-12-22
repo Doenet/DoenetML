@@ -2215,6 +2215,71 @@ fn a_math_value_is_written_by_its_display_settings() {
     assert_eq!(latexes("p2"), ["1.05", "1.08", "1.17", "1.13"]);
 }
 
+/// A label written in a graph, labeling nothing, is drawn there as a text
+/// is: its text, math in it as `\(…\)`, at its anchor, where it sits
+/// against it, and hidden while `hide` holds (the benchmark's unit circle).
+#[test]
+fn a_label_in_a_graph_is_drawn_at_its_anchor() {
+    let doc = load(
+        r#"<booleanInput name="h"/>
+           <graph><label name="L" fixLocation anchor="(1.07,0.55)" positionFromAnchor="left"><m>\pi</m></label>
+           <label name="M" anchor="(1,2)" hide="$h">b</label></graph>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let l = props(element(&root, &v, &doc, "L"));
+    assert_eq!(l["value"], Value::String("\\(\\pi\\)".into()));
+    assert_eq!(l["hasLatex"], Value::Bool(true));
+    assert_eq!(l["numericalAnchor"], serde_json::json!([1.07, 0.55]));
+    assert_eq!(l["positionFromAnchor"], Value::String("left".into()));
+    assert!(shown(&root).iter().filter(|n| *n == "label").count() == 2);
+    let mut doc = doc;
+    let cell = doc.cell("h", "value").unwrap();
+    doc.request(&[Request { cell, value: 1.0 }]);
+    let (_, root) = view(&doc, DisplayFlags::default());
+    assert!(shown(&root).iter().filter(|n| *n == "label").count() == 1);
+}
+
+/// What the benchmark documents write on graphical objects and inputs is
+/// read and sent: a circle not draggable, a point that hides its
+/// coordinates while dragged, a polyline through a repeat's points not
+/// draggable, and a math input's least width.
+#[test]
+fn drag_settings_and_a_least_width_are_sent() {
+    let doc = load(
+        r#"<graph><circle name="c" center="(0,0)" radius="1" draggable="false"/>
+           <point name="P" showCoordsWhenDragging="false">(1,2)</point>
+           <repeatForSequence name="S" length="3" valueName="x" indexName="i"><point>($i,$x)</point></repeatForSequence>
+           <polyline name="pl" vertices="$S" draggable="false"/></graph>
+           <mathInput name="mi" minWidth="2in"/><mathInput name="m0"/>"#,
+    )
+    .unwrap();
+    let unsupported = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| d.code.starts_with("cells-"))
+        .count();
+    assert_eq!(unsupported, 0);
+    assert_eq!(doc.value("pl", "draggable"), Some(0.0));
+    let (v, root) = view(&doc, DisplayFlags::default());
+    assert_eq!(
+        props(element(&root, &v, &doc, "c"))["draggable"],
+        Value::Bool(false)
+    );
+    assert_eq!(
+        props(element(&root, &v, &doc, "P"))["showCoordsWhenDragging"],
+        Value::Bool(false)
+    );
+    assert_eq!(
+        props(element(&root, &v, &doc, "mi"))["minWidth"],
+        serde_json::json!(192.0)
+    );
+    assert_eq!(
+        props(element(&root, &v, &doc, "m0"))["minWidth"],
+        serde_json::json!(50.0)
+    );
+}
+
 /// A math input's `minWidth` goes to its editor as a number of pixels, 50
 /// where none is written (mathInput.min-width).
 #[test]
@@ -2345,6 +2410,72 @@ fn an_input_in_an_m_is_drawn_over_a_slot_of_its_expression() {
     assert_eq!(children("c"), [ci]);
 }
 
+/// An input written in a display is drawn over a slot of it, as in an
+/// `<m>` (#3960): an `<me>` sends a `latexTemplate` and its inputs as its
+/// only children; an `<md>` sends one template of its rows, tagged as its
+/// `latex` is, and the rows that hold an input as its children, each with
+/// its inputs alone and `typesetByParent`. A display with no input sends
+/// neither, and no children.
+#[test]
+fn an_input_in_a_display_is_drawn_over_a_slot_of_it() {
+    let doc = load(
+        r#"<me name="e">x = <mathInput name="a" /></me>
+<md name="d"><mrow name="r1">x = <mathInput name="b" /></mrow><mrow name="r2">y = 2</mrow></md>
+<md name="plain"><mrow>z = 1</mrow></md>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let id = |n: &str| v.id_of(doc.resolve_path(n).unwrap()).unwrap();
+    let children = |n: &str| -> Vec<u32> {
+        match element(&root, &v, &doc, n) {
+            FlatDastElement::Element { children, .. } => children
+                .iter()
+                .map(|c| match c {
+                    FlatDastContent::Element(e) => e.id,
+                    FlatDastContent::Text(t) => panic!("{n} sends the text {t:?}"),
+                })
+                .collect(),
+            FlatDastElement::Error { .. } => panic!("an error box"),
+        }
+    };
+    let (a, b) = (id("a"), id("b"));
+    let e = props(element(&root, &v, &doc, "e"));
+    assert_eq!(
+        e["latexTemplate"],
+        Value::from(format!("x = \\doenetInputSlot{{{a}}}"))
+    );
+    assert_eq!(e["embeddedInputs"], serde_json::json!([a]));
+    assert_eq!(children("e"), [a]);
+
+    let d = props(element(&root, &v, &doc, "d"));
+    assert_eq!(
+        d["latexTemplate"],
+        Value::from(format!(
+            "\\notag x = \\doenetInputSlot{{{b}}}\\\\\\notag y = 2"
+        ))
+    );
+    assert_eq!(d["embeddedInputs"], serde_json::json!([b]));
+    assert_eq!(children("d"), [id("r1")]);
+    assert_eq!(
+        props(element(&root, &v, &doc, "r1"))["typesetByParent"],
+        Value::Bool(true)
+    );
+    assert_eq!(children("r1"), [b]);
+
+    let plain = props(element(&root, &v, &doc, "plain"));
+    assert!(!plain.contains_key("latexTemplate"));
+    assert_eq!(children("plain"), Vec::<u32>::new());
+
+    // An answer written in a display adds nothing to it, its input's blank
+    // included, as in the current core.
+    let doc =
+        load(r#"<me name="q">x = <answer><mathInput /><award>1</award></answer></me>"#).unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let q = props(element(&root, &v, &doc, "q"));
+    assert_eq!(q["latex"], Value::from("x ="));
+    assert!(!q.contains_key("latexTemplate"));
+}
+
 #[test]
 fn an_input_labelled_by_its_answer_names_the_answers_label_element() {
     let doc = load(
@@ -2393,4 +2524,56 @@ fn a_label_for_in_a_conditional_content_names_its_input() {
         props(label).get("forTargetElementId"),
         Some(&element_id(&root, &view, &doc, "mi").into())
     );
+}
+
+#[test]
+fn a_matrix_input_shows_its_size_controls_unless_written_false() {
+    let doc = load(
+        r#"<p><matrixInput name="a" /><matrixInput name="b" showSizeControls="false" /><matrixInput name="c" showSizeControls /></p>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let shown = |name: &str| props(element(&root, &v, &doc, name))["showSizeControls"].clone();
+    assert_eq!(shown("a"), Value::from(true));
+    assert_eq!(shown("b"), Value::from(false));
+    assert_eq!(shown("c"), Value::from(true));
+}
+
+#[test]
+fn a_matrix_inputs_boxes_are_named_by_their_row_and_column() {
+    let doc = load(r#"<p><matrixInput name="m" numRows="2" numColumns="3" /></p>"#).unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let rows: Vec<u32> = match element(&root, &v, &doc, "m") {
+        FlatDastElement::Element { children, .. } => children
+            .iter()
+            .filter_map(|e| match e {
+                FlatDastContent::Element(e) => Some(e.id),
+                FlatDastContent::Text(_) => None,
+            })
+            .collect(),
+        FlatDastElement::Error { .. } => panic!(),
+    };
+    let mut names = Vec::new();
+    for row in rows {
+        let FlatDastElement::Element { children, .. } = &root.elements[&row] else {
+            panic!()
+        };
+        for b in children {
+            if let FlatDastContent::Element(b) = b {
+                names.push(props(&root.elements[&b.id])["shortDescription"].clone());
+            }
+        }
+    }
+    let want: Vec<Value> = [
+        "row 1, column 1",
+        "row 1, column 2",
+        "row 1, column 3",
+        "row 2, column 1",
+        "row 2, column 2",
+        "row 2, column 3",
+    ]
+    .into_iter()
+    .map(Value::from)
+    .collect();
+    assert_eq!(names, want);
 }

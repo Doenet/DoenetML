@@ -108,6 +108,8 @@ pub(super) const fn echo(name: &'static str, default: &'static str) -> Prop {
     let mut p = prop_from(name, f64::NAN, DeclaredSource::Display);
     p.def.echo = Some(default);
     p.def.boolean = same(default, "true") || same(default, "false");
+    // Planned only in a document that reads a prop of its name (ADR 0127).
+    p.def.derived = true;
     p
 }
 
@@ -121,6 +123,8 @@ pub(super) const fn echo_choice(name: &'static str, choices: &'static [&'static 
     p.def.echo = Some(choice_value(choices[0]));
     p.def.choices = Some(choices);
     p.def.text = true;
+    // Planned only in a document that reads a prop of its name (ADR 0127).
+    p.def.derived = true;
     p
 }
 

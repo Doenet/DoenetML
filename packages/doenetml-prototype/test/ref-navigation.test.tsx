@@ -72,7 +72,7 @@ describe("a ref to a section in a repeat", () => {
             );
         });
 
-        const links = [...container.querySelectorAll("a.ref")];
+        const links = [...container.querySelectorAll("a[href]")];
         expect(links).toHaveLength(3);
         const scrolled: string[] = [];
         HTMLElement.prototype.scrollIntoView = vi.fn(function (

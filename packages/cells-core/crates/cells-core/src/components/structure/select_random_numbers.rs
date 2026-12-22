@@ -18,8 +18,9 @@ component! {
     /// `normalMixture`, `hypergeometric`, `binomial` or `poisson` with the
     /// current core's parameters (ADR 0079). The parameters
     /// may read any value no student can change (ADR 0037), which the
-    /// check makes sure of, with every draw possible. `numToSelect` is a
-    /// literal: the list's length is a fact of the source.
+    /// check makes sure of, with every draw possible. A `numToSelect` that
+    /// is no literal makes it a capped list whose live length is the count
+    /// (ADR 0129).
     tags: ["selectRandomNumbers"],
     flags: [copyable],
     default_prop: numbers,
@@ -48,6 +49,7 @@ component! {
         item: number,
         values: number of Number,
         rendered: true,
+        live: numItems,
     }
     // Whether a renderer shows the entries separated by commas.
     presentation { asList }
@@ -98,6 +100,9 @@ pub(super) struct RandomParams {
     pub(super) more: MoreParams,
     /// What decides the draw: every parameter, and how many are drawn.
     pub(super) on: DrawOn,
+    /// A count read from elsewhere, the live length of a capped list
+    /// ([`picks`]).
+    pub(super) live: Option<Source>,
 }
 
 /// What a random-number sampler reports of its distribution: its moments,
@@ -119,6 +124,29 @@ pub(super) struct RandomProps {
 
 /// How many values a sampler draws, from its literal count attribute
 /// `attr`: a whole number the list can hold.
+/// The most values a selection whose `numToSelect` is no literal holds:
+/// a capped list of this many, its live length the count (ADR 0129).
+pub(crate) const MAX_PICKS: usize = 32;
+
+/// How many a selection draws from its count attribute `n`, a literal
+/// or a reference to a document constant (`Literal`): its count; or, for
+/// a reference the record refuses (to a selection, say), [`MAX_PICKS`]
+/// and the attribute read as a value, the live length of a capped list,
+/// which the check makes sure is a constant of its scope (ADR 0129).
+pub(super) fn picks(
+    ctx: &mut PlanCtx<'_, '_>,
+    attr: &str,
+    n: Result<f64>,
+) -> Result<(usize, Option<Source>)> {
+    match n {
+        Err(Error::Banned(why)) => match ctx.written_attr_nodes(attr) {
+            Some(nodes) => Ok((MAX_PICKS, Some(ctx.scalar_of(&nodes)?))),
+            None => Err(Error::Banned(why)),
+        },
+        n => Ok((draw_count(attr, n)?, None)),
+    }
+}
+
 pub(super) fn draw_count(attr: &str, n: Result<f64>) -> Result<usize> {
     let n = n?;
     if n < 0.0 || n.fract() != 0.0 || n > u8::MAX as f64 {
@@ -301,7 +329,7 @@ pub(super) fn plan_random(
             (planned.dist, planned.params, Vec::new())
         }
     };
-    let (mut wiring, inputs) = plan_draws(ctx, dist, n, params, excludes, p.on)?;
+    let (mut wiring, inputs) = plan_draws(ctx, dist, n, params, excludes, p.on, p.live)?;
     let [mean, variance, sd] = moments(&mut wiring, dist, inputs.clone());
     let report = |name: &str| -> Wire {
         match reported.iter().find(|(n, _)| *n == name).map(|(_, r)| r) {
@@ -435,13 +463,15 @@ pub(super) fn plan_draws(
     params: Vec<Source>,
     excludes: Vec<Source>,
     on: DrawOn,
+    live: Option<Source>,
 ) -> Result<(ElemWiring, Vec<Port>)> {
-    plan_draws_avoiding(ctx, dist, n, params, excludes, Vec::new(), on)
+    plan_draws_avoiding(ctx, dist, n, params, excludes, Vec::new(), on, live)
 }
 
 /// As [`plan_draws`], the draw also reading, after the excludes, the
 /// combinations its values avoid (`combos`, as many as `dist` declares,
 /// ADR 0079), which the ports given back leave out.
+#[allow(clippy::too_many_arguments)]
 pub(super) fn plan_draws_avoiding(
     ctx: &mut PlanCtx<'_, '_>,
     dist: Dist,
@@ -450,6 +480,7 @@ pub(super) fn plan_draws_avoiding(
     excludes: Vec<Source>,
     combos: Vec<Source>,
     on: DrawOn,
+    live: Option<Source>,
 ) -> Result<(ElemWiring, Vec<Port>)> {
     let ty = ctx.component_type();
     if 1 + params.len() + excludes.len() + combos.len() > MAX_VEC_IN {
@@ -475,13 +506,22 @@ pub(super) fn plan_draws_avoiding(
         .into_iter()
         .map(|s| wiring.hidden(param(s)))
         .collect();
+    // A count read from elsewhere: the live length of a capped list of
+    // `n` (ADR 0129), how many it draws, each past it missing and its row
+    // hidden.
+    let live = live.map(|source| wiring.hidden(source));
+    if let Some(live) = live {
+        wiring.set_live(live);
+    }
     if let Some(draw) = draw {
         let mut inputs = inputs.clone();
         inputs.extend(avoided);
+        inputs.extend(live);
         let op = VecOp::Draws {
             dist,
             n: byte(n),
             n_exclude,
+            counted: live.is_some(),
         };
         // A sampler's draw drawn again as many times as it was resampled
         // (#3011).
@@ -512,7 +552,7 @@ fn moments(wiring: &mut ElemWiring, dist: Dist, inputs: Vec<Port>) -> [Port; 3] 
 /// props from what that reports. Each sampler's `Attrs`, `attr` and
 /// `Planned` are its own, so this is a macro over their names.
 macro_rules! plan_random_sampler {
-    ($ctx:ident, $attrs:ident, $n:ident, $count:ident, $resample:expr $(, $extra:ident: $val:expr)*) => {{
+    ($ctx:ident, $attrs:ident, $n:ident, $live:expr, $count:ident, $resample:expr $(, $extra:ident: $val:expr)*) => {{
         let more = $crate::components::structure::distributions::MoreParams {
             log_mean: $attrs.logMean,
             log_standard_deviation: $attrs.logStandardDeviation,
@@ -564,6 +604,7 @@ macro_rules! plan_random_sampler {
                 children: false,
                 resample: $resample,
             },
+            live: $live,
         };
         let (mut wiring, p) = plan_random($ctx, $n, params)?;
         wiring.set_planned(Planned {
@@ -588,9 +629,10 @@ pub(super) use plan_random_sampler;
 /// Its list: `numToSelect` values from the distribution its `type`
 /// names ([`plan_random`]).
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
-    let attrs = Attrs::of(ctx.record());
-    let n = draw_count("numToSelect", attrs.numToSelect)?;
-    plan_random_sampler!(ctx, attrs, n, numToSelect, None)
+    let mut attrs = Attrs::of(ctx.record());
+    let n = std::mem::replace(&mut attrs.numToSelect, Ok(1.0));
+    let (n, live) = picks(ctx, "numToSelect", n)?;
+    plan_random_sampler!(ctx, attrs, n, live, numToSelect, None)
 }
 
 #[cfg(test)]
