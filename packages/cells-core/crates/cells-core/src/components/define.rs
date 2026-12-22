@@ -129,7 +129,7 @@ pub(super) const fn echo_choice(name: &'static str, choices: &'static [&'static 
 }
 
 /// The value a choice stands for: `written=value`'s `value`.
-const fn choice_value(c: &'static str) -> &'static str {
+pub(super) const fn choice_value(c: &'static str) -> &'static str {
     let b = c.as_bytes();
     let mut i = 0;
     while i < b.len() {

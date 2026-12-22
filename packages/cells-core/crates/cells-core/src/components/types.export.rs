@@ -358,6 +358,13 @@ pub fn prop_names(t: ComponentType) -> Vec<&'static str> {
         names.extend(list.point_sequences.iter().copied());
     }
     names.extend(t.alternate_names().map(|(n, _)| n));
+    // What a reference reads with no port of the type's (ADR 0127).
+    names.extend(
+        crate::components::derived::DERIVED
+            .iter()
+            .filter(|d| d.of == t)
+            .map(|d| d.name),
+    );
     let mut seen: Vec<&'static str> = Vec::new();
     names.retain(|n| {
         let keep = !n.starts_with('_') && t.resolve_prop(n).is_some() && !seen.contains(n);
