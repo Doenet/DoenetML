@@ -50,7 +50,6 @@ premise.text                       #3349
 *@alwaysVisible                    #2866
 *@angleThreshold                   #2866
 *@asFileName                       #2866
-*@asToggleButton                   #2866
 *@authorName                       #2866
 *@authorUrl                        #2866
 *@barWidth                         #2866

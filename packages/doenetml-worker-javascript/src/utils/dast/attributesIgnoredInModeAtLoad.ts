@@ -125,13 +125,20 @@ function modeAsWritten({
     } else {
         text = definition.defaultValue ?? definition.defaultPrimitiveValue;
     }
+    const isBoolean = definition.createComponentOfType === "boolean";
+    if (isBoolean && typeof text === "boolean") {
+        text = String(text);
+    } else if (isBoolean && written && text === "") {
+        // a boolean written with no value (`asToggleButton`) is true
+        text = "true";
+    }
     if (typeof text !== "string" || text === "") {
         return undefined;
     }
     const value = text.toLowerCase();
-    const valid = definition.validValues?.map((entry) =>
-        entry.value.toLowerCase(),
-    );
+    const valid = isBoolean
+        ? ["true", "false"]
+        : definition.validValues?.map((entry) => entry.value.toLowerCase());
     if (!valid?.includes(value)) {
         return undefined;
     }
