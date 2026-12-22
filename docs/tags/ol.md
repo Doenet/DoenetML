@@ -168,14 +168,15 @@ expectedFailures:
 
 **Statement.** An `<ol>` holds `<li>`s, written or made by a composite (LISTS-1.1). Anything else
 written directly in it is a misplaced child,
-with a warning at the list (DIAGNOSTICS-2.1). (Whether such a child is still drawn isn't decided:
-the case doesn't check it.) An `<ol>` may be written in a
+with a warning at the list; one that means something on its own, such as a `<p>`, is still drawn
+where it is written (DIAGNOSTICS-2.1). An `<ol>` may be written in a
 `<p>`, and is drawn there.
 
 ```yaml case
-name: a paragraph written directly in a list is a warning
+name: a paragraph written directly in a list is drawn, with a warning
 doenetML: <ol><li>a</li><p>stray</p></ol>
 expect:
+    shows: a stray
     diagnostics:
         - { level: warning, marks: "<ol><li>a</li><p>stray</p></ol>", code: doenet-w0107 }
 expectedFailures:
