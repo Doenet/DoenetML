@@ -49,6 +49,13 @@ export type EditorViewerProps = {
      * `createDiagnosticFormatter`, from the copy of `@doenet/i18n` the rest
      * of its page uses. Without one, the worker's English is shown. */
     diagnosticFormatter?: DiagnosticFormatter;
+    /** Where the viewer sits beside the code, as `DoenetEditor`'s prop:
+     * after it ("end", the default) or before it ("start"), or below
+     * ("bottom") or above ("top") it. */
+    viewerLocation?: "start" | "end" | "top" | "bottom";
+    /** Whether the Pretty Print button shows, as `DoenetEditor`'s prop
+     * (shown unless false). */
+    showFormatter?: boolean;
     /** The store to show the document from (`createDoenetStore`), for a
      * page that reads the document's worker or state itself, as the dev
      * page does; without one, the editor makes its own. */
@@ -62,6 +69,8 @@ export function EditorViewer({
     doenetML = "",
     onChange,
     diagnosticFormatter,
+    viewerLocation = "end",
+    showFormatter = true,
     store: givenStore,
 }: EditorViewerProps) {
     // The viewer's and the diagnostics' store: one per editor.
@@ -133,6 +142,82 @@ export function EditorViewer({
         });
     }, [formatMode, sourceInEditor]);
 
+    const viewerFirst = viewerLocation === "start" || viewerLocation === "top";
+    const viewerPanel = (
+        <DoenetMLWithStore store={store} doenetML={sourceForRender} />
+    );
+    const codePanel = (
+        <div className="editor-panel">
+            <div className="editor-panel-codemirror">
+                <CodeMirror
+                    value={sourceInEditor}
+                    cellsWasmUrl={cellsWasmUrl()}
+                    onChange={(source) => {
+                        if (source !== sourceInEditor) {
+                            setSourceInEditor(source);
+                            onChange?.(source);
+                        }
+                    }}
+                />
+            </div>
+            <DiagnosticsList format={diagnosticFormatter} />
+            <div className="editor-panel-footer">
+                {showFormatter && (
+                    <Dropdown>
+                        <ButtonGroup>
+                            <Button
+                                size="sm"
+                                variant="secondary"
+                                onClick={doPrettyPrint}
+                            >
+                                Pretty Print
+                            </Button>
+                            <Dropdown.Toggle size="sm" split />
+                        </ButtonGroup>
+                        <Dropdown.Menu>
+                            <Dropdown.Item
+                                active={formatMode === "doenetml"}
+                                onClick={() => setFormatMode("doenetml")}
+                            >
+                                as DoenetML
+                            </Dropdown.Item>
+                            <Dropdown.Item
+                                active={formatMode === "xml"}
+                                onClick={() => setFormatMode("xml")}
+                            >
+                                as XML
+                            </Dropdown.Item>
+                        </Dropdown.Menu>
+                    </Dropdown>
+                )}
+                <Dropdown>
+                    <Dropdown.Toggle
+                        size="sm"
+                        className="icon-button"
+                        title={
+                            canRefresh
+                                ? 'Warning: The exported code and the code in the editor are out of sync. Press "Refresh" before you download to synchronize them.'
+                                : "Export in various formats"
+                        }
+                    >
+                        {canRefresh ? <VscWarning /> : <VscCloudDownload />}{" "}
+                        Export
+                    </Dropdown.Toggle>
+                    <Dropdown.Menu>
+                        <DownloadMarkdownDropdownItem
+                            setFiles={setFiles}
+                            setError={addError}
+                        />
+                        <DownloadPretextDropdownItem
+                            setFiles={setFiles}
+                            setError={addError}
+                        />
+                    </Dropdown.Menu>
+                </Dropdown>
+            </div>
+        </div>
+    );
+
     return (
         <Provider store={store}>
             <DownloadInspector
@@ -177,91 +262,14 @@ export function EditorViewer({
                 )}
                 <div className="editor-viewer-panels">
                     <ResizablePanelPair
-                        panelA={
-                            <div className="editor-panel">
-                                <div className="editor-panel-codemirror">
-                                    <CodeMirror
-                                        value={sourceInEditor}
-                                        cellsWasmUrl={cellsWasmUrl()}
-                                        onChange={(source) => {
-                                            if (source !== sourceInEditor) {
-                                                setSourceInEditor(source);
-                                                onChange?.(source);
-                                            }
-                                        }}
-                                    />
-                                </div>
-                                <DiagnosticsList format={diagnosticFormatter} />
-                                <div className="editor-panel-footer">
-                                    <Dropdown>
-                                        <ButtonGroup>
-                                            <Button
-                                                size="sm"
-                                                variant="secondary"
-                                                onClick={doPrettyPrint}
-                                            >
-                                                Pretty Print
-                                            </Button>
-                                            <Dropdown.Toggle size="sm" split />
-                                        </ButtonGroup>
-                                        <Dropdown.Menu>
-                                            <Dropdown.Item
-                                                active={
-                                                    formatMode === "doenetml"
-                                                }
-                                                onClick={() =>
-                                                    setFormatMode("doenetml")
-                                                }
-                                            >
-                                                as DoenetML
-                                            </Dropdown.Item>
-                                            <Dropdown.Item
-                                                active={formatMode === "xml"}
-                                                onClick={() =>
-                                                    setFormatMode("xml")
-                                                }
-                                            >
-                                                as XML
-                                            </Dropdown.Item>
-                                        </Dropdown.Menu>
-                                    </Dropdown>
-                                    <Dropdown>
-                                        <Dropdown.Toggle
-                                            size="sm"
-                                            className="icon-button"
-                                            title={
-                                                canRefresh
-                                                    ? 'Warning: The exported code and the code in the editor are out of sync. Press "Refresh" before you download to synchronize them.'
-                                                    : "Export in various formats"
-                                            }
-                                        >
-                                            {canRefresh ? (
-                                                <VscWarning />
-                                            ) : (
-                                                <VscCloudDownload />
-                                            )}{" "}
-                                            Export
-                                        </Dropdown.Toggle>
-                                        <Dropdown.Menu>
-                                            <DownloadMarkdownDropdownItem
-                                                setFiles={setFiles}
-                                                setError={addError}
-                                            />
-                                            <DownloadPretextDropdownItem
-                                                setFiles={setFiles}
-                                                setError={addError}
-                                            />
-                                        </Dropdown.Menu>
-                                    </Dropdown>
-                                </div>
-                            </div>
+                        direction={
+                            viewerLocation === "top" ||
+                            viewerLocation === "bottom"
+                                ? "vertical"
+                                : "horizontal"
                         }
-                        panelB={
-                            <DoenetMLWithStore
-                                store={store}
-                                doenetML={sourceForRender}
-                            />
-                        }
+                        panelA={viewerFirst ? viewerPanel : codePanel}
+                        panelB={viewerFirst ? codePanel : viewerPanel}
                     />
                 </div>
             </div>

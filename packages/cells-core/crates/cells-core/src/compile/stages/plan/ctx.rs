@@ -143,14 +143,12 @@ impl<'a> PlanCtx<'_, 'a> {
                     if ty.def().default_prop.is_none() {
                         return Ok(None);
                     }
-                    let p = self.p.ar.push_ref(RefPlan {
-                        hops: 0,
-                        steps: vec![Step::Elem(k)],
-                        prop: None,
-                        entries: Vec::new(),
-                        display: RefDisplay::Spelled("(a child)".into()),
-                        node: NodeId::NONE,
-                    });
+                    let p = self.p.ar.push_ref(RefPlan::made(
+                        0,
+                        vec![Step::Elem(k)],
+                        None,
+                        RefDisplay::Spelled("(a child)".into()),
+                    ));
                     self.joined_ref(wiring, p)
                 }
             };
@@ -281,14 +279,12 @@ impl<'a> PlanCtx<'_, 'a> {
                 ("", "")
             }
             Some(_) | None => {
-                let p = self.p.ar.push_ref(RefPlan {
-                    hops: 0,
-                    steps: vec![Step::Elem(k)],
-                    prop: None,
-                    entries: Vec::new(),
-                    display: RefDisplay::Spelled(format!("<{}>", ty.tag()).into()),
-                    node: NodeId::NONE,
-                });
+                let p = self.p.ar.push_ref(RefPlan::made(
+                    0,
+                    vec![Step::Elem(k)],
+                    None,
+                    RefDisplay::Spelled(format!("<{}>", ty.tag()).into()),
+                ));
                 return Ok(Some(show(self, wiring, p)));
             }
         };
@@ -619,14 +615,12 @@ impl<'a> PlanCtx<'_, 'a> {
         {
             let ty = self.p.rd.owned_row(self.t, self.e, k).component_type;
             ty.def().default_prop?;
-            let p = self.p.ar.push_ref(RefPlan {
-                hops: 0,
-                steps: vec![Step::Elem(k)],
-                prop: None,
-                entries: Vec::new(),
-                display: RefDisplay::Spelled("(a child)".into()),
-                node: NodeId::NONE,
-            });
+            let p = self.p.ar.push_ref(RefPlan::made(
+                0,
+                vec![Step::Elem(k)],
+                None,
+                RefDisplay::Spelled("(a child)".into()),
+            ));
             let id = self.p.ar.arena.push(Expr::Cell(p));
             self.p.ar.sym_text.insert(id, SymText::Leaf(p));
             return Some(id);
@@ -929,7 +923,7 @@ impl<'a> PlanCtx<'_, 'a> {
                 .iter()
                 .map(|d| d.name)
                 .chain(ty.def().combined_props.iter().map(|(n, _)| *n))
-                .chain(ty.def().alternate_names.iter().map(|(n, _)| *n))
+                .chain(ty.alternate_names().map(|(n, _)| n))
                 .find(|n| n.eq_ignore_ascii_case(name))?;
             ty.resolve_prop(spelled)
         })?;
@@ -1402,17 +1396,15 @@ impl<'a> PlanCtx<'_, 'a> {
     /// and its expression.
     fn inner_leaf(&mut self, (inner, port): (Inner, Port)) -> (RefId, ExprId) {
         let ty = self.p.rd.owned_row(self.t, self.e, inner.0).component_type;
-        let plan = RefPlan {
-            hops: 0,
-            steps: vec![Step::Elem(inner.0)],
-            prop: Some(RefProp::of(
+        let plan = RefPlan::made(
+            0,
+            vec![Step::Elem(inner.0)],
+            Some(RefProp::of(
                 ty,
                 crate::components::PropSel::At(crate::components::PropAt::Position(port.index())),
             )),
-            entries: Vec::new(),
-            display: RefDisplay::Spelled(format!("(owned <{}>)", ty.tag()).into()),
-            node: NodeId::NONE,
-        };
+            RefDisplay::Spelled(format!("(owned <{}>)", ty.tag()).into()),
+        );
         let r = self.p.ar.push_ref(plan);
         (r, self.p.ar.arena.push(Expr::Cell(r)))
     }
@@ -1445,19 +1437,17 @@ impl<'a> PlanCtx<'_, 'a> {
         let mut names = Vec::with_capacity(ports.len());
         let mut leaves = Vec::with_capacity(ports.len());
         for port in ports {
-            let plan = RefPlan {
-                hops: 0,
-                steps: vec![Step::Elem(self.e)],
-                prop: Some(RefProp::of(
+            let plan = RefPlan::made(
+                0,
+                vec![Step::Elem(self.e)],
+                Some(RefProp::of(
                     ty,
                     crate::components::PropSel::At(crate::components::PropAt::Position(
                         port.index(),
                     )),
                 )),
-                entries: Vec::new(),
-                display: RefDisplay::Spelled(format!("(own <{}>)", ty.tag()).into()),
-                node: NodeId::NONE,
-            };
+                RefDisplay::Spelled(format!("(own <{}>)", ty.tag()).into()),
+            );
             let r = self.p.ar.push_ref(plan);
             names.push(format!(
                 "({})",

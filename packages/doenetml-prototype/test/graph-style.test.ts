@@ -278,6 +278,31 @@ describe("a style drawn on a board", () => {
         expect(placeCircleIndicator([11, 11], 3, board)).toBeNull();
     });
 
+    test("an angle's arc takes its line color only", () => {
+        const arc = board.create("circle", [[0, 0], 1], { strokeWidth: 2 });
+        applyStyle({ strokeColorOnly: [arc] }, { selectedStyle: STYLE }, false);
+        expect(arc.getAttribute("strokeColor")).toBe("#1f5dff");
+        expect(arc.getAttribute("strokeWidth")).toBe(2);
+        expect(arc.getAttribute("dash")).toBe(0);
+    });
+
+    test("draws each object on its layer, above its kind's offset", () => {
+        const side = board.create(
+            "segment",
+            [
+                [0, 0],
+                [1, 1],
+            ],
+            { layer: 2 },
+        );
+        const end = board.create("point", [1, 1], { layer: 3 });
+        applyStyle({ stroke: [side], handles: [end] }, { layer: 2 }, false);
+        expect(side.getAttribute("layer")).toBe(22);
+        expect(end.getAttribute("layer")).toBe(23);
+        applyStyle({ stroke: [side], handles: [end] }, { layer: 0 }, false);
+        expect(side.getAttribute("layer")).toBe(2);
+    });
+
     test("draws drag handles clear but for the handle color under the pointer", () => {
         const end = board.create("point", [1, 1]);
         applyStyle({ handles: [end] }, { selectedStyle: STYLE }, false);
@@ -306,6 +331,9 @@ describe("a style drawn on a board", () => {
         applyStyle(targets, { movable: false }, false);
         expect(arrow.getAttribute("fixed")).toBe(true);
         expect(head.getAttribute("fixed")).toBe(false);
+
+        // Not movable, it is not lit under the pointer.
+        expect(arrow.getAttribute("highlight")).toBe(false);
 
         applyStyle(targets, { fixLocation: true }, false);
         expect(head.getAttribute("fixed")).toBe(true);

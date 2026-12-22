@@ -68,14 +68,12 @@ impl<'a> Remap<'a> {
 
     /// [`Self::elem_ref_pub`].
     fn elem_ref(&mut self, ar: &mut Arenas, x: ElemId) -> RefId {
-        let p = ar.push_ref(RefPlan {
-            hops: 0,
-            steps: vec![Step::Elem(x)],
-            prop: None,
-            entries: Vec::new(),
-            display: RefDisplay::Spelled("(an element of the original)".into()),
-            node: NodeId::NONE,
-        });
+        let p = ar.push_ref(RefPlan::made(
+            0,
+            vec![Step::Elem(x)],
+            None,
+            RefDisplay::Spelled("(an element of the original)".into()),
+        ));
         self.reference(ar, p)
     }
 

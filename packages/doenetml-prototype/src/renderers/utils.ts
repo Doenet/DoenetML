@@ -1,4 +1,12 @@
+import React from "react";
 import { ElementRefAnnotation, FlatDastElement } from "@doenet/doenetml-worker";
+
+/**
+ * What a document's html ids start with: empty, except in a document
+ * drawn inside another (a code editor's results), whose ids would else
+ * repeat its host's (`DoenetViewer`'s `prefixForIds`).
+ */
+export const IdPrefixContext = React.createContext("");
 
 /**
  * A list of ancestors of a specific node, with the closest ancestor first.

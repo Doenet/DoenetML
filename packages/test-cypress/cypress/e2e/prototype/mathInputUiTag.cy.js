@@ -579,12 +579,8 @@ describe("Prototype mathInput UI Tests", { tags: ["@group1"] }, function () {
         cy.get("#mi textarea").should("not.have.attr", "aria-details");
     });
 
-    knownFailure(
-        "#3348",
-        "the prototype has no labelPosition",
-        "labelPosition start and end",
-        () => {
-            postDoenetMLWithMathJaxPrimed(`
+    it("labelPosition start and end", () => {
+        postDoenetMLWithMathJaxPrimed(`
     <p>Start label:
     <mathInput name="ml" labelPosition="start">
       <label>start</label>
@@ -598,57 +594,51 @@ describe("Prototype mathInput UI Tests", { tags: ["@group1"] }, function () {
     </p>
         `);
 
-            cy.log("Test start: label before input");
-            cy.get("#ml")
-                .children()
-                .eq(0)
-                .should("have.attr", "id", "ml-input-label");
+        cy.log("Test start: label before input");
+        cy.get("#ml")
+            .children()
+            .eq(0)
+            .should("have.attr", "id", "ml-input-label");
 
-            cy.log("Test end: label after input");
-            cy.get("#mr")
-                .children()
-                .last()
-                .should("have.attr", "id", "mr-input-label");
-        },
-    );
+        cy.log("Test end: label after input");
+        cy.get("#mr")
+            .children()
+            .last()
+            .should("have.attr", "id", "mr-input-label");
+    });
 
-    knownFailure(
-        "#3960",
-        "a wrapped label doesn't line up with its input",
-        "input follows the last line of a wrapped label, not the first (#1245)",
-        () => {
-            // Regression test for #1245: when a label is long enough to wrap, the
-            // input box must flow after the label's last word rather than
-            // baseline-aligning to the label's first line (which left the input
-            // embedded in the middle of the label text).
-            cy.viewport(350, 700);
-            postDoenetML(`
+    it("input follows the last line of a wrapped label, not the first (#1245)", () => {
+        // Regression test for #1245: when a label is long enough to wrap, the
+        // input box must flow after the label's last word rather than
+        // baseline-aligning to the label's first line (which left the input
+        // embedded in the middle of the label text).
+        cy.viewport(350, 700);
+        postDoenetML(`
     <p><mathInput name="mi"><label>Enter a prime number that is strictly between zero and ten for this problem.</label></mathInput></p>
         `);
 
-            cy.get("#mi .mathInputWrapper").should("exist");
+        cy.get("#mi .mathInputWrapper").should("exist");
 
-            cy.get("#mi-input-label").then(($label) => {
-                const labelRect = $label[0].getBoundingClientRect();
-                cy.get("#mi .mathInputWrapper").then(($input) => {
-                    const inputRect = $input[0].getBoundingClientRect();
-                    // The label must actually wrap for this assertion to mean
-                    // anything (one line is roughly 20px tall).
-                    expect(
-                        labelRect.height,
-                        "label should wrap to multiple lines at this viewport width",
-                    ).to.be.greaterThan(34);
-                    // Fixed layout: the input drops onto the label's last line, so
-                    // its top is well below the label's top. Broken (first-line)
-                    // layout would put the input's top at ~the label's top.
-                    expect(
-                        inputRect.top - labelRect.top,
-                        "input should follow the label's last line, not its first",
-                    ).to.be.greaterThan(0.4 * labelRect.height);
-                });
+        cy.get("#mi-input-label").then(($label) => {
+            const labelRect = $label[0].getBoundingClientRect();
+            cy.get("#mi .mathInputWrapper").then(($input) => {
+                const inputRect = $input[0].getBoundingClientRect();
+                // The label must actually wrap for this assertion to mean
+                // anything (one line is roughly 20px tall).
+                expect(
+                    labelRect.height,
+                    "label should wrap to multiple lines at this viewport width",
+                ).to.be.greaterThan(34);
+                // Fixed layout: the input drops onto the label's last line, so
+                // its top is well below the label's top. Broken (first-line)
+                // layout would put the input's top at ~the label's top.
+                expect(
+                    inputRect.top - labelRect.top,
+                    "input should follow the label's last line, not its first",
+                ).to.be.greaterThan(0.4 * labelRect.height);
             });
-        },
-    );
+        });
+    });
 
     knownFailure(
         "#2928",

@@ -1,0 +1,16 @@
+{
+    "reference/mathInput.mdx#4efac63c51": {
+        "ref": "#4005",
+        "reason": "minWidth is an integer, not a size: it shows as 50, not 50px",
+        "fails": ["after the load: shows"]
+    },
+    "reference/mathInput.mdx#e81cce0330": {
+        "ref": "#4005",
+        "reason": "minWidth is an integer, not a size: its value is a number, not 50px",
+        "fails": [
+            "after the load: $mi1.minWidth is",
+            "after the load: $mi2.minWidth is",
+            "after the load: $mi3.minWidth is"
+        ]
+    }
+}

@@ -34,10 +34,3 @@ component! {
     }
     owner: Answer,
 }
-
-/// The position of `credit`: what the award gives when it holds.
-pub const CREDIT: usize = Props::AT.credit;
-/// The position of `fractionSatisfied`: how far the award holds.
-pub const FRACTION_SATISFIED: usize = Props::AT.fractionSatisfied;
-/// The position of `awarded`: whether the last submission used the award.
-pub const AWARDED: usize = Props::AT.awarded;

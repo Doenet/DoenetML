@@ -137,4 +137,42 @@ describe("the editor on the cells core", () => {
             container.remove();
         }
     });
+
+    it("puts the viewer where viewerLocation says, and hides the formatter when asked", async () => {
+        // A store of its own, so this editor's document is not the first's.
+        const ownStore = createDoenetStore();
+        ownStore.instance.worker = new CellsCoreWorker() as any;
+        (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+        const container = document.createElement("div");
+        document.body.append(container);
+        const root = createRoot(container);
+        try {
+            await act(async () => {
+                root.render(
+                    <EditorViewer
+                        doenetML={SOURCE}
+                        store={ownStore}
+                        viewerLocation="top"
+                        showFormatter={false}
+                    />,
+                );
+            });
+            await vi.waitFor(
+                () =>
+                    expect(container.textContent).toContain(
+                        "Two plus three is 5.",
+                    ),
+                { timeout: 10_000 },
+            );
+            const pair = container.querySelector(".resizable-panel-pair")!;
+            expect(pair.classList.contains("vertical")).toBe(true);
+            const panels = pair.querySelectorAll(".panel-inner");
+            expect(panels[0].querySelector(".doenet-viewer")).not.toBeNull();
+            expect(panels[1].querySelector("textarea")).not.toBeNull();
+            expect(container.textContent).not.toContain("Pretty Print");
+        } finally {
+            await act(async () => root.unmount());
+            container.remove();
+        }
+    });
 });
