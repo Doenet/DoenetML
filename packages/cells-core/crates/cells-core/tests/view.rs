@@ -2013,3 +2013,41 @@ fn a_matching_sends_its_premises_and_responses_by_their_slots_shown() {
     let slot = matched[0].as_u64().unwrap() as usize;
     assert_eq!(response_texts[slot - 1], "2");
 }
+
+/// A math value, such as an entry of a `<cumulativeProduct>`, writes its
+/// number by the number-display settings it is under, as `DoenetViewer`
+/// does: `displayDigits="4"` makes `1.0815` show as `1.082`, and with none
+/// written a math's default three digits make it `1.08`, not the float
+/// `1.0815000000000001` (#3960).
+#[test]
+fn a_math_value_is_written_by_its_display_settings() {
+    let doc = load(
+        r#"<list type="number" name="growth">1.05 1.03 1.08 0.97</list>
+<cumulativeProduct name="total" displayDigits="4">$growth</cumulativeProduct>
+<cumulativeProduct name="plain">$growth</cumulativeProduct>
+<p name="p1">$total</p>
+<p name="p2">$plain</p>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let latexes = |name: &str| -> Vec<String> {
+        let mut out = Vec::new();
+        let mut stack = vec![element(&root, &v, &doc, name)];
+        while let Some(e) = stack.pop() {
+            let FlatDastElement::Element { data, children, .. } = e else {
+                continue;
+            };
+            if let Some(Value::String(l)) = data.props.get("latex") {
+                out.push(l.clone());
+            }
+            for c in children.iter().rev() {
+                if let FlatDastContent::Element(ch) = c {
+                    stack.push(&root.elements[&ch.id]);
+                }
+            }
+        }
+        out
+    };
+    assert_eq!(latexes("p1"), ["1.05", "1.082", "1.168", "1.133"]);
+    assert_eq!(latexes("p2"), ["1.05", "1.08", "1.17", "1.13"]);
+}

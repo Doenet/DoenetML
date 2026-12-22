@@ -116,20 +116,27 @@ fn a_choice_input_of_many_choices_in_an_answer_is_planned_whole_or_refused() {
             .map(|i| format!(r#"<choice credit="{}">c{i}</choice>"#, u8::from(i == 7)))
             .collect()
     };
+    // Past port 255 every stage tells the ports apart (the share stage's
+    // classes, a copy's ports aliasing its referent's): no error at all,
+    // no loop of aliases.
     for src in [
         format!(r#"<answer name="a">{}</answer>"#, choices(40)),
         format!(
             r#"<answer name="a"><choiceInput name="ci">{}</choiceInput></answer>"#,
             choices(40)
         ),
+        format!(
+            r#"<choiceInput name="ci">{}</choiceInput><choiceInput name="c2" copy="$ci"/>"#,
+            choices(40)
+        ),
     ] {
         let doc = cells_core::testing::test_utils::load(&src).unwrap();
-        assert!(
-            doc.diagnostics()
-                .iter()
-                .all(|d| d.code != "cells-too-large"),
-            "{src}"
-        );
+        let errors: Vec<_> = doc
+            .diagnostics()
+            .iter()
+            .filter(|d| d.kind == DiagnosticKind::Error)
+            .collect();
+        assert!(errors.is_empty(), "{src}: {errors:?}");
     }
     for src in [
         format!(r#"<answer name="a">{}</answer>"#, choices(150)),
