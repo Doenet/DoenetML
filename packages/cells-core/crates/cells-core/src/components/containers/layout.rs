@@ -41,7 +41,10 @@ mod table {
             // Its place among the numbered figures and tables, NaN when
             // not numbered.
             tableNumber: aggregate(Count, Figures) { private },
-            tableEnumeration: computed(super::ENUMERATION, [tableNumber]) { text },
+            // That number while it is numbered, NaN while not: the count
+            // takes it behind a `number` given by a reference.
+            tableShown: by_planner { private },
+            tableEnumeration: computed(super::ENUMERATION, [tableShown]) { text },
             tableName: by_planner { text },
             // Its `<title>`'s text, the missing value with none.
             title: by_planner { text },
@@ -73,10 +76,14 @@ mod table {
     /// Its name: "Table", then its number when it has one; its title.
     pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         let mut wiring = ElemWiring::of(ComponentType::Table);
-        let name = super::counted_name(ctx, &mut wiring, "Table", Props::PORTS.tableNumber);
         let attrs = Attrs::of(ctx.record());
+        let numbered = super::number_flag(attrs.number);
+        let at = Props::PORTS;
+        let shown = super::shown_number(&mut wiring, &numbered, at.tableNumber, at.numbered);
+        let name = super::counted_name(ctx, &mut wiring, "Table", at.tableShown);
         wiring.set_planned(Planned {
-            numbered: crate::components::containers::layout::number_flag(attrs.number),
+            numbered: numbered.into(),
+            tableShown: shown.into(),
             tableName: name.into(),
             title: title_text(ctx).into(),
         });
@@ -95,12 +102,37 @@ pub(crate) const ENUMERATION: crate::program::OpSpec =
 
 /// A figure's or a table's `number`: a constant as written, which the
 /// count of the figures reads; one given by a reference follows it.
-pub(crate) fn number_flag(number: crate::compile::api::Source) -> crate::compile::api::Wire {
+pub(crate) fn number_flag(number: crate::compile::api::Source) -> crate::compile::api::Source {
     use crate::compile::api::*;
     match number {
-        Source::Leaf(Leaf::Given(v)) => Source::constant(v).into(),
-        other => other.into(),
+        Source::Leaf(Leaf::Given(v)) => Source::constant(v),
+        other => other,
     }
+}
+
+/// A figure's or a table's number as it shows: its count, from port
+/// `number`, while `numbered` is on; NaN while off, when a reference gives
+/// it (`number="$b"`), as the count takes it behind that flag.
+pub(crate) fn shown_number(
+    wiring: &mut crate::compile::api::ElemWiring,
+    flag: &crate::compile::api::Source,
+    number: crate::compile::api::Port,
+    numbered: crate::compile::api::Port,
+) -> crate::compile::api::Source {
+    use crate::compile::api::*;
+    if matches!(flag, Source::Leaf(Leaf::Const(_))) {
+        return Source::own(number);
+    }
+    let pick = wiring.hidden(Source::computed_k(
+        crate::program::OpSpec::Add,
+        numbered,
+        1.0,
+    ));
+    let off = wiring.hidden(Source::constant(NO_VALUE));
+    Source::vector(
+        crate::program::VecOp::Choose { n: 2 },
+        vec![pick, off, number],
+    )
 }
 
 /// A figure's or a table's name (#3001): `word` ("Figure", "Table"), then
