@@ -2,41 +2,20 @@
     "documents": {
         "lock-07086bbcfd": {
             "origin": "cypress/tagSpecific/mathinput.cy.js:766",
-            "known": [
-                {
-                    "diff": "dom:mathInput",
-                    "issue": 3348
-                },
-                {
-                    "diff": "pixels",
-                    "issue": 3960
-                }
-            ]
+            "known": []
         },
         "lock-0760a3bc96": {
             "origin": "cypress/accessibility/basicTests.cy.js:36",
-            "known": [
-                {
-                    "diff": "dom:division",
-                    "issue": 3960
-                },
-                {
-                    "diff": "dom:document",
-                    "issue": 3960
-                },
-                {
-                    "diff": "dom:title",
-                    "issue": 3960
-                },
-                {
-                    "diff": "pixels",
-                    "issue": 3960
-                }
-            ]
+            "known": []
         },
         "lock-089a6f3eb8": {
             "origin": "docs/reference/textInput.mdx:195",
             "known": [
+                {
+                    "diff": "dom:(page)",
+                    "issue": 4153,
+                    "note": "textInput anchor unsupported"
+                },
                 {
                     "diff": "dom:document",
                     "issue": 3960
@@ -47,10 +26,6 @@
                 },
                 {
                     "diff": "dom:label",
-                    "issue": 3348
-                },
-                {
-                    "diff": "dom:mathInput",
                     "issue": 3348
                 },
                 {
@@ -69,16 +44,16 @@
         },
         "lock-0935485479": {
             "origin": "cypress/tagSpecific/answer.cy.js:3921",
-            "known": [
-                {
-                    "diff": "pixels",
-                    "issue": 3960
-                }
-            ]
+            "known": []
         },
         "lock-09670caad5": {
             "origin": "docs/reference/text.mdx:155",
             "known": [
+                {
+                    "diff": "dom:(page)",
+                    "issue": 3579,
+                    "note": "a text in a graph has no prop draggable"
+                },
                 {
                     "diff": "dom:boolean",
                     "issue": 3960
@@ -94,14 +69,6 @@
                 {
                     "diff": "pixels",
                     "issue": 3960
-                },
-                {
-                    "diff": "style:c:margin-bottom",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:c:margin-top",
-                    "issue": 3960
                 }
             ]
         },
@@ -111,10 +78,6 @@
                 {
                     "diff": "dom:hint",
                     "issue": 3350
-                },
-                {
-                    "diff": "dom:title",
-                    "issue": 3960
                 },
                 {
                     "diff": "pixels",
@@ -130,15 +93,12 @@
             "origin": "principles/lists.md:4518",
             "known": [
                 {
+                    "diff": "dom:(page)",
+                    "issue": 4019,
+                    "note": "reference $s.hide too deep"
+                },
+                {
                     "diff": "dom:boolean",
-                    "issue": 3960
-                },
-                {
-                    "diff": "dom:document",
-                    "issue": 3960
-                },
-                {
-                    "diff": "dom:number",
                     "issue": 3960
                 },
                 {
@@ -162,6 +122,11 @@
         "lock-155ef1d918": {
             "origin": "cypress/tagSpecific/image.cy.js:598",
             "known": [
+                {
+                    "diff": "dom:(page)",
+                    "issue": 3002,
+                    "note": "image authorName and licenseCodes unsupported"
+                },
                 {
                     "diff": "dom:document",
                     "issue": 3960
@@ -195,16 +160,17 @@
                 {
                     "diff": "dom:number",
                     "issue": 3960
-                },
-                {
-                    "diff": "pixels",
-                    "issue": 3960
                 }
             ]
         },
         "lock-1c652337f5": {
             "origin": "principles/types.md:730",
             "known": [
+                {
+                    "diff": "dom:(page)",
+                    "issue": 3010,
+                    "note": "collect componentType written with a reference"
+                },
                 {
                     "diff": "dom:document",
                     "issue": 3960
@@ -221,12 +187,7 @@
         },
         "lock-1cb3dd2489": {
             "origin": "principles/lists.md:3991",
-            "known": [
-                {
-                    "diff": "dom:p",
-                    "issue": 3960
-                }
-            ]
+            "known": []
         },
         "lock-1f6aaf7271": {
             "origin": "principles/values.md:1628",
@@ -234,24 +195,7 @@
         },
         "lock-242f28f3f4": {
             "origin": "docs/reference/description.mdx:62",
-            "known": [
-                {
-                    "diff": "dom:description",
-                    "issue": 3960
-                },
-                {
-                    "diff": "dom:image",
-                    "issue": 2920
-                },
-                {
-                    "diff": "dom:p",
-                    "issue": 3960
-                },
-                {
-                    "diff": "pixels",
-                    "issue": 3960
-                }
-            ]
+            "known": []
         },
         "lock-2c1cdbb92f": {
             "origin": "cypress/prototype/layoutParagraphmarkup.cy.js:56",
@@ -260,6 +204,11 @@
         "lock-30f5a15fb6": {
             "origin": "cypress/tagSpecific/image.cy.js:832",
             "known": [
+                {
+                    "diff": "dom:(page)",
+                    "issue": 3010,
+                    "note": "image source written with a reference"
+                },
                 {
                     "diff": "dom:graph",
                     "issue": 3345
@@ -276,37 +225,11 @@
         },
         "lock-35b80c39f5": {
             "origin": "cypress/tagSpecific/mathinput.cy.js:232",
-            "known": [
-                {
-                    "diff": "pixels",
-                    "issue": 3960
-                }
-            ]
+            "known": []
         },
         "lock-37e787138b": {
             "origin": "cypress/accessibility/listItemParagraphRoles.cy.js:57",
-            "known": [
-                {
-                    "diff": "pixels",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:ol:margin-bottom",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:ol:margin-top",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:ol:padding-left",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:ol:position",
-                    "issue": 3960
-                }
-            ]
+            "known": []
         },
         "lock-3cbab03d40": {
             "origin": "docs/reference/lineSegment.mdx:181",
@@ -322,36 +245,17 @@
                 {
                     "diff": "pixels",
                     "issue": 3960
-                },
-                {
-                    "diff": "style:attr:margin-bottom",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:attr:margin-top",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:ul:margin-bottom",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:ul:margin-top",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:ul:padding-left",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:ul:position",
-                    "issue": 3960
                 }
             ]
         },
         "lock-469731a48b": {
             "origin": "tags/mathInput.md:1588",
             "known": [
+                {
+                    "diff": "dom:(page)",
+                    "issue": 2996,
+                    "note": "mathInput value given 2 cells by its reference"
+                },
                 {
                     "diff": "dom:document",
                     "issue": 3960
@@ -378,10 +282,6 @@
             "origin": "docs/reference/answer.mdx:303",
             "known": [
                 {
-                    "diff": "dom:choice",
-                    "issue": 3348
-                },
-                {
                     "diff": "dom:choiceInput",
                     "issue": 3348
                 },
@@ -400,18 +300,6 @@
                 {
                     "diff": "pixels",
                     "issue": 3960
-                },
-                {
-                    "diff": "style:choiceInput:display",
-                    "issue": 3348
-                },
-                {
-                    "diff": "style:choiceInput:list-style-type",
-                    "issue": 3348
-                },
-                {
-                    "diff": "style:choiceInput:margin-left",
-                    "issue": 3348
                 }
             ]
         },
@@ -421,16 +309,7 @@
         },
         "lock-500548360c": {
             "origin": "tags/answer.md:5918",
-            "known": [
-                {
-                    "diff": "dom:number",
-                    "issue": 3960
-                },
-                {
-                    "diff": "pixels",
-                    "issue": 3960
-                }
-            ]
+            "known": []
         },
         "lock-5130c08456": {
             "origin": "cypress/tagSpecific/booleaninput.cy.js:502",
@@ -449,6 +328,11 @@
             "origin": "docs/reference/image.mdx:355",
             "known": [
                 {
+                    "diff": "dom:(page)",
+                    "issue": 3002,
+                    "note": "image draggable unsupported"
+                },
+                {
                     "diff": "dom:componentSize",
                     "issue": 3960
                 },
@@ -457,27 +341,11 @@
                     "issue": 3960
                 },
                 {
-                    "diff": "dom:image",
-                    "issue": 2920
-                },
-                {
                     "diff": "dom:number",
                     "issue": 3960
                 },
                 {
-                    "diff": "dom:p",
-                    "issue": 3960
-                },
-                {
                     "diff": "pixels",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:c:margin-bottom",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:c:margin-top",
                     "issue": 3960
                 }
             ]
@@ -485,10 +353,6 @@
         "lock-53401da9ea": {
             "origin": "principles/types.md:566",
             "known": [
-                {
-                    "diff": "dom:(page)",
-                    "issue": 3960
-                },
                 {
                     "diff": "dom:_error",
                     "issue": 3998
@@ -513,24 +377,7 @@
         },
         "lock-548a9c967b": {
             "origin": "cypress/accessibility/basicTests.cy.js:1303",
-            "known": [
-                {
-                    "diff": "dom:label",
-                    "issue": 3348
-                },
-                {
-                    "diff": "dom:mathInput",
-                    "issue": 3348
-                },
-                {
-                    "diff": "dom:textInput",
-                    "issue": 3348
-                },
-                {
-                    "diff": "pixels",
-                    "issue": 3960
-                }
-            ]
+            "known": []
         },
         "lock-5759415e99": {
             "origin": "docs/reference/pluralize.mdx:55",
@@ -561,6 +408,11 @@
             "origin": "cypress/tagSpecific/legend.cy.js:1036",
             "known": [
                 {
+                    "diff": "dom:(page)",
+                    "issue": 3010,
+                    "note": "graph width written with a reference"
+                },
+                {
                     "diff": "dom:curve",
                     "issue": 2922
                 },
@@ -586,20 +438,8 @@
             "origin": "principles/answers.md:465",
             "known": [
                 {
-                    "diff": "dom:(page)",
-                    "issue": 3960
-                },
-                {
                     "diff": "dom:_error",
                     "issue": 3998
-                },
-                {
-                    "diff": "dom:choice",
-                    "issue": 3348
-                },
-                {
-                    "diff": "dom:choiceInput",
-                    "issue": 3348
                 },
                 {
                     "diff": "dom:p",
@@ -612,18 +452,6 @@
                 {
                     "diff": "pixels",
                     "issue": 3960
-                },
-                {
-                    "diff": "style:choiceInput:display",
-                    "issue": 3348
-                },
-                {
-                    "diff": "style:choiceInput:list-style-type",
-                    "issue": 3348
-                },
-                {
-                    "diff": "style:choiceInput:margin-left",
-                    "issue": 3348
                 }
             ]
         },
@@ -634,6 +462,11 @@
         "lock-5f9749096f": {
             "origin": "docs/reference/group.mdx:62",
             "known": [
+                {
+                    "diff": "dom:(page)",
+                    "issue": 4019,
+                    "note": "group hide unsupported"
+                },
                 {
                     "diff": "dom:booleanInput",
                     "issue": 3348
@@ -654,24 +487,11 @@
         },
         "lock-629d0cf3c2": {
             "origin": "principles/interaction.md:2427",
-            "known": [
-                {
-                    "diff": "dom:number",
-                    "issue": 3960
-                },
-                {
-                    "diff": "pixels",
-                    "issue": 3960
-                }
-            ]
+            "known": []
         },
         "lock-63aafaa512": {
             "origin": "tags/repeat.md:350",
             "known": [
-                {
-                    "diff": "dom:(page)",
-                    "issue": 3960
-                },
                 {
                     "diff": "dom:_error",
                     "issue": 3998
@@ -698,10 +518,6 @@
             "origin": "principles/lists.md:3422",
             "known": [
                 {
-                    "diff": "dom:(page)",
-                    "issue": 3960
-                },
-                {
                     "diff": "dom:_error",
                     "issue": 3998
                 },
@@ -718,10 +534,6 @@
         "lock-66c81c4964": {
             "origin": "cypress/tagSpecific/codeeditor.cy.js:353",
             "known": [
-                {
-                    "diff": "dom:(page)",
-                    "issue": 3960
-                },
                 {
                     "diff": "dom:_error",
                     "issue": 3998
@@ -740,22 +552,17 @@
                 }
             ]
         },
+        "lock-66ed747c69": {
+            "origin": "parity: the JavaScript viewer's composite span is unwrapped",
+            "known": []
+        },
         "lock-6727007f90": {
             "origin": "tags/answer.md:7365",
-            "known": [
-                {
-                    "diff": "pixels",
-                    "issue": 3960
-                }
-            ]
+            "known": []
         },
         "lock-6c1c922a0b": {
             "origin": "principles/actions.md:487",
             "known": [
-                {
-                    "diff": "dom:number",
-                    "issue": 3960
-                },
                 {
                     "diff": "dom:updateValue",
                     "issue": 3348
@@ -770,8 +577,9 @@
             "origin": "cypress/tagSpecific/problem.cy.js:1455",
             "known": [
                 {
-                    "diff": "dom:choice",
-                    "issue": 3348
+                    "diff": "dom:(page)",
+                    "issue": 2991,
+                    "note": "answer inline unsupported"
                 },
                 {
                     "diff": "dom:choiceInput",
@@ -786,10 +594,6 @@
                     "issue": 3348
                 },
                 {
-                    "diff": "dom:title",
-                    "issue": 3960
-                },
-                {
                     "diff": "pixels",
                     "issue": 3960
                 },
@@ -802,10 +606,6 @@
                     "issue": 2991
                 },
                 {
-                    "diff": "style:choice:list-style-type",
-                    "issue": 2991
-                },
-                {
                     "diff": "style:choice:white-space",
                     "issue": 2991
                 },
@@ -815,14 +615,6 @@
                 },
                 {
                     "diff": "style:choiceInput:font-size",
-                    "issue": 2991
-                },
-                {
-                    "diff": "style:choiceInput:list-style-type",
-                    "issue": 2991
-                },
-                {
-                    "diff": "style:choiceInput:margin-left",
                     "issue": 2991
                 },
                 {
@@ -859,10 +651,6 @@
                     "issue": 3348
                 },
                 {
-                    "diff": "dom:title",
-                    "issue": 3960
-                },
-                {
                     "diff": "pixels",
                     "issue": 3960
                 }
@@ -884,19 +672,7 @@
                     "issue": 3960
                 },
                 {
-                    "diff": "dom:p",
-                    "issue": 3960
-                },
-                {
                     "diff": "dom:text",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:c:margin-bottom",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:c:margin-top",
                     "issue": 3960
                 }
             ]
@@ -918,15 +694,7 @@
             "origin": "docs/reference/product.mdx:81",
             "known": [
                 {
-                    "diff": "dom:document",
-                    "issue": 3960
-                },
-                {
                     "diff": "dom:math",
-                    "issue": 3960
-                },
-                {
-                    "diff": "dom:p",
                     "issue": 3960
                 },
                 {
@@ -938,6 +706,11 @@
         "lock-97ceee16ee": {
             "origin": "cypress/baseComponent/renderCommas.cy.js:297",
             "known": [
+                {
+                    "diff": "dom:(page)",
+                    "issue": 4019,
+                    "note": "a text value inside math; choice, label, title and text given 3 cells; feedback children not case or else"
+                },
                 {
                     "diff": "dom:alert",
                     "issue": 3960
@@ -960,10 +733,6 @@
                 },
                 {
                     "diff": "dom:choice",
-                    "issue": 3348
-                },
-                {
-                    "diff": "dom:choiceInput",
                     "issue": 3348
                 },
                 {
@@ -1007,19 +776,11 @@
                     "issue": 3960
                 },
                 {
-                    "diff": "dom:q",
-                    "issue": 3960
-                },
-                {
                     "diff": "dom:solution",
                     "issue": 3960
                 },
                 {
                     "diff": "dom:span",
-                    "issue": 3960
-                },
-                {
-                    "diff": "dom:sq",
                     "issue": 3960
                 },
                 {
@@ -1035,71 +796,11 @@
                     "issue": 3960
                 },
                 {
-                    "diff": "style:c:margin-bottom",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:c:margin-top",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:choiceInput:display",
-                    "issue": 3348
-                },
-                {
-                    "diff": "style:choiceInput:list-style-type",
-                    "issue": 3348
-                },
-                {
-                    "diff": "style:choiceInput:margin-left",
-                    "issue": 3348
-                },
-                {
-                    "diff": "style:ol:margin-bottom",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:ol:margin-top",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:ol:padding-left",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:ol:position",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:pre:margin-bottom",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:pre:margin-top",
-                    "issue": 3960
-                },
-                {
                     "diff": "style:text:font-size",
                     "issue": 3960
                 },
                 {
                     "diff": "style:text:font-weight",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:ul:margin-bottom",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:ul:margin-top",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:ul:padding-left",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:ul:position",
                     "issue": 3960
                 }
             ]
@@ -1107,6 +808,11 @@
         "lock-a010f00b59": {
             "origin": "cypress/tagSpecific/ref.cy.js:329",
             "known": [
+                {
+                    "diff": "dom:(page)",
+                    "issue": 4019,
+                    "note": "ref hide unsupported"
+                },
                 {
                     "diff": "dom:aside",
                     "issue": 3960
@@ -1137,10 +843,6 @@
                 },
                 {
                     "diff": "dom:text",
-                    "issue": 3960
-                },
-                {
-                    "diff": "dom:title",
                     "issue": 3960
                 },
                 {
@@ -1202,10 +904,6 @@
                     "issue": 3348
                 },
                 {
-                    "diff": "dom:number",
-                    "issue": 3960
-                },
-                {
                     "diff": "dom:updateValue",
                     "issue": 3348
                 },
@@ -1218,6 +916,11 @@
         "lock-ba7f4cd260": {
             "origin": "docs/reference/column_matrix.mdx:70",
             "known": [
+                {
+                    "diff": "dom:(page)",
+                    "issue": 4019,
+                    "note": "column functionSymbols unsupported; a matrix has no prop columns"
+                },
                 {
                     "diff": "dom:math",
                     "issue": 3960
@@ -1233,20 +936,17 @@
                 {
                     "diff": "pixels",
                     "issue": 3960
-                },
-                {
-                    "diff": "style:attr:margin-bottom",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:attr:margin-top",
-                    "issue": 3960
                 }
             ]
         },
         "lock-ca714701f7": {
             "origin": "docs/reference/tally.mdx:160",
             "known": [
+                {
+                    "diff": "dom:(page)",
+                    "issue": 4019,
+                    "note": "chart size unsupported"
+                },
                 {
                     "diff": "dom:chart",
                     "issue": 2922
@@ -1277,18 +977,23 @@
             "origin": "docs/reference/equilibriumCurve.mdx:23",
             "known": [
                 {
-                    "diff": "dom:polyline",
-                    "issue": 2921
-                },
-                {
                     "diff": "pixels",
                     "issue": 3960
                 }
             ]
         },
+        "lock-e50f87076e": {
+            "origin": "parity: an input's label span is the label's in both viewers",
+            "known": []
+        },
         "lock-e6bfd15899": {
             "origin": "docs/reference/group.mdx:21",
             "known": [
+                {
+                    "diff": "dom:(page)",
+                    "issue": 3845,
+                    "note": "a group of points has no default prop"
+                },
                 {
                     "diff": "dom:document",
                     "issue": 3960
@@ -1298,27 +1003,11 @@
                     "issue": 3345
                 },
                 {
-                    "diff": "dom:number",
-                    "issue": 3845
-                },
-                {
-                    "diff": "dom:p",
-                    "issue": 3960
-                },
-                {
                     "diff": "dom:polygon",
                     "issue": 2921
                 },
                 {
                     "diff": "pixels",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:c:margin-bottom",
-                    "issue": 3960
-                },
-                {
-                    "diff": "style:c:margin-top",
                     "issue": 3960
                 }
             ]
@@ -1339,10 +1028,6 @@
                     "issue": 3348
                 },
                 {
-                    "diff": "dom:line",
-                    "issue": 2921
-                },
-                {
                     "diff": "pixels",
                     "issue": 3960
                 }
@@ -1355,10 +1040,6 @@
         "lock-fcf82a62c3": {
             "origin": "cypress/tagSpecific/paginator.cy.js:1061",
             "known": [
-                {
-                    "diff": "dom:(page)",
-                    "issue": 3960
-                },
                 {
                     "diff": "dom:_error",
                     "issue": 3998

@@ -43,7 +43,7 @@ function normalizeStyle(st) {
     return st;
 }
 
-function styleDiff(a, b) {
+export function styleDiff(a, b) {
     if (!a || !b) return null;
     a = normalizeStyle(a);
     b = normalizeStyle(b);
@@ -52,6 +52,13 @@ function styleDiff(a, b) {
         const x = a[p];
         const y = b[p];
         if (x === y) continue;
+        // a list style is inherited and shows only on a list item
+        if (
+            p.startsWith("list-style") &&
+            a.display !== "list-item" &&
+            b.display !== "list-item"
+        )
+            continue;
         if (NUMERIC.test(x) && NUMERIC.test(y)) {
             if (Math.abs(parseFloat(x) - parseFloat(y)) < 0.6) continue;
         }
@@ -182,6 +189,17 @@ function frameAsPage(nodes) {
         const comp = canonicalComp(n.comp);
         return comp === n.comp ? n : { ...n, comp };
     });
+    // An input's label is drawn as `<label for=…><span>…</span></label>`
+    // in both viewers; the JavaScript viewer's span is the `label`
+    // renderer's, the prototype's the input's. It is the label's on both
+    // sides.
+    nodes = nodes.map((n) =>
+        n.sig === "span" &&
+        n.comp !== "label" &&
+        /^label\b/.test(nodes[n.p]?.sig ?? "")
+            ? { ...n, comp: "label" }
+            : n,
+    );
     // A document drawn inside a component (the viewer a `<codeEditor
     // showResults>` renders) is that component's: its frame and margins
     // are not the page's.

@@ -3491,13 +3491,6 @@ expect:
 steps:
     - { do: click, name: ts, expect: { showsOf: [{ name: v, shows: "20 20 21 2 1" }] } }
     - { do: click, name: in, expect: { showsOf: [{ name: v, shows: "20 20 21 3 2" }] } }
-expectedFailures:
-    cells:
-        ref: "#3014"
-        reason: "the second action of the set reads n from before the first: 10, not 20"
-        fails:
-            - "after step 1 (click): v shows"
-            - "after step 2 (click): v shows"
 ```
 
 ### ACTIONS-2.2: `$uv` is the same button; an `extend` or `copy` is a new button with no triggers
