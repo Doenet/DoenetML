@@ -137,6 +137,22 @@ export interface HeadlessCore {
      */
     loadState?(savedState: HeadlessSavedState): Promise<void>;
 
+    /**
+     * Let `ms` milliseconds pass for the document: each running animation
+     * (`<animateFromSequence>`) takes the steps that fall due in that time,
+     * in the order they are due (steps due at the same time run in an order
+     * of the core's own), and the call resolves when the document has
+     * settled. The time is the document's own, not the computer's: it passes
+     * only in this call, so an animation never steps in a core whose caller
+     * doesn't make it, and the steps taken don't depend on how long anything
+     * takes to compute. Present only on a core whose `capabilities.clock` is
+     * `true`. Rejects if `ms` is not a finite number at least 0, and then no
+     * time passes. Rejects partway if a step fails, or if more steps are due
+     * than the core takes in one call (thousands): the steps taken stand, and
+     * the time is the last one's.
+     */
+    advanceTime?(ms: number): Promise<void>;
+
     /** Release everything the core holds. The core cannot be used after. */
     terminate(): Promise<void>;
 }
@@ -156,6 +172,8 @@ export type HeadlessCoreCapabilities = {
      * not support it.
      */
     readonly showReference: boolean;
+    /** Whether `advanceTime` is implemented; left out, it is not. */
+    readonly clock?: boolean;
 };
 
 export type HeadlessCoreOptions = {

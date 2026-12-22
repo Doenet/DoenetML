@@ -812,9 +812,10 @@ fn a_rebuilt_repeat_counts_its_own_iterations() {
 }
 
 /// A copy of a repeat inside that repeat would rebuild itself without
-/// end: an error; an extend of a repeat stays refused (REFERENCES-1.9).
+/// end: an error. An extend of a repeat is the repeat rebuilt where it
+/// stands (REFERENCES-1.9).
 #[test]
-fn a_repeat_copy_inside_itself_and_an_extend_are_refused() {
+fn a_repeat_copy_inside_itself_is_refused_and_an_extend_is_made() {
     let doc = load(r#"<repeatForSequence name="r" from="1" to="2"><p>$r</p></repeatForSequence>"#)
         .unwrap();
     assert!(
@@ -823,12 +824,15 @@ fn a_repeat_copy_inside_itself_and_an_extend_are_refused() {
         doc.diagnostics()
     );
     let doc = load(
-        r#"<repeatForSequence name="r" from="1" to="2" valueName="v">$v</repeatForSequence><repeatForSequence extend="$r"/>"#,
+        r#"<repeatForSequence name="r" from="1" to="2" valueName="v">$v</repeatForSequence><repeatForSequence name="e" extend="$r"/>"#,
     )
     .unwrap();
     assert!(
-        doc.diagnostics().iter().any(|d| d.code == "cells-banned"),
+        doc.diagnostics()
+            .iter()
+            .all(|d| d.kind != DiagnosticKind::Error),
         "{:?}",
         doc.diagnostics()
     );
+    assert_eq!(shows(&doc, "e"), "1, 2");
 }

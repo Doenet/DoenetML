@@ -367,6 +367,20 @@ export function compareRenders(js, proto) {
         }
         flush();
     }
+    // The text an element and its descendants show, by index: a pair whose
+    // parents aren't a pair, and whose texts or parents' renderers differ,
+    // stands in different contexts (the cells core's one text "yes, no, maybe" where the JS
+    // viewer draws a text per choice), so what it inherits from them is not
+    // its own difference.
+    const subtreeText = (nodes) =>
+        nodes.map((n, i) => {
+            let t = n.text ?? "";
+            for (let j = i + 1; j < nodes.length && nodes[j].d > n.d; j++)
+                t += " " + (nodes[j].text ?? "");
+            return t.replace(/\s+/g, " ").trim();
+        });
+    const treeA = subtreeText(A);
+    const treeB = subtreeText(B);
     for (const [ia, ib] of steps) {
         if (ia < 0) {
             dom.push({ side: "new", comp: B[ib].comp, line: lineOf(B[ib]) });
@@ -384,12 +398,16 @@ export function compareRenders(js, proto) {
                 pa >= 0 && matched.get(pa) === B[ib].p
                     ? diffs.get(pa)
                     : undefined;
+            const pb = B[ib].p;
+            const elsewhere =
+                !(pa >= 0 && matched.get(pa) === pb) &&
+                (treeA[ia] !== treeB[ib] || A[pa]?.comp !== B[pb]?.comp);
             for (const [prop, [o, v]] of Object.entries(sd)) {
                 const same = (d) =>
                     d?.[prop]?.[0] === o && d?.[prop]?.[1] === v;
                 if (
                     INHERITED.has(prop) &&
-                    (same(parentDiff) || same(pageDiff))
+                    (elsewhere || same(parentDiff) || same(pageDiff))
                 ) {
                     continue;
                 }

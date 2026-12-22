@@ -283,7 +283,9 @@ macro_rules! scored_container {
                     creditAchieved: aggregate(Credit, ScoredItems) { score },
                     percentCreditAchieved: aggregate(PercentCredit, ScoredItems),
                     creditAchievedForProgress: aggregate(ProgressCredit, ScoredItems),
-                    weight: by_planner,
+                    // The weight it carries, as a section's (#3703).
+                    weight: aggregate(CarriedWeight, ScoredItems),
+                    weightWritten: by_planner { private },
                     aggregateScores: by_planner { boolean },
                     sectionWideCheckWork: by_planner { boolean },
                     numSubmissions: by_planner { written_by_action, read_by_action, rendered },
@@ -349,7 +351,7 @@ macro_rules! scored_container {
                 warn_unused_weight(ctx, aggregate);
                 wiring.set_planned(Planned {
                     // One that does not aggregate carries no weight.
-                    weight: if aggregate {
+                    weightWritten: if aggregate {
                         attrs.weight.map_or(Wire::constant(1.0), Wire::from)
                     } else {
                         Wire::constant(0.0)

@@ -358,13 +358,6 @@ doenetML: |
     <select name="s" numToSelect="2" withReplacement><option><math>(1,2,3)</math></option></select>
     <p>|$s[1][2]|</p>
 expect: { shows: "(1, 2, 3), (1, 2, 3) |2|" }
-expectedFailures:
-    cells:
-        ref: "#3894"
-        reason: "an index after a pick ($s[1][2]) is cells-banned: it reaches into a select's option by position"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-banned at "$s[1][2]"'
 ```
 
 ```yaml case

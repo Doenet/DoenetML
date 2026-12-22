@@ -235,14 +235,16 @@ A document with a warning has something to fix. A document waiting for its reade
 A tag placed where no parent uses it is a warning, whether it is written there or put there by a
 `<group>` or a `<repeat>`; the editor's schema check is a hint, and the core's warning is what
 decides. A `<cell>` outside a `<row>` and a `<row>` outside a `<tabular>` (a `<spreadsheet>` and a
-`<matrix>` aside) are warnings too. So are a `<table>` and a `<tabular>` in a `<p>`: a paragraph
-holds what is drawn within its lines, and a table is a block of its own (#3250).
+`<matrix>` aside) are warnings too. So are a `<table>`, a `<tabular>` and a `<spreadsheet>` in a
+`<p>`: a paragraph holds what is drawn within its lines, and a table is a block of its own (#3250).
 
 Whether such a tag is still drawn depends on the tag: one that means something on its own is drawn
-where it is (a `<p>` written directly in an `<ol>`, a `<section>` in a `<p>`, a `<table>` or a
-`<tabular>` in a `<p>`, a `<label>` that labels nothing), and one that exists only to serve its
-parent isn't drawn (a `<description>`, a `<shortDescription>`, an `<xLabel>`, a `<yLabel>`, a
-`<constrainToGrid>`). A value tag leaving out a child it can't use is not covered here.
+where it is (a `<p>` written directly in an `<ol>`, a `<section>` in a `<p>`, a `<table>`, a
+`<tabular>` or a `<spreadsheet>` in a `<p>`, a `<label>` that labels nothing), and one that exists
+only to serve its parent isn't drawn (a `<description>`, a `<shortDescription>`, an `<xLabel>`, a
+`<yLabel>`, a `<constrainToGrid>`, a `<cascadeMessage>` anywhere but directly in a cascade or
+directly in a division step of one). Whether a `<row>` or a `<cell>` outside a table is drawn is
+open. A value tag leaving out a child it can't use is not covered here.
 
 **Examples.**
 | Written | Result |
@@ -254,6 +256,7 @@ parent isn't drawn (a `<description>`, a `<shortDescription>`, an `<xLabel>`, a 
 | `<section><constrainToGrid/></section><p>a</p>` | shows `a`; warning `w0107` at the `<section>`: a `<constrainToGrid>` serves only its parent, so it does nothing there |
 | `<ol><li>a</li><p>b</p></ol>` | shows `a b`; warning `w0107` at the `<ol>`: the `<p>` means something on its own, so it is still drawn (`ol.content`) |
 | `<p>a <tabular><row><cell>1</cell></row></tabular> b</p>` | warning `w0107` at the `<p>`: a paragraph doesn't hold a tabular |
+| `<p>a <spreadsheet><cell>1</cell></spreadsheet> b</p>` | the spreadsheet is drawn; warning `w0107` at the `<p>`: a paragraph doesn't hold a spreadsheet |
 | `<list name="l">1 2 3</list><mathInput name="i"/><p>$l[$i]</p>` | shows `＿`; info `w0104` at `$l[$i]` |
 | `<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><section name="S"><math>x</math></section></case></conditionalContent><collect from="$cc.S" componentType="math"/>` | shows nothing; info `w0072` at the `<collect>` |
 | `<graph name="g"><point>(1,2)</point></graph><p>\|<collect from="$g"/>\|</p>` | error at the `<collect>`: with no `componentType` it can't do what it is for; an error box in its place (`collect.no-component-type`) |
@@ -263,12 +266,22 @@ parent isn't drawn (a `<description>`, a `<shortDescription>`, an `<xLabel>`, a 
 - Which references are errors: DIAGNOSTICS-2.7. Which attributes: DIAGNOSTICS-2.8.
 - Accessibility diagnostics (`doenet-a…`) are a category of their own; this rule doesn't cover
   them.
+- Content a `<graph>` or a `<legend>` can't hold isn't drawn, though it means something on its
+  own: a `<p>`, a `<section>` or loose text in a graph, and a `<point>` or text in a legend, each
+  with a warning (`graph.children`, `legend.children`). Everything in a graph is placed by
+  coordinates, and a legend holds only labels, so neither has a place for other content (decided
+  on #3250).
+- A shape with no text of its own (a `<polygon>`, a `<rectangle>`, a `<polyline>`, a
+  `<lineSegment>`) outside a `<graph>` isn't drawn: at the document's top level it has no
+  diagnostic, and in a `<p>` or other container that holds text it is a warning (`w0107`). A
+  `<point>` or a `<line>` is shown there as its coordinates or its equation (decided on #3250).
 
 **Related.** DIAGNOSTICS-2.2, DIAGNOSTICS-2.7, DIAGNOSTICS-2.8.
 
 **Status.** Known violations: #3872 (the JavaScript core: a `<collect>` with
 no `componentType` is a warning, `w0252`, with no error box), #4035 (no warning for a `<cell>`
-outside a `<row>`, nor for a `<row>` at the top level).
+outside a `<row>`, nor for a `<row>` at the top level), #4061 (the cells core: no warning for a
+shape in a `<p>`).
 
 **Cases.**
 
@@ -292,13 +305,6 @@ expect:
           marks: <repeat extend="$r1" for="3 4"/>
           quotes: [<repeat>, $r1]
           code: doenet-e0056
-expectedFailures:
-    cells:
-        ref: "#3045"
-        reason: "the message doesn't quote the reference `$r1`"
-        fails:
-            - 'after the load: no error at "<repeat extend=\"$r1\" for=\"3 4\"/>"'
-            - 'after the load: unexpected error cells-banned at "<repeat extend=\"$r1\" for=\"3 4\"/>"'
 ```
 
 ```yaml case
@@ -381,6 +387,26 @@ expect:
         - level: warning
           marks: <section><group><constrainToGrid/></group></section>
           code: doenet-w0107
+```
+
+```yaml case
+name: text or a tag a spreadsheet doesn't use is a warning at the spreadsheet
+doenetML: |
+    <spreadsheet minNumRows="2" minNumColumns="2">hello <cell>a</cell><p>no</p><math>x</math></spreadsheet>
+    <p>end</p>
+expect:
+    shows: "end"
+    diagnostics:
+        - level: warning
+          marks: <spreadsheet minNumRows="2" minNumColumns="2">hello <cell>a</cell><p>no</p><math>x</math></spreadsheet>
+          code: doenet-w0107
+expectedFailures:
+    cells:
+        ref: "#4137"
+        reason: "no warning, and the text and tags are drawn as cells"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "<spreadsheet minNumRows=\"2\" minNumColumns=\"2\">hello'
 ```
 
 ```yaml case
@@ -494,6 +520,24 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "<p>a <table>'
             - 'after the load: no warning at "<p>c <tabular>'
+```
+
+```yaml case
+name: a spreadsheet in a paragraph is a warning at the paragraph, and is still drawn
+doenetML: <p>a <spreadsheet name="s" minNumRows="1" minNumColumns="1"><cell>x</cell></spreadsheet> b</p>
+expect:
+    diagnostics:
+        - level: warning
+          marks: <p>a <spreadsheet name="s" minNumRows="1" minNumColumns="1"><cell>x</cell></spreadsheet> b</p>
+          code: doenet-w0107
+    renders:
+        s: { kind: spreadsheet, numRows: 1, numColumns: 1, rows: [[x]] }
+expectedFailures:
+    cells:
+        ref: "#4036"
+        reason: "no warning for a spreadsheet in a paragraph"
+        fails:
+            - 'after the load: no warning at "<p>a <spreadsheet'
 ```
 
 ### DIAGNOSTICS-2.2: the level follows where the condition comes from
@@ -1387,6 +1431,7 @@ not made yet.
 | `<section><math name="x">1</math></section><section><math name="x">2</math></section><p>$x</p>` | `e0105` at `$x`: "more than one component has that name where it is written" |
 | `<math name="m">x</math><p>$m.foo</p>` | `e0106` at `$m.foo`: "a `<math>` has no property `foo`" |
 | `<list name="l">1 2 3</list><p>$l[0]</p>` | `e0104` at `$l[0]` |
+| `<spreadsheet name="s" minNumRows="2" minNumColumns="2"><cell>a</cell></spreadsheet><p>$s.cellC1</p>` | an error at `$s.cellC1`: an address past the edge of a grid whose size the DoenetML fixes |
 | `<point name="P">(1,2)</point><updateValue name="pz" target="$P.xs[3]" newValue="7"/>` | an error at `$P.xs[3]`, an error box after the `<updateValue>`'s tag |
 | `<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><math name="x">1</math></case><else><text>no</text></else></conditionalContent><p>$cc.x</p>` | `e0093` at `$cc.x`: "the `<else>` of `cc` has no `x`" |
 | the same, with `<text name="x">no</text>` in the `<else>` | `e0094` at `$cc.x`: "`x` is a `<math>` in one case of `cc` and a `<text>` in another" |
@@ -1514,6 +1559,68 @@ expectedFailures:
         fails:
             - 'after the load: no error at "$g[1]"'
             - 'after the load: unexpected warning doenet-w0188 at "$g[1]"'
+```
+
+```yaml case
+name: a spreadsheet cell's address past the edge of a grid whose size the DoenetML fixes is an error
+doenetML: |
+    <spreadsheet name="s" minNumRows="2" minNumColumns="2"><cell>a</cell></spreadsheet>
+    <p>$s.cellC1</p><p>$s.cellA3</p><p name="p">$s.cellA1.text $s.cellB2.text</p>
+expect:
+    showsOf:
+        - { name: p, shows: a }
+    diagnostics:
+        - { level: error, marks: $s.cellC1 }
+        - { level: error, marks: $s.cellA3 }
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "an address past a fixed edge is a silent blank"
+        fails:
+            - 'after the load: no error at "$s.cellC1"'
+            - 'after the load: no error at "$s.cellA3"'
+    cells:
+        ref: "#3367"
+        reason: "a spreadsheet has no cell properties: every address is an error, past the edge or not"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: unexpected error cells-path-too-deep at "$s.cellA1.text"'
+            - 'after the load: unexpected error cells-path-too-deep at "$s.cellB2.text"'
+```
+
+```yaml case
+name: a spreadsheet cell's address past the edge of a grid whose size a value decides is an info while it is past
+doenetML: |
+    <mathInput name="n" prefill="2"/>
+    <spreadsheet name="s" minNumRows="2" minNumColumns="$n"><cell>a</cell></spreadsheet>
+    <p name="p">$s.cellC1</p>
+expect:
+    showsOf:
+        - { name: p, shows: ＿ }
+    diagnostics:
+        - { level: info, marks: $s.cellC1 }
+steps:
+    - do: typeMath
+      name: n
+      value: "3"
+      expect:
+          showsOf:
+              - { name: p, shows: "" }
+expectedFailures:
+    js:
+        ref: "#1499"
+        reason: "no info: an address past an edge that can change is silent"
+        fails:
+            - 'after the load: no info at "$s.cellC1"'
+    cells:
+        ref: "#3367"
+        reason: "a spreadsheet has no cell properties: cells-unknown-prop"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no info at "$s.cellC1"'
+            - 'after the load: unexpected error cells-unknown-prop at "$s.cellC1"'
+            - "after step 1 (typeMath): p shows"
+            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$s.cellC1"'
 ```
 
 ```yaml case
