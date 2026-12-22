@@ -1,3 +1,6 @@
+angles leave a point of three alone, and warn at the constraint: cells 34 · essential 9 · constant 22 · instrs 1 · components 4
+a constrained point written whole is constrained: cells 39 · essential 10 · constant 21 · instrs 6 · components 4
+a constraint with no object is an error at it, and the point is drawn without it: cells 30 · essential 8 · constant 19 · instrs 1 · components 4
 an object in a group in the constraint: cells 43 · essential 16 · constant 21 · instrs 2 · components 12
 a constraint in a group applies: cells 28 · essential 6 · constant 19 · instrs 1 · components 4
 constrained to the points of a repeat, the nearest of them: cells 55 · essential 9 · constant 43 · instrs 1 · components 10
@@ -16,7 +19,7 @@ an attraction to a grid is used only when near: cells 29 · essential 6 · const
 with grid lines, each coordinate near its own line snaps: cells 29 · essential 6 · constant 20 · instrs 1 · components 3
 a grid's parameters may be bound: cells 39 · essential 11 · constant 21 · instrs 5 · components 4
 a point is held inside its graph: cells 30 · essential 6 · constant 21 · instrs 1 · components 3
-outside a graph, constrainToGraph holds nothing: cells 16 · essential 2 · constant 11 · instrs 1 · components 2
+outside a graph, constrainToGraph holds nothing: cells 13 · essential 2 · constant 11 · instrs 0 · components 2
 the nearest of several targets: cells 44 · essential 12 · constant 21 · instrs 3 · components 5
 a vector is a segment, and a ray a half line: cells 46 · essential 16 · constant 22 · instrs 4 · components 6
 an interior holds the point inside: cells 33 · essential 8 · constant 22 · instrs 1 · components 4
@@ -24,9 +27,9 @@ a polygon's edges and interior, and a polyline's edges: cells 61 · essential 24
 constrained to a function, a point rides its graph: cells 229 · essential 5 · constant 22 · instrs 3 · components 4
 a curve that is a function's graph is ridden as the function's: cells 438 · essential 6 · constant 24 · instrs 8 · components 6
 riding a curve, a point stays in its function's domain: cells 231 · essential 5 · constant 22 · instrs 4 · components 4
-refused: constrained to a parametric curve: cells 427 · essential 4 · constant 423 · instrs 0 · components 4
-refused: constrained to a parametric curve given by a function: cells 427 · essential 4 · constant 423 · instrs 0 · components 4
-refused: constrained to a curve through points: cells 443 · essential 8 · constant 19 · instrs 12 · components 4
+refused: constrained to a parametric curve: cells 431 · essential 6 · constant 425 · instrs 0 · components 4
+refused: constrained to a parametric curve given by a function: cells 431 · essential 6 · constant 425 · instrs 0 · components 4
+refused: constrained to a curve through points: cells 446 · essential 10 · constant 20 · instrs 12 · components 4
 refused: four coordinates: cells 19 · essential 4 · constant 15 · instrs 0 · components 3
 attracted to a line: projected onto it only when near it: cells 41 · essential 12 · constant 23 · instrs 2 · components 5
 attracted to a point: lands on it only when near it: cells 33 · essential 8 · constant 22 · instrs 1 · components 4

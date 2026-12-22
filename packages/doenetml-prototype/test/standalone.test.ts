@@ -14,6 +14,7 @@ import { scopeToContainer } from "../standalone/scope-to-container";
 import {
     CONTAINER_CLASS,
     cellsWorkerUrlBeside,
+    viewerAttributes,
     workerUrlForPage,
 } from "../standalone/index";
 
@@ -82,5 +83,40 @@ describe("the standalone bundle's worker", () => {
             `self.__doenetWorkerScriptUrl = "${url}";\nimportScripts("${url}");\n`,
         );
         vi.unstubAllGlobals();
+    });
+});
+
+describe("the standalone bundle's container attributes", () => {
+    it("sorts them as @doenet/standalone does: viewer props apart from flags", () => {
+        expect(
+            viewerAttributes({
+                addVirtualKeyboard: false,
+                mathjaxUrl: "https://host/mathjax.js",
+                useExistingMathjax: true,
+                documentLocale: "es",
+                uiLocale: "fr",
+                sendResizeEvents: true,
+                showFeedback: false,
+                maxNumAttempts: "3",
+            }),
+        ).toEqual({
+            props: {
+                addVirtualKeyboard: false,
+                mathjaxUrl: "https://host/mathjax.js",
+                useExistingMathjax: true,
+                documentLocale: "es",
+                uiLocale: "fr",
+            },
+            flags: { showFeedback: false, maxNumAttempts: 3 },
+            sendResizeEvents: true,
+        });
+    });
+
+    it("leaves out the props a container does not set", () => {
+        expect(viewerAttributes({ maxNumAttempts: "" })).toEqual({
+            props: {},
+            flags: { maxNumAttempts: null },
+            sendResizeEvents: undefined,
+        });
     });
 });

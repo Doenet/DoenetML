@@ -1204,14 +1204,6 @@ steps:
       expect:
           references:
               - { ref: $w.x, value: 3 }
-expectedFailures:
-    cells:
-        ref: "#2989"
-        reason: "a drag writes two coordinates to a vector's ends of three or of one, and the core API refuses a write of other than as many values as the prop has cells"
-        fails:
-            - "$v.displacement is"
-            - "$w.x is"
-            - "after step 1 (drag): renders Q: coords is"
 ```
 
 
@@ -1466,13 +1458,6 @@ expect:
     references:
         - { ref: "$v.xs[1]", value: 4 }
         - { ref: "$v.xs[2]", value: 5 }
-expectedFailures:
-    cells:
-        ref: "#2989"
-        reason: "a vector has no xs property"
-        fails:
-            - 'after the load: $v.xs[1] is'
-            - 'after the load: $v.xs[2] is'
 ```
 
 ```yaml case
@@ -1494,16 +1479,6 @@ steps:
               v: { tail: [1, 1], head: [6, 5] }
           references:
               - { ref: $v.displacement, value: "(5,4)" }
-expectedFailures:
-    cells:
-        ref: "#2989"
-        reason: "a vector has no xs property: an error box, and the updateValue changes nothing"
-        fails:
-            - 'after the load: shows'
-            - 'cells-unknown-prop at'
-            - 'after step 1 (click): renders v: head is'
-            - 'after step 1 (click): $v.displacement is'
-            - 'after step 1 (click): unexpected warning doenet-w0223 at'
 ```
 
 ```yaml case

@@ -96,3 +96,7 @@ conditions are read where the clone stands.
   rebuilt, it would draw again.
 - An error at a bare `$g` copying a container is now reported at the
   reference. Before, the clone, written nowhere, carried it silently.
+- A `<collect>` in a copied container is made again where its clone stands
+  as well, gathering from what its `from` names there (#3868). An element
+  made again from its DoenetML reads its source's `fixed`, `disabled` and
+  their kin (`attr_node`), as it reads its other attributes.

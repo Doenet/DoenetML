@@ -2,12 +2,8 @@
 //! element writes, read as the current core shows it, else the default.
 
 mod common;
-use cells_core::Document;
 use cells_core::testing::test_utils::load;
-
-fn text(doc: &Document, name: &str) -> String {
-    doc.rendered_text(doc.resolve_path(name).unwrap())
-}
+use common::text;
 
 #[test]
 fn a_maths_attributes_are_read_back() {

@@ -21,23 +21,137 @@ use crate::diagnostics::Diagnostic;
 
 /// The definition of `<table>`.
 mod table {
+    use crate::compile::api::*;
+    use crate::components::ComponentType;
     use crate::components::define::*;
+    use crate::error::Result;
 
     component! {
         /// A table: its `<title>`, under its name, "Table 2", its number
         /// shared with the figures (ADR 0044) unless `number="false"`,
-        /// then its content, usually a `<tabular>`.
+        /// then its content, usually a `<tabular>`. Its number and its
+        /// name are its `tableEnumeration` and `tableName` (#3001).
         tags: ["table"],
         flags: [container],
-        counted: Figures(number),
+        counted: Figures(numbered),
         props {
-            number: attr(1.0) { rendered },
+            // Whether it is numbered, its `number`: an attribute, no
+            // property, as on the current core.
+            numbered: by_planner { rendered, private },
+            // Its place among the numbered figures and tables, NaN when
+            // not numbered.
+            tableNumber: aggregate(Count, Figures) { private },
+            // That number while it is numbered, NaN while not: the count
+            // takes it behind a `number` given by a reference.
+            tableShown: by_planner { private },
+            tableEnumeration: computed(super::ENUMERATION, [tableShown]) { text },
+            tableName: by_planner { text },
+            // Its `<title>`'s text, the missing value with none.
+            title: by_planner { text },
             // Shown or not, a display setting (ADR 0071, #2982).
             hide: display,
         }
         presentation { suppressTableNameInTitle }
-        planner: Props,
+        attributes {
+            number: Flag(true),
+        }
+        planner: Plan(plan),
     }
+
+    /// Its last `<title>`'s text, as a section's title reads it; the
+    /// missing value with none (table.title).
+    fn title_text(ctx: &mut PlanCtx<'_, '_>) -> Source {
+        match ctx.kept_child_text(ComponentType::Title) {
+            Some(Some(text)) => Source::Leaf(Leaf::GivenText(Some(ctx.intern(&text)))),
+            // A title holding a reference or an element: its text joined
+            // in the tick.
+            Some(None) => match ctx.kept_child(ComponentType::Title) {
+                Some(title) => title.port(crate::components::containers::title::VALUE),
+                None => Source::absent(),
+            },
+            None => Source::constant(crate::program::MISSING),
+        }
+    }
+
+    /// Its name: "Table", then its number when it has one; its title.
+    pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+        let mut wiring = ElemWiring::of(ComponentType::Table);
+        let attrs = Attrs::of(ctx.record());
+        let numbered = super::number_flag(attrs.number);
+        let at = Props::PORTS;
+        let shown = super::shown_number(&mut wiring, &numbered, at.tableNumber, at.numbered);
+        let name = super::counted_name(ctx, &mut wiring, "Table", at.tableShown);
+        wiring.set_planned(Planned {
+            numbered: numbered.into(),
+            tableShown: shown.into(),
+            tableName: name.into(),
+            title: title_text(ctx).into(),
+        });
+        Ok(wiring)
+    }
+}
+
+/// A figure's or a table's number as text, its `figureEnumeration` or
+/// `tableEnumeration` (#3001): empty when it is not numbered.
+pub(crate) const ENUMERATION: crate::program::OpSpec =
+    crate::program::OpSpec::Sym(crate::program::SymKind::JoinWith {
+        n: 1,
+        kinds: 0,
+        sep: crate::program::texts::Sep::Words,
+    });
+
+/// A figure's or a table's `number`: a constant as written, which the
+/// count of the figures reads; one given by a reference follows it.
+pub(crate) fn number_flag(number: crate::compile::api::Source) -> crate::compile::api::Source {
+    use crate::compile::api::*;
+    match number {
+        Source::Leaf(Leaf::Given(v)) => Source::constant(v),
+        other => other,
+    }
+}
+
+/// A figure's or a table's number as it shows: its count, from port
+/// `number`, while `numbered` is on; NaN while off, when a reference gives
+/// it (`number="$b"`), as the count takes it behind that flag.
+pub(crate) fn shown_number(
+    wiring: &mut crate::compile::api::ElemWiring,
+    flag: &crate::compile::api::Source,
+    number: crate::compile::api::Port,
+    numbered: crate::compile::api::Port,
+) -> crate::compile::api::Source {
+    use crate::compile::api::*;
+    if matches!(flag, Source::Leaf(Leaf::Const(_))) {
+        return Source::own(number);
+    }
+    let pick = wiring.hidden(Source::computed_k(
+        crate::program::OpSpec::Add,
+        numbered,
+        1.0,
+    ));
+    let off = wiring.hidden(Source::constant(NO_VALUE));
+    Source::vector(
+        crate::program::VecOp::Choose { n: 2 },
+        vec![pick, off, number],
+    )
+}
+
+/// A figure's or a table's name (#3001): `word` ("Figure", "Table"), then
+/// its number, from port `number`, when it has one.
+pub(crate) fn counted_name(
+    ctx: &mut crate::compile::api::PlanCtx<'_, '_>,
+    wiring: &mut crate::compile::api::ElemWiring,
+    word: &str,
+    number: crate::compile::api::Port,
+) -> crate::compile::api::Source {
+    use crate::compile::api::*;
+    let word = Source::Leaf(Leaf::GivenText(Some(ctx.intern(word))));
+    let word = wiring.hidden(word);
+    let join = crate::program::OpSpec::Sym(crate::program::SymKind::JoinWith {
+        n: 2,
+        kinds: 0,
+        sep: crate::program::texts::Sep::Words,
+    });
+    Source::computed(join, vec![word, number])
 }
 
 /// The definition of `<sbsGroup>`.

@@ -950,18 +950,6 @@ expect:
         a: { value: 0, valueShown: "0", label: "", ticks: true, width: 300px }
         b: { valueShown: "", label: 'speed \(v\)', labelHasLatex: true, ticks: false, width: 200px }
         c: { valueShown: "0.33", width: 50% }
-expectedFailures:
-    cells:
-        ref: "#2997"
-        reason: "width, showValue and showTicks are refused, and none of what they set is sent"
-        fails:
-            - "after the load: renders a: valueShown"
-            - "after the load: renders a: width"
-            - "after the load: renders b: width"
-            - "after the load: renders c: valueShown"
-            - "after the load: renders c: width"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<slider name=\"b\"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<slider name=\"c\"'
 ```
 
 ### slider.held: a disabled or fixed slider doesn't move

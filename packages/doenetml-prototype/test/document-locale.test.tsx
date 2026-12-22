@@ -17,6 +17,7 @@ import { createDoenetStore } from "../src/state/store";
 import { dastActions } from "../src/state/redux-slices/dast";
 import { Element } from "../src/renderers";
 import { defaultFlags, localeDataFor } from "../src/DoenetML";
+import { DocumentI18nProvider, useChromeLangDir } from "../src/i18n";
 // The cells worker is read from its source, as the worker's own tests do.
 import { initCellsCore } from "../../doenetml-core/src/cells/bridge/loadCellsCore";
 import { CellsCoreWorker } from "../../doenetml-worker/src/cells/worker";
@@ -93,5 +94,55 @@ describe("the document's language in the prototype", () => {
             { es: SPANISH },
         );
         expect(html).toContain("Problema");
+    });
+
+    // `DocViewer` writes the content's language, canonicalised, and its
+    // direction on `div.doenet-viewer` (#2930).
+    it("writes the content's language and direction on the viewer", async () => {
+        const viewer = async (source: string, documentLocale?: string) => {
+            await render(source, documentLocale);
+            const html = renderToString(
+                <Provider store={store}>
+                    <DocumentI18nProvider documentLocale={documentLocale}>
+                        <Element id={0} ancestors="" annotation="original" />
+                    </DocumentI18nProvider>
+                </Provider>,
+            );
+            return html.match(/<div class="doenet-viewer"([^>]*)>/)?.[1];
+        };
+        expect(
+            await viewer(`<document lang="ES-mx"><p>hola</p></document>`),
+        ).toBe(` lang="es-MX" dir="ltr"`);
+        expect(await viewer(`<p>hi</p>`)).toBe(` lang="en" dir="ltr"`);
+        expect(await viewer(`<p>marhaba</p>`, "ar")).toBe(
+            ` lang="ar" dir="rtl"`,
+        );
+        expect(
+            await viewer(`<document lang=""><p>x</p></document>`, "fr"),
+        ).toBe(` lang="fr" dir="ltr"`);
+    });
+
+    // Chrome in the reader's language re-declares itself inside a document
+    // written the other way, as `DoenetViewer`'s `useChromeLangDir` (#2930).
+    it("declares the chrome's language only where its direction differs", async () => {
+        function Probe() {
+            return <span {...useChromeLangDir()} />;
+        }
+        const probe = (uiLocale: string, documentLocale: string) =>
+            renderToString(
+                <Provider store={store}>
+                    <DocumentI18nProvider
+                        uiLocale={uiLocale}
+                        documentLocale={documentLocale}
+                    >
+                        <Probe />
+                    </DocumentI18nProvider>
+                </Provider>,
+            );
+        // A document with no `lang` of its own.
+        await render("<p/>");
+        expect(probe("en", "ar")).toBe(`<span lang="en" dir="ltr"></span>`);
+        expect(probe("ar", "en")).toBe(`<span lang="ar" dir="rtl"></span>`);
+        expect(probe("en", "fr")).toBe(`<span></span>`);
     });
 });
