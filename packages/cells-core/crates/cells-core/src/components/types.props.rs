@@ -487,6 +487,8 @@ impl ComponentType {
                 ("responseOrder", Is(Math)),
                 ("allowMultipleMatches", Is(Boolean)),
                 ("showItemFeedback", Is(Boolean)),
+                ("itemFeedback", Is(Math)),
+                ("numItemFeedback", Is(Integer)),
                 ("premisesLabel", Is(Text)),
                 ("responsesLabel", Is(Text)),
                 ("creditAchievedIfSubmit", Is(Number)),
