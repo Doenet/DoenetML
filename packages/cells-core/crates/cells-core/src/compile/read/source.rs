@@ -141,6 +141,12 @@ impl SourceReader<'_> {
     }
 
     /// The element children of `e`.
+    /// Whether element `e` of template `t` is superseded by a later child
+    /// of its parent of its type (REFERENCES-1.7, `mark_superseded`).
+    pub(in crate::compile) fn superseded(&self, t: TemplateId, e: ElemId) -> bool {
+        self.outlined(t).superseded.contains(&e)
+    }
+
     pub(in crate::compile) fn elem_children(&self, t: TemplateId, e: ElemId) -> Vec<ElemId> {
         self.outlined(t).elems[e.index()]
             .children

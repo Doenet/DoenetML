@@ -321,6 +321,9 @@ fn letters_item(ctx: &mut ItemCtx<'_>) -> Vec<(Port, Wire)> {
     let value = ctx.computed(OpSpec::Sym(SymKind::Letters), vec![number, lowercase]);
     prop::text::Planned {
         value: Wire::own(value),
+        numCharacters: crate::components::values::text::num_characters(
+            prop::text::Props::PORTS.value,
+        ),
     }
     .into_iter()
     .collect()

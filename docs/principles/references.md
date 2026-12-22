@@ -568,13 +568,6 @@ steps:
 name: a group of one input in a text is the input's value
 doenetML: <group name="g"><mathInput name="mi" prefill="7"/></group><p><text>$g</text></p>
 expect: { shows: "[7] 7" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a bare $g is refused"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-value-does-not-fit at "<text>$g</text>"'
 ```
 
 ```yaml case
@@ -1522,13 +1515,6 @@ expect:
         - level: error
           marks: <choiceInput extend="$ci"><choice>c</choice></choiceInput>
           code: doenet-e0058
-expectedFailures:
-    cells:
-        ref: "#3075"
-        reason: "no error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<choiceInput extend=\"$ci\"><choice>c</'
 ```
 
 ```yaml case
@@ -1540,13 +1526,6 @@ expect:
         - level: error
           marks: <choiceInput extend="$ci" shuffleOrder/>
           code: doenet-e0059
-expectedFailures:
-    cells:
-        ref: "#3075"
-        reason: "no error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<choiceInput extend=\"$ci\"'
 ```
 
 ```yaml case

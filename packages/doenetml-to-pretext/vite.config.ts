@@ -2,7 +2,10 @@
 import { defineConfig } from "vitest/config";
 import dts from "vite-plugin-dts";
 import { version } from "./package.json";
-import { ignoreWireitCachesPlugin } from "../../scripts/vite-plugins";
+import {
+    cellsWasmNotInlinedPlugin,
+    ignoreWireitCachesPlugin,
+} from "../../scripts/vite-plugins";
 
 // These are the dependencies that will not be bundled into the library.
 const EXTERNAL_DEPS = ["react", "react-dom"];
@@ -14,7 +17,13 @@ export default defineConfig(({ mode }) => {
     const devBuild = mode === "development";
     return {
         base: "./",
-        plugins: [ignoreWireitCachesPlugin(), dts({ rollupTypes: true })],
+        plugins: [
+            ignoreWireitCachesPlugin(),
+            // The cells glue's own default URL for its WASM would inline it
+            // a second time; `src/cells-core.ts` always hands it the bytes.
+            cellsWasmNotInlinedPlugin(),
+            dts({ rollupTypes: true }),
+        ],
         worker: {
             format: "es",
         },
@@ -71,6 +80,23 @@ export default defineConfig(({ mode }) => {
             // document is not misreported as a hang, and because a wedged
             // session still costs the round-trip budget plus one retry.
             testTimeout: 60000,
+            // Two projects: `cells`, the export's default core, runs every
+            // file; `javascript` runs the export's own tests again on the
+            // JavaScript core (`DOENET_PRETEXT_TEST_CORE`), kept by option
+            // until it is retired. A test the cells core fails today is a
+            // known failure there (`test/knownFailures.ts`), citing its
+            // issue.
+            projects: [
+                { extends: true, test: { name: "cells" } },
+                {
+                    extends: true,
+                    test: {
+                        name: "javascript",
+                        include: ["test/pretext-export.test.ts"],
+                        env: { DOENET_PRETEXT_TEST_CORE: "javascript" },
+                    },
+                },
+            ],
         },
     };
 });

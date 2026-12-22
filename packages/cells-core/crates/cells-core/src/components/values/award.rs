@@ -32,5 +32,7 @@ component! {
         // Every feedback it shows, joined by a space.
         feedbacks: by_planner,
     }
+    // Of several `<when>`s, the last (REFERENCES-1.7).
+    read_once { When }
     owner: Answer,
 }
