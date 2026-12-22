@@ -1004,13 +1004,14 @@ not true. A boolean is true or false, never blank, and a condition holding a bla
 
 **Exceptions.** An answer with nothing entered earns no credit, whatever its awards say:
 ANSWERS-1.9. `matchBlanks` lets a blank match a blank, in an answer (ANSWERS-1.9) or a `<boolean>`
-([its spec](../tags/boolean.md)). An empty text is not a blank: VALUES-2.4.
+([its spec](../tags/boolean.md)). An empty text is not a blank: VALUES-2.4. A boolean response not
+yet submitted is missing, so it is `＿`: ANSWERS-1.2.
 
 **Why.** Every comparison with a blank in it could be meant either way; a blank never matching
 anything keeps a reader's unanswered question from earning credit or satisfying a condition, and a
 two-valued boolean keeps every "not answered yet" condition simple.
 
-**Related.** VALUES-1.2, VALUES-2.4, VALUES-2.5, ANSWERS-1.9.
+**Related.** VALUES-1.2, VALUES-2.4, VALUES-2.5, ANSWERS-1.2, ANSWERS-1.9.
 
 **Status.** Known violations: #2830 (`∋`, `⊆`, `⊇` and their negations aren't evaluated).
 

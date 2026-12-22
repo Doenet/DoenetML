@@ -827,7 +827,7 @@ warning at the tag that holds it (`m.block-tags`, decided on #3250).
 | `<ol><li>a</li><p>b</p></ol>` | shows `a b`; warning `w0107` at the `<ol>`: the `<p>` means something on its own, so it is still drawn (`ol.content`) |
 | `<p>a <tabular><row><cell>1</cell></row></tabular> b</p>` | warning `w0107` at the `<p>`: a paragraph doesn't hold a tabular |
 | `<p>a <spreadsheet><cell>1</cell></spreadsheet> b</p>` | the spreadsheet is drawn; warning `w0107` at the `<p>`: a paragraph doesn't hold a spreadsheet |
-| `<sideBySide><p>a</p><answer>x</answer></sideBySide>` | shows `a [answer]`; warning `w0107` at the `<sideBySide>`: an answer is no panel, but means something on its own, so it is still drawn (`sideBySide.panels`) |
+| `<sideBySide><p>a</p><answer>x</answer></sideBySide>` | shows `a [answer]`; warning `w0107` at the `<sideBySide>`: a side by side holds blocks, and an answer means something on its own, so it is still drawn (`sideBySide.panels`) |
 | `<p>a <m>x <p>y</p></m> b</p>` | shows `a x b`; warning `w0107` at the `<m>`: a paragraph can't be typeset inside LaTeX (`m.block-tags`) |
 | `<list name="l">1 2 3</list><mathInput name="i"/><p>$l[$i]</p>` | shows `＿`; info `w0104` at `$l[$i]` |
 | `<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><section name="S"><math>x</math></section></case></conditionalContent><collect from="$cc.S" componentType="math"/>` | shows nothing; info `w0072` at the `<collect>` |

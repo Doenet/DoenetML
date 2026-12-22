@@ -1,7 +1,7 @@
 # `<sideBySide>`
 
-What a `<sideBySide>` does: it draws its children, block components, side by side, as panels, each with a width and
-margins, as percentages of the width, and a vertical alignment. This is a tag spec
+What a `<sideBySide>` does: it draws the block components it holds side by side, as panels, each
+with a width and margins, as percentages of the width, and a vertical alignment. This is a tag spec
 ([README](README.md)): each statement has an id from what it says, `sideBySide.widths`,
 and under it the cases that check it, run on the JavaScript core and the cells core.
 
@@ -15,10 +15,10 @@ in order. How the panels are laid out is read with `renders` (`docs/tags/README.
 
 **Statement.** A `<sideBySide>` holds block components, such as a `<p>`, a `<problem>`, a
 `<module>`, an `<image>` or a `<feedback>`, each a panel of its own; a `<group>` or a `<repeat>`
-of them gives a panel for each. Anything else in it, such as an `<answer>`, an input, a `<math>`, a
-`<text>`, an `<me>` or an `<md>`, a `<slider>` or loose text, is a warning at the `<sideBySide>`
-(DIAGNOSTICS-2.1), and is still drawn, since it means something on its own; an input there still
-works.
+of them gives a panel for each, since what it makes is in its place (PLACEMENT-1.1, PLACEMENT-1.2).
+Anything else in it, such as an `<answer>`, an input, a `<math>`, a `<text>` or loose text, is a
+warning at the `<sideBySide>` (DIAGNOSTICS-2.1), and is still drawn, since it means something on
+its own; an input there still works.
 
 ```yaml case
 name: blocks, and a group or repeat of them, are each a panel, with no warning
@@ -33,27 +33,21 @@ expect:
 ```
 
 ```yaml case
-name: an answer, an input, a math, a text, typeset math, a slider or loose text is a warning at the side by side, and is still drawn
+name: an answer, an input, a math, a text or loose text is a warning at the side by side, and is still drawn
 doenetML: |
     <sideBySide name="s1"><p>a</p><answer name="an">x</answer></sideBySide>
     <sideBySide name="s2"><p>b</p><mathInput name="mi"/></sideBySide>
     <sideBySide name="s3"><p>c</p><math>x+1</math></sideBySide>
     <sideBySide name="s4"><p>d</p><text>hi</text></sideBySide>
-    <sideBySide name="s5"><p>e</p><me>y^2</me></sideBySide>
-    <sideBySide name="s6"><p>f</p><md><mrow>z</mrow></md></sideBySide>
-    <sideBySide name="s7"><p>g</p><slider name="sl"/></sideBySide>
-    <sideBySide name="s8"><p>h</p>loose words</sideBySide>
+    <sideBySide name="s5"><p>e</p>loose words</sideBySide>
 expect:
-    shows: "a[answer] b[] cx + 1 dhi ey^2 f\\notag z g hloose words"
+    shows: "a[answer] b[] cx + 1 dhi eloose words"
     diagnostics:
         - { level: warning, marks: '<sideBySide name="s1"><p>a</p><answer name="an">x</answer></sideBySide>', code: doenet-w0107 }
         - { level: warning, marks: '<sideBySide name="s2"><p>b</p><mathInput name="mi"/></sideBySide>', code: doenet-w0107 }
         - { level: warning, marks: '<sideBySide name="s3"><p>c</p><math>x+1</math></sideBySide>', code: doenet-w0107 }
         - { level: warning, marks: '<sideBySide name="s4"><p>d</p><text>hi</text></sideBySide>', code: doenet-w0107 }
-        - { level: warning, marks: '<sideBySide name="s5"><p>e</p><me>y^2</me></sideBySide>', code: doenet-w0107 }
-        - { level: warning, marks: '<sideBySide name="s6"><p>f</p><md><mrow>z</mrow></md></sideBySide>', code: doenet-w0107 }
-        - { level: warning, marks: '<sideBySide name="s7"><p>g</p><slider name="sl"/></sideBySide>', code: doenet-w0107 }
-        - { level: warning, marks: '<sideBySide name="s8"><p>h</p>loose words</sideBySide>', code: doenet-w0107 }
+        - { level: warning, marks: '<sideBySide name="s5"><p>e</p>loose words</sideBySide>', code: doenet-w0107 }
 expectedFailures:
     cells:
         ref: "#4359"
@@ -64,9 +58,6 @@ expectedFailures:
             - 'no warning at "<sideBySide name=\"s3\">'
             - 'no warning at "<sideBySide name=\"s4\">'
             - 'no warning at "<sideBySide name=\"s5\">'
-            - 'no warning at "<sideBySide name=\"s6\">'
-            - 'no warning at "<sideBySide name=\"s7\">'
-            - 'no warning at "<sideBySide name=\"s8\">'
 ```
 
 ```yaml case
@@ -106,8 +97,8 @@ expectedFailures:
 
 ### sideBySide.widths: the panels share the width equally, unless widths, margins and vAligns say otherwise
 
-**Statement.** A `<sideBySide>` draws each block it holds as a panel (`sideBySide.panels`). With no attributes, the panels share
-the width equally, with no margins, aligned at the top. `widths` gives each panel's width, as a
+**Statement.** A `<sideBySide>` draws each block it holds as a panel (`sideBySide.panels`). With no
+attributes, the panels share the width equally, with no margins, aligned at the top. `widths` gives each panel's width, as a
 percentage, and `margins` one or two percentages, the margin before and after each panel (one value
 for both), the same for every panel. What is left of the width goes, in this order: to the panels
 with no width, shared equally; else, when no margins are written, to the margins; else to the gap

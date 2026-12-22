@@ -207,9 +207,8 @@ input, resolved as a reference is: `$a.submittedResponses.mi` for `<mathInput na
   missing, so it is `＿`, and a `<boolean>` made from it is `false`. Once submitted, a
   list response holding nothing shows nothing (VALUES-1.2). A response whose input has no name, beside another
   response, can't be reached by name: name the input.
-- **`$a.numResponses`** is how many responses the answer has, the same before a submission and
-  after: its inputs, those with `forAnswer` naming it among them, and the references
-  `referencesAreResponses` names (ANSWERS-2.1).
+- **`$a.numResponses`** is how many responses the answer has (ANSWERS-2.1), the same before a
+  submission and after.
 - A host is sent each submission's responses, each with the path of its input.
 
 **Examples.**
@@ -387,19 +386,19 @@ expect:
     diagnostics:
         - { level: warning, marks: forAnswer="$m" }
 steps:
-    - { do: typeMath, name: oi, value: x, expect: {} }
-    - { do: submit, name: o, expect: {} }
-    - { do: typeMath, name: wm, value: x, expect: {} }
-    - { do: submit, name: w, expect: {} }
-    - { do: typeMath, name: f1, value: x, expect: {} }
-    - { do: submit, name: f, expect: {} }
-    - { do: typeMath, name: d1, value: x, expect: {} }
-    - { do: submit, name: d, expect: {} }
-    - { do: typeMath, name: r2, value: y, expect: {} }
-    - { do: submit, name: r, expect: {} }
-    - { do: typeMath, name: v2, value: y, expect: {} }
-    - { do: submit, name: v, expect: {} }
-    - { do: submit, name: c, expect: {} }
+    - { do: typeMath, name: oi, value: x, expect: { diagnostics: [{ level: warning, marks: forAnswer="$m" }] } }
+    - { do: submit, name: o, expect: { diagnostics: [{ level: warning, marks: forAnswer="$m" }] } }
+    - { do: typeMath, name: wm, value: x, expect: { diagnostics: [{ level: warning, marks: forAnswer="$m" }] } }
+    - { do: submit, name: w, expect: { diagnostics: [{ level: warning, marks: forAnswer="$m" }] } }
+    - { do: typeMath, name: f1, value: x, expect: { diagnostics: [{ level: warning, marks: forAnswer="$m" }] } }
+    - { do: submit, name: f, expect: { diagnostics: [{ level: warning, marks: forAnswer="$m" }] } }
+    - { do: typeMath, name: d1, value: x, expect: { diagnostics: [{ level: warning, marks: forAnswer="$m" }] } }
+    - { do: submit, name: d, expect: { diagnostics: [{ level: warning, marks: forAnswer="$m" }] } }
+    - { do: typeMath, name: r2, value: y, expect: { diagnostics: [{ level: warning, marks: forAnswer="$m" }] } }
+    - { do: submit, name: r, expect: { diagnostics: [{ level: warning, marks: forAnswer="$m" }] } }
+    - { do: typeMath, name: v2, value: y, expect: { diagnostics: [{ level: warning, marks: forAnswer="$m" }] } }
+    - { do: submit, name: v, expect: { diagnostics: [{ level: warning, marks: forAnswer="$m" }] } }
+    - { do: submit, name: c, expect: { diagnostics: [{ level: warning, marks: forAnswer="$m" }] } }
     - do: setBoolean
       name: bi
       value: true
@@ -419,6 +418,19 @@ expectedFailures:
         reason: "no warning at a forAnswer naming what isn't an answer"
         fails:
             - 'after the load: no warning at "forAnswer=\"$m\"'
+            - 'after step 1 (typeMath): no warning at "forAnswer=\"$m\"'
+            - 'after step 2 (submit): no warning at "forAnswer=\"$m\"'
+            - 'after step 3 (typeMath): no warning at "forAnswer=\"$m\"'
+            - 'after step 4 (submit): no warning at "forAnswer=\"$m\"'
+            - 'after step 5 (typeMath): no warning at "forAnswer=\"$m\"'
+            - 'after step 6 (submit): no warning at "forAnswer=\"$m\"'
+            - 'after step 7 (typeMath): no warning at "forAnswer=\"$m\"'
+            - 'after step 8 (submit): no warning at "forAnswer=\"$m\"'
+            - 'after step 9 (typeMath): no warning at "forAnswer=\"$m\"'
+            - 'after step 10 (submit): no warning at "forAnswer=\"$m\"'
+            - 'after step 11 (typeMath): no warning at "forAnswer=\"$m\"'
+            - 'after step 12 (submit): no warning at "forAnswer=\"$m\"'
+            - 'after step 13 (submit): no warning at "forAnswer=\"$m\"'
             - 'after step 14 (setBoolean): no warning at "forAnswer=\"$m\"'
             - 'after step 15 (submit): no warning at "forAnswer=\"$m\"'
     cells:
@@ -434,6 +446,19 @@ expectedFailures:
             - 'unexpected error cells-unknown-prop at "$r.numResponses"'
             - 'unexpected error cells-unknown-prop at "$v.numResponses"'
             - 'unexpected error cells-unknown-prop at "$c.numResponses"'
+            - 'after step 1 (typeMath): no warning at "forAnswer=\"$m\"'
+            - 'after step 2 (submit): no warning at "forAnswer=\"$m\"'
+            - 'after step 3 (typeMath): no warning at "forAnswer=\"$m\"'
+            - 'after step 4 (submit): no warning at "forAnswer=\"$m\"'
+            - 'after step 5 (typeMath): no warning at "forAnswer=\"$m\"'
+            - 'after step 6 (submit): no warning at "forAnswer=\"$m\"'
+            - 'after step 7 (typeMath): no warning at "forAnswer=\"$m\"'
+            - 'after step 8 (submit): no warning at "forAnswer=\"$m\"'
+            - 'after step 9 (typeMath): no warning at "forAnswer=\"$m\"'
+            - 'after step 10 (submit): no warning at "forAnswer=\"$m\"'
+            - 'after step 11 (typeMath): no warning at "forAnswer=\"$m\"'
+            - 'after step 12 (submit): no warning at "forAnswer=\"$m\"'
+            - 'after step 13 (submit): no warning at "forAnswer=\"$m\"'
             - "after step 14 (setBoolean): n shows"
             - 'after step 14 (setBoolean): no warning at "forAnswer=\"$m\"'
             - "after step 15 (submit): n shows"
