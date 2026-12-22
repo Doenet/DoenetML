@@ -102,18 +102,6 @@ steps:
     - { do: submit, name: a, expect: { shows: "[3] [answer] 1" } }
     - { do: typeMath, name: m, value: "1/3", expect: { shows: "[1/3] [answer] 1" } }
     - { do: submit, name: a, expect: { shows: "[1/3] [answer] 0" } }
-expectedFailures:
-    cells:
-        ref: "#3707"
-        reason: "a <conditionalContent> inside the award's <text> is refused"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<text><conditionalContent condition=\"abs($m)'
-            - "after step 2 (submit): shows"
-            - "after step 3 (typeMath): shows"
-            - "after step 4 (submit): shows"
-            - "after step 5 (typeMath): shows"
-            - "after step 6 (submit): shows"
 ```
 
 ```yaml case
@@ -2796,8 +2784,8 @@ steps:
               - { level: info, marks: '<mathInput name="m1"/>' }
 expectedFailures:
     cells:
-        ref: "#3668"
-        reason: "a list typed into a plain math input gets no info"
+        ref: "#3949"
+        reason: "a list typed into a plain math input gets no info: a diagnostic that depends on a value entered, which the cells core reports only at load"
         fails:
             - 'no info at "<mathInput name=\"m1\"/>"'
 ```
@@ -2939,9 +2927,8 @@ steps:
 expectedFailures:
     cells:
         ref: "#3668"
-        reason: "lists marked isResponse grade, but after the second submit their responses are errors and counted wrong"
+        reason: "a list of maths marked isResponse is one response, but an entry of it can't be reached by an index, and a list of booleans marked so is its references' responses"
         fails:
-            - 'after step 12 (submit): $a.numSubmittedResponses is [2], expected 1'
             - 'after step 12 (submit): $a.submittedResponse[1] is ["<_error> with no value"], expected "x'
             - 'after step 12 (submit): $a.submittedResponse[2] is ["<_error> with no value"], expected "z'
             - 'after step 12 (submit): $c.submittedResponse[2] is ["<_error> with no value"], expected true'

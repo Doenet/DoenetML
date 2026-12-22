@@ -780,8 +780,13 @@ fn list_item_division(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
     let doc = r.doc;
     // A step its cascade holds back shows none of its children, so it is
     // led by none, as the current core's `firstVisibleChild` is null then.
+    // A step its cascade holds back shows only its cascade message, so it
+    // is led by that message, or by nothing when it has none, as the
+    // current core's `firstVisibleChild` is then.
     let held = r.revealed(c) == crate::document::Revealed::Heading;
-    let lead = doc.first_visible_child(c).filter(|_| !held);
+    let lead = doc.first_visible_child(c).filter(|&l| {
+        !held || matches!(l, crate::LeadChild::Component(k) if is_tag(doc, k, "cascadeMessage"))
+    });
     out.insert("isListItem".into(), doc.is_list_item(c).into());
     out.insert("useListItemGridLayout".into(), lead.is_some().into());
     out.insert(
@@ -790,7 +795,7 @@ fn list_item_division(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
     );
     out.insert(
         "firstChildListItemAlignment".into(),
-        if held {
+        if lead.is_none() {
             "none".into()
         } else {
             doc.first_child_list_item_alignment(c).into()

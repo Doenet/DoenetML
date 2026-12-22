@@ -1548,16 +1548,12 @@ describe("Prototype Spreadsheet Tag Tests", { tags: ["@group3"] }, function () {
             });
         },
     );
-    knownFailure(
-        "#2934",
-        "fixed on a spreadsheet doesn't make its cells read-only (fixed on a cell does)",
-        "a fixed spreadsheet is read-only throughout, an unfixed one is not",
-        () => {
-            cy.window().then(async (win) => {
-                win.postMessage(
-                    {
-                        usePrototype: true,
-                        doenetML: `
+    it("a fixed spreadsheet is read-only throughout, an unfixed one is not", () => {
+        cy.window().then(async (win) => {
+            win.postMessage(
+                {
+                    usePrototype: true,
+                    doenetML: `
     <text name="a">a</text>
     <spreadsheet minNumRows="2" minNumColumns="2" name="spreadsheet1" fixed>
       <row><cell>given</cell></row>
@@ -1566,36 +1562,32 @@ describe("Prototype Spreadsheet Tag Tests", { tags: ["@group3"] }, function () {
       <row><cell>given</cell></row>
     </spreadsheet>
     `,
-                    },
-                    "*",
-                );
-            });
-
-            cy.get("#a").should("have.text", "a"); // to wait for page to load
-
-            const cell = (id, row, column) =>
-                `#${id} tbody > :nth-child(${row}) > :nth-child(${column + 1})`;
-
-            // the cell an author wrote and the empty position beside it are both
-            // read-only, though only the first has a `<cell>` behind it
-            cy.get(cell("spreadsheet1", 1, 1)).should("have.class", "htDimmed");
-            cy.get(cell("spreadsheet1", 2, 2)).should("have.class", "htDimmed");
-            cy.get(cell("spreadsheet1", 2, 2)).click({ force: true });
-            cy.get("#spreadsheet1 .handsontableInput").should("not.exist");
-
-            // without `fixed`, the same empty position still edits
-            cy.get(cell("spreadsheet2", 2, 2)).should(
-                "not.have.class",
-                "htDimmed",
+                },
+                "*",
             );
-            enterSpreadsheetText({
-                id: "spreadsheet2",
-                row: 2,
-                column: 2,
-                text: "typed",
-            });
-        },
-    );
+        });
+
+        cy.get("#a").should("have.text", "a"); // to wait for page to load
+
+        const cell = (id, row, column) =>
+            `#${id} tbody > :nth-child(${row}) > :nth-child(${column + 1})`;
+
+        // the cell an author wrote and the empty position beside it are both
+        // read-only, though only the first has a `<cell>` behind it
+        cy.get(cell("spreadsheet1", 1, 1)).should("have.class", "htDimmed");
+        cy.get(cell("spreadsheet1", 2, 2)).should("have.class", "htDimmed");
+        cy.get(cell("spreadsheet1", 2, 2)).click({ force: true });
+        cy.get("#spreadsheet1 .handsontableInput").should("not.exist");
+
+        // without `fixed`, the same empty position still edits
+        cy.get(cell("spreadsheet2", 2, 2)).should("not.have.class", "htDimmed");
+        enterSpreadsheetText({
+            id: "spreadsheet2",
+            row: 2,
+            column: 2,
+            text: "typed",
+        });
+    });
     it("a header row that is also fixed is still bold, and is drawn like any other header row", () => {
         cy.window().then(async (win) => {
             win.postMessage(

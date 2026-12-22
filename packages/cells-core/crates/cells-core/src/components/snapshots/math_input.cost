@@ -1,3 +1,4 @@
+list is its entries as a list: cells 39 · essential 10 · constant 14 · instrs 15 · components 8
 numRows and numColumns read its value as a matrix: cells 22 · essential 5 · constant 11 · instrs 6 · components 4
 text and latex are the value, rounded by the input's settings: cells 33 · essential 10 · constant 12 · instrs 11 · components 6
 unbound: what is typed, its value the number it is: cells 23 · essential 5 · constant 12 · instrs 6 · components 4

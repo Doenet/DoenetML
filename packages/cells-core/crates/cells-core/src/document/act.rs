@@ -428,18 +428,20 @@ impl Document {
     /// a read-only document still takes (CORE-REQUESTS row 78): each on a
     /// paginator's `currentPage`, a hint's `open` or a division's
     /// `openState`.
-    fn is_navigation(&self, requests: &[Request]) -> bool {
-        !requests.is_empty()
-            && requests.iter().all(|r| {
-                (0..self.n_components() as u32).map(CompIdx::new).any(|c| {
-                    let flags = self.component_type(c).def().flags;
-                    (flags.navigation || flags.collapsible)
-                        && ["currentPage", "open", "openState"].iter().any(|prop| {
-                            self.prop_cells(c, prop)
-                                .is_some_and(|cells| cells.contains(&r.cell))
-                        })
+    pub(super) fn is_navigation(&self, requests: &[Request]) -> bool {
+        !requests.is_empty() && requests.iter().all(|r| self.is_navigation_cell(r.cell))
+    }
+
+    /// Whether `cell` is a reader's navigation ([`Self::is_navigation`]).
+    pub(super) fn is_navigation_cell(&self, cell: CellIdx) -> bool {
+        (0..self.n_components() as u32).map(CompIdx::new).any(|c| {
+            let flags = self.component_type(c).def().flags;
+            (flags.navigation || flags.collapsible)
+                && ["currentPage", "open", "openState"].iter().any(|prop| {
+                    self.prop_cells(c, prop)
+                        .is_some_and(|cells| cells.contains(&cell))
                 })
-            })
+        })
     }
 
     /// Drop each typed text (`Document::typed_text`) no tick wrote.
@@ -774,6 +776,11 @@ impl Document {
         let mut out = HashSet::new();
         for &(c, e) in fired {
             out.insert((self.key(c), e));
+            // An event on a reference is one on what it refers to (a
+            // click on `$t` shown in a span is a click on `t`).
+            for r in self.referents(c) {
+                out.insert((self.key(r), e));
+            }
             if let Some(list) = self.parent(c)
                 && self.component_type(list).entry_row().is_some()
             {
@@ -1031,14 +1038,26 @@ impl Document {
             return false;
         }
         let pressed: HashSet<CompIdx> = self.pressed.iter().copied().collect();
+        let refers: Vec<CompIdx> = self.referents(comp).collect();
         self.components.links.iter().any(|&(c, attr, named)| {
-            named == comp
+            (named == comp || refers.contains(&named))
                 && pressed.contains(&c)
                 && matches!(
                     self.component_type(c).def().attributes[attr as usize].kind,
                     AttrKind::After(Event::Click)
                 )
         })
+    }
+}
+
+impl Document {
+    /// What `c` refers to, and what that refers to in turn: a click on a
+    /// reference is a click on each.
+    fn referents(&self, c: CompIdx) -> impl Iterator<Item = CompIdx> + '_ {
+        std::iter::successors(self.components.referent(c), |&r| {
+            self.components.referent(r)
+        })
+        .take(64)
     }
 }
 
