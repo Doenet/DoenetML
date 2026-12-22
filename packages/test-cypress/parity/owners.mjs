@@ -6,8 +6,8 @@
  *
  * Streams: V page layout and text, H inputs and answers, P graph layout and
  * interaction, G graph objects, W renderers the prototype lacks, X inline
- * values and text markup, Y tables and layout containers, K keyboard and UI
- * strings, Z accessibility.
+ * values and text markup, Y tables, layout containers and sections, K
+ * keyboard and UI strings, Z accessibility.
  */
 
 const TABLE = [
@@ -16,10 +16,6 @@ const TABLE = [
         3348,
         [
             "mathInput",
-            "textInput",
-            "booleanInput",
-            "choiceInput",
-            "choice",
             "answer",
             "award",
             "feedback",
@@ -33,6 +29,9 @@ const TABLE = [
         ],
     ],
     ["P", 3345, ["graph", "board"]],
+    // G: text and boolean inputs (Cells: textInput, choiceInput and
+    // booleanInput, the full attribute and prop set)
+    ["G", 2995, ["textInput", "booleanInput"]],
     [
         "G",
         2921,
@@ -99,6 +98,8 @@ const TABLE = [
         ],
     ],
     ["W", 3349, ["matchTask", "cardSort"]],
+    // W: choice inputs, under the general look issue
+    ["W", 3960, ["choiceInput", "choice"]],
     // Y has no umbrella issue yet: the general look issue until it does
     [
         "Y",
@@ -116,6 +117,15 @@ const TABLE = [
             "ol",
             "li",
             "blockQuote",
+            // sections: the comparison names every sectioning tag `division`
+            "division",
+            "section",
+            "subsection",
+            "subsubsection",
+            "problem",
+            "exercise",
+            "example",
+            "aside",
         ],
     ],
     // X: inline values and text markup, under the general look issue
@@ -146,6 +156,8 @@ const TABLE = [
         ],
     ],
     ["V", 3350, ["hint", "footnote", "ref"]],
+    // a description the cells core never sends to its image, graph or input
+    ["V", 4134, ["description"]],
     ["V", 3998, ["_error", "_missing"]],
 ];
 
@@ -154,8 +166,8 @@ for (const [stream, issue, comps] of TABLE) {
     for (const c of comps) BY_COMPONENT.set(c, { stream, issue });
 }
 
-/** The page frame, base styles, paragraphs, titles, sections and errors
- * are V's, under #3960, as is any renderer the table doesn't name. */
+/** The page frame, base styles, the document, paragraphs, titles and
+ * headings, footnotes and errors are V's, under #3960, as is any renderer the table doesn't name. */
 const DEFAULT = { stream: "V", issue: 3960 };
 
 /** `{ stream, issue }` for a component type (or `(page)`, `document`). */

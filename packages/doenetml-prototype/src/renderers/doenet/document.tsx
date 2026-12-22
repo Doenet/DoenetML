@@ -4,6 +4,8 @@ import { SubmitAllButton } from "./_check-work";
 import { Element } from "../element";
 import { useAppSelector, useAppStore } from "../../state/hooks";
 import { darkModeSelector } from "../../state/redux-slices/global";
+import { flatDastSelector } from "../../state/redux-slices/dast";
+import { useT } from "../../i18n";
 
 type DocumentData = {
     props: {
@@ -39,13 +41,41 @@ export const Document: BasicComponentWithPassthroughChildren<DocumentData> = ({
     // empty), then the document.
     const theme = useAppSelector(darkModeSelector) ? "dark" : "light";
     const titleId = node.data.props?.title;
+    // `DoenetViewer`'s banner over a document whose source has an error.
+    const hasError = useAppSelector(
+        (state) =>
+            flatDastSelector(state).diagnostics?.some(
+                (d) => d.type === "error",
+            ) ?? false,
+    );
+    const t = useT();
     return (
         <div data-theme={theme}>
             <div className="doenet-viewer">
                 <div role="status" />
+                {hasError ? (
+                    <div
+                        style={{
+                            backgroundColor: "var(--lightRed)",
+                            color: "var(--canvasText)",
+                            textAlign: "center",
+                            borderWidth: 3,
+                            borderStyle: "solid",
+                            borderColor: "var(--mainRed)",
+                        }}
+                    >
+                        <b>
+                            {t(
+                                "document-contains-errors",
+                                undefined,
+                                "This document contains errors!",
+                            )}
+                        </b>
+                    </div>
+                ) : null}
                 <div className="doenet-document" id={htmlId} ref={onMount}>
                     {titleId != null ? (
-                        <h1 className="heading document-title">
+                        <h1 id={htmlId ? `${htmlId}_title` : undefined}>
                             <Element id={titleId} ancestors={ancestors} />
                         </h1>
                     ) : null}

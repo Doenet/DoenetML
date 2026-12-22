@@ -136,6 +136,12 @@ pub(in crate::compile) struct Settled {
     /// The references in a text answer's whens that name its input: each
     /// stands for the answer's submitted text (ADR 0067), with the answer.
     pub(in crate::compile) text_reads: HashMap<NodeId, ElemId>,
+    /// Each reference written in an element's attribute, with the
+    /// element's node: an attribute resolves as if it were written in a
+    /// child of its tag (NAMES-2.1).
+    pub(in crate::compile) attr_owner: HashMap<NodeId, NodeId>,
+    /// By (template, node), the element outlining made of the node.
+    pub(in crate::compile) elem_at: HashMap<(TemplateId, NodeId), ElemId>,
     /// Every place that wants another place's type, resolved by the
     /// dependency graph once outlining is done (ADR 0076 §4).
     pub(in crate::compile) same_as:
@@ -145,6 +151,24 @@ pub(in crate::compile) struct Settled {
     /// components (CHOICES-1.5): a name after the item (`$d.P`) names
     /// that component of the iteration.
     pub(in crate::compile) records: HashMap<TemplateId, Record>,
+    /// By body template, the items a `<repeat for>` of several references
+    /// goes over when they hold several components each (CHOICES-1.5): a
+    /// name after its item (`$d.P`) is checked against every one.
+    pub(in crate::compile) record_sets: HashMap<TemplateId, RecordSet>,
+}
+
+/// The items of a `<repeat for>` of several references that hold several
+/// components each: where each kind of item declares its names, and what
+/// counts them.
+#[derive(Debug, Clone, Default)]
+pub(in crate::compile) struct RecordSet {
+    /// Each kind of item, where its names are looked up: a group, or the
+    /// root of a repeat's iterations.
+    pub(in crate::compile) sources: Vec<(TemplateId, ElemId)>,
+    /// How many items: this many groups, beside each repeat's count
+    /// (the reference to the repeat, planned where the repeat sits).
+    pub(in crate::compile) ones: u32,
+    pub(in crate::compile) repeats: Vec<RefId>,
 }
 
 /// Where a `<repeat for>`'s item that is a record stands: an iteration of

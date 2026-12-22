@@ -18,11 +18,19 @@
 <card>                             #3349  matching and cardSort
 <cardSort>                         #3349  matching and cardSort
 <else>                             #3052  a branch its parent reads: the export lists types
-<match>                            #3349  matching and cardSort
-<matching>                         #3349  matching and cardSort
 <pile>                             #3349  matching and cardSort
-<premise>                          #3349  matching and cardSort
 <response>                         #3349  matching and cardSort
+
+# Matching and cardSort (#3349): what the first cut leaves out.
+match.styleNumber                  #3349
+match@asList                       #3349
+match@rendered                     #3349
+matching.styleNumber               #3349
+matching@colorCorrectness          #3349
+matching@showCorrectness           #3349
+matching@submitLabel               #3349
+premise.styleNumber                #3349
+premise.text                       #3349
 
 # On every type: hide, disabled, isResponse; hidden, disabled, doenetML.
 *@disabled                         #2982
@@ -384,13 +392,11 @@
 *.widths                           #2866
 *.words                            #2866
 *.xCriticalPoints                  #2866
-*.xIntercept                       #2866
 *.xLabel                           #2866
 *.xs                               #2866
 *.xThreshold                       #2866
 *.xTickScaleFactor                 #2866
 *.yCriticalPoints                  #2866
-*.yIntercept                       #2866
 *.yLabel                           #2866
 *.yThreshold                       #2866
 *.yTickScaleFactor                 #2866
@@ -1353,7 +1359,6 @@ lineSegment.styleNumber            #2866
 list@functionSymbols               #2866
 list@parseScientificNotation       #2866
 list@splitSymbols                  #2866
-list@unordered                     #2866
 list.numItems                      #2866
 list.styleNumber                   #2866
 lorem.styleNumber                  #2866
@@ -2189,9 +2194,7 @@ task.styleNumber                   #2866
 term.styleNumber                   #2866
 term.text                          #2866
 text.draggable                     #2866
-text.math                          #2866
 text.styleNumber                   #2866
-text.text                          #2866
 textInput@anchor                   #2866
 textInput@draggable                #2866
 textInput@forAnswer                #2866

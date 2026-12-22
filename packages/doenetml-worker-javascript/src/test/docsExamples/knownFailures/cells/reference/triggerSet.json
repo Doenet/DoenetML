@@ -7,7 +7,11 @@
         "ref": "#2983",
         "reason": "cells-unknown-prop: component 'circ' has no prop 'styleNumber'"
     },
-    "reference/triggerSet.mdx#afff3512d2": {
+    "reference/triggerSet.mdx#98bc57658b": {
+        "ref": "#2982",
+        "reason": "cells-unsupported-attribute: attribute 'disabled' is not supported on <triggerSet> in this core: nothing reads it, so the tag is made without it"
+    },
+    "reference/triggerSet.mdx#c8f77e57e2": {
         "ref": "#2983",
         "reason": "cells-unknown-prop: component 'circ' has no prop 'styleNumber'"
     },

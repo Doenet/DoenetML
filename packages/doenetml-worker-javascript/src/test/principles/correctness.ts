@@ -14,6 +14,7 @@
  * - An input shows the correctness of what was submitted (`correctness`:
  *   `correct`, `incorrect`, `partial`, or `none`) as the core tells its
  *   renderer, whether or not that renderer draws a color for it.
+ * - A list item's description has its `marker` too (`./listItems.ts`).
  * - A container whose title is drawn in a colored bar (a boxed or
  *   collapsible section) draws its title in a color that shows its progress
  *   (`titleColor`, `titleColorDarkMode`).
@@ -52,6 +53,9 @@ import type {
     HeadlessFlatDastElement,
     HeadlessFlatDastError,
 } from "@doenet/utils";
+import { LIST_ITEM_FIELDS, describeListItem } from "./listItems";
+import { DESCRIBED, DESCRIPTION_FIELDS, descriptionOf } from "./descriptions";
+import { LAYOUT_FIELDS, describeLayout } from "./layout";
 import {
     DIVISION_FIELDS,
     SECTIONING,
@@ -95,10 +99,18 @@ export const INPUT_CORRECTNESS = new Set<string>([
     "none",
 ]);
 
-export type AnswerDescription = { kind: "answer"; checkWork: CheckWork | null };
+export type AnswerDescription = {
+    kind: "answer";
+    checkWork: CheckWork | null;
+    /** The text of its `<description>`, or its input's
+     * (`./descriptions.ts`); no field when it has none. */
+    description?: string;
+};
 export type InputDescription = {
     kind: string;
     correctness: InputCorrectness;
+    /** The text of its `<description>` (`./descriptions.ts`). */
+    description?: string;
     /** A text input's: whether it is a box of several lines. */
     expanded?: boolean;
     /** A text input's width, and an expanded one's height, as CSS lengths
@@ -114,17 +126,29 @@ export type ContainerDescription = Partial<
 > & {
     kind: string;
     checkWork: CheckWork | null;
+    /** A list item's marker (`./listItems.ts`). */
+    marker?: string;
     /** Its title's color, light and dark, when it is drawn in a colored
      * bar. */
     titleColor?: string;
     titleColorDarkMode?: string;
 };
 
+/** An image's, a video's, a graph's or a chart's description
+ * (`./descriptions.ts`). */
+export type DescribedDescription = {
+    kind: string;
+    description?: string;
+    /** Layout fields (`./layout.ts`). */
+    [field: string]: unknown;
+};
+
 export type CorrectnessDescription =
     | AnswerDescription
     | InputDescription
     | ContainerDescription
-    | DisclosureDescription;
+    | DisclosureDescription
+    | DescribedDescription;
 
 /** The fields a `renders` check may name for these, and in a `checkWork`. */
 export const CORRECTNESS_FIELDS = new Set([
@@ -133,6 +157,12 @@ export const CORRECTNESS_FIELDS = new Set([
     "correctness",
     "titleColor",
     "titleColorDarkMode",
+    // A list item's marker (`./listItems.ts`).
+    ...LIST_ITEM_FIELDS,
+    // The description a component is drawn with (`./descriptions.ts`).
+    ...DESCRIPTION_FIELDS,
+    // A side-by-side's, an image's and a video's layout (`./layout.ts`).
+    ...LAYOUT_FIELDS,
     // A division's heading and frame, a solution's and a hint's
     // (`./divisions.ts`).
     ...DIVISION_FIELDS,
@@ -439,9 +469,25 @@ export function describeCorrectness(
 ): CorrectnessDescription | null {
     const props = propsOf(element);
     if (element.name === "answer") {
+        // An answer's description is drawn with the input it makes or
+        // holds (the JavaScript core moves it there): read there first,
+        // else on the answer itself.
+        let description = "";
+        for (const child of element.children ?? []) {
+            if (typeof child === "string") continue;
+            const inner = (flatDast.elements as any)[child.id];
+            if (inner?.type === "element" && INPUTS.has(inner.name)) {
+                description = descriptionOf(flatDast, inner, textOf);
+                if (description !== "") break;
+            }
+        }
+        if (description === "") {
+            description = descriptionOf(flatDast, element, textOf);
+        }
         return {
             kind: "answer",
             checkWork: answerCheckWork(flatDast, element),
+            ...(description === "" ? {} : { description }),
         };
     }
     if (INPUTS.has(element.name)) {
@@ -449,7 +495,22 @@ export function describeCorrectness(
             kind: inputKind(element.name),
             correctness: inputCorrectness(flatDast, element),
             ...inputPresentation(element),
+            // Only when it has one, so the description stays out of the
+            // rest of an input's checks.
+            ...(descriptionOf(flatDast, element, textOf) === ""
+                ? {}
+                : { description: descriptionOf(flatDast, element, textOf) }),
         };
+    }
+    if (DESCRIBED.has(element.name)) {
+        return {
+            kind: element.name,
+            description: descriptionOf(flatDast, element, textOf),
+            ...describeLayout(element),
+        };
+    }
+    if (element.name === "sideBySide") {
+        return { kind: "sideBySide", ...describeLayout(element) };
     }
     // A solution and a hint: a disclosure (`./divisions.ts`).
     const disclosure = describeDisclosure(flatDast, element, textOf);
@@ -475,6 +536,8 @@ export function describeCorrectness(
                 ? describeDivision(flatDast, element, textOf)
                 : {}),
         };
+        const item = describeListItem(flatDast, element);
+        if (item) description.marker = item.marker;
         // A title is drawn in its color only in a bar: boxed or
         // collapsible (`section.tsx`).
         if (props.boxed === true || props.collapsible === true) {

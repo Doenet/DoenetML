@@ -168,6 +168,15 @@ renders:
     mi: { correctness: partial }
 ```
 
+A list item's description has its `marker`, the text before it: a number and a period (`1.`, `b.`,
+`ii.`, `C.`, `IV.`) in an `<ol>`, a bullet (`•`, `◦`, `▪`) in a `<ul>`
+(`src/test/principles/listItems.ts`):
+
+```yaml
+renders:
+    item2: { marker: "2." }
+```
+
 Outside a graph, `renders` also checks what a division, a solution and a hint draw around their
 content (`src/test/principles/divisions.ts`). A division's (a `<section>`, a `<problem>`, a
 `<part>`, …) are `division`, its kind, the tag written (`section`, `subsection`, `problem`, `part`,
@@ -182,6 +191,15 @@ steps:
     - { do: open, name: sol, expect: { renders: { sol: { heading: Solution, open: true } } } }
 ```
 
+An image's, a video's, a graph's, a chart's, an input's and an answer's (its input's) description
+has its `description`, the text of the `<description>` it is drawn with, read as `shows` reads text,
+`""` when it has none (an input or an answer with none has no such field) (`src/test/principles/descriptions.ts`):
+
+```yaml
+renders:
+    i: { description: A long description }
+```
+
 An input's description also says how it is presented, each size as the CSS length its renderer
 draws it at: a `<textInput>`'s `expanded`, its `width` and, when it is expanded, its `height`
 (`300px`, `50%`, `10em`); a `<mathInput>`'s `minWidth` (`120px`). A size a core doesn't send fails the
@@ -191,6 +209,19 @@ check as not sent:
 renders:
     ti: { expanded: true, width: "50%", height: "200px" }
     mi: { minWidth: "120px" }
+```
+
+A `<sideBySide>` is described by its layout, as percentages of the width: `widths` (one per
+panel) and `margins` (the margin before and after each panel), `valigns` (`top`, `middle` or
+`bottom`, one per panel) and `gapWidth`, the space left between the panels. An `<image>` and a
+`<video>` are described by the CSS length they are drawn at, `width` (`425px`), their `source`
+(`null` with none), a video's `youtube`, and their `shortDescription`
+(`src/test/principles/layout.ts`):
+
+```yaml
+renders:
+    s: { widths: [30, 50], margins: [5, 5], valigns: [top, top], gapWidth: 0 }
+    i: { width: 425px, source: a.png, shortDescription: d }
 ```
 
 ### Reference checks
@@ -253,12 +284,13 @@ source.
   a list property with no value of its own (the JavaScript core's `$P.xs`) is checked through
   its entries (`$P.xs[1]`, `$P.xs[2]`), or by what it shows.
 - Outside a graph, `renders` checks only how a submission's correctness is shown, how a text
-  input and a math input are presented, and what a division, a solution and a hint draw around
-  their content. In a graph, what is rendered is checked, through `renders`, only for a `<point>`, a `<vector>`, a `<line>`, a
+  input and a math input are presented, a list item's marker, what a division, a solution
+  and a hint draw around their content, the description a component is drawn with, a side by
+  side's layout, and an image's and a video's size, source and short description. In a graph, what is rendered is checked, through `renders`, only for a `<point>`, a `<vector>`, a `<line>`, a
   `<lineSegment>`, a `<ray>`, a `<circle>`, a `<polygon>` (with a `<triangle>`, a `<rectangle>`
   and a `<regularPolygon>`) and a `<polyline>`: another graphical object (a curve, a function, an
-  angle, a label, the graph itself) has no description yet, and an off-graph indicator isn't
-  described. Grading isn't
+  angle, a label) has no description yet, and an off-graph indicator isn't described; of the graph
+  itself, only its `description` is read. Grading isn't
   checked yet.
 
 ## Running them
@@ -305,6 +337,8 @@ on):
   - a string: its text;
   - a template with substitutions, as a loop's test has: its source between the backticks,
     `${…}` kept as written;
+  - a variable (an identifier), as in `for (const name of names) it(name, …)`: its name as
+    written, so the row's Test is `name`;
   - an `it.each(table)(name, …)` (or `test.each`, `it.skip.each`, `test.for`, or with a tagged
     template table): one row for the whole `each`, whose name is `name` as written, a string with
     its `%s` or `$var` placeholders, or a template as above;
@@ -380,6 +414,10 @@ The features of the case format a row may name, as `open: needs a format feature
   anchor, which today drags only a `<point>` and the other objects it lists.
 - `a drag of an input in a graph`: a drag step for an input (a `<textInput>`, a `<booleanInput>`)
   drawn in a graph at its anchor.
+- `a drag of a button in a graph`: a drag step for an action's button (a `<callAction>`, a
+  `<triggerSet>`) drawn in a graph at its anchor.
+- `a step that opens a hint`: opening a `<hint>`, as a reader does, which its `open` reports and a
+  read-only document still allows.
 - `how a value is typeset`: whether a value is drawn as text or typeset as a math, which `shows`
   reads alike.
 - `a step for <matrixInput>`: entering a matrix input's entries.
@@ -402,6 +440,10 @@ The features of the case format a row may name, as `open: needs a format feature
   document's numbering at (`initializeCounters`), which the case's `flags` can't set.
 - `a load from the variant a document reports`: a `load` step in the variant an earlier load
   reported to its host (its `generatedVariantInfo`), not by index.
+- `a step that reports a video's playback`: what a video's player reports to the core as it plays
+  (ready with a duration, started, a segment watched, paused, ended, a new source), which no step
+  makes, so a case can't read a video's `time`, `duration`, `secondsWatched` or `fractionWatched`
+  after it.
 
 ### The check
 
@@ -409,8 +451,8 @@ The features of the case format a row may name, as `open: needs a format feature
 
 - a row's line doesn't start a test of that name in its file;
 - a row's "Tagged with" isn't the test's tags;
-- a test of a covered file isn't listed, or is listed twice, or its name is neither a string nor a
-  template (a variable, which a record can't list);
+- a test of a covered file isn't listed, or is listed twice, or its name is neither a string, a
+  template nor a variable (an expression such as `names[0]`, which a record can't list);
 - a covered file has no section, or a section names a file the header doesn't cover;
 - a row's category isn't one of the above, or doesn't name what it needs;
 - what it names doesn't exist: an id the registry doesn't have, a case that doesn't check that id,

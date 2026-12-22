@@ -227,9 +227,24 @@ impl<'a> Planning<'a> {
                         None => default(def.default, pi),
                     },
                     _ => {
+                        // A type that declares `parseScientificNotation`
+                        // (`<number>`) reads `1E3` as one number where it
+                        // is on (VALUES-2.8, ADR 0104), at the nearest site
+                        // that writes it.
+                        let scientific = component_type
+                            .def()
+                            .attributes
+                            .iter()
+                            .any(|a| a.name == "parseScientificNotation")
+                            && site_attr(d, &sites, "parseScientificNotation").is_some_and(
+                                |(si, _)| {
+                                    self.rd.attr_on(sites[si].node, "parseScientificNotation")
+                                },
+                            );
                         let site = &sites[child_site];
-                        let source =
-                            self.plan_value_children(site.t, site.e, site.scope, &children)?;
+                        let source = self.plan_value_children(
+                            site.t, site.e, site.scope, &children, scientific,
+                        )?;
                         let source = self.read_at_site(site, source);
                         self.read_as_number(t, component_type, pi, source, &mut hidden)
                     }
@@ -432,6 +447,7 @@ impl<'a> Planning<'a> {
         e: ElemId,
         scope: ElemId,
         v: &ValueChildren,
+        scientific: bool,
     ) -> Result<Source> {
         // A `<number>` reads a boolean only where the author asks for 1 or
         // 0 (`convertBoolean`, VALUES-1.4); elsewhere a boolean is a type mix.
@@ -467,7 +483,13 @@ impl<'a> Planning<'a> {
             // Not a single literal or reference: math text.
             _ => {
                 let was = std::mem::replace(&mut self.ar.booleans_in_math, convert_boolean);
-                let r = self.rd.plan_math(&mut self.ar, t, scope, &v.nodes);
+                let r = if scientific {
+                    self.rd
+                        .scientific_math_text(&v.nodes)
+                        .and_then(|mt| self.rd.parse_math_text(&mut self.ar, t, scope, &mt))
+                } else {
+                    self.rd.plan_math(&mut self.ar, t, scope, &v.nodes)
+                };
                 self.ar.booleans_in_math = was;
                 match r {
                     // The author's math that doesn't parse is a warning,

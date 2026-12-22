@@ -225,9 +225,9 @@ fn a_name_a_chosen_branch_holds_stops_at_the_choice() {
         AnalysisResolution::Resolved { node, ref unresolved }
             if node == named(&a, "s") && !unresolved.is_empty()
     ));
-    // A branch's name is reached through its choice, never bare, as a
-    // document's references reach it.
-    assert_eq!(resolve(&a, "x", q), AnalysisResolution::NotFound);
+    // A name every branch declares is visible outside the choice
+    // (CHOICES-1.5): bare, it stops at the choice as `cc.x` does.
+    assert_eq!(resolve(&a, "x", q), resolved(named(&a, "cc"), "x"));
     assert_eq!(resolve(&a, "cc.w", q), AnalysisResolution::NotFound);
     // With one branch, its element.
     assert_eq!(resolve(&a, "one.y", q), resolved(named(&a, "y"), ""));

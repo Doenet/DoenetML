@@ -180,9 +180,7 @@ fn item(ctx: &mut ItemCtx<'_>) -> prop::text::Planned {
         args.push(ctx.owner(port));
     }
     let value = ctx.computed(OpSpec::Sym(SymKind::Lorem), args);
-    prop::text::Planned {
-        value: Wire::own(value),
-    }
+    crate::components::values::text::planned(Wire::own(value), false)
 }
 
 #[cfg(all(test, feature = "testing"))]

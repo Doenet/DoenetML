@@ -15,7 +15,7 @@ import { beforeAll, describe, expect, test } from "vitest";
 import { lezerToDast, normalizeDocumentDast } from "@doenet/parser";
 import { createDoenetStore } from "../src/state/store";
 import { _dastReducerActions } from "../src/state/redux-slices/dast";
-import { Element } from "../src/renderers";
+import { Element, loadGraphRenderers } from "../src/renderers";
 import { generateHtmlId } from "../src/renderers/utils";
 import { TextInput } from "../src/renderers/doenet/text-input";
 import { BooleanInput } from "../src/renderers/doenet/boolean-input";
@@ -74,6 +74,9 @@ const NO_ELEMENT_OF_THEIR_OWN = new Set([
 ]);
 
 beforeAll(async () => {
+    // The graph renderers load when a graph is first drawn; this test
+    // draws at once, so it loads them first.
+    await loadGraphRenderers();
     await initCellsCore(
         readFileSync(resolve(packages, "cells-core/pkg/cells_wasm_bg.wasm")),
     );
@@ -108,8 +111,11 @@ function textModeElements(elements: FlatElement[], rootId: number) {
         if (!element || element.type !== "element") return;
         found.push(element);
         // A graph draws its objects on its board, not as elements, and a
-        // hint or a solution draws its content only once it is opened.
-        if (["graph", "hint", "solution"].includes(element.name)) return;
+        // hint or a solution draws its content only once it is opened. A
+        // matching draws its premises and responses itself, by the order
+        // shown, and for now not at all (a note in their place, #3349).
+        if (["graph", "hint", "solution", "matching"].includes(element.name))
+            return;
         for (const child of element.children) {
             if (typeof child === "object") {
                 visit(child.id);

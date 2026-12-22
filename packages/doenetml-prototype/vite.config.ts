@@ -23,6 +23,11 @@ const require = createRequire(import.meta.url);
 // side, where the sibling that ends up carrying the copies is
 // `doenet-standalone.js`; standalone does not consume this package.)
 //
+// `@doenet/i18n` is external for its own reason: a page must hold one copy
+// of it, or the catalogs its loaders install are not the ones the viewers
+// read (`npm run check:i18n-instances`). Its consumer's bundle resolves the
+// one `@doenet/doenetml` resolves.
+//
 // `@doenet/doenetml` is the legacy editor that `DoenetEditor`
 // (`src/doenet-editor.tsx`) mounts around `DoenetML` (#3967). Bundling it
 // would put a second copy of the editor, CodeMirror and the JavaScript
@@ -33,6 +38,7 @@ const EXTERNAL_DEPS = [
     "react",
     "react-dom",
     "math-expressions",
+    "@doenet/i18n",
     "@doenet/doenetml",
 ];
 

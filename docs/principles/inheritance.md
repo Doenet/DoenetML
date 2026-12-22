@@ -42,7 +42,8 @@ in an invisible box makes no sense.
 attributes. What `fixed` refuses is every change pushed into it from outside:
 - a change passed back from something that reads it: an input bound to it, a dragged object
   defined from it, a dragged reference to it;
-- an `<updateValue>` aimed at it (a warning at load, ACTIONS-1.2);
+- an `<updateValue>` aimed at it (an error at load, ACTIONS-1.2, when the DoenetML writes the
+  `fixed`);
 - the reader dragging it, or typing into it;
 - a click that would trigger an action from it.
 
@@ -906,7 +907,9 @@ Nothing else about it changes:
 **Exceptions.** `hide="false"` inside a hidden container: INHERITANCE-1.5. Through a reference:
 INHERITANCE-2.4. Read inside a value: VALUES-2.2. A list's entries: LISTS-1.5, LISTS-2.7. A
 `hide` that reads a value: ATTRIBUTES-1.2, ATTRIBUTES-1.3. A reader's change to `hide`:
-ATTRIBUTES-2.1 to ATTRIBUTES-2.4.
+ATTRIBUTES-2.1 to ATTRIBUTES-2.4. A hidden section or table keeps its number, but a hidden `<li>`
+takes none: an item's marker is only its place among the items drawn, so the items after it are
+numbered as if it weren't there (`ol.marker`).
 
 **Why.** An author hides something to keep it off the page, not to change what it is: a hidden
 value still feeds what reads it, and hiding a part of an activity for a while shouldn't cost the
@@ -916,7 +919,7 @@ author never has to ask which tags can be hidden.
 **Related.** INHERITANCE-1.5, INHERITANCE-2.4, VALUES-2.2, PROPERTIES-1.1, LISTS-1.5, LISTS-2.7,
 SAVING-1.1, SAVING-2.4, CHOICES-1.1, DIAGNOSTICS-1.2.
 
-**Status.** Known violations: #2982 (on the cells core, many tags refuse `hide`, `false` included,
+**Status.** Known violations: #4126 (on the cells core, a hidden `<li>` keeps a number), #2982 (on the cells core, many tags refuse `hide`, `false` included,
 with an error, and are still drawn: an `<interval>`, a `<function>`, a `<group>`, and graphical
 objects such as a circle, a line segment, a vector and a polygon among them), #3944 (on the cells
 core, `$P.coords` of a hidden point is hidden with it), #3946 (on the cells core, a `<text>`,
@@ -1014,10 +1017,9 @@ expect: { shows: "c y 4 a, x + 1, 3" }
 expectedFailures:
     cells:
         ref: "#3946"
-        reason: "a <text>, <math> or <number> has no text property: an error at each reference"
+        reason: "a <math> or <number> has no text property: an error at each reference"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$t.text"'
             - 'after the load: unexpected error cells-unknown-prop at "$m.text"'
             - 'after the load: unexpected error cells-unknown-prop at "$n.text"'
 ```
@@ -2247,63 +2249,60 @@ expectedFailures:
 
 ```yaml case
 principle: ACTIONS-1.2
-name: a repeatForSequence's value is fixed against an input and an updateValue
+name: a repeatForSequence's value is fixed against an input, a warning at the binding, and against an updateValue, an error at load
 doenetML: |
     <mathInput name="free"/>
     <repeatForSequence from="5" to="6" valueName="v" name="r"><mathInput name="mv" bindValueTo="$v"/></repeatForSequence>
     <updateValue name="uv" target="$r[2].v" newValue="100"/>
 expect:
-    shows: "[] [5], [6]"
+    shows: "[] [5], [6] ⟦⟧"
     diagnostics:
-        - { level: warning, marks: '<updateValue name="uv" target="$r[2].v" newValue="100"/>' }
+        - { level: error, marks: '<updateValue name="uv" target="$r[2].v" newValue="100"/>' }
         - { level: warning, marks: '<mathInput name="mv" bindValueTo="$v"/>' }
 steps:
     - do: typeMath
       name: r[1].mv
       value: "9"
       expect:
-          shows: "[] [5], [6]"
+          shows: "[] [5], [6] ⟦⟧"
           diagnostics:
-              - { level: warning, marks: '<updateValue name="uv" target="$r[2].v" newValue="100"/>' }
-              - { level: warning, marks: '<mathInput name="mv" bindValueTo="$v"/>' }
-    - do: click
-      name: uv
-      expect:
-          shows: "[] [5], [6]"
-          diagnostics:
-              - { level: warning, marks: '<updateValue name="uv" target="$r[2].v" newValue="100"/>' }
+              - { level: error, marks: '<updateValue name="uv" target="$r[2].v" newValue="100"/>' }
               - { level: warning, marks: '<mathInput name="mv" bindValueTo="$v"/>' }
     - do: typeMath
       name: free
       value: "9"
       expect:
-          shows: "[9] [5], [6]"
+          shows: "[9] [5], [6] ⟦⟧"
           diagnostics:
-              - { level: warning, marks: '<updateValue name="uv" target="$r[2].v" newValue="100"/>' }
+              - { level: error, marks: '<updateValue name="uv" target="$r[2].v" newValue="100"/>' }
               - { level: warning, marks: '<mathInput name="mv" bindValueTo="$v"/>' }
 expectedFailures:
     js:
-        ref: "#3178"
-        reason: "no warning at the updateValue or at the binding: the click and the typing silently change nothing"
+        ref: "#4120, #3178"
+        reason: "no error at load: the updateValue is a button whose click silently changes nothing; and no warning at the binding"
         fails:
-            - 'after the load: no warning at "<updateValue name=\"uv\"'
-            - 'after step 1 (typeMath): no warning at "<updateValue name=\"uv\"'
-            - 'after step 2 (click): no warning at "<updateValue name=\"uv\"'
-            - 'after step 3 (typeMath): no warning at "<updateValue name=\"uv\"'
+            - "after the load: shows"
+            - 'after the load: no error at "<updateValue name=\"uv\"'
             - 'after the load: no warning at "<mathInput name=\"mv\" bindValueTo=\"$v\"/>"'
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): no error at "<updateValue name=\"uv\"'
             - 'after step 1 (typeMath): no warning at "<mathInput name=\"mv\" bindValueTo=\"$v\"/>"'
-            - 'after step 2 (click): no warning at "<mathInput name=\"mv\" bindValueTo=\"$v\"/>"'
-            - 'after step 3 (typeMath): no warning at "<mathInput name=\"mv\" bindValueTo=\"$v\"/>"'
+            - "after step 2 (typeMath): shows"
+            - 'after step 2 (typeMath): no error at "<updateValue name=\"uv\"'
+            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mv\" bindValueTo=\"$v\"/>"'
     cells:
-        ref: "#3178"
-        reason: "the warning at the updateValue comes only once it is clicked, and there is none at the binding"
+        ref: "#4120, #3178"
+        reason: "no error at load: the updateValue is a button; and no warning at the binding"
         fails:
-            - 'after the load: no warning at "<updateValue name=\"uv\"'
-            - 'after step 1 (typeMath): no warning at "<updateValue name=\"uv\"'
+            - "after the load: shows"
+            - 'after the load: no error at "<updateValue name=\"uv\"'
             - 'after the load: no warning at "<mathInput name=\"mv\" bindValueTo=\"$v\"/>"'
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): no error at "<updateValue name=\"uv\"'
             - 'after step 1 (typeMath): no warning at "<mathInput name=\"mv\" bindValueTo=\"$v\"/>"'
-            - 'after step 2 (click): no warning at "<mathInput name=\"mv\" bindValueTo=\"$v\"/>"'
-            - 'after step 3 (typeMath): no warning at "<mathInput name=\"mv\" bindValueTo=\"$v\"/>"'
+            - "after step 2 (typeMath): shows"
+            - 'after step 2 (typeMath): no error at "<updateValue name=\"uv\"'
+            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mv\" bindValueTo=\"$v\"/>"'
 ```
 
 ---
@@ -2403,12 +2402,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - "after step 1 (drag): shows"
-    cells:
-        ref: "#3204"
-        reason: "$Q.fixed reports false; the drag is refused"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (drag): shows"
 ```
 
 ```yaml case
@@ -2438,14 +2431,6 @@ expectedFailures:
     js:
         ref: "#3204"
         reason: "typing 5 changes m and r, with no warning"
-        fails:
-            - 'after the load: no warning at "<mathInput name=\"mi\">$r</mathInput>"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\">$r</mathInput>"'
-            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\">$r</mathInput>"'
-    cells:
-        ref: "#3204"
-        reason: "typing 5 changes r, not m, with no warning"
         fails:
             - 'after the load: no warning at "<mathInput name=\"mi\">$r</mathInput>"'
             - "after step 1 (typeMath): shows"
@@ -2972,12 +2957,6 @@ steps:
       name: Q
       to: [3, 4]
       expect: { shows: "[graph] [graph] (1,2) (3,4)" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "the copy is fixed by its source's graph: the drag is refused"
-        fails:
-            - "after step 1 (drag): shows"
 ```
 
 ```yaml case
@@ -3081,12 +3060,6 @@ steps:
               XH: { coords: [2, 2] }
 expectedFailures:
     js:
-        ref: "#3204"
-        reason: "fixLocation=\"false\" on an extend of a location-fixed point unfixes it, and it reports false"
-        fails:
-            - "after the load: renders XF: movable"
-            - "after the load: $XF.fixLocation is"
-    cells:
         ref: "#3204"
         reason: "fixLocation=\"false\" on an extend of a location-fixed point unfixes it, and it reports false"
         fails:
@@ -3653,6 +3626,61 @@ expectedFailures:
         fails:
             - "after the load: $cx.label is"
             - "after the load: $color.label is"
+```
+
+```yaml case
+name: a button with labelIsName shows its name in words, and one with no label shows no text
+doenetML: <boolean name="b"/> <updateValue name="SwapIt" target="$b" newValue="not $b" labelIsName/> <updateValue name="uv" target="$b" newValue="not $b"/>
+expect:
+    shows: "false Swap It"
+    showsOf:
+        - { name: SwapIt, shows: "Swap It" }
+        - { name: uv, shows: "" }
+steps:
+    - { do: click, name: uv, expect: { shows: "true Swap It" } }
+```
+
+```yaml case
+principle: SAVING-2.1
+name: a button's label is a property an updateValue can change, and a reload keeps the change
+doenetML: <updateValue name="uv" target="$uv.label" newValue="Hello!"/>
+expect: { shows: "" }
+steps:
+    - { do: click, name: uv, expect: { shows: "Hello!" } }
+    - { do: reload, expect: { shows: "Hello!" } }
+expectedFailures:
+    cells:
+        ref: "#2984"
+        reason: "an updateValue has no label property: $uv.label is an error, and the updateValue an error box"
+        fails:
+            - "after the load: shows"
+            - "after the load: unexpected error cells-unknown-prop"
+            - "after the load: unexpected error cells-bad-math"
+            - "after step 1 (click): Error: no click for a <_error>"
+```
+
+```yaml case
+name: a button's label is its label child, or its name with labelIsName
+doenetML: |
+    <number name="n">0</number>
+    <updateValue name="uv" target="$n" newValue="$n+1"><label>Add one</label></updateValue>
+    <callAction name="roll_dice" target="$uv" actionName="updateValue" labelIsName/>
+    <callAction name="ca" target="$uv" actionName="updateValue"><label>Hi <m>x^2</m></label></callAction>
+    <triggerSet name="go_now" labelIsName><updateValue target="$n" newValue="$n+1"/></triggerSet>
+expect:
+    shows: "0 Add one roll dice Hi x^2 go now"
+    references:
+        - { ref: $uv.label, value: Add one }
+        - { ref: $roll_dice.label, value: roll dice }
+        - { ref: $go_now.label, value: go now }
+expectedFailures:
+    cells:
+        ref: "#2984, #3993"
+        reason: "no label property from labelIsName, and a math in a button's label is shown as its LaTeX"
+        fails:
+            - "after the load: shows"
+            - "after the load: $roll_dice.label is"
+            - "after the load: $go_now.label is"
 ```
 
 ### INHERITANCE-1.10: an answer that takes no more submissions disables the inputs in it

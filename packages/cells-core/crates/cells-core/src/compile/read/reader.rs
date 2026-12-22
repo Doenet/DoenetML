@@ -68,6 +68,10 @@ pub(in crate::compile) struct Arenas {
     /// where the author asked for 1 or 0 (VALUES-1.4). Elsewhere it is a type mix
     /// (ADR 0064, decision 4).
     pub(in crate::compile) booleans_in_math: bool,
+    /// The references inside math whose text is read as LaTeX (VALUES-2.7):
+    /// a `.latex` property, a `<text isLatex>`, or a text a `<math
+    /// format="latex">` reads in its own notation.
+    pub(in crate::compile) latex_texts: std::collections::HashSet<RefId>,
     /// The names the math text being planned binds (ADR 0088): a
     /// `<function>`'s formula binds its variables, which a free symbol of
     /// a formula an evaluation inlines there must not be. `None` where the
@@ -386,6 +390,25 @@ impl Arenas {
         message: &str,
     ) -> Warned {
         self.warn_with(node, code, message, BTreeMap::new())
+    }
+
+    /// A warning about the element at `node`, reported as a warning
+    /// whatever its code: one the current core reports as an info in one
+    /// place and as a warning in another (`doenet-i0058`).
+    pub(in crate::compile) fn warn_as_warning(
+        &mut self,
+        node: NodeId,
+        code: &'static str,
+        message: &str,
+    ) {
+        let d = Diagnostic::warning(code, Some(node), message.into());
+        if !self
+            .warnings
+            .iter()
+            .any(|w| w.node == d.node && w.code == d.code && w.message == d.message)
+        {
+            self.warnings.push(d);
+        }
     }
 
     /// A diagnostic at attribute `attr` of the element at `node`, which a

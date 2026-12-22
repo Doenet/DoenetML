@@ -45,7 +45,7 @@ component! {
         // How many iterate values the vertices show: `ceil((n + 1) / 2)`.
         numIterateValues: by_planner,
         // Whether a vertex's drag may move it.
-        draggable: by_planner { rendered },
+        draggable: by_planner { rendered, boolean },
         // 1 when the author hides it.
         hide: by_planner { rendered },
         // The symbol a renderer names the iterates by (`x_1`): its

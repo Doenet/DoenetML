@@ -1,6 +1,6 @@
 {
     "reference/mathInput.mdx#139439f0db": {
-        "first": "<m>"
+        "first": "<p>"
     },
     "reference/mathInput.mdx#22c4fb2fcd": {
         "first": "<m>"
@@ -11,14 +11,8 @@
     "reference/mathInput.mdx#4efac63c51": {
         "first": "<p>"
     },
-    "reference/mathInput.mdx#554437ac89": {
-        "first": "<c>"
-    },
     "reference/mathInput.mdx#615214eab2": {
         "first": "<text>"
-    },
-    "reference/mathInput.mdx#61743b5c2e": {
-        "first": "<m>"
     },
     "reference/mathInput.mdx#638a603142": {
         "first": "<c>"
@@ -28,9 +22,6 @@
     },
     "reference/mathInput.mdx#91e8519947": {
         "first": "<p>"
-    },
-    "reference/mathInput.mdx#a93b2341d0": {
-        "first": "<m>"
     },
     "reference/mathInput.mdx#b3b9fdeb08": {
         "first": "<tage>"
@@ -47,13 +38,7 @@
     "reference/mathInput.mdx#dbd75f9fe1": {
         "first": "<p>"
     },
-    "reference/mathInput.mdx#e80cfe9a6e": {
-        "first": "<m>"
-    },
     "reference/mathInput.mdx#e81cce0330": {
         "first": "<m>"
-    },
-    "reference/mathInput.mdx#ee00e9e91e": {
-        "first": "<c>"
     }
 }

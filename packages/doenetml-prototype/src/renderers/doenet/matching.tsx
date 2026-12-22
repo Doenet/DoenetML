@@ -141,13 +141,47 @@ type MatchingData = { props: MatchingSVs };
  * `premiseSlotChildIndices`, `responseSlotChildIndices` and
  * `descriptionChildInd`), as the current core sends them.
  */
+/** The slots 1 to `n`: the order of items shown when none is sent. */
+function naturalSlots(n: number) {
+    return Array.from({ length: n }, (_, i) => i + 1);
+}
+
+/**
+ * The props as sent, with the lists the core may leave out (a matching
+ * whose order is not sent) as the current viewer takes them: items in their
+ * natural order, nothing matched.
+ */
+function withDefaults(props: MatchingData["props"]): MatchingData["props"] {
+    const p = props as Partial<MatchingData["props"]>;
+    const premiseIndices = p.premiseSlotChildIndices ?? [];
+    const responseIndices = p.responseSlotChildIndices ?? [];
+    const numPremises = p.numPremises ?? premiseIndices.length;
+    const numResponses = p.numResponses ?? responseIndices.length;
+    const activePremiseSlots =
+        p.activePremiseSlots ?? naturalSlots(numPremises);
+    return {
+        ...props,
+        numPremises,
+        numResponses,
+        premiseSlotChildIndices: premiseIndices,
+        responseSlotChildIndices: responseIndices,
+        activePremiseSlots,
+        activeResponseSlots:
+            p.activeResponseSlots ?? naturalSlots(numResponses),
+        premiseSlotTexts: p.premiseSlotTexts ?? [],
+        responseSlotTexts: p.responseSlotTexts ?? [],
+        matchedResponseSlots:
+            p.matchedResponseSlots ?? activePremiseSlots.map(() => []),
+    };
+}
+
 export const Matching: BasicComponent<MatchingData> = ({
     node,
     htmlId,
     ancestors,
     annotation,
 }) => {
-    const SVs = node.data.props;
+    const SVs = withDefaults(node.data.props);
     const dispatch = useAppDispatch();
     const onServer = useAppSelector(renderingOnServerSelector);
     const id = htmlId ?? `matching-${node.data.id}`;

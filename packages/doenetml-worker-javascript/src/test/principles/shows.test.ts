@@ -262,6 +262,35 @@ describe("shows", () => {
         expect(shows(child)).toBe("Ta");
     });
 
+    it("shows the characters an entity draws, and quotes around a q and an sq", () => {
+        const d = flat({
+            name: "p",
+            children: [
+                "a",
+                { name: "mdash" },
+                "b",
+                { name: "ndash" },
+                "c",
+                { name: "ellipsis" },
+                { name: "br" },
+                { name: "lq" },
+                "d",
+                { name: "rq" },
+                { name: "lsq" },
+                "e",
+                { name: "rsq" },
+                { name: "q", children: ["f"] },
+                { name: "sq", children: ["g"] },
+            ],
+        });
+        expect(shows(d)).toBe("a—b–c…\n“d”‘e’“f”‘g’");
+        const space = flat({
+            name: "p",
+            children: ["a", { name: "nbsp" }, "b"],
+        });
+        expect(shows(space)).toBe("a\u00a0b");
+    });
+
     it("shows a closed hint's title only, and an open one's content too, its title named either way", () => {
         // The cells core names the title by `title`.
         const cells = (open: boolean) =>
@@ -545,6 +574,99 @@ describe("shows", () => {
                 }),
             ),
         ).toBe("|5, , y");
+    });
+
+    it("shows a figure's content, then its name and caption", () => {
+        // A caption sent among the children is drawn once, after the
+        // content.
+        const d = flat({
+            name: "figure",
+            props: { captionChild: 2, figureNamePrefix: "Figure 1: " },
+            children: [
+                { name: "p", children: ["content"] },
+                { name: "caption", children: ["Cap"] },
+            ],
+        });
+        expect(shows(d)).toBe("contentFigure 1: Cap");
+        const bare = flat({
+            name: "figure",
+            props: {
+                captionChild: null,
+                figureName: "Figure 2",
+                caption: null,
+            },
+            children: ["x"],
+        });
+        expect(shows(bare)).toBe("xFigure 2");
+        const suppressed = flat({
+            name: "figure",
+            props: {
+                suppressFigureNameInCaption: true,
+                figureName: "Figure 3",
+                caption: "plain",
+            },
+            children: ["y"],
+        });
+        expect(shows(suppressed)).toBe("yplain");
+    });
+
+    it("shows a footnote as its marker, its text left out", () => {
+        const d = flat({
+            name: "p",
+            children: [
+                "a",
+                {
+                    name: "footnote",
+                    props: { footnoteTag: "2", text: "Note" },
+                    children: ["Note"],
+                },
+            ],
+        });
+        expect(shows(d)).toBe("a[2]");
+        const untagged = flat({ name: "footnote", props: {} });
+        expect(shows(untagged)).toBe("[*]");
+    });
+
+    it("shows a ref's content, else its link text, else nothing", () => {
+        const withContent = flat({
+            name: "ref",
+            props: { linkText: "Section 1" },
+            children: ["see"],
+        });
+        expect(shows(withContent)).toBe("see");
+        const empty = flat({ name: "ref", props: { linkText: "Section 1" } });
+        expect(shows(empty)).toBe("Section 1");
+        const noText = flat({ name: "ref", props: {} });
+        expect(shows(noText)).toBe("");
+    });
+
+    it("leaves a graph's description out of the kinds it draws", () => {
+        const d = flat({
+            name: "graph",
+            children: [{ name: "description", children: ["hidden"] }],
+        });
+        expect(shows(d)).toBe("[graph:]");
+    });
+
+    it("shows nothing of a description an image draws closed, and a stray one as written", () => {
+        const d = flat({
+            name: "image",
+            children: [{ name: "description", children: ["hidden"] }],
+        });
+        expect(shows(d)).toBe("");
+        const stray = flat({
+            name: "p",
+            children: ["a", { name: "description", children: ["b"] }],
+        });
+        expect(shows(stray)).toBe("ab");
+    });
+
+    it("keeps a no-break space when comparing, unlike other whitespace", () => {
+        const none = new Map<string, string>();
+        expect(showsMatch("a\u00a0b", "a\u00a0b", none)).toBe(true);
+        expect(showsMatch("a\u00a0b", "a b", none)).toBe(false);
+        expect(showsMatch("a\u00a0b", "ab", none)).toBe(false);
+        expect(showsMatch("a b", "ab", none)).toBe(true);
     });
 
     it("compares without whitespace, with commas, and every box as ⟦⟧", () => {

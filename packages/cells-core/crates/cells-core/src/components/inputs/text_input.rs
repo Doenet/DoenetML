@@ -6,6 +6,7 @@ use crate::components::define::*;
 use crate::document::ActionView;
 use crate::error::{Error, Result};
 use crate::program::VecOp;
+use crate::program::text_ops::SplitBy;
 use crate::tick::Request;
 
 component! {
@@ -41,6 +42,11 @@ component! {
         immediateValueChanged: by_planner { interactive, boolean },
         // Where its label sits (ADR 0089).
         labelPosition: choice(crate::components::INPUT_LABEL_POSITIONS) { rendered },
+        // How many characters a reader sees, words and list items its
+        // value has, as a text's (#2988).
+        numCharacters: by_planner,
+        numWords: by_planner,
+        numListItems: by_planner,
     }
     attributes {
         prefill: Text,
@@ -67,7 +73,9 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 "<textInput> with content other than one reference".into(),
             ));
         }
-        (ChildValue::Reference(p), _) | (ChildValue::Blank, Some(p)) => Source::reference(p).into(),
+        (ChildValue::Reference(p), _) | (ChildValue::Blank, Some(p)) => {
+            Source::reference(bound(ctx, p)?).into()
+        }
         (ChildValue::Blank, None) => {
             let id = ctx.intern(&attrs.prefill.unwrap_or_default());
             Wire::given_text(GivenId::Children(0), id)
@@ -80,6 +88,28 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     };
     let empty = ctx.intern("");
     Ok(wiring_of(value, empty))
+}
+
+/// What reference `p` binds the input to: the component it names, or,
+/// for one with no value of its own, what it stands in as (a group of
+/// one's component, a conditional's chosen one; ADR 0076 §5). A group that
+/// stands in as no component is refused with `cells-no-default-prop`: the
+/// input would alias a value its type doesn't have. Any other is bound as
+/// it is, which linking refuses as a value that doesn't fit.
+fn bound(ctx: &mut PlanCtx<'_, '_>, p: RefId) -> Result<RefId> {
+    let Some(ty) = ctx.reference_type(p).ok().flatten() else {
+        return Ok(p);
+    };
+    if ty.default_prop().is_some() {
+        return Ok(p);
+    }
+    match ctx.stand_in(p) {
+        Some(q) => Ok(q),
+        None if ty.plays(crate::components::Role::Group) => {
+            Err(Error::NoDefaultProp(ctx.ref_shown(p)))
+        }
+        None => Ok(p),
+    }
 }
 
 /// A text input's wiring from its `value`: the edit, the value it was
@@ -95,6 +125,12 @@ pub(crate) fn wiring_of(value: Wire, empty: crate::dast::StrId) -> ElemWiring {
         vec![at.immediateBase, at.value],
     ));
     let pick = wiring.hidden(Source::computed_k(OpSpec::Add, current, 1.0));
+    let count = |by: SplitBy| {
+        Wire::computed(
+            OpSpec::Sym(crate::program::SymKind::SplitCount { by }),
+            vec![at.value],
+        )
+    };
     wiring.set_planned(Planned {
         value,
         immediateValue: Source::vector(
@@ -107,6 +143,9 @@ pub(crate) fn wiring_of(value: Wire, empty: crate::dast::StrId) -> ElemWiring {
         immediateBase: Wire::param(param::IMMEDIATE_BASE, -1.0),
         valueChanged: Wire::param(param::VALUE_CHANGED, 0.0),
         immediateValueChanged: Wire::param(param::IMMEDIATE_VALUE_CHANGED, 0.0),
+        numCharacters: count(SplitBy::Character),
+        numWords: count(SplitBy::TextWord),
+        numListItems: count(SplitBy::ListItem),
     });
     wiring
 }

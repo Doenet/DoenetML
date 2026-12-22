@@ -157,13 +157,6 @@ name follows.
 name: a compound property name is camelCase
 doenetML: <setup><line name="l" through="(0,1) (1,2)"/></setup><p>$l.yIntercept</p>
 expect: { shows: "1" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a line has no `yIntercept` property"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$l.yIntercept"'
 ```
 
 ```yaml case
@@ -172,12 +165,6 @@ doenetML: <line name="l" through="(0,1) (1,2)"/><p>$l.yintercept</p>
 expect:
     diagnostics:
         - { level: error, marks: $l.yintercept, code: doenet-e0106 }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a line has no `yIntercept` property, and the other case is silent"
-        fails:
-            - 'after the load: no error at "$l.yintercept"'
 ```
 
 ---
@@ -293,13 +280,6 @@ attributes and in its content alike.
 name: an attribute sees its tag's children first
 doenetML: <p hide="$h">a<boolean name="h">true</boolean></p><boolean name="h">false</boolean>
 expect: { shows: "false" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "an attribute doesn't see its tag's children first: ambiguous"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error doenet-w0105 at "$h"'
 ```
 
 ```yaml case
@@ -469,11 +449,6 @@ expectedFailures:
         fails:
             - 'after the load: no error at "$P.x[2]"'
             - 'after the load: unexpected warning doenet-w0100 at "$P.x[2]"'
-    cells:
-        ref: "#3075"
-        reason: "a silent blank, no diagnostic"
-        fails:
-            - 'after the load: no error at "$P.x[2]"'
 ```
 
 ```yaml case
@@ -668,13 +643,6 @@ the document).
 name: an attribute on a copy sees the children written inside it
 doenetML: <boolean name="h">false</boolean><p name="orig">hi</p><p copy="$orig" hide="$h"><boolean name="h">true</boolean></p>
 expect: { shows: false hi }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "an attribute on a copy doesn't see the children written inside it first: ambiguous"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error doenet-w0105 at "$h"'
 ```
 
 ```yaml case
@@ -703,23 +671,15 @@ expect:
 expectedFailures:
     cells:
         ref: "#3163"
-        reason: "a copy of a repeat is not allowed (`cells-banned`)"
+        reason: "a child written inside a copy of a repeat sees the source's valueName: the copy's body is rebuilt as one template"
         fails:
             - 'after the load: no error at "$v"'
-            - 'after the load: unexpected error cells-banned at "<repeat copy=\"$r\"><number>2$v</number'
 ```
 
 ```yaml case
 name: a copy of a repeat writes its own valueName
 doenetML: <p><repeat name="r" for="1 2" valueName="v"><number>$v</number></repeat></p><p><repeat copy="$r" valueName="v"><number>2$v</number></repeat></p>
 expect: { shows: "1, 2 12, 24" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a copy of a repeat is not allowed (`cells-banned`)"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-banned at "<repeat copy=\"$r\" valueName=\"v\"><'
 ```
 
 ```yaml case

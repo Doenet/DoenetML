@@ -102,6 +102,7 @@ impl<'a> Planning<'a> {
         let boolean_answer = !text_answer && self.rd.answer_is_boolean(t, e, el);
         let mut inputs = Vec::new();
         let mut awards = Vec::new();
+        let mut boxed_awards = false;
         let mut considered = Vec::new();
         // The synthetic children outlining made are planned below.
         for k in self.rd.elem_children(t, e) {
@@ -113,7 +114,16 @@ impl<'a> Planning<'a> {
             }
             match self.rd.owned_row(t, e, k).component_type {
                 ty if ty.response().is_some() => inputs.push(k),
-                ty if ty.plays(Role::Award) => awards.push(k),
+                // An award made with `extend` or `copyWithState` is an
+                // error at it, boxed in its place (ANSWERS-2.2); the
+                // answer plans its other awards.
+                ty if ty.plays(Role::Award) => match self.made_by_reference(node, "answer") {
+                    Some(error) => {
+                        self.box_in_place(t, k, error);
+                        boxed_awards = true;
+                    }
+                    None => awards.push(k),
+                },
                 // The values it records beside its inputs (ADR 0098).
                 ty if ty.plays(Role::ConsiderAsResponses) => considered.push(k),
                 // The text a text answer compares with (ADR 0067).
@@ -231,8 +241,9 @@ impl<'a> Planning<'a> {
         }
         // A hand-graded answer may have nothing to check: its response is
         // recorded, never credited (ADR 0098).
+        // One whose awards are boxed is the same: the error is at them.
         let nothing = text_nodes.is_empty() && awards.is_empty();
-        if nothing && !own_ignored && !self.rd.hand_graded(el)? {
+        if nothing && !boxed_awards && !own_ignored && !self.rd.hand_graded(el)? {
             return Err(Error::Unsupported(
                 "an <answer> with nothing to check".into(),
             ));
@@ -280,6 +291,7 @@ impl<'a> Planning<'a> {
             }
         } else {
             never = self.warn_award_type_mix(t, e, el, scope, &inputs, &forms);
+            self.warn_list_with_one_value(t, e, el, scope, &inputs, &forms, &text_nodes);
         }
         // Content beside an input written elsewhere with `forAnswer` is
         // compared with an input of the answer's own, not that one,
@@ -507,6 +519,35 @@ impl<'a> Planning<'a> {
     /// attempts left are that container's then, else its own
     /// `maxNumAttempts` less its submissions.
     #[allow(clippy::too_many_arguments)]
+    /// The error of an `<award>` or a `<choice>` at `node` made with
+    /// `extend` or `copyWithState`, inside an `<owner>`: it records that
+    /// one's submissions, so only `copy` writes it again (ANSWERS-2.2).
+    /// None for one written or copied.
+    pub(super) fn made_by_reference(&self, node: NodeId, owner: &str) -> Option<Error> {
+        let d = self.rd.dast;
+        let (how, a) = d.attrs(node).find_map(|a| {
+            let name = d.attr_name(a);
+            ["extend", "copyWithState"]
+                .into_iter()
+                .find(|how| name.eq_ignore_ascii_case(how))
+                .map(|how| (how, a))
+        })?;
+        let written: String = d
+            .attr_children(a)
+            .iter()
+            .map(|&m| match d.kind(m) {
+                NodeKind::Macro => format!("${}", d.macro_display(m)),
+                _ => d.str(m).to_string(),
+            })
+            .collect();
+        Some(Error::ExtendAwardOrChoice {
+            tag: d.str(node).to_string(),
+            owner: owner.to_string(),
+            how: how.to_string(),
+            written: written.trim().to_string(),
+        })
+    }
+
     fn answer_props(
         &mut self,
         t: TemplateId,
@@ -796,6 +837,8 @@ impl<'a> Planning<'a> {
         let awards: Vec<ElemId> = children
             .into_iter()
             .filter(|&k| self.rd.owned_row(t, e, k).component_type.plays(Role::Award))
+            // A boxed award (one made with `extend`, ANSWERS-2.2) gives none.
+            .filter(|&k| !self.tables[t.index()].is_box(k))
             .filter(|&k| self.may_show_feedback(t, k))
             .collect();
         if awards.is_empty() || awards.len() > MAX_FEEDBACK_AWARDS {
@@ -1064,6 +1107,72 @@ impl<'a> Planning<'a> {
     /// reference the content is. The answer's own content is checked too,
     /// and, with no input written, against the input its `type` adds
     /// (ANSWERS-1.3). Returns the awards that can never earn credit.
+    /// A list of maths, the answer's content or an award's, compared with
+    /// the answer's one `<mathInput>`, which takes one value and refuses a
+    /// list entered (LISTS-1.7, ANSWERS-1.8): `doenet-w0221` at the content.
+    #[allow(clippy::too_many_arguments)]
+    fn warn_list_with_one_value(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        el: NodeId,
+        scope: ElemId,
+        inputs: &[ElemId],
+        forms: &[crate::compile::read::AwardForm],
+        text_nodes: &[NodeId],
+    ) {
+        let d = self.rd.dast;
+        let [input] = inputs else {
+            return;
+        };
+        let node = self.rd.owned_row(t, e, *input).node;
+        if node == NodeId::NONE
+            || d.str(node) != "mathInput"
+            || d.attr(node, "list")
+                .is_some_and(|_| self.rd.attr_on(node, "list"))
+        {
+            return;
+        }
+        let mut at: Vec<(NodeId, Vec<NodeId>, bool)> = Vec::new();
+        if !text_nodes.is_empty() {
+            at.push((el, text_nodes.to_vec(), true));
+        }
+        for form in forms.iter().filter(|f| f.when.is_none()) {
+            at.push((form.el, form.nodes.clone(), false));
+        }
+        for (n, nodes, own) in at {
+            if !self.content_is_list(t, scope, &nodes) || !self.list_of_maths(&nodes) {
+                continue;
+            }
+            let message = if own {
+                "The content of this `<answer>` is a list, which is compared with its `<mathInput>`, which takes one value and refuses a list entered. Add `list` to the input: `<mathInput list>`."
+            } else {
+                "This `<award>` holds a list, which is compared with the answer's `<mathInput>`, which takes one value and refuses a list entered. Add `list` to the input: `<mathInput list>`."
+            };
+            let args = std::collections::BTreeMap::from([("ownContent", own.to_string())]);
+            self.ar.warn_with(n, "doenet-w0221", message, args);
+        }
+    }
+
+    /// Whether list content `nodes` holds maths (or numbers): not a
+    /// `<list>` written to hold another type.
+    fn list_of_maths(&self, nodes: &[NodeId]) -> bool {
+        let d = self.rd.dast;
+        nodes
+            .iter()
+            .filter(|&&n| d.kind(n) == crate::dast::NodeKind::Element)
+            .all(|&n| match d.str(n) {
+                "list" => d.attr(n, "type").is_none_or(|a| {
+                    matches!(
+                        self.rd.attr_text(a).unwrap_or_default().trim(),
+                        "math" | "number"
+                    )
+                }),
+                "math" | "number" => true,
+                _ => false,
+            })
+    }
+
     fn warn_award_type_mix(
         &mut self,
         t: TemplateId,
@@ -1122,6 +1231,14 @@ impl<'a> Planning<'a> {
                 let kind = match tag {
                     "math" | "number" => ValueKind::Math,
                     "text" => ValueKind::Text,
+                    // A list of texts (LISTS-2.8), its entries' type.
+                    "list"
+                        if d.attr(m, "type").is_some_and(|a| {
+                            self.rd.attr_text(a).unwrap_or_default().trim() == "text"
+                        }) =>
+                    {
+                        ValueKind::Text
+                    }
                     _ => continue,
                 };
                 if word(kind) == Some(input_word) {
@@ -1981,6 +2098,16 @@ impl<'a> Planning<'a> {
             }
             None if form.boolean.is_some() => {
                 return Err(Error::Unsupported("a <boolean> inside an <award>".into()));
+            }
+            // A `<list>` that can never earn credit (a list of texts
+            // compared with a math input, warned) is compared with nothing.
+            None if never
+                && form.nodes.iter().any(|&n| {
+                    self.rd.dast.kind(n) == crate::dast::NodeKind::Element
+                        && self.rd.dast.str(n) == "list"
+                }) =>
+            {
+                wiring.hidden(Source::constant(0.0))
             }
             None => {
                 let id = self.answer_math(t, form.e, answer_el, &form.nodes)?;

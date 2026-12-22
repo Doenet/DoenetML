@@ -621,6 +621,19 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
                 engine.num(v(0)).to_value()
             };
         }
+        SymKind::MaskList => {
+            let mask = v(0);
+            let places: Vec<Handle> = if mask.is_finite() && mask >= 1.0 && mask.fract() == 0.0 {
+                let bits = mask as u64;
+                (0..64)
+                    .filter(|b| bits >> b & 1 == 1)
+                    .map(|b| engine.num(f64::from(b + 1)))
+                    .collect()
+            } else {
+                Vec::new()
+            };
+            out[0] = engine.list(&places).to_value();
+        }
         SymKind::ListAtMost { max } => {
             out[0] = match handle(v(0)) {
                 Some(h) => engine.list_at_most(h, max as usize).to_value(),
@@ -853,7 +866,7 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
             };
             out[0] = inputs.solution(engine, k as usize);
         }
-        SymKind::OdeLatex { .. } => unreachable!("text runs in step_sym"),
+        SymKind::OdeLatex { .. } | SymKind::TextLength => unreachable!("text runs in step_sym"),
         SymKind::Join { .. }
         | SymKind::JoinWith { .. }
         | SymKind::Order { .. }
@@ -866,6 +879,7 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
         | SymKind::TextNumber
         | SymKind::TextAsNumber
         | SymKind::TextAsMath
+        | SymKind::LatexAsMath
         | SymKind::Letters
         | SymKind::LetterNumber
         | SymKind::LettersLowercase
@@ -1218,6 +1232,14 @@ fn run_text(
                 engine.math_of_text(text).to_value()
             };
         }
+        SymKind::LatexAsMath => {
+            out[0] = if is_missing(v(0)) {
+                MISSING
+            } else {
+                let text = texts.as_deref().and_then(|t| t.get(v(0))).unwrap_or("");
+                engine.math_of_latex(text).to_value()
+            };
+        }
         SymKind::LetterNumber => {
             let text = texts.as_deref().and_then(|t| t.get(v(0))).unwrap_or("");
             out[0] = texts::letters_number(text).unwrap_or(f64::NAN);
@@ -1303,6 +1325,19 @@ fn run_text(
             out[0] = match (piece, texts) {
                 (Some(piece), Some(t)) => t.intern(&piece),
                 _ => MISSING,
+            };
+        }
+        SymKind::TextLength => {
+            out[0] = if is_missing(v(0)) {
+                f64::NAN
+            } else {
+                // Of the value a reader sees: trimmed, each run of spaces
+                // and line breaks one space (VALUES-2.10).
+                let text = texts.as_deref().and_then(|t| t.get(v(0))).unwrap_or("");
+                let words = text.split_whitespace();
+                let (n, chars) =
+                    words.fold((0usize, 0usize), |(n, c), w| (n + 1, c + w.chars().count()));
+                (chars + n.saturating_sub(1)) as f64
             };
         }
         SymKind::OdeLatex { n, kinds } => {

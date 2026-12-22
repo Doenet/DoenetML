@@ -71,6 +71,52 @@ impl SourceReader<'_> {
         }
     }
 
+    /// Whether choice `cid` is a reactive one whose every case, an else
+    /// among them, holds one element, the elements' types joining: one
+    /// that stands in as the component of the case chosen (§5).
+    pub(in crate::compile) fn one_component_cases(&self, cid: ChoiceId) -> bool {
+        let def = self.choice(cid);
+        def.reactive
+            && !def.branches.is_empty()
+            && def.conditions.last().is_some_and(|c| c.is_none())
+            && def.branches.iter().all(|&b| self.one_elem(b).is_some())
+            && self.branches_type(&def.branches).is_some()
+    }
+
+    /// The plan of the component reference `p`, planned from template
+    /// `t`, stands in as (§5), where it names a group of one or a reactive
+    /// choice whose cases each hold one: the group's one element, or the
+    /// chosen case's through the choice's interface. None for any other
+    /// reference, a prop or an index included.
+    pub(in crate::compile) fn stand_in_plan(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        p: RefId,
+    ) -> Option<RefId> {
+        let plan = &ar.refs[p.index()];
+        if plan.prop.is_some() || !plan.entries.is_empty() {
+            return None;
+        }
+        let Ok((_, Some((rt, re)))) = self.ref_target(ar, t, p) else {
+            return None;
+        };
+        if !matches!(plan.steps.last(), Some(&Step::Elem(x)) if x == re) {
+            return None;
+        }
+        let mut stand_in = plan.clone();
+        if let Some(one) = self.stands_in_element(rt, re) {
+            *stand_in.steps.last_mut().expect("a last step") = Step::Elem(one);
+        } else if let Body::Choice(cid) = self.outlined(rt).elems[re.index()].body
+            && self.one_component_cases(cid)
+        {
+            stand_in.steps.push(Step::Iface(cid, Box::new([])));
+        } else {
+            return None;
+        }
+        Some(ar.push_ref(stand_in))
+    }
+
     /// The type of the one component `children` holds, when they hold
     /// exactly one element.
     fn one_component(&self, children: &[Child], t: TemplateId) -> Option<ComponentType> {

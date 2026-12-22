@@ -13,7 +13,6 @@ import "../../../doenetml-prototype/src/styles/index.css";
 import "../../../doenetml-prototype/src/DoenetML";
 import React from "react";
 import { createRoot } from "react-dom/client";
-import * as JSG from "jsxgraph";
 import { Provider } from "react-redux";
 import { MathJaxContext } from "better-react-mathjax";
 import { PageViewer } from "../../../doenetml-prototype/src/viewer/page-viewer";
@@ -85,13 +84,18 @@ function CommitProbe() {
 }
 // The prototype's graph renderers redraw their board as they render, each
 // with `updateRenderer`; a tick's redraw is every one of them it caused.
-const updateRenderer = JSG.Board.prototype.updateRenderer;
-JSG.Board.prototype.updateRenderer = function (this: JSG.Board) {
-    const start = performance.now();
-    const result = updateRenderer.call(this);
-    flushes.push({ start, end: performance.now() });
-    return result;
-};
+// JSXGraph loads with the graph renderers, in a chunk of their own, so a
+// page without a graph does not fetch it; this import, made first, is
+// patched before any board is made.
+void import("jsxgraph").then((JSG) => {
+    const updateRenderer = JSG.Board.prototype.updateRenderer;
+    JSG.Board.prototype.updateRenderer = function (this: JSG.Board) {
+        const start = performance.now();
+        const result = updateRenderer.call(this);
+        flushes.push({ start, end: performance.now() });
+        return result;
+    };
+});
 
 /** The workers whose actions are timed. (A Comlink proxy answers every
  * property, so a mark on the worker itself cannot say so.) */
