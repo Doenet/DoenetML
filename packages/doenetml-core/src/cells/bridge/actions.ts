@@ -561,10 +561,20 @@ export const RENDERER_ACTIONS: Record<string, Record<string, Resolver>> = {
                 if (t.componentType(c) !== "mathInput") return { kind: "none" };
                 const typed = t._typedLatex.get(c);
                 t._typedLatex.delete(c);
-                t.core.view_type_latex(c, undefined, NaN, NaN);
                 if (!boundToNumber(t, c)) {
+                    // The box keeps what was typed once it is entered
+                    // (mathInput.box, #3630): the view shows it while the
+                    // input holds what it was entered as, and the value's
+                    // own LaTeX once anything else changes it.
+                    t.core.view_type_latex(
+                        c,
+                        typed?.latex,
+                        typed?.handle ?? NaN,
+                        typed?.handle ?? NaN,
+                    );
                     return { kind: "act", component: c, action: "updateValue" };
                 }
+                t.core.view_type_latex(c, undefined, NaN, NaN);
                 if (typed === undefined) return { kind: "none" };
                 text = typed.latex;
             }
