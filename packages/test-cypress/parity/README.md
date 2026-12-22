@@ -60,6 +60,15 @@ walks the element's React fiber up to the nearest renderer
 holds them. `(page)` is chrome outside any component; it and `document` are reported
 as page-level.
 
+**Errors masked.** The report leads with the documents that are the same with errors
+masked: no visible difference, or no markup or style difference left once the
+prototype's error boxes are set aside (the box it draws where the cells core refuses
+an attribute or a reference, its "Error" and "Found on line" lines, the banner, and
+`_error`). Every attribute is to be supported before students see the viewer, so this
+is the number that tracks the renderers; the unmasked count follows it. Renderers are
+ranked on the same masked differences, and a document's pixels count toward a renderer
+only when it holds no error box (`maskedSame` in `report.mjs`).
+
 ## Corpus
 
 `corpus.mjs` gathers, deduplicated by DoenetML:

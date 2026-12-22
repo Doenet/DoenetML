@@ -175,3 +175,40 @@ test("an answer's list input is a mathInput on both sides", () => {
     );
     assert.deepEqual(dom, []);
 });
+
+test("an error box alone is the same with errors masked", async () => {
+    const { maskedSame } = await import("./report.mjs");
+    const doc = (dom, styles = []) => ({ visible: true, dom, styles });
+    const box = [
+        {
+            side: "new",
+            comp: "p",
+            line: 'div ": attribute x is not supported"',
+        },
+        { side: "new", comp: "p", line: 'b "Error"' },
+        { side: "new", comp: "p", line: "br" },
+        { side: "new", comp: "_error", line: "div" },
+    ];
+    assert.equal(maskedSame(doc(box)), true);
+    assert.equal(
+        maskedSame(doc([...box, { side: "old", comp: "p", line: 'span "a"' }])),
+        false,
+    );
+    assert.equal(
+        maskedSame(
+            doc(box, [
+                { comp: "p", sig: "span", prop: "color", old: "a", new: "b" },
+            ]),
+        ),
+        false,
+    );
+    // no visible difference is the same, masked or not
+    assert.equal(
+        maskedSame({
+            visible: false,
+            dom: [{ side: "old", comp: "p", line: "span" }],
+            styles: [],
+        }),
+        true,
+    );
+});
