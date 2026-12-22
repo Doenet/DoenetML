@@ -129,6 +129,18 @@ describe("a graph object's label", () => {
         expect(labelPlacement("line", "lowerright")).toMatchObject({
             position: "lrt",
         });
+        // A curve's, as DoenetViewer's curve renderer: at its upper right
+        // by default, anchored at its right.
+        expect(labelPlacement("curve", undefined)).toMatchObject({
+            position: "urt",
+            offset: [-5, -10],
+            anchorX: "right",
+        });
+        expect(labelPlacement("curve", "lowerLeft")).toMatchObject({
+            position: "llft",
+            offset: [5, 10],
+            anchorX: "left",
+        });
         expect(labelPlacement("shape", "anything").position).toBeUndefined();
     });
 });
