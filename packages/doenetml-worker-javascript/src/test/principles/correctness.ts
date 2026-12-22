@@ -54,6 +54,7 @@ import type {
     HeadlessFlatDastError,
 } from "@doenet/utils";
 import { LIST_ITEM_FIELDS, describeListItem } from "./listItems";
+import { DESCRIBED, DESCRIPTION_FIELDS, descriptionOf } from "./descriptions";
 import {
     DIVISION_FIELDS,
     SECTIONING,
@@ -101,6 +102,8 @@ export type AnswerDescription = { kind: "answer"; checkWork: CheckWork | null };
 export type InputDescription = {
     kind: string;
     correctness: InputCorrectness;
+    /** The text of its `<description>` (`./descriptions.ts`). */
+    description?: string;
     /** A text input's: whether it is a box of several lines. */
     expanded?: boolean;
     /** A text input's width, and an expanded one's height, as CSS lengths
@@ -124,11 +127,16 @@ export type ContainerDescription = Partial<
     titleColorDarkMode?: string;
 };
 
+/** An image's, a video's, a graph's or a chart's description
+ * (`./descriptions.ts`). */
+export type DescribedDescription = { kind: string; description: string };
+
 export type CorrectnessDescription =
     | AnswerDescription
     | InputDescription
     | ContainerDescription
-    | DisclosureDescription;
+    | DisclosureDescription
+    | DescribedDescription;
 
 /** The fields a `renders` check may name for these, and in a `checkWork`. */
 export const CORRECTNESS_FIELDS = new Set([
@@ -139,6 +147,8 @@ export const CORRECTNESS_FIELDS = new Set([
     "titleColorDarkMode",
     // A list item's marker (`./listItems.ts`).
     ...LIST_ITEM_FIELDS,
+    // The description a component is drawn with (`./descriptions.ts`).
+    ...DESCRIPTION_FIELDS,
     // A division's heading and frame, a solution's and a hint's
     // (`./divisions.ts`).
     ...DIVISION_FIELDS,
@@ -455,6 +465,17 @@ export function describeCorrectness(
             kind: inputKind(element.name),
             correctness: inputCorrectness(flatDast, element),
             ...inputPresentation(element),
+            // Only when it has one, so the description stays out of the
+            // rest of an input's checks.
+            ...(descriptionOf(flatDast, element, textOf) === ""
+                ? {}
+                : { description: descriptionOf(flatDast, element, textOf) }),
+        };
+    }
+    if (DESCRIBED.has(element.name)) {
+        return {
+            kind: element.name,
+            description: descriptionOf(flatDast, element, textOf),
         };
     }
     // A solution and a hint: a disclosure (`./divisions.ts`).

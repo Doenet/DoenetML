@@ -170,6 +170,11 @@ const CHARACTERS = new Map<string, string>([
     ["br", "\n"],
 ]);
 
+/** The components drawn through this reading's own path (not as a value,
+ * an input or a graph) that take a `<description>`, which they draw
+ * closed. */
+const TAKES_DESCRIPTION = new Set(["image", "video", "chart"]);
+
 /** The marks both viewers draw around an element's content (`q.tsx`,
  * `sq.tsx` in each). */
 const QUOTES = new Map<string, [string, string]>([
@@ -347,6 +352,25 @@ function renderer(flatDast: HeadlessFlatDast) {
         // The prototype's `as-list.tsx` puts `, ` between every two
         // children, whatever each draws.
         if (el.name === "asList") return el.children.map(render).join(", ");
+        // A component that takes a description draws it closed, a
+        // disclosure the reader opens (the JavaScript viewer's
+        // `utils/Description.tsx`; the prototype draws none): its content
+        // isn't shown. A description anywhere else is drawn as written.
+        if (TAKES_DESCRIPTION.has(el.name)) {
+            return (
+                titleOf(el) +
+                el.children
+                    .filter(
+                        (c) =>
+                            typeof c === "string" ||
+                            elementOf(c)?.type !== "element" ||
+                            (elementOf(c) as HeadlessFlatDastElement).name !==
+                                "description",
+                    )
+                    .map(render)
+                    .join("")
+            );
+        }
         const character = CHARACTERS.get(el.name);
         if (character !== undefined) return character;
         const quotes = QUOTES.get(el.name);

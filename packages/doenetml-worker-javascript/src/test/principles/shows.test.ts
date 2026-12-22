@@ -576,6 +576,19 @@ describe("shows", () => {
         ).toBe("|5, , y");
     });
 
+    it("shows nothing of a description an image draws closed, and a stray one as written", () => {
+        const d = flat({
+            name: "image",
+            children: [{ name: "description", children: ["hidden"] }],
+        });
+        expect(shows(d)).toBe("");
+        const stray = flat({
+            name: "p",
+            children: ["a", { name: "description", children: ["b"] }],
+        });
+        expect(shows(stray)).toBe("ab");
+    });
+
     it("keeps a no-break space when comparing, unlike other whitespace", () => {
         const none = new Map<string, string>();
         expect(showsMatch("a\u00a0b", "a\u00a0b", none)).toBe(true);

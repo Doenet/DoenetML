@@ -1,0 +1,48 @@
+/**
+ * The description a component is drawn with (`./descriptions.ts`), on
+ * flat DAST written by hand in the form the JavaScript core sends it.
+ */
+import { describe, expect, it } from "vitest";
+import type { HeadlessFlatDast } from "@doenet/utils";
+import { describeCorrectness } from "./correctness";
+
+function dast(
+    elements: [string, Record<string, unknown>, (number | string)[]?][],
+): HeadlessFlatDast {
+    return {
+        type: "root",
+        children: [{ id: 0, annotation: "original" }],
+        elements: elements.map(([name, props, children], id) => ({
+            type: "element",
+            name,
+            attributes: {},
+            children: (children ?? []).map((c) =>
+                typeof c === "string" ? c : { id: c, annotation: "original" },
+            ),
+            data: { id, props },
+        })),
+    } as unknown as HeadlessFlatDast;
+}
+
+describe("a component's description", () => {
+    it("is the text of its description child, for an image, a graph and an input", () => {
+        for (const name of ["image", "graph", "mathInput"]) {
+            const d = dast([
+                [name, {}, [1]],
+                ["description", {}, [2]],
+                ["p", {}, ["A long  description"]],
+            ]);
+            expect(
+                describeCorrectness(d, (d.elements as any)[0]),
+            ).toMatchObject({ description: "A long description" });
+        }
+    });
+
+    it("is empty when none is sent", () => {
+        const d = dast([["image", {}]]);
+        expect(describeCorrectness(d, (d.elements as any)[0])).toEqual({
+            kind: "image",
+            description: "",
+        });
+    });
+});
