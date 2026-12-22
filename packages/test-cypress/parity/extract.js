@@ -155,11 +155,14 @@ function extractDocument({ unwrapComposites = false } = {}) {
      * sequence, a repeat and its instances, a group, a collect, a select...):
      * `<span id={compositeName}>`, keyed by that name
      * (`doenetml`'s `renderers/utils/composites.tsx`), so that a link to the
-     * composite scrolls to it. The prototype draws a composite's items in
-     * place with no element of their own, so with `unwrapComposites` (the
-     * JavaScript viewer's render) the span is left out: its children and its
-     * text (the `", "` between list items) stand where it stood. Only a span
-     * with an id and no other attribute, whose React key is that id, is one.
+     * composite scrolls to it. The prototype draws a list or a composite in
+     * text as a span with its id too (the cells view's `span` element,
+     * #4042), but not around each instance of a repeat or a copy of a
+     * composite. So with `unwrapComposites` the span is left out on both
+     * sides: its children and its text (the `", "` between list items) stand
+     * where it stood. Only a span with an id and no other attribute is one:
+     * in the JavaScript viewer one whose React key is that id, in the
+     * prototype one drawn for the view's `span` element.
      *
      * Accepted difference (user decision, 2026-12-22, from the span count
      * on the sample): the prototype does not add the span for an unnamed
@@ -179,7 +182,18 @@ function extractDocument({ unwrapComposites = false } = {}) {
         // composite's
         if (el.parentElement?.closest("label")) return false;
         const f = fiberOf(el);
-        return !!f && f.key === el.id;
+        if (!f) return false;
+        // the JavaScript viewer's: keyed by the composite's name
+        if (f.key === el.id) return true;
+        // the prototype's (#4042): the cells view sends a list or a
+        // composite in text as a `span` element carrying its id
+        const n = f.memoizedProps?.node;
+        return (
+            !!n &&
+            typeof n === "object" &&
+            n.type === "element" &&
+            n.name === "span"
+        );
     }
     function ownText(el) {
         let t = "";

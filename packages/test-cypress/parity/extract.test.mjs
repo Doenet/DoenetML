@@ -56,3 +56,31 @@ test("the cells core's tabular with a grid of cells is a spreadsheet", () => {
     assert.equal(comp("1"), "spreadsheet");
     assert.equal(comp("2"), "tabular");
 });
+
+test("the prototype's span around a list in text is unwrapped, as the JavaScript viewer's", () => {
+    const nodes = extractIn(
+        `<p id="p"><span id="nl"><span id="nl:1">1</span>, <span id="nl:2">2</span></span></p>`,
+        (doc) => {
+            fiber(doc.getElementById("p"), {
+                node: { type: "element", name: "p", data: { props: {} } },
+            });
+            fiber(doc.getElementById("nl"), {
+                node: { type: "element", name: "span", data: { props: {} } },
+            });
+            for (const id of ["nl:1", "nl:2"]) {
+                fiber(doc.getElementById(id), {
+                    node: {
+                        type: "element",
+                        name: "number",
+                        data: { props: {} },
+                    },
+                });
+            }
+        },
+        { unwrapComposites: true },
+    );
+    assert.deepEqual(
+        [...nodes].map((n) => `${n.sig} ${n.comp} ${n.text}`),
+        ["p p ,", "span number 1", "span number 2"],
+    );
+});
