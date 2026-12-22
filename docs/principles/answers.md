@@ -2317,7 +2317,6 @@ expectedFailures:
         ref: "#4249"
         reason: "no warning; and the input's own short description is sent empty (#2927)"
         fails:
-            - "after the load: renders mi: shortDescription"
             - 'after the load: no warning at "<shortDescription>Speed</shortDescription>"'
 ```
 
@@ -3194,7 +3193,7 @@ expectedFailures:
         ref: "#3949"
         reason: "the info at an index from an input, decided at compile and kept"
         fails:
-            - "unexpected info doenet-i0054 at \"$r[$i].q.x"
+            - 'unexpected info doenet-i0054 at "$r[$i].q.x'
 ```
 
 ```yaml case
