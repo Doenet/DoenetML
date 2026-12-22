@@ -326,6 +326,12 @@ pub enum SymKind {
     /// (REFERENCES-2.2): `0 = a x + b y + c`, as the current core writes it, the
     /// blank where the points are not two. One-way.
     LineEquation,
+    /// The list of the 1-based places of the bits set in input 0, a
+    /// whole number (bit 0 is place 1): a `<matching>` premise's matched
+    /// responses, held as a mask, as the current core's list of their
+    /// indices; the empty list for 0, the missing value, or no whole
+    /// number. One-way.
+    MaskList,
     /// The number in input 0 as an expression: what a choice's stand-in
     /// for a math reads from a case whose math is lowered, or a number
     /// (ADR 0076 §5), so a math leaf reading it has the number; the
@@ -381,6 +387,11 @@ pub enum SymKind {
     /// engine keeps one handle per expression, so a text read again makes
     /// no new one.
     TextAsMath,
+    /// The expression the text of input 0 (a string id) is, read as LaTeX
+    /// (a `<text isLatex>`'s `math`, #2988), as a handle; the blank
+    /// expression for LaTeX that is no math, the missing value for a
+    /// missing text. Reads the strings and makes none.
+    LatexAsMath,
     /// The letters of the number input 0 is (`1` is `a`, `27` is `aa`, as
     /// the current core's `numberToLetters`), in lower case when input 1
     /// is 1, else upper, as a string id: a sequence of letters' entry (ADR
@@ -1047,6 +1058,7 @@ impl SymKind {
                 | SymKind::TextNumber
                 | SymKind::TextAsNumber
                 | SymKind::TextAsMath
+                | SymKind::LatexAsMath
                 | SymKind::Letters
                 | SymKind::LetterNumber
                 | SymKind::LettersLowercase
@@ -1099,6 +1111,7 @@ impl SymKind {
                 | SymKind::ListAtMost { .. }
                 | SymKind::LineEquation
                 | SymKind::NumberAsMath
+                | SymKind::MaskList
                 | SymKind::Extrema { .. }
                 | SymKind::MergeExtrema
                 | SymKind::Grid
@@ -1110,6 +1123,7 @@ impl SymKind {
                 | SymKind::ListOf { .. }
                 | SymKind::FractionPart { .. }
                 | SymKind::TextAsMath
+                | SymKind::LatexAsMath
                 | SymKind::PiecewiseCases
                 | SymKind::ExtractMath { .. }
                 | SymKind::SimplifyAssuming { .. }
@@ -1253,7 +1267,8 @@ impl OpSpec {
                 | SymKind::Count
                 | SymKind::ListCount
                 | SymKind::ListAtMost { .. }
-                | SymKind::NumberAsMath,
+                | SymKind::NumberAsMath
+                | SymKind::MaskList,
             ) => 1,
             OpSpec::Sym(SymKind::LineEquation) => 6,
             OpSpec::Sym(SymKind::EvalAt | SymKind::Equals | SymKind::EqualsSyntax) => 2,
@@ -1293,6 +1308,7 @@ impl OpSpec {
             OpSpec::Sym(SymKind::TextNumber) => 1,
             OpSpec::Sym(SymKind::TextAsNumber) => 1,
             OpSpec::Sym(SymKind::TextAsMath) => 1,
+            OpSpec::Sym(SymKind::LatexAsMath) => 1,
             OpSpec::Sym(SymKind::Letters) => 2,
             OpSpec::Sym(SymKind::LetterNumber) => 1,
             OpSpec::Sym(SymKind::LettersLowercase) => 1,
@@ -1581,8 +1597,10 @@ mod arity {
             OpSpec::Sym(SymKind::TextOnBlank),
             OpSpec::Sym(SymKind::TextAsNumber),
             OpSpec::Sym(SymKind::TextAsMath),
+            OpSpec::Sym(SymKind::LatexAsMath),
             OpSpec::Sym(SymKind::LineEquation),
             OpSpec::Sym(SymKind::NumberAsMath),
+            OpSpec::Sym(SymKind::MaskList),
             OpSpec::Sym(SymKind::Letters),
             OpSpec::Sym(SymKind::LetterNumber),
             OpSpec::Sym(SymKind::LettersLowercase),
@@ -1785,12 +1803,14 @@ mod arity {
                     SymKind::PeriodicSet { .. } => 88,
                     SymKind::ListOfMath => 89,
                     SymKind::ListJoin { .. } => 90,
+                    SymKind::MaskList => 91,
+                    SymKind::LatexAsMath => 92,
                 }
             }
             _ => return None,
         })
     }
-    const N_TAGS: usize = 119;
+    const N_TAGS: usize = 121;
 
     // Each operator binds, evaluates and inverts at the arity it declares,
     // so an arity group that disagrees with the operator's arms (an input

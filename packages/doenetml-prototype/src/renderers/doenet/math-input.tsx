@@ -129,6 +129,16 @@ export const MathInput: BasicComponent<MathInputData> = ({ node, htmlId }) => {
         return null;
     }
     const aria = ariaProps(labelProps);
+    // As `DoenetViewer`'s: an input with neither a label nor a `<label for>`
+    // written apart is labelled by a visually hidden copy of its short
+    // description, which its textarea's `aria-labelledby` names (#2927).
+    const shortDescription = labelProps.shortDescription?.trim();
+    const shortDescriptionId =
+        !labelProps.label?.trim() &&
+        !labelProps.externalLabel?.trim() &&
+        shortDescription
+            ? suffixedId(htmlId, "-short-description")
+            : undefined;
     // The field's box, as `DoenetViewer`'s `mathInputStyle`, its border
     // colored by the credit its answer shows.
     const creditColor =
@@ -168,6 +178,11 @@ export const MathInput: BasicComponent<MathInputData> = ({ node, htmlId }) => {
             labelProps={labelProps}
             server={text}
         >
+            {shortDescriptionId && (
+                <span id={shortDescriptionId} className="visually-hidden">
+                    {shortDescription}
+                </span>
+            )}
             <div
                 className="mathInputWrapper"
                 style={{
@@ -202,7 +217,7 @@ export const MathInput: BasicComponent<MathInputData> = ({ node, htmlId }) => {
                             textarea.setAttribute("autocomplete", "off");
                             textarea.setAttribute("autocorrect", "off");
                             textarea.spellcheck = false;
-                            if (aria["aria-label"]) {
+                            if (aria["aria-label"] && !shortDescriptionId) {
                                 textarea.setAttribute(
                                     "aria-label",
                                     aria["aria-label"],
@@ -218,7 +233,7 @@ export const MathInput: BasicComponent<MathInputData> = ({ node, htmlId }) => {
                             ? [inputLabelId(htmlId)]
                             : undefined
                     }
-                    shortDescriptionId={undefined}
+                    shortDescriptionId={shortDescriptionId}
                     onChange={undefined}
                     mathquillDidMount={(field: MathField) => {
                         mathField.current = field;

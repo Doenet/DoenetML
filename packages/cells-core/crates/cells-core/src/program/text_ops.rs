@@ -15,6 +15,12 @@ pub enum SplitBy {
     /// Into the characters a reader sees ([`graphemes`]): a text's
     /// `numCharacters` (#2988). No `splitBy` names it.
     Character,
+    /// A text's `words` (#2988): what the white space separates, no
+    /// empty word; the empty text none.
+    TextWord,
+    /// A text's `list` (#2988): what the commas outside balanced brackets
+    /// separate, each trimmed ([`list_items`]); the empty text none.
+    ListItem,
 }
 
 impl SplitBy {
@@ -25,6 +31,8 @@ impl SplitBy {
             SplitBy::Word => 1.0,
             SplitBy::Comma => 2.0,
             SplitBy::Character => 3.0,
+            SplitBy::TextWord => 4.0,
+            SplitBy::ListItem => 5.0,
         }
     }
 
@@ -36,6 +44,10 @@ impl SplitBy {
             SplitBy::Comma
         } else if v == 3.0 {
             SplitBy::Character
+        } else if v == 4.0 {
+            SplitBy::TextWord
+        } else if v == 5.0 {
+            SplitBy::ListItem
         } else {
             SplitBy::Letter
         }
@@ -131,7 +143,57 @@ pub fn split(text: &str, by: SplitBy) -> Vec<String> {
             .split(',')
             .map(|p| p.trim_matches(js_space).to_string())
             .collect(),
+        SplitBy::TextWord => text
+            .split(js_space)
+            .filter(|w| !w.is_empty())
+            .map(str::to_string)
+            .collect(),
+        SplitBy::ListItem => list_items(text),
     }
+}
+
+/// The items of `text` as a text's `list` reads them (#2988, text.list):
+/// split at each comma outside brackets (`( [ {` and `⟨`, any closer
+/// closing any opener), each trimmed; when the brackets don't balance,
+/// at every comma. The empty text has none; an empty item between two
+/// commas is one.
+pub fn list_items(text: &str) -> Vec<String> {
+    if text.trim_matches(js_space).is_empty() {
+        return Vec::new();
+    }
+    let opens = |c: char| matches!(c, '(' | '[' | '{' | '⟨');
+    let closes = |c: char| matches!(c, ')' | ']' | '}' | '⟩');
+    let mut depth: i64 = 0;
+    let mut balanced = true;
+    for c in text.chars() {
+        if opens(c) {
+            depth += 1;
+        } else if closes(c) {
+            depth -= 1;
+            if depth < 0 {
+                balanced = false;
+            }
+        }
+    }
+    balanced &= depth == 0;
+    let mut out = Vec::new();
+    let mut piece = String::new();
+    let mut depth = 0;
+    for c in text.chars() {
+        if balanced && opens(c) {
+            depth += 1;
+        } else if balanced && closes(c) {
+            depth -= 1;
+        }
+        if c == ',' && depth == 0 {
+            out.push(piece.trim_matches(js_space).to_string());
+            piece.clear();
+        } else {
+            piece.push(c);
+        }
+    }
+    out.push(piece.trim_matches(js_space).to_string());
+    out
 }
 
 /// How a `<substitute type="text">` finds its match.
