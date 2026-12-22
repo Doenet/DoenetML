@@ -74,7 +74,15 @@ fresh document; `SPLICE.submitAllAnswers` is not answered.
 #### Gaps found porting `DocViewer`'s specs (stream C2)
 
 Each is a `knownFailure` in the ported specs, naming its issue. All of
-them are to close before the switch:
+them are to close before the switch. Status, 2026-12-22: the first three
+are done in the prototype (`lang` and `dir` on `div.doenet-viewer`, chrome
+that re-declares the reader's language where its direction differs, as
+`DoenetViewer`'s `useChromeLangDir`, and localized `returnDiagnostics1`).
+The random variant waits on the worker restoring a saved state at its own
+variant (stream A); the state load is done in the prototype
+(`src/splice-get-state.ts`), and the load-time report is A's. Not yet:
+`DocViewer`'s notice for a host that can't give the saved state, and its
+hold on state reports until the reader gives that work up (#2759).
 
 | Gap                                                                                                                                                                                                                                                                                                                                            | Cases | Issue |
 | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----- | ----- |
