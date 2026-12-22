@@ -190,6 +190,7 @@ component_types! {
     Error => containers::error::DEFINITION,
     Hint => containers::hint::DEFINITION,
     Setup => containers::setup::DEFINITION,
+    LooseOption => containers::loose_option::DEFINITION,
     StickyGroup => containers::sticky_group::DEFINITION,
     Function => values::curve::TAGS["function"],
     Derivative => values::curve::TAGS["derivative"],
@@ -2063,7 +2064,10 @@ mod tests {
         // The constraints family (#2962) added `element_refs`: the
         // elements written in a point's constraint (`<constrainTo><line/>`),
         // each read as a reference to it.
-        const PLAN_CTX_METHODS: usize = 94;
+        // #2993 added `feedback_texts`, a `<choice>`'s feedbacks: the texts
+        // its `feedbackCodes` name in the definitions around it, then its
+        // `feedbackText`.
+        const PLAN_CTX_METHODS: usize = 95;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

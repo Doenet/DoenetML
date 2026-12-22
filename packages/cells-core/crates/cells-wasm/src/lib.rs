@@ -128,7 +128,8 @@ impl Core {
     /// the words of the document's language as JSON, an object from
     /// `@doenet/i18n` message id to the rendered message
     /// (`cells_core::words`); without it the document shows English.
-    /// `show_correctness` is the host's flag, true without it.
+    /// `show_correctness` and `show_feedback` are the host's flags, true
+    /// without them.
     #[wasm_bindgen(constructor)]
     #[allow(clippy::too_many_arguments)]
     pub fn new(
@@ -142,6 +143,7 @@ impl Core {
         words: Option<String>,
         sites: Option<String>,
         show_correctness: Option<bool>,
+        show_feedback: Option<bool>,
     ) -> Result<Core, JsError> {
         // The reference sites (a core API `showReference`, ADR 0120): a JSON
         // array of `[reference, at]`, each a DAST macro node, `at` null for
@@ -174,6 +176,7 @@ impl Core {
                 words,
                 sites,
                 show_correctness: show_correctness.unwrap_or(true),
+                show_feedback: show_feedback.unwrap_or(true),
                 ..Default::default()
             },
         )

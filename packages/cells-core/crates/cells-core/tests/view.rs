@@ -932,3 +932,14 @@ fn a_cell_sends_the_column_it_starts_in() {
     assert_eq!(column("b"), Value::from(2));
     assert_eq!(column("c"), Value::Null);
 }
+
+/// A list in an `<m>` shows its items, comma-separated (LISTS-2.1).
+#[test]
+fn a_list_in_an_m_shows_its_items() {
+    let doc = load(r#"<list name="l">1 2 3</list><p><m name="m">$l + 1</m></p>"#).unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    assert_eq!(
+        props(element(&root, &view, &doc, "m"))["latex"],
+        "1, 2, 3 + 1"
+    );
+}

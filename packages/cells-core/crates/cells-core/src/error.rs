@@ -517,6 +517,16 @@ pub enum Error {
         /// What is wrong, and what the parameters must be.
         message: String,
     },
+    /// An attribute whose value the element cannot honor: an error at the
+    /// attribute, and the element made as if it were not written
+    /// (DIAGNOSTICS-2.8).
+    #[error("{message}")]
+    AttributeIgnored {
+        /// The attribute.
+        attr: String,
+        /// Why, and what the element is made as.
+        message: String,
+    },
     /// A `copyWithState` writes an attribute a draw depends on (ADR 0056):
     /// it keeps its referent's random choices, so it cannot draw again.
     #[error(

@@ -228,6 +228,7 @@ impl Error {
             | Error::BadValue { attr, .. } => Some(attr),
             Error::RepeatForTypes { .. } => Some("for"),
             Error::UnusableParameters { attr, .. } => attr.as_deref(),
+            Error::AttributeIgnored { attr, .. } => Some(attr),
             _ => None,
         }
     }
@@ -351,6 +352,7 @@ impl Error {
             ChoiceNotConstant { .. } => "cells-choice-not-constant",
             ChoiceDomain { .. } => "cells-choice-domain",
             UnusableParameters { code, .. } => code,
+            AttributeIgnored { .. } => "cells-attribute-ignored",
             CopyWithStateRedraws { .. } => "doenet-e0068",
             CopyWithStateAddsOptions { .. } => "doenet-e0069",
             TooLarge(_) => "cells-too-large",

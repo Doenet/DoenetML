@@ -2464,10 +2464,8 @@ steps:
 expectedFailures:
     cells:
         ref: "#3668"
-        reason: "a list award adds a plain input, or is cells-unsupported"
+        reason: "a matchPartial answer whose content is a list earns no partial credit at the last submit"
         fails:
-            - 'after the load: shows'
-            - 'unexpected error cells-unsupported-attribute at "<list unordered>1 2</list>"'
             - 'after step 20 (submit): shows'
             - 'after step 20 (submit): $a.creditAchieved is [0], expected 0.6666666666666666'
 ```

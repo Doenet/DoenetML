@@ -1061,12 +1061,6 @@ expect:
     shows: |
         1000, 1000.1, 1000.2, 1000.3 1000, 1000.1, 1000.2, 1000.3 127.33, 127.67, 128, 128.33
         1000, 1000.1, 1000.2, 1000.3 0.1, 0.2, 0.3 1, 2, 3, 4, 5, 6, 7, 8 1, 2, 3, 4, 5, 6, 7, 8
-expectedFailures:
-    cells:
-        ref: "#3799"
-        reason: "from 1000 to 1000.3 by 0.1 has three values, ending at 1000.2"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -2375,13 +2369,6 @@ name: "a conditional whose every case shows a math matches a group of one math"
 doenetML: <boolean name="b">true</boolean><conditionalContent name="cc"><case condition="$b"><conditionalContent name="x"><case condition="true"><math>1</math></case><else><math>1</math></else></conditionalContent></case><else><group name="x"><math>2</math></group></else></conditionalContent><p>$cc.x</p><math extend="$cc.x"/>
 expect:
   shows: "true 1 1 1"
-expectedFailures:
-  cells:
-    ref: "#3840"
-    reason: "a <select> or <conditionalContent> in a branch is not compared as the one component it shows: doenet-e0094 at the reference"
-    fails:
-      - 'after the load: shows'
-      - 'after the load: unexpected error doenet-e0094 at "$cc.x"'
 ```
 
 ```yaml case
@@ -2398,11 +2385,9 @@ expect:
 expectedFailures:
   cells:
     ref: "#3840"
-    reason: "a conditional of one list doesn't stand for it, and a one-pick select of a list is cells-unsupported: its text kind differs by branch"
+    reason: "an extend of a list through a branch interface shows its positions (0, 1), not its items"
     fails:
       - 'after the load: shows'
-      - 'after the load: unexpected error cells-unsupported at "<conditionalContent name=\"c3\"><case condition=\"$b\"><'
-      - 'after the load: unexpected error doenet-e0094 at "$c2.y"'
 ```
 
 ```yaml case
@@ -2504,7 +2489,7 @@ expectedFailures:
     reason: "a <select> or <conditionalContent> in a branch is not compared as the one component it shows: doenet-e0094 at the reference"
     fails:
       - "after the load: shows"
-      - 'after the load: unexpected error doenet-e0094 at "$cc.x"'
+      - 'after the load: unexpected error doenet-e0093 at "$cc.x"'
 ```
 
 ```yaml case
@@ -2522,10 +2507,10 @@ expect:
 expectedFailures:
   cells:
     ref: "#3840"
-    reason: "a <select> or <conditionalContent> in a branch is not compared as the one component it shows: doenet-e0094 at the reference"
+    reason: "a <group> in a branch interface is cells-unsupported: an error box at the conditional"
     fails:
       - 'after the load: shows'
-      - 'after the load: unexpected error doenet-e0094 at "$c1.x"'
+      - 'after the load: unexpected error cells-unsupported at "<conditionalContent name=\"c1\"><case condition=\"$b\"><'
 ```
 
 ```yaml case
@@ -2555,15 +2540,6 @@ expect:
   shows: "true «a» «b» ⟦e0094⟧ «b»"
   diagnostics:
     - { level: error, marks: $cc.x, code: doenet-e0094 }
-expectedFailures:
-  cells:
-    ref: "#3840"
-    reason: "a list through a one-pick select read in a list is cells-bad-math"
-    fails:
-      - 'after the load (variant 1): shows'
-      - 'after the load (variant 1): unexpected error cells-bad-math at "<list>$dd.y</list>"'
-      - 'after the load (variant 2): shows'
-      - 'after the load (variant 2): unexpected error cells-bad-math at "<list>$dd.y</list>"'
 ```
 
 ```yaml case

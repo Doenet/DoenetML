@@ -5,6 +5,7 @@
      added to the core is added here, with its renderer. -->
 <variantControl numVariants="2" />
 <setup>
+    <option name="vocabOption"><text>held for an option copy</text></option>
     <number name="n">3</number>
     <text name="t">dog</text>
     <boolean name="b">true</boolean>

@@ -118,12 +118,6 @@ expectedFailures:
 name: a list in an m shows its items, with no diagnostic
 doenetML: <list name="l">1 2 3</list><m>$l + 1</m>
 expect: { shows: "1, 2, 3 1, 2, 3 + 1" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "the list in the <m> shows nothing"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
