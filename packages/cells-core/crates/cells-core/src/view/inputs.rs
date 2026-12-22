@@ -304,14 +304,21 @@ pub(crate) fn presentation(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
     out.insert("label".into(), text.into());
     label_element(r, c, out);
     description_element(r, c, out);
+    // With none, or an empty one (the input an answer makes, #4193), its
+    // tag's default, as the JavaScript core sends: a boolean input's label
+    // after it, any other's before.
+    let position = position
+        .filter(|p| !p.trim().is_empty())
+        .unwrap_or_else(|| {
+            if is_tag(r.doc, c, "booleanInput") {
+                "end".into()
+            } else {
+                "start".into()
+            }
+        });
     out.insert(
         "labelPosition".into(),
-        (if position.as_deref() == Some("start") {
-            "start"
-        } else {
-            "end"
-        })
-        .into(),
+        (if position == "start" { "start" } else { "end" }).into(),
     );
     out.insert(
         "shortDescription".into(),
