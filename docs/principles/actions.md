@@ -1732,9 +1732,10 @@ the list's entry type, split as the list's own content is (`newValue="$l 4"` app
 | `<list name="m" maxNumber="2">5 6</list><updateValue name="uv" target="$m" newValue="7 8 9"/>` | an error at the `<updateValue>`, an error box in its place: `5, 6` |
 | `<sort name="s">3 1 2</sort><updateValue name="uv" target="$s" newValue="5 6 7"/>` | an error at the `<updateValue>`, an error box in its place: `1, 2, 3` |
 
-**Exceptions.** An input bound to a list writes the same way, snapping back where an action warns:
-INTERACTION-1.7. A point's or vector's dimension: INTERACTION-1.6. A list's own actions:
-ACTIONS-1.5.
+**Exceptions.** An input bound to a list writes the same way, snapping back where an action's
+write would be refused (INTERACTION-1.7). Where the DoenetML shows the list can never take an
+entry, the binding is a warning (INTERACTION-1.1), not an error, since the input still shows the
+list. A point's or vector's dimension: INTERACTION-1.6. A list's own actions: ACTIONS-1.5.
 
 **Related.** ACTIONS-1.2, ACTIONS-1.3, ACTIONS-1.5, LISTS-1.2, LISTS-1.6, LISTS-2.3, LISTS-2.5,
 SAVING-2.1.
@@ -3056,7 +3057,7 @@ steps:
       expect: { shows: "9" }
 expectedFailures:
     cells:
-        ref: "#3163"
+        ref: "#4096"
         reason: "a target of a group of one is refused as having no value (cells-no-default-prop): an error box"
         fails:
             - "after the load: shows"
