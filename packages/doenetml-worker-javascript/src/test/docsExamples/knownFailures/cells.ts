@@ -1247,23 +1247,23 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         reason: "cells-unknown-prop: component 'm' has no prop 'latex'",
     },
     "reference/line.mdx#2f7f23ae5f": {
-        ref: "#3163",
+        ref: "#2999",
         reason: "cells-unknown-prop: component 'line1' has no prop 'coeffVar1'",
     },
     "reference/line.mdx#7b474498e0": {
-        ref: "#3163",
+        ref: "#2999",
         reason: "cells-unknown-prop: component 'line1' has no prop 'variables'",
     },
     "reference/line.mdx#a7c431b73b": {
-        ref: "#3163",
+        ref: "#2999",
         reason: "cells-unknown-prop: component 'line1' has no prop 'latex'",
     },
     "reference/line.mdx#b95abfd9f0": {
-        ref: "#3163",
+        ref: "#2999",
         reason: "cells-unknown-prop: component 'line1' has no prop 'points'",
     },
     "reference/line.mdx#dafb9ea610": {
-        ref: "#3163",
+        ref: "#2999",
         reason: "cells-unknown-prop: component 'line1' has no prop 'xIntercept'",
     },
     "reference/lineSegment.mdx#1c0d149906": {

@@ -300,6 +300,9 @@ source.
 - `renders` reads what a core sends. A vertex or an endpoint with a coordinate that isn't a number
   (`(a,4)`) isn't drawn, but the cores send it differently (one coordinate `null`, or both), so a
   case checks such a vertex's value, with a reference check, not what it `renders`.
+- A line written as an equation is drawn through two points a core picks, and the cores pick
+  different ones, after a drag too: a case checks such a line's `slope`, `equation` and intercepts,
+  never the `points` it `renders` or `$l.points`.
 
 ## Running them
 

@@ -2027,6 +2027,73 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
                 'after step 1 (typeMath): unexpected error cells-unsupported at "$randomPoints[$n]"',
             ],
         },
+        "reference/line.mdx#de58bcdd50": {
+            ref: "#3808",
+            reason: "a line written as an equation shows its equation rearranged, not as written",
+            fails: ["after the load: shows"],
+        },
+        "reference/line.mdx#34f34f0205": {
+            ref: "#2999",
+            reason: "yIntercept is an unknown property",
+            fails: ["after step 1 (typeMath): $line1.yIntercept is"],
+        },
+        "reference/line.mdx#872152341a": {
+            ref: "#2999",
+            reason: "yIntercept is an unknown property",
+            fails: ["after step 1 (typeMath): $line1.yIntercept is"],
+        },
+        "reference/line.mdx#4e41500c92": {
+            ref: "#4162, #2982",
+            reason: "draggable and hide are unsupported attributes on a line: error boxes, the line can be dragged, and it is still drawn when hidden",
+            fails: [
+                "after the load: renders lineA: movable",
+                'after the load: unexpected error cells-unsupported-attribute at "<line \\n    name=\\"lineA\\"',
+                "after step 1 (setBoolean): shows",
+                'after step 1 (setBoolean): unexpected error cells-unsupported-attribute at "<line \\n    name=\\"lineA\\"',
+            ],
+        },
+        "reference/line.mdx#7b474498e0": {
+            ref: "#2999",
+            reason: "variables is an unknown property",
+            fails: [
+                "after the load: $line1.variables is",
+                'after the load: unexpected error cells-unknown-prop at "$line1.variables"',
+            ],
+        },
+        "reference/line.mdx#b95abfd9f0": {
+            ref: "#2999",
+            reason: "points as a whole is an unknown property: an error box",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected error cells-unknown-prop at "$line1.points"',
+            ],
+        },
+        "reference/line.mdx#dafb9ea610": {
+            ref: "#2999",
+            reason: "xIntercept and yIntercept are unknown properties: an error box for each",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected error cells-unknown-prop at "$line1.xIntercept"',
+                'after the load: unexpected error cells-unknown-prop at "$line1.yIntercept"',
+            ],
+        },
+        "reference/line.mdx#2f7f23ae5f": {
+            ref: "#2999",
+            reason: "coeffVar1 and coeffVar2 are unknown properties, and coeff0 has the other sign",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected error cells-unknown-prop at "$line1.coeffVar1"',
+                'after the load: unexpected error cells-unknown-prop at "$line1.coeffVar2"',
+            ],
+        },
+        "reference/line.mdx#a7c431b73b": {
+            ref: "#2999",
+            reason: "latex is an unknown property: an error box",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected error cells-unknown-prop at "$line1.latex"',
+            ],
+        },
         "reference/lineSegment.mdx#6769a279b4": {
             ref: "#3447",
             reason: "endpoints as a whole is an unknown property: an error box",

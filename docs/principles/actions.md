@@ -624,6 +624,31 @@ expectedFailures:
 ```
 
 ```yaml case
+name: triggerWhenObjectsClicked fires when a line is clicked, and only for the line named
+doenetML: |
+    <graph>
+      <line name="l" through="(0,0) (1,1)"/>
+      <line name="k">y = 2x + 1</line>
+    </graph>
+    <number name="n">0</number>
+    <updateValue triggerWhenObjectsClicked="$l" target="$n" newValue="$n+1"/>
+expect: { shows: "[graph: line, line] 0" }
+steps:
+    - do: click
+      name: k
+      expect: { shows: "[graph: line, line] 0" }
+    - do: click
+      name: l
+      expect: { shows: "[graph: line, line] 1" }
+expectedFailures:
+    cells:
+        ref: "#3346"
+        reason: "a click on a line isn't an action of the cells core: the click step throws"
+        fails:
+            - "after step 1 (click): Error: the cells bridge has no renderer action line.lineClicked"
+```
+
+```yaml case
 name: a disabled action doesn't act by a click or by any trigger, and acts once enabled
 doenetML: |
     <graph><point name="P">(1,2)</point></graph>

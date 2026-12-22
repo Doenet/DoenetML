@@ -1690,6 +1690,8 @@ expectedFailures:
   overspecifies (`w0007`, `w0202`), or one written twice (`w0201`).
 - **An attribute the tag has that does nothing as written** (a mode it doesn't apply to) is a
   warning saying which mode reads it (`w0217`), never silence.
+- **An empty attribute read as a number, a math or a point** (`slope=""`) is read as not written,
+  with a warning at it.
 - **An attribute an `extend` can't apply** follows REFERENCES-1.9.
 
 **Examples.**
@@ -1701,6 +1703,7 @@ expectedFailures:
 | `<list type="banana">1 2</list>` | a list of maths, `1, 2`, typed from what it holds; `e0099` at `type="banana"` |
 | `<vector tail="(1,2)" head="(3,4)" displacement="(1,1)"/>` | shows `(1, 1)`; `w0007` at `head="(3,4)"` |
 | `<sampleRandomNumbers type="uniform" mean="3"/>` | `w0217` at `mean="3"`: "a `<sampleRandomNumbers>` reads it only when `type` is `gaussian` or `poisson`" |
+| `<graph><line slope=""/></graph>` | the line written with no slope, the x-axis; warning at `slope=""` |
 
 **Exceptions.** A value that comes from a reference that can change is judged as the document
 runs: while it is invalid, the attribute is read as not written, with an info (DIAGNOSTICS-2.2).
@@ -1718,7 +1721,8 @@ tag without it keeps what can still be shown (DIAGNOSTICS-2.5).
 `type` are warning `i0048` at the whole tag, and `displayDigits="abc"` and `draggable="maybe"` are
 silent; so are an alignment or a border a table tag doesn't take, read as the default and not as
 not written), #2825 (no error box after a tag with an attribute in error), #4037 (`rowNum` and
-`colNum` on a row or a cell of a `<tabular>` are ignored with no warning).
+`colNum` on a row or a cell of a `<tabular>` are ignored with no warning), #4169 (an empty `slope`
+or `equation` of a `<line>` is read as a blank, with no warning).
 
 **Cases.**
 
@@ -1852,6 +1856,49 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: no error at "simplify=\"banana\""'
             - 'after the load: unexpected error cells-unsupported at "<math simplify=\"banana\">x+x</math>"'
+```
+
+```yaml case
+name: an empty attribute read as a math is as if not written, with a warning at it
+doenetML: |
+    <graph>
+      <line name="l" slope=""/>
+      <line name="m" equation=""/>
+    </graph>
+expect:
+    shows: "[graph: line, line]"
+    renders:
+        l: { points: [[1, 0], [0, 0]] }
+        m: { points: [[1, 0], [0, 0]] }
+    references:
+        - { ref: $l.slope, value: 0 }
+        - { ref: $m.slope, value: 0 }
+    diagnostics:
+        - { level: warning, marks: 'slope=""' }
+        - { level: warning, marks: 'equation=""' }
+expectedFailures:
+    js:
+        ref: "#4169"
+        reason: "an empty slope or equation is read as a blank, with no warning: the line isn't drawn"
+        fails:
+            - "after the load: renders l: points"
+            - "after the load: renders m: points"
+            - "after the load: $l.slope is"
+            - "after the load: $m.slope is"
+            - 'after the load: no warning at "slope=\"\""'
+            - 'after the load: no warning at "equation=\"\""'
+    cells:
+        ref: "#4169, #4170"
+        reason: "an empty slope is read as a blank, with no warning; an empty equation is an error at the whole tag, and the line isn't made"
+        fails:
+            - "after the load: shows"
+            - "after the load: renders l: points"
+            - "after the load: renders m: it is not drawn"
+            - "after the load: $l.slope is"
+            - "after the load: $m.slope is"
+            - 'after the load: no warning at "slope=\"\""'
+            - 'after the load: no warning at "equation=\"\""'
+            - 'after the load: unexpected error cells-bad-math at "<line name=\"m\"'
 ```
 
 ---
