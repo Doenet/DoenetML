@@ -1223,11 +1223,12 @@ holds, and a property has its type. Authors don't write `type`.
 - A `newValue` of a related type converts as REFERENCES-2.2 allows: a math written into a text
   target writes its text.
 - **A `newValue` the target can't hold is refused:** `true` or a blank for a `<number>`, a math
-  that doesn't parse for a `<math>`. When the DoenetML settles it, the action can never act. It
-  does with a literal `newValue`, and with one reference to a boolean (`$b`, or `$bi` of a
-  `<booleanInput>`) for a `<number>` or `<math>`, whatever the boolean's value: a boolean is not a
-  number or a math (REFERENCES-2.2). Each is an error at load, at the `<updateValue>`, with an
-  error box in its place (ACTIONS-1.2). When a value that can change decides it, there is an info at the
+  that doesn't parse for a `<math>`. When the DoenetML settles it, the action can never act: an
+  error at load, at the `<updateValue>`, with an error box in its place (ACTIONS-1.2). It settles
+  a literal `newValue`, and one reference of a type the target can't hold, whatever its value: to
+  a boolean (`$b`, or `$bi` of a `<booleanInput>`) for a `<number>` or `<math>`, or to a number, a
+  math or a text for a `<boolean>` (REFERENCES-2.2). A comparison, `newValue="$n != 0"`, sets a
+  boolean from a number. When a value that can change decides it, there is an info at the
   `<updateValue>` when it is clicked (DIAGNOSTICS-2.2), and nothing changes.
 - An `<integer>` refuses only what a `<number>` refuses: a number that isn't an integer sets it to
   that number rounded to the nearest integer, as it rounds its content, with no diagnostic, as a
@@ -1256,6 +1257,7 @@ holds, and a property has its type. Authors don't write `type`.
 | `<math name="m">x+1</math><text name="t">a</text><updateValue name="uv" target="$t" newValue="$m"/>` | click `uv`: `t` shows `x + 1` |
 | `<number name="n">1</number><updateValue name="uv" target="$n" newValue="true"/>` | an error at the `<updateValue>`, an error box in its place: `1` |
 | `<booleanInput name="bi"/><number name="n">1</number><updateValue name="uv" target="$n" newValue="$bi"/>` | an error at the `<updateValue>`, an error box in its place: `[false] 1` |
+| `<number name="n">1</number><boolean name="b">false</boolean><updateValue name="uv" target="$b" newValue="$n"/>` | an error at the `<updateValue>`, an error box in its place: `1 false` |
 | `<integer name="j">5</integer><updateValue name="uv" target="$j" newValue="2.5"/>` | shows `5`, no diagnostic; click `uv`: `3` |
 | `<booleanInput name="bi"/><conditionalContent name="cc"><case condition="$bi"><number name="n">1</number></case><else><boolean name="b">false</boolean></else></conditionalContent><updateValue name="uv" target="$cc" newValue="true"/>` | an error at the `<updateValue>` (today `e0097`), an error box after it; click `uv`: nothing changes |
 | `<number name="n">1</number><updateValue name="uv" target="$n" newValue="2" type="text"/>` | an error at `type="text"` (today `e0096`), an error box after the tag; click `uv`: `2` |
@@ -1276,7 +1278,8 @@ DIAGNOSTICS-1.2.
 doesn't read yet: a `<collect>`, a `<sequence>`, a wrapper made by `extend` or `copy`), #2825 (the
 errors show no error box), #4120 (a literal `newValue` the target can't hold is a warning at load,
 `w0203`, not an error: the `<updateValue>` is a button; so is a reference to a boolean for a
-`<number>` or `<math>`, with no diagnostic at load on the cells core; nor is a literal `newValue`
+`<number>` or `<math>`, or to a number or a text for a `<boolean>`, with no diagnostic at load on the
+cells core, whose click sets the boolean; nor is a literal `newValue`
 naming no choice of written choices an error), #3190 (the JavaScript core: a `newValue` from a value that can change
 that the target can't hold isn't refused: a `<number>` shows `NaN`), #4147 (the cells core writes
 a wrong number for such a text), #3770 (the cells core: a `<choiceInput>` target chooses nothing,
@@ -1422,6 +1425,71 @@ expectedFailures:
             - 'after the load: no error at "<updateValue name=\"ui\"'
             - 'after step 1 (click): no error at "<updateValue name=\"un\"'
             - 'after step 1 (click): no error at "<updateValue name=\"um\"'
+            - 'after step 1 (click): no error at "<updateValue name=\"ui\"'
+```
+
+```yaml case
+principle: REFERENCES-2.2
+name: a newValue that is one reference to a number or a text is an error at load for a boolean target, an error box in place of the action
+doenetML: |
+    <number name="n">1</number><text name="t">true</text><textInput name="ti" prefill="true"/>
+    <p name="pv"><boolean name="b">false</boolean></p>
+    <p name="p1"><updateValue name="un" target="$b" newValue="$n"/></p>
+    <p name="p2"><updateValue name="ut" target="$b" newValue="$t"/></p>
+    <p name="p3"><updateValue name="ui" target="$b" newValue="$ti"/></p>
+    <updateValue name="ok" target="$b" newValue="$t = true"/>
+expect:
+    showsOf:
+        - { name: pv, shows: "false" }
+        - { name: p1, shows: "⟦⟧" }
+        - { name: p2, shows: "⟦⟧" }
+        - { name: p3, shows: "⟦⟧" }
+    diagnostics:
+        - { level: error, marks: '<updateValue name="un" target="$b" newValue="$n"/>' }
+        - { level: error, marks: '<updateValue name="ut" target="$b" newValue="$t"/>' }
+        - { level: error, marks: '<updateValue name="ui" target="$b" newValue="$ti"/>' }
+steps:
+    - do: click
+      name: ok
+      expect:
+          showsOf:
+              - { name: pv, shows: "true" }
+          diagnostics:
+              - { level: error, marks: '<updateValue name="un" target="$b" newValue="$n"/>' }
+              - { level: error, marks: '<updateValue name="ut" target="$b" newValue="$t"/>' }
+              - { level: error, marks: '<updateValue name="ui" target="$b" newValue="$ti"/>' }
+expectedFailures:
+    js:
+        ref: "#4120"
+        reason: "a warning at newValue (w0203), not an error: each updateValue is a button"
+        fails:
+            - 'after the load: p1 shows'
+            - 'after the load: p2 shows'
+            - 'after the load: p3 shows'
+            - 'after the load: no error at "<updateValue name=\"un\"'
+            - 'after the load: no error at "<updateValue name=\"ut\"'
+            - 'after the load: no error at "<updateValue name=\"ui\"'
+            - 'after the load: unexpected warning doenet-w0203 at "newValue=\"$n\""'
+            - 'after the load: unexpected warning doenet-w0203 at "newValue=\"$t\""'
+            - 'after the load: unexpected warning doenet-w0203 at "newValue=\"$ti\""'
+            - 'after step 1 (click): no error at "<updateValue name=\"un\"'
+            - 'after step 1 (click): no error at "<updateValue name=\"ut\"'
+            - 'after step 1 (click): no error at "<updateValue name=\"ui\"'
+            - 'after step 1 (click): unexpected warning doenet-w0203 at "newValue=\"$n\""'
+            - 'after step 1 (click): unexpected warning doenet-w0203 at "newValue=\"$t\""'
+            - 'after step 1 (click): unexpected warning doenet-w0203 at "newValue=\"$ti\""'
+    cells:
+        ref: "#4120"
+        reason: "no diagnostic at load: each updateValue is a button, whose click sets the boolean"
+        fails:
+            - 'after the load: p1 shows'
+            - 'after the load: p2 shows'
+            - 'after the load: p3 shows'
+            - 'after the load: no error at "<updateValue name=\"un\"'
+            - 'after the load: no error at "<updateValue name=\"ut\"'
+            - 'after the load: no error at "<updateValue name=\"ui\"'
+            - 'after step 1 (click): no error at "<updateValue name=\"un\"'
+            - 'after step 1 (click): no error at "<updateValue name=\"ut\"'
             - 'after step 1 (click): no error at "<updateValue name=\"ui\"'
 ```
 
