@@ -201,12 +201,6 @@ expect:
         - { ref: $c.draggable, value: false }
         - { ref: $c.verticesDraggable, value: false }
         - { ref: $c.rigid, value: true }
-expectedFailures:
-    cells:
-        ref: "#3320, #4059"
-        reason: "draggable and verticesDraggable read as a number, 1 or 0, and rigid is an unknown property"
-        fails:
-            - "after the load: $c.rigid is"
 ```
 
 ### polyline.style-description: its style in words
