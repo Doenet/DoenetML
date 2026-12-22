@@ -14,6 +14,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { CoreName } from "../utils/headless-cores";
 import { headlessFactory } from "../utils/headless-cores";
 import {
+    cellPlace,
     enterEdits,
     placesChosenIn,
     roundTrip,
@@ -2190,3 +2191,77 @@ for (const core of ["js", "cells"] as CoreName[]) {
         });
     });
 }
+
+describe("a typeCell step", () => {
+    const step = (cell: string, value: string): Step =>
+        ({ do: "typeCell", name: "s", cell, value, expect: {} }) as Step;
+
+    it("finds a cell's row and column, both from 1, from its address", () => {
+        expect(cellPlace("A1")).toEqual({ row: 1, col: 1 });
+        expect(cellPlace("B3")).toEqual({ row: 3, col: 2 });
+        expect(cellPlace("Z9")).toEqual({ row: 9, col: 26 });
+        expect(cellPlace("AA12")).toEqual({ row: 12, col: 27 });
+        expect(() => cellPlace("3B")).toThrow(/not a cell's address/);
+    });
+
+    it("sends the change a reader's edit makes, row and column from 0, null to clear", () => {
+        for (const core of ["js", "cells"] as CoreName[]) {
+            expect(
+                stepActions(core, step("B3", "5") as any, 7, "spreadsheet"),
+            ).toEqual([
+                {
+                    componentIdx: 7,
+                    actionName: "onChange",
+                    args: { changes: [[2, 1, null, "5"]] },
+                },
+            ]);
+            expect(
+                stepActions(core, step("A1", "") as any, 7, "spreadsheet"),
+            ).toEqual([
+                {
+                    componentIdx: 7,
+                    actionName: "onChange",
+                    args: { changes: [[0, 0, null, null]] },
+                },
+            ]);
+        }
+    });
+
+    it("types into a cell on the JavaScript core", async () => {
+        const got = await failures(
+            {
+                doenetML:
+                    '<spreadsheet name="s" minNumRows="2" minNumColumns="2"><cell name="c">1</cell></spreadsheet><p>[$c.text]</p>',
+                expect: { shows: "[1]" },
+                steps: [step("A1", "4"), step("A1", "")].map((st, i) => ({
+                    ...st,
+                    expect: { shows: i === 0 ? "[4]" : "[]" },
+                })) as Step[],
+            },
+            "js",
+        );
+        expect(got).toBe("");
+    });
+
+    it("refuses what isn't a spreadsheet, and a spreadsheet or a cell drawn as one a reader can't type into", async () => {
+        const run = (doenetML: string, cell = "A1") =>
+            failures({ doenetML, expect: {}, steps: [step(cell, "4")] }, "js");
+        expect(await run('<p name="s">x</p>')).toMatch(
+            /can't type into a cell of "s": a <p> is not a spreadsheet/,
+        );
+        expect(
+            await run(
+                '<spreadsheet name="s" fixed minNumRows="1" minNumColumns="1"/>',
+            ),
+        ).toMatch(
+            /can't type into A1 of "s": the spreadsheet is drawn as one a reader can't type into/,
+        );
+        expect(
+            await run(
+                '<spreadsheet name="s" minNumRows="1" minNumColumns="2"><cell fixed>a</cell></spreadsheet>',
+            ),
+        ).toMatch(
+            /can't type into A1 of "s": the cell is drawn as one a reader can't type into/,
+        );
+    });
+});

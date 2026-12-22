@@ -233,6 +233,40 @@ describe("Spec-file cases", () => {
         ).eqls(["step 1: only a choose step has a text or an index"]);
     });
 
+    it("a typeCell gives a cell's address and a text, and only it has a cell", () => {
+        const problems = (step: any) =>
+            caseProblems({
+                name: "x",
+                doenetML: "",
+                expect: {},
+                steps: [{ ...step, expect: {} }],
+            });
+        expect(
+            problems({ do: "typeCell", name: "s", cell: "B3", value: "5" }),
+        ).eqls([]);
+        expect(
+            problems({ do: "typeCell", name: "s", cell: "AA12", value: "" }),
+        ).eqls([]);
+        for (const cell of [undefined, "b3", "B0", "3B", "B", 3]) {
+            expect(
+                problems({ do: "typeCell", name: "s", cell, value: "5" }),
+            ).eqls([
+                "step 1 (typeCell): cell is not a cell's address, column letters then a row from 1 (B3)",
+            ]);
+        }
+        expect(
+            problems({ do: "typeCell", name: "s", cell: "B3", value: 5 }),
+        ).eqls([
+            'step 1 (typeCell): value is not text (quote it; "" clears the cell)',
+        ]);
+        expect(problems({ do: "typeCell", cell: "B3", value: "5" })).eqls([
+            "step 1 (typeCell) names no spreadsheet",
+        ]);
+        expect(problems({ do: "click", name: "b", cell: "B3" })).eqls([
+            "step 1: only a typeCell step has a cell",
+        ]);
+    });
+
     it("a wait gives its ms, a number above 0, and nothing else does", () => {
         const problems = (step: any) =>
             caseProblems({

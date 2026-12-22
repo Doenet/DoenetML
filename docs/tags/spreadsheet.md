@@ -49,7 +49,7 @@ each cell, its headers, its hidden and fixed rows and columns, its width and hei
 cells a reader can type into. The statements are checked both ways: through what is drawn, and
 through the properties that hold it (`$s.numRows`, `$s.cellB3.text`). A cell is reached as a
 `<cell>`, not as a value, so a reference check reads its `text`, `math` or `number`. A reader's
-typing into a cell isn't a step of the case format yet, so what is typed has no cases.
+typing into a cell is the step `typeCell` (`docs/tags/README.md`).
 
 ## The grid
 
@@ -1488,6 +1488,111 @@ expectedFailures:
             - 'after the load: unexpected error cells-uncopyable-type at "<spreadsheet name=\"t\" extend=\"$s\"/>"'
 ```
 
+```yaml case
+name: a reader types into a cell written in it and into a place no cell fills, and the cell and its references follow
+doenetML: |
+    <spreadsheet name="s" minNumRows="3" minNumColumns="3">
+      <row><cell>a</cell><cell name="b">2</cell></row>
+    </spreadsheet>
+    <cell name="e" extend="$s.cellB1"/>
+    <p>[$b.text] [$e.text]</p>
+expect:
+    shows: "[2] [2]"
+    renders:
+        s: { kind: spreadsheet, rows: [[a, "2", ""], ["", "", ""], ["", "", ""]] }
+steps:
+    - do: typeCell
+      name: s
+      cell: B1
+      value: "5"
+      expect:
+          shows: "[5] [5]"
+          renders:
+              s: { kind: spreadsheet, rows: [[a, "5", ""], ["", "", ""], ["", "", ""]] }
+    - do: typeCell
+      name: s
+      cell: C3
+      value: "x"
+      expect:
+          renders:
+              s: { kind: spreadsheet, rows: [[a, "5", ""], ["", "", ""], ["", "", x]] }
+expectedFailures:
+    cells:
+        ref: "#4286, #2970, #3367"
+        reason: "a spreadsheet is drawn as a plain table, one a reader can't type into, with no action that takes an edit: the step is refused"
+        fails:
+            - "after the load: shows"
+            - 'after the load: renders s'
+            - 'after the load: unexpected error cells-unknown-prop at "$s.cellB1"'
+            - 'after step 1 (typeCell)'
+```
+
+```yaml case
+name: a formula typed is computed, and clearing a cell leaves the empty text, through a reload
+doenetML: |
+    <spreadsheet name="s" minNumRows="2" minNumColumns="2">
+      <row><cell name="a">3</cell></row>
+    </spreadsheet>
+    <p>[$a.text]</p>
+expect:
+    shows: "[3]"
+steps:
+    - do: typeCell
+      name: s
+      cell: B1
+      value: "=A1*2"
+      expect:
+          renders:
+              s: { kind: spreadsheet, rows: [["3", "6"], ["", ""]] }
+    - do: typeCell
+      name: s
+      cell: A1
+      value: ""
+      expect:
+          shows: "[]"
+          renders:
+              s: { kind: spreadsheet, rows: [["", "0"], ["", ""]] }
+    - do: reload
+      expect:
+          shows: "[]"
+          renders:
+              s: { kind: spreadsheet, rows: [["", "0"], ["", ""]] }
+expectedFailures:
+    cells:
+        ref: "#4286, #2970, #3367"
+        reason: "a spreadsheet is drawn as a plain table, one a reader can't type into, with no action that takes an edit: the step is refused"
+        fails:
+            - "after the load: shows"
+            - 'after step 1 (typeCell)'
+```
+
+```yaml case
+name: a cell copied into another spreadsheet is the same cell, so typing into either changes both
+doenetML: |
+    <spreadsheet name="s" minNumRows="1" minNumColumns="1"><cell name="c">1</cell></spreadsheet>
+    <spreadsheet name="t" minNumRows="1" minNumColumns="1"><cell extend="$c"/></spreadsheet>
+    <p>[$c.text]</p>
+expect:
+    shows: "[1]"
+steps:
+    - do: typeCell
+      name: t
+      cell: A1
+      value: "7"
+      expect:
+          shows: "[7]"
+          renders:
+              s: { kind: spreadsheet, rows: [["7"]] }
+              t: { kind: spreadsheet, rows: [["7"]] }
+expectedFailures:
+    cells:
+        ref: "#4286, #2970, #3367"
+        reason: "a spreadsheet is drawn as a plain table, one a reader can't type into, with no action that takes an edit: the step is refused"
+        fails:
+            - "after the load: shows"
+            - 'after step 1 (typeCell)'
+```
+
 ## Copies
 
 ### spreadsheet.extend: `<spreadsheet extend="$s"/>` is the source's cells, shared, then its own rows; a copy's are unlinked
@@ -1917,10 +2022,10 @@ expectedFailures:
 
 ## Open items
 
-- **Typing into a cell.** The case format has no step for a reader typing into a spreadsheet's cell
-  (the format feature `a step that types into a spreadsheet cell`), so `spreadsheet.reader-edits`
-  is checked only through what is drawn, which cells a reader can type into: what they type, and
-  that `fixed` and `disabled` refuse it, have no cases yet.
+- **Typing into a refused cell.** That `fixed` and `disabled` keep a reader from typing into a cell
+  is checked through what is drawn, which cells a reader can type into: the `typeCell` step refuses
+  a cell drawn so, as a reader can't edit it, and whether a core would take an edit sent anyway is
+  not stated.
 - **A column's width** in a spreadsheet, as drawn, isn't read by `renders`: no statement yet.
 - **Size properties.** `$s.width` and `$s.height` show nothing on the JavaScript core (#4006): no
   case reads them.
