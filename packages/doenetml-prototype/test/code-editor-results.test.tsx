@@ -15,6 +15,9 @@ vi.hoisted(() => {
 // The prototype's entry first: its modules import one another in a cycle
 // that only resolves in the order the entry sets.
 import "../src/index";
+import { Provider } from "react-redux";
+import { _dastReducerActions } from "../src/state/redux-slices/dast";
+import { Element } from "../src/renderers";
 import React, { act } from "react";
 import { createRoot } from "react-dom/client";
 import { readFileSync } from "node:fs";
@@ -412,4 +415,76 @@ describe("a code editor's results", () => {
             container.remove();
         }
     }, 40_000);
+
+    it("opens on the tab initialOpenTab names, or closed for none", async () => {
+        for (const [tab, open] of [
+            ["warnings", "warnings"],
+            ["none", null],
+            ["first", "help"],
+            ["responses", "help"],
+        ] as const) {
+            const store = createDoenetStore();
+            store.dispatch(
+                _dastReducerActions._setFlatDastRoot({
+                    type: "root",
+                    children: [{ id: 0, annotation: "original" }],
+                    elements: [
+                        {
+                            type: "element",
+                            name: "codeEditor",
+                            attributes: {},
+                            children: [],
+                            data: {
+                                id: 0,
+                                htmlId: "ce",
+                                props: {
+                                    immediateValue: "",
+                                    value: "",
+                                    width: "100%",
+                                    height: "400px",
+                                    readOnly: false,
+                                    showResults: false,
+                                    showFormatter: true,
+                                    resultsLocation: "end",
+                                    initialOpenTab: tab,
+                                },
+                            },
+                        },
+                    ],
+                    warnings: [],
+                } as any),
+            );
+            const container = document.createElement("div");
+            document.body.append(container);
+            const root = createRoot(container);
+            try {
+                await act(async () =>
+                    root.render(
+                        <Provider store={store}>
+                            <Element
+                                id={0}
+                                ancestors=""
+                                annotation="original"
+                            />
+                        </Provider>,
+                    ),
+                );
+                const selected = container.querySelector(
+                    '.footer-icons [aria-selected="true"]',
+                );
+                const panels = container.querySelector(
+                    ".diagnostics-response-tabs-panels",
+                );
+                if (open === null) {
+                    expect(panels, tab).toBeNull();
+                } else {
+                    expect(panels, tab).not.toBeNull();
+                    expect(selected?.id, tab).toBe(open);
+                }
+            } finally {
+                await act(async () => root.unmount());
+                container.remove();
+            }
+        }
+    });
 });

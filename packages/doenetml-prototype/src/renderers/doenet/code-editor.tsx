@@ -47,6 +47,14 @@ const ContextHelpPanel = React.lazy(() =>
         default: m.ContextHelpPanel,
     })),
 );
+const TAB_IDS: CodeEditorTabId[] = [
+    "errors",
+    "warnings",
+    "info",
+    "accessibility",
+    "responses",
+    "help",
+];
 /** Where the current viewer's documentation lives (`DEFAULT_DOCS_URL`). */
 const DOCS_URL = "https://docs.doenet.org/0.8";
 const HELP_NONE: HelpContent = { kind: "none" };
@@ -70,6 +78,10 @@ type CodeEditorData = {
         showResults: boolean;
         showFormatter: boolean;
         resultsLocation: "bottom" | "top" | "start" | "end" | "left" | "right";
+        /** The tab the panel opens on: `first` (context help), `none`
+         * (closed) or a tab's name. Not sent by the cells core yet
+         * (#2923), so `first`. */
+        initialOpenTab?: string;
     };
 };
 
@@ -103,6 +115,7 @@ export const CodeEditor: BasicComponent<CodeEditorData> = ({
         showResults,
         resultsLocation,
         showFormatter,
+        initialOpenTab = "first",
     } = node.data.props;
     const id = node.data.id;
 
@@ -255,9 +268,21 @@ export const CodeEditor: BasicComponent<CodeEditorData> = ({
 
     // The tab panels below the editor: open on context help, as the
     // current viewer's are; a footer tab toggles its panel.
-    const tabStore = useTabStore({ defaultSelectedId: "help" });
+    const openTab = TAB_IDS.includes(initialOpenTab as CodeEditorTabId)
+        ? (initialOpenTab as CodeEditorTabId)
+        : null;
+    const tabStore = useTabStore({
+        // A tab that does not show (responses without the results)
+        // falls back to the first, as in the current viewer.
+        defaultSelectedId:
+            openTab === "responses" && !showResults
+                ? "help"
+                : (openTab ?? "help"),
+    });
     const selectedTabId = tabStore.useState("selectedId");
-    const [panelIsOpen, setPanelIsOpen] = React.useState(true);
+    const [panelIsOpen, setPanelIsOpen] = React.useState(
+        initialOpenTab !== "none",
+    );
     const activateTab = React.useCallback(
         (tabId: CodeEditorTabId) => {
             if (panelIsOpen && selectedTabId === tabId) {
