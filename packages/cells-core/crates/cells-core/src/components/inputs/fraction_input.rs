@@ -37,6 +37,13 @@ component! {
         // Whether a student changed it: the bridge writes 1 with a
         // student's write (ADR 0094).
         valueChanged: by_planner { interactive, boolean },
+        // Attributes read back as the current core shows them (ADR 0124).
+        labelPosition: echo_choice(&["start", "end"]),
+        labelIsName: echo("false"),
+        format: echo_choice(&["text", "latex"]),
+        splitSymbols: echo("true"),
+        parseScientificNotation: echo("false"),
+        unionFromU: echo("false"),
     }
     alternate_names {
         immediateValueChanged: valueChanged,

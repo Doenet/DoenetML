@@ -25,7 +25,8 @@
  * steps by the times the case gives and not by how long the test takes.
  *
  * On the cells core, each variant ends with a save and reload round trip
- * (`roundTrip`, exit criterion 4): the state saved after the last step,
+ * (`roundTrip`, exit criterion 4): the state saved after the last step
+ * taken (the last before one that threw, if one did),
  * loaded into a new core, gives the same flat DAST and saves the same
  * state again. An edit typed and not entered is entered at the reload
  * (SAVING-2.4), so a variant that ends with one is compared after its
@@ -861,31 +862,8 @@ export async function roundTrip(
  * reload may number them anew). */
 type Drawn = string | { element: string; props: unknown; children: Drawn[] };
 
-/** A prop that names another element by its id (`labelElementId`,
- * `captionChild`, a division's `title`). */
-const ID_PROP = /(ElementId|Child|^title)$/;
-
 function drawnTree(flat: HeadlessFlatDast): Drawn[] {
     const seen = new Set<number>();
-    // An id in a prop is left out as the tree's are: the element it names
-    // is compared by its name instead.
-    const props = (p: unknown): unknown => {
-        if (!p || typeof p !== "object") return p;
-        return Object.fromEntries(
-            Object.entries(p as Record<string, unknown>).map(([k, v]) => {
-                const named =
-                    ID_PROP.test(k) && typeof v === "number"
-                        ? flat.elements[v]
-                        : undefined;
-                return [
-                    k,
-                    named
-                        ? `<${named.type === "error" ? "error" : named.name}>`
-                        : v,
-                ];
-            }),
-        );
-    };
     const walk = (children: unknown[]): Drawn[] =>
         children.flatMap((child): Drawn[] => {
             if (typeof child === "string") return [child];
@@ -900,12 +878,22 @@ function drawnTree(flat: HeadlessFlatDast): Drawn[] {
             return [
                 {
                     element: e.name,
-                    props: props(e.data.props),
+                    props: withoutIds(e.data.props),
                     children: walk(e.children ?? []),
                 },
             ];
         });
     return walk(flat.children ?? []);
+}
+
+/** `props` without those that hold another element's id (a label's
+ * `labelElementId`), which a reload may number anew, as it does the
+ * elements' own. */
+function withoutIds(props: unknown): unknown {
+    if (!props || typeof props !== "object") return props;
+    return Object.fromEntries(
+        Object.entries(props).filter(([key]) => !key.endsWith("ElementId")),
+    );
 }
 
 /** Where `now` first differs from `was`, both drawn at `where`, or null. */
@@ -1327,9 +1315,6 @@ export async function runCase(
                 failures.push(`after the load${v}: ${e}`);
                 continue;
             }
-            // Whether every step was taken, so the round trip starts from
-            // the state the case ends in.
-            let completed = true;
             // The inputs that may hold an edit typed and not entered,
             // which a reload enters (SAVING-2.4): the round trip leaves
             // them first. Leaving one with no edit changes nothing.
@@ -1376,7 +1361,6 @@ export async function runCase(
                     }
                 } catch (e) {
                     failures.push(`${when}: ${e}`);
-                    completed = false;
                     break;
                 }
                 failures.push(
@@ -1390,7 +1374,11 @@ export async function runCase(
                     )),
                 );
             }
-            if (completed && coreName === "cells") {
+            // The round trip starts from the state the case ends in, or,
+            // when a step threw, the state after the last step taken: a
+            // step that can't be taken leaves what came before it to save
+            // (exit criterion 4).
+            if (coreName === "cells") {
                 const when = `after a save and reload${v}`;
                 try {
                     const savedState = await core.serializeState();

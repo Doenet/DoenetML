@@ -92,6 +92,8 @@ component! {
         // changes nothing shown, and it keeps animating: the host's clock
         // steps it whatever `hide` says, as the current core's runs.
         hide: by_planner { rendered },
+        // Attributes read back as the current core shows them (ADR 0124).
+        animationMode: echo_choice(&["increase", "decrease", "increase once", "decrease once", "oscillate"]),
     }
     attributes {
         target: Value,

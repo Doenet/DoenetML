@@ -615,9 +615,6 @@ expectedFailures:
         fails:
             - "after the load (variant 1): shows"
             - 'unexpected error cells-unsupported-attribute at "<answer name=\"a\" shuffleOrder preserveLastChoice inline>'
-            - 'unexpected error cells-unknown-prop at "$a.shuffleOrder"'
-            - 'unexpected error cells-unknown-prop at "$a.preserveLastChoice"'
-            - 'unexpected error cells-unknown-prop at "$a.inline"'
             - "after step 1 (choose) (variant 1): shows"
             - "after step 3 (submit) (variant 1): shows"
             - "after the load (variant 2): shows"
@@ -7266,10 +7263,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'unexpected error cells-unsupported-attribute at "<answer name=\"l\" displayDigitsForCreditAchieved=\"8\" numAwardsCredited=\"2\">'
-            - 'unexpected error cells-unknown-prop at "$l.displayDigitsForCreditAchieved"'
-            - 'unexpected error cells-unknown-prop at "$d.displayDigitsForCreditAchieved"'
-            - 'unexpected error cells-unknown-prop at "$d.numAwardsCredited"'
-            - 'unexpected error cells-unknown-prop at "$l.numAwardsCredited"'
             - "after step 4 (submit): shows"
 ```
 
