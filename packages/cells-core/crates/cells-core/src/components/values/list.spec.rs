@@ -32,6 +32,13 @@ spec! {
         expect { "pl.numComponents" = 2 }
     }
 
+    // A module's list attribute replaced by a copy is a list with no
+    // node of its own: it reads with no splitSymbols written.
+    case "a module's list attribute replaced by a copy" {
+        doenet r#"<setup><module name="m"><moduleAttributes><list name="nl">1 2</list></moduleAttributes><p name="p">[$nl]</p></module></setup><module name="c" copy="$m" nl="7"/>"#;
+        expect { "c.nl.numComponents" = 1 }
+    }
+
     case "a literal type names the entry type" {
         doenet r#"<list name="l" type="number">1 2 3</list><number name="s">$l[1] + $l[3]</number>"#;
         expect { "l.numItems" = 3, "s.value" = 4 }

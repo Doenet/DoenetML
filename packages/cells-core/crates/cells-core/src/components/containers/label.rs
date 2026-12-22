@@ -11,8 +11,9 @@ component! {
     /// `<label>Q is $n</label>`: its children, drawn as a group's, and
     /// `value`, their text joined in the tick (ADR 0053): a text piece as
     /// written, a reference's or an element child's value as a join writes
-    /// it. With an element child that has no value (an `<m>`), `value` is
-    /// missing.
+    /// it, an `<em>` its children's text, an `<m>` written as text its
+    /// LaTeX in `\(` and `\)` (INHERITANCE-1.9). With another element
+    /// child that shows in no text, `value` is missing.
     tags: ["label"],
     flags: [container, copyable],
     reads_as: Text,
@@ -34,6 +35,9 @@ component! {
     // #2927): that input's accessible name is its text.
     attributes {
         r#for: Link,
+        // The graphical object whose label it is, drawn there
+        // (`<label forObject="$P">`), as the object's own `<label>` is.
+        forObject: Link,
     }
     // A click or a focus: what waits on it acts (ADR 0092).
     actions {
@@ -45,6 +49,10 @@ component! {
 
 /// Its value: its children's text joined ([`PlanCtx::children_joined`]):
 /// a label's, and a short description's.
+/// The position of `forObject` among its attributes: what
+/// `Document::linked` reads.
+pub(crate) const FOR_OBJECT: u16 = attr::forObject.index() as u16;
+
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let mut wiring = ElemWiring::of(ctx.component_type());
     // One literal text is a given value, which a change written through
@@ -55,7 +63,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         wiring.set_planned(Planned { value });
         return Ok(wiring);
     }
-    let value = match ctx.children_joined(&mut wiring)? {
+    let value = match ctx.children_shown(&mut wiring)? {
         Some(source) => Wire::from(source),
         None => Wire::absent(),
     };

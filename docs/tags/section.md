@@ -194,14 +194,6 @@ expect:
         a: { heading: Intro }
         b: { heading: Section 2 }
         c: { heading: Section 2.1 }
-expectedFailures:
-    cells:
-        ref: "#4090"
-        reason: "the heading always shows the word and number with a period: Section 1. Intro, Section 2., Section 2.1."
-        fails:
-            - "after the load: renders a: heading"
-            - "after the load: renders b: heading"
-            - "after the load: renders c: heading"
 ```
 
 ```yaml case
@@ -220,16 +212,6 @@ expect:
         s3: { heading: "" }
         s4: { heading: Section }
         s5: { heading: "5" }
-expectedFailures:
-    cells:
-        ref: "#4090"
-        reason: "the heading ignores the attributes: Section 1. T, Section 2. U, Section 3., Section 4., Section 5."
-        fails:
-            - "after the load: renders s1: heading"
-            - "after the load: renders s2: heading"
-            - "after the load: renders s3: heading"
-            - "after the load: renders s4: heading"
-            - "after the load: renders s5: heading"
 ```
 
 ```yaml case
@@ -239,12 +221,6 @@ expect:
     shows: T a
     renders:
         s: { heading: "Section: T" }
-expectedFailures:
-    cells:
-        ref: "#4090"
-        reason: "the heading shows the word and number with a period: Section 1. T"
-        fails:
-            - "after the load: renders s: heading"
 ```
 
 ### section.as-list: `asList` lays a section's sections out as a list

@@ -87,24 +87,52 @@ export function useInputValidationState(creditAchieved: number | undefined) {
           : "incorrect";
 }
 
-/** What an input's credit adds to its short description once its answer is
- * checked, as `DoenetViewer`'s `addValidationStateToShortDescription`:
- * "(Correct)", "(Incorrect)" or "(Partially correct)", by its credit
- * class (`useInputCreditClass`). */
-const CREDIT_SUFFIX: Record<string, (t: Translator) => string> = {
-    "input-credit-correct": (t) =>
-        t("validation-correct", undefined, "(Correct)"),
-    "input-credit-incorrect": (t) =>
-        t("validation-incorrect", undefined, "(Incorrect)"),
-    "input-credit-partial": (t) =>
-        t("validation-partially-correct", undefined, "(Partially correct)"),
+/** A checked state, as `DoenetViewer`'s `calculateValidationState`. */
+type CheckedState = "unvalidated" | "correct" | "incorrect" | "partialcorrect";
+
+/**
+ * What a verdict adds to a short description, as `DoenetViewer`'s
+ * `addValidationStateToShortDescription`: "(Correct)", "(Incorrect)" or
+ * "(Partially correct)"; nothing before one. The one place these words
+ * are made, for inputs, check-work buttons and matchings alike.
+ */
+export function validationSuffix(
+    state: CheckedState | undefined,
+    t: Translator,
+): string | undefined {
+    switch (state) {
+        case "correct":
+            return t("validation-correct", undefined, "(Correct)");
+        case "incorrect":
+            return t("validation-incorrect", undefined, "(Incorrect)");
+        case "partialcorrect":
+            return t(
+                "validation-partially-correct",
+                undefined,
+                "(Partially correct)",
+            );
+        default:
+            return undefined;
+    }
+}
+
+/** The verdict an input's credit class (`useInputCreditClass`) stands for. */
+const CREDIT_CLASS_STATE: Record<string, CheckedState> = {
+    "input-credit-correct": "correct",
+    "input-credit-incorrect": "incorrect",
+    "input-credit-partial": "partialcorrect",
 };
 
+/** What an input's credit adds to its short description once its answer is
+ * checked ({@link validationSuffix}), by its credit class. */
 export function creditSuffix(
     creditClass: string | undefined,
     t: Translator,
 ): string | undefined {
-    return creditClass ? CREDIT_SUFFIX[creditClass]?.(t) : undefined;
+    return validationSuffix(
+        creditClass ? CREDIT_CLASS_STATE[creditClass] : undefined,
+        t,
+    );
 }
 
 /**
@@ -116,23 +144,12 @@ export function creditSuffix(
  */
 export function withValidationState(
     shortDescription: string | undefined,
-    state: ReturnType<typeof useInputValidationState>,
+    state: CheckedState | undefined,
     t: Translator,
 ): string | undefined {
-    const suffix =
-        state === "correct"
-            ? t("validation-correct", undefined, "(Correct)")
-            : state === "incorrect"
-              ? t("validation-incorrect", undefined, "(Incorrect)")
-              : state === "partialcorrect"
-                ? t(
-                      "validation-partially-correct",
-                      undefined,
-                      "(Partially correct)",
-                  )
-                : null;
+    const suffix = validationSuffix(state, t);
     const written = shortDescription?.trim() || undefined;
-    if (suffix === null) {
+    if (suffix === undefined) {
         return written;
     }
     return (written ? written + " " : "") + suffix;

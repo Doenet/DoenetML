@@ -11,6 +11,7 @@ import {
     type OrbitalRow,
 } from "./orbital-diagram";
 import { useT, type Translator } from "../../i18n";
+import { useElementId } from "../utils";
 
 type OrbitalDiagramInputData = {
     props: InputLabelProps & {
@@ -86,7 +87,7 @@ export const OrbitalDiagramInput: BasicComponent<OrbitalDiagramInputData> = ({
         selectedBoxIndex,
         fixed = false,
     } = node.data.props;
-    const id = htmlId ?? `doenet-id-${node.data.id}`;
+    const id = useElementId(htmlId);
     // `fixed` as it is now, for the callbacks of rows drawn before.
     const fixedRef = React.useRef(fixed);
     fixedRef.current = fixed;

@@ -115,7 +115,7 @@ impl Outlining<'_> {
 
     /// The repeat node element `e` of template `t` is built from: its
     /// source when it is rebuilt, else its own.
-    fn source_node(&self, t: TemplateId, e: ElemId) -> NodeId {
+    pub(super) fn source_node(&self, t: TemplateId, e: ElemId) -> NodeId {
         let el = &self.outlined(t).elems[e.index()];
         if el.source != NodeId::NONE {
             el.source
