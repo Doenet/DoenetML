@@ -510,20 +510,25 @@ reload/host cases, which move to family 7.
        are known failures;
      - `docViewerSaveLoadState.cy.js` (`DocViewer/saveLoadState.cy.js` and
        `flushStateOnPageHide.cy.js`): the point is moved through a bound `<mathInput>`,
-       not `callAction1`. The prototype doesn't post `SPLICE.getState` or report state as
-       a document loads (#3996), so those cases are known failures, and one more reloads
-       through `initialState`;
+       not `callAction1`. The prototype restores state saved for other DoenetML and reports
+       no state as a document loads (#3996), so those cases are known failures; one more
+       reloads through `initialState`;
      - `docViewerDocument.cy.js` (`DocViewer/documentLang.cy.js`, `viewerScrolling.cy.js`,
-       `documentBuildFailure.cy.js`): no `lang` on `div.doenet-viewer` (#2930), no
+       `documentBuildFailure.cy.js`): no
        `$doc.locale` (CORE-REQUESTS row 55), no `__doenetTestCoreInitHook` seam (#3996);
      - `docViewerClickToNavigate.cy.js` (`DocViewer/clickToNavigate.cy.js`): Cmd+click on
-       a graph point reports no range;
-     - `docViewerI18n.cy.js` (`DocViewer/i18n.cy.js`): no `lang` or `dir` on the frame
+       a point of a copied graph doesn't report the copy's `$g` range;
+     - `docViewerI18n.cy.js` (`DocViewer/i18n.cy.js`): right-to-left chrome and notation
        (#2930), nested `<document>` (row 54), `styleDescriptionWithNoun` (row 10),
        untranslated `returnDiagnostics1` (#3997), no math input preview (#2928);
      - `errorsTag.cy.js` (`errorsAndWarnings/errors.cy.js`): the graph's drawn points
        stand for `graphicalDescendants`; all 4 cases are known failures (CORE-REQUESTS rows 59–61, and
        the placement of an error in a graph).
+     - `variantsSingle.cy.js` (`variants/specifysinglevariant.cy.js`): with local state, a
+       reload restores the attempt's variant. What each variant selected is read from what
+       is drawn (a choice input's choices in the order shown, a selected value), not from
+       `choiceOrder` or `selectedIndices`. All 4 cases are known failures: CORE-REQUESTS
+       rows 71, 75 and 79, and a reload with no variant requested picks a new one (#3996);
      - `atomTag.cy.js`, `odesystemTag.cy.js`, `submitEvents.cy.ts`, and `videoProgress.cy.js`
        (no video props, CORE-REQUESTS row 66).
    - **Author-visible id**: the number a `<selectFromSequence name="s">` selects is
@@ -577,6 +582,13 @@ spreadsheet, a cell fixed late and a row made a header late.
 - docviewer-dom (11 tests): `DocViewer/offscreenUpdates.cy.js`,
   `DocViewer/documentStopped.cy.js`, `DocViewer/actionResults.cy.js`,
   `DocViewer/unenteredEdits.cy.js`.
-- Editor (`EditorViewer/*`, `accessibility/darkModeEditorAccessibility.cy.js`,
-  `accessibility/darkModeCodeEditorAccessibility.cy.js`) and `standalone/*`: keep them on
-  DoenetViewer until the prototype has those wrappers.
+- `standalone/*`: keep them as they are. At the switch `@doenet/standalone` itself becomes
+  the prototype, and they are the gate for that step.
+
+The editor specs are **ported**, the prototype drawn inside `DoenetEditor` (the runner's
+`showEditor` with `usePrototype`): `EditorViewer/*.cy.js` as
+`prototype/editorViewer*.cy.js`, and `accessibility/darkModeEditorAccessibility.cy.js` and
+`darkModeCodeEditorAccessibility.cy.js` as `prototype/a11yDarkModeEditorAccessibility.cy.js`
+and `a11yDarkModeCodeEditorAccessibility.cy.js`. The first case of each editor file is a
+known failure (an uncaught MathJax "Typesetting failed" as the editor first loads, #2919);
+the others are diagnostics the cells core doesn't give, or gives in other words.

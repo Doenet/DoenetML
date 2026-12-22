@@ -11,6 +11,16 @@ use crate::spec;
 spec! {
     point;
 
+    // #2962: angles are of a point in the plane; a point of three isn't
+    // constrained by them. A piece of their text that is no number is
+    // dropped with a warning at the constraint.
+    case "angles leave a point of three alone, and warn at the constraint" {
+        doenet r#"<point name="T" x="3" y="4" z="2"><constrainToAngles>0</constrainToAngles></point>
+                  <graph><point name="P">(-3,4)<constrainToAngles>0 / pi</constrainToAngles></point></graph>"#;
+        diagnostics["doenet-w0222"]
+        expect { "T.x" = 3, "T.y" = 4, "T.z" = 2, "P.x" = -5, "P.y" = 0 }
+    }
+
     // #4241: the point written whole, as an input bound to it writes it,
     // is constrained: its coordinates invert together, once.
     case "a constrained point written whole is constrained" {

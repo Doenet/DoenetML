@@ -89,12 +89,13 @@ pub(crate) struct ScoredItem<N> {
     pub(crate) progress: N,
 }
 
-/// What the equations' walk counts, each with the constant flag that says
-/// whether one is numbered: the equations (ADR 0044, amended), and the
-/// figures and tables, which share a count (#3001).
-const COUNTED: [(Collection, &str); 2] = [
-    (Collection::Equations, "numbered"),
-    (Collection::Figures, "numbered"),
+/// What the equations' walk counts, each with the flag that says whether
+/// one is numbered, and whether one whose flag is given by a reference is
+/// counted behind it: the equations (ADR 0044, amended), and the figures
+/// and tables, which share a count (#3001).
+const COUNTED: [(Collection, &str, bool); 2] = [
+    (Collection::Equations, "numbered", false),
+    (Collection::Figures, "numbered", true),
 ];
 
 /// Sections counted so far among one component's flattened children: a
@@ -1193,12 +1194,19 @@ pub(crate) trait AggregateTree {
                             counter.varies = true;
                         }
                     }
-                    for (counter, (over, flag)) in counters.iter_mut().zip(COUNTED) {
+                    for (counter, (over, flag, follows)) in counters.iter_mut().zip(COUNTED) {
                         let number = ty.aggregate_prop(AggOp::Count, over);
                         if let Some(number) = number.filter(|_| self.is_own(k)) {
                             let s = self.port(k, number);
                             if self.counted_numbered(k, flag) {
                                 self.take_number(counter, s, gate, k);
+                            } else if let Some(on) = self.flag_followed(k, flag).filter(|_| follows)
+                            {
+                                // A flag given by a reference: counted
+                                // behind it, as behind a case; its own
+                                // number its planner shows only while on.
+                                let g = self.gate_by(gate, on, k);
+                                self.take_number(counter, s, Some(g), k);
                             } else {
                                 // Not numbered: no number, and not counted.
                                 self.fill(s, AggOp::Count, Fill::Const(f64::NAN));
@@ -1229,6 +1237,17 @@ pub(crate) trait AggregateTree {
             counter.varies = varies;
             self.settle(counter, mark);
         }
+    }
+
+    /// The node of equation or figure `k`'s `flag` prop when it is no
+    /// constant (given by a reference); None when it is one, or `k` has
+    /// none.
+    fn flag_followed(&mut self, k: Self::C, flag: &str) -> Option<Self::N> {
+        let p = self.type_of(k).prop_index(flag)?;
+        if self.const_of(k, p).is_some() {
+            return None;
+        }
+        Some(self.port(k, p))
     }
 
     /// Whether equation or figure `k` is numbered: by its constant `flag`

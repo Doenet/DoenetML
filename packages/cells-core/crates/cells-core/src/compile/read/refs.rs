@@ -2661,7 +2661,14 @@ impl SourceReader<'_> {
                 .get(&(t, e))
                 .map_or(&[], Vec::as_slice);
             return match (made, values) {
-                ([], []) => prop_of(e),
+                // Its responses not yet made: an extend naming it is
+                // planned again once they are.
+                ([], []) if !self.settled.answers_outlined => {
+                    Err(Error::NoResponse(display.to_string()))
+                }
+                ([], []) => self
+                    .own_choice_text(t, e, submitted)
+                    .map_or_else(|| prop_of(e), Ok),
                 ([(_, r)], []) | ([], [(_, r)]) => prop_of(*r),
                 _ => Err(Error::SeveralResponses(display.to_string())),
             };
@@ -2713,9 +2720,42 @@ impl SourceReader<'_> {
                 .response()
                 .is_some()
         {
-            return prop_of(e);
+            return self
+                .own_choice_text(t, e, submitted)
+                .map_or_else(|| prop_of(e), Ok);
         }
         Err(none())
+    }
+
+    /// The text answer `e` of template `t` records of a choice input of
+    /// its own that selects one, its own response: the input's
+    /// `responseValue`, or the `submittedValue` its submit leaves, each the
+    /// choice's text, blank for none, as the current core's response. The answer's own
+    /// `submitted` is the place chosen, a number.
+    fn own_choice_text(
+        &self,
+        t: TemplateId,
+        e: ElemId,
+        submitted: bool,
+    ) -> Option<(ElemId, PropSel)> {
+        if self.records_list(t, e) {
+            return None;
+        }
+        let ci = self.elem_children(t, e).into_iter().find(|&k| {
+            matches!(
+                self.outlined(t).elems[k.index()].component_type.response(),
+                Some(crate::components::ResponseKind::Index(_))
+            )
+        })?;
+        let ty = self.outlined(t).elems[ci.index()].component_type;
+        let name = if submitted {
+            "submittedValue"
+        } else {
+            "responseValue"
+        };
+        // Private: read by position.
+        let pi = ty.prop_index(name)?;
+        Some((ci, PropSel::At(PropAt::Position(pi))))
     }
 }
 

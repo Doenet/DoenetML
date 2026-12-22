@@ -1113,17 +1113,6 @@ expect:
     diagnostics:
         - { level: warning, marks: <answer name="a">hello</answer> }
         - { level: warning, marks: <award><text>hello</text></award> }
-expectedFailures:
-    cells:
-        ref: "#3667"
-        reason: "forAnswer on a <textInput> is unsupported, and no w0207"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no warning at "<answer name=\"a\">hello</answer>"'
-            - 'after the load: no warning at "<award><text>hello</text></award>"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<textInput name=\"ti\" forAnswer=\"$a\"/'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<textInput name=\"ti2\" forAnswer=\"$b\"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<textInput name=\"ti3\" forAnswer=\"$c\"'
 ```
 
 ```yaml case
@@ -1140,14 +1129,6 @@ expect:
         - level: warning
           marks: <answer name="b"><considerAsResponses>$mi2</considerAsResponses>1</answer>
           quotes: [no input]
-expectedFailures:
-    cells:
-        ref: "#3667"
-        reason: "a considerAsResponses with no award holding a <when> is cells-unsupported, and no w0207"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no warning at "<answer name=\"b\"><considerAsResponses>'
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"b\"><considerAsResponses>'
 ```
 
 ```yaml case
@@ -1195,15 +1176,6 @@ steps:
           shows: "[answer] 0"
           diagnostics:
               - { level: warning, marks: <award><when>$mi = x</when> y</award> }
-expectedFailures:
-    cells:
-        ref: "#3667"
-        reason: "an award with both a <when> and content is cells-unsupported"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no warning at "<award><when>$mi = x</when> y</award>"'
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a\"><mathInput name=\"mi\'
-            - 'after step 1 (typeMath): Error: "mi" does not resolve: notFound'
 ```
 
 ```yaml case
@@ -1295,12 +1267,6 @@ doenetML: |
     <repeat name="r" for="1 2" valueName="v"><when>$mi1 = $v</when></repeat>
     <answer><mathInput name="mi1"/><mathInput/><award>$r[1]</award></answer>
 expect: { shows: "[answer]" }
-expectedFailures:
-    cells:
-        ref: "#3667"
-        reason: "a <when> outside an award, and several inputs, are cells-unsupported"
-        fails:
-            - 'unexpected warning doenet-w0203 at "$r[1]"'
 ```
 
 ```yaml case
@@ -2487,7 +2453,6 @@ expectedFailures:
         reason: "a list award adds a plain input, or is cells-unsupported; parked: a select, collect or group as answer content overlaps stream 3's choices work"
         fails:
             - 'after the load: shows'
-            - 'unexpected error cells-unknown-prop at "$P.xs'
             - 'unexpected error cells-unsupported at "<answer name=\"a10\"><group><award>1, 2<'
             - 'unexpected error cells-unsupported at "<answer name=\"a14\"><collect'
             - 'after step 10 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue'

@@ -432,6 +432,52 @@ describe("the host's readOnly flag", () => {
     });
 });
 
+describe("the host's readOnly flag, for a reader's navigation", () => {
+    it("still turns a paginator's pages, from enabled controls", async () => {
+        const worker = await start(
+            `<paginator name="pgn"><section><p>One</p></section><section><p>Two</p></section></paginator>
+<paginatorControls name="pc" paginator="$pgn"/>`,
+        );
+        await worker.initialize({ flags: { ...FLAGS, readOnly: true } });
+        const root = await worker.returnDast();
+        const all = (name: string) =>
+            (root.elements as any[]).filter((e) => e?.name === name);
+        const controls = all("paginatorControls")[0];
+        const paginator = all("paginator")[0];
+        expect(controls.data.props.disabledDirectly ?? false).toBe(false);
+        expect(paginator.data.props.currentPage).toBe(1);
+        const response = await worker.dispatchAction({
+            component: "paginatorControls",
+            actionName: "setPage",
+            componentIdx: controls.data.id,
+            args: { number: 2 },
+        });
+        expect(response.payload[paginator.data.id]?.changedState).toMatchObject(
+            { currentPage: 2 },
+        );
+    });
+});
+
+describe("the host's readOnly flag, for a hint", () => {
+    it("still opens a hint", async () => {
+        const worker = await start(
+            `<hint name="h"><title>Hello</title><p>Content</p></hint>`,
+        );
+        await worker.initialize({ flags: { ...FLAGS, readOnly: true } });
+        const root = await worker.returnDast();
+        const hint = (root.elements as any[]).find((e) => e?.name === "hint");
+        const response = await worker.dispatchAction({
+            component: "hint",
+            actionName: "revealHint",
+            componentIdx: hint.data.id,
+            args: {},
+        });
+        expect(response.payload[hint.data.id]?.changedState).toMatchObject({
+            open: true,
+        });
+    });
+});
+
 describe("the host's behavior flags", () => {
     const SOURCE = `<booleanInput name="b"/>
 <answer name="a"><award><when>$b</when></award></answer>`;
@@ -1724,10 +1770,6 @@ describe("a student's work through a save and a reload", () => {
         },
         {
             kind: "matrix",
-            // The core saves the matrix's value as `[[1, 2]]` and reads it
-            // back as the list `[1, 2]`: the restored answer's credit is 0
-            // (https://github.com/Doenet/DoenetML/pull/4042#issuecomment-7950717344).
-            knownFailure: "a 1×2 matrix's value restored as a list",
             source: `<matrixInput name="m" numRows="1" numColumns="2"/><answer><award><when>$m = <matrix><row><cell>1</cell><cell>2</cell></row></matrix></when></award></answer>`,
             steps: [
                 // Its boxes are sent as math inputs.
