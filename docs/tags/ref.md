@@ -48,11 +48,6 @@ expectedFailures:
         reason: "the ref shows the title"
         fails:
             - 'after the load: shows'
-    cells:
-        ref: "#4150"
-        reason: "the ref shows the title, not the name and number the heading shows"
-        fails:
-            - 'after the load: shows'
 ```
 
 ```yaml case

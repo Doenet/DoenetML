@@ -1183,6 +1183,46 @@ impl<'a> PlanCtx<'_, 'a> {
         Some(self.p.rd.referent_row(t, last?).component_type)
     }
 
+    /// The row of the element reference `p` names by a path of names
+    /// alone, reading no prop: None for any other reference.
+    fn ref_written_row(&self, p: RefId) -> Option<&Elem> {
+        let r = &self.p.ar.refs[p.index()];
+        if r.prop.is_some()
+            || !r.entries.is_empty()
+            || !r.steps.iter().all(|s| matches!(s, Step::Elem(_)))
+        {
+            return None;
+        }
+        let Some(&Step::Elem(last)) = r.steps.last() else {
+            return None;
+        };
+        let t = self.p.rd.template_up(self.t, r.hops);
+        Some(self.p.rd.referent_row(t, last))
+    }
+
+    /// The tag written for the element reference `p` names by a path of
+    /// names alone (a `<subsection>` of the section type): None for any
+    /// other reference, or an element written nowhere.
+    pub(crate) fn ref_written_tag(&self, p: RefId) -> Option<&str> {
+        let node = self.ref_written_row(p)?.node;
+        (node != NodeId::NONE).then(|| self.p.rd.dast.str(node))
+    }
+
+    /// The literal text the element reference `p` names by a path of names
+    /// alone writes for attribute `name` (`includeAutoName`, a division's
+    /// `type`), trimmed: None when it does not write it, writes it as a
+    /// reference, or `p` names no element so.
+    pub(crate) fn ref_written_text(&self, p: RefId, name: &str) -> Option<String> {
+        let row = self.ref_written_row(p)?;
+        let rd = &self.p.rd;
+        let node = row.attr_node(rd.dast, name);
+        if node == NodeId::NONE {
+            return None;
+        }
+        let a = rd.dast.attr_peek(node, name)?;
+        rd.attr_text(a).map(|text| text.trim().to_string())
+    }
+
     /// Reference `p`, which names an element by a path of names alone
     /// ([`PlanCtx::ref_elem_type`]), reading that element's prop `name`
     /// instead, its spelling in any case (`sortByProp`): None when it
