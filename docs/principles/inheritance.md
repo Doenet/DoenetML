@@ -1477,8 +1477,8 @@ fixed button still acts when clicked: `fixed` protects a value, and a button has
 nothing and buttons still work; `disabled` is what stops a button.
 
 A document a host shows read-only (the `readOnly` flag) takes no change from the reader: every input
-and button is as if disabled. A reader can still open and close a hint and a solution, and an action
-that does only that, such as a `<callAction>` whose `revealHint` a hint's opening triggers, still
+and button is as if disabled. A reader can still open and close a hint, a solution, an aside, a proof
+and a collapsible section, and an action that does only that, such as a `<callAction>` whose `revealHint` a hint's opening triggers, still
 acts. Every other change is refused, whether a reader makes it or an action would.
 
 `disabled` is an attribute only of what a reader works with, and of what holds it:
@@ -1606,6 +1606,25 @@ expectedFailures:
             - 'after step 2 (typeText): unexpected warning doenet-w0102 at "<callAction target=\"$h2\"'
             - 'after step 2 (typeText): unexpected warning doenet-w0102 at "<callAction target=\"$h3\"'
             - "after step 3 (close): Error: can't close \"h1\""
+```
+
+```yaml case
+name: read-only, a reader opens and closes an aside, a proof and a collapsible section, and a text input takes nothing
+flags: { readOnly: true }
+doenetML: <aside name="a"><title>T</title><p>hi</p></aside><proof name="b"><title>U</title><p>ho</p></proof><section name="c" collapsible><title>V</title><p>ha</p></section><textInput name="ti"/>
+expect: { shows: "T U V ha []" }
+steps:
+    - { do: open, name: a, expect: { shows: "T hi U V ha []" } }
+    - { do: close, name: a, expect: { shows: "T U V ha []" } }
+    - { do: open, name: b, expect: { shows: "T U ho V ha []" } }
+    - { do: close, name: c, expect: { shows: "T U ho V []" } }
+    - { do: typeText, name: ti, value: x, expect: { shows: "T U ho V []" } }
+expectedFailures:
+    cells:
+        ref: "#4084"
+        reason: "no step opens an aside or a proof, or closes a section"
+        fails:
+            - "after step 1 (open): Error"
 ```
 
 ```yaml case
@@ -6020,7 +6039,9 @@ expectedFailures:
 
 A reference or a copy shows its source's label unless it writes its own; a copy shows the label its
 source showed, its name included, and `labelIsName` written on the copy doesn't change it. A
-property reference has no label. A reference to a label keeps its markup: `$l`, and `$P.label`, in a
+property reference has no label. A `<label>` child comes first even when it is hidden, or holds only an
+empty `<m>`: the object then shows no label, not its name. A `_` or a `^` in a label's text is shown
+as written; only math is typeset. A reference to a label keeps its markup: `$l`, and `$P.label`, in a
 `<p>` are the label with its `<em>` and math; in a `<text>`, a `<boolean>`, an input or a graph,
 where a string is wanted, it is the label's text. `$l.value` is the label's text, its math kept as
 math (PROPERTIES-1.1). A `<label>` child that is hidden labels nothing: while it is hidden, the
@@ -6043,7 +6064,7 @@ with several children is refused: INTERACTION-2.2.
 
 **Related.** PROPERTIES-1.1, REFERENCES-1.8, INHERITANCE-1.7, INTERACTION-2.2.
 
-**Status.** Known violations: #2537 (a `<label for>` inside an extend labels the source's input); #3636 (the JavaScript core splits before every capital, and changes the case of some words: `ABCdef` is `A B Cdef`, `aBC` `a b c`, `x2Go` `x2 go`).
+**Status.** Known violations: #2537 (a `<label for>` inside an extend labels the source's input); #3636 (the JavaScript core splits before every capital, and changes the case of some words: `ABCdef` is `A B Cdef`, `aBC` `a b c`, `x2Go` `x2 go`); #4376 (the cells core refuses `hide` on a label, and draws a label of an empty math as its delimiters); #4375 (the cells core: the value of a label that holds math).
 
 **Cases.**
 
@@ -6455,6 +6476,60 @@ expectedFailures:
             - 'after the load: unexpected error cells-unsupported at "<point name=\"P\"'
             - 'after the load: unexpected error cells-unknown-prop at "$P.label"'
             - 'after the load: unexpected error cells-unknown-prop at "$ps[1].label"'
+```
+
+```yaml case
+name: a label child that is empty or hidden is the label, not the name, whatever labelIsName says
+doenetML: <graph><point name="Pa" labelIsName><label><m></m></label></point><point name="Pb" labelIsName><label hide>H</label></point></graph><p name="p">[$Pa.label] [$Pb.label]</p>
+expect: { showsOf: [{ name: p, shows: "[] []" }], renders: { Pa: { label: "" }, Pb: { label: "" } } }
+expectedFailures:
+    cells:
+        ref: "#4376"
+        reason: "an empty math is drawn as LaTeX's delimiters, and hide on a label is refused"
+        fails:
+            - "after the load: p shows"
+            - "after the load: renders Pa: label"
+            - "after the load: renders Pb: label"
+            - 'after the load: unexpected error cells-unsupported-attribute at "<label hide>H</label>"'
+```
+
+```yaml case
+name: an underscore and a caret in a label's text are shown as written
+doenetML: <textInput name="i"><label>a_b^c</label></textInput><graph><point name="P"><label>a_b^c</label></point></graph><p name="p">$i.label $P.label</p>
+expect: { showsOf: [{ name: p, shows: a_b^c a_b^c }] }
+```
+
+```yaml case
+name: an input's label is empty while its label child is hidden, though it has labelIsName
+doenetML: <booleanInput name="h"/><textInput name="ti" labelIsName><label hide="$h">T</label></textInput><p name="p">[$ti.label]</p>
+expect: { showsOf: [{ name: p, shows: "[T]" }] }
+steps:
+    - { do: setBoolean, name: h, value: true, expect: { showsOf: [{ name: p, shows: "[]" }] } }
+    - { do: setBoolean, name: h, value: false, expect: { showsOf: [{ name: p, shows: "[T]" }] } }
+expectedFailures:
+    cells:
+        ref: "#4376"
+        reason: "hide on a label is refused"
+        fails:
+            - 'after the load: unexpected error cells-unsupported-attribute at "<label hide=\"$h\">T</label>"'
+            - "after step 1 (setBoolean): p shows"
+            - 'after step 1 (setBoolean): unexpected error cells-unsupported-attribute at "<label hide=\"$h\">T</label>"'
+            - 'after step 2 (setBoolean): unexpected error cells-unsupported-attribute at "<label hide=\"$h\">T</label>"'
+```
+
+```yaml case
+name: an input's label read through a reference keeps its math, and follows a value in it
+doenetML: <mathInput name="n" prefill="1"/><textInput name="ti"><label>T $n <m>\frac{1}{2}</m></label></textInput><p name="p">$ti.label</p>
+expect: { showsOf: [{ name: p, shows: "T 1 \\frac{1}{2}" }] }
+steps:
+    - { do: typeMath, name: n, value: "2", expect: { showsOf: [{ name: p, shows: "T 2 \\frac{1}{2}" }] } }
+expectedFailures:
+    cells:
+        ref: "#3982"
+        reason: "a label in a paragraph is not drawn"
+        fails:
+            - "after the load: p shows"
+            - "after step 1 (typeMath): p shows"
 ```
 
 ```yaml case
