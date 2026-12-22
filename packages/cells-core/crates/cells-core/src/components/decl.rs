@@ -6,6 +6,15 @@
 use super::*;
 use crate::program::OpSpec;
 
+/// The children a type uses only one of unless it says otherwise
+/// (REFERENCES-1.7): what describes it.
+pub const DESCRIBING: &[ComponentType] = &[
+    ComponentType::Label,
+    ComponentType::Title,
+    ComponentType::ShortDescription,
+    ComponentType::Caption,
+];
+
 /// What the core knows about a type apart from how it is planned and
 /// expanded: one row per type in `COMPONENT_DEFS`, indexed by discriminant.
 pub struct ComponentDef {
@@ -147,6 +156,13 @@ pub struct ComponentDef {
     /// (ADR 0125): read by the core API, which takes a drag as requests
     /// on the props dragged.
     pub drag: DragDecl,
+    /// The types of child it uses only one of (REFERENCES-1.7): of several
+    /// written, the last is used and the earlier ones are superseded
+    /// ([`ComponentType::superseded`]). By default its `<label>`,
+    /// `<title>`, `<shortDescription>` and `<caption>` ([`DESCRIBING`]);
+    /// a type declares its own with `read_once { .. }`, as the JS core's
+    /// `childGroupsReadOnce`.
+    pub read_once: &'static [ComponentType],
     /// The parameters the type's planner introduces that no attribute gives:
     /// named given leaves a copy shares.
     pub params: &'static [&'static str],
@@ -1380,6 +1396,11 @@ pub struct Flags {
     /// `extend` of it or a clone in a copied container, has the same
     /// items, so it may be copied (a `<regularPolygon>`).
     pub derived_items: bool,
+    /// A repeat whose body is written in its DoenetML (`<repeat>`,
+    /// `<repeatForSequence>`): a copy of it, `copy="$r"` or a bare `$r`,
+    /// is the repeat rebuilt from that DoenetML where the copy stands
+    /// (COPIES-1.10), sharing nothing with its iterations.
+    pub rebuilt_on_copy: bool,
     /// A press whose write its target can't take says so, a warning as
     /// the document runs (`doenet-w0223`, ACTIONS-1.4): an `<updateValue>`.
     pub warns_when_dropped: bool,

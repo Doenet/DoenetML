@@ -875,9 +875,9 @@ expectedFailures:
         ref: "#3015, #3822"
         reason: "$rp is cells-uncopyable-type, and a repeat in a <sum> is cells-no-default-prop: error boxes"
         fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-uncopyable-type at "$rp"'
-            - 'after the load: unexpected error cells-no-default-prop at "<sum><repeat for=\"$rp\" valueName=\"ev\">$ev.y</repeat></'
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$rp\"'
+            - 'after the load: unexpected error cells-unknown-prop at "$ev.y"'
 ```
 
 ```yaml case
@@ -890,7 +890,6 @@ expectedFailures:
         reason: "$r is cells-uncopyable-type, and <sum>$r</sum>, <max>$r</max> are cells-no-default-prop: error boxes"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-uncopyable-type at "$r"'
             - 'after the load: unexpected error cells-no-default-prop at "<sum>$r</sum>"'
             - 'after the load: unexpected error cells-no-default-prop at "<max>$r</max>"'
 ```
@@ -977,7 +976,6 @@ expectedFailures:
         reason: "$r is cells-uncopyable-type, and $r[3].x is an error (unknown reference '$r.x'): error boxes"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-uncopyable-type at "$r"'
             - 'after the load: unexpected error doenet-w0104 at "$r[3].x"'
 ```
 

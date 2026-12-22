@@ -906,7 +906,9 @@ Nothing else about it changes:
 **Exceptions.** `hide="false"` inside a hidden container: INHERITANCE-1.5. Through a reference:
 INHERITANCE-2.4. Read inside a value: VALUES-2.2. A list's entries: LISTS-1.5, LISTS-2.7. A
 `hide` that reads a value: ATTRIBUTES-1.2, ATTRIBUTES-1.3. A reader's change to `hide`:
-ATTRIBUTES-2.1 to ATTRIBUTES-2.4.
+ATTRIBUTES-2.1 to ATTRIBUTES-2.4. A hidden section or table keeps its number, but a hidden `<li>`
+takes none: an item's marker is only its place among the items drawn, so the items after it are
+numbered as if it weren't there (`ol.marker`).
 
 **Why.** An author hides something to keep it off the page, not to change what it is: a hidden
 value still feeds what reads it, and hiding a part of an activity for a while shouldn't cost the
@@ -916,7 +918,7 @@ author never has to ask which tags can be hidden.
 **Related.** INHERITANCE-1.5, INHERITANCE-2.4, VALUES-2.2, PROPERTIES-1.1, LISTS-1.5, LISTS-2.7,
 SAVING-1.1, SAVING-2.4, CHOICES-1.1, DIAGNOSTICS-1.2.
 
-**Status.** Known violations: #2982 (on the cells core, many tags refuse `hide`, `false` included,
+**Status.** Known violations: #4126 (on the cells core, a hidden `<li>` keeps a number), #2982 (on the cells core, many tags refuse `hide`, `false` included,
 with an error, and are still drawn: an `<interval>`, a `<function>`, a `<group>`, and graphical
 objects such as a circle, a line segment, a vector and a polygon among them), #3944 (on the cells
 core, `$P.coords` of a hidden point is hidden with it), #3946 (on the cells core, a `<text>`,
@@ -2401,12 +2403,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - "after step 1 (drag): shows"
-    cells:
-        ref: "#3204"
-        reason: "$Q.fixed reports false; the drag is refused"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (drag): shows"
 ```
 
 ```yaml case
@@ -2436,14 +2432,6 @@ expectedFailures:
     js:
         ref: "#3204"
         reason: "typing 5 changes m and r, with no warning"
-        fails:
-            - 'after the load: no warning at "<mathInput name=\"mi\">$r</mathInput>"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\">$r</mathInput>"'
-            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\">$r</mathInput>"'
-    cells:
-        ref: "#3204"
-        reason: "typing 5 changes r, not m, with no warning"
         fails:
             - 'after the load: no warning at "<mathInput name=\"mi\">$r</mathInput>"'
             - "after step 1 (typeMath): shows"
@@ -2970,12 +2958,6 @@ steps:
       name: Q
       to: [3, 4]
       expect: { shows: "[graph] [graph] (1,2) (3,4)" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "the copy is fixed by its source's graph: the drag is refused"
-        fails:
-            - "after step 1 (drag): shows"
 ```
 
 ```yaml case
@@ -3079,12 +3061,6 @@ steps:
               XH: { coords: [2, 2] }
 expectedFailures:
     js:
-        ref: "#3204"
-        reason: "fixLocation=\"false\" on an extend of a location-fixed point unfixes it, and it reports false"
-        fails:
-            - "after the load: renders XF: movable"
-            - "after the load: $XF.fixLocation is"
-    cells:
         ref: "#3204"
         reason: "fixLocation=\"false\" on an extend of a location-fixed point unfixes it, and it reports false"
         fails:

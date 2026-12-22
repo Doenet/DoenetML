@@ -1,0 +1,144 @@
+// @vitest-environment jsdom
+/**
+ * Inline values and markup are drawn as `DoenetViewer` draws them (#2862):
+ * a number's text in an inline span inside the span with its id, a click
+ * target as a `span.doenet-click-target` button around the text or number,
+ * `<c>` and `<attr>` as `<code>` with a 12px block margin, and `<tag>`,
+ * `<tage>` and `<tagc>` as `code.doenet-tag` holding the tag as text.
+ */
+// The prototype's entry first: its modules import one another in a cycle
+// that only resolves in the order the entry sets.
+import "../src/index";
+import React from "react";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { renderToString } from "react-dom/server";
+import { Provider } from "react-redux";
+import { beforeAll, describe, expect, it } from "vitest";
+import { lezerToDast, normalizeDocumentDast } from "@doenet/parser";
+import { createDoenetStore } from "../src/state/store";
+import { _dastReducerActions } from "../src/state/redux-slices/dast";
+import { Element } from "../src/renderers";
+import { initCellsCore, loadCellsDocument } from "./cellsDocument";
+
+const packages = resolve(__dirname, "../..");
+const store = createDoenetStore();
+
+beforeAll(async () => {
+    await initCellsCore(
+        readFileSync(resolve(packages, "cells-core/pkg/cells_wasm_bg.wasm")),
+    );
+});
+
+async function render(source: string) {
+    const bridge = await loadCellsDocument(
+        normalizeDocumentDast(lezerToDast(source)),
+    );
+    store.dispatch(_dastReducerActions._setFlatDastRoot(bridge.flatDast()));
+    const container = document.createElement("div");
+    container.innerHTML = renderToString(
+        <Provider store={store}>
+            <Element id={0} ancestors="" annotation="original" />
+        </Provider>,
+    );
+    return container;
+}
+
+describe("inline values", () => {
+    it("draws a number's text in an inline span inside its own span", async () => {
+        const doc = await render(`<p><number name="n">13</number></p>`);
+        const n = doc.querySelector("#n")!;
+        expect(n.tagName).toBe("SPAN");
+        expect(n.children).toHaveLength(1);
+        const inner = n.children[0] as HTMLElement;
+        expect(inner.tagName).toBe("SPAN");
+        expect(inner.style.display).toBe("inline");
+        expect(inner.textContent).toBe("13");
+    });
+
+    it("draws a text as a span with its id", async () => {
+        const doc = await render(`<p><text name="t">hi</text></p>`);
+        const t = doc.querySelector("#t")!;
+        expect(t.tagName).toBe("SPAN");
+        expect(t.innerHTML).toBe("hi");
+    });
+
+    it("wraps a click target in a span.doenet-click-target button", async () => {
+        const doc = await render(
+            `<p><text name="t">here</text> <text name="t2">there</text> <number name="k">5</number></p>
+<p><number name="n">0</number></p>
+<updateValue target="$n" newValue="$n+1" triggerWhenObjectsClicked="$t $k" hide />`,
+        );
+        for (const name of ["t", "k"]) {
+            const button = doc.querySelector(`#${name}`)!.parentElement!;
+            expect(button.className).toBe("doenet-click-target");
+            expect(button.getAttribute("role")).toBe("button");
+            expect(button.getAttribute("tabindex")).toBe("0");
+        }
+        expect(doc.querySelector("#t2")!.parentElement!.className).toBe("para");
+        expect(doc.querySelectorAll(".doenet-click-target")).toHaveLength(2);
+        expect(doc.querySelector("#t")!.getAttribute("role")).toBeNull();
+    });
+});
+
+describe("text colors", () => {
+    it("colors a text, a number, a math and an m by their own style", async () => {
+        const doc = await render(
+            `<setup><styleDefinition styleNumber="7" textColor="green" backgroundColor="yellow" /></setup>
+<p><text name="t">hi</text> <text name="t7" styleNumber="7">styled</text> <number name="n7" styleNumber="7">4</number> <math name="x7" styleNumber="7">z</math> <intComma name="ic" styleNumber="7">12345</intComma></p>`,
+        );
+        for (const name of ["t7", "n7", "x7", "ic"]) {
+            const el = doc.querySelector(`#${name}`) as HTMLElement;
+            expect(el.style.color, name).toBe("green");
+            expect(el.style.backgroundColor, name).toBe("yellow");
+        }
+        const plain = doc.querySelector("#t") as HTMLElement;
+        expect(plain.style.color).not.toBe("");
+        expect(plain.style.backgroundColor).toBe("");
+    });
+
+    it("draws an integer as a number and an intComma as a text", async () => {
+        const doc = await render(
+            `<p><integer name="i">7</integer> <intComma name="ic">12345</intComma></p>`,
+        );
+        const i = doc.querySelector("#i")!;
+        expect(i.children).toHaveLength(1);
+        expect((i.children[0] as HTMLElement).style.display).toBe("inline");
+        expect(i.textContent).toBe("7");
+        const ic = doc.querySelector("#ic")!;
+        expect(ic.children).toHaveLength(0);
+        expect(ic.textContent).toBe("12,345");
+    });
+});
+
+describe("inline markup", () => {
+    it("draws c and attr as code with a 12px block margin", async () => {
+        const doc = await render(
+            `<p><c name="c">x = 1</c> <attr name="a">name</attr></p>`,
+        );
+        for (const name of ["c", "a"]) {
+            const code = doc.querySelector(`#${name}`) as HTMLElement;
+            expect(code.tagName).toBe("CODE");
+            expect(code.style.margin).toBe("12px 0px");
+        }
+        expect(doc.querySelector("#c")!.textContent).toBe("x = 1");
+    });
+
+    it("draws tag, tage and tagc as code.doenet-tag with the tag as text", async () => {
+        const doc = await render(
+            `<p><tag name="t">math</tag> <tage name="e">point</tage> <tagc name="c">p</tagc></p>`,
+        );
+        const expected: Record<string, string> = {
+            t: "<math>",
+            e: "<point/>",
+            c: "</p>",
+        };
+        for (const [name, text] of Object.entries(expected)) {
+            const code = doc.querySelector(`#${name}`)!;
+            expect(code.tagName).toBe("CODE");
+            expect(code.className).toBe("doenet-tag");
+            expect(code.children).toHaveLength(0);
+            expect(code.textContent).toBe(text);
+        }
+    });
+});

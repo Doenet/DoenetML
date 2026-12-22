@@ -53,6 +53,7 @@ pub(crate) mod repeat_for_sequence {
         ///
         /// A NaN count means zero iterations.
         tags: ["repeatForSequence"],
+        flags: [rebuilt_on_copy],
         structure: Repeat { count: count },
         item: Number(item),
         props {

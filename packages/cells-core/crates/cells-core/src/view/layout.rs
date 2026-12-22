@@ -445,6 +445,39 @@ pub(crate) fn tabular_props(doc: &Document, t: CompIdx) -> Vec<(&'static str, Va
                 .unwrap_or_else(|| "none".into())
                 .into(),
         ),
+        // Its own alignment and borders, each as written or its default,
+        // as the current core sends them, so the PreTeXt export writes
+        // each on the element that set it (the cells carry them resolved).
+        (
+            "hAlign",
+            tabular_setting(doc, Some(t), "halign", HALIGNS)
+                .unwrap_or_else(|| "start".into())
+                .into(),
+        ),
+        (
+            "vAlign",
+            tabular_setting(doc, Some(t), "valign", VALIGNS)
+                .unwrap_or_else(|| "middle".into())
+                .into(),
+        ),
+        (
+            "startBorder",
+            tabular_setting(doc, Some(t), "startBorder", BORDERS)
+                .unwrap_or_else(|| "none".into())
+                .into(),
+        ),
+        (
+            "bottomBorder",
+            tabular_setting(doc, Some(t), "bottomBorder", BORDERS)
+                .unwrap_or_else(|| "none".into())
+                .into(),
+        ),
+        (
+            "endBorder",
+            tabular_setting(doc, Some(t), "endBorder", BORDERS)
+                .unwrap_or_else(|| "none".into())
+                .into(),
+        ),
         ("numColumns", num_columns(doc, t).into()),
         (
             "columnSpecs",
@@ -471,6 +504,14 @@ pub(crate) fn row_props(doc: &Document, row: CompIdx) -> Vec<(&'static str, Valu
             "startBorder",
             setting("startBorder", BORDERS, "none").into(),
         ),
+        // Its alignment and bottom border, its own else its tabular's, and
+        // whether it is a header row, as the current core sends them.
+        ("hAlign", setting("halign", HALIGNS, "start").into()),
+        (
+            "bottomBorder",
+            setting("bottomBorder", BORDERS, "none").into(),
+        ),
+        ("header", row_header(doc, row).into()),
         // The renderer's names: `vAlign`, and `center` for the middle.
         (
             "vAlign",

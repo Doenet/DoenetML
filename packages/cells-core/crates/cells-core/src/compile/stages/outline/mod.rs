@@ -11,6 +11,7 @@ mod inner;
 mod lists;
 mod over_iterations;
 mod over_values;
+mod repeat_copies;
 mod repeat_items;
 
 use crate::compile::*;
@@ -45,6 +46,10 @@ struct Outlining<'a> {
     /// those done: one reached again while it expands is a cycle.
     expanding: HashSet<(TemplateId, ElemId)>,
     expanded: HashSet<(TemplateId, ElemId)>,
+    /// The copies of repeats (`<repeat copy="$r"/>`, a bare `$r`) whose
+    /// bodies are rebuilt from their referents' DoenetML once every name
+    /// is in the table (COPIES-1.10).
+    repeat_copies: Vec<(TemplateId, ElemId)>,
     /// The `<repeat for>`s the walk found, whose items take the type of
     /// what `for` names once every name is in the table.
     repeat_items: Vec<(TemplateId, ElemId)>,
@@ -114,9 +119,25 @@ pub(in crate::compile) fn outline<'a>(
 impl<'a> Outlining<'a> {
     /// Outlining of `dast`, with what boxing records: nothing made yet.
     fn new(dast: &'a Dast, boxes: Boxes<'a>) -> Self {
+        let mut settled = Settled::default();
+        // The references written in attributes, by the element they are
+        // written on (NAMES-2.1).
+        for k in 0..dast.len() {
+            let n = NodeId::from_index(k);
+            if dast.kind(n) != NodeKind::Element {
+                continue;
+            }
+            for a in dast.attrs(n) {
+                for &c in dast.attr_children(a) {
+                    if dast.kind(c) == NodeKind::Macro {
+                        settled.attr_owner.insert(c, n);
+                    }
+                }
+            }
+        }
         Outlining {
             dast,
-            settled: Settled::default(),
+            settled,
             tables: Vec::new(),
             ar: Arenas::default(),
             boxes,
@@ -124,6 +145,7 @@ impl<'a> Outlining<'a> {
             container_copies: Vec::new(),
             expanding: HashSet::new(),
             expanded: HashSet::new(),
+            repeat_copies: Vec::new(),
             repeat_items: Vec::new(),
             unnamed_refs: Vec::new(),
             answer_extends: Vec::new(),
@@ -175,6 +197,11 @@ impl<'a> Outlining<'a> {
         };
         self.outlined_mut(TemplateId::new(0)).children = children;
         self.add_sites();
+        // What a reference reads of a child (`$s.title`) skips the ones
+        // superseded: marked once the written tree stands, and again once
+        // the clones and the answers' children are in place.
+        self.mark_superseded();
+        crate::trace::span("repeat copies").run(|| self.rebuild_repeat_copies());
         crate::trace::span("lists").run(|| self.settle_lists());
         crate::trace::span("ordered refs").run(|| self.add_ordered_refs());
         crate::trace::span("container refs").run(|| self.make_container_refs());
@@ -215,6 +242,29 @@ impl<'a> Outlining<'a> {
             }
         }
         crate::trace::span("inner inputs").run(|| self.add_inner_inputs());
+        crate::trace::span("read once").run(|| self.mark_superseded());
+    }
+
+    /// Of each element's children of a type it uses only one of, the
+    /// earlier ones, superseded by the last (REFERENCES-1.7), in the order
+    /// they stand: a container copy's clones before its own children.
+    fn mark_superseded(&mut self) {
+        for tpl in &mut self.settled.templates {
+            let mut superseded = std::collections::HashSet::new();
+            for el in &tpl.elems {
+                if el.children.len() < 2 {
+                    continue;
+                }
+                let elems = tpl.elems.as_slice();
+                superseded.extend(el.component_type.superseded(el.children.iter().filter_map(
+                    |c| match *c {
+                        Child::Elem(k) => Some((k, elems[k.index()].component_type)),
+                        _ => None,
+                    },
+                )));
+            }
+            tpl.superseded = superseded;
+        }
     }
 
     /// The reference sites (a core API `showReference`, ADR 0120): each a
@@ -350,7 +400,10 @@ impl<'a> Outlining<'a> {
         let dast = self.dast;
         self.tables[t.index()].boxes.push(BoxState::Live);
         let Settled {
-            names, templates, ..
+            names,
+            templates,
+            elem_at,
+            ..
         } = &mut self.settled;
         let tpl = &mut templates[t.index()];
         let name_id = (name != StrId::NONE).then(|| {
@@ -372,6 +425,9 @@ impl<'a> Outlining<'a> {
             id
         });
         let e = tpl.elems.len();
+        if node != NodeId::NONE {
+            elem_at.entry((t, node)).or_insert(ElemId::from_index(e));
+        }
         tpl.elems.push(Elem {
             node,
             component_type,
@@ -389,6 +445,7 @@ impl<'a> Outlining<'a> {
             body: Body::Plain,
             clones_pending: false,
             value: false,
+            source: NodeId::NONE,
         });
         if let Some(id) = name_id {
             // Two siblings with one name can never be told apart.
@@ -640,11 +697,21 @@ impl<'a> Outlining<'a> {
                 component_type.structure_kind(),
                 Some(StructureKind::Repeat { .. })
             );
-        // An extend of a repeat would need its template cloned, which no
-        // stage does; refused rather than built empty (REFERENCES-1.9). A type
-        // whose items follow its table alone (ADR 0091) has nothing in
-        // its body to clone: its copy aliases the table.
-        if repeats && !component_type.def().flags.derived_items && d.attr(el, "extend").is_some() {
+        // A `copy` of a repeat is rebuilt from the referent's DoenetML
+        // (COPIES-1.10), once every name is in the table
+        // (`rebuild_repeat_copies`). An extend of one would share its
+        // iterations, which no repeat does: refused rather than built empty
+        // (REFERENCES-1.9), as is a `copyWithState`. A type whose items
+        // follow its table alone (ADR 0091) has nothing in its body to
+        // rebuild: its copy aliases the table.
+        let rebuilt = repeat_copies::rebuilt_on_copy(component_type)
+            && d.attr_peek(el, "extend").is_some()
+            && d.copy_kind(el) == Some(CopyKind::Copy);
+        if repeats
+            && !rebuilt
+            && !component_type.def().flags.derived_items
+            && d.attr(el, "extend").is_some()
+        {
             return Err(Error::Banned(format!(
                 "extend on a <{tag}>: reference its iterations instead, as $r[2]"
             )));
@@ -730,6 +797,11 @@ impl<'a> Outlining<'a> {
                     self.outlined_mut(t).elems[e.index()].clones_pending = true;
                 }
             }
+        }
+        // Its body is the referent's, rebuilt once names resolve.
+        if rebuilt {
+            self.repeat_copies.push((t, e));
+            return Ok(e);
         }
         let child_scope = e;
         match component_type.structure_kind() {
@@ -1005,10 +1077,14 @@ impl<'a> Outlining<'a> {
                 return Ok(());
             }
             Some(Settle::CollectsByAttr(attr, _)) => {
-                let text = d
-                    .attr(el, attr)
-                    .and_then(|a| self.rd().attr_text(a))
-                    .ok_or(Error::BadCollect)?;
+                // Written with a reference, it is the attribute's error.
+                let text = match d.attr(el, attr) {
+                    Some(a) => self
+                        .rd()
+                        .attr_text(a)
+                        .ok_or_else(|| Error::BadCollect.at_attr(d.attr_name(a)))?,
+                    None => return Err(Error::BadCollect),
+                };
                 ComponentType::from_tag(text.trim())
                     .filter(|k| k.copyable())
                     .ok_or_else(|| Error::BadCollectType(text.trim().into()))?

@@ -723,6 +723,56 @@ fn a_line_that_inlines_a_boxed_math_is_boxed_with_it() {
     }
 }
 
+/// A tag placed where no parent uses it does nothing: a warning
+/// (`doenet-w0107`) at the parent that holds it, past a group, and the rest
+/// renders (DIAGNOSTICS-2.1). An award outside an answer gets none
+/// (ANSWERS-2.2).
+#[test]
+fn a_tag_placed_where_no_parent_uses_it_is_a_warning_at_the_parent() {
+    for (src, parent) in [
+        (
+            r#"<section><constrainToGrid/></section><p name="p">a</p>"#,
+            "section",
+        ),
+        (
+            r#"<section><group><constrainToGrid/></group></section><p name="p">a</p>"#,
+            "section",
+        ),
+    ] {
+        let doc = cells_core::testing::test_utils::load(src).unwrap();
+        let p = doc.resolve_path("p").unwrap();
+        assert_eq!(doc.rendered_text(p), "a", "{src}");
+        let found: Vec<_> = doc
+            .diagnostics()
+            .iter()
+            .filter(|d| !d.code.starts_with("doenet-a"))
+            .collect();
+        assert_eq!(found.len(), 1, "{src}: {found:?}");
+        assert_eq!(found[0].code, "doenet-w0107", "{src}");
+        assert_eq!(found[0].kind, DiagnosticKind::Warning, "{src}");
+        assert!(
+            found[0].message.contains(&format!("`<{parent}>`")),
+            "{src}: {}",
+            found[0].message
+        );
+    }
+}
+
+/// An award outside an answer does nothing and gets no warning: a copy may
+/// write it into one (ANSWERS-2.2).
+#[test]
+fn an_award_outside_an_answer_gets_no_warning() {
+    let doc =
+        cells_core::testing::test_utils::load(r#"<p name="p"><award>1</award>a</p>"#).unwrap();
+    assert_eq!(doc.rendered_text(doc.resolve_path("p").unwrap()), "a");
+    let found: Vec<_> = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| !d.code.starts_with("doenet-a"))
+        .collect();
+    assert!(found.is_empty(), "{found:?}");
+}
+
 /// DIAGNOSTICS-2.3: an error about an attribute names it, so a viewer
 /// marks the attribute, not its element: one read as written that holds a
 /// reference (`doenet-e0090`), and a `<variantControl>`'s (CHOICES-2.9).

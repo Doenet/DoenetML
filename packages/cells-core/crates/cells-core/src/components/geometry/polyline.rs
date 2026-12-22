@@ -23,8 +23,8 @@ component! {
         cx: by_planner { interactive },
         cy: by_planner { interactive },
         // Whether a whole drag, and a vertex's, may move it (ADR 0070).
-        draggable: by_planner { rendered },
-        verticesDraggable: by_planner { rendered },
+        draggable: by_planner { rendered, boolean },
+        verticesDraggable: by_planner { rendered, boolean },
         // The sum of its edges' lengths.
         length: by_planner,
         // Whether its reflect action may reflect it (ADR 0107).

@@ -213,7 +213,9 @@ async function createCore(
      * so it is read from a second document loaded from this one's state
      * and submitted there (ADR 0120, Decision 5), leaving this one as it
      * is. The second has no attempt limit of the host's: what an answer
-     * would get is its credit, submitted or not. */
+     * would get is its credit, submitted or not. Nor is it read only,
+     * whatever the host's flags say: it is submitted to be read, and no
+     * reader sees it. */
     function submittedNow(): {
         answers: Map<number, number>;
         document: number;
@@ -222,7 +224,7 @@ async function createCore(
         try {
             const loaded = copy.load({
                 source: doenetML,
-                flags: apiFlags,
+                flags: { ...apiFlags, readOnly: false },
                 variantIndex: doc.variant.index,
             });
             if (!loaded.ok) throw failed(loaded);

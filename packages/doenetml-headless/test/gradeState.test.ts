@@ -214,10 +214,7 @@ describe("gradeState", () => {
         expect(result.document.stored.creditAchieved).toBe(0);
     });
 
-    failsOnCells(
-        "#3163",
-        'a core made with display flags refuses the saved state: "The document is read only."',
-    )("gives the same credit whatever the display flags", async () => {
+    it("gives the same credit whatever the display flags", async () => {
         const doenetML = `<problem>
         <p><answer name="a">x</answer></p>
         <hint><p>Think.</p></hint>
