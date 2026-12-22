@@ -30,8 +30,314 @@ pub fn lint(dast: &Dast) -> Vec<Diagnostic> {
         })
         .collect();
     list.extend(parsed);
+    list.extend(misplaced_messages(dast, &shown));
+    list.extend(misplaced_graphics(dast, &shown));
     crate::diagnostics::sort(&mut list);
     list
+}
+
+/// The tags placement looks through: what they hold is placed where they
+/// are (a group, a repeat, a choice and its cases).
+const LOOKED_THROUGH: &[&str] = &[
+    "group",
+    "repeat",
+    "repeatForSequence",
+    "case",
+    "conditionalContent",
+    "select",
+    "else",
+];
+
+/// The parent of each node of `d` that has one, `NodeId::NONE` else.
+fn parents(d: &Dast) -> Vec<NodeId> {
+    let mut parent = vec![NodeId::NONE; d.len()];
+    for n in NodeId::below(d.len()) {
+        if d.kind(n) == NodeKind::Element {
+            for &c in d.children(n) {
+                parent[c.index()] = n;
+            }
+        }
+    }
+    parent
+}
+
+/// What is drawn only in a graph, written where it does nothing, a
+/// warning (`doenet-w0107`, DIAGNOSTICS-2.1, #4061): a shape or a graph in
+/// a paragraph, at the paragraph (a shape at the top level is silent); a
+/// polygon's or a polyline's children, at it; text, a paragraph or a
+/// division in a graph, at the graph; anything but a `<label>` in a
+/// legend, at the legend; and a legend, an `<xLabel>` or a `<yLabel>`
+/// outside a graph, at it. A group, a repeat or a case is looked through.
+fn misplaced_graphics(d: &Dast, shown: &std::collections::HashSet<NodeId>) -> Vec<Diagnostic> {
+    const SHAPES: &[&str] = &[
+        "polygon",
+        "polyline",
+        "rectangle",
+        "circle",
+        "triangle",
+        "regionHalfPlane",
+    ];
+    const BLOCKS: &[&str] = &[
+        "p",
+        "div",
+        "section",
+        "subsection",
+        "subsubsection",
+        "aside",
+        "example",
+        "problem",
+        "exercise",
+    ];
+    let el = |n: NodeId| (d.kind(n) == NodeKind::Element && !shown.contains(&n)).then(|| d.str(n));
+    let watched = |t: &str| {
+        SHAPES.contains(&t) || matches!(t, "graph" | "legend" | "xLabel" | "yLabel")
+    };
+    if !NodeId::below(d.len()).any(|n| el(n).is_some_and(watched)) {
+        return Vec::new();
+    }
+    let parent = parents(d);
+    let up = |n: NodeId| Some(parent[n.index()]).filter(|&p| p != NodeId::NONE);
+    let structure = |n: NodeId| el(n).is_some_and(|t| LOOKED_THROUGH.contains(&t));
+    let owner = |n: NodeId| {
+        let mut p = up(n)?;
+        while structure(p) {
+            p = up(p)?;
+        }
+        Some(p)
+    };
+    let within = |n: NodeId, tags: &[&str]| {
+        let mut p = up(n);
+        while let Some(at) = p {
+            if el(at).is_some_and(|t| tags.contains(&t)) {
+                return true;
+            }
+            p = up(at);
+        }
+        false
+    };
+    // The children of `n`, looked through the structure.
+    fn flat(d: &Dast, n: NodeId, structure: &dyn Fn(NodeId) -> bool, out: &mut Vec<NodeId>) {
+        for &c in d.children(n) {
+            if structure(c) {
+                flat(d, c, structure, out);
+            } else {
+                out.push(c);
+            }
+        }
+    }
+    let text = |c: NodeId| d.kind(c) == NodeKind::Text && !d.str(c).trim().is_empty();
+    let mut found = Vec::new();
+    let mut warn = |at: NodeId, message: String| {
+        if !found.iter().any(|f: &Diagnostic| f.node == Some(at)) {
+            found.push(Diagnostic::warning("doenet-w0107", Some(at), message));
+        }
+    };
+    for n in NodeId::below(d.len()) {
+        let Some(t) = el(n) else { continue };
+        if !watched(t) || within(n, &["setup"]) {
+            continue;
+        }
+        let in_graph = within(n, &["graph"]);
+        let o = owner(n);
+        if (t == "graph" || (SHAPES.contains(&t) && !in_graph))
+            && let Some(o) = o
+            && el(o) == Some("p")
+        {
+            warn(
+                o,
+                format!("`<{t}>` is drawn only in a graph or as a block of its own, not inside `<p>`"),
+            );
+        }
+        match t {
+            "polygon" | "polyline" => {
+                let mut kids = Vec::new();
+                flat(d, n, &structure, &mut kids);
+                if kids.iter().any(|&c| text(c) || d.kind(c) == NodeKind::Element) {
+                    warn(n, format!("what is written inside `<{t}>` does nothing: its vertices are its `vertices` attribute"));
+                }
+            }
+            "graph" => {
+                let mut kids = Vec::new();
+                flat(d, n, &structure, &mut kids);
+                if kids
+                    .iter()
+                    .any(|&c| text(c) || el(c).is_some_and(|k| BLOCKS.contains(&k)))
+                {
+                    warn(n, "text, a paragraph or a division inside `<graph>` is not drawn".to_string());
+                }
+            }
+            "legend" => {
+                if o.and_then(el) != Some("graph") {
+                    warn(n, "`<legend>` is drawn only directly in a graph".to_string());
+                }
+                let mut kids = Vec::new();
+                flat(d, n, &structure, &mut kids);
+                if kids
+                    .iter()
+                    .any(|&c| text(c) || el(c).is_some_and(|k| k != "label"))
+                {
+                    warn(n, "a legend draws only its `<label>`s: what else is inside `<legend>` is not drawn".to_string());
+                }
+            }
+            "xLabel" | "yLabel" => {
+                if !matches!(o.and_then(el), Some("graph" | "chart")) {
+                    warn(n, format!("`<{t}>` is drawn only directly in a graph or a chart"));
+                }
+            }
+            _ => {}
+        }
+    }
+    found
+}
+
+/// A `<cascadeMessage>` written, or referenced, anywhere but directly in
+/// a cascade or directly in a step of one, which is not drawn: a warning
+/// at the tag it is in, or at the message when it is at the top of the
+/// document; and one before a cascade's first step, which no gap comes
+/// before (cascadeMessage.placement, DIAGNOSTICS-2.1). A group, a repeat
+/// or a case is looked through; one in a `<setup>` gives none.
+fn misplaced_messages(d: &Dast, shown: &std::collections::HashSet<NodeId>) -> Vec<Diagnostic> {
+    use std::collections::HashMap;
+    let Some(gate) = ComponentType::ALL.iter().find_map(|t| t.step_gate()) else {
+        return Vec::new();
+    };
+    let tag = gate.message.tag();
+    let is_el = |n: NodeId, t: &str| d.kind(n) == NodeKind::Element && d.str(n) == t;
+    let messages: Vec<NodeId> = NodeId::below(d.len())
+        .filter(|&n| is_el(n, tag) && !shown.contains(&n))
+        .collect();
+    if messages.is_empty() {
+        return Vec::new();
+    }
+    let parent = parents(d);
+    let up = |n: NodeId| Some(parent[n.index()]).filter(|&p| p != NodeId::NONE);
+    let ty = |n: NodeId| {
+        (d.kind(n) == NodeKind::Element)
+            .then(|| ComponentType::from_tag(d.str(n)))
+            .flatten()
+    };
+    let structure = |n: NodeId| is_el(n, d.str(n)) && LOOKED_THROUGH.contains(&d.str(n));
+    // The nearest ancestor that is no structure, looked through.
+    let owner = |n: NodeId| {
+        let mut p = up(n)?;
+        while structure(p) {
+            p = up(p)?;
+        }
+        Some(p)
+    };
+    let in_setup = |n: NodeId| {
+        let mut p = up(n);
+        while let Some(at) = p {
+            if is_el(at, "setup") {
+                return true;
+            }
+            p = up(at);
+        }
+        false
+    };
+    // The names a reference names alone (`$s`), which a step referenced
+    // into a cascade, or a message referenced where it is shown, has.
+    let mut referenced: HashMap<String, Vec<NodeId>> = HashMap::new();
+    for n in NodeId::below(d.len()) {
+        if d.kind(n) == NodeKind::Macro
+            && let &[name] = d.macro_path(n)
+            && !d.macro_has_index(n)
+        {
+            referenced
+                .entry(d.strings.get(name).to_string())
+                .or_default()
+                .push(n);
+        }
+    }
+    let name_of = |n: NodeId| {
+        d.attr_peek(n, "name")
+            .map(|a| attr_text(d, a).trim().to_string())
+            .filter(|s| !s.is_empty())
+    };
+    let is_cascade = |n: NodeId| ty(n).is_some_and(|t| t.step_gate().is_some());
+    let mut found = Vec::new();
+    let mut warn = |at: NodeId, message: &str| {
+        found.push(Diagnostic::warning(
+            "cells-misplaced-cascade-message",
+            Some(at),
+            message.to_string(),
+        ));
+    };
+    // Where a message at `n` (written, or a reference to one) is: nothing
+    // to say when it serves a cascade, else where to warn.
+    let root = |n: NodeId| matches!(d.str(n), "" | "document");
+    let mut place = |n: NodeId| {
+        let Some(o) = owner(n).filter(|&o| !root(o)) else {
+            return warn(
+                n,
+                "A <cascadeMessage> outside a <cascade> is not drawn: it is shown only directly in a cascade or in a step of one.",
+            );
+        };
+        if is_cascade(o) {
+            // Before the cascade's first step no gap comes.
+            let mut steps_before = false;
+            let mut stack: Vec<NodeId> = d.children(o).iter().rev().copied().collect();
+            while let Some(c) = stack.pop() {
+                if c == n {
+                    break;
+                }
+                match d.kind(c) {
+                    NodeKind::Macro => steps_before = true,
+                    NodeKind::Element if structure(c) => {
+                        stack.extend(d.children(c).iter().rev().copied());
+                    }
+                    NodeKind::Element => {
+                        if ty(c).is_none_or(|t| t != gate.message && !gate.skip.contains(&t)) {
+                            steps_before = true;
+                        }
+                    }
+                    _ => {}
+                }
+                if steps_before {
+                    break;
+                }
+            }
+            if !steps_before {
+                warn(
+                    n,
+                    "A <cascadeMessage> before a cascade's first step is never shown: no gap comes before the first step.",
+                );
+            }
+            return;
+        }
+        let step = ty(o).is_some_and(|t| gate.headed.contains(&t));
+        if step && owner(o).is_some_and(is_cascade) {
+            return;
+        }
+        // A division referenced as a step somewhere: what its message does
+        // where it is written is open.
+        if step && name_of(o).is_some_and(|name| referenced.contains_key(&name)) {
+            return;
+        }
+        // A reference is warned of where it is written.
+        let at = if d.kind(n) == NodeKind::Macro { n } else { o };
+        warn(
+            at,
+            "A <cascadeMessage> here is not drawn: it is shown only directly in a cascade or in a step of one.",
+        );
+    };
+    for &m in &messages {
+        if in_setup(m) {
+            // A reference to it is a message where the reference is.
+            if let Some(name) = name_of(m)
+                && let Some(refs) = referenced.get(&name)
+            {
+                for &r in refs {
+                    if !in_setup(r) {
+                        place(r);
+                    }
+                }
+            }
+            continue;
+        }
+        place(m);
+    }
+    found
 }
 
 /// The elements inside one whose children are source it shows as text

@@ -215,7 +215,12 @@ impl View {
         // renders one; no text, and nothing else.
         let as_list = is_tag(doc, owner, "section") && r.num(owner, "asList") == 1.0;
         for child in self.in_order(r, c) {
-            if held && !matches!(child, Child::Component(k) if is_tag(doc, k, "cascadeMessage")) {
+            // A group, a repeat or a case is looked through: what it puts
+            // in the step is filtered the same way.
+            if held
+                && !matches!(child, Child::Component(k) if is_tag(doc, k, "cascadeMessage")
+                    || matches!(doc.component_type(k).tag(), "group" | "repeat" | "repeatForSequence" | "case" | "conditionalContent" | "select"))
+            {
                 continue;
             }
             if as_list && !matches!(child, Child::Component(k) if is_list_item(doc, k)) {

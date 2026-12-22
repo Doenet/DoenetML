@@ -163,9 +163,10 @@ spec! {
         diagnostics["cells-bad-math"]
     }
 
-    case "more than two points are refused" {
+    case "points past the second are ignored, with a warning at through" {
         doenet r#"<graph><line name="l" through="(0,0) (1,1) (2,2)"/></graph>"#;
-        diagnostics["cells-unsupported"]
+        diagnostics["cells-ignored-attribute"]
+        expect { "l.slope" = 1 }
     }
 
     case "a bare copy shares the line" {
