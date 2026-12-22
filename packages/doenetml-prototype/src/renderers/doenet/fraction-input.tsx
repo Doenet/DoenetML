@@ -6,6 +6,7 @@ import {
     useInputValidationState,
     withValidationState,
 } from "./_input-credit";
+import { useElementHtmlId } from "./ref";
 import { useT } from "../../i18n";
 import { suffixedId } from "../utils";
 // `DoenetViewer`'s own stylesheets for the fraction and its boxes, so the
@@ -36,10 +37,17 @@ export const FractionInput: BasicComponentWithPassthroughChildren<
         useInputValidationState(creditAchieved),
         t,
     );
+    // Its own label, then a `<label for>` written apart from it.
+    const externalLabelHtmlId = useElementHtmlId(
+        node.data.props.externalLabelElementId,
+    );
     const boxes = React.Children.toArray(children);
     const labelId = suffixedId(htmlId, "-label");
     const hasLabel = !!label?.trim();
     const end = labelPosition === "end";
+    const labelledBy = [hasLabel ? labelId : null, externalLabelHtmlId]
+        .filter(Boolean)
+        .join(" ");
     // In the span `DoenetViewer`'s `<label>` component draws.
     const labelElement = hasLabel ? (
         <span
@@ -62,9 +70,9 @@ export const FractionInput: BasicComponentWithPassthroughChildren<
         >
             <div className="fraction-input" id={htmlId}>
                 <table
-                    aria-labelledby={hasLabel ? labelId : undefined}
-                    aria-label={hasLabel ? undefined : shortDescription}
-                    aria-description={hasLabel ? shortDescription : undefined}
+                    aria-labelledby={labelledBy || undefined}
+                    aria-label={labelledBy ? undefined : shortDescription}
+                    aria-description={labelledBy ? shortDescription : undefined}
                 >
                     <tbody>
                         <tr>
