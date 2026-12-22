@@ -51,19 +51,6 @@ fn repeats_1_1_value_name_and_index_name_must_differ() {
     assert!(message.contains("valueName"), "{message}");
 }
 
-/// REFERENCES-1.9: an extend is the same component again. An extend of a
-/// repeat is not built that way yet, so it is refused, not built empty. An
-/// extend of an answer is the same answer
-/// (`references_1_9_an_extend_of_an_answer_is_the_same_answer`).
-#[test]
-fn references_1_9_an_extend_of_a_repeat_is_refused() {
-    let (code, _) = load_error(
-        r#"<repeatForSequence name="r" from="1" to="3" valueName="v"><number>$v</number></repeatForSequence>
-           <repeatForSequence name="b" extend="$r"/>"#,
-    );
-    assert_eq!(code, "cells-banned");
-}
-
 /// REFERENCES-2.2: a boolean extends only a boolean value; of a number or a text it
 /// is refused, where it read the cell as a boolean.
 #[test]
@@ -1366,4 +1353,43 @@ fn copies_1_1_a_copy_of_an_answer_grades_on_its_own() {
     doc.act(a, "submitAnswer", &[]);
     assert_eq!(v(&doc, "a", "creditAchieved"), 0.0);
     assert_eq!(v(&doc, "b", "creditAchieved"), 1.0);
+}
+
+/// REFERENCES-1.9: an extend of a repeat is the repeat again, rebuilt
+/// where it stands: it shows the same iterations, takes presentation
+/// settings, and refuses what would make other iterations (`for`: e0056;
+/// content: e0057) or what it would make anew (a draw, an input).
+#[test]
+fn references_1_9_an_extend_of_a_repeat() {
+    let doc = load(
+        r#"<repeat name="r" for="1 2 3" valueName="v"><number>$v^2</number></repeat>
+           <p name="p"><repeat extend="$r" displayWithCommas="false"/></p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "149");
+    for (src, code) in [
+        (
+            r#"<repeat name="r" for="1 2" valueName="v"><math>$v</math></repeat><repeat extend="$r" for="3 4"/>"#,
+            "doenet-e0056",
+        ),
+        (
+            r#"<repeat name="r" for="1 2" valueName="v">$v</repeat><repeat extend="$r"><math>9</math></repeat>"#,
+            "doenet-e0057",
+        ),
+        (
+            r#"<repeat name="r" for="1 2" valueName="v"><selectRandomNumbers/></repeat><repeat extend="$r"/>"#,
+            "cells-unsupported",
+        ),
+        (
+            r#"<repeat name="r" for="1 2" valueName="v"><mathInput/></repeat><repeat extend="$r"/>"#,
+            "cells-unsupported",
+        ),
+    ] {
+        let doc = load(src).unwrap();
+        assert!(
+            doc.diagnostics().iter().any(|d| d.code == code),
+            "{src}: {:?}",
+            doc.diagnostics()
+        );
+    }
 }
