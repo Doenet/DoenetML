@@ -174,9 +174,14 @@ function rootOf(nodes) {
     );
 }
 
-/** The frame the `document` renderer draws around the root is page chrome,
- * as it is in the JavaScript viewer, where `DoenetViewer` draws it. */
+/** Components by their canonical names, and the frame the `document`
+ * renderer draws around the root as page chrome, as it is in the
+ * JavaScript viewer, where `DoenetViewer` draws it. */
 function frameAsPage(nodes) {
+    nodes = nodes.map((n) => {
+        const comp = canonicalComp(n.comp);
+        return comp === n.comp ? n : { ...n, comp };
+    });
     const root = rootOf(nodes);
     if (!root) return nodes;
     const i = nodes.indexOf(root);
@@ -184,6 +189,41 @@ function frameAsPage(nodes) {
     return nodes.map((n, k) =>
         k < i && n.comp === "document" ? { ...n, comp: "(page)" } : n,
     );
+}
+
+/**
+ * One name per renderer in both viewers. The cells core's parser writes
+ * `<section>`, `<problem>` and the other sectioning tags as `<division>`
+ * (cells-core's `containers/section.rs`), `<integer>` as `<number>` and
+ * `<me>` as `<md>`, so the prototype names their elements by the canonical
+ * tag; the JavaScript viewer names them by the author's tag.
+ */
+const SECTION_TAGS = [
+    "section",
+    "subsection",
+    "subsubsection",
+    "problem",
+    "exercise",
+    "example",
+    "question",
+    "activity",
+    "definition",
+    "note",
+    "theorem",
+    "paragraphs",
+    "objectives",
+    "part",
+    "task",
+    "problems",
+    "exercises",
+];
+const ALIASES = new Map([
+    ...SECTION_TAGS.map((t) => [t, "division"]),
+    ["integer", "number"],
+    ["me", "md"],
+]);
+export function canonicalComp(comp) {
+    return ALIASES.get(comp) ?? comp;
 }
 
 /** Compare two renders (`js`, `prototype`) of one document. */
