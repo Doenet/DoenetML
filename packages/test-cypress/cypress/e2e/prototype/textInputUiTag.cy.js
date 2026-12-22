@@ -520,7 +520,7 @@ describe("Prototype textInput UI Tests", { tags: ["@group1"] }, function () {
 
     knownFailure(
         "#2934",
-        "a textInput has no focused prop on the cells core",
+        "a textInput has no focused prop on the cells core (CORE-REQUESTS row 42)",
         "focused state variable is not saved to database (doNotSave)",
         () => {
             const doenetML = `
