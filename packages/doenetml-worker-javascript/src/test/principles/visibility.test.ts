@@ -323,12 +323,13 @@ async function leaks(source: Source): Promise<string[]> {
             ),
         );
         for (const [i, step] of (source.steps ?? []).entries()) {
-            // This check doesn't move the document's clock, and a load
-            // makes a new bridge.
+            // This check doesn't move the document's clock or take a
+            // reader's style overrides, and a load makes a new bridge.
             if (
                 step.do === "load" ||
                 step.do === "reload" ||
-                step.do === "wait"
+                step.do === "wait" ||
+                step.do === "setStyleOverrides"
             ) {
                 break;
             }

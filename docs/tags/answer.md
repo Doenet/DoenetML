@@ -4661,13 +4661,6 @@ steps:
     - { do: submit, name: a, expect: { shows: "[1] [graph] [answer] 3 1" } }
     - { do: typeMath, name: mi, value: "4", expect: {} }
     - { do: submit, name: a, expect: { shows: "[4] [graph] [answer] 3 0" } }
-expectedFailures:
-    cells:
-        ref: "#2982"
-        reason: "a coordinate marked isResponse grades, but the response it submits reads as a blank"
-        fails:
-            - "after step 2 (submit): shows"
-            - "after step 4 (submit): shows"
 ```
 
 ```yaml case
@@ -4786,7 +4779,7 @@ expectedFailures:
             - 'after the load: no warning at "isResponse'
     cells:
         ref: "#2982"
-        reason: "a <p> has no isResponse property"
+        reason: "a <p> has no isResponse property: a derived prop (ADR 0127) is declared per type, and isResponse would be one of every type, true where an award designates the component"
         fails:
             - "after the load: $r[1].p.isResponse is"
             - "after the load: $r[2].p.isResponse is"
@@ -4864,13 +4857,6 @@ steps:
     - { do: submit, name: a, expect: { shows: "[x^2] [answer] 1", references: [{ ref: $a.submittedResponse, value: x^2 }] } }
     - { do: typeMath, name: userFormula, value: 3x^2, expect: {} }
     - { do: submit, name: a, expect: { shows: "[3x^2] [answer] 0", references: [{ ref: $a.submittedResponse, value: 3x^2 }] } }
-expectedFailures:
-    cells:
-        ref: "#2982"
-        reason: "a function marked isResponse grades, but the response it submits is a blank, not its formula"
-        fails:
-            - "after step 2 (submit): $a.submittedResponse is"
-            - "after step 4 (submit): $a.submittedResponse is"
 ```
 
 ### answer.is-response-not-passed: a designation isn't passed on by a reference to what is designated
@@ -4978,7 +4964,7 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'unexpected error cells-dynamic-index at "<answer name=\"a2\"><award'
-            - "after step 3 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
+            - "after step 3 (submit): Error: the cells bridge has no renderer action _error.submitAnswer that the core API's adapter translates"
 ```
 
 ```yaml case
@@ -5007,7 +4993,7 @@ expectedFailures:
             - "after the load: shows"
             - 'unexpected error cells-dynamic-index at "<answer name=\"a2\"><award'
             - 'unexpected error cells-dynamic-index at "<answer name=\"a3\"><award'
-            - "after step 3 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
+            - "after step 3 (submit): Error: the cells bridge has no renderer action _error.submitAnswer that the core API's adapter translates"
 ```
 
 ```yaml case
@@ -5130,17 +5116,6 @@ steps:
           references:
               - { ref: $m, value: pi/3 }
               - { ref: $A2.radians, value: pi/3 }
-expectedFailures:
-    cells:
-        ref: "#3680"
-        reason: "an angle alone in a considerAsResponses is taken with no diagnostic, but records nothing: the submitted response stays a blank"
-        fails:
-            - "after step 1 (submit): shows"
-            - "after step 1 (submit): $m is"
-            - "after step 1 (submit): $A2.radians is"
-            - "after step 2 (reload): shows"
-            - "after step 2 (reload): $m is"
-            - "after step 2 (reload): $A2.radians is"
 ```
 
 ```yaml case
@@ -5181,13 +5156,6 @@ steps:
     - { do: drag, name: P, to: [3, -2], expect: {} }
     - { do: submit, name: ans, expect: { shows: "[graph] [answer] (3,-2)" } }
     - { do: reload, expect: { shows: "[graph] [answer] (3,-2)" } }
-expectedFailures:
-    cells:
-        ref: "#3706"
-        reason: "a submitted point response shows a blank (item 6)"
-        fails:
-            - "after step 2 (submit): shows"
-            - "after step 3 (reload): shows"
 ```
 
 ```yaml case
@@ -5495,15 +5463,6 @@ steps:
     - { do: drag, name: P, to: [3, -3], expect: { shows: "[graph] [answer] 3 | ＿" } }
     - { do: submit, name: a, expect: { shows: "[graph] [answer] 3 | 3" } }
     - { do: drag, name: P, to: [2, -3], expect: { shows: "[graph] [answer] 2 | 3" } }
-expectedFailures:
-    cells:
-        ref: "#3706"
-        reason: "a response from a point's coordinate is NaN now and a blank once submitted"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (drag): shows"
-            - "after step 2 (submit): shows"
-            - "after step 3 (drag): shows"
 ```
 
 ### answer.submitted-response: a submission records the responses as they are, kept until the next

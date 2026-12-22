@@ -20,9 +20,16 @@ component that renders a triangle when nested inside a [`<graph>{:dn}`](graph.md
 ```doenet-editor-horiz
 <graph size="small" xMin="-2" xMax="2" yMin="-2" yMax="2">
   <shortDescription>A graph of a default triangle</shortDescription>
-  <triangle/>
+  <triangle name="t"/>
 </graph>
 ```
+
+```yaml expect
+expect:
+    renders:
+        t: { vertices: [[0, 1], [1, 0], [0, 0]] }
+```
+
 
 
 
@@ -47,9 +54,24 @@ The default `<triangle>{:dn}` has vertices at $(0,0), (1,0)$ and $(0,1)$
   <point name="C" styleNumber="5">(7,2)
     <constrainToGrid/>
   </point>
-  <triangle vertices="$A $B $C" filled styleNumber="2"/>
+  <triangle name="t" vertices="$A $B $C" filled styleNumber="2"/>
 </graph>      
 ```
+
+```yaml expect
+expect:
+    renders:
+        t: { vertices: [[-5, -3], [1, 6], [7, 2]], filled: true }
+steps:
+    - do: drag
+      name: t
+      to: [[-4.3, -2.3], [1.7, 6.7], [7.7, 2.7]]
+      expect:
+          renders:
+              t: { vertices: [[-4, -2], [2, 7], [8, 3]] }
+              A: { coords: [-4, -2] }
+```
+
 
 
 
@@ -83,6 +105,12 @@ The vertices of a `<triangle>{:dn}` are predefined as constrained points, thereb
 
 ```
 
+```yaml expect
+expect:
+    shows: "[graph: triangle] Graph just the vertices: [graph: point, point, point] vertices = (0,0), (2,3), (-1,5) vertices[2] = (2,3) vertices[2][2] = 3"
+```
+
+
 
 
 The `vertices` attribute takes a list of points as its input.
@@ -107,6 +135,15 @@ The `vertices` attribute takes a list of points as its input.
 <p><c>filled</c> = $p1.filled</p>
 ```
 
+```yaml expect
+expect:
+    shows: "[graph: triangle, triangle, triangle, triangle, triangle, triangle] filled = true"
+    renders:
+        p1: { filled: true, style: { fillColor: "#1f5dff" } }
+        p2: { filled: true, style: { fillColor: "#D4042D" } }
+```
+
+
 
 
 The `filled` attribute renders the triangle with default shading to match the styleNumber.
@@ -129,6 +166,28 @@ The `filled` attribute renders the triangle with default shading to match the st
 <p>Red triangle: <c>draggable</c> = $tri2.draggable</p> 
 ```
 
+```yaml expect
+expect:
+    shows: "Try dragging each of the triangles. [graph: triangle, triangle] Blue triangle: draggable = true Red triangle: draggable = false"
+    renders:
+        tri1: { movable: true }
+        tri2: { movable: false }
+steps:
+    - do: drag
+      name: tri1
+      to: [[-5, 3], [-2, -1], [4, 6]]
+      expect:
+          renders:
+              tri1: { vertices: [[-5, 3], [-2, -1], [4, 6]] }
+    - do: drag
+      name: tri2
+      to: [[7, -4], [5, 8], [3, 3]]
+      expect:
+          renders:
+              tri2: { vertices: [[6, -5], [4, 7], [2, 2]] }
+```
+
+
 
 
 The `draggable` attribute determines whether the `<triangle>{:dn}` can be dragged around the `<graph>{:dn}`. All graphical objects are draggable by default.
@@ -150,6 +209,36 @@ The `draggable` attribute determines whether the `<triangle>{:dn}` can be dragge
 <p>Blue triangle: <c>verticesDraggable</c> = $tri1.verticesDraggable</p>
 <p>Red triangle: <c>verticesDraggable</c> = $tri2.verticesDraggable</p> 
 ```
+
+```yaml expect
+expect:
+    shows: "Try dragging each of the triangles and their vertices. [graph: triangle, triangle] Blue triangle: verticesDraggable = true Red triangle: verticesDraggable = false"
+    renders:
+        tri1: { verticesMovable: [true, true, true] }
+        tri2: { movable: true, verticesMovable: [false, false, false] }
+steps:
+    - do: drag
+      name: tri2
+      to: [[5, -4], [3, 8], [1, 3]]
+      expect:
+          renders:
+              tri2: { vertices: [[5, -4], [3, 8], [1, 3]] }
+    - do: drag
+      name: tri2
+      part: 1
+      to: [0, 0]
+      expect:
+          renders:
+              tri2: { vertices: [[5, -4], [3, 8], [1, 3]] }
+    - do: drag
+      name: tri1
+      part: 1
+      to: [-5, 1]
+      expect:
+          renders:
+              tri1: { vertices: [[-5, 1], [-3, -2], [3, 5]] }
+```
+
 
 
 
@@ -198,6 +287,20 @@ Vertices are draggable by default. Use the `verticesDraggable` attribute set to 
     </ul>
 ```
 
+```yaml expect
+expect:
+    renders:
+        tri1: { label: tri1, movable: false, verticesMovable: [false, false, false], style: { lineColor: "#D4042D", labelColor: "#D4042D" } }
+        tri2: { label: tri2, movable: true, style: { lineColor: "#a6510c", labelColor: "#a6510c" } }
+steps:
+    - do: setBoolean
+      name: hideTriangle1
+      value: true
+      expect:
+          shows: "[graph: circle, triangle] [true] Standard graphical attributes: hide fixLocation layer (0) is default value. styleNumber 1 - 6 applyStyleToLabel labelIsName"
+```
+
+
 
 
 The uses of the following standard graphical attributes are illustrated: `hide`, `fixLocation`, `layer`, `styleNumber`, `applyStyleToLabel` and `labelIsName`.
@@ -225,6 +328,12 @@ The uses of the following standard graphical attributes are illustrated: `hide`,
 <p><c>fillStyleDescription</c> = $tri1.fillStyleDescription</p>
 <p><c>borderStyleDescription</c> = $tri1.borderStyleDescription</p>
 ```
+
+```yaml expect
+expect:
+    shows: "[graph: triangle] styleDescription = filled orange styleDescriptionWithNoun = filled orange triangle fillStyleDescription = orange borderStyleDescription = orange"
+```
+
 
 
 
