@@ -327,6 +327,50 @@ describe("the prototype's host API", () => {
         expect(initializedCallback).toHaveBeenCalledTimes(1);
     });
 
+    it("replaces the diagnostics with none of the source that failed (#3998)", async () => {
+        const fail = { setSource: false, returnDast: false };
+        failingWorker(fail);
+        const setDiagnosticsCallback = vi.fn();
+        const documentStructureCallback = vi.fn();
+        store.instance.host = {
+            ...HOST,
+            setDiagnosticsCallback,
+            documentStructureCallback,
+        };
+        const loadSource = (source: string) =>
+            store.dispatch(
+                dastActions.setSourceAndStartWorker({
+                    source,
+                    flags: defaultFlags,
+                }),
+            );
+
+        await loadSource("<p>loads</p>");
+        expect(setDiagnosticsCallback.mock.calls).toEqual([
+            [[], "<p>loads</p>"],
+        ]);
+
+        // The editor shows none of the previous source's against this one,
+        // and gets no structure to save, as with `DocViewer`.
+        documentStructureCallback.mockClear();
+        fail.returnDast = true;
+        await loadSource("<p>fails</p>");
+        expect(setDiagnosticsCallback.mock.calls[1]).toEqual([
+            [],
+            "<p>fails</p>",
+        ]);
+        expect(documentStructureCallback).not.toHaveBeenCalled();
+
+        // Once a load, as `coreStartFailedCallback`.
+        fail.setSource = true;
+        await loadSource("<p>fails again</p>");
+        expect(setDiagnosticsCallback.mock.calls[2]).toEqual([
+            [],
+            "<p>fails again</p>",
+        ]);
+        expect(setDiagnosticsCallback).toHaveBeenCalledTimes(3);
+    });
+
     it("tells the host when the worker cannot be created", async () => {
         const url = doenetGlobalConfig.doenetCellsWorkerUrl;
         doenetGlobalConfig.doenetCellsWorkerUrl = null;

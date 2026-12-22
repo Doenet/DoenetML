@@ -8,12 +8,15 @@
 // The prototype's entry first: its modules import one another in a cycle
 // that only resolves in the order the entry sets.
 import "../src/index";
-import React from "react";
+import React, { act } from "react";
+import { createRoot } from "react-dom/client";
+import { stripBidiIsolates } from "@doenet/i18n";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { renderToString } from "react-dom/server";
 import { Provider } from "react-redux";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
+import { defaultHost } from "../src/host";
 import { createDoenetStore } from "../src/state/store";
 import { dastActions } from "../src/state/redux-slices/dast";
 import { Element } from "../src/renderers";
@@ -29,7 +32,11 @@ const store = createDoenetStore();
 const packages = resolve(__dirname, "../..");
 const read = (file: string) =>
     readFileSync(resolve(packages, "i18n/locales/es", file), "utf-8");
-const SPANISH = { es: [read("chrome.ftl"), read("content.ftl")].join("\n") };
+const SPANISH = {
+    es: [read("chrome.ftl"), read("content.ftl"), read("diagnostics.ftl")].join(
+        "\n",
+    ),
+};
 
 beforeAll(async () => {
     await initCellsCore(
@@ -113,5 +120,44 @@ describe("the prototype's UI strings in the host's uiLocale", () => {
         const documentSpanish = render(button, { documentLocale: "es" });
         expect(documentSpanish).toContain("Correcto");
         expect(documentSpanish).not.toContain("attempts remaining");
+    });
+
+    it("hand the host its diagnostics in the chrome's language (#3997)", async () => {
+        (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+        const setDiagnosticsCallback = vi.fn();
+        store.instance.host = { ...defaultHost, setDiagnosticsCallback };
+        const root = createRoot(window.document.createElement("div"));
+        const mount = (uiLocale: string) =>
+            act(() =>
+                root.render(
+                    <Provider store={store}>
+                        <DocumentI18nProvider
+                            uiLocale={uiLocale}
+                            localeResources={SPANISH}
+                        />
+                    </Provider>,
+                ),
+            );
+        const lastMessages = () =>
+            (
+                setDiagnosticsCallback.mock.lastCall![0] as {
+                    message: string;
+                }[]
+            ).map((d) => stripBidiIsolates(d.message));
+
+        await mount("es");
+        await load(`<p>$nope</p>`);
+        expect(lastMessages()).toContain(
+            "No se encontró ningún referente para la referencia: `$nope`",
+        );
+        expect(setDiagnosticsCallback.mock.lastCall![1]).toBe(`<p>$nope</p>`);
+
+        // A new language sends them again, in it.
+        const calls = setDiagnosticsCallback.mock.calls.length;
+        await mount("en");
+        expect(setDiagnosticsCallback.mock.calls.length).toBe(calls + 1);
+        expect(lastMessages().join("\n")).not.toContain("No se encontró");
+        act(() => root.unmount());
+        store.instance.host = defaultHost;
     });
 });

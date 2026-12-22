@@ -11,7 +11,7 @@ import type { DiagnosticRecord } from "@doenet/utils";
 import { doenetGlobalConfig } from "../../../global-config";
 import type { RootState } from "../../store";
 import type { CoreWorker, DoenetInstance } from "../../instance";
-import { isStaleLoad } from "../../instance";
+import { isStaleLoad, sendDiagnostics } from "../../instance";
 import { _coreReducerActions, selfSelector } from "./slice";
 import { _dastReducerActions } from "../dast";
 import { DoenetMLFlags, defaultFlags } from "../../../DoenetML";
@@ -52,6 +52,13 @@ export function enterErrorState(
  * core cannot load the same way, since a host that waits for each
  * document to start (`@doenet/standalone`'s boot slots) waits for either
  * `initializedCallback` or this.
+ *
+ * The host's diagnostics are replaced too, with none, of the source that
+ * failed (#3998): the editor replaces its list only when called, and would
+ * otherwise keep the previous source's, at that source's positions.
+ * `DocViewer` sends none on a failed load; a document with errors is not
+ * one, since it loads with them. Its structure is not sent, as `DocViewer`
+ * does not: there is none, so the editor's save after "Update" is skipped.
  */
 export function failLoad(
     dispatch: (action: unknown) => unknown,
@@ -62,6 +69,13 @@ export function failLoad(
     enterErrorState(dispatch, instance);
     if (instance.startFailureReportedFor === instance.loadGeneration) return;
     instance.startFailureReportedFor = instance.loadGeneration;
+    if (instance.loadSource !== undefined) {
+        try {
+            sendDiagnostics(instance, [], instance.loadSource);
+        } catch (e) {
+            console.warn("Error in the host's setDiagnosticsCallback", e);
+        }
+    }
     const { activityId, docId } = instance.host;
     instance.host.coreStartFailedCallback?.({ activityId, docId });
 }
@@ -255,12 +269,8 @@ export const coreThunks = {
             const loadedSource = source ?? getState().dast.source;
             // Always, `[]` too: the editor replaces its list with each call,
             // and shows its summary once it has had one.
-            instance.diagnosticsSent = {
-                json: JSON.stringify(diagnostics),
-                source: loadedSource,
-            };
             try {
-                host.setDiagnosticsCallback?.(diagnostics, loadedSource);
+                sendDiagnostics(instance, diagnostics, loadedSource);
             } catch (e) {
                 console.warn("Error in the host's setDiagnosticsCallback", e);
             }
@@ -369,6 +379,5 @@ async function refreshDiagnostics(
     if (isStaleLoad(instance, generation) || !sent) return;
     const json = JSON.stringify(diagnostics);
     if (json === sent.json) return;
-    instance.diagnosticsSent = { json, source: sent.source };
-    instance.host.setDiagnosticsCallback?.(diagnostics, sent.source);
+    sendDiagnostics(instance, diagnostics, sent.source);
 }

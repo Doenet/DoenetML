@@ -10,10 +10,12 @@
  */
 import React from "react";
 import type { DastRoot } from "@doenet/parser";
-import { useAppSelector } from "./state/hooks";
+import { useAppSelector, useAppStore } from "./state/hooks";
+import { sendDiagnostics } from "./state/instance";
 import {
     CATALOG_NAMESPACES,
     DEFAULT_LOCALE,
+    createDiagnosticFormatter,
     EN_CHROME_TRANSLATOR,
     createChromeTranslator,
     directionOf,
@@ -173,6 +175,31 @@ export function authoredDocumentLang(dast: DastRoot): string | undefined {
 }
 
 /**
+ * The host's diagnostics in the chrome's language, as `DocViewer` renders
+ * them (#3997): the store's instance formats each one sent from now on
+ * with `translate`, and those already sent are sent again in a new
+ * language, since nothing else would resend them.
+ */
+function useDiagnosticsLanguage(translate: Translator, locale: string) {
+    const store = useAppStore();
+    React.useEffect(() => {
+        const instance = store.instance;
+        instance.formatDiagnostic = createDiagnosticFormatter(
+            translate,
+            locale,
+        );
+        const sent = instance.diagnosticsSent;
+        if (sent && sent.raw.length > 0) {
+            try {
+                sendDiagnostics(instance, sent.raw, sent.source);
+            } catch (e) {
+                console.warn("Error in the host's setDiagnosticsCallback", e);
+            }
+        }
+    }, [store, translate, locale]);
+}
+
+/**
  * The translators inside the document, as `DocViewer` nests them: the
  * chrome in `uiLocale`, else the document's language, which is its
  * `<document lang>`, else `documentLocale`; and the document's language
@@ -199,6 +226,7 @@ export function DocumentI18nProvider({
     );
     const chrome = useChromeI18n(chromeLocale, catalogs);
     const content = useChromeI18n(contentLocale, catalogs);
+    useDiagnosticsLanguage(chrome.translate, chrome.locale);
     return (
         <I18nContext.Provider value={chrome}>
             <ContentI18nContext.Provider value={content.translate}>

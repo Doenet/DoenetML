@@ -95,6 +95,7 @@ export const dastThunks = {
             // the worker no more, and what it gets back is dropped
             // (`DoenetInstance.loadGeneration`).
             const generation = ++instance.loadGeneration;
+            instance.loadSource = source;
             instance.diagnosticsSent = undefined;
             leaveErrorState(dispatch, getState(), instance);
             // Each step stops the load when it fails, or when another load
