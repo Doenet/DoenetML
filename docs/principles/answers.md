@@ -2944,9 +2944,8 @@ steps:
 expectedFailures:
     cells:
         ref: "#3668"
-        reason: "lists marked isResponse grade, but after the second submit their responses are errors and counted wrong"
+        reason: "a list of maths marked isResponse is one response, but an entry of it can't be reached by an index, and a list of booleans marked so is its references' responses"
         fails:
-            - 'after step 12 (submit): $a.numSubmittedResponses is [2], expected 1'
             - 'after step 12 (submit): $a.submittedResponse[1] is ["<_error> with no value"], expected "x'
             - 'after step 12 (submit): $a.submittedResponse[2] is ["<_error> with no value"], expected "z'
             - 'after step 12 (submit): $c.submittedResponse[2] is ["<_error> with no value"], expected true'
