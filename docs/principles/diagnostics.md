@@ -401,7 +401,7 @@ expect:
           code: doenet-w0107
 expectedFailures:
     cells:
-        ref: "#NEW-spreadsheet-unused-child"
+        ref: "#4137"
         reason: "no warning, and the text and tags are drawn as cells"
         fails:
             - "after the load: shows"

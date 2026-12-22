@@ -442,7 +442,7 @@ expect:
         - { ref: $s.numRows, value: 2 }
 expectedFailures:
     js:
-        ref: "#NEW-spreadsheet-place-number"
+        ref: "#4136"
         reason: "a rowNum or colNum that isn't whole places the cell nowhere, and the cell after it"
         fails:
             - "after the load: $s.cellA2.text is"
@@ -476,7 +476,7 @@ expect:
         - { ref: $s.cellB2.text, value: c }
 expectedFailures:
     js:
-        ref: "#NEW-spreadsheet-place-number"
+        ref: "#4136"
         reason: "no diagnostic, and a rowNum or colNum below 1 places the cell nowhere"
         fails:
             - "after the load: $s.cellB1.text is"
@@ -945,7 +945,7 @@ expect:
         - { ref: $s.cellC1.text, value: "true" }
 expectedFailures:
     cells:
-        ref: "#NEW-cell-prefill-reference"
+        ref: "#4032, #3367"
         reason: "a reference in a cell's prefill is refused (cells-banned), and a spreadsheet has no cell properties"
         fails:
             - "after the load: shows"

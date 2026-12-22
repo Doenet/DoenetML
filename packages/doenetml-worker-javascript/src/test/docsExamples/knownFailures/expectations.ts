@@ -2073,5 +2073,41 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
                 "after the load: $s.fixedColumnsLeft is",
             ],
         },
+        "reference/spreadsheet.mdx#cc72bf93db": {
+            ref: "#2970",
+            reason: "a spreadsheet is drawn as a plain table: a formula is drawn as written, not computed",
+            fails: [
+                "after the load: renders s: rows[1][3] is",
+                "after the load: renders s: rows[2][3] is",
+                "after the load: renders s: rows[3][1] is",
+                "after the load: renders s: rows[3][3] is",
+            ],
+        },
+        "reference/spreadsheet.mdx#49740ada05": {
+            ref: "#2970",
+            reason: "a spreadsheet is drawn as a plain table, which a reader can't type into",
+            fails: ["after the load: renders s: editable is"],
+        },
+        "reference/spreadsheet.mdx#3038281fb7": {
+            ref: "#2970",
+            reason: "a spreadsheet is drawn as a plain table: only the rows written, and nothing a reader can type into",
+            fails: [
+                "after the load: renders s: rows: 3 drawn",
+                "after the load: renders s: editable is",
+                "after the load: renders s: fixedCells is",
+            ],
+        },
+        "reference/spreadsheet.mdx#afb7891f78": {
+            ref: "#2970",
+            reason: "a spreadsheet is drawn as a plain table: no width, and an empty one has no rows or columns",
+            fails: [
+                "after the load: renders s: width is",
+                "after the load: renders s: numRows is",
+                "after the load: renders s: numColumns is",
+                "after the load: renders t: width is",
+                "after the load: renders t: numRows is",
+                "after the load: renders t: numColumns is",
+            ],
+        },
     },
 };

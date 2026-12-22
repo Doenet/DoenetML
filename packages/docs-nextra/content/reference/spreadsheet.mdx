@@ -232,7 +232,7 @@ the widths and the spreadsheet scrolls sideways.
 
 
 ```doenet-editor-horiz
-<spreadsheet minNumRows="3" minNumColumns="3">
+<spreadsheet name="s" minNumRows="3" minNumColumns="3">
   <row>
     <cell>2</cell>
     <cell>2</cell>
@@ -251,6 +251,17 @@ the widths and the spreadsheet scrolls sideways.
 </spreadsheet>
 ```
 
+```yaml expect
+expect:
+    renders:
+        s:
+            kind: spreadsheet
+            rows:
+                - ["2", "2", "4"]
+                - ["4", "5", "20"]
+                - ["0.5", "", "24"]
+```
+
 
 
 Spreadsheet computation formulas can be entered directly into an individual `<cell>{:dn}` component. 
@@ -266,7 +277,7 @@ Try directly entering a formula into cell B3 that references one or more of the 
 
 
 ```doenet-editor-horiz
-<spreadsheet minNumRows="4" minNumColumns="3">
+<spreadsheet name="s" minNumRows="4" minNumColumns="3">
   <row header>
     <cell>Name</cell>
     <cell>Species</cell>
@@ -290,6 +301,21 @@ Try directly entering a formula into cell B3 that references one or more of the 
 </spreadsheet>
 ```
 
+```yaml expect
+expect:
+    renders:
+        s:
+            kind: spreadsheet
+            rows:
+                - [Name, Species, Home]
+                - [Gandalf, wizard, Valinor]
+                - [Legolas, elf, Mirkwood]
+                - [Frodo, hobbit, the Shire]
+            headerCells: [A1, B1, C1]
+            editable: true
+            fixedCells: []
+```
+
 
 
 Add `header` to a `<row>{:dn}` and its cells are drawn in bold. A header row can still be edited
@@ -304,7 +330,7 @@ screen reader as headers for the columns beneath them.
 
 
 ```doenet-editor-horiz
-<spreadsheet minNumRows="4" minNumColumns="4">
+<spreadsheet name="s" minNumRows="4" minNumColumns="4">
   <row header>
     <cell>Trial</cell>
     <cell>Time</cell>
@@ -324,6 +350,20 @@ screen reader as headers for the columns beneath them.
     <cell fixed>= C3/B3</cell>
   </row>
 </spreadsheet>
+```
+
+```yaml expect
+expect:
+    renders:
+        s:
+            kind: spreadsheet
+            rows:
+                - [Trial, Time, Distance, Speed]
+                - ["1", "2", "10", "5"]
+                - ["2", "4", "18", "4.5"]
+                - ["", "", "", ""]
+            editable: true
+            fixedCells: [A2, D2, A3, D3]
 ```
 
 
@@ -364,8 +404,15 @@ the `minNumRows` and the `minNumColumns` attributes.
 
 
 ```doenet-example
-<spreadsheet/>
-<spreadsheet width="50%"/>    
+<spreadsheet name="s"/>
+<spreadsheet name="t" width="50%"/>    
+```
+
+```yaml expect
+expect:
+    renders:
+        s: { kind: spreadsheet, width: 100%, numRows: 4, numColumns: 4 }
+        t: { kind: spreadsheet, width: 50%, numRows: 4, numColumns: 4 }
 ```
 
 

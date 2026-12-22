@@ -36,7 +36,7 @@
  * Neither core is asked to send the same props as the other: the
  * description says, in the same fields, what is drawn.
  */
-import { HyperFormula } from "hyperformula";
+import { vi } from "vitest";
 import type {
     HeadlessFlatDast,
     HeadlessFlatDastContent,
@@ -45,6 +45,20 @@ import type {
 } from "@doenet/utils";
 import { canonicalShows, showsOf } from "./shows";
 import { elementDrawn } from "./correctness";
+
+/**
+ * HyperFormula itself, never a mock of it. Most test files mock
+ * `hyperformula` (`__mocks__/hyperformula.ts`, so the JavaScript core's
+ * `evaluatedCells` doesn't build a formula engine in every test), the
+ * docs-example runners (`src/test/docsExamples/`) and `runCase.test.ts`
+ * among them; a mock computes no formula, and a grid read under it would
+ * draw nothing true. `vi.importActual` loads the real module whether or not
+ * the file that imports this one mocks it, and leaves that file's mock, and
+ * so what the core computes there, as it is.
+ */
+const { HyperFormula } =
+    await vi.importActual<typeof import("hyperformula")>("hyperformula");
+type HyperFormula = InstanceType<typeof HyperFormula>;
 
 type Element = HeadlessFlatDastElement | HeadlessFlatDastError;
 

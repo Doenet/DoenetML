@@ -576,7 +576,7 @@ expect:
         - { level: warning, marks: "$s[1]", code: doenet-w0182 }
 expectedFailures:
     cells:
-        ref: "#NEW-spreadsheet-index, #3367"
+        ref: "#4138, #3367"
         reason: "an index on a spreadsheet is an error (cells-not-indexable), and it has no cells property"
         fails:
             - "after the load: shows"

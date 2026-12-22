@@ -281,7 +281,7 @@ steps:
               - { ref: $coords.text, value: "(3, 2)" }
 expectedFailures:
     cells:
-        ref: "#NEW-cell-math-tuple, #3367"
+        ref: "#3444, #3367"
         reason: "a cell's math is one value, so a point's coords from it is an arity error and draws nothing; a spreadsheet has no cell properties"
         fails:
             - "after the load: shows"
@@ -319,7 +319,7 @@ steps:
               - { ref: $A1.text, value: "(3, 2)" }
 expectedFailures:
     cells:
-        ref: "#NEW-cell-math-tuple, #3367"
+        ref: "#3444, #3367"
         reason: "a cell's math is one value, so a point's coords from it is an arity error and draws nothing; a spreadsheet has no cell properties"
         fails:
             - "after the load: shows"
