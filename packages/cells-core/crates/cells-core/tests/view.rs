@@ -1527,6 +1527,18 @@ fn a_ref_to_another_activity_sends_the_activity_and_what_follows_it() {
     assert_eq!(w["url"], Value::from("https://example.com"));
 }
 
+/// A ref to a fragment of the page (`to="#n"`) sends it as its address,
+/// as the current core does (a label holding a control, clickTarget).
+#[test]
+fn a_ref_to_a_fragment_sends_it_as_its_url() {
+    let doc = load(r##"<ref name="f" to="#n">F</ref><p name="n">here</p>"##).unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    assert_eq!(
+        props(element(&root, &v, &doc, "f"))["url"],
+        Value::from("#n")
+    );
+}
+
 #[test]
 fn a_tabular_and_its_rows_send_their_own_alignment_and_borders() {
     let doc = load(

@@ -156,6 +156,29 @@ pub(crate) const DERIVED: &[Derived] = &[
     echo(ComponentType::Point, "controlOrder", "0"),
     echo(ComponentType::Number, "renderAsMath", "false"),
     echo_choice(ComponentType::Number, "positionFromAnchor", POSITIONS),
+    // A math's size read as a matrix's (#2987): rows and columns of the
+    // value it holds, a tuple a column, anything else 1 by 1.
+    Derived {
+        of: ComponentType::Math,
+        name: "numRows",
+        spec: OpSpec::Sym(SymKind::MatrixSize {
+            cols: false,
+            remembers: false,
+        }),
+        args: &["expr"],
+        echo: None,
+    },
+    Derived {
+        of: ComponentType::Math,
+        name: "numColumns",
+        spec: OpSpec::Sym(SymKind::MatrixSize {
+            cols: true,
+            remembers: false,
+        }),
+        args: &["expr"],
+        echo: None,
+    },
+    echo_choice(ComponentType::Math, "positionFromAnchor", POSITIONS),
     // No `<shortDescription>` child: the empty text (ADR 0075).
     Derived {
         of: ComponentType::Graph,

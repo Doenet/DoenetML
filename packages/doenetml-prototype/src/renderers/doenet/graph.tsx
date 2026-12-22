@@ -1,6 +1,7 @@
 import { useElementId } from "../utils";
 import React from "react";
 import { useDescription } from "./_description";
+import { useMathJaxOutOfTabOrder } from "./_mathjax-tab-order";
 import { createPortal } from "react-dom";
 import { type DrawnLabel, syncAxisLabel } from "./jsxgraph/label";
 import {
@@ -153,6 +154,8 @@ export const Graph: BasicComponent<GraphData> = ({ node, htmlId }) => {
     // so JSXGraph names its parts after it (`<id>_navigationbar`).
     const boardId = useElementId(htmlId);
     const boardRef = React.useRef<HTMLDivElement>(null);
+    // Its labels' math is part of the picture, not a tab stop.
+    useMathJaxOutOfTabOrder(boardRef);
     const [board, setBoard] = React.useState<JSG.Board | null>(null);
     const previousBoundingBox = React.useRef<BoundingBox | null>(null);
     const [controls, setControls] = React.useState<HTMLDivElement | null>(null);

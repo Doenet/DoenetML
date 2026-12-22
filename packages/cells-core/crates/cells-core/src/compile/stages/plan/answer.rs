@@ -2251,9 +2251,9 @@ impl<'a> Planning<'a> {
             Some((w, w_el)) => {
                 self.rd.refuse_when_elements(t, w_el)?;
                 // Each input a `$mi` names has a response, planned once.
-                for (m, scope) in self.rd.when_macros(t, w, w_el) {
+                for (m, scope) in form.when_macros(&self.rd, t)? {
                     // Planned when outlining made the responses.
-                    let p = match self.rd.when_ref(m) {
+                    let p = match self.rd.when_ref((t, scope, m)) {
                         Some(p) => p,
                         None => self.rd.plan_ref(&mut self.ar, t, scope, m)?,
                     };
@@ -2273,10 +2273,17 @@ impl<'a> Planning<'a> {
                     }
                 }
                 // Each such `$mi` is planned as its response when the
-                // condition plans it (`Settled::submitted`).
-                self.plan_when(t, w, w_el, compare)?;
-                self.plan_superseded_whens(t, &form.superseded);
-                wiring.hidden(Source::alias(Arg::Elem(w, when::Props::PORTS.value)))
+                // condition plans it (`Settled::submitted`). A copied when
+                // is planned in the copy, its references read there (ADR
+                // 0130): the when is its source's, planned there.
+                if form.copied_when() {
+                    let nodes = self.rd.value_content_nodes(t, w_el);
+                    self.plan_condition_content(t, form.e, &nodes, compare, &mut wiring)?
+                } else {
+                    self.plan_when(t, w, w_el, compare)?;
+                    self.plan_superseded_whens(t, &form.superseded);
+                    wiring.hidden(Source::alias(Arg::Elem(w, when::Props::PORTS.value)))
+                }
             }
             None if form.from_text => {
                 return Err(Error::Unsupported(
@@ -2521,11 +2528,13 @@ impl<'a> Planning<'a> {
                     .into(),
             )
         };
-        let values: Vec<(TemplateId, ElemId, Option<RefProp>)> = self
+        // A value's response, as outlining keyed it: an entry of a list
+        // (`$tl[2]`) by its path (#3679).
+        let values: Vec<ValueKey> = self
             .rd
             .value_responses_of(t, answer_e)
             .iter()
-            .filter_map(|&(p, _)| self.rd.value_target(&self.ar, t, p))
+            .filter_map(|&(p, _)| self.rd.value_key(&self.ar, t, p))
             .collect();
         let node = self.rd.owned_row(t, answer_e, k).node;
         for &n in d.children(node) {
@@ -2538,7 +2547,7 @@ impl<'a> Planning<'a> {
                     let value = named.is_none()
                         && self
                             .rd
-                            .value_target(&self.ar, t, p)
+                            .value_key(&self.ar, t, p)
                             .is_some_and(|v| values.contains(&v));
                     // An input in an iteration of a `<repeat>` in the
                     // answer, a response per iteration (ANSWERS-1.2).
@@ -2931,7 +2940,14 @@ impl<'a> Planning<'a> {
         el: NodeId,
         nodes: &[NodeId],
     ) -> Result<ExprId> {
-        match self.rd.answer_math_read(el)? {
+        // Content holding an element is that element's value, which reads
+        // the answer's options itself (`scientific_answer`, #2986).
+        let read = self.rd.answer_math_read(el)?.filter(|_| {
+            !nodes
+                .iter()
+                .any(|&n| self.rd.dast.kind(n) == crate::dast::NodeKind::Element)
+        });
+        match read {
             None => match self.rd.plan_sym_math(&mut self.ar, t, scope, nodes) {
                 // Text this parser does not read, a unit such as `40%` or
                 // `$98.89`, read as a `<math>`'s own text is (`ctx.rs`), so

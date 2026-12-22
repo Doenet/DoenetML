@@ -521,6 +521,81 @@ impl<'a> PlanCtx<'_, 'a> {
             .collect()
     }
 
+    /// The objects `nodes` name, each a reference to it: an element
+    /// written there, a reference, and what a `<group>` written with no
+    /// attribute but a name holds, looked through (PLACEMENT-1.2: a group
+    /// puts its children in its parent's). None when one is anything
+    /// else (text, a group with attributes), or, when `grouped_only`,
+    /// when none is in a group.
+    pub(crate) fn object_refs(
+        &mut self,
+        nodes: &[NodeId],
+        grouped_only: bool,
+    ) -> Result<Option<Vec<RefId>>> {
+        let d = self.p.rd.dast;
+        let in_group = |n: NodeId| {
+            d.kind(n) == crate::dast::NodeKind::Element
+                && ComponentType::from_tag(d.str(n)).is_some_and(|k| {
+                    matches!(
+                        k.structure_kind(),
+                        Some(crate::components::StructureKind::Transparent { choice: None })
+                    )
+                })
+        };
+        if grouped_only && !nodes.iter().any(|&n| in_group(n)) {
+            return Ok(None);
+        }
+        let mut out = Vec::new();
+        let mut stack: Vec<NodeId> = nodes.iter().rev().copied().collect();
+        while let Some(n) = stack.pop() {
+            match d.kind(n) {
+                // Space, or commas, between objects.
+                crate::dast::NodeKind::Text
+                    if d.str(n).chars().all(|c| c.is_whitespace() || c == ',') => {}
+                crate::dast::NodeKind::Macro => {
+                    let (toks, _) = self.math_tokens(&[n])?;
+                    let [Token::Cell(p)] = toks[..] else {
+                        return Ok(None);
+                    };
+                    out.push(p);
+                }
+                crate::dast::NodeKind::Element => {
+                    if in_group(n) {
+                        if d.attrs(n).any(|a| d.attr_name(a) != "name") {
+                            return Ok(None);
+                        }
+                        stack.extend(d.children(n).iter().rev().copied());
+                        continue;
+                    }
+                    let Some(x) = self.built_descendant(self.e, n) else {
+                        return Err(Error::Internal(format!(
+                            "<{}> was never outlined",
+                            d.str(n)
+                        )));
+                    };
+                    out.push(self.p.rd.plan_value_elem(&mut self.p.ar, x, n));
+                }
+                _ => return Ok(None),
+            }
+        }
+        Ok(Some(out))
+    }
+
+    /// The element built for node `n` under element `at`, its child or
+    /// one inside a child.
+    fn built_descendant(&self, at: ElemId, n: NodeId) -> Option<ElemId> {
+        self.p
+            .rd
+            .own_row(self.t, at)
+            .children
+            .iter()
+            .find_map(|ch| match *ch {
+                Child::Elem(k) if self.p.rd.own_row(self.t, k).node == n => Some(k),
+                Child::Elem(k) => self.built_descendant(k, n),
+                _ => None,
+            })
+    }
+
     /// A reference to a prop of the element `p` names (`$l` -> `$l.x2`);
     /// an error when what it names has no such prop.
     pub(crate) fn with_prop(&mut self, p: RefId, prop: &'static str) -> Result<RefId> {
@@ -983,10 +1058,7 @@ impl<'a> PlanCtx<'_, 'a> {
     /// one cell or the expression that cell stands for.
     pub(crate) fn entry_math(&mut self, entry: &ListEntry) -> Option<ExprId> {
         match entry {
-            ListEntry::Text(_, text) => {
-                let opts = self.list_read_opts();
-                self.p.text_math(text, opts)
-            }
+            ListEntry::Text(_, text) => self.p.text_math(text),
             ListEntry::Math(id) => Some(*id),
             ListEntry::Ref(p) => {
                 let id = self.p.ar.arena.push(Expr::Cell(*p));
