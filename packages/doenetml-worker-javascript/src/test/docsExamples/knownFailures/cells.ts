@@ -870,15 +870,15 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         reason: "cells-unsupported-attribute: attribute 'width' is not supported on <textInput> in this core: nothing reads it, so the tag is made without it",
     },
     "reference/triangle.mdx#2c91a48ba2": {
-        ref: "#3163",
+        ref: "#3616",
         reason: "cells-unsupported-attribute: attribute 'filled' is not supported on <triangle> in this core: nothing reads it, so the tag is made without it",
     },
-    "reference/triangle.mdx#6fe5540a3f": {
-        ref: "#3163",
+    "reference/triangle.mdx#f1ceb19111": {
+        ref: "#3616",
         reason: "cells-unsupported-attribute: attribute 'filled' is not supported on <triangle> in this core: nothing reads it, so the tag is made without it",
     },
     "reference/triangle.mdx#747754fce4": {
-        ref: "#3163",
+        ref: "#3616",
         reason: "cells-unsupported-attribute: attribute 'filled' is not supported on <triangle> in this core: nothing reads it, so the tag is made without it",
     },
     "reference/triangle.mdx#c26b1ccdf7": {
@@ -1247,23 +1247,23 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         reason: "cells-unknown-prop: component 'm' has no prop 'latex'",
     },
     "reference/line.mdx#2f7f23ae5f": {
-        ref: "#3163",
+        ref: "#2999",
         reason: "cells-unknown-prop: component 'line1' has no prop 'coeffVar1'",
     },
     "reference/line.mdx#7b474498e0": {
-        ref: "#3163",
+        ref: "#2999",
         reason: "cells-unknown-prop: component 'line1' has no prop 'variables'",
     },
     "reference/line.mdx#a7c431b73b": {
-        ref: "#3163",
+        ref: "#2999",
         reason: "cells-unknown-prop: component 'line1' has no prop 'latex'",
     },
     "reference/line.mdx#b95abfd9f0": {
-        ref: "#3163",
+        ref: "#2999",
         reason: "cells-unknown-prop: component 'line1' has no prop 'points'",
     },
     "reference/line.mdx#dafb9ea610": {
-        ref: "#3163",
+        ref: "#2999",
         reason: "cells-unknown-prop: component 'line1' has no prop 'xIntercept'",
     },
     "reference/lineSegment.mdx#1c0d149906": {
@@ -1818,20 +1818,20 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#3163",
         reason: "cells-unsupported-attribute: attribute 'hide' is not supported on <animateFromSequence> in this core: nothing reads it, so the tag is made without it",
     },
-    "reference/regionHalfPlane.mdx#92b338886c": {
-        ref: "#3163",
+    "reference/regionHalfPlane.mdx#d4aabd244a": {
+        ref: "#3981",
         reason: "cells-unsupported: unsupported: <constrainTo> without a reference",
     },
     "reference/regionHalfPlane.mdx#a329e494c6": {
-        ref: "#3163",
+        ref: "#3981",
         reason: "cells-unsupported: unsupported: <constrainTo> without a reference",
     },
     "reference/regionHalfPlane.mdx#aa5307ed56": {
-        ref: "#3163",
+        ref: "#3981",
         reason: "cells-unsupported: unsupported: <constrainTo> without a reference",
     },
     "reference/regionHalfPlane.mdx#e3bc5bf2dc": {
-        ref: "#3163",
+        ref: "#3981",
         reason: "cells-unsupported: unsupported: <constrainTo> without a reference",
     },
     // error doenet-e0002: unsupported tag <…> (5)

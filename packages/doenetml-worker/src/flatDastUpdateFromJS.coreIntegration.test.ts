@@ -490,5 +490,72 @@ describe.skipIf(!wasmAvailable)(
                 wrapper.children.filter((c) => typeof c !== "string"),
             ).toHaveLength(3);
         });
+
+        it("links a function's curve to the function on the initial render and on updates", async () => {
+            const {
+                core,
+                resolvePathToNodeIdx,
+                drainAndConvertUpdates,
+                flatDastRoot,
+            } = await createCapturingCore(
+                `<mathInput name="mi" prefill="x^2" />
+<graph name="g"><function name="f">$mi</function></graph>
+<solution name="s"><graph name="g2"><function name="f2">x^3</function></graph></solution>`,
+            );
+            const fIdx = await resolvePathToNodeIdx("f");
+            const gIdx = await resolvePathToNodeIdx("g");
+
+            const graph = flatDastRoot.elements[gIdx];
+            if (graph.type !== "element") {
+                throw Error("expected element");
+            }
+            const [curveRef] = graph.children as { id: number }[];
+            const curve = flatDastRoot.elements[curveRef.id];
+            if (curve.type !== "element") {
+                throw Error("expected element");
+            }
+            expect(curve.name).toBe("curve");
+            expect(curve.data.adapted_from).toBe(fIdx);
+
+            // The formula changes: the curve the viewer holds is updated, and
+            // keeps the link it was sent with.
+            const miIdx = await resolvePathToNodeIdx("mi");
+            await core.requestAction({
+                componentIdx: miIdx,
+                actionName: "updateRawValue",
+                args: { rawRendererValue: "x^4" },
+            });
+            await core.requestAction({
+                componentIdx: miIdx,
+                actionName: "updateValue",
+                args: {},
+            });
+            const { updates } = drainAndConvertUpdates();
+            expect(updates[curveRef.id]?.changedState).toBeDefined();
+            expect(updates[curveRef.id].newFlatDastElement).toBeUndefined();
+
+            // A function drawn only once an action reveals it: its curve is
+            // shipped whole, with the link.
+            const sIdx = await resolvePathToNodeIdx("s");
+            await core.requestAction({
+                componentIdx: sIdx,
+                actionName: "revealSolution",
+                args: {},
+            });
+            const revealed = drainAndConvertUpdates().updates;
+            const newElements = Object.values(revealed)
+                .map((update) => update.newFlatDastElement)
+                .filter((e) => e !== undefined);
+            const newGraph = newElements.find((e) => e.name === "graph");
+            const newCurve = newElements.find((e) => e.name === "curve");
+            expect(newGraph?.data.id).toBe(await resolvePathToNodeIdx("g2"));
+            expect(newGraph?.children).toEqual([
+                { id: newCurve?.data.id, annotation: "original" },
+            ]);
+            expect(newCurve?.data.adapted_from).toBe(
+                await resolvePathToNodeIdx("f2"),
+            );
+            expect("adapted_from" in newGraph!.data).toBe(false);
+        });
     },
 );

@@ -10,7 +10,8 @@
  * What a check reads is what `HeadlessCore` gives any caller: the flat DAST
  * a renderer would hold (`getFlatDast`, turned into `shows` by `./shows.ts`,
  * the same function for both cores), the diagnostics (`getDiagnostics`,
- * each marked by its source position), what one drawn component shows
+ * each marked by its source position; the accessibility ones only where a
+ * case asks, `accessibility`), what one drawn component shows
  * (`showsOf`: its element's part of the flat DAST, by `./shows.ts`), what
  * one component renders (`renders`: its element's props, described the
  * same way for every core, by `./graphics.ts` in a graph and for a graph
@@ -53,6 +54,7 @@ import {
     rendersDifferences,
 } from "./graphics";
 import {
+    accessibilityInSource,
     diagnosticsInSource,
     type InjectedSource,
     type ReferenceSite,
@@ -62,9 +64,11 @@ import { describeCorrectness, elementDrawn } from "./correctness";
 import { descriptionOf } from "./descriptions";
 import { SECTIONING } from "./divisions";
 import { TABLE_KINDS, describeTableLike, tableDifferences } from "./tables";
+import { splitTextStyle, textStyleFailures } from "./textStyles";
 import type {
     Case,
     DragPart,
+    ExpectedAccessibility,
     ExpectedDiagnostic,
     Expectation,
     Step,
@@ -88,8 +92,12 @@ type ComponentStep = Exclude<Step, { do: "reload" | "load" | "wait" }>;
  * `<updateValue>`'s `updateValue`, a `<callAction>`'s `callAction`, a
  * `<triggerSet>`'s `triggerActions`; a point's `pointClicked`; a shape's,
  * as the JavaScript renderers send it (`polygon.tsx`, `lineSegment.tsx`,
- * `polyline.tsx`): `polygonClicked` for a polygon and each kind drawn by
- * its renderer, `lineSegmentClicked`, `polylineClicked`. The cells
+ * `polyline.tsx`, `line.tsx`, `circle.tsx`): `polygonClicked` for a polygon
+ * and each kind drawn by its renderer, `lineSegmentClicked`,
+ * `polylineClicked`, `lineClicked`, `circleClicked`. A line's renderer
+ * sends `switchLine` first only when the line is `switchable`, which only
+ * an `<equilibriumLine>` is, so a `<line>`'s click is `lineClicked`
+ * alone. The cells
  * prototype's renderers send no click for a shape yet (#3346): the step
  * sends the JavaScript renderer's action there too, as it does a point's. */
 function clickAction(componentType: string): string {
@@ -111,6 +119,10 @@ function clickAction(componentType: string): string {
             return "lineSegmentClicked";
         case "polyline":
             return "polylineClicked";
+        case "line":
+            return "lineClicked";
+        case "circle":
+            return "circleClicked";
         default:
             throw Error(`no click for a <${componentType}>`);
     }
@@ -127,6 +139,8 @@ const CLICKED_OBJECTS = new Set([
     "regularPolygon",
     "lineSegment",
     "polyline",
+    "line",
+    "circle",
 ]);
 
 /** What `coreName`'s renderer sends when a reader opens (`open`) or closes
@@ -251,6 +265,28 @@ const VERTEX_DRAGS: Record<string, string> = {
     polyline: "movePolyline",
 };
 
+/** What a drag of something placed at an anchor sends, the same on both
+ * cores: its move, with where its anchor ends (`x`, `y`). */
+const ANCHOR_DRAGS: Record<string, string> = {
+    text: "moveText",
+    label: "moveLabel",
+    number: "moveNumber",
+    integer: "moveNumber",
+    math: "moveMath",
+    m: "moveMath",
+    me: "moveMath",
+    men: "moveMath",
+    md: "moveMath",
+    mdn: "moveMath",
+    textInput: "moveInput",
+    mathInput: "moveInput",
+    booleanInput: "moveInput",
+    updateValue: "moveButton",
+    callAction: "moveButton",
+    triggerSet: "moveButton",
+    image: "moveImage",
+};
+
 /** A drag of a graphical object, released where it ends: the action each
  * core's renderer sends at the end of the drag, the same on both cores but
  * for a point's (`movePoint` in the JavaScript core, `move` in the cells
@@ -310,7 +346,41 @@ function drag(
                 },
             ];
         }
+        if (componentType in ANCHOR_DRAGS) {
+            if (!isPoint(to)) {
+                throw Error(
+                    `a <${componentType}> is dragged by its anchor to a point, [x, y]`,
+                );
+            }
+            return [
+                {
+                    componentIdx,
+                    actionName: ANCHOR_DRAGS[componentType],
+                    args: { x: to[0], y: to[1] },
+                },
+            ];
+        }
+        if (componentType === "circle" && !isPoint(to)) {
+            throw Error("a circle is dragged by its center to a point, [x, y]");
+        }
+        if (
+            (componentType === "line" || componentType === "lineSegment") &&
+            !(to.length === 2 && to.every((p) => isPoint(p)))
+        ) {
+            throw Error(
+                `a whole <${componentType}> is dragged to its two points, [[x1, y1], [x2, y2]]`,
+            );
+        }
         const [first, second] = to as number[][];
+        // A circle's: its center. The JavaScript renderer (`circle.tsx`)
+        // sends with it the radius and the angles of the points it passes
+        // through as they were when the drag began, which the core reads
+        // from its own state when they aren't sent, and finds the same
+        // there, with no pointer between; the cells prototype's
+        // (`graph-circle.tsx`) sends the center alone. A circle given by
+        // points it passes through moves them with its center, each at the
+        // same angle and distance: the whole circle moves as its center
+        // does.
         const args: Record<string, unknown> =
             componentType === "point"
                 ? { x: to[0], y: to[1] }
@@ -646,6 +716,18 @@ export function stepActions(
             return driver.editMath(componentIdx, step.value);
         case "setBoolean":
             return driver.setBoolean(componentIdx, step.value);
+        case "slide":
+            // What each core's slider sends when its handle is let go.
+            if (componentType !== "slider") {
+                throw Error(`a <${componentType}> has no handle to slide`);
+            }
+            return [
+                {
+                    componentIdx,
+                    actionName: "changeValue",
+                    args: { value: step.to },
+                },
+            ];
         case "submit":
             return driver.submit(componentIdx, componentType);
         case "drag":
@@ -728,7 +810,7 @@ async function check(
     // a submission's correctness (`./correctness.ts`).
     if (expectation.renders !== undefined) {
         const flatDast = await core.getFlatDast();
-        for (const [name, want] of Object.entries(expectation.renders)) {
+        for (const [name, checked] of Object.entries(expectation.renders)) {
             const path = name.startsWith("$") ? name.slice(1) : name;
             const resolved = await core.resolvePath(path);
             if (resolved.status !== "resolved") {
@@ -738,6 +820,14 @@ async function check(
                 continue;
             }
             const idx = resolved.component.componentIdx;
+            // A text's colors (`./textStyles.ts`), apart from the rest.
+            const { textStyle, rest: want } = splitTextStyle(checked);
+            if (textStyle) {
+                for (const f of textStyleFailures(flatDast, idx, textStyle)) {
+                    failures.push(`${when}: renders ${name}: ${f}`);
+                }
+                if (Object.keys(want).length === 0) continue;
+            }
             // A check of a spreadsheet (`kind: spreadsheet`): what it
             // draws (`./spreadsheets.ts`).
             if (isSpreadsheetCheck(want)) {
@@ -766,7 +856,7 @@ async function check(
                 continue;
             }
             const described = element
-                ? describeDrawn(element)
+                ? describeDrawn(element, () => showsOfElement(flatDast, idx))
                 : outside?.name === "graph"
                   ? describeGraph(
                         outside.data?.props ?? {},
@@ -822,6 +912,29 @@ async function check(
         failures.push(
             `${when}: unexpected ${got.level} ${got.code} at ${JSON.stringify(got.marks)}: ${got.message}`,
         );
+    }
+    // Accessibility diagnostics only where the case asks: then every one,
+    // by its level and the text it marks (its code is a note).
+    if (expectation.accessibility !== undefined) {
+        const reported = await accessibilityInSource(core, doenetML, injected);
+        const notFound: ExpectedAccessibility[] = [];
+        for (const want of expectation.accessibility) {
+            const i = reported.findIndex(
+                (got) => got.level === want.level && got.marks === want.marks,
+            );
+            if (i === -1) notFound.push(want);
+            else reported.splice(i, 1);
+        }
+        for (const want of notFound) {
+            failures.push(
+                `${when}: no accessibility level ${want.level} at ${JSON.stringify(want.marks)}`,
+            );
+        }
+        for (const got of reported) {
+            failures.push(
+                `${when}: unexpected accessibility level ${got.level} ${got.code} at ${JSON.stringify(got.marks)}: ${got.message}`,
+            );
+        }
     }
     return failures;
 }
