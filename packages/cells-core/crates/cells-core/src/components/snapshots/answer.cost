@@ -11,7 +11,7 @@ a numeric when compares the submitted value with a live one: cells 36 · essenti
 a when over two inputs submits both: cells 48 · essential 14 · constant 12 · instrs 21 · components 8
 a when may name the input child: cells 36 · essential 8 · constant 13 · instrs 14 · components 6
 an award may hold its expression in a math: cells 37 · essential 8 · constant 15 · instrs 13 · components 6
-answers with awards count in the credit around them: cells 81 · essential 17 · constant 20 · instrs 39 · components 9
+answers with awards count in the credit around them: cells 84 · essential 17 · constant 23 · instrs 39 · components 9
 creditAchieved is the current core's name for credit: cells 41 · essential 8 · constant 14 · instrs 18 · components 6
 a bare reference to an answer is its submitted response: cells 35 · essential 8 · constant 13 · instrs 13 · components 4
 credits are held from 0 to 1: cells 73 · essential 13 · constant 30 · instrs 28 · components 9
@@ -87,3 +87,8 @@ simplifyOnCompare simplifies both sides of a content comparison: cells 103 · es
 caseInsensitiveMatch on an answer holding a text input: cells 63 · essential 16 · constant 20 · instrs 25 · components 9
 caseInsensitiveMatch on an answer holding a text input: cells 63 · essential 16 · constant 20 · instrs 25 · components 9
 a unit in an answer's or an award's content: cells 82 · essential 24 · constant 19 · instrs 37 · components 8
+an award's math beside a reference and text is one math (#3666): cells 38 · essential 8 · constant 16 · instrs 13 · components 7
+an award's text beside text is one text (#3666): cells 68 · essential 16 · constant 25 · instrs 25 · components 11
+an award's boolean beside text is one boolean (#3666): cells 27 · essential 5 · constant 14 · instrs 7 · components 5
+a boolean beside text decides a boolean answer (#3666): cells 42 · essential 10 · constant 16 · instrs 14 · components 8
+a math beside text in a text answer is read as text (#3666): cells 38 · essential 8 · constant 18 · instrs 11 · components 4
