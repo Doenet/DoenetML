@@ -506,6 +506,25 @@ fn a_graph_object_sends_its_style_and_what_holds_it() {
     assert_eq!(prop("P", "movable"), Some(false.into()));
 }
 
+/// An image's or a video's description is drawn under it (#2920); an
+/// input's is its accessible description, not drawn.
+#[test]
+fn an_image_or_a_video_sends_its_description() {
+    let doc = load(
+        r#"<image name="i" source="a.png"><description><p>A palm.</p></description></image>
+<video name="v" youtube="x"><description><p>A talk.</p></description></video>
+<mathInput name="m"><description>Type x.</description></mathInput>"#,
+    )
+    .unwrap();
+    let (_v, root) = view(&doc, DisplayFlags::default());
+    let names = shown(&root);
+    assert_eq!(
+        names.iter().filter(|n| *n == "description").count(),
+        2,
+        "{names:?}"
+    );
+}
+
 /// An equilibrium curve and line are named for their own types in a graph,
 /// as DoenetViewer's renderers are; out of one, the line is a line's
 /// equation.
