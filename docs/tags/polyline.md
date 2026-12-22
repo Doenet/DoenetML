@@ -273,21 +273,22 @@ expectedFailures:
             - 'after the load: unexpected error cells-unsupported-attribute at "<polyline name=\"c\" filled'
 ```
 
-### polyline.label: a polyline's label, with no `labelPosition`
+### polyline.label: a polyline's label, and no `label` attribute
 
 **Statement.** A polyline is labeled as every object is (INHERITANCE-1.9), as a polygon is
-(polygon.label). It has no `labelPosition` and no `label` attribute: written, each is an attribute
-the tag doesn't have (DIAGNOSTICS-2.8).
+(polygon.label). It has no `label` attribute: written, it is an attribute the tag doesn't have
+(DIAGNOSTICS-2.8). Where a polyline's `labelPosition` places its label is open (#4155): no spec
+states it yet.
 
 ```yaml case
-name: labelPosition isn't an attribute of a polyline
-doenetML: <graph><polyline name="c" labelPosition="left" vertices="(0,0) (1,0) (0,1)"><label>c</label></polyline></graph>
+name: label isn't an attribute of a polyline
+doenetML: <graph><polyline name="c" label="zig" vertices="(0,0) (1,0) (0,1)"/></graph>
 expect:
     shows: "[graph: polyline] ⟦⟧"
     renders:
-        c: { label: c }
+        c: { label: "" }
     diagnostics:
-        - { level: error, marks: labelPosition="left" }
+        - { level: error, marks: label="zig" }
 expectedFailures:
     js:
         ref: "#2825"
@@ -296,10 +297,11 @@ expectedFailures:
             - "after the load: shows"
     cells:
         ref: "#4060"
-        reason: "labelPosition is accepted silently"
+        reason: "label is accepted silently, and draws its text"
         fails:
             - "after the load: shows"
-            - 'after the load: no error at "labelPosition=\"left\""'
+            - "after the load: renders c: label"
+            - 'after the load: no error at "label=\"zig\""'
 ```
 
 ## Dragging

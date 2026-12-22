@@ -431,28 +431,25 @@ expect:
         c: { filled: true, style: { fillOpacity: 0.8 } }
 ```
 
-### polygon.label: a polygon's label, with no `labelPosition`
+### polygon.label: a polygon's label, and no `label` attribute
 
 **Statement.** A polygon is labeled as every object is (INHERITANCE-1.9): by a `<label>` child or,
 with `labelIsName`, by its name; its label is drawn beside it, with math typeset, in its style's
 text color (INHERITANCE-1.11). The cases, on polygons, are under those principles. A polygon has
-no `labelPosition` and no `label` attribute: written, each is an attribute the tag doesn't have
-(DIAGNOSTICS-2.8).
+no `label` attribute: written, it is an attribute the tag doesn't have (DIAGNOSTICS-2.8). Where a
+polygon's `labelPosition` places its label is open (#4155): no spec states it yet.
 
 ```yaml case
-name: labelPosition and label aren't attributes of a polygon
+name: label isn't an attribute of a polygon
 doenetML: |
     <graph>
-      <polygon name="a" labelPosition="left" vertices="(0,0) (4,0) (4,3)"><label>a</label></polygon>
       <polygon name="b" label="tri" vertices="(0,0) (4,0) (4,3)"/>
     </graph>
 expect:
-    shows: "[graph: polygon, polygon] ⟦⟧ ⟦⟧"
+    shows: "[graph: polygon] ⟦⟧"
     renders:
-        a: { label: a }
         b: { label: "" }
     diagnostics:
-        - { level: error, marks: labelPosition="left" }
         - { level: error, marks: label="tri" }
 expectedFailures:
     js:
@@ -462,11 +459,10 @@ expectedFailures:
             - "after the load: shows"
     cells:
         ref: "#4060"
-        reason: "labelPosition and label are accepted silently, and label draws its text"
+        reason: "label is accepted silently, and draws its text"
         fails:
             - "after the load: shows"
             - "after the load: renders b: label"
-            - 'after the load: no error at "labelPosition=\"left\""'
             - 'after the load: no error at "label=\"tri\""'
 ```
 
