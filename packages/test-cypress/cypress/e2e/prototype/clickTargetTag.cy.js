@@ -159,7 +159,7 @@ describe("Prototype Click target tests", { tags: ["@group4"] }, function () {
 
     knownFailure(
         "#2927",
-        "an image's click target has no aria-details for its description",
+        "the view sends a reference to a text a click names ($t) as clickTarget false",
         "number, label, image, and a reference to a text",
         () => {
             cy.window().then(async (win) => {
