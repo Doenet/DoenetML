@@ -1343,7 +1343,7 @@ describe("Prototype problem tag Tests", { tags: ["@group2"] }, function () {
 
     knownFailure(
         "#2934",
-        "a revealed step's answer keeps its fieldset top margin (16px where 0px is expected)",
+        "a revealed step's answer keeps its fieldset top margin (16px where 0px is expected; CORE-REQUESTS row 58)",
         "a revealed step's hidden cascadeMessage does not take the lead",
         () => {
             cy.window().then(async (win) => {

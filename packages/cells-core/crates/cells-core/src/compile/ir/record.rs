@@ -216,6 +216,8 @@ impl ValueChildren {
 pub(crate) struct Member {
     pub(crate) component_type: ComponentType,
     pub(crate) record: Record,
+    /// Where it is written, for a diagnostic about it alone.
+    pub(crate) node: NodeId,
 }
 
 impl Record {
@@ -1184,6 +1186,7 @@ impl Reader<'_> {
         Ok(Member {
             component_type,
             record,
+            node: n,
         })
     }
 
@@ -1938,6 +1941,7 @@ mod tests {
                 children: Children::default(),
                 tag: String::new(),
             },
+            node: NodeId::NONE,
         };
         let record = |content: Content, members: Vec<Member>| Record {
             values: Vec::new(),

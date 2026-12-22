@@ -564,11 +564,14 @@ checks on the page, and `$_document1` became `$doc` on a named `<document>`. Wit
 sections the document's credit is a known failure (each section counts as one item).
 `prototype/lineTag.cy.js` holds `tagSpecific/line.cy.js`: the points are dragged with
 `dragInGraph` and read from the page, and the line reloads from the local store.
+`prototype/spreadsheetTag.cy.js` holds all of `tagSpecific/spreadsheet.cy.js`: the
+extracted points case reads the table drawn and shows each point list in a paragraph.
+The propIndex and pointsIn cases are known failures (#2970), and so are a fixed
+spreadsheet, a cell fixed late and a row made a header late.
 
 **Do not port**:
 
 - core-state (53 tests): `tagSpecific/animatefromsequence.cy.js`,
-  `tagSpecific/spreadsheet.cy.js` (the propIndex tests),
   `dynamicalsystem/cobwebpolyline.cy.js`, and
   `tagSpecific/componentsize.cy.js` and `tagSpecific/curve.bezier.cy.js` (all skipped).
 - docviewer-dom (11 tests): `DocViewer/offscreenUpdates.cy.js`,
