@@ -158,7 +158,8 @@ impl Document {
     /// cells are new, each answer just submitted whose credit differs.
     pub(super) fn credit_stores(&self, changed: &[CellIdx], rebuilt: bool) -> Vec<crate::Request> {
         let mut out = Vec::new();
-        let counted: std::collections::HashSet<CellIdx> = changed.iter().copied().collect();
+        // Most ticks submit nothing (a drag, a keystroke): no answer, or
+        // none of their counts among the cells changed, writes nothing.
         for w in self.watches() {
             let Some((num, credit, live)) = w.store else {
                 continue;
@@ -166,7 +167,7 @@ impl Document {
             let submitted = if rebuilt {
                 self.cells[w.just.index()] == 1.0
             } else {
-                counted.contains(&num)
+                changed.contains(&num)
             };
             let value = self.cells[live.index()];
             let value = if value.is_nan() { 0.0 } else { value };
