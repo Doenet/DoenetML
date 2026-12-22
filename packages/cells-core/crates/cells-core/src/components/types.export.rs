@@ -192,8 +192,6 @@ const READ_BY_NAME: &[(&str, &[&str])] = &[
             "parseScientificNotation",
         ],
     ),
-    // How a matrix reads its entries' text (#2986).
-    ("matrix", &["functionSymbols", "splitSymbols"]),
     ("mathInput", &["forAnswer"]),
     ("matrixInput", &["forAnswer", "bindValueTo"]),
     ("fractionInput", &["forAnswer"]),

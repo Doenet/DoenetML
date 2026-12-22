@@ -1527,6 +1527,18 @@ fn a_ref_to_another_activity_sends_the_activity_and_what_follows_it() {
     assert_eq!(w["url"], Value::from("https://example.com"));
 }
 
+/// A ref to a fragment of the page (`to="#n"`) sends it as its address,
+/// as the current core does (a label holding a control, clickTarget).
+#[test]
+fn a_ref_to_a_fragment_sends_it_as_its_url() {
+    let doc = load(r##"<ref name="f" to="#n">F</ref><p name="n">here</p>"##).unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    assert_eq!(
+        props(element(&root, &v, &doc, "f"))["url"],
+        Value::from("#n")
+    );
+}
+
 #[test]
 fn a_tabular_and_its_rows_send_their_own_alignment_and_borders() {
     let doc = load(
@@ -1715,7 +1727,11 @@ fn an_inputs_and_an_answers_own_label_is_sent_as_an_element_with_its_markup() {
             text_of(&root, id)
         );
         // It is no element's child: nothing draws it twice.
-        assert!(!shown(&root).iter().any(|n| n == "label"));
+        assert!(
+            !shown(&root).iter().any(|n| n == "label"),
+            "{:?}",
+            shown(&root)
+        );
     }
     assert_eq!(
         props(element(&root, &v, &doc, "a"))["label"],
@@ -2788,4 +2804,31 @@ fn an_element_names_the_dast_node_it_was_built_from() {
         FlatDastElement::Error { .. } => panic!(),
     };
     assert_eq!(node(&root.elements[&made]), None);
+}
+
+/// A `<label forObject>` written in a graph is the object's label, drawn
+/// with it, not on its own (CORE-REQUESTS row 4).
+#[test]
+fn a_label_for_an_object_is_its_label() {
+    let doc = load(
+        r#"<graph><point name="A">(1,2)</point><label forObject="$A">the <m>A</m></label></graph>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .all(|d| !d.code.starts_with("cells")),
+        "{:?}",
+        doc.diagnostics()
+    );
+    let (v, root) = view(&doc, DisplayFlags::default());
+    assert_eq!(
+        props(element(&root, &v, &doc, "A"))["labelForGraph"],
+        Value::String("the \\(A\\)".into())
+    );
+    assert!(
+        !shown(&root).iter().any(|n| n == "label"),
+        "{:?}",
+        shown(&root)
+    );
 }
