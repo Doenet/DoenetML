@@ -721,6 +721,44 @@ An `expect` has any of:
   `<parsons>` or a `<pretzel>`, which draw check-work buttons of their own) has no description
   yet, and fails the check saying so.
 
+  A check that says `kind: spreadsheet` reads what a `<spreadsheet>` draws, its grid as a reader
+  sees it (`spreadsheets.ts`, beside `graphics.ts`). The cores draw a spreadsheet differently,
+  and the description says, in the same fields, what each draws: on the JavaScript core, a grid
+  (Handsontable) with headers, hidden and fixed rows and columns, its formulas computed, and cells
+  a reader can type into; on the cells core, a table of the rows written, in the order written,
+  with none of these (#2923, #2970). Its fields:
+    - `numRows`, `numColumns`: the size of the grid, hidden rows and columns included; of a
+      table, its rows, and the most columns a row covers.
+    - `rows`: the rows drawn, each a list of the texts of the cells drawn in it, a hidden row or
+      column left out (`[["1", "2"], ["", ""]]`; write each text quoted). A grid's cell draws its
+      text, a formula (`=A1+1`) as its value and an error as its code (`#DIV/0!`), as its formula
+      engine computes them; a table's cell draws its children, read as `shows` reads them (a
+      `<math>` as the text of its LaTeX, where the grid draws the cell's text, `x²`), a cell that
+      spans columns once. **The number of rows, and of each row's cells, is always compared**, and
+      each text as `shows` compares it, spaces aside.
+    - `rowHeaders`, `columnHeaders`: the labels drawn beside the rows drawn and above the columns
+      drawn (`["1", "3"]` with row 2 hidden; `["A", "B"]`), `null` when none are drawn.
+    - `hiddenRows`, `hiddenColumns`: the rows and columns hidden, counted from 1, each once, in
+      order (a number outside the grid hides nothing).
+    - `fixedRowsTop`, `fixedColumnsLeft`: how many rows at the top, and columns at the left, stay
+      in view when it scrolls.
+    - `width`, `height`: as CSS draws them (`100%`, `300px`), `null` when unset.
+    - `editable`: whether a reader can type into it at all (not when it is `disabled` or `fixed`);
+      `fixedCells`: of one a reader can type into, the cells drawn they can't, by address (`B4`);
+      `headerCells`: the cells drawn as headers, by address.
+
+  ```yaml
+  renders:
+      s: { kind: spreadsheet, numRows: 2, rows: [["1", "2"], ["", ""]], columnHeaders: [A, B] }
+  ```
+
+  Every field but `rows` is compared whole. A mismatch names the field (`renders s: numRows is 4,
+  expected 2`), or, in `rows`, how many rows are drawn (`renders s: rows: 4 drawn, expected 2`),
+  how many cells a row draws (`renders s: rows[2]: 3 cells drawn (["a","b","c"]), expected 2`),
+  or a cell, by its row and column among those drawn, from 1 (`renders s: rows[1][2] is
+  "=A1+1", expected "2"`). No step types into a cell: the JavaScript core's renderer sends the
+  edit (`onChange`), and the cells core has no action for it.
+
 - `references`: what references are, written where the document doesn't have them, each
   `{ ref, at, value }`:
     - `ref`: the reference, as an author writes it (`$P.x`, `$m.x[3].y`).
