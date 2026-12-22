@@ -34,6 +34,8 @@ import type {
     ViewerLocation,
 } from "./EditorViewer/EditorViewer";
 import type { DiagnosticsTabId } from "./EditorViewer/DiagnosticsResponseTabs";
+import type { EditorEmbeddedViewerProps } from "./EditorViewer/embeddedViewer";
+export type { EditorEmbeddedViewerProps } from "./EditorViewer/embeddedViewer";
 export type {
     DoenetEditorHandle,
     ViewerLocation,
@@ -619,6 +621,17 @@ type DoenetEditorProps = {
      * (`openDiagnosticsTab` / `closeDiagnosticsPanel`) for runtime control.
      */
     initialOpenTab?: DiagnosticsTabId | null;
+    /**
+     * The viewer the editor renders the document with, beside the code. Leave
+     * it out and the editor uses its own viewer, `DocViewer`, as it always
+     * has. Pass a component to run another viewer inside the editor — the
+     * prototype's `DoenetML` on the cells core, adapted to these props — with
+     * the editor's code pane, diagnostics, responses and variant picker
+     * around it. It receives `EditorEmbeddedViewerProps`, which documents what
+     * each prop is for. Read at every render, so pass a stable component (one
+     * defined at module level): a new one each render remounts the viewer.
+     */
+    viewerComponent?: React.ComponentType<EditorEmbeddedViewerProps>;
 };
 
 export const DoenetEditor = React.forwardRef<
@@ -666,6 +679,7 @@ export const DoenetEditor = React.forwardRef<
         initialOpenTab,
         mathjaxUrl,
         useExistingMathjax = false,
+        viewerComponent,
     },
     ref,
 ) {
@@ -756,6 +770,7 @@ export const DoenetEditor = React.forwardRef<
             fetchExternalDoenetML={fetchExternalDoenetML}
             docsURL={docsURL}
             initialOpenTab={initialOpenTab}
+            viewerComponent={viewerComponent}
         />
     );
 

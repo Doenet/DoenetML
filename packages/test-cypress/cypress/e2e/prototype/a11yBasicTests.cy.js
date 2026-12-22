@@ -1444,39 +1444,34 @@ describe(
             });
         });
 
-        knownFailure(
-            "#2927",
-            "axe finds a serious violation on the prototype",
-            "paginator",
-            () => {
-                cy.window().then(async (win) => {
-                    win.postMessage(
-                        {
-                            usePrototype: true,
-                            doenetML: `
-    <paginatorControls paginator="$paginator1" />
-    <paginator name="paginator1">
-        <section name="section1">
-            <title>Section 1</title>
-            <p>Content of section 1.</p>
-        </section>
-        <section>
-            <title>Section 2</title>
-            <p>Content of section 2.</p>
-        </section>
-    </paginator>
-    `,
-                        },
-                        "*",
-                    );
-                });
+        it("paginator", () => {
+            cy.window().then(async (win) => {
+                win.postMessage(
+                    {
+                        usePrototype: true,
+                        doenetML: `
+<paginatorControls paginator="$paginator1" />
+<paginator name="paginator1">
+    <section name="section1">
+        <title>Section 1</title>
+        <p>Content of section 1.</p>
+    </section>
+    <section>
+        <title>Section 2</title>
+        <p>Content of section 2.</p>
+    </section>
+</paginator>
+`,
+                    },
+                    "*",
+                );
+            });
 
-                cy.get("#section1").should("contain.text", "Section 1");
-                cy.checkAccessibility([".doenet-document"], {
-                    onlyWarnImpacts: ["moderate", "minor"],
-                });
-            },
-        );
+            cy.get("#section1").should("contain.text", "Section 1");
+            cy.checkAccessibility([".doenet-document"], {
+                onlyWarnImpacts: ["moderate", "minor"],
+            });
+        });
 
         knownFailure(
             "#2927",

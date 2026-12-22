@@ -149,6 +149,14 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         }
         _ => None,
     };
+    let choice_target = match &attrs.target {
+        Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))) => ctx
+            .reference_type(*p)
+            .ok()
+            .flatten()
+            .is_some_and(|ty| ty == ComponentType::ChoiceInput),
+        _ => false,
+    };
     let target = match attrs.target {
         Some(_) if kind == Some(ValueKind::Point) => Wire::absent(),
         target => Wire::attr(attr::target, target).unwrap_or(Wire::absent()),
@@ -160,10 +168,16 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     };
     let new_value = match refused {
         Some(own) => own,
+        // With no `type` written, `newValue` is read as the target's type
+        // (ACTIONS-1.3): a text target's as a text. A choice input's text
+        // is chosen, not written (#3770).
         None => new_value(
             ctx,
             attrs.newValue,
-            attrs.r#type.as_deref(),
+            attrs
+                .r#type
+                .as_deref()
+                .or((kind == Some(ValueKind::Text) && !choice_target).then_some("text")),
             target_expr.is_some().then_some(post),
             &mut wiring,
         )?,

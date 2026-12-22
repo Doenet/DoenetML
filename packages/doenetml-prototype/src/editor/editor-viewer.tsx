@@ -1,14 +1,15 @@
 import React from "react";
 import { CodeMirror } from "@doenet/codemirror";
 import { ResizablePanelPair } from "./components/resizable-panel-pair";
-import { DoenetML } from "../DoenetML";
+import { DoenetMLWithStore } from "../DoenetML";
 import { VscRefresh, VscWarning, VscCloudDownload } from "react-icons/vsc";
 
 import "./editor-viewer.css";
 import { prettyPrint } from "@doenet/parser/pretty-printer";
 import { DownloadMarkdownDropdownItem } from "./components/download-markdown";
 import { Provider } from "react-redux";
-import { store } from "../state/store";
+import type { DoenetStore } from "../state/store";
+import { useDoenetStore } from "../state/use-doenet-store";
 import { DownloadPretextDropdownItem } from "./components/download-pretext";
 import { DownloadInspector } from "./components/download-inspector";
 import { DiagnosticsList } from "./components/diagnostics-list";
@@ -48,6 +49,10 @@ export type EditorViewerProps = {
      * `createDiagnosticFormatter`, from the copy of `@doenet/i18n` the rest
      * of its page uses. Without one, the worker's English is shown. */
     diagnosticFormatter?: DiagnosticFormatter;
+    /** The store to show the document from (`createDoenetStore`), for a
+     * page that reads the document's worker or state itself, as the dev
+     * page does; without one, the editor makes its own. */
+    store?: DoenetStore;
 };
 
 /**
@@ -57,7 +62,10 @@ export function EditorViewer({
     doenetML = "",
     onChange,
     diagnosticFormatter,
+    store: givenStore,
 }: EditorViewerProps) {
+    // The viewer's and the diagnostics' store: one per editor.
+    const store = useDoenetStore(givenStore);
     const [sourceForRender, setSourceForRender] = React.useState(doenetML);
     const [sourceInEditor, setSourceInEditor] = React.useState(doenetML);
     const [formatMode, setFormatMode] = React.useState<"doenetml" | "xml">(
@@ -248,7 +256,12 @@ export function EditorViewer({
                                 </div>
                             </div>
                         }
-                        panelB={<DoenetML doenetML={sourceForRender} />}
+                        panelB={
+                            <DoenetMLWithStore
+                                store={store}
+                                doenetML={sourceForRender}
+                            />
+                        }
                     />
                 </div>
             </div>
