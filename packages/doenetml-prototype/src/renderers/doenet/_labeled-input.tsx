@@ -151,7 +151,13 @@ function inputLabel(htmlId: string | undefined, labelProps: InputLabelProps) {
                 end ? { marginInlineStart: "2px" } : { marginInlineEnd: "2px" }
             }
         >
-            {processLabelWithMath(labelProps.label, labelProps.labelHasLatex)}
+            {/* `DoenetViewer`'s `<label>` component draws its own span. */}
+            <span>
+                {processLabelWithMath(
+                    labelProps.label,
+                    labelProps.labelHasLatex,
+                )}
+            </span>
         </label>
     );
 }
