@@ -230,7 +230,12 @@ export function canonicalComp(comp) {
 export function compareRenders(js, proto) {
     const A = frameAsPage(js.nodes);
     const B = frameAsPage(proto.nodes);
-    const parts = diffArrays(A.map(lineOf), B.map(lineOf));
+    // Elements are matched within one renderer: a bare `div` of the JS
+    // viewer's document root must not pair with a bare `div` the prototype's
+    // graph draws, or a timing change in one renderer's markup moves which
+    // elements pair, and their style differences with it.
+    const key = (n) => `${n.comp}\0${lineOf(n)}`;
+    const parts = diffArrays(A.map(key), B.map(key));
     const dom = []; // {side, comp, line}
     const styles = []; // {comp, sig, prop, old, new}
     // old index → new index of the elements the diff matched, and their
