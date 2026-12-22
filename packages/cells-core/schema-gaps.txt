@@ -1359,7 +1359,6 @@ lineSegment.styleNumber            #2866
 list@functionSymbols               #2866
 list@parseScientificNotation       #2866
 list@splitSymbols                  #2866
-list@unordered                     #2866
 list.numItems                      #2866
 list.styleNumber                   #2866
 lorem.styleNumber                  #2866

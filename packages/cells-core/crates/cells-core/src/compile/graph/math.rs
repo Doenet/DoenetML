@@ -336,7 +336,11 @@ impl<'c> Stamp<'c> {
                 // (REFERENCES-2.2, ADR 0064 §3), as a build binds it: the parse
                 // reads the text through the reference's label.
                 if self.value_type(target) == PortType::Text {
-                    let parsed = self.op(t, OpSpec::Sym(SymKind::TextAsMath), vec![target]);
+                    let parse = match self.c.plans.latex_texts.contains(&p) {
+                        true => SymKind::TextAsLatex,
+                        false => SymKind::TextAsMath,
+                    };
+                    let parsed = self.op(t, OpSpec::Sym(parse), vec![target]);
                     self.label(parsed, target, &label);
                     math.push(true);
                     leaves.push(self.leaf(parsed, t, &[]));

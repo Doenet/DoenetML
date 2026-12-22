@@ -188,6 +188,20 @@ impl Engine {
         self.push(e)
     }
 
+    /// [`Engine::math_of_text`] of a text in LaTeX (VALUES-2.7): `\frac{x}{2}`
+    /// is `x/2`. LaTeX that is no math is the blank expression.
+    pub fn math_of_latex(&mut self, latex: &str) -> Handle {
+        let e = if latex.trim().is_empty() {
+            Expr::Blank
+        } else {
+            let mut p = me::LatexToAst::new(latex_options());
+            p.convert(latex)
+                .map(me::expr::flatten)
+                .unwrap_or(Expr::Blank)
+        };
+        self.push(e)
+    }
+
     fn convert_text(&mut self, text: &str) -> Result<Expr, String> {
         if text.trim().is_empty() {
             return Ok(Expr::Blank);
