@@ -89,7 +89,7 @@ describe(
 
         knownFailure(
             "#3348",
-            "the prototype's boolean input draws no `.checkmark`",
+            "the cells core's label has no hide prop, so hiding it does nothing",
             "boolean input with math in label",
             () => {
                 cy.window().then(async (win) => {
@@ -209,16 +209,12 @@ describe(
             cy.get("#AnotherInput").should("contain.text", "Another Input");
         });
 
-        knownFailure(
-            "#2927",
-            "the prototype draws no description",
-            "with description",
-            () => {
-                cy.window().then(async (win) => {
-                    win.postMessage(
-                        {
-                            usePrototype: true,
-                            doenetML: `
+        it("with description", () => {
+            cy.window().then(async (win) => {
+                win.postMessage(
+                    {
+                        usePrototype: true,
+                        doenetML: `
     <booleanInput name="bi">
         <shortDescription>Click</shortDescription>
         <description>
@@ -227,41 +223,34 @@ describe(
     </booleanInput>
 
     `,
-                        },
-                        "*",
-                    );
-                });
+                    },
+                    "*",
+                );
+            });
 
-                cy.get("#bi [data-test='Description Button']").should(
-                    "be.visible",
-                );
-                cy.get("#bi [data-test='Description']").should(
-                    "not.be.visible",
-                );
+            cy.get("#bi [data-test='Description Button']").should("be.visible");
+            cy.get("#bi [data-test='Description']").should("not.be.visible");
 
-                cy.get("#bi_input").should(
-                    "have.attr",
-                    "aria-details",
-                    `bi-description-content`,
-                );
-                cy.get(`#bi-description-content`).should(
-                    "contain.text",
-                    "Click when you like.",
-                );
+            cy.get("#bi_input").should(
+                "have.attr",
+                "aria-details",
+                `bi-description-content`,
+            );
+            cy.get(`#bi-description-content`).should(
+                "contain.text",
+                "Click when you like.",
+            );
 
-                cy.get("#bi [data-test='Description Button']").click();
+            cy.get("#bi [data-test='Description Button']").click();
 
-                cy.get("#bi [data-test='Description']").should(
-                    "contain.text",
-                    "Click when you like.",
-                );
+            cy.get("#bi [data-test='Description']").should(
+                "contain.text",
+                "Click when you like.",
+            );
 
-                cy.get("#bi input").focus();
-                cy.get("#bi [data-test='Description']").should(
-                    "not.be.visible",
-                );
-            },
-        );
+            cy.get("#bi input").focus();
+            cy.get("#bi [data-test='Description']").should("not.be.visible");
+        });
 
         it("without description", () => {
             cy.window().then(async (win) => {
@@ -323,16 +312,12 @@ describe(
                 .should("have.attr", "id", "br-label");
         });
 
-        knownFailure(
-            "#3348",
-            "the prototype's boolean input label has no `${id}-label` id",
-            "label reaches the checkbox, so the space between them toggles it",
-            () => {
-                cy.window().then(async (win) => {
-                    win.postMessage(
-                        {
-                            usePrototype: true,
-                            doenetML: `
+        it("label reaches the checkbox, so the space between them toggles it", () => {
+            cy.window().then(async (win) => {
+                win.postMessage(
+                    {
+                        usePrototype: true,
+                        doenetML: `
     <p><booleanInput name="bl" labelPosition="start">
       <label>start</label>
     </booleanInput></p>
@@ -341,47 +326,42 @@ describe(
     </booleanInput></p>
     <p name="values">$bl $br</p>
                     `,
-                        },
-                        "*",
+                    },
+                    "*",
+                );
+            });
+
+            cy.get("#values").should("have.text", "false false");
+
+            cy.log("Start label: its box ends where the checkbox begins");
+            cy.get("#bl-label").then((label) => {
+                cy.get("#bl-container").then((container) => {
+                    const labelRect = label[0].getBoundingClientRect();
+                    const containerRect = container[0].getBoundingClientRect();
+                    expect(labelRect.right).to.be.closeTo(
+                        containerRect.left,
+                        0.5,
                     );
                 });
+            });
 
-                cy.get("#values").should("have.text", "false false");
-
-                cy.log("Start label: its box ends where the checkbox begins");
-                cy.get("#bl-label").then((label) => {
-                    cy.get("#bl-container").then((container) => {
-                        const labelRect = label[0].getBoundingClientRect();
-                        const containerRect =
-                            container[0].getBoundingClientRect();
-                        expect(labelRect.right).to.be.closeTo(
-                            containerRect.left,
-                            0.5,
-                        );
-                    });
+            cy.log("End label: its box begins where the checkbox ends");
+            cy.get("#br-label").then((label) => {
+                cy.get("#br-container").then((container) => {
+                    const labelRect = label[0].getBoundingClientRect();
+                    const containerRect = container[0].getBoundingClientRect();
+                    expect(labelRect.left).to.be.closeTo(
+                        containerRect.right,
+                        0.5,
+                    );
                 });
+            });
 
-                cy.log("End label: its box begins where the checkbox ends");
-                cy.get("#br-label").then((label) => {
-                    cy.get("#br-container").then((container) => {
-                        const labelRect = label[0].getBoundingClientRect();
-                        const containerRect =
-                            container[0].getBoundingClientRect();
-                        expect(labelRect.left).to.be.closeTo(
-                            containerRect.right,
-                            0.5,
-                        );
-                    });
-                });
-
-                cy.log(
-                    "Clicking the label's edge next to the checkbox toggles it",
-                );
-                cy.get("#bl-label").click("right");
-                cy.get("#br-label").click("left");
-                cy.get("#values").should("have.text", "true true");
-            },
-        );
+            cy.log("Clicking the label's edge next to the checkbox toggles it");
+            cy.get("#bl-label").click("right");
+            cy.get("#br-label").click("left");
+            cy.get("#values").should("have.text", "true true");
+        });
 
         it("label lines up with plain text in a neighboring table cell", () => {
             cy.window().then(async (win) => {

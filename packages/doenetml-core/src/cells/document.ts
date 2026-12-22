@@ -15,7 +15,11 @@ import type { DastElement, DastNodes, DastRoot } from "@doenet/parser";
 import { savedStateMismatch } from "./bridge/savedState";
 import { CellsBridge } from "./bridge/bridge";
 import { parseView } from "./bridge/viewJson";
-import { cellsDiagnosticRecords, dastNodes } from "./bridge/diagnostics";
+import {
+    cellsDiagnosticRecord,
+    cellsDiagnosticRecords,
+    dastNodes,
+} from "./bridge/diagnostics";
 import {
     loadCellsDocumentNow,
     type CellsLoadOptions,
@@ -888,24 +892,41 @@ export class CellsDocument implements DoenetDocument {
 
     getAnswers(): DocumentAnswer[] {
         const bridge = this._loaded();
-        const nodes = this._dast ? dastNodes(this._dast) : [];
-        return bridge.answers().flatMap((c) => {
+        const answers = bridge.answers();
+        // Where each answer is, and its path, are the build's: kept until
+        // a rebuild makes the answers anew, so a state report's read of
+        // the answers' credit does not walk the source each time.
+        if (this._answerPlaces?.answers !== answers) {
+            const nodes = this._dast ? dastNodes(this._dast) : [];
+            const places = new Map<number, { path?: string; position?: any }>();
+            for (const c of answers) {
+                const path = pathOfRootName(bridge.rootName(c));
+                const reaches =
+                    path !== undefined &&
+                    bridge.core.resolve_root_path(path) === c;
+                const position = (nodes[bridge.table.node(c)] as any)?.position;
+                places.set(c, {
+                    ...(reaches ? { path } : {}),
+                    ...(position ? { position } : {}),
+                });
+            }
+            this._answerPlaces = { answers, places };
+        }
+        const { places } = this._answerPlaces;
+        return answers.flatMap((c) => {
             const answer = this._answer(bridge, c);
             if (!answer) return [];
             const { maxNumAttempts, numAttemptsLeft, ...rest } = answer;
-            const path = pathOfRootName(answer.rootName);
-            const reaches =
-                path !== undefined && bridge.core.resolve_root_path(path) === c;
-            const position = (nodes[bridge.table.node(c)] as any)?.position;
-            return [
-                {
-                    ...rest,
-                    ...(reaches ? { path } : {}),
-                    ...(position ? { position } : {}),
-                },
-            ];
+            return [{ ...rest, ...places.get(c) }];
         });
     }
+
+    /** The build's answers' paths and positions (`getAnswers`), by the
+     * answers they are of. */
+    _answerPlaces?: {
+        answers: number[];
+        places: Map<number, { path?: string; position?: any }>;
+    };
 
     getDocumentCredit(): DocumentCredit {
         const bridge = this._loaded();
@@ -1266,7 +1287,30 @@ export class CellsDocument implements DoenetDocument {
         if (!this._render) throw new NotRenderedError();
         const json = bridge.core.view_flat_dast_json();
         if (!json) throw Error("The core's view is not enabled.");
-        return parseView(json) as FlatDastRoot;
+        const flat = parseView(json) as FlatDastRoot;
+        this._positionErrors(bridge, Object.values(flat.elements));
+        return flat;
+    }
+
+    /** Give each error box among `elements` the `position` the document's
+     * diagnostics give the diagnostic it shows (`getDiagnostics`), so a
+     * viewer can say where it was found though two share a message; the
+     * view's index of that diagnostic goes no further. */
+    _positionErrors(
+        bridge: CellsBridge,
+        elements: Iterable<FlatDastElement | undefined>,
+    ) {
+        let nodes: any[] | undefined;
+        for (const e of elements) {
+            if (e?.type !== "error") continue;
+            const i = e.data.diagnostic;
+            delete e.data.diagnostic;
+            const d = i === undefined ? undefined : bridge.diagnostics[i];
+            if (!d) continue;
+            nodes ??= this._dast ? dastNodes(this._dast) : [];
+            const { position } = cellsDiagnosticRecord(d, nodes, this._source);
+            if (position) e.data.position = position;
+        }
     }
 
     /** `e` with the props a request may change, which the core's view
@@ -1602,6 +1646,10 @@ export class CellsDocument implements DoenetDocument {
         const diff: FlatDastDiff = json
             ? (parseView(json) as FlatDastDiff)
             : { elements: {} };
+        this._positionErrors(
+            bridge,
+            Object.values(diff.elements).map((u) => u.newFlatDastElement),
+        );
         if (diff.root) {
             const root = JSON.stringify(diff.root);
             if (root === this._sentRoot) delete diff.root;

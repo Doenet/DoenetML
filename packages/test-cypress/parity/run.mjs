@@ -6,7 +6,11 @@
  *
  *   node parity/run.mjs [--sources docs,spec,cypress] [--dir DIR]...
  *       [--sample N] [--seed S] [--jobs J] [--out DIR] [--url URL]
- *       [--only TEXT] [--no-cache] [--diff-images N]
+ *       [--only TEXT] [--no-cache] [--diff-images N] [--dist DIR]
+ *
+ * `--dist DIR` renders a copy of the built host (a snapshot of `dist/`) in
+ * place of `dist/`: its cache keys come from that copy, so a long run is
+ * not thrown off by a rebuild while it goes.
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -36,6 +40,7 @@ function parseArgs(argv) {
         only: null,
         cache: true,
         diffImages: 40,
+        dist: null,
     };
     for (let i = 0; i < argv.length; i++) {
         const a = argv[i];
@@ -50,6 +55,7 @@ function parseArgs(argv) {
         else if (a === "--only") o.only = v();
         else if (a === "--no-cache") o.cache = false;
         else if (a === "--diff-images") o.diffImages = Number(v());
+        else if (a === "--dist") o.dist = path.resolve(v());
         else if (a === "--help" || a === "-h") {
             console.log(
                 fs
@@ -72,8 +78,7 @@ function parseArgs(argv) {
  * stylesheet and the JS worker's shared code included), so a change only to
  * the cells core (its wasm) renders the prototype again.
  */
-function fingerprints() {
-    const dist = path.join(PKG, "dist");
+function fingerprints(dist = path.join(PKG, "dist")) {
     const files = [];
     function walk(d) {
         for (const e of fs.readdirSync(d, { withFileTypes: true })) {
@@ -172,11 +177,18 @@ export function staleBuildWarnings() {
     return out;
 }
 
-async function startPreview() {
+async function startPreview(dist) {
     const port = 4400 + Math.floor(Math.random() * 400);
     const child = spawn(
         "npx",
-        ["vite", "preview", "--port", String(port), "--strictPort"],
+        [
+            "vite",
+            "preview",
+            "--port",
+            String(port),
+            "--strictPort",
+            ...(dist ? ["--outDir", dist] : []),
+        ],
         { cwd: PKG, stdio: ["ignore", "pipe", "pipe"], detached: true },
     );
     const url = `http://localhost:${port}/`;
@@ -220,17 +232,17 @@ async function main() {
             (d) => d.key.includes(opts.only) || d.origin.includes(opts.only),
         );
     }
-    for (const w of staleBuildWarnings()) {
+    for (const w of opts.dist ? [] : staleBuildWarnings()) {
         console.warn(`WARNING: stale build: ${w}`);
         if (process.env.GITHUB_ACTIONS) {
             console.log(`::warning title=Parity: stale build::${w}`);
         }
     }
-    const fp = fingerprints();
+    const fp = fingerprints(opts.dist ?? undefined);
     fs.mkdirSync(opts.out, { recursive: true });
     const cacheDir = path.join(opts.out, "cache");
 
-    const server = opts.url ? null : await startPreview();
+    const server = opts.url ? null : await startPreview(opts.dist);
     const base = opts.url ?? server.url;
     const { browser, contexts, blocked } = await openBrowser(base, opts.jobs);
 
@@ -273,10 +285,26 @@ async function main() {
                     prototype: renders.prototype.errors ?? [],
                 },
             };
-            if (renders.js.failed || renders.prototype.failed) {
+            // A viewer that could not load a resource from outside the
+            // host (the accessibility script a PreFigure diagram fetches)
+            // drew something other than the document: the pair is not
+            // comparable, and is listed with the failures. (Not in the lock:
+            // its records are of what each viewer draws where it runs.)
+            const offline = (r) =>
+                doc.source !== "lock" &&
+                !r.failed &&
+                (r.errors ?? []).some((e) =>
+                    /Failed to fetch|Failed to load diagcess script/.test(e),
+                )
+                    ? "an outside resource did not load (not comparable)"
+                    : null;
+            const failedJs = renders.js.failed ?? offline(renders.js);
+            const failedProto =
+                renders.prototype.failed ?? offline(renders.prototype);
+            if (failedJs || failedProto) {
                 entry.failed = {
-                    js: renders.js.failed ?? null,
-                    prototype: renders.prototype.failed ?? null,
+                    js: failedJs ?? null,
+                    prototype: failedProto ?? null,
                 };
             } else {
                 const c = compareRenders(renders.js, renders.prototype);

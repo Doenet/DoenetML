@@ -60,11 +60,11 @@ impl View {
         let mut children = Vec::new();
         let element = if tag == "_error" {
             let node = doc.components.dast_node[c.index()];
-            let message = self
+            let found = self
                 .diagnostics
                 .iter()
-                .find(|d| d.kind == DiagnosticKind::Error && d.node == Some(node))
-                .map(|d| d.message.clone());
+                .position(|d| d.kind == DiagnosticKind::Error && d.node == Some(node));
+            let message = found.map(|i| self.diagnostics[i].message.clone());
             // A box made for a parser error keeps its children and shows
             // them (ADR 0096). One with no error of its own shows no
             // message: the error is the parser's, among its children.
@@ -75,7 +75,11 @@ impl View {
                 message,
                 error_type: None,
                 children: children.clone(),
-                data: ErrorData { id },
+                data: ErrorData {
+                    id,
+                    position: None,
+                    diagnostic: found.map(|i| i as u32),
+                },
             }
         } else {
             let contract = contract(ty);
@@ -95,6 +99,8 @@ impl View {
             // A value in a graph is drawn at its anchor, whatever its type.
             if in_graph {
                 props.extend(super::graph::anchor_props(&mut r, c));
+                // And on its layer, where it writes one.
+                super::graph::layer_prop(doc, c, &mut props);
             }
             self.children(&mut r, c, &mut children, c);
             FlatDastElement::Element {
@@ -225,7 +231,12 @@ impl View {
                 message,
                 error_type,
                 children: Vec::new(),
-                data: ErrorData { id },
+                // A failed rebuild's is no diagnostic of the source.
+                data: ErrorData {
+                    id,
+                    position: None,
+                    diagnostic: None,
+                },
             },
         );
         out.push(element_ref(id));
@@ -261,9 +272,13 @@ impl View {
             );
             let message = d.message.clone();
             let id = self.id_for_key(key);
+            // A rebuild may number the diagnostics anew: the box is sent
+            // again when the one it shows moved.
+            let diagnostic = Some(i as u32);
             let current = matches!(
                 self.sent.get(&id),
-                Some(FlatDastElement::Error { message: m, .. }) if *m == message
+                Some(FlatDastElement::Error { message: m, data, .. })
+                    if *m == message && data.diagnostic == diagnostic
             );
             if !current {
                 self.note_before(id);
@@ -273,7 +288,11 @@ impl View {
                         message,
                         error_type: None,
                         children: Vec::new(),
-                        data: ErrorData { id },
+                        data: ErrorData {
+                            id,
+                            position: None,
+                            diagnostic,
+                        },
                     },
                 );
             }
@@ -292,12 +311,12 @@ impl View {
         let doc = r.doc;
         let ty = doc.component_type(k);
         let tag = ty.tag();
-        // An image's, a video's or a graph's `<description>` is drawn under
-        // it, in a disclosure, as the current viewer draws it (#2920, #3345);
-        // a label that labels nothing shows its text.
+        // An image's or a video's `<description>` is drawn under it, in a
+        // disclosure, as the current viewer draws it (#2920); a label that
+        // labels nothing shows its text.
         if is(ty, OMITTED)
             && !(tag == "description"
-                && matches!(doc.component_type(owner).tag(), "image" | "video" | "graph"))
+                && matches!(doc.component_type(owner).tag(), "image" | "video"))
             && !(tag == "label" && labels_nothing(doc, owner))
         {
             return;

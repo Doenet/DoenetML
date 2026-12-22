@@ -1,4 +1,5 @@
 import React from "react";
+import { useDescription } from "./_description";
 import { createPortal } from "react-dom";
 import { type DrawnLabel, syncAxisLabel } from "./jsxgraph/label";
 import {
@@ -14,9 +15,7 @@ import { BasicComponent } from "../types";
 import "./graph.css";
 import { Element } from "../element";
 import { Action, GraphPropsInText } from "@doenet/doenetml-worker";
-import { useAppDispatch, useAppSelector } from "../../state/hooks";
-import { elementsArraySelector } from "../../state/redux-slices/dast";
-import { DescriptionAsDetails, DescriptionPopover } from "./_description";
+import { useAppDispatch } from "../../state/hooks";
 import { coreActions } from "../../state/redux-slices/core";
 import { arrayEq } from "../../utils/array";
 import {
@@ -92,6 +91,8 @@ type GraphLayout = {
     renderInlineForListItem?: boolean;
     /** Hidden from screen readers (DoenetViewer's `decorative`). */
     decorative?: boolean;
+    /** Its own `<description>` (`useDescription`, #2927). */
+    descriptionElementId?: number;
     /** Its controls panel (#3345): see `GraphControlsProps`. */
     addControls?: GraphControlsProps["addControls"];
     controlsPosition?: GraphControlsProps["controlsPosition"];
@@ -322,18 +323,6 @@ export const Graph: BasicComponent<GraphData> = ({ node, htmlId }) => {
                 .map((n) => (n as any).id) as number[],
         [node.children],
     );
-    // Its `<description>`, drawn under the board in a disclosure (inline,
-    // in a popover beside it), as DoenetViewer's, not on the board.
-    const descriptionChildId = useAppSelector((state) => {
-        const elements = elementsArraySelector(state) as unknown[];
-        return elementChildrenIds.find(
-            (id) => (elements[id] as { name?: string })?.name === "description",
-        );
-    });
-    const boardChildrenIds = React.useMemo(
-        () => elementChildrenIds.filter((id) => id !== descriptionChildId),
-        [elementChildrenIds, descriptionChildId],
-    );
 
     // Navigation buttons, unless they are turned off or the axes are fixed.
     const showNavigation = (props.showNavigation ?? true) && !fixAxes;
@@ -342,24 +331,12 @@ export const Graph: BasicComponent<GraphData> = ({ node, htmlId }) => {
         return addNavigationButtons(board);
     }, [board, showNavigation]);
     const inline = props.displayMode === "inline";
-    const descriptionId =
-        descriptionChildId === undefined
-            ? undefined
-            : `${htmlId ?? boardId}-description-content`;
-    const description =
-        descriptionChildId === undefined ? null : inline ? (
-            <DescriptionPopover>
-                <div id={descriptionId}>
-                    <Element id={descriptionChildId} />
-                </div>
-            </DescriptionPopover>
-        ) : (
-            <DescriptionAsDetails>
-                <div id={descriptionId}>
-                    <Element id={descriptionChildId} />
-                </div>
-            </DescriptionAsDetails>
-        );
+    const { descriptionId, description } = useDescription(
+        props,
+        htmlId,
+        undefined,
+        !inline,
+    );
 
     // The box the inputs placed in it are drawn in (`InGraphControl`
     // portals them there), in the board once it is made, over what JSXGraph
@@ -390,7 +367,7 @@ export const Graph: BasicComponent<GraphData> = ({ node, htmlId }) => {
             {overBoard ? createPortal(controlsBox, overBoard) : controlsBox}
             <GraphContext.Provider value={board}>
                 <GraphControlsContext.Provider value={controls}>
-                    {boardChildrenIds.map((id) => (
+                    {elementChildrenIds.map((id) => (
                         <Element key={id} id={id} constraint="graph" />
                     ))}
                 </GraphControlsContext.Provider>

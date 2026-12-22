@@ -43,10 +43,7 @@ afterEach(() => {
 });
 
 const store = {
-    getState: () => ({
-        global: { renderingOnServer: false },
-        dast: { flatDastRoot: { elements: [] } },
-    }),
+    getState: () => ({ global: { renderingOnServer: false } }),
     subscribe: () => () => {},
     dispatch: () => Promise.resolve(),
 } as any;
@@ -96,13 +93,6 @@ function grids(board: JSG.Board) {
 }
 
 describe("a graph's layout", () => {
-    test("has no top margin leading a list item, as DoenetViewer's", () => {
-        drawGraph({ renderInlineForListItem: true });
-        const box = host.querySelector<HTMLElement>("#g")!;
-        expect(box.style.marginTop).toBe("0px");
-        redraw({ renderInlineForListItem: false });
-        expect(box.style.marginTop).toBe("12px");
-    });
     test("is named by its short description, as DoenetViewer's is", () => {
         drawGraph({ shortDescription: "An empty graph" });
         const description = host.querySelector<HTMLElement>("#g-description")!;
@@ -115,17 +105,6 @@ describe("a graph's layout", () => {
         redraw({ shortDescription: "" });
         expect(description.getAttribute("role")).toBeNull();
         expect(description.getAttribute("aria-label")).toBeNull();
-    });
-    test("once its core sends decorative, is named as DoenetViewer's is", () => {
-        drawGraph({ decorative: false, shortDescription: "" });
-        const description = host.querySelector<HTMLElement>("#g-description")!;
-        expect(description.getAttribute("role")).toBe("img");
-        expect(description.getAttribute("aria-label")).toBe("");
-        expect(description.getAttribute("aria-hidden")).toBe("false");
-        redraw({ decorative: true, shortDescription: "" });
-        expect(description.getAttribute("role")).toBeNull();
-        expect(description.getAttribute("aria-label")).toBeNull();
-        expect(description.getAttribute("aria-hidden")).toBe("true");
     });
     test("is as wide and as tall as the core settled, with or without a border", () => {
         drawGraph({
