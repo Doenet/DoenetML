@@ -1001,3 +1001,48 @@ fn a_list_in_an_m_shows_its_items() {
         "1, 2, 3 + 1"
     );
 }
+
+/// The props of the only element named `name` the view sends.
+fn only_element<'a>(
+    root: &'a FlatDastRoot,
+    name: &str,
+) -> &'a std::collections::BTreeMap<String, Value> {
+    let found: Vec<_> = root
+        .elements
+        .values()
+        .filter(|e| matches!(e, FlatDastElement::Element { name: n, .. } if n == name))
+        .collect();
+    assert_eq!(found.len(), 1, "one <{name}>");
+    props(found[0])
+}
+
+#[test]
+fn the_input_an_expanded_answer_makes_is_expanded() {
+    // A hand-graded text answer written with no input: the input it makes
+    // takes several lines when the answer says so (`expanded`, which the
+    // answer accepts for it).
+    let doc = load(r#"<answer type="text" handGraded expanded />"#).unwrap();
+    let (_, root) = view(&doc, DisplayFlags::default());
+    assert_eq!(
+        only_element(&root, "textInput")["expanded"],
+        Value::Bool(true)
+    );
+
+    let doc = load(r#"<answer type="text" handGraded />"#).unwrap();
+    let (_, root) = view(&doc, DisplayFlags::default());
+    assert_eq!(
+        only_element(&root, "textInput")["expanded"],
+        Value::Bool(false)
+    );
+
+    // An input written in the answer says for itself.
+    let doc = load(
+        r#"<answer expanded><textInput name="t"/><award><when>$t = hi</when></award></answer>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    assert_eq!(
+        props(element(&root, &v, &doc, "t"))["expanded"],
+        Value::Bool(false)
+    );
+}

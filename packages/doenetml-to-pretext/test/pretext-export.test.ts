@@ -78,10 +78,7 @@ describe("Pretext export", async () => {
         `);
     });
 
-    failsOnCells(
-        "#2952",
-        "a doenet: link is exported as an xref, and an xref's target id is undefined",
-    )("adds xml:id to reffable element and xref points to it", async () => {
+    it("adds xml:id to reffable element and xref points to it", async () => {
         source = `
            <section name="foo">
                <title>Named section</title>
@@ -218,60 +215,42 @@ describe("Pretext export", async () => {
         },
     );
 
-    failsOnCells(
-        "#2952",
-        "an expanded input is an error box on the cells core, so no room to write, handout or worksheet is made",
-    )(
-        "a hand-graded answer written on its own gets room to write in",
-        async () => {
-            // The `expanded` answer sugars in an expanded text input, but is written
-            // outside any paragraph, so the space needs a paragraph of its own.
-            source = `<answer type="text" handGraded expanded />`;
-            expect(await coreRunner.processToFlatDastAsFragment(source))
-                .toMatchInlineSnapshot(`
+    it("a hand-graded answer written on its own gets room to write in", async () => {
+        // The `expanded` answer sugars in an expanded text input, but is written
+        // outside any paragraph, so the space needs a paragraph of its own.
+        source = `<answer type="text" handGraded expanded />`;
+        expect(await coreRunner.processToFlatDastAsFragment(source))
+            .toMatchInlineSnapshot(`
               "<handout>
               <title></title><p workspace="1.25in"></p>
               </handout>"
             `);
-        },
-    );
+    });
 
-    failsOnCells(
-        "#2952",
-        "an expanded input is an error box on the cells core, so no room to write, handout or worksheet is made",
-    )(
-        "an answer written with the response it expects gets room to write too",
-        async () => {
-            // Content asks the answer for an input as much as `handGraded` does, so an
-            // answer written with the response it expects sugars in the same expanded input
-            // and gets the same room. The expected response itself is not printed.
-            source = `<answer type="text" expanded>The correct answer</answer>`;
-            expect(await coreRunner.processToFlatDastAsFragment(source))
-                .toMatchInlineSnapshot(`
+    it("an answer written with the response it expects gets room to write too", async () => {
+        // Content asks the answer for an input as much as `handGraded` does, so an
+        // answer written with the response it expects sugars in the same expanded input
+        // and gets the same room. The expected response itself is not printed.
+        source = `<answer type="text" expanded>The correct answer</answer>`;
+        expect(await coreRunner.processToFlatDastAsFragment(source))
+            .toMatchInlineSnapshot(`
               "<handout>
               <title></title><p workspace="1.25in"></p>
               </handout>"
             `);
-        },
-    );
+    });
 
-    failsOnCells(
-        "#2952",
-        "an expanded input is an error box on the cells core, so no room to write, handout or worksheet is made",
-    )(
-        "a hand-graded answer keeps its label alongside the room to write",
-        async () => {
-            // Only the input is replaced by the space; the answer wrapping it still
-            // renders the label that asks the question.
-            source = `<answer type="text" handGraded expanded><label>Explain</label></answer>`;
-            expect(await coreRunner.processToFlatDastAsFragment(source))
-                .toMatchInlineSnapshot(`
+    it("a hand-graded answer keeps its label alongside the room to write", async () => {
+        // Only the input is replaced by the space; the answer wrapping it still
+        // renders the label that asks the question.
+        source = `<answer type="text" handGraded expanded><label>Explain</label></answer>`;
+        expect(await coreRunner.processToFlatDastAsFragment(source))
+            .toMatchInlineSnapshot(`
               "<handout>
               <title></title><p workspace="1.25in">Explain </p>
               </handout>"
             `);
-        },
-    );
+    });
 
     failsOnCells(
         "#2952",
@@ -287,181 +266,104 @@ describe("Pretext export", async () => {
         );
     });
 
-    failsOnCells(
-        "#2952",
-        "an expanded input is an error box on the cells core, so no room to write, handout or worksheet is made",
-    )(
-        "a hand-graded answer in a list item keeps the item's text in the paragraph",
-        async () => {
-            // A list item holds either inline content or blocks, never a mix, so the
-            // paragraph carrying the space takes in the text written alongside it.
-            source = `<ol><li>Why? <answer type="text" handGraded expanded /></li></ol>`;
-            expect(
-                await coreRunner.processToFlatDastAsFragment(source),
-            ).toContain(
-                `<li xml:id="doenet-id-2"><p workspace="1.25in">Why? </p></li>`,
-            );
-        },
-    );
+    it("a hand-graded answer in a list item keeps the item's text in the paragraph", async () => {
+        // A list item holds either inline content or blocks, never a mix, so the
+        // paragraph carrying the space takes in the text written alongside it.
+        source = `<ol><li>Why? <answer type="text" handGraded expanded /></li></ol>`;
+        expect(await coreRunner.processToFlatDastAsFragment(source)).toContain(
+            `<li xml:id="doenet-id-2"><p workspace="1.25in">Why? </p></li>`,
+        );
+    });
 
-    failsOnCells(
-        "#2952",
-        "room to write is not made for an answer the cells core draws, so the item's text is not gathered into a workspace paragraph",
-    )(
-        "a list item's inline elements are taken into the paragraph too",
-        async () => {
-            // The run the paragraph takes in is not just written-out text: an
-            // expression left beside the paragraph would be the same illegal mix.
-            source = `<ol><li><m>2+2=</m> <answer type="text" handGraded expanded /></li></ol>`;
-            expect(
-                await coreRunner.processToFlatDastAsFragment(source),
-            ).toContain(
-                `<li xml:id="doenet-id-2"><p workspace="1.25in"><m>2+2=</m> </p></li>`,
-            );
-        },
-    );
+    it("a list item's inline elements are taken into the paragraph too", async () => {
+        // The run the paragraph takes in is not just written-out text: an
+        // expression left beside the paragraph would be the same illegal mix.
+        source = `<ol><li><m>2+2=</m> <answer type="text" handGraded expanded /></li></ol>`;
+        expect(await coreRunner.processToFlatDastAsFragment(source)).toContain(
+            `<li xml:id="doenet-id-2"><p workspace="1.25in"><m>2+2=</m> </p></li>`,
+        );
+    });
 
-    failsOnCells(
-        "#2952",
-        "room to write is not made for an answer the cells core draws, so the item's text is not gathered into a workspace paragraph",
-    )(
-        "a list item's other components are taken into the paragraph too",
-        async () => {
-            // The run is decided by naming the components that stand on their own,
-            // so one that renders as text is taken in whether or not the export has
-            // been taught anything else about it.
-            source = `<ol><li><latex>x^2</latex> <answer type="text" handGraded expanded /></li></ol>`;
-            expect(
-                await coreRunner.processToFlatDastAsFragment(source),
-            ).toContain(
-                `<li xml:id="doenet-id-2"><p workspace="1.25in">x^2 </p></li>`,
-            );
-        },
-    );
+    it("a list item's other components are taken into the paragraph too", async () => {
+        // The run is decided by naming the components that stand on their own,
+        // so one that renders as text is taken in whether or not the export has
+        // been taught anything else about it.
+        source = `<ol><li><latex>x^2</latex> <answer type="text" handGraded expanded /></li></ol>`;
+        expect(await coreRunner.processToFlatDastAsFragment(source)).toContain(
+            `<li xml:id="doenet-id-2"><p workspace="1.25in">x^2 </p></li>`,
+        );
+    });
 
-    failsOnCells(
-        "#2952",
-        "the cells core's flat DAST exports differently here",
-    )(
-        "a component showing text is taken in, though a block one is not",
-        async () => {
-            // `<displayDoenetML>` shows its text with no element around it, so it is
-            // part of the run; `<codeEditor>` exports as a `<program>`, which stands
-            // on its own and is left standing.
-            source = `<ol><li><displayDoenetML>Why?</displayDoenetML> <answer type="text" handGraded expanded /></li></ol>`;
-            expect(
-                await coreRunner.processToFlatDastAsFragment(source),
-            ).toContain(
-                `<li xml:id="doenet-id-2"><p workspace="1.25in">Why? </p></li>`,
-            );
+    it("a component showing text is taken in, though a block one is not", async () => {
+        // `<displayDoenetML>` shows its text with no element around it, so it is
+        // part of the run; `<codeEditor>` exports as a `<program>`, which stands
+        // on its own and is left standing.
+        source = `<ol><li><displayDoenetML>Why?</displayDoenetML> <answer type="text" handGraded expanded /></li></ol>`;
+        expect(await coreRunner.processToFlatDastAsFragment(source)).toContain(
+            `<li xml:id="doenet-id-2"><p workspace="1.25in">Why? </p></li>`,
+        );
 
-            source = `<ol><li><codeEditor>x</codeEditor><answer type="text" handGraded expanded /></li></ol>`;
-            expect(
-                await coreRunner.processToFlatDastAsFragment(source),
-            ).toContain(`</program><p workspace="1.25in"></p></li>`);
-        },
-    );
+        source = `<ol><li><codeEditor>x</codeEditor><answer type="text" handGraded expanded /></li></ol>`;
+        expect(await coreRunner.processToFlatDastAsFragment(source)).toContain(
+            `</program><p workspace="1.25in"></p></li>`,
+        );
+    });
 
-    failsOnCells(
-        "#2952",
-        "room to write is not made for an answer the cells core draws, so the item's text is not gathered into a workspace paragraph",
-    )(
-        "a choice input is a block or part of the run, as it is written",
-        async () => {
-            // The same tag reads both ways: a choice input lists every choice as its
-            // own block, unless it is written inline, where it is the chosen one read
-            // as part of the sentence.
-            source = `<ol><li><choiceInput><choice>yes</choice><choice>no</choice></choiceInput><answer type="text" handGraded expanded /></li></ol>`;
-            expect(
-                await coreRunner.processToFlatDastAsFragment(source),
-            ).toContain(
-                `<li xml:id="doenet-id-2"><ol><li>◯ yes</li><li>◯ no</li></ol><p workspace="1.25in"></p></li>`,
-            );
+    it("a choice input is a block or part of the run, as it is written", async () => {
+        // The same tag reads both ways: a choice input lists every choice as its
+        // own block, unless it is written inline, where it is the chosen one read
+        // as part of the sentence.
+        source = `<ol><li><choiceInput><choice>yes</choice><choice>no</choice></choiceInput><answer type="text" handGraded expanded /></li></ol>`;
+        expect(await coreRunner.processToFlatDastAsFragment(source)).toContain(
+            `<li xml:id="doenet-id-2"><ol><li>◯ yes</li><li>◯ no</li></ol><p workspace="1.25in"></p></li>`,
+        );
 
-            source = `<ol><li>Pick: <choiceInput inline><choice>yes</choice><choice>no</choice></choiceInput> <answer type="text" handGraded expanded /></li></ol>`;
-            expect(
-                await coreRunner.processToFlatDastAsFragment(source),
-            ).toContain(
-                `<li xml:id="doenet-id-2"><p workspace="1.25in">Pick: <fillin characters="21"></fillin> </p></li>`,
-            );
-        },
-    );
+        source = `<ol><li>Pick: <choiceInput inline><choice>yes</choice><choice>no</choice></choiceInput> <answer type="text" handGraded expanded /></li></ol>`;
+        expect(await coreRunner.processToFlatDastAsFragment(source)).toContain(
+            `<li xml:id="doenet-id-2"><p workspace="1.25in">Pick: <fillin characters="21"></fillin> </p></li>`,
+        );
+    });
 
-    failsOnCells(
-        "#2952",
-        "an expanded input is an error box on the cells core, so no room to write, handout or worksheet is made",
-    )(
-        "room to write is placed outside the formatting around the question",
-        async () => {
-            // A paragraph may not sit inside `<em>`, so the space is placed outside
-            // it and the formatting is taken into the paragraph with the rest.
-            source = `<ol><li><em>Why? <answer type="text" handGraded expanded /></em></li></ol>`;
-            expect(
-                await coreRunner.processToFlatDastAsFragment(source),
-            ).toContain(
-                `<li xml:id="doenet-id-2"><p workspace="1.25in"><em>Why? </em></p></li>`,
-            );
-        },
-    );
+    it("room to write is placed outside the formatting around the question", async () => {
+        // A paragraph may not sit inside `<em>`, so the space is placed outside
+        // it and the formatting is taken into the paragraph with the rest.
+        source = `<ol><li><em>Why? <answer type="text" handGraded expanded /></em></li></ol>`;
+        expect(await coreRunner.processToFlatDastAsFragment(source)).toContain(
+            `<li xml:id="doenet-id-2"><p workspace="1.25in"><em>Why? </em></p></li>`,
+        );
+    });
 
-    failsOnCells(
-        "#2952",
-        "an expanded input is an error box on the cells core, so no room to write, handout or worksheet is made",
-    )(
-        "room to write is placed outside a deletion around the question",
-        async () => {
-            source = `<ol><li><delete>Why? <answer type="text" handGraded expanded /></delete></li></ol>`;
-            expect(
-                await coreRunner.processToFlatDastAsFragment(source),
-            ).toContain(
-                `<li xml:id="doenet-id-2"><p workspace="1.25in"><delete>Why? </delete></p></li>`,
-            );
-        },
-    );
+    it("room to write is placed outside a deletion around the question", async () => {
+        source = `<ol><li><delete>Why? <answer type="text" handGraded expanded /></delete></li></ol>`;
+        expect(await coreRunner.processToFlatDastAsFragment(source)).toContain(
+            `<li xml:id="doenet-id-2"><p workspace="1.25in"><delete>Why? </delete></p></li>`,
+        );
+    });
 
-    failsOnCells(
-        "#2952",
-        "room to write is not made for an answer the cells core draws, so the item's text is not gathered into a workspace paragraph",
-    )(
-        "blocks inside a wrapper that shows only its children still stand",
-        async () => {
-            // A `<paginator>`, like a `<div>`, exports as its children alone, so what it
-            // holds is what decides whether the paragraph takes it in.
-            source = `<ol><li><paginator><p>Content</p></paginator><answer type="text" handGraded expanded /></li></ol>`;
-            expect(
-                await coreRunner.processToFlatDastAsFragment(source),
-            ).toContain(
-                `<li xml:id="doenet-id-2"><p>Content</p><p workspace="1.25in"></p></li>`,
-            );
+    it("blocks inside a wrapper that shows only its children still stand", async () => {
+        // A `<paginator>`, like a `<div>`, exports as its children alone, so what it
+        // holds is what decides whether the paragraph takes it in.
+        source = `<ol><li><paginator><p>Content</p></paginator><answer type="text" handGraded expanded /></li></ol>`;
+        expect(await coreRunner.processToFlatDastAsFragment(source)).toContain(
+            `<li xml:id="doenet-id-2"><p>Content</p><p workspace="1.25in"></p></li>`,
+        );
 
-            source = `<div><p>Content</p></div><answer type="text" handGraded expanded />`;
-            expect(
-                await coreRunner.processToFlatDastAsFragment(source),
-            ).toContain(`<p>Content</p><p workspace="1.25in"></p>`);
-        },
-    );
+        source = `<div><p>Content</p></div><answer type="text" handGraded expanded />`;
+        expect(await coreRunner.processToFlatDastAsFragment(source)).toContain(
+            `<p>Content</p><p workspace="1.25in"></p>`,
+        );
+    });
 
-    failsOnCells(
-        "#2952",
-        "an expanded input is an error box on the cells core, so no room to write, handout or worksheet is made",
-    )(
-        "a list item's blocks are left standing beside the room to write",
-        async () => {
-            // A list item already holding blocks takes no run in: the paragraph
-            // carrying the space stands as one more block of its own.
-            source = `<ol><li><p>Why?</p><answer type="text" handGraded expanded /></li></ol>`;
-            expect(
-                await coreRunner.processToFlatDastAsFragment(source),
-            ).toContain(
-                `<li xml:id="doenet-id-2"><p>Why?</p><p workspace="1.25in"></p></li>`,
-            );
-        },
-    );
+    it("a list item's blocks are left standing beside the room to write", async () => {
+        // A list item already holding blocks takes no run in: the paragraph
+        // carrying the space stands as one more block of its own.
+        source = `<ol><li><p>Why?</p><answer type="text" handGraded expanded /></li></ol>`;
+        expect(await coreRunner.processToFlatDastAsFragment(source)).toContain(
+            `<li xml:id="doenet-id-2"><p>Why?</p><p workspace="1.25in"></p></li>`,
+        );
+    });
 
-    failsOnCells(
-        "#2952",
-        "an expanded input is an error box on the cells core, so no room to write, handout or worksheet is made",
-    )("room to write inside a problem stays inside the problem", async () => {
+    it("room to write inside a problem stays inside the problem", async () => {
         source = `<problem><p>Explain.</p><answer type="text" handGraded expanded /></problem>`;
         expect(await coreRunner.processToFlatDastAsFragment(source)).toContain(
             `<p>Explain.</p><p workspace="1.25in"></p></problem>`,
@@ -1418,18 +1320,15 @@ describe("Pretext export", async () => {
         },
     );
 
-    failsOnCells("#2952", "a footnote's text is not exported")(
-        "a footnote exports as PreTeXt's <fn>",
-        async () => {
-            // PreTeXt spells a footnote `<fn>`. Left unmapped, `<footnote>` reaches the
-            // fallback renderer, which emits a literal `<footnote>` that PreTeXt has no
-            // template for — so the note's text runs on inside the citing sentence.
-            source = `<p>Claim<footnote>The source.</footnote></p>`;
-            expect(
-                await coreRunner.processToFlatDastAsFragment(source),
-            ).toContain(`<p>Claim<fn>The source.</fn></p>`);
-        },
-    );
+    it("a footnote exports as PreTeXt's <fn>", async () => {
+        // PreTeXt spells a footnote `<fn>`. Left unmapped, `<footnote>` reaches the
+        // fallback renderer, which emits a literal `<footnote>` that PreTeXt has no
+        // template for — so the note's text runs on inside the citing sentence.
+        source = `<p>Claim<footnote>The source.</footnote></p>`;
+        expect(await coreRunner.processToFlatDastAsFragment(source)).toContain(
+            `<p>Claim<fn>The source.</fn></p>`,
+        );
+    });
 
     it("textInput renders its label", async () => {
         // A text input drew its blank and nothing else, so a label written on one was
@@ -1979,33 +1878,30 @@ describe("Pretext export", async () => {
         expect(firstId).not.toBe(secondId);
     });
 
-    failsOnCells("#2952", "an xref's target id is undefined")(
-        "convertMultiple keeps xref refs aligned with xml:id targets",
-        async () => {
-            const fragments = [
-                `<section name="foo"><title>First</title></section><p>Jump to <ref to="$foo" /></p>`,
-                `<section name="foo"><title>Second</title></section><p>Jump to <ref to="$foo" /></p>`,
-            ];
+    it("convertMultiple keeps xref refs aligned with xml:id targets", async () => {
+        const fragments = [
+            `<section name="foo"><title>First</title></section><p>Jump to <ref to="$foo" /></p>`,
+            `<section name="foo"><title>Second</title></section><p>Jump to <ref to="$foo" /></p>`,
+        ];
 
-            const results =
-                await coreRunner.processMultipleFragmentsToFlatDast(fragments);
+        const results =
+            await coreRunner.processMultipleFragmentsToFlatDast(fragments);
 
-            expect(results).toHaveLength(2);
+        expect(results).toHaveLength(2);
 
-            const firstIdMatch = results[0].match(/xml:id="([^"]+)"/);
-            const firstRefMatch = results[0].match(/<xref ref="([^"]+)"/);
-            const secondIdMatch = results[1].match(/xml:id="([^"]+)"/);
-            const secondRefMatch = results[1].match(/<xref ref="([^"]+)"/);
+        const firstIdMatch = results[0].match(/xml:id="([^"]+)"/);
+        const firstRefMatch = results[0].match(/<xref ref="([^"]+)"/);
+        const secondIdMatch = results[1].match(/xml:id="([^"]+)"/);
+        const secondRefMatch = results[1].match(/<xref ref="([^"]+)"/);
 
-            expect(firstIdMatch).not.toBeNull();
-            expect(firstRefMatch).not.toBeNull();
-            expect(secondIdMatch).not.toBeNull();
-            expect(secondRefMatch).not.toBeNull();
+        expect(firstIdMatch).not.toBeNull();
+        expect(firstRefMatch).not.toBeNull();
+        expect(secondIdMatch).not.toBeNull();
+        expect(secondRefMatch).not.toBeNull();
 
-            expect(firstRefMatch![1]).toBe(firstIdMatch![1]);
-            expect(secondRefMatch![1]).toBe(secondIdMatch![1]);
-        },
-    );
+        expect(firstRefMatch![1]).toBe(firstIdMatch![1]);
+        expect(secondRefMatch![1]).toBe(secondIdMatch![1]);
+    });
 
     it("<booleanInput> renders as math fillin", async () => {
         source = `<booleanInput><label>Is it true?</label></booleanInput>`;
@@ -2217,10 +2113,7 @@ describe("Pretext export", async () => {
         ).toMatchInlineSnapshot(`"<m>x^{2}</m>"`);
     });
 
-    failsOnCells(
-        "#3645",
-        "extractMathOperator prints the expression, not its operator",
-    )("<extractMathOperator> renders the operator as text", async () => {
+    it("<extractMathOperator> renders the operator as text", async () => {
         source = `<math name="expr">x+y</math><extractMathOperator>$expr</extractMathOperator>`;
         expect(
             await coreRunner.processToFlatDastAsFragment(source),
@@ -2258,13 +2151,8 @@ describe("Pretext export", async () => {
         },
     );
 
-    failsOnCells(
-        "#2952",
-        'a table is exported with width="100%" and its cells\' text or settings differ',
-    )(
-        "<column> settings are written out as <col>s ahead of the rows",
-        async () => {
-            source = `<tabular>
+    it("<column> settings are written out as <col>s ahead of the rows", async () => {
+        source = `<tabular>
   <column width="25%" topBorder="major" />
   <column width="15%" hAlign="end" endBorder="minor" />
   <row>
@@ -2273,13 +2161,12 @@ describe("Pretext export", async () => {
     <cell>Rust Belt</cell>
   </row>
 </tabular>`;
-            expect(
-                await coreRunner.processToFlatDastAsFragment(source),
-            ).toMatchInlineSnapshot(
-                `"<tabular width="100%"><col width="23.17%" top="major"></col><col width="13.9%" halign="right" right="minor"></col><col></col><row><cell><p>Pennsylvania</p></cell><cell><p>19</p></cell><cell>Rust Belt</cell></row></tabular>"`,
-            );
-        },
-    );
+        expect(
+            await coreRunner.processToFlatDastAsFragment(source),
+        ).toMatchInlineSnapshot(
+            `"<tabular width="100%"><col width="23.17%" top="major"></col><col width="13.9%" halign="right" right="minor"></col><col></col><row><cell><p>Pennsylvania</p></cell><cell><p>19</p></cell><cell>Rust Belt</cell></row></tabular>"`,
+        );
+    });
 
     it("tabular cells in columns with widths print as paragraphs", async () => {
         // A cell spanning a column with no width stays bare, since PreTeXt
