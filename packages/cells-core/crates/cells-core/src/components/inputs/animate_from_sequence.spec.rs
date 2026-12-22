@@ -190,4 +190,95 @@ spec! {
         act("a", "advanceAnimation")
         expect { "n.value" = 3 }
     }
+
+    // CORE-REQUESTS row 86: `animationOn` turning on, however it turns
+    // on, starts it as `startAnimation` does.
+    case "an input turning animationOn on starts it from its target's value" {
+        doenet r#"<text name="a">z</text>
+                  <animateFromSequence type="letters" name="x" animationMode="decrease" animationOn="$b"
+                    target="$a" animationInterval="100" from="e" to="z" step="3"/>
+                  <booleanInput name="b"/>"#;
+        expect { "x.value" = "e", "a.value" = "z" }
+        request { "b.value" = 1 }
+        expect { "x.animationOn" = 1, "x.value" = "z", "a.value" = "z" }
+        act("x", "advanceAnimation")
+        expect { "x.value" = "w", "a.value" = "w" }
+        request { "b.value" = 0 }
+        expect { "x.animationOn" = 0, "x.value" = "w" }
+    }
+
+    case "an input turning a mode that runs once on starts it from its target's value" {
+        doenet r#"<text name="a">z</text>
+                  <animateFromSequence type="letters" name="x" animationMode="decrease once" animationOn="$b"
+                    target="$a" from="e" to="z" step="3"/>
+                  <booleanInput name="b"/>"#;
+        request { "b.value" = 1 }
+        expect { "x.value" = "z" }
+        act("x", "advanceAnimation")
+        expect { "x.value" = "w", "a.value" = "w", "x.animationOn" = 1 }
+    }
+
+    case "an input turning it on starts it from the value nearest its target's" {
+        doenet r#"<number name="n">89.8</number>
+                  <animateFromSequence name="x" animationOn="$b" target="$n" from="1" to="100"/>
+                  <booleanInput name="b"/>"#;
+        request { "b.value" = 1 }
+        expect { "x.value" = 90, "n.value" = 90 }
+    }
+
+    case "started by its action, it moves once" {
+        doenet r#"<number name="n">5</number>
+                  <animateFromSequence name="o" target="$n" from="1" to="5" animationMode="oscillate"/>"#;
+        act("o", "startAnimation")
+        expect { "n.value" = 5, "o.direction" = 0 }
+        act("o", "advanceAnimation")
+        expect { "n.value" = 4 }
+    }
+
+    // CORE-REQUESTS row 87.
+    case "excludes more than ten values" {
+        doenet r#"<number name="n">-1000</number>
+                  <animateFromSequence name="a" target="$n" from="-1000" to="1000" step="100"
+                    exclude="0 200 -200 300 -300 400 -400 700 -700 800 -800"/>"#;
+        expect { "a.numValues" = 10 }
+        act("a", "startAnimation")
+        act("a", "advanceAnimation")
+        expect { "n.value" = -900 }
+        act("a", "advanceAnimation")
+        act("a", "advanceAnimation")
+        act("a", "advanceAnimation")
+        expect { "n.value" = -100 }
+        act("a", "advanceAnimation")
+        expect { "n.value" = 100 }
+    }
+
+    // CORE-REQUESTS row 88.
+    case "animationMode and allowAdjustmentsWhileRunning by reference" {
+        doenet r#"<textInput name="mode" prefill="decrease"/>
+                  <booleanInput name="aw"/>
+                  <numberInput name="n" value="3"/>
+                  <animateFromSequence name="a" target="$n" from="1" to="5"
+                    animationMode="$mode" allowAdjustmentsWhileRunning="$aw"/>
+                  <text name="d" extend="$a.currentAnimationDirection"/>
+                  <text name="m" extend="$a.animationMode"/>"#;
+        expect { "d.value" = "decrease", "m.value" = "decrease", "a.allowAdjustmentsWhileRunning" = 0 }
+        act("a", "startAnimation")
+        act("a", "advanceAnimation")
+        expect { "n.value" = 2 }
+        request { "aw.value" = 1 }
+        request { "n.value" = 5 }
+        act("a", "advanceAnimation")
+        expect { "n.value" = 4 }
+    }
+
+    case "currentAnimationDirection follows its mode until it turns" {
+        doenet r#"<number name="n">1</number>
+                  <animateFromSequence name="a" target="$n" from="1" to="3" animationMode="oscillate"/>
+                  <text name="d" extend="$a.currentAnimationDirection"/>"#;
+        expect { "d.value" = "increase" }
+        act("a", "startAnimation")
+        act("a", "advanceAnimation")
+        act("a", "advanceAnimation")
+        expect { "n.value" = 3, "d.value" = "decrease" }
+    }
 }

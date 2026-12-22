@@ -88,3 +88,21 @@ fn a_read_only_document_does_not_wait_for_the_time() {
     assert_eq!(doc.next_wake_at(), None);
     assert_eq!(doc.animation_due(1e9), None);
 }
+
+/// On at load (a written `animationOn`), it starts with the first time it
+/// hears, as `startAnimation` would: from the value nearest its target's
+/// (animateFromSequence.start, CORE-REQUESTS row 86).
+#[test]
+fn on_at_load_it_starts_from_its_targets_value_when_it_first_hears_the_time() {
+    let mut doc = load(
+        r#"<number name="n">2.6</number>
+<animateFromSequence name="a" target="$n" from="1" to="5" animationInterval="100" animationOn/>"#,
+    )
+    .unwrap();
+    assert_eq!(doc.next_wake_at(), Some(f64::NEG_INFINITY));
+    animate_to(&mut doc, 0.0);
+    assert_eq!(doc.value("n", "value"), Some(3.0));
+    assert_eq!(doc.value("a", "selectedIndex"), Some(3.0));
+    animate_to(&mut doc, 100.0);
+    assert_eq!(doc.value("n", "value"), Some(4.0));
+}
