@@ -26,14 +26,14 @@ Contents:
 
 Every consumer has an opt-in, and each defaults to the current viewer.
 
-| Consumer | Opt-in | Default | End-to-end check |
-| --- | --- | --- | --- |
-| `docs-nextra` | `NEXT_PUBLIC_DOENET_VIEWER=prototype` (`npm run dev:prototype`, `npm run build:prototype`): the iframe wrapper loads `public/bundle-prototype/`, the prototype's standalone bundle | `@doenet/standalone` (`/bundle/` in dev, the CDN's `dev` in production) | `test-cypress` `e2e/prototype/standaloneBundle.cy.js` draws `sum.mdx`'s examples with that bundle; the dry run builds the site with it (§6) |
-| `@doenet/standalone` (PreTeXt pages) | Load the prototype's standalone bundle, `@doenet/doenetml-prototype`'s `dist-standalone/` (`npm run build:standalone -w @doenet/doenetml-prototype`), in its place: same globals (`renderDoenetViewerToContainer`, `renderDoenetEditorToContainer`, `getDoenetStylePalette(s)`), same `data-doenet-*` attributes | `@doenet/standalone` | `e2e/prototype/standaloneBundle.cy.js` (`public/prototype-standalone-page.html`); `test/standalone.test.ts` (attributes, worker URL, scoped CSS) |
-| `@doenet/doenetml-iframe` | `standaloneUrl` and `cssUrl` naming the prototype's standalone bundle | `@doenet/standalone@<version>` from jsDelivr | `doenetml-iframe` `test/cypress/component/DoenetViewer.prototypeBundle.cy.tsx` (viewers and an editor on the cells core) |
-| `vscode-extension` preview | Build with `VITE_DOENET_VIEWER=prototype` (after `npm run build -w @doenet/doenetml-prototype`): `src/preview-window/viewer.ts` resolves to `viewer-prototype.ts`, the prototype's single-file build | `@doenet/doenetml/doenetml-inline-worker.js` | `test-cypress` `e2e/prototype/inlineWorker.cy.js` runs a document on the single-file build with no worker file served; the dry run builds the preview with it (§6) |
-| `test-viewer` | `?viewer=prototype`, or a build with `VITE_DOENET_VIEWER=prototype`; the "Use DoenetML Prototype" checkbox switches | old viewer | manual (a development page) |
-| `test-cypress` (`CypressTest`) | A message's `usePrototype: true` (what the `e2e/prototype/` specs send); `?viewer=prototype` or a build with `VITE_DOENET_VIEWER=prototype` makes it the default for every spec (`src/viewer-choice.ts`) | old viewer | the `e2e/prototype/` specs; the dry run builds with the default flipped and runs the smoke specs (§6) |
+| Consumer                             | Opt-in                                                                                                                                                                                                                                                                                                           | Default                                                                 | End-to-end check                                                                                                                                                   |
+| ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `docs-nextra`                        | `NEXT_PUBLIC_DOENET_VIEWER=prototype` (`npm run dev:prototype`, `npm run build:prototype`): the iframe wrapper loads `public/bundle-prototype/`, the prototype's standalone bundle                                                                                                                               | `@doenet/standalone` (`/bundle/` in dev, the CDN's `dev` in production) | `test-cypress` `e2e/prototype/standaloneBundle.cy.js` draws `sum.mdx`'s examples with that bundle; the dry run builds the site with it (§6)                        |
+| `@doenet/standalone` (PreTeXt pages) | Load the prototype's standalone bundle, `@doenet/doenetml-prototype`'s `dist-standalone/` (`npm run build:standalone -w @doenet/doenetml-prototype`), in its place: same globals (`renderDoenetViewerToContainer`, `renderDoenetEditorToContainer`, `getDoenetStylePalette(s)`), same `data-doenet-*` attributes | `@doenet/standalone`                                                    | `e2e/prototype/standaloneBundle.cy.js` (`public/prototype-standalone-page.html`); `test/standalone.test.ts` (attributes, worker URL, scoped CSS)                   |
+| `@doenet/doenetml-iframe`            | `standaloneUrl` and `cssUrl` naming the prototype's standalone bundle                                                                                                                                                                                                                                            | `@doenet/standalone@<version>` from jsDelivr                            | `doenetml-iframe` `test/cypress/component/DoenetViewer.prototypeBundle.cy.tsx` (viewers and an editor on the cells core)                                           |
+| `vscode-extension` preview           | Build with `VITE_DOENET_VIEWER=prototype` (after `npm run build -w @doenet/doenetml-prototype`): `src/preview-window/viewer.ts` resolves to `viewer-prototype.ts`, the prototype's single-file build                                                                                                             | `@doenet/doenetml/doenetml-inline-worker.js`                            | `test-cypress` `e2e/prototype/inlineWorker.cy.js` runs a document on the single-file build with no worker file served; the dry run builds the preview with it (§6) |
+| `test-viewer`                        | `?viewer=prototype`, or a build with `VITE_DOENET_VIEWER=prototype`; the "Use DoenetML Prototype" checkbox switches                                                                                                                                                                                              | old viewer                                                              | manual (a development page)                                                                                                                                        |
+| `test-cypress` (`CypressTest`)       | A message's `usePrototype: true` (what the `e2e/prototype/` specs send); `?viewer=prototype` or a build with `VITE_DOENET_VIEWER=prototype` makes it the default for every spec (`src/viewer-choice.ts`)                                                                                                         | old viewer                                                              | the `e2e/prototype/` specs; the dry run builds with the default flipped and runs the smoke specs (§6)                                                              |
 
 The single-file build (`doenetml-inline-worker.js`) now carries the cells
 core's worker and its WASM inlined, as it carried the JavaScript core's:
@@ -52,15 +52,15 @@ prop by prop, what the prototype does with each of `DoenetViewer`'s props
 and names the issue for each gap. `DoenetML`'s prop type
 (`DoenetMLProps`) takes every one of them by name, so a TypeScript host
 that passes `DoenetViewer`'s props compiles against the prototype
-(`test/exports.test.ts`). The ones it takes and does not act on:
+(`test/exports.test.ts`). The ones that needed work, and those it takes and does not act on:
 
-| Prop | Status | Why, and what it needs |
-| --- | --- | --- |
-| `forceDisable`, `forceShowCorrectness`, `forceShowSolution`, `forceUnsuppressCheckWork` | Taken, not acted on (#2918) | An instructor's overrides of what the document says. `DocViewer` rewrites the renderer state the JavaScript core sends (`forceRendererState`). They never reach the core there (state, saving and grading are untouched). The prototype's renderers draw the view as it comes, so the place for them is the bridge's display layer (`packages/doenetml-core/src/cells/bridge`), which already withholds by `displayFlags(flags)`: the four become display overrides there, and `forceDisable` also refuses the inputs' actions. Stream A owns it and takes it on when scheduled. doenet.org's instructor views need them before the switch. |
-| `initializeCounters` | Taken, not acted on (#2918) | The JavaScript core's starting counter values (numbering across a multi-document activity). The cells core has no counters to start; needed only if a host numbers across documents. |
-| `render` | Taken, not acted on (#2918) | `render={false}` runs the core without drawing. No host in this repository passes it except `CypressTest` (its "render" control). |
-| `styleOverrides` | Taken, not acted on (#2929) | A reader's style remapping, resolved in the core. |
-| `setErrorsAndWarningsCallback` | Taken, not called | Deprecated in `DoenetViewer` for `setDiagnosticsCallback`, which the prototype calls. |
+| Prop                                                                                    | Status                      | Why, and what it needs                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| --------------------------------------------------------------------------------------- | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `forceDisable`, `forceShowCorrectness`, `forceShowSolution`, `forceUnsuppressCheckWork` | Done                        | Handed to the cells worker among the flags (`forceFlagsOf` in `src/DoenetML.tsx`), which draws by them in the bridge's display layer (`ForceFlags`, stream A), never the core, as `DocViewer` rewrites only its renderers' state (`forceRendererState`): inputs disabled, correctness shown, solutions shown. `forceUnsuppressCheckWork` is a no-op, since the cells core always shows check work (it takes no `suppressCheckWork`). `test/force-flags.test.tsx`. |
+| `initializeCounters`                                                                    | Taken, not acted on (#2918) | The JavaScript core's starting counter values (numbering across a multi-document activity). The cells core has no counters to start; needed only if a host numbers across documents.                                                                                                                                                                                                                                                                              |
+| `render`                                                                                | Taken, not acted on (#2918) | `render={false}` runs the core without drawing. No host in this repository passes it except `CypressTest` (its "render" control).                                                                                                                                                                                                                                                                                                                                 |
+| `styleOverrides`                                                                        | Taken, not acted on (#2929) | A reader's style remapping, resolved in the core.                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `setErrorsAndWarningsCallback`                                                          | Taken, not called           | Deprecated in `DoenetViewer` for `setDiagnosticsCallback`, which the prototype calls.                                                                                                                                                                                                                                                                                                                                                                             |
 
 Behavior that differs although the prop is taken (from the README's
 table): `requestedVariantIndex` absent loads seed 0 rather than a random
@@ -88,19 +88,19 @@ hands its viewer (`EditorEmbeddedViewerProps`). The editor-only props
 
 ### Exports and entry points
 
-| `@doenet/doenetml` | Prototype |
-| --- | --- |
-| `DoenetViewer` | `DoenetViewer` (= `DoenetML`) |
-| `DoenetEditor`, `DoenetEditorHandle` | the same names (`src/doenet-editor.tsx`) |
-| `DiagnosticsTabId`, `EditorEmbeddedViewerProps` | re-exported from `@doenet/doenetml` |
-| the `@doenet/utils` re-exports (`getStylePalettes`, `getStylePalette`, `mathjaxConfig`, `cidFromText`, `retrieveTextFileForCid`, `serializedComponentsReplacer`/`Reviver`, the media-license functions, their types) | the same, from `@doenet/utils` |
-| `setLocaleLoaders`, `fetchLocaleLoaders`, `LocaleLoader(s)` | the same, from the copy of `@doenet/i18n` the viewer reads (`@doenet/doenetml/i18n.js`) |
-| entry `doenetml-inline-worker.js` | the same entry, now with the cells worker inlined |
-| entry `doenetml-external-worker.js` (`setExternalCoreWorkerUrl`, `hostProvidedWorkerUrl`) | the same entry (`src/index-external-worker.ts`): `setExternalCoreWorkerUrl(…/index.js)` points the cells worker at `cells-worker.js` beside it |
-| entry `codemirror.js` | the same (`export * from "@doenet/codemirror"`) |
-| entry `i18n.js`, `source-navigation.js` | the same names, re-exporting `@doenet/doenetml`'s for now (§3) |
-| `style.css` | `style.css` (the prototype's; see §3 for the editor's) |
-| `fonts/`, `doenetml-worker/` | `doenetml-worker/` with `cells-worker.js` and `cells_wasm_bg.wasm` beside `index.js`; no `fonts/` yet (§3) |
+| `@doenet/doenetml`                                                                                                                                                                                                   | Prototype                                                                                                                                      |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DoenetViewer`                                                                                                                                                                                                       | `DoenetViewer` (= `DoenetML`)                                                                                                                  |
+| `DoenetEditor`, `DoenetEditorHandle`                                                                                                                                                                                 | the same names (`src/doenet-editor.tsx`)                                                                                                       |
+| `DiagnosticsTabId`, `EditorEmbeddedViewerProps`                                                                                                                                                                      | re-exported from `@doenet/doenetml`                                                                                                            |
+| the `@doenet/utils` re-exports (`getStylePalettes`, `getStylePalette`, `mathjaxConfig`, `cidFromText`, `retrieveTextFileForCid`, `serializedComponentsReplacer`/`Reviver`, the media-license functions, their types) | the same, from `@doenet/utils`                                                                                                                 |
+| `setLocaleLoaders`, `fetchLocaleLoaders`, `LocaleLoader(s)`                                                                                                                                                          | the same, from the copy of `@doenet/i18n` the viewer reads (`@doenet/doenetml/i18n.js`)                                                        |
+| entry `doenetml-inline-worker.js`                                                                                                                                                                                    | the same entry, now with the cells worker inlined                                                                                              |
+| entry `doenetml-external-worker.js` (`setExternalCoreWorkerUrl`, `hostProvidedWorkerUrl`)                                                                                                                            | the same entry (`src/index-external-worker.ts`): `setExternalCoreWorkerUrl(…/index.js)` points the cells worker at `cells-worker.js` beside it |
+| entry `codemirror.js`                                                                                                                                                                                                | the same (`export * from "@doenet/codemirror"`)                                                                                                |
+| entry `i18n.js`, `source-navigation.js`                                                                                                                                                                              | the same names, re-exporting `@doenet/doenetml`'s for now (§3)                                                                                 |
+| `style.css`                                                                                                                                                                                                          | `style.css` (the prototype's; see §3 for the editor's)                                                                                         |
+| `fonts/`, `doenetml-worker/`                                                                                                                                                                                         | `doenetml-worker/` with `cells-worker.js` and `cells_wasm_bg.wasm` beside `index.js`; no `fonts/` yet (§3)                                     |
 
 Only the prototype's own additions have no counterpart: `DoenetML`,
 `EditorViewer`, `setCellsWorkerUrl`, `hostProvidedCellsWorkerUrl`.
@@ -182,26 +182,26 @@ The prototype imports 18 stylesheets from `packages/doenetml/src`, in 19
 imports (the "19 CSS files" of the 17:50 audit counts the imports), by
 relative path (the build's `files` list `../doenetml/src/Viewer/renderers/**/*.css`):
 
-| Stylesheet (`packages/doenetml/src/…`) | Imported by (`src/…`) |
-| --- | --- |
-| `viewer.css` | `styles/layout.css` (`@import`) |
-| `Viewer/renderers/editMarkup.css` | `styles/layout.css` (`@import`) |
-| `Viewer/renderers/button.css` | `renderers/doenet/_button.tsx` |
-| `Viewer/renderers/booleanInput.css` | `renderers/doenet/boolean-input.tsx` |
-| `Viewer/renderers/choiceInput.css` | `renderers/doenet/choice-input.tsx` |
-| `Viewer/renderers/feedback.css` | `renderers/doenet/feedback.tsx` |
-| `Viewer/renderers/fractionInput.css` | `renderers/doenet/fraction-input.tsx` |
-| `Viewer/renderers/hint.css` | `renderers/doenet/hint.tsx` |
-| `Viewer/renderers/list.css` | `renderers/doenet/li.tsx` |
-| `Viewer/renderers/math.css` | `renderers/doenet/m.tsx` |
-| `Viewer/renderers/mathInput.css` | `renderers/doenet/math-input.tsx`, `renderers/doenet/fraction-input.tsx` |
-| `Viewer/renderers/matrixInput.css` | `renderers/doenet/matrix-input.tsx` |
-| `Viewer/renderers/section.css` | `renderers/doenet/division.tsx` |
-| `Viewer/renderers/solution.css` | `renderers/doenet/solution.tsx` |
-| `Viewer/renderers/textInput.css` | `renderers/doenet/text-input.tsx` |
-| `Viewer/renderers/utils/AnswerResponseButton.css` | `renderers/doenet/_answer-responses.tsx` |
-| `Viewer/renderers/utils/checkWork.css` | `renderers/doenet/_check-work.tsx` |
-| `Viewer/renderers/utils/clickTarget.css` | `renderers/doenet/_click-target.tsx` |
+| Stylesheet (`packages/doenetml/src/…`)            | Imported by (`src/…`)                                                    |
+| ------------------------------------------------- | ------------------------------------------------------------------------ |
+| `viewer.css`                                      | `styles/layout.css` (`@import`)                                          |
+| `Viewer/renderers/editMarkup.css`                 | `styles/layout.css` (`@import`)                                          |
+| `Viewer/renderers/button.css`                     | `renderers/doenet/_button.tsx`                                           |
+| `Viewer/renderers/booleanInput.css`               | `renderers/doenet/boolean-input.tsx`                                     |
+| `Viewer/renderers/choiceInput.css`                | `renderers/doenet/choice-input.tsx`                                      |
+| `Viewer/renderers/feedback.css`                   | `renderers/doenet/feedback.tsx`                                          |
+| `Viewer/renderers/fractionInput.css`              | `renderers/doenet/fraction-input.tsx`                                    |
+| `Viewer/renderers/hint.css`                       | `renderers/doenet/hint.tsx`                                              |
+| `Viewer/renderers/list.css`                       | `renderers/doenet/li.tsx`                                                |
+| `Viewer/renderers/math.css`                       | `renderers/doenet/m.tsx`                                                 |
+| `Viewer/renderers/mathInput.css`                  | `renderers/doenet/math-input.tsx`, `renderers/doenet/fraction-input.tsx` |
+| `Viewer/renderers/matrixInput.css`                | `renderers/doenet/matrix-input.tsx`                                      |
+| `Viewer/renderers/section.css`                    | `renderers/doenet/division.tsx`                                          |
+| `Viewer/renderers/solution.css`                   | `renderers/doenet/solution.tsx`                                          |
+| `Viewer/renderers/textInput.css`                  | `renderers/doenet/text-input.tsx`                                        |
+| `Viewer/renderers/utils/AnswerResponseButton.css` | `renderers/doenet/_answer-responses.tsx`                                 |
+| `Viewer/renderers/utils/checkWork.css`            | `renderers/doenet/_check-work.tsx`                                       |
+| `Viewer/renderers/utils/clickTarget.css`          | `renderers/doenet/_click-target.tsx`                                     |
 
 (`mathInput.css` is imported twice; none of the 18 `@import`s another.)
 
@@ -297,4 +297,21 @@ has shipped.
 
 ## 6. Dry run
 
-Filled in below.
+Run on 2026-12-22 in a container, on `claude/cells-exit`, with every
+default flipped and nothing committed: `@doenet/standalone`'s
+`src/index.tsx` importing `@doenet/doenetml-prototype/doenetml-external-worker.js`
+(and its stylesheet beside `@doenet/doenetml/style.css`) in place of the
+old package's entry, which is what step 1 of §4 makes the old import
+mean, and copying the cells worker into its `doenetml-worker/` (step 3);
+the docs site loading that bundle in every build; the VS Code preview
+built with `VITE_DOENET_VIEWER=prototype`; `test-cypress` built with it.
+
+| What                                                              | Result                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `@doenet/standalone` build (both bundles)                         | Builds. `doenetml-worker/` carries `cells-worker.js` and `cells_wasm_bg.wasm` beside `index.js`.                                                                                                                                                                                                                                                                                                                         |
+| `@doenet/standalone` Vitest                                       | 121 passed (7 files).                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `@doenet/standalone` `check:size`                                 | **Fails.** The eager chunk is 8.57 MiB (budget 4.64 MiB) and `doenet-standalone-inline.js` 19.54 MiB (budget 11.80 MiB). The prototype's main entry loads its renderers and `math-expressions` (with its ~2.3 MiB of inlined Rust core) eagerly, where the old viewer loads its renderers and editor lazily. Needed before the switch: the renderers behind `React.lazy` as the old viewer's are, or new budgets agreed. |
+| docs site, `next build` with every example on the flipped bundle  | Builds, 331 pages (after `git fetch --tags`, which the schema history needs in any clone).                                                                                                                                                                                                                                                                                                                               |
+| docs site Vitest                                                  | 81 passed, 4 skipped (6 files).                                                                                                                                                                                                                                                                                                                                                                                          |
+| docs site in a browser (`reference/sum.html`, served from `out/`) | Every mounted example draws on the prototype (`.doenet-document`): the three examples' sums and lists, no console errors.                                                                                                                                                                                                                                                                                                |
+| VS Code preview, `VITE_DOENET_VIEWER=prototype`                   | Builds: `index.js` 38.2 MB (23.8 MB for the default; the prototype's entry also bundles the legacy editor it imports, and both workers inlined). In a browser with a stub of the webview API, `setSource` draws the document and a typed input reaches the core, with no request for a worker or WASM file.                                                                                                              |
