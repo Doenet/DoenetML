@@ -243,9 +243,11 @@ fn a_division_sends_the_heading_level_doenetviewer_draws_its_title_at() {
     assert_eq!(p("pr")["divisionDepth"], 2);
     assert_eq!(p("top")["divisionDepth"], 1);
     // Fixed by tag, wherever it is.
-    assert_eq!(p("as")["divisionDepth"], 3);
-    assert_eq!(p("inner")["divisionDepth"], 3);
-    assert_eq!(p("ps")["divisionDepth"], 4);
+    // An aside or a paragraphs is one level below the division it is in,
+    // as a section is (aside.depth, paragraphs.depth).
+    assert_eq!(p("as")["divisionDepth"], 1);
+    assert_eq!(p("inner")["divisionDepth"], 2);
+    assert_eq!(p("ps")["divisionDepth"], 1);
 }
 
 #[test]

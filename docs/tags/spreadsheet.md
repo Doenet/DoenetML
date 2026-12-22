@@ -311,9 +311,6 @@ expectedFailures:
         fails:
             - "after the load: renders s: fixedRowsTop"
             - "after the load: renders s: fixedColumnsLeft"
-            - "after the load: renders s: width"
-            - "after the load: renders s: height"
-            - "after the load: renders t: width"
 ```
 
 ```yaml case
@@ -1310,7 +1307,6 @@ expectedFailures:
         fails:
             - "after the load: renders s: editable"
             - "after the load: renders s: fixedCells"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<spreadsheet name=\"d\" disabled minNumRows=\"1\" minNumColumns=\"1\"/>"'
 ```
 
 ```yaml case
@@ -1418,12 +1414,8 @@ expectedFailures:
             - "after the load: renders l: rows"
             - "after the load: renders l: editable"
             - "after the load: renders l: fixedCells"
-            - "after the load: renders r: rows"
             - "after the load: renders r: editable"
             - "after the load: renders r: fixedCells"
-            - "after the load: renders c: rows[1]"
-            - "after the load: renders c: rows[2]"
-            - "after the load: renders c: rows[3]"
             - "after the load: renders c: editable"
             - "after the load: renders c: fixedCells"
             - "after the load: renders b: rows[1]"
@@ -1432,10 +1424,9 @@ expectedFailures:
             - "after the load: renders b: rows[4]"
             - "after the load: renders b: editable"
             - "after the load: renders b: fixedCells"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<cell disabled>x</cell>"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<row disabled><cell>x</cell><cell>x2</cell></row>"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<column colNum=\"B\" disabled><cell>c1</cell><cell>c2</cell></column>"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<cellBlock rowNum=\"2\" colNum=\"B\" disabled>\n    <row><cell>a</cell><cell>b</cell></row>\n    <row><cell>c</cell></row>\n  </cellBlock>"'
+            - 'after the load: renders r: rows[1]: 2 cells drawn (["x","x2"]), expected 3'
+            - 'after the load: renders r: rows[2]: 1 cells drawn (["y"]), expected 3'
+            - "after the load: renders c: rows: 2 drawn, expected 3"
 ```
 
 ```yaml case
@@ -1479,7 +1470,6 @@ expectedFailures:
             - "after the load: renders s: rows"
             - "after the load: renders s: editable"
             - "after the load: renders s: fixedCells"
-            - "after the load: renders s: headerCells"
             - "after the load: renders t: it is not drawn"
             - "after the load: renders u: rows"
             - "after the load: renders u: editable"
