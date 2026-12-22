@@ -1393,3 +1393,15 @@ fn references_1_9_an_extend_of_a_repeat() {
         );
     }
 }
+
+/// REPEATS-2.1: over several references to components of one object type,
+/// the item is that type, each prop the one of the iteration's component.
+#[test]
+fn repeats_2_1_an_item_over_points_is_each_point() {
+    let doc = load(
+        r#"<setup><point name="A">(1,2)</point><point name="B">(3,4)</point></setup>
+           <p name="p"><repeat for="$A $B" valueName="v" indexName="i">$i:$v.y</repeat></p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "1:2, 2:4");
+}
