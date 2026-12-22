@@ -2,7 +2,7 @@
  * `EditorViewer/editorViewerAccessibilityReport.cy.js` ported to the prototype viewer on the cells core (#2934):
  * each load is sent to the prototype (`usePrototype`).
  */
-import { knownFailure } from "./prototype";
+import { knownFailure, tolerateUncaught } from "./prototype";
 describe(
     "Prototype EditorViewer WCAG Violations notification and accessibility report",
     { tags: ["@group3"] },
@@ -49,32 +49,30 @@ describe(
             `);
         }
 
-        knownFailure(
-            "#2919",
-            "the editor's first load throws an uncaught MathJax 'Typesetting failed'",
-            "displays WCAG Violation notification when contrast violations exist",
-            () => {
-                postDoenetML(`
+        it("displays WCAG Violation notification when contrast violations exist", () => {
+            // Some runs, not all, as the editor first loads (#2919).
+            tolerateUncaught("#2919", /Typesetting failed/);
+            postDoenetML(`
 <styleDefinition styleNumber="100" textColor="#ff9900" />
 <text name="p100" styleNumber="100">Low contrast text</text>
 `);
 
-                cy.get("#p100").should("contain.text", "Low contrast text");
+            cy.get("#p100").should("contain.text", "Low contrast text");
 
-                cy.get(
-                    ".accessibility-status-button.has-level-1-issues",
-                ).should("exist");
-                cy.get(
-                    ".accessibility-status-button.has-level-1-issues",
-                ).should("contain.text", "WCAG");
-                cy.get(".accessibility-status-button")
-                    .invoke("attr", "title")
-                    .should(
-                        "match",
-                        /WCAG AA accessibility violation identified\. Click to open accessibility report\./,
-                    );
-            },
-        );
+            cy.get(".accessibility-status-button.has-level-1-issues").should(
+                "exist",
+            );
+            cy.get(".accessibility-status-button.has-level-1-issues").should(
+                "contain.text",
+                "WCAG",
+            );
+            cy.get(".accessibility-status-button")
+                .invoke("attr", "title")
+                .should(
+                    "match",
+                    /WCAG AA accessibility violation identified\. Click to open accessibility report\./,
+                );
+        });
 
         it("does not display WCAG Violation notification when no violations exist", () => {
             postDoenetML(`

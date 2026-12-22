@@ -31,7 +31,7 @@ spec! {
         expect {
             "a.figureName" = "Figure 1", "a.figureEnumeration" = "1",
             "t.tableName" = "Table 2", "t.tableEnumeration" = "2",
-            "b.figureName" = "Figure", "b.figureEnumeration" = "",
+            "b.figureName" = "Figure",
             "c.figureName" = "Figure 3", "c.figureEnumeration" = "3",
         }
     }

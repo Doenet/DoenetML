@@ -3851,10 +3851,9 @@ steps:
 expectedFailures:
     cells:
         ref: "#3668"
-        reason: "a <list> inside a <when> is cells-unsupported; an <attractTo> in a repeat naming a point outside it is refused too (#3720)"
+        reason: "a <list> inside a <when> is cells-unsupported"
         fails:
             - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<point x=\"$i\" y=\"1\" name=\"P\"><attractTo>'
             - 'unexpected error cells-unsupported at "<answer name=\"a\"><award matchPartial unorderedCompare referencesAreResponses=\"$r\"><when><list'
             - "after step 2 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
 ```

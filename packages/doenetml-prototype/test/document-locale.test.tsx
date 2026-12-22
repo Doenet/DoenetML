@@ -145,4 +145,20 @@ describe("the document's language in the prototype", () => {
         expect(probe("ar", "en")).toBe(`<span lang="ar" dir="rtl"></span>`);
         expect(probe("en", "fr")).toBe(`<span></span>`);
     });
+
+    // And the frame around it, in the reader's language, as `DoenetViewer`'s
+    // outer wrapper.
+    it("writes the reader's language and direction on the frame", async () => {
+        await render("<p>hi</p>");
+        const html = renderToString(
+            <Provider store={store}>
+                <DocumentI18nProvider uiLocale="ar" documentLocale="es">
+                    <Element id={0} ancestors="" annotation="original" />
+                </DocumentI18nProvider>
+            </Provider>,
+        );
+        expect(html).toMatch(
+            /^<div data-theme="\w+" lang="ar" dir="rtl"><div class="doenet-viewer" lang="es" dir="ltr">/,
+        );
+    });
 });

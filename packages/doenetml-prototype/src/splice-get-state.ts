@@ -7,13 +7,14 @@
  * restores (with its own saved variant).
  *
  * An answer counts if it quotes the request's `message_id` and carries a
- * state. One with no state (nothing saved), or an error, leaves the
- * request open for another answerer on the page, as `DocViewer` does.
+ * state saved for this source: its `cid`, which the prototype writes into
+ * each state it reports, is the source's, as `DocViewer` requires. One
+ * with no state (nothing saved), a state for another source, or an error
+ * leaves the request open for another answerer on the page, as `DocViewer`
+ * does.
  * (`DocViewer` also shows a notice for an error, and holds back its state
  * reports so the work it could not load isn't overwritten (#2759); the
- * prototype doesn't yet.) The cells core's state carries no `cid`, so a
- * state follows a safe edit of the source (ADR 0017); the request still
- * names the source's `cid` for hosts that key on it.
+ * prototype doesn't yet.)
  */
 import React from "react";
 import { cidFromText } from "@doenet/utils";
@@ -61,6 +62,8 @@ export function useSpliceSavedState(
         if (!enabled) return;
         const messageId = newMessageId();
         let open = true;
+        // Asked once the `cid` is known, so every answer can be checked.
+        const cidRef: { current?: string } = {};
         const listener = (e: MessageEvent) => {
             if (
                 !open ||
@@ -71,7 +74,11 @@ export function useSpliceSavedState(
                 return;
             }
             const state = e.data.state;
-            if (state == null || typeof state !== "object") {
+            if (
+                state == null ||
+                typeof state !== "object" ||
+                state.cid !== cidRef.current
+            ) {
                 if (e.data.error) {
                     console.warn(
                         "The host could not give the saved state:",
@@ -89,6 +96,7 @@ export function useSpliceSavedState(
         const req = JSON.parse(key) as SpliceGetStateRequest;
         cidFromText(req.doenetML).then((cid) => {
             if (!open) return;
+            cidRef.current = cid;
             const target =
                 req.messageParent && window.parent ? window.parent : window;
             target.postMessage(

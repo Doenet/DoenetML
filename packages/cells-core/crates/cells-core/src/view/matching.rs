@@ -37,7 +37,7 @@ fn written(doc: &Document, c: CompIdx) -> (Vec<CompIdx>, Vec<CompIdx>) {
 }
 
 /// The values of `c`'s named sequence `name`, or none.
-fn sequence(r: &mut Reader<'_>, c: CompIdx, name: &str) -> Vec<f64> {
+pub(crate) fn sequence(r: &mut Reader<'_>, c: CompIdx, name: &str) -> Vec<f64> {
     let doc = r.doc;
     let ty = doc.component_type(c);
     let Some(i) = ty.shape().sequences().iter().position(|s| *s == name) else {

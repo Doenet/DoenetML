@@ -17,6 +17,7 @@ const TAG: OpSpec = OpSpec::Sym(SymKind::JoinWith {
 
 /// `<men>`: one displayed equation, numbered.
 pub(crate) mod numbered_equation {
+    use crate::compile::api::*;
     use crate::components::define::*;
 
     component! {
@@ -29,18 +30,32 @@ pub(crate) mod numbered_equation {
         props {
             equationNumber: aggregate(Count, Equations) { rendered },
             equationTag: computed(super::TAG, [equationNumber]) { text, rendered },
+            // Its LaTeX and that LaTeX's text, as an `<me>`'s (#4266).
+            latex: by_planner { text, derived },
+            text: by_planner { text, derived },
             // Planned as a display setting is (ADR 0071).
             hide: display,
             // Attributes read back as the current core shows them (ADR 0124).
             positionFromAnchor: echo_choice(&["center", "upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),
             ..anchor
         }
-        planner: Props,
+        planner: Plan(plan),
+    }
+
+    const ROWS: Option<bool> = None;
+
+    fn plan(ctx: &mut PlanCtx<'_, '_>) -> crate::error::Result<ElemWiring> {
+        let mut wiring = ElemWiring::of(ctx.component_type());
+        let (latex, text) =
+            crate::components::containers::notation::latex_and_text(ctx, &mut wiring, ROWS)?;
+        wiring.set_planned(Planned { latex, text });
+        Ok(wiring)
     }
 }
 
 /// `<mdn>`: an `<md>` whose rows are numbered.
 pub(crate) mod numbered_display_math {
+    use crate::compile::api::*;
     use crate::components::define::*;
 
     component! {
@@ -50,13 +65,26 @@ pub(crate) mod numbered_display_math {
         flags: [container],
         encloses: Notation,
         props {
+            // Its LaTeX and that LaTeX's text, as an `<md>`'s (#4266).
+            latex: by_planner { text, derived },
+            text: by_planner { text, derived },
             // Planned as a display setting is (ADR 0071).
             hide: display,
             // Attributes read back as the current core shows them (ADR 0124).
             positionFromAnchor: echo_choice(&["center", "upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),
             ..anchor
         }
-        planner: Props,
+        planner: Plan(plan),
+    }
+
+    const ROWS: Option<bool> = Some(true);
+
+    fn plan(ctx: &mut PlanCtx<'_, '_>) -> crate::error::Result<ElemWiring> {
+        let mut wiring = ElemWiring::of(ctx.component_type());
+        let (latex, text) =
+            crate::components::containers::notation::latex_and_text(ctx, &mut wiring, ROWS)?;
+        wiring.set_planned(Planned { latex, text });
+        Ok(wiring)
     }
 }
 
@@ -80,6 +108,9 @@ pub(crate) mod math_row {
             numbered: by_planner { rendered },
             equationNumber: aggregate(Count, Equations) { rendered },
             equationTag: by_planner { text, rendered },
+            // Its LaTeX and that LaTeX's text, as an `<m>`'s (#4266).
+            latex: by_planner { text, derived },
+            text: by_planner { text, derived },
             // Attributes read back as the current core shows them (ADR 0124).
             positionFromAnchor: echo_choice(&["center", "upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),
         }
@@ -112,9 +143,13 @@ pub(crate) mod math_row {
             Source::Leaf(Leaf::GivenText(Some(ctx.intern(""))))
         };
         let mut wiring = ElemWiring::of(ctx.component_type());
+        let (latex, text) =
+            crate::components::containers::notation::latex_and_text(ctx, &mut wiring, None)?;
         wiring.set_planned(Planned {
             numbered: Wire::constant(f64::from(numbered)),
             equationTag: tag.into(),
+            latex,
+            text,
         });
         Ok(wiring)
     }

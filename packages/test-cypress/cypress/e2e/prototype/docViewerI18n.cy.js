@@ -548,36 +548,27 @@ describe("Prototype Translation Tests", { tags: ["@group3"] }, function () {
             cy.get(".doenet-viewer").should("have.attr", "dir", "ltr");
         });
 
-        knownFailure(
-            "#2930",
-            "the prototype writes no lang or dir on div.doenet-viewer",
-            "turns the chrome without turning the content",
-            () => {
-                // The two locales are separate attributes for this case: a reader
-                // whose language runs the other way from the activity's.
-                render({
-                    doenetML: solution,
-                    documentLocale: "es",
-                    uiLocale: RTL,
-                });
+        it("turns the chrome without turning the content", () => {
+            // The two locales are separate attributes for this case: a reader
+            // whose language runs the other way from the activity's.
+            render({
+                doenetML: solution,
+                documentLocale: "es",
+                uiLocale: RTL,
+            });
 
-                cy.get(".doenet-viewer").should("have.attr", "dir", "ltr");
-                // The wrapper around the viewer is the chrome's root, and carries
-                // the reader's tag. `closest` because it is the nearest ancestor
-                // with a theme; nothing inside `.doenet-viewer` has one.
-                cy.get(".doenet-viewer")
-                    .closest("[data-theme]")
-                    .should("have.attr", "lang", RTL)
-                    .should("have.attr", "dir", "rtl");
-                // And the keyboard tray, which is outside the React tree entirely
-                // and so has to be told rather than inherit.
-                cy.get("#virtual-keyboard-tray").should(
-                    "have.attr",
-                    "dir",
-                    "rtl",
-                );
-            },
-        );
+            cy.get(".doenet-viewer").should("have.attr", "dir", "ltr");
+            // The wrapper around the viewer is the chrome's root, and carries
+            // the reader's tag. `closest` because it is the nearest ancestor
+            // with a theme; nothing inside `.doenet-viewer` has one.
+            cy.get(".doenet-viewer")
+                .closest("[data-theme]")
+                .should("have.attr", "lang", RTL)
+                .should("have.attr", "dir", "rtl");
+            // And the keyboard tray, which is outside the React tree entirely
+            // and so has to be told rather than inherit.
+            cy.get("#virtual-keyboard-tray").should("have.attr", "dir", "rtl");
+        });
 
         knownFailure(
             "#2930",
