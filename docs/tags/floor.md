@@ -1,0 +1,28 @@
+# `<floor>`
+
+What a `<floor>` makes: the largest whole number not above it. This is a tag spec ([README](README.md)): each statement has an
+id from what it says, and under it the cases that check it, run on the JavaScript core and the
+cells core.
+
+What it shares with the other operators on one value is the principles': given a list, it applies
+to each entry (LISTS-1.9); a blank is kept as a part of a math (VALUES-2.3).
+
+## The value
+
+### floor.value: the largest whole number not above it, or the expression when it has no numerical value
+
+**Statement.** A floor of a value with a numerical value is the largest whole number not above it, an exact number or not
+(`sqrt(2)`, `pi`). A math with no numerical value stays an expression, shown with the floor's
+brackets, a blank in it included.
+
+```yaml case
+name: the largest whole number not above it
+doenetML: <p><floor>2.9</floor> <floor>-2.1</floor> <floor>5</floor> <floor>pi</floor></p>
+expect: { shows: "2 -3 5 3" }
+```
+
+```yaml case
+name: a math with no numerical value stays an expression
+doenetML: <p><floor>2x</floor> <floor><math/></floor></p>
+expect: { shows: "\\lfloor 2 x \\rfloor \\lfloor ＿ \\rfloor" }
+```

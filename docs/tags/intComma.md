@@ -1,0 +1,37 @@
+# `<intComma>`
+
+What an `<intComma>` makes: its number with the digits before the point grouped in threes, separated
+by commas. This is a tag spec ([README](README.md)): each statement has an id from what it says, and
+under it the cases that check it, run on the JavaScript core and the cells core.
+
+## The value
+
+### intComma.groups: the whole part's digits grouped in threes with commas
+
+**Statement.** An intComma shows its number with a comma between each group of three digits of its
+whole part, counted from the point: `1234567` is `1,234,567`. The digits after the point are kept
+as written, and a minus sign stays in front (`-1234.5` is `-1,234.5`). A number below a thousand is
+unchanged, and a blank stays a blank.
+
+```yaml case
+name: the whole part's digits grouped in threes
+doenetML: <p><intComma>1234567</intComma> <intComma>12345678901</intComma> <intComma>999</intComma> <intComma>0</intComma></p>
+expect: { shows: "1,234,567 12,345,678,901 999 0" }
+```
+
+```yaml case
+name: the digits after the point are kept, and a minus sign stays in front
+doenetML: <p><intComma>1234.5678</intComma> <intComma>-1000</intComma> <intComma>-1234.5</intComma> <intComma><math/></intComma></p>
+expect: { shows: "1,234.5678 -1,000 -1,234.5 ＿" }
+```
+
+```yaml case
+name: it follows its number
+doenetML: <mathInput name="mi" prefill="1000"/><p><intComma>$mi</intComma></p>
+expect: { shows: "[1000] 1,000" }
+steps:
+    - do: typeMath
+      name: mi
+      value: "2500000"
+      expect: { shows: "[2500000] 2,500,000" }
+```

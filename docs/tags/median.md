@@ -1,0 +1,59 @@
+# `<median>`
+
+What a `<median>` makes: the middle of its items' values. This is a tag spec ([README](README.md)):
+each statement has an id from what it says, and under it the cases that check it, run on the
+JavaScript core and the cells core.
+
+What it shares with the other list operators is the principles': its items are found as a
+`<list>`'s are, and a wrapper of several is one item it can't use, an error at load at the tag
+(LISTS-2.5); a number computed from a blank is a blank (VALUES-2.3).
+
+## The value
+
+### median.middle: the middle value, or the mean of the two middle ones
+
+**Statement.** A median orders its items' values and gives the middle one, or, for an even number
+of items, the mean of the two in the middle. The order written doesn't matter. A median is a
+number: an item with no numerical value makes it `NaN`, and a blank item a blank (VALUES-2.3).
+
+```yaml case
+name: the middle value, or the mean of the two middle ones, whatever the order written
+doenetML: <p><median>3 1 2</median> <median>4 1 3 2</median> <median>5</median></p>
+expect: { shows: "2 2.5 5" }
+```
+
+```yaml case
+name: an item with no numerical value makes it NaN
+doenetML: <p><median>x 1</median> <median>1 2 x</median></p>
+expect: { shows: "NaN NaN" }
+expectedFailures:
+    cells:
+        ref: "#3645"
+        reason: "NaN is shown \\mathrm{NaN}"
+        fails:
+            - "after the load: shows"
+```
+
+```yaml case
+principle: VALUES-2.3
+name: a blank item makes it a blank
+doenetML: <p><median><math/> 1 3</median></p>
+expect: { shows: "＿" }
+expectedFailures:
+    cells:
+        ref: "#4234"
+        reason: "a blank item gives NaN"
+        fails:
+            - "after the load: shows"
+```
+
+```yaml case
+name: it follows its items
+doenetML: <mathInput name="mi" prefill="2"/><p><median>1 $mi 9</median></p>
+expect: { shows: "[2] 2" }
+steps:
+    - do: typeMath
+      name: mi
+      value: "7"
+      expect: { shows: "[7] 7" }
+```
