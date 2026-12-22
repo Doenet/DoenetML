@@ -166,6 +166,22 @@ impl ActionView<'_> {
         self.doc.component_type(comp)
     }
 
+    /// The component acting.
+    pub fn comp(&self) -> CompIdx {
+        self.comp
+    }
+
+    /// The component the component is a reference to or an extend of, if
+    /// any.
+    pub fn referent(&self) -> Option<CompIdx> {
+        self.doc.components.referent(self.comp)
+    }
+
+    /// The component `comp` is a reference to or an extend of, if any.
+    pub fn referent_of(&self, comp: CompIdx) -> Option<CompIdx> {
+        self.doc.components.referent(comp)
+    }
+
     /// The current values of named sequence `i` of the component
     /// ([`crate::components::ComponentType::sequence_slots`]).
     pub fn sequence(&self, i: usize) -> Vec<f64> {
@@ -315,6 +331,12 @@ impl ActionView<'_> {
     /// `actionName`); none for a copy, or one holding a reference.
     pub fn attr_text(&self, name: &str) -> Option<String> {
         self.doc.attr_text(self.comp, name)
+    }
+
+    /// Attribute `name` of component `comp` as written, else as the
+    /// nearest of its referents writes it ([`Document::attr_through`]).
+    pub fn attr_through_of(&self, comp: CompIdx, name: &str) -> Option<String> {
+        self.doc.attr_through(comp, name)
     }
 }
 
@@ -1055,11 +1077,21 @@ impl Document {
 }
 
 impl Document {
-    /// What `c` refers to, and what that refers to in turn: a click on a
-    /// reference is a click on each.
+    /// What `c` refers to, and what that refers to in turn, while each is
+    /// a reference written as a macro (`$t`), which a click on stands for
+    /// a click on what it shows. An element of its own, an extend
+    /// (`<point extend="$P"/>`), is a component a click on is its own
+    /// (REFERENCES-2.3), and the chain stops there.
     fn referents(&self, c: CompIdx) -> impl Iterator<Item = CompIdx> + '_ {
-        std::iter::successors(self.components.referent(c), |&r| {
-            self.components.referent(r)
+        let mut at = Some(c);
+        std::iter::from_fn(move || {
+            let cur = at.take()?;
+            if self.written_tag(cur).is_some_and(|t| !t.is_empty()) {
+                return None;
+            }
+            let next = self.components.referent(cur)?;
+            at = Some(next);
+            Some(next)
         })
         .take(64)
     }

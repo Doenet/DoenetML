@@ -597,6 +597,19 @@ impl<'a, 'c> Constants<'a, 'c> {
         None
     }
 
+    /// The type of what a reader changes node `n` through: the input or
+    /// sampler that writes what it reads, else the component that holds
+    /// it. None for a count, or a read through an index, which change in
+    /// other ways.
+    fn changeable(&self, n: GraphNode) -> Option<crate::components::ComponentType> {
+        match self.why(n)? {
+            Why::Writable(leaf, by) => by
+                .map(|ci| self.g.comps[ci as usize].component_type)
+                .or_else(|| refuse::slot_owner(self.g, leaf)),
+            Why::Counted(_) | Why::Unstable(_) => None,
+        }
+    }
+
     /// The reason a parameter reading node `n` is refused, as a clause.
     fn explain(&self, n: GraphNode) -> String {
         let label = |n| refuse::slot_label(self.g, self.c, n);
@@ -786,12 +799,39 @@ fn constant_param(
     if k.is_constant(n) {
         return Ok(());
     }
-    Err(Error::ChoiceNotConstant {
+    let changeable = k.changeable(n);
+    // A sampler draws again when resampled.
+    let sampler =
+        changeable.is_some_and(|ty| ty.def().actions.iter().any(|a| a.name == "resample"));
+    let error = Error::ChoiceNotConstant(Box::new(crate::error::ChoiceNotConstant {
         tag: tag.into(),
         attr: attr.into(),
         text: attr_text(c, node, attr),
         reason: k.explain(n),
-    })
+        reference: attr_reference(c, node, attr),
+        changeable: changeable.map(|ty| ty.tag().into()),
+        sampler,
+    }));
+    // Marked at the attribute, when the element writes it.
+    let written = !node.is_none() && c.dast.attr(node, attr).is_some();
+    Err(if written { error.at_attr(attr) } else { error })
+}
+
+/// The first reference in attribute `name` of the element at `node`, as
+/// written (`$m`), else the attribute's text.
+fn attr_reference(c: CompiledRef<'_>, node: NodeId, name: &str) -> String {
+    let d = c.dast;
+    if node.is_none() {
+        return String::new();
+    }
+    d.attr(node, name)
+        .and_then(|a| {
+            d.attr_children(a)
+                .iter()
+                .find(|&&n| d.kind(n) == crate::dast::NodeKind::Macro)
+                .map(|&n| format!("${}", d.macro_display(n)))
+        })
+        .unwrap_or_else(|| attr_text(c, node, name))
 }
 
 /// A sequence pick (a `<selectFromSequence>`'s `value`) or values drawn

@@ -151,6 +151,16 @@ const ARGS: Record<string, Record<string, Record<string, unknown>[]>> = {
         updateValue: [{ text: "3" }, {}],
         updateRawValue: [{ rawRendererValue: "\\frac{1}{2}" }],
     },
+    spreadsheet: {
+        onChange: [
+            {
+                changes: [
+                    [0, 1, null, "x"],
+                    [1, 0, "", "2+3"],
+                ],
+            },
+        ],
+    },
     matrixInput: {
         updateNumRows: [{ numRows: 2 }],
         updateNumColumns: [{ numColumns: 3 }],
@@ -359,6 +369,7 @@ const DOC = `
 <setup><number name="hidden">$n + 2</number></setup>
 <fractionInput name="fi" prefillNumerator="1"/>
 <matrixInput name="mxi" prefill="(1,2)"/>
+<spreadsheet name="ss" minNumRows="2" minNumColumns="2"><cell>a</cell></spreadsheet>
 <givenAnswer name="ga"><p>given</p></givenAnswer>
 <subsetOfRealsInput name="sri" prefill="(0, 5)"/>
 <codeEditor name="ce" prefill="&lt;p>x&lt;/p>"/>
@@ -743,7 +754,8 @@ describe("a renderer action requests only interactive cells", () => {
 
     // #3359: MathQuill's LaTeX, parsed by the core with the input's
     // options. While the student types, the field is sent back what was
-    // typed; once entered, the value's own LaTeX.
+    // typed; once entered, it keeps what was typed (mathInput.box) until
+    // the value changes from elsewhere.
     it("a math input takes LaTeX as typed and enters it", async () => {
         const bridge = await load(
             `<mathInput name="mi" prefill="x"/><mathInput name="n" bindValueTo="$k"/><number name="k">1</number>`,
@@ -771,14 +783,45 @@ describe("a renderer action requests only interactive cells", () => {
         expect(props("mi").text).toBe("1/2");
         act("mi", "updateValue", {});
         expect(props("mi").text).toBe("1/2");
-        expect(props("mi").rawRendererValue).toBe(
-            props("mi").immediateValueLatex,
-        );
+        expect(props("mi").rawRendererValue).toBe("\\frac{1}{2}");
 
         // Bound to a number: the number typed, on Enter.
         act("n", "updateRawValue", { rawRendererValue: "5" });
         act("n", "updateValue", {});
         expect(props("n").text).toBe("5");
+    });
+
+    it("a math input's box keeps the LaTeX entered, until the value changes from elsewhere (mathInput.box)", async () => {
+        const bridge = await load(
+            `<math name="m">x</math><mathInput name="a" bindValueTo="$m"/><mathInput name="b" bindValueTo="$m"/>`,
+        );
+        const elements = () => bridge.flatDast().elements as any[];
+        const idOf = (name: string) =>
+            bridge._idByComponent.get(bridge.core.resolve_path(name))!;
+        const props = (name: string) => elements()[idOf(name)].data.props;
+        const act = (
+            name: string,
+            actionName: string,
+            args: Record<string, unknown>,
+        ) =>
+            bridge.dispatch({
+                component: "mathInput",
+                actionName,
+                componentIdx: idOf(name),
+                args,
+            });
+        // Typed in the reader's notation: entered, the box keeps it.
+        act("a", "updateRawValue", { rawRendererValue: "1/2" });
+        act("a", "updateValue", {});
+        expect(props("a").rawRendererValue).toBe("1/2");
+        expect(props("a").text).toBe("1/2");
+        // The other input, given the same value, shows its own LaTeX.
+        expect(props("b").rawRendererValue).toBe(props("b").latex);
+        // Changed from elsewhere: the box shows the new value.
+        act("b", "updateRawValue", { rawRendererValue: "y" });
+        act("b", "updateValue", {});
+        expect(props("a").text).toBe("y");
+        expect(props("a").rawRendererValue).toBe(props("a").latex);
     });
 
     it("a circuit's first box holds 1 and is disabled", async () => {

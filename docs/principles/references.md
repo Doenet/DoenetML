@@ -2528,14 +2528,6 @@ steps:
       name: grp2.cc.uv
       expect:
           shows: "false"
-expectedFailures:
-    cells:
-        ref: "#4334"
-        reason: "the extend leaves out its conditionalContent: no button is drawn, and grp2.cc.uv names nothing"
-        fails:
-            - "after the load: shows"
-            - 'after step 1 (click): Error: "grp2.cc.uv" does not resolve'
-            - "after the load: unexpected error cells-unsupported at \"<group extend=\\\"$grp\\\" name=\\\"grp2\\\"/>\""
 ```
 
 ---
