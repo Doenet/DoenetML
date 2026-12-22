@@ -285,10 +285,26 @@ async function main() {
                     prototype: renders.prototype.errors ?? [],
                 },
             };
-            if (renders.js.failed || renders.prototype.failed) {
+            // A viewer that could not load a resource from outside the
+            // host (the accessibility script a PreFigure diagram fetches)
+            // drew something other than the document: the pair is not
+            // comparable, and is listed with the failures. (Not in the lock:
+            // its records are of what each viewer draws where it runs.)
+            const offline = (r) =>
+                doc.source !== "lock" &&
+                !r.failed &&
+                (r.errors ?? []).some((e) =>
+                    /Failed to fetch|Failed to load diagcess script/.test(e),
+                )
+                    ? "an outside resource did not load (not comparable)"
+                    : null;
+            const failedJs = renders.js.failed ?? offline(renders.js);
+            const failedProto =
+                renders.prototype.failed ?? offline(renders.prototype);
+            if (failedJs || failedProto) {
                 entry.failed = {
-                    js: renders.js.failed ?? null,
-                    prototype: renders.prototype.failed ?? null,
+                    js: failedJs ?? null,
+                    prototype: failedProto ?? null,
                 };
             } else {
                 const c = compareRenders(renders.js, renders.prototype);
