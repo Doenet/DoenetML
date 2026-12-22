@@ -7,23 +7,6 @@
             "after the load: unexpected error cells-unknown-prop at \"$segment1.numDimensions\""
         ]
     },
-    "reference/lineSegment.mdx#20c3ce18cc": {
-        "ref": "#3320",
-        "reason": "draggable reads as a number, 1 or 0",
-        "fails": ["after the load: shows"]
-    },
-    "reference/lineSegment.mdx#3cbab03d40": {
-        "ref": "#2982",
-        "reason": "hide is unsupported on a segment: an error box, and it is still drawn",
-        "fails": [
-            "after the load: shows",
-            "after the load: unexpected error cells-unsupported-attribute at \"<lineSegment ",
-            "after step 1 (drag): unexpected error cells-unsupported-attribute at \"<lineSegment ",
-            "after step 2 (drag): unexpected error cells-unsupported-attribute at \"<lineSegment ",
-            "after step 3 (setBoolean): shows",
-            "after step 3 (setBoolean): unexpected error cells-unsupported-attribute at \"<lineSegment "
-        ]
-    },
     "reference/lineSegment.mdx#6769a279b4": {
         "ref": "#3447",
         "reason": "endpoints as a whole is an unknown property: an error box",
@@ -51,11 +34,6 @@
             "after the load: unexpected error cells-unknown-prop at \"$segment1.showCoordsWhenDragging\"",
             "after the load: unexpected error cells-unknown-prop at \"$segment2.showCoordsWhenDragging\""
         ]
-    },
-    "reference/lineSegment.mdx#a384bac198": {
-        "ref": "#3320",
-        "reason": "endpointsDraggable reads as a number, 1 or 0",
-        "fails": ["after the load: shows"]
     },
     "reference/lineSegment.mdx#c43746baef": {
         "ref": "#3447",

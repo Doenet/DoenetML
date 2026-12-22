@@ -634,6 +634,20 @@ pub struct WritableProp {
 pub struct ErrorData {
     /// The element's id.
     pub id: ComponentIdx,
+    /// Where in the source what it shows is: the position the document's
+    /// diagnostics give the diagnostic it shows (`getDiagnostics`), so a
+    /// viewer can say where it was found. None for a box no diagnostic of
+    /// the source makes (a failed rebuild's), and as the core's view sends
+    /// it: the core API fills it in.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "tsify", tsify(optional))]
+    pub position: Option<Position>,
+    /// The view's own: which of the document's diagnostics, in the core's
+    /// order, the box shows. The core API reads it for `position` and
+    /// sends it no further.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "tsify", tsify(optional))]
+    pub diagnostic: Option<u32>,
 }
 
 /// What an error box shows.

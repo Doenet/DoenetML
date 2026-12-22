@@ -3739,20 +3739,9 @@ steps:
 expectedFailures:
   cells:
     ref: "#3844"
-    reason: "a copy takes its container's fixed, not the fixed, fixLocation and headDraggable written on its source"
+    reason: "a copy of a vector's entry doesn't take the headDraggable written on its source, and a held copy, dragged, reads (0,0)"
     fails:
-      - "after the load: renders UF: movable"
-      - "after the load: renders UG: movable"
-      - "after the load: renders UHF: movable"
-      - "after the load: renders UK: movable"
       - "after the load: renders UV: headMovable"
-      - "after the load: $UF.fixLocation is"
-      - "after the load: $UG.fixed is"
-      - "after the load: $UHF.fixLocation is"
-      - "after the load: $UK.fixed is"
-      - "after step 1 (setBoolean): renders U: movable"
-      - "after step 1 (setBoolean): $U.fixed is"
-      - "after step 1 (setBoolean): $UH.fixed is"
       - "after step 4 (drag): $UF is"
       - "after step 5 (drag): $UHF is"
       - "after step 6 (drag): $UK is"

@@ -1148,6 +1148,38 @@ describe("verbs and credit", () => {
         return r.component.component;
     }
 
+    it("gives each error box the position its diagnostic has, though two say the same", () => {
+        const doc = core.createDocument();
+        doc.load({
+            source: `<text name="s">a</text>
+<graph><point name="P" extend="$s"/>
+<point name="Q" extend="$s"/></graph>`,
+        });
+        const boxes = Object.values(doc.getFlatDast().elements).filter(
+            (e) => e.type === "error",
+        );
+        expect(boxes).toHaveLength(2);
+        const positions = new Set(
+            doc
+                .getDiagnostics()
+                .flatMap((d) =>
+                    d.position ? [JSON.stringify(d.position)] : [],
+                ),
+        );
+        for (const box of boxes) {
+            expect(box.type === "error" && box.data.position).toBeTruthy();
+            if (box.type !== "error") continue;
+            expect(positions).toContain(JSON.stringify(box.data.position));
+            // The view's index of the diagnostic goes no further.
+            expect(box.data).not.toHaveProperty("diagnostic");
+        }
+        const lines = boxes.map(
+            (b) => b.type === "error" && b.data.position?.start.line,
+        );
+        expect(lines.sort()).toEqual([2, 3]);
+        doc.dispose();
+    });
+
     it("gives each answer its path and position, and refuses a name several components bear", () => {
         const doc = core.createDocument();
         doc.load({

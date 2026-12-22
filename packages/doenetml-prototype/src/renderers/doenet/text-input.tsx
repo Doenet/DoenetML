@@ -4,6 +4,7 @@ import { BasicComponent } from "../types";
 import { AnswerSubmitContext, useInputValidationState } from "./_input-credit";
 import { useAppDispatch } from "../../state/hooks";
 import { coreActions } from "../../state/redux-slices/core";
+import { useDescription } from "./_description";
 import {
     controlAriaProps,
     InputLabelProps,
@@ -45,6 +46,10 @@ export const TextInput: BasicComponent<TextInputData> = ({ node, htmlId }) => {
         ...labelProps
     } = node.data.props;
     const state = useInputValidationState(labelProps.creditAchieved);
+    const { descriptionId, description } = useDescription(
+        node.data.props,
+        htmlId,
+    );
 
     const sendTyped = React.useCallback(
         (text: string) => {
@@ -86,6 +91,7 @@ export const TextInput: BasicComponent<TextInputData> = ({ node, htmlId }) => {
         disabled,
         className,
         ...controlAriaProps(htmlId, labelProps),
+        "aria-details": descriptionId,
         onChange: (
             e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>,
         ) => type(e.target.value),
@@ -108,6 +114,7 @@ export const TextInput: BasicComponent<TextInputData> = ({ node, htmlId }) => {
             htmlId={htmlId}
             labelProps={labelProps}
             server={value}
+            trailing={description}
         >
             {expanded ? (
                 <textarea

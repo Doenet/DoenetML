@@ -94,6 +94,23 @@ describe("values drawn as text or numbers", () => {
         expect(ic.children).toHaveLength(0);
         expect(ic.textContent).toBe("12,345");
     });
+
+    it("colors a value by the style number written on it, and leaves the rest the page's color", async () => {
+        const doc = await render(
+            `<setup><styleDefinition styleNumber="7" textColor="green" backgroundColor="yellow" /></setup>
+<p><text name="t">hi</text> <text name="t7" styleNumber="7">styled</text> <number name="n7" styleNumber="7">4</number> <math name="x7" styleNumber="7">z</math> <intComma name="ic" styleNumber="7">12345</intComma></p>
+<ol><li><text name="inLi">listed</text></li></ol>`,
+        );
+        for (const name of ["t7", "n7", "x7", "ic"]) {
+            const el = doc.querySelector(`#${name}`) as HTMLElement;
+            expect(el.style.color, name).toBe("green");
+            expect(el.style.backgroundColor, name).toBe("yellow");
+        }
+        for (const name of ["t", "inLi"]) {
+            const el = doc.querySelector(`#${name}`) as HTMLElement;
+            expect(el.style.color, name).toBe("");
+        }
+    });
 });
 
 describe("inline markup", () => {

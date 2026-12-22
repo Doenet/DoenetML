@@ -89,12 +89,12 @@
         "ref": "#3000, #2985, #4157",
         "reason": "xTickScaleFactor on <graph> and anchor on <booleanInput> are errors; and the animation can't set a <number> written -4pi, so the point doesn't move",
         "fails": [
-            "after the load: unexpected error cells-unsupported-attribute at \"<booleanInput name=\"on\"",
-            "after the load: unexpected error cells-unsupported-attribute at \"<graph size=\"small\" xMin=\"-5pi\"",
-            "after step 1 (setBoolean): unexpected error cells-unsupported-attribute at \"<booleanInput name=\"on\"",
-            "after step 1 (setBoolean): unexpected error cells-unsupported-attribute at \"<graph size=\"small\" xMin=\"-5pi\"",
-            "after step 2 (wait): unexpected error cells-unsupported-attribute at \"<booleanInput name=\"on\"",
-            "after step 2 (wait): unexpected error cells-unsupported-attribute at \"<graph size=\"small\" xMin=\"-5pi\"",
+            "after the load: unexpected error cells-unsupported-attribute at \"<booleanInput name=\\\"on\\\"",
+            "after the load: unexpected error cells-unsupported-attribute at \"<graph size=\\\"small\\\" xMin=\\\"-5pi\\\"",
+            "after step 1 (setBoolean): unexpected error cells-unsupported-attribute at \"<booleanInput name=\\\"on\\\"",
+            "after step 1 (setBoolean): unexpected error cells-unsupported-attribute at \"<graph size=\\\"small\\\" xMin=\\\"-5pi\\\"",
+            "after step 2 (wait): unexpected error cells-unsupported-attribute at \"<booleanInput name=\\\"on\\\"",
+            "after step 2 (wait): unexpected error cells-unsupported-attribute at \"<graph size=\\\"small\\\" xMin=\\\"-5pi\\\"",
             "after step 2 (wait): renders p: coords is"
         ]
     },

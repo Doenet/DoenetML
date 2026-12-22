@@ -15,6 +15,7 @@ import {
     processLabelWithMath,
 } from "./_labeled-input";
 import { useDelegatedCheckWork } from "./_input-credit";
+import { useDescription } from "./_description";
 // `DoenetViewer`'s own stylesheet for the checkbox, so the two can't drift.
 import "../../../../doenetml/src/Viewer/renderers/booleanInput.css";
 import { suffixedId } from "../utils";
@@ -46,6 +47,10 @@ export const BooleanInput: BasicComponent<BooleanInputData> = ({
     const onServer = useAppSelector(renderingOnServerSelector);
     const tContent = useContentT();
     const checkWork = useDelegatedCheckWork(htmlId);
+    const { descriptionId, description } = useDescription(
+        node.data.props,
+        htmlId,
+    );
     const inputRef = React.useRef<HTMLInputElement>(null);
     const {
         immediateValue: fromCore,
@@ -155,6 +160,7 @@ export const BooleanInput: BasicComponent<BooleanInputData> = ({
                     aria-label={aria["aria-label"]}
                     aria-description={aria["aria-description"]}
                     aria-labelledby={hasLabel ? labelId : undefined}
+                    aria-details={descriptionId}
                 />
                 <span
                     className={
@@ -186,6 +192,7 @@ export const BooleanInput: BasicComponent<BooleanInputData> = ({
             {start ? labelComponent : null}
             {input}
             {checkWork}
+            {description}
             {start ? null : labelComponent}
         </span>
     );
