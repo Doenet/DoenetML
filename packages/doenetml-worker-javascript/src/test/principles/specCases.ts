@@ -717,6 +717,7 @@ function rendersProblems(renders: unknown, where: string): string[] {
                 );
             } else if (
                 field === "extent" &&
+                value !== null &&
                 !(
                     Array.isArray(value) &&
                     value.length === 2 &&
@@ -724,7 +725,7 @@ function rendersProblems(renders: unknown, where: string): string[] {
                 )
             ) {
                 problems.push(
-                    `${where}: renders ${name}: extent is not two numbers (null for an end at the graph's edge)`,
+                    `${where}: renders ${name}: extent is not two numbers (null for an end at the graph's edge), or null (drawn over no x range within the graph)`,
                 );
             } else if (
                 field === "passesThrough" &&

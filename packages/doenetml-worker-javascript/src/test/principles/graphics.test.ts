@@ -1641,6 +1641,61 @@ describe("describeCurve", () => {
         ).toEqual([null, 3]);
     });
 
+    it("gives the extent of a curve drawn over no x range within the graph as null", () => {
+        // A domain past the right edge, past the left edge, and empty, as
+        // the JavaScript core sends them: `parMin` past `parMax`.
+        for (const [parMin, parMax] of [
+            [12, 10],
+            [-10, -12],
+            [2, 1],
+        ]) {
+            expect(describeCurve({ ...jsProps, parMin, parMax }).extent).toBe(
+                null,
+            );
+        }
+        // As the cells core sends them: samples from the domain's start back
+        // to the graph's edge (a domain [12, 20] in a graph to 10), all of
+        // a domain [-20, -12] past the left edge from -10 back to -12, and
+        // an empty domain (2, 1) from 2 back to 1.
+        for (const numericalVertices of [
+            [
+                [12, 12],
+                [11, null],
+                [10, null],
+            ],
+            [
+                [-10, null],
+                [-11, null],
+                [-12, -12],
+            ],
+            [
+                [2, null],
+                [1.5, null],
+                [1, null],
+            ],
+        ]) {
+            expect(
+                describeCurve(
+                    { ...cellsProps, numericalVertices },
+                    { xMin: -10, xMax: 10 },
+                ).extent,
+            ).toBe(null);
+        }
+        // A domain from the right edge on draws only a point at the edge.
+        expect(
+            describeCurve(
+                { ...jsProps, parMin: 10, parMax: 20 },
+                { xMin: -10, xMax: 10 },
+            ).extent,
+        ).toBe(null);
+        expect(
+            rendersDifferences(
+                { extent: [0, 2] },
+                describeCurve({ ...jsProps, parMin: 12, parMax: 10 }),
+            ),
+        ).toEqual(["extent is null, expected [0,2]"]);
+    });
+
     it("can't read a height or an extent from a curve drawn otherwise", () => {
         const drawn = describeCurve({
             curveType: "parameterization",
@@ -1801,6 +1856,66 @@ describe("curveDrawnForFunction", () => {
         expect(
             unlabeled && unlabeled !== "several" && unlabeled.element.data.id,
         ).toBe(2);
+    });
+
+    it("prefers, among curves alike, the one drawn for a tag over one drawn for a reference", () => {
+        // The JavaScript core's graph lists each curve with where the
+        // DoenetML writes what it is drawn for.
+        const source =
+            '<graph><function name="f">x^2</function></graph><graph>$f</graph>';
+        const at = (start: number, end: number) => ({
+            start: { offset: start },
+            end: { offset: end },
+        });
+        function twoGraphs(first: number[], second: number[]) {
+            return {
+                type: "root",
+                children: [{ id: 0 }, { id: 2 }],
+                elements: [
+                    element(0, "graph", [1], {
+                        graphicalDescendants: [
+                            {
+                                componentIdx: 1,
+                                position: at(first[0], first[1]),
+                            },
+                        ],
+                    }),
+                    element(1, "curve", [], curveOf(["^", "x", 2])),
+                    element(2, "graph", [3], {
+                        graphicalDescendants: [
+                            {
+                                componentIdx: 3,
+                                position: at(second[0], second[1]),
+                            },
+                        ],
+                    }),
+                    element(3, "curve", [], curveOf(["^", "x", 2])),
+                ],
+            } as HeadlessFlatDast;
+        }
+        const drawn = twoGraphs([7, 40], [55, 57]);
+        const found = curveDrawnForFunction(drawn, ["^", "x", 2], "", source);
+        expect(found && found !== "several" && found.graph.data.id).toBe(0);
+        // Without the source, or with both drawn for a tag, they can't be
+        // told apart.
+        expect(curveDrawnForFunction(drawn, ["^", "x", 2], "")).toBe("several");
+        expect(
+            curveDrawnForFunction(
+                twoGraphs([7, 40], [7, 40]),
+                ["^", "x", 2],
+                "",
+                source,
+            ),
+        ).toBe("several");
+        // Both drawn for a reference: neither is preferred.
+        expect(
+            curveDrawnForFunction(
+                twoGraphs([55, 57], [55, 57]),
+                ["^", "x", 2],
+                "",
+                source,
+            ),
+        ).toBe("several");
     });
 
     it("finds a component's own element with the graph it is in", () => {

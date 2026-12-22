@@ -144,7 +144,7 @@ README ([Checks](../principles/README.md#checks)). A vector's are `kind`, `tail`
 (its line's resolved colors, width, dash and opacity, and its label's color). A `<function>`'s,
 drawn as a `curve`, are `kind`, `label`, `labelHasLatex`, `labelPosition`, `style` (as a vector's),
 `extent`, the `x` range it is drawn over, `[0, 2]`, `null` for an end at or past the graph's edge,
-and `passesThrough`, points `[x, y]` it is drawn through, compared to within 1e-2, `y` `null`
+or `null` when it is drawn over none of the graph, and `passesThrough`, points `[x, y]` it is drawn through, compared to within 1e-2, `y` `null`
 where it isn't drawn (`passesThrough: [[1, 2], [3, null]]`). A `<legend>`'s are
 `kind`, `position`, `boxed` and `entries`, one per label drawn, each with its `swatch` (`line`,
 `marker` or `rectangle`), `label`, `labelHasLatex` and `style` (the swatch's colors, width, dash,

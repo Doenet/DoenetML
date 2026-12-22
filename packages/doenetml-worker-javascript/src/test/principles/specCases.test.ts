@@ -663,6 +663,7 @@ describe("Spec-file cases", () => {
                 },
             }),
         ).eqls([]);
+        expect(problems({ f: { extent: null } })).eqls([]);
         expect(
             problems({
                 f: {
@@ -674,7 +675,7 @@ describe("Spec-file cases", () => {
                 },
             }),
         ).eqls([
-            "expect: renders f: extent is not two numbers (null for an end at the graph's edge)",
+            "expect: renders f: extent is not two numbers (null for an end at the graph's edge), or null (drawn over no x range within the graph)",
             "expect: renders f: passesThrough is not a list of points [x, y] (y null where it isn't drawn)",
         ]);
         expect(

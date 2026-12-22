@@ -2229,6 +2229,35 @@ for (const core of ["js", "cells"] as CoreName[]) {
             );
             expect(got).toMatch(/renders f: it is not drawn/);
         });
+        it("finds a function's own curve though a reference draws it again in another graph", async () => {
+            const got = await failures(
+                {
+                    doenetML:
+                        '<graph><function name="f" domain="[0,2]">x^2</function></graph><graph>$f</graph>',
+                    expect: {
+                        renders: { f: { kind: "curve", extent: [0, 2] } },
+                    },
+                },
+                core,
+            );
+            expect(got).toBe("");
+        });
+        it("gives the extent of a function whose domain is past the graph's edge as null", async () => {
+            const claim = (extent: unknown) => ({
+                doenetML:
+                    '<graph xMin="-5" xMax="5"><function name="f" domain="[10,20]">x</function><function name="g" domain="[-20,-10]">2x</function></graph>',
+                expect: {
+                    renders: {
+                        f: { extent, passesThrough: [[15, null]] },
+                        g: { extent },
+                    },
+                },
+            });
+            expect(await failures(claim(null), core)).toBe("");
+            expect(await failures(claim([10, null]), core)).toMatch(
+                /renders f: extent is null, expected \[10,null\]/,
+            );
+        });
         it("fails cleanly on two curves of one formula and label", async () => {
             const got = await failures(
                 {

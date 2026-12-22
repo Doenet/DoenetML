@@ -617,12 +617,15 @@ An `expect` has any of:
     `labelPosition` (`upperright` by default) and `style` (its line's, as a line's), with no
     `movable`; `extent`, `[a, b]`, the `x` range it is drawn over, its domain within the graph,
     `null` for an end at or past the graph's edge (so `[null, null]` with no domain, whatever the
-    graph's bounds); and `passesThrough`, points `[x, y]` it is drawn through, compared to within
+    graph's bounds), and `null` itself when it is drawn over no `x` range within the graph (its
+    domain empty, or past an edge of the graph); and `passesThrough`, points `[x, y]` it is drawn through, compared to within
     1e-2 (1e-2 of `y`'s size, for a `y` larger than 1), `y` `null` where it isn't drawn at `x`.
     The JavaScript core draws a function through a curve of its own, with its formula; the cells
     core sends 200 points along it (#3292), read between them on a line. The JavaScript core's
-    curve is found by the function's formula, and by its label among curves of one formula: two
-    functions drawn with one formula and one label can't be told apart, which the check says. A
+    curve is found by the function's formula, and by its label among curves of one formula, and
+    among those by being drawn for its tag rather than for a reference (`$f` in another graph
+    draws it again): two functions drawn with one formula and one label can't be told apart,
+    which the check says. A
     function not drawn (in a `<setup>`, in text, or hidden) is not drawn, whatever other
     function's curve draws its formula.
 

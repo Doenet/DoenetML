@@ -151,8 +151,8 @@ or referred to, it shows them as a list; an index picks one (`$fi[2]`); `numItem
 and an operator over a list, such as `<sum>`, takes them. A literal index past the end of iterates
 whose count is written (`$fi[4]` with `numIterates="3"`) names nothing: an error at the index, shown
 in its place (DIAGNOSTICS-2.7). An index past the end while the count can change (`numIterates`
-from a math input) is a blank, with an info at the index (VALUES-1.2, DIAGNOSTICS-2.7). A name or a property after it is its own (`$fi.x` names nothing, an error,
-LISTS-1.3, DIAGNOSTICS-2.7).
+from a math input) is a blank, with an info at the index (VALUES-1.2, DIAGNOSTICS-2.7). A name or
+a property after it is its own (`$fi.x` names nothing, an error, LISTS-1.3, DIAGNOSTICS-2.7).
 
 ```yaml case
 name: written in text it shows its iterates, and an index picks one
@@ -316,9 +316,9 @@ steps:
 **Statement.** The iterates written in a number list are one entry each (LISTS-2.1), after any
 entry written before them (a number, a reference): `$l[2]` is one iterate, `numItems` counts them
 all. The list's `displayDecimals` and `padZeros` display each entry, an iterate as any other
-(`1.10`; `1.1000` with `displayDecimals="4"`). `allIteratesWithInitial` in a number list is the initial value, then the iterates.
-`<numberList>` is being phased out (LISTS' Tier 3), with a warning at it; it acts as a
-`<list type="number">`.
+(`1.10`; `1.1000` with `displayDecimals="4"`). `allIteratesWithInitial` in a number list is the
+initial value, then the iterates. `<numberList>` is being phased out (LISTS' Tier 3), with a
+warning at it; it acts as a `<list type="number">`.
 
 ```yaml case
 name: the iterates in a number list, after a reference and after a number, with displayDecimals and padZeros

@@ -774,7 +774,12 @@ async function check(
                 const curve =
                     hidden === true
                         ? null
-                        : curveDrawnForFunction(flatDast, formula, label);
+                        : curveDrawnForFunction(
+                              flatDast,
+                              formula,
+                              label,
+                              doenetML,
+                          );
                 if (curve === "several") {
                     failures.push(
                         `${when}: renders ${name}: several curves in the graphs draw its formula with its label, which can't be told apart`,

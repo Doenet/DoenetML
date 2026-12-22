@@ -428,6 +428,21 @@ expect:
         g: { extent: [null, null], passesThrough: [[-1, -1], [2, 8]] }
 ```
 
+```yaml case
+name: a domain past the graph's edge, or empty, is drawn nowhere in it
+doenetML: |
+    <graph xMin="-5" xMax="5">
+      <function name="f" domain="[10,20]">x</function>
+      <function name="g" domain="(2,1)">x^2</function>
+      <function name="h" domain="[3,20]">x^3</function>
+    </graph>
+expect:
+    renders:
+        f: { extent: null, passesThrough: [[15, null]] }
+        g: { extent: null, passesThrough: [[1.5, null]] }
+        h: { extent: [3, null], passesThrough: [[4, 64], [8, null]] }
+```
+
 ### function.domain-invalid: a domain that isn't an interval is an error, and the function is defined everywhere
 
 **Statement.** A `domain` written as something that isn't an interval (`domain="hello"`,

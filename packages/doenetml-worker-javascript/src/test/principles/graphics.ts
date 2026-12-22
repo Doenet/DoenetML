@@ -208,8 +208,10 @@ export type CurveDescription = {
     /** The `x` range a function's curve is drawn over, its domain within
      * the graph: `null` for an end at or past the graph's edge, so a
      * curve over the whole line is `[null, null]` whatever the graph's
-     * bounds; `undefined` when what a core sends doesn't give it. */
-    extent: [number | null, number | null] | undefined;
+     * bounds; `null` when it is drawn over no `x` range within the graph
+     * (its domain is past the graph's edge, or empty); `undefined` when
+     * what a core sends doesn't give it. */
+    extent: [number | null, number | null] | null | undefined;
     /** The heights it is drawn at, which a check of `passesThrough`, a
      * list of points `[x, y]` (`y` `null` where it isn't drawn), reads. */
     passesThrough: CurveHeights;
@@ -874,6 +876,25 @@ function curveEnd(
     return end;
 }
 
+/** Whether a curve drawn from `lo` to `hi` is drawn over no `x` range
+ * within a graph from `xMin` to `xMax`: `lo` at or past `hi`, or the whole
+ * range at or past one edge. Its domain within the graph is then empty
+ * (an empty domain, or one past an edge of the graph), which the
+ * JavaScript core sends as `parMin` past `parMax`, and the cells core as
+ * samples from its first `x` back to its last. */
+function drawnNowhere(
+    lo: unknown,
+    hi: unknown,
+    xMin: unknown,
+    xMax: unknown,
+): boolean {
+    if (typeof lo !== "number" || typeof hi !== "number") return false;
+    if (lo >= hi) return true;
+    if (typeof xMax === "number" && lo >= xMax) return true;
+    if (typeof xMin === "number" && hi <= xMin) return true;
+    return false;
+}
+
 /** The heights of a function's curve as the JavaScript core sends it
  * (`curveType` `function`, one formula in `fDefinitions`): its formula
  * evaluated at `x`, over `parMin` to `parMax`, its domain. `undefined` for a
@@ -949,7 +970,7 @@ export function describeCurve(
     graph: GraphXBounds = {},
 ): CurveDescription {
     const { label, labelHasLatex } = labelOf(props);
-    let extent: [number | null, number | null] | undefined;
+    let extent: [number | null, number | null] | null | undefined;
     let passesThrough: CurveHeights;
     if (Array.isArray(props.numericalVertices)) {
         const samples = pointList(props.numericalVertices).filter(
@@ -969,17 +990,23 @@ export function describeCurve(
         extent =
             left === undefined || right === undefined
                 ? undefined
-                : [left, right];
+                : drawnNowhere(xs[0], xs[xs.length - 1], graph.xMin, graph.xMax)
+                  ? null
+                  : [left, right];
         passesThrough = heightsFromSamples(samples);
     } else {
-        const left = curveEnd(props.parMin, props.graphXmin ?? graph.xMin, -1);
-        const right = curveEnd(props.parMax, props.graphXmax ?? graph.xMax, 1);
+        const xMin = props.graphXmin ?? graph.xMin;
+        const xMax = props.graphXmax ?? graph.xMax;
+        const left = curveEnd(props.parMin, xMin, -1);
+        const right = curveEnd(props.parMax, xMax, 1);
         extent =
             props.curveType !== "function" ||
             left === undefined ||
             right === undefined
                 ? undefined
-                : [left, right];
+                : drawnNowhere(props.parMin, props.parMax, xMin, xMax)
+                  ? null
+                  : [left, right];
         passesThrough = heightsFromFormula(props);
     }
     return {
@@ -1290,12 +1317,17 @@ export function elementInGraph(
  * of its own (an adapter), whose id isn't the function's. It is found by
  * what it draws, the function's `formula` (as the core reads it,
  * `readProperties`), and, among the curves drawn for one formula, by its
- * `label`. `"several"` when more than one curve draws that formula with
- * that label, which can't be told apart; `null` when none does. */
+ * `label`. Among curves alike in both, one drawn for a reference written
+ * in a graph (`$f`, which draws a function again) is a copy's, not the
+ * function's, when another is drawn for a tag: which a curve is drawn for
+ * is read from the graph's `graphicalDescendants`, where it is written in
+ * `source`, the DoenetML. `"several"` when more than one curve is left,
+ * which can't be told apart; `null` when none draws the formula. */
 export function curveDrawnForFunction(
     flatDast: HeadlessFlatDast,
     formula: unknown,
     label?: unknown,
+    source?: string,
 ):
     | { element: HeadlessFlatDastElement; graph: HeadlessFlatDastElement }
     | "several"
@@ -1318,10 +1350,38 @@ export function curveDrawnForFunction(
                   ({ element }) => propsOf(element).labelForGraph === label,
               )
             : found;
-    if (labeled.length > 1 || (found.length > 1 && labeled.length === 0)) {
+    const own =
+        labeled.length > 1 && source !== undefined
+            ? labeled.filter(
+                  ({ element, graph }) =>
+                      writtenFor(element, graph, source)?.startsWith("$") !==
+                      true,
+              )
+            : labeled;
+    const left = own.length > 0 ? own : labeled;
+    if (left.length > 1 || (found.length > 1 && labeled.length === 0)) {
         return "several";
     }
-    return labeled[0] ?? null;
+    return left[0] ?? null;
+}
+
+/** What is written in `source` for the element `element` drawn in
+ * `graph`, from the position the graph's `graphicalDescendants` (the
+ * JavaScript core's) gives it; `undefined` when it gives none. */
+function writtenFor(
+    element: HeadlessFlatDastElement,
+    graph: HeadlessFlatDastElement,
+    source: string,
+): string | undefined {
+    const descendants = propsOf(graph).graphicalDescendants;
+    if (!Array.isArray(descendants)) return undefined;
+    const entry = descendants.find(
+        (d: any) => d?.componentIdx === element.data?.id,
+    );
+    const start = entry?.position?.start?.offset;
+    const end = entry?.position?.end?.offset;
+    if (typeof start !== "number" || typeof end !== "number") return undefined;
+    return source.slice(start, end).trimStart();
 }
 
 /** The kinds that have a description, with the fields of their style. */
