@@ -233,6 +233,28 @@ describe("Spec-file cases", () => {
         ).eqls(["step 1: only a choose step has a text or an index"]);
     });
 
+    it("a wait gives its ms, a number above 0, and nothing else does", () => {
+        const problems = (step: any) =>
+            caseProblems({
+                name: "x",
+                doenetML: "",
+                expect: {},
+                steps: [{ ...step, expect: {} }],
+            });
+        expect(problems({ do: "wait", ms: 0.5 })).eqls([]);
+        for (const ms of [undefined, 0, -1, Infinity, "100"]) {
+            expect(problems({ do: "wait", ms })).eqls([
+                "step 1 (wait): ms is not a number of milliseconds above 0",
+            ]);
+        }
+        expect(problems({ do: "wait", ms: 1, name: "a" })).eqls([
+            "step 1: a wait has no name: time passes for the whole document",
+        ]);
+        expect(problems({ do: "click", name: "a", ms: 1 })).eqls([
+            "step 1: only a wait has ms",
+        ]);
+    });
+
     it("refuses an expected failure that doesn't name what fails, naming its line", () => {
         const bad = (failure: string[]) =>
             casesFromMarkdown(

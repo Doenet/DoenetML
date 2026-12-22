@@ -19,6 +19,7 @@ import {
     roundTrip,
     runCase,
     stepActions,
+    wait,
     type RunnableCase,
 } from "./runCase";
 import type { DragPart, Expectation, Step } from "./specCases";
@@ -100,12 +101,156 @@ const credit = (value: number): Expectation => ({
     references: [{ ref: "$a.creditAchieved", value }],
 });
 
+/** Two animations, of `n` each 100 ms and of `m` each 300, started by
+ * `start` and `start2`. */
+const ANIMATED = `<p name="o"><number name="n">1</number> <number name="m">1</number></p>
+<animateFromSequence name="a" target="$n" from="1" to="9" animationInterval="100"/>
+<animateFromSequence name="b" target="$m" from="1" to="9" animationInterval="300"/>
+<callAction name="start" target="$a" actionName="startAnimation"/>
+<callAction name="stop" target="$a" actionName="stopAnimation"/>
+<callAction name="start2" target="$b" actionName="startAnimation"/>`;
+
+const o = (text: string): Expectation => ({
+    showsOf: [{ name: "o", shows: text }],
+});
+
 for (const core of ["js", "cells"] as CoreName[]) {
     describe.skipIf(
         core === "cells" && process.env.DOENET_TEST_CORE === "rust",
     )(
         `The case runner catches what a case gets wrong, with steps (${core})`,
         () => {
+            it("a wait: the steps an animation takes in it", async () => {
+                const c = (after: string): RunnableCase => ({
+                    doenetML: ANIMATED,
+                    expect: o("1 1"),
+                    steps: [
+                        { do: "click", name: "start", expect: o("1 1") },
+                        { do: "wait", ms: 250, expect: o(after) },
+                        { do: "wait", ms: 50, expect: o("4 1") },
+                    ],
+                });
+                expect(await failures(c("3 1"), core)).toBe("");
+                expect(await failures(c("4 1"), core)).toBe(
+                    'after step 2 (wait): o shows "3 1", expected "4 1"',
+                );
+            });
+
+            it("a wait: one that is stopped takes none, and one started after a wait counts from its start", async () => {
+                expect(
+                    await failures(
+                        {
+                            doenetML: ANIMATED,
+                            expect: o("1 1"),
+                            steps: [
+                                { do: "wait", ms: 1000, expect: o("1 1") },
+                                { do: "click", name: "start", expect: {} },
+                                { do: "wait", ms: 150, expect: o("2 1") },
+                                { do: "click", name: "stop", expect: {} },
+                                { do: "wait", ms: 1000, expect: o("2 1") },
+                                { do: "click", name: "start", expect: {} },
+                                { do: "click", name: "start2", expect: {} },
+                                { do: "wait", ms: 99, expect: o("2 1") },
+                                { do: "wait", ms: 1, expect: o("3 1") },
+                                { do: "wait", ms: 200, expect: o("5 2") },
+                            ],
+                        },
+                        core,
+                    ),
+                ).toBe("");
+            });
+
+            it("a wait: a reload goes on by the same clock", async () => {
+                expect(
+                    await failures(
+                        {
+                            doenetML: ANIMATED,
+                            expect: {},
+                            steps: [
+                                { do: "wait", ms: 5000, expect: o("1 1") },
+                                { do: "click", name: "start", expect: {} },
+                                { do: "wait", ms: 200, expect: o("3 1") },
+                                { do: "reload", expect: o("3 1") },
+                                { do: "wait", ms: 99, expect: o("3 1") },
+                                { do: "wait", ms: 1, expect: o("4 1") },
+                                { do: "load", expect: o("1 1") },
+                                { do: "click", name: "start", expect: {} },
+                                { do: "wait", ms: 100, expect: o("2 1") },
+                            ],
+                        },
+                        core,
+                    ),
+                ).toBe("");
+            });
+
+            it("an animation nothing waits for takes no step, and its document saves what one without a clock does", async () => {
+                const factory = await headlessFactory(core);
+                const made = await factory.create({ doenetML: ANIMATED });
+                const start = await made.resolvePath("start");
+                if (start.status !== "resolved") throw Error("no start");
+                await made.dispatchAction({
+                    componentIdx: start.component.componentIdx,
+                    actionName: "callAction",
+                });
+                const saved = await made.serializeState();
+                // The cells core's clock isn't in the state, nor is a time
+                // its animation was told.
+                expect(JSON.stringify(saved.coreInfo)).not.toContain("time");
+                if (core === "cells") {
+                    const untold = await factory.create({
+                        doenetML: ANIMATED,
+                        savedState: saved,
+                    });
+                    expect(await untold.serializeState()).toEqual(saved);
+                    await untold.advanceTime!(0);
+                    expect((await untold.serializeState()).coreState).not.toBe(
+                        saved.coreState,
+                    );
+                    await untold.terminate();
+                }
+                const n = await made.resolvePath("n");
+                if (n.status !== "resolved") throw Error("no n");
+                await new Promise((resolve) => setTimeout(resolve, 250));
+                expect(
+                    (
+                        await made.readProperties(n.component.componentIdx, [
+                            "value",
+                        ])
+                    ).value,
+                ).toBe(1);
+                await made.terminate();
+            });
+
+            it("refuses a time that isn't one, and a wait on a core with no clock", async () => {
+                const factory = await headlessFactory(core);
+                const made = await factory.create({
+                    doenetML: ANIMATED,
+                });
+                for (const ms of [-1, NaN, Infinity]) {
+                    await expect(made.advanceTime!(ms)).rejects.toThrow(
+                        /number of ms/,
+                    );
+                }
+                const { advanceTime: _, ...rest } = made;
+                await expect(
+                    wait(
+                        {
+                            ...rest,
+                            capabilities: {
+                                ...made.capabilities,
+                                clock: undefined,
+                            },
+                        },
+                        core,
+                        100,
+                    ),
+                ).rejects.toThrow(`the ${core} core has no clock`);
+                await made.terminate();
+                await expect(made.advanceTime!(1)).rejects.toThrow(
+                    /terminated/,
+                );
+            });
+
             it("a dragged point: where it renders", async () => {
                 expect(
                     await failures(

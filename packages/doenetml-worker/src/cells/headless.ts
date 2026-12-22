@@ -51,7 +51,18 @@ export type CellsApiHeadlessCoreFactoryOptions = {
 };
 
 /** What `serializeState` writes into `coreInfo`, and creation reads back. */
-type CellsCoreInfo = { variantIndex?: number };
+type CellsCoreInfo = {
+    variantIndex?: number;
+    /** The document's clock, in ms, when the state was saved: the state has
+     * when each running animation last stepped, by that clock. Only from a
+     * core whose clock has been used (`advanceTime`). */
+    time?: number;
+};
+
+/** The most steps of the clock one `advanceTime` takes, past which it
+ * rejects: an animation with a very small interval would otherwise hold it
+ * for good. */
+const MAX_STEPS_PER_ADVANCE = 10_000;
 
 /** The LaTeX a math input's editor holds, typed and not entered, and
  * the input's value (as JSON) when it was typed. */
@@ -131,6 +142,12 @@ async function createCore(
             (apiFlags as Record<string, unknown>)[name] = flags[name];
         }
     }
+    // The document's clock, in ms, which only `advanceTime` moves. The
+    // document isn't told the time before then, so its state is what it would
+    // be without a clock.
+    let now = 0;
+    // Whether the clock is in the state: it has moved, here or before.
+    let clockUsed = false;
     let saved: SavedState | undefined;
     if (savedState) {
         if (typeof savedState.coreState !== "string") {
@@ -140,6 +157,10 @@ async function createCore(
         const info = readCoreInfo(savedState.coreInfo);
         if (typeof info.variantIndex === "number") {
             variantIndex = info.variantIndex;
+        }
+        if (typeof info.time === "number") {
+            now = info.time;
+            clockUsed = true;
         }
     }
     // The host's cap on each answer's submissions, which the API takes
@@ -175,6 +196,9 @@ async function createCore(
         // A state is restored as the core saved it, or not at all.
         const restored = doc.loadState(saved);
         if (!restored.ok) throw failed(restored);
+        // A state saved by another clock (a viewer's) doesn't say what the
+        // time was: go on from when its next animation step is due.
+        if (!clockUsed) now = restored.nextWakeAt ?? 0;
     }
     const cid = await cidFromText(doenetML);
     const attemptNumber =
@@ -270,7 +294,12 @@ async function createCore(
     }
 
     return {
-        capabilities: { loadState: false, grading: true, showReference: true },
+        capabilities: {
+            loadState: false,
+            grading: true,
+            showReference: true,
+            clock: true,
+        },
         variantIndex: doc.variant.index,
         numVariants: doc.variant.count,
 
@@ -406,6 +435,7 @@ async function createCore(
             const state = doc.saveState();
             const coreInfo: CellsCoreInfo = {
                 variantIndex: state.variantIndex,
+                ...(clockUsed ? { time: now } : {}),
             };
             return {
                 data_format_version: dataFormatVersion,
@@ -414,6 +444,34 @@ async function createCore(
                 coreState: JSON.stringify(state),
                 attemptNumber,
             };
+        },
+
+        async advanceTime(ms) {
+            live();
+            if (!Number.isFinite(ms) || ms < 0) {
+                throw Error(
+                    `The time that passes is a number of ms, at least 0, not ${ms}.`,
+                );
+            }
+            const end = now + ms;
+            clockUsed = true;
+            // The time now first, from which an animation started since the
+            // last call counts; then each time the document asks to be told,
+            // so that an animation another's step starts counts from that step.
+            for (let steps = 0; ; steps++) {
+                if (steps === MAX_STEPS_PER_ADVANCE) {
+                    throw Error(
+                        `More than ${MAX_STEPS_PER_ADVANCE} animation steps are due in ${ms} ms.`,
+                    );
+                }
+                const told = doc.setTime(now);
+                if (!told.ok) throw failed(told);
+                if (told.nextWakeAt === undefined || told.nextWakeAt > end) {
+                    break;
+                }
+                now = Math.max(now, told.nextWakeAt);
+            }
+            now = end;
         },
 
         async terminate() {

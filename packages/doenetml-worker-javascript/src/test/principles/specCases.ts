@@ -130,6 +130,9 @@ export type Step = (
            * until its tail and head are `to`, `[[x1, y1], [x2, y2]]`. */
           part?: DragPart;
       }
+    /** Time passing, `ms` milliseconds by the core's own clock: each
+     * running animation takes the steps due in it. */
+    | { do: "wait"; ms: number }
     | { do: "reload" }
     | { do: "load"; doenetML?: string; variant?: number }
 ) & { expect: Expectation };
@@ -280,6 +283,20 @@ export function caseProblems(c: any): string[] {
             problems.push(
                 `step ${i + 1}: only a choose step has a text or an index`,
             );
+        }
+        if (step?.do === "wait") {
+            if (!Number.isFinite(step.ms) || step.ms <= 0) {
+                problems.push(
+                    `step ${i + 1} (wait): ms is not a number of milliseconds above 0`,
+                );
+            }
+            if (step.name !== undefined) {
+                problems.push(
+                    `step ${i + 1}: a wait has no name: time passes for the whole document`,
+                );
+            }
+        } else if (step?.ms !== undefined) {
+            problems.push(`step ${i + 1}: only a wait has ms`);
         }
         if (step?.part !== undefined) {
             if (step.do !== "drag") {
