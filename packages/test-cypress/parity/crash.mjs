@@ -42,7 +42,7 @@ function parseArgs(argv) {
         jobs: 3,
         url: null,
         dist: null,
-        out: path.join(here, "out/crash.json"),
+        out: path.join(here, "out-crash/crash.json"),
     };
     for (let i = 0; i < argv.length; i++) {
         const a = argv[i];

@@ -39,7 +39,7 @@ file (December 2026). A principle's open questions are issues, named in its Stat
 | [saving.md](saving.md) | SAVING: what a reload restores, what is saved, and how saved state is keyed |
 | [actions.md](actions.md) | ACTIONS: `<updateValue>`, `<callAction>` and triggers |
 | [answers.md](answers.md) | ANSWERS: an answer's responses, its type, its credit, and when submission stops |
-| [diagnostics.md](diagnostics.md) | DIAGNOSTICS: what errors, warnings and infos mean, what a diagnostic says, and where it is reported |
+| [diagnostics.md](diagnostics.md) | DIAGNOSTICS: what errors, warnings and infos mean, what a diagnostic says, where it is reported, and when a component with no accessible name is reported |
 | [editor.md](editor.md) | EDITOR: what autocomplete and context-sensitive help offer, and what the editor shows as a document is edited |
 | [testing-principles.md](testing-principles.md) | how the suite is organized today, and how to tag, sweep and encode principles so they keep holding |
 | [spec-files.md](spec-files.md) | writing spec files: where a statement and its cases go (a principle, a tag spec or a docs example's expectation), and how to write them |
@@ -304,6 +304,14 @@ tags is in the docs-authoring guide, `.claude/skills/doenetml-docs-authoring/SKI
 17. A reader's work survives a reload, and survives content being hidden and shown again.
     (SAVING-2.1, SAVING-1.1)
 
+**Accessibility**
+
+18. A graph, an image, a video, a chart, an input, a `<matching>` or a `<cardSort>` with no short
+    description and no label, and not `decorative`, gets an accessibility diagnostic of level 1: a
+    reader using a screen reader would meet it with no name. It is decided at load, from what is
+    written: one hidden for now is reported too, a label that is a reference blank at load counts
+    as none, and what the reader does adds or removes none. (DIAGNOSTICS-1.3)
+
 ## Cases
 
 A principle's examples are written as cases, under the principle, in its **Cases.** part: documents,
@@ -444,6 +452,7 @@ single quotes, where a backslash is only itself. The runner refuses an expected 
 | `typeText` | `name`, `value` (text) | types `value` into the text input `name` and enters it |
 | `editText` | `name`, `value` (text) | types `value` into the text input `name` and doesn't enter it: no Enter, and the input keeps focus |
 | `setBoolean` | `name`, `value` (`true`, `false`) | checks or unchecks the boolean input `name` |
+| `slide` | `name`, `to` | moves the handle of the slider `name` to `to`, a number (or the text, in a slider of texts), and lets go; the slider goes to the nearest value it takes, and takes no text it doesn't hold |
 | `choose` | `name`, and `text` or `index` | chooses in the choice input `name`: the choice drawn with the text `text`, or drawn at the place `index`, from 1, in the order shown; with `selectMultiple`, a list of them, which is then every choice selected (`text: [cat, dog]`; `text: []` unchecks them all) |
 | `click` | `name` | clicks the button `name` (an `<updateValue>`, `<callAction>` or `<triggerSet>`), or the point, polygon (a `<triangle>`, a `<rectangle>`, a `<regularPolygon>`), line segment or polyline `name` |
 | `submit` | `name` | clicks the check-work button of the answer `name` (or of a `<pretzel>`, `<matching>` or `<cardSort>`, graded as one), or of the container `name` with section-wide check work, which submits every answer in it |
@@ -480,7 +489,8 @@ choices, or more or fewer than one choice in an input without `selectMultiple`. 
 sent, and so is the selection the input already has: a reader's renderer sends neither, but the
 core API can, and the core, not the step, refuses the one and finds no change in the other, as a
 disabled input refuses what is typed into it and an entry the same as the value isn't a change; for
-`click`, the button's own action on both (`updateValue`,
+`slide`, `changeValue` with the `value` slid to, on both (a value between the slider's own, or outside
+its range, too, which a renderer rounds first but the core API can be sent); for `click`, the button's own action on both (`updateValue`,
 `callAction`, `triggerActions`), or an object's click naming the object clicked (`componentIdx`), as
 the JavaScript renderers send it, on both: a point's `pointClicked`, a polygon's (and a triangle's, a
 rectangle's and a regular polygon's) `polygonClicked`, a segment's `lineSegmentClicked` and a
@@ -522,8 +532,21 @@ An `expect` has any of:
       case.
 
   Left out, or empty, the document must report none. Accessibility diagnostics (`doenet-a…`) are
-  left out on both sides: no case says anything about them. A diagnostic's `marks` is the source
-  text between the offsets of the `position` the core reports with it (`getDiagnostics`).
+  left out on both sides: `accessibility` checks them. A diagnostic's `marks` is the source text
+  between the offsets of the `position` the core reports with it (`getDiagnostics`).
+
+- `accessibility`: every accessibility diagnostic (`doenet-a…`) the document reports now, in any
+  order, checked **only where a case writes it**, so a case that doesn't is not checked for them
+  (a graph or an input with no name is common in a case about something else). Written, even as
+  `[]`, it must list every one. Each is `{ level, marks }`:
+    - `level`: the level the cores give it, `1` (a component a reader would meet with no name,
+      DIAGNOSTICS-1.3) or `2` (an advisory: math in a short description, `shortDescription.math`).
+    - `marks`: the exact source text it is attached to, as for `diagnostics`: the opening tag's name
+      (`<graph`, `<textInput`, `<answer`) or `<shortDescription`.
+    - `code` (optional): today's code, a note for readers; no runner compares it.
+
+  A failure reads `no accessibility level 1 at "<graph"` or `unexpected accessibility level 1
+  doenet-a0001 at "<graph": …`. Those a reference check's `<setup>` causes are left out.
 
 - `showsOf`: what single drawn components show, each `{ name, shows }`: `name` the
   component, a path from the root as a step's name is (`p`, `sec.p`, `r[2].m`); `shows` what that
@@ -665,6 +688,7 @@ An `expect` has any of:
       a field: check `$g.size` with a reference check.
     - `aspectRatio`: its width over its height, a number, `null` for one that isn't.
     - `displayMode` (`block` or `inline`), `horizontalAlign` (`center`, `left` or `right`).
+    - `description`, `shortDescription` and `decorative`, below.
 
   A graph drawn in a graph is drawn in its parent's board, with its parent's bounds: it is
   described by its `kind` alone, and a check of another field fails, saying so; what is drawn in
@@ -734,9 +758,23 @@ An `expect` has any of:
       "Speed:", labelPosition: start }`. An answer with no input, or several, has none. They are
       what a core sends its renderer: whether the viewer draws the label on that side is not
       checked here (a Cypress test's to check, as #4200's).
+    - A `<slider>`'s (`kind: slider`): `value`, the value its handle is at; `valueShown`, that value
+      as it is written beside the slider (`""` when `showValue` is off); `label` and
+      `labelHasLatex`; `ticks`, whether tick marks are drawn; and `width`, a CSS length. A field a
+      core doesn't send fails the check as not sent. `shows` doesn't show a slider.
     - An image's, a video's, a graph's, a chart's, an input's and an answer's (its input's)
       `description`, the text of the `<description>` it is drawn with (`descriptions.ts`); an input or
       an answer with none has no such field.
+    - What the same components are named by, their accessible name (`descriptions.ts`):
+      `shortDescription`, the text of the `<shortDescription>` they are drawn with (an answer's, its
+      first input's), its spaces collapsed and trimmed as a browser reads an accessible name, `""`
+      with none; one a core doesn't send at all fails a check as not sent, apart from one sent
+      empty. A graph's, an image's and a chart's `decorative`, whether it is drawn as decoration,
+      `false` when not sent. A `<matrixInput>`'s and a `<fractionInput>`'s `boxesNamed`, whether
+      each of its boxes is sent a name of its own (none blank, no two the same; the words aren't
+      compared).
+    - A `<slider>` drawn outside a graph (`kind: slider`): only its `shortDescription`, read as an
+      input's is.
     - A list item's (`kind: li`) `marker`, the text before it: `1.`, `b.`, `ii.` in an `<ol>`, by
       its style and its place among the items drawn; `•`, `◦`, `▪` in a `<ul>` (`listItems.ts`).
     - A boxed or collapsible container's title, drawn in a bar: `titleColor` and
@@ -805,7 +843,34 @@ An `expect` has any of:
 
   A name drawn outside a graph that is none of these (a `<text>`, and today a `<matching>`, a
   `<parsons>` or a `<pretzel>`, which draw check-work buttons of their own) has no description
-  yet, and fails the check saying so.
+  yet, and fails the check saying so, but for its text colors (below).
+
+  Any name drawn as text or as a container outside a graph, and a text, a math, a number or a
+  label in a graph, also has four fields for the colors its words are drawn in, beside whatever
+  else describes it (`textStyles.ts`, beside `graphics.ts`): `textColor` and `textColorDarkMode`,
+  the color of its words in the light and the dark theme, and `backgroundColor` and
+  `backgroundColorDarkMode`, the color drawn behind them, `none` when none is. A color is read as
+  the renderers draw it: from the element's own style, where its renderer reads one (outside a
+  graph, a text, a math, a number, a label, and a point, a line, a vector or an angle drawn as
+  math; in a graph, a text, a math, a number or a label); else from the nearest enclosing
+  element whose color is read so, as CSS inherits it (not in a graph, whose board draws each text
+  on its own, and not past a footnote or a `<prefigure>`, which draw their content in the page's
+  color); else the page's text, style 0's colors, `black` and `white`. No renderer reads a
+  container's style today, so a `<p styleNumber="2">`'s own words read as the page's (#911). A
+  division's title is read inside its division, where its heading is drawn. The background is the
+  element's own, else `none`. A color is compared without case:
+
+  ```yaml
+  renders:
+      p: { textColor: "#D4042D", textColorDarkMode: "#FF7A7A", backgroundColor: none }
+  ```
+
+  A mismatch names the field: `renders p: textColor is "black", expected "#D4042D"`. What an
+  input, a button or an answer draws, and anything inside one, isn't described (their renderers
+  draw a label's and a choice's words in colors of their own), nor words drawn in a link's color,
+  inside a `<ref>`, nor a graph or a graphical object in one (its colors are its `style`'s): a
+  check of one fails saying so. Which renderers read a style is one list in `textStyles.ts`,
+  checked against the renderers' sources by `textStyles.test.ts`.
 
   A check that says `kind: spreadsheet` reads what a `<spreadsheet>` draws, its grid as a reader
   sees it (`spreadsheets.ts`, beside `graphics.ts`). The cores draw a spreadsheet differently,
