@@ -245,17 +245,17 @@ expect:
 ### slider.bound: a slider bound to a value shows the nearest value it takes, and writes to it when moved
 
 **Statement.** A slider with `bindValueTo` shows the value it takes nearest to the bound one, and
-moving it writes the value it moves to (INTERACTION-1.1, INTERACTION-2.3). A bound value it doesn't
-take (3.4 on a slider of whole numbers, 30 on one that ends at 10) is left as it is until the slider
-is moved. When it is itself an input, what is typed there stays as typed; what another input bound
-to the same value writes there is snapped to the nearest value (INTERACTION-2.3). On a slider of
-numbers, a `<text>` is read as a number, and written as one. While the bound value is blank, or
-isn't one the slider can read, the slider is at its first value (`from`, unless its values are
-written in it), and `$s` is that value; the bound value is again left alone. A change goes back
-through a formula as any input's does, and one that can't snaps the slider back (INTERACTION-1.3,
-INTERACTION-2.2); a binding the DoenetML shows can never write is a warning at the slider
-(INTERACTION-1.1). An input bound to the slider, or an `<updateValue>` that names it, moves it to
-the nearest value (ACTIONS-1.2).
+moving it writes the value it moves to (INTERACTION-1.1, INTERACTION-2.3). What is written in it is
+its values, not a binding (slider.items). A bound value it doesn't take (3.4 on a slider of whole
+numbers, 30 on one that ends at 10) is left as it is until the slider is moved. When it is itself an
+input, what is typed there stays as typed; what another input bound to the same value writes there
+is snapped to the nearest value (INTERACTION-2.3). On a slider of numbers, a `<text>` is read as a
+number, and written as one. While the bound value is blank, or isn't one the slider can read, the
+slider is at its first value (`from`, unless its values are written in it), and `$s` is that value;
+the bound value is again left alone. A change goes back through a formula as any input's does, and
+one that can't snaps the slider back (INTERACTION-1.3, INTERACTION-2.2); a binding the DoenetML
+shows can never write is a warning at the slider (INTERACTION-1.1). An input bound to the slider, or
+an `<updateValue>` that names it, moves it to the nearest value (ACTIONS-1.2).
 
 ```yaml case
 name: a bound slider shows the nearest value it takes, and writes it only when moved
@@ -426,6 +426,27 @@ steps:
     - do: click
       name: w
       expect: { renders: { s: { value: 9 } } }
+```
+
+```yaml case
+name: a reference written in a slider is one of its values, not a binding
+doenetML: <number name="n">3</number><slider name="s">$n</slider>
+expect:
+    renders: { s: { value: 3 } }
+steps:
+    - do: slide
+      name: s
+      to: 5
+      expect:
+          renders: { s: { value: 3 } }
+          references: [{ ref: $n, value: 3 }]
+expectedFailures:
+    cells:
+        ref: "#4271"
+        reason: "the number written in it is ignored, and the slider goes from 0 to 10"
+        fails:
+            - "after the load: renders s: value"
+            - "after step 1 (slide): renders s: value"
 ```
 
 ```yaml case
