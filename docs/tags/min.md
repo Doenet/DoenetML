@@ -13,7 +13,7 @@ What it shares with the other list operators is the principles': its items are f
 ### min.value: the smallest of the items, or an expression when one has no numerical value
 
 **Statement.** A min compares its items by value, exact values included, and gives the smallest:
-`1/2 0.3` gives `0.3`, and a list of exact fractions its smallest fraction.
+`1/2 0.3 2/3` gives `0.3`, and a list of exact fractions its smallest fraction.
 When an item has no numerical value, it is an expression, `min(…)` of the items as written. No items is a blank: a warning at the min when the DoenetML shows it has no items, and an
 info when a value leaves it none for now (DIAGNOSTICS-2.2).
 
@@ -69,7 +69,6 @@ expectedFailures:
 ```
 
 ```yaml case
-principle: LISTS-2.5
 name: exact values are compared by value, and the smallest is given
 doenetML: <list name="l">1/2 0.3 2/3</list><p><min>$l</min></p>
 expect: { shows: "\\frac{1}{2}, 0.3, \\frac{2}{3} 0.3" }
@@ -84,4 +83,34 @@ expectedFailures:
         reason: "left unevaluated: min(1/2, 0.3, 2/3)"
         fails:
             - "after the load: shows"
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.2
+name: no items for now, from a value, is a blank, with an info
+doenetML: <mathInput name="n" prefill="2"/><p><min><sequence length="$n"/></min></p>
+expect: { shows: "[2] 1" }
+steps:
+    - do: typeMath
+      name: n
+      value: "0"
+      expect:
+          shows: "[0] ＿"
+          diagnostics:
+              - { level: info, marks: <min><sequence length="$n"/></min> }
+expectedFailures:
+    js:
+        ref: "#4235"
+        reason: "no info"
+        fails:
+            - 'after step 1 (typeMath): no info at "<min><sequence length=\"$n\"/></min>"'
+    cells:
+        ref: "#4176"
+        reason: "a <sequence> among the items is an error, cells-no-default-prop, so the info can't be seen (#4235)"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-no-default-prop at "<min><sequence length=\"$n\"/></min>"'
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): no info at "<min><sequence length=\"$n\"/></min>"'
+            - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<min><sequence length=\"$n\"/></min>"'
 ```

@@ -17,8 +17,8 @@ brackets, a blank in it included.
 
 ```yaml case
 name: the largest whole number not above it
-doenetML: <p><floor>2.9</floor> <floor>-2.1</floor> <floor>5</floor> <floor>pi</floor></p>
-expect: { shows: "2 -3 5 3" }
+doenetML: <p><floor>2.9</floor> <floor>-2.1</floor> <floor>5</floor> <floor>pi</floor> <floor>sqrt(2)</floor></p>
+expect: { shows: "2 -3 5 3 1" }
 ```
 
 ```yaml case

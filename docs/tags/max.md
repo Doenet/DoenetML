@@ -13,7 +13,7 @@ What it shares with the other list operators is the principles': its items are f
 ### max.value: the largest of the items, or an expression when one has no numerical value
 
 **Statement.** A max compares its items by value, exact values included, and gives the largest:
-`1/2 0.3` gives `1/2`, and a list of exact fractions its largest fraction.
+`1/2 0.3 2/3` gives `2/3`, and a list of exact fractions its largest fraction.
 When an item has no numerical value, it is an expression, `max(…)` of the items as written. No items is a blank: a warning at the max when the DoenetML shows it has no items, and an
 info when a value leaves it none for now (DIAGNOSTICS-2.2).
 
@@ -99,7 +99,6 @@ expectedFailures:
 ```
 
 ```yaml case
-principle: LISTS-2.5
 name: exact values are compared by value, and the largest is given
 doenetML: <list name="l">1/2 0.3 2/3</list><p><max>$l</max></p>
 expect: { shows: "\\frac{1}{2}, 0.3, \\frac{2}{3} \\frac{2}{3}" }

@@ -17,8 +17,8 @@ brackets, a blank in it included.
 
 ```yaml case
 name: the smallest whole number not below it
-doenetML: <p><ceil>2.1</ceil> <ceil>-2.1</ceil> <ceil>5</ceil> <ceil>sqrt(2)</ceil></p>
-expect: { shows: "3 -2 5 2" }
+doenetML: <p><ceil>2.1</ceil> <ceil>-2.1</ceil> <ceil>5</ceil> <ceil>sqrt(2)</ceil> <ceil>pi</ceil></p>
+expect: { shows: "3 -2 5 2 4" }
 ```
 
 ```yaml case

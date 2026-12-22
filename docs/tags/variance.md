@@ -74,3 +74,33 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: no warning at "<variance/>"'
 ```
+
+```yaml case
+principle: DIAGNOSTICS-2.2
+name: no items for now, from a value, is a blank, with an info
+doenetML: <mathInput name="n" prefill="2"/><p><variance><sequence length="$n"/></variance></p>
+expect: { shows: "[2] 0.5" }
+steps:
+    - do: typeMath
+      name: n
+      value: "0"
+      expect:
+          shows: "[0] ＿"
+          diagnostics:
+              - { level: info, marks: <variance><sequence length="$n"/></variance> }
+expectedFailures:
+    js:
+        ref: "#4235"
+        reason: "no info"
+        fails:
+            - 'after step 1 (typeMath): no info at "<variance><sequence length=\"$n\"/></variance>"'
+    cells:
+        ref: "#4176"
+        reason: "a <sequence> among the items is an error, cells-no-default-prop, so the info can't be seen (#4235)"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-no-default-prop at "<variance><sequence length=\"$n\"/></variance>"'
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): no info at "<variance><sequence length=\"$n\"/></variance>"'
+            - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<variance><sequence length=\"$n\"/></variance>"'
+```

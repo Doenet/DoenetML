@@ -19,7 +19,7 @@ info when a value leaves it none for now (DIAGNOSTICS-2.2).
 
 ```yaml case
 name: the middle value, or the mean of the two middle ones, whatever the order written
-doenetML: <p><median>3 1 2</median> <median>4 1 3 2</median> <median>5</median></p>
+doenetML: <p><median>9 1 2</median> <median>10 1 3 2</median> <median>5</median></p>
 expect: { shows: "2 2.5 5" }
 ```
 
@@ -61,8 +61,8 @@ steps:
 
 ```yaml case
 name: a reference to a list is its entries
-doenetML: <list name="l" type="number">4 1 3 2</list><p><median>$l</median></p>
-expect: { shows: "4, 1, 3, 2 2.5" }
+doenetML: <list name="l" type="number">10 1 3 2</list><p><median>$l</median></p>
+expect: { shows: "10, 1, 3, 2 2.5" }
 ```
 
 ```yaml case
@@ -85,4 +85,34 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no warning at "<median/>"'
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.2
+name: no items for now, from a value, is a blank, with an info
+doenetML: <mathInput name="n" prefill="2"/><p><median><sequence length="$n"/></median></p>
+expect: { shows: "[2] 1.5" }
+steps:
+    - do: typeMath
+      name: n
+      value: "0"
+      expect:
+          shows: "[0] ＿"
+          diagnostics:
+              - { level: info, marks: <median><sequence length="$n"/></median> }
+expectedFailures:
+    js:
+        ref: "#4235"
+        reason: "no info"
+        fails:
+            - 'after step 1 (typeMath): no info at "<median><sequence length=\"$n\"/></median>"'
+    cells:
+        ref: "#4176"
+        reason: "a <sequence> among the items is an error, cells-no-default-prop, so the info can't be seen (#4235)"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-no-default-prop at "<median><sequence length=\"$n\"/></median>"'
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): no info at "<median><sequence length=\"$n\"/></median>"'
+            - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<median><sequence length=\"$n\"/></median>"'
 ```

@@ -18,7 +18,8 @@ of a number (`0.1 0.2` is `0.3`); `forceNumeric` gives a number even from exact 
 no numerical value give an expression of the sum (`x 2 x` is `x + 2 + x`, as written); a blank item
 stays in it as a blank (`1 + ＿`). Exact values stay exact and the sum isn't simplified:
 `1/2 1/3` is `1/2 + 1/3`. No items is `0`, the empty sum: a warning at the sum when the DoenetML
-shows it has no items, and nothing when a value leaves it none (DIAGNOSTICS-2.2). The result reads
+shows it has no items (DIAGNOSTICS-2.2), and nothing when a value leaves it none, since `0` is a
+full answer, not a missing part (DIAGNOSTICS-2.1; decided on #3250). The result reads
 as a number where one is read: in an attribute, a `<number>` or a comparison.
 
 ```yaml case
