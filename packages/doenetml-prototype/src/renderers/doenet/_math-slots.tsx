@@ -1,5 +1,6 @@
 import React from "react";
 import { MATH_INPUT_SLOT_PATTERN } from "@doenet/utils";
+import me from "math-expressions";
 
 /**
  * Inputs drawn over the slots of a typeset expression, as `DoenetViewer`
@@ -27,6 +28,8 @@ type MathSlotContextValue = {
     positions: ReadonlyMap<number, SlotPosition>;
     /** An input in a slot began or stopped being edited. */
     setSlotEditing(id: number, editing: boolean): void;
+    /** Each slot's input described by the expression it is a gap in. */
+    descriptions: ReadonlyMap<number, string>;
 };
 
 const MathSlotContext = React.createContext<MathSlotContextValue | null>(null);
@@ -64,6 +67,123 @@ const MathSlotEditingContext = React.createContext(notInASlot);
 
 export function useMathSlotEditing() {
     return React.useContext(MathSlotEditingContext);
+}
+
+const SlotDescriptionContext = React.createContext<string | undefined>(
+    undefined,
+);
+
+/**
+ * The input in this slot described by the expression it is a gap in ("x =
+ * blank + 3"), as `DoenetViewer`'s core describes an input that nothing
+ * else names (`describeAsMathBlank`); undefined outside a slot. An input
+ * uses it as its short description when it has no label, no
+ * `<label for>` and no short description of its own.
+ */
+export function useMathSlotDescription() {
+    return React.useContext(SlotDescriptionContext);
+}
+
+/** The placeholder math-expressions reads and writes for a missing
+ * operand, so a blank survives being parsed in its place. */
+const BLANK_PLACEHOLDER = "\uFF3F";
+
+/** A row's alignment markers (`&`, `\amp`) dropped, as `DoenetViewer`'s
+ * `stripAlignmentMarkers`; a row break and an escaped `&` stay. */
+function stripAlignmentMarkers(latex: string) {
+    return latex.replace(/\\\\|\\&|\\amp(?![a-zA-Z])|&/g, (match) =>
+        match === "\\\\" || match === "\\&" ? match : "",
+    );
+}
+
+const SUBSCRIPT: Record<string, string> = {
+    0: "\u2080",
+    1: "\u2081",
+    2: "\u2082",
+    3: "\u2083",
+    4: "\u2084",
+    5: "\u2085",
+    6: "\u2086",
+    7: "\u2087",
+    8: "\u2088",
+    9: "\u2089",
+    "+": "\u208A",
+    "-": "\u208B",
+    " ": "",
+};
+const SUPERSCRIPT: Record<string, string> = {
+    0: "\u2070",
+    1: "\u00B9",
+    2: "\u00B2",
+    3: "\u00B3",
+    4: "\u2074",
+    5: "\u2075",
+    6: "\u2076",
+    7: "\u2077",
+    8: "\u2078",
+    9: "\u2079",
+    "+": "\u207A",
+    "-": "\u207B",
+    " ": "",
+};
+
+/** Digit sub- and superscripts as Unicode characters, as `DoenetViewer`'s
+ * `superSubscriptsToUnicode`. */
+function superSubscriptsToUnicode(text: string) {
+    const sub = (_: string, p1: string) =>
+        [...p1].map((c) => SUBSCRIPT[c] ?? c).join("");
+    const sup = (_: string, p1: string) =>
+        [...p1].map((c) => SUPERSCRIPT[c] ?? c).join("");
+    return text
+        .replace(/_(\d+)(?!\.)/g, sub)
+        .replace(/_\(([\d +-]+)\)/g, sub)
+        .replace(/\^(\d+)(?!\.)/g, sup)
+        .replace(/\^\(([\d +-]+)\)/g, sup);
+}
+
+/** The LaTeX read as text, as `DoenetViewer`'s core `latexToText`; LaTeX
+ * that doesn't parse comes back as it is. */
+function latexAsText(latex: string) {
+    try {
+        return superSubscriptsToUnicode(me.fromLatex(latex).toString());
+    } catch {
+        return latex;
+    }
+}
+
+/**
+ * Each slot's input described by the expression it is a gap in, as
+ * `DoenetViewer`'s `describeAsMathBlank`: the expression read as text,
+ * each gap spoken as a blank, the input's own gap numbered when there are
+ * several ("blank 2 of 3"). The gaps go in as a placeholder the parser
+ * keeps in place, and the words after, since the parser passes `\text`
+ * through untouched.
+ */
+export function describeSlotsAsBlanks(
+    template: string,
+    ids: readonly number[],
+    describeSlot: (ordinal: number, total: number) => string,
+): Map<number, string> {
+    const descriptions = new Map<number, string>();
+    if (ids.length === 0) return descriptions;
+    const described = latexAsText(
+        stripAlignmentMarkers(template).replace(
+            MATH_INPUT_SLOT_PATTERN,
+            BLANK_PLACEHOLDER,
+        ),
+    ).trim();
+    const plainBlank = describeSlot(1, 1);
+    ids.forEach((id, index) => {
+        const thisBlank =
+            ids.length > 1 ? describeSlot(index + 1, ids.length) : plainBlank;
+        let position = 0;
+        const named = described.replace(
+            new RegExp(BLANK_PLACEHOLDER, "g"),
+            () => (position++ === index ? thisBlank : plainBlank),
+        );
+        descriptions.set(id, named || thisBlank);
+    });
+    return descriptions;
 }
 
 const REVISION_CLASS_PREFIX = "doenet-math-slot-r";
@@ -317,9 +437,14 @@ export function useMathSlots({
         };
     }, [readPositions]);
 
+    const descriptions = React.useMemo(
+        () => describeSlotsAsBlanks(template, ids, describeSlot),
+        [template, ids, describeSlot],
+    );
+
     const contextValue = React.useMemo<MathSlotContextValue>(
-        () => ({ reportSize, positions, setSlotEditing }),
-        [reportSize, positions, setSlotEditing],
+        () => ({ reportSize, positions, setSlotEditing, descriptions }),
+        [reportSize, positions, setSlotEditing, descriptions],
     );
 
     return {
@@ -445,7 +570,11 @@ export function MathSlot({
         >
             <MathSlotEditingContext.Provider value={slotEditing}>
                 <InMathSlotContext.Provider value={true}>
-                    {children}
+                    <SlotDescriptionContext.Provider
+                        value={context?.descriptions.get(id)}
+                    >
+                        {children}
+                    </SlotDescriptionContext.Provider>
                 </InMathSlotContext.Provider>
             </MathSlotEditingContext.Provider>
             <span

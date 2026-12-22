@@ -28,7 +28,11 @@ import {
     useVirtualKeyboardFocus,
 } from "../../viewer/virtual-keyboard";
 import * as Ariakit from "@ariakit/react";
-import { useInMathSlot, useMathSlotEditing } from "./_math-slots";
+import {
+    useInMathSlot,
+    useMathSlotDescription,
+    useMathSlotEditing,
+} from "./_math-slots";
 import {
     MathInputPreviewPopover,
     useMathInputPreview,
@@ -270,7 +274,15 @@ export const MathInput: BasicComponent<MathInputData> = ({ node, htmlId }) => {
     // As `DoenetViewer`'s: an input with neither a label nor a `<label for>`
     // written apart is labelled by a visually hidden copy of its short
     // description, which its textarea's `aria-labelledby` names (#2927).
-    const shortDescription = labelProps.shortDescription?.trim();
+    // With no label, no `<label for>` and no short description of its own,
+    // an input in an expression's slot is described by the expression, as
+    // `DoenetViewer`'s core describes it ("x = blank + 3").
+    const slotDescription = useMathSlotDescription();
+    const shortDescription =
+        labelProps.shortDescription?.trim() ||
+        (!labelProps.label?.trim() && !labelProps.externalLabel?.trim()
+            ? slotDescription
+            : undefined);
     const shortDescriptionId =
         !labelProps.label?.trim() &&
         !labelProps.externalLabel?.trim() &&
