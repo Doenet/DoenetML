@@ -2,7 +2,6 @@ import React from "react";
 import { SubmitAllButton } from "./_check-work";
 import { BasicComponentWithPassthroughChildren } from "../types";
 import type { UlPropsInText } from "@doenet/doenetml-worker";
-import "./ul.css";
 import { listStyleType, type ListMarkerProps } from "./_list-marker";
 
 export const Ul: BasicComponentWithPassthroughChildren<{
@@ -22,7 +21,7 @@ export const Ul: BasicComponentWithPassthroughChildren<{
             >
                 {children}
             </ul>
-            <SubmitAllButton node={node as any} htmlId={htmlId} />
+            <SubmitAllButton node={node as any} htmlId={htmlId} unwrapped />
         </>
     );
 };
