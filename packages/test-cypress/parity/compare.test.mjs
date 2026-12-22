@@ -84,3 +84,32 @@ test("a pair in the same context keeps its own style difference", () => {
         [["font-size", "24px", "16px"]],
     );
 });
+
+test("what an input's label holds is the label's on both sides", () => {
+    // the JS viewer credits an <m> in the label to `m`; the prototype's
+    // core sends the label as text, so it credits all of it to the input
+    const rows = (inner) => [
+        ["document", "div.doenet-document", "", -1, 0, {}],
+        ["mathInput", "span", "", 0, 1, {}],
+        ["mathInput", "label[for=→textarea]", "", 1, 2, {}],
+        [inner[0], "span", "Enter :", 2, 3, {}],
+        [inner[1], "span", "", 3, 4, {}],
+        [inner[1], "math", "x", 4, 5, {}],
+    ];
+    const { dom, styles } = compareRenders(
+        render(rows(["label", "m"])),
+        render(rows(["mathInput", "mathInput"])),
+    );
+    assert.deepEqual(dom, []);
+    assert.deepEqual(styles, []);
+});
+
+test("a term the cells view draws as an alert is no difference", () => {
+    const rows = (comp) => [
+        ["document", "div.doenet-document", "", -1, 0, {}],
+        ["p", "div.para[role=paragraph]", "", 0, 1, {}],
+        [comp, "strong", "word", 1, 2, {}],
+    ];
+    const { dom } = compareRenders(render(rows("term")), render(rows("alert")));
+    assert.deepEqual(dom, []);
+});

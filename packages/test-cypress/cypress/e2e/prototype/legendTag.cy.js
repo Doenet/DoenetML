@@ -115,44 +115,32 @@ describe("Prototype Legend Tag Tests", { tags: ["@group2"] }, function () {
         cy.visit("/");
     });
 
-    knownFailure(
-        "#2921",
-        "a legend label is not typeset",
-        "legend with math does not crash",
-        () => {
-            cy.window().then(async (win) => {
-                win.postMessage(
-                    {
-                        usePrototype: true,
-                        doenetML: `
+    it("legend with math does not crash", () => {
+        cy.window().then(async (win) => {
+            win.postMessage(
+                {
+                    usePrototype: true,
+                    doenetML: `
     <graph>
         <legend> <label><m>A = $sideA.length</m></label> </legend>
 
         <lineSegment name="sideA" endpoints="(1,2) (3,4)" />
     </graph>
     `,
-                    },
-                    "*",
-                );
-            });
-
-            cy.get(".MathJax").should(
-                "contain.text",
-                toMathJaxString("A =2.83"),
+                },
+                "*",
             );
-        },
-    );
+        });
 
-    knownFailure(
-        "#2921",
-        "the legend draws no box, swatches or labels as DoenetViewer's does",
-        "legend swatches honor the layer attribute",
-        () => {
-            cy.window().then(async (win) => {
-                win.postMessage(
-                    {
-                        usePrototype: true,
-                        doenetML: `
+        cy.get(".MathJax").should("contain.text", toMathJaxString("A =2.83"));
+    });
+
+    it("legend swatches honor the layer attribute", () => {
+        cy.window().then(async (win) => {
+            win.postMessage(
+                {
+                    usePrototype: true,
+                    doenetML: `
     <graph>
         <function name="f" styleNumber="10">x^2</function>
         <rectangle vertices="(6,7) (9.5,9.5)" filled layer="2" fixLocation styleNumber="11" />
@@ -165,31 +153,30 @@ describe("Prototype Legend Tag Tests", { tags: ["@group2"] }, function () {
             lineColor="#0000ff" lineOpacity="1" />
     </setup>
     `,
-                    },
-                    "*",
-                );
-            });
+                },
+                "*",
+            );
+        });
 
-            // Two red-stroked elements: the function's curve, on the default
-            // layer, and the legend's line swatch, which takes the function's
-            // color. The legend asks for layer 3, above the rectangle's layer 2,
-            // so its swatch must be painted over the rectangle even though the
-            // curve is painted under it.
-            cy.get(".jxgbox svg [stroke='#ff0000']").should("have.length", 2);
-            cy.get(".jxgbox svg [fill='#00ff00']").should("have.length", 1);
+        // Two red-stroked elements: the function's curve, on the default
+        // layer, and the legend's line swatch, which takes the function's
+        // color. The legend asks for layer 3, above the rectangle's layer 2,
+        // so its swatch must be painted over the rectangle even though the
+        // curve is painted under it.
+        cy.get(".jxgbox svg [stroke='#ff0000']").should("have.length", 2);
+        cy.get(".jxgbox svg [fill='#00ff00']").should("have.length", 1);
 
-            cy.get(".jxgbox svg [stroke='#ff0000']").then(($strokes) => {
-                cy.get(".jxgbox svg [fill='#00ff00']").then(($rectangle) => {
-                    assertPaintedAbove($rectangle, $strokes.eq(0));
-                    assertPaintedAbove($strokes.eq(1), $rectangle);
-                });
+        cy.get(".jxgbox svg [stroke='#ff0000']").then(($strokes) => {
+            cy.get(".jxgbox svg [fill='#00ff00']").then(($rectangle) => {
+                assertPaintedAbove($rectangle, $strokes.eq(0));
+                assertPaintedAbove($strokes.eq(1), $rectangle);
             });
-        },
-    );
+        });
+    });
 
     knownFailure(
         "#2921",
-        "the legend draws no box, swatches or labels as DoenetViewer's does",
+        "the cells core has no legend boxed or position, no label forObject, and reads styleNumber only as written",
         "boxed legend is painted over what passes behind it",
         () => {
             cy.window().then(async (win) => {
@@ -236,7 +223,7 @@ describe("Prototype Legend Tag Tests", { tags: ["@group2"] }, function () {
 
     knownFailure(
         "#2921",
-        "the legend draws no box, swatches or labels as DoenetViewer's does",
+        "the cells core has no legend boxed or position, no label forObject, and reads styleNumber only as written",
         "boxed legend takes its background from a style definition",
         () => {
             cy.window().then(async (win) => {
@@ -267,7 +254,7 @@ describe("Prototype Legend Tag Tests", { tags: ["@group2"] }, function () {
 
     knownFailure(
         "#2921",
-        "the legend draws no box, swatches or labels as DoenetViewer's does",
+        "the cells core has no legend boxed or position, no label forObject, and reads styleNumber only as written",
         "marker and rectangle swatches honor the layer attribute",
         () => {
             cy.window().then(async (win) => {
@@ -340,7 +327,7 @@ describe("Prototype Legend Tag Tests", { tags: ["@group2"] }, function () {
 
     knownFailure(
         "#2921",
-        "the legend draws no box, swatches or labels as DoenetViewer's does",
+        "the cells core has no legend boxed or position, no label forObject, and reads styleNumber only as written",
         "a boxed legend fits a label that MathJax typesets",
         () => {
             cy.window().then(async (win) => {
@@ -379,7 +366,7 @@ describe("Prototype Legend Tag Tests", { tags: ["@group2"] }, function () {
 
     knownFailure(
         "#2921",
-        "the legend draws no box, swatches or labels as DoenetViewer's does",
+        "the cells core has no legend boxed or position, no label forObject, and reads styleNumber only as written",
         "a boxed legend follows the dark-mode background",
         () => {
             cy.window().then(async (win) => {
@@ -506,7 +493,7 @@ describe("Prototype Legend Tag Tests", { tags: ["@group2"] }, function () {
 
     knownFailure(
         "#2921",
-        "the legend draws no box, swatches or labels as DoenetViewer's does",
+        "the cells core has no legend boxed or position, no label forObject, and reads styleNumber only as written",
         "a changed legend keeps its swatches and labels",
         () => {
             cy.window().then(async (win) => {
@@ -569,7 +556,7 @@ describe("Prototype Legend Tag Tests", { tags: ["@group2"] }, function () {
 
     knownFailure(
         "#2921",
-        "the legend draws no box, swatches or labels as DoenetViewer's does",
+        "the cells core has no legend boxed or position, no label forObject, and reads styleNumber only as written",
         "a latex label keeps its text object when it changes",
         () => {
             cy.window().then(async (win) => {
@@ -613,7 +600,7 @@ describe("Prototype Legend Tag Tests", { tags: ["@group2"] }, function () {
 
     knownFailure(
         "#2921",
-        "the legend draws no box, swatches or labels as DoenetViewer's does",
+        "the cells core has no legend boxed or position, no label forObject, and reads styleNumber only as written",
         "a legend lays out from a label's full width",
         () => {
             cy.window().then(async (win) => {
@@ -646,7 +633,7 @@ describe("Prototype Legend Tag Tests", { tags: ["@group2"] }, function () {
 
     knownFailure(
         "#2921",
-        "the legend draws no box, swatches or labels as DoenetViewer's does",
+        "the cells core has no legend boxed or position, no label forObject, and reads styleNumber only as written",
         "a legend follows a label that grows where it stands",
         () => {
             cy.window().then(async (win) => {
@@ -688,7 +675,7 @@ describe("Prototype Legend Tag Tests", { tags: ["@group2"] }, function () {
 
     knownFailure(
         "#2921",
-        "the legend draws no box, swatches or labels as DoenetViewer's does",
+        "the cells core has no legend boxed or position, no label forObject, and reads styleNumber only as written",
         "a legend follows a latex label that grows where it stands",
         () => {
             cy.window().then(async (win) => {
@@ -739,7 +726,7 @@ describe("Prototype Legend Tag Tests", { tags: ["@group2"] }, function () {
 
     knownFailure(
         "#2921",
-        "the legend draws no box, swatches or labels as DoenetViewer's does",
+        "the cells core has no legend boxed or position, no label forObject, and reads styleNumber only as written",
         "a legend can gain and lose its box while it is shown",
         () => {
             cy.window().then(async (win) => {
@@ -782,7 +769,7 @@ describe("Prototype Legend Tag Tests", { tags: ["@group2"] }, function () {
 
     knownFailure(
         "#2921",
-        "the legend draws no box, swatches or labels as DoenetViewer's does",
+        "the cells core has no legend boxed or position, no label forObject, and reads styleNumber only as written",
         "marker and rectangle swatches are restyled in place",
         () => {
             cy.window().then(async (win) => {
@@ -857,7 +844,7 @@ describe("Prototype Legend Tag Tests", { tags: ["@group2"] }, function () {
 
     knownFailure(
         "#2921",
-        "the legend draws no box, swatches or labels as DoenetViewer's does",
+        "the cells core has no legend boxed or position, no label forObject, and reads styleNumber only as written",
         "swatches agree with their objects in both themes",
         () => {
             cy.window().then(async (win) => {
@@ -943,7 +930,7 @@ describe("Prototype Legend Tag Tests", { tags: ["@group2"] }, function () {
 
     knownFailure(
         "#2921",
-        "the legend draws no box, swatches or labels as DoenetViewer's does",
+        "the cells core has no legend boxed or position, no label forObject, and reads styleNumber only as written",
         "a legend follows entries being added and removed",
         () => {
             cy.window().then(async (win) => {
@@ -1006,7 +993,7 @@ describe("Prototype Legend Tag Tests", { tags: ["@group2"] }, function () {
 
     knownFailure(
         "#2921",
-        "the legend draws no box, swatches or labels as DoenetViewer's does",
+        "the cells core has no legend boxed or position, no label forObject, and reads styleNumber only as written",
         "a legend's labels follow a layer that changes",
         () => {
             cy.window().then(async (win) => {
@@ -1049,16 +1036,12 @@ describe("Prototype Legend Tag Tests", { tags: ["@group2"] }, function () {
         },
     );
 
-    knownFailure(
-        "#2921",
-        "the legend draws no box, swatches or labels as DoenetViewer's does",
-        "an unboxed legend draws no box",
-        () => {
-            cy.window().then(async (win) => {
-                win.postMessage(
-                    {
-                        usePrototype: true,
-                        doenetML: `
+    it("an unboxed legend draws no box", () => {
+        cy.window().then(async (win) => {
+            win.postMessage(
+                {
+                    usePrototype: true,
+                    doenetML: `
     <graph>
         <function name="f" styleNumber="10">x^2</function>
         <legend><label forObject="$f">f</label></legend>
@@ -1068,23 +1051,22 @@ describe("Prototype Legend Tag Tests", { tags: ["@group2"] }, function () {
         <styleDefinition styleNumber="10" lineColor="#ff0000" lineOpacity="1" />
     </setup>
     `,
-                    },
-                    "*",
-                );
-            });
-
-            // The curve and the legend's swatch, so the legend has been drawn
-            // before the box is asserted absent.
-            cy.get(".jxgbox svg [stroke='#ff0000']").should("have.length", 2);
-            cy.get(".jxgbox svg [fill='white'][fill-opacity='1']").should(
-                "not.exist",
+                },
+                "*",
             );
-        },
-    );
+        });
+
+        // The curve and the legend's swatch, so the legend has been drawn
+        // before the box is asserted absent.
+        cy.get(".jxgbox svg [stroke='#ff0000']").should("have.length", 2);
+        cy.get(".jxgbox svg [fill='white'][fill-opacity='1']").should(
+            "not.exist",
+        );
+    });
 
     knownFailure(
         "#2921",
-        "the legend draws no box, swatches or labels as DoenetViewer's does",
+        "the cells core has no legend boxed or position, no label forObject, and reads styleNumber only as written",
         "a hidden legend draws nothing",
         () => {
             cy.window().then(async (win) => {
@@ -1135,7 +1117,7 @@ describe("Prototype Legend Tag Tests", { tags: ["@group2"] }, function () {
 
     knownFailure(
         "#2921",
-        "the legend draws no box, swatches or labels as DoenetViewer's does",
+        "the cells core has no legend boxed or position, no label forObject, and reads styleNumber only as written",
         "a right-aligned legend stays against the right edge when the x range changes",
         () => {
             cy.window().then(async (win) => {
@@ -1180,7 +1162,7 @@ describe("Prototype Legend Tag Tests", { tags: ["@group2"] }, function () {
 
     knownFailure(
         "#2921",
-        "the legend draws no box, swatches or labels as DoenetViewer's does",
+        "the cells core has no legend boxed or position, no label forObject, and reads styleNumber only as written",
         "a right-aligned legend stays against the right edge when the graph is resized",
         () => {
             cy.window().then(async (win) => {
@@ -1235,7 +1217,7 @@ describe("Prototype Legend Tag Tests", { tags: ["@group2"] }, function () {
     );
     knownFailure(
         "#2921",
-        "the legend draws no box, swatches or labels as DoenetViewer's does",
+        "the cells core has no legend boxed or position, no label forObject, and reads styleNumber only as written",
         "a left-aligned boxed legend stays sized to its label when the x range changes or the graph is resized",
         () => {
             cy.window().then(async (win) => {

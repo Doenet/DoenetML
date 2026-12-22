@@ -133,6 +133,10 @@ export function labelAttributes(
         anchorX,
         anchorY,
         useMathJax: Boolean(props.labelHasLatex),
+        // MathJax typesets into HTML only: the board draws its texts in
+        // SVG (`graph.tsx`), where a typeset label has no size and does
+        // not show. DoenetViewer's labels are HTML, JSXGraph's default.
+        display: props.labelHasLatex ? "html" : "internal",
         parse: false,
         highlight: false,
         strokeColor: props.applyStyleToLabel ? color : textColor,
@@ -178,6 +182,9 @@ export function syncLabel(
 ) {
     const key = labelKey(props, color, textColor);
     if (key === drawn.key) {
+        if (kind === "line" && key !== null) {
+            keepLineLabelInGraph(element, props);
+        }
         return;
     }
     drawn.key = key;
@@ -190,15 +197,91 @@ export function syncLabel(
     // Its settings before its text, so a LaTeX label is typeset as set:
     // given to the label JSXGraph makes, and to the one it already has.
     const attributes = labelAttributes(kind, props, color, textColor);
+    const { display, ...settings } = attributes;
+    // JSXGraph draws a text in HTML or in SVG as it was made, and fails
+    // when told to change: a label that changes between them is made anew.
+    const made = element.label as
+        (JSG.Text & { visProp: Record<string, unknown> }) | null | undefined;
+    if (made && made.visProp.display !== display) {
+        element.board.removeObject(made);
+        (element as unknown as { label: null }).label = null;
+    }
+    // Its settings before it is made, so it is made as they say.
     element.setAttribute({
-        withLabel: true,
         label: attributes,
     } as JSG.GeometryElementAttributes);
-    element.label?.setAttribute(attributes);
+    element.setAttribute({ withLabel: true });
+    element.label?.setAttribute(settings);
     element.setName(props.labelForGraph!);
     if (element.label) {
         element.label.needsUpdate = true;
         element.label.update();
+    }
+    if (kind === "line") {
+        keepLineLabelInGraph(element, props);
+        // Again once it is measured as drawn: after the first paint, once
+        // its fonts load, and a little later (a typeset label grows), as
+        // DoenetViewer's `stabilizeInitialLineFamilyLabelPlacement`.
+        const again = () => {
+            if (drawn.key === key && element.board) {
+                keepLineLabelInGraph(element, props);
+            }
+        };
+        if (typeof requestAnimationFrame === "function") {
+            requestAnimationFrame(again);
+        }
+        if (typeof document !== "undefined") {
+            document.fonts?.ready.then(again);
+        }
+        setTimeout(again, 120);
+    }
+}
+
+/**
+ * Keep a line's label inside the graph, as DoenetViewer's
+ * `adjustLineFamilyLabelAnchorXToStayInGraph`: a label that would run
+ * past the board's right edge is anchored at its right instead, one that
+ * would run past its left edge at its left.
+ */
+function keepLineLabelInGraph(
+    element: JSG.GeometryElement,
+    props: GraphLabelProps,
+) {
+    const label = element.label as
+        | (JSG.Text & {
+              size?: [number, number];
+              visProp: Record<string, unknown>;
+              fullUpdate?: () => void;
+          })
+        | undefined;
+    const anchor = (
+        element as unknown as { getLabelAnchor?: () => JSG.Coords }
+    ).getLabelAnchor?.();
+    if (!label || !anchor || !label.size) return;
+    const { anchorX, offset } = labelPlacement("line", props.labelPosition);
+    const width = Number(label.size[0]);
+    const x = Number(anchor.scrCoords[1]) + offset[0];
+    const margin = 6;
+    const maxX = Number(element.board.canvasWidth) - margin;
+    if (!Number.isFinite(width) || !Number.isFinite(x) || maxX <= margin) {
+        return;
+    }
+    const [left, right] =
+        anchorX === "left"
+            ? [x, x + width]
+            : anchorX === "right"
+              ? [x - width, x]
+              : [x - width / 2, x + width / 2];
+    const fitted =
+        right > maxX && anchorX !== "right"
+            ? "right"
+            : left < margin && anchorX !== "left"
+              ? "left"
+              : anchorX;
+    if (label.visProp.anchorx !== fitted) {
+        label.visProp.anchorx = fitted;
+        label.needsUpdate = true;
+        label.fullUpdate?.();
     }
 }
 

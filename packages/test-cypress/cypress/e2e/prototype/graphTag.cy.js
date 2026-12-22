@@ -693,16 +693,12 @@ describe("Prototype Graph Tag Tests", { tags: ["@group1"] }, function () {
             .should("be.equal", Math.floor(fullWidth / 4));
     });
 
-    knownFailure(
-        "#2927",
-        "the prototype draws no description",
-        "with description",
-        () => {
-            cy.window().then(async (win) => {
-                win.postMessage(
-                    {
-                        usePrototype: true,
-                        doenetML: `
+    it("with description", () => {
+        cy.window().then(async (win) => {
+            win.postMessage(
+                {
+                    usePrototype: true,
+                    doenetML: `
     <graph name="graph">
         <shortDescription>A graph</shortDescription>
         <description>
@@ -711,66 +707,57 @@ describe("Prototype Graph Tag Tests", { tags: ["@group1"] }, function () {
     </graph>
 
     `,
-                    },
-                    "*",
-                );
-            });
-
-            cy.get("#graph-container [data-test='Description']").should(
-                "not.have.attr",
-                "open",
+                },
+                "*",
             );
-            cy.get("#graph-description").should(
-                "have.attr",
-                "aria-details",
-                `graph-description-content`,
-            );
-            cy.get(`#graph-description-content`).should(
-                "contain.text",
-                "A blank graph.",
-            );
+        });
 
-            cy.get(
-                "#graph-container [data-test='Description Summary']",
-            ).click();
+        cy.get("#graph-container [data-test='Description']").should(
+            "not.have.attr",
+            "open",
+        );
+        cy.get("#graph-description").should(
+            "have.attr",
+            "aria-details",
+            `graph-description-content`,
+        );
+        cy.get(`#graph-description-content`).should(
+            "contain.text",
+            "A blank graph.",
+        );
 
-            cy.get("#graph-container [data-test='Description']").should(
-                "have.attr",
-                "open",
-            );
+        cy.get("#graph-container [data-test='Description Summary']").click();
 
-            cy.get("#graph-container [data-test='Description']").should(
-                "contain.text",
-                "A blank graph.",
-            );
+        cy.get("#graph-container [data-test='Description']").should(
+            "have.attr",
+            "open",
+        );
 
-            cy.get("#graph").click();
-            cy.get("#graph-container [data-test='Description']").should(
-                "have.attr",
-                "open",
-            );
+        cy.get("#graph-container [data-test='Description']").should(
+            "contain.text",
+            "A blank graph.",
+        );
 
-            cy.get(
-                "#graph-container [data-test='Description Summary']",
-            ).click();
+        cy.get("#graph").click();
+        cy.get("#graph-container [data-test='Description']").should(
+            "have.attr",
+            "open",
+        );
 
-            cy.get("#graph-container [data-test='Description']").should(
-                "not.have.attr",
-                "open",
-            );
-        },
-    );
+        cy.get("#graph-container [data-test='Description Summary']").click();
 
-    knownFailure(
-        "#2927",
-        "the prototype draws no description",
-        "with description, inline",
-        () => {
-            cy.window().then(async (win) => {
-                win.postMessage(
-                    {
-                        usePrototype: true,
-                        doenetML: `
+        cy.get("#graph-container [data-test='Description']").should(
+            "not.have.attr",
+            "open",
+        );
+    });
+
+    it("with description, inline", () => {
+        cy.window().then(async (win) => {
+            win.postMessage(
+                {
+                    usePrototype: true,
+                    doenetML: `
     <graph name="graph" displayMode="inline">
         <shortDescription>A graph</shortDescription>
         <description>
@@ -779,41 +766,40 @@ describe("Prototype Graph Tag Tests", { tags: ["@group1"] }, function () {
     </graph>
 
     `,
-                    },
-                    "*",
-                );
-            });
+                },
+                "*",
+            );
+        });
 
-            cy.get("#graph-container [data-test='Description Button']").should(
-                "be.visible",
-            );
-            cy.get("#graph-container [data-test='Description']").should(
-                "not.be.visible",
-            );
-            cy.get("#graph-description").should(
-                "have.attr",
-                "aria-details",
-                `graph-description-content`,
-            );
-            cy.get(`#graph-description-content`).should(
-                "contain.text",
-                "A blank graph.",
-            );
+        cy.get("#graph-container [data-test='Description Button']").should(
+            "be.visible",
+        );
+        cy.get("#graph-container [data-test='Description']").should(
+            "not.be.visible",
+        );
+        cy.get("#graph-description").should(
+            "have.attr",
+            "aria-details",
+            `graph-description-content`,
+        );
+        cy.get(`#graph-description-content`).should(
+            "contain.text",
+            "A blank graph.",
+        );
 
-            cy.get("#graph-container [data-test='Description Button']").click();
+        cy.get("#graph-container [data-test='Description Button']").click();
 
-            cy.get("#graph-container [data-test='Description']").should(
-                "contain.text",
-                "A blank graph.",
-            );
+        cy.get("#graph-container [data-test='Description']").should(
+            "contain.text",
+            "A blank graph.",
+        );
 
-            cy.get("#graph").click();
+        cy.get("#graph").click();
 
-            cy.get("#graph-container [data-test='Description']").should(
-                "not.be.visible",
-            );
-        },
-    );
+        cy.get("#graph-container [data-test='Description']").should(
+            "not.be.visible",
+        );
+    });
 
     it("without description", () => {
         cy.window().then(async (win) => {
