@@ -66,7 +66,9 @@ describe("embed", () => {
     it("injects an applet of a GeoGebra file into its container", async () => {
         const inject = vi.fn();
         const setHTML5Codebase = vi.fn();
-        const GGBApplet = vi.fn(function () {
+        const GGBApplet = vi.fn(function (
+            _parameters: Record<string, unknown>,
+        ) {
             return { inject, setHTML5Codebase };
         });
         vi.stubGlobal("GGBApplet", GGBApplet);

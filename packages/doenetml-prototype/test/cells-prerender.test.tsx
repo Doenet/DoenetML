@@ -144,7 +144,7 @@ describe("the cells core rendered to HTML by the prototype's renderers", () => {
             used.add(table.componentType(c));
         }
         const unused = table.typeTags.filter(
-            (type) => !used.has(type) && !NOT_PLACED.has(type),
+            (type: string) => !used.has(type) && !NOT_PLACED.has(type),
         );
         expect(unused).toEqual([]);
     });

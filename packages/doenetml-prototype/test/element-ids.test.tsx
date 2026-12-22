@@ -198,6 +198,7 @@ describe("element ids", () => {
                             expanded: false,
                         })}
                         htmlId="ti"
+                        ancestors=""
                     />
                     <BooleanInput
                         node={node("booleanInput", {
@@ -205,6 +206,7 @@ describe("element ids", () => {
                             asToggleButton: false,
                         })}
                         htmlId="bi"
+                        ancestors=""
                     />
                     <Slider
                         node={node("slider", {
@@ -214,10 +216,12 @@ describe("element ids", () => {
                             value: 2,
                         })}
                         htmlId="s"
+                        ancestors=""
                     />
                     <Button
                         node={node("button", { disabled: false })}
                         htmlId="b"
+                        ancestors=""
                     />
                 </Provider>,
             ),
