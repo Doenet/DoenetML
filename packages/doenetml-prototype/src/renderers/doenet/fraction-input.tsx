@@ -2,9 +2,9 @@ import React from "react";
 import { BasicComponentWithPassthroughChildren } from "../types";
 import { InputLabelProps, ownLabel } from "./_labeled-input";
 import {
-    creditSuffix,
     useDelegatedCheckWork,
-    useInputCreditClass,
+    useInputValidationState,
+    withValidationState,
 } from "./_input-credit";
 import { useElementHtmlId } from "./ref";
 import { useT } from "../../i18n";
@@ -26,18 +26,17 @@ type FractionInputData = { props: InputLabelProps };
 export const FractionInput: BasicComponentWithPassthroughChildren<
     FractionInputData
 > = ({ node, children, htmlId }) => {
-    const { label, labelPosition } = node.data.props;
+    const { label, labelPosition, creditAchieved } = node.data.props;
     const checkWork = useDelegatedCheckWork(htmlId);
     const t = useT();
-    // Its short description, then what its credit adds once checked, as
-    // `DoenetViewer`'s; none at all is no attribute.
-    const suffix = creditSuffix(
-        useInputCreditClass(node.data.props.creditAchieved),
+    // As `DoenetViewer`'s: none when it has none, and the credit its
+    // answer shows appended (the view sends no credit where its answer
+    // colors none).
+    const shortDescription = withValidationState(
+        node.data.props.shortDescription,
+        useInputValidationState(creditAchieved),
         t,
     );
-    const own = node.data.props.shortDescription?.trim();
-    const shortDescription =
-        [own, suffix].filter(Boolean).join(" ") || undefined;
     // Its own label, then a `<label for>` written apart from it.
     const externalLabelHtmlId = useElementHtmlId(
         node.data.props.externalLabelElementId,

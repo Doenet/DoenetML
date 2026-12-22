@@ -583,6 +583,7 @@ impl<'a> Planning<'a> {
             && self.rd.module_attr(&self.ar, t, e).is_none()
             && !self.writes_content(self.rd.own_row(t, e).node);
         let copy = self.rd.own_row(t, e).copy;
+        let module_given = self.rd.module_attr(&self.ar, t, e).is_some();
         let mut out = Inherited::default();
         // The paths from `t` to the current link's template, outermost first.
         let mut paths: Vec<RefId> = Vec::new();
@@ -605,7 +606,14 @@ impl<'a> Planning<'a> {
             for &path in paths.iter().rev() {
                 theirs = self.rd.rebase_record(&mut self.ar, path, theirs);
             }
-            record = record.merged_over(&theirs);
+            // A module's attribute gives the whole value (ADR 0117): a
+            // list's entries replace the default's, not follow them
+            // (#4206).
+            record = if module_given {
+                record.replacing_over(&theirs)
+            } else {
+                record.merged_over(&theirs)
+            };
             if paths.is_empty() {
                 out.bases.push(re);
             }

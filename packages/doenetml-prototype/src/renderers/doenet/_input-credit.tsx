@@ -106,3 +106,34 @@ export function creditSuffix(
 ): string | undefined {
     return creditClass ? CREDIT_SUFFIX[creditClass]?.(t) : undefined;
 }
+
+/**
+ * A short description with the credit an input shows appended, as
+ * `DoenetViewer`'s `addValidationStateToShortDescription`: "(Correct)",
+ * "(Partially correct)" or "(Incorrect)" once its answer was just
+ * submitted, nothing before. With no short description, the suffix alone;
+ * with neither, `undefined`.
+ */
+export function withValidationState(
+    shortDescription: string | undefined,
+    state: ReturnType<typeof useInputValidationState>,
+    t: Translator,
+): string | undefined {
+    const suffix =
+        state === "correct"
+            ? t("validation-correct", undefined, "(Correct)")
+            : state === "incorrect"
+              ? t("validation-incorrect", undefined, "(Incorrect)")
+              : state === "partialcorrect"
+                ? t(
+                      "validation-partially-correct",
+                      undefined,
+                      "(Partially correct)",
+                  )
+                : null;
+    const written = shortDescription?.trim() || undefined;
+    if (suffix === null) {
+        return written;
+    }
+    return (written ? written + " " : "") + suffix;
+}
