@@ -20,7 +20,12 @@ without its marker. What marker an item is drawn with is read with `renders` (`m
 **Statement.** The items of an `<ol>` are numbered 1, 2, 3, … in the order shown, each drawn with
 its number and a period: `1.`. `marker` sets the style by its first character: `1` numbers, `a`
 lowercase letters (`a.`, `b.`), `i` lowercase roman numerals (`i.`, `ii.`), `A` uppercase letters,
-`I` uppercase roman numerals.
+`I` uppercase roman numerals. Without `marker`, a list's style follows its depth among the
+lists it is in: `1.`, then `a.` in a list inside an item, then `i.`, `A.`, `I.`, and around
+again. An item's number is its place among the items drawn: a hidden `<li>` takes none, and the
+items after it are numbered as if it weren't there (INHERITANCE-1.12). The `<li>`s a `<repeat>` or
+another composite makes in the list are its own items, numbered among the others, with no commas
+between them (LISTS-1.1).
 
 ```yaml case
 name: an ordered list numbers its items
@@ -56,6 +61,60 @@ expectedFailures:
             - "after the load: renders i2: marker"
             - "after the load: renders A2: marker"
             - "after the load: renders I2: marker"
+```
+
+```yaml case
+name: nested ordered lists change their numbers by level
+doenetML: <ol><li name="a">a<ol><li name="b">b<ol><li name="c">c<ol><li name="d">d</li></ol></li></ol></li></ol></li></ol>
+expect:
+    shows: a b c d
+    renders:
+        a: { marker: "1." }
+        b: { marker: a. }
+        c: { marker: i. }
+        d: { marker: A. }
+expectedFailures:
+    cells:
+        ref: "#4126"
+        reason: "every level is numbered 1."
+        fails:
+            - "after the load: renders b: marker"
+            - "after the load: renders c: marker"
+            - "after the load: renders d: marker"
+```
+
+```yaml case
+name: a hidden item takes no number
+doenetML: <ol><li>a</li><li hide>b</li><li name="c">c</li></ol>
+expect:
+    shows: a c
+    renders:
+        c: { marker: "2." }
+expectedFailures:
+    cells:
+        ref: "#4126"
+        reason: "the hidden item keeps its place: c is 3."
+        fails:
+            - "after the load: renders c: marker"
+```
+
+```yaml case
+name: the items a repeat makes are the list's own items
+doenetML: <ol><li name="a">first</li><repeatForSequence name="r" length="2" valueName="v"><li name="i">$v</li></repeatForSequence></ol>
+expect:
+    shows: first 1 2
+    renders:
+        a: { marker: "1." }
+        r[1].i: { marker: "2." }
+        r[2].i: { marker: "3." }
+expectedFailures:
+    cells:
+        ref: "#4126"
+        reason: "commas between the repeat's items, each marked •"
+        fails:
+            - "after the load: shows"
+            - "after the load: renders r[1].i: marker"
+            - "after the load: renders r[2].i: marker"
 ```
 
 ## Content

@@ -67,3 +67,35 @@ expectedFailures:
             - "after the load: shows"
             - "after step 1 (open): shows"
 ```
+
+## Extending
+
+### hint.extend: a hint made by `extend` shares its source's open state
+
+**Statement.** A `<hint>` made by `extend` is the same hint drawn again: opening or closing either
+opens or closes both, and a reload keeps them so (SAVING-2.2, REFERENCES-2.3). A title written in
+the extend replaces the source's for it (REFERENCES-1.7).
+
+```yaml case
+name: opening an extended hint opens its source, and a reload keeps both open
+doenetML: <hint name="h"><title>A</title><p>x</p></hint><hint name="g" extend="$h"/>
+expect:
+    shows: A A
+    renders:
+        h: { open: false }
+        g: { open: false }
+steps:
+    - { do: open, name: g, expect: { shows: A x A x, renders: { h: { open: true }, g: { open: true } } } }
+    - { do: reload, expect: { shows: A x A x, renders: { h: { open: true }, g: { open: true } } } }
+    - { do: close, name: h, expect: { shows: A A, renders: { h: { open: false }, g: { open: false } } } }
+expectedFailures:
+    js:
+        ref: "#4129"
+        reason: "the extend keeps its own open: opening g leaves h closed"
+        fails:
+            - "after step 1 (open): shows"
+            - "after step 1 (open): renders h: open"
+            - "after step 2 (reload): shows"
+            - "after step 2 (reload): renders h: open"
+            - "after step 3 (close): Error: can't close"
+```

@@ -58,6 +58,9 @@ warning, until the cells core. The `<asList>` tag is gone: write `<group display
 - A list alone in a `<math>`, outside brackets, is a type mismatch: LISTS-1.7.
 - Commas in nested lists, and around items that can't be in a list: LISTS-2.1.
 - A `<group>` holding one component stands for it: LISTS-2.4.
+- In an `<ol>` or a `<ul>`, the `<li>`s a `<repeat>`, a selection or any other composite makes are
+  the list's own items: drawn with its markers and numbered among its other items, with no commas
+  between them (`ol.marker`).
 
 **Why.** An author who repeats or gathers values means several values; one who writes a group
 means its content.

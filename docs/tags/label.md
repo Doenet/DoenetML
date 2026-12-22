@@ -1,7 +1,8 @@
 # `<label>`
 
 What a `<label>` written on its own does: placed in a paragraph or a block, and linked to an input
-or an answer with `for`, it is drawn where it is written and labels that input. This is a tag spec
+or an answer with `for`, it is drawn where it is written and labels that input; with no `for`, it is
+still drawn, with a warning that it labels nothing, unless it is in a `<setup>`. This is a tag spec
 ([README](README.md)): each statement has an id from what it says, `label.for`, and under it the
 cases that check it, run on the JavaScript core and the cells core.
 
@@ -72,4 +73,38 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: no warning at "<label for=\"$a\">Speed <m>v</m></label>"'
             - 'after the load: unexpected error cells-unsupported-attribute at "<label for=\"$a\">Speed <m>v</m></label>"'
+```
+
+### label.alone: a label with no `for` that labels nothing is drawn, with a warning
+
+**Statement.** A `<label>` with no `for`, written where nothing it is in takes a label (in a `<p>`,
+a `<div>`, or the document), is drawn where it is written, with a warning at it that it labels
+nothing. One written in a `<setup>` isn't drawn and gives no warning: an author writes it there to
+reference it, and a reference to it shows its text.
+
+```yaml case
+name: a label that labels nothing is drawn, with a warning
+doenetML: <p>See <label>A label</label> here.</p>
+expect:
+    shows: See A label here.
+    diagnostics:
+        - { level: warning, marks: <label>A label</label> }
+expectedFailures:
+    js:
+        ref: "#4127"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "<label>A label</label>"'
+    cells:
+        ref: "#4128"
+        reason: "the label isn't drawn (#3982), and no warning"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "<label>A label</label>"'
+```
+
+```yaml case
+name: a label in a setup gives no warning, and a reference to it shows its text
+doenetML: <setup><label name="l">Speed</label></setup><p>[$l]</p>
+expect: { shows: "[Speed]" }
 ```

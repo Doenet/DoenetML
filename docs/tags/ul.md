@@ -14,7 +14,8 @@ with is read with `renders` (`marker`): `•` (a disc), `◦` (a circle), `▪` 
 ### ul.marker: a bulleted list marks each item with a bullet, in the style `marker` asks for
 
 **Statement.** Each item of a `<ul>` is drawn with a bullet: a disc, `•`, unless `marker` asks for
-a `circle`, `◦`, or a `square`, `▪`.
+a `circle`, `◦`, or a `square`, `▪`. Without `marker`, a list's bullet follows its depth among the
+lists it is in: a disc, then a circle in a list inside an item, then a square, and around again.
 
 ```yaml case
 name: a bulleted list marks its items with a disc
@@ -41,4 +42,23 @@ expectedFailures:
         fails:
             - "after the load: renders c: marker"
             - "after the load: renders s: marker"
+```
+
+```yaml case
+name: nested bulleted lists change their bullets by level
+doenetML: <ul><li name="a">a<ul><li name="b">b<ul><li name="c">c<ul><li name="d">d</li></ul></li></ul></li></ul></li></ul>
+expect:
+    shows: a b c d
+    renders:
+        a: { marker: "•" }
+        b: { marker: "◦" }
+        c: { marker: "▪" }
+        d: { marker: "•" }
+expectedFailures:
+    cells:
+        ref: "#4126"
+        reason: "every level is a disc"
+        fails:
+            - "after the load: renders b: marker"
+            - "after the load: renders c: marker"
 ```
