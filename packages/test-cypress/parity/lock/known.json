@@ -1726,10 +1726,6 @@
                     "issue": 3960
                 },
                 {
-                    "diff": "dom:equilibriumCurve",
-                    "issue": 2921
-                },
-                {
                     "diff": "pixels",
                     "issue": 3960
                 }
@@ -1807,10 +1803,6 @@
                 {
                     "diff": "dom:document",
                     "issue": 3960
-                },
-                {
-                    "diff": "dom:equilibriumLine",
-                    "issue": 2921
                 },
                 {
                     "diff": "dom:label",
