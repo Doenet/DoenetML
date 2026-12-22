@@ -25,7 +25,7 @@ type RegionData = {
  * (`<regionBetweenCurves>`, `<regionBetweenCurveXAxis>`): its outline
  * shaded, as the current viewer draws it. It is not dragged.
  */
-export const RegionInGraph: BasicComponent<RegionData> = ({ node }) => {
+export const RegionInGraph: BasicComponent<RegionData> = ({ node, htmlId }) => {
     const board = React.useContext(GraphContext);
 
     useGraphObjects(board, node.data.props, {
@@ -53,5 +53,6 @@ export const RegionInGraph: BasicComponent<RegionData> = ({ node }) => {
         }),
         label: { of: (made) => made.region, kind: "shape", color: LINE_COLOR },
     });
-    return null;
+    // Its anchor, as in production: the board draws the rest.
+    return <span id={htmlId} />;
 };

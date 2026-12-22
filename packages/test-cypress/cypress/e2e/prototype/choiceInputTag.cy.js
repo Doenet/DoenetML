@@ -545,12 +545,8 @@ describe("Prototype choiceInput tag Tests", { tags: ["@group3"] }, function () {
         },
     );
 
-    knownFailure(
-        "#2927",
-        "the prototype puts no shortDescription on a block choice input",
-        "without description",
-        () => {
-            loadPrototype(`
+    it("without description", () => {
+        loadPrototype(`
     <choiceInput name="ci">
         <choice>a</choice>
         <choice>b</choice>
@@ -558,19 +554,14 @@ describe("Prototype choiceInput tag Tests", { tags: ["@group3"] }, function () {
     </choiceInput>
     `);
 
-            cy.get("#ci").should("be.visible");
-            cy.get("#ci").should("have.attr", "aria-label", "Select");
-            cy.get("#ci [data-test='Description Button']").should("not.exist");
-            cy.get("#ci").should("not.have.attr", "aria-details");
-        },
-    );
+        cy.get("#ci").should("be.visible");
+        cy.get("#ci").should("have.attr", "aria-label", "Select");
+        cy.get("#ci [data-test='Description Button']").should("not.exist");
+        cy.get("#ci").should("not.have.attr", "aria-details");
+    });
 
-    knownFailure(
-        "#2927",
-        "the prototype puts no shortDescription on an inline choice input",
-        "without description, inline",
-        () => {
-            loadPrototype(`
+    it("without description, inline", () => {
+        loadPrototype(`
     <choiceInput name="ci" inline>
         <choice>a</choice>
         <choice>b</choice>
@@ -578,12 +569,11 @@ describe("Prototype choiceInput tag Tests", { tags: ["@group3"] }, function () {
     </choiceInput>
     `);
 
-            cy.get("#ci").should("be.visible");
-            cy.get("#ci input").should("have.attr", "aria-label", "Select");
-            cy.get("#ci [data-test='Description Button']").should("not.exist");
-            cy.get("#ci input").should("not.have.attr", "aria-details");
-        },
-    );
+        cy.get("#ci").should("be.visible");
+        cy.get("#ci input").should("have.attr", "aria-label", "Select");
+        cy.get("#ci [data-test='Description Button']").should("not.exist");
+        cy.get("#ci input").should("not.have.attr", "aria-details");
+    });
 
     knownFailure(
         "#3348",

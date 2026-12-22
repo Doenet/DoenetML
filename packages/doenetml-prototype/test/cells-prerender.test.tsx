@@ -68,6 +68,9 @@ const NOT_PLACED = new Set([
     // A `<list>` settles at load as the typed list of its entries (the
     // vocabulary writes some): the core never places one as itself.
     "list",
+    // Retired (`<group displayWithCommas>` in its place): a document that
+    // writes one is refused at it, so the core never places one.
+    "asList",
 ]);
 
 /** The elements no prototype renderer draws, by name and constraint, from
@@ -125,9 +128,7 @@ describe("the cells core rendered to HTML by the prototype's renderers", () => {
         const html = await renderDocument(
             resolve(packages, "cells-core/fixtures/sir.doenet"),
         );
-        expect(html).toMatch(
-            /<div class="jsxgraph-container" id="jsxgraph-board-\d+">/,
-        );
+        expect(html).toMatch(/<div class="jxgbox" id="[^"]+"/);
         expect(html).toContain('class="graph-legend"');
     });
 

@@ -148,6 +148,17 @@ export default defineConfig({
                     dest: "standalone/",
                     overwrite: false,
                 },
+                // The prototype viewer's standalone bundle, with the cells
+                // core's worker beside it, for the host page
+                // public/prototype-standalone-page.html.
+                {
+                    src: path.resolve(
+                        __dirname,
+                        "../doenetml-prototype/dist-standalone/*",
+                    ),
+                    dest: "prototype-standalone/",
+                    overwrite: false,
+                },
                 {
                     src: path.join(
                         require.resolve("@doenet/doenetml-worker/index.js"),
