@@ -43,6 +43,13 @@ component! {
         // Its label as text (INHERITANCE-1.9): planned after its planner
         // (`plan_label`), a reference reading a `<label>` child first.
         label: display { text },
+        // Attributes read back as the current core shows them (ADR 0124).
+        labelIsName: echo("false"),
+        applyStyleToLabel: echo("false"),
+        maskLabel: echo("false"),
+        addControls: echo_choice(&["endpoints", "none", "true", "false"]),
+        showCoordsWhenDragging: echo("true"),
+        controlOrder: echo("0"),
     }
     combined_props {
         midpoint: [mx, my],

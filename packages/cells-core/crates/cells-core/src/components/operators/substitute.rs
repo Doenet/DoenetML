@@ -36,6 +36,12 @@ component! {
     props {
         expr: by_planner { rendered, expr_of: expr },
         value: by_planner { rendered, expr_of: expr },
+        // Attributes read back as the current core shows them (ADR 0124).
+        r#type: echo_choice(&["math", "text"]),
+        simplify: echo_choice(&["none", "full", "numbers", "numberspreserveorder=numbersPreserveOrder", "normalizeorder=normalizeOrder", "true", "false"]),
+        matchWholeWord: echo("false"),
+        matchCase: echo("false"),
+        preserveCase: echo("false"),
         ..anchor
     }
     attributes {
@@ -116,6 +122,12 @@ pub(crate) mod text {
         value: Text,
         props {
             value: by_planner { text, rendered },
+            // Attributes read back as the current core shows them (ADR 0124).
+            r#type: echo_choice(&["math", "text"]),
+            simplify: echo_choice(&["none", "full", "numbers", "numberspreserveorder=numbersPreserveOrder", "normalizeorder=normalizeOrder", "true", "false"]),
+            matchWholeWord: echo("false"),
+            matchCase: echo("false"),
+            preserveCase: echo("false"),
             ..anchor
         }
         attributes {
