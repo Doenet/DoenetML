@@ -4,4 +4,4 @@ an answer on a page counts toward its problem: cells 59 · essential 10 · const
 problems each on a page in a problems are its list items: cells 47 · essential 4 · constant 43 · instrs 0 · components 11
 problems beside a page continue its numbering: cells 56 · essential 5 · constant 51 · instrs 0 · components 11
 a page outside a list does not make its problems list items: cells 22 · essential 2 · constant 20 · instrs 0 · components 5
-a section is scored on the answers inside a page: cells 127 · essential 21 · constant 33 · instrs 60 · components 12
+a section is scored on the answers inside a page: cells 128 · essential 21 · constant 34 · instrs 60 · components 12

@@ -117,7 +117,7 @@ pub const COMMON: &[(&str, PropType)] = &[
     ("maxIndexAsList", Is(C::Integer)),
     ("mimeType", Is(C::Text)),
     ("minIndexAsList", Is(C::Integer)),
-    ("minWidth", Is(C::Integer)),
+    ("minWidth", Is(C::Text)),
     ("noAutoTitle", Is(C::Boolean)),
     ("numAwardsCredited", Is(C::Integer)),
     ("numDiscretizationPoints", Is(C::Number)),

@@ -97,7 +97,6 @@ premise.text                       #3349
 *@matchCase                        #2866
 *@matchWholeWord                   #2866
 *@mimeType                         #2866
-*@minWidth                         #2866
 *@nearestPointAsCurve              #2866
 *@numAwardsCredited                #2866
 *@numbers                          #2866
@@ -618,7 +617,6 @@ choiceInput@bindValueTo            #2866
 choiceInput@forAnswer              #2866
 choiceInput.styleNumber            #2866
 choiceInput.values                 #2866
-circle@draggable                   #2866
 circle@flipFunction                #2866
 circle@numDiscretizationPoints     #2866
 circle@splineForm                  #2866

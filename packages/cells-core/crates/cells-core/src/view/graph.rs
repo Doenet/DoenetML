@@ -235,6 +235,11 @@ pub(crate) fn point_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     if flag(doc, c, "applyStyleToLabel") {
         out.insert("applyStyleToLabel".into(), true.into());
     }
+    // Whether its coordinates show while it is dragged, true unless
+    // written false.
+    if !flag_or(doc, c, "showCoordsWhenDragging", true) {
+        out.insert("showCoordsWhenDragging".into(), false.into());
+    }
     let text = label(r, c);
     if !text.is_empty() {
         let text_style = label_text_style(r, c);
@@ -713,6 +718,11 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                 ]);
                 if flag_or(r.doc, c, "filled", false) {
                     out.insert("filled".into(), true.into());
+                }
+                // A circle written not draggable is drawn as one a reader
+                // can't drag.
+                if !flag_or(r.doc, c, "draggable", true) {
+                    out.insert("draggable".into(), false.into());
                 }
                 out
             }),

@@ -1,6 +1,0 @@
-{
-    "reference/me.mdx#f38b904f8d": {
-        "ref": "#2996",
-        "reason": "cells-unsupported-attribute: attribute 'minWidth' is not supported on <mathInput> in this core: nothing reads it, so the tag is made without it"
-    }
-}

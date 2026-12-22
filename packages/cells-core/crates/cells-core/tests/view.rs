@@ -2044,3 +2044,43 @@ fn a_label_in_a_graph_is_drawn_at_its_anchor() {
     let (_, root) = view(&doc, DisplayFlags::default());
     assert!(shown(&root).iter().filter(|n| *n == "label").count() == 1);
 }
+
+/// What the benchmark documents write on graphical objects and inputs is
+/// read and sent: a circle not draggable, a point that hides its
+/// coordinates while dragged, a polyline through a repeat's points not
+/// draggable, and a math input's least width.
+#[test]
+fn drag_settings_and_a_least_width_are_sent() {
+    let doc = load(
+        r#"<graph><circle name="c" center="(0,0)" radius="1" draggable="false"/>
+           <point name="P" showCoordsWhenDragging="false">(1,2)</point>
+           <repeatForSequence name="S" length="3" valueName="x" indexName="i"><point>($i,$x)</point></repeatForSequence>
+           <polyline name="pl" vertices="$S" draggable="false"/></graph>
+           <mathInput name="mi" minWidth="2in"/><mathInput name="m0"/>"#,
+    )
+    .unwrap();
+    let unsupported = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| d.code.starts_with("cells-"))
+        .count();
+    assert_eq!(unsupported, 0);
+    assert_eq!(doc.value("pl", "draggable"), Some(0.0));
+    let (v, root) = view(&doc, DisplayFlags::default());
+    assert_eq!(
+        props(element(&root, &v, &doc, "c"))["draggable"],
+        Value::Bool(false)
+    );
+    assert_eq!(
+        props(element(&root, &v, &doc, "P"))["showCoordsWhenDragging"],
+        Value::Bool(false)
+    );
+    assert_eq!(
+        props(element(&root, &v, &doc, "mi"))["minWidth"],
+        serde_json::json!(192.0)
+    );
+    assert_eq!(
+        props(element(&root, &v, &doc, "m0"))["minWidth"],
+        serde_json::json!(50.0)
+    );
+}

@@ -61,6 +61,9 @@ component! {
         z: by_planner { expr_of: z },
         vector: by_planner { expr_of: vector },
         numItems: by_planner,
+        // The least width its box is drawn at, a size in its normal form
+        // (`120px`), 50px when none is written (mathInput.min-width).
+        minWidth: by_planner { text, rendered },
         // Its label as text (INHERITANCE-1.9): planned after its planner
         // (`plan_label`), a reference reading a `<label>` child first.
         label: display { text },
@@ -71,12 +74,12 @@ component! {
         parseScientificNotation: echo("false"),
         unionFromU: echo("false"),
         hideNaN: echo("true"),
-        minWidth: echo("50"),
         positionFromAnchor: echo_choice(&["center", "upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),
     }
     attributes {
         prefill: Content,
         bindValueTo: Ref,
+        minWidth: Text,
         // Its value a list of maths, decided at load (LISTS-1.7).
         list: LiteralFlag,
         // `false` keeps the multi-letter symbols a student types whole: a
@@ -123,6 +126,19 @@ pub const EXPR: usize = Props::AT.expr;
 /// A `prefill="$n"` is not a binding: the expression starts as `$n`'s
 /// value when the input is first built.
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+    let written = Attrs::of(ctx.record()).minWidth;
+    let min_width = crate::components::inputs::text_input::min_width(ctx, written.as_deref());
+    let id = ctx.intern(&min_width);
+    let mut wiring = plan_value(ctx)?;
+    wiring.replace(
+        Props::PORTS.minWidth,
+        Source::Leaf(Leaf::GivenText(Some(id))),
+    );
+    Ok(wiring)
+}
+
+/// Its value and what follows from it.
+fn plan_value(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let at = Props::PORTS;
     let attrs = Attrs::of(ctx.record());
     let blank = matches!(attrs.children.value, ChildValue::Blank);
@@ -386,6 +402,8 @@ fn planned(wiring: &mut ElemWiring, value: Wire, expr: Wire) {
         z,
         vector: Wire::own(at.expr),
         numItems: Wire::computed(OpSpec::Sub, vec![count, blank_count]),
+        // Planned by `plan`, whatever the value.
+        minWidth: Wire::absent(),
         valueChanged: Wire::param(param::VALUE_CHANGED, 0.0),
         value,
         expr,

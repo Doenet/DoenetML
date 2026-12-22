@@ -186,6 +186,26 @@ fn size(ctx: &mut PlanCtx<'_, '_>, name: &str, written: Option<&str>, expanded: 
     format!("{}{unit}", number_text(v))
 }
 
+/// A math input's `minWidth` as written, in its normal form: a length
+/// read as a text input's `width` is, but no percentage; 50px where none
+/// is written, or where it can't be read, an error at the attribute
+/// (mathInput.min-width).
+pub(crate) fn min_width(ctx: &mut PlanCtx<'_, '_>, written: Option<&str>) -> String {
+    let Some(text) = written else {
+        return "50px".into();
+    };
+    match read_size(text) {
+        Some((v, unit)) if unit != "%" => format!("{}{unit}", number_text(v)),
+        _ => {
+            ctx.error_not_boxing(&Error::BadSize {
+                attr: "minWidth".into(),
+                text: text.into(),
+            });
+            "50px".into()
+        }
+    }
+}
+
 /// A size as a number and its unit, `px`, `%` or `em`: a bare number is
 /// pixels, and `in`, `cm`, `mm` and `pt` are converted to pixels at CSS's
 /// ratios. None for one that can't be read or is negative.
