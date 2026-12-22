@@ -28,6 +28,8 @@ component! {
         // How many it picks: `numItems`, the one name a collection's count
         // has (LISTS-2.3).
         numItems: list_len { rendered },
+        // Shown or not, a display setting (ADR 0071, #2982).
+        hide: display,
     }
     list {
         names: [numbers, values],

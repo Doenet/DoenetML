@@ -517,6 +517,9 @@ pub(crate) fn cell_props(doc: &Document, cell: CompIdx) -> Vec<(&'static str, Va
         ("bottomBorder", bottom_border.into()),
         ("endBorder", end_border.into()),
         ("colspan", col_span.into()),
+        // The column it starts in, for the side padding its renderer
+        // shrinks with its columns' width; none outside a row.
+        ("columnIndex", column_index.map_or(Value::Null, Value::from)),
         ("hAlign", halign.into()),
         ("header", row.is_some_and(|r| row_header(doc, r)).into()),
     ]

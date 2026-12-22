@@ -95,14 +95,14 @@ function draw(extra: Record<string, unknown> = {}) {
 
 const points = () =>
     board.objectsList.filter(
-        (o) => o.elType === "point" && o.getAttribute("visible"),
+        (o: any) => o.elType === "point" && o.getAttribute("visible"),
     ) as JSG.Point[];
 /** The points drawn in a color, not only under the pointer. */
 const solid = () =>
     points().filter((p) => p.getAttribute("fillColor") !== "none");
 const arms = () =>
     board.objectsList.filter(
-        (o) => o.elType === "segment" && o.getAttribute("visible"),
+        (o: any) => o.elType === "segment" && o.getAttribute("visible"),
     );
 const fire = (o: JSG.GeometryElement | JSG.Board, e: string) =>
     act(() => (o as any).triggerEventHandlers([e], [{}]));
@@ -118,7 +118,9 @@ describe("a curve through points", () => {
 
     test("pressed, shows its points; a point pressed, its controls; elsewhere, none", () => {
         draw();
-        const curve = board.objectsList.find((o) => o.elType === "curve")!;
+        const curve = board.objectsList.find(
+            (o: any) => o.elType === "curve",
+        ) as JSG.GeometryElement;
         fire(curve, "down");
         fire(board, "up");
         expect(solid()).toHaveLength(3);

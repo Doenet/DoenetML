@@ -862,18 +862,29 @@ impl<'s, 'a> Types<'s, 'a> {
             let shape = self.seal.view(ct).plan(ce).shape(ty);
             // A tuple's entries are as many as its constant count says.
             let leaf_shape = match (sel, ty.text_kind()) {
-                (PropSel::Parts { .. }, Some(crate::components::TextKind::Tuple(n, _))) => {
-                    match self.seal.view(ct).plan(ce).props.get(n) {
-                        Some(Source::Leaf(Leaf::Const(len))) => Some(LeafShape::Tuple {
-                            len: byte(*len as usize),
-                        }),
-                        _ => sel_shape(sel, shape.width(), shape),
-                    }
-                }
+                (
+                    PropSel::Parts { .. },
+                    Some(
+                        crate::components::TextKind::Tuple(n, _)
+                        | crate::components::TextKind::Coords(n, ..),
+                    ),
+                ) => match self.seal.view(ct).plan(ce).props.get(n) {
+                    Some(Source::Leaf(Leaf::Const(len))) => Some(LeafShape::Tuple {
+                        len: byte(*len as usize),
+                    }),
+                    _ => sel_shape(sel, shape.width(), shape),
+                },
                 _ => sel_shape(sel, shape.width(), shape),
             };
             cells.join_shape(leaf_shape, k == 0);
             let n_points = n_public.map(|n| shape.list_len(n));
+            // A point's coordinates are as many as it has (#2989).
+            let sel_len = |sel, width, shape, n_points| match sel {
+                PropSel::Parts { .. } => {
+                    Some(ty.parts_used(sel, Some(&self.seal.view(ct).plan(ce).props)))
+                }
+                _ => sel_len(sel, width, shape, n_points),
+            };
             let Some(len) = sel_len(sel, shape.width(), shape, n_points) else {
                 // As many as the referent has: known only when built.
                 cells.known = false;
@@ -888,7 +899,7 @@ impl<'s, 'a> Types<'s, 'a> {
                     cells.at.push((ct, ce, i));
                 }
                 PropSel::Parts { .. } => {
-                    for (k, &i) in sel.parts().iter().enumerate() {
+                    for (k, &i) in sel.parts().iter().take(len).enumerate() {
                         cells.types[k] = cells.types[k].join(self.port(ct, ce, i as usize));
                     }
                 }
