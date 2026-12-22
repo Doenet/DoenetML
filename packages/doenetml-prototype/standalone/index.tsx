@@ -11,7 +11,14 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
 import { getStylePalette, getStylePalettes } from "@doenet/utils";
-import { DoenetML, EditorViewer } from "../src/index";
+// The viewer and the editor themselves, not `../src/index`: that also
+// exports `DoenetEditor`, the legacy editor around the viewer, and an IIFE
+// keeps all of `@doenet/doenetml` it imports (its stylesheets are side
+// effects), the JS core's viewer and worker included.
+import "../src/styles/index.css";
+import "@doenet/ui-components/style.css";
+import { DoenetML } from "../src/DoenetML";
+import { EditorViewer } from "../src/editor/editor-viewer";
 import { doenetGlobalConfig } from "../src/global-config";
 import { ResizeWatcher } from "../../standalone/src/resize-watcher";
 

@@ -2,8 +2,6 @@
     "reference/number.mdx#2d980d1afb": {
         "ref": "#3210",
         "reason": "a number computed from the empty input is NaN, not a blank",
-        "fails": [
-            "after the load: shows"
-        ]
+        "fails": ["after the load: shows"]
     }
 }

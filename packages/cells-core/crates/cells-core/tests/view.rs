@@ -1148,14 +1148,20 @@ fn the_input_an_expanded_answer_makes_is_expanded() {
         Value::Bool(false)
     );
 
-    // An input written in the answer says for itself.
+    // An input written in the answer is expanded too, unless it says
+    // otherwise (textInput.expanded).
     let doc = load(
-        r#"<answer expanded><textInput name="t"/><award><when>$t = hi</when></award></answer>"#,
+        r#"<answer expanded><textInput name="t"/><award><when>$t = hi</when></award></answer>
+           <answer expanded><textInput name="u" expanded="false"/><award><when>$u = hi</when></award></answer>"#,
     )
     .unwrap();
     let (v, root) = view(&doc, DisplayFlags::default());
     assert_eq!(
         props(element(&root, &v, &doc, "t"))["expanded"],
+        Value::Bool(true)
+    );
+    assert_eq!(
+        props(element(&root, &v, &doc, "u"))["expanded"],
         Value::Bool(false)
     );
 }

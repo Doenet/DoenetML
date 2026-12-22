@@ -8,7 +8,7 @@
 mod common;
 
 use cells_core::testing::reference;
-use cells_core::testing::test_utils::{load, load_error};
+use cells_core::testing::test_utils::load;
 use common::set;
 
 /// What a student can write is state: a prefilled input, a literal an
@@ -64,21 +64,14 @@ fn a_lone_reference_aliases_the_referent() {
     assert_eq!(reference::check(&doc), None);
 }
 
-/// A list written in a condition is refused (no element-wise operation
-/// on lists), naming it; any other element is its value (ADR 0113).
+/// A list written in a condition is its entries, compared as a
+/// reference to it is (#3536); any other element is its value (ADR 0113).
 #[test]
-fn a_list_child_is_unsupported_by_name() {
-    let unsupported = |src: &str| {
-        let (code, msg) = load_error(src);
-        assert_eq!(code, "cells-unsupported", "{msg}");
-        msg
-    };
-    let msg = unsupported(r#"<boolean><list>1 2</list> = <list>1 2</list></boolean>"#);
-    assert!(msg.contains("<list>"), "{msg}");
+fn a_list_child_is_its_entries() {
+    let doc = load(r#"<boolean name="a"><list>1 2</list> = <list>1 2</list></boolean>"#).unwrap();
+    assert_eq!(doc.value("a", "value"), Some(1.0));
     // A text written there is its value (ADR 0113).
-    let doc =
-        cells_core::testing::test_utils::load(r#"<boolean name="b"><text>a</text> = a</boolean>"#)
-            .unwrap();
+    let doc = load(r#"<boolean name="b"><text>a</text> = a</boolean>"#).unwrap();
     assert_eq!(doc.value("b", "value"), Some(1.0));
 }
 

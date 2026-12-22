@@ -12,18 +12,12 @@
     "reference/choiceInput.mdx#7e027f2b58": {
         "ref": "#3691",
         "reason": "selectedValues shows only the first chosen, and a blank with none",
-        "fails": [
-            "after the load: shows",
-            "after step 1 (choose): shows"
-        ]
+        "fails": ["after the load: shows", "after step 1 (choose): shows"]
     },
     "reference/choiceInput.mdx#8208a0cb40": {
         "ref": "#3691",
         "reason": "selectedIndices shows only the first chosen, and a blank with none",
-        "fails": [
-            "after the load: shows",
-            "after step 1 (choose): shows"
-        ]
+        "fails": ["after the load: shows", "after step 1 (choose): shows"]
     },
     "reference/choiceInput.mdx#b32cbdf077": {
         "ref": "#3755",
@@ -63,8 +57,6 @@
     "reference/choiceInput.mdx#dc8339258e": {
         "ref": "#2995",
         "reason": "choiceTexts is not a property",
-        "fails": [
-            "after the load: shows"
-        ]
+        "fails": ["after the load: shows"]
     }
 }
