@@ -214,6 +214,21 @@ fn a_division_names_its_title_and_does_not_show_it_as_a_child() {
 }
 
 #[test]
+fn a_division_names_the_element_doenetviewer_draws_it_in() {
+    let doc = load(
+        r#"<section name="s"><p>a</p></section><section name="t"><title>Hi</title><p>b</p></section><problem name="pr"><p>c</p></problem><part name="pt"><p>d</p></part><aside name="as"><p>e</p></aside>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let p = |name: &str| props(element(&root, &v, &doc, name)).clone();
+    // As `DoenetViewer` draws each.
+    assert_eq!(p("s")["containerTag"], "section");
+    assert_eq!(p("pr")["containerTag"], "article");
+    assert_eq!(p("pt")["containerTag"], "div");
+    assert_eq!(p("as")["containerTag"], "aside");
+}
+
+#[test]
 fn a_list_is_separated_by_commas() {
     let doc =
         load(r#"<p name="p"><group displayWithCommas><em>a</em><em>b</em><em>c</em></group></p>"#)

@@ -554,6 +554,7 @@ fn division_props(
     let mut out = props([
         ("title", title.map_or(Value::Null, Value::from)),
         ("titlePrefix", "".into()),
+        ("containerTag", container_tag(division_type).into()),
         ("codeNumber", number.into()),
         ("divisionDepth", section_depth(r.doc, c).into()),
         ("divisionType", division_type.into()),
@@ -573,6 +574,18 @@ fn division_props(
         title_colors(r, c, &mut out);
     }
     out
+}
+
+/// The element `DoenetViewer` draws a division of type `division_type`
+/// in (its `containerTag`).
+fn container_tag(division_type: &str) -> &'static str {
+    match division_type {
+        "aside" => "aside",
+        "objectives" | "problem" | "exercise" | "question" | "activity" | "example"
+        | "definition" | "note" | "theorem" | "proof" => "article",
+        "part" | "task" => "div",
+        _ => "section",
+    }
 }
 
 /// The color of a boxed or collapsible division's heading (#3350), as
