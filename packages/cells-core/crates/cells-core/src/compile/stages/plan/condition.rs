@@ -165,25 +165,7 @@ impl<'a> Planning<'a> {
         let was = std::mem::replace(&mut self.ar.booleans_in_math, true);
         let r = self.rd.math_tokens(&mut self.ar, t, scope, nodes);
         self.ar.booleans_in_math = was;
-        let (toks, src) = r?;
-        // No element-wise operation on lists: a list written in a
-        // condition stays refused, where a reference to one is read as
-        // it always was (ADR 0113).
-        for tok in &toks {
-            if let Token::Cell(p) = tok {
-                let node = self.ar.refs[p.index()].node;
-                if node != NodeId::NONE
-                    && self.rd.dast.kind(node) == NodeKind::Element
-                    && self.rd.ref_value_kind(&self.ar, t, *p) == Some(ValueKind::List)
-                {
-                    return Err(Error::Unsupported(format!(
-                        "a <{}> inside a condition: a condition does not compare lists entry by entry",
-                        self.rd.dast.str(node)
-                    )));
-                }
-            }
-        }
-        Ok((toks, src))
+        r
     }
 
     /// What each reference among `toks` reads, where the templates tell.
@@ -198,7 +180,8 @@ impl<'a> Planning<'a> {
                     p,
                     kind: self.rd.ref_value_kind(&self.ar, t, p)?,
                     node: self.ar.refs[p.index()].node,
-                    list: self.rd.names_a_list(&self.ar, t, p),
+                    list: self.rd.names_a_list(&self.ar, t, p)
+                        || self.rd.ref_value_kind(&self.ar, t, p) == Some(ValueKind::List),
                 })
             })
             .collect()

@@ -23,12 +23,10 @@
     },
     "reference/answer.mdx#5803827a7f": {
         "ref": "#3668",
-        "reason": "an answer whose content is a list is refused",
+        "reason": "a list's unordered attribute is unsupported, so an unordered list compares in order",
         "fails": [
-            "unexpected error cells-unsupported at \"<answer name=\\\"a\\\">",
-            "unexpected error cells-unsupported at \"<answer name=\\\"b\\\" unorderedCompare>",
-            "unexpected error cells-unsupported at \"<answer name=\\\"c\\\">",
-            "after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue"
+            "unexpected error cells-unsupported-attribute at \"<list unordered>",
+            ".creditAchieved is [0], expected 1"
         ]
     },
     "reference/answer.mdx#58fdb52773": {

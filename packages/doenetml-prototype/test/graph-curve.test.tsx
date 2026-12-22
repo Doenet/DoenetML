@@ -4,13 +4,14 @@
  * #3346): at rest only the curve shows; pressed, its points show; pressing
  * a point shows its controls; a press elsewhere hides them again.
  * `bezierControlsAlwaysVisible` shows them all, `hiddenControls` never a
- * point's, and a curve held in place has none.
+ * point's, and a curve held in place has none. A click of a curve not
+ * fixed sends `switchCurve`, where switchable, then `curveClicked`.
  */
 import "../src/index";
 import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { Provider } from "react-redux";
-import { afterEach, beforeEach, describe, expect, test } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import type * as JSG from "jsxgraph";
 import JXG from "jsxgraph";
 import { GraphContext } from "../src/renderers/doenet/graph";
@@ -26,16 +27,39 @@ window.matchMedia ??= (() => ({
     removeListener() {},
 })) as unknown as typeof window.matchMedia;
 
+// The thunk sending an action to the worker becomes a plain action the
+// test store records.
+vi.mock("../src/state/redux-slices/core", async (original) => {
+    const actual = (await original()) as any;
+    return {
+        ...actual,
+        coreActions: {
+            ...actual.coreActions,
+            dispatchAction: (action: unknown) => ({
+                type: "test/dispatchAction",
+                payload: action,
+            }),
+        },
+    };
+});
+
+let sent: string[] = [];
 const store = {
     getState: () => ({ global: { renderingOnServer: false } }),
     subscribe: () => () => {},
-    dispatch: () => Promise.resolve(),
+    dispatch: (a: any) => {
+        if (a?.type === "test/dispatchAction") {
+            sent.push(a.payload.actionName);
+        }
+        return Promise.resolve();
+    },
 } as any;
 
 let host: HTMLDivElement;
 let root: Root;
 let board: JSG.Board;
 beforeEach(() => {
+    sent = [];
     host = document.createElement("div");
     document.body.appendChild(host);
     const div = document.createElement("div");
@@ -159,5 +183,27 @@ describe("a curve through points", () => {
         draw({ fixLocation: true, bezierControlsAlwaysVisible: true });
         expect(points()).toHaveLength(0);
         expect(arms()).toHaveLength(0);
+    });
+
+    test("a click sends switchCurve where switchable, then curveClicked; fixed, nothing", () => {
+        const curve = () =>
+            board.objectsList.find((o) => o.elType === "curve")!;
+        const click = () => {
+            fire(curve(), "down");
+            fire(curve(), "up");
+        };
+        draw();
+        click();
+        expect(sent).toEqual(["curveClicked"]);
+
+        sent = [];
+        draw({ switchable: true });
+        click();
+        expect(sent).toEqual(["switchCurve", "curveClicked"]);
+
+        sent = [];
+        draw({ switchable: true, fixed: true });
+        click();
+        expect(sent).toEqual([]);
     });
 });
