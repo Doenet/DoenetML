@@ -35,7 +35,7 @@ import { ChoiceOptionContext } from "../../utils/choice-option-context";
 import { useT, type Translator } from "../../i18n";
 import {
     useInMathSlot,
-    useMathSlotDescription,
+    usePlacementDescription,
     useMathSlotEditing,
 } from "./_math-slots";
 
@@ -492,7 +492,7 @@ function InlineChoiceInput({
     // from it, else its short description (#2927), with the credit shown.
     // In an expression, one nothing else names is described by its place in
     // it ("x = blank"), as in `DoenetViewer`; undefined outside a slot.
-    const placement = useMathSlotDescription();
+    const placement = usePlacementDescription();
     const named = accessibleName({
         label: "",
         shortDescription:

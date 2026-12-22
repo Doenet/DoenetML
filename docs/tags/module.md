@@ -129,13 +129,6 @@ expectedFailures:
 name: a copy written in a setup is shown by a reference, and its attribute read
 doenetML: <setup><module name="m"><moduleAttributes><number name="n">1</number></moduleAttributes><p>[$n]</p></module><module name="c" copy="$m" n="3"/></setup><p>{$c.n}</p>$c
 expect: { shows: "{3} [3]" }
-expectedFailures:
-    cells:
-        ref: "#4257"
-        reason: "a bare reference to a module is an error box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-uncopyable-type at "$c"'
 ```
 
 ```yaml case

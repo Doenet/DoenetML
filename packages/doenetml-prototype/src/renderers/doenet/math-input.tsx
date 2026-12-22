@@ -31,7 +31,7 @@ import {
 import * as Ariakit from "@ariakit/react";
 import {
     useInMathSlot,
-    useMathSlotDescription,
+    usePlacementDescription,
     useMathSlotEditing,
 } from "./_math-slots";
 import {
@@ -113,8 +113,9 @@ export function latexToText(latex: string): string {
 
 /**
  * MathInput renders a MathQuill field for an expression. What is typed is
- * sent when the student commits it (on Enter or blur), and the field then
- * shows the expression the core holds.
+ * sent when the student commits it (on Enter or blur). As in `DoenetViewer`,
+ * the field keeps what was typed; it shows the core's expression when that
+ * changes from elsewhere, or when the core refuses the entry.
  *
  * MathQuill edits LaTeX, but the cells core parses only text until a math
  * input takes LaTeX (#3359), so the field sends text (`latexToText`).
@@ -156,17 +157,40 @@ export const MathInput: BasicComponent<MathInputData> = ({ node, htmlId }) => {
     const submit = React.useContext(AnswerSubmitContext);
     const submitRef = React.useRef(submit);
     submitRef.current = submit;
-    // What the field held when the core's value last reached it, so a
-    // commit that changed nothing sends nothing.
-    const shown = React.useRef(fromCore);
-    shown.current = fromCore;
+    // What the field shows, as `DoenetViewer`'s: what the student typed,
+    // kept after they enter it, and the core's value only when that changes
+    // from elsewhere (a bound source, a reset, a load). Rewriting the field
+    // with the core's LaTeX for the student's own entry loses what they
+    // typed, and brings the core's blanks (＿) into MathQuill as characters,
+    // which the next entry would send back (`x * 2 x` grew a blank a round).
+    const [fieldLatex, setFieldLatex] = React.useState(fromCore);
+    // The LaTeX the field and the core last agreed on, so a commit that
+    // changed nothing sends nothing.
+    const agreed = React.useRef(fromCore);
+    // While an entry is with the core: what was entered.
+    const awaiting = React.useRef<{ entered: string } | null>(null);
+    const lastFromCore = React.useRef(fromCore);
+    React.useLayoutEffect(() => {
+        if (fromCore === lastFromCore.current) return;
+        lastFromCore.current = fromCore;
+        if (awaiting.current) {
+            // The core's answer to the student's entry: the field keeps it.
+            awaiting.current = null;
+            return;
+        }
+        agreed.current = fromCore;
+        setFieldLatex(fromCore);
+    }, [fromCore]);
 
     const commit = React.useCallback(() => {
         const field = mathField.current;
-        if (!field || field.latex() === shown.current) {
+        if (!field || field.latex() === agreed.current) {
             return;
         }
         const entered = field.latex();
+        agreed.current = entered;
+        setFieldLatex(entered);
+        awaiting.current = { entered };
         const action: Action = {
             component: "mathInput",
             componentIdx: node.data.id,
@@ -175,17 +199,19 @@ export const MathInput: BasicComponent<MathInputData> = ({ node, htmlId }) => {
         };
         // An entry the core refuses (a math input bound to a slider, given
         // what the slider can't take, #3972) leaves the core's value as it
-        // was, so nothing redraws the field: once the core has answered,
-        // the field still holding the entry shows the core's value again.
+        // was: once the core has answered, the field still holding the
+        // entry shows the core's value again.
         Promise.resolve(dispatch(coreActions.dispatchAction(action))).then(() =>
             setTimeout(() => {
+                const pending = awaiting.current;
+                if (!pending || pending.entered !== entered) return;
+                awaiting.current = null;
+                const core = lastFromCore.current;
+                agreed.current = core;
+                setFieldLatex(core);
                 const now = mathField.current;
-                if (
-                    now &&
-                    now.latex() === entered &&
-                    entered !== shown.current
-                ) {
-                    now.latex(shown.current);
+                if (now && now.latex() === entered && entered !== core) {
+                    now.latex(core);
                 }
             }, 0),
         );
@@ -288,9 +314,10 @@ export const MathInput: BasicComponent<MathInputData> = ({ node, htmlId }) => {
     // written apart is labelled by a visually hidden copy of its short
     // description, which its textarea's `aria-labelledby` names (#2927).
     // With no label, no `<label for>` and no short description of its own,
-    // an input in an expression's slot is described by the expression, as
-    // `DoenetViewer`'s core describes it ("x = blank + 3").
-    const slotDescription = useMathSlotDescription();
+    // an input is described by where it is drawn, as `DoenetViewer`'s core
+    // describes it: by the expression it is a gap in ("x = blank + 3"). (A
+    // matrix input's boxes get "row r, column c" from the core.)
+    const slotDescription = usePlacementDescription();
     const shortDescription =
         labelProps.shortDescription?.trim() ||
         (!labelProps.label?.trim() && !labelProps.externalLabel?.trim()
@@ -357,7 +384,7 @@ export const MathInput: BasicComponent<MathInputData> = ({ node, htmlId }) => {
             >
                 <EditableMathField
                     style={fieldStyle}
-                    latex={fromCore}
+                    latex={fieldLatex}
                     config={{
                         autoCommands: AUTO_COMMANDS,
                         autoOperatorNames: AUTO_OPERATOR_NAMES,

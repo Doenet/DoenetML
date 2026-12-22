@@ -10,10 +10,11 @@
         "between drives are not compared: the allocator's placement moves them",
         "with nothing left behind (fragmentation, #3865). The leak check, in the",
         "test build with a counted allocator, requires every freed core to leave",
-        "exactly nothing behind."
+        "exactly nothing behind.",
+        "max_pages 90 -> 110: orchestrator decision 2026-12-22 in #4057, performance secondary to parity; revisit before 0.8. The session ended at 103 pages in CI (106 locally) after a creep over ~100 commits, mostly the module's static data (37 -> 48 pages at start); the follow-up in #3022 is to budget the growth above start with a separate static-size limit."
     ],
     "budget": {
-        "max_pages": 90
+        "max_pages": 110
     },
     "recorded": {
         "keystroke_string_bytes": 9999
