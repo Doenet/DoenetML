@@ -126,6 +126,9 @@ component! {
         assumptions: Math,
         // Its value when it would be `＿` (VALUES-2.5).
         valueOnBlank: Math,
+        // How it is typeset, `inline` or `display` (#2986): the renderer
+        // reads it, and its echo shows it.
+        renderMode: Text,
     }
     // Parsed as the type outlining settled (`compile/stages/parse.rs`), not here.
     children: Math,
@@ -324,10 +327,25 @@ fn with_entry_cells(
 fn plan(ctx: &mut PlanCtx<'_, '_>, &kind: &MathKind) -> Result<ElemWiring> {
     let ty = ctx.component_type();
     let coords = kind == MathKind::Coords;
+    // A renderMode that is no mode is an error at it, and the math is
+    // typeset as if it were not written (math.render-mode,
+    // DIAGNOSTICS-2.8).
+    let attrs = Attrs::of(ctx.record());
+    if let Some(mode) = attrs.renderMode.as_deref()
+        && !matches!(
+            mode.trim().to_ascii_lowercase().as_str(),
+            "inline" | "display"
+        )
+    {
+        ctx.error_not_boxing(&Error::BadKeyword {
+            attr: "renderMode".into(),
+            text: mode.trim().into(),
+            allowed: "inline or display".into(),
+        });
+    }
     Ok(match ctx.parsed_math()? {
         ParsedMath::Entries(entries) => with_entry_cells(ctx, ty, entries)?,
         ParsedMath::Expr(id) => {
-            let attrs = Attrs::of(ctx.record());
             // Tuples made vectors and pairs made intervals before the rest
             // (ADR 0041, decision 8).
             // A keyword simplify does not take is an error at it, and the

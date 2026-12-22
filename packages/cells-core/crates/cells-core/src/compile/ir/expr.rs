@@ -143,6 +143,11 @@ pub(crate) fn splice_lists<L: Clone>(tree: Tree<L>, missing: &impl Fn() -> Tree<
         Tree::Add(xs) => Tree::Add(xs.into_iter().map(go).collect()),
         Tree::Mul(xs) => Tree::Mul(xs.into_iter().map(go).collect()),
         Tree::Call(f, xs) => Tree::Call(f, xs.into_iter().map(go).collect()),
+        Tree::ApplyCell { cell, math, args } => Tree::ApplyCell {
+            cell,
+            math,
+            args: args.into_iter().map(go).collect(),
+        },
         Tree::Sub(a, b) => Tree::Sub(boxed(a), boxed(b)),
         Tree::Div(a, b) => Tree::Div(boxed(a), boxed(b)),
         Tree::Pow(a, b) => Tree::Pow(boxed(a), boxed(b)),
