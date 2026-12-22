@@ -18,9 +18,5 @@
     "reference/list.mdx#983a097bf2": {
         "ref": "#3163",
         "reason": "cells-no-default-prop: 'l' has no default prop, so a bare reference to it cannot supply a value"
-    },
-    "reference/list.mdx#f106e3dd54": {
-        "ref": "#3163",
-        "reason": "cells-unsupported: unsupported: a <list> inside a <boolean>"
     }
 }
