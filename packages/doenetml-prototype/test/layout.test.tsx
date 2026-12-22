@@ -95,6 +95,9 @@ test("a document's title is its h1, and a section's title its h2", async () => {
     const h1 = article.querySelectorAll("h1");
     expect(h1).toHaveLength(1);
     expect(h1[0].textContent).toBe("Games of chance");
+    // As `DoenetViewer`'s: the document's id and `_title`, no class.
+    expect(h1[0].id).toBe(`${article.id}_title`);
+    expect(h1[0].className).toBe("");
     // The heading comes first, and the title is drawn nowhere else.
     expect(article.firstElementChild).toBe(h1[0]);
     expect(article.textContent!.match(/Games of chance/g)).toHaveLength(1);
@@ -172,6 +175,10 @@ test("a division is drawn as DoenetViewer draws it: its container, its heading, 
     expect(h.nextElementSibling?.classList).toContain("para");
     // A titled division is headed by its title alone.
     expect(container.querySelector("#t_title")?.textContent).toBe("Hi");
+    // The title itself: a bare span with its id, as `DoenetViewer`'s.
+    const titleSpan = container.querySelector("#t_title > span")!;
+    expect(titleSpan.className).toBe("");
+    expect(titleSpan.id).not.toBe("");
     expect(container.querySelector("#u_title")?.tagName).toBe("H3");
     expect(container.querySelector("#u_title")?.textContent).toBe(
         "Section 2.1",
