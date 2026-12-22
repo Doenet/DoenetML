@@ -207,7 +207,7 @@ component_types! {
     Title => containers::title::DEFINITION,
     Ref => containers::reference::DEFINITION,
     List => containers::check_work::block::TAGS["ul"],
-    ListItem => containers::check_work::block::TAGS["li"],
+    ListItem => containers::check_work::list_item::TAGS["li"],
     InlineMath => containers::inline_math::DEFINITION,
     DisplayMath => containers::display_math::DEFINITION,
     MathRow => containers::math_row::DEFINITION,
@@ -2151,7 +2151,10 @@ mod tests {
         // (PLACEMENT-1.2).
         // `element_refs` was dropped again (object_refs replaced it,
         // 852498180).
-        const PLAN_CTX_METHODS: usize = 102;
+        // `rendered_text` is a `<p>`'s or an `<li>`'s content as it shows
+        // in text (#3837). `ref_written_tag` and `ref_written_text` read the
+        // tag and the heading flags written on a ref's target (#4150).
+        const PLAN_CTX_METHODS: usize = 105;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

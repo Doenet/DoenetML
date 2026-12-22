@@ -38,14 +38,6 @@ property: `$f.number` names nothing, an error at the reference (DIAGNOSTICS-2.7)
 name: a figure's number and name are properties
 doenetML: <figure name="f"><p>x</p><caption>Cap</caption></figure><p>[$f.figureEnumeration] [$f.figureName]</p>
 expect: { shows: "x Figure 1: Cap [1] [Figure 1]" }
-expectedFailures:
-    cells:
-        ref: "#3001"
-        reason: "a figure has neither property: an error at each reference"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$f.figureEnumeration"'
-            - 'after the load: unexpected error cells-unknown-prop at "$f.figureName"'
 ```
 
 ```yaml case
@@ -55,11 +47,4 @@ expect:
     shows: "x Figure 1 [⟦⟧]"
     diagnostics:
         - { level: error, marks: $f.number, code: doenet-e0106 }
-expectedFailures:
-    cells:
-        ref: "#3001"
-        reason: "$f.number gives 1, with no error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "$f.number"'
 ```

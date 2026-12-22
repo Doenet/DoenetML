@@ -173,13 +173,6 @@ doenetML: <table name="t"><tabular><row><cell>1</cell></row></tabular></table><p
 expect:
     showsOf:
         - { name: p, shows: "[＿]" }
-expectedFailures:
-    cells:
-        ref: "#3001"
-        reason: "a table with no title has no title property: an error box"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$t.title"'
 ```
 
 ```yaml case
@@ -233,15 +226,6 @@ expect:
         - { ref: $a.tableEnumeration, value: "1" }
         - { ref: $b.tableName, value: Table 3 }
         - { ref: $b.tableEnumeration, value: "3" }
-expectedFailures:
-    cells:
-        ref: "#3001"
-        reason: "a table has no tableName or tableEnumeration property"
-        fails:
-            - "after the load: $a.tableName is"
-            - "after the load: $a.tableEnumeration is"
-            - "after the load: $b.tableName is"
-            - "after the load: $b.tableEnumeration is"
 ```
 
 ```yaml case
@@ -255,13 +239,6 @@ expect:
         - { ref: "$r[1].t.tableName", value: Table 1 }
         - { ref: "$r[2].t.tableName", value: Table 2 }
         - { ref: "$r[2].t.title", value: T2 }
-expectedFailures:
-    cells:
-        ref: "#3001"
-        reason: "a table has no tableName property"
-        fails:
-            - "after the load: $r[1].t.tableName is"
-            - "after the load: $r[2].t.tableName is"
 ```
 
 ```yaml case
@@ -278,11 +255,9 @@ expectedFailures:
             - "after the load: p shows"
     cells:
         ref: "#3001"
-        reason: "a table has no tableName or tableEnumeration property; lang is not read on a document (#3537)"
+        reason: "the name is English: lang is not read on a document (#3537)"
         fails:
             - "after the load: p shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$t.tableName"'
-            - 'after the load: unexpected error cells-unknown-prop at "$t.tableEnumeration"'
             - 'after the load: unexpected error cells-unsupported-attribute at "<document lang=\"es\">'
 ```
 
@@ -297,12 +272,6 @@ expect:
         b: { heading: "Table 2" }
     references:
         - { ref: $b.tableName, value: Table 2 }
-expectedFailures:
-    cells:
-        ref: "#3001"
-        reason: "a table has no tableName property"
-        fails:
-            - "after the load: $b.tableName is"
 ```
 
 ```yaml case
@@ -351,13 +320,6 @@ expect:
         - { ref: $e2.sectionNumber, value: "1" }
         - { ref: $t.tableName, value: Table 1 }
         - { ref: $u.tableName, value: Table 2 }
-expectedFailures:
-    cells:
-        ref: "#3001"
-        reason: "a table has no tableName property"
-        fails:
-            - "after the load: $t.tableName is"
-            - "after the load: $u.tableName is"
 ```
 
 ```yaml case
@@ -394,13 +356,9 @@ expect:
 expectedFailures:
     cells:
         ref: "#3001"
-        reason: "a table has no tableName or tableEnumeration property"
+        reason: "an unnumbered table's tableEnumeration is empty, not the missing value"
         fails:
             - "after the load: p shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$b.tableEnumeration"'
-            - "after the load: $a.tableName is"
-            - "after the load: $b.tableName is"
-            - "after the load: $c.tableName is"
 ```
 
 ```yaml case
@@ -420,9 +378,8 @@ steps:
 expectedFailures:
     cells:
         ref: "#3001"
-        reason: "a table has no tableName property"
+        reason: "a number given by a reference is not counted: the table stays unnumbered when it turns true"
         fails:
-            - "after the load: $t.tableName is"
             - "after step 1 (setBoolean): $t.tableName is"
 ```
 
@@ -469,13 +426,6 @@ expect:
         - { ref: $t.title, value: Data }
         - { ref: $t.tableName, value: Table 1 }
         - { ref: $u.tableName, value: Table 2 }
-expectedFailures:
-    cells:
-        ref: "#3001"
-        reason: "a table has no tableName property"
-        fails:
-            - "after the load: $t.tableName is"
-            - "after the load: $u.tableName is"
 ```
 
 ```yaml case
@@ -518,12 +468,9 @@ expect:
 expectedFailures:
     cells:
         ref: "#3001"
-        reason: "a table has no tableName property, and an extend or a copy of one no title property"
+        reason: "an extend, a copy or a reference of a table has its source's number, not one of its own"
         fails:
-            - "after the load: $t.tableName is"
-            - "after the load: $u.title is"
             - "after the load: $u.tableName is"
-            - "after the load: $w.title is"
             - "after the load: $w.tableName is"
             - "after the load: $v.tableName is"
 ```
