@@ -36,7 +36,7 @@ type AngleData = {
  * turning counterclockwise by its measure. It follows what it is measured
  * from, and is not dragged itself.
  */
-export const AngleInGraph: BasicComponent<AngleData> = ({ node }) => {
+export const AngleInGraph: BasicComponent<AngleData> = ({ node, htmlId }) => {
     const board = React.useContext(GraphContext);
 
     useGraphObjects(board, node.data.props, {
@@ -101,5 +101,6 @@ export const AngleInGraph: BasicComponent<AngleData> = ({ node }) => {
         }),
         label: { of: (made) => made.angle, kind: "shape", color: LINE_COLOR },
     });
-    return null;
+    // Its anchor, as in production: the board draws the rest.
+    return <span id={htmlId} />;
 };

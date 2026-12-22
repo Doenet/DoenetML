@@ -288,9 +288,10 @@ spec! {
         expect { "m.expr" = "2 (1, 2)", "mt.expr" = "(1, 2, 3)" }
     }
 
-    // In brackets a list is the list of its entries (ADR 0089, decision 1);
-    // outside them it is a type mismatch (LISTS-1.7, the case below).
-    case "a list in brackets is a list of its entries" {
+    // In brackets a list is its items written there (LISTS-2.9, ADR 0089's
+    // amendment of 2026-12-21): `($nl)` the tuple of them; outside them it
+    // is a type mismatch (LISTS-1.7, the case below).
+    case "a list in brackets is its items written there" {
         doenet r#"<numberInput name="a" value="1"><label>a</label></numberInput>
                   <list type="number" name="nl">$a 2.5 3</list>
                   <math name="m">($nl)</math>
@@ -304,11 +305,11 @@ spec! {
                   <math name="mp2">$pl[2]</math>"#;
         // A point list's entries are tuples, and an entry is one.
         expect {
-            "m.expr" = "1, 2.5, 3", "m2.expr" = "(1, 2.5, 3) + 1", "mm.expr" = "(x, y + 1, (a, b)) + 1",
-            "ms.expr" = "1, 2, 3, 4", "mp.expr" = "(1, 2), (3, 4)", "mp2.expr" = "(3, 4)",
+            "m.expr" = "(1, 2.5, 3)", "m2.expr" = "(1, 2.5, 3) + 1", "mm.expr" = "(x, y + 1, (a, b)) + 1",
+            "ms.expr" = "(1, 2, 3, 4)", "mp.expr" = "((1, 2), (3, 4))", "mp2.expr" = "(3, 4)",
         }
         request { "a.value" = 7 }
-        expect { "m.expr" = "7, 2.5, 3" }
+        expect { "m.expr" = "(7, 2.5, 3)" }
     }
 
     // A list outside brackets is no one value: the blank, with a warning
@@ -337,7 +338,7 @@ spec! {
                   <math name="m1">($c1) + 1</math>
                   <list type="point" name="pl">(1,2)</list><list type="point" name="cp" extend="$pl"/>
                   <math name="mp">($cp) + 1</math>"#;
-        expect { "m.expr" = "1, 2, 3", "m1.value" = 2, "mp.expr" = "(1, 2) + 1" }
+        expect { "m.expr" = "(1, 2, 3)", "m1.value" = 2, "mp.expr" = "(1, 2) + 1" }
     }
 
     case "a point in each iteration, and a collected point" {

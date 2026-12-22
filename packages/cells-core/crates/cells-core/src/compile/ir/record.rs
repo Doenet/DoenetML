@@ -545,8 +545,21 @@ impl Record {
             }
         }
         // Children name nodes planned where the referent sits, which a
-        // path cannot rewrite: a copy through a path takes none of them.
-        self.children = Children::default();
+        // path cannot rewrite: a copy through a path takes none of them,
+        // but math text alone (`<point>(1, 2)</point>`), which names no
+        // node and reads the same from any template.
+        let text = match &self.children.content {
+            Content::Math(nodes) => rw.text_only(nodes),
+            _ => false,
+        };
+        self.children = if text {
+            Children {
+                content: std::mem::take(&mut self.children.content),
+                groups: Vec::new(),
+            }
+        } else {
+            Children::default()
+        };
     }
 }
 

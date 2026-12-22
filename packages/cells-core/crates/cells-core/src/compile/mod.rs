@@ -49,7 +49,7 @@ use crate::limits::byte;
 use crate::program::{OpSpec, Post, SymKind, VecOp};
 use crate::sym::Tree;
 use ir::boxes::{Boxes, Visible};
-use ir::expr::{Arena, Expr, ExprId, LeafShape, Token};
+use ir::expr::{Arena, Bracketed, Expr, ExprId, LeafShape, Token};
 use ir::names::*;
 use ir::record::{ChildValue, ValueChildren};
 use ir::*;
@@ -112,10 +112,11 @@ pub(crate) struct CompileOutput {
 }
 
 /// What a host sets at load that the planners read, its cap on
-/// submissions and the document's words: the compile's one input beside
+/// submissions, the document's words and whether correctness is shown:
+/// the compile's one input beside
 /// the source (ADR 0015, amended). The diagnostics and the version
 /// comparison, which are about the source, plan without it.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone)]
 pub(crate) struct HostSettings {
     /// The host's `maxNumAttempts`, normalized (`LoadOptions`): each answer
     /// and each section-wide check work allows at most this many
@@ -124,6 +125,21 @@ pub(crate) struct HostSettings {
     /// The words the host rendered in the document's language
     /// (`LoadOptions::words`, #2945); empty for English.
     pub(crate) words: std::sync::Arc<crate::Words>,
+    /// The host's `showCorrectness` flag (`LoadOptions`): false, no answer
+    /// or container shows correctness, whatever its author writes, and
+    /// `$a.showCorrectness` reads false (answer.show-correctness).
+    pub(crate) show_correctness: bool,
+}
+
+impl Default for HostSettings {
+    /// No host's flags: no cap, English, correctness shown.
+    fn default() -> Self {
+        HostSettings {
+            max_num_attempts: None,
+            words: Default::default(),
+            show_correctness: true,
+        }
+    }
 }
 
 /// Compile `dast`: plan it, check it (`check`), and box

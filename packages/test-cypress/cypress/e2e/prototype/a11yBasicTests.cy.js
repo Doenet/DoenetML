@@ -1149,36 +1149,28 @@ describe(
             });
         });
 
-        knownFailure(
-            "#3350",
-            "a footnote isn't drawn as DoenetViewer draws it",
-            "footnotes",
-            () => {
-                cy.window().then(async (win) => {
-                    win.postMessage(
-                        {
-                            usePrototype: true,
-                            doenetML: `
+        it("footnotes", () => {
+            cy.window().then(async (win) => {
+                win.postMessage(
+                    {
+                        usePrototype: true,
+                        doenetML: `
     <p name="p">This is some text with a footnote.<footnote name="fn1">This is the footnote text.</footnote></p>
     <p>Another footnote here.<footnote>Second footnote text.</footnote></p>
   `,
-                        },
-                        "*",
-                    );
-                });
-
-                cy.get("#p").should("be.visible");
-                cy.get("#fn1").click();
-                cy.get("#fn1").should(
-                    "contain.text",
-                    "This is the footnote text.",
+                    },
+                    "*",
                 );
+            });
 
-                cy.checkAccessibility([".doenet-document"], {
-                    onlyWarnImpacts: ["moderate", "minor"],
-                });
-            },
-        );
+            cy.get("#p").should("be.visible");
+            cy.get("#fn1").click();
+            cy.get("#fn1").should("contain.text", "This is the footnote text.");
+
+            cy.checkAccessibility([".doenet-document"], {
+                onlyWarnImpacts: ["moderate", "minor"],
+            });
+        });
 
         it("pretzel", () => {
             cy.window().then(async (win) => {
@@ -1447,39 +1439,34 @@ describe(
             });
         });
 
-        knownFailure(
-            "#2927",
-            "axe finds a serious violation on the prototype",
-            "paginator",
-            () => {
-                cy.window().then(async (win) => {
-                    win.postMessage(
-                        {
-                            usePrototype: true,
-                            doenetML: `
-    <paginatorControls paginator="$paginator1" />
-    <paginator name="paginator1">
-        <section name="section1">
-            <title>Section 1</title>
-            <p>Content of section 1.</p>
-        </section>
-        <section>
-            <title>Section 2</title>
-            <p>Content of section 2.</p>
-        </section>
-    </paginator>
-    `,
-                        },
-                        "*",
-                    );
-                });
+        it("paginator", () => {
+            cy.window().then(async (win) => {
+                win.postMessage(
+                    {
+                        usePrototype: true,
+                        doenetML: `
+<paginatorControls paginator="$paginator1" />
+<paginator name="paginator1">
+    <section name="section1">
+        <title>Section 1</title>
+        <p>Content of section 1.</p>
+    </section>
+    <section>
+        <title>Section 2</title>
+        <p>Content of section 2.</p>
+    </section>
+</paginator>
+`,
+                    },
+                    "*",
+                );
+            });
 
-                cy.get("#section1").should("contain.text", "Section 1");
-                cy.checkAccessibility([".doenet-document"], {
-                    onlyWarnImpacts: ["moderate", "minor"],
-                });
-            },
-        );
+            cy.get("#section1").should("contain.text", "Section 1");
+            cy.checkAccessibility([".doenet-document"], {
+                onlyWarnImpacts: ["moderate", "minor"],
+            });
+        });
 
         knownFailure(
             "#2927",
