@@ -79,9 +79,9 @@ impl Built {
     /// REPEATS-1.2): a name that several components visible from where it
     /// is looked up bear names none of them, and what a repeat makes is
     /// reached only through an iteration (`r[2].a`, never `a`), unlike
-    /// [`resolve_path`](Self::resolve_path). Not unique when the path
-    /// reaches nothing, all but its last step reach something, and more
-    /// than one component bears its last name.
+    /// [`resolve_path`](Self::resolve_path). Not unique when the path is
+    /// a bare name that reaches nothing and more than one component bears
+    /// it.
     pub fn resolve_root_path(&self, path: &str) -> RootPath {
         let look = Lookup {
             into_repeats: false,
@@ -90,16 +90,13 @@ impl Built {
         if let Some(c) = self.walk(path, None, look).and_then(|at| self.walk_end(at)) {
             return RootPath::Resolved(c);
         }
-        // Where the last step looks its name up must be reached: `r[4].a`
-        // of a repeat of three names nothing.
-        let (prefix, last) = match path.rsplit_once('.') {
-            Some((prefix, last)) => (Some(prefix), last),
-            None => (None, path),
-        };
-        if prefix.is_some_and(|p| self.walk(p, None, look).is_none()) {
+        // Only a bare name is told not unique: after a step, where the
+        // name is looked up is that step's, and a count of the whole
+        // document would say nothing of it.
+        if path.contains('.') {
             return RootPath::NotFound;
         }
-        let last = &last[..last.find('[').unwrap_or(last.len())];
+        let last = &path[..path.find('[').unwrap_or(path.len())];
         if self.named(last, look).len() > 1 {
             RootPath::NotUnique
         } else {
