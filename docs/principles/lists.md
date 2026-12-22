@@ -1515,7 +1515,6 @@ expectedFailures:
         reason: "a sampler has no type or from"
         fails:
             - "after the load: q shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$srn.type"'
             - 'after the load: unexpected error cells-unknown-prop at "$srn.from"'
 ```
 

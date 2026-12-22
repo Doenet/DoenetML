@@ -78,6 +78,11 @@ component! {
         // spaces, and how many.
         feedbacks: by_planner { text },
         numFeedbacks: by_planner,
+        // Attributes read back as the current core shows them (ADR 0124).
+        labelIsName: echo("false"),
+        matchPartial: echo("false"),
+        shuffleOrder: echo("false"),
+        preserveLastChoice: echo("false"),
     }
     alternate_names {
         immediateValueChanged: valueChanged,

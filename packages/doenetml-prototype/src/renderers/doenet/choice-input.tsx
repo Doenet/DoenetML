@@ -17,7 +17,11 @@ import {
 } from "../../state/redux-slices/global";
 import { coreActions } from "../../state/redux-slices/core";
 import { Element } from "../element";
-import { accessibleName, processLabelWithMath } from "./_labeled-input";
+import {
+    accessibleName,
+    ownLabel,
+    processLabelWithMath,
+} from "./_labeled-input";
 import {
     useDelegatedCheckWork,
     useInputCreditClass,
@@ -201,9 +205,8 @@ export const ChoiceInput: BasicComponent<ChoiceInputData> = ({
     }
 
     const inputType = props.selectMultiple ? "checkbox" : "radio";
-    const labelContent = processLabelWithMath(props.label, props.labelHasLatex);
-    // In the span its `<label>` draws, as in `DoenetViewer`.
-    const displayLabel = labelContent ? <span>{labelContent}</span> : null;
+    // Its `<label>`, with its markup, as in `DoenetViewer`.
+    const displayLabel = ownLabel(props);
 
     if (onServer) {
         const selectedIds = orderedChoices

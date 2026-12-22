@@ -101,6 +101,9 @@ export default defineConfig(({ mode }) => {
                     // routing the editor stack through the main entry — see
                     // src/codemirror.ts.
                     codemirror: "./src/codemirror.ts",
+                    // This bundle's `@doenet/i18n`, for a library on the
+                    // same page to share (src/i18n.ts).
+                    i18n: "./src/i18n.ts",
                 },
                 formats: ["es"],
                 cssFileName: "style",
