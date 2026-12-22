@@ -309,6 +309,7 @@ pub const COMMON: &[(&str, PropType)] = &[
     ("delegateCheckWorkToAncestor", Is(C::Boolean)),
     ("delegateCheckWorkToInput", Is(C::Boolean)),
     ("creditAchievedForCheckWork", Is(C::Number)),
+    ("locale", Is(C::Text)),
     // Whether an answer, or the answers in a container, show correctness
     // and color their inputs (answer.show-correctness,
     // answer.color-correctness), and the `colorCorrectness` written.
