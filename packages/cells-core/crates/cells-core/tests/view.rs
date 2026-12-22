@@ -2974,3 +2974,29 @@ fn a_label_for_an_object_is_its_label() {
         shown(&root)
     );
 }
+
+/// A matrix's named row or column shown in text is its entries,
+/// comma-separated, as a `<mathList>`'s are, and as DoenetViewer draws a
+/// `$col3` (`0, 0, 1`); the matrix itself is unchanged.
+#[test]
+fn a_matrix_row_or_column_in_text_is_its_entries() {
+    let doc = load(
+        r#"<matrix name="I3"><column>1 0 0</column><column>0 1 0</column><column name="col3">0 0 1</column></matrix>
+<matrix name="B"><row name="r1">1 2</row><row>3 4</row></matrix>
+<p name="pc">$col3</p><p name="pr">$r1</p>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let of = |name: &str| markup(&root, element_id(&root, &v, &doc, name));
+    for p in ["pc", "pr"] {
+        let shown = of(p);
+        assert!(!shown.contains("matrix"), "{p}: {shown}");
+        assert!(shown.contains("<math"), "{p}: {shown}");
+    }
+    assert_eq!(of("pc").matches(", ").count(), 2, "{}", of("pc"));
+    assert_eq!(of("pr").matches(", ").count(), 1, "{}", of("pr"));
+    let FlatDastElement::Element { name, .. } = element(&root, &v, &doc, "I3") else {
+        panic!("the matrix");
+    };
+    assert_eq!(name, "math");
+}
