@@ -74,12 +74,6 @@ fn choice_index(a: f64, n: f64) -> f64 {
     }
 }
 
-/// What `choice_index` gives over `a` and `n`: an `a` from 1 to `n`, or
-/// the missing value, which no span holds.
-fn choice_index_range(_a: Range, _n: Range) -> Range {
-    Range::Top
-}
-
 /// `a` rounded by `f` (`floor` or `ceil`), except that a value within a
 /// relative 1e-15 of an integer is that integer, as the current core's
 /// `<floor>` and `<ceil>` take it, so roundoff does not drop a whole unit.
@@ -299,7 +293,6 @@ scalar_ops! {
         missing: reads,
         eval: choice_index(a, n),
         projection |d| Some((A, choice_index(d, n))),
-        range: choice_index_range(a, n),
     }
     /// `a` unless it is NaN, then `b`: `valueOnNaN`. A NaN ask has no
     /// inverse: it would be asking for the fallback.

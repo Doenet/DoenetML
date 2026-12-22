@@ -33,9 +33,6 @@ component! {
     planner: Plan(plan),
 }
 
-/// The position of `value`: the string id of the text.
-pub const VALUE: usize = Props::AT.value;
-
 /// Literal text (or nothing) is a given value holding its string id; a
 /// lone reference aliases another text's value; text, references and
 /// elements are joined in the tick, each element built as a component of
@@ -194,22 +191,12 @@ pub(crate) fn shown(
         ValueKind::Math => {
             let id = ctx.entry_math(&ListEntry::Ref(p))?;
             let math = wiring.hidden(Source::sym_expr(id, Post::None));
-            let op = OpSpec::Sym(SymKind::Join {
-                n: 1,
-                kinds: 0,
-                booleans: false,
-            });
-            Some(Source::computed(op, vec![math]))
+            Some(super::join(vec![math], false))
         }
         ValueKind::Point => {
             let id = ctx.operand_expr(&Source::reference(p))?;
             let math = wiring.hidden(Source::Flow(Flow::MathHandle(id, Post::None)));
-            let op = OpSpec::Sym(SymKind::Join {
-                n: 1,
-                kinds: 0,
-                booleans: false,
-            });
-            Some(Source::computed(op, vec![math]))
+            Some(super::join(vec![math], false))
         }
         ValueKind::Text | ValueKind::List => None,
     }

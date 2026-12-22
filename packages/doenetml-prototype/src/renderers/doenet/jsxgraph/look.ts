@@ -45,7 +45,8 @@ export const look = {
         fillOpacity: 0,
         highlightFillColor: LINE_COLOR,
         highlightFillOpacity: 0,
-        borders: look.line(),
+        // Its sides are not lit on hover, as DoenetViewer's.
+        borders: { ...look.line(), highlight: false },
         vertices: { visible: false },
         // Dragged by its area only when filled.
         hasInnerPoints: false,
@@ -56,7 +57,8 @@ export const look = {
         name: "",
         withLabel: false,
         ...stroke(LINE_COLOR),
-        strokeWidth: 1,
+        // As DoenetViewer's: JSXGraph's width, not lit on hover.
+        highlight: false,
         layer: LAYER_OFFSETS.line,
         fillColor: LINE_COLOR,
         fillOpacity: 0.2,

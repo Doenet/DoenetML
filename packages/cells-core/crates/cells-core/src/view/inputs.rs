@@ -209,7 +209,8 @@ fn selected_places(r: &mut Reader<'_>, c: CompIdx, n: usize) -> Vec<f64> {
 
 /// The credit an input shows of the answer that reads it: its own when
 /// the answer colors its inputs separately and gives one (ADR 0077), else
-/// the answer's.
+/// the answer's; and whether that answer was just submitted, so an input
+/// outside it (`forAnswer`) is colored as one inside it is (#3879).
 pub(crate) fn input_credit(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
     let doc = r.doc;
     let Some(a) = doc.input_answer(c) else {
@@ -231,6 +232,10 @@ pub(crate) fn input_credit(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
     out.insert(
         "creditAchieved".into(),
         (if credit.is_nan() { 0.0 } else { credit }).into(),
+    );
+    out.insert(
+        "answerJustSubmitted".into(),
+        r.bool(a, "justSubmitted").into(),
     );
 }
 

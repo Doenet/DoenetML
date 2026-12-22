@@ -43,7 +43,6 @@ macro_rules! over_value {
                     numComponents: by_planner { rendered },
                 }
                 alternate_names {
-                    numValues: numComponents,
                     numPoints: numComponents,
                     numItems: numComponents,
                 }

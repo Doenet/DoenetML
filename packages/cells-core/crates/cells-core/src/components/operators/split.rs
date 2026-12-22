@@ -29,9 +29,6 @@ component! {
         by: by_planner,
         numComponents: by_planner { rendered },
     }
-    alternate_names {
-        numValues: numComponents,
-    }
     // Whether a renderer shows the pieces separated by commas.
     presentation { asList }
     attributes {

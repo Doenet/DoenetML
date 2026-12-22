@@ -5,7 +5,7 @@ use crate::compile::api::*;
 use crate::components::ComponentType;
 use crate::components::define::*;
 use crate::error::{Error, Result};
-use crate::sym::chemistry::{diagram_of_sugar, empty_diagram};
+use crate::sym::chemistry::diagram_of_sugar;
 
 component! {
     /// `<orbitalDiagram labels="1s 2s">(u,d) (u)</orbitalDiagram>`: its
@@ -53,18 +53,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                     _ => Err(unsupported()),
                 })
                 .collect::<Result<Vec<String>>>()?;
-            let labels: Vec<String> = attrs
-                .labels
-                .as_deref()
-                .unwrap_or("")
-                .split_whitespace()
-                .map(str::to_string)
-                .collect();
-            let diagram = if rows.is_empty() {
-                empty_diagram()
-            } else {
-                diagram_of_sugar(&rows, &labels)
-            };
+            let diagram = diagram_of_sugar(&rows, attrs.labels.as_deref());
             Wire::given_text(GivenId::Children(0), ctx.intern(&diagram))
         }
     };

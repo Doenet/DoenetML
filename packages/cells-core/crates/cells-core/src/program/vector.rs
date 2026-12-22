@@ -2121,12 +2121,9 @@ fn into_domain(x: f64, d: &[f64]) -> f64 {
     x
 }
 
+/// `x` held between `lo` and `hi`; NaN when any is NaN.
 fn clamp(x: f64, lo: f64, hi: f64) -> f64 {
-    if x.is_nan() || lo.is_nan() || hi.is_nan() {
-        f64::NAN
-    } else {
-        x.max(lo).min(hi)
-    }
+    super::scalar::nan_min(super::scalar::nan_max(x, lo), hi)
 }
 
 /// The input position of the active branch of a `Choose` over `n`

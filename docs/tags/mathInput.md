@@ -2,9 +2,9 @@
 
 What a `<mathInput>` does: how what a reader types is read into one math, what the input holds,
 what its `prefill` is, what it takes when it is bound to a value of each type, what
-`<mathInput list>` adds, and its properties. This is a tag spec ([README](README.md)): each
-statement has an id from what it says, `mathInput.entry`, and under it the cases that check it,
-run on the JavaScript core and the cells core. A math input reads what is typed as a `<math>`
+`<mathInput list>` adds, its properties, and the least width of its box, `minWidth`. This is a
+tag spec ([README](README.md)): each statement has an id from what it says, `mathInput.entry`, and
+under it the cases that check it, run on the JavaScript core and the cells core. A math input reads what is typed as a `<math>`
 reads its content, so what is the math's is stated by the [`<math>` spec](math.md) and named here,
 not restated. What every input shares is stated by the principles, and checked there, with math
 inputs among their cases; a statement here names the principle:
@@ -1787,4 +1787,141 @@ expectedFailures:
             - "after the load: shows"
             - 'unexpected error cells-unsupported-attribute at "<mathInput name=\"a\" additionalFunctionNames'
             - 'unexpected error cells-unsupported-attribute at "<mathInput name=\"c\" removedFunctionNames'
+```
+
+## Presentation
+
+### mathInput.min-width: `minWidth` is the least width of the box, a size
+
+**Statement.** `minWidth` is the least width a math input's box is drawn at: the box is never
+narrower, and grows wider as what is typed needs. As decided on #2995, `minWidth` is a size, read
+as a text input's `width` is (`textInput.size`): a number of pixels, written `120px` or `120`, or
+a length in `in`, `cm`, `mm`, `pt` or `em`; where none is written, it is 50px; and a value it can't
+read, a negative one or one that isn't a size, is an error at the attribute, and the input is made
+as if it weren't written (ATTRIBUTES-1.1, DIAGNOSTICS-2.8). How it is drawn is read through what
+it `renders` ([README](README.md)), `minWidth` as the length it is drawn at (`120px`).
+`$mi.minWidth` shows the size in its normal form (`120px`), and its value is that text
+(PROPERTIES-2.1). An extend or a copy has its source's `minWidth`, and one written on it replaces
+it (REFERENCES-1.5, COPIES-1.9).
+
+```yaml case
+name: the box is drawn at least as wide as minWidth, shown in pixels, and an extend or a copy has its source's
+doenetML: |
+    <mathInput name="mi" minWidth="120"/><mathInput name="w" minWidth="300"/>
+    <mathInput name="x" extend="$mi"/><mathInput name="y" copy="$mi"/><mathInput name="z" extend="$mi" minWidth="30"/>
+    <p name="p">$mi.minWidth $w.minWidth $z.minWidth</p>
+expect:
+    shows: "[] [] [] [] [] 120px 300px 30px"
+    renders:
+        mi: { minWidth: "120px" }
+        w: { minWidth: "300px" }
+        x: { minWidth: "120px" }
+        y: { minWidth: "120px" }
+        z: { minWidth: "30px" }
+expectedFailures:
+    js:
+        ref: "#4005"
+        reason: "minWidth is an integer, which shows as a number, not as a size"
+        fails:
+            - "after the load: shows"
+    cells:
+        ref: "#2996"
+        reason: "minWidth is cells-unsupported-attribute, and not a property: no width is sent"
+        fails:
+            - "after the load: shows"
+            - "after the load: renders mi: minWidth is not sent"
+            - "after the load: renders w: minWidth is not sent"
+            - "after the load: renders x: minWidth is not sent"
+            - "after the load: renders y: minWidth is not sent"
+            - "after the load: renders z: minWidth is not sent"
+            - 'unexpected error cells-unsupported-attribute at "<mathInput name=\"mi\" minWidth=\"120\"/>"'
+            - 'unexpected error cells-unsupported-attribute at "<mathInput name=\"w\" minWidth=\"300\"/>"'
+            - 'unexpected error cells-unsupported-attribute at "<mathInput name=\"z\" extend=\"$mi\" minWidth=\"30\"/>"'
+            - 'unexpected error cells-unknown-prop at "$mi.minWidth"'
+            - 'unexpected error cells-unknown-prop at "$w.minWidth"'
+            - 'unexpected error cells-unknown-prop at "$z.minWidth"'
+```
+
+```yaml case
+name: where no minWidth is written, it is 50px
+doenetML: <mathInput name="m"/><p name="p">$m.minWidth</p>
+expect:
+    shows: "[] 50px"
+    renders:
+        m: { minWidth: "50px" }
+expectedFailures:
+    js:
+        ref: "#4005"
+        reason: "minWidth is an integer, which shows as 50, not as a size"
+        fails:
+            - "after the load: shows"
+    cells:
+        ref: "#2996"
+        reason: "minWidth is not a property, and no width is sent"
+        fails:
+            - "after the load: shows"
+            - "after the load: renders m: minWidth is not sent"
+            - 'unexpected error cells-unknown-prop at "$m.minWidth"'
+```
+
+```yaml case
+name: minWidth is read as a size, with a unit or a fraction of a pixel
+doenetML: <mathInput name="a" minWidth="100px"/><mathInput name="b" minWidth="12.7"/><mathInput name="c" minWidth="2in"/>
+expect:
+    shows: "[] [] []"
+    renders:
+        a: { minWidth: "100px" }
+        b: { minWidth: "12.7px" }
+        c: { minWidth: "192px" }
+expectedFailures:
+    js:
+        ref: "#4005"
+        reason: "minWidth is an integer: 100px and 2in are silently the default, 50, and 12.7 is rounded to 13"
+        fails:
+            - "after the load: renders a: minWidth"
+            - "after the load: renders b: minWidth"
+            - "after the load: renders c: minWidth"
+    cells:
+        ref: "#2996"
+        reason: "minWidth is cells-unsupported-attribute: no width is sent"
+        fails:
+            - "after the load: shows"
+            - "after the load: renders a: minWidth is not sent"
+            - "after the load: renders b: minWidth is not sent"
+            - "after the load: renders c: minWidth is not sent"
+            - 'unexpected error cells-unsupported-attribute at "<mathInput name=\"a\"'
+            - 'unexpected error cells-unsupported-attribute at "<mathInput name=\"b\"'
+            - 'unexpected error cells-unsupported-attribute at "<mathInput name=\"c\"'
+```
+
+```yaml case
+name: a minWidth that can't be read is an error at the attribute, and the box is drawn as if it weren't written
+doenetML: <mathInput name="a" minWidth="abc"/><mathInput name="b" minWidth="-5"/>
+expect:
+    shows: "[] []"
+    renders:
+        a: { minWidth: "50px" }
+        b: { minWidth: "50px" }
+    diagnostics:
+        - { level: error, marks: minWidth="abc" }
+        - { level: error, marks: minWidth="-5" }
+expectedFailures:
+    js:
+        ref: "#3072, #4005"
+        reason: "minWidth is an integer: abc is silently the default (#3072), and -5 silently clamped to 0 (#4005)"
+        fails:
+            - "after the load: renders b: minWidth"
+            - 'after the load: no error at "minWidth=\"abc\""'
+            - 'after the load: no error at "minWidth=\"-5\""'
+    cells:
+        ref: "#2996"
+        reason: "minWidth is cells-unsupported-attribute: no width is sent, and an error at the tag, not the attribute"
+        fails:
+            - "after the load: shows"
+            - "after the load: renders a: minWidth is not sent"
+            - "after the load: renders b: minWidth is not sent"
+            - 'after the load: no error at "minWidth=\"abc\""'
+            - 'after the load: no error at "minWidth=\"-5\""'
+            - 'unexpected error cells-unsupported-attribute at "<mathInput name=\"a\"'
+            - 'unexpected error cells-unsupported-attribute at "<mathInput name=\"b\"'
 ```
