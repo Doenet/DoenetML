@@ -4,6 +4,7 @@ use crate::compile::api::*;
 use crate::components::ComponentType;
 use crate::components::define::*;
 use crate::error::{Error, Result};
+use crate::program::text_ops::SplitBy;
 use crate::program::{Post, SymKind};
 
 component! {
@@ -15,10 +16,15 @@ component! {
     value: Text,
     props {
         value: children { text, rendered },
+        // How many characters its value has (#2988).
+        numCharacters: by_planner,
         // Shown neither drawn nor in its parent's text; planned as a
         // display setting is (ADR 0071).
         hide: display,
         ..anchor
+    }
+    alternate_names {
+        text: value,
     }
     attributes {
         // Its value when it would be `＿` or empty (VALUES-2.5, VALUES-2.4).
@@ -51,8 +57,21 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         }
         None => value,
     };
-    wiring.set_planned(Planned { value });
+    wiring.set_planned(Planned {
+        value,
+        numCharacters: num_characters(Props::PORTS.value),
+    });
     Ok(wiring)
+}
+
+/// How many characters the text at port `value` has (#2988).
+pub(crate) fn num_characters(value: Port) -> Wire {
+    Wire::computed(
+        OpSpec::Sym(SymKind::SplitCount {
+            by: SplitBy::Character,
+        }),
+        vec![value],
+    )
 }
 
 /// The wiring of a text and its value, before `valueOnBlank`.

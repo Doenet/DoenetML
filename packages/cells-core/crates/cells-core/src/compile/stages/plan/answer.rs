@@ -360,6 +360,22 @@ impl<'a> Planning<'a> {
             }
             (true, None, []) => {
                 made_input = true;
+                // The input takes a list where what it is compared with is
+                // one (ANSWERS-1.8).
+                let contents: Vec<Vec<NodeId>> = std::iter::once(text_nodes.clone())
+                    .chain(
+                        forms
+                            .iter()
+                            .filter(|f| f.when.is_none())
+                            .map(|f| f.nodes.clone()),
+                    )
+                    .collect();
+                if contents
+                    .iter()
+                    .any(|nodes| self.content_is_list(t, scope, nodes))
+                {
+                    self.ar.list_answers.push(el);
+                }
                 let mi = self.plan_implicit_input(t, e)?;
                 Source::alias(Arg::Elem(mi, math_input::Props::PORTS.expr))
             }
@@ -2400,6 +2416,42 @@ impl<'a> Planning<'a> {
     }
 
     /// Plans answer `e`'s implicit input, which outlining made.
+    /// Whether content `nodes`, an answer's or an award's, is a list
+    /// (ANSWERS-1.8): one `<list>`, one reference to a list, or values
+    /// separated by a comma outside brackets.
+    fn content_is_list(&mut self, t: TemplateId, scope: ElemId, nodes: &[NodeId]) -> bool {
+        let d = self.rd.dast;
+        let kept: Vec<NodeId> = nodes
+            .iter()
+            .copied()
+            .filter(|&n| !self.rd.is_blank(n))
+            .collect();
+        if let [n] = kept[..] {
+            match d.kind(n) {
+                crate::dast::NodeKind::Element => {
+                    return crate::components::ComponentType::from_tag(d.str(n))
+                        .is_some_and(crate::components::values::list::is_list);
+                }
+                crate::dast::NodeKind::Macro => {
+                    return self
+                        .rd
+                        .plan_ref(&mut self.ar, t, scope, n)
+                        .is_ok_and(|p| self.rd.names_a_list(&self.ar, t, p));
+                }
+                _ => {}
+            }
+        }
+        let mut text = String::new();
+        for &n in &kept {
+            match d.kind(n) {
+                crate::dast::NodeKind::Text => text.push_str(d.str(n)),
+                // A reference or an element is one value here.
+                _ => text.push_str(" x "),
+            }
+        }
+        crate::components::one_value::comma_outside_brackets(&text)
+    }
+
     fn plan_implicit_input(&mut self, t: TemplateId, e: ElemId) -> Result<ElemId> {
         let mi = self
             .rd

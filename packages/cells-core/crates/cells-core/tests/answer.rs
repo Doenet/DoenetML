@@ -339,3 +339,38 @@ fn a_reference_to_an_empty_list_loads_as_missing() {
         load(src).unwrap_or_else(|e| panic!("{src}: {e:?}"));
     }
 }
+
+/// The input an answer adds takes a list where the answer's content, or
+/// an award's, is one (ANSWERS-1.8): a `<list>`, written unordered or
+/// not, or values separated by commas. A list typed into it is compared
+/// whole.
+#[test]
+fn an_answer_whose_content_is_a_list_adds_a_list_input() {
+    for (src, typed) in [
+        (
+            r#"<answer name="a"><label>Enter</label><list>1 2 3</list></answer>"#,
+            "1,2,3",
+        ),
+        (
+            r#"<answer name="a"><list unordered>1 2 3</list></answer>"#,
+            "3,2,1",
+        ),
+        (r#"<answer name="a">1, 2</answer>"#, "1,2"),
+        (
+            r#"<answer name="a"><award><list>1 2</list></award></answer>"#,
+            "1,2",
+        ),
+    ] {
+        let mut doc = load(src).unwrap();
+        let a = doc.resolve_path("a").unwrap();
+        let input = inputs(&doc, "a")[0];
+        assert!(doc.takes_list(input), "{src}");
+        let cell = doc.prop_cells(input, "expr").unwrap()[0];
+        let value = doc.parse_math_for(input, typed).unwrap();
+        doc.request(&[cells_core::Request { cell, value }]);
+        doc.submit(a);
+        assert_eq!(doc.value("a", "creditAchieved"), Some(1.0), "{src}");
+    }
+    let doc = load(r#"<answer name="a">x</answer>"#).unwrap();
+    assert!(!doc.takes_list(inputs(&doc, "a")[0]));
+}

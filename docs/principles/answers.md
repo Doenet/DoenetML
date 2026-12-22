@@ -2461,13 +2461,6 @@ steps:
           shows: "[answer] [answer] [answer] [answer] [answer] [answer] [answer] [answer] [answer] [answer] 0.667 1 1 1 0 1 0.5 0.5 1 0.75"
           references:
               - { ref: $a.creditAchieved, value: 0.6666666666666666 }
-expectedFailures:
-    cells:
-        ref: "#3668"
-        reason: "a matchPartial answer whose content is a list earns no partial credit at the last submit"
-        fails:
-            - 'after step 20 (submit): shows'
-            - 'after step 20 (submit): $a.creditAchieved is [0], expected 0.6666666666666666'
 ```
 
 ```yaml case
@@ -2496,12 +2489,6 @@ steps:
     - do: submit
       name: f
       expect: { shows: "[answer] [answer] [answer] [answer] [answer] [answer] 1 1 1 1 0 1" }
-expectedFailures:
-    cells:
-        ref: "#3668"
-        reason: "a list award adds a plain input"
-        fails:
-            - 'after step 12 (submit): shows'
 ```
 
 ```yaml case
@@ -2750,13 +2737,6 @@ steps:
           references:
               - { ref: $a.numSubmittedResponses, value: 1 }
     - { do: reload, expect: { shows: "[answer] 2, 1 0.5" } }
-expectedFailures:
-    cells:
-        ref: "#3668"
-        reason: "a list award adds a plain input"
-        fails:
-            - 'after step 2 (submit): shows'
-            - 'after step 3 (reload): shows'
 ```
 
 ```yaml case
