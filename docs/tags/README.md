@@ -154,7 +154,11 @@ description the case is about: the others aren't compared. A point's are `kind`,
 and size, whether it is filled, its opacity and its label's color), described in the principles'
 README ([Checks](../principles/README.md#checks)). A vector's are `kind`, `tail`, `head`,
 `label`, `labelHasLatex`, `labelPosition`, `movable`, `headMovable`, `tailMovable` and `style`
-(its line's resolved colors, width, dash and opacity, and its label's color). A `<legend>`'s are
+(its line's resolved colors, width, dash and opacity, and its label's color). A `<function>`'s,
+drawn as a `curve`, are `kind`, `label`, `labelHasLatex`, `labelPosition`, `style` (as a vector's),
+`extent`, the `x` range it is drawn over, `[0, 2]`, `null` for an end at or past the graph's edge,
+or `null` when it is drawn over none of the graph, and `passesThrough`, points `[x, y]` it is drawn through, compared to within 1e-2, `y` `null`
+where it isn't drawn (`passesThrough: [[1, 2], [3, null]]`). A `<legend>`'s are
 `kind`, `position`, `boxed` and `entries`, one per label drawn, each with its `swatch` (`line`,
 `marker` or `rectangle`), `label`, `labelHasLatex` and `style` (the swatch's colors, width, dash,
 marker shape and size, fill). A `<graph>` drawn outside a graph is described itself: `kind`, its
@@ -353,9 +357,9 @@ source.
   among its fields). In a graph, what is rendered is checked, through `renders`, only for a
   `<point>`, a `<vector>`, a `<line>`, a
   `<lineSegment>`, a `<ray>`, a `<circle>`, a `<polygon>` (with a `<triangle>`, a `<rectangle>` and
-  a `<regularPolygon>`), a `<polyline>`, a `<legend>` and what is placed at an anchor (a text, a
-  math, a number, a label, an input, a button, an image): another graphical object (a curve, a
-  function, an angle) has no description yet, a graph drawn in a
+  a `<regularPolygon>`), a `<polyline>`, a `<function>` (its curve), a `<legend>` and what is placed
+  at an anchor (a text, a math, a number, a label, an input, a button, an image): another graphical
+  object (a `<curve>` not drawn from a function, an angle) has no description yet, a graph drawn in a
   graph is described by its kind alone, and an off-graph indicator isn't described. A graph's tick
   scale factors and its controls (`addControls`) aren't described. Grading isn't checked yet.
 - `renders` reads what a core sends. A vertex or an endpoint with a coordinate that isn't a number
@@ -481,6 +485,8 @@ The features of the case format a row may name, as `open: needs a format feature
   `shortDescription.math`); the rows that still name this wait on what no spec states yet, a
   boxed division's title color that is too faint to read (`<section>`), not on the format.
 - `a drag with a third coordinate`: a drag that gives a point a `z`.
+- `a spreadsheet's column widths`: the width each column of a spreadsheet is drawn with, which `renders`
+  reads for a tabular alone.
 - `a drag of an <endpoint> or <equilibriumPoint>`: a drag step for those tags, which today drags
   only a `<point>` and the other objects it lists.
 - `a renders field`: a field of a drawn component's description that `renders` doesn't compare yet.

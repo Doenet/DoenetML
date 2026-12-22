@@ -494,8 +494,9 @@ expectedFailures:
 3. **Where a value is read, a wrapper of one stands for its component and an input for its
    value:** in a value tag's content, a list, a sort, an operator or an attribute, `$g` of a group
    holding one `<mathInput>` is the input's value. A wrapper of several, or a container (`$p`), is
-   content there: a type mismatch (VALUES-1.4), except that a wrapper of several as an item of a
-   list, a sort or a shuffle is decided by the exception below. So no linked input lands where a
+   content there: a type mismatch (VALUES-1.4), except that a `<group>` of several in the content of a
+   `<math>`, a `<number>`, an `<integer>`, a `<text>` or a `<boolean>` is read as its content, and that a wrapper of several as an item of a list, a sort or a shuffle is
+   decided by the exception below. So no linked input lands where a
    value is read.
 
 **Examples.**
@@ -509,8 +510,15 @@ expectedFailures:
 | `<group name="g"><mathInput name="mi" prefill="7"/></group><p><text>$g</text></p>` | shows `[7] 7` |
 | `<answer name="a"><mathInput name="mi"/><award name="aw"><when>$mi = x</when></award></answer><p>$aw</p>` | shows `[answer] false`. Type `x` in `mi`, submit `a`: `[answer] true` |
 | `<list name="l"><group><math>1</math><math>x</math></group></list><p><sum>$l</sum></p>` | shows `1 x` and an error box; an error at the `<sum>`, which can't add a group of several (LISTS-2.5) |
+| `<group name="g"><math>x</math><math>y</math></group><p><math>2$g^2</math></p>` | shows `x y 2 x y^2` |
 
 **Exceptions.**
+- A `<group>` in the content of a `<math>`, a `<number>`, an `<integer>`, a `<text>` or a
+  `<boolean>` is read as its content, as if the group weren't there, by a reference, by an extend or
+  written there (PLACEMENT-1.1): with `<number>3</number>` and `<number>4</number>` in `n`,
+  `<number>2$n</number>` is 24, as `<number>2 3 4</number>` is. It is still a mismatch in an
+  attribute that takes one value (`x="$g"`), given to a function (`$$f($g)`, LISTS-1.7), and as an
+  item of a list read in a math (`<math>($l)</math>`).
 - What a bare `$a` gives for an answer with several responses: ANSWERS-1.2, open (#3192).
 - Where an input may be written at all: REFERENCES-1.11.
 - A hidden input's value is shown: INHERITANCE-2.4.
@@ -528,10 +536,11 @@ LISTS-1.7, VALUES-1.4, ANSWERS-1.2, ANSWERS-2.2, INHERITANCE-2.4.
 **Status.** Open: #3192, #3311 (whether a mismatch decided at load is an error). Known
 violations: #2727 (a `<label>`, `<title>`, `<shortDescription>`, `<choice>` or `<ref>` shows the
 linked input for `$g` where it should read its value; a wrapper of one isn't typed at load as its
-input's value; a wrapper of several is read, not a mismatch, also when it is an item of a list read
-where a value is read (`<math>($l)</math>`, `<point xs="$l"/>`; in a `<sum>`, #4190); what a wrapper
+input's value; a wrapper of several is read, not a mismatch, in an attribute that takes
+one value, and also as an item of a list that is read for its value (`<math>($l)</math>`, `<point xs="$l"/>`; in a `<sum>`, #4190); what a wrapper
 holds is counted as the document runs; a wrapper of one input in a `<sort>` is sorted as a linked
-input), #3163 (the cells core: a list holding a group of several, read where a value is read, and a
+input), #3015 (the cells core: a bare reference to a group is an error, and an extend of one in a math or a
+number is nothing, in a text or a boolean an error), #3163 (the cells core: a list holding a group of several, read where a value is read, and a
 wrapper of one input in a list or a sort, are an error for another reason, at the tag that reads
 it).
 
@@ -697,6 +706,74 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: no warning at "$l"'
             - 'after the load: unexpected error cells-unsupported at "<point xs=\"$l\"/>"'
+```
+
+```yaml case
+name: a group of several in a number or an integer is read as its content, by a reference, by an extend and written there
+principle: PLACEMENT-1.1
+doenetML: |
+    <setup><group name="n"><number>3</number><number>4</number></group><group name="s"><number>3</number> + <number>4</number></group></setup>
+    <p><number>$n</number>|<number>2$s</number>|<number>$n+1</number>|<integer>$n+0.6</integer></p><p><number><group extend="$n"/></number>|<number>2<group extend="$n"/></number>|<integer><group extend="$n"/></integer></p>
+    <p><number>2<group><number>3</number><number>4</number></group></number>|<integer><group><number>3</number><number>4</number></group></integer></p>
+expect: { shows: "12|10|13|13 12|24|12 24|12" }
+expectedFailures:
+    cells:
+        ref: "#3015"
+        reason: "a bare reference to a group is an error, and an extend of one is nothing"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-no-default-prop at "<number>$n</number>"'
+            - 'after the load: unexpected error cells-no-default-prop at "<number>2$s</number>"'
+            - 'after the load: unexpected error cells-no-default-prop at "<number>$n+1</number>"'
+            - 'after the load: unexpected error cells-no-default-prop at "<integer>$n+0.6</integer>"'
+```
+
+```yaml case
+name: a group of several in a text or a boolean is read as its content, by a reference, by an extend and written there
+principle: PLACEMENT-1.1
+doenetML: |
+    <setup><group name="n"><number>3</number><number>4</number></group><group name="t"><text>ab</text> <text>cd</text></group><group name="g"><math>x</math><math>y</math></group><group name="b"><boolean>true</boolean> and <boolean>false</boolean></group></setup>
+    <p><text>a $t b</text>|<text>$g</text>|<text>a <group extend="$t"/> b</text>|<text>a <group><text>ab</text> <text>cd</text></group> b</text></p>
+    <p><boolean>$n = 12</boolean>|<boolean>$g = xy</boolean>|<boolean>$b</boolean>|<boolean>not ($b)</boolean>|<boolean><group extend="$n"/> = 12</boolean>|<boolean><group><number>3</number><number>4</number></group> = 12</boolean></p>
+expect: { shows: "a ab cd b|xy|a ab cd b|a ab cd b true|true|false|true|true|true" }
+expectedFailures:
+    cells:
+        ref: "#3015"
+        reason: "a bare reference to a group, and a group written there or extended, is an error"
+        fails:
+            - "does not load: Error: a build after the load found an error the load did not report, which the core must never let happen: 'g' has no default prop, so a bare reference to it cannot supply a value"
+```
+
+```yaml case
+name: a group of several in a one-value attribute is a type mismatch
+principle: VALUES-1.4
+doenetML: |
+    <setup><group name="n"><number>3</number><number>4</number></group><group name="g"><math>x</math><math>y</math></group></setup>
+    <graph><point name="P" x="$g" y="1"/></graph><mathInput prefill="$g"/><p name="p">$P|<number displayDigits="$n">1.23456789</number></p>
+expect:
+    showsOf: [{ name: p, shows: "(＿, 1)|1.23" }]
+    diagnostics:
+        - { level: warning, marks: $g, code: doenet-w0203 }
+        - { level: warning, marks: $g, code: doenet-w0203 }
+        - { level: warning, marks: $n, code: doenet-w0203 }
+expectedFailures:
+    js:
+        ref: "#2727"
+        reason: "the group is read as its content, with no warning"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no warning at "$g"'
+            - 'after the load: no warning at "$n"'
+    cells:
+        ref: "#3015"
+        reason: "a bare reference to a group is an error"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no warning at "$g"'
+            - 'after the load: no warning at "$n"'
+            - 'after the load: unexpected error cells-no-default-prop at "<point name=\"P\" x=\"$g\" y=\"1\"/>"'
+            - 'after the load: unexpected error cells-no-default-prop at "<mathInput prefill=\"$g\"/>"'
+            - 'after the load: unexpected error cells-no-default-prop at "<number displayDigits=\"$n\">1.23456789</number>"'
 ```
 
 ### REFERENCES-1.11: an input you write is shown where you write it
@@ -1372,6 +1449,12 @@ expect: { shows: 1.2 1.23 }
 name: either spelling written on an extend of a number replaces both of the source's
 doenetML: <p><number name="a" displayDecimals="3">5.4285023408250342</number>|<number extend="$a" displayDigits="2"/>|<number name="b" displayDigits="12">234234823.34235235324</number>|<number extend="$b" displayDecimals="0"/></p>
 expect: { shows: "5.429|5.4|234234823.342|234234823" }
+```
+
+```yaml case
+name: displayDecimals written on an extend of a math replaces its displayDigits
+doenetML: <p><math name="n" displayDigits="5">1.23456</math>|<math extend="$n" displayDecimals="1"/></p>
+expect: { shows: "1.2346|1.2" }
 ```
 
 ### REFERENCES-1.6: children written inside an extend come after the source's
@@ -2669,6 +2752,31 @@ expectedFailures:
     cells:
         ref: "#3472"
         reason: "an extend keeps the source's reading, whatever splitSymbols it writes"
+        fails:
+            - "after the load: shows"
+```
+
+```yaml case
+name: functionSymbols and splitSymbols written on an extend of a math that writes neither
+doenetML: <setup><math name="m">f(x)+h(x)</math><math name="w">xyz</math></setup><p><math extend="$m" functionSymbols="h"/>|<math extend="$w" splitSymbols="false"/></p>
+expect: { shows: 'f x + h(x)|\operatorname{xyz}' }
+expectedFailures:
+    cells:
+        ref: "#3472"
+        reason: "an extend keeps the source's reading, whatever it writes"
+        fails:
+            - "after the load: shows"
+```
+
+```yaml case
+name: simplify written on an extend of a math's value
+principle: REFERENCES-1.5
+doenetML: <setup><math name="m">x+x</math></setup><p><math extend="$m.value"/>|<math extend="$m.value" simplify/></p>
+expect: { shows: "x + x|2 x" }
+expectedFailures:
+    cells:
+        ref: "#4316"
+        reason: "the simplify written on it does nothing"
         fails:
             - "after the load: shows"
 ```

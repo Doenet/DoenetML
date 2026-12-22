@@ -12,8 +12,8 @@ document shows, and `＿` for a blank; an input shows its value in brackets, `[x
 as `[graph]`.
 A math shows its LaTeX (`\{1, 2\}`). "Type `x` in `mi`" is a reader entering `x` in the input
 `mi`. A diagnostic is given by its level and the text it marks; its code and words are today's
-(DIAGNOSTICS' Tier 3 note). The cases compare text without its commas and spaces, so where a
-result's commas are the point, the example states them and the case checks the rest.
+(DIAGNOSTICS' Tier 3 note). The cases compare text without its spaces, so where a
+result's spacing is the point, the example states it and the case checks the rest.
 
 Every list is written with `<list>`. The typed list tags (`<mathList>`, `<numberList>`,
 `<pointList>`, …) are being phased out; until they are removed, each acts as a `<list>` of its type
@@ -28,8 +28,10 @@ Every list is written with `<list>`. The typed list tags (`<mathList>`, `<number
 **Rule.** The items of a `<list>`, a `<sequence>`, a `<repeat>` or `<repeatForSequence>`, a
 selection of several, a `<collect>`, a `<sort>` or a `<shuffle>` are shown separated by commas: in
 text, on screen, inside a `<math>`, and inside `<m>`, `<me>` and `<md>`. `displayWithCommas="false"`
-shows them with spaces instead. It only changes how the items are shown, never what they are: in
-brackets a list is its items, with commas or without (LISTS-2.9).
+shows them with nothing between them instead, on screen and in a `<text>`'s value; inside `<m>`,
+`<me>` and `<md>` they keep spaces between them. It only changes how the items are shown, never what
+they are, and in a `<math>` it has no effect: in brackets a list is its items written there, shown
+with commas either way (LISTS-2.9), and outside brackets it is a type mismatch (LISTS-1.7).
 
 A `<group>` and a `<module>` are never lists. Their value is their content, so in a `<math>` the
 items of a `<group>` multiply. `displayWithCommas` on a group puts commas between its items when
@@ -50,6 +52,7 @@ warning, until the cells core. The `<asList>` tag is gone: write `<group display
 | `<math>(<repeat for="2 3" valueName="v">$v</repeat>)</math>`           | shows `(2, 3)`              |
 | `<math simplify>(<group><math>2</math><math>3</math></group>)</math>`  | shows `6`                   |
 | `<math>(<sequence from="2" to="3" displayWithCommas="false"/>)</math>` | shows `(2, 3)`              |
+| `<list type="text" displayWithCommas="false">0x 2 A</list>`            | shows `0x2A`                |
 | `<p><group displayWithCommas><text>a</text><text>b</text></group></p>` | shows `a, b`                |
 | `<list name="l">1 2 3</list><m>$l + 1</m>`                             | shows `1, 2, 3 1, 2, 3 + 1` |
 
@@ -69,7 +72,8 @@ means its content.
 
 **Status.** Known violations: #2845 (`displayWithCommas` is not a name yet: it is an error, and
 `asList` is read with no warning), #2747 (`asList` makes a `<group>` in a `<math>` a list), #4126
-(on the cells core, the `<li>`s a repeat makes in a list are drawn with commas and bullets).
+(on the cells core, the `<li>`s a repeat makes in a list are drawn with commas and bullets),
+#4311 (on the cells core, a `<text>` of a list with `displayWithCommas="false"` keeps the commas).
 
 **Cases.**
 
@@ -136,7 +140,7 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a collect's displayWithCommas="false", written asList before, shows its entries with spaces
+name: a collect's displayWithCommas="false", written asList before, shows its entries with nothing between them
 doenetML: |
     <p name="p">An <text>apple</text>, a <text>banana</text>.</p>
     <p><collect componentType="text" from="$p"/></p>
@@ -162,7 +166,7 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a repeat's iterations show with spaces under displayWithCommas="false"
+name: a repeat's iterations show with nothing between them under displayWithCommas="false"
 doenetML: |
     <p><repeat for="1 2 3" valueName="v"><number>$v^2</number></repeat></p>
     <p><repeat displayWithCommas="false" for="1 2 3" valueName="v"><number>$v^2</number></repeat></p>
@@ -177,7 +181,7 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a repeatForSequence shows commas, and spaces with displayWithCommas false
+name: a repeatForSequence shows commas, and nothing between its iterations with displayWithCommas false
 doenetML: |
     <p><repeatForSequence to="3" valueName="v"><number>$v^2</number>x</repeatForSequence></p>
     <p><repeatForSequence to="3" valueName="v" displayWithCommas="false"><number>$v^2</number>x</repeatForSequence></p>
@@ -189,6 +193,35 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error doenet-e0004 at "displayWithCommas=\"false\""'
+```
+
+```yaml case
+name: under displayWithCommas="false" a text holds the items with nothing between them
+doenetML: |
+    <p><list name="l" type="text" displayWithCommas="false">0x 2 A</list>|<sequence name="s" from="1" to="3" displayWithCommas="false"/></p>
+    <p><text name="t">$l</text>|<text name="u">$s</text></p>
+expect:
+    shows: "0x2A|123 0x2A|123"
+    # shows ignores spaces; the reference checks read each text exactly
+    references:
+        - { ref: $t.value, value: "0x2A" }
+        - { ref: $u.value, value: "123" }
+expectedFailures:
+    js:
+        ref: "#2845"
+        reason: "displayWithCommas is not a name yet: e0004, and the commas stay"
+        fails:
+            - "after the load: shows"
+            - "after the load: $t.value is"
+            - "after the load: $u.value is"
+            - 'after the load: unexpected error doenet-e0004 at "displayWithCommas=\"false\""'
+    cells:
+        ref: "#4311"
+        reason: "the page shows nothing between the items, but a text keeps the commas"
+        fails:
+            - "after the load: shows"
+            - "after the load: $t.value is"
+            - "after the load: $u.value is"
 ```
 
 ```yaml case
@@ -258,7 +291,7 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a select's picks show with spaces under displayWithCommas="false"
+name: a select's picks show with nothing between them under displayWithCommas="false"
 doenetML: <p><select numToSelect="2" type="number">5 5</select></p><p><select numToSelect="2" type="number" displayWithCommas="false">5 5</select></p>
 expect: { shows: "5, 5 5 5" }
 expectedFailures:
@@ -271,7 +304,7 @@ expectedFailures:
 ```
 
 ```yaml case
-name: an extend of a select of several with displayWithCommas false shows its picks with spaces
+name: an extend of a select of several with displayWithCommas false shows its picks with nothing between them
 variants: [1, 2]
 doenetML: |
     <p><select name="s" numToSelect="2" type="number">1 2 3 4 5 6 7</select></p>
@@ -322,7 +355,7 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a sampler's displayWithCommas="false", written asList before, shows its numbers with spaces
+name: a sampler's displayWithCommas="false", written asList before, shows its numbers with nothing between them
 doenetML: |
     <p><sampleMultivariateRandomNumber type="hypergeometric" numInCategories="5 3 2" numDraws="10"/></p>
     <p><sampleMultivariateRandomNumber type="hypergeometric" numInCategories="5 3 2" numDraws="10" displayWithCommas="false"/></p>
@@ -377,6 +410,25 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0108 at "<selectFromSequence extend='
             - 'after the load: unexpected warning doenet-w0108 at "<selectPrimeNumbers extend='
             - 'after the load: unexpected warning doenet-w0108 at "<samplePrimeNumbers extend='
+```
+
+```yaml case
+name: displayWithCommas of false on a list a math reads changes nothing
+doenetML: |
+    <p><math simplify>sum(<sequence to="4" displayWithCommas="false"/>)</math>|<math>(<repeat for="1 2" valueName="v" displayWithCommas="false"><number>$v</number></repeat>)</math></p>
+expect: { shows: "10|(1, 2)" }
+expectedFailures:
+    js:
+        ref: "#2845"
+        reason: "displayWithCommas is not a name yet: e0004"
+        fails:
+            - 'after the load: unexpected error doenet-e0004 at "displayWithCommas=\"false\""'
+    cells:
+        ref: "#3796"
+        reason: "a repeat inside a math is refused"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported at "<math>'
 ```
 
 ### LISTS-2.1: in nested lists the innermost decides its commas, and each item of the outer list is one item
@@ -506,7 +558,10 @@ expectedFailures:
 **Rule.** Any tag that reads a list reads one child per entry, whether the list is written, a
 `<sequence>`, or a `<collect>`, `<sort>` or `<shuffle>` of values. `$l[2]` is the second entry, and
 `$l.numItems` the number of entries. A change written to an entry goes to where the entry comes
-from: an input bound to `$s[1]` of `<sort>5 3 1</sort>` changes the `1`, and the sort sorts again.
+from: an input bound to `$s[1]` of `<sort>5 3 1</sort>` changes the `1`, and the sort sorts again. A
+drag stays with the point it started on: when one drag of a sorted point, from press to release,
+takes it past its neighbor, the point grabbed keeps moving and the neighbor doesn't, though the sort
+reorders; once it is let go, `$s[1]` is whichever point is now first.
 
 **Examples.**
 
@@ -521,7 +576,9 @@ LISTS-1.3.
 
 **Related.** LISTS-1.3, LISTS-2.3, LISTS-1.4, INTERACTION-1.2.
 
-**Status.** Holds.
+**Status.** Known violations: #3859 (the cells core drops a value written to a sorted entry),
+#4313 (on the cells core an index into a sort of points is a number), #4314 (the JavaScript core:
+once one drag of a sorted point passes its neighbor, the rest of the drag moves the neighbor).
 
 **Cases.**
 
@@ -712,6 +769,37 @@ expectedFailures:
       - 'after step 3 (typeMath): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"miFixed\" bindValueTo='
       - 'after step 4 (typeText): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"miFixed\" bindValueTo='
       - 'after step 5 (setBoolean): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"miFixed\" bindValueTo='
+```
+
+```yaml case
+name: one drag of a sorted point past its neighbor keeps moving the point it started on
+doenetML: |
+  <setup><point name="A">(1,1)</point><point name="B">(3,1)</point><sort name="s" sortByComponent="1">$A $B</sort></setup>
+  <graph><point name="P" extend="$s[1]"/></graph>
+  <p>$A $B $s</p>
+expect:
+  shows: "[graph: point] (1, 1) (3, 1) (1, 1), (3, 1)"
+steps:
+  - do: drag
+    name: P
+    path: [[2, 5], [4, 5]]
+    to: [5, 5]
+    expect:
+      shows: "[graph: point] (5, 5) (3, 1) (3, 1), (5, 5)"
+expectedFailures:
+  js:
+    ref: "#4314"
+    reason: "once the point grabbed passes its neighbor, the rest of the drag moves the neighbor"
+    fails:
+      - "after step 1 (drag): shows"
+  cells:
+    ref: "#4313"
+    reason: "an index into a sort of points is a number, so the extend is an error (cells-arity-mismatch), with #4175's infos, and the drag step refuses a path on what is in error"
+    fails:
+      - "after the load: shows"
+      - 'after the load: unexpected error cells-arity-mismatch at "<point name=\"P\" extend=\"$s[1]\"/>"'
+      - 'after the load: unexpected info cells-request-meets-no-inverse at ""'
+      - "after step 1 (drag): Error: a drag passes through a path only for a point, not a <_error>"
 ```
 
 ```yaml case
@@ -1658,7 +1746,8 @@ wrapper of what it holds.
   content again. "One component" ignores blank text, comments and a `<setup>`, and is decided at
   load.
 - **Several:** reach a component by name (`$g.P`). An index or a property after the wrapper names
-  nothing: an error, which says to name the component. Among the items of a list, or of a tag that computes over
+  nothing: an error, which says to name the component. What a bare reference gives where a value is
+  read: REFERENCES-1.3. Among the items of a list, or of a tag that computes over
   one, it is one item (LISTS-2.5).
 - **None:** the wrapper shows nothing, bare or by reference (VALUES-1.2).
 - **Its own settings** are its own either way: `$g.hide` is the group's.
@@ -2618,6 +2707,21 @@ expectedFailures:
 ```
 
 ```yaml case
+name: a function given too many arguments is a blank, with a warning
+doenetML: <setup><function name="f">x^2</function></setup><p>$$f(1,2) $$f(3)</p>
+expect:
+    shows: ＿ 9
+    diagnostics:
+        - { level: warning, marks: "$$f(1,2)", code: doenet-w0249 }
+expectedFailures:
+    cells:
+        ref: "#4295"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "$$f(1,2)"'
+```
+
+```yaml case
 name: a list input holds a list of maths
 doenetML: <mathInput name="mi" list/><p>$mi[2]</p>
 expect: { shows: "[] ＿" }
@@ -2647,6 +2751,43 @@ expectedFailures:
         fails:
             - "after step 1 (typeMath): shows"
             - 'after step 1 (typeMath): no info at "<mathInput name=\"mi\" prefill=\"3\"/>"'
+```
+
+```yaml case
+name: a list that is a math's whole content, or written in one outside brackets, is a type mismatch
+doenetML: <setup><sequence name="s" to="4"/></setup><p><math>$s</math>|<math>2<sequence to="4"/></math></p>
+expect:
+    shows: "＿|2 ＿"
+    diagnostics:
+        - { level: warning, marks: $s, code: doenet-w0203 }
+        - { level: warning, marks: <sequence to="4"/>, code: doenet-w0203 }
+expectedFailures:
+    cells:
+        ref: "#4315"
+        reason: "the list is shown in the math, with no warning"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "$s"'
+            - 'after the load: no warning at "<sequence to=\"4\"/>"'
+```
+
+```yaml case
+name: a function in a math given a list takes its items
+doenetML: <setup><sequence name="s" to="4"/></setup><p><math simplify>sum($s)</math></p>
+expect: { shows: "10" }
+```
+
+```yaml case
+name: a math with a comma beside a reference, in LaTeX, or as a thousands separator is an error, suggesting a list
+doenetML: |
+    <setup><math name="a">x</math></setup>
+    <math>1, 2</math><math>$a, 2</math><math format="latex">\frac{1}{2}, 3</math><math>1,000</math>
+expect:
+    diagnostics:
+        - { level: error, marks: '<math>1, 2</math>', quotes: ["<list>1, 2</list>"], code: doenet-e0098 }
+        - { level: error, marks: '<math>$a, 2</math>', quotes: ["<list>$a, 2</list>"], code: doenet-e0098 }
+        - { level: error, marks: '<math format="latex">\frac{1}{2}, 3</math>', code: doenet-e0098 }
+        - { level: error, marks: '<math>1,000</math>', code: doenet-e0098 }
 ```
 
 ### LISTS-1.8: `<list>` is the tag for every list, and its type is decided at load
@@ -3587,6 +3728,42 @@ expectedFailures:
             - "after step 2 (typeMath): shows"
             - 'after step 2 (typeMath): no info at "<repeatForSequence from=\"2\"'
             - 'after step 2 (typeMath): unexpected error cells-unsupported at "<math>(<repeatForSequence'
+```
+
+```yaml case
+name: lists written in braces beside other items join them
+doenetML: <math>{<list>a b c</list>, d, <list>e f</list>}</math>
+expect: { shows: '\{a, b, c, d, e, f\}' }
+expectedFailures:
+    cells:
+        ref: "#4315"
+        reason: "a list written inside a math is refused"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported at "<math>{<list>a b c</list>, d, <list>e f</list>}</math>"'
+```
+
+```yaml case
+name: a repeat in brackets in a math gives an entry for each iteration, the product of what the iteration holds; outside them it is a type mismatch
+principle: [LISTS-1.1, LISTS-1.7]
+doenetML: |
+    <setup><repeat name="r" for="1 2 3" valueName="v"><number>$v^2</number> <math>x</math></repeat></setup>
+    <p><math simplify>($r)</math>|<math>$r</math>|<math>2$r</math></p>
+expect:
+    shows: "(x, 4 x, 9 x)|＿|2 ＿"
+    diagnostics:
+        - { level: warning, marks: $r, code: doenet-w0203 }
+        - { level: warning, marks: $r, code: doenet-w0203 }
+expectedFailures:
+    cells:
+        ref: "#3796"
+        reason: "a repeat inside a math is refused"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "$r"'
+            - 'after the load: unexpected error cells-no-default-prop at "<math simplify>($r)</math>"'
+            - 'after the load: unexpected error cells-no-default-prop at "<math>$r</math>"'
+            - 'after the load: unexpected error cells-no-default-prop at "<math>2$r</math>"'
 ```
 
 ### LISTS-2.10: a list of points takes vectors, and a list of vectors takes points
@@ -4813,5 +4990,7 @@ expectedFailures:
 ## Coverage gaps
 
 - Commas in a `<math>` for a repeat, a select, a collect and a sequence.
-- Commas themselves: the cases compare text without them.
+- Spacing: `shows` ignores spaces, so two things are unchecked: that nothing is drawn between the
+  items on the page under `displayWithCommas="false"`, and the spaces kept in `<m>`, `<me>` and
+  `<md>`. Only a `<text>`'s value is checked exactly, through `references`.
 - LISTS-2.6: a case's `click` names a component, so it can't click a list entry as it is drawn.

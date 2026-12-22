@@ -44,7 +44,8 @@ character. What a text holds, its spaces among it, is checked by a reference.
 references to texts written among them, joined in the order written, with the spaces written
 between them and nothing else. `<text><text>Hello</text> <text>there</text>!</text>` is
 `Hello there!`, and `<text><text>Hello</text><text>there</text></text>` is `Hellothere`. A
-`<text>` with no content is the empty text (VALUES-2.4). A `$` written as `&dollar;` or `&#36;`
+`<text>` with no content is the empty text (VALUES-2.4). A `<group>` in it is read as its content
+(REFERENCES-1.3). A `$` written as `&dollar;` or `&#36;`
 is a `$` in the value: it starts no reference, and nothing else is added to the value, as decided
 on #2637.
 How spaces at the ends and runs of spaces are read: VALUES-2.10.
