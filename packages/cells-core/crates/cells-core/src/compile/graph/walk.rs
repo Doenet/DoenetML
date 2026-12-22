@@ -224,11 +224,8 @@ impl<'c> Stamp<'c> {
                     _ => unreachable!(),
                 };
                 if ip.is_dynamic() {
-                    let [IndexTerm::Cell(cell)] = ip.terms[..] else {
-                        unreachable!("a dynamic index is one cell")
-                    };
                     // The index cell's own walk, with its own label.
-                    let (index, label) = self.resolve_one(cell, t);
+                    let (index, label) = self.dynamic_index(ip, t);
                     return At::Chosen {
                         index,
                         label,
@@ -242,6 +239,49 @@ impl<'c> Stamp<'c> {
                 }
             }
         }
+    }
+
+    /// A dynamic index read from template `t`: its one cell, with that
+    /// cell's walk's label; or the sum of its cells and literals, a node
+    /// of `t` reading each cell with its label, as a build sums them
+    /// (`Expander::dynamic_index`).
+    fn dynamic_index(&mut self, ip: &IndexPlan, t: TemplateId) -> (Option<GraphNode>, Label) {
+        if let [IndexTerm::Cell(cell)] = ip.terms[..] {
+            return self.resolve_one(cell, t);
+        }
+        // The sum so far, and the label its reader reads it with: a cell's
+        // walk's for the first cell, none for a node of `t`.
+        let mut index: Option<(GraphNode, Label)> = None;
+        let mut k = 0i64;
+        for term in &ip.terms {
+            match term {
+                IndexTerm::Cell(cell) => {
+                    let (node, label) = self.resolve_one(*cell, t);
+                    let node = self.or_missing(node);
+                    index = Some(match index {
+                        None => (node, label),
+                        Some((a, a_label)) => {
+                            let s = self.op(t, OpSpec::Add, vec![a, node]);
+                            self.label(s, a, &a_label);
+                            self.label(s, node, &label);
+                            (s, Label::new())
+                        }
+                    });
+                }
+                IndexTerm::Const(c) => k += c,
+                IndexTerm::Iter(_) => {
+                    unreachable!("planning refuses an iteration's position beside a cell")
+                }
+            }
+        }
+        let (mut index, mut label) = index.expect("a dynamic index reads a cell");
+        if k != 0 {
+            let c = self.constant(k as f64);
+            let s = self.op(t, OpSpec::Add, vec![index, c]);
+            self.label(s, index, &label);
+            (index, label) = (s, Label::new());
+        }
+        (Some(index), label)
     }
 
     /// The value of a literal index read from template `t`: its literals
@@ -459,9 +499,9 @@ impl<'c> Stamp<'c> {
         }
         let width = usize::from(entry.width);
         let n = nodes.len() / width;
-        if let [IndexTerm::Cell(cell)] = entry.index.terms[..] {
+        if entry.index.is_dynamic() {
             // The index cell's own walk, with its own label.
-            let (index, index_label) = self.resolve_one(cell, t);
+            let (index, index_label) = self.dynamic_index(&entry.index, t);
             let index = self.or_missing(index);
             let out = (0..width)
                 .map(|j| {
@@ -499,12 +539,11 @@ impl<'c> Stamp<'c> {
         let &[Some(node)] = nodes else {
             return (vec![None], label);
         };
-        let cell = match entry.index.terms[..] {
-            [IndexTerm::Cell(cell)] => {
-                let (index, index_label) = self.resolve_one(cell, t);
-                Some((self.or_missing(index), index_label))
-            }
-            _ => None,
+        let cell = if entry.index.is_dynamic() {
+            let (index, index_label) = self.dynamic_index(&entry.index, t);
+            Some((self.or_missing(index), index_label))
+        } else {
+            None
         };
         if let Some(expr) = self.math_target(node) {
             let (index, index_label) = match cell {

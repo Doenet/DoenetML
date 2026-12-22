@@ -474,16 +474,12 @@ steps:
 expectedFailures:
     cells:
         ref: "#3680"
-        reason: "a considerAsResponses naming a choice input or list entries is refused, and isResponse too (#2982)"
+        reason: "a text or a point is not made from an answer's one response of that kind (the response is typed a math), and a number isResponse shows the blank, not NaN (#2982)"
         fails:
-            - 'unexpected error cells-unsupported at "<answer name=\"a3\"><award><when>true</when><'
-            - 'unexpected error cells-unsupported at "<answer name=\"a4\"><award><when>true</when><'
-            - 'unexpected error cells-unsupported at "<answer name=\"a5\"><award><when>true</when><'
-            - 'unexpected error cells-boxed-referent at "<text extend=\"$a3.submittedResponse\"/>'
-            - 'unexpected error cells-boxed-referent at "<point extend=\"$a4.submittedResponse\"/>'
-            - 'unexpected error cells-boxed-referent at "<math extend=\"$a5.submittedResponse\"/>'
             - 'unexpected error cells-value-does-not-fit at "<text extend=\"$a1.submittedResponse\"/>"'
-            - 'after step 3 (submit): Error: the cells bridge has no renderer action _error.submitAnswer '
+            - 'unexpected error cells-value-does-not-fit at "<text extend=\"$a3.submittedResponse\"/>"'
+            - 'unexpected error cells-arity-mismatch at "<point extend=\"$a4.submittedResponse\"/>'
+            - "after step 5 (submit): shows"
 ```
 
 ```yaml case
