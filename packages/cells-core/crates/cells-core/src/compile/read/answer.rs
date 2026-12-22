@@ -329,6 +329,10 @@ impl SourceReader<'_> {
     /// literal `splitSymbols` and `functionSymbols`, read; none when it
     /// writes neither (or neither literally).
     pub(in crate::compile) fn list_read_opts(&self, el: NodeId) -> Option<crate::sym::ParseOpts> {
+        // A list with no node (one a module's attribute made) writes none.
+        if el == NodeId::NONE {
+            return None;
+        }
         let d = self.dast;
         let text = |name: &str| d.attr(el, name).and_then(|a| self.attr_text(a));
         let opts = crate::sym::ParseOpts {

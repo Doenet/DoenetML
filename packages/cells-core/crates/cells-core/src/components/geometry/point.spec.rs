@@ -21,6 +21,17 @@ spec! {
         expect { "P.x" = 3, "P.y" = 0 }
     }
 
+    // A repeat over a sequence counted literally splices its points too.
+    case "constrained to a line or the points of a repeat over a sequence" {
+        doenet r#"<graph><line name="l" hide>y = x + 7</line>
+                  <setup><sequence name="s" from="-3" to="3"/></setup>
+                  <repeat name="r" for="$s" valueName="n"><point hide>($n,$n+2)</point></repeat>
+                  <point name="P" xs="3 2"><constrainTo>$l $r</constrainTo></point></graph>"#;
+        expect { "P.x" = 1, "P.y" = 3 }
+        request { "P.x" = -2.5, "P.y" = 4.9 }
+        expect { "P.x" = -2.3, "P.y" = 4.7 }
+    }
+
     // Constraints to many points read more than most operators do: a
     // circle, then thirty points to attract to.
     case "on a circle, attracted to the points of a long repeat" {
