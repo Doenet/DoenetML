@@ -2136,8 +2136,9 @@ mod tests {
         // `splitSymbols` and `functionSymbols` (#2986).
         // A label's text with its elements shown (`children_shown`,
         // #2984) one more.
-        // `shows_correctness`, matching's item feedback (#3349), and
-        // `object_refs`, a constraint's objects read through a `<group>`
+        // `shows_correctness` reads whether an element writing no
+        // `showCorrectness` shows it, a matching's item feedback (#3349).
+        // `object_refs` reads a constraint's objects through a `<group>`
         // (PLACEMENT-1.2).
         const PLAN_CTX_METHODS: usize = 103;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");

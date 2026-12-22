@@ -2251,9 +2251,9 @@ impl<'a> Planning<'a> {
             Some((w, w_el)) => {
                 self.rd.refuse_when_elements(t, w_el)?;
                 // Each input a `$mi` names has a response, planned once.
-                for (m, scope) in self.rd.when_macros(t, w, w_el) {
+                for (m, scope) in form.when_macros(&self.rd, t)? {
                     // Planned when outlining made the responses.
-                    let p = match self.rd.when_ref(m) {
+                    let p = match self.rd.when_ref((t, scope, m)) {
                         Some(p) => p,
                         None => self.rd.plan_ref(&mut self.ar, t, scope, m)?,
                     };
@@ -2273,10 +2273,17 @@ impl<'a> Planning<'a> {
                     }
                 }
                 // Each such `$mi` is planned as its response when the
-                // condition plans it (`Settled::submitted`).
-                self.plan_when(t, w, w_el, compare)?;
-                self.plan_superseded_whens(t, &form.superseded);
-                wiring.hidden(Source::alias(Arg::Elem(w, when::Props::PORTS.value)))
+                // condition plans it (`Settled::submitted`). A copied when
+                // is planned in the copy, its references read there (ADR
+                // 0130): the when is its source's, planned there.
+                if form.copied_when() {
+                    let nodes = self.rd.value_content_nodes(t, w_el);
+                    self.plan_condition_content(t, form.e, &nodes, compare, &mut wiring)?
+                } else {
+                    self.plan_when(t, w, w_el, compare)?;
+                    self.plan_superseded_whens(t, &form.superseded);
+                    wiring.hidden(Source::alias(Arg::Elem(w, when::Props::PORTS.value)))
+                }
             }
             None if form.from_text => {
                 return Err(Error::Unsupported(

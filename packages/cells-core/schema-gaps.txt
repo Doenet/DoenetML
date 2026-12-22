@@ -1656,7 +1656,6 @@ repeat@indexName                   #2866
 repeat@type                        #2866
 repeat@valueName                   #2866
 repeat.styleNumber                 #2866
-repeatForSequence@exclude          #2866
 repeatForSequence.styleNumber      #2866
 rightHandSide.draggable            #2866
 rightHandSide.matrixSize           #2866

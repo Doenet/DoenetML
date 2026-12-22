@@ -418,26 +418,6 @@ doenetML: |
     </choiceInput>
     <p name="p"><sort>$ci.choiceTexts</sort> | $ci.numChoices | <boolean>$ci.choiceTexts[1] = a and $ci.choiceTexts[2] = b and $ci.choiceTexts[3] = c and $ci.choiceTexts[4] = d and $ci.choiceTexts[5] = e and $ci.choiceTexts[6] = f and $ci.choiceTexts[7] = g and $ci.choiceTexts[8] = h and $ci.choiceTexts[9] = i and $ci.choiceTexts[10] = j</boolean></p>
 expect: { shows: "[] a, b, c, d, e, f, g, h, i, j | 10 | false" }
-expectedFailures:
-    cells:
-        ref: "#2995"
-        reason: "choiceTexts and numChoices are not properties"
-        fails:
-            - "after the load (variant 1): shows"
-            - "after the load (variant 2): shows"
-            - "after the load (variant 3): shows"
-            - "after the load (variant 4): shows"
-            - "after the load (variant 5): shows"
-            - 'after the load (variant 1): unexpected error cells-unsupported at "<sort>$ci.choiceTexts</sort>"'
-            - 'after the load (variant 1): unexpected error cells-unsupported at "<boolean>$ci.choiceTexts[1] = a and $ci.choiceTexts[2] = b and $ci.choiceTexts[3] = c and $ci.choiceTexts[4] = d and $ci.choiceTexts[5] = e and $ci.choiceTexts[6] = f and $ci.choiceTexts[7] = g and $ci.choiceTexts[8] = h and $ci.choiceTexts[9] = i and $ci.choiceTexts[10] = j</boolean>"'
-            - 'after the load (variant 2): unexpected error cells-unsupported at "<sort>$ci.choiceTexts</sort>"'
-            - 'after the load (variant 2): unexpected error cells-unsupported at "<boolean>$ci.choiceTexts[1] = a and $ci.choiceTexts[2] = b and $ci.choiceTexts[3] = c and $ci.choiceTexts[4] = d and $ci.choiceTexts[5] = e and $ci.choiceTexts[6] = f and $ci.choiceTexts[7] = g and $ci.choiceTexts[8] = h and $ci.choiceTexts[9] = i and $ci.choiceTexts[10] = j</boolean>"'
-            - 'after the load (variant 3): unexpected error cells-unsupported at "<sort>$ci.choiceTexts</sort>"'
-            - 'after the load (variant 3): unexpected error cells-unsupported at "<boolean>$ci.choiceTexts[1] = a and $ci.choiceTexts[2] = b and $ci.choiceTexts[3] = c and $ci.choiceTexts[4] = d and $ci.choiceTexts[5] = e and $ci.choiceTexts[6] = f and $ci.choiceTexts[7] = g and $ci.choiceTexts[8] = h and $ci.choiceTexts[9] = i and $ci.choiceTexts[10] = j</boolean>"'
-            - 'after the load (variant 4): unexpected error cells-unsupported at "<sort>$ci.choiceTexts</sort>"'
-            - 'after the load (variant 4): unexpected error cells-unsupported at "<boolean>$ci.choiceTexts[1] = a and $ci.choiceTexts[2] = b and $ci.choiceTexts[3] = c and $ci.choiceTexts[4] = d and $ci.choiceTexts[5] = e and $ci.choiceTexts[6] = f and $ci.choiceTexts[7] = g and $ci.choiceTexts[8] = h and $ci.choiceTexts[9] = i and $ci.choiceTexts[10] = j</boolean>"'
-            - 'after the load (variant 5): unexpected error cells-unsupported at "<sort>$ci.choiceTexts</sort>"'
-            - 'after the load (variant 5): unexpected error cells-unsupported at "<boolean>$ci.choiceTexts[1] = a and $ci.choiceTexts[2] = b and $ci.choiceTexts[3] = c and $ci.choiceTexts[4] = d and $ci.choiceTexts[5] = e and $ci.choiceTexts[6] = f and $ci.choiceTexts[7] = g and $ci.choiceTexts[8] = h and $ci.choiceTexts[9] = i and $ci.choiceTexts[10] = j</boolean>"'
 ```
 
 ```yaml case
@@ -450,16 +430,6 @@ expect: {}
 steps:
     - { do: load, variant: 1, expect: { showsOf: [{ name: p, shows: "«x», «y» | a, b" }] } }
     - { do: load, variant: 2, expect: { showsOf: [{ name: p, shows: "«y», «x» | a, b" }] } }
-expectedFailures:
-    cells:
-        ref: "#2995"
-        reason: "choiceTexts is not a property; the choices are drawn in written order in every variant (#3690)"
-        fails:
-            - "after step 1 (load): p shows"
-            - "after step 2 (load): p shows"
-            - 'after the load: unexpected error cells-unsupported at "<sort>$ci.choiceTexts</sort>"'
-            - 'after step 1 (load): unexpected error cells-unsupported at "<sort>$ci.choiceTexts</sort>"'
-            - 'after step 2 (load): unexpected error cells-unsupported at "<sort>$ci.choiceTexts</sort>"'
 ```
 
 ```yaml case
@@ -472,16 +442,6 @@ expect: {}
 steps:
     - { do: load, variant: 1, expect: { showsOf: [{ name: p, shows: "«x», «y», c | a, b, c" }] } }
     - { do: load, variant: 2, expect: { showsOf: [{ name: p, shows: "«y», «x», c | a, b, c" }] } }
-expectedFailures:
-    cells:
-        ref: "#2995"
-        reason: "choiceTexts is not a property; the choices are drawn in written order in every variant (#3690)"
-        fails:
-            - "after step 1 (load): p shows"
-            - "after step 2 (load): p shows"
-            - 'after the load: unexpected error cells-unsupported at "<sort>$ci.choiceTexts</sort>"'
-            - 'after step 1 (load): unexpected error cells-unsupported at "<sort>$ci.choiceTexts</sort>"'
-            - 'after step 2 (load): unexpected error cells-unsupported at "<sort>$ci.choiceTexts</sort>"'
 ```
 
 ```yaml case
@@ -507,17 +467,6 @@ steps:
           shows: "[none of these] «first», none of these"
           references:
               - { ref: $ci.selectedIndex, value: 4 }
-expectedFailures:
-    cells:
-        ref: "#3690"
-        reason: "preserveLastChoice and choiceTexts are not properties (#2995)"
-        fails:
-            - "after the load (variant 1): shows"
-            - "after step 1 (choose) (variant 1): shows"
-            - "after the load (variant 2): shows"
-            - "after step 1 (choose) (variant 2): shows"
-            - "after the load (variant 3): shows"
-            - "after step 1 (choose) (variant 3): shows"
 ```
 
 ## Starting chosen

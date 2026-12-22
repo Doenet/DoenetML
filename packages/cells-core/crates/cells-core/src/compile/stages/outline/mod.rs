@@ -721,6 +721,16 @@ impl<'a> Outlining<'a> {
                 })
             })
             .typed(typed);
+        // A sequence of numbers that excludes some, written literally, is
+        // counted when compiled (#3003).
+        let component_type = if typed == crate::components::values::typed_sequence::SeqKind::Number
+            && d.attr_peek(el, "exclude")
+                .is_some_and(|a| self.rd().attr_text(a).is_some())
+        {
+            component_type.excluding()
+        } else {
+            component_type
+        };
         // math-operators group: a `<substitute type="text">` is its text
         // type, told from its literal `type` (ADR 0032).
         let component_type =

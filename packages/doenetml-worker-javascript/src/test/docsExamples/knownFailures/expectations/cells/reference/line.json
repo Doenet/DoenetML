@@ -43,7 +43,7 @@
         ]
     },
     "reference/line.mdx#dafb9ea610": {
-        "ref": "#3326",
+        "ref": "#2999",
         "reason": "the intercepts are right, but a request on each point cannot land (its coordinate reads the line twice), and the core warns so",
         "fails": [
             "after the load: unexpected warning cells-request-reaches-its-source-twice at \"<point styleNumber=\\\"2\\\">",
