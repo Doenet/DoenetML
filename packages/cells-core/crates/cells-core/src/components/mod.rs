@@ -2586,7 +2586,14 @@ mod tests {
         // set or an interval isn't a point's coordinates (#3327).
         // `warn_decided`: such content written literally is a warning,
         // though its code is the current core's info (#3327).
-        const PLAN_CTX_METHODS: usize = 156;
+        // `ref_function_symbols`: the references a one-input operator
+        // over math reads as function symbols in its text, as a
+        // `<math>`'s `referencesAreFunctionSymbols` (#2986).
+        // `read_as`: an operator's expression read as its text operands
+        // are, a `<sum splitSymbols="false">`'s.
+        // `operator_attr_text`: how an operator over math reads its text,
+        // as written or as an operator it is written in says.
+        const PLAN_CTX_METHODS: usize = 159;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text
