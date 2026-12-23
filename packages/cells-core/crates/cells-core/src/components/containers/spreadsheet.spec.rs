@@ -1,5 +1,5 @@
 //! `<spreadsheet>`: its cells placed when built, and the grid of places it
-//! owns (ADR 0133).
+//! owns (ADR 0134).
 
 use crate::spec;
 
