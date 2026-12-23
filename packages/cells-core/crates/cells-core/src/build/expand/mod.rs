@@ -1532,8 +1532,20 @@ impl<'c> Builder<'c> {
             .iter()
             .map(|(&c, fs)| (c, fs.iter().map(|f| f.0).collect()))
             .collect();
+        // Whose a target is: that of the end of its aliases (#4557: a
+        // `fixed` extend's alias through a slot no component owns to its
+        // source's state kept the alias, so the hold held the source).
+        let end = |b: &Self, mut t: SlotId| {
+            for _ in 0..b.sources.len() {
+                match b.sources[t.index()] {
+                    BuiltSource::Alias(next) if next != t => t = next,
+                    _ => break,
+                }
+            }
+            t
+        };
         let own = |b: &Self, comp: CompIdx, t: SlotId| {
-            let owner = b.slot_comp[t.index()];
+            let owner = b.slot_comp[end(b, t).index()];
             owner == comp
                 || owner == CompIdx::NONE
                 || (flags_of.contains_key(&owner) && flags_of.get(&owner) == flags_of.get(&comp))
