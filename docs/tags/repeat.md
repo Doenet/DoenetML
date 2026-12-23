@@ -1664,15 +1664,4 @@ expect: { shows: "[] [answer] 0" }
 steps:
     - { do: typeMath, name: mi, value: x, expect: { shows: "[x] [answer] 0" } }
     - { do: submit, name: a, expect: { shows: "[x] [answer] 2" } }
-expectedFailures:
-    cells:
-        ref: "#3715"
-        reason: "a repeat inside a when is refused: the answer is an error box, and submitting it throws"
-        fails:
-            - 'after the load: shows'
-            - 'after step 1 (typeMath): shows'
-            - 'after the load: unexpected error doenet-w0104 at "$v"'
-            - 'after step 1 (typeMath): unexpected error doenet-w0104 at "$v"'
-            - 'after step 2 (submit): shows'
-            - 'after step 2 (submit): unexpected error doenet-w0104 at "$v"'
 ```
