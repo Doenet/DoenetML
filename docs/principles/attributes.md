@@ -262,6 +262,37 @@ steps:
       expect: { shows: "[graph] [1] [-8] 1 -8" }
 ```
 
+```yaml case
+name: an m's, an me's and an md's disabled is read, written by a bound input, and held once fixed
+principle: [ATTRIBUTES-2.1, PROPERTIES-2.1, INHERITANCE-1.1]
+doenetML: |
+    <m name="a" fixed="$fx">x</m><me name="b" fixed="$fx">y</me><md name="c" fixed="$fx"><mrow>z</mrow></md><m name="d" disabled>w</m>
+    <p>$a.disabled $b.disabled $c.disabled $d.disabled</p>
+    <booleanInput name="ia" bindValueTo="$a.disabled"/><booleanInput name="ib" bindValueTo="$b.disabled"/><booleanInput name="ic" bindValueTo="$c.disabled"/>
+    <booleanInput name="fx"/>
+expect: { shows: "x y \\notag z w false false false true [false] [false] [false] [false]" }
+steps:
+    - { do: setBoolean, name: ia, value: true, expect: { shows: "x y \\notag z w true false false true [true] [false] [false] [false]" } }
+    - { do: setBoolean, name: ib, value: true, expect: { shows: "x y \\notag z w true true false true [true] [true] [false] [false]" } }
+    - { do: setBoolean, name: ic, value: true, expect: { shows: "x y \\notag z w true true true true [true] [true] [true] [false]" } }
+    - { do: setBoolean, name: fx, value: true, expect: { shows: "x y \\notag z w true true true true [true] [true] [true] [true]" } }
+    - { do: setBoolean, name: ia, value: false, expect: { shows: "x y \\notag z w true true true true [true] [true] [true] [true]" } }
+    - { do: setBoolean, name: ib, value: false, expect: { shows: "x y \\notag z w true true true true [true] [true] [true] [true]" } }
+    - { do: setBoolean, name: ic, value: false, expect: { shows: "x y \\notag z w true true true true [true] [true] [true] [true]" } }
+expectedFailures:
+    cells:
+        ref: "#2982"
+        reason: "disabled isn't supported on <m>, <me> or <md>: an error where it is written, and no disabled property"
+        fails:
+            - "after the load: shows"
+            - "(setBoolean): shows"
+            - 'unexpected error cells-unsupported-attribute at "<m name=\"d\" disabled>w</m>"'
+            - 'unexpected error cells-unknown-prop at "$a.disabled"'
+            - 'unexpected error cells-unknown-prop at "$b.disabled"'
+            - 'unexpected error cells-unknown-prop at "$c.disabled"'
+            - 'unexpected error cells-unknown-prop at "$d.disabled"'
+```
+
 ### ATTRIBUTES-1.2: an attribute that is exactly one reference reads as that reference
 
 **Rule.** An attribute whose whole value is one reference (`hide="$b"`, `xMin="$n"`) is the value
