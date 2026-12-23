@@ -1167,9 +1167,7 @@ expectedFailures:
         ref: "#3826"
         reason: "type on a repeat is refused, and a name after the value is an unknown property"
         fails:
-            - 'after the load: no error at "$e.P" quoting ["$e.P"]'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<repeat for=\"$l\" type=\"text\" valueName=\"e\"><list>$e.P</list></repeat>"'
-            - 'after the load: unexpected error cells-unknown-prop at "$e.P"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "type=\"text\""'
 ```
 
 ```yaml case

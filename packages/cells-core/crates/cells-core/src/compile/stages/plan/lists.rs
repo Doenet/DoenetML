@@ -64,6 +64,16 @@ impl<'a> Planning<'a> {
         splice
     }
 
+    /// How many entries plan `p`, planned from template `t`, names when it
+    /// names a static sequence; None when it names one value. Records
+    /// nothing (unlike [`Self::splice`]).
+    pub(super) fn static_entries(&self, t: TemplateId, p: RefId) -> Option<usize> {
+        match self.splice_within(t, p, &mut Vec::new(), false) {
+            Splice::Entries(n) => Some(n),
+            _ => None,
+        }
+    }
+
     /// An error at reference `p`, planned from template `t`, when it is a
     /// literal index past an end the DoenetML fixes (`$l[5]` of a list of
     /// three), which names nothing in any state (DIAGNOSTICS-2.7).

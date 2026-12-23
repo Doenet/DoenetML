@@ -148,6 +148,41 @@ export function decideAnswerTypesAtLoad({
     });
     const { namesList } = collections;
 
+    // A `forAnswer` naming a component that isn't an `<answer>`: the input
+    // is for no answer, a warning at the attribute (#3686).
+    for (const component of allComponents(serializedComponents)) {
+        const attribute: any = attributeOf(component, "forAnswer");
+        if (attribute?.type !== "references") {
+            continue;
+        }
+        for (const reference of attribute.references ?? []) {
+            const ref: any =
+                typeof reference === "object" && reference?.extending
+                    ? unwrapSource(reference.extending)
+                    : undefined;
+            if (
+                !ref ||
+                ref.nodeIdx < 0 ||
+                (ref.unresolvedPath ?? []).length > 0
+            ) {
+                continue;
+            }
+            const target = referents.componentsByIdx.get(ref.nodeIdx);
+            if (!target || target.componentType === "answer") {
+                continue;
+            }
+            diagnostics.push({
+                ...codedDiagnostic({
+                    type: "warning",
+                    code: "doenet-w0270",
+                    args: { componentType: target.componentType },
+                }),
+                position: attribute.position ?? component.position,
+                sourceDoc: component.sourceDoc,
+            });
+        }
+    }
+
     function inherits(componentType: string, base: string) {
         return componentInfoObjects.isInheritedComponentType({
             inheritedComponentType: componentType,

@@ -175,9 +175,13 @@ async function snapshot(page) {
         const D = document.querySelector(".doenet-document");
         if (!D) return [];
         const out = [];
-        // An id React's `useId` made differs from one load to the next:
-        // such a control is named by its place instead.
-        const stable = (id) => (id && !/^_r_|^:r|^«r/.test(id) ? id : null);
+        // An id React's `useId` made differs from one load to the next,
+        // as does an opaque id the cells core gives a component that
+        // hides its authored order (`_oid_`, keyed by the host's entropy:
+        // a matching's selects, CORE-REQUESTS row 64): such a control is
+        // named by its place instead.
+        const stable = (id) =>
+            id && !/^_r_|^:r|^«r|^_oid_/.test(id) ? id : null;
         let place = 0;
         const name = (el) =>
             stable(el.id) ||
@@ -207,7 +211,7 @@ async function snapshot(page) {
     // a fresh one in order, and can keep a label twice where a fresh
     // board draws it once: each run of a board's labels is compared as a
     // set.
-    const lines = nodes.map(
+    const lines = viewerOnly(nodes).map(
         (n) => `${"  ".repeat(n.d)}${n.sig}|${n.text ?? ""}`,
     );
     const out = [];
@@ -222,6 +226,48 @@ async function snapshot(page) {
         }
     }
     return { nodes: out, controls };
+}
+
+/**
+ * The drawn elements less what the viewer keeps for itself, which no saved
+ * state holds and a reload rightly starts afresh (SAVING-2.1 restores the
+ * reader's work and what a hint or a solution showed, not the viewer's
+ * own state):
+ * - whether a description's disclosure is open, and its open content
+ *   (description: "each place a description is drawn opens and closes on
+ *   its own, as the reader's viewer keeps it: the core has no state for
+ *   it");
+ * - which tab of the diagnostics panel is shown, and its content, the
+ *   viewer's panel about the document (the diagnostics themselves are
+ *   restored, DIAGNOSTICS-2.6, and are compared where they are drawn);
+ * - the class names CodeMirror generates for its styles (`ͼ1z`), which
+ *   follow its focus and theme, not the code typed.
+ */
+function viewerOnly(nodes) {
+    const out = [];
+    let skipBelow = -1;
+    for (const n of nodes) {
+        if (skipBelow >= 0 && n.d > skipBelow) continue;
+        skipBelow = -1;
+        if (
+            /(^|\.)(description-popover|diagnostic-panel)([.\[]|$)/.test(n.sig)
+        ) {
+            skipBelow = n.d;
+            continue;
+        }
+        let sig = n.sig.replace(/\.ͼ[0-9a-z]+/g, "");
+        if (/description-popover-button/.test(sig)) {
+            sig = sig.replace(/ ?aria-expanded=(true|false)/, "");
+        }
+        // The diagnostics panel's tab buttons: which is selected.
+        if (/diagnostic-tab-trigger/.test(sig)) {
+            sig = sig
+                .replace(/ ?aria-selected=(true|false)/, "")
+                .replace(/ ?tabindex=-?\d+/, "");
+        }
+        out.push({ ...n, sig });
+    }
+    return out;
 }
 
 /** Where two snapshots first differ, or null when they match. */
