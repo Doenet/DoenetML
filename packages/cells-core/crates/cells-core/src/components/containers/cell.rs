@@ -60,7 +60,13 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         .sole_literal_text()
         .filter(|_| typed && !content.is_empty());
     let typed_over = typed && (content.is_empty() || literal.is_some());
-    let (text, nodes) = if let Some(id) = literal {
+    // A cell that extends a place of a spreadsheet (`<cell
+    // extend="$s.cells[2][1]"/>`) holds that place's text, not typed over.
+    let place = ctx.place_text();
+    let typed_over = typed_over && place.is_none();
+    let (text, nodes) = if let Some(p) = place {
+        (Wire::from(Source::reference(p)), Vec::new())
+    } else if let Some(id) = literal {
         (Wire::given_text(GivenId::Children(0), id), content)
     } else if !content.is_empty() {
         let text = ctx
@@ -86,7 +92,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         ctx.content_math(&nodes)
     };
     let (math, number) = match math {
-        _ if typed_over => {
+        _ if typed_over || place.is_some() => {
             let at = Props::PORTS;
             (
                 Wire::computed(OpSpec::Sym(SymKind::TextAsMath), vec![at.text]),
