@@ -3322,6 +3322,64 @@ fn a_click_on_an_extend_is_its_own() {
     assert_eq!(doc.value("n", "value"), Some(1.0));
 }
 
+/// The elements a paragraph draws its references as: each one's name and
+/// its LaTeX.
+fn drawn_as(doc: &Document, name: &str) -> Vec<(String, String)> {
+    let (v, root) = view(doc, DisplayFlags::default());
+    let FlatDastElement::Element { children, .. } = element(&root, &v, doc, name) else {
+        panic!("an error box");
+    };
+    children
+        .iter()
+        .filter_map(|c| match c {
+            FlatDastContent::Element(e) => Some(e.id),
+            FlatDastContent::Text(_) => None,
+        })
+        .map(|id| match &root.elements[&id] {
+            FlatDastElement::Element { name, data, .. } => (
+                name.clone(),
+                data.props
+                    .get("latex")
+                    .and_then(Value::as_str)
+                    .unwrap_or("")
+                    .to_string(),
+            ),
+            FlatDastElement::Error { .. } => panic!("an error box"),
+        })
+        .collect()
+}
+
+/// A value the current core makes a math of where a reference names it is
+/// drawn as a math, though the cells core holds a number: a circle's
+/// radius and diameter, a segment's length, a list operator's entry (its
+/// `listEntryComponentType`), the entry keeping the list's digits. A
+/// point's coordinate, a number there too, stays one, and so does a
+/// number list's entry (CORE-REQUESTS row 117).
+#[test]
+fn a_value_the_current_core_makes_a_math_of_is_drawn_as_a_math() {
+    let doc = load(
+        r#"<graph><circle name="c" radius="3/2"/><lineSegment name="s" slope="1" length="4"/>
+             <point name="P">(1,2)</point></graph>
+           <numberList name="growth">1.05 1.03 1.08 0.97</numberList>
+           <cumulativeProduct name="total" displayDigits="4">$growth</cumulativeProduct>
+           <p name="maths">$c.radius $c.diameter $s.length $total[4]</p>
+           <p name="numbers">$P.x $growth[2]</p>"#,
+    )
+    .unwrap();
+    let maths = drawn_as(&doc, "maths");
+    assert_eq!(
+        maths.iter().map(|(n, _)| n.as_str()).collect::<Vec<_>>(),
+        ["math", "math", "math", "math"]
+    );
+    assert_eq!(maths[0].1, "1.5");
+    assert_eq!(maths[3].1, "1.133");
+    let numbers = drawn_as(&doc, "numbers");
+    assert_eq!(
+        numbers.iter().map(|(n, _)| n.as_str()).collect::<Vec<_>>(),
+        ["number", "number"]
+    );
+}
+
 /// A label written in a caption, a title or code text labels nothing: it is
 /// drawn where it is written, as DoenetViewer draws it.
 #[test]
@@ -3418,4 +3476,35 @@ fn an_image_in_a_graph_has_an_anchor_and_a_width_for_the_graph() {
         props(element(&root, &v, &doc, "s"))["numericalAnchor"],
         serde_json::json!([-5.0, -4.0])
     );
+}
+
+/// The LaTeX typed into a math input is saved with its edit: after a
+/// reload its field shows it as typed, not the value's own LaTeX, while
+/// the value is still that edit; once the value changes otherwise, the
+/// value's LaTeX (CORE-REQUESTS row 92).
+#[test]
+fn a_math_inputs_typed_latex_comes_back_after_a_reload() {
+    let src =
+        r#"<mathInput name="mi" prefill="x"/><updateValue name="uv" target="$mi" newValue="y"/>"#;
+    let mut doc = load(src).unwrap();
+    let mi = doc.resolve_path("mi").unwrap();
+    let typed = r"\frac{x2x^{2}}{3}";
+    let h = doc.parse_math_latex_for(mi, typed).unwrap();
+    let id = doc.typed_text(typed);
+    doc.act(mi, "updateImmediateValue", &[h, id]);
+    doc.act(mi, "updateValue", &[]);
+    let saved = doc.save_state();
+    let mut fresh = load(src).unwrap();
+    fresh.restore_state(&saved).unwrap();
+    let (v, root) = view(&fresh, DisplayFlags::default());
+    let p = props(element(&root, &v, &fresh, "mi"));
+    assert_eq!(p["rawRendererValue"], typed);
+    assert_ne!(p["latex"], typed);
+    // The value changed from elsewhere: its own LaTeX.
+    let uv = fresh.resolve_path("uv").unwrap();
+    fresh.act(uv, "updateValue", &[]);
+    let (v, root) = view(&fresh, DisplayFlags::default());
+    let p = props(element(&root, &v, &fresh, "mi"));
+    assert_eq!(p["rawRendererValue"], p["latex"]);
+    assert_eq!(p["text"], "y");
 }

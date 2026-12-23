@@ -2332,12 +2332,6 @@ doenetML: |
   <p><list>$c1.x</list>|<list extend="$c1.x"/>|<list>$c2.y</list>|<list extend="$c2.y"/>|<list>$c3.z</list>|<list extend="$c3.z"/></p>
 expect:
   shows: "true 1, 2 1, 2 1, 2 1, 2|1, 2|1, 2|1, 2|1, 2|1, 2"
-expectedFailures:
-  cells:
-    ref: "#3840"
-    reason: "an extend of a list through a branch interface shows its positions (0, 1), not its items"
-    fails:
-      - 'after the load: shows'
 ```
 
 ```yaml case

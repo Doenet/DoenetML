@@ -27,6 +27,19 @@ spec! {
         expect { "ci.selectedIndex" = 1, "ci.preliminaryIndex" = 1 }
     }
 
+    // A sort among the choices orders them by their text when compiled,
+    // and a shuffle draws its run's order at load, the rest in place
+    // (#3694).
+    case "a sort and a shuffle among the choices order them" {
+        doenet r#"<choiceInput name="s"><label>s</label><sort sortByProp="text"><choice>mouse</choice><choice>dog</choice><choice>cat</choice></sort></choiceInput>
+                  <choiceInput name="h"><label>h</label><choice>first</choice><shuffle><choice>a</choice><choice>b</choice></shuffle><choice>last</choice></choiceInput>"#;
+        expect { "s.choiceOrder" = [3, 2, 1] }
+        request { "s.selectedIndex" = 1 }
+        expect { "s.selectedValue" = "cat" }
+        request { "h.selectedIndex" = 4 }
+        expect { "h.selectedValue" = "last" }
+    }
+
     case "a request naming no choice chooses none" {
         doenet r#"<choiceInput name="ci"><label>c</label><choice>a</choice><choice>b</choice><choice>c</choice></choiceInput>"#;
         request { "ci.selectedIndex" = 2 }

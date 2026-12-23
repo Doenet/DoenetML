@@ -13,9 +13,8 @@
         "reason": "draggable and hide are unsupported attributes on a line: error boxes, the line can be dragged, and it is still drawn when hidden",
         "fails": [
             "after the load: renders lineA: movable",
-            "after the load: unexpected error cells-unsupported-attribute at \"<line \\n    name=\\\"lineA\\\" \\n    layer=\\\"1\\\" \\n    styleNumber=\\\"3\\\" \\n    applyStyleToLabel \\n    labelIsName \\n    hide=\\\"$hideLineA\\\" \\n    draggable=\\\"false\\\">\\n      y = x\\n    </line>\": attribute 'draggable'",
             "after step 1 (setBoolean): shows",
-            "after step 1 (setBoolean): unexpected error cells-unsupported-attribute at \"<line \\n    name=\\\"lineA\\\" \\n    layer=\\\"1\\\" \\n    styleNumber=\\\"3\\\" \\n    applyStyleToLabel \\n    labelIsName \\n    hide=\\\"$hideLineA\\\" \\n    draggable=\\\"false\\\">\\n      y = x\\n    </line>\": attribute 'draggable'"
+            "unexpected error cells-unsupported-attribute at \"draggable=\\\"false\\\"\""
         ]
     },
     "reference/line.mdx#7b474498e0": {
