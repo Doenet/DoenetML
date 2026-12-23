@@ -1260,7 +1260,13 @@ impl ComponentType {
                 ("nextControlPoints", ListOf(Point)),
             ],
             PointListEntry => &[],
-            PiecewiseFunction => &[],
+            // How it evaluates, as a `<function>`'s (#2866).
+            PiecewiseFunction => &[
+                ("symbolic", Is(Boolean)),
+                ("numInputs", Is(Integer)),
+                ("numOutputs", Is(Integer)),
+                ("variablesExpr", Code),
+            ],
             // How its function evaluates, as a `<function>`'s (#2866).
             ClampFunction | WrapFunctionPeriodic => &[
                 ("symbolic", Is(Boolean)),

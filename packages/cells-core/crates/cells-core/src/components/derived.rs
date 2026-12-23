@@ -1251,7 +1251,11 @@ pub(crate) const DERIVED: &[Derived] = &[
     // core's `variables`: its variable, or the entries of the tuple of them
     // a function of several takes.
     shape_row(
-        &[ComponentType::Function, ComponentType::Derivative],
+        &[
+            ComponentType::Function,
+            ComponentType::Derivative,
+            ComponentType::PiecewiseFunction,
+        ],
         "variables",
         SymKind::EntriesList,
         &["variablesExpr"],
