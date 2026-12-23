@@ -3834,17 +3834,17 @@ expect:
 expectedFailures:
     cells:
         ref: "#3668"
-        reason: "a group or select in an award is cells-unsupported, and a collect can't be copied, so no warning at the list"
+        reason: "a group or select in an award is cells-unsupported, and a group holding a copy of a text collect is no value (cells-no-default-prop), so no warning at the list"
         fails:
             - "after the load: shows"
             - 'after the load: no warning at "<list type=\"text\">a b</list>"'
             - 'after the load: no warning at "<list type=\"text\">c d</list>"'
             - 'after the load: no warning at "<list type=\"text\">e f</list>"'
-            - 'after the load: unexpected error cells-uncopyable-type at "$c"'
             - 'after the load: unexpected error cells-unsupported at "<answer><mathInput/><award><group><group><'
             - 'after the load: unexpected error cells-unsupported at "<answer><mathInput/><award><group><list'
             - 'after the load: unexpected error cells-unsupported at "<answer><mathInput/><award><select><'
             - 'after the load: unexpected error cells-unsupported at "<answer><mathInput/><award><group><select><'
+            - "after the load: unexpected error cells-no-default-prop at \"<award>$gr</award>\""
 ```
 
 ```yaml case

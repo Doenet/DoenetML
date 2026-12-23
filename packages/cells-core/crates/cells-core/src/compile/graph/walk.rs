@@ -573,7 +573,7 @@ impl<'c> Stamp<'c> {
             }
             let spec = crate::components::derived::DERIVED[op as usize].spec;
             let node = self.op(t, spec, inputs);
-            if crate::components::derived::matrix_line(op).is_some() {
+            if crate::components::derived::indexed_in_handle(op) {
                 let (mut nodes, mut label) = (vec![Some(node)], label);
                 for entry in &entries {
                     (nodes, label) = self.entry_of(&nodes, entry, label, t);

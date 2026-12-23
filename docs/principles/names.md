@@ -263,13 +263,6 @@ expect:
 name: a reference can name its own ancestor, though the name is ambiguous elsewhere
 doenetML: <p name="x">a $x.hidden</p><p name="x">b</p>
 expect: { shows: a false b }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "two components named alike are an error (`cells-duplicate-name`)"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-duplicate-name at "<p name=\"x\">b</p>"'
 ```
 
 ```yaml case
@@ -781,12 +774,6 @@ steps:
       name: h
       value: y
       expect: { shows: "[y] [x] y + 1" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a child written inside a copy finds the copied content"
-        fails:
-            - "after step 1 (typeMath): shows"
 ```
 
 ```yaml case
@@ -795,12 +782,6 @@ doenetML: <p><repeat name="r" for="1 2" valueName="v"><number>$v</number></repea
 expect:
     diagnostics:
         - { level: error, marks: $v, code: doenet-e0104 }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a child written inside a copy of a repeat sees the source's valueName: the copy's body is rebuilt as one template"
-        fails:
-            - 'after the load: no error at "$v"'
 ```
 
 ```yaml case
@@ -819,11 +800,9 @@ expect:
 expectedFailures:
     cells:
         ref: "#3163"
-        reason: "a component in a function reference's arguments is unsupported"
+        reason: "a function reference that names nothing shows a blank beside its error box, not the box alone"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "$$f(<math name=\"m\">x</math>)"'
-            - 'after the load: unexpected error doenet-w0104 at "$m"'
 ```
 
 ```yaml case

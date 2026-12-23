@@ -320,6 +320,10 @@ pub(crate) struct Made {
     /// The component it belongs to without being its child: a stand-in's
     /// choice.
     pub(crate) owner: Option<Comp>,
+    /// The collect it copies, whose gathered items are its children, as
+    /// the build gives a copy of a collect copies of them (CORE-REQUESTS
+    /// row 97).
+    pub(crate) gathers_of: Option<Comp>,
 }
 
 /// A component as the stamping knows it: an element of a template, or a
@@ -980,6 +984,7 @@ impl<'c> Stamp<'c> {
             kind,
             children: Vec::new(),
             owner: None,
+            gathers_of: None,
         });
         m
     }
@@ -1786,6 +1791,9 @@ impl<'c> Stamp<'c> {
     pub(super) fn children(&self, c: Comp) -> Vec<Comp> {
         let Comp::Elem(t, e) = c else {
             let Comp::Made(m) = c else { unreachable!() };
+            if let Some(of) = self.g.made[m as usize].gathers_of {
+                return self.children(of);
+            }
             return self.g.made[m as usize].children.clone();
         };
         let row = self.c.plans.templates[t.index()].row(e);

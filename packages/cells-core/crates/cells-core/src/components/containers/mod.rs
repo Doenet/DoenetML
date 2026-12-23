@@ -385,6 +385,9 @@ pub(crate) mod inline_math {
         props {
             latex: by_planner { text, derived },
             text: by_planner { text, derived },
+            // Its LaTeX read as math: what a `<math>` reads of it (as
+            // `<math><m>x^2</m></math>`, #3163).
+            math: by_planner,
             // Planned as a display setting is (ADR 0071).
             hide: display,
             ..anchor
@@ -395,7 +398,8 @@ pub(crate) mod inline_math {
     fn plan(ctx: &mut PlanCtx<'_, '_>) -> crate::error::Result<ElemWiring> {
         let mut wiring = ElemWiring::of(ctx.component_type());
         let (latex, text) = super::notation::latex_and_text(ctx, &mut wiring, None)?;
-        wiring.set_planned(Planned { latex, text });
+        let math = super::notation::math_of_latex(ctx, &mut wiring)?;
+        wiring.set_planned(Planned { latex, text, math });
         Ok(wiring)
     }
 }
