@@ -47,9 +47,9 @@ component! {
         // Its label as text (INHERITANCE-1.9; `plan_label`).
         label: display { text },
         labelIsName: echo("false"),
-        // Whether it has focus: the core follows no focus, as an answer's
-        // `focused` says, so never; no attribute gives it.
-        focused: echo("false"),
+        // Whether the reader's focus is in it: written by its
+        // `focusChanged`, never saved (`Document::save_state`).
+        focused: by_planner { interactive, boolean },
         showSizeControls: echo("true"),
         format: echo_choice(&["text", "latex"]),
         splitSymbols: echo("true"),
@@ -79,7 +79,8 @@ component! {
         defaultEntry: Content,
         format: Text,
     }
-    params { VALUE_CHANGED }
+    actions { focusChanged: crate::components::inputs::focus_changed [Edit] }
+    params { VALUE_CHANGED, FOCUSED }
     children: None,
     planner: Plan(plan),
 }
@@ -121,9 +122,9 @@ pub(crate) mod bound {
             // Its label as text (INHERITANCE-1.9; `plan_label`).
             label: display { text },
             labelIsName: echo("false"),
-            // Whether it has focus: the core follows no focus, as an answer's
-            // `focused` says, so never; no attribute gives it.
-            focused: echo("false"),
+            // Whether the reader's focus is in it: written by its
+            // `focusChanged`, never saved (`Document::save_state`).
+            focused: by_planner { interactive, boolean },
             showSizeControls: echo("true"),
             format: echo_choice(&["text", "latex"]),
             splitSymbols: echo("true"),
@@ -148,7 +149,8 @@ pub(crate) mod bound {
             defaultEntry: Written,
             format: Written,
         }
-        params { VALUE_CHANGED, MEMORY }
+        actions { focusChanged: crate::components::inputs::focus_changed [Edit] }
+        params { VALUE_CHANGED, MEMORY, FOCUSED }
         children: None,
         planner: Plan(plan),
     }
@@ -179,6 +181,7 @@ pub(crate) mod bound {
         };
         wiring.set_planned(Planned {
             valueChanged: Wire::param(param::VALUE_CHANGED, 0.0),
+            focused: Wire::param(param::FOCUSED, 0.0),
             value: Wire::computed(OpSpec::Sym(SymKind::Evaluate), vec![at.expr]),
             expr: Source::aggregate(super::grid(at.numRows, at.numColumns)).into(),
             numRows: size(false),
@@ -290,6 +293,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let num_columns = size(attrs.numColumns, attr::numColumns, prefill_size.1);
     wiring.set_planned(Planned {
         valueChanged: Wire::param(param::VALUE_CHANGED, 0.0),
+        focused: Wire::param(param::FOCUSED, 0.0),
         value: Wire::computed(OpSpec::Sym(SymKind::Evaluate), vec![at.expr]),
         expr: Source::aggregate(grid(at.numRows, at.numColumns)).into(),
         numRows: num_rows,
