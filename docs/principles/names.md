@@ -224,10 +224,9 @@ expect: { shows: a false b }
 expectedFailures:
     cells:
         ref: "#3163"
-        reason: "two components named alike are an error (`cells-duplicate-name`), and a `<p>` has no `hidden`"
+        reason: "two components named alike are an error (`cells-duplicate-name`)"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$x.hidden"'
             - 'after the load: unexpected error cells-duplicate-name at "<p name=\"x\">b</p>"'
 ```
 

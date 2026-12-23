@@ -467,6 +467,43 @@ fn a_copied_award_with_a_when_credits_from_its_own_answer() {
     assert_eq!(credits(&doc), [1.0, 0.0, 0.5]);
 }
 
+/// An answer holding a copy of an award types as the written-out award
+/// would: a copied `<text>` makes a text input, a copied `<boolean>` a
+/// boolean one, and a copy of a lone `<when>` with content of its own
+/// compares that content (COPIES-1.1, #3705).
+#[test]
+fn an_answer_holding_a_copied_award_gets_its_input() {
+    let mut doc = load(
+        r#"<setup><award name="text"><text>hi</text></award><award name="boolean"><boolean>true</boolean></award><award name="when"><when>$mi = 2</when></award></setup><mathInput name="mi"/>
+        <answer name="t"><award copy="$text"/></answer>
+        <answer name="b"><award copy="$boolean"/></answer>
+        <answer name="w"><award copy="$when"><text>hi</text></award></answer>"#,
+    )
+    .unwrap();
+    let kinds: Vec<_> = ["t", "b", "w"]
+        .iter()
+        .map(|a| doc.component_type(inputs(&doc, a)[0]).tag())
+        .collect();
+    assert_eq!(kinds, ["textInput", "booleanInput", "textInput"]);
+    for a in ["t", "w"] {
+        let input = inputs(&doc, a)[0];
+        let id = doc.typed_text("hi");
+        doc.act(input, "updateImmediateValue", &[id]);
+        doc.act(input, "updateValue", &[]);
+    }
+    let b = inputs(&doc, "b")[0];
+    let value = doc.prop_cells(b, "value").unwrap()[0];
+    doc.request(&[cells_core::Request {
+        cell: value,
+        value: 1.0,
+    }]);
+    for a in ["t", "b", "w"] {
+        let x = doc.resolve_path(a).unwrap();
+        doc.submit(x);
+        assert_eq!(doc.value(a, "creditAchieved"), Some(1.0), "{a}");
+    }
+}
+
 /// An entry of a list that `<considerAsResponses>` names is a response,
 /// whether its index is written or read from a number, and one past the
 /// list's end is a missing one (#3680).
