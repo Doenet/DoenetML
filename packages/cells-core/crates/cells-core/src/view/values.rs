@@ -8,7 +8,8 @@ use crate::document::{CellIdx, CompIdx, Document};
 use crate::program::ValueType;
 use crate::sym::Display;
 
-use super::kinds::{LIST_LIKE, is};
+use super::inputs::{selected_places, shown_items};
+use super::kinds::{LIST_LIKE, TRANSPARENT, is};
 use super::read::{BLANK, Reader, children_of_type, hidden_by_hide, is_tag, prop_cell, string};
 use crate::document::Child;
 
@@ -70,11 +71,12 @@ pub(crate) fn js_number(v: f64) -> String {
 
 pub(crate) use crate::sym::MATH_BLANK_LATEX;
 
-/// A number as LaTeX where it is not math: `\infty`, `\mathrm{NaN}`, or
+/// A number as LaTeX where it is not math: `\infty`, `NaN` (as the current
+/// core writes a number that is no number), or
 /// as JavaScript writes it (the bridge's `numberLatex`).
 pub(crate) fn number_latex(v: f64) -> String {
     if v.is_nan() {
-        "\\mathrm{NaN}".into()
+        "NaN".into()
     } else if v == f64::INFINITY {
         "\\infty".into()
     } else if v == f64::NEG_INFINITY {
@@ -242,7 +244,10 @@ impl Reader<'_> {
         {
             return self.doc.display_latex(cell, &display);
         }
-        if missing || (value.is_nan() && expr.is_some()) {
+        // A numeric math input's value with no number is NaN, as its
+        // copies show it (CORE-REQUESTS row 163); a math that is blank
+        // otherwise (an empty cell's math) is blank.
+        if missing || (value.is_nan() && expr.is_some() && !self.numeric_input_value(c)) {
             return BLANK.into();
         }
         // A math lowered to numbers shows its text as written (#3471).
@@ -256,6 +261,25 @@ impl Reader<'_> {
         } else {
             number_latex(value)
         }
+    }
+
+    /// Whether `c`'s `value` is a numeric input's: an input with an
+    /// `expr` that is no math cell, bound to a number
+    /// (`<mathInput><number/></mathInput>`); an unbound input's blank is
+    /// a blank.
+    fn numeric_input_value(&mut self, c: CompIdx) -> bool {
+        let Some(value) = prop_cell(self.doc, c, "value") else {
+            return false;
+        };
+        (0..self.doc.n_components() as u32)
+            .map(CompIdx::new)
+            .filter(|&k| k != c && self.doc.component_type(k).def().flags.worked)
+            .any(|k| {
+                prop_cell(self.doc, k, "value") == Some(value)
+                    && prop_cell(self.doc, k, "expr").is_some_and(|e| {
+                        self.doc.value_types.get(e.index()) != Some(&ValueType::Math)
+                    })
+            })
     }
 
     /// LaTeX of what a cell holds: text in `\text{}`, an expression, or a
@@ -330,9 +354,12 @@ impl Reader<'_> {
             {
                 return self.text(c, "value");
             }
-            return self.held_latex(cell);
+            // Rounded by its display settings, as it is drawn on its own: a
+            // segment's length, a math where referenced (CORE-REQUESTS row
+            // 117), shows 2.83 in an `<m>` too.
+            return super::math::displayed_held_latex(self, c, cell);
         }
-        if matches!(tag, "function" | "piecewiseFunction") {
+        if matches!(tag, "function" | "piecewiseFunction" | "derivative") {
             let Some(cell) = prop_cell(doc, c, "expr") else {
                 return BLANK.into();
             };
@@ -346,6 +373,18 @@ impl Reader<'_> {
         // written there, nothing escaped (VALUES-2.7, #4048).
         if matches!(tag, "pluralize" | "text" | "textInput") {
             return self.text(c, "value");
+        }
+        // A boolean goes in as its value, `true` or `false` (#4030).
+        if tag == "boolean" && prop_cell(doc, c, "value").is_some() {
+            if self.missing(c, "value") {
+                return BLANK.into();
+            }
+            return if self.bool(c, "value") {
+                "true"
+            } else {
+                "false"
+            }
+            .into();
         }
         // An answer written in math notation adds nothing to it, as in
         // the current core, which has no LaTeX for one: not its inputs'
@@ -452,8 +491,26 @@ impl Reader<'_> {
     /// writes one, so the expression keeps the term the author wrote. A
     /// reference to an input (`$mi`) shows its value, blank or not.
     fn child_latex(&mut self, k: CompIdx) -> String {
-        let latex = self.value_latex(k);
         let doc = self.doc;
+        // A choice input written there is its selected choices, as the
+        // current core writes one (`embeddedChildContent`), or a blank
+        // when none is (CORE-REQUESTS row 162): not its choices.
+        if doc.component_type(k).tag() == "choiceInput" && doc.components.referent(k).is_none() {
+            let choices = children_of_type(doc, k, "choice");
+            let shown = shown_items(doc, k, |cell| self.cell(cell)).unwrap_or(choices);
+            let chosen: Vec<String> = selected_places(self, k, shown.len())
+                .into_iter()
+                .filter_map(|place| shown.get((place as usize).checked_sub(1)?).copied())
+                .map(|choice| self.children_latex(choice, " ").trim().to_string())
+                .filter(|latex| !latex.is_empty())
+                .collect();
+            return if chosen.is_empty() {
+                MATH_BLANK_LATEX.into()
+            } else {
+                chosen.join(", ")
+            };
+        }
+        let latex = self.value_latex(k);
         let embedded = matches!(doc.component_type(k).tag(), "mathInput" | "textInput")
             && doc.components.referent(k).is_none();
         if embedded && (latex.trim().is_empty() || latex == BLANK) {
@@ -469,7 +526,7 @@ impl Reader<'_> {
     /// none when no row holds an input to draw. One with no rows (an
     /// `<me>`) is its children's.
     pub(crate) fn md_template(&mut self, c: CompIdx) -> Option<(String, Vec<u32>)> {
-        let rows = children_of_type(self.doc, c, "mrow");
+        let rows = md_rows(self.doc, c);
         if rows.is_empty() {
             return self.children_template(c);
         }
@@ -498,7 +555,7 @@ impl Reader<'_> {
     /// LaTeX of an `<m>`, `<md>` and the like: its rows, each tagged or
     /// not, or its children (the bridge's `mdLatex`).
     pub(crate) fn md_latex(&mut self, c: CompIdx) -> String {
-        let rows = children_of_type(self.doc, c, "mrow");
+        let rows = md_rows(self.doc, c);
         if rows.is_empty() {
             return self.children_latex(c, " ");
         }
@@ -547,6 +604,27 @@ pub(crate) fn embedded_input(doc: &Document, k: CompIdx) -> bool {
         doc.component_type(k).tag(),
         "mathInput" | "textInput" | "choiceInput"
     ) && doc.components.referent(k).is_none()
+}
+
+/// An `<md>`'s rows: its `<mrow>`s, and those of what stands as its
+/// children (a repeat's), in order, as the current core's rows are (#156).
+fn md_rows(doc: &Document, c: CompIdx) -> Vec<CompIdx> {
+    fn under(doc: &Document, c: CompIdx, out: &mut Vec<CompIdx>) {
+        for child in doc.children(c) {
+            let Child::Component(k) = child else {
+                continue;
+            };
+            let ty = doc.component_type(k);
+            if ty.tag() == "mrow" {
+                out.push(k);
+            } else if is(ty, TRANSPARENT) {
+                under(doc, k, out);
+            }
+        }
+    }
+    let mut rows = Vec::new();
+    under(doc, c, &mut rows);
+    rows
 }
 
 #[cfg(test)]

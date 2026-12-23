@@ -42,6 +42,12 @@ component! {
         numItems: list_len { rendered },
         value: by_planner,
         hide: by_planner { rendered },
+        // How its numbers show (ADR 0058), as the current core's (#2866).
+        displayDigits: display,
+        displayDecimals: display,
+        displaySmallAsZero: display,
+        padZeros: display,
+        avoidScientificNotation: display,
     }
     list {
         names: [values, selectedValues, numbers],
@@ -223,6 +229,11 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         let params = vec![from, step, to];
         plan_draws_avoiding(ctx, dist, n, params, exclude, combos, DRAW_ON, live)?.0
     };
+    // With `fixed` written (`fixed="false"`, `fixed="$f"`), a value drawn
+    // takes a write, which its hold decides (INHERITANCE-2.3, #3892).
+    if ctx.written_attr_nodes("fixed").is_some() {
+        wiring.written_over_entries();
+    }
     let value = if n == 0 {
         Wire::absent()
     } else {
@@ -412,6 +423,11 @@ fn plan_typed(
     };
     let hide = Wire::scalar(attrs.hide, GivenId::Attr(attr::hide, 0));
     let replace = attrs.withReplacement;
+    // One letter drawn is a text, as the current core reads it: beside a
+    // `<text>` in a branch interface, the two join (CORE-REQUESTS row 71).
+    if kind == SeqKind::Letters && n == 1 {
+        ctx.reads_as(crate::components::Role::TextValue.ty());
+    }
     let mut wiring = ElemWiring::with_entries(ctx.component_type(), n, kind.entry());
     let constant = |wiring: &mut ElemWiring, v: f64| wiring.hidden(Source::constant(v));
     let entries: Vec<Wire> = match kind {
@@ -589,6 +605,8 @@ fn one_pick(
     let n_exclude = byte(exclude.len());
     let mut args = vec![draw, from, step, to];
     for x in exclude {
+        // One read from a text is the number it is (#3892).
+        let x = ctx.as_number(&mut wiring, x);
         args.push(wiring.hidden(param(x)));
     }
     wiring.set_entries(vec![

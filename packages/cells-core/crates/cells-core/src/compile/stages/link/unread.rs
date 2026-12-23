@@ -34,7 +34,7 @@ impl Linking<'_, '_> {
         if unread.is_empty() {
             return found;
         }
-        let mut at: HashMap<NodeId, (TemplateId, ElemId)> = HashMap::new();
+        let mut at: HashMap<NodeId, (TemplateId, ElemId)> = HashMap::default();
         for ti in 0..self.tables.len() {
             for (ei, el) in self
                 .rd
@@ -155,10 +155,28 @@ fn unread_attributes(
             Some(_) => crate::components::ANCHOR_PRESENTATION_ATTRS,
             None => &[],
         };
+        // `fixed` and `fixLocation` on what only its owner reads (a point's
+        // constraint, a curve's controls): accepted, holding nothing, as in
+        // the current core, where every type takes them; nothing writes
+        // through such an element. A point's constraint takes `hide` so
+        // too, as nothing draws it (ADR 0133); a curve's controls do not,
+        // whose `hide` hides them (`hiddenControls`).
+        let of_owned: &[&str] = match ty.filter(|k| k.only_in_owner()) {
+            Some(k) if k.def().flags.owner_reads_hide => &["fixed", "fixLocation"],
+            Some(_) => &["fixed", "fixLocation", "hide"],
+            None => &[],
+        };
+        // The compare attributes, on what compares nothing by them.
+        let of_compare: &[&str] = match ty.filter(|k| k.def().flags.compares_nothing) {
+            Some(_) => crate::components::COMPARE_ATTRS,
+            None => &[],
+        };
         crate::components::PRESENTATION_ATTRS
             .iter()
+            .chain(of_compare)
             .chain(of_type)
             .chain(of_anchor)
+            .chain(of_owned)
             .any(|p| crate::dast::same_attr(p, name))
     };
     let mut out = Vec::new();
@@ -217,6 +235,20 @@ fn unread_attributes(
                 continue;
             }
             renamed_attributes(dast, n, tag, renamed);
+            // A style the object sets on itself with a value its key
+            // can't take: an error at it, and the style keeps its own
+            // (DIAGNOSTICS-2.8, #3072).
+            // A `<styleDefinition>`'s are checked where styles are settled.
+            let defines_style =
+                ComponentType::from_tag(tag).is_some_and(|ty| ty.def().flags.style_definition);
+            for a in dast
+                .attrs(n)
+                .filter(|&a| !defines_style && presentation(tag, dast.attr_name(a)))
+            {
+                if let Some(error) = crate::style::override_error(dast, a) {
+                    renamed.push(Diagnostic::error(Some(n), &error));
+                }
+            }
             // `isResponse` designates only a component written in an
             // award, where an answer read it: anywhere else it is
             // ignored, with a warning at it (decided on #3792, #2982).
@@ -241,6 +273,12 @@ fn unread_attributes(
                     && !name.starts_with('_')
                     && !presentation(tag, name)
                     && !old_beside_new(dast, n, name)
+                    // The digits its credit shows: read where a reference
+                    // reads the credit (`credit_digits`).
+                    && !(crate::dast::same_attr("displayDigitsForCreditAchieved", name)
+                        && ComponentType::from_tag(tag).is_some_and(|ty| {
+                            ty.prop_index("displayDigitsForCreditAchieved").is_some()
+                        }))
             }) {
                 out.push((
                     n,
@@ -319,13 +357,13 @@ fn renamed_attributes(dast: &Dast, n: NodeId, tag: &str, out: &mut Vec<Diagnosti
             continue;
         };
         let mut d = Diagnostic::warning(code, Some(n), message);
-        d.args = [
+        // At the old attribute (DIAGNOSTICS-2.4).
+        d.attribute = Some(name.to_string());
+        d.args = crate::diagnostics::texts([
             ("from", old.to_string()),
             ("to", new.to_string()),
             ("component", tag.to_string()),
-        ]
-        .into_iter()
-        .collect();
+        ]);
         out.push(d);
     }
 }

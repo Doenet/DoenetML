@@ -255,6 +255,23 @@ impl SourceReader<'_> {
                     ty = self.branches_type(&self.choice(*cid).branches);
                 }
                 Step::Item(..) => return Typed::Unknown,
+                // The pick as one option's: that option's template.
+                Step::InOption(b) => {
+                    t = *b;
+                    cur = None;
+                    ty = self.template_type(t);
+                }
+                // A name in a gathered item: its one type (planning refuses
+                // names of several), read as the first item's.
+                Step::Named(map) => {
+                    let Some(&(nt, _, ne)) = map.first() else {
+                        return Typed::Unknown;
+                    };
+                    t = nt;
+                    cur = Some(ne);
+                    ty = self.elem_author_type(t, ne);
+                    own = Some(self.elem(t, ne).component_type);
+                }
                 Step::Iface(cid, id) => {
                     // Typed over every component of the name (CHOICES-1.5).
                     let hits: Vec<(TemplateId, ElemId)> = self
@@ -370,7 +387,26 @@ impl SourceReader<'_> {
                     }
                     return Typed::Is(typed);
                 }
-                let node = self.elem(t, c).node;
+                // A clone (an answer in a copy of a section) is read as the
+                // answer it was copied from, followed back.
+                let (mut at, mut node) = ((t, c), self.elem(t, c).node);
+                for _ in 0..16 {
+                    if node != NodeId::NONE {
+                        break;
+                    }
+                    let Some(p) = self.elem(at.0, at.1).extend else {
+                        break;
+                    };
+                    let Ok((_, Some(next))) = self.ref_target(ar, at.0, p) else {
+                        break;
+                    };
+                    at = next;
+                    node = self.elem(at.0, at.1).node;
+                }
+                if node == NodeId::NONE {
+                    return Typed::Unknown;
+                }
+                let (t, c) = at;
                 match self.answer_is_text(t, c, node) {
                     Ok(true) => Some(PropType::Is(Role::TextValue.ty())),
                     Ok(false) if self.answer_is_boolean(t, c, node) => {
@@ -382,6 +418,18 @@ impl SourceReader<'_> {
             }
             other => other,
         };
+        // An entry two cells wide is a point (an entry of a sort of
+        // points, #4313), and an entry after it a coordinate.
+        if let Some(k) = plan.entries.iter().position(|x| x.width == 2) {
+            let mut read = PropType::Is(Role::ListPoint.ty());
+            for _ in &plan.entries[k + 1..] {
+                match read.entry() {
+                    Some(entry) => read = entry,
+                    None => return Typed::Unknown,
+                }
+            }
+            return Typed::Is(read);
+        }
         let Some(mut read) = read else {
             return Typed::Unknown;
         };
@@ -406,7 +454,7 @@ mod tests {
     fn typed(src: &str) -> Vec<(String, Typed)> {
         let json = crate::testing::test_utils::dast_json(src);
         let dast = crate::dast::load(json.as_bytes()).unwrap();
-        let boxed = HashSet::new();
+        let boxed = HashSet::default();
         let (settled, tables, mut ar, mut boxes, mut work) =
             stages::outline::outline(&dast, Boxes::new(&boxed));
         boxes.enter(Stage::Parse);

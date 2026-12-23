@@ -30,6 +30,11 @@ pub(crate) enum Sel {
     Coord(u8),
     Item(u8, u8),
     Port(u16),
+    /// How many coordinates: of one math whose tuple is known only as the
+    /// document runs, its count (`SymKind::Count`, 1 while it is blank, as
+    /// the current core counts it); else as many as the referent has
+    /// (#2989).
+    Dims,
 }
 
 /// A value not given (yet): an attribute's default when it has no value
@@ -78,6 +83,25 @@ pub(crate) enum Leaf {
     Const(f64),
     /// A value that depends on the scope the template is stamped in.
     Scope(ScopeConst),
+}
+
+impl Leaf {
+    /// A given text holding no value yet: the missing value (ADR 0046),
+    /// shown as the blank, as an unsubmitted response is (#4604), not the
+    /// empty text a [`Leaf::GivenText`] of none holds.
+    pub(crate) fn missing_text() -> Leaf {
+        Leaf::GivenText(Some(StrId::NONE))
+    }
+}
+
+/// The value a given text leaf of `id` holds: its string, NaN (the empty
+/// text) for none, the missing value for [`Leaf::missing_text`].
+pub(crate) fn given_text_value(id: Option<StrId>) -> f64 {
+    match id {
+        None => f64::NAN,
+        Some(s) if s == StrId::NONE => crate::program::MISSING,
+        Some(s) => s.to_value(),
+    }
 }
 
 impl Flow {
@@ -263,6 +287,10 @@ impl Source {
     }
     pub(crate) fn coord(p: RefId, j: usize) -> Self {
         Source::Flow(Flow::Alias(Arg::Ref(p, Sel::Coord(byte(j)))))
+    }
+    /// How many coordinates `p` gives ([`Sel::Dims`]).
+    pub(crate) fn dims(p: RefId) -> Self {
+        Source::Flow(Flow::Alias(Arg::Ref(p, Sel::Dims)))
     }
     pub(crate) fn item(p: RefId, i: usize, j: usize) -> Self {
         Source::Flow(Flow::Alias(Arg::Ref(p, Sel::Item(byte(i), byte(j)))))

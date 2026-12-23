@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 use crate::document::{Child, CompIdx, Document};
 
 use super::kinds::{TRANSPARENT, is};
-use super::read::{flag, is_tag};
+use super::read::{children_of_type, flag, is_tag, kept_child, prop_cell};
 
 /// A size as written: a number, and whether its unit is absolute.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -505,7 +505,12 @@ pub(crate) fn tabular_props(doc: &Document, t: CompIdx) -> Vec<(&'static str, Va
 
 /// A row's start border and vertical alignment: its own, else its
 /// tabular's, else the default.
-pub(crate) fn row_props(doc: &Document, row: CompIdx) -> Vec<(&'static str, Value)> {
+pub(crate) fn row_props(
+    r: &mut super::read::Reader<'_>,
+    row: CompIdx,
+) -> Vec<(&'static str, Value)> {
+    let doc = r.doc;
+    let header = row_header(r, row);
     let t = parent_of_type(doc, row, "tabular");
     let setting = |name: &str, values: &[&str], fallback: &str| {
         own_setting(doc, Some(row), name, values, fallback)
@@ -525,7 +530,7 @@ pub(crate) fn row_props(doc: &Document, row: CompIdx) -> Vec<(&'static str, Valu
             "bottomBorder",
             setting("bottomBorder", BORDERS, "none").into(),
         ),
-        ("header", row_header(doc, row).into()),
+        ("header", header.into()),
         // The renderer's names: `vAlign`, and `center` for the middle.
         (
             "vAlign",
@@ -539,18 +544,27 @@ pub(crate) fn row_props(doc: &Document, row: CompIdx) -> Vec<(&'static str, Valu
     ]
 }
 
-/// Whether a row is a header row.
-fn row_header(doc: &Document, row: CompIdx) -> bool {
-    doc.attr_through(row, "header")
-        .is_some_and(|h| !h.trim().eq_ignore_ascii_case("false"))
+/// Whether a row is a header row: as written, else its live flag, which a
+/// `header` written as a reference makes (CORE-REQUESTS row 135).
+fn row_header(r: &mut super::read::Reader<'_>, row: CompIdx) -> bool {
+    match r.doc.attr_through(row, "header") {
+        Some(h) => !h.trim().eq_ignore_ascii_case("false"),
+        None => r.prop_cell(row, "headerFlag").is_some() && r.bool(row, "headerFlag"),
+    }
 }
 
 /// A cell's settings, in PreTeXt's order: alignment from the cell, its
 /// row, its column and the tabular; its bottom border from the cell, its
 /// row and the tabular; its end border from the cell, the last column it
 /// covers and the tabular.
-pub(crate) fn cell_props(doc: &Document, cell: CompIdx) -> Vec<(&'static str, Value)> {
+pub(crate) fn cell_props(
+    r: &mut super::read::Reader<'_>,
+    cell: CompIdx,
+) -> Vec<(&'static str, Value)> {
+    let doc = r.doc;
+    let prefilled = prefilled_text(r, cell);
     let row = parent_of_type(doc, cell, "row");
+    let header = row.is_some_and(|row| row_header(r, row));
     let t = row.and_then(|r| parent_of_type(doc, r, "tabular"));
     let cols = t.map(|t| column_attributes(doc, t)).unwrap_or_default();
     let col_span = col_span_of(doc, cell);
@@ -580,22 +594,26 @@ pub(crate) fn cell_props(doc: &Document, cell: CompIdx) -> Vec<(&'static str, Va
         // shrinks with its columns' width; none outside a row.
         ("columnIndex", column_index.map_or(Value::Null, Value::from)),
         ("hAlign", halign.into()),
-        ("header", row.is_some_and(|r| row_header(doc, r)).into()),
+        ("header", header.into()),
     ]
     .into_iter()
-    .chain(prefilled_text(doc, cell))
+    .chain(prefilled)
     .collect()
 }
 
 /// The text a cell with no children of its own is prefilled with (its
-/// `prefill`, as written), as the current core's `text`: an exporter
-/// prints it in the cell's place.
-fn prefilled_text(doc: &Document, cell: CompIdx) -> Option<(&'static str, Value)> {
-    if doc.children(cell).next().is_some() {
+/// `prefill`, the text its references show), as the current core's
+/// `text`: an exporter prints it in the cell's place.
+fn prefilled_text(r: &mut super::read::Reader<'_>, cell: CompIdx) -> Option<(&'static str, Value)> {
+    if r.doc.children(cell).next().is_some() {
         return None;
     }
-    doc.attr_text(cell, "prefill")
-        .map(|text| ("text", text.into()))
+    if let Some(text) = r.doc.attr_text(cell, "prefill") {
+        return Some(("text", text.into()));
+    }
+    prop_cell(r.doc, cell, "prefillText")?;
+    let text = r.text(cell, "prefillText");
+    (!text.is_empty()).then(|| ("text", text.into()))
 }
 
 /// A side-by-side's widths, margins, gap and alignments, and how it leads
@@ -791,6 +809,29 @@ impl Grid {
     }
 }
 
+/// Whether a reader can't type into `cell` of spreadsheet `sheet` for what
+/// is written on it or around it inside the spreadsheet: `fixed` or
+/// `disabled` on the cell, or on the `<row>`, `<column>` or `<cellBlock>`
+/// it is written in (spreadsheet.reader-edits).
+fn held_in_sheet(doc: &Document, cell: CompIdx, sheet: CompIdx) -> bool {
+    let mut k = Some(cell);
+    while let Some(c) = k {
+        if c == sheet {
+            return false;
+        }
+        // A clone in an extend is fixed as its original is; a disabled
+        // one is drawn so too, as the current core's `readOnly` is.
+        if ["fixed", "disabled"].iter().any(|a| {
+            doc.attr_through(c, a)
+                .is_some_and(|t| !t.trim().eq_ignore_ascii_case("false"))
+        }) {
+            return true;
+        }
+        k = doc.parent(c);
+    }
+    false
+}
+
 /// The furthest row or column a spreadsheet places a cell at, as the
 /// current core bounds a tabular's columns (`table_layout::MAX_COLUMNS`).
 const MAX_GRID: i64 = 1000;
@@ -841,52 +882,77 @@ pub(crate) fn spreadsheet_props(
             widths[col] = size.json();
         }
     }
-    let least = |name: &str| {
-        doc.attr_through(s, name)
-            .and_then(|t| t.trim().parse::<f64>().ok())
-            .filter(|n| n.is_finite())
-            .map_or(4, |n| n.max(0.0).ceil() as usize)
+    // Its size and each place's text are the core's (ADR 0134): a place
+    // a `<cell>` lands at shows that cell's text, any other what a
+    // reader typed there.
+    let count = |r: &mut super::read::Reader<'_>, name: &str| {
+        let n = r.num(s, name);
+        if n.is_finite() && n > 0.0 {
+            (n as usize).min(MAX_GRID as usize)
+        } else {
+            0
+        }
     };
-    let placed_rows = if grid.at.is_empty() {
-        0
-    } else {
-        grid.max_row as usize + 1
-    };
-    let placed_cols = if grid.at.is_empty() {
-        0
-    } else {
-        grid.max_col as usize + 1
-    };
-    let num_rows = least("minNumRows").max(placed_rows);
-    let num_cols = least("minNumColumns").max(placed_cols).max(widths.len());
+    let num_rows = count(r, "numRows");
+    let num_cols = count(r, "numColumns");
     let mut cells = vec![vec![Value::from(""); num_cols]; num_rows];
     let mut in_header = vec![vec![Value::Bool(false); num_cols]; num_rows];
-    let mut fixed = vec![vec![Value::Bool(false); num_cols]; num_rows];
+    // A fixed spreadsheet fixes every cell, a written one or not.
+    let all_fixed = flag(doc, s, "fixed");
+    let mut fixed = vec![vec![Value::Bool(all_fixed); num_cols]; num_rows];
+    // Its own grid, or its referent's for an extend that shares it (ADR
+    // 0134).
+    let mut at = Some(s);
+    let mut own_grid = None;
+    for _ in 0..16 {
+        let Some(k) = at else { break };
+        own_grid = kept_child(doc, k, "_spreadsheetGrid");
+        if own_grid.is_some() {
+            break;
+        }
+        at = doc.components.referent(k);
+    }
+    if let Some(sheet) = own_grid {
+        for (i, row) in children_of_type(doc, sheet, "_spreadsheetRow")
+            .into_iter()
+            .take(num_rows)
+            .enumerate()
+        {
+            for (j, place) in children_of_type(doc, row, "_spreadsheetPlace")
+                .into_iter()
+                .take(num_cols)
+                .enumerate()
+            {
+                cells[i][j] = r.text(place, "text").trim().into();
+            }
+        }
+    }
     for (&(row, col), &cell) in &grid.at {
         let (row, col) = (row as usize, col as usize);
-        super::inputs::record_all(r, cell);
-        let text = if doc.children(cell).next().is_none() {
-            doc.attr_text(cell, "prefill").unwrap_or_default()
-        } else {
-            doc.rendered_text(cell)
-        };
-        cells[row][col] = text.trim().into();
+        if row >= num_rows || col >= num_cols {
+            continue;
+        }
+        // Its row's header and its own `fixed` or `disabled`, as written
+        // or as a reference makes them now (CORE-REQUESTS row 135).
         in_header[row][col] = parent_of_type(doc, cell, "row")
-            .is_some_and(|row| row_header(doc, row))
+            .is_some_and(|row| row_header(r, row))
             .into();
-        // Fixed as written on the cell or its row (INHERITANCE-1.1).
-        fixed[row][col] = (flag(doc, cell, "fixed")
-            || parent_of_type(doc, cell, "row").is_some_and(|row| flag(doc, row, "fixed")))
+        fixed[row][col] = (held_in_sheet(doc, cell, s)
+            || all_fixed
+            || r.bool(cell, "fixed")
+            || r.bool(cell, "disabled"))
         .into();
     }
     // How many rows and columns stay in view as it scrolls: a whole
     // number, 0 or more, 0 unless written (the current core's integer,
     // clamped).
-    let pinned = |name: &str| {
-        doc.attr_through(s, name)
-            .and_then(|t| t.trim().parse::<f64>().ok())
-            .filter(|n| n.is_finite())
-            .map_or(0, |n| n.round().max(0.0) as usize)
+    let pinned = |r: &mut super::read::Reader<'_>, name: &str| {
+        let n = r.num(s, name);
+        if n.is_finite() {
+            n.max(0.0) as usize
+        } else {
+            0
+        }
     };
     // As tall as written, else 40px and 23px a row, as the current core's
     // `Spreadsheet.js` sizes it.
@@ -897,10 +963,6 @@ pub(crate) fn spreadsheet_props(
             size: 40.0 + 23.0 * num_rows as f64,
             is_absolute: true,
         });
-    let on = |name: &str| {
-        doc.attr_through(s, name)
-            .is_none_or(|t| !t.trim().eq_ignore_ascii_case("false"))
-    };
     vec![
         (
             "cells",
@@ -926,11 +988,23 @@ pub(crate) fn spreadsheet_props(
                 .collect::<Vec<_>>()
                 .into(),
         ),
+        (
+            "width",
+            doc.attr_through(s, "width")
+                .and_then(|w| parse_size(&w))
+                .unwrap_or(Size {
+                    size: 100.0,
+                    is_absolute: false,
+                })
+                .json(),
+        ),
         ("height", height.json()),
-        ("fixedRowsTop", pinned("fixedRowsTop").into()),
-        ("fixedColumnsLeft", pinned("fixedColumnsLeft").into()),
-        ("columnHeaders", on("columnHeaders").into()),
-        ("rowHeaders", on("rowHeaders").into()),
+        ("fixedRowsTop", pinned(r, "fixedRowsTop").into()),
+        ("fixedColumnsLeft", pinned(r, "fixedColumnsLeft").into()),
+        ("columnHeaders", r.bool(s, "columnHeaders").into()),
+        ("disabled", r.bool(s, "disabled").into()),
+        ("fixed", r.bool(s, "fixed").into()),
+        ("rowHeaders", r.bool(s, "rowHeaders").into()),
         (
             "hiddenRows",
             number_list(doc.attr_through(s, "hiddenRows")).into(),

@@ -36,12 +36,6 @@ expect:
     references:
         - { ref: "$si[1]", value: 2 }
         - { ref: $si.numItems, value: 3 }
-expectedFailures:
-    cells:
-        ref: "#3852"
-        reason: "numItems of a sortIndices is a blank"
-        fails:
-            - "after the load: $si.numItems is"
 ```
 
 ```yaml case
@@ -104,13 +98,6 @@ principle: LISTS-2.5
 name: the values a repeat makes are its items
 doenetML: <p><sortIndices><repeatForSequence length="3" valueName="v"><number>4-$v</number></repeatForSequence></sortIndices></p>
 expect: { shows: "3, 2, 1" }
-expectedFailures:
-    cells:
-        ref: "#4176"
-        reason: "a repeat among the items is an error, cells-no-default-prop: an error box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-no-default-prop at "<sortIndices><repeatForSequence length=\"3\" valueName=\"v\"><number>4-$v</number></repeatForSequence></sortIndices>"'
 ```
 
 ```yaml case
@@ -172,15 +159,4 @@ steps:
       name: n
       value: "2"
       expect: { shows: "[2] 2, 1" }
-expectedFailures:
-    cells:
-        ref: "#4176"
-        reason: "a <sequence> whose length is read from a value is an error, cells-no-default-prop: an error box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-no-default-prop at "<sortIndices><sequence length=\"$n\" from=\"9\" step=\"-1\"/></sortIndices>"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<sortIndices><sequence length=\"$n\" from=\"9\" step=\"-1\"/></sortIndices>"'
-            - "after step 2 (typeMath): shows"
-            - 'after step 2 (typeMath): unexpected error cells-no-default-prop at "<sortIndices><sequence length=\"$n\" from=\"9\" step=\"-1\"/></sortIndices>"'
 ```

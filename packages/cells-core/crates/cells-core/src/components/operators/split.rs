@@ -70,6 +70,82 @@ fn item(ctx: &mut ItemCtx<'_>) -> prop::text::Planned {
     )
 }
 
+/// A text's pieces, by reference (#2988): what a `$ref` child naming a
+/// text's `characters`, `words` or `list` is, made where it is written by
+/// outlining, extending that reference. Its count follows the text, a
+/// structural cell, so the document rebuilds only when the count changes
+/// (ADR 0032); each piece is a `<text>` (`SplitPiece`). The one planner of
+/// those props as a list: a list-of-texts value could replace it (#4057).
+pub(crate) mod pieces {
+    use super::*;
+    use crate::components::ComponentType;
+
+    /// How the piece prop `name` of a referent of type `ty` breaks its
+    /// text; None for any other prop.
+    pub(crate) fn split_of(ty: ComponentType, name: &str) -> Option<SplitBy> {
+        if !crate::components::derived::TEXT_PIECED.contains(&ty) {
+            return None;
+        }
+        by_name(name)
+    }
+
+    /// How piece prop `name` breaks a text.
+    fn by_name(name: &str) -> Option<SplitBy> {
+        match name {
+            "characters" => Some(SplitBy::Character),
+            "words" => Some(SplitBy::TextWord),
+            "list" => Some(SplitBy::ListItem),
+            _ => None,
+        }
+    }
+
+    component! {
+        /// The pieces of a text, made for `$t.words` and its kin.
+        tags: ["_textPieces"],
+        flags: [internal, copyable],
+        roles: [TextPieces],
+        structure: Repeat { count: numComponents },
+        item: Text(super::item),
+        extend_value: Children,
+        props {
+            // The text it breaks, and how (`SplitBy::code`).
+            original: by_planner { text },
+            by: by_planner,
+            numComponents: by_planner { rendered },
+        }
+        alternate_names {
+            numItems: numComponents,
+        }
+        presentation { asList }
+        children: Value,
+        planner: Plan(plan),
+    }
+
+    /// Its text, the reference it extends, and how many pieces.
+    fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+        let at = Props::PORTS;
+        let attrs = Attrs::of(ctx.record());
+        let mut wiring = ElemWiring::of(ctx.component_type());
+        let by = match attrs.children.value {
+            crate::compile::api::ChildValue::Reference(p) => ctx
+                .ref_prop_name(p)
+                .and_then(|name| by_name(&name))
+                .unwrap_or(SplitBy::TextWord),
+            _ => SplitBy::TextWord,
+        };
+        let original = text_of_children(ctx, &mut wiring, &attrs.children, None)?;
+        wiring.set_planned(Planned {
+            original,
+            by: Wire::constant(by.code()),
+            numComponents: Wire::computed(
+                OpSpec::Sym(SymKind::SplitCount { by }),
+                vec![at.original],
+            ),
+        });
+        Ok(wiring)
+    }
+}
+
 #[cfg(test)]
 #[path = "split.spec.rs"]
 mod spec;

@@ -65,6 +65,10 @@ component! {
         domainMax2: by_planner,
         domainMinClosed2: by_planner,
         domainMaxClosed2: by_planner,
+        // 1 when its `<bezierControls>` writes `alwaysVisible`: its
+        // controls drawn whether or not it is selected, which the
+        // renderer reads (CORE-REQUESTS row 22).
+        bezierControlsAlwaysVisible: by_planner { rendered },
         // Where its label sits (ADR 0089).
         labelPosition: choice(crate::components::POINT_LABEL_POSITIONS) { rendered },
         // Shown or not, a display setting (ADR 0071, #2982).
@@ -81,6 +85,12 @@ component! {
         extrapolateBackward: echo("false"),
         extrapolateForward: echo("false"),
         showCoordsWhenDragging: echo("true"),
+        // Its points' coordinates: two, as its points' are here (#2989).
+        numDimensions: computed(OpSpec::Copy, [(2.0)]),
+        // Whether a reader may drag it (ADR 0070): true unless written
+        // false, or false on a container around it. Last, set by name
+        // after the table's start is planned by position.
+        draggable: by_planner { rendered, boolean },
     }
     list {
         names: [throughPoints, through],
@@ -108,7 +118,7 @@ component! {
         ],
     }
     // Its style overrides (ADR 0084), over its style's.
-    presentation { lineStyle, lineWidth, fillOpacity, fillPatternOpacity, fillStyle, applyStyleToLabel }
+    presentation { lineStyle, lineWidth, fillOpacity, fillPatternOpacity, fillStyle, applyStyleToLabel, maskLabel, showCoordsWhenDragging }
     // A point constrained to a function's graph rides it, as it rides the
     // function's (ADR 0049); constrained to a parametric curve or a
     // spline, it is refused (ADR 0087).
@@ -121,6 +131,7 @@ component! {
         splineTension: Number(0.8),
         splineForm: Text,
         flipFunction: LiteralFlag,
+        draggable: Flag(true),
     }
     // A click or a focus changes nothing of it; a button may wait on one
     // (`triggerWhenObjectsClicked`, ADR 0042).
@@ -139,7 +150,10 @@ pub(crate) mod bezier_controls_tag {
     component! {
         /// `<bezierControls>(3,1) (-1,5)</bezierControls>`.
         tags: ["bezierControls"],
-        flags: [owned],
+        flags: [owned, owner_reads_hide],
+        // Its controls drawn even when the curve is not selected: its
+        // curve's `bezierControlsAlwaysVisible` (CORE-REQUESTS row 22).
+        attributes { alwaysVisible: LiteralFlag }
         children: Math { entries: [ControlVectors] },
         owner: Curve,
     }
@@ -157,7 +171,7 @@ pub(crate) mod control_vectors_tag {
     component! {
         /// `<controlVectors>`.
         tags: ["controlVectors"],
-        flags: [owned],
+        flags: [owned, owner_reads_hide],
         attributes {
             direction: Text,
             pointNumber: Literal(0.0),
@@ -774,10 +788,33 @@ pub(crate) fn plan_curve(
 
 /// Plans a curve.
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+    let always = match Attrs::of(ctx.record()).controls.first() {
+        Some(controls) => match bezier_controls_tag::Attrs::of(&controls.record).alwaysVisible {
+            None => false,
+            Some(Some(on)) => on,
+            Some(None) => {
+                return Err(Error::Unsupported(
+                    "'alwaysVisible' on a <bezierControls> must be a literal: it decides how the curve is drawn"
+                        .into(),
+                ));
+            }
+        },
+        None => false,
+    };
+    let draggable = Attrs::of(ctx.record()).draggable;
+    let draggable = Wire::scalar(ctx.draggable(draggable)?, GivenId::Attr(attr::draggable, 0));
     let (mut wiring, wires) = plan_curve(ctx, ComponentType::Curve)?;
-    // Its label position and its label after its table's start, planned
-    // after (`plan_display`, `plan_label`).
-    wires.finish(&mut wiring, [Wire::absent(), Wire::absent()]);
+    // Whether its controls always show, then its label position and its
+    // label, planned after (`plan_display`, `plan_label`).
+    wires.finish(
+        &mut wiring,
+        [
+            Wire::constant(f64::from(always)),
+            Wire::absent(),
+            Wire::absent(),
+        ],
+    );
+    wiring.set_prop(Props::PORTS.draggable, draggable);
     Ok(wiring)
 }
 

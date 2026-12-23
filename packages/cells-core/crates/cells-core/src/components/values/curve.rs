@@ -5,7 +5,7 @@ use crate::compile::api::*;
 use crate::components::ConstrainTarget;
 use crate::components::define::*;
 use crate::components::prop::graph;
-use crate::error::Result;
+use crate::error::{Error, Result};
 use crate::program::{Post, SymKind, VecOp};
 use crate::sym::extrema::Pieces;
 use crate::sym::interpolate::{self, Kind};
@@ -19,7 +19,7 @@ component! {
         /// `SAMPLES` cells from `samples` on, filled by a `Sample`
         /// instruction over the enclosing graph's x-range cut to the
         /// domain. Drawn in a graph, as its curve through the samples when
-        /// `curve` is 1; in text it has no view yet.
+        /// `curve` is 1; in text, as its formula (`value_in_text`).
         "function" => Differentiated::No,
         /// `<derivative>$f</derivative>`: d/dx of a function or math,
         /// sampled like a function. Of a function, it is in the function's
@@ -27,7 +27,7 @@ component! {
         /// iterates (no role).
         "derivative" => Differentiated::Yes => .roles(&[]),
     }
-    flags: [copyable, symbolic],
+    flags: [copyable, symbolic, value_in_text],
     renders: InGraph,
     roles: [Function],
     // inputs-ode group
@@ -240,10 +240,10 @@ pub(crate) fn variables_of(
                 if is_variable_name(&text) {
                     out.push(Some(Variable::symbol(ctx, &text)));
                 } else {
-                    ctx.warn(
-                        "cells-bad-variable",
-                        &format!("Invalid value of a variable: `{text}` (in `{name}`)"),
-                    );
+                    ctx.error_not_boxing(&Error::BadVariable {
+                        attr: name.to_string(),
+                        text,
+                    });
                     out.push(None);
                 }
             }
@@ -427,7 +427,24 @@ pub(crate) fn plan_domains(
                  variable: the function is defined everywhere."
             )
         };
-        ctx.warn("cells-bad-domain", &message);
+        // Written as literal text, an error at it, or, written blank, as if
+        // not written with a warning (DIAGNOSTICS-2.8). One that reads a
+        // value the compile can't read as intervals (an `<interval>`
+        // referenced, #4298) stays a warning.
+        match ctx.literal_text(nodes) {
+            Some(text) if !text.trim().is_empty() => {
+                ctx.error_not_boxing(&Error::BadDomain {
+                    attr: "domain".into(),
+                    message,
+                });
+            }
+            Some(_) => {
+                ctx.warn_at_attribute("domain", "cells-bad-domain", &message, &[]);
+            }
+            None => {
+                ctx.warn("cells-bad-domain", &message);
+            }
+        }
         return Ok((whole(), false));
     };
     // An endpoint that is no number stays one: no bound for the function

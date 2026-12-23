@@ -222,14 +222,6 @@ expectedFailures:
             - "after the load: shows"
             - "after the load: pa shows"
             - "after the load: pb shows"
-            - "after the load: $c.coeffVar1 is"
-            - "after the load: $c.coeffVar2 is"
-            - "after the load: $d.coeffVar1 is"
-            - "after the load: $d.coeffVar2 is"
-            - "after the load: $e.coeffVar1 is"
-            - "after the load: $e.coeffVar2 is"
-            - "after the load: $f.coeffVar1 is"
-            - "after the load: $f.coeffVar2 is"
 ```
 
 ```yaml case
@@ -345,13 +337,6 @@ expectedFailures:
             - 'after the load: no warning at "slope=\"-3\""'
             - 'after the load: no warning at "through=\"(0,1) (1,3)\""'
             - 'after the load: no warning at "slope=\"5\""'
-    cells:
-        ref: "#4071"
-        reason: "ignored with no diagnostic"
-        fails:
-            - 'after the load: no warning at "slope=\"-3\""'
-            - 'after the load: no warning at "through=\"(0,1) (1,3)\""'
-            - 'after the load: no warning at "slope=\"5\""'
 ```
 
 ```yaml case
@@ -369,14 +354,6 @@ expectedFailures:
         reason: "ignored with no diagnostic"
         fails:
             - 'after the load: no warning at "through=\"(0,1) (1,3) (2,8)\""'
-    cells:
-        ref: "#4163, #4071"
-        reason: "a line through three points is an error at the whole tag, and isn't made"
-        fails:
-            - "after the load: shows"
-            - "after the load: renders l: it is not drawn"
-            - 'after the load: no warning at "through=\"(0,1) (1,3) (2,8)\""'
-            - 'after the load: unexpected error cells-unsupported at "<line name=\"l\"'
 ```
 
 ### line.point-not-a-point: a point written as a number is an error; one written as a symbol keeps its math
@@ -406,14 +383,6 @@ expectedFailures:
             - "after the load: shows"
             - "after the load: renders l: points"
             - 'after the load: no error at "through=\"(1,2) 3\""'
-    cells:
-        ref: "#4070"
-        reason: "an error at the whole tag, and the line isn't made"
-        fails:
-            - "after the load: shows"
-            - "after the load: renders l: it is not drawn"
-            - 'after the load: no error at "through=\"(1,2) 3\""'
-            - 'after the load: unexpected error cells-bad-math at "<line name=\"l\"'
 ```
 
 ```yaml case
@@ -633,7 +602,6 @@ expectedFailures:
             - 'after the load: no warning at "equation=\"/2\""'
             - 'after the load: unexpected error cells-bad-math at "<line name=\"a\"'
             - 'after the load: unexpected error cells-bad-math at "<line name=\"b\"'
-            - 'after the load: unexpected error cells-unknown-prop at "$b.coeffVar1"'
 ```
 
 ```yaml case
@@ -657,8 +625,6 @@ expectedFailures:
         reason: "the constant of a blank equation is NaN, not blank, and the coefficients of the variables are unknown properties"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$a.coeffVar1"'
-            - 'after the load: unexpected error cells-unknown-prop at "$b.coeffVar2"'
 ```
 
 ### line.empty-attribute: an empty `slope` or `equation` is as if not written; an empty `through` is no points
@@ -887,10 +853,6 @@ expectedFailures:
         reason: "numDimensions, variables, the intercepts and the coefficients of the variables are unknown properties, coeff0 has the other sign, and the equation has no value"
         fails:
             - "after the load: pv shows"
-            - "after the load: $l.numDimensions is"
-            - "after the load: $l.coeff0 is"
-            - "after the load: $l.coeffVar1 is"
-            - "after the load: $l.coeffVar2 is"
             - 'after the load: unexpected error cells-unknown-prop at "$l.variables"'
 ```
 
@@ -969,14 +931,6 @@ expect:
         - { ref: $b.draggable, value: false }
         - { ref: $a.labelPosition, value: center }
         - { ref: $b.labelPosition, value: upperleft }
-expectedFailures:
-    cells:
-        ref: "#4162"
-        reason: "draggable is an unsupported attribute: an error at the whole tag, and no property"
-        fails:
-            - "after the load: $a.draggable is"
-            - "after the load: $b.draggable is"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<line name=\"b\"'
 ```
 
 ### line.style-description: its style in words
@@ -1000,19 +954,6 @@ expect:
         - { name: pa, shows: "thick blue | thick blue line" }
         - { name: pb, shows: "red" }
         - { name: pc, shows: "thin dashed blue | thin dashed blue line" }
-expectedFailures:
-    cells:
-        ref: "#2983"
-        reason: "the style descriptions are unknown properties: an error box for each"
-        fails:
-            - "after the load: pa shows"
-            - "after the load: pb shows"
-            - "after the load: pc shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$a.styleDescription"'
-            - 'after the load: unexpected error cells-unknown-prop at "$a.styleDescriptionWithNoun"'
-            - 'after the load: unexpected error cells-unknown-prop at "$b.styleDescription"'
-            - 'after the load: unexpected error cells-unknown-prop at "$c.styleDescription"'
-            - 'after the load: unexpected error cells-unknown-prop at "$c.styleDescriptionWithNoun"'
 ```
 
 ```yaml case
@@ -1076,44 +1017,6 @@ steps:
           diagnostics:
               - { level: info, marks: 'styleNumber="2"' }
               - { level: info, marks: 'styleNumber="$sn"' }
-expectedFailures:
-    cells:
-        ref: "#2983"
-        reason: "textColor, backgroundColor and textStyleDescription have no value, and there is no info at styleNumber outside a graph"
-        fails:
-            - "after the load: $a.textColor is"
-            - "after the load: $a.backgroundColor is"
-            - "after the load: $a.textStyleDescription is"
-            - "after the load: $b.textColor is"
-            - "after the load: $b.backgroundColor is"
-            - "after the load: $b.textStyleDescription is"
-            - "after the load: $c.textColor is"
-            - "after the load: $c.backgroundColor is"
-            - "after the load: $c.textStyleDescription is"
-            - 'after the load: no info at "styleNumber=\"2\""'
-            - 'after the load: no info at "styleNumber=\"$sn\""'
-            - "after step 1 (typeMath): $a.textColor is"
-            - "after step 1 (typeMath): $a.backgroundColor is"
-            - "after step 1 (typeMath): $a.textStyleDescription is"
-            - "after step 1 (typeMath): $b.textColor is"
-            - "after step 1 (typeMath): $b.backgroundColor is"
-            - "after step 1 (typeMath): $b.textStyleDescription is"
-            - "after step 1 (typeMath): $c.textColor is"
-            - "after step 1 (typeMath): $c.backgroundColor is"
-            - "after step 1 (typeMath): $c.textStyleDescription is"
-            - 'after step 1 (typeMath): no info at "styleNumber=\"2\""'
-            - 'after step 1 (typeMath): no info at "styleNumber=\"$sn\""'
-            - "after step 2 (typeMath): $a.textColor is"
-            - "after step 2 (typeMath): $a.backgroundColor is"
-            - "after step 2 (typeMath): $a.textStyleDescription is"
-            - "after step 2 (typeMath): $b.textColor is"
-            - "after step 2 (typeMath): $b.backgroundColor is"
-            - "after step 2 (typeMath): $b.textStyleDescription is"
-            - "after step 2 (typeMath): $c.textColor is"
-            - "after step 2 (typeMath): $c.backgroundColor is"
-            - "after step 2 (typeMath): $c.textStyleDescription is"
-            - 'after step 2 (typeMath): no info at "styleNumber=\"2\""'
-            - 'after step 2 (typeMath): no info at "styleNumber=\"$sn\""'
 ```
 
 ## Outside a graph
@@ -1186,12 +1089,6 @@ expectedFailures:
         reason: "no error box after a tag with an attribute in error"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#3075"
-        reason: "filled is an unsupported attribute: an error at the whole tag, not at the attribute"
-        fails:
-            - 'after the load: no error at "filled"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<line name=\"l\"'
 ```
 
 ### line.label-position: `labelPosition` places the label along the line
@@ -1358,13 +1255,6 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: no error at "labelPosition=\"middle\""'
             - 'after the load: unexpected info doenet-i0048 at "<line name=\"l\"'
-    cells:
-        ref: "#3075"
-        reason: "a warning at the whole tag, not an error at the attribute"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "labelPosition=\"middle\""'
-            - 'after the load: unexpected warning cells-invalid-attribute-value at "<line name=\"l\"'
 ```
 
 ```yaml case
@@ -1628,11 +1518,4 @@ steps:
               l: { points: [[4, 3], [-4, -4]] }
               P: { coords: [4, 3] }
               Q: { coords: [-4, -4] }
-expectedFailures:
-    cells:
-        ref: "#3369"
-        reason: "the whole drag writes each point, and the one from the free point goes where it was asked"
-        fails:
-            - "after step 1 (drag): renders l: points"
-            - "after step 1 (drag): renders Q: coords"
 ```

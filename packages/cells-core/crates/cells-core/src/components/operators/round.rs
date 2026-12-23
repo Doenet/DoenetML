@@ -15,7 +15,7 @@ component! {
     /// 0043). A request on a number writes the asked value rounded to the
     /// children (the current core writes it unrounded).
     tags: ["round"],
-    flags: [copyable],
+    flags: [copyable, shows_rounded_digits],
     value: Math(expr),
     props {
         operand: by_planner,
@@ -25,18 +25,35 @@ component! {
         value: by_planner { rendered, expr_of: expr },
         // Attributes read back as the current core shows them (ADR 0124).
         format: echo_choice(&["text", "latex"]),
-        simplify: echo_choice(&["none", "full", "numbers", "numberspreserveorder=numbersPreserveOrder", "normalizeorder=normalizeOrder", "true", "false"]),
+        simplify: echo_choice(crate::components::values::math::SIMPLIFY),
         expand: echo("false"),
         renderMode: echo_choice(&["inline", "display"]),
         createVectors: echo("false"),
         createIntervals: echo("false"),
         splitSymbols: echo("true"),
         parseScientificNotation: echo("false"),
+        // How its value shows (ADR 0058), as a `<math>`'s.
+        displayDigits: display,
+        displayDecimals: display,
+        displaySmallAsZero: display,
+        padZeros: display,
+        avoidScientificNotation: display,
         displayBlanks: echo("true"),
         positionFromAnchor: echo_choice(&["center", "upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),
         ..anchor
     }
     attributes {
+        // How its value is typeset, as a `<math>`'s.
+        renderMode: Choice(&["inline", "display"]),
+        // How its text is read, as a `<math>`'s (ADR 0083, 0104).
+        format: Text,
+        splitSymbols: Bool(true),
+        functionSymbols: Text,
+        parseScientificNotation: Bool(false),
+            // Done to its value after the operator, as a `<math>`'s: a
+            // simplify one of its levels (ADR 0095).
+            simplify: Text,
+            expand: On,
         numDecimals: Scalar,
         numDigits: Scalar,
     }
@@ -47,8 +64,18 @@ component! {
 /// Rounded by significant digits when `numDigits` is written, else by
 /// decimal places.
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
-    let attrs = Attrs::of(ctx.record());
+    let mut attrs = Attrs::of(ctx.record());
     let at = Props::PORTS;
+    // Text that is no number is an error at the attribute, read as not
+    // written (DIAGNOSTICS-2.8, #3072).
+    for (name, value) in [
+        ("numDecimals", &mut attrs.numDecimals),
+        ("numDigits", &mut attrs.numDigits),
+    ] {
+        if ctx.literal_not_a_number(name) {
+            *value = None;
+        }
+    }
     // Over math, the places or digits as written: an integer.
     let whole = |s: &Source| s.literal().map(|v| v.round() as i32);
     let (op, by, post) = match &attrs.numDigits {
@@ -69,12 +96,13 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let num_decimals =
         Wire::attr(attr::numDecimals, attrs.numDecimals).unwrap_or(Wire::constant(0.0));
     let num_digits = Wire::attr(attr::numDigits, attrs.numDigits).unwrap_or(Wire::absent());
+    let simplify = over_math::simplify_of(ctx, attrs.simplify.as_deref());
     over_math::plan_one_input(
         ctx,
         &attrs.children,
         [at.operand, at.expr],
         |x| Wire::computed(op, vec![x, by]),
-        post,
+        post.map(|p| p.then(simplify, attrs.expand)),
         |w, [operand, expr, value]| {
             w.set_planned(Planned {
                 operand,

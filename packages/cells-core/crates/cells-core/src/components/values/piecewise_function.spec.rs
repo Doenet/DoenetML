@@ -102,4 +102,18 @@ spec! {
             "g.expr" = "piecewise((x, x > 0), (0, true))",
         }
     }
+
+    // An evaluation at an input is the value of the piece whose domain
+    // holds it, a number, as the current core's (`symbolic` false), and
+    // missing where no piece's does (CORE-REQUESTS 155).
+    case "an evaluation is the number of the piece at the input" {
+        doenet r#"<piecewiseFunction name="f">
+                    <function domain="(-infinity,-5)">x</function>
+                    <function domain="[-5,3)">1/4 x^2</function>
+                    <function domain="[3,4]">9/4</function>
+                  </piecewiseFunction>
+                  <math name="a">$$f(-8)</math><math name="b">$$f(1)</math>
+                  <number name="c">$$f(5)</number><evaluate name="d" function="$f" input="3"/>"#;
+        expect { "a.value" = -8, "b.value" = 0.25, "c.value" = f64::NAN, "d.value" = 2.25 }
+    }
 }

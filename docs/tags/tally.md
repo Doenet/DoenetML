@@ -249,12 +249,6 @@ expect:
 name: the places a searchSorted gives, counted into declared categories
 doenetML: <setup><list type="number" name="pop">30 45 12 60</list><cumulativeSum name="cum">$pop</cumulativeSum><list type="number" name="draws">5 40 80 100 20 90 76 3</list><searchSorted name="which" side="left" target="$draws">$cum</searchSorted><tally name="counts" categories="1 2 3 4">$which</tally></setup><p>$which | $counts | <sum>$counts</sum></p>
 expect: { shows: "1, 2, 3, 4, 1, 4, 3, 1 | 3, 1, 2, 2 | 8" }
-expectedFailures:
-    cells:
-        ref: "#3005"
-        reason: "the searchSorted gives one place only, the first target's: 1 | 1, 0, 0, 0 | 1"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -438,15 +432,6 @@ steps:
       name: n
       value: "3"
       expect: { shows: "[3] 2, 1, 1" }
-expectedFailures:
-    cells:
-        ref: "#4176"
-        reason: "a <sequence> whose length is read from a value is an error, cells-no-default-prop: an error box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-no-default-prop at "<tally><sequence length=\"$n\"/><number>1</number></tally>"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<tally><sequence length=\"$n\"/><number>1</number></tally>"'
 ```
 
 ```yaml case
@@ -472,11 +457,7 @@ expectedFailures:
         reason: "a repeat in a list is an error, cells-no-default-prop, so the tally has no items"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-no-default-prop at "<list name=\"v\" type=\"number\"><repeatForSequence from=\"1\" to=\"$n\" valueName=\"i\"><number>mod($i, 3)</number></repeatForSequence></list>"'
             - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<list name=\"v\" type=\"number\"><repeatForSequence from=\"1\" to=\"$n\" valueName=\"i\"><number>mod($i, 3)</number></repeatForSequence></list>"'
             - "after step 2 (typeMath): shows"
-            - 'after step 2 (typeMath): unexpected error cells-no-default-prop at "<list name=\"v\" type=\"number\"><repeatForSequence from=\"1\" to=\"$n\" valueName=\"i\"><number>mod($i, 3)</number></repeatForSequence></list>"'
             - "after step 3 (typeMath): shows"
-            - 'after step 3 (typeMath): unexpected error cells-no-default-prop at "<list name=\"v\" type=\"number\"><repeatForSequence from=\"1\" to=\"$n\" valueName=\"i\"><number>mod($i, 3)</number></repeatForSequence></list>"'
 ```

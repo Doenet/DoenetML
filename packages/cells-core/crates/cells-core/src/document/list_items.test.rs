@@ -49,3 +49,21 @@ fn an_answer_forwards_to_its_block_choice_input() {
     assert!(!doc.renders_inline_for_list_item(ans));
     assert!(doc.renders_inline_for_list_item(ci));
 }
+
+/// An `<answer inline>` of choices makes an inline choice input, which
+/// leads no list item, so the answer asks for no alignment; without
+/// `inline` its block choice input leads (CORE-REQUESTS row 154).
+#[test]
+fn an_inline_answer_of_choices_leads_no_list_item() {
+    let doc = load(
+        r#"<ul><li name="a"><answer name="ans" inline><choice credit="1">yes</choice><choice>no</choice></answer></li>
+<li name="b"><answer name="ans2"><choice credit="1">yes</choice><choice>no</choice></answer></li></ul>"#,
+    )
+    .unwrap();
+    let ans = find(&doc, "ans");
+    assert!(doc.list_item_targets(ans).is_empty());
+    assert_eq!(doc.list_item_inline_alignment(ans), "none");
+    let ans2 = find(&doc, "ans2");
+    assert_eq!(doc.list_item_targets(ans2).len(), 1);
+    assert_eq!(doc.list_item_inline_alignment(ans2), "flex-start");
+}

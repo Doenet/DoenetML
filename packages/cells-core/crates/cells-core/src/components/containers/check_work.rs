@@ -267,6 +267,51 @@ const PRESENTATION: [&str; 3] = [
     "submitLabelNoCorrectness",
 ];
 
+/// What a sectioning component that is no section (an `<aside>`, a
+/// `<proof>`) plans of its scoring and check work, as a scored container
+/// does: its check work's wires, its correctness flags, and whether it
+/// aggregates scores (off unless written, or with section-wide check
+/// work), with the weight it writes. Its props are those of
+/// `scored_container!`'s, by the same names.
+macro_rules! sectioning_scoring {
+    ($ctx:expr, $wiring:expr, $attrs:expr, $at:expr) => {{
+        use $crate::components::containers::check_work as cw;
+        let w = cw::plan(
+            $ctx,
+            $wiring,
+            cw::Ports {
+                section_wide: $at.sectionWideCheckWork,
+                num_submissions: $at.numSubmissions,
+                max_num_attempts: $at.maxNumAttempts,
+                suppress: $at.suppressAnswerSubmitButtons,
+            },
+            $attrs.sectionWideCheckWork.clone(),
+            $attrs.maxNumAttempts.clone(),
+        );
+        let correctness = $ctx.correctness(
+            (
+                $attrs.showCorrectness.clone(),
+                $attrs.colorCorrectness.clone(),
+            ),
+            ($at.showCorrectness, $at.colorCorrectnessWritten),
+        );
+        let tag = $ctx.component_type().tag();
+        let aggregate = cw::aggregates(tag, $attrs.aggregateScores, false, w.literal)?;
+        cw::warn_unused_weight($ctx, aggregate);
+        // One that does not aggregate carries no weight.
+        let weight_written = if aggregate {
+            $attrs
+                .weight
+                .clone()
+                .map_or(Wire::constant(1.0), Wire::from)
+        } else {
+            Wire::constant(0.0)
+        };
+        (w, correctness, aggregate, weight_written)
+    }};
+}
+pub(crate) use sectioning_scoring;
+
 /// A paragraph, block or list's own: its scoring and check work.
 macro_rules! scored_container {
     ($(#[$doc:meta])* $module:ident: { $($rows:tt)* } $({ $($props:tt)* })? $(text: $text:ident)?) => {
@@ -276,13 +321,16 @@ macro_rules! scored_container {
             component! {
                 $(#[$doc])*
                 tags { $($rows)* }
-                flags: [container],
+                flags: [container, gathered_whole],
                 scored: Aggregates(weight, aggregateScores),
                 props {
                     // As a section's, when it aggregates scores (ADR 0097).
                     creditAchieved: aggregate(Credit, ScoredItems) { score },
                     percentCreditAchieved: aggregate(PercentCredit, ScoredItems),
                     creditAchievedForProgress: aggregate(ProgressCredit, ScoredItems),
+                    // The digits its credit shows where it is referenced,
+                    // as a section's (ADR 0124, `credit_digits`).
+                    displayDigitsForCreditAchieved: echo("3"),
                     // The weight it carries, as a section's (#3703).
                     weight: aggregate(CarriedWeight, ScoredItems),
                     weightWritten: by_planner { private },
@@ -302,6 +350,8 @@ macro_rules! scored_container {
                     showCorrectness: by_planner { boolean },
                     colorCorrectness: by_planner { boolean },
                     colorCorrectnessWritten: by_planner { private, boolean },
+                    // What its check-work button says (answer.submit-label).
+                    submitLabel: by_planner { text, derived },
                     $($($props)*)?
                 }
                 presentation {
@@ -312,6 +362,8 @@ macro_rules! scored_container {
                 attributes {
                     weight: Value,
                     aggregateScores: LiteralFlag,
+                    // The digits its credit shows where a reference reads it.
+                    displayDigitsForCreditAchieved: Text,
                     sectionWideCheckWork: OptFlag,
                     maxNumAttempts: Value,
                     showCorrectness: OptFlag,
@@ -362,6 +414,7 @@ macro_rules! scored_container {
                     showCorrectness: correctness.show.into(),
                     colorCorrectness: correctness.color.into(),
                     colorCorrectnessWritten: correctness.color_written.into(),
+                    submitLabel: crate::components::containers::section::submit_label_if_read(ctx),
                     sectionWideCheckWork: w.section_wide,
                     numSubmissions: w.num_submissions,
                     maxNumAttempts: w.max_num_attempts,
@@ -383,6 +436,9 @@ scored_container! {
     p: {
         /// `<p>`, in its line of a list item (ADR 0084).
         "p" => .list_item(ListItemRole::Baseline),
+        /// `<cascadeMessage>`: a `<p>` a cascade shows for a gap between
+        /// its steps (`cascade.rs`).
+        "cascadeMessage",
     } {
         hide: display,
         // Its content's text, as it shows (#3837).
@@ -416,6 +472,15 @@ scored_container! {
         /// `<ol>`: an `<ul>` whose items are numbered, which is the
         /// renderer's.
         "ol" => .presentation(&LIST_PRESENTATION),
+        /// `<introduction>`: the opening block of a division, a `<div>`
+        /// as the current core's is: a section inside it is numbered
+        /// among the sections around it (ADR 0054).
+        "introduction" => .passes_divisions(),
+        /// `<conclusion>`: the closing block of a division, a `<div>`.
+        "conclusion" => .passes_divisions(),
+        /// `<statement>`: the statement of a problem or a theorem, a
+        /// `<div>`.
+        "statement" => .passes_divisions(),
     } {
         hide: display,
     }

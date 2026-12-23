@@ -16,8 +16,13 @@ import type {
     GeneratedVariant,
     ScoreAndStateReport,
 } from "@doenet/doenetml-worker";
-import type { DiagnosticRecord } from "@doenet/utils";
-import type { DoenetInstance } from "./state/instance";
+import type {
+    DiagnosticRecord,
+    ErrorRecord,
+    WarningRecord,
+} from "@doenet/utils";
+import { isErrorRecord, isWarningRecord } from "@doenet/utils";
+import type { DoenetInstance, StateSaveHoldReason } from "./state/instance";
 
 /** What `DoenetViewer`'s `reportScoreAndStateCallback` receives. */
 export type StateReport = {
@@ -96,11 +101,21 @@ function post(host: HostSettings, message: Record<string, unknown>) {
     target.postMessage(message, "/");
 }
 
-/** A report of score and state, from the worker: to the host's callback,
- * else as `SPLICE.reportScoreAndState`. */
+/**
+ * A report of score and state, from the worker: to the host's callback,
+ * else as `SPLICE.reportScoreAndState`.
+ *
+ * `synchronous` is for a page that is going away (`flushPendingStateReport`),
+ * as `DocViewer`'s `deliverStateReport` takes it: a `postMessage` only queues
+ * a task, which a document being unloaded never runs, so the message is
+ * dispatched by hand instead, running the host's listeners at once with the
+ * `data`, `origin` and `source` a post would have given them. A page around
+ * of another origin can't be dispatched to; its message is posted.
+ */
 export function reportScoreAndState(
     host: HostSettings,
     report: ScoreAndStateReport,
+    { synchronous = false }: { synchronous?: boolean } = {},
 ) {
     const { activityId, docId } = host;
     if (host.reportScoreAndStateCallback) {
@@ -112,14 +127,154 @@ export function reportScoreAndState(
         });
         return;
     }
-    post(host, {
+    const message = {
         score: report.score,
         state: report.state,
         subject: "SPLICE.reportScoreAndState",
         activity_id: activityId,
         doc_id: docId,
         message_id: messageId(),
-    });
+    };
+    if (synchronous) {
+        const target =
+            host.messageParent && window.parent ? window.parent : window;
+        try {
+            target.dispatchEvent(
+                new MessageEvent("message", {
+                    data: message,
+                    origin: window.location.origin,
+                    source: window,
+                }),
+            );
+            return;
+        } catch (err) {
+            console.warn(
+                "Could not report the state at once; posting it instead",
+                err,
+            );
+        }
+    }
+    post(host, message);
+}
+
+/**
+ * A report from the worker (`setStateReporter`), or with `pending` the
+ * mirror of one its throttle holds back (`setPendingStateReporter`): kept
+ * while the saves are held (`holdStateSaves`), else the mirror kept for a
+ * page hide, and a report delivered, superseding the mirror.
+ */
+export function receiveStateReport(
+    instance: DoenetInstance,
+    report: ScoreAndStateReport,
+    { pending = false }: { pending?: boolean } = {},
+) {
+    const hold = instance.stateSaveHold;
+    if (hold) {
+        hold.held = report;
+        return;
+    }
+    if (pending) {
+        instance.pendingStateReport = report;
+        return;
+    }
+    instance.pendingStateReport = undefined;
+    reportScoreAndState(instance.host, report);
+}
+
+/**
+ * Report nothing to the host, as `DocViewer` holds its saves (#2759): the
+ * host could not hand back the reader's saved work, and the document on
+ * screen started without it, so its first report would replace the work
+ * the host could not read with a fresh attempt. Neither a report, nor a
+ * `SPLICE.flushState`, nor a page hide sends anything while the hold is
+ * up; what the throttle already held back is taken from the page-hide
+ * mirror too. Ended by the reader's `replaceSavedState`, or by
+ * `releaseStateSaveHold`.
+ */
+export function holdStateSaves(
+    instance: DoenetInstance,
+    reason: StateSaveHoldReason = "host",
+) {
+    if (instance.stateSaveHold) return;
+    instance.stateSaveHold = { held: instance.pendingStateReport, reason };
+    instance.pendingStateReport = undefined;
+}
+
+/**
+ * End the hold, dropping what it kept back: the saved work is being
+ * restored, or the document rebuilt, so that belongs to a document going
+ * away. With a `reason`, only a hold raised for it.
+ */
+export function releaseStateSaveHold(
+    instance: DoenetInstance,
+    reason?: StateSaveHoldReason,
+) {
+    if (reason === undefined || instance.stateSaveHold?.reason === reason) {
+        instance.stateSaveHold = undefined;
+    }
+}
+
+/**
+ * The reader's choice to give up the saved work that could not be loaded,
+ * and save the document on screen in its place (#2759): the hold ends, the
+ * newest report it kept back goes to the host at once, and the worker is
+ * asked to flush what its throttle holds, so what the reader did meanwhile
+ * is saved now rather than at their next change.
+ */
+export function replaceSavedState(instance: DoenetInstance) {
+    const held = instance.stateSaveHold?.held;
+    instance.stateSaveHold = undefined;
+    if (held) {
+        try {
+            reportScoreAndState(instance.host, held);
+        } catch (err) {
+            console.warn("Could not deliver the state kept back", err);
+        }
+    }
+    instance.worker
+        ?.flushState()
+        .catch((err) => console.warn("Error while flushing the state", err));
+}
+
+/**
+ * Hand the host the report the worker's throttle is holding back
+ * (`DoenetInstance.pendingStateReport`), at once, as `DocViewer` does when
+ * the page hides or the viewer goes away (#1726). Taken before it is
+ * delivered, so it goes out once; a report the worker sends after carries
+ * the same state or newer. Synchronous throughout: a page being unloaded
+ * gives no time to ask the worker.
+ */
+export function flushPendingStateReport(instance: DoenetInstance) {
+    const pending = instance.pendingStateReport;
+    if (!pending) return;
+    instance.pendingStateReport = undefined;
+    try {
+        reportScoreAndState(instance.host, pending, { synchronous: true });
+    } catch (err) {
+        // A host's callback threw; there is nothing left to retry.
+        console.warn("Could not deliver the pending state report", err);
+    }
+}
+
+/**
+ * Report the pending state (`flushPendingStateReport`) when the page hides
+ * (`pagehide`: the tab is closed, a new address typed, a link followed) or
+ * is hidden (`visibilitychange`: a backgrounded tab can be discarded with no
+ * other event), as `DocViewer` does. The two overlap on an ordinary unload,
+ * and the second finds nothing left. Listens until the returned function is
+ * called.
+ */
+export function listenForPageHide(instance: DoenetInstance): () => void {
+    const flush = () => flushPendingStateReport(instance);
+    const onVisibility = () => {
+        if (document.visibilityState === "hidden") flush();
+    };
+    window.addEventListener("pagehide", flush);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+        window.removeEventListener("pagehide", flush);
+        document.removeEventListener("visibilitychange", onVisibility);
+    };
 }
 
 /** An event the document recorded: as `SPLICE.sendEvent`, which is how
@@ -176,6 +331,69 @@ function fromHostPage(e: MessageEvent): boolean {
         // The page around is of another origin, so the message is not.
         return false;
     }
+}
+
+/**
+ * The diagnostics callback to call, given the host's `setDiagnosticsCallback`
+ * and the deprecated `setErrorsAndWarningsCallback`, as `DoenetViewer`
+ * combines them: the second, when given, is called beside the first with
+ * the errors and the warnings among the diagnostics.
+ */
+export function withErrorsAndWarnings(
+    setDiagnosticsCallback: HostSettings["setDiagnosticsCallback"],
+    setErrorsAndWarningsCallback:
+        | ((errorsAndWarnings: {
+              errors: ErrorRecord[];
+              warnings: WarningRecord[];
+          }) => void)
+        | undefined,
+): HostSettings["setDiagnosticsCallback"] {
+    if (!setErrorsAndWarningsCallback) {
+        return setDiagnosticsCallback;
+    }
+    return (diagnostics, source) => {
+        setDiagnosticsCallback?.(diagnostics, source);
+        setErrorsAndWarningsCallback({
+            errors: diagnostics.filter(isErrorRecord),
+            warnings: diagnostics.filter(isWarningRecord),
+        });
+    };
+}
+
+/**
+ * Answer the host's `SPLICE.submitAllAnswers`, as `DocViewer` does: every
+ * answer of the document is submitted (`submit`), and
+ * `SPLICE.submitAllAnswers.response` says whether that succeeded. Nothing
+ * is answered while no document is loaded, as `DocViewer` answers only
+ * with a core. Listens until the returned function is called.
+ */
+export function listenForSubmitAllAnswers(
+    instance: DoenetInstance,
+    submit: () => Promise<boolean>,
+    loaded: () => boolean,
+): () => void {
+    const listener = (e: MessageEvent) => {
+        if (
+            !fromHostPage(e) ||
+            e.data?.subject !== "SPLICE.submitAllAnswers" ||
+            !loaded()
+        ) {
+            return;
+        }
+        submit()
+            .catch((err) => {
+                console.warn("Error while submitting all answers", err);
+                return false;
+            })
+            .then((success) =>
+                post(instance.host, {
+                    subject: "SPLICE.submitAllAnswers.response",
+                    success,
+                }),
+            );
+    };
+    window.addEventListener("message", listener);
+    return () => window.removeEventListener("message", listener);
 }
 
 /**

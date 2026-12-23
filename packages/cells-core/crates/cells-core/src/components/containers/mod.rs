@@ -40,6 +40,7 @@ pub(crate) mod markup;
 pub(crate) mod media;
 pub(crate) mod reference;
 pub mod section;
+pub(crate) mod spreadsheet;
 pub(crate) mod title;
 pub(crate) mod video;
 
@@ -95,10 +96,6 @@ mod stack_spec;
 #[path = "row.spec.rs"]
 mod row_spec;
 
-#[cfg(all(test, feature = "testing"))]
-#[path = "spreadsheet.spec.rs"]
-mod spreadsheet_spec;
-
 /// `<document>`: the root, and the credit of everything scored in it.
 pub mod document {
     use super::*;
@@ -117,6 +114,9 @@ pub mod document {
         props {
             creditAchieved: aggregate(Credit, ScoredItems) { score },
             percentCreditAchieved: aggregate(PercentCredit, ScoredItems),
+            // The digits its credit shows where it is referenced (ADR
+            // 0124, `credit_digits`).
+            displayDigitsForCreditAchieved: echo("3"),
             sectionWideCheckWork: by_planner { boolean },
             numSubmissions: by_planner { written_by_action, read_by_action, rendered },
             maxNumAttempts: by_planner,
@@ -131,6 +131,14 @@ pub mod document {
             showCorrectness: by_planner { boolean },
             colorCorrectness: by_planner { boolean },
             colorCorrectnessWritten: by_planner { private, boolean },
+            // What its check-work button says (answer.submit-label).
+            submitLabel: by_planner { text, derived },
+            // The language of its content, a BCP-47 tag (CORE-REQUESTS
+            // 55): its `lang`, else the host's, as the bridge resolves it
+            // and sends it (`locale` among the words), else `en`.
+            locale: by_planner { text, derived },
+            // Its `<title>` child's text, else blank, as the current core's.
+            title: by_planner { text, derived },
         }
         presentation {
             colorAnswersSeparately,
@@ -142,6 +150,15 @@ pub mod document {
             colorCorrectness: OptFlag,
             sectionWideCheckWork: OptFlag,
             maxNumAttempts: Value,
+            lang: Text,
+            // A document type identifier, which the current core keeps
+            // and nothing reads: accepted, with no effect.
+            r#type: Text,
+            // An XML namespace declaration, accepted as the current core
+            // accepts it, with no effect.
+            xmlns: Text,
+            // The digits its credit shows where a reference reads it.
+            displayDigitsForCreditAchieved: Text,
         }
         actions { submitAllAnswers: submit_all }
         planner: Plan(plan),
@@ -174,10 +191,37 @@ pub mod document {
             (attrs.showCorrectness, attrs.colorCorrectness),
             (at.showCorrectness, at.colorCorrectnessWritten),
         );
+        // Not read: not made (ADR 0127).
+        let locale = if ctx.reads_prop("locale") {
+            let locale = ctx
+                .host_word("locale")
+                .or_else(|| {
+                    let lang = attrs.lang.as_deref().map(str::trim);
+                    lang.filter(|l| !l.is_empty()).map(str::to_string)
+                })
+                .unwrap_or_else(|| "en".to_string());
+            Wire::given_text(GivenId::Attr(attr::lang, 0), ctx.intern(&locale))
+        } else {
+            Wire::absent()
+        };
+        // Its first `<title>` child's text, as the current core reads it:
+        // with more than one, the one this core keeps may not be that.
+        let title = if !ctx.reads_prop("title") {
+            Wire::absent()
+        } else if ctx.supersedes(crate::components::ComponentType::Title) {
+            return Err(crate::error::Error::Unsupported(
+                "the `title` of a document with more than one <title>".into(),
+            ));
+        } else {
+            super::title::of_child(ctx, "").into()
+        };
         wiring.set_planned(Planned {
+            locale,
+            title,
             showCorrectness: correctness.show.into(),
             colorCorrectness: correctness.color.into(),
             colorCorrectnessWritten: correctness.color_written.into(),
+            submitLabel: crate::components::containers::section::submit_label_if_read(ctx),
             sectionWideCheckWork: check.section_wide,
             numSubmissions: check.num_submissions,
             maxNumAttempts: check.max_num_attempts,
@@ -227,6 +271,16 @@ pub(crate) mod error {
     }
 }
 
+/// `revealHint`: opens a `<hint>`.
+fn reveal_hint(view: &crate::ActionView<'_>, _args: &[f64]) -> Vec<crate::Request> {
+    vec![view.request(hint::Props::AT.open, 1.0)]
+}
+
+/// `closeHint`: closes a `<hint>`.
+fn close_hint(view: &crate::ActionView<'_>, _args: &[f64]) -> Vec<crate::Request> {
+    vec![view.request(hint::Props::AT.open, 0.0)]
+}
+
 containers! {
     /// `<hint>`: a container the reader opens; `open` is its own state (0
     /// or 1).
@@ -236,6 +290,9 @@ containers! {
             // Shown or not, a display setting (ADR 0071, #2982).
             hide: display,
         }
+        // The current core's names for opening and closing it, which a
+        // `<callAction>` may name (#4367).
+        actions { revealHint: super::reveal_hint, closeHint: super::close_hint }
     };
 
     /// `<option>` outside a `<select>`: an unrendered container, what an
@@ -339,6 +396,9 @@ pub(crate) mod inline_math {
         props {
             latex: by_planner { text, derived },
             text: by_planner { text, derived },
+            // Its LaTeX read as math: what a `<math>` reads of it (as
+            // `<math><m>x^2</m></math>`, #3163).
+            math: by_planner,
             // Planned as a display setting is (ADR 0071).
             hide: display,
             ..anchor
@@ -349,7 +409,8 @@ pub(crate) mod inline_math {
     fn plan(ctx: &mut PlanCtx<'_, '_>) -> crate::error::Result<ElemWiring> {
         let mut wiring = ElemWiring::of(ctx.component_type());
         let (latex, text) = super::notation::latex_and_text(ctx, &mut wiring, None)?;
-        wiring.set_planned(Planned { latex, text });
+        let math = super::notation::math_of_latex(ctx, &mut wiring)?;
+        wiring.set_planned(Planned { latex, text, math });
         Ok(wiring)
     }
 }
@@ -402,30 +463,15 @@ containers! {
     /// `<stack>`: its children one above the other.
     stack: ["stack"];
 
-    /// `<spreadsheet>`: a grid of `<row>`s and `<column>`s. The prototype
-    /// shows the cells' values and does not edit them. Its size, the
-    /// least rows and columns it shows, its headers, what stays in view
-    /// and what is hidden are presentation, as written (ADR 0089).
-    spreadsheet: ["spreadsheet"] {
-        list_item: Top,
-        presentation {
-            width,
-            height,
-            minNumRows,
-            minNumColumns,
-            columnHeaders,
-            rowHeaders,
-            fixedRowsTop,
-            fixedColumnsLeft,
-            hiddenColumns,
-            hiddenRows,
-        }
-    };
-
     /// `<legend>` of a graph: one `<label>` per curve, in the order the
     /// graph's curves appear.
     legend: ["legend"] {
         renders: InGraph,
+        // Where it sits, a box behind it, and a rectangle swatch for a
+        // closed shape, as the current core's `Legend.js` (CORE-REQUESTS
+        // row 21): the renderer reads the first two, the view the third.
+        // A reference reads each as its echo (`derived.rs`).
+        presentation { position, boxed, displayClosedSwatches }
         // A `<label>` per curve: of what describes it, only its title and
         // short description are read once (REFERENCES-1.7).
         read_once { Title, ShortDescription, Caption }
@@ -467,6 +513,11 @@ containers! {
     /// through, so its rows are the spreadsheet's.
     cell_block: ["cellBlock"] {
         structure: Transparent,
+        props {
+            // Where it lands, read back as written (ADR 0124).
+            rowNum: echo(""),
+            colNum: echo(""),
+        }
         presentation { rowNum, colNum }
     };
 }

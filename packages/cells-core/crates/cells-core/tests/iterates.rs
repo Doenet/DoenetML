@@ -193,3 +193,72 @@ fn an_initial_entry_that_is_no_number_is_read_as_a_number() {
         load(&src).unwrap_or_else(|e| panic!("{init}: {e}"));
     }
 }
+
+/// What a `<functionIterates>` written as `attrs` shows as
+/// `[iterates] [finalIterate] numItems`, and its diagnostics' codes with
+/// the attributes they mark.
+fn iterates_of(pre: &str, attrs: &str) -> (String, Vec<(String, Option<String>)>) {
+    let src = format!(
+        r#"<setup>{pre}<functionIterates name="fi" {attrs}/></setup><p name="p">[$fi.iterates] [$fi.finalIterate] $fi.numItems</p>"#
+    );
+    let doc = cells_core::testing::test_utils::load(&src).unwrap();
+    let shown = doc.rendered_text(doc.resolve_path("p").unwrap());
+    let diags = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| !d.code.contains("-a0"))
+        .map(|d| (d.code.to_string(), d.attribute.clone()))
+        .collect();
+    (shown, diags)
+}
+
+/// A count that isn't whole is rounded; one written below 0 is an error at
+/// `numIterates`, and none is an error at the tag: no iterates either way
+/// (#4299).
+#[test]
+fn function_iterates_count_is_rounded_and_a_missing_or_negative_one_is_an_error() {
+    let f = r#"<function name="f">2x</function>"#;
+    let (shown, diags) = iterates_of(f, r#"function="$f" initialValue="1" numIterates="2.6""#);
+    assert_eq!((shown.as_str(), diags.len()), ("[2, 4, 8] [8] 3", 0));
+    let (shown, diags) = iterates_of(f, r#"function="$f" initialValue="1" numIterates="-2""#);
+    assert_eq!(shown, "[] [1] 0");
+    assert_eq!(
+        diags,
+        [("cells-bad-number".into(), Some("numIterates".into()))]
+    );
+    let (shown, diags) = iterates_of(f, r#"function="$f" initialValue="1""#);
+    assert_eq!(shown, "[] [1] 0");
+    assert_eq!(diags, [("cells-iterates-cannot".into(), None)]);
+}
+
+/// With no function, an error at the tag and no iterates; a function whose
+/// inputs and outputs differ, or an initial value of another size, an
+/// error at `function` and blank iterates (#4299).
+#[test]
+fn function_iterates_with_no_function_or_sizes_that_differ_is_an_error() {
+    let (shown, diags) = iterates_of("", r#"initialValue="1" numIterates="2""#);
+    assert_eq!(shown, "[] [＿] 0");
+    assert_eq!(diags, [("cells-iterates-cannot".into(), None)]);
+    for (pre, initial) in [
+        (
+            r#"<function name="f" variables="x y">x+y</function>"#,
+            "(1,2)",
+        ),
+        (
+            r#"<function name="f" variables="u v">(v, u+v)</function>"#,
+            "1",
+        ),
+        (r#"<function name="f">2x</function>"#, "(1,2)"),
+    ] {
+        let (shown, diags) = iterates_of(
+            pre,
+            &format!(r#"function="$f" initialValue="{initial}" numIterates="2""#),
+        );
+        assert!(shown.starts_with("[＿, ＿]"), "{pre} {initial}: {shown}");
+        assert_eq!(
+            diags,
+            [("cells-iterates-cannot".into(), Some("function".into()))],
+            "{pre} {initial}"
+        );
+    }
+}

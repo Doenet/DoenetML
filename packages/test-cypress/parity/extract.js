@@ -201,6 +201,10 @@ function extractDocument({ unwrapComposites = false } = {}) {
         if (!n || typeof n !== "object" || n.type !== "element") return false;
         // the view marks its wrapper with the wrapped tag (Y2, #4042)
         if (n.data?.props?.wraps) return true;
+        // a lorem is a composite in the JavaScript viewer, which draws its
+        // span keyed by its id; the prototype's lorem renderer draws the
+        // same span around its paragraphs, words or sentences
+        if (n.name === "lorem") return true;
         return (
             n.name === "span" &&
             !/^_id_/.test(el.id) &&

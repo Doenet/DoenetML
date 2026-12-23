@@ -1,22 +1,26 @@
 //! What `<image>`, `<video>` and `<graph>` share: how they are sized in the
 //! flow of the document, as the current core's `Image.js` and `Video.js`
 //! size them (ADR 0078). `size` is a preset, `tiny` to `full`, else the
-//! nearest to `width`; `width` is the preset's width in pixels. Both are
-//! literal attributes, settled when the document is compiled into a
-//! constant, and typed by their declarations: `size` a
+//! nearest to `width`; `width` is the preset's width in pixels. Written
+//! as literals, they are settled when the document is compiled into a
+//! constant; a graph's may instead be one reference, followed as the
+//! document runs ([`layout_following`], CORE-REQUESTS row 142). They are
+//! typed by their declarations: `size` a
 //! [`Choice`](crate::components::AttrKind::Choice) among the presets,
 //! `width` a [`Length`](crate::components::AttrKind::Length), so a value
 //! neither takes is warned about where every attribute's is.
 //! `horizontalAlign` and `displayMode` are settings each type declares as
 //! a `choice` (ADR 0089).
 //!
-//! Not here: an image in a graph (its anchor, a drag, a size by the
-//! graph's scale), which reads attributes the planner does not, so the
-//! document is refused; a video's playback actions and the state they
-//! keep; an image's license attribution.
+//! An image in a graph has an anchor a drag moves, and is drawn as wide
+//! as [`percent_width`] says of the graph's width (CORE-REQUESTS row 72).
+//! Not here: a video's playback actions and the state they keep; an
+//! image's license attribution.
 
+use crate::Error;
 use crate::compile::api::*;
-use crate::components::Length;
+use crate::components::{Length, OrRef};
+use crate::program::{OpSpec, SymKind, VecOp};
 
 /// The size presets, smallest first, as the current core's
 /// `sizePossibilities`.
@@ -50,6 +54,16 @@ fn width_of(size: &str) -> f64 {
     (FRACTIONS[i] * MAX_WIDTH).floor()
 }
 
+/// The width of preset `size` in a graph, a percent of the graph's
+/// width (`percentWidthsBySize`).
+pub(crate) fn percent_width(size: &str) -> f64 {
+    let i = SIZES
+        .iter()
+        .position(|&s| s.eq_ignore_ascii_case(size))
+        .unwrap_or(2);
+    FRACTIONS[i] * 100.0
+}
+
 /// How an element is sized: its preset, a text cell, and its width.
 pub(crate) struct Layout {
     pub(crate) size: Wire,
@@ -70,5 +84,115 @@ pub(crate) fn layout(
     Layout {
         size: Wire::given_text(GivenId::Attr(id, 0), ctx.intern(size)),
         width: Wire::constant(width_of(size)),
+    }
+}
+
+/// The layout of an element whose `size` or `width` may be one reference,
+/// read as the document runs (a graph's, ATTRIBUTES-1.2, CORE-REQUESTS row
+/// 142): a size from a text, among `presets` (the first its default); a
+/// width from a number, in pixels, drawn at the nearest preset. A size
+/// written wins over a width. Literals are read as [`layout`] reads them.
+pub(crate) fn layout_following(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    size: Option<OrRef<&'static str>>,
+    width: Option<OrRef<Length>>,
+    id: Attr,
+    presets: &[&'static str],
+) -> crate::error::Result<Layout> {
+    let text = |ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, s: &str| {
+        let id = ctx.intern(s);
+        wiring.hidden(Source::Leaf(Leaf::GivenText(Some(id))))
+    };
+    let constant = |wiring: &mut ElemWiring, v: f64| wiring.hidden(Source::constant(v));
+    match (size, width) {
+        (Some(OrRef::Ref(p)), _) => {
+            if ctx.ref_kind(p) != Some(ValueKind::Text) {
+                return Err(Error::Unsupported(
+                    "size written with a reference to other than a text".into(),
+                ));
+            }
+            // The text trimmed and lower-cased, a preset, else the default
+            // (`SymKind::TextChoice`); its width the preset's, picked by
+            // which preset it is (`TextEquals`, then `Choose`), as a
+            // text op's output is text.
+            let written = wiring.hidden(Source::reference(p));
+            let default = presets[0];
+            let mut names = vec![written, text(ctx, wiring, default)];
+            let keys: Vec<Port> = SIZES.iter().map(|s| text(ctx, wiring, s)).collect();
+            for &key in &keys {
+                names.extend([key, key]);
+            }
+            let choice = OpSpec::Sym(SymKind::TextChoice {
+                n: SIZES.len() as u8,
+            });
+            let size = wiring.hidden(Source::computed(choice, names));
+            let equals = OpSpec::Sym(SymKind::TextEquals {
+                case_insensitive: false,
+                exact: true,
+            });
+            let mut pick = constant(wiring, 0.0);
+            for (k, &key) in keys.iter().enumerate() {
+                let is = wiring.hidden(Source::computed(equals, vec![size, key]));
+                let at = wiring.hidden(Source::computed_k(OpSpec::Mul, is, (k + 1) as f64));
+                pick = wiring.hidden(Source::computed(OpSpec::Add, vec![pick, at]));
+            }
+            let mut widths = vec![pick];
+            for s in SIZES {
+                widths.push(constant(wiring, width_of(s)));
+            }
+            let choose = OpSpec::Vec(VecOp::Choose {
+                n: SIZES.len() as u8,
+            });
+            Ok(Layout {
+                size: Wire::own(size),
+                width: Wire::computed(choose, widths),
+            })
+        }
+        (None, Some(OrRef::Ref(p))) => {
+            if !matches!(ctx.ref_kind(p), Some(ValueKind::Math | ValueKind::Number)) {
+                return Err(Error::Unsupported(
+                    "width written with a reference to other than a number".into(),
+                ));
+            }
+            // The preset nearest the width in pixels, as [`nearest`]: the
+            // first whose midpoint to the next is at least it, its index
+            // from 1 the number of midpoints below it, plus 1.
+            let w = wiring.hidden(Source::reference(p));
+            let below: Vec<Port> = (0..SIZES.len() - 1)
+                .map(|i| {
+                    let mid = (FRACTIONS[i] + FRACTIONS[i + 1]) / 2.0 * MAX_WIDTH;
+                    let at_most = wiring.hidden(Source::computed_k(OpSpec::Le, w, mid));
+                    wiring.hidden(Source::computed_k(OpSpec::RSub, at_most, 1.0))
+                })
+                .collect();
+            let mut pick = constant(wiring, 1.0);
+            for b in below {
+                pick = wiring.hidden(Source::computed(OpSpec::Add, vec![pick, b]));
+            }
+            let mut names = vec![pick];
+            let mut widths = vec![pick];
+            for s in SIZES {
+                names.push(text(ctx, wiring, s));
+                widths.push(constant(wiring, width_of(s)));
+            }
+            let choose = OpSpec::Vec(VecOp::Choose {
+                n: SIZES.len() as u8,
+            });
+            Ok(Layout {
+                size: Wire::computed(choose, names),
+                width: Wire::computed(choose, widths),
+            })
+        }
+        (size, width) => Ok(layout(ctx, literal(size), literal(width), id, presets)),
+    }
+}
+
+/// The literal of an attribute that may be one reference, none when it is
+/// one or absent.
+fn literal<T>(v: Option<OrRef<T>>) -> Option<T> {
+    match v {
+        Some(OrRef::Literal(v)) => Some(v),
+        _ => None,
     }
 }

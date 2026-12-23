@@ -12,14 +12,14 @@ component! {
     /// (a math holding a blank part is not), or a text that is `＿` or
     /// empty; else false.
     tags: ["isBlank"],
-    flags: [copyable],
+    flags: [copyable, compares_nothing],
     value: Boolean,
     props {
         value: by_planner { boolean, rendered },
         // Attributes read back as the current core shows them (ADR 0124).
         symbolicEquality: echo("false"),
         expandOnCompare: echo("false"),
-        simplifyOnCompare: echo_choice(&["none", "full", "numbers", "numberspreserveorder=numbersPreserveOrder", "normalizeorder=normalizeOrder", "true=full", "false=none", "=full"]),
+        simplifyOnCompare: echo_choice(crate::components::values::math::SIMPLIFY),
         unorderedCompare: echo("false"),
         matchByExactPositions: echo("false"),
         allowedErrorInNumbers: echo("0"),

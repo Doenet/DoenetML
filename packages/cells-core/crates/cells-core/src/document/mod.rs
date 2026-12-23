@@ -2,7 +2,7 @@
 //! the columnar component layer that names cells for references and the
 //! renderer.
 
-use std::collections::HashMap;
+use crate::fx::HashMap;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -39,6 +39,7 @@ mod sticky;
 mod styles;
 pub(crate) mod table;
 mod variants;
+mod visibility;
 
 pub use act::ActionView;
 pub use cascade::Revealed;
@@ -75,6 +76,9 @@ pub struct Document {
     pub math: MathStore,
     /// What the load settled.
     pub loaded: Loaded,
+    /// The style tables with a reader's overrides over them
+    /// (`set_style_overrides`, INHERITANCE-1.13); none without any.
+    reader_styles: Option<std::sync::Arc<crate::style::StyleTables>>,
     /// How a tick recomputes.
     recompute: Recompute,
     /// The host's `readOnly` flag: every tick is refused.
@@ -86,6 +90,9 @@ pub struct Document {
     /// follow-ups may change a response, whose submission is nested in it,
     /// at most `MAX_FOLLOW_UPS` in all. None otherwise.
     auto_submitted: Option<u32>,
+    /// How long each component has been on the reader's screen
+    /// (CORE-REQUESTS row 136), which no cell follows.
+    visibility: visibility::Visibility,
 }
 
 /// What one build of a document made: its cells, program and components.
@@ -183,7 +190,7 @@ pub struct Loaded {
     /// For each error diagnostic, by index, the nodes from its cause up to
     /// the root, and whether the cause is a reference: where its box goes
     /// (DIAGNOSTICS-1.2, [`Document::error_boxes`]).
-    pub(crate) error_chains: Arc<Vec<(usize, Vec<NodeId>, bool)>>,
+    pub(crate) error_chains: Arc<Vec<(usize, Vec<NodeId>, error_boxes::Cause)>>,
     /// Each DAST node's tag (or text), by node: the tag an element was
     /// written with, which a type with several tags does not keep.
     pub(crate) written: Arc<Vec<StrId>>,
@@ -373,10 +380,12 @@ impl Document {
             session,
             math,
             loaded,
+            reader_styles: None,
             recompute: Recompute::default(),
             read_only: false,
             auto_submit: false,
             auto_submitted: None,
+            visibility: Default::default(),
         }
     }
 
@@ -433,6 +442,35 @@ impl Document {
         input: CompIdx,
         latex: &str,
     ) -> std::result::Result<f64, String> {
+        let (wrapped, opts, list) = self.math_latex_reading(input, latex);
+        let h = self.math.engine.parse_as(&wrapped, Some(&opts))?;
+        if !list && crate::sym::extract::operator(self.math.engine.expr(h)) == "list" {
+            return Err(several_values(latex));
+        }
+        Ok(h.to_value())
+    }
+
+    /// Why `latex` read into math input `input` gives no expression, as
+    /// [`parse_math_latex_for`](Self::parse_math_latex_for) says, read
+    /// without storing anything: none when it parses (a math input's
+    /// preview, `errorMessageRawRenderer`, CORE-REQUESTS row 37).
+    pub fn math_latex_error_for(&self, input: CompIdx, latex: &str) -> Option<String> {
+        let (wrapped, opts, list) = self.math_latex_reading(input, latex);
+        let mut engine = crate::sym::Engine::new();
+        match engine.parse_as(&wrapped, Some(&opts)) {
+            Err(why) => Some(why),
+            Ok(h) => (!list && crate::sym::extract::operator(engine.expr(h)) == "list")
+                .then(|| several_values(latex)),
+        }
+    }
+
+    /// `latex` made ready for the parser as math input `input` reads it,
+    /// the options it is parsed with, and whether the input takes a list.
+    fn math_latex_reading(
+        &self,
+        input: CompIdx,
+        latex: &str,
+    ) -> (String, crate::sym::ParseOpts, bool) {
         use crate::sym::latex_input;
         let flag = |doc: &Self, name: &str| {
             doc.attr_text(input, name)
@@ -461,14 +499,7 @@ impl Document {
             function_symbols: words(self, "functionSymbols"),
             ..Default::default()
         };
-        let h = self.math.engine.parse_as(&wrapped, Some(&opts))?;
-        if !list && crate::sym::extract::operator(self.math.engine.expr(h)) == "list" {
-            return Err(format!(
-                "`{}` is several values separated by commas, and a math input holds one",
-                latex.trim()
-            ));
-        }
-        Ok(h.to_value())
+        (wrapped, opts, list)
     }
 
     /// Whether math input `input` takes a list (LISTS-1.7): a `<mathInput
@@ -481,11 +512,24 @@ impl Document {
         {
             return true;
         }
+        // A copy's input is its referent's again (ADR 0056): the answer
+        // it copies decides.
         self.components.dast_node[input.index()] == crate::dast::NodeId::NONE
-            && self.parent(input).is_some_and(|a| {
-                self.loaded
-                    .list_answers
-                    .contains(&self.components.dast_node[a.index()])
+            && self.parent(input).is_some_and(|mut a| {
+                for _ in 0..16 {
+                    if self
+                        .loaded
+                        .list_answers
+                        .contains(&self.components.dast_node[a.index()])
+                    {
+                        return true;
+                    }
+                    match self.components.referent[a.index()] {
+                        r if r != CompIdx::NONE && r != a => a = r,
+                        _ => return false,
+                    }
+                }
+                false
             })
     }
 
@@ -740,4 +784,13 @@ enum MathAt {
     Missing,
     /// No expression: NaN, a value of another kind, or no such cell.
     Nothing,
+}
+
+/// Why `latex` entered into a math input that holds one value is refused:
+/// it is several, separated by commas (LISTS-1.7).
+fn several_values(latex: &str) -> String {
+    format!(
+        "`{}` is several values separated by commas, and a math input holds one",
+        latex.trim()
+    )
 }

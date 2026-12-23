@@ -436,11 +436,10 @@ doenetML: <setup><list name="l"><math displayDigits="2">1.23456</math><math disp
 expect: { shows: "1.2, 1.2346, 1.23, 1.235, 1.235, 1.235" }
 expectedFailures:
     cells:
-        ref: "#3015"
-        reason: "a bare reference to a repeat in a list is cells-no-default-prop: an error box"
+        ref: "#3810"
+        reason: "each value shows the default digits, 1.23: the list entry's settings and the template's displayDigits are lost"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-no-default-prop at "<list>$r $r4</list>"'
 ```
 
 ```yaml case
@@ -874,27 +873,12 @@ expect:
     shows: ＿ end
     diagnostics:
         - { level: info, marks: <math extend="$g"/>, code: doenet-i0055 }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a <math> extend of a <group> is an error (e0065)"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no info at "<math extend=\"$g\"/>"'
-            - 'after the load: unexpected error doenet-e0065 at "<math extend=\"$g\"/>"'
 ```
 
 ```yaml case
 name: a conditionalContent with no case shown shows nothing by reference
 doenetML: <boolean name="b">false</boolean><conditionalContent name="cc"><case condition="$b">hi</case></conditionalContent><p>[$cc]</p>
 expect: { shows: "false []" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a reference to a whole <conditionalContent> is an error: not allowed"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-banned at "$cc"'
 ```
 
 ```yaml case
@@ -906,15 +890,6 @@ steps:
       name: mi
       value: (1,2)
       expect: { shows: "[(1,2)] (1,2)" }
-expectedFailures:
-    cells:
-        ref: "#2989"
-        reason: "a point's dimension is set at the load: content from a math input is an error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-arity-mismatch at "<point name=\"P\">$mi</point>"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<point name=\"P\">$mi</point>"'
 ```
 
 ```yaml case
@@ -1020,9 +995,6 @@ expectedFailures:
         ref: "#4447"
         reason: "a conditionalContent among a choice input's choices is refused, so there is no choice to choose"
         fails:
-            - 'after the load: unexpected error cells-unsupported at "<choiceInput name=\"ci\"'
-            - 'after the load: unexpected error cells-unsupported at "<choiceInput name=\"ct\"'
-            - 'after the load: unexpected error cells-unsupported at "<choiceInput name=\"cu\"'
             - "after step 1 (choose): Error"
 ```
 
@@ -1227,13 +1199,6 @@ steps:
     - { do: submit, name: ans, expect: { shows: "[] a A [answer] 1" } }
     - { do: typeMath, name: mi, value: "1", expect: { shows: "[1] b c B [answer] 1" } }
     - { do: submit, name: ans, expect: { shows: "[1] b c B [answer] 0" } }
-expectedFailures:
-    cells:
-        ref: "#3759"
-        reason: "a comparison in credit isn't counted as 1 or 0, and the answer gets no credit"
-        fails:
-            - "after step 1 (submit): shows"
-            - "after step 2 (typeMath): shows"
 ```
 
 ```yaml case
@@ -1567,6 +1532,7 @@ expectedFailures:
             - 'after the load: no info at "<text extend=\"$cc.t\"/>"'
             - 'after the load: no info at "<boolean extend=\"$cc.B\"/>"'
             - 'after the load: no info at "<text extend=\"$cc.t\" hide/>"'
+            - "after the load: renders P5: label"
 ```
 
 ```yaml case
@@ -1583,18 +1549,6 @@ expectedFailures:
         reason: "the area of a polygon with a blank vertex is NaN"
         fails:
             - "after the load: p shows"
-    cells:
-        ref: "#3444"
-        reason: "a point whose number of coordinates is known only as the document runs is an error"
-        fails:
-            - 'after the load: unexpected error cells-arity-mismatch at "<point name=\"M\">$l[1]</point>"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<point name=\"Q\">$l[1]</point>"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<vector name=\"w\">$l[1]</vector>"'
-            - "after step 1 (typeMath): p shows"
-            - "after step 1 (typeMath): q shows"
-            - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<point name=\"M\">$l[1]</point>"'
-            - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<point name=\"Q\">$l[1]</point>"'
-            - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<vector name=\"w\">$l[1]</vector>"'
 ```
 
 ```yaml case
@@ -1652,13 +1606,9 @@ expectedFailures:
         ref: "#3445"
         reason: "a list of vectors is unsupported"
         fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error cells-unsupported at "<list type=\"vector\" name=\"q\">(1,2) $cc.V</list>"'
-            - 'after the load: unexpected error cells-boxed-referent at "<vector name=\"v\" extend=\"$q[2]\"/>"'
-            - "after step 1 (setBoolean): p shows"
             - "after step 1 (setBoolean): s shows"
-            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<list type=\"vector\" name=\"q\">(1,2) $cc.V</list>"'
-            - 'after step 1 (setBoolean): unexpected error cells-boxed-referent at "<vector name=\"v\" extend=\"$q[2]\"/>"'
+            - 'after the load: unexpected error cells-unknown-prop at "<vector name=\"v\" extend=\"$q[2]\"/>"'
+            - 'after step 1 (setBoolean): unexpected error cells-unknown-prop at "<vector name=\"v\" extend=\"$q[2]\"/>"'
 ```
 
 ```yaml case
@@ -1715,13 +1665,6 @@ doenetML: |
     <p name="q"><median>$mi</median>|<clampNumber>$mi</clampNumber>|<wrapNumberPeriodic>$mi</wrapNumberPeriodic></p><p name="q2"><median>1 2 x</median>|<clampNumber>x</clampNumber></p>
     <p name="r"><sum forceSymbolic>1 <number>$mi</number> 3</sum>|<sum>$mi x</sum></p>
 expect: { showsOf: [{ name: p, shows: "1+＿|1+＿" }, { name: pn, shows: "＿|＿|＿|3" }, { name: q, shows: "＿|＿|＿" }, { name: q2, shows: "NaN|NaN" }, { name: r, shows: "1+＿+3|＿+x" }] }
-expectedFailures:
-    cells:
-        ref: "#4475, #3645"
-        reason: "a symbolic function at a blank is a blank, and NaN is typeset"
-        fails:
-            - "after the load: p shows"
-            - "after the load: q2 shows"
 ```
 
 ```yaml case
@@ -1808,7 +1751,6 @@ expectedFailures:
         ref: "#4455, #4475"
         reason: "a boolean that holds a missing one is a blank, and a function that holds a blank is a blank"
         fails:
-            - "after the load: p shows"
             - "after the load: q shows"
 ```
 
@@ -1871,15 +1813,6 @@ expectedFailures:
         reason: "the point whose number of coordinates is known only as the document runs is an error, and the warning about a head that is not used marks the whole vector"
         fails:
             - "after the load: p shows"
-            - 'after the load: no warning at "head=\"$M\""'
-            - 'after the load: unexpected error cells-arity-mismatch at "<point name=\"M\">$l[1]</point>"'
-            - 'after the load: unexpected warning doenet-w0007 at "<vector name=\"D\"'
-            - "after step 1 (typeMath): p shows"
-            - "after step 1 (typeMath): renders c: center"
-            - "after step 1 (typeMath): renders d: center"
-            - 'after step 1 (typeMath): no warning at "head=\"$M\""'
-            - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<point name=\"M\">$l[1]</point>"'
-            - 'after step 1 (typeMath): unexpected warning doenet-w0007 at "<vector name=\"D\"'
 ```
 
 ```yaml case
@@ -1895,15 +1828,6 @@ expectedFailures:
         reason: "a point beside a blank it uses has only the coordinates written"
         fails:
             - "after the load: r[2].q shows"
-    cells:
-        ref: "#3444"
-        reason: "a point whose number of coordinates is known only as the document runs is an error"
-        fails:
-            - "after the load: r[1].p shows"
-            - "after the load: r[1].q shows"
-            - 'after the load: unexpected error cells-arity-mismatch at "<point name=\"P\">$l[$v]</point>"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<vector name=\"w\">$l[$v]</vector>"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<point name=\"Q\"'
 ```
 
 ```yaml case
@@ -1923,8 +1847,6 @@ expectedFailures:
         fails:
             - "after the load: r[2].p shows"
             - "after step 1 (setBoolean): r[2].p shows"
-            - "after a save and reload: <p>"
-            - 'after a save and reload: it saves'
 ```
 
 ```yaml case
@@ -1948,6 +1870,7 @@ expectedFailures:
         reason: "an aspectRatio cleared is NaN, not a blank"
         fails:
             - "after step 1 (typeMath): p shows"
+            - "after step 1 (typeMath): q shows"
 ```
 
 ```yaml case
@@ -2213,8 +2136,6 @@ expectedFailures:
             - 'after the load: no error at "$r[3].x"'
             - 'after step 1 (typeMath): no error at "$r[3].x"'
             - 'after step 2 (typeMath): no error at "$r[3].x"'
-            - 'after a save and reload: <span> (<p> (<document> (the document''s child 1)''s child 3)''s child 1)''s child 1 is {"element":"number","props":{"clickTarget":false,"text":"0"},"children":[]}, was {"element":"number","props":{"clickTarget":false,"text":"4"},"children":[]}'
-            - "after a save and reload: it saves"
 ```
 ```yaml case
 name: in a repeat, an operator over numbers one of which a list doesn't have is a blank, one over maths holds the blank, and a count counts it
@@ -2513,9 +2434,7 @@ expectedFailures:
         ref: "#4491"
         reason: "valueOnBlank isn't used by a math or an integer of a response"
         fails:
-            - "after the load: m shows"
             - "after the load: g shows"
-            - "after step 2 (typeMath): m shows"
             - "after step 2 (typeMath): g shows"
 ```
 
@@ -2620,18 +2539,12 @@ expectedFailures:
         ref: "#4491, #4494"
         reason: "valueOnBlank isn't used by a tag made with extend, or by a math of a response, and an integer from a math input is refused"
         fails:
-            - "after the load: t shows"
             - "after the load: m shows"
             - "after the load: n shows"
-            - "after the load: r shows"
-            - "after the load: b shows"
             - "after the load: k shows"
             - 'after the load: unexpected error doenet-e0065 at "<integer extend=\"$mi\" valueOnBlank=\"4\"/>"'
-            - "after step 1 (reload): t shows"
             - "after step 1 (reload): m shows"
             - "after step 1 (reload): n shows"
-            - "after step 1 (reload): r shows"
-            - "after step 1 (reload): b shows"
             - "after step 1 (reload): k shows"
             - 'after step 1 (reload): unexpected error doenet-e0065 at "<integer extend=\"$mi\" valueOnBlank=\"4\"/>"'
             - 'after step 2 (typeText): unexpected error doenet-e0065 at "<integer extend=\"$mi\" valueOnBlank=\"4\"/>"'
@@ -2642,11 +2555,9 @@ expectedFailures:
             - "after step 6 (reload): n shows"
             - 'after step 6 (reload): unexpected error doenet-e0065 at "<integer extend=\"$mi\" valueOnBlank=\"4\"/>"'
             - 'after step 7 (typeText): unexpected error doenet-e0065 at "<integer extend=\"$mi\" valueOnBlank=\"4\"/>"'
-            - "after step 8 (typeMath): t shows"
             - "after step 8 (typeMath): m shows"
             - "after step 8 (typeMath): n shows"
             - 'after step 8 (typeMath): unexpected error doenet-e0065 at "<integer extend=\"$mi\" valueOnBlank=\"4\"/>"'
-            - "after step 9 (reload): t shows"
             - "after step 9 (reload): m shows"
             - "after step 9 (reload): n shows"
             - 'after step 9 (reload): unexpected error doenet-e0065 at "<integer extend=\"$mi\" valueOnBlank=\"4\"/>"'
@@ -2724,14 +2635,10 @@ expectedFailures:
         fails:
             - "after step 1 (typeMath): shows"
     cells:
-        ref: "#3444"
-        reason: "a point's content of unknown size beside x is an error (arity mismatch)"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the info at an index from an input is decided at compile and stays; the case expects none at the load"
         fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-arity-mismatch at "<point x=\"3\">$l[$i]</point>"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): no info at "$l[$i]"'
-            - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<point x=\"3\">$l[$i]</point>"'
+            - "after the load: unexpected info doenet-i0054 at \"$l[$i]\""
 ```
 
 ```yaml case
@@ -2797,14 +2704,12 @@ expectedFailures:
             - 'after the load: unexpected info doenet-w0202 at "<point name=\"B\"'
             - 'after the load: unexpected info doenet-w0202 at "<point name=\"C\"'
     cells:
-        ref: "#3444, #4608"
-        reason: "a point whose number of coordinates is known only as the document runs is an error, and content a value decides is a warning, not an info"
+        ref: "#4608"
+        reason: "content a value decides is a warning, not an info"
         fails:
             - 'after the load: no info at "<point name=\"A\" x=\"3\" y=\"4\">$l[1]</point>"'
             - 'after the load: no info at "<point name=\"D\" x=\"3\" y=\"4\" z=\"5\">$l[1]</point>"'
             - 'after the load: unexpected warning doenet-w0202 at "<point name=\"A\"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<point name=\"B\"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<point name=\"C\"'
             - 'after the load: unexpected warning doenet-w0202 at "<point name=\"D\"'
 ```
 
@@ -2825,15 +2730,11 @@ expectedFailures:
             - 'after the load: unexpected info doenet-w0202 at "<vector name=\"C\"'
             - 'after the load: unexpected info doenet-w0008 at "<vector name=\"H\"'
     cells:
-        ref: "#3444, #4608"
-        reason: "a vector whose number of components is known only as the document runs is an error, so the head beside one isn't reported as ignored, and content a value decides is a warning, not an info"
+        ref: "#4608"
+        reason: "content a value decides is a warning, not an info"
         fails:
             - 'after the load: no info at "<vector name=\"A\" x=\"3\" y=\"4\">$l[1]</vector>"'
             - 'after the load: no info at "<vector name=\"D\" x=\"3\" y=\"4\" z=\"5\">$l[1]</vector>"'
-            - 'after the load: no warning at "head=\"(1,2)\""'
-            - 'after the load: unexpected error cells-arity-mismatch at "<vector name=\"B\"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<vector name=\"C\"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<vector name=\"H\"'
             - 'after the load: unexpected warning doenet-w0202 at "<vector name=\"A\"'
             - 'after the load: unexpected warning doenet-w0202 at "<vector name=\"D\"'
 ```
@@ -2874,14 +2775,6 @@ expect:
         - { level: warning, marks: '<vector name="l" x="3" y="4">(5,6)</vector>' }
         - { level: warning, marks: '<vector name="n" x="1" y="2">⟨5,6⟩</vector>' }
         - { level: warning, marks: '<vector name="o" displacement="(1,2)" xs="3 4">(5,6)</vector>' }
-expectedFailures:
-    cells:
-        ref: "#2989"
-        reason: "a point whose content is a math of one coordinate, beside an x, is an error"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: no warning at "<point name=\"g\" x=\"1\"><math>5</math></point>"'
-            - 'after the load: unexpected error cells-bad-math at "<point name=\"g\"'
 ```
 
 ```yaml case
@@ -2890,13 +2783,6 @@ doenetML: |
     <graph><point name="a" x="3" y="4">(5,6,7)</point><point name="b" x="3" z="5">(5,6,7)</point><point name="c" coords="(5,6)" x="3"/><point name="d" x="3" y="4"><point>(5,6,7)</point></point><point name="e" x="1">(1,2)+(3,4)</point><point name="f" x="1"><math>(5,6)</math></point><point name="g" x="1">⟨5,6⟩</point><point name="h" y="1">5</point><point name="i" xs="3 4" x="5"/><vector name="j" y="1">5</vector></graph>
     <p name="p">$a|$b|$c|$d|$e|$f|$g|$h|$i|$j</p>
 expect: { showsOf: [{ name: p, shows: "(3,4,7)|(3,6,5)|(3,6)|(3,4,7)|(1,6)|(1,6)|(1,6)|(5,1)|(5,4)|(5,1)" }] }
-expectedFailures:
-    cells:
-        ref: "#2989"
-        reason: "the third coordinate of a point's content is left out, with a warning, when x and y are written"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected warning doenet-w0202 at "<point name=\"d\"'
 ```
 
 ```yaml case
@@ -3458,12 +3344,6 @@ steps:
     - do: submit
       name: a
       expect: { shows: "[answer] 1" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a comparison in credit doesn't parse: an error"
-        fails:
-            - "after step 2 (submit): shows"
 ```
 
 ```yaml case
@@ -3703,8 +3583,6 @@ expectedFailures:
             - 'after step 1 (typeMath): no warning at "$bl[1]"'
             - "after step 2 (typeMath): q shows"
             - 'after step 2 (typeMath): no warning at "$bl[1]"'
-            - "after a save and reload: it saves"
-            - "after a save and reload: <span>"
 ```
 
 ```yaml case

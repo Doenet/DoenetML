@@ -34,6 +34,7 @@ pub mod text;
 
 pub(crate) mod consider_as_responses;
 pub(crate) mod matrix;
+pub(crate) mod over_text;
 pub(crate) mod over_value;
 pub(crate) mod sequence;
 pub(crate) mod structural_sequence;
@@ -87,6 +88,7 @@ macro_rules! value_list {
         $module:ident: $tag:literal $(| $alt:literal)*, $names:ident, $item:ident of $kind:ident
         , role: $role:ident
         $(, over_value: $over:ident)?
+        $(, live: $live:ident, flags: [$($flag:ident),*])?
         $(, attributes { $($attrs:tt)* })? $(,)?
     ) => {
         pub(crate) mod $module {
@@ -95,7 +97,7 @@ macro_rules! value_list {
             component! {
                 $(#[$doc])*
                 tags: [$tag $(, $alt)*],
-                flags: [copyable, internal],
+                flags: [copyable, internal $($(, $flag)*)?],
                 roles: [$role],
                 $(over_value: $over,)?
                 // `<numberList extend="$A.matrixSize"/>`: the value is
@@ -120,6 +122,7 @@ macro_rules! value_list {
                     item: $item,
                     values: $item of $kind, max_by: maxNumber, entries: children,
                     rendered: true,
+                    $(live: $live,)?
                 }
                 alternate_names {
                     // A `<list>`'s count (LISTS-1.8).
@@ -180,6 +183,38 @@ value_list! {
     /// ...).
     boolean_list: "booleanList", booleans, boolean of Boolean,
     role: BooleanValues,
+}
+
+value_list! {
+    /// What a `$ref` child naming a capped list prop of numbers shows as
+    /// (`$s.values` of a selection with a computed `numToSelect`, ADR
+    /// 0041 decision 2): a number list of its entries whose live length,
+    /// `numComponents`, is the referent's; the build makes it, no author.
+    capped_number_list: "numberList", numbers, number of Number,
+    role: CappedNumberValues,
+    live: numComponents, flags: [generated],
+}
+
+value_list! {
+    /// As a capped number list ([`capped_number_list`]), of maths.
+    capped_math_list: "mathList", maths, math of Math,
+    role: CappedMathValues,
+    live: numComponents, flags: [generated],
+}
+
+value_list! {
+    /// As a capped number list ([`capped_number_list`]), of texts (a
+    /// choice input's `selectedValues`).
+    capped_text_list: "textList", texts, text of Text,
+    role: CappedTextValues,
+    live: numComponents, flags: [generated],
+}
+
+value_list! {
+    /// As a capped number list ([`capped_number_list`]), of booleans.
+    capped_boolean_list: "booleanList", booleans, boolean of Boolean,
+    role: CappedBooleanValues,
+    live: numComponents, flags: [generated],
 }
 
 /// Plans a value list's entries from its children (ADR 0041, decision 1:
@@ -251,6 +286,19 @@ pub(crate) fn plan_list_as(
             component_type.tag()
         )));
     }
+    // An `<m>` among maths is the math its LaTeX writes, as a `<math>`
+    // reads it (#3163).
+    let entries: Vec<ListEntry> = if kind == EntryKind::Math {
+        entries
+            .into_iter()
+            .map(|entry| match entry {
+                ListEntry::Ref(p) => ListEntry::Ref(ctx.notation_math(p).unwrap_or(p)),
+                other => other,
+            })
+            .collect()
+    } else {
+        entries
+    };
     // A reference or an element child of another type than the list's
     // entries: converted, a type mix, or refused (`fit_entry`).
     let mut fits = Vec::with_capacity(entries.len());
@@ -353,6 +401,20 @@ fn fit_entry(
     p: RefId,
 ) -> crate::error::Result<Option<Source>> {
     let Some(have) = ctx.entry_kind(&ListEntry::Ref(p)) else {
+        // An object or notation with no value (a `<line>`, an `<m>`) among
+        // booleans: false, with a warning, as in a `<boolean>` (#3163).
+        if kind == EntryKind::Boolean
+            && let Ok(Some(ty)) = ctx.reference_type(p)
+            && boolean::valueless(ty.tag())
+        {
+            let message = format!(
+                "{} is a <{}>, not true or false",
+                ctx.ref_shown(p),
+                ty.tag()
+            );
+            ctx.type_mix(Some(p), &message);
+            return Ok(Some(Source::constant(0.0)));
+        }
         return Ok(None);
     };
     Ok(match (kind, have) {
@@ -400,6 +462,43 @@ pub(crate) fn joined(wiring: &mut ElemWiring, entries: Vec<ListEntry>, booleans:
         return Source::constant(crate::program::MISSING);
     }
     join(ports, booleans)
+}
+
+/// [`joined`], or with nothing between the entries when not `commas`, as a
+/// list written `displayWithCommas="false"` shows them (LISTS-1.1, #4311):
+/// each entry's text (a boolean's `true` or `false`), then their texts
+/// one after the other.
+pub(crate) fn joined_as(
+    wiring: &mut ElemWiring,
+    entries: Vec<ListEntry>,
+    booleans: bool,
+    commas: bool,
+) -> Source {
+    if commas {
+        return joined(wiring, entries, booleans);
+    }
+    let ports: Vec<_> = entries
+        .into_iter()
+        .filter_map(|e| match e {
+            ListEntry::Ref(p) => {
+                let p = wiring.hidden(Source::reference(p));
+                Some(match booleans {
+                    true => wiring.hidden(join(vec![p], true)),
+                    false => p,
+                })
+            }
+            _ => None,
+        })
+        .collect();
+    if ports.is_empty() {
+        return Source::constant(crate::program::MISSING);
+    }
+    let op = crate::program::OpSpec::Sym(SymKind::JoinWith {
+        n: crate::limits::byte(ports.len()),
+        kinds: 0,
+        sep: crate::program::texts::Sep::Empty,
+    });
+    Source::computed(op, ports)
 }
 
 /// `ports` joined into one text, as a list's text joins its entries.
@@ -524,7 +623,7 @@ pub(crate) mod evaluate {
             displayBlanks: display,
             // Attributes read back as the current core shows them (ADR 0124).
             format: echo_choice(&["text", "latex"]),
-            simplify: echo_choice(&["none", "full", "numbers", "numberspreserveorder=numbersPreserveOrder", "normalizeorder=normalizeOrder", "true", "false"]),
+            simplify: echo_choice(crate::components::values::math::SIMPLIFY),
             expand: echo("false"),
             renderMode: echo_choice(&["inline", "display"]),
             unordered: echo("false"),
@@ -546,6 +645,8 @@ pub(crate) mod evaluate {
             // (the current core's `<evaluate>` is a math).
             simplify: Text,
             expand: On,
+            // How its value is typeset, as a `<math>`'s.
+            renderMode: Choice(&["inline", "display"]),
         }
         planner: Plan(plan),
     }
@@ -705,7 +806,11 @@ pub(crate) mod evaluate {
                         domains: None,
                         symbolic: None,
                         post: None,
-                        kind: (!attrs.forceNumeric).then_some(expr_port),
+                        // A type evaluated numerically (a piecewise function) is
+                        // a number at its input, unless forced symbolic.
+                        kind: (!attrs.forceNumeric
+                            && !ty.is_some_and(|ty| ty.def().flags.evaluated_numerically))
+                        .then_some(expr_port),
                     },
                 )
             }
@@ -873,6 +978,7 @@ pub(crate) mod clamp_number {
         /// through the bounds' projections to the unclamped number.
         tags: ["clampNumber"],
         flags: [copyable],
+        value: Number,
         default_prop: value,
         props {
             unclamped: children,
@@ -882,16 +988,26 @@ pub(crate) mod clamp_number {
             value: computed(OpSpec::Min, [atLeastLower, upperValue]) { rendered },
             // Attributes read back as the current core shows them (ADR 0124).
             format: echo_choice(&["text", "latex"]),
-            simplify: echo_choice(&["none", "full", "numbers", "numberspreserveorder=numbersPreserveOrder", "normalizeorder=normalizeOrder", "true", "false"]),
+            simplify: echo_choice(crate::components::values::math::SIMPLIFY),
             expand: echo("false"),
             renderMode: echo_choice(&["inline", "display"]),
             createVectors: echo("false"),
             createIntervals: echo("false"),
             splitSymbols: echo("true"),
             parseScientificNotation: echo("false"),
+            // How its value shows (ADR 0058), as a `<math>`'s.
+            displayDigits: display,
+            displayDecimals: display,
+            displaySmallAsZero: display,
+            padZeros: display,
+            avoidScientificNotation: display,
             displayBlanks: echo("true"),
             positionFromAnchor: echo_choice(&["center", "upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),
             ..anchor
+        }
+        attributes {
+            // How its value is typeset, as a `<math>`'s.
+            renderMode: Choice(&["inline", "display"]),
         }
         children: Value,
         planner: Props,
@@ -959,7 +1075,10 @@ pub mod tuple {
         let xs = [at.x1, at.x2, at.x3, at.x4, at.x5, at.x6, at.x7, at.x8];
         let value = match k {
             0 => Wire::absent(),
-            1 => Wire::computed(OpSpec::Sym(SymKind::NumberAsMath), vec![xs[0]]),
+            1 => Wire::computed(
+                OpSpec::Sym(SymKind::NumberAsMath { writes: false }),
+                vec![xs[0]],
+            ),
             _ => Wire::computed(
                 OpSpec::Sym(SymKind::Tuple {
                     n: crate::limits::byte(k),

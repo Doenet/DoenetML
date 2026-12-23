@@ -14,4 +14,14 @@ spec! {
         request { "n.value" = 4 }
         expect { "page.value" = 14 }
     }
+
+    // Its marker, its number among the document's footnotes, as text;
+    // through a repeat.
+    case "a footnote's footnoteTag is its number" {
+        doenet r#"<p>a<footnote name="f1">one</footnote> b<footnote name="f2">two</footnote></p>
+                  <repeatForSequence length="2"><footnote>x</footnote></repeatForSequence><footnote name="f3">t</footnote>
+                  <text name="x">$f1.footnoteTag $f2.footnoteTag $f3.footnoteTag</text>"#;
+        expect { "x.value" = "1 2 5" }
+        diagnostics []
+    }
 }

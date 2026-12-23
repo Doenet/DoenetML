@@ -35,6 +35,9 @@ export default defineConfig({
         pool: "threads",
         // Fail a test whose document reports an error after load (DIAGNOSTICS-1.1).
         setupFiles: ["./src/test/setupErrorsAfterLoad.ts"],
+        // A cells marker out of date is reported, not failed, and summarized
+        // at the end of the run (src/test/principles/markerDrift.ts).
+        globalSetup: ["./src/test/principles/markerDriftSetup.ts"],
         // Every principle id (read from the headings of `docs/principles/`)
         // and tag statement id (`docs/tags/`),
         // `tier1` to `tier3`, `internal`, `rendering`, `math` and `changed`,

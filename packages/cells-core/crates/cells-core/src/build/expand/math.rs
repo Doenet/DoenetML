@@ -84,6 +84,7 @@ impl<'c> Builder<'c> {
             return Ok(self.op_source(OpSpec::Sym(SymKind::Tuple { n, kinds: 0 }), &leaves));
         }
         let template = SymTemplateId::from_index(self.sym_templates.len());
+        let lone = matches!(tree, Tree::Cell { .. });
         self.sym_templates.push(tree);
         if leaves.len() > crate::limits::MAX_REFERENCES {
             return Err(Error::BadMath {
@@ -96,6 +97,7 @@ impl<'c> Builder<'c> {
                 template,
                 post,
                 blank: false,
+                lone,
             },
             &leaves,
         ))
@@ -183,6 +185,7 @@ impl<'c> Builder<'c> {
                 template,
                 post,
                 blank: value.is_some(),
+                lone: false,
             },
             &leaves,
         ))
@@ -222,6 +225,15 @@ impl<'c> Builder<'c> {
             };
             if let LeafShape::List { bracket, .. } = shape {
                 bracketed |= bracket != Bracketed::None;
+            }
+            // A list in one math cell alone in parentheses: the tuple of
+            // its entries (LISTS-2.9).
+            if shape == LeafShape::ListTuple {
+                let (slot, _) = self.leaf_slot(plan, scope)?;
+                let tuple = self.op_slot(OpSpec::Sym(SymKind::ListAsTuple), &[slot], scope);
+                self.derived.insert(tuple, ValueType::Math);
+                self.typed_slots.push((tuple, ValueType::Math));
+                return Ok(bound(tuple, true));
             }
             // A capped list read whole: one value of its live entries.
             if let LeafShape::Live { width, tuple } = shape {

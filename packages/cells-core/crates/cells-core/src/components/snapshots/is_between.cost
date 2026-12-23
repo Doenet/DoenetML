@@ -1,3 +1,4 @@
 inside, on a limit, and outside, either order of limits: cells 17 · essential 0 · constant 17 · instrs 0 · components 7
 without both limits, nothing, or math with free symbols: false: cells 14 · essential 0 · constant 14 · instrs 0 · components 5
-limits and strictness from references: cells 27 · essential 7 · constant 15 · instrs 5 · components 7
+limits and strictness from references: cells 28 · essential 8 · constant 15 · instrs 5 · components 7
+its limits read back: cells 21 · essential 0 · constant 21 · instrs 0 · components 6

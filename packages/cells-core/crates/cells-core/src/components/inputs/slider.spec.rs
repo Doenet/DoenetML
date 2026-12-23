@@ -18,6 +18,18 @@ spec! {
         expect { "s.value" = 7, "s.index" = 2 }
     }
 
+    // CORE-REQUESTS row 113, docs/tags/slider.md.
+    case "a from, a to or a step that is blank or not a number is read as not written" {
+        doenet r#"<mathInput name="f"><label>f</label></mathInput><mathInput name="b"><label>b</label></mathInput>
+                  <mathInput name="st" prefill="x"><label>st</label></mathInput>
+                  <slider name="s" from="$f" initialValue="4"><label>s</label></slider>
+                  <slider name="t" to="$b" initialValue="4"><label>t</label></slider>
+                  <slider name="u" step="$st" initialValue="4"><label>u</label></slider>"#;
+        expect { "s.value" = 4, "s.from" = 0, "t.value" = 4, "t.to" = 10, "u.value" = 4, "u.step" = 1 }
+        request { "b.expr" = "3" }
+        expect { "t.value" = 3, "t.to" = 3 }
+    }
+
     case "starts at initialValue" {
         doenet r#"<slider name="s" from="0" to="10" step="1" initialValue="3"/>"#;
         expect { "s.value" = 3, "s.index" = 3, "s.maxIndex" = 10 }
@@ -118,7 +130,10 @@ spec! {
         expect { "s.value" = 7, "d.value" = 7, "n.value" = 3.5 }
     }
 
-    case "bound to a sum with an emptied input: the request is dropped, not written as NaN" {
+    // A sum of two inputs doesn't run backward (ADR 0026, amended): the
+    // request is dropped, with an input emptied or not, never written as
+    // NaN.
+    case "bound to a sum of two inputs, one emptied: the request is dropped, not written as NaN" {
         doenet r#"<numberInput name="x" value="2"/><numberInput name="y"/>
                   <number name="sum">$x + $y</number>
                   <slider name="s" from="0" to="10" bindValueTo="$sum"/>"#;
@@ -128,7 +143,10 @@ spec! {
         expect { "x.value" = 2 }
         request { "y.value" = 1 }
         request { "s.value" = 5 }
-        expect { "x.value" = 4, "sum.value" = 5 }
+        dropped(1)
+        expect { "x.value" = 2, "sum.value" = 3 }
+        // A binding that can never write: a warning at it (#3178).
+        diagnostics["cells-request-lands-nowhere"]
     }
 
     case "a slider bound to a slider with another step" {

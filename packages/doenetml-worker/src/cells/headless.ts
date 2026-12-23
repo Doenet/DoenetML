@@ -147,6 +147,7 @@ async function createCore(
         flags = {},
         savedState,
         references,
+        styleOverrides,
     }: HeadlessCoreOptions,
     dataFormatVersion: string,
     newDocument: () => DoenetDocument,
@@ -170,7 +171,19 @@ async function createCore(
     // core's does.
     let onSubmission = false;
     let saved: SavedState | undefined;
-    if (savedState) {
+    if (savedState && isCellsReport(savedState)) {
+        // A cells viewer's report (the cells worker's `stateReport`), as a
+        // host stores it: the core API's saved state, with the attempt's
+        // names beside it.
+        saved = {
+            data_format_version: savedState.data_format_version,
+            coreKind: savedState.coreKind,
+            release: savedState.release,
+            variantIndex: savedState.variantIndex,
+            state: savedState.state,
+        } as SavedState;
+        variantIndex = savedState.variantIndex;
+    } else if (savedState) {
         if (typeof savedState.coreState !== "string") {
             throw Error("The saved state has no `coreState` string.");
         }
@@ -196,6 +209,8 @@ async function createCore(
         typeof cap === "number" && !Number.isNaN(cap) && cap !== Infinity
             ? { maxNumAttempts: Math.max(0, Math.floor(cap)) }
             : undefined;
+    // The reader's style overrides, drawn from the load on.
+    if (styleOverrides) doc.setStyleOverrides?.(styleOverrides);
     const loaded = doc.load({
         source: doenetML,
         flags: apiFlags,
@@ -325,9 +340,16 @@ async function createCore(
             grading: true,
             showReference: true,
             clock: true,
+            styleOverrides: true,
         },
         variantIndex: doc.variant.index,
         numVariants: doc.variant.count,
+
+        async setStyleOverrides(overrides) {
+            live();
+            const result = doc.setStyleOverrides?.(overrides ?? null);
+            if (result && !result.ok) throw failed(result);
+        },
 
         async dispatchAction(action) {
             live();
@@ -627,6 +649,12 @@ function runAction(
         case "_matrixComponentInput.updateRawValue":
         case "_matrixComponentInput.updateValue":
             return rendererAction(doc, { componentIdx: c, actionName, args });
+        // A spreadsheet is typed into as its renderer types into it: its
+        // `changes` are the core's `onChange` on it, which writes the
+        // places a reader types at (ADR 0134); a place no cell fills has
+        // no prop a request names.
+        case "spreadsheet.onChange":
+            return rendererAction(doc, { componentIdx: c, actionName, args });
         case "mathInput.updateValue": {
             if (args.text !== undefined) {
                 return request({ prop: "value", value: String(args.text) });
@@ -669,8 +697,17 @@ function runAction(
         case "booleanInput.updateBoolean":
             return request({ prop: "value", value: Boolean(args.boolean) });
         // The core snaps and clamps (ADR 0003).
-        case "slider.changeValue":
-            return request({ prop: "value", value: Number(args.value) });
+        case "slider.changeValue": {
+            // A slider of texts takes a text (slider.items).
+            const { value } = doc.readProperties(c, ["value"]);
+            return request({
+                prop: "value",
+                value:
+                    typeof value === "string"
+                        ? String(args.value)
+                        : Number(args.value),
+            });
+        }
         case "numberInput.updateValue":
             return request({ prop: "value", value: args.value ?? NaN });
         case "choiceInput.updateSelectedIndices":
@@ -897,6 +934,30 @@ function toHeadlessFlatDast({
         children: children as HeadlessFlatDast["children"],
         elements: list,
     };
+}
+
+/**
+ * Whether `saved` is a cells viewer's state report (the cells worker's
+ * `stateReport`, as a host stores it): the core's state under `state`, with
+ * its format, release and variant, where this core's own `serializeState`
+ * writes `coreState` and `coreInfo`.
+ */
+export function isCellsReport(saved: unknown): saved is {
+    data_format_version: string;
+    coreKind: "cells";
+    release: string;
+    variantIndex: number;
+    state: string;
+} {
+    if (typeof saved !== "object" || saved === null) return false;
+    const s = saved as Record<string, unknown>;
+    return (
+        s.coreKind === "cells" &&
+        typeof s.state === "string" &&
+        typeof s.release === "string" &&
+        typeof s.data_format_version === "string" &&
+        Number.isInteger(s.variantIndex)
+    );
 }
 
 function readCoreInfo(coreInfo: unknown): CellsCoreInfo {

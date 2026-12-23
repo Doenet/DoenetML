@@ -904,10 +904,16 @@ fn loads<'a>(name: &str, bytes: &'a [u8]) -> Vec<Load<'a>> {
 fn stamp(what: &str, load: &Load, forced: &dyn Fn(NodeId) -> Option<u32>) {
     let (seed, compiled, edges) = (load.seed, &load.compiled, &load.edges);
     let mut counts: HashMap<(ScopeId, NodeId), u32> = HashMap::new();
+    // The scopes the counts name, as the last build numbered them: a
+    // count is stamped on the scope it was read in, which a fresh table
+    // would number anew once an inner repeat's iterations (a spreadsheet's
+    // grid's columns, ADR 0134) come before the next outer iteration.
+    let mut scopes = Session::new(seed).scopes;
     for free in [false, true] {
         let mut settled = false;
         for _ in 0..MAX_PASSES {
-            let session = Session::new(seed);
+            let mut session = Session::new(seed);
+            session.scopes = scopes.clone();
             let mut stamped = Counts::default();
             for (&(scope, node), &n) in &counts {
                 stamped.set(scope, node, n);
@@ -927,6 +933,7 @@ fn stamp(what: &str, load: &Load, forced: &dyn Fn(NodeId) -> Option<u32>) {
                 Err(BuildError::TooLarge(e)) => panic!("{what}: over the size budget: {e}"),
             };
             doc.recompute();
+            scopes = doc.session.scopes.clone();
             settled = true;
             for r in &doc.structure.repeats {
                 let force = if free { None } else { forced(r.node) };

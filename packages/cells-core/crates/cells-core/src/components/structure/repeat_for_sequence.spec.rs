@@ -12,6 +12,13 @@ spec! {
         expect { "r.count" = 5, "r[1].m.value" = 0, "r[2].m.value" = 0.25, "r[5].m.value" = 1 }
     }
 
+    // LISTS-2.3: a property after a collection is its own; one of its
+    // items' names nothing, with an error suggesting an item or the count.
+    case "a property of its items after it names nothing" {
+        doenet r#"<repeatForSequence name="Ps" to="2" valueName="v"><point name="P">($v, 1)</point></repeatForSequence><p>$Ps.x</p>"#;
+        diagnostics["cells-unknown-prop"]
+    }
+
     case "from 1 by 1 by default" {
         doenet r#"<repeatForSequence name="r" to="3" valueName="v"><number name="m">$v</number></repeatForSequence>"#;
         expect { "r.count" = 3, "r[1].m.value" = 1, "r[3].m.value" = 3 }
@@ -95,6 +102,16 @@ spec! {
     case "a sequence of letters or math whose parameter follows a value is refused" {
         doenet r#"<text name="f">c</text><repeatForSequence type="letters" from="$f" to="e" name="r"/>"#;
         diagnostics["cells-unsupported"]
+    }
+
+    // #3003: an exclude that follows a value counts the iterations where
+    // it runs, each value the place's number left.
+    case "an exclude that follows a value is followed" {
+        doenet r#"<mathInput name="ex" prefill="2"><label>e</label></mathInput>
+                  <repeatForSequence name="r" from="1" to="3" exclude="$ex" valueName="v"><number name="m">$v</number></repeatForSequence>"#;
+        expect { "r.numItems" = 2, "r[1].m.value" = 1, "r[2].m.value" = 3 }
+        request { "ex.value" = 3 }
+        expect { "r.numItems" = 2, "r[2].m.value" = 2 }
     }
 
     case "type number, or one it does not allow, is numbers" {

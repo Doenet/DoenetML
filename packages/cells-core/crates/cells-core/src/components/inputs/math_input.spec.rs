@@ -11,12 +11,57 @@ spec! {
     // Its text and LaTeX are its value, rounded by its display settings,
     // as a math's (#2996).
     // Its size read as a matrix's (#2996): a tuple is a column.
+    // Its entries as a list (#2996): a tuple's, a list itself, anything
+    // else one item.
+    case "list is its entries as a list" {
+        doenet r#"<mathInput name="mi" prefill="(4,5)"/><mathInput name="mj" prefill="x+1"/>
+                  <list name="l">$mi.list</list><list name="k">$mj.list</list>"#;
+        expect { "l.numItems" = 2, "k.numItems" = 1 }
+        request { "mi.expr" = "(1,2,3)" }
+        expect { "l.numItems" = 3 }
+    }
+
     case "numRows and numColumns read its value as a matrix" {
         doenet r#"<mathInput name="mi" prefill="(1,2)"/>
                   <number name="r" extend="$mi.numRows"/><number name="c" extend="$mi.numColumns"/>"#;
         expect { "r.value" = 2, "c.value" = 1 }
         request { "mi.expr" = "(5,4,3)" }
         expect { "r.value" = 3, "c.value" = 1 }
+    }
+
+    // A prefill read with the input's options (CORE-REQUESTS rows 137,
+    // 148, 149): LaTeX the build's parse can't hold is read at load, as a
+    // `<math format="latex">` is; `splitSymbols="false"` keeps `xy`
+    // whole; `format="latex"` reads the prefill as LaTeX.
+    case "a prefill is read with the input's options" {
+        doenet r#"<mathInput name="a" prefillLatex="a\mid b"/><mathInput name="b" prefill="xy" splitSymbols="false"/>
+                  <mathInput name="c" prefill="A \cup B" format="latex"/>"#;
+        expect { "a.expr" = "a | b", "b.expr" = "xy", "c.expr" = "A ∪ B" }
+        request { "a.expr" = "c" }
+        expect { "a.expr" = "c" }
+    }
+
+    // One index on its matrix names a row, a 1 by n matrix, as `rows`
+    // does (#2996).
+    case "an index on its matrix is a row" {
+        doenet r#"<mathInput name="mi" prefill="(1,2)"/><math name="r" extend="$mi.matrix[2]"/>"#;
+        expect { "r.expr" = "[[2]]" }
+    }
+
+    // A prefillLatex naming an element is the LaTeX that element writes
+    // (#2996).
+    case "a prefillLatex naming an element reads its LaTeX" {
+        doenet r#"<math name="u" format="latex" hide>A \cup B</math><m name="um" hide>x^2</m>
+                  <mathInput name="a" prefillLatex="$u"/><mathInput name="b" prefillLatex="$um"/>"#;
+        expect { "a.expr" = "A ∪ B", "b.expr" = "x^2" }
+    }
+
+    case "matrix and matrixSize read its value as a matrix" {
+        doenet r#"<mathInput name="mi" prefill="(1,2)"/><math name="m" extend="$mi.matrix"/>
+                  <list name="s" type="number">$mi.matrixSize</list>"#;
+        expect { "m.expr" = "[[1], [2]]", "s.numItems" = 2 }
+        request { "mi.expr" = "(5,4,3)" }
+        expect { "m.expr" = "[[5], [4], [3]]", "s.numItems" = 2 }
     }
 
     case "text and latex are the value, rounded by the input's settings" {
@@ -143,5 +188,31 @@ spec! {
                   <mathInput name="e" list prefill="1,2,3"/>"#;
         expect { "a.value" = 50, "b.expr" = "x^2", "c.x" = "1", "c.y" = "2",
                  "d.numItems" = 0, "e.numItems" = 3 }
+    }
+
+    // Its `prefillLatex` read back as written, `""` unwritten (ADR 0124).
+    case "prefillLatex reads back as written" {
+        doenet r#"<mathInput name="a" prefillLatex="\frac{1}{2}"><label>a</label></mathInput>
+                  <mathInput name="b"><label>b</label></mathInput>
+                  <text name="t">$a.prefillLatex</text><text name="u">$b.prefillLatex</text>"#;
+        expect { "t.value" = "\\frac{1}{2}", "u.value" = "" }
+    }
+
+    // A typed tuple writing one value twice: the first write wins
+    // (INTERACTION-2.4), with no warning at load (#3163).
+    case "a typed tuple writing one value twice: the first write wins" {
+        doenet r#"<number name="a">1</number><math name="m">($a,$a)</math><mathInput name="mi">$m</mathInput>"#;
+        request { "mi.expr" = "(3,5)" }
+        expect { "a.value" = 3 }
+    }
+
+    // A typed tuple writes the entries that run backward; one through a
+    // power has no way back and is left (INTERACTION-2.4).
+    case "a typed tuple writes the entries that run backward" {
+        doenet r#"<number name="a">2</number><number name="b">3</number><math name="m">($a^2,$b)</math><mathInput name="mi">$m</mathInput>"#;
+        diagnostics["cells-request-meets-no-inverse", "cells-request-meets-no-inverse"]
+        request { "mi.expr" = "(5,6)" }
+        dropped(1)
+        expect { "a.value" = 2, "b.value" = 6 }
     }
 }

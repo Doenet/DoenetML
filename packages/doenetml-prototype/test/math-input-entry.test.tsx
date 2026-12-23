@@ -1,0 +1,176 @@
+// @vitest-environment jsdom
+/**
+ * A math input's entry, typed in its field and entered with Enter, read
+ * by the cells core as `DoenetViewer`'s core reads it (CORE-REQUESTS row
+ * 65): the field sends the LaTeX typed, not text, so a word of letters and
+ * digits stays one symbol (`x2x`), as docs/tags/mathInput.md says.
+ */
+import "../src/index";
+import React, { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { Provider } from "react-redux";
+import { afterEach, beforeAll, beforeEach, expect, test, vi } from "vitest";
+import { lezerToDast, normalizeDocumentDast } from "@doenet/parser";
+import { createDoenetStore } from "../src/state/store";
+import { _dastReducerActions } from "../src/state/redux-slices/dast";
+import { Element } from "../src/renderers";
+import { WithVirtualKeyboard } from "../src/viewer/virtual-keyboard";
+import { initCellsCore, loadCellsDocument } from "./cellsDocument";
+
+const store = createDoenetStore();
+
+// The thunk sending an action to the worker becomes a plain action the
+// test store hands to the bridge.
+vi.mock("../src/state/redux-slices/core", async (original) => {
+    const actual = (await original()) as any;
+    return {
+        ...actual,
+        coreActions: {
+            ...actual.coreActions,
+            dispatchAction: (action: unknown) => ({
+                type: "test/dispatchAction",
+                payload: action,
+            }),
+        },
+    };
+});
+
+(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+const packages = resolve(__dirname, "../..");
+
+beforeAll(async () => {
+    await initCellsCore(
+        readFileSync(resolve(packages, "cells-core/pkg/cells_wasm_bg.wasm")),
+    );
+});
+
+let container: HTMLDivElement;
+let root: Root;
+beforeEach(() => {
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+});
+afterEach(() => {
+    act(() => root.unmount());
+    container.remove();
+});
+
+async function open(source: string) {
+    const bridge = await loadCellsDocument(
+        normalizeDocumentDast(lezerToDast(source)),
+    );
+    const flat = bridge.flatDast() as any;
+    store.dispatch(_dastReducerActions._setFlatDastRoot(flat));
+    const testStore = {
+        ...store,
+        getState: () => {
+            const state = store.getState();
+            return {
+                ...state,
+                global: { ...state.global, renderingOnServer: false },
+            };
+        },
+        dispatch: (a: any) => {
+            if (a?.type === "test/dispatchAction") {
+                sent.push(a.payload?.actionName);
+                const response = bridge.dispatch(a.payload);
+                store.dispatch(
+                    _dastReducerActions.processElementUpdates(
+                        response.payload as any,
+                    ),
+                );
+                return Promise.resolve();
+            }
+            return store.dispatch(a);
+        },
+    };
+    act(() =>
+        root.render(
+            <Provider store={testStore as any}>
+                <WithVirtualKeyboard
+                    addVirtualKeyboard={true}
+                    externalVirtualKeyboardProvided={true}
+                >
+                    <Element id={flat.children[0].id} ancestors="" />
+                </WithVirtualKeyboard>
+            </Provider>,
+        ),
+    );
+}
+
+/** Sends the virtual keyboard's `keyCommands` to the focused field. */
+function keys(keyCommands: { type: string; command: string }[]) {
+    container.querySelector("textarea")!.focus();
+    window.dispatchEvent(
+        new MessageEvent("message", {
+            data: { subject: "keyboard", keyCommands },
+            source: window.parent,
+        }),
+    );
+}
+
+/** Writes `latex` into the focused field, then presses Enter. */
+const writeAndEnter = (latex: string) =>
+    keys([
+        { type: "write", command: latex },
+        { type: "keystroke", command: "Enter" },
+    ]);
+
+/** The actions the field has sent the core, by name. */
+const sent: string[] = [];
+beforeEach(() => {
+    sent.length = 0;
+});
+const settle = () =>
+    act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+
+test("an entry x2x^2/3 keeps x2x one symbol, as DoenetViewer's core reads it", async () => {
+    await open(
+        `<mathInput name="mi"/><p name="p"><math name="m" simplify="none">$mi</math></p><p name="t">$mi.text</p>`,
+    );
+    await act(async () => writeAndEnter("\\frac{x2x^{2}}{3}"));
+    await settle();
+    const text = container.querySelector("#t")!.textContent!.trim();
+    // One symbol `x2x`, squared, over 3; not `x·2·x²/3`.
+    expect(text.replace(/\s+/g, "")).toBe("x2x²/3");
+});
+
+test("after an entry the core takes, the next keystrokes edit it (a backspace isn't lost)", async () => {
+    await open(`<mathInput name="mi"/><p name="t">$mi.text</p>`);
+    await act(async () => writeAndEnter("x"));
+    await settle();
+    expect(container.querySelector("#t")!.textContent!.trim()).toBe("x");
+    await act(async () =>
+        keys([
+            { type: "keystroke", command: "Backspace" },
+            { type: "write", command: "y" },
+            { type: "keystroke", command: "Enter" },
+        ]),
+    );
+    await settle();
+    expect(container.querySelector("#t")!.textContent!.trim()).toBe("y");
+});
+
+test("a blur that changes nothing sends no entry, as DoenetViewer's core ignores one (row 145)", async () => {
+    await open(
+        `<mathInput name="mi" prefill="x+1"/><button name="b">b</button><p name="t">$mi.text</p>`,
+    );
+    const textarea = container.querySelector("textarea")!;
+    // Focused and left without typing: nothing is entered.
+    await act(async () => textarea.focus());
+    await act(async () => textarea.blur());
+    await settle();
+    expect(sent).not.toContain("updateValue");
+    // After an entry, focusing and leaving again sends nothing more.
+    await act(async () => writeAndEnter("y"));
+    await settle();
+    const entries = sent.filter((name) => name === "updateValue").length;
+    expect(entries).toBe(1);
+    await act(async () => textarea.focus());
+    await act(async () => textarea.blur());
+    await settle();
+    expect(sent.filter((name) => name === "updateValue").length).toBe(entries);
+});

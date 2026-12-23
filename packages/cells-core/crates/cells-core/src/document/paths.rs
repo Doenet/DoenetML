@@ -2,7 +2,7 @@
 //! `r[3].p`), resolved against the built component table: for tests, the
 //! golden dump and the wasm test adapter.
 
-use std::collections::HashSet;
+use crate::fx::HashSet;
 
 use super::*;
 
@@ -113,20 +113,23 @@ impl Built {
     /// document that resolves to it, as `$path` would, with `:k` for an
     /// index so it is a valid HTML id (`a.b[2].c` is `a.b:2.c`). The
     /// paths are found breadth first, a level's names before its indices,
-    /// so a name is preferred to an index. None for a component no path
+    /// so a name is preferred to an index; of a level's paths to one
+    /// component, the one through its nearest named ancestor, as the
+    /// current core names it (`prob1.ol`, not `exercises.ol` around it,
+    /// CORE-REQUESTS row 114). None for a component no path
     /// names alone. Only components `keep` keeps are named, or count when
     /// a name is unique. A case that is not the active one hides nothing,
     /// so the names are those of the build, whatever a tick switches.
     pub fn root_names(&self, keep: &dyn Fn(CompIdx) -> bool) -> Vec<Option<String>> {
         // Many names are looked up: an index of them, for this search only.
-        let mut index: HashMap<&str, Vec<CompIdx>> = HashMap::new();
+        let mut index: HashMap<&str, Vec<CompIdx>> = HashMap::default();
         for c in CompIdx::below(self.components.len()) {
             if let Some(n) = self.name(c) {
                 index.entry(n).or_default().push(c);
             }
         }
         // And each iteration's components, for the same reason.
-        let mut by_iteration: HashMap<(CompIdx, ScopeId), Vec<CompIdx>> = HashMap::new();
+        let mut by_iteration: HashMap<(CompIdx, ScopeId), Vec<CompIdx>> = HashMap::default();
         for c in CompIdx::below(self.components.len()) {
             let ct = self.component_type(c);
             if ct.count_prop().is_none() && !ct.chooses_at_load() {
@@ -149,7 +152,7 @@ impl Built {
             iterations: Some(&by_iteration),
         };
         let mut names: Vec<Option<String>> = vec![None; self.components.len()];
-        let mut iterations: HashSet<(CompIdx, ScopeId)> = HashSet::new();
+        let mut iterations: HashSet<(CompIdx, ScopeId)> = HashSet::default();
         let mut level: Vec<(String, Walk)> = vec![(
             String::new(),
             Walk {
@@ -159,6 +162,11 @@ impl Built {
         )];
         while !level.is_empty() {
             let mut next = Vec::new();
+            // Each component this level reaches, with its best path so far:
+            // a name before an index, then the nearest ancestor it steps
+            // from.
+            let mut found: Vec<(CompIdx, (bool, usize), String, Walk)> = Vec::new();
+            let mut found_at: HashMap<CompIdx, usize> = HashMap::default();
             for by_name in [true, false] {
                 for (path, at) in &level {
                     let steps: Vec<String> = if by_name {
@@ -183,11 +191,16 @@ impl Built {
                         };
                         match self.walk_end_in(to, Some(&by_iteration)) {
                             Some(c) if (look.keep)(c) => {
-                                if let Some(slot) = names.get_mut(c.index())
-                                    && slot.is_none()
-                                {
-                                    *slot = Some(step.replace('[', ":").replace(']', ""));
-                                    next.push((step, to));
+                                if names.get(c.index()).is_some_and(|n| n.is_none()) {
+                                    let key = (!by_name, self.ancestor_distance(c, at.cur));
+                                    match found_at.get(&c) {
+                                        Some(&i) if found[i].1 <= key => {}
+                                        Some(&i) => found[i] = (c, key, step, to),
+                                        None => {
+                                            found_at.insert(c, found.len());
+                                            found.push((c, key, step, to));
+                                        }
+                                    }
                                 }
                             }
                             // An iteration of several: a later step picks.
@@ -203,9 +216,39 @@ impl Built {
                     }
                 }
             }
+            for (c, _, step, to) in found {
+                names[c.index()] = Some(step.replace('[', ":").replace(']', ""));
+                next.push((step, to));
+            }
             level = next;
         }
         names
+    }
+
+    /// How many parents up from `c` the component `from` is: 0 for the
+    /// document (`None`) only when nothing nearer is, `usize::MAX` when
+    /// `from` is not an ancestor of `c` (a path through a reference).
+    /// A plain `<group>` (not a copy of one) names nothing it holds, as
+    /// DoenetViewer has it (`p1.n1` of a number in a group `grp` in a
+    /// paragraph `p1`): a path through one counts as through the
+    /// document, and its ancestors are counted past it.
+    fn ancestor_distance(&self, c: CompIdx, from: Option<CompIdx>) -> usize {
+        let Some(from) = from else {
+            return usize::MAX - 1;
+        };
+        if self.plain_group(from) {
+            return usize::MAX - 1;
+        }
+        std::iter::successors(self.parent(c), |&p| self.parent(p))
+            .filter(|&p| p == from || !self.plain_group(p))
+            .position(|p| p == from)
+            .unwrap_or(usize::MAX)
+    }
+
+    /// Whether `x` is a `<group>` written as one, holding what it holds,
+    /// not a copy of another.
+    fn plain_group(&self, x: CompIdx) -> bool {
+        self.component_type(x).plays(Role::Group) && !self.is_copy(x)
     }
 
     /// The names a step from `at` may take, in document order: of the
@@ -220,7 +263,7 @@ impl Built {
             Walk { cur: None, .. } => vec![self.root],
         };
         let mut out: Vec<String> = Vec::new();
-        let mut seen: HashSet<&str> = HashSet::new();
+        let mut seen: HashSet<&str> = HashSet::default();
         let mut stack: Vec<CompIdx> = tops.into_iter().rev().collect();
         while let Some(c) = stack.pop() {
             if (look.keep)(c)
@@ -313,7 +356,11 @@ impl Built {
                                 comps
                                     .iter()
                                     .find_map(|&c| self.find_in_scope(Some(c), name, look))
-                            })?
+                            })
+                            // The iteration's value or index by the name the
+                            // repeat gives it (`r[1].v` of valueName="v"),
+                            // which the iteration holds but shows nothing of.
+                            .or_else(|| self.iteration_item(repeat, scope, name, look))?
                     }
                     (scope, None) => self.find_in_scope(scope, name, look)?,
                     (None, Some(_)) => unreachable!("an iteration always follows a repeat"),
@@ -358,13 +405,27 @@ impl Built {
                     // iterations or entries to index.
                     ct if ct.plays(Role::Refused) => return None,
                     _ => {
-                        cur = self
-                            .children(c)
-                            .filter_map(|ch| match ch {
-                                Child::Component(cc) if (look.keep)(cc) => Some(cc),
-                                _ => None,
-                            })
-                            .nth(k.checked_sub(1)?);
+                        // A collect among them, or a bare copy of one, is
+                        // what it gathers (`<group>$col</group>`, lists.md).
+                        let mut items = Vec::new();
+                        for ch in self.children(c) {
+                            let Child::Component(cc) = ch else { continue };
+                            if !(look.keep)(cc) {
+                                continue;
+                            }
+                            if !self.component_type(c).gathers()
+                                && self.component_type(cc).gathers()
+                            {
+                                items.extend(
+                                    self.component_children(cc)
+                                        .into_iter()
+                                        .filter(|&g| (look.keep)(g)),
+                                );
+                            } else {
+                                items.push(cc);
+                            }
+                        }
+                        cur = items.into_iter().nth(k.checked_sub(1)?);
                     }
                 }
             }
@@ -458,6 +519,34 @@ impl Built {
             at = parent;
         }
         self.find_in_scope(None, name, look)
+    }
+
+    /// The component named `name` that iteration `scope` of `repeat`
+    /// makes and shows nothing of: its value or its index, by the name the
+    /// repeat's `valueName` or `indexName` gives it.
+    fn iteration_item(
+        &self,
+        repeat: CompIdx,
+        scope: ScopeId,
+        name: &str,
+        look: Lookup<'_>,
+    ) -> Option<CompIdx> {
+        let item = CompIdx::below(self.components.len()).find(|&c| {
+            self.components.scope[c.index()] == scope
+                && self.parent(c) == Some(repeat)
+                && self.name(c) == Some(name)
+                && (look.keep)(c)
+        })?;
+        // The item shows nothing itself: a bare copy of it in the
+        // iteration (`$v`) is what shows it and what a reader works, as
+        // the current core's value is (repeats.md, a copy of an item).
+        let copy = CompIdx::below(self.components.len()).find(|&c| {
+            c != item
+                && self.components.referent(c) == Some(item)
+                && self.components.scope[c.index()] == scope
+                && (look.keep)(c)
+        });
+        Some(copy.unwrap_or(item))
     }
 
     /// The components one iteration of a repeat (or one pick of a select)

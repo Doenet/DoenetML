@@ -24,6 +24,10 @@ component! {
         hide: by_planner { rendered },
         // The number it passes its target's action (a paginator's page).
         number: by_planner { read_by_action },
+        // An adder's count of the children it added to its target, its
+        // target's `_addedChildren`'s (ADR 0138): what its `addChildren`
+        // writes.
+        added: by_planner { private, written_by_action },
         // Attributes read back as the current core shows them (ADR 0124).
         actionName: echo(""),
         labelIsName: echo("false"),
@@ -65,17 +69,28 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         && let Some(ty) = ctx.reference_type(target)?
     {
         let name = name.trim();
+        // An adder with a static target, and a deleter of a target the
+        // DoenetML names, act (ADR 0138); any other is a gap.
+        let acts = if name.eq_ignore_ascii_case("addChildren") {
+            ctx.added_count_ref().is_some()
+        } else {
+            name.eq_ignore_ascii_case("deleteChildren")
+        };
         if CHANGES_COMPONENTS
             .iter()
             .any(|a| a.eq_ignore_ascii_case(name))
         {
-            let _ = ctx.warn(
-                UNSUPPORTED_ACTION,
-                &format!(
-                    "<callAction actionName=\"{name}\">: the components of a document and \
+            if acts {
+                // Planned below.
+            } else {
+                let _ = ctx.warn(
+                    UNSUPPORTED_ACTION,
+                    &format!(
+                        "<callAction actionName=\"{name}\">: the components of a document and \
                      its random draws are fixed, so the button does nothing"
-                ),
-            );
+                    ),
+                );
+            }
         } else if !ty
             .def()
             .actions
@@ -124,6 +139,9 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             Wire::scalar(attrs.hide, GivenId::Attr(attr::hide, 0))
         },
         number: Wire::attr(attr::number, attrs.number).unwrap_or(Wire::absent()),
+        added: ctx
+            .added_count_ref()
+            .map_or_else(Wire::absent, |p| Wire::from(Source::reference(p))),
     });
     Ok(wiring)
 }
@@ -134,6 +152,49 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
 fn call(view: &ActionView<'_>, _args: &[f64]) -> Vec<Request> {
     let number = view.value(Props::AT.number);
     let args: &[f64] = if number.is_nan() { &[] } else { &[number] };
+    let name = view.attr_text("actionName");
+    let name = name.as_deref().map(str::trim).unwrap_or_default();
+    // One more of its children after its target's (ADR 0138).
+    if name.eq_ignore_ascii_case("addChildren") {
+        return match view.owner_of(Props::AT.added, ComponentType::AddedChildren, 0) {
+            Some(_) => {
+                let n = view.value(Props::AT.added);
+                let n = if n.is_nan() { 0.0 } else { n };
+                vec![view.request(Props::AT.added, n + 1.0)]
+            }
+            None => Vec::new(),
+        };
+    }
+    // The last `number` (1 by default) of the children added to its
+    // target, the last added first, never one written there (ADR 0138).
+    if name.eq_ignore_ascii_case("deleteChildren") {
+        let Some(target) = view.target() else {
+            return Vec::new();
+        };
+        let mut left = if number.is_nan() {
+            1.0
+        } else {
+            number.floor().max(0.0)
+        };
+        let added: Vec<crate::CompIdx> = view
+            .children_of(target)
+            .filter(|&k| view.type_of(k) == ComponentType::AddedChildren)
+            .collect();
+        let mut out = Vec::new();
+        for k in added.into_iter().rev() {
+            if left <= 0.0 {
+                break;
+            }
+            let n = view.value_of(k, 0);
+            let n = if n.is_nan() { 0.0 } else { n };
+            let take = n.min(left);
+            if take > 0.0 {
+                out.push(view.request_of(k, 0, n - take));
+                left -= take;
+            }
+        }
+        return out;
+    }
     match (view.target(), view.attr_text("actionName")) {
         (Some(target), Some(name)) => view.act_with(target, name.trim(), args),
         _ => Vec::new(),

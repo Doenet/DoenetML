@@ -18,6 +18,15 @@ spec! {
     }
 
     // The minus sign `−` (U+2212) is `-`, as the current core reads it.
+    // CORE-REQUESTS row 116: an extend of another type's value takes the
+    // math's own simplify, as an extend of a math does.
+    case "an extend of a product or a sum takes its own simplify" {
+        doenet r#"<product name="p">x 3y</product><sum name="s">x x</sum>
+                  <math name="mp" extend="$p" simplify/><math name="ms" extend="$s" simplify/>
+                  <math name="raw" extend="$p"/>"#;
+        expect { "mp.expr" = "3 x y", "ms.expr" = "2 x", "raw.expr" = "x * 3 y" }
+    }
+
     case "the minus sign is a minus" {
         doenet r#"<number name="n">−2+5</number><math name="m">x−1</math><number name="v">$m</number>"#;
         expect { "n.value" = 3 }
@@ -365,6 +374,8 @@ spec! {
                   <list type="number" name="none"/><math name="m0">($none)</math>
                   <math name="m1">($none) + 1</math>
                   <list name="noneM"/><math name="m2">($noneM) + 1</math>"#;
+        // Each empty list all a pair of brackets holds: an info (LISTS-2.9).
+        diagnostics["doenet-i0064", "doenet-i0064", "doenet-i0064"]
         expect { "m.value" = 14, "m0.expr" = "＿", "m1.expr" = "＿ + 1", "m2.expr" = "＿ + 1" }
     }
 
@@ -402,6 +413,36 @@ spec! {
             "m.expr" = "(1, 2)", "m3.expr" = "(2, 2, 3)", "m3.numDimensions" = 3,
             "sx.expr" = "(x, 1)", "sxp.expr" = "(x + 1, 2)",
         }
+    }
+
+    // math.simplify: each level simplifies a tuple's entries as it does
+    // any expression; `normalizeOrder` keeps `1 + 1` (CORE-REQUESTS 138,
+    // 139). A write to a simplified tuple lands.
+    // A value written to a simplified math of text alone shows
+    // simplified, as the current core's (#4325); a reload keeps it.
+    case "a value written to a simplified math shows simplified" {
+        doenet r#"<math name="m" simplify>x + x</math><math name="o" simplify="normalizeOrder">y + x</math>
+                  <mathInput name="mi" bindValueTo="$m"><label>m</label></mathInput>
+                  <mathInput name="oi" bindValueTo="$o"><label>o</label></mathInput>"#;
+        expect { "m.expr" = "2 x", "o.expr" = "x + y" }
+        request { "mi.expr" = "y + y + 1" }
+        expect { "m.expr" = "2 y + 1" }
+        request { "oi.expr" = "b + a" }
+        expect { "o.expr" = "a + b" }
+    }
+
+    case "a simplified tuple simplifies its entries" {
+        doenet r#"<math name="s" simplify>(1+1, x+x)</math>
+                  <math name="o" simplify="normalizeOrder">(1+1, y+x)</math>
+                  <math name="e" expand>((x+1)^2, 2)</math>
+                  <math name="s2">$s[2]</math><number name="s1">$s[1] + 1</number>
+                  <mathInput name="mi" bindValueTo="$s"><label>s</label></mathInput>"#;
+        expect {
+            "s.expr" = "(2, 2 x)", "o.expr" = "(1 + 1, x + y)", "e.expr" = "(x^2 + 2 x + 1, 2)",
+            "s2.expr" = "2 x", "s1.value" = 3,
+        }
+        request { "mi.expr" = "(3, y+y)" }
+        expect { "s.expr" = "(3, 2 y)", "s1.value" = 4 }
     }
 
     case "an entry follows what it reads" {
@@ -487,5 +528,50 @@ spec! {
         expect { "m.expr" = "0", "m.value" = 0, "n.value" = 2, "b.value" = 0 }
         request { "mi.expr" = "3x" }
         expect { "m.expr" = "3 x", "p.expr" = "3 x + x" }
+    }
+
+    // Its shape, as the current core's (#2987): its entries as a list (a
+    // tuple's, anything else one item); it as a
+    // matrix (a tuple a column), its rows and columns, and its size. A
+    // math lowered to a number is that number's.
+    case "its shape reads back as a list and a matrix" {
+        doenet r#"<math name="m">(1,x)</math><math name="n">3</math>
+                  <list name="l">$m.list</list><list name="k">$n.list</list>
+                  <number name="c" extend="$m.numListItems"/>
+                  <math name="a" extend="$m.matrix"/><math name="b" extend="$n.matrix"/>
+                  <list name="s" type="number">$m.matrixSize</list>"#;
+        expect {
+            "l.numItems" = 2, "k.numItems" = 1, "c.value" = 2,
+            "a.expr" = "[[1], [x]]", "b.expr" = "[[3]]", "s.numItems" = 2,
+        }
+    }
+
+    // An `<m>` written in a math, or in a list of maths, is the math its
+    // LaTeX writes (#3163).
+    case "an m in a math or a list of maths is its math" {
+        doenet r#"<math name="a"><m>x^2</m></math>
+                  <math name="b"><m>y</m>+1</math>
+                  <list name="l" type="math"><m>x^2</m> 2</list>"#;
+        expect { "a.expr" = "x^2", "b.expr" = "y + 1", "l.numItems" = 2 }
+    }
+
+    // Its entries as a vector and by name, what it assumes, and the
+    // symbols it reads as functions, read back (#2866).
+    case "a math's vector, x, assumptions, functionSymbols and draggable" {
+        doenet r#"<math name="v">(1,2,3)</math><math name="w">(1,2)'</math><matrix name="c"><column>4 5</column></matrix>
+                  <math name="m" simplify assumptions="x > 0" functionSymbols="h k">sqrt(x^2)</math><math name="n">h(2)</math>
+                  <math name="d" draggable="false">1</math><text name="g">$v.draggable $d.draggable</text>
+                  <text name="t">$v.vector|$w.vector|$c.vector|$v.vector[2]|$v.y|$m.assumptions|[$n.assumptions]|$m.functionSymbols|$n.functionSymbols</text>"#;
+        expect { "t.value" = "(1, 2, 3)|(1, 2)|(4, 5)|2|2|x > 0|[＿]|h, k|f, g", "g.value" = "true false" }
+        diagnostics []
+    }
+
+    // Where a type drawn at its anchor is, a point, on each such type
+    // (#2866): an operator's, an `<m>`'s, a `<text>`'s.
+    case "an anchored value's anchor" {
+        doenet r#"<graph decorative><sum name="s" anchor="(1,2)">1 2</sum><m name="m" anchor="(3,4)">x</m><text name="t0" anchor="(5,6)">a</text></graph>
+                  <text name="q">$s.anchor|$m.anchor|$t0.anchor</text>"#;
+        expect { "q.value" = "(1, 2)|(3, 4)|(5, 6)" }
+        diagnostics []
     }
 }

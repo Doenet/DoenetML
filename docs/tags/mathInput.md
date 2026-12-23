@@ -312,14 +312,11 @@ steps:
     - { do: editMath, name: mi, value: "x-yz", expect: { showsOf: [{ name: mi2, shows: "[x-yz]" }, { name: p, shows: "＿|x - y z|x - y z" }] } }
 expectedFailures:
     cells:
-        ref: "#3630, #3627"
-        reason: "the box doesn't hold an edit, or an entry that can't be read"
+        ref: "#3630"
+        reason: "the box doesn't keep an entry that can't be read: entered, it shows the blank, not what was typed"
         fails:
-            - "after step 1 (editMath): mi shows"
-            - "after step 1 (editMath): mi2 shows"
             - "after step 2 (typeMath): mi shows"
             - "after step 2 (typeMath): mi2 shows"
-            - "after step 3 (editMath): mi2 shows"
 ```
 
 ### mathInput.reading-settings: `splitSymbols`, `functionSymbols` and `parseScientificNotation` read the entry
@@ -634,8 +631,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - "after the load: p shows"
-            - 'unexpected warning cells-bad-math at "<mathInput name=\"mi\" prefill=\"$10\"'
-            - 'unexpected warning cells-bad-math at "<mathInput name=\"mj\" prefill=\"10%\"'
 ```
 
 ```yaml case
@@ -754,12 +749,6 @@ steps:
       name: mi
       value: x+12
       expect: { shows: "[x + 12] x + 12|x + 12" }
-expectedFailures:
-    cells:
-        ref: "#3627"
-        reason: "the box shows the value while an edit is typed"
-        fails:
-            - "after step 1 (editMath): shows"
 ```
 
 ```yaml case
@@ -790,12 +779,6 @@ steps:
       name: mi2
       value: y
       expect: { shows: "[y] [y] [y]" }
-expectedFailures:
-    cells:
-        ref: "#3627"
-        reason: "the box shows the value while an edit is typed"
-        fails:
-            - "after step 1 (editMath): shows"
 ```
 
 ```yaml case
@@ -819,13 +802,6 @@ steps:
       name: mc
       value: qr
       expect: { shows: "q r [q r] [q r]" }
-expectedFailures:
-    cells:
-        ref: "#3627"
-        reason: "the box shows the value while an edit is typed"
-        fails:
-            - "after step 1 (editMath): shows"
-            - "after step 3 (editMath): shows"
 ```
 
 ```yaml case
@@ -868,15 +844,6 @@ steps:
       name: mi
       value: xyz
       expect: { shows: "[xyz] 1; x y z; ＿; x y z; x y z" }
-expectedFailures:
-    cells:
-        ref: "#2996"
-        reason: "a math input has no prop list; its vector shows as ( 1, 2 )"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unknown-prop at "$mi.list"'
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (typeMath): shows"
 ```
 
 ```yaml case
@@ -900,16 +867,13 @@ steps:
                 }
 expectedFailures:
     cells:
-        ref: "#2996"
-        reason: "a math input has no props matrix, matrixSize, numRows, numColumns"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "an index a reader enters is a permanent info at compile, doenet-i0054, here into the value of the input it indexes too"
         fails:
-            - "after the load: p shows"
-            - 'unexpected error cells-unknown-prop at "$mi.matrix"'
-            - 'unexpected error cells-unknown-prop at "$mi.matrixSize"'
-            - 'unexpected error cells-unknown-prop at "$mi.matrix[$i]"'
-            - "after step 1 (typeMath): p shows"
             - 'after the load: unexpected info doenet-i0054 at "$mi.vector[$i]"'
             - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$mi.vector[$i]"'
+            - 'after the load: unexpected info doenet-i0054 at "$mi.matrix[$i]"'
+            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$mi.matrix[$i]"'
 ```
 
 ```yaml case
@@ -929,12 +893,6 @@ steps:
       name: mi
       value: y+x
       expect: { shows: "[y + x] 2" }
-expectedFailures:
-    cells:
-        ref: "#3627"
-        reason: "an edit typed and not entered is not shown in the input"
-        fails:
-            - 'after step 1 (editMath): shows'
 ```
 
 ```yaml case
@@ -950,11 +908,9 @@ steps:
     - { do: typeMath, name: mc2, value: "xy", expect: { showsOf: [{ name: mi, shows: "[x y]" }, { name: mc, shows: "[x y]" }, { name: p, shows: "x y|x y - 1|x y|x y|x y" }] } }
 expectedFailures:
     cells:
-        ref: "#3821, #3627"
-        reason: "an entry doesn't reach a math nested in the bound one, and the box doesn't hold an edit"
+        ref: "#3821"
+        reason: "an entry doesn't reach a math nested in the bound one, so the box shows the value"
         fails:
-            - "after step 1 (editMath): mi shows"
-            - "after step 1 (editMath): mi2 shows"
             - "after step 2 (typeMath): mi shows"
             - "after step 2 (typeMath): mi2 shows"
             - "after step 2 (typeMath): mc shows"
@@ -1056,7 +1012,7 @@ expectedFailures:
             - 'after step 6 (typeMath): no warning at "<mathInput name=\"mg\" bindValueTo=\"$f\"/>" quoting ["$f"]'
     cells:
         ref: "#3178, #4329, #3627"
-        reason: "no warning at the bindValueTo; the immediate value is a blank, and the box doesn't hold an edit"
+        reason: "no warning at the bindValueTo; the immediate value is a blank; the core API's edit of an input bound to a fixed math doesn't reach the core (the bridge's side: the core holds and draws an edit it is sent), so the box shows the value"
         fails:
             - "after the load: p shows"
             - 'after the load: no warning at "<mathInput name=\"mg\" bindValueTo=\"$f\"/>" quoting ["$f"]'
@@ -1120,13 +1076,10 @@ expectedFailures:
             - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\" bindValueTo=\"$m\"/>" quoting ["$m"]'
             - 'after step 3 (typeMath): no warning at "<mathInput name=\"mi\" bindValueTo=\"$m\"/>" quoting ["$m"]'
     cells:
-        ref: "#3178, #3627"
-        reason: "no warning at the binding, and the box doesn't hold an edit"
+        ref: "#3178"
+        reason: "no warning at the binding"
         fails:
             - 'after the load: no warning at "<mathInput name=\"mi\" bindValueTo=\"$m\"/>" quoting ["$m"]'
-            - "after step 1 (editMath): mi shows"
-            - "after step 1 (editMath): mi2 shows"
-            - "after step 1 (editMath): p shows"
             - 'after step 1 (editMath): no warning at "<mathInput name=\"mi\" bindValueTo=\"$m\"/>" quoting ["$m"]'
             - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\" bindValueTo=\"$m\"/>" quoting ["$m"]'
             - 'after step 3 (typeMath): no warning at "<mathInput name=\"mi\" bindValueTo=\"$m\"/>" quoting ["$m"]'
@@ -1174,15 +1127,6 @@ steps:
       expect:
           showsOf: [{ name: p, shows: "5, y, 7|5, NaN, 7" }]
           diagnostics: [{ level: warning, marks: <mathList>$mi.list</mathList> }, { level: warning, marks: <numberList>$mi.list</numberList> }]
-expectedFailures:
-    cells:
-        ref: "#2996"
-        reason: "a math input has no list property"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$mi.list"'
-            - "after step 1 (typeMath): p shows"
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$mi.list"'
 ```
 
 ```yaml case
@@ -1270,33 +1214,26 @@ steps:
     - { do: reload, expect: { shows: "[true] [1] [1] 1" } }
 expectedFailures:
     cells:
-        ref: "#3460, #4434"
-        reason: "a bound math input's box shows its value while an edit is typed; the edit comes back when the value returns to what it was typed over, and is entered while the case is withheld or at a reload"
+        ref: "#4434"
+        reason: "the edit comes back when the value returns to what it was typed over, and is entered while the case is withheld or at a reload"
         fails:
-            - "after step 1 (editMath): shows"
-            - "after step 6 (editMath): shows"
             - "after step 9 (typeMath): shows"
             - "after step 10 (setBoolean): shows"
             - "after step 11 (editMath): shows"
-            - "after step 16 (editMath): shows"
             - "after step 19 (typeMath): shows"
             - "after step 20 (reload): shows"
             - "after step 21 (setBoolean): shows"
             - "after step 22 (editMath): shows"
             - "after step 26 (reload): shows"
             - "after step 27 (setBoolean): shows"
-            - "after step 29 (editMath): shows"
-            - "after step 33 (editMath): shows"
-            - "after step 39 (editMath): shows"
             - "after step 42 (typeMath): shows"
             - "after step 43 (setBoolean): shows"
             - "after step 44 (editMath): shows"
-            - "after step 49 (editMath): shows"
             - "after step 52 (typeMath): shows"
             - "after step 53 (reload): shows"
             - "after step 54 (setBoolean): shows"
-            - "after step 56 (editMath): shows"
             - "after step 59 (reload): shows"
+            - "after step 58 (typeMath): shows"
 ```
 
 ### mathInput.display: 10 significant digits by default; its display settings pass to its value, which keeps every digit
@@ -1502,16 +1439,6 @@ steps:
       expect:
           showsOf:
               - { name: p, shows: "a@|＿|＿|0.0000000007000000000" }
-expectedFailures:
-    cells:
-        ref: "#2996"
-        reason: "a math input has no prop rawRendererValue: the LaTeX its box holds never reaches the core, which receives the expression parsed; and a typed 0.0000000007 reloads as 7 * 10^-10, a product, so its text is in scientific notation after a reload"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unknown-prop at "$mi.rawRendererValue"'
-            - "after step 1 (editMath): p shows"
-            - "after step 2 (typeMath): p shows"
-            - "after step 3 (typeMath): p shows"
 ```
 
 ```yaml case
@@ -1553,12 +1480,6 @@ expect: { showsOf: [{ name: p, shows: "2 x|2 x|2 x" }] }
 steps:
     - { do: editMath, name: a, value: "345.15389319x", expect: { showsOf: [{ name: a, shows: "[345.15389319x]" }, { name: p, shows: "2 x|345.15 x|345.15389319 x" }] } }
     - { do: typeMath, name: a, value: "345.15389319x", expect: { showsOf: [{ name: a, shows: "[345.15x]" }, { name: p, shows: "345.15 x|345.15 x|345.15389319 x" }] } }
-expectedFailures:
-    cells:
-        ref: "#3603, #3630, #3627"
-        reason: "the immediate value isn't rounded, the box doesn't hold an edit, and it isn't rounded after an entry"
-        fails:
-            - "after step 1 (editMath): a shows"
 ```
 
 ```yaml case
@@ -1627,9 +1548,7 @@ expectedFailures:
         reason: "a prefill naming a computed math is unsupported; format and prefillLatex are unsupported (#2996)"
         fails:
             - "after the load: $u1 is"
-            - "after the load: $u4 is"
             - 'unexpected error cells-unsupported at "<mathInput name=\"u1\" prefill=\"$u\"/>"'
-            - 'unexpected error cells-bad-math at "<mathInput name=\"u4\"'
 ```
 
 ```yaml case
@@ -1667,12 +1586,6 @@ doenetML: <mathInput name="mi" prefill=" / "/><p name="p">$mi</p>
 expect:
     showsOf:
         - { name: p, shows: '\frac{＿}{＿}' }
-expectedFailures:
-    cells:
-        ref: "#3557"
-        reason: "a blank in a prefill is a warning"
-        fails:
-            - 'after the load: unexpected warning cells-bad-math at "<mathInput name=\"mi\" prefill=\" / \"/>"'
 ```
 
 ```yaml case
@@ -1691,11 +1604,9 @@ expect: { shows: '[A \cup B] [A \cup B] A \cup B|A \cup B' }
 expectedFailures:
     cells:
         ref: "#2996"
-        reason: "prefillLatex is read as literal LaTeX: a reference is doenet-e0090"
+        reason: "the box shows the value's LaTeX, not the LaTeX the named element writes: the view reads prefillLatex only as literal text"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error doenet-e0090 at "prefillLatex=\"$u\""'
-            - 'after the load: unexpected error doenet-e0090 at "prefillLatex=\"$um\""'
 ```
 
 ```yaml case
@@ -1752,12 +1663,6 @@ expectedFailures:
 name: doubled subscripts in a prefillLatex are one, and the box keeps them
 doenetML: <mathInput name="mj" prefillLatex="y_{_{3}}"/><p name="p">$mj</p>
 expect: { showsOf: [{ name: mj, shows: "[y_{_{3}}]" }, { name: p, shows: "y_{3}" }] }
-expectedFailures:
-    cells:
-        ref: "#2996"
-        reason: "prefillLatex is an unsupported attribute"
-        fails:
-            - "after the load: p shows"
 ```
 
 ```yaml case
@@ -1767,10 +1672,9 @@ expect: { showsOf: [{ name: mi, shows: '[\frac{a}{b} \hat{f}(x)]' }, { name: p, 
 expectedFailures:
     cells:
         ref: "#2996"
-        reason: "prefillLatex written with a reference is refused (doenet-e0090), so the box shows a blank, not the <m>'s LaTeX"
+        reason: "the box shows a blank, not the <m>'s LaTeX: the view reads prefillLatex only as literal text"
         fails:
             - "after the load: mi shows"
-            - "after the load: unexpected error doenet-e0090 at \"prefillLatex=\\\"$h\\\"\""
 ```
 
 ## Bound to a value
@@ -2003,14 +1907,6 @@ steps:
       name: mi
       value: x,y,z
       expect: { shows: "[x, y, z] x, y, z|x, y, z" }
-expectedFailures:
-    cells:
-        ref: "#2996"
-        reason: "a math input has no prop list"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unknown-prop at "$mi.list"'
-            - "after step 1 (typeMath): shows"
 ```
 
 ```yaml case
@@ -2153,11 +2049,6 @@ expectedFailures:
         fails:
             - "after step 2 (typeMath): shows"
             - "after step 3 (click): shows"
-    cells:
-        ref: "#3460"
-        reason: "the bound input doesn't show the edit"
-        fails:
-            - "after step 1 (editMath): shows"
 ```
 
 ```yaml case
@@ -2455,13 +2346,6 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: no error at "labelPosition=\"middle\""'
             - 'after the load: unexpected info doenet-i0048 at "<mathInput name=\"mi\"'
-    cells:
-        ref: "#3075"
-        reason: "a warning at the whole tag, not an error at the attribute"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "labelPosition=\"middle\""'
-            - 'after the load: unexpected warning cells-invalid-attribute-value at "<mathInput name=\"mi\"'
 ```
 
 ```yaml case

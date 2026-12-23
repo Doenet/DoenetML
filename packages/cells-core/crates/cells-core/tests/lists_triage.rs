@@ -52,12 +52,13 @@ fn a_collect_gathers_at_most_its_max_number() {
         r#"<group name="g"><number>1</number><number>2</number><number>3</number></group>
            <p name="p1"><collect name="c" componentType="number" from="$g" maxNumber="2"/></p>
            <p name="p2"><collect name="c2" componentType="number" from="$g"/></p>
-           <p name="p3">[$c.maxNumber] [$c2.maxNumber] [$c.count]</p>"#,
+           <p name="p3">[$c.numItems] [$c2.numItems]</p>"#,
     )
     .unwrap();
     assert_eq!(text(&doc, "p1"), "1, 2");
     assert_eq!(text(&doc, "p2"), "1, 2, 3");
-    assert_eq!(text(&doc, "p3"), "[2] [NaN] [2]");
+    // Its `maxNumber` is an attribute, not a property (LISTS-2.3).
+    assert_eq!(text(&doc, "p3"), "[2] [3]");
 }
 
 #[test]
@@ -92,4 +93,24 @@ fn index_operators_compare_texts_as_text_and_booleans_false_first() {
     assert_eq!(text(&doc, "p3"), "1");
     set(&mut doc, "b", "value", 1.0);
     assert_eq!(text(&doc, "p3"), "2");
+}
+
+/// A count of nothing is 0, written or an empty list (LISTS-2.11,
+/// count.items); a count of an empty list and a value counts the value.
+#[test]
+fn a_count_of_nothing_is_0() {
+    for (src, shows) in [
+        (
+            r#"<list name="e" type="number"/><p name="c"><count>$e</count></p>"#,
+            "0",
+        ),
+        (r#"<p name="c"><count></count></p>"#, "0"),
+        (
+            r#"<list name="e" type="number"/><p name="c"><count>$e 3</count></p>"#,
+            "1",
+        ),
+    ] {
+        let doc = load(src).unwrap();
+        assert_eq!(text(&doc, "c"), shows, "{src}");
+    }
 }

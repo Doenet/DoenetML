@@ -29,6 +29,21 @@ impl SourceReader<'_> {
         {
             return false;
         }
+        // An extend of a group, written where a value is read, is its
+        // content there (PLACEMENT-1.1), read through its clones.
+        if self.dast.kind(n) == NodeKind::Element
+            && self.dast.str(n) == "group"
+            && self.dast.attr_peek(n, "extend").is_some()
+        {
+            return true;
+        }
+        // In a `<math>`, an `<m>` is the math its LaTeX writes (#3163).
+        if def.children.kind == ChildrenKind::Math
+            && !owner.plays(crate::components::Role::BooleanValue)
+            && self.reads_as_its_math(n)
+        {
+            return true;
+        }
         // In a `<boolean>`, a `<list>` is the typed list outlining settles
         // it as, whose value is its entries, compared in the engine as a
         // reference to it is (#3536), as in a `<when>` (#3668).
@@ -36,6 +51,160 @@ impl SourceReader<'_> {
             return true;
         }
         self.is_value_element_in(&def.children, n)
+    }
+
+    /// The members of `decl`'s groups that each case of element child `n`
+    /// holds, when `n` is a reactive choice (a `<conditionalContent>`)
+    /// whose cases hold members of one group and nothing else, and that
+    /// group (`<point><conditionalContent><case condition="$b">
+    /// <constrainToGrid/></case></conditionalContent></point>`, ADR 0135):
+    /// built as a component of the owner, never drawn, whose `choice`
+    /// picks the members applied. A choice with no case, or itself the
+    /// one case (`condition` on it), as outlining reads its branches.
+    pub(in crate::compile) fn case_member_nodes(
+        &self,
+        decl: &ChildrenDecl,
+        n: NodeId,
+    ) -> Option<(usize, Vec<Vec<NodeId>>)> {
+        let d = self.dast;
+        if decl.groups.is_empty()
+            || d.kind(n) != NodeKind::Element
+            || !ComponentType::from_tag(d.str(n)).is_some_and(|ty| {
+                matches!(
+                    ty.structure_kind(),
+                    Some(crate::components::StructureKind::Transparent { choice: Some(_) })
+                ) && ty.def().machinery == Some(crate::components::Machinery::Choice)
+            })
+        {
+            return None;
+        }
+        let is_case =
+            |m: NodeId| d.kind(m) == NodeKind::Element && matches!(d.str(m), "case" | "else");
+        let bodies: Vec<&[NodeId]> = if d.children(n).iter().any(|&m| is_case(m)) {
+            d.children(n)
+                .iter()
+                .filter(|&&m| is_case(m))
+                .map(|&m| d.children(m))
+                .collect()
+        } else {
+            vec![d.children(n)]
+        };
+        let mut group = None;
+        let mut cases = Vec::with_capacity(bodies.len());
+        for body in bodies {
+            let mut members = Vec::new();
+            let mut stack: Vec<NodeId> = body.iter().rev().copied().collect();
+            while let Some(m) = stack.pop() {
+                if self.is_not_content(m)
+                    || (d.kind(m) == NodeKind::Text && d.str(m).trim().is_empty())
+                {
+                    continue;
+                }
+                if d.kind(m) != NodeKind::Element {
+                    return None;
+                }
+                // A case's body, as the normalizer wraps it in a `<group>`.
+                if d.str(m) == "group" && d.attrs(m).len() == 0 {
+                    stack.extend(d.children(m).iter().rev().copied());
+                    continue;
+                }
+                let tag = d.str(m);
+                let g = decl
+                    .groups
+                    .iter()
+                    .position(|g| g.types.iter().any(|k| k.def().tags.contains(&tag)))?;
+                if group.is_some_and(|h| h != g) {
+                    return None;
+                }
+                group = Some(g);
+                members.push(m);
+            }
+            cases.push(members);
+        }
+        Some((group?, cases))
+    }
+
+    /// Whether element child `n` of an element of type `owner` is a
+    /// reactive choice (a `<conditionalContent>`) that is the owner's whole
+    /// content where it reads a value (`<integer><conditionalContent>…`):
+    /// built as a component of the owner, never drawn, whose `choice` the
+    /// owner's value follows, the value of the case shown (ADR 0113,
+    /// amended).
+    pub(in crate::compile) fn is_value_choice(
+        &self,
+        owner: ComponentType,
+        owner_node: NodeId,
+        n: NodeId,
+    ) -> bool {
+        let def = owner.def();
+        let d = self.dast;
+        if !matches!(def.children.kind, ChildrenKind::Math | ChildrenKind::Value)
+            || def.flags.joins_elements
+            || d.kind(n) != NodeKind::Element
+            || !ComponentType::from_tag(d.str(n)).is_some_and(|ty| {
+                matches!(
+                    ty.structure_kind(),
+                    Some(crate::components::StructureKind::Transparent { choice: Some(_) })
+                ) && ty.def().machinery == Some(crate::components::Machinery::Choice)
+            })
+        {
+            return false;
+        }
+        // In math text, anywhere, when each case is text and references:
+        // each is a math of its own (`add_choice`, CORE-REQUESTS row 14),
+        // its value read in place.
+        let text = |c: NodeId| {
+            matches!(
+                d.kind(c),
+                NodeKind::Text | NodeKind::Macro | NodeKind::Other
+            )
+        };
+        // A case's body, as the normalizer wraps it in a `<group>`.
+        let branch_text = |b: NodeId| {
+            let kids = d.children(b);
+            let body = match kids {
+                [g] if d.kind(*g) == NodeKind::Element
+                    && d.str(*g) == "group"
+                    && d.attrs(*g).len() == 0 =>
+                {
+                    d.children(*g)
+                }
+                _ => kids,
+            };
+            body.iter().all(|&c| text(c))
+        };
+        let cases_text = d.children(n).iter().all(|&c| {
+            text(c)
+                || (d.kind(c) == NodeKind::Element
+                    && matches!(d.str(c), "case" | "else" | "option")
+                    && branch_text(c))
+        });
+        // Each case one math, of which one is always shown: a select, or a
+        // conditional with an else (a case with no condition, as the
+        // normalizer writes it), so the math always reads one.
+        let branches: Vec<NodeId> = d
+            .children(n)
+            .iter()
+            .copied()
+            .filter(|&c| d.kind(c) == NodeKind::Element)
+            .collect();
+        let always_one = d.str(n) == "select"
+            || (d.attr_peek(n, "condition").is_none()
+                && branches
+                    .last()
+                    .is_some_and(|&b| d.attr_peek(b, "condition").is_none()));
+        if def.children.kind == ChildrenKind::Math && cases_text && always_one {
+            return owner_node != NodeId::NONE && d.children(owner_node).contains(&n);
+        }
+        // The owner's whole content: nothing but space around it.
+        owner_node != NodeId::NONE
+            && d.children(owner_node).contains(&n)
+            && d.children(owner_node).iter().all(|&c| {
+                c == n
+                    || self.is_not_content(c)
+                    || (d.kind(c) == NodeKind::Text && d.str(c).trim().is_empty())
+                    || (d.kind(c) == NodeKind::Element && self.is_presentation_child(c))
+            })
     }
 
     /// Whether `n` is a `<list>` written as content.
@@ -71,7 +240,48 @@ impl SourceReader<'_> {
         if self.is_list_element(n) {
             return true;
         }
+        // A `<group>` of one value element stands for it (LISTS-2.4):
+        // `<award><group><collect …/></group></award>` (#3668).
+        let d = self.dast;
+        if d.kind(n) == NodeKind::Element && d.str(n) == "group" && d.attrs(n).next().is_none() {
+            let mut kids = d
+                .children(n)
+                .iter()
+                .copied()
+                .filter(|&c| !(d.kind(c) == NodeKind::Text && d.str(c).trim().is_empty()));
+            if let (Some(one), None) = (kids.next(), kids.next()) {
+                return self.is_group_of_a_collection(one);
+            }
+        }
         self.is_value_element_in(&ChildrenDecl::RENDERED, n)
+    }
+
+    /// Whether `n`, the one child of a `<group>` of one, is a collection
+    /// (`<collect>`, `<repeat>`) or a list, or a group of one of those
+    /// (#3668): what the group stands for as a value.
+    fn is_group_of_a_collection(&self, n: NodeId) -> bool {
+        let d = self.dast;
+        if d.kind(n) != NodeKind::Element {
+            return false;
+        }
+        if self.is_list_element(n) {
+            return true;
+        }
+        if d.str(n) == "group" && d.attrs(n).next().is_none() {
+            let mut kids = d
+                .children(n)
+                .iter()
+                .copied()
+                .filter(|&c| !(d.kind(c) == NodeKind::Text && d.str(c).trim().is_empty()));
+            return match (kids.next(), kids.next()) {
+                (Some(one), None) => self.is_group_of_a_collection(one),
+                _ => false,
+            };
+        }
+        // A select is its pick or picks (#3668).
+        d.str(n) == "select"
+            || ComponentType::from_tag(d.str(n))
+                .is_some_and(|ty| ty.default_prop().is_none() && ty.value_sel().is_some())
     }
 
     /// Whether `n` is a content element no group of `decl` takes, with a
@@ -100,6 +310,23 @@ impl SourceReader<'_> {
         };
         if tag == "evaluate" {
             return !self.evaluation_inlines(n);
+        }
+        // A select that picks one is its pick, read as a value
+        // (PLACEMENT-1.1): `1 + <select>…</select>`; one that picks a
+        // literal number of several, the list of its picks (#3668).
+        if tag == "select"
+            && self.dast.attr_peek(n, "numToSelect").is_none_or(|a| {
+                self.attr_text(a)
+                    .is_some_and(|s| s.trim().parse::<u32>().is_ok_and(|k| k >= 1))
+            })
+        {
+            return true;
+        }
+        // A collection read as the list of its items' values (a repeat,
+        // ADR 0041 decision 5, #3822): `(<repeat>…</repeat>)` is a tuple
+        // of its items.
+        if ty.default_prop().is_none() && ty.value_sel().is_some() {
+            return true;
         }
         !matches!(tag, "setup" | "module")
             && !ty.is_input()
@@ -181,18 +408,44 @@ impl SourceReader<'_> {
             .map(ElemId::from_index)
     }
 
+    /// Whether element `n` is notation whose LaTeX a `<math>` reads as math
+    /// (an `<m>`, #3163): of a type with a `math` prop and no default one.
+    pub(in crate::compile) fn reads_as_its_math(&self, n: NodeId) -> bool {
+        let d = self.dast;
+        d.kind(n) == NodeKind::Element
+            && ComponentType::from_tag(d.str(n)).is_some_and(|ty| {
+                ty.def().default_prop.is_none()
+                    && ty.def().encloses.is_some()
+                    && ty.prop_index("math").is_some()
+            })
+    }
+
     /// A reference to element `x`, written at node `n` in a value position
-    /// (ADR 0113): its default prop, as `$x` would read it.
+    /// (ADR 0113): its default prop, as `$x` would read it; the `math` of
+    /// notation a math reads ([`Self::reads_as_its_math`]).
     pub(in crate::compile) fn plan_value_elem(
         &self,
         ar: &mut Arenas,
         x: ElemId,
         n: NodeId,
     ) -> RefId {
+        let prop = self
+            .reads_as_its_math(n)
+            .then(|| ComponentType::from_tag(self.dast.str(n)))
+            .flatten()
+            .and_then(|ty| RefProp::named(ty, "math"));
+        // A select that picks one is read as its pick, as `$sel` is.
+        let mut steps = vec![Step::Elem(x)];
+        if self.dast.str(n) == "select" {
+            steps.push(Step::Item(
+                crate::components::Collection::Picks,
+                IndexPlan::constant(1),
+            ));
+        }
         ar.push_ref(RefPlan {
             hops: 0,
-            steps: vec![Step::Elem(x)],
-            prop: None,
+            steps,
+            prop,
             entries: Vec::new(),
             display: RefDisplay::Spelled(format!("<{}>", self.dast.str(n)).into()),
             node: n,
@@ -318,7 +571,10 @@ impl SourceReader<'_> {
             && !ty.plays(Role::Award)
             && !ty.plays(Role::ConsiderAsResponses)
             && self.is_when_value_element(el.node)
-            && self.inputs_inside(t, k).is_none()
+            // A group with no input in it is a value as what it holds is.
+            && self.inputs_inside(t, k).is_none_or(|inputs| {
+                inputs.is_empty() && ty.plays(Role::Group) && matches!(el.body, Body::Plain)
+            })
     }
 
     /// The element children of answer `e` written as values in it

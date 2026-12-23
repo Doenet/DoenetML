@@ -22,7 +22,7 @@ component! {
     /// first piece's), which math reads and LaTeX writes as a `cases`
     /// environment; its derivative is not taken.
     tags: ["piecewiseFunction"],
-    flags: [copyable],
+    flags: [copyable, value_in_text, evaluated_numerically],
     renders: InGraphAlone,
     roles: [PiecewiseFunction],
     default_prop: expr,

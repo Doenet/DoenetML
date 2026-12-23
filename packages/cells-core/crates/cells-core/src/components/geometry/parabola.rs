@@ -35,6 +35,9 @@ component! {
         equation: by_planner,
         // Shown or not, a display setting (ADR 0071, #2982).
         hide: display,
+        // Its label as text (INHERITANCE-1.9): planned after its planner
+        // (`plan_label`), a reference reading a `<label>` child first.
+        label: display { text },
         // Attributes read back as the current core shows them (ADR 0124).
         labelIsName: echo("false"),
         applyStyleToLabel: echo("false"),
@@ -48,6 +51,9 @@ component! {
         extrapolateForward: echo("false"),
         splineForm: echo_choice(&["centripetal", "uniform"]),
         showCoordsWhenDragging: echo("true"),
+        // Its parameter's range, as the current core gives it: the whole line.
+        parMin: computed(OpSpec::Copy, [(f64::NEG_INFINITY)]),
+        parMax: computed(OpSpec::Copy, [(f64::INFINITY)]),
     }
     combined_props {
         vertex: [vertexX, vertexY],
@@ -57,7 +63,7 @@ component! {
         vertexX2: vertexY,
     }
     // Its style overrides (ADR 0084), over its style's.
-    presentation { lineStyle, lineWidth }
+    presentation { lineStyle, lineWidth, applyStyleToLabel, maskLabel, showCoordsWhenDragging }
     // A point constrained to it goes to its nearest point (ADR 0100).
     constrain_target { ports: [a, b, c], shape: Parabola }
     attributes {

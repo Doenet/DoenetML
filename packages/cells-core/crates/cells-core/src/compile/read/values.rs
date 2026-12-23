@@ -71,6 +71,14 @@ impl<'a> SourceReader<'a> {
                 }
             };
         }
+        // A descendant by name (`$a.hex2`, a module's text, a copy's too),
+        // where the name is no prop of the type: what it reads.
+        if let (Some(name), [_, child]) = (prop, names)
+            && !super::refs::names_prop(elem.component_type, name)
+            && let Ok(Some(x)) = self.child_named(cur_t, e, *child)
+        {
+            return prop_is_text(self.outlined(cur_t).elems[x.index()].component_type, None);
+        }
         prop_is_text(elem.component_type, prop)
     }
 
@@ -95,6 +103,77 @@ impl<'a> SourceReader<'a> {
             || crate::components::values::list::is_list(ty)
     }
 
+    /// Whether reference `p` names, whole, a sampler or a selection of
+    /// numbers that draws one: no count written, or a literal 1. The
+    /// current core reads it as the one number drawn (LISTS-1.7).
+    fn draws_one(&self, ar: &Arenas, t: TemplateId, p: RefId) -> bool {
+        let plan = &ar.refs[p.index()];
+        if plan.prop.is_some() || !plan.entries.is_empty() {
+            return false;
+        }
+        let Some((cur_t, e)) = self.static_target(ar, t, p) else {
+            return false;
+        };
+        let el = &self.outlined(cur_t).elems[e.index()];
+        let Some(attr) = crate::components::structure::one_draw_count_attr(el.component_type)
+        else {
+            return false;
+        };
+        if el.node == NodeId::NONE {
+            return false;
+        }
+        match self.dast.attr_peek(el.node, attr) {
+            None => true,
+            Some(a) => self.attr_text(a).is_some_and(|v| v.trim() == "1"),
+        }
+    }
+
+    /// Whether reference `p` names a list where one value is read (a
+    /// math's text, a math attribute): [`Self::names_a_list`], or a
+    /// `<mathInput list>`, whose value is a list (LISTS-1.7,
+    /// CORE-REQUESTS row 147).
+    pub(in crate::compile) fn names_a_list_value(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        p: RefId,
+    ) -> bool {
+        if self.names_a_list(ar, t, p) {
+            return !self.draws_one(ar, t, p);
+        }
+        let plan = &ar.refs[p.index()];
+        // A point's or a vector's `xs`, its coordinates: several values,
+        // unless the DoenetML fixes it one (#2989, LISTS-1.7).
+        if let Some(rp) = plan.prop
+            && plan.entries.is_empty()
+            && matches!(rp.sel, PropSel::Parts { .. })
+            && RefProp::named(rp.of, "xs") == Some(rp)
+            && matches!(
+                rp.of.text_kind(),
+                Some(crate::components::TextKind::Coords(..))
+            )
+        {
+            return match self.static_target(ar, t, p) {
+                Some((rt, re)) => self.written_dims(rt, re) != Some(1),
+                None => true,
+            };
+        }
+        if plan.prop.is_some() || !plan.entries.is_empty() {
+            return false;
+        }
+        let Some((cur_t, e)) = self.static_target(ar, t, p) else {
+            return false;
+        };
+        let el = &self.outlined(cur_t).elems[e.index()];
+        crate::components::inputs::math_input::list_attr_makes_a_list(el.component_type)
+            && el.node != NodeId::NONE
+            && self.dast.attr_peek(el.node, "list").is_some_and(|a| {
+                !self
+                    .attr_text(a)
+                    .is_some_and(|v| v.trim().eq_ignore_ascii_case("false"))
+            })
+    }
+
     pub(in crate::compile) fn ref_value_kind(
         &self,
         ar: &Arenas,
@@ -105,6 +184,11 @@ impl<'a> SourceReader<'a> {
             return None;
         };
         let plan = &ar.refs[p.index()];
+        // An entry two cells wide is a point (an entry of a sort of points,
+        // #4313).
+        if plan.entries.last().is_some_and(|x| x.width == 2) {
+            return Some(ValueKind::Point);
+        }
         if plan.entries.is_empty()
             && let Some((cur_t, e)) = self.static_target(ar, t, p)
         {
@@ -278,6 +362,18 @@ impl<'a> SourceReader<'a> {
         nodes: &[NodeId],
     ) -> Result<Source> {
         match self.try_value(ar, t, scope, nodes, None)? {
+            // One reference to an entry that is a math (an untyped list's,
+            // `slope="$l[1]"`): the number it evaluates to, never its
+            // handle read as a number; a request inverts through it.
+            Some(Source::Flow(Flow::Alias(Arg::Ref(p, Sel::Whole))))
+                if !ar.refs[p.index()].entries.is_empty()
+                    && self.ref_value_kind(ar, t, p) == Some(ValueKind::Math) =>
+            {
+                Ok(Source::op(
+                    OpSpec::Sym(SymKind::Evaluate),
+                    vec![Arg::Ref(p, Sel::Whole)],
+                ))
+            }
             Some(p) => Ok(p),
             None => {
                 let id = self.plan_math(ar, t, scope, nodes)?;
@@ -421,7 +517,18 @@ impl<'a> SourceReader<'a> {
             .all(|&n| d.kind(n) != NodeKind::Text || d.str(n).trim().is_empty());
         if macros.len() == 1 && text_blank {
             // `<point>$q</point>`: alias the referent's coordinates.
-            let p = self.plan_ref(ar, t, scope, macros[0])?;
+            let mut p = self.plan_ref(ar, t, scope, macros[0])?;
+            // A text: the math it writes, read as `<math>$t</math>` reads
+            // it (LISTS-2.8: a text read as `<point>` reads it).
+            if ar.refs[p.index()].prop.is_none()
+                && self.ref_value_kind(ar, t, p) == Some(ValueKind::Text)
+                && let Ok(Some(ty)) = self.ref_target_type(ar, t, p)
+                && let Some(math) = RefProp::named(ty, "math")
+            {
+                let mut plan = ar.refs[p.index()].clone();
+                plan.prop = Some(math);
+                p = ar.push_ref(plan);
+            }
             return Ok([Source::coord(p, 0), Source::coord(p, 1)]);
         }
         let (toks, src) = self.math_tokens(ar, t, scope, nodes)?;
@@ -435,7 +542,15 @@ impl<'a> SourceReader<'a> {
                 reason: "expected a tuple like (x, y)".into(),
             });
         };
-        self.point_from_entries(ar, &entries, src)
+        let mut point = self.point_from_entries(ar, &entries, src)?;
+        // A coordinate an evaluation gives is computed, not given: a drag
+        // doesn't write it (CORE-REQUESTS row 50).
+        for (coord, evaluated) in point.iter_mut().zip(self.evaluated_entries(nodes)) {
+            if evaluated && let Some(v) = coord.literal() {
+                *coord = Source::constant(v);
+            }
+        }
+        Ok(point)
     }
 
     /// The entries of `(a, b)` (`tuple_entries`), as two scalar sources.
@@ -470,12 +585,25 @@ impl<'a> SourceReader<'a> {
         nodes: &[NodeId],
     ) -> Result<Option<Vec<Source>>> {
         let d = self.dast;
-        if nodes.iter().any(|&n| d.kind(n) == NodeKind::Element) {
-            return Ok(None);
-        }
+        let elements = nodes.iter().any(|&n| d.kind(n) == NodeKind::Element);
         let Ok((toks, src)) = self.math_tokens(ar, t, scope, nodes) else {
             return Ok(None);
         };
+        // A lone `<math>` holding a scalar written as one
+        // (`<point><math>5</math></point>`): one coordinate, its value.
+        if elements {
+            return Ok(match toks[..] {
+                [Token::Cell(p)]
+                    if ar.refs[p.index()].prop.is_none()
+                        && self
+                            .static_target(ar, t, p)
+                            .is_some_and(|(rt, re)| self.holds_scalar(rt, re)) =>
+                {
+                    Some(vec![Source::reference(p)])
+                }
+                _ => None,
+            });
+        }
         if toks.is_empty() {
             return Ok(None);
         }
@@ -496,8 +624,13 @@ impl<'a> SourceReader<'a> {
             Some(_) => Ok(None),
             None => {
                 // A single value, not a pair, a point or arithmetic over them.
+                // One holding a pair (`(1,1)+2`) is arithmetic over pairs
+                // the core doesn't do (ADR 0083 §5): refused, as `$a+(1,1)`
+                // is, not a coordinate of no value (CORE-REQUESTS row 127).
                 if self.vector_point(ar, t, &toks)?.is_some()
-                    || toks.iter().any(|t| matches!(t, Token::Cell(_)))
+                    || toks
+                        .iter()
+                        .any(|t| matches!(t, Token::Cell(_) | Token::Comma))
                 {
                     return Ok(None);
                 }

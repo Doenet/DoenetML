@@ -55,8 +55,8 @@ interface TextInputSVs {
     labelPosition?: string;
     immediateValue: string;
     expanded: boolean;
-    width: { size: string; isAbsolute: boolean };
-    height?: { size: string; isAbsolute: boolean };
+    width: { size: string; isAbsolute: boolean; unit?: string };
+    height?: { size: string; isAbsolute: boolean; unit?: string };
     forceFullCheckWorkButton: boolean;
     forceSmallCheckWorkButton: boolean;
     justSubmitted: boolean;

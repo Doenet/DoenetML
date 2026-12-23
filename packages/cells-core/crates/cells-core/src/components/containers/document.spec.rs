@@ -101,7 +101,7 @@ spec! {
     }
 
     case "an attribute nothing reads warns, and the document loads" {
-        doenet r#"<document name="d" lang="es"><number name="n">3</number><answer>x</answer></document>"#;
+        doenet r#"<document name="d" bogus="es"><number name="n">3</number><answer>x</answer></document>"#;
         expect { "n.value" = 3, "d.creditAchieved" = 0 }
         diagnostics["cells-unsupported-attribute"]
     }
@@ -134,5 +134,44 @@ spec! {
         request { "m1.expr" = "1" }
         act("a1", "submitAnswer")
         expect { "d.creditAchieved" = 0.5 }
+    }
+
+    // Its language: its `lang` (with no host locale), else English
+    // (CORE-REQUESTS 55).
+    case "its locale is its lang, else en" {
+        doenet r#"<document name="doc" lang=" fr "><p name="loc">$doc.locale</p><text name="t">$doc.locale</text></document>"#;
+        expect { "doc.locale" = "fr", "t.value" = "fr" }
+    }
+
+    case "with no lang its locale is en" {
+        doenet r#"<document name="doc"><p name="loc">$doc.locale</p></document>"#;
+        expect { "doc.locale" = "en" }
+    }
+
+    // A document inside another is a container looked through, in the
+    // language around it (CORE-REQUESTS 54).
+    case "a nested document in its parent's language is a container" {
+        doenet r#"<document lang="es"><p>a</p><document name="inner"><text name="t">x</text></document><document lang="ES"><text name="u">y</text></document></document>"#;
+        expect { "t.value" = "x", "u.value" = "y" }
+    }
+
+    // Another language would be content the core's words are not in: an
+    // error, not English prose under `lang="es"`.
+    case "a nested document in another language is refused" {
+        doenet r#"<document lang="en"><document name="inner" lang="es"><text name="t">x</text></document><section><document lang="fr"><text name="u">y</text></document></section></document>"#;
+        diagnostics["cells-unsupported", "cells-unsupported"]
+    }
+
+    case "a document's title is its title child's text, else blank" {
+        doenet r#"<title>My page</title><text name="t">$_document1.title</text>"#;
+        expect { "t.value" = "My page" }
+    }
+
+    // Its `type`, a document type identifier, is accepted and changes
+    // nothing.
+    case "a document's type is accepted" {
+        doenet r#"<document type="article"><text name="t">x</text></document>"#;
+        expect { "t.value" = "x" }
+        diagnostics []
     }
 }

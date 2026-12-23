@@ -8,9 +8,16 @@ import {
     globalActions,
 } from "../state/redux-slices/global";
 import type { Attempt } from "../state/redux-slices/core/thunks";
-import { listenForFlushState, type HostSettings } from "../host";
+import {
+    listenForFlushState,
+    listenForSubmitAllAnswers,
+    listenForPageHide,
+    type HostSettings,
+} from "../host";
 import { localizeDiagnostics } from "../state/instance";
 import { selfSelector as coreSelector } from "../state/redux-slices/core/slice";
+import { coreActions } from "../state/redux-slices/core";
+import { ContentCatalogsContext, localeResourceKey } from "../i18n";
 
 export function PageViewer({
     source,
@@ -18,6 +25,7 @@ export function PageViewer({
     darkMode,
     attempt = {},
     host,
+    render = true,
 }: {
     source: string;
     flags: DoenetMLFlags;
@@ -29,6 +37,9 @@ export function PageViewer({
      * kept beside this document's store, so another document on the page
      * has its own. */
     host?: HostSettings;
+    /** `false` runs the core, reporting to the host as ever, and draws
+     * nothing, as `DoenetViewer`'s `render={false}`. */
+    render?: boolean;
 }) {
     const store = useAppStore();
     if (host) {
@@ -49,6 +60,21 @@ export function PageViewer({
     // document away (`SPLICE.flushState`).
     React.useEffect(() => listenForFlushState(store.instance), [store]);
 
+    // A host's request to submit every answer (`SPLICE.submitAllAnswers`).
+    React.useEffect(
+        () =>
+            listenForSubmitAllAnswers(
+                store.instance,
+                () => store.dispatch(coreActions.submitAllAnswers()),
+                () => store.instance.worker != null,
+            ),
+        [store],
+    );
+
+    // And what the worker's throttle holds back, when the page hides or is
+    // hidden, before it can go away with no time to ask the worker (#1726).
+    React.useEffect(() => listenForPageHide(store.instance), [store]);
+
     // The document's diagnostics, for tests in the page, as `DoenetViewer`
     // gives them (`returnDiagnostics1`): in the chrome's language, as the
     // host's callback gets them (#3997). Only a core that sends them (the
@@ -65,16 +91,47 @@ export function PageViewer({
     }, [store]);
 
     const flagsKey = JSON.stringify(flags);
+    // The catalogs loaded for the content's language, an authored
+    // `<document lang>` among them, handed to the core beside the host's,
+    // as `DocViewer` hands its core the catalogs it loaded: a host that
+    // names a language and passes no catalogs gets the document's words in
+    // it. One that arrives after the load reloads the document, as a new
+    // `documentLocale` does, which is `DocViewer`'s rebuild on a content
+    // catalog's arrival.
+    const contentCatalogs = React.useContext(ContentCatalogsContext);
+    const withCatalogs: Attempt = contentCatalogs
+        ? {
+              ...attempt,
+              localeData: {
+                  locale: attempt.localeData?.locale ?? "en",
+                  resources: {
+                      ...contentCatalogs,
+                      ...attempt.localeData?.resources,
+                  },
+              },
+          }
+        : attempt;
     // The saved state is read when the attempt loads, so a new one alone
-    // does not reload it, as in `DoenetViewer`.
-    const { initialState: _initialState, ...attemptNamed } = attempt;
-    const attemptKey = JSON.stringify(attemptNamed);
+    // does not reload it, as in `DoenetViewer`. The catalogs count by the
+    // languages they are of, not their text.
+    const {
+        initialState: _initialState,
+        localeData,
+        ...attemptNamed
+    } = withCatalogs;
+    const attemptKey = JSON.stringify({
+        ...attemptNamed,
+        locale: localeData?.locale,
+        catalogs: localeResourceKey(localeData?.resources),
+        // The host's own, as before, by their text.
+        hostCatalogs: attempt.localeData?.resources,
+    });
     React.useEffect(() => {
         dispatch(
             dastActions.setSourceAndStartWorker({
                 source,
                 flags,
-                attempt,
+                attempt: withCatalogs,
             }),
         );
         // `flags` and `attempt` are fresh objects every render, but the core
@@ -86,6 +143,9 @@ export function PageViewer({
     // A document the core could not load: its message, in place of the
     // document, as `DoenetViewer`'s failure pane, rather than a blank page.
     const loadError = useAppSelector(coreSelector).loadError;
+    if (!render) {
+        return null;
+    }
     if (loadError != null) {
         return (
             <div

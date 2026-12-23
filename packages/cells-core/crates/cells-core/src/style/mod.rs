@@ -9,7 +9,8 @@
 //! its scope's style for its style number with its own override
 //! attributes over it ([`crate::Document::selected_style`]).
 
-use std::collections::{BTreeMap, HashMap};
+use crate::fx::HashMap;
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use crate::components::ComponentType;
@@ -17,10 +18,14 @@ use crate::dast::{Dast, NodeId, NodeKind};
 use crate::diagnostics::Diagnostic;
 
 pub(crate) mod color;
+pub(crate) mod describe;
 mod headings;
 mod names;
 mod palettes;
+mod reader;
 mod table;
+
+pub(crate) use reader::ReaderOverrides;
 
 pub(crate) use table::{Key, Style, Val};
 
@@ -57,6 +62,18 @@ impl Scope {
             })
         });
         found.cloned().unwrap_or_else(Style::default_style)
+    }
+
+    /// The highest style number the table holds.
+    pub(crate) fn max(&self) -> u32 {
+        self.styles.keys().next_back().copied().unwrap_or(0)
+    }
+
+    /// The size of the palette numbers past the table cycle through; 0
+    /// with none selected.
+    pub(crate) fn cycle(&self) -> u32 {
+        self.palette
+            .map_or(0, |p| palettes::PALETTES[p].styles.len() as u32)
     }
 }
 
@@ -116,7 +133,7 @@ pub(crate) fn settle(dast: &Dast) -> (StyleTables, Vec<Diagnostic>) {
     headings::settle(dast, &mut tables.headings, &mut diags);
     // The same finding read off a table and the tables inheriting it is
     // one diagnostic.
-    let mut seen = std::collections::HashSet::new();
+    let mut seen = crate::fx::HashSet::default();
     diags.retain(|d| seen.insert((d.code, d.node, d.message.clone())));
     (tables, diags)
 }
@@ -258,12 +275,36 @@ fn scope_of(d: &Dast, n: NodeId, parent: &Arc<Scope>, diags: &mut Vec<Diagnostic
         let found = palettes::PALETTES
             .iter()
             .position(|pal| pal.name.to_lowercase() == lower);
+        // A palette that is none is an error at the attribute, and the
+        // default is selected (DIAGNOSTICS-2.8, #3072).
         let index = found.unwrap_or_else(|| {
-            diags.push(Diagnostic::info(
-                "doenet-i0048",
+            // Written empty, it is read as not written (#4199).
+            if lower.is_empty() {
+                diags.push(Diagnostic::info(
+                    "doenet-i0048",
+                    Some(p),
+                    format!(
+                        "Invalid value `{name}` for attribute `palette`, using value `default`"
+                    ),
+                ));
+                return 0;
+            }
+            let mut e = Diagnostic::error(
                 Some(p),
-                format!("Invalid value `{name}` for attribute `palette`, using value `default`"),
-            ));
+                &crate::Error::BadKeyword {
+                    attr: "palette".into(),
+                    text: name.trim().to_string(),
+                    allowed: palettes::PALETTES
+                        .iter()
+                        .map(|pal| pal.name)
+                        .collect::<Vec<_>>()
+                        .join(", "),
+                },
+            );
+            if let Some(a) = d.attr_peek(p, "palette") {
+                e.attribute = Some(d.attr_name(a).to_string());
+            }
+            diags.push(e);
             0
         });
         if i + 1 < palettes.len() {
@@ -282,8 +323,45 @@ fn scope_of(d: &Dast, n: NodeId, parent: &Arc<Scope>, diags: &mut Vec<Diagnostic
     let palette = local.or(parent.palette);
     for &def in &definitions {
         let number = match literal(d, def, "styleNumber") {
-            Some(Ok(t)) => t.trim().parse::<f64>().map_or(1.0, |v| v.round().max(1.0)),
-            _ => 1.0,
+            Some(Ok(t)) => match t.trim().parse::<f64>() {
+                // Style 0 is the page's text, which no definition reaches,
+                // and none is below it (INHERITANCE-1.5): an error at the
+                // attribute, and the definition changes no style.
+                Ok(v) if v.is_finite() && v.round() <= 0.0 => {
+                    let shown = t.trim();
+                    let mut e = Diagnostic {
+                        kind: crate::diagnostics::Kind::Error,
+                        ..Diagnostic::warning(
+                            "doenet-e0107",
+                            Some(def),
+                            format!(
+                                "Style {shown} can't be redefined: style 0 is the page's text. A <styleDefinition> sets style numbers 1 and up."
+                            ),
+                        )
+                    };
+                    e.args = crate::diagnostics::texts(BTreeMap::from([(
+                        "styleNumber",
+                        shown.to_string(),
+                    )]));
+                    e.attribute = Some("styleNumber".into());
+                    diags.push(e);
+                    continue;
+                }
+                Ok(v) => v.round().max(1.0),
+                Err(_) => 1.0,
+            },
+            // Read at load, before references are: an error at the
+            // attribute, and the definition changes no style.
+            Some(Err(())) => {
+                diags.push(Diagnostic::error(
+                    Some(def),
+                    &crate::Error::AttributeWrittenAsReference {
+                        attr: "styleNumber".into(),
+                    },
+                ));
+                continue;
+            }
+            None => 1.0,
         };
         let number = whole(number).unwrap_or(1);
         let mut new = Style::default();
@@ -293,7 +371,17 @@ fn scope_of(d: &Dast, n: NodeId, parent: &Arc<Scope>, diags: &mut Vec<Diagnostic
                 continue;
             };
             match literal_or_text(d, def, &name) {
-                Some(Ok(text)) => new.set(key, parse_value(key, &text, true), Some(def)),
+                Some(Ok(text)) => match checked_value(key, &text, true) {
+                    Ok(v) => new.set(key, v, Some(def)),
+                    Err(takes) => diags.push(Diagnostic::error(
+                        Some(def),
+                        &crate::Error::BadStyleValue {
+                            attr: name.clone(),
+                            text: text.trim().to_string(),
+                            takes: takes.to_string(),
+                        },
+                    )),
+                },
                 Some(Err(())) => diags.push(Diagnostic::warning(
                     "cells-unsupported",
                     Some(def),
@@ -330,6 +418,140 @@ fn scope_of(d: &Dast, n: NodeId, parent: &Arc<Scope>, diags: &mut Vec<Diagnostic
         }
     }
     Arc::new(Scope { styles, palette })
+}
+
+/// The style keys a component may set on itself (`STYLE_OVERRIDE_CATEGORIES`
+/// in `style.ts`): its marker, line and fill keys that are neither a
+/// color nor an opacity a contrast check reads. A type takes those of its
+/// categories as presentation attributes.
+pub(crate) const OVERRIDES: [Key; 8] = [
+    Key::MarkerStyle,
+    Key::MarkerSize,
+    Key::MarkerFilled,
+    Key::LineStyle,
+    Key::LineWidth,
+    Key::FillOpacity,
+    Key::FillPatternOpacity,
+    Key::FillStyle,
+];
+
+/// The error for a style override attribute `a` of element `n` written
+/// as literal text its key can't take; none for another attribute.
+pub(crate) fn override_error(d: &Dast, a: crate::dast::AttrId) -> Option<crate::Error> {
+    let name = d.attr_name(a);
+    let key = OVERRIDES
+        .into_iter()
+        .find(|k| k.name().eq_ignore_ascii_case(name))?;
+    let mut text = String::new();
+    for &c in d.attr_children(a) {
+        match d.kind(c) {
+            NodeKind::Text => text.push_str(d.str(c)),
+            _ => return None,
+        }
+    }
+    let takes = checked_value(key, &text, false).err()?;
+    Some(crate::Error::BadStyleValue {
+        attr: name.to_string(),
+        text: text.trim().to_string(),
+        takes: takes.to_string(),
+    })
+}
+
+/// The style value `text` written for `key`, or, when the DoenetML shows
+/// the key can't take it, what it takes: a keyword it doesn't know, text
+/// where it reads a number or a flag, an opacity outside 0 to 1, a
+/// negative width or size, or text that is no color. Such a value is an
+/// error at the attribute, and the style keeps its own (DIAGNOSTICS-2.8,
+/// #3072). Text written empty is left to [`parse_value`].
+pub(crate) fn checked_value(key: Key, text: &str, lower: bool) -> Result<Val, &'static str> {
+    let t = text.trim();
+    if t.is_empty() {
+        return Ok(parse_value(key, text, lower));
+    }
+    match key.kind() {
+        table::Kind::Number => {
+            let n: f64 = t.parse().map_err(|_| "a number")?;
+            if n.is_nan() {
+                return Err("a number");
+            }
+            match key {
+                Key::LineOpacity
+                | Key::MarkerOpacity
+                | Key::FillOpacity
+                | Key::FillPatternOpacity
+                    if !(0.0..=1.0).contains(&n) =>
+                {
+                    Err("a number from 0 to 1")
+                }
+                Key::LineWidth | Key::MarkerSize if n < 0.0 => Err("a number 0 or more"),
+                _ => Ok(Val::Num(n)),
+            }
+        }
+        table::Kind::Boolean => match t.to_ascii_lowercase().as_str() {
+            "true" | "false" => Ok(parse_value(key, text, lower)),
+            _ => Err("true or false"),
+        },
+        table::Kind::Text => {
+            let lowered = t.to_ascii_lowercase();
+            if let Some(takes) = keywords(key) {
+                return if takes.contains(&lowered.as_str()) {
+                    Ok(parse_value(key, text, lower))
+                } else {
+                    Err(keyword_list(key))
+                };
+            }
+            if is_color_key(key) && color::parse(t).is_none() {
+                return Err("a color: a CSS color name, a hex color, rgb(), hsl() or lch()");
+            }
+            Ok(parse_value(key, text, lower))
+        }
+    }
+}
+
+/// The keywords a keyword key takes, lowercased; none for another key.
+fn keywords(key: Key) -> Option<&'static [&'static str]> {
+    Some(match key {
+        Key::MarkerStyle => &[
+            "circle",
+            "square",
+            "triangle",
+            "triangleup",
+            "triangledown",
+            "triangleleft",
+            "triangleright",
+            "diamond",
+            "cross",
+            "plus",
+        ],
+        Key::LineStyle => &["solid", "dashed", "dotted"],
+        Key::FillStyle => &[
+            "solid",
+            "horizontal",
+            "vertical",
+            "diagonal",
+            "backdiagonal",
+            "dots",
+            "diamonds",
+        ],
+        _ => return None,
+    })
+}
+
+/// What a keyword key takes, as a diagnostic says it.
+fn keyword_list(key: Key) -> &'static str {
+    match key {
+        Key::MarkerStyle => {
+            "one of circle, square, triangle, triangleUp, triangleDown, triangleLeft, triangleRight, diamond, cross, plus"
+        }
+        Key::LineStyle => "one of solid, dashed, dotted",
+        _ => "one of solid, horizontal, vertical, diagonal, backDiagonal, dots, diamonds",
+    }
+}
+
+/// Whether `key` holds a color (not a word naming one).
+fn is_color_key(key: Key) -> bool {
+    let name = key.name();
+    name.contains("Color") && !name.contains("Word")
 }
 
 /// A style value written as `text`: a number, a flag, or text, lowercased

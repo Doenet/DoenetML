@@ -1,11 +1,9 @@
 {
     "reference/textInput.mdx#08213df71f": {
         "ref": "#2995, #2984, #3611",
-        "reason": "width is unsupported, and a text input has no prefill, expanded, width, labelIsName or draggable property",
+        "reason": "width is unsupported, and a text input has no expanded, width, labelIsName or draggable property",
         "fails": [
-            "after the load: $ti.prefill is",
             "after the load: $ti.draggable is",
-            "after the load: unexpected error cells-unknown-prop at \"$ti.prefill\"",
             "after the load: unexpected error cells-unknown-prop at \"$ti.draggable\""
         ]
     },
@@ -14,9 +12,8 @@
         "reason": "anchor on a text input is an unsupported attribute: the input has no anchor",
         "fails": [
             "after the load: $shape.anchor is",
-            "after the load: unexpected error cells-unsupported-attribute at \"<textInput name=\\\"shape\\\" anchor=",
             "after step 1 (typeMath): $shape.anchor is",
-            "after step 1 (typeMath): unexpected error cells-unsupported-attribute at \"<textInput name=\\\"shape\\\" anchor="
+            "unexpected error cells-unsupported-attribute at \"anchor=\\\"$userAnchor\\\"\""
         ]
     },
     "reference/textInput.mdx#55583f136f": {

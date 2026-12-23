@@ -132,6 +132,18 @@ pub(crate) struct Elem {
 }
 
 impl Elem {
+    /// The DoenetML the element is written as: its own node, else, for a
+    /// clone that stands for its original's DoenetML (a child of an
+    /// `<answer>` copy that writes content of its own, ADR 0056), that
+    /// node; `NONE` for an element outlining made.
+    pub(crate) fn written(&self) -> NodeId {
+        if self.node != NodeId::NONE {
+            self.node
+        } else {
+            self.source
+        }
+    }
+
     /// The node attribute `attr` of the element is read from: its own,
     /// unless it does not write it and it is rebuilt from a repeat's
     /// DoenetML ([`Elem::source`]), then that repeat's.
@@ -175,6 +187,17 @@ pub(in crate::compile) fn elem_label(dast: &Dast, el: &Elem) -> String {
     }
 }
 
+/// What an entry of a list stands as (`ElemPlan::entry_elems`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum EntryOf {
+    /// The list's element child as it stands.
+    Elem(ElemId),
+    /// A made row, whose `styleNumber` is that of the component the
+    /// reference names, where it is of the row's type: an entry is a copy
+    /// of what it names (INHERITANCE-1.7, #2983).
+    StyleOf(RefId),
+}
+
 /// What planning makes of one element, indexed by [`ElemId`] in its
 /// template.
 #[derive(Debug, Clone, Default)]
@@ -205,8 +228,10 @@ pub(crate) struct ElemPlan {
     /// The entries of its list that are its element children as they
     /// stand (ADR 0041, decision 4): (entry, 0-based; the child), for a
     /// child of the type an entry's row is that contributes that one
-    /// entry. Every other entry's row is made when built.
-    pub(crate) entry_elems: Vec<(u32, ElemId)>,
+    /// entry. Every other entry's row is made when built, and one a
+    /// reference gives takes the style of the component it names
+    /// ([`EntryOf::StyleOf`]).
+    pub(crate) entry_elems: Vec<(u32, EntryOf)>,
     /// Its children are its rows as they stand, none made: a `<sort>` or
     /// `<shuffle>` of components, which are its children, written or
     /// copied (LISTS-2.5).
@@ -329,6 +354,10 @@ pub(crate) struct SealedTemplate {
 pub(crate) struct Outlined {
     /// (template, element) of the repeat or choice this template belongs to.
     pub(crate) parent: Option<(TemplateId, ElemId)>,
+    /// The `<case>` or `<else>` a choice's branch is written in, whose
+    /// inherited attributes (`fixed`, ...) its content takes, as from an
+    /// element around it: a case is no element of its own.
+    pub(crate) written_in: Option<NodeId>,
     pub(crate) elems: Vec<Elem>,
     /// Children of the template itself (the document, a repeat body or a
     /// choice branch).
@@ -341,7 +370,7 @@ pub(crate) struct Outlined {
     /// The elements their parent supersedes (REFERENCES-1.7): of a child
     /// it uses only one of, each but the last written. Read as if not
     /// there by what reads that child (`$P.label`, a planner, the view).
-    pub(crate) superseded: std::collections::HashSet<ElemId>,
+    pub(crate) superseded: crate::fx::HashSet<ElemId>,
 }
 
 /// What boxing and planning make of a template's elements, parallel to
@@ -554,5 +583,18 @@ impl Kept {
                     | Leaf::Scope(_)
             ))
         )
+    }
+}
+
+/// The node a repeat or choice element owns its scopes by: its own, or,
+/// for one no DoenetML node is written for (a clone or a rebuild in a
+/// copied container), one made of its element key, past every node a
+/// document has. The build keys its iterations by it, and a saved scope
+/// level names it by its key.
+pub(crate) fn owner_node(node: NodeId, key: ElemKey) -> NodeId {
+    if node != NodeId::NONE {
+        node
+    } else {
+        NodeId::new(0x8000_0000 | key.index() as u32)
     }
 }

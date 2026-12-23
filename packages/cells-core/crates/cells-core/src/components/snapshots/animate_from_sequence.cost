@@ -1,14 +1,22 @@
-steps its target through the sequence while on, and loops: cells 24 · essential 5 · constant 13 · instrs 6 · components 4
-the host's clock steps it: once per interval passed, from when it learned the time: cells 23 · essential 5 · constant 13 · instrs 5 · components 3
-far behind the clock, it takes one step and goes on from now: cells 23 · essential 5 · constant 13 · instrs 5 · components 3
-starts from the value nearest its target's: cells 24 · essential 5 · constant 14 · instrs 5 · components 3
+steps its target through the sequence while on, and loops: cells 25 · essential 5 · constant 14 · instrs 6 · components 4
+the host's clock steps it: once per interval passed, from when it learned the time: cells 24 · essential 5 · constant 14 · instrs 5 · components 3
+far behind the clock, it takes one step and goes on from now: cells 24 · essential 5 · constant 14 · instrs 5 · components 3
+starts from the value nearest its target's: cells 25 · essential 5 · constant 15 · instrs 5 · components 3
 a mode that runs once stops at the end, and starts over from it: cells 24 · essential 5 · constant 14 · instrs 5 · components 3
-decreasing, and oscillating turns at each end: cells 38 · essential 10 · constant 18 · instrs 10 · components 5
-steps a point's coordinate: cells 40 · essential 10 · constant 25 · instrs 5 · components 4
-with allowAdjustmentsWhileRunning, steps from its target's value: cells 36 · essential 9 · constant 17 · instrs 10 · components 5
-letters step a text: cells 25 · essential 5 · constant 13 · instrs 7 · components 4
-excludes values: cells 25 · essential 5 · constant 15 · instrs 5 · components 3
-with no target it steps its own value: cells 23 · essential 4 · constant 14 · instrs 5 · components 2
-steps a math: cells 24 · essential 5 · constant 14 · instrs 5 · components 3
+decreasing, and oscillating turns at each end: cells 39 · essential 10 · constant 19 · instrs 10 · components 5
+steps a point's coordinate: cells 41 · essential 10 · constant 26 · instrs 5 · components 4
+with allowAdjustmentsWhileRunning, steps from its target's value: cells 37 · essential 9 · constant 18 · instrs 10 · components 5
+letters step a text: cells 26 · essential 5 · constant 14 · instrs 7 · components 4
+excludes values: cells 26 · essential 5 · constant 16 · instrs 5 · components 3
+with no target it steps its own value: cells 24 · essential 4 · constant 15 · instrs 5 · components 2
+steps a math: cells 25 · essential 5 · constant 15 · instrs 5 · components 3
 refused: math: cells 6 · essential 0 · constant 6 · instrs 0 · components 2
-hidden, it still animates: cells 23 · essential 5 · constant 13 · instrs 5 · components 3
+hidden, it still animates: cells 24 · essential 5 · constant 14 · instrs 5 · components 3
+an input turning animationOn on starts it from its target's value: cells 29 · essential 6 · constant 18 · instrs 5 · components 4
+an input turning a mode that runs once on starts it from its target's value: cells 29 · essential 6 · constant 18 · instrs 5 · components 4
+an input turning it on starts it from the value nearest its target's: cells 27 · essential 6 · constant 16 · instrs 5 · components 4
+started by its action, it moves once: cells 24 · essential 5 · constant 14 · instrs 5 · components 3
+excludes more than ten values: cells 35 · essential 5 · constant 25 · instrs 5 · components 3
+animationMode and allowAdjustmentsWhileRunning by reference: cells 50 · essential 12 · constant 25 · instrs 13 · components 7
+currentAnimationDirection follows its mode until it turns: cells 34 · essential 5 · constant 21 · instrs 8 · components 4
+what waits on it acts once when its action starts or stops it: cells 27 · essential 6 · constant 15 · instrs 6 · components 5

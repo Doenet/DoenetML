@@ -26,9 +26,10 @@ const REFUSALS: &[Findings] = &[
         "refused-two-paths",
         r#"<numberInput name="n" value="1"/><number name="a">$n + 1</number>
         <graph><point name="p" x="$a + $n" y="0"/></graph>"#,
-        &[
-            "a request on 'p.x' is refused: the value it would write, 'n.value', reaches it along more than one path, so the request could not land where it asks",
-        ],
+        // A sum of two changeable values doesn't run backward (ADR 0026,
+        // amended): the drag is dropped at the sum, before its two paths
+        // meet, with no diagnostic.
+        &[],
     ),
     (
         "dropped-power",
@@ -53,9 +54,8 @@ const REFUSALS: &[Findings] = &[
         r#"<graph><point name="a">(0,0)</point><point name="b">(2,0)</point>
         <circle name="c" through="$a $b"/>
         <point name="p" x="$c.cx + $c.radius" y="0"/></graph>"#,
-        &[
-            "a request on 'p.x' is refused: the value it would write, 'a.x', reaches it along more than one path, so the request could not land where it asks",
-        ],
+        // As above: a sum of two changeable values.
+        &[],
     ),
     (
         // A conditional content's stand-in chooses by its first input and
@@ -131,10 +131,8 @@ const RESOLVE_FAILURES: &[Findings] = &[
     (
         "list-copy-loop",
         r#"<graph><polygon name="a" extend="$b"/><polygon name="b" extend="$a"/></graph>"#,
-        &[
-            "dependency cycle involving component 'a'",
-            "'$a' names a component with an error of its own, so this cannot be planned from it",
-        ],
+        // The extend of the box reports nothing more (DIAGNOSTICS-2.4).
+        &["Circular dependency involving component 'a'."],
     ),
     (
         "whole-pick-of-two",
@@ -166,11 +164,11 @@ const RESOLVE_FAILURES: &[Findings] = &[
         ],
     ),
     (
+        // A bare reference to a whole conditional is an extend of it,
+        // rebuilt from its DoenetML (#3767).
         "whole-conditional-copied",
         r#"<conditionalContent name="cc" condition="true"><number name="x">1</number></conditionalContent><p>$cc</p>"#,
-        &[
-            "not allowed: copying a whole <conditionalContent>: reference its interface names instead",
-        ],
+        &[],
     ),
     (
         // A line is made into what it stands in as, its equation, and
