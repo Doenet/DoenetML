@@ -105,8 +105,18 @@ const _: () = assert!(
 );
 
 /// Plans a triangle: a polygon whose three vertices have defaults.
+/// Vertices past the third are ignored, a warning at `vertices`
+/// (triangle.overspecified, #4071).
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     use param::*;
+    if Attrs::of(ctx.record()).vertices.len() > 3 {
+        ctx.warn_at_attribute(
+            "vertices",
+            "cells-ignored-attribute",
+            "only the first three vertices are used: a triangle has three",
+            &[("attribute", "vertices".to_string())],
+        );
+    }
     let mut wiring = plan_vertices(
         ctx,
         ComponentType::Triangle,

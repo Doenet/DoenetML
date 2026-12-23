@@ -14,3 +14,4 @@ an element inside is built and joined as it shows in text: cells 38 · essential
 an element inside follows its value: cells 12 · essential 1 · constant 8 · instrs 3 · components 6
 refused: an element inside that shows in no text: cells 6 · essential 0 · constant 6 · instrs 0 · components 2
 valueOnBlank: cells 27 · essential 5 · constant 18 · instrs 4 · components 6
+a label in a text is its content: cells 12 · essential 0 · constant 12 · instrs 0 · components 4

@@ -1859,13 +1859,6 @@ steps:
       expect:
           showsOf: [ { name: free, shows: "1" } ]
           diagnostics: [ { level: info, marks: '<updateValue name="uv" target="$P" newValue="$mi"/>' } ]
-expectedFailures:
-    cells:
-        ref: "#4101"
-        reason: "the refusal is a warning (w0223), not an info"
-        fails:
-            - 'no info at "<updateValue name=\"uv\"'
-            - 'unexpected warning doenet-w0223 at "<updateValue name=\"uv\"'
 ```
 
 ### INTERACTION-1.2: a change travels back to what the author or reader set

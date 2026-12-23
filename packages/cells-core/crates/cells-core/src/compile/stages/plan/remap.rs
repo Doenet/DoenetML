@@ -525,6 +525,17 @@ impl Planning<'_> {
             if let Some(given) = given {
                 self.planned.given.insert((t, to), given);
             }
+            // Its style number is where it sits, not where its original
+            // does (INHERITANCE-1.7, ADR 0126): planned again.
+            let ty = self.rd.own_row(t, to).component_type;
+            if let Some(pi) = ty.style_prop().filter(|_| ty.style_is_trailing())
+                && let Some(slot) = self.tables[t.index()].plans[to.index()].props.get_mut(pi)
+            {
+                *slot = Source::absent();
+                if let Err(error) = self.plan_style_number(t, to) {
+                    self.box_in_place(t, to, error);
+                }
+            }
         }
         for mut share in shares {
             let Some(&e) = clone_of.get(&share.e).filter(|_| share.t == wt) else {

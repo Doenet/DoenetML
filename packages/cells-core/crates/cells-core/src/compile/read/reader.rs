@@ -55,6 +55,9 @@ pub(in crate::compile) struct Arenas {
     pub(in crate::compile) refs: Vec<RefPlan>,
     /// The expression arena: cell leaves hold plan ids.
     pub(in crate::compile) arena: Arena<RefId>,
+    /// The names a `<label for>` written apart from its input names,
+    /// read once, when an answer first asks (`lint::labeled_for`).
+    pub(in crate::compile) labeled_for: Option<std::collections::HashSet<String>>,
     /// The math text of expressions that may be symbolic.
     pub(in crate::compile) sym_text: HashMap<ExprId, SymText>,
     /// Text the build needs that is not a DAST string, appended after the
@@ -496,6 +499,15 @@ impl Arenas {
             self.warnings.push(d);
         }
         Warned::raised()
+    }
+
+    /// A finding made whole (an accessibility one), reported once.
+    pub(in crate::compile) fn report(&mut self, d: Diagnostic) {
+        if !self.warnings.iter().any(|w| {
+            w.node == d.node && w.code == d.code && w.message == d.message && w.kind == d.kind
+        }) {
+            self.warnings.push(d);
+        }
     }
 
     /// An error about `node` that boxes nothing: what it names is built

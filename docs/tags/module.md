@@ -249,7 +249,7 @@ expectedFailures:
         reason: "the label attribute is refused, and the default is kept"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<module name=\"c\" copy=\"$m\" lab=\"New one\"/>"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "lab=\"New one\""'
 ```
 
 ## Undeclared attributes
@@ -273,10 +273,4 @@ expectedFailures:
         reason: "no error box"
         fails:
             - 'after the load: shows'
-    cells:
-        ref: "#3075"
-        reason: "the error marks the whole tag"
-        fails:
-            - 'after the load: no error at "bogus=\"1\""'
-            - 'after the load: unexpected error doenet-e0004 at "<module copy=\"$m\" bogus=\"1\"/>"'
 ```
