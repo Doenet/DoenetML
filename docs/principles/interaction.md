@@ -1970,16 +1970,6 @@ steps:
       name: qy
       value: "4"
       expect: { shows: "[(3, 2)] [(1, 4)] (3, 2) (1, 4) [3] [4]" }
-expectedFailures:
-    cells:
-        ref: "#3444"
-        reason: "a point whose coords are a tuple from an input is an arity error"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-arity-mismatch at "<point name=\"P\" coords=\"$c\"/>"'
-            - 'unexpected error cells-arity-mismatch at "<point name=\"Q\" coords=\"$d.immediateValue\"/>"'
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (typeMath): shows"
 ```
 
 ```yaml case
@@ -2320,16 +2310,6 @@ steps:
       expect:
           references: [{ ref: $n, value: 2.5 }]
           renders: { P: { coords: [6, 9] }, Q: { coords: [4, 9] } }
-expectedFailures:
-    cells:
-        ref: "#3444"
-        reason: "a point whose coords is a math input is an error"
-        fails:
-            - "after the load: renders P: it is"
-            - "after the load: renders Q: it is"
-            - 'after the load: unexpected error cells-arity-mismatch at "<point name=\"P\" coords=\"$mi\"/>"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<point name=\"Q\"'
-            - "after step 1 (drag): Error"
 ```
 
 ### INTERACTION-2.1: derived values are never stored
@@ -2869,14 +2849,6 @@ steps:
           renders:
               original: { head: [-5, 1] }
               multiplied: { head: [5, -1] }
-expectedFailures:
-    cells:
-        ref: "#3431"
-        reason: "the fixed math holds the input it is written from, so typing into it is refused"
-        fails:
-            - 'after step 2 (typeMath): renders multiplied: head is'
-            - 'after step 3 (drag): renders original: head is'
-            - 'after step 4 (drag): renders multiplied: head is'
 ```
 
 ```yaml case

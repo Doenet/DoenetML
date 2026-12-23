@@ -1575,9 +1575,19 @@ impl<'c> Stamp<'c> {
                 // One math whose tuple is known only as the document runs
                 // (a math input, an entry an input chooses): its entry
                 // `j + 1`, the blank past its entries (#3444).
-                if let &[Some(node)] = nodes.as_slice()
-                    && let Some(expr) = self.math_target(node)
-                {
+                // A text is the math it writes, parsed in the tick, as a
+                // `<point>` reads it (CORE-REQUESTS row 152), as the build
+                // reads it.
+                let one = match *nodes.as_slice() {
+                    [Some(node)] if self.value_type(node) == PortType::Text => {
+                        let parsed = self.op(t, OpSpec::Sym(SymKind::TextAsMath), vec![node]);
+                        self.label(parsed, node, &label);
+                        Some(parsed)
+                    }
+                    [Some(node)] => self.math_target(node),
+                    _ => None,
+                };
+                if let Some(expr) = one {
                     let k = self.constant(f64::from(j) + 1.0);
                     let s = self.op(t, OpSpec::Sym(SymKind::Entry), vec![expr, k]);
                     self.label(s, expr, &label);

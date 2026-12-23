@@ -3788,13 +3788,6 @@ expectedFailures:
 name: a text in a list of points is read as `<point>` reads it
 doenetML: <text name="t">(1,2)</text><list type="point">$t <text>(3,4)</text></list>
 expect: { shows: "(1,2) (1, 2), (3, 4)" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a point from a text, whose tuple is known only as the document runs, is cells-arity-mismatch"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-arity-mismatch at "<list type=\"point\">$t <text>(3,4)</'
 ```
 
 ```yaml case

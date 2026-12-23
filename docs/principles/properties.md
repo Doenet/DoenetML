@@ -297,17 +297,6 @@ steps:
           references:
               - { ref: $coords.text, value: "(3, 2)" }
               - { ref: $A1.text, value: "(3, 2)" }
-expectedFailures:
-    cells:
-        ref: "#3444, #3367"
-        reason: "a cell's math is one value, so a point's coords from it is an arity error and draws nothing; an extend of a spreadsheet's cell by its address is refused (cells-unsupported)"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-arity-mismatch at "<point name=\"P\" coords=\"$(coords.math)\"/>"'
-            - "after step 1 (typeMath): shows"
-            - "after step 1 (typeMath): $coords.text is"
-            - "after step 1 (typeMath): $A1.text is"
-            - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<point name=\"P\" coords=\"$(coords.math)\"/>"'
 ```
 
 ```yaml case

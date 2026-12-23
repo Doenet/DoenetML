@@ -213,15 +213,6 @@ expectedFailures:
         reason: "with x written, the vector shows (3, 0) and (3, 4), though the warning says it has no value"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#2989"
-        reason: "a vector has two coordinates: a head or tail of one is an error, cells-bad-math"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "<vector name=\"a\" x=\"3\" head=\"5\"/>"'
-            - 'after the load: no warning at "<vector name=\"b\" x=\"3\" y=\"4\" tail=\"5\"/>"'
-            - 'after the load: unexpected error cells-bad-math at "<vector name=\"a\" x=\"3\" head=\"5\"/>"'
-            - 'after the load: unexpected error cells-bad-math at "<vector name=\"b\" x=\"3\" y=\"4\" tail=\"5\"/>"'
 ```
 
 ```yaml case
@@ -2414,15 +2405,6 @@ steps:
       expect:
           renders:
               h: { tail: [-1, -8], head: [2, 8] }
-expectedFailures:
-    cells:
-        ref: "#3320"
-        reason: "draggable, headDraggable and tailDraggable read as a number, 1 or 0"
-        fails:
-            - 'after the load: $d.draggable is'
-            - 'after the load: $d.headDraggable is'
-            - 'after the load: $e.headDraggable is'
-            - 'after the load: $f.tailDraggable is'
 ```
 
 ```yaml case
