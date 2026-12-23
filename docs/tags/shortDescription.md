@@ -775,10 +775,4 @@ expect:
     references:
         - { ref: $c.decorative, value: true }
         - { ref: $d.decorative, value: false }
-expectedFailures:
-    cells:
-        ref: "#4220"
-        reason: "decorative is refused on a chart: an error, and no decorative property"
-        fails:
-            - "after the load: renders c: decorative"
 ```

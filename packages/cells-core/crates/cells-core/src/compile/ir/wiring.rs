@@ -691,6 +691,14 @@ impl ElemWiring {
                 self.given.insert(id, port);
             }
         }
+        self.plan_the_rest();
+    }
+
+    /// Every prop `set_planned` was not given: a computed or aggregated
+    /// prop from the type's table, a view's absent, a list's length. Not
+    /// generic, so the callers' copies of `set_planned` share it.
+    #[inline(never)]
+    fn plan_the_rest(&mut self) {
         let ty = self.component_type;
         for (i, def) in ty.prop_defs().iter().enumerate() {
             if self.props[i].is_some() {

@@ -58,6 +58,9 @@ component! {
         // Whether its value is compared in any order, as a `<math>`'s: as
         // written, else a sole reference child's (ADR 0104).
         unordered: display,
+        // What a full simplify of its value assumes, as written, else the
+        // blank, as a `<math>`'s (ADR 0102); made only where read.
+        assumptions: by_planner { derived, expr_of: assumptions },
         ..anchor
     }
     attributes {
@@ -77,6 +80,8 @@ component! {
         // simplify one of its levels (ADR 0095).
         simplify: Text,
         expand: On,
+        // What a full simplify of its value assumes (ADR 0102).
+        assumptions: Math,
     }
     children: List,
     planner: Plan(plan),
@@ -189,9 +194,18 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &fold: &Fold) -> Result<ElemWiring> {
             Fold::Reduce(..) => None,
         };
         if let Some(value) = value {
+            let (_, assumptions) = over_math::assuming(
+                ctx,
+                &mut wiring,
+                attrs.assumptions.as_deref(),
+                None,
+                attrs.expand,
+                Wire::absent(),
+            )?;
             wiring.set_planned(Planned {
                 expr: Wire::absent(),
                 value,
+                assumptions,
             });
             return Ok(wiring);
         }
@@ -202,15 +216,15 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &fold: &Fold) -> Result<ElemWiring> {
         None => spelled.of(&vec![String::new(); pieces.len()]).is_some(),
     };
     let has_expr = !(pieces.is_empty() || kind == Kind::Numeric || !over_math);
-    let expr = if !has_expr {
-        Wire::absent()
+    let symbolic = if !has_expr {
+        None
     } else {
         let args = over_math::operand_exprs(ctx, &pieces)?;
-        match (fold, one_value) {
+        Some(match (fold, one_value) {
             // The value itself, its entries reduced after (ADR 0063).
             (Fold::Reduce(op, _), Some(_)) => {
                 let id = ctx.operator_expr(&args, |texts| texts[0].clone());
-                kind.expr(Some(id), over_math::reduce_post(op, false, post))
+                (id, over_math::reduce_post(op, false, post))
             }
             _ => {
                 let id =
@@ -218,9 +232,13 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &fold: &Fold) -> Result<ElemWiring> {
                 if let Some(opts) = read {
                     ctx.read_as(id, opts);
                 }
-                kind.expr(Some(id), over_math::numbers_post(ctx, kind, &args, post))
+                (id, over_math::numbers_post(ctx, kind, &args, post))
             }
-        }
+        })
+    };
+    let expr = match symbolic {
+        Some((id, post)) => kind.expr(Some(id), post),
+        None => Wire::absent(),
     };
     let numeric = match fold {
         // No items written (#4235): a sum of none is 0, another reduction
@@ -279,8 +297,22 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &fold: &Fold) -> Result<ElemWiring> {
             }
         }
     };
+    let (expr, assumptions) = over_math::assuming(
+        ctx,
+        &mut wiring,
+        attrs.assumptions.as_deref(),
+        (simplify == crate::program::Simplify::Full)
+            .then_some(symbolic)
+            .flatten(),
+        attrs.expand,
+        expr,
+    )?;
     let value = over_math::value(&mut wiring, at.expr, numeric);
-    wiring.set_planned(Planned { expr, value });
+    wiring.set_planned(Planned {
+        expr,
+        value,
+        assumptions,
+    });
     Ok(wiring)
 }
 

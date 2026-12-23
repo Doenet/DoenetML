@@ -75,7 +75,6 @@ intComma@isLatex                   #2866  a number here, the current core's text
 *.allowDilation                    #2866
 *.alwaysVisible                    #2866
 *.anchor                           #2866
-*.assumptions                      #2866
 *.binCounts                        #2866  parked: chart geometry, with the PreFigure drawing port
 *.binEdges                         #2866  parked: chart geometry, with the PreFigure drawing port
 *.buffer                           #2866
@@ -157,12 +156,12 @@ intComma@isLatex                   #2866  a number here, the current core's text
 *.zThreshold                       #2866
 
 # ...and each one some tags have.
-abs@assumptions                    #2866
 abs@createIntervals                #2866
 abs@createVectors                  #2866
 anyOrder@asList                    #2866
 anyOrder@rendered                  #2866
 argMax@assumptions                 #2866
+argMax.assumptions                 #2866
 argMax@createIntervals             #2866
 argMax@createVectors               #2866
 argMax@expand                      #2866
@@ -175,6 +174,7 @@ argMax@unordered                   #2866
 argMax.x                           #2866
 argMax.y                           #2866
 argMin@assumptions                 #2866
+argMin.assumptions                 #2866
 argMin@createIntervals             #2866
 argMin@createVectors               #2866
 argMin@expand                      #2866
@@ -208,7 +208,6 @@ case.hide                          #2866  ADR 0017: a case's name names no compo
 case.hidden                        #2866  ADR 0017: a case's name names no component
 case.disabled                      #2866  ADR 0017: a case's name names no component
 case.isResponse                    #2866  ADR 0017: a case's name names no component
-ceil@assumptions                   #2866
 ceil@createIntervals               #2866
 ceil@createVectors                 #2866
 chart.xMax                         #2866  parked: chart geometry, with the PreFigure drawing port
@@ -239,6 +238,7 @@ clampFunction.latex                #2866
 clampFunction.text                 #2866
 clampFunction.variables            #2866
 clampNumber@assumptions            #2866
+clampNumber.assumptions            #2866
 clampNumber@createIntervals        #2866
 clampNumber@createVectors          #2866
 clampNumber@expand                 #2866
@@ -286,6 +286,7 @@ controlVectors.numItems            #2866
 controlVectors.padZeros            #2866
 controlVectors.unordered           #2866
 convertSetToList@assumptions       #2866
+convertSetToList.assumptions       #2866
 convertSetToList@createIntervals   #2866
 convertSetToList@createVectors     #2866
 convertSetToList@expand            #2866
@@ -298,12 +299,12 @@ coords.matrixSize                  #2866
 coords.numColumns                  #2866
 coords.numRows                     #2866
 coords.rows                        #2866
-count@assumptions                  #2866
 count@createIntervals              #2866
 count@createVectors                #2866
 curve@numDiscretizationPoints      #2866
 derivative@applyStyleToLabel       #2866
 electronConfiguration@assumptions  #2866
+electronConfiguration.assumptions  #2866
 electronConfiguration@createIntervals #2866
 electronConfiguration@createVectors #2866
 electronConfiguration@expand       #2866
@@ -322,6 +323,7 @@ equilibriumPoint.latex             #2866
 equilibriumPoint.numDimensions     #2866
 equilibriumPoint.value             #2866
 evaluate@assumptions               #2866
+evaluate.assumptions               #2866
 evaluate@createIntervals           #2866
 evaluate@createVectors             #2866
 evaluate@format                    #2866
@@ -329,8 +331,8 @@ evaluate@functionSymbols           #2866
 evaluate@parseScientificNotation   #2866
 evaluate@splitSymbols              #2866
 evaluate@unordered                 #2866
-evaluate.formula                   #2866
 extractMath@assumptions            #2866
+extractMath.assumptions            #2866
 extractMath@createIntervals        #2866
 extractMath@createVectors          #2866
 extractMath@expand                 #2866
@@ -339,7 +341,6 @@ extractMath@functionSymbols        #2866
 extractMath@parseScientificNotation #2866
 extractMath@simplify               #2866
 extractMath@splitSymbols           #2866
-floor@assumptions                  #2866
 floor@createIntervals              #2866
 floor@createVectors                #2866
 function@applyStyleToLabel         #2866
@@ -348,7 +349,6 @@ functionIterates@forceNumeric      #2866
 functionIterates@forceSymbolic     #2866
 functionIterates@function          #2866
 functionIterates@initialValue      #2866
-gcd@assumptions                    #2866
 gcd@createIntervals                #2866
 gcd@createVectors                  #2866
 indexOf@asList                     #2866
@@ -356,15 +356,14 @@ indexOf.numItems                   #2866
 intComma.math                      #2866
 intComma.text                      #2866
 interval@assumptions               #2866
+interval.assumptions               #2866
 interval@unordered                 #2866
 interval.unordered                 #2866
 ionicCompound@atomicNumber         #2866
 ionicCompound@charge               #2866
 ionicCompound@symbol               #2866
-lcm@assumptions                    #2866
 lcm@createIntervals                #2866
 lcm@createVectors                  #2866
-legend.label                       #2866
 legend@applyStyleToLabel           #2866
 list@functionSymbols               #2866
 list@parseScientificNotation       #2866
@@ -373,6 +372,7 @@ list.numItems                      #2866
 lq.text                            #2866
 lsq.text                           #2866
 matrix@assumptions                 #2866
+matrix.assumptions                 #2866
 matrix@createIntervals             #2866
 matrix@createVectors               #2866
 matrix@expand                      #2866
@@ -385,22 +385,17 @@ matrix.unordered                   #2866
 matrix.x                           #2866
 matrix.y                           #2866
 matrixInput.rows                   #2866
-max@assumptions                    #2866
 max@createIntervals                #2866
 max@createVectors                  #2866
 mdash.text                         #2866
 me.math                            #2866
-mean@assumptions                   #2866
 mean@createIntervals               #2866
 mean@createVectors                 #2866
-median@assumptions                 #2866
 median@createIntervals             #2866
 median@createVectors               #2866
 men.math                           #2866
-min@assumptions                    #2866
 min@createIntervals                #2866
 min@createVectors                  #2866
-mod@assumptions                    #2866
 mod@createIntervals                #2866
 mod@createVectors                  #2866
 mrow@anchor                        #2866
@@ -424,6 +419,7 @@ parabola.draggable                 #2866
 parabola.throughPoints             #2866
 parsons@forAnswer                  #2866
 periodicSet@assumptions            #2866
+periodicSet.assumptions            #2866
 periodicSet@createIntervals        #2866
 periodicSet@createVectors          #2866
 periodicSet@expand                 #2866
@@ -442,7 +438,6 @@ point.latex                        #2866
 pretzel@colorCorrectness           #2866
 pretzel@matchPartial               #2866
 pretzel@showCorrectness            #2866
-product@assumptions                #2866
 product@createIntervals            #2866
 product@createVectors              #2866
 ref.text                           #2866
@@ -455,7 +450,6 @@ rightHandSide.matrixSize           #2866
 rightHandSide.numColumns           #2866
 rightHandSide.numRows              #2866
 rightHandSide.rows                 #2866
-round@assumptions                  #2866
 round@createIntervals              #2866
 round@createVectors                #2866
 rq.text                            #2866
@@ -465,32 +459,28 @@ searchSorted@asList                #2866
 searchSorted.numItems              #2866
 series@x                           #2866
 series.x                           #2866
-setSmallToZero@assumptions         #2866
 setSmallToZero@createIntervals     #2866
 setSmallToZero@createVectors       #2866
 shortDescription.text              #2866
-sign@assumptions                   #2866
 sign@createIntervals               #2866
 sign@createVectors                 #2866
 slider@type                        #2866
 solveEquations.variables           #2866
-standardDeviation@assumptions      #2866
 standardDeviation@createIntervals  #2866
 standardDeviation@createVectors    #2866
 stickyGroup.label                  #2866
 stickyGroup@applyStyleToLabel      #2866
 subsetOfReals@assumptions          #2866
+subsetOfReals.assumptions          #2866
 subsetOfReals@createIntervals      #2866
 subsetOfReals@createVectors        #2866
 subsetOfReals@expand               #2866
 subsetOfReals@simplify             #2866
 subsetOfReals@unordered            #2866
 subsetOfReals.unordered            #2866
-sum@assumptions                    #2866
 sum@createIntervals                #2866
 sum@createVectors                  #2866
 tally.numItems                     #2866
-variance@assumptions               #2866
 variance@createIntervals           #2866
 variance@createVectors             #2866
 vector.latex                       #2866
@@ -514,6 +504,7 @@ wrapFunctionPeriodic.latex         #2866
 wrapFunctionPeriodic.text          #2866
 wrapFunctionPeriodic.variables     #2866
 wrapNumberPeriodic@assumptions     #2866
+wrapNumberPeriodic.assumptions     #2866
 wrapNumberPeriodic@createIntervals #2866
 wrapNumberPeriodic@createVectors   #2866
 wrapNumberPeriodic@expand          #2866

@@ -177,7 +177,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let draggable = Attrs::of(ctx.record()).draggable;
     let draggable = Wire::scalar(ctx.draggable(draggable)?, GivenId::Attr(attr::draggable, 0));
     let (vx, vy) = variables(&Attrs::of(ctx.record()));
-    let mut wiring = plan_as(ctx, ComponentType::Line, [])?;
+    let mut wiring = plan_as(ctx, ComponentType::Line, Vec::new())?;
     wiring.set_prop(Props::PORTS.draggable, draggable);
     // Its variables, a list of two symbols.
     let mut args = Vec::with_capacity(4);
@@ -216,9 +216,9 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
 pub(super) fn plan_as(
     ctx: &mut PlanCtx<'_, '_>,
     component_type: ComponentType,
-    extra: impl IntoIterator<Item = Wire>,
+    // A Vec, not a generic, so one copy serves every caller.
+    extra: Vec<Wire>,
 ) -> Result<ElemWiring> {
-    let extra: Vec<Wire> = extra.into_iter().collect();
     let at = Props::PORTS;
     let mut wiring = ElemWiring::of(component_type);
     let attrs = Attrs::of(ctx.record());
