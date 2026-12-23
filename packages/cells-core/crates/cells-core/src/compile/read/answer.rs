@@ -269,7 +269,10 @@ impl SourceReader<'_> {
             row(a).component_type.plays(Role::Award)
                 && self.elem_children(t, a).into_iter().any(|k| {
                     let kid = row(k);
-                    kid.node != NodeId::NONE && kid.component_type.plays(Role::TextValue)
+                    kid.node != NodeId::NONE
+                        && (kid.component_type.plays(Role::TextValue)
+                            || kid.component_type.list_entry()
+                                == Some(crate::components::EntryKind::Text))
                 })
         })
     }
@@ -482,10 +485,12 @@ impl SourceReader<'_> {
             .map(|k| &self.outlined(t).elems[k.index()])
             .filter(|k| k.node != NodeId::NONE && !self.is_presentation_child(k.node))
             .collect();
+        // A `<text>`, or a list of texts (answer.text-list).
+        let texts = |ty: ComponentType| {
+            ty.plays(Role::TextValue) || ty.list_entry() == Some(crate::components::EntryKind::Text)
+        };
         match kids[..] {
-            [k] if k.component_type.plays(Role::TextValue) && self.content_nodes(el).is_empty() => {
-                Some(k.node)
-            }
+            [k] if texts(k.component_type) && self.content_nodes(el).is_empty() => Some(k.node),
             _ => None,
         }
     }

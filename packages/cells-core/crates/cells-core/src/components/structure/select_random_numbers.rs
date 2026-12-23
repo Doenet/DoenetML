@@ -497,6 +497,13 @@ pub(super) fn plan_draws_avoiding(
     };
     let n_exclude = byte(excludes.len());
     let draw = (n > 0).then(|| wiring.draw(on));
+    // Which of them a sampler draws again for when they change (#3011):
+    // those not written as a constant.
+    let read: Vec<bool> = params
+        .iter()
+        .chain(&excludes)
+        .map(|s| !s.gives_document_constant())
+        .collect();
     let inputs: Vec<Port> = params
         .into_iter()
         .chain(excludes)
@@ -525,10 +532,16 @@ pub(super) fn plan_draws_avoiding(
         };
         // A sampler's draw drawn again as many times as it was resampled
         // (#3011).
-        let draw = match on.resample {
+        let mut draw = match on.resample {
             Some(count) => wiring.hidden(Source::computed(OpSpec::Reseed, vec![draw, count])),
             None => draw,
         };
+        // A sampler draws again when what it reads changes (#3011).
+        if on.resample.is_some() {
+            for (&input, _) in inputs.iter().zip(&read).filter(|(_, r)| **r) {
+                draw = wiring.hidden(Source::computed(OpSpec::Remix, vec![draw, input]));
+            }
+        }
         let mut args = vec![draw];
         args.extend(&inputs);
         let head = wiring.entry(0);
