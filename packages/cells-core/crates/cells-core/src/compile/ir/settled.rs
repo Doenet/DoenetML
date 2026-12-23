@@ -134,6 +134,11 @@ pub(in crate::compile) struct Settled {
     /// with the answer that owns it (ANSWERS-1.2).
     pub(in crate::compile) iteration_responses:
         HashMap<(TemplateId, ElemId), (ElemId, (TemplateId, ElemId))>,
+    /// By (template, answer), each `<repeat>` written in one of its
+    /// `<considerAsResponses>` (#3680): the repeat, its body template, and
+    /// each reference its body makes with the `response` made for it in
+    /// that template, a response per iteration.
+    pub(in crate::compile) considered_repeats: HashMap<(TemplateId, ElemId), Vec<ConsideredRepeat>>,
     /// By (template, answer), the inputs outside it that name it with
     /// `forAnswer` (ADR 0094), in document order, each with a reference to
     /// it from the answer: its inputs, a response each.
@@ -228,6 +233,11 @@ pub(in crate::compile) struct Record {
 /// A recorded cross-element read: the reader, and the reference to what it
 /// read.
 pub(in crate::compile) type Read = (TemplateId, ElemId, RefId);
+
+/// A `<repeat>` written in an answer's `<considerAsResponses>` (#3680):
+/// the repeat, its body template, and each reference its body makes with
+/// the `response` made for it in that template.
+pub(in crate::compile) type ConsideredRepeat = (ElemId, TemplateId, Vec<(RefId, ElemId)>);
 
 /// An input an answer's when reads, as `input_named` keys it: how many
 /// templates up, and which element.

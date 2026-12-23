@@ -429,6 +429,38 @@ impl ElemWiring {
         }
     }
 
+    /// Each entry of a value list a value written over the one planned
+    /// (a draw), kept while the planned value is the one it was written
+    /// over (`VecOp::SequenceWritten`, keyed by it): what a select with
+    /// `fixed` written takes, which its hold decides (#3892). Three given
+    /// leaves per entry hold the value written, missing while none is,
+    /// and the planned value it was written over; a reload keeps them.
+    pub(crate) fn written_over_entries(&mut self) {
+        for k in 0..self.n_points {
+            let port = self.entry(k);
+            let planned = self.props[port.index()]
+                .take()
+                .expect("an entry planned before a value is written over it");
+            let held = self.hidden(planned);
+            // A given leaf the entry held is the hidden port's now.
+            #[allow(clippy::iter_over_hash_type, reason = "each moves its own port")]
+            for p in self.given.values_mut() {
+                if *p == port {
+                    *p = held;
+                }
+            }
+            let k = k as u32;
+            let mut given =
+                |j: u32| self.hidden_wire(Wire::given(GivenId::Children(3 * k + j), NO_VALUE));
+            let (written, at, none) = (given(0), given(1), given(2));
+            let zero = self.hidden(Source::constant(0.0));
+            self.props[port.index()] = Some(Source::computed(
+                OpSpec::Vec(VecOp::SequenceWritten),
+                vec![held, written, at, none, held, zero],
+            ));
+        }
+    }
+
     /// The list's named sequence `name` (ADR 0053, ADR 0086), one wire
     /// per cell of each entry (a point's x then y, ADR 0091), which fill
     /// its public ports after the entries.

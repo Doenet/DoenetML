@@ -5618,13 +5618,6 @@ doenetML: |
     <answer name="a"><considerAsResponses><repeat for="1 2" valueName="v">$mi[$v]</repeat></considerAsResponses><award><when>true</when></award></answer>
     <p name="n">$a.numResponses</p>
 expect: { showsOf: [{ name: n, shows: "2" }] }
-expectedFailures:
-    cells:
-        ref: "#3680"
-        reason: "a considerAsResponses holding a repeat is refused"
-        fails:
-            - "after the load: n shows"
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a\"><considerAsResponses><repeat'
 ```
 
 ```yaml case
@@ -5744,11 +5737,10 @@ steps:
       expect: { shows: "[p] [p] [answer] [answer] a b [answer] p | p | p | p | p | p" }
 expectedFailures:
     cells:
-        ref: "#3680"
-        reason: "a considerAsResponses naming a choice input is refused"
+        ref: "#3706"
+        reason: "an entry of a list field isn't read"
         fails:
             - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<answer name=\"c\"><considerAsResponses>$c1 $'
             - 'unexpected error cells-unknown-prop at "$b.currentResponses.c2[1]'
             - 'unexpected error cells-unknown-prop at "$c.currentResponses.c2[1]'
             - "after step 2 (choose): shows"
@@ -5767,13 +5759,6 @@ expect:
     diagnostics:
         - { level: error, marks: "$a.currentResponses.c1[1]", code: doenet-e0101 }
         - { level: error, marks: "$c.currentResponses.c1[1]", code: doenet-e0101 }
-expectedFailures:
-    cells:
-        ref: "#3680"
-        reason: "a considerAsResponses naming a choice input is refused"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<answer name=\"c\"><considerAsResponses>$c1 <'
 ```
 
 ### answer.for-answer: an input written elsewhere with `forAnswer` is one of the answer's responses

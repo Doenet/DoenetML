@@ -602,13 +602,6 @@ expectedFailures:
             - 'after step 1 (submit): no error at "$a.currentResponses.mi"'
             - 'after step 1 (submit): no error at "$a.submittedResponses.mi"'
             - 'after step 1 (submit): no error at "$b.currentResponses.mi"'
-    cells:
-        ref: "#3680"
-        reason: "a considerAsResponses holding a repeat is refused, so answer a is an error box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a\"><considerAsResponses>$mi[1]'
-            - "after step 1 (submit): Error: the cells bridge has no renderer action _error."
 ```
 
 ```yaml case
@@ -685,12 +678,12 @@ steps:
     - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "3, 4 | 3, 4 | 3" }] } }
 expectedFailures:
     cells:
-        ref: "#3680"
-        reason: "a considerAsResponses holding a repeat is refused, and an entry of a list field isn't read (#3706)"
+        ref: "#3706"
+        reason: "an entry of a list field isn't read"
         fails:
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a\"><considerAsResponses>$mi <repeat'
-            - 'after the load: unexpected error cells-unknown-prop at "$a.currentResponses.mi[1]"'
-            - "after step 1 (submit): Error: the cells bridge has no renderer action _error."
+            - 'unexpected error cells-unknown-prop at "$a.currentResponses.mi[1]"'
+            - "after step 1 (submit): p shows"
+            - "after step 3 (submit): p shows"
 ```
 
 ```yaml case
@@ -4490,12 +4483,6 @@ steps:
     - { do: typeMath, name: mi, value: x, expect: {} }
     - { do: submit, name: a2, expect: {} }
     - { do: submit, name: a3, expect: { shows: "3 [x] (1,2) [answer] [answer] [answer] x 1 | (1,2) 1" } }
-expectedFailures:
-    cells:
-        ref: "#3015"
-        reason: "the submittedResponse of an extend of an answer written in a setup is ＿"
-        fails:
-            - "after step 3 (submit): shows"
 ```
 
 ```yaml case
@@ -4984,19 +4971,19 @@ steps:
 expectedFailures:
     cells:
         ref: "#3705"
-        reason: "a copy of an award with a <when> is refused, an extend of an answer too (#3015), a referencesAreResponses naming other than an input (#3679), and numSubmittedResponses and numResponses are unknown (#2991)"
+        reason: "the answer in the extend of a section shows no submitted response (`sec2.s1`), and an index a reader enters gives an info (i0054) at each `$l[$i]`"
         fails:
             - "after the load: unexpected info doenet-i0054 at \"$l[$i]\""
             - "after step 1 (submit): unexpected info doenet-i0054 at \"$l[$i]\""
             - "after step 2 (submit): unexpected info doenet-i0054 at \"$l[$i]\""
             - "after step 3 (submit): unexpected info doenet-i0054 at \"$l[$i]\""
-            - "after step 4 (submit): p1 shows \"4 1 0 | 4 1 0 | ＿ 1 0 | ＿ 1 0\", expected \"4 1 0 | 4 1 0 | 4 1 0 | 4"
+            - "after step 4 (submit): p1 shows"
             - "after step 4 (submit): unexpected info doenet-i0054 at \"$l[$i]\""
             - "after step 5 (typeMath): unexpected info doenet-i0054 at \"$l[$i]\""
             - "after step 6 (submit): unexpected info doenet-i0054 at \"$l[$i]\""
             - "after step 7 (submit): unexpected info doenet-i0054 at \"$l[$i]\""
             - "after step 8 (submit): unexpected info doenet-i0054 at \"$l[$i]\""
-            - "after step 9 (submit): p1 shows \"5 1 0 | 5 1 0 | ＿ 1 0 | ＿ 1 0\", expected \"5 1 0 | 5 1 0 | 5 1 0 | 5"
+            - "after step 9 (submit): p1 shows"
             - "after step 9 (submit): unexpected info doenet-i0054 at \"$l[$i]\""
 ```
 
@@ -5063,12 +5050,6 @@ steps:
     - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "x|hello|true|1" }, { name: n, shows: "3" }] } }
     - { do: typeText, name: ti, value: bye, expect: {} }
     - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "x|bye|true|0" }, { name: n, shows: "3" }] } }
-expectedFailures:
-    cells:
-        ref: "#3743"
-        reason: "a text response missing before a submission shows nothing"
-        fails:
-            - "after the load: p shows"
 ```
 
 ```yaml case
