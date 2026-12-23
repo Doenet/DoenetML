@@ -6,6 +6,7 @@ import { useAppSelector, useAppStore } from "../../state/hooks";
 import { darkModeSelector } from "../../state/redux-slices/global";
 import { flatDastSelector } from "../../state/redux-slices/dast";
 import { useContentLocale, useT, useUiLocale } from "../../i18n";
+import { StateLoadNotice } from "../../viewer/state-load-notice";
 
 type DocumentData = {
     props: {
@@ -37,8 +38,7 @@ export const Document: BasicComponentWithPassthroughChildren<DocumentData> = ({
     // holding `div.doenet-viewer` (whose styles the old renderers' CSS is
     // scoped to) and then `div.before-keyboard`. Inside the viewer, first
     // the `role="status"` region where `DoenetViewer` reports saved work it
-    // could not load (the prototype has no such report yet, so it is
-    // empty), then the document.
+    // could not load (`StateLoadNotice`), then the document.
     const theme = useAppSelector(darkModeSelector) ? "dark" : "light";
     const titleId = node.data.props?.title;
     // `DoenetViewer`'s banner over a document whose source has an error.
@@ -63,7 +63,7 @@ export const Document: BasicComponentWithPassthroughChildren<DocumentData> = ({
                 lang={content.locale}
                 dir={content.dir}
             >
-                <div role="status" />
+                <StateLoadNotice />
                 {hasError ? (
                     <div
                         style={{
