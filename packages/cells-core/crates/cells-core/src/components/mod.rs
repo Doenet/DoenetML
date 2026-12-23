@@ -32,7 +32,7 @@ pub(crate) mod chemistry;
 
 pub use containers::SECTION_TAGS;
 pub use decl::*;
-pub use shape::ListShape;
+pub use shape::{ListShape, Live};
 pub use types::{
     AuthorType, Fit, Place, PropType, StandsIn, TypeDecl, TypeKind, Typing, Want,
     accepted_attributes, prop_names, schema,
@@ -188,6 +188,10 @@ component_types! {
     TextList => values::text_list::DEFINITION,
     BooleanList => values::boolean_list::DEFINITION,
     MathList => values::math_list::DEFINITION,
+    CappedNumberList => values::capped_number_list::DEFINITION,
+    CappedTextList => values::capped_text_list::DEFINITION,
+    CappedBooleanList => values::capped_boolean_list::DEFINITION,
+    CappedMathList => values::capped_math_list::DEFINITION,
     MathValue => values::math_value::DEFINITION,
     P => containers::check_work::p::TAGS["p"],
     ShortDescription => containers::short_description::DEFINITION,
@@ -218,6 +222,9 @@ component_types! {
     Stack => containers::stack::DEFINITION,
     Tabular => containers::tabular::TABULAR,
     Spreadsheet => containers::spreadsheet::DEFINITION,
+    SpreadsheetGrid => containers::spreadsheet::grid::DEFINITION,
+    SpreadsheetRow => containers::spreadsheet::grid_row::DEFINITION,
+    SpreadsheetPlace => containers::spreadsheet::place::DEFINITION,
     Row => containers::row::DEFINITION,
     Cell => containers::cell::DEFINITION,
     Legend => containers::legend::DEFINITION,
@@ -1297,6 +1304,20 @@ impl ComponentType {
             || (self.draws_disabled()
                 && self.hold_prop(DISABLED) == Some(pi)
                 && !self.is_quiet(n_props, pi))
+            || self.sheet_hold(pi)
+    }
+
+    /// Whether prop `pi` is a spreadsheet's `fixed` or `disabled`, which
+    /// its renderer draws (a grid a reader can't type into) and its
+    /// `onChange` reads (ADR 0133): the places no `<cell>` fills are held
+    /// by nothing else; or a cell's `disabled`, which its spreadsheet's
+    /// `onChange` reads to keep typing out of the place it fills.
+    fn sheet_hold(self, pi: usize) -> bool {
+        (self == ComponentType::Spreadsheet
+            && (self.hold_prop(0) == Some(pi) || self.hold_prop(DISABLED) == Some(pi)))
+            // A cell's `disabled`, which keeps a reader from typing into
+            // the place it fills.
+            || (self == ComponentType::Cell && self.hold_prop(DISABLED) == Some(pi))
     }
 
     /// Whether prop `pi` of an element with `n_props` public props is in
@@ -1337,6 +1358,7 @@ impl ComponentType {
             // What a reader works reads its `disabled` when it acts (ADR
             // 0122).
             || (self.reader_works() && self.disabled_is_flag() && self.hold_prop(DISABLED) == Some(pi))
+            || self.sheet_hold(pi)
     }
 
     /// Whether it is a graphical object (INHERITANCE-1.5): one drawn only in a graph,
@@ -1510,9 +1532,12 @@ impl ComponentType {
     /// Whether the type is an input another type owns ([`InnerInput`],
     /// ADR 0045): a fraction input's box, a pretzel's.
     pub fn is_inner_input(self) -> bool {
-        ComponentType::ALL
-            .iter()
-            .any(|owner| owner.inner().iter().any(|i| i.ty == self))
+        // A repeat another type owns (a spreadsheet's grid, ADR 0133)
+        // holds its places; it is no input.
+        !matches!(self.structure_kind(), Some(StructureKind::Repeat { .. }))
+            && ComponentType::ALL
+                .iter()
+                .any(|owner| owner.inner().iter().any(|i| i.ty == self))
     }
 
     /// Whether the type is a button: a reader presses it, and it acts.
@@ -1572,9 +1597,9 @@ impl ComponentType {
             Section => VariantDecl::Section,
             RepeatFor | RepeatForTypedSequence => VariantDecl::Repeat,
             Shuffle => VariantDecl::Shuffle,
-            SelectRandomNumbers => VariantDecl::Uncounted,
+            SelectRandomNumbers => VariantDecl::Uncounted(UncountedStops::DiscreteNumToSelect),
             SampleRandomNumbers => VariantDecl::Sampler,
-            SelectPrimeNumbers => VariantDecl::Uncounted,
+            SelectPrimeNumbers => VariantDecl::Uncounted(UncountedStops::Parameters),
             SamplePrimeNumbers => VariantDecl::Sampler,
             SampleMultivariateRandomNumber => VariantDecl::Sampler,
             VariantControl => VariantDecl::Control,
@@ -2190,10 +2215,15 @@ mod tests {
         // `<md>`'s `latex` (#4266).
         // `answer_list_entry`: a choice input that selects several reads
         // each place its answer submitted, its response's texts (#3762).
+        // `own_elem` names the element a spreadsheet plans, whose grid's
+        // counts alias its own (ADR 0133). `within` says a `<cell>` sits in
+        // a spreadsheet, whose cells a reader types into (ADR 0133).
+        // `last_child_written` finds a graph's `<xLabel>` and `<yLabel>`
+        // children, one type told apart by its tag (#3000).
         // `literal_not_a_number` refuses a literal number attribute at the
         // attribute (DIAGNOSTICS-2.8), and `literal_text` tells an attribute
         // written wrong, an error, from one written blank or as a reference.
-        const PLAN_CTX_METHODS: usize = 115;
+        const PLAN_CTX_METHODS: usize = 117;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

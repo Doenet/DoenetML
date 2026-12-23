@@ -52,7 +52,7 @@
     },
     "reference/mathInput.mdx#638a603142": {
         "ref": "#3630",
-        "reason": "a blank's latex is \uff3f where the JS core shows nothing, and the box shows the value as text, not its LaTeX",
+        "reason": "a blank's latex is ＿ where the JS core shows nothing, and the box shows the value as text, not its LaTeX",
         "fails": [
             "after the load: shows",
             "after step 1 (editMath): shows",
@@ -117,11 +117,6 @@
         "ref": "#3610",
         "reason": "a <mathInput list> bound by its content keeps the list's count",
         "fails": ["after the load: shows", "after step 2 (typeMath): shows"]
-    },
-    "reference/mathInput.mdx#dbd75f9fe1": {
-        "ref": "#3192",
-        "reason": "a bare $ans.submittedResponses of an answer with two responses is an error",
-        "fails": ["unexpected error doenet-e0102 at \"$ans.submittedResponses"]
     },
     "reference/mathInput.mdx#e80cfe9a6e": {
         "ref": "#2996",

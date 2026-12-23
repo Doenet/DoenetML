@@ -132,18 +132,6 @@ expectedFailures:
             - 'after the load (variant 2): no info at "<selectPrimeNumbers name=\"t\"'
             - 'after the load (variant 3): no info at "<selectPrimeNumbers name=\"t\"'
             - 'after the load (variant 4): no info at "<selectPrimeNumbers name=\"t\"'
-    cells:
-        ref: "#3222"
-        reason: "no info that some variants may repeat"
-        fails:
-            - 'after the load (variant 1): no info at "<selectPrimeNumbers name=\"s\"'
-            - 'after the load (variant 1): no info at "<selectPrimeNumbers name=\"t\"'
-            - 'after the load (variant 2): no info at "<selectPrimeNumbers name=\"s\"'
-            - 'after the load (variant 2): no info at "<selectPrimeNumbers name=\"t\"'
-            - 'after the load (variant 3): no info at "<selectPrimeNumbers name=\"s\"'
-            - 'after the load (variant 3): no info at "<selectPrimeNumbers name=\"t\"'
-            - 'after the load (variant 4): no info at "<selectPrimeNumbers name=\"s\"'
-            - 'after the load (variant 4): no info at "<selectPrimeNumbers name=\"t\"'
 ```
 
 ```yaml case
@@ -158,14 +146,6 @@ expect:
     diagnostics:
         - level: info
           marks: <selectPrimeNumbers numToSelect="2" name="s" from="1020" to="1050" exclude="1031 1049" excludeCombinations="$ec ($e1 1039) ($e2 $e3)"/>
-expectedFailures:
-    cells:
-        ref: "#3222"
-        reason: "no info that some variants may repeat"
-        fails:
-            - 'after the load (variant 1): no info at "<selectPrimeNumbers numToSelect=\"2\"'
-            - 'after the load (variant 2): no info at "<selectPrimeNumbers numToSelect=\"2\"'
-            - 'after the load (variant 3): no info at "<selectPrimeNumbers numToSelect=\"2\"'
 ```
 
 ```yaml case
@@ -351,10 +331,4 @@ steps:
       expect:
           showsOf:
               - { name: p, shows: "«≠a»" }
-expectedFailures:
-    cells:
-        ref: "#3011"
-        reason: "a change of range draws the same primes while they stay in it: a draw depends only on its seed"
-        fails:
-            - 'after step 1 (typeMath): p shows'
 ```

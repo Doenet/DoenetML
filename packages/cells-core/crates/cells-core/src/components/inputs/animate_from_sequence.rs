@@ -6,12 +6,15 @@
 use crate::compile::api::*;
 use crate::components::ComponentType;
 use crate::components::define::*;
-use crate::components::values::structural_sequence::MAX_EXCLUDE;
 use crate::components::values::typed_sequence::{SeqKind, TypedParams, letter_run};
 use crate::document::ActionView;
 use crate::error::{Error, Result};
 use crate::program::{OpSpec, SymKind, VecOp, sequence_values};
 use crate::tick::Request;
+
+/// The most values it excludes: more than a `<sequence>` whose count
+/// follows a value (CORE-REQUESTS row 87), each a slot of its own.
+const MAX_EXCLUDE: usize = 30;
 
 /// Its `animationMode`s, the default first.
 const MODES: &[&str] = &[
@@ -47,6 +50,9 @@ component! {
     /// current core's has no renderer, since that core keeps the clock.
     tags: ["animateFromSequence"],
     flags: [worked],
+    // `animationOn` turning on, by an input bound to it too, starts it
+    // (animateFromSequence.start): its rise runs `trigger` (ADR 0042).
+    triggers { when: animationOn }
     props {
         from: by_planner { read_by_action },
         step: by_planner { read_by_action },
@@ -61,6 +67,26 @@ component! {
         exclude8: by_planner { read_by_action },
         exclude9: by_planner { read_by_action },
         exclude10: by_planner { read_by_action },
+        exclude11: by_planner { read_by_action },
+        exclude12: by_planner { read_by_action },
+        exclude13: by_planner { read_by_action },
+        exclude14: by_planner { read_by_action },
+        exclude15: by_planner { read_by_action },
+        exclude16: by_planner { read_by_action },
+        exclude17: by_planner { read_by_action },
+        exclude18: by_planner { read_by_action },
+        exclude19: by_planner { read_by_action },
+        exclude20: by_planner { read_by_action },
+        exclude21: by_planner { read_by_action },
+        exclude22: by_planner { read_by_action },
+        exclude23: by_planner { read_by_action },
+        exclude24: by_planner { read_by_action },
+        exclude25: by_planner { read_by_action },
+        exclude26: by_planner { read_by_action },
+        exclude27: by_planner { read_by_action },
+        exclude28: by_planner { read_by_action },
+        exclude29: by_planner { read_by_action },
+        exclude30: by_planner { read_by_action },
         numValues: by_planner { read_by_action },
         indexStored: by_planner,
         zeroBased: computed(OpSpec::Sub, [indexStored, (1.0)]),
@@ -80,9 +106,14 @@ component! {
         // for the next `setTime` to say when it started. Each step is due
         // `animationInterval` after it.
         lastStepAt: by_planner { written_by_action, read_by_action },
-        // Its mode, by its place in `MODES`.
-        mode: by_planner { read_by_action },
+        // Its mode, one of `MODES`: written, or a reference to a text
+        // read in the tick (ADR 0089).
+        animationMode: choice(MODES) { read_by_action },
+        // 1 while it increases, 0 while it decreases; missing until a run
+        // turns it, while it follows its mode (`currentAnimationDirection`).
         direction: by_planner { written_by_action, read_by_action },
+        // The text the current core shows: `increase` or `decrease`.
+        currentAnimationDirection: by_planner { text },
         allowAdjustmentsWhileRunning: by_planner { read_by_action, boolean },
         // An alias of what it animates, which each step requests, and 1
         // when it has one.
@@ -92,8 +123,6 @@ component! {
         // changes nothing shown, and it keeps animating: the host's clock
         // steps it whatever `hide` says, as the current core's runs.
         hide: by_planner { rendered },
-        // Attributes read back as the current core shows them (ADR 0124).
-        animationMode: echo_choice(&["increase", "decrease", "increase once", "decrease once", "oscillate"]),
     }
     attributes {
         target: Value,
@@ -104,9 +133,8 @@ component! {
         exclude: Entries,
         r#type: Text,
         animationOn: Flag(false),
-        animationMode: Choice(MODES),
         animationInterval: Scalar,
-        allowAdjustmentsWhileRunning: Bool(false),
+        allowAdjustmentsWhileRunning: Flag(false),
         hide: Flag(false),
     }
     actions {
@@ -115,6 +143,9 @@ component! {
         toggleAnimation: toggle,
         advanceAnimation: advance,
         animateTo: animate_to,
+        // What waits on it acts on `startAnimation`, not again on the
+        // start its rise runs.
+        trigger: turned_on [Edit],
     }
     clock: next_step_of,
     children: None,
@@ -135,6 +166,26 @@ fn exclude_ports() -> [Port; MAX_EXCLUDE] {
         at.exclude8,
         at.exclude9,
         at.exclude10,
+        at.exclude11,
+        at.exclude12,
+        at.exclude13,
+        at.exclude14,
+        at.exclude15,
+        at.exclude16,
+        at.exclude17,
+        at.exclude18,
+        at.exclude19,
+        at.exclude20,
+        at.exclude21,
+        at.exclude22,
+        at.exclude23,
+        at.exclude24,
+        at.exclude25,
+        at.exclude26,
+        at.exclude27,
+        at.exclude28,
+        at.exclude29,
+        at.exclude30,
     ]
 }
 
@@ -152,6 +203,26 @@ const EXCLUDES: [usize; MAX_EXCLUDE] = {
         at.exclude8,
         at.exclude9,
         at.exclude10,
+        at.exclude11,
+        at.exclude12,
+        at.exclude13,
+        at.exclude14,
+        at.exclude15,
+        at.exclude16,
+        at.exclude17,
+        at.exclude18,
+        at.exclude19,
+        at.exclude20,
+        at.exclude21,
+        at.exclude22,
+        at.exclude23,
+        at.exclude24,
+        at.exclude25,
+        at.exclude26,
+        at.exclude27,
+        at.exclude28,
+        at.exclude29,
+        at.exclude30,
     ]
 };
 
@@ -280,6 +351,26 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         exclude8,
         exclude9,
         exclude10,
+        exclude11,
+        exclude12,
+        exclude13,
+        exclude14,
+        exclude15,
+        exclude16,
+        exclude17,
+        exclude18,
+        exclude19,
+        exclude20,
+        exclude21,
+        exclude22,
+        exclude23,
+        exclude24,
+        exclude25,
+        exclude26,
+        exclude27,
+        exclude28,
+        exclude29,
+        exclude30,
     ] = std::array::from_fn(|_| exclude.next().unwrap_or_else(Wire::absent));
     let mut counted = vec![at.from, at.step, at.length];
     counted.extend(exclude_ports());
@@ -293,10 +384,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     } else {
         Wire::own(at.entry)
     };
-    let mode = attrs
-        .animationMode
-        .and_then(|m| MODES.iter().position(|&x| x == m))
-        .unwrap_or(0);
+    let current_direction = current_direction(ctx, &mut wiring);
     let has_target = attrs.target.is_some();
     let target = Wire::attr(attr::target, attrs.target).unwrap_or(Wire::absent());
     wiring.set_planned(Planned {
@@ -313,6 +401,26 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         exclude8,
         exclude9,
         exclude10,
+        exclude11,
+        exclude12,
+        exclude13,
+        exclude14,
+        exclude15,
+        exclude16,
+        exclude17,
+        exclude18,
+        exclude19,
+        exclude20,
+        exclude21,
+        exclude22,
+        exclude23,
+        exclude24,
+        exclude25,
+        exclude26,
+        exclude27,
+        exclude28,
+        exclude29,
+        exclude30,
         numValues: Wire::computed(
             OpSpec::Vec(VecOp::SequenceCount {
                 n_exclude: MAX_EXCLUDE as u8,
@@ -329,22 +437,77 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         animationInterval: Wire::attr(attr::animationInterval, attrs.animationInterval)
             .unwrap_or(Wire::constant(1000.0)),
         lastStepAt: Wire::from(Source::given(NO_VALUE)),
-        mode: Wire::constant(mode as f64),
-        // Decreasing in a decreasing mode, else increasing.
-        direction: Wire::from(Source::given(if matches!(mode, 1 | 3) { 0.0 } else { 1.0 })),
-        allowAdjustmentsWhileRunning: Wire::constant(f64::from(u8::from(
+        direction: Wire::from(Source::given(NO_VALUE)),
+        currentAnimationDirection: current_direction,
+        allowAdjustmentsWhileRunning: Wire::scalar(
             attrs.allowAdjustmentsWhileRunning,
-        ))),
+            GivenId::Attr(attr::allowAdjustmentsWhileRunning, 0),
+        ),
         target,
         hasTarget: Wire::constant(f64::from(u8::from(has_target))),
     });
     Ok(wiring)
 }
 
+/// `currentAnimationDirection`: `decrease` or `increase` as `direction`
+/// is 0 or 1, and while it is missing the direction its mode starts in,
+/// `decrease` for a decreasing mode (the current core's default).
+fn current_direction(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring) -> Wire {
+    let at = Props::PORTS;
+    let mut text = |s: &str| wiring.hidden(Source::Leaf(Leaf::GivenText(Some(ctx.intern(s)))));
+    let increase = text("increase");
+    let decrease = text("decrease");
+    let mut args = vec![at.animationMode, increase];
+    for (i, &m) in MODES.iter().enumerate() {
+        args.push(text(m));
+        args.push(if decreasing(i as f64) {
+            decrease
+        } else {
+            increase
+        });
+    }
+    let follows = wiring.hidden(Source::computed(
+        OpSpec::Sym(SymKind::TextChoice {
+            n: MODES.len() as u8,
+        }),
+        args,
+    ));
+    // 1 while it follows its mode, then 2 or 3 for 0 or 1.
+    let unset = wiring.hidden(Source::computed_k(OpSpec::NanTo, at.direction, -1.0));
+    let pick = wiring.hidden(Source::computed_k(OpSpec::Add, unset, 2.0));
+    Wire::from(Source::vector(
+        VecOp::Choose { n: 3 },
+        vec![pick, follows, decrease, increase],
+    ))
+}
+
 /// The modes, by place in `MODES`.
+const DECREASE: f64 = 1.0;
 const INCREASE_ONCE: f64 = 2.0;
 const DECREASE_ONCE: f64 = 3.0;
 const OSCILLATE: f64 = 4.0;
+
+/// Whether mode `mode` starts decreasing.
+fn decreasing(mode: f64) -> bool {
+    mode == DECREASE || mode == DECREASE_ONCE
+}
+
+/// Its mode, by place in `MODES` (`increase` for a text that is none).
+fn mode(view: &ActionView<'_>) -> f64 {
+    let text = view.text(Props::AT.animationMode);
+    MODES.iter().position(|&m| m == text).unwrap_or(0) as f64
+}
+
+/// 1 while it increases, 0 while it decreases: as a run turned it, else as
+/// its mode starts.
+fn direction(view: &ActionView<'_>) -> f64 {
+    let stored = view.value(Props::AT.direction);
+    if stored.is_nan() {
+        if decreasing(mode(view)) { 0.0 } else { 1.0 }
+    } else {
+        stored
+    }
+}
 
 /// Its sequence's values, as numbers (a letter's number for letters).
 fn values(view: &ActionView<'_>) -> Vec<f64> {
@@ -427,23 +590,42 @@ fn start(view: &ActionView<'_>, _args: &[f64]) -> Vec<Request> {
     if view.value(at.animationOn) == 1.0 {
         return Vec::new();
     }
+    let mut out = begin(view);
+    out.push(view.request(at.animationOn, 1.0));
+    out.push(forget_last_step(view));
+    out
+}
+
+/// Its steps count from the next `setTime`, not from when it last ran.
+fn forget_last_step(view: &ActionView<'_>) -> Request {
+    view.request(Props::AT.lastStepAt, NO_VALUE)
+}
+
+/// What starting it does besides turning it on and forgetting when it
+/// last stepped: the move to the value nearest its target's and the turn
+/// at an end. Done again it changes
+/// nothing more: its target then holds the value it moved to.
+fn begin(view: &ActionView<'_>) -> Vec<Request> {
+    let at = Props::AT;
     let values = values(view);
     let n = values.len() as f64;
-    let mode = view.value(at.mode);
+    let mode = mode(view);
     let mut out = Vec::new();
     let mut index = index_from_target(view, &values);
-    if view.value(at.direction) == 1.0 {
+    // With one value, an oscillation has no end to turn at.
+    let turns = mode == OSCILLATE && n > 1.0;
+    if direction(view) == 1.0 {
         if index == n {
             if mode == INCREASE_ONCE {
                 index = 1.0;
-            } else if mode == OSCILLATE {
+            } else if turns {
                 out.push(view.request(at.direction, 0.0));
             }
         }
     } else if index == 1.0 {
         if mode == DECREASE_ONCE {
             index = n;
-        } else if mode == OSCILLATE {
+        } else if turns {
             out.push(view.request(at.direction, 1.0));
         }
     }
@@ -451,9 +633,18 @@ fn start(view: &ActionView<'_>, _args: &[f64]) -> Vec<Request> {
         out.push(view.request(at.selectedIndex, index));
     }
     out.extend(set_target(view, &values, index));
-    out.push(view.request(at.animationOn, 1.0));
-    // Its steps count from the next `setTime`, not from when it last ran.
-    out.push(view.request(at.lastStepAt, NO_VALUE));
+    out
+}
+
+/// `trigger`: `animationOn` turned on, by `startAnimation` or by what it
+/// is bound to (an input), so it starts (the current core's
+/// `changedAnimationOn`); nothing when it is off again.
+fn turned_on(view: &ActionView<'_>, _args: &[f64]) -> Vec<Request> {
+    if view.value(Props::AT.animationOn) != 1.0 {
+        return Vec::new();
+    }
+    let mut out = begin(view);
+    out.push(forget_last_step(view));
     out
 }
 
@@ -482,7 +673,7 @@ fn advance(view: &ActionView<'_>, _args: &[f64]) -> Vec<Request> {
     }
     let values = values(view);
     let n = values.len() as f64;
-    let mode = view.value(at.mode);
+    let mode = mode(view);
     let previous = if view.value(at.allowAdjustmentsWhileRunning) == 1.0 {
         index_from_target(view, &values)
     } else {
@@ -490,7 +681,7 @@ fn advance(view: &ActionView<'_>, _args: &[f64]) -> Vec<Request> {
     };
     let mut out = Vec::new();
     let mut go_on = true;
-    let index = if view.value(at.direction) == 0.0 {
+    let index = if direction(view) == 0.0 {
         let index = previous - 1.0;
         if index <= 1.0 {
             if mode == DECREASE_ONCE {
@@ -568,8 +759,12 @@ fn animate_to(view: &ActionView<'_>, args: &[f64]) -> Vec<Request> {
     if due.is_nan() || !now.is_finite() {
         return Vec::new();
     }
+    // On at load (a written `animationOn`), it starts with the first time
+    // it hears, as `startAnimation` would have (animateFromSequence.start).
     if due == f64::NEG_INFINITY {
-        return vec![view.request(at.lastStepAt, now)];
+        let mut out = begin(view);
+        out.push(view.request(at.lastStepAt, now));
+        return out;
     }
     if now < due {
         return Vec::new();

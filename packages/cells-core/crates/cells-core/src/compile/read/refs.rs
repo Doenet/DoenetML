@@ -918,6 +918,43 @@ impl<'a> SourceReader<'a> {
             }
             if i > 0 {
                 let name = d.strings.get(names[i]);
+                // `$r[1].fixed`, `$s[1].numItems`: after an index, a name
+                // that names nothing there is a property of the item, when
+                // the item is one component (LISTS-2.3).
+                match at {
+                    At::Iteration
+                        if self.child_named(cur_t, ROOT_SCOPE, names[i])?.is_none()
+                            && let Some(x) = self.one_elem(cur_t)
+                            && names_prop(
+                                self.outlined(cur_t).elems[x.index()].component_type,
+                                name,
+                            ) =>
+                    {
+                        steps.push(Step::Elem(x));
+                        at = At::Elem(x);
+                    }
+                    At::SelectPick(cid)
+                        if self.iface_step(cid, name, display).is_err()
+                            && let def = self.choice(cid)
+                            && !def.branches.is_empty()
+                            && def.branches.iter().all(|&b| self.one_elem(b).is_some())
+                            && self
+                                .branches_type(&def.branches)
+                                // Read through the choice's interface, which
+                                // carries only a type it can copy.
+                                .is_some_and(|ty| {
+                                    names_prop(ty, name) && ty.copyable() && !ty.symbolic()
+                                }) =>
+                    {
+                        let b = def.branches[0];
+                        let x = self.one_elem(b).expect("each option holds one");
+                        steps.push(Step::Iface(cid, Box::new([])));
+                        cur_t = b;
+                        at = At::Elem(x);
+                        after_iface = true;
+                    }
+                    _ => {}
+                }
                 // What follows an element's name is read from its type,
                 // body or children, as outlining made them.
                 if let At::Elem(e) = at
@@ -954,7 +991,7 @@ impl<'a> SourceReader<'a> {
                         responses_from = Some((cur_t, e, record.1, steps.len()));
                         continue;
                     }
-                    let (x, sel) = self.response_at(ar, cur_t, e, record.1, field, display)?;
+                    let (x, sel) = self.response_at(ar, cur_t, e, record, field, display)?;
                     if x != e {
                         steps.push(Step::Elem(x));
                     }
@@ -964,6 +1001,89 @@ impl<'a> SourceReader<'a> {
                         sel,
                     ));
                     break;
+                }
+                // A spreadsheet's cells by address (ADR 0133): `$s.cellB3`,
+                // `$s.cells[3][2]`, `$s.rows[3][2]`, `$s.columns[2][3]`,
+                // `$s.row3[2]`, `$s.columnB[3]`: the place of its grid at that
+                // row and column, read as a cell.
+                if let At::Elem(e) = at
+                    && !after_iface
+                    && let sheet_ty = self.outlined(cur_t).elems[e.index()].component_type
+                    && let Some(sheet) =
+                        crate::components::containers::spreadsheet::placement::Sheet::of(sheet_ty)
+                    && sheet_ty.prop_index(name).is_none()
+                    && let Some(address) = GridAddress::of(name)
+                {
+                    let mut indices = Vec::new();
+                    for expr in d.part_indices(part) {
+                        indices.push(self.plan_index(ar, t, scope, expr, display)?);
+                    }
+                    let (row, col) = address.place(indices).ok_or_else(|| {
+                        Error::Unsupported(format!(
+                            "'${display}': a spreadsheet's whole row, column or range"
+                        ))
+                    })?;
+                    // Its grid, or its referent's for a linked extend, which
+                    // is the spreadsheet again (REFERENCES-1.9).
+                    let grid_of = |x: ElemId| {
+                        self.outlined(cur_t).elems[x.index()]
+                            .children
+                            .iter()
+                            .find_map(|c| match c {
+                                Child::Elem(k)
+                                    if self.outlined(cur_t).elems[k.index()].component_type
+                                        == sheet.grid =>
+                                {
+                                    Some(*k)
+                                }
+                                _ => None,
+                            })
+                    };
+                    let mut grid = grid_of(e);
+                    let mut sheet_e = e;
+                    for _ in 0..16 {
+                        if grid.is_some() {
+                            break;
+                        }
+                        let el = &self.outlined(cur_t).elems[sheet_e.index()];
+                        let Some(p) = el
+                            .extend
+                            .filter(|_| el.copy == crate::dast::CopyKind::Extend)
+                        else {
+                            break;
+                        };
+                        match self.static_target(ar, t, p) {
+                            Some((rt, re)) if rt == cur_t => {
+                                sheet_e = re;
+                                grid = grid_of(re);
+                            }
+                            _ => break,
+                        }
+                    }
+                    let grid = grid.ok_or_else(|| {
+                        Error::Unsupported(format!(
+                            "'${display}': a cell of a spreadsheet whose grid isn't known where it is written (an extend of a cell by its address: extend its `.text` instead)"
+                        ))
+                    })?;
+                    let Body::Repeat { template: rows } =
+                        self.outlined(cur_t).elems[grid.index()].body
+                    else {
+                        return Err(Error::Internal("a spreadsheet's grid is a repeat".into()));
+                    };
+                    let item = ElemId::from_index(0);
+                    let Body::Repeat { template: cols } =
+                        self.outlined(rows).elems[item.index()].body
+                    else {
+                        return Err(Error::Internal("a spreadsheet's row is a repeat".into()));
+                    };
+                    steps.push(Step::Elem(grid));
+                    steps.push(Step::Iter(row));
+                    steps.push(Step::Elem(item));
+                    steps.push(Step::Iter(col));
+                    steps.push(Step::Elem(item));
+                    cur_t = cols;
+                    at = At::Elem(item);
+                    continue;
                 }
                 let choice_here = match at {
                     At::Elem(e) if !after_iface => {
@@ -1488,6 +1608,13 @@ impl<'a> SourceReader<'a> {
                             let sel = sel.filter(|_| {
                                 component_type.canonical_prop(name) != "numItems"
                                     || !self.selects_one(cur_t, e)
+                            });
+                            // An attribute the core reads is no property
+                            // (LISTS-2.3).
+                            let sel = sel.filter(|_| {
+                                component_type
+                                    .prop_index(component_type.canonical_prop(name))
+                                    .is_none_or(|i| !component_type.prop_defs()[i].unnamed)
                             });
                             // A list's text and its older count name are no
                             // props of it (LISTS-2.3).
@@ -2116,6 +2243,11 @@ impl<'a> SourceReader<'a> {
     }
 }
 
+/// Whether `name`, in any spelling the type takes, is a prop of `ty`.
+fn names_prop(ty: ComponentType, name: &str) -> bool {
+    ty.resolve_prop(ty.canonical_prop(name)).is_some()
+}
+
 /// Where a reference path stands while `plan_ref` walks it.
 #[derive(Clone, Copy)]
 enum At {
@@ -2652,7 +2784,7 @@ impl SourceReader<'_> {
         ar: &Arenas,
         t: TemplateId,
         e: ElemId,
-        submitted: bool,
+        (plural, submitted): (bool, bool),
         field: &[StrId],
         display: Written<'_>,
     ) -> Result<(ElemId, PropSel)> {
@@ -2693,6 +2825,21 @@ impl SourceReader<'_> {
                     .own_choice_text(t, e, submitted)
                     .map_or_else(|| prop_of(e), Ok),
                 ([(_, r)], []) | ([], [(_, r)]) => prop_of(*r),
+                // The record of several, bare (`$a.submittedResponses`):
+                // their values joined, as the current core shows its list
+                // (row 100); the one response of several is an error.
+                _ if plural => {
+                    let ty = self.outlined(t).elems[e.index()].component_type;
+                    let name = if submitted {
+                        "submittedResponses"
+                    } else {
+                        "currentResponses"
+                    };
+                    // Private: read by position.
+                    ty.prop_index(name)
+                        .map(|pi| (e, PropSel::At(PropAt::Position(pi))))
+                        .ok_or_else(|| Error::SeveralResponses(display.to_string()))
+                }
                 _ => Err(Error::SeveralResponses(display.to_string())),
             };
         };
@@ -2848,4 +2995,92 @@ mod tests {
             assert_eq!(parse_index(chars), old, "literal {case:?}");
         }
     }
+}
+
+/// A name a spreadsheet's cells go by (ADR 0133), with the row and column
+/// it names, 1-based, when the name gives them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum GridAddress {
+    /// `cellB3`.
+    Cell(i64, i64),
+    /// `cells` and `rows`, indexed row then column.
+    Rows,
+    /// `columns`, indexed column then row.
+    Columns,
+    /// `row3`, `rowC`, indexed by column.
+    Row(i64),
+    /// `column2`, `columnB`, indexed by row.
+    Column(i64),
+}
+
+impl GridAddress {
+    /// The address `name` spells, in any case; none for any other name.
+    fn of(name: &str) -> Option<GridAddress> {
+        let lower = name.to_ascii_lowercase();
+        match lower.as_str() {
+            "cells" | "rows" => return Some(GridAddress::Rows),
+            "columns" => return Some(GridAddress::Columns),
+            _ => {}
+        }
+        if let Some(rest) = lower.strip_prefix("column") {
+            return line_index(rest).map(GridAddress::Column);
+        }
+        if let Some(rest) = lower.strip_prefix("row") {
+            return line_index(rest).map(GridAddress::Row);
+        }
+        let rest = lower.strip_prefix("cell")?;
+        let split = rest.find(|ch: char| ch.is_ascii_digit())?;
+        let (letters, digits) = rest.split_at(split);
+        if letters.is_empty() || !letters.chars().all(|ch| ch.is_ascii_alphabetic()) {
+            return None;
+        }
+        let row = digits.parse::<i64>().ok().filter(|&r| r >= 1)?;
+        Some(GridAddress::Cell(row, letters_index(letters)?))
+    }
+
+    /// The row and column, from the indices written after it; none for
+    /// a whole row, column or grid.
+    fn place(self, indices: Vec<IndexPlan>) -> Option<(IndexPlan, IndexPlan)> {
+        let mut ix = indices.into_iter();
+        let (row, col) = match self {
+            GridAddress::Cell(r, c) => (IndexPlan::constant(r), IndexPlan::constant(c)),
+            GridAddress::Rows => {
+                let r = ix.next()?;
+                (r, ix.next()?)
+            }
+            GridAddress::Columns => {
+                let c = ix.next()?;
+                (ix.next()?, c)
+            }
+            GridAddress::Row(r) => (IndexPlan::constant(r), ix.next()?),
+            GridAddress::Column(c) => (ix.next()?, IndexPlan::constant(c)),
+        };
+        // An index past the two is no place.
+        ix.next().is_none().then_some((row, col))
+    }
+}
+
+/// A row or column's number after `row` or `column`: digits, or column
+/// letters; none for anything else.
+fn line_index(rest: &str) -> Option<i64> {
+    if rest.is_empty() {
+        return None;
+    }
+    if rest.chars().all(|ch| ch.is_ascii_digit()) {
+        return rest.parse::<i64>().ok().filter(|&k| k >= 1);
+    }
+    letters_index(rest)
+}
+
+/// Column letters as a number from 1 (`a` 1, `aa` 27).
+fn letters_index(letters: &str) -> Option<i64> {
+    if letters.is_empty()
+        || letters.len() > 4
+        || !letters.chars().all(|ch| ch.is_ascii_alphabetic())
+    {
+        return None;
+    }
+    Some(letters.bytes().fold(0i64, |n, b| {
+        n * 26 + i64::from(b.to_ascii_lowercase() - b'a' + 1)
+    }))
 }

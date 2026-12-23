@@ -217,7 +217,21 @@ pub enum VariantDecl {
     Sampler,
     /// Draws no variant count names (`<selectRandomNumbers>`,
     /// `<selectPrimeNumbers>`): the document's variants are not counted.
-    Uncounted,
+    /// Which of its parameters would stop a count all the same, said in an
+    /// info (CHOICES-2.10).
+    Uncounted(UncountedStops),
+}
+
+/// Which parameters of an uncounted selection stop the count of unique
+/// variants (CHOICES-2.10).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum UncountedStops {
+    /// A reference in `from`, `to`, `numToSelect` or `exclude`, and
+    /// `excludeCombinations` (`<selectPrimeNumbers>`).
+    Parameters,
+    /// A reference in `numToSelect`, with a discrete `type`, whose values
+    /// may repeat (`<selectRandomNumbers>`).
+    DiscreteNumToSelect,
 }
 
 /// A planner argument, of whatever type the planner takes
@@ -522,6 +536,16 @@ pub enum Role {
     TextValues,
     /// As [`Role::NumberValues`], of booleans.
     BooleanValues,
+    /// What a `$ref` child naming a capped list prop shows as: a value
+    /// list of its entries, its live length the referent's (ADR 0041
+    /// decision 2). Of numbers, maths, texts and booleans.
+    CappedNumberValues,
+    /// As [`Role::CappedNumberValues`], of maths.
+    CappedMathValues,
+    /// As [`Role::CappedNumberValues`], of texts.
+    CappedTextValues,
+    /// As [`Role::CappedNumberValues`], of booleans.
+    CappedBooleanValues,
     /// What a `$ref` child naming a list of points whole shows as
     /// (`$pg.vertices`, #3447): a point list of them.
     PointValues,
@@ -605,6 +629,10 @@ impl Role {
         Role::MathValues,
         Role::TextValues,
         Role::BooleanValues,
+        Role::CappedNumberValues,
+        Role::CappedMathValues,
+        Role::CappedTextValues,
+        Role::CappedBooleanValues,
         Role::PointValues,
         Role::Case,
         Role::Response,
@@ -1445,7 +1473,8 @@ pub struct Flags {
     /// A reader's navigation, which a read-only document still takes
     /// (CORE-REQUESTS row 78): a request on its `currentPage`, `open` or
     /// `openState`, and its `setPage`. A `<paginator>`, its controls and a
-    /// `<hint>`, a `<section>`; a collapsible division is one too.
+    /// `<hint>`, a `<section>`, a `<solution>` and a `<givenAnswer>`; a
+    /// collapsible division is one too.
     pub navigation: bool,
     /// Its text, written in the DoenetML, warns at an operator with
     /// nothing on one side (`8/`), which is likely a typo, and holds the
@@ -1604,6 +1633,10 @@ pub enum Collection {
     /// The iterations of a repeat, in order: the item of each, element 0
     /// of its body, standing for its default prop's value.
     Iterations,
+    /// A spreadsheet's cells as placed when built (ADR 0133): its
+    /// `<cell>`s, through its rows, columns, blocks and the structure
+    /// around them, each at its row and column by the current core's rule.
+    PlacedCells,
     /// The rows of a `<tabular>`, through the structure around them, each
     /// with the cells of its own, through the structure around them.
     TableRows,
@@ -1612,6 +1645,14 @@ pub enum Collection {
 /// An operator over a collection's ports.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AggOp {
+    /// How many rows the cells placed reach: one past the last row a
+    /// cell is placed in, 0 with none (ADR 0133).
+    PlacedRows,
+    /// How many columns the cells placed reach, and the columns placed.
+    PlacedColumns,
+    /// A grid place's text: the text of the cell placed there, else the
+    /// place's own `typed` (ADR 0133).
+    PlaceText,
     /// The weighted mean of the items' credit, each weight gated; 1 with
     /// no item (nothing scored, or nothing active).
     Credit,
@@ -1762,6 +1803,10 @@ pub struct PropDef {
     /// saved state and the core itself read and write it by position (a
     /// typed input's `immediateEdit` and `immediateBase`, #3277).
     pub private: bool,
+    /// An attribute the core reads by name, not a property of the
+    /// element: a reference to it names nothing (LISTS-2.3), as a
+    /// collect's `maxNumber` or a repeat's `length` (#3852).
+    pub unnamed: bool,
     /// A value derived from the element's other props (a math's `text`),
     /// planned only in a document that reads a prop of its name: elsewhere
     /// it is the missing value, so no element pays for it (ADR 0127).

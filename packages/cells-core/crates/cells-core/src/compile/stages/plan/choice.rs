@@ -70,7 +70,11 @@ impl<'a> Planning<'a> {
                 }
                 None => Source::constant(1.0),
             };
-            let mut props = prop::select::Props { hide }.into_vec();
+            let mut props = prop::select::Props {
+                hide,
+                numItems: num.clone(),
+            }
+            .into_vec();
             debug_assert_eq!(props.len(), num_to_select_port(own_type));
             props.push(num);
             self.tables[t.index()].plans[e.index()].props = props;

@@ -363,4 +363,21 @@ spec! {
         dropped(1)
         expect { "l.point1" = (11.0 / 29.0, -16.0 / 29.0), "l.coeff0" = -3 }
     }
+
+    // A two-point line's intercepts read its first point along two paths
+    // (through the slope too); as in the current core they have no
+    // inverse, so a point placed at one loads quietly and a drag of it is
+    // dropped (CORE-REQUESTS row 35, #2999).
+    case "a point at a line's intercept loads quietly and a drag of it is dropped" {
+        doenet r#"<graph><line name="l" through="(-8,-2) (4,4)"/>
+                  <point name="p">($l.xIntercept, 0)</point>
+                  <point name="q">(0, $l.yIntercept)</point></graph>"#;
+        expect { "p.coords" = (-4, 0), "q.coords" = (0, 2) }
+        request { "p.coords" = (-2, 0) }
+        dropped(1)
+        expect { "p.coords" = (-4, 0), "l.points" = [-8, -2, 4, 4] }
+        request { "q.coords" = (0, 3) }
+        dropped(1)
+        expect { "q.coords" = (0, 2), "l.points" = [-8, -2, 4, 4] }
+    }
 }

@@ -184,22 +184,48 @@ impl Seal<'_> {
                 };
                 let n_public = n_public(el, tpl.plan(ElemId::from_index(e)));
                 let id = keys.push(&text, el.component_type, n_public);
-                if el.node != NodeId::NONE {
+                // A repeat or choice no DoenetML node is written for (a
+                // clone in a copied container, one rebuilt there) owns its
+                // scopes by a node of its own key (`owner_node`), so its
+                // iterations and their state are its own.
+                let owner = crate::compile::ir::owner_node(el.node, id);
+                {
                     match el.body {
                         Body::Repeat { .. } => {
-                            keys.owners.insert(el.node, (id, None));
+                            keys.owners.insert(owner, (id, None));
                         }
                         Body::Choice(ci) => {
                             let branches = Branches {
                                 reactive: self.choices[ci.index()].reactive,
                                 keys: self.choices[ci.index()].branch_keys.clone(),
                             };
-                            keys.owners.insert(el.node, (id, Some(branches)));
+                            keys.owners.insert(owner, (id, Some(branches)));
                         }
                         _ => {}
                     }
                 }
                 ids.push(id);
+            }
+            // A repeat an element owns and outlining made (a spreadsheet's
+            // grid, ADR 0133) has no node: its iterations are scoped by the
+            // owner's (`repeat_node`), which keys them.
+            for (e, el) in tpl.rows().enumerate() {
+                if el.node != NodeId::NONE || !matches!(el.body, Body::Repeat { .. }) {
+                    continue;
+                }
+                let mut a = ElemId::from_index(e);
+                while a != ROOT_SCOPE && tpl.elems[a.index()].node == NodeId::NONE {
+                    let up = tpl.elems[a.index()].name_scope;
+                    if up == a {
+                        break;
+                    }
+                    a = up;
+                }
+                if a != ROOT_SCOPE && tpl.elems[a.index()].node != NodeId::NONE {
+                    keys.owners
+                        .entry(tpl.elems[a.index()].node)
+                        .or_insert((ids[a.index()], None));
+                }
             }
             elem_keys.push(ids);
         }

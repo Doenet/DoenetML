@@ -941,13 +941,6 @@ expect: { shows: "(1,0), (2,0), (3,0) 1, 2, 3" }
 name: a property after an iteration of one point is the point's
 doenetML: <repeatForSequence from="1" to="3" indexName="i" name="rp"><point>($i, 2$i)</point></repeatForSequence><p>$rp[3].y</p>
 expect: { shows: "(1,2), (2,4), (3,6) 6" }
-expectedFailures:
-    cells:
-        ref: "#3824"
-        reason: "$rp[3].y is an unknown reference: an error box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error doenet-w0104 at "$rp[3].y"'
 ```
 
 ```yaml case
@@ -959,13 +952,6 @@ doenetML: |
     <p>$r[2] $r[2].P $r[3].P.x $r[3].x</p>
 expect:
     shows: "[graph] (1, 3), (2, 4), (3, 5) (2, 4) (2, 4) 3 3"
-expectedFailures:
-    cells:
-        ref: "#3015, #3824"
-        reason: "$r is cells-uncopyable-type, and $r[3].x is an error (unknown reference '$r.x'): error boxes"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error doenet-w0104 at "$r[3].x"'
 ```
 
 ```yaml case

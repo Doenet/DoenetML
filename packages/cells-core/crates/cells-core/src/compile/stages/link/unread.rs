@@ -155,10 +155,19 @@ fn unread_attributes(
             Some(_) => crate::components::ANCHOR_PRESENTATION_ATTRS,
             None => &[],
         };
+        // `fixed` and `fixLocation` on what only its owner reads (a point's
+        // constraint, a curve's controls): accepted, holding nothing, as in
+        // the current core, where every type takes them; nothing writes
+        // through such an element.
+        let of_owned = match ty.filter(|k| k.only_in_owner()) {
+            Some(_) => &crate::components::HOLD_PROPS[..crate::components::DISABLED],
+            None => &[],
+        };
         crate::components::PRESENTATION_ATTRS
             .iter()
             .chain(of_type)
             .chain(of_anchor)
+            .chain(of_owned)
             .any(|p| crate::dast::same_attr(p, name))
     };
     let mut out = Vec::new();

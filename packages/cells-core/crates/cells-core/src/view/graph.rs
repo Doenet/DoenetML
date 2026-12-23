@@ -853,6 +853,8 @@ fn graph_display(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
         "displayYAxisTicks",
         "displayXAxisTickLabels",
         "displayYAxisTickLabels",
+        // Whether it describes nothing (#3000).
+        "decorative",
     ] {
         out.insert(name.into(), r.bool(c, name).into());
     }
@@ -877,6 +879,19 @@ fn axis_labels(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
             .filter(|&k| doc.written_tag(k) == Some(tag))
             .last()
         else {
+            // With no label child, the graph's own `xLabel` (`yLabel`),
+            // which an `<updateValue>` may write (#3000).
+            let name = format!("{axis}Label");
+            if prop_cell(doc, c, &name).is_some() && !r.missing(c, &name) {
+                let text = r.text(c, &name);
+                if !text.is_empty() {
+                    out.insert(
+                        format!("{axis}LabelHasLatex"),
+                        label_has_latex(&text).into(),
+                    );
+                    out.insert(name, text.into());
+                }
+            }
             continue;
         };
         // A hidden label is drawn as none (#2982).
@@ -903,8 +918,9 @@ fn axis_labels(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
 /// shown in its graph, in document order, whose style number no entry of its
 /// kind has taken yet: a point a marker swatch, anything else a line
 /// swatch, each with the colors and widths of the object's style.
-/// (`forObject` and `displayClosedSwatches` are not yet attributes of the
-/// cells core, so a label names no object and no swatch is a rectangle.)
+/// A label naming its object (`forObject`) is for that object, before the
+/// others are paired. (`displayClosedSwatches` is not yet an attribute of
+/// the cells core, so no swatch is a rectangle.)
 fn legend_elements(r: &mut Reader<'_>, c: CompIdx) -> Vec<Value> {
     let doc = r.doc;
     let Some(graph) = std::iter::successors(doc.parent(c), |&p| doc.parent(p))
@@ -959,20 +975,51 @@ fn legend_elements(r: &mut Reader<'_>, c: CompIdx) -> Vec<Value> {
     let mut elements = Vec::new();
     let mut labels = Vec::new();
     labels_under(doc, c, &mut labels);
-    for l in labels {
-        let value = label_value(r, l);
-        let found = objects.iter().position(|&(k, _)| {
-            let (n, reads) = doc.style_number(k);
-            for cell in reads {
-                r.cell(cell);
-            }
-            !taken[usize::from(is_point(k))].contains(&n)
-        });
-        let Some(i) = found else { continue };
+    // A label naming its object (`forObject`) is for that object as the
+    // graph draws it, itself or a copy of it shown there (#3292): those
+    // are paired first, and their styles taken.
+    let for_object = crate::components::containers::label::FOR_OBJECT;
+    let mut paired: Vec<Option<(CompIdx, bool)>> = vec![None; labels.len()];
+    for (j, &l) in labels.iter().enumerate() {
+        let Some(target) = doc.components.linked(l, for_object).next() else {
+            continue;
+        };
+        let names = |k: CompIdx| {
+            std::iter::successors(Some(k), |&x| doc.components.referent(x)).any(|x| x == target)
+        };
+        let Some(i) = objects.iter().position(|&(k, _)| names(k)) else {
+            continue;
+        };
         let (k, hidden) = objects.remove(i);
-        let (n, _) = doc.style_number(k);
+        let (n, reads) = doc.style_number(k);
+        for cell in reads {
+            r.cell(cell);
+        }
+        taken[usize::from(is_point(k))].push(n);
+        paired[j] = Some((k, hidden));
+    }
+    for (j, l) in labels.into_iter().enumerate() {
+        let value = label_value(r, l);
+        let (k, hidden) = match paired[j] {
+            Some(pair) => pair,
+            // One naming an object not drawn here is for none.
+            None if doc.components.linked(l, for_object).next().is_some() => continue,
+            None => {
+                let found = objects.iter().position(|&(k, _)| {
+                    let (n, reads) = doc.style_number(k);
+                    for cell in reads {
+                        r.cell(cell);
+                    }
+                    !taken[usize::from(is_point(k))].contains(&n)
+                });
+                let Some(i) = found else { continue };
+                let (k, hidden) = objects.remove(i);
+                let (n, _) = doc.style_number(k);
+                taken[usize::from(is_point(k))].push(n);
+                (k, hidden)
+            }
+        };
         let point = is_point(k);
-        taken[usize::from(point)].push(n);
         if hidden {
             continue;
         }

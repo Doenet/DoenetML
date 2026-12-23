@@ -423,14 +423,11 @@ steps:
 expectedFailures:
     cells:
         ref: "#3611"
-        reason: "a text input has no text or prefill property"
+        reason: "a text input has no text property"
         fails:
             - "after the load: $ti.text is"
-            - "after the load: $ti.prefill is"
             - "after the load: $e.text is"
-            - "after the load: $e.prefill is"
             - "after step 1 (typeText): $ti.text is"
-            - "after step 1 (typeText): $ti.prefill is"
 ```
 
 ```yaml case
@@ -699,12 +696,6 @@ steps:
           shows: "[First line.\nSecond line.] [] [First line.\nSecond line.] [First line.\nSecond line.] true false true false"
           references:
               - { ref: $ti, value: "First line.\nSecond line." }
-expectedFailures:
-    cells:
-        ref: "#2995"
-        reason: "an extend that writes an attribute holds a value of its own: what is typed in its source doesn't reach it"
-        fails:
-            - "after step 1 (typeText): shows"
 ```
 
 ```yaml case
@@ -946,13 +937,6 @@ expectedFailures:
             - "after the load: shows"
             - "after the load: $t.width is"
             - "after the load: $t.height is"
-    cells:
-        ref: "#2995"
-        reason: "a size written with a reference is doenet-e0090: sizes are read at load"
-        fails:
-            - "after the load: shows"
-            - "after the load: renders u: it is"
-            - 'after the load: unexpected error doenet-e0090 at "width=\"$t.width\""'
 ```
 
 ### textInput.label-position: `labelPosition` places the label before or after the box, before it by default

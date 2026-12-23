@@ -56,10 +56,9 @@ expect: { shows: "25.236.501,35" }
 expectedFailures:
     cells:
         ref: "#3005"
-        reason: "English grouping only, and lang on <document> is unsupported, an error"
+        reason: "English grouping only: the document's lang does not change it"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "lang=\"es\""'
 ```
 
 ```yaml case
@@ -69,9 +68,8 @@ expect: { shows: "2,52,36,501.35" }
 expectedFailures:
     cells:
         ref: "#3005"
-        reason: "English grouping only, and lang on <document> is unsupported, an error"
+        reason: "English grouping only: the document's lang does not change it"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "lang=\"hi\""'
 ```
 

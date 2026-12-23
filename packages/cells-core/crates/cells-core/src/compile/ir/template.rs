@@ -329,6 +329,10 @@ pub(crate) struct SealedTemplate {
 pub(crate) struct Outlined {
     /// (template, element) of the repeat or choice this template belongs to.
     pub(crate) parent: Option<(TemplateId, ElemId)>,
+    /// The `<case>` or `<else>` a choice's branch is written in, whose
+    /// inherited attributes (`fixed`, ...) its content takes, as from an
+    /// element around it: a case is no element of its own.
+    pub(crate) written_in: Option<NodeId>,
     pub(crate) elems: Vec<Elem>,
     /// Children of the template itself (the document, a repeat body or a
     /// choice branch).
@@ -554,5 +558,18 @@ impl Kept {
                     | Leaf::Scope(_)
             ))
         )
+    }
+}
+
+/// The node a repeat or choice element owns its scopes by: its own, or,
+/// for one no DoenetML node is written for (a clone or a rebuild in a
+/// copied container), one made of its element key, past every node a
+/// document has. The build keys its iterations by it, and a saved scope
+/// level names it by its key.
+pub(crate) fn owner_node(node: NodeId, key: ElemKey) -> NodeId {
+    if node != NodeId::NONE {
+        node
+    } else {
+        NodeId::new(0x8000_0000 | key.index() as u32)
     }
 }

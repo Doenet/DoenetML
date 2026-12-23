@@ -312,14 +312,6 @@ expect:
             entries:
                 - { swatch: marker, label: pt }
                 - { swatch: line, label: ln, style: { lineColor: "#1f5dff" } }
-expectedFailures:
-    cells:
-        ref: "#3292"
-        reason: "forObject does not choose an entry's object: the entries follow the graph's objects in order"
-        fails:
-            - "after the load: renders lg: entry 1: swatch"
-            - 'after the load: renders lg: entry 2: swatch is "marker", expected "line"'
-            - "after the load: renders lg: entry 2: its swatch is a marker, whose style has no lineColor"
 ```
 
 ```yaml case
@@ -339,13 +331,6 @@ expect:
             entries:
                 - { swatch: marker, label: Q, style: { markerColor: "#D4042D" } }
                 - { swatch: marker, label: p, style: { markerColor: "#1f5dff" } }
-expectedFailures:
-    cells:
-        ref: "#3292"
-        reason: "forObject does not choose an entry's object: the entries follow the graph's objects in order"
-        fails:
-            - 'after the load: renders lg: entry 1: style.markerColor is "#1f5dff", expected "#D4042D"'
-            - 'after the load: renders lg: entry 2: style.markerColor is "#D4042D", expected "#1f5dff"'
 ```
 
 ## Placement

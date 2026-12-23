@@ -447,12 +447,9 @@ impl<'a> PlanCtx<'_, 'a> {
                         let Ok(p) = self.p.rd.plan_ref(&mut self.p.ar, b, ROOT_SCOPE, node) else {
                             return Ok(None);
                         };
-                        let mut plan = self.p.ar.refs[p.index()].clone();
-                        if plan.hops == 0 {
+                        let Some(p) = self.lifted(p) else {
                             return Ok(None);
-                        }
-                        plan.hops -= 1;
-                        let p = self.p.ar.push_ref(plan);
+                        };
                         show(self, wiring, p)
                     }
                     Child::Elem(j) => {
@@ -501,6 +498,36 @@ impl<'a> PlanCtx<'_, 'a> {
             },
             args,
         )))
+    }
+
+    /// Reference `p`, planned in a template one level down from this one
+    /// (a choice's case), as read from here: one template level fewer,
+    /// its indices' references and iteration positions likewise. None when
+    /// it or one of its indices names what that template itself holds.
+    fn lifted(&mut self, p: RefId) -> Option<RefId> {
+        let mut plan = self.p.ar.refs[p.index()].clone();
+        plan.hops = plan.hops.checked_sub(1)?;
+        for step in &mut plan.steps {
+            if let Step::Iter(index) | Step::Item(_, index) = step {
+                self.lift_index(index)?;
+            }
+        }
+        for entry in &mut plan.entries {
+            self.lift_index(&mut entry.index)?;
+        }
+        Some(self.p.ar.push_ref(plan))
+    }
+
+    /// [`Self::lifted`], of an index's terms.
+    fn lift_index(&mut self, index: &mut IndexPlan) -> Option<()> {
+        for term in &mut index.terms {
+            match term {
+                IndexTerm::Const(_) => {}
+                IndexTerm::Iter(hops) => *hops = hops.checked_sub(1)?,
+                IndexTerm::Cell(q) => *q = self.lifted(*q)?,
+            }
+        }
+        Some(())
     }
 
     /// The element's children as they show in text (a `<p>`'s and an
@@ -1202,6 +1229,23 @@ impl<'a> PlanCtx<'_, 'a> {
             .is_some_and(|n| self.p.rd.attr_flag(n, name))
     }
 
+    /// Whether an element above the element, in its template or around
+    /// it, is of a type `which` accepts: where it sits as written, no
+    /// dependency (a `<cell>` in a `<spreadsheet>`, ADR 0133).
+    pub(crate) fn within(&self, which: impl Fn(ComponentType) -> bool) -> bool {
+        let (mut t, mut e) = (self.t, self.e);
+        for _ in 0..256 {
+            let Some((at, ae, row)) = self.p.rd.enclosing_row(t, e) else {
+                return false;
+            };
+            if which(row.component_type) {
+                return true;
+            }
+            (t, e) = (at, ae);
+        }
+        false
+    }
+
     /// The element's content read as math: its one element child's value
     /// when that is all it holds, else its text and references as math
     /// text. None when it holds nothing, or what it holds is no math.
@@ -1784,6 +1828,22 @@ impl<'a> PlanCtx<'_, 'a> {
             .then(|| format!("${}", self.p.ar.ref_display(self.p.rd.dast, p)))
     }
 
+    /// The last of the element's element children written with tag `tag`
+    /// (a graph's `<xLabel>`, #3000): a copy's clone, written nowhere, is
+    /// none.
+    pub(crate) fn last_child_written(&self, tag: &str) -> Option<Inner> {
+        let d = self.p.rd.dast;
+        self.p
+            .rd
+            .elem_children(self.t, self.e)
+            .into_iter()
+            .rfind(|&x| {
+                let node = self.p.rd.owned_row(self.t, self.e, x).node;
+                node != NodeId::NONE && d.str(node).eq_ignore_ascii_case(tag)
+            })
+            .map(Inner)
+    }
+
     /// Whether the element writes an element of tag `tag` among its own
     /// children.
     /// The node the element's `extend` names, as written.
@@ -2142,6 +2202,11 @@ impl<'a> PlanCtx<'_, 'a> {
         plan.list = list;
         let hold = self.p.plan_hold(self.t, inner.0)?;
         self.p.tables[self.t.index()].plans[inner.0.index()].hold = hold;
+        // A repeat-like inner element (a spreadsheet's grid, ADR 0133):
+        // its items, which its own wiring does not plan.
+        if matches!(self.p.rd.own_row(self.t, inner.0).body, Body::Repeat { .. }) {
+            self.p.plan_iteration_names(self.t, inner.0);
+        }
         Ok(())
     }
 
@@ -2448,6 +2513,12 @@ impl PlanCtx<'_, '_> {
             .map(|k| k + 1)
     }
 
+    /// The element being planned, as its template's element: what an
+    /// inner element it plans reads of it (`Arg::Elem`, ADR 0133).
+    pub(crate) fn own_elem(&self) -> ElemId {
+        self.e
+    }
+
     /// The record of the element's parent, as parsed, when its parent is
     /// in its template: a `<choice>` reads whether its input selects
     /// several (ADR 0077, amended). A dependency in the tree (ADR 0050).
@@ -2743,9 +2814,9 @@ impl Planning<'_> {
                 Some(_) => self.rd.attr_flag(node, "showCorrectness"),
                 None if hand_graded => false,
                 None => match self.rd.nearest_attr(t, e, "showCorrectness", true) {
-                    Some(giver) if self.rd.attr_text(giver.attr).is_some() => {
-                        self.rd.attr_flag(giver.row.node, "showCorrectness")
-                    }
+                    Some(giver) if self.rd.attr_text(giver.attr).is_some() => self
+                        .rd
+                        .attr_flag(giver.case.unwrap_or(giver.row.node), "showCorrectness"),
                     _ => true,
                 },
             };

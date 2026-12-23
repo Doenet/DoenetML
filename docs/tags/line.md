@@ -314,14 +314,6 @@ expectedFailures:
             - "after the load: shows"
             - "after the load: renders l: points"
             - 'after the load: no error at "through=\"(1,2) 3\""'
-    cells:
-        ref: "#4070"
-        reason: "an error at the whole tag, and the line isn't made"
-        fails:
-            - "after the load: shows"
-            - "after the load: renders l: it is not drawn"
-            - 'after the load: no error at "through=\"(1,2) 3\""'
-            - 'after the load: unexpected error cells-bad-math at "<line name=\"l\"'
 ```
 
 ```yaml case

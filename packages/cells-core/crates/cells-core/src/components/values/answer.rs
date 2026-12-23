@@ -106,6 +106,13 @@ component! {
         numSubmittedResponses: by_planner,
         // How many responses it records (#3706).
         numResponses: by_planner,
+        // With several responses, their values joined by commas (the
+        // submitted ones empty before the first submission): what a bare
+        // `$a.currentResponses` and `$a.submittedResponses` show, as the
+        // current core's lists do (row 100). Read by position; planned
+        // only where the document names them (ADR 0127).
+        currentResponses: by_planner { private, derived, text },
+        submittedResponses: by_planner { private, derived, text },
         // What its button says: the `submitLabel` written, else as
         // correctness is shown (answer.submit-label).
         submitLabel: by_planner { text, rendered },
@@ -118,7 +125,7 @@ component! {
         symbolicEquality: echo("false"),
         forceFullCheckWorkButton: echo("false"),
         forceSmallCheckWorkButton: echo("false"),
-        simplifyOnCompare: echo_choice(&["none", "full", "numbers", "numberspreserveorder=numbersPreserveOrder", "normalizeorder=normalizeOrder", "true=full", "false=none", "=full"]),
+        simplifyOnCompare: echo_choice(crate::components::values::math::SIMPLIFY),
         expandOnCompare: echo("false"),
         unorderedCompare: echo("false"),
         matchByExactPositions: echo("false"),

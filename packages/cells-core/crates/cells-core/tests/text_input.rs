@@ -179,3 +179,52 @@ fn a_text_extending_a_text_places_as_text() {
     .unwrap();
     assert_eq!(doc.rendered_text(doc.resolve_path("p1").unwrap()), "hello");
 }
+
+/// An extend shares what its referent holds even when it writes settings
+/// of its own (`expanded`, a size, `hide`): what is typed in either is
+/// both's (REFERENCES-1.9, textInput.expanded). One writing its own
+/// `prefill` holds its own text, as a math input's does.
+#[test]
+fn an_extend_writing_settings_shares_the_text() {
+    let mut doc = load(
+        r#"<textInput name="ti" expanded/><textInput name="y" extend="$ti" expanded="false"/>
+        <textInput name="z" extend="$ti" width="50px"/><textInput name="q" extend="$ti" prefill="own"/>"#,
+    )
+    .unwrap();
+    type_text(&mut doc, "ti", "abc");
+    for name in ["y", "z"] {
+        assert_eq!(text(&doc, name), "abc", "{name}");
+    }
+    assert_eq!(text(&doc, "q"), "own");
+    type_text(&mut doc, "y", "def");
+    assert_eq!(text(&doc, "ti"), "def");
+    assert_eq!(text(&doc, "z"), "def");
+}
+
+/// A size written with a reference is read where the document runs, by
+/// the rules a literal one is, with no diagnostic as it can change
+/// (textInput.size, VALUES-1.1): in its normal form, 100% past it, and
+/// the default for one that can't be read.
+#[test]
+fn a_size_from_a_reference_follows_it() {
+    let mut doc = load(
+        r#"<textInput name="t" expanded width="300" height="2in"/>
+        <textInput name="u" expanded width="$t.width" height="$t.height"/>
+        <textInput name="s"/><textInput name="v" expanded width="$s"/>"#,
+    )
+    .unwrap();
+    let size =
+        |doc: &Document, name: &str, prop: &str| doc.text_value(doc.cell(name, prop).unwrap());
+    assert_eq!(size(&doc, "u", "width"), "300px");
+    assert_eq!(size(&doc, "u", "height"), "192px");
+    assert_eq!(size(&doc, "v", "width"), "100%");
+    for (typed, read) in [
+        ("2in", "192px"),
+        ("150%", "100%"),
+        ("abc", "100%"),
+        ("3em", "3em"),
+    ] {
+        type_text(&mut doc, "s", typed);
+        assert_eq!(size(&doc, "v", "width"), read, "{typed}");
+    }
+}

@@ -187,13 +187,6 @@ steps:
       expect: { shows: "[monkey, cat] monkey, cat|3, 1" }
     - do: reload
       expect: { shows: "[monkey, cat] monkey, cat|3, 1" }
-expectedFailures:
-    cells:
-        ref: "#3691"
-        reason: "selectedValues and selectedIndices show only the first choice chosen"
-        fails:
-            - "after step 1 (choose): shows"
-            - "after step 2 (reload): shows"
 ```
 
 ### choiceInput.inline: `inline` draws a dropdown, which chooses the same way
@@ -1057,7 +1050,6 @@ expectedFailures:
         ref: "#3695"
         reason: "a write to an entry of selectedValues or selectedIndices changes nothing; an empty selectedValues shows a blank (#3691)"
         fails:
-            - "after the load: shows"
             - "after step 1 (typeText): shows"
             - "after step 2 (typeText): shows"
             - "after step 3 (typeText): shows"
@@ -1119,13 +1111,6 @@ steps:
       name: ci
       text: [c, a]
       expect: { shows: "[a, c] 3|a, b, c|a, c|true false" }
-expectedFailures:
-    cells:
-        ref: "#2995"
-        reason: "numChoices, choiceTexts and inline are not properties; values shows only the first chosen (#3691)"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (choose): shows"
 ```
 
 ### choiceInput.label-position: `labelPosition` places the label of a dropdown, and is a warning on a list of buttons

@@ -721,7 +721,7 @@ expectedFailures:
             - "after step 2 (typeMath): shows"
             - "after step 2 (typeMath): $pPieces.text is"
             - 'after step 2 (typeMath): unexpected error cells-banned at "<conditionalContent extend=\"$cc\" name=\"cc2\" />"'
-            - 'after the load: unexpected warning cells-unsupported at "<p name=\"pPieces\">pieces: <conditionalContent extend=\"$cc\" name=\"cc2\" /></p>"'
-            - 'after step 1 (typeMath): unexpected warning cells-unsupported at "<p name=\"pPieces\">pieces: <conditionalContent extend=\"$cc\" name=\"cc2\" /></p>"'
-            - 'after step 2 (typeMath): unexpected warning cells-unsupported at "<p name=\"pPieces\">pieces: <conditionalContent extend=\"$cc\" name=\"cc2\" /></p>"'
+            - "after the load: unexpected warning cells-unsupported at \"<p name=\\\"pPieces\\\">pieces: <conditionalContent extend=\\\"$cc\\\" name=\\\"cc2\\\" /></p>\""
+            - "after step 1 (typeMath): unexpected warning cells-unsupported at \"<p name=\\\"pPieces\\\">pieces: <conditionalContent extend=\\\"$cc\\\" name=\\\"cc2\\\" /></p>\""
+            - "after step 2 (typeMath): unexpected warning cells-unsupported at \"<p name=\\\"pPieces\\\">pieces: <conditionalContent extend=\\\"$cc\\\" name=\\\"cc2\\\" /></p>\""
 ```

@@ -129,14 +129,6 @@ expectedFailures:
             - "after the load: shows"
             - "after the load: renders s: endpoints"
             - 'after the load: no error at "endpoints='
-    cells:
-        ref: "#4070"
-        reason: "an error at the whole tag, and the segment isn't made"
-        fails:
-            - "after the load: shows"
-            - "after the load: renders s: it is not drawn"
-            - 'after the load: no error at "endpoints='
-            - 'after the load: unexpected error cells-bad-math at "<lineSegment name=\"s\"'
 ```
 
 ```yaml case

@@ -1096,22 +1096,13 @@ steps:
 expectedFailures:
     cells:
         ref: "#3000"
-        reason: "a graph has no axis labels: none is drawn, and $g.xLabel and $g.yLabel are unknown properties"
+        reason: "a graph's axis labels take no write from a bound input: $g.xLabel and $g.yLabel stay as they are"
         fails:
-            - 'after the load: unexpected error cells-unknown-prop at "$g.xLabel"'
-            - 'after the load: unexpected error cells-unknown-prop at "$g.yLabel"'
             - "after step 1 (typeText): renders g: xLabel"
             - "after step 1 (typeText): $g.xLabel is"
-            - 'after step 1 (typeText): unexpected error cells-unknown-prop at "$g.xLabel"'
-            - 'after step 1 (typeText): unexpected error cells-unknown-prop at "$g.yLabel"'
             - "after step 2 (typeText): renders g: yLabel"
             - "after step 2 (typeText): $g.yLabel is"
-            - 'after step 2 (typeText): unexpected error cells-unknown-prop at "$g.xLabel"'
-            - 'after step 2 (typeText): unexpected error cells-unknown-prop at "$g.yLabel"'
             - "after step 3 (reload): renders g: xLabel"
-            - "after step 3 (reload): renders g: yLabel"
-            - 'after step 3 (reload): unexpected error cells-unknown-prop at "$g.xLabel"'
-            - 'after step 3 (reload): unexpected error cells-unknown-prop at "$g.yLabel"'
 ```
 
 ```yaml case
@@ -1143,19 +1134,6 @@ steps:
       expect:
           renders:
               g: { xLabel: s, yLabel: t }
-expectedFailures:
-    cells:
-        ref: "#3000"
-        reason: "a graph has no axis labels: $g.xLabel and $g.yLabel are unknown properties, and each updateValue changes nothing, with a warning"
-        fails:
-            - "renders g: xLabel"
-            - "renders g: yLabel"
-            - "$g.xLabel is"
-            - "$g.yLabel is"
-            - "unexpected error cells-unknown-prop"
-            - 'after step 1 (click): unexpected info doenet-w0223 at "<updateValue name=\"uvx\" target=\"$g.xLabel\" type=\"text\" newValue=\"s\"><label>x-label</label></updateValue>"'
-            - 'after step 2 (click): unexpected info doenet-w0223 at "<updateValue name=\"uvx\" target=\"$g.xLabel\" type=\"text\" newValue=\"s\"><label>x-label</label></updateValue>"'
-            - 'after step 2 (click): unexpected info doenet-w0223 at "<updateValue name=\"uvy\" target=\"$g.yLabel\" type=\"text\" newValue=\"t\"><label>y-label</label></updateValue>"'
 ```
 
 ```yaml case

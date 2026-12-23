@@ -381,10 +381,12 @@ reload/host cases, which move to family 7.
      `prototype/updateValueTag.cy.js` (`tagSpecific/updatevalue.cy.js` but its skipped
      read-only case), `prototype/a11yDisclosureToggleAccessibility.cy.js` and
      `prototype/parsonsTag.cy.js` (`tagSpecific/parsons.cy.js`).
-   - **Tried, not yet worth porting**: `tagSpecific/matching.cy.js` and `cardSort.cy.js`. None
-     of their 26 cases pass, because the cells core sends a `<matching>` with no props, so its
-     lists are drawn empty (#3349). Their sums read `$_document1.creditAchieved`, which the
-     cells core also refuses.
+   - **Ported** whole: `prototype/matchingTag.cy.js` and `prototype/cardSortTag.cy.js`.
+     Matching passes 12 of 16. Known failures (#3349, CORE-REQUESTS rows 102–104): item feedback draws no marks, ids
+     inside the items count up in the order written, a response keeps its runs of
+     spaces in a select's option, and a matching's submission sends no `submitted` event.
+     All 10 cardSort cases are known failures: the cells core doesn't support `<cardSort>`
+     yet (#3349, CORE-REQUESTS row 101).
 4. **Sliders and graph controls (drag)**, about 60 tests.
    - Specs:
      - `tagSpecific/slider.cy.js`, 9
@@ -433,17 +435,26 @@ reload/host cases, which move to family 7.
      state variable; both are known failures on CORE-REQUESTS row 23 (#3960).
    - **Tried, not yet worth porting** (most cases fail on renderer parity, so they would be
      almost all known failures):
-     - `tagSpecific/sectioning.cy.js`: titles have no `${id}_title` id (4 of 17 pass,
-       tried again on 2026-12-22);
-     - `tagSpecific/label.cy.js`: markup in a label keeps no ids (0 of 6 pass, tried again
-       on 2026-12-22);
      - `tagSpecific/list.cy.js`: list numbers don't line up with the first row, and choice
        inputs draw no label element;
-     - `tagSpecific/tabular.cy.js`: cell padding;
-     - `tagSpecific/mathdisplay.cy.js`.
+   - **Ported**: `prototype/sectioningTag.cy.js` (`tagSpecific/sectioning.cy.js`, 7 of
+     15 pass, its skipped theorem case kept skipped as in the original; the two
+     postponeRendering cases aren't ported, an accepted difference: the cells core renders
+     at load, so there's no Initializing state) and
+     `prototype/labelTag.cy.js` (`tagSpecific/label.cy.js`, 4 of 6). Known failures: in
+     sectioning, an untitled aside's title, the `boxed` prop and a ref to an untitled
+     section (CORE-REQUESTS rows 105–107), and an untitled problem's list id (the core's
+     naming, with L); in label, a matrixInput's label drops its markup ids (#3348, H) and a copy of a
+     label loses its markup (sent to L).
+   - **Ported** whole after all: `prototype/tabularTag.cy.js` (`tagSpecific/tabular.cy.js`,
+     the cell padding, all 5 pass) and `prototype/mathdisplayTag.cy.js`
+     (`tagSpecific/mathdisplay.cy.js`). In mathdisplay, the 4 numbered-equation cases are
+     known failures: a ref to a numbered equation draws no text (CORE-REQUESTS row 105).
    - MathJax:
      - `tagSpecific/mathdisplay.cy.js`
-     - `tagSpecific/mathEmbeddedInputs.cy.js`
+     - `tagSpecific/mathEmbeddedInputs.cy.js`: **ported** whole in
+       `prototype/mathEmbeddedInputsTag.cy.js`, with the same classes and ids. All 22
+       pass.
      - `tagSpecific/paragraphmarkup.cy.js`
      - `tagSpecific/label.cy.js`
    - Structure:
@@ -454,8 +465,8 @@ reload/host cases, which move to family 7.
      - `tagSpecific/updatevalue.cy.js`
      - `tagSpecific/image.cy.js`: **ported** whole in `prototype/imageTag.cy.js`, its reads
        of the internal `widthForGraph` left out. Known failures: an image in a graph (no
-       `anchor`, and a width written with a reference reads ＿), attribution (CORE-REQUESTS
-       row 5) and a source written with a reference (row 24).
+       `anchor`, and a width written with a reference reads ＿; CORE-REQUESTS row 72),
+       including the graph image whose source is written with a reference.
      - `tagSpecific/ref.cy.js`: **ported** in `prototype/refTag.cy.js`, but for the five
        cases skipped in the original. Clicking a ref to a section doesn't set the URL's hash,
        a known failure.
@@ -496,7 +507,7 @@ reload/host cases, which move to family 7.
    - **Ported** whole in `prototype/`: `listsamplersTag`, `collectsortshuffleTag` and
      `repeatTag` (`.cy.js`). The repeat cases name the document (`<document name="doc">`),
      where the original read it as `#_id_0`: the prototype gives an unnamed document no
-     id. Known failures, on gaps sent to L: a math sequence whose count follows a value,
+     id. Known failures, on CORE-REQUESTS rows 96–99: a math sequence whose count follows a value,
      the wording of selectFromSequence's error, a bare copy of a collect, and a value
      written to a sorted entry. collectsortshuffle's last two are their own cases, so the
      rest of its case still runs.
@@ -517,9 +528,9 @@ reload/host cases, which move to family 7.
        are known failures;
      - `docViewerSaveLoadState.cy.js` (`DocViewer/saveLoadState.cy.js` and
        `flushStateOnPageHide.cy.js`): the point is moved through a bound `<mathInput>`,
-       not `callAction1`. The prototype restores state saved for other DoenetML and reports
-       no state as a document loads (#3996), so those cases are known failures; one more
-       reloads through `initialState`;
+       not `callAction1`; one more case reloads through `initialState`. All pass: the cells
+       worker throttles its reports to the host as the JavaScript core does, and the
+       prototype hands the host what the throttle holds back when the page hides;
      - `docViewerDocument.cy.js` (`DocViewer/documentLang.cy.js`, `viewerScrolling.cy.js`,
        `documentBuildFailure.cy.js`): no
        `$doc.locale` (CORE-REQUESTS row 55), no `__doenetTestCoreInitHook` seam (#3996);
@@ -582,8 +593,8 @@ reload/host cases, which move to family 7.
 
 **Ported after all**: `prototype/paginatorTag.cy.js` holds the 4 cases of
 `tagSpecific/paginator.cy.js` that aren't skipped. Its reads of state variables became
-checks on the page, and `$_document1` became `$doc` on a named `<document>`. With several
-sections the document's credit is a known failure (each section counts as one item).
+checks on the page, and `$_document1` became `$doc` on a named `<document>`. The document's
+credit is a known failure: a duplicate name in the document drops an answer from it (row 52).
 `prototype/lineTag.cy.js` holds `tagSpecific/line.cy.js`: the points are dragged with
 `dragInGraph` and read from the page, and the line reloads from the local store.
 `prototype/spreadsheetTag.cy.js` holds all of `tagSpecific/spreadsheet.cy.js`: the

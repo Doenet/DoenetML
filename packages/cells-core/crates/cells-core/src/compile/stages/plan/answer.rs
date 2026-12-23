@@ -667,6 +667,40 @@ impl<'a> Planning<'a> {
             vec![Arg::Const(0.0), Arg::Own(ports.numSubmissions)],
         ));
         // The nearest container whose check work it may be under.
+        // With several responses, each one's value joined (row 100): the
+        // live ones, and the submitted ones once it was submitted, else the
+        // empty text, as the current core's empty list shows.
+        let listed = {
+            let made: Vec<ElemId> = self
+                .rd
+                .elem_children(t, e)
+                .into_iter()
+                .filter(|&k| {
+                    let row = self.rd.owned_row(t, e, k);
+                    row.node == NodeId::NONE && row.component_type.plays(Role::Response)
+                })
+                .collect();
+            if made.len() > 1 && made.len() < crate::limits::MAX_VEC_IN {
+                let mut ports = |port: Port| -> Vec<Port> {
+                    made.iter()
+                        .map(|&r| wiring.hidden(Source::alias(Arg::Elem(r, port))))
+                        .collect()
+                };
+                let live = ports(response::Props::PORTS.response);
+                let sent = ports(response::Props::PORTS.submitted);
+                let current = crate::components::values::join(live, false);
+                let sent = wiring.hidden(crate::components::values::join(sent, false));
+                let empty = self.ar.intern_literal(d, "");
+                let empty = wiring.hidden(Source::Leaf(Leaf::GivenText(Some(empty))));
+                let at = wiring.hidden(Source::computed_k(OpSpec::Add, ever, 1.0));
+                (
+                    current,
+                    Source::computed(OpSpec::Vec(VecOp::Choose { n: 2 }), vec![at, empty, sent]),
+                )
+            } else {
+                (Source::absent(), Source::absent())
+            }
+        };
         let under = self.check_work_ancestor(t, e, "suppressAnswerSubmitButtons");
         let left = self.check_work_ancestor(t, e, "numAttemptsLeft");
         let own_left = if max.is_some() {
@@ -918,6 +952,8 @@ impl<'a> Planning<'a> {
             ),
             submitLabel: self.submit_label(t, e, hand),
             numResponses: Source::constant(self.response_count(t, e) as f64),
+            currentResponses: listed.0,
+            submittedResponses: listed.1,
             matchPartial: Source::absent(),
             disableAfterCorrect: Source::absent(),
             displayDigitsForResponses: Source::absent(),
@@ -1769,6 +1805,82 @@ impl<'a> Planning<'a> {
         Ok(())
     }
 
+    /// Where `content_el`'s content is one `<list>` of texts (written or
+    /// a reference, answer.text-list): the text typed (`typed`, split at
+    /// commas outside brackets) compared with its entries one by one, as
+    /// the settings of `els` (nearest first) say: `matchPartial` per entry,
+    /// `unorderedCompare`, `caseInsensitiveMatch`. None for other content.
+    fn text_list_compare(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        content_el: NodeId,
+        els: &[NodeId],
+        typed: Arg,
+        wiring: &mut ElemWiring,
+    ) -> Result<Option<Port>> {
+        let d = self.rd.dast;
+        // The list itself (an answer's one child), or its one content.
+        let kept: Vec<NodeId> = if d.str(content_el) == "list" {
+            vec![content_el]
+        } else {
+            d.children(content_el)
+                .iter()
+                .copied()
+                .filter(|&n| !self.rd.is_blank(n))
+                .collect()
+        };
+        let [n] = kept[..] else {
+            return Ok(None);
+        };
+        let scope = self.rd.own_row(t, e).name_scope;
+        let p = match d.kind(n) {
+            NodeKind::Element if d.str(n) == "list" => match self.rd.value_elem(t, n) {
+                Some(x) => self.rd.plan_value_elem(&mut self.ar, x, n),
+                None => return Ok(None),
+            },
+            NodeKind::Macro => self.rd.plan_ref(&mut self.ar, t, scope, n)?,
+            _ => return Ok(None),
+        };
+        let texts = self
+            .rd
+            .static_target(&self.ar, t, p)
+            .is_some_and(|(rt, x)| {
+                matches!(
+                    self.rd.own_row(rt, x).component_type.list_entry(),
+                    Some(crate::components::EntryKind::Text)
+                )
+            });
+        if !texts {
+            return Ok(None);
+        }
+        let count = match self.splice(t, e, p) {
+            super::lists::Splice::Entries(k) if k < crate::limits::MAX_VEC_IN => k,
+            _ => {
+                return Err(Error::Unsupported(
+                    "a list of texts compared whose count is not known at load".into(),
+                ));
+            }
+        };
+        let compare = self.compare_attrs(els)?;
+        let mut args = vec![typed];
+        for k in 1..=count {
+            let q = self.entry_ref(t, p, k);
+            args.push(Arg::Own(wiring.hidden(Source::reference(q))));
+        }
+        Ok(Some(wiring.hidden(Source::op(
+            OpSpec::Sym(SymKind::TextListEquals {
+                typed: 0,
+                n: byte(count),
+                case_insensitive: compare.case_insensitive,
+                partial: compare.partial,
+                unordered: compare.unordered,
+                exact: compare.exact_positions,
+            }),
+            args,
+        ))))
+    }
+
     /// The credit a `selectMultiple` choice input's submitted list earns
     /// (the answer's `submittedIndices`, each entry a place as shown, the
     /// missing value past its length), by the current core's
@@ -1911,16 +2023,34 @@ impl<'a> Planning<'a> {
                             .into_iter()
                             .find(|&k| self.rd.owned_row(t, e, k).node == node)
                             .ok_or_else(|| Error::Internal("a text answer's <text>".into()))?;
-                        wiring.hidden(Source::alias(Arg::Elem(
+                        let value = wiring.hidden(Source::alias(Arg::Elem(
                             k,
                             Port::table(text_value_prop(
                                 self.rd.owned_row(t, e, k).component_type,
                             )?),
-                        )))
+                        )));
+                        wiring.hidden(Source::computed(equals, vec![ports.submitted, value]))
                     }
-                    _ => self.plan_text_content(t, scope, &mut wiring, content_el)?,
+                    _ => {
+                        // A list of texts: compared entry by entry
+                        // (answer.text-list).
+                        if let Some(listed) = self.text_list_compare(
+                            t,
+                            e,
+                            content_el,
+                            &[el],
+                            Arg::Own(ports.submitted),
+                            &mut wiring,
+                        )? {
+                            listed
+                        } else {
+                            let correct =
+                                self.plan_text_content(t, scope, &mut wiring, content_el)?;
+                            wiring.hidden(Source::computed(equals, vec![ports.submitted, correct]))
+                        }
+                    }
                 };
-                Source::computed(equals, vec![ports.submitted, correct])
+                Source::own(correct)
             };
             let props = self.answer_props(
                 t,
@@ -1975,15 +2105,30 @@ impl<'a> Planning<'a> {
                 }
                 None => {
                     let scope = self.rd.own_row(t, e).name_scope;
-                    let correct =
-                        self.plan_text_content(t, scope, &mut award_wiring, form.content_el)?;
-                    award_wiring.hidden(Source::op(
-                        equals,
-                        vec![
-                            Arg::Elem(e, answer::Props::PORTS.submitted),
-                            Arg::Own(correct),
-                        ],
-                    ))
+                    let mut els = form.attr_els();
+                    els.push(el);
+                    // A list of texts: compared entry by entry
+                    // (answer.text-list).
+                    if let Some(listed) = self.text_list_compare(
+                        t,
+                        e,
+                        form.content_el,
+                        &els,
+                        Arg::Elem(e, answer::Props::PORTS.submitted),
+                        &mut award_wiring,
+                    )? {
+                        listed
+                    } else {
+                        let correct =
+                            self.plan_text_content(t, scope, &mut award_wiring, form.content_el)?;
+                        award_wiring.hidden(Source::op(
+                            equals,
+                            vec![
+                                Arg::Elem(e, answer::Props::PORTS.submitted),
+                                Arg::Own(correct),
+                            ],
+                        ))
+                    }
                 }
             };
             let feedback = self.award_feedback(t, a, &form.attr_els(), &mut award_wiring);
@@ -2645,25 +2790,21 @@ impl<'a> Planning<'a> {
         let d = self.rd.dast;
         Ok(match els.iter().find_map(|&el| d.attr(el, "credit")) {
             // Literal math (`1/6`): its number, as the current core
-            // evaluates a credit (ADR 0077).
+            // evaluates a credit (ADR 0077). A given, as a choice's
+            // credit, so a write sets it (#3758).
             Some(c)
                 if let Some(v) = self
                     .rd
                     .attr_text(c)
                     .and_then(|text| constant_number(text.trim())) =>
             {
-                Source::constant(v)
+                Source::given(v)
             }
             Some(c) => {
-                match self
-                    .rd
+                self.rd
                     .plan_value(&mut self.ar, t, a, "credit", d.attr_children(c), None)?
-                {
-                    Source::Leaf(Leaf::Given(v)) => Source::constant(v),
-                    p => p,
-                }
             }
-            None => Source::constant(1.0),
+            None => Source::given(1.0),
         })
     }
 

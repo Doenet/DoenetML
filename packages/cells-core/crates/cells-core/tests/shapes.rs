@@ -241,3 +241,29 @@ fn an_interval_list_holds_intervals() {
         r#"["interval",["tuple",3,4],["tuple",true,true]]"#
     );
 }
+
+/// `unordered` written as a value (`unordered="$b"`) follows it: the math's
+/// `unordered` prop, an extend's own, and a comparison with the math alone
+/// on a side, or a math that holds one reference to it, which is planned
+/// both ways and chooses by the value where it runs (ADR 0041, decision 7,
+/// amended).
+#[test]
+fn unordered_written_as_a_value_follows_it() {
+    let mut doc = loads(
+        r#"<booleanInput name="b1" prefill="true"/><booleanInput name="b2"/>
+           <math name="m1" unordered="$b1">(2,3)</math><math name="m2" extend="$m1" unordered="$b2"/>
+           <booleanInput name="b"/><math name="d" unordered="$b">(2,3)</math><math name="e">$d</math>
+           <boolean name="eq">$d = (3,2)</boolean><boolean name="ne">$d != (3,2)</boolean>
+           <boolean name="through">$e = (3,2)</boolean>"#,
+    );
+    let flags = |doc: &Document| (doc.value("m1", "unordered"), doc.value("m2", "unordered"));
+    assert_eq!(flags(&doc), (Some(1.0), Some(0.0)));
+    assert!(!truth(&doc, "eq") && truth(&doc, "ne") && !truth(&doc, "through"));
+    set(&mut doc, "b", "value", 1.0);
+    assert!(truth(&doc, "eq") && !truth(&doc, "ne") && truth(&doc, "through"));
+    set(&mut doc, "b1", "value", 0.0);
+    set(&mut doc, "b2", "value", 1.0);
+    assert_eq!(flags(&doc), (Some(0.0), Some(1.0)));
+    set(&mut doc, "b", "value", 0.0);
+    assert!(!truth(&doc, "eq") && truth(&doc, "ne"));
+}

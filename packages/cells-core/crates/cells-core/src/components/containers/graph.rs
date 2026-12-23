@@ -57,6 +57,14 @@ component! {
         xLabelPosition: choice(&["right", "left"]) { rendered },
         yLabelPosition: choice(&["top", "bottom"]) { rendered },
         yLabelAlignment: choice(&["left", "right"]) { rendered },
+        // Whether it describes nothing, so needs no short description
+        // (#3000), as an image's.
+        decorative: by_planner { rendered },
+        // Its axis labels' text: its last `<xLabel>` and `<yLabel>`
+        // child's value, blank with none (#3000). The view draws the
+        // child, with its math typeset.
+        xLabel: by_planner { text },
+        yLabel: by_planner { text },
         grid: choice(&["none", "medium", "dense", "true=medium", "false=none", "=medium", "#numbers=xGridSpacing,yGridSpacing"]) { rendered },
         // A grid's spacings, when given as two positive numbers (ADR 0100).
         xGridSpacing: by_planner { rendered },
@@ -66,7 +74,6 @@ component! {
         addControls: echo_choice(&["none", "all", "slidersonly=slidersOnly", "inputsonly=inputsOnly", "true", "false"]),
         controlsPosition: echo_choice(&["left", "bottom", "right", "top"]),
         hideOffGraphIndicators: echo("false"),
-        decorative: echo("false"),
         renderer: echo_choice(&["doenet", "prefigure"]),
     }
     // The current core's names of the ranges (`$g.yMax`).
@@ -97,6 +104,7 @@ component! {
         displayYAxisTickLabels: OptFlag,
         showNavigation: OptFlag,
         showBorder: OptFlag,
+        decorative: Flag(false),
     }
     planner: Plan(plan),
 }
@@ -147,6 +155,9 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         ),
         navigation: flag(&a.showNavigation, attr::showNavigation),
         border: flag(&a.showBorder, attr::showBorder),
+        decorative: Wire::scalar(a.decorative, GivenId::Attr(attr::decorative, 0)),
+        x_label: axis_label(ctx, "xLabel"),
+        y_label: axis_label(ctx, "yLabel"),
     };
     let given = [
         a.xmin.is_some(),
@@ -192,6 +203,9 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             displayYAxisTickLabels: shows.y_labels,
             showNavigation: shows.navigation,
             showBorder: shows.border,
+            decorative: shows.decorative.clone(),
+            xLabel: shows.x_label.clone(),
+            yLabel: shows.y_label.clone(),
             // Planned with what holds it (`plan/fix.rs`).
             fixAxes: Wire::absent(),
             xGridSpacing: Wire::absent(),
@@ -223,6 +237,9 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             displayYAxisTickLabels: shows.y_labels,
             showNavigation: shows.navigation,
             showBorder: shows.border,
+            decorative: shows.decorative.clone(),
+            xLabel: shows.x_label.clone(),
+            yLabel: shows.y_label.clone(),
             // Planned with what holds it (`plan/fix.rs`).
             fixAxes: Wire::absent(),
             xGridSpacing: Wire::absent(),
@@ -340,6 +357,9 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         displayYAxisTickLabels: shows.y_labels,
         showNavigation: shows.navigation,
         showBorder: shows.border,
+        decorative: shows.decorative.clone(),
+        xLabel: shows.x_label.clone(),
+        yLabel: shows.y_label.clone(),
         // Planned with what holds it (`plan/fix.rs`).
         fixAxes: Wire::absent(),
         // Planned with its grid setting (`plan/display.rs`).
@@ -361,6 +381,18 @@ struct Shows {
     y_labels: Wire,
     navigation: Wire,
     border: Wire,
+    decorative: Wire,
+    x_label: Wire,
+    y_label: Wire,
+}
+
+/// The value of its last child written `<tag>` (`xLabel`, `yLabel`):
+/// blank text with none (#3000).
+fn axis_label(ctx: &PlanCtx<'_, '_>, tag: &str) -> Wire {
+    match ctx.last_child_written(tag) {
+        Some(label) => Wire::from(label.port(super::layout::axis_label::VALUE)),
+        None => Wire::from(Source::Leaf(Leaf::GivenText(None))),
+    }
 }
 
 #[cfg(all(test, feature = "testing"))]

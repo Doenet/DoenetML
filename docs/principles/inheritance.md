@@ -1253,25 +1253,6 @@ steps:
           shows: "Two Three 1 [a] Sol"
           renders:
               sol: { open: true }
-expectedFailures:
-    cells:
-        ref: "#4367"
-        reason: "a <hint> has no revealHint action for a callAction (a warning w0102 at each, so h2 and h3 stay closed), and read-only refuses opening a solution"
-        fails:
-            - 'after the load: unexpected warning doenet-w0102 at "\n"'
-            - 'after the load: unexpected warning doenet-w0102 at "<triggerSet'
-            - "after step 1 (open): shows"
-            - "after step 1 (open): renders h2: open"
-            - "after step 1 (open): renders h3: open"
-            - 'after step 1 (open): unexpected warning doenet-w0102 at "\n"'
-            - 'after step 1 (open): unexpected warning doenet-w0102 at "<triggerSet'
-            - "after step 2 (typeText): shows"
-            - 'after step 2 (typeText): unexpected warning doenet-w0102 at "\n"'
-            - 'after step 2 (typeText): unexpected warning doenet-w0102 at "<triggerSet'
-            - "after step 3 (close): shows"
-            - 'after step 3 (close): unexpected warning doenet-w0102 at "\n"'
-            - 'after step 3 (close): unexpected warning doenet-w0102 at "<triggerSet'
-            - "after step 4 (open): Error: The document is read only."
 ```
 
 ```yaml case
@@ -2218,14 +2199,10 @@ steps:
           diagnostics: []
 expectedFailures:
     cells:
-        ref: "#3292"
-        reason: 'a point is sent with no label and no style; also no info at styleNumber="$n" (#2983)'
+        ref: "#2983"
+        reason: "no info at a styleNumber from a reference"
         fails:
             - 'after the load: no info at "styleNumber=\"$n\""'
-            - "after step 1 (typeMath): renders P: style.markerColor"
-            - "after step 1 (typeMath): renders P: style.markerColorDarkMode"
-            - "after step 1 (typeMath): renders P: style.labelColor"
-            - "after step 1 (typeMath): renders P: style.labelColorDarkMode"
 ```
 
 ```yaml case
@@ -2269,8 +2246,8 @@ expectedFailures:
             - "after the load: renders C: style.markerColorDarkMode"
             - "after the load: renders C: style.markerStyle"
     cells:
-        ref: "#3292"
-        reason: 'a point is sent with no style; also no info at styleNumber="$mi" (#2983)'
+        ref: "#2983"
+        reason: "no info at a styleNumber from a reference that reads 0"
         fails:
             - 'after the load: no info at "styleNumber=\"$mi\""'
 ```
@@ -2316,10 +2293,9 @@ expect: { shows: "[graph] (1,2) [graph] 2 3" }
 expectedFailures:
     cells:
         ref: "#3163"
-        reason: "an extend of a repeat's item with attributes of its own is cells-unsupported, and styleNumber isn't a property: errors"
+        reason: "styleNumber isn't a property: errors"
         fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-unsupported at "<point name=\"Q\" extend=\"$P\" styleNumber=\"2\"/>"'
+            - "after the load: shows"
             - 'after the load: unexpected error cells-unknown-prop at "$r[1].Q.styleNumber"'
             - 'after the load: unexpected error cells-unknown-prop at "$A.styleNumber"'
 ```
@@ -2739,15 +2715,6 @@ steps:
       expect:
           renders:
               P: { style: { markerColor: "#a6510c", markerStyle: triangle } }
-expectedFailures:
-    cells:
-        ref: "#3292"
-        reason: "a styleNumber from a reference is read as not written: style 1 at the load and after the change"
-        fails:
-            - "after the load: renders P: style.markerColor"
-            - "after the load: renders P: style.markerStyle"
-            - "after step 1 (typeMath): renders P: style.markerColor"
-            - "after step 1 (typeMath): renders P: style.markerStyle"
 ```
 
 ```yaml case
@@ -2759,13 +2726,6 @@ expect:
         r[1].P: { style: { markerColor: "#1f5dff" } }
         r[2].P: { style: { markerColor: "#D4042D" } }
         r[3].P: { style: { markerColor: "#a6510c" } }
-expectedFailures:
-    cells:
-        ref: "#3292"
-        reason: "a styleNumber from a reference is read as not written: every point is style 1"
-        fails:
-            - "after the load: renders r[2].P: style.markerColor"
-            - "after the load: renders r[3].P: style.markerColor"
 ```
 
 ```yaml case
@@ -2788,13 +2748,6 @@ steps:
       expect:
           renders:
               E: { style: { markerColor: "#a6510c" } }
-expectedFailures:
-    cells:
-        ref: "#3292"
-        reason: "a group's styleNumber from a reference is read as not written: E is style 1"
-        fails:
-            - "after the load: renders E: style.markerColor"
-            - "after step 1 (typeMath): renders E: style.markerColor"
 ```
 
 ```yaml case
@@ -3482,12 +3435,11 @@ expectedFailures:
             - "after the load: $t.textColor is"
     cells:
         ref: "#2983"
-        reason: "no style description properties; lang is not read on a document (#3537)"
+        reason: "no style description properties"
         fails:
             - "after the load: $P.styleDescription is"
             - "after the load: $P.styleDescriptionWithNoun is"
             - "after the load: $t.textColor is"
-            - 'after the load: unexpected error cells-unsupported-attribute at "lang=\"es\""'
 ```
 
 ```yaml case

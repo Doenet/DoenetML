@@ -124,16 +124,13 @@ steps:
 expectedFailures:
     cells:
         ref: "#3611"
-        reason: "the value property is 1 or 0, and shows as 1 or 0; a boolean input has no text or prefill property"
+        reason: "the value property is 1 or 0, and shows as 1 or 0; a boolean input has no text property"
         fails:
             - "after the load: shows"
             - "after the load: $bi.text is"
-            - "after the load: $bi.prefill is"
-            - "after the load: $bt.prefill is"
             - 'after the load: unexpected error cells-unknown-prop at "$bi.text"'
             - "after step 1 (setBoolean): shows"
             - "after step 1 (setBoolean): $bi.text is"
-            - "after step 1 (setBoolean): $bi.prefill is"
             - 'after step 1 (setBoolean): unexpected error cells-unknown-prop at "$bi.text"'
 ```
 
@@ -184,7 +181,7 @@ expectedFailures:
             - "after step 1 (setBoolean): shows"
     cells:
         ref: "#3537"
-        reason: "lang is not read on a document; a boolean input also has no text property (#3611)"
+        reason: "the words stay true and false in a document whose lang is es; a boolean input also has no text property (#3611)"
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error cells-unknown-prop at "$bi.text"'

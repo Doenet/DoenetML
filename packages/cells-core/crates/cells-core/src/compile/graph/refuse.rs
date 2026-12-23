@@ -365,6 +365,21 @@ pub(crate) fn refuse_warnings(
     warnings
 }
 
+/// The type of the component whose ports hold node `n`, if any.
+pub(super) fn slot_owner(
+    g: &TemplateGraph,
+    n: GraphNode,
+) -> Option<crate::components::ComponentType> {
+    g.comps
+        .iter()
+        .find(|comp| {
+            !comp.base.is_none()
+                && comp.base.index() <= n.index()
+                && n.index() < comp.base.index() + comp.n_ports as usize
+        })
+        .map(|comp| comp.component_type)
+}
+
 /// How node `n` is named in a warning or an error: its component, by
 /// name or by its tag and position in [`TemplateGraph::comps`], and its
 /// prop.

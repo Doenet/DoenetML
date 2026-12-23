@@ -378,6 +378,15 @@ pub enum SymKind {
         /// How many (written, value) pairs follow the default.
         n: u8,
     },
+    /// Input 0 a size written as a text, input 1 the default, both string
+    /// ids: input 0 in its normal form
+    /// ([`crate::program::text_ops::normal_size`]), else the default, as
+    /// a size written with a reference is read (textInput.size). A
+    /// percentage is read only where `percent`. Makes its string.
+    SizeText {
+        /// Whether a percentage is a share of something here.
+        percent: bool,
+    },
     /// The place, from 1, of the first of the `n` texts after input 0
     /// that is the text of input 0, letter case and the spaces around
     /// each ignored, else 0: the choice a choice input bound to a text
@@ -650,6 +659,38 @@ pub enum SymKind {
     /// itself, anything else a list of it: a math input's `list` (#2996).
     /// One-way.
     EntriesList,
+    /// A list of texts a reader typed (input 0, split at commas outside
+    /// matching brackets, each entry trimmed), or the `typed` texts first
+    /// (a condition's list of texts, a comma in each kept), compared with
+    /// the `n` texts after, each entry as [`SymKind::TextEquals`] compares an answer's
+    /// texts: 1 when every entry matches in order (in any order when
+    /// `unordered`); else, with `partial`, the most entries matched (the
+    /// best common subsequence in order) over the longer count, else 0
+    /// (answer.text-list, #3668).
+    TextListEquals {
+        /// How many entries are given before them, each one text; 0 for
+        /// one text typed (input 0), split at commas.
+        typed: u8,
+        /// How many texts it is compared with.
+        n: u8,
+        /// Compare without regard to case.
+        case_insensitive: bool,
+        /// Some entries matching gives a fraction (`matchPartial`).
+        partial: bool,
+        /// Entries match in any order (`unorderedCompare`).
+        unordered: bool,
+        /// Entries match only where they stand (`matchByExactPositions`).
+        exact: bool,
+    },
+    /// Input 0 a math read as a matrix, as a matrix input reads a value
+    /// ([`Engine::matrix_size`](crate::sym::Engine::matrix_size)): a
+    /// matrix itself, a tuple or vector a column, a transposed one a row,
+    /// anything else 1 by 1: a math input's `matrix` (#2996). One-way.
+    AsMatrix,
+    /// Input 0 a math: the list of how many rows and columns it has, read
+    /// as [`SymKind::AsMatrix`] reads it: a math input's `matrixSize`
+    /// (#2996). One-way.
+    MatrixSizeList,
     /// Input 0 a math: the tuple of a numeric square matrix's eigenvalues
     /// and its eigenvectors, each a list ([`crate::sym::eigen`]), both
     /// empty for anything else: an `<eigenDecomposition>`.
@@ -1120,6 +1161,7 @@ impl SymKind {
                 | SymKind::Letters
                 | SymKind::MathOperator
                 | SymKind::TextChoice { .. }
+                | SymKind::SizeText { .. }
                 | SymKind::TextOnBlank
                 | SymKind::Lorem
                 | SymKind::EmptyText
@@ -1159,7 +1201,9 @@ impl SymKind {
                 | SymKind::TallyDistinct { .. }
                 | SymKind::TextFind { .. }
                 | SymKind::TextEquals { .. }
+                | SymKind::TextListEquals { .. }
                 | SymKind::TextChoice { .. }
+                | SymKind::SizeText { .. }
                 | SymKind::TextPlace { .. }
                 | SymKind::TextOnBlank
                 | SymKind::TextNumber
@@ -1253,6 +1297,8 @@ impl SymKind {
                 | SymKind::Substitute { .. }
                 | SymKind::SetToList
                 | SymKind::EntriesList
+                | SymKind::AsMatrix
+                | SymKind::MatrixSizeList
                 | SymKind::Eigen
                 // Its first output, the matches.
                 | SymKind::MatchPattern { .. }
@@ -1420,8 +1466,12 @@ impl OpSpec {
             OpSpec::Sym(SymKind::MatrixSize { remembers, .. }) => 1 + *remembers as usize,
             OpSpec::Sym(SymKind::FractionPart { .. }) => 1,
             OpSpec::Sym(SymKind::TextEquals { .. }) => 2,
+            OpSpec::Sym(SymKind::TextListEquals { typed, n, .. }) => {
+                (if *typed == 0 { 1 } else { *typed as usize }) + *n as usize
+            }
             OpSpec::Sym(SymKind::TextChoice { n }) => 2 + 2 * *n as usize,
             OpSpec::Sym(SymKind::TextPlace { n }) => 1 + *n as usize,
+            OpSpec::Sym(SymKind::SizeText { .. }) => 2,
             OpSpec::Sym(SymKind::MathPlace { n }) => 1 + *n as usize,
             OpSpec::Sym(SymKind::NumberPlace { n }) => 1 + *n as usize,
             OpSpec::Sym(SymKind::TextOnBlank) => 2,
@@ -1451,7 +1501,13 @@ impl OpSpec {
             // math-operators group
             OpSpec::Sym(SymKind::SolveEquations) => 5,
             OpSpec::Sym(SymKind::Substitute { .. } | SymKind::SubstituteText { .. }) => 3,
-            OpSpec::Sym(SymKind::SetToList | SymKind::EntriesList | SymKind::Eigen) => 1,
+            OpSpec::Sym(
+                SymKind::SetToList
+                | SymKind::EntriesList
+                | SymKind::AsMatrix
+                | SymKind::MatrixSizeList
+                | SymKind::Eigen,
+            ) => 1,
             OpSpec::Sym(SymKind::MatchPattern { .. }) => 4,
             OpSpec::Sym(SymKind::SameFactoring { .. }) => 3,
             OpSpec::Sym(SymKind::SplitCount { .. }) => 1,
@@ -1720,9 +1776,18 @@ mod arity {
                 case_insensitive: false,
                 exact: false,
             }),
+            OpSpec::Sym(SymKind::TextListEquals {
+                typed: 0,
+                n: 2,
+                case_insensitive: false,
+                partial: true,
+                unordered: false,
+                exact: false,
+            }),
             OpSpec::Sym(SymKind::TextNumber),
             OpSpec::Sym(SymKind::TextChoice { n: 1 }),
             OpSpec::Sym(SymKind::TextPlace { n: 2 }),
+            OpSpec::Sym(SymKind::SizeText { percent: true }),
             OpSpec::Sym(SymKind::MathPlace { n: 2 }),
             OpSpec::Sym(SymKind::NumberPlace { n: 2 }),
             OpSpec::Sym(SymKind::TextOnBlank),
@@ -1766,6 +1831,8 @@ mod arity {
             }),
             OpSpec::Sym(SymKind::SetToList),
             OpSpec::Sym(SymKind::EntriesList),
+            OpSpec::Sym(SymKind::AsMatrix),
+            OpSpec::Sym(SymKind::MatrixSizeList),
             OpSpec::Sym(SymKind::Eigen),
             OpSpec::Sym(SymKind::MatchPattern {
                 opts: crate::sym::PatternOpts::default(),
@@ -1963,12 +2030,16 @@ mod arity {
                     SymKind::NumberPlace { .. } => 101,
                     SymKind::NotationText { .. } => 102,
                     SymKind::EntriesList => 103,
+                    SymKind::AsMatrix => 104,
+                    SymKind::MatrixSizeList => 105,
+                    SymKind::TextListEquals { .. } => 106,
+                    SymKind::SizeText { .. } => 107,
                 }
             }
             _ => return None,
         })
     }
-    const N_TAGS: usize = 132;
+    const N_TAGS: usize = 136;
 
     // Each operator binds, evaluates and inverts at the arity it declares,
     // so an arity group that disagrees with the operator's arms (an input

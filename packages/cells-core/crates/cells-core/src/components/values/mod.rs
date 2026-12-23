@@ -87,6 +87,7 @@ macro_rules! value_list {
         $module:ident: $tag:literal $(| $alt:literal)*, $names:ident, $item:ident of $kind:ident
         , role: $role:ident
         $(, over_value: $over:ident)?
+        $(, live: $live:ident, flags: [$($flag:ident),*])?
         $(, attributes { $($attrs:tt)* })? $(,)?
     ) => {
         pub(crate) mod $module {
@@ -95,7 +96,7 @@ macro_rules! value_list {
             component! {
                 $(#[$doc])*
                 tags: [$tag $(, $alt)*],
-                flags: [copyable, internal],
+                flags: [copyable, internal $($(, $flag)*)?],
                 roles: [$role],
                 $(over_value: $over,)?
                 // `<numberList extend="$A.matrixSize"/>`: the value is
@@ -120,6 +121,7 @@ macro_rules! value_list {
                     item: $item,
                     values: $item of $kind, max_by: maxNumber, entries: children,
                     rendered: true,
+                    $(live: $live,)?
                 }
                 alternate_names {
                     // A `<list>`'s count (LISTS-1.8).
@@ -180,6 +182,38 @@ value_list! {
     /// ...).
     boolean_list: "booleanList", booleans, boolean of Boolean,
     role: BooleanValues,
+}
+
+value_list! {
+    /// What a `$ref` child naming a capped list prop of numbers shows as
+    /// (`$s.values` of a selection with a computed `numToSelect`, ADR
+    /// 0041 decision 2): a number list of its entries whose live length,
+    /// `numComponents`, is the referent's; the build makes it, no author.
+    capped_number_list: "numberList", numbers, number of Number,
+    role: CappedNumberValues,
+    live: numComponents, flags: [generated],
+}
+
+value_list! {
+    /// As a capped number list ([`capped_number_list`]), of maths.
+    capped_math_list: "mathList", maths, math of Math,
+    role: CappedMathValues,
+    live: numComponents, flags: [generated],
+}
+
+value_list! {
+    /// As a capped number list ([`capped_number_list`]), of texts (a
+    /// choice input's `selectedValues`).
+    capped_text_list: "textList", texts, text of Text,
+    role: CappedTextValues,
+    live: numComponents, flags: [generated],
+}
+
+value_list! {
+    /// As a capped number list ([`capped_number_list`]), of booleans.
+    capped_boolean_list: "booleanList", booleans, boolean of Boolean,
+    role: CappedBooleanValues,
+    live: numComponents, flags: [generated],
 }
 
 /// Plans a value list's entries from its children (ADR 0041, decision 1:
@@ -524,7 +558,7 @@ pub(crate) mod evaluate {
             displayBlanks: display,
             // Attributes read back as the current core shows them (ADR 0124).
             format: echo_choice(&["text", "latex"]),
-            simplify: echo_choice(&["none", "full", "numbers", "numberspreserveorder=numbersPreserveOrder", "normalizeorder=normalizeOrder", "true", "false"]),
+            simplify: echo_choice(crate::components::values::math::SIMPLIFY),
             expand: echo("false"),
             renderMode: echo_choice(&["inline", "display"]),
             unordered: echo("false"),
@@ -882,7 +916,7 @@ pub(crate) mod clamp_number {
             value: computed(OpSpec::Min, [atLeastLower, upperValue]) { rendered },
             // Attributes read back as the current core shows them (ADR 0124).
             format: echo_choice(&["text", "latex"]),
-            simplify: echo_choice(&["none", "full", "numbers", "numberspreserveorder=numbersPreserveOrder", "normalizeorder=normalizeOrder", "true", "false"]),
+            simplify: echo_choice(crate::components::values::math::SIMPLIFY),
             expand: echo("false"),
             renderMode: echo_choice(&["inline", "display"]),
             createVectors: echo("false"),

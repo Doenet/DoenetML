@@ -1,11 +1,9 @@
 {
     "reference/textInput.mdx#08213df71f": {
         "ref": "#2995, #2984, #3611",
-        "reason": "width is unsupported, and a text input has no prefill, expanded, width, labelIsName or draggable property",
+        "reason": "width is unsupported, and a text input has no expanded, width, labelIsName or draggable property",
         "fails": [
-            "after the load: $ti.prefill is",
             "after the load: $ti.draggable is",
-            "after the load: unexpected error cells-unknown-prop at \"$ti.prefill\"",
             "after the load: unexpected error cells-unknown-prop at \"$ti.draggable\""
         ]
     },
