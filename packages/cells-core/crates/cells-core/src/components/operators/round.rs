@@ -43,6 +43,8 @@ component! {
         ..anchor
     }
     attributes {
+        // How its value is typeset, as a `<math>`'s.
+        renderMode: Choice(&["inline", "display"]),
         numDecimals: Scalar,
         numDigits: Scalar,
     }

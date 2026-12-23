@@ -27,10 +27,6 @@
         "ref": "#2999",
         "reason": "cells-unsupported-attribute: attribute 'extrapolateBackward' is not supported on <curve> in this core: nothing reads it, so the tag is made without it"
     },
-    "reference/curve.mdx#72029cfb0b": {
-        "ref": "#3163",
-        "reason": "cells-unknown-prop: component 'curve1' has no prop 'numDimensions'"
-    },
     "reference/curve.mdx#78401246ba": {
         "ref": "#3163",
         "reason": "cells-unsupported: unsupported: '$curve1.controlPoints': both of a curve's control vectors or points at a through point, or all of them: name a side's (previousControlPoints, nextControlPoints)"

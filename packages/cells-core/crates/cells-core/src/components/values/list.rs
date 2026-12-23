@@ -326,6 +326,11 @@ pub(crate) fn refuses(written: &str, item: ComponentType) -> Option<Error> {
     if *t == "math" && item.def().default_prop.is_none() && item.prop_index("math").is_some() {
         return None;
     }
+    // An object or notation with no value (a `<line>`, an `<m>`) among
+    // booleans is false, with a warning, as in a `<boolean>` (#3163).
+    if *t == "boolean" && crate::components::values::boolean::valueless(item.tag()) {
+        return None;
+    }
     // A component whose value is a text (a `<label>`) among texts is that
     // text, as a `<text>` reads it (#3163).
     if *t == "text"

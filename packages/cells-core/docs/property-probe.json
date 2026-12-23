@@ -5,16 +5,16 @@
         "deferred": ["doenetML (#4057)"],
         "deferred_properties": 269,
         "missing_by_kind": {
-            "attribute echo": 96,
-            "computed": 633,
+            "attribute echo": 95,
+            "computed": 630,
             "meta": 61,
             "style": 41
         },
-        "missing_properties": 831,
+        "missing_properties": 827,
         "probed_tags": 269,
         "properties": 6164,
         "property_errors": 15,
-        "refused_attributes": 1014,
+        "refused_attributes": 938,
         "schema_tags_not_in_cells": ["else", "asList", "response"],
         "shared_tags": 269,
         "unnamed_tags": [
@@ -46,7 +46,6 @@
                 "format",
                 "simplify",
                 "expand",
-                "renderMode",
                 "unordered",
                 "createVectors",
                 "createIntervals",
@@ -63,11 +62,7 @@
                 "style": ["completedColorRequiresCredit"]
             },
             "properties": 33,
-            "refused": [
-                "displayDigitsForCreditAchieved",
-                "level",
-                "isDistractor"
-            ]
+            "refused": ["isDistractor"]
         },
         "alert": {
             "attributes": 6,
@@ -244,7 +239,7 @@
                 "style": ["completedColorRequiresCredit"]
             },
             "properties": 33,
-            "refused": ["displayDigitsForCreditAchieved", "level"]
+            "refused": []
         },
         "atom": {
             "attributes": 13,
@@ -411,7 +406,6 @@
         "cardSort": {
             "attributes": 22,
             "missing": {
-                "attribute echo": ["displayDigitsForCreditAchieved"],
                 "computed": [
                     "submitLabel",
                     "label",
@@ -420,11 +414,7 @@
                 ]
             },
             "properties": 37,
-            "refused": [
-                "disableAfterCorrect",
-                "displayDigitsForResponses",
-                "displayDigitsForCreditAchieved"
-            ]
+            "refused": ["disableAfterCorrect", "displayDigitsForResponses"]
         },
         "cascade": {
             "attributes": 16,
@@ -440,7 +430,7 @@
                 "computed": ["submitLabel"]
             },
             "properties": 20,
-            "refused": ["displayDigitsForCreditAchieved"]
+            "refused": []
         },
         "case": {
             "attributes": 6,
@@ -471,7 +461,6 @@
                 "format",
                 "simplify",
                 "expand",
-                "renderMode",
                 "unordered",
                 "createVectors",
                 "createIntervals",
@@ -683,7 +672,6 @@
                 "format",
                 "simplify",
                 "expand",
-                "renderMode",
                 "unordered",
                 "createVectors",
                 "createIntervals",
@@ -755,7 +743,7 @@
                 "computed": ["submitLabel"]
             },
             "properties": 19,
-            "refused": ["displayDigitsForCreditAchieved"]
+            "refused": []
         },
         "conditionalContent": {
             "attributes": 7,
@@ -824,7 +812,6 @@
                 "format",
                 "simplify",
                 "expand",
-                "renderMode",
                 "createVectors",
                 "createIntervals",
                 "functionSymbols",
@@ -865,7 +852,6 @@
             "refused": [
                 "disabled",
                 "format",
-                "renderMode",
                 "unordered",
                 "createVectors",
                 "createIntervals",
@@ -944,7 +930,7 @@
                 "style": ["completedColorRequiresCredit"]
             },
             "properties": 33,
-            "refused": ["displayDigitsForCreditAchieved", "level"]
+            "refused": []
         },
         "delete": {
             "attributes": 6,
@@ -1009,13 +995,13 @@
                 "computed": ["submitLabel"]
             },
             "properties": 19,
-            "refused": ["displayDigitsForCreditAchieved"]
+            "refused": []
         },
         "document": {
             "attributes": 11,
             "missing": {},
             "properties": 16,
-            "refused": ["displayDigitsForCreditAchieved", "xmlns"]
+            "refused": []
         },
         "eigenDecomposition": {
             "attributes": 11,
@@ -1214,7 +1200,6 @@
             "refused": [
                 "disabled",
                 "format",
-                "renderMode",
                 "unordered",
                 "createVectors",
                 "createIntervals",
@@ -1231,7 +1216,7 @@
                 "style": ["completedColorRequiresCredit"]
             },
             "properties": 33,
-            "refused": ["displayDigitsForCreditAchieved", "level"]
+            "refused": []
         },
         "exercise": {
             "attributes": 34,
@@ -1239,11 +1224,7 @@
                 "style": ["completedColorRequiresCredit"]
             },
             "properties": 33,
-            "refused": [
-                "displayDigitsForCreditAchieved",
-                "level",
-                "isDistractor"
-            ]
+            "refused": ["isDistractor"]
         },
         "exercises": {
             "attributes": 34,
@@ -1251,7 +1232,7 @@
                 "style": ["completedColorRequiresCredit"]
             },
             "properties": 33,
-            "refused": ["displayDigitsForCreditAchieved", "level"]
+            "refused": []
         },
         "extractMath": {
             "attributes": 31,
@@ -1266,7 +1247,6 @@
                 "format",
                 "simplify",
                 "expand",
-                "renderMode",
                 "unordered",
                 "createVectors",
                 "createIntervals",
@@ -1326,7 +1306,6 @@
                 "format",
                 "simplify",
                 "expand",
-                "renderMode",
                 "unordered",
                 "createVectors",
                 "createIntervals",
@@ -1411,7 +1390,6 @@
             "refused": [
                 "disabled",
                 "format",
-                "renderMode",
                 "unordered",
                 "createVectors",
                 "createIntervals",
@@ -1627,7 +1605,7 @@
                 "computed": ["submitLabel"]
             },
             "properties": 19,
-            "refused": ["displayDigitsForCreditAchieved"]
+            "refused": []
         },
         "ion": {
             "attributes": 9,
@@ -1764,7 +1742,6 @@
             "refused": [
                 "disabled",
                 "format",
-                "renderMode",
                 "unordered",
                 "createVectors",
                 "createIntervals",
@@ -1789,7 +1766,7 @@
                 "computed": ["submitLabel"]
             },
             "properties": 20,
-            "refused": ["displayDigitsForCreditAchieved"]
+            "refused": []
         },
         "line": {
             "attributes": 25,
@@ -1848,7 +1825,7 @@
         "m": {
             "attributes": 10,
             "missing": {
-                "computed": ["anchor", "math"],
+                "computed": ["anchor"],
                 "meta": ["draggable"]
             },
             "properties": 17,
@@ -1893,11 +1870,7 @@
                 ]
             },
             "properties": 37,
-            "refused": [
-                "disableAfterCorrect",
-                "displayDigitsForResponses",
-                "displayDigitsForCreditAchieved"
-            ]
+            "refused": ["disableAfterCorrect", "displayDigitsForResponses"]
         },
         "math": {
             "attributes": 29,
@@ -1995,7 +1968,6 @@
             "refused": [
                 "disabled",
                 "format",
-                "renderMode",
                 "unordered",
                 "createVectors",
                 "createIntervals",
@@ -2052,7 +2024,6 @@
             "refused": [
                 "disabled",
                 "format",
-                "renderMode",
                 "unordered",
                 "createVectors",
                 "createIntervals",
@@ -2074,7 +2045,6 @@
             "refused": [
                 "disabled",
                 "format",
-                "renderMode",
                 "unordered",
                 "createVectors",
                 "createIntervals",
@@ -2105,7 +2075,6 @@
             "refused": [
                 "disabled",
                 "format",
-                "renderMode",
                 "unordered",
                 "createVectors",
                 "createIntervals",
@@ -2127,7 +2096,6 @@
             "refused": [
                 "disabled",
                 "format",
-                "renderMode",
                 "unordered",
                 "createVectors",
                 "createIntervals",
@@ -2207,7 +2175,7 @@
                 "style": ["completedColorRequiresCredit"]
             },
             "properties": 33,
-            "refused": ["displayDigitsForCreditAchieved", "level"]
+            "refused": []
         },
         "number": {
             "attributes": 19,
@@ -2224,7 +2192,7 @@
                 "style": ["completedColorRequiresCredit"]
             },
             "properties": 33,
-            "refused": ["displayDigitsForCreditAchieved", "level"]
+            "refused": []
         },
         "odeSystem": {
             "attributes": 20,
@@ -2240,7 +2208,7 @@
                 "computed": ["submitLabel"]
             },
             "properties": 19,
-            "refused": ["displayDigitsForCreditAchieved"]
+            "refused": []
         },
         "option": {
             "attributes": 8,
@@ -2288,7 +2256,7 @@
                 "computed": ["submitLabel"]
             },
             "properties": 20,
-            "refused": ["displayDigitsForCreditAchieved"]
+            "refused": []
         },
         "page": {
             "attributes": 6,
@@ -2318,7 +2286,7 @@
         "parabola": {
             "attributes": 30,
             "missing": {
-                "computed": ["parMax", "parMin", "throughPoints"],
+                "computed": ["throughPoints"],
                 "meta": ["draggable"]
             },
             "properties": 37,
@@ -2344,7 +2312,7 @@
                 "style": ["completedColorRequiresCredit"]
             },
             "properties": 33,
-            "refused": ["displayDigitsForCreditAchieved", "level"]
+            "refused": []
         },
         "parsons": {
             "attributes": 13,
@@ -2360,7 +2328,7 @@
                 "style": ["completedColorRequiresCredit"]
             },
             "properties": 33,
-            "refused": ["displayDigitsForCreditAchieved", "level"]
+            "refused": []
         },
         "pegboard": {
             "attributes": 11,
@@ -2542,8 +2510,7 @@
                 "colorCorrectness",
                 "disableAfterCorrect",
                 "submitLabel",
-                "displayDigitsForResponses",
-                "displayDigitsForCreditAchieved"
+                "displayDigitsForResponses"
             ]
         },
         "problem": {
@@ -2552,11 +2519,7 @@
                 "style": ["completedColorRequiresCredit"]
             },
             "properties": 33,
-            "refused": [
-                "displayDigitsForCreditAchieved",
-                "level",
-                "isDistractor"
-            ]
+            "refused": ["isDistractor"]
         },
         "problems": {
             "attributes": 34,
@@ -2564,7 +2527,7 @@
                 "style": ["completedColorRequiresCredit"]
             },
             "properties": 33,
-            "refused": ["displayDigitsForCreditAchieved", "level"]
+            "refused": []
         },
         "product": {
             "attributes": 30,
@@ -2577,7 +2540,6 @@
             "refused": [
                 "disabled",
                 "format",
-                "renderMode",
                 "unordered",
                 "createVectors",
                 "createIntervals",
@@ -2596,7 +2558,7 @@
                 "style": ["completedColorRequiresCredit"]
             },
             "properties": 30,
-            "refused": ["displayDigitsForCreditAchieved", "level"]
+            "refused": []
         },
         "q": {
             "attributes": 6,
@@ -2612,11 +2574,7 @@
                 "style": ["completedColorRequiresCredit"]
             },
             "properties": 33,
-            "refused": [
-                "displayDigitsForCreditAchieved",
-                "level",
-                "isDistractor"
-            ]
+            "refused": ["isDistractor"]
         },
         "ray": {
             "attributes": 22,
@@ -2760,7 +2718,6 @@
                 "format",
                 "simplify",
                 "expand",
-                "renderMode",
                 "unordered",
                 "createVectors",
                 "createIntervals",
@@ -2857,7 +2814,7 @@
                 "style": ["completedColorRequiresCredit"]
             },
             "properties": 33,
-            "refused": ["displayDigitsForCreditAchieved", "level"]
+            "refused": []
         },
         "select": {
             "attributes": 10,
@@ -2928,7 +2885,6 @@
                 "format",
                 "simplify",
                 "expand",
-                "renderMode",
                 "unordered",
                 "createVectors",
                 "createIntervals",
@@ -2986,7 +2942,6 @@
                 "format",
                 "simplify",
                 "expand",
-                "renderMode",
                 "unordered",
                 "createVectors",
                 "createIntervals",
@@ -3043,7 +2998,7 @@
                 "computed": ["submitLabel"]
             },
             "properties": 19,
-            "refused": ["displayDigitsForCreditAchieved"]
+            "refused": []
         },
         "split": {
             "attributes": 9,
@@ -3097,7 +3052,6 @@
             "refused": [
                 "disabled",
                 "format",
-                "renderMode",
                 "unordered",
                 "createVectors",
                 "createIntervals",
@@ -3114,7 +3068,7 @@
                 "computed": ["submitLabel"]
             },
             "properties": 19,
-            "refused": ["displayDigitsForCreditAchieved"]
+            "refused": []
         },
         "stickyGroup": {
             "attributes": 13,
@@ -3160,7 +3114,7 @@
                 "style": ["completedColorRequiresCredit"]
             },
             "properties": 33,
-            "refused": ["displayDigitsForCreditAchieved", "level"]
+            "refused": []
         },
         "subsetOfReals": {
             "attributes": 30,
@@ -3224,7 +3178,7 @@
                 "style": ["completedColorRequiresCredit"]
             },
             "properties": 33,
-            "refused": ["displayDigitsForCreditAchieved", "level"]
+            "refused": []
         },
         "sum": {
             "attributes": 30,
@@ -3237,7 +3191,6 @@
             "refused": [
                 "disabled",
                 "format",
-                "renderMode",
                 "unordered",
                 "createVectors",
                 "createIntervals",
@@ -3306,7 +3259,7 @@
                 "style": ["completedColorRequiresCredit"]
             },
             "properties": 33,
-            "refused": ["displayDigitsForCreditAchieved", "level"]
+            "refused": []
         },
         "term": {
             "attributes": 6,
@@ -3347,7 +3300,7 @@
                 "style": ["completedColorRequiresCredit"]
             },
             "properties": 33,
-            "refused": ["displayDigitsForCreditAchieved", "level"]
+            "refused": []
         },
         "title": {
             "attributes": 6,
@@ -3386,7 +3339,7 @@
                 "computed": ["submitLabel"]
             },
             "properties": 19,
-            "refused": ["displayDigitsForCreditAchieved"]
+            "refused": []
         },
         "updateValue": {
             "attributes": 18,
@@ -3408,7 +3361,6 @@
             "refused": [
                 "disabled",
                 "format",
-                "renderMode",
                 "unordered",
                 "createVectors",
                 "createIntervals",
@@ -3557,7 +3509,6 @@
                 "format",
                 "simplify",
                 "expand",
-                "renderMode",
                 "unordered",
                 "createVectors",
                 "createIntervals",
