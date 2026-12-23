@@ -1220,6 +1220,10 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
             let vals: Vec<f64> = inputs.iter().map(|c| cells[c.index()]).collect();
             out[0] = engine.pack(&vals).to_value();
         }
+        SymKind::Domains { .. } => {
+            let vals: Vec<f64> = inputs.iter().map(|c| cells[c.index()]).collect();
+            out[0] = engine.domains(&vals).to_value();
+        }
         SymKind::Tuple { kinds, .. }
         | SymKind::ListOf { kinds, .. }
         | SymKind::ListJoin { kinds, .. } => {

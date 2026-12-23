@@ -480,8 +480,8 @@ expectedFailures:
             - 'after step 4 (typeMath): unexpected info doenet-i0018 at "$pg.vertices[$n]"'
             - 'after step 4 (typeMath): unexpected info doenet-i0018 at "$pg.vertices[2][$n]"'
     cells:
-        ref: "#3447"
-        reason: "an index into vertices gives that vertex's first coordinate, not the vertex"
+        ref: "#3447, #3949 (decided 2026-12-21; ADR 0013)"
+        reason: "a vertex the index names nothing for shows as ( ＿, ＿ ), not ＿; and the decided i0054 info is at each reference"
         fails:
             - 'after the load: unexpected info doenet-i0054 at "$pg.vertices[$n]"'
             - 'after the load: unexpected info doenet-i0054 at "$pg.vertices[2][$n]"'

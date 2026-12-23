@@ -1185,6 +1185,15 @@ pub(crate) const DERIVED: &[Derived] = &[
         "displayDigitsForCreditAchieved",
         "3",
     ),
+    // A function's variables as a list (`$f.variables[2]`), as the current
+    // core's `variables`: its variable, or the entries of the tuple of them
+    // a function of several takes.
+    shape_row(
+        &[ComponentType::Function, ComponentType::Derivative],
+        "variables",
+        SymKind::EntriesList,
+        &["variablesExpr"],
+    ),
     echo(FUNCTIONS, "xScale", "1"),
     echo(FUNCTIONS, "yScale", "1"),
     echo(

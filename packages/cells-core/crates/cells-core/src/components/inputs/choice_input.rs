@@ -109,6 +109,8 @@ component! {
         immediateValueChanged: valueChanged,
         numValues: numSelectedIndices,
         values: selectedValues,
+        // What the current core records when its answer is submitted.
+        valueToRecordOnSubmit: selectedIndices,
     }
     // Whether a renderer shows it as a dropdown.
     presentation { inline, placeHolder }

@@ -996,10 +996,11 @@ pub mod response {
         default_prop: value,
         // A list of texts marked isResponse (#3668): its
         // entries, live and as submitted, one cell each; `response` and
-        // `submitted` are then the entries joined. Empty otherwise.
-        sequence: [responseEntries, submittedEntries]
-            quiet [responseEntries, submittedEntries]
-            written [submittedEntries],
+        // `submitted` are then the entries joined. Of booleans: the same,
+        // in `responseFlags` and `submittedFlags`. Empty otherwise.
+        sequence: [responseEntries, submittedEntries, responseFlags, submittedFlags]
+            quiet [responseEntries, submittedEntries, responseFlags, submittedFlags]
+            written [submittedEntries, submittedFlags],
         props {
             response: by_planner { read_by_action },
             // A submit writes it (its answer's `submitAnswer`).
@@ -1019,6 +1020,7 @@ pub mod response {
         let at = Props::AT;
         let mut requests = vec![view.request(at.submitted, view.value(at.response))];
         requests.extend(view.copy_sequence(0, 1));
+        requests.extend(view.copy_sequence(2, 3));
         requests
     }
 }

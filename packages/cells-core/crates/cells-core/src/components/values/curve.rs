@@ -48,6 +48,10 @@ component! {
         domainMax: by_planner,
         domainMinClosed: by_planner,
         domainMaxClosed: by_planner,
+        // Its domain as the current core's `domain`: an interval, or one
+        // per variable (`$f.domain[1]`), from the four props above or a
+        // function of several variables' domains.
+        domain: by_planner,
         xmin: by_planner { rendered },
         xmax: by_planner { rendered },
         // 1 when the function has a curve, 0 when it has none (it takes
@@ -481,6 +485,13 @@ fn domains_expr(ports: Vec<Port>) -> Wire {
     Wire::computed(OpSpec::Sym(SymKind::Pack { n }), ports)
 }
 
+/// A function's `domain` prop from its domains, four ports per variable
+/// (`SymKind::Domains`).
+fn domain_of(ports: Vec<Port>) -> Wire {
+    let n = u8::try_from(ports.len() / 4).expect("a function of at most 63 variables");
+    Wire::computed(OpSpec::Sym(SymKind::Domains { n }), ports)
+}
+
 /// The x-range a curve is sampled over: the graph's it sits in, else
 /// [-10, 10].
 pub(crate) fn graph_range(ctx: &PlanCtx<'_, '_>) -> [Wire; 2] {
@@ -805,6 +816,7 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
             numOutputs: ev.num_outputs,
             variablesExpr: variables,
             multiExpr: Wire::own(at.expr),
+            domain: domain_of(all.clone()),
             domainsExpr: domains_expr(all),
         });
         return Ok(wiring);
@@ -902,6 +914,12 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
         numOutputs: ev.num_outputs,
         variablesExpr: Wire::own(at.variable),
         multiExpr: Wire::absent(),
+        domain: domain_of(vec![
+            at.domainMin,
+            at.domainMax,
+            at.domainMinClosed,
+            at.domainMaxClosed,
+        ]),
         domainsExpr: Wire::absent(),
     });
     Ok(wiring)
@@ -1088,6 +1106,12 @@ fn plan_interpolated(
         numOutputs: ev.num_outputs,
         variablesExpr: Wire::own(at.variable),
         multiExpr: Wire::absent(),
+        domain: domain_of(vec![
+            at.domainMin,
+            at.domainMax,
+            at.domainMinClosed,
+            at.domainMaxClosed,
+        ]),
         domainsExpr: Wire::absent(),
     });
     Ok(wiring)
