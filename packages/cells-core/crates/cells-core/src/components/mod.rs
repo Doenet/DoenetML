@@ -537,6 +537,7 @@ component_types! {
     /// `<substitute type="text">`: a text with a match replaced.
     SubstituteText => operators::substitute::text::DEFINITION,
     Split => operators::split::DEFINITION,
+    TextPieces => operators::split::pieces::DEFINITION,
     Series => operators::series::DEFINITION,
     // structure-pages group
     /// `<paginator>`: a block showing one of its children at a time.
@@ -2430,7 +2431,10 @@ mod tests {
         // `read_as_operand`: a one-input operator over math read as its
         // operand's text is, by the `format`, `splitSymbols` and the like
         // the operator writes, as a `<math>`'s are (#2986).
-        const PLAN_CTX_METHODS: usize = 140;
+        // `expr_is_numeric`: whether a tuple's entry is lowered, so a
+        // simplify reaches a symbolic one alone (CORE-REQUESTS 138, 139).
+        // `ref_prop_name`: the prop a reference reads, by name.
+        const PLAN_CTX_METHODS: usize = 142;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

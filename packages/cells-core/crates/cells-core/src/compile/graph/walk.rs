@@ -573,6 +573,24 @@ impl<'c> Stamp<'c> {
             }
             let spec = crate::components::derived::DERIVED[op as usize].spec;
             let node = self.op(t, spec, inputs);
+            // A text's piece by its index (`$t.words[2]`, #2988), as a
+            // build takes it.
+            if let Some(by) = crate::components::derived::pieces_split(op)
+                && let [entry] = &entries[..]
+            {
+                let (index, index_label) = if entry.index.is_dynamic() {
+                    let (index, index_label) = self.dynamic_index(&entry.index, t);
+                    (self.or_missing(index), index_label)
+                } else {
+                    let k = self.index_value(&entry.index, t);
+                    (self.constant(k as f64), Label::new())
+                };
+                let how = self.constant(by.code());
+                let s = self.op(t, OpSpec::Sym(SymKind::SplitPiece), vec![node, index, how]);
+                self.label(s, node, &label);
+                self.label(s, index, &index_label);
+                return (vec![Some(s)], Label::new());
+            }
             if crate::components::derived::indexed_in_handle(op) {
                 let (mut nodes, mut label) = (vec![Some(node)], label);
                 for entry in &entries {

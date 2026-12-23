@@ -38,6 +38,7 @@ a copy of a list whose count only a build knows: cells 30 · essential 2 · cons
 a point in each iteration, and a collected point: cells 36 · essential 6 · constant 24 · instrs 6 · components 15
 a list of texts in a math is refused: cells 12 · essential 0 · constant 12 · instrs 0 · components 5
 a tuple holds its entries: cells 19 · essential 0 · constant 19 · instrs 0 · components 5
+a simplified tuple simplifies its entries: cells 34 · essential 7 · constant 20 · instrs 7 · components 8
 an entry follows what it reads: cells 13 · essential 1 · constant 8 · instrs 4 · components 5
 a tuple writes each entry it changes: cells 49 · essential 21 · constant 13 · instrs 15 · components 12
 an index or an entry's name is that entry: cells 39 · essential 7 · constant 24 · instrs 8 · components 14

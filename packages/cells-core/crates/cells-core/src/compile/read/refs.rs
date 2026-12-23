@@ -1881,6 +1881,7 @@ impl<'a> SourceReader<'a> {
                                 PropSel::At(PropAt::Position(_)) => true,
                                 PropSel::Derived { op, .. } => {
                                     crate::components::derived::indexed_in_handle(op)
+                                        || crate::components::derived::pieces_split(op).is_some()
                                 }
                                 _ => false,
                             };
