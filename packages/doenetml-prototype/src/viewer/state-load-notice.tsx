@@ -15,19 +15,30 @@ import {
  * worker refused as another core's or release's (#1944) is told of here
  * too, as `DocViewer` tells of a state in an older format.
  *
- * A live region always on the page, whose text is added only after it has
- * been through a commit of its own: text put on the page with its region
- * is not announced.
+ * `DoenetViewer`'s one `role="status"` region, which the document draws
+ * first inside `div.doenet-viewer` (`Document`), always on the page, and
+ * whose text is added only after it has been through a commit of its own:
+ * text put on the page with its region is not announced.
  */
-export function StateLoadNotice({
-    message,
-    held,
-    onReplace,
-}: {
+export type StateLoadNoticeValue = {
+    /** The host's words for why it could not give the saved work. */
     message: string | null;
+    /** Whether the reports are held back for it. */
     held: boolean;
+    /** The reader's choice to replace the saved work. */
     onReplace: () => void;
-}) {
+};
+
+/** What `DoenetML` has to say of the saved work (`useSpliceSavedState`),
+ * for the notice the document draws. */
+export const StateLoadNoticeContext = React.createContext<StateLoadNoticeValue>(
+    { message: null, held: false, onReplace: () => {} },
+);
+
+export function StateLoadNotice() {
+    const { message, held, onReplace } = React.useContext(
+        StateLoadNoticeContext,
+    );
     const t = useT();
     const dispatch = useAppDispatch();
     // Saved work the worker refused, as another core's or release's

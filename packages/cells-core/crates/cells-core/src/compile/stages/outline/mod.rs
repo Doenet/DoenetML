@@ -169,8 +169,8 @@ impl<'a> Outlining<'a> {
             container_copies: Vec::new(),
             grid_copies: Vec::new(),
             grids_made: false,
-            expanding: HashSet::new(),
-            expanded: HashSet::new(),
+            expanding: HashSet::default(),
+            expanded: HashSet::default(),
             repeat_copies: Vec::new(),
             repeat_items: Vec::new(),
             unnamed_refs: Vec::new(),
@@ -180,10 +180,10 @@ impl<'a> Outlining<'a> {
             over_values: Vec::new(),
             lists: Vec::new(),
             over_iterations: Vec::new(),
-            clone_stops: HashMap::new(),
-            ref_copies: HashSet::new(),
+            clone_stops: HashMap::default(),
+            ref_copies: HashSet::default(),
             parse_holders: blank_text::parse_holders(dast),
-            math_choices: HashMap::new(),
+            math_choices: HashMap::default(),
             blank_receiver: true,
             scientific_answer: false,
         }
@@ -306,7 +306,7 @@ impl<'a> Outlining<'a> {
     /// they stand: a container copy's clones before its own children.
     fn mark_superseded(&mut self) {
         for tpl in &mut self.settled.templates {
-            let mut superseded = std::collections::HashSet::new();
+            let mut superseded = crate::fx::HashSet::default();
             for el in &tpl.elems {
                 if el.children.len() < 2 {
                     continue;
@@ -1350,8 +1350,9 @@ impl<'a> Outlining<'a> {
                     // are written (#3694).
                     if matches!(tag, "shuffle" | "sort")
                         && owner.is_some_and(|o| {
-                            self.outlined(t).elems[o.index()].component_type
-                                == ComponentType::ChoiceInput
+                            self.outlined(t).elems[o.index()]
+                                .component_type
+                                .plays(Role::ImplicitChoiceInput)
                         })
                     {
                         let names: Vec<String> =
