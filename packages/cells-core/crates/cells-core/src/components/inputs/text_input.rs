@@ -63,8 +63,8 @@ component! {
         prefill: Text,
         bindValueTo: Ref,
         expanded: OptFlag,
-        width: Text,
-        height: Text,
+        width: Content,
+        height: Content,
     }
     actions {
         updateImmediateValue: update_immediate_value [Edit],
@@ -115,14 +115,44 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         (Some(_), None) => true,
         (None, _) => ctx.parent_flag("expanded"),
     };
-    let width = size(ctx, "width", attrs.width.as_deref(), expanded);
-    let height = size(ctx, "height", attrs.height.as_deref(), expanded);
+    // A size written as text is read here; one written with a reference
+    // where the document runs.
+    let literal = |v: &Option<ValueChildren>| match v.as_ref().map(|v| &v.value) {
+        Some(ChildValue::Text { text, .. }) => Some(Some(text.clone())),
+        Some(ChildValue::Blank) => Some(Some(String::new())),
+        Some(_) => None,
+        None => Some(None),
+    };
+    let (width_text, height_text) = (literal(&attrs.width), literal(&attrs.height));
+    let width = size(
+        ctx,
+        "width",
+        width_text.clone().flatten().as_deref(),
+        expanded,
+    );
+    let height = size(
+        ctx,
+        "height",
+        height_text.clone().flatten().as_deref(),
+        expanded,
+    );
     let sizes = Sizes {
         expanded,
         width: ctx.intern(&width),
         height: ctx.intern(&height),
     };
-    Ok(wiring_of(value, empty, sizes))
+    let mut wiring = wiring_of(value, empty, sizes);
+    let at = Props::PORTS;
+    for (name, text, written, port) in [
+        ("width", width_text, &attrs.width, at.width),
+        ("height", height_text, &attrs.height, at.height),
+    ] {
+        if let (None, Some(written)) = (text, written) {
+            let source = size_of_reference(ctx, &mut wiring, name, written, expanded)?;
+            wiring.replace(port, source);
+        }
+    }
+    Ok(wiring)
 }
 
 /// A text input's form: whether it is expanded, and its width and height
@@ -162,22 +192,7 @@ fn size(ctx: &mut PlanCtx<'_, '_>, name: &str, written: Option<&str>, expanded: 
         return default;
     };
     if name == "height" && !expanded {
-        ctx.warn_at_attribute(
-            name,
-            "doenet-w0217",
-            "The `height` attribute is ignored: a `<textInput>` reads it only when `expanded` is `true`, and here `expanded` is `false`",
-            &[
-                ("attribute", name.into()),
-                ("componentType", "textInput".into()),
-                ("mode", "expanded".into()),
-                ("values", "`true`".into()),
-                ("value", "false".into()),
-                (
-                    "written",
-                    ctx.written_attr_text("expanded").is_some().to_string(),
-                ),
-            ],
-        );
+        height_ignored(ctx);
     }
     // A percentage height, or a percentage width on a one-line input, is
     // a share of nothing fixed: it does nothing, a warning, and is ignored
@@ -216,6 +231,55 @@ fn size(ctx: &mut PlanCtx<'_, '_>, name: &str, written: Option<&str>, expanded: 
     format!("{}{unit}", number_text(v))
 }
 
+/// A `height` on a one-line input, which is drawn one line tall: a
+/// warning at it (DIAGNOSTICS-2.8).
+fn height_ignored(ctx: &mut PlanCtx<'_, '_>) {
+    ctx.warn_at_attribute(
+        "height",
+        "doenet-w0217",
+        "The `height` attribute is ignored: a `<textInput>` reads it only when `expanded` is `true`, and here `expanded` is `false`",
+        &[
+            ("attribute", "height".into()),
+            ("componentType", "textInput".into()),
+            ("mode", "expanded".into()),
+            ("values", "`true`".into()),
+            ("value", "false".into()),
+            (
+                "written",
+                ctx.written_attr_text("expanded").is_some().to_string(),
+            ),
+        ],
+    );
+}
+
+/// Size attribute `name` written with a reference (`width="$t.width"`):
+/// what it reads, in its normal form, read where the document runs
+/// (`SymKind::SizeText`), else the default, with no diagnostic, as the
+/// value can change (textInput.size, VALUES-1.1). A height on a one-line
+/// input is warned of, as a literal one is.
+fn size_of_reference(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    name: &str,
+    written: &ValueChildren,
+    expanded: bool,
+) -> Result<Source> {
+    if name == "height" && !expanded {
+        height_ignored(ctx);
+    }
+    let text = crate::components::values::text::text_of_children(ctx, wiring, written, None)?;
+    let text = wiring.hidden_wire(text);
+    let default = ctx.intern(default_size(name, expanded));
+    let default = wiring.hidden(Source::constant(default.to_value()));
+    Ok(Source::computed(
+        OpSpec::Sym(crate::program::SymKind::SizeText {
+            // a share of the width an expanded input fills
+            percent: name == "width" && expanded,
+        }),
+        vec![text, default],
+    ))
+}
+
 /// Size attribute `name` as written, in its normal form (`120px`), for a
 /// size with no percentage (a math input's `minWidth`, mathInput.min-width):
 /// one that can't be read, is negative or is a percentage is an error at
@@ -241,53 +305,8 @@ pub(crate) fn length(
     }
 }
 
-/// A size as a number and its unit, `px`, `%` or `em`: a bare number is
-/// pixels, and `in`, `cm`, `mm` and `pt` are converted to pixels at CSS's
-/// ratios. None for one that can't be read or is negative.
-pub(crate) fn read_size(text: &str) -> Option<(f64, &'static str)> {
-    let text = text.trim();
-    let b = text.as_bytes();
-    // A number, in scientific notation too (`1e2px`), as in CSS.
-    let mut end = usize::from(matches!(b.first(), Some(b'-' | b'+')));
-    while end < b.len() && (b[end].is_ascii_digit() || b[end] == b'.') {
-        end += 1;
-    }
-    if end < b.len() && matches!(b[end], b'e' | b'E') {
-        let mut k = end + 1;
-        if k < b.len() && matches!(b[k], b'-' | b'+') {
-            k += 1;
-        }
-        if k < b.len() && b[k].is_ascii_digit() {
-            while k < b.len() && b[k].is_ascii_digit() {
-                k += 1;
-            }
-            end = k;
-        }
-    }
-    let v: f64 = text[..end].parse().ok()?;
-    if !v.is_finite() || v < 0.0 {
-        return None;
-    }
-    let px = |k: f64| Some((v * k, "px"));
-    // A unit in any case, spelled short or out, after a space or not.
-    match text[end..].trim().to_ascii_lowercase().as_str() {
-        "" | "px" | "pixel" | "pixels" => px(1.0),
-        "%" => Some((v, "%")),
-        "em" => Some((v, "em")),
-        "in" | "inch" | "inches" => px(96.0),
-        "cm" | "centimeter" | "centimeters" => px(96.0 / 2.54),
-        "mm" | "millimeter" | "millimeters" => px(96.0 / 25.4),
-        "pt" => px(96.0 / 72.0),
-        _ => None,
-    }
-}
-
-/// A size's number as text, rounded past what a conversion's floating
-/// point leaves (`2.54cm` is `96`).
-fn number_text(v: f64) -> String {
-    let r = (v * 1e9).round() / 1e9;
-    format!("{r}")
-}
+pub(crate) use crate::program::text_ops::read_size;
+use crate::program::text_ops::size_number_text as number_text;
 
 /// What reference `p` binds the input to: the component it names, or,
 /// for one with no value of its own, what it stands in as (a group of

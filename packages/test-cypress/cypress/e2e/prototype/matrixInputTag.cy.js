@@ -84,12 +84,8 @@ describe("Prototype matrixInput tag Tests", { tags: ["@group2"] }, function () {
         cy.get("#mi table").should("not.have.attr", "aria-details");
     });
 
-    knownFailure(
-        "#2927",
-        "a matrix input takes no external label or shortDescription",
-        "matrixInput uses external labels and shortDescription fallback for table labelling",
-        () => {
-            loadPrototype(`
+    it("matrixInput uses external labels and shortDescription fallback for table labelling", () => {
+        loadPrototype(`
     <p><label name="matrixExternalLabel" for="$matExternal">Matrix A</label></p>
     <p><matrixInput name="matExternal" /></p>
 
@@ -101,17 +97,16 @@ describe("Prototype matrixInput tag Tests", { tags: ["@group2"] }, function () {
 
     `);
 
-            cy.get("#matrixExternalLabel").should("contain.text", "Matrix A");
+        cy.get("#matrixExternalLabel").should("contain.text", "Matrix A");
 
-            cy.get("#matExternal table")
-                .should("have.attr", "aria-labelledby", "matrixExternalLabel")
-                .and("not.have.attr", "aria-label");
+        cy.get("#matExternal table")
+            .should("have.attr", "aria-labelledby", "matrixExternalLabel")
+            .and("not.have.attr", "aria-label");
 
-            cy.get("#matFallback table")
-                .should("have.attr", "aria-label", "Matrix B")
-                .and("not.have.attr", "aria-labelledby");
-        },
-    );
+        cy.get("#matFallback table")
+            .should("have.attr", "aria-label", "Matrix B")
+            .and("not.have.attr", "aria-labelledby");
+    });
 
     it("a matrixInput's table is named by a <label for> written apart from it", () => {
         loadPrototype(`
@@ -125,12 +120,8 @@ describe("Prototype matrixInput tag Tests", { tags: ["@group2"] }, function () {
             .and("not.have.attr", "aria-label");
     });
 
-    knownFailure(
-        "#3348",
-        "the prototype has no labelPosition",
-        "labelPosition start and end",
-        () => {
-            loadPrototype(`
+    it("labelPosition start and end", () => {
+        loadPrototype(`
     <p>
     <matrixInput name="ml" labelPosition="start">
       <label>start</label>
@@ -144,17 +135,16 @@ describe("Prototype matrixInput tag Tests", { tags: ["@group2"] }, function () {
     </p>
     `);
 
-            cy.log("Start matrixInput: label before matrix input row");
-            cy.get("#ml-container")
-                .children()
-                .eq(0)
-                .should("have.attr", "id", "ml-label");
+        cy.log("Start matrixInput: label before matrix input row");
+        cy.get("#ml-container")
+            .children()
+            .eq(0)
+            .should("have.attr", "id", "ml-label");
 
-            cy.log("End matrixInput: label after matrix input row");
-            cy.get("#mr-container")
-                .children()
-                .last()
-                .should("have.attr", "id", "mr-label");
-        },
-    );
+        cy.log("End matrixInput: label after matrix input row");
+        cy.get("#mr-container")
+            .children()
+            .last()
+            .should("have.attr", "id", "mr-label");
+    });
 });

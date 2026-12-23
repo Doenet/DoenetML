@@ -282,6 +282,17 @@ steps:
           references:
               - { ref: $b.mean, value: 2 }
               - { ref: $b.variance, value: 0 }
+expectedFailures:
+    cells:
+        ref: "#3915"
+        reason: "a sampler has no means property: an error at the reference"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unknown-prop at "$a.means"'
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$a.means"'
+            - "after step 2 (typeMath): shows"
+            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$a.means"'
 ```
 
 ```yaml case
