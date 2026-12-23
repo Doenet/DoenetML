@@ -578,7 +578,6 @@ expectedFailures:
         ref: "#3579, #4237"
         reason: "a text's anchor, positionFromAnchor and draggable have no value, a position from an input isn't taken, and fixed and draggable aren't sent"
         fails:
-            - "renders t: movable"
             - "renders t: positionFromAnchor"
             - "renders u: movable"
             - "renders u: anchor"

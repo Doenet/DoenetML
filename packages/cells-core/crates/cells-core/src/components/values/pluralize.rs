@@ -38,6 +38,10 @@ component! {
         pluralForm: echo(""),
         ..anchor
     }
+    alternate_names {
+        // `$t.text` is its value, as a `<text>`'s.
+        text: value,
+    }
     attributes {
         pluralForm: Text,
         basedOnNumber: Scalar,

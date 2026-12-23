@@ -211,6 +211,10 @@ pub(in crate::build) struct Builder<'c> {
     /// Expanded choices, and the instance each choice component owns.
     pub(in crate::build) choice_insts: Vec<ChoiceInst>,
     pub(in crate::build) comp_choice: HashMap<CompIdx, usize>,
+    /// The math a point's coordinates are entries of, by the reference
+    /// and scope that name it (#3444): resolved once, so a drag writes
+    /// both coordinates through one value.
+    pub(in crate::build) coord_maths: HashMap<(RefId, ScopeId), SlotId>,
     /// A component standing for whichever branch a conditional content
     /// takes, an interface name -> the branches' components it stands for.
     pub(in crate::build) stand_ins: HashMap<CompIdx, Vec<CompIdx>>,
@@ -717,6 +721,7 @@ impl<'c> Builder<'c> {
             collect_copies: Vec::new(),
             choice_insts: Vec::new(),
             comp_choice: HashMap::default(),
+            coord_maths: HashMap::default(),
             stand_ins: HashMap::default(),
             shown_stand_ins: HashMap::default(),
             missing: None,
@@ -1609,6 +1614,11 @@ impl<'c> Builder<'c> {
                     Some(&first) => BuiltSource::Alias(first),
                     None => {
                         copies.insert(key, s);
+                        // The copy holds what it copies: a text or a math
+                        // as such, not the number a cell starts as.
+                        if let kind @ (ValueType::Math | ValueType::Text) = self.value_type(t) {
+                            self.typed_slots.push((s, kind));
+                        }
                         self.op_source(OpSpec::Copy, &[t])
                     }
                 };
@@ -2268,6 +2278,20 @@ impl<'c> Builder<'c> {
         }
         self.copy_into(inst.comp, referent);
         self.n_public[inst.comp.index()] = self.slots().n_public(referent) as u32;
+        // A flag written on the copy that holds it always is its own, not
+        // its referent's (#4557).
+        let n = self.slots().n_public(referent);
+        for k in 0..crate::components::HOLD_PROPS.len() {
+            let Some(pi) = component_type.hold_prop(k).filter(|&pi| pi < n) else {
+                continue;
+            };
+            let tpl = &self.compiled.plans.templates[inst.template.index()];
+            if matches!(tpl.plan(inst.elem).props.get(pi), Some(Source::Leaf(Leaf::Const(v))) if *v == 1.0)
+            {
+                let s = self.slot(inst.comp, pi);
+                self.set_source(s, BuiltSource::Const(1.0));
+            }
+        }
         Ok(())
     }
 

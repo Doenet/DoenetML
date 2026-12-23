@@ -105,16 +105,6 @@ steps:
     - { do: submit, name: a, expect: { shows: "[4] [graph] [answer] 3 0", diagnostics: [{ level: warning, marks: isresPoNse }] } }
     - { do: drag, name: P, to: [8, 9], expect: { diagnostics: [{ level: warning, marks: isresPoNse }] } }
     - { do: submit, name: a, expect: { shows: "[4] [graph] [answer] 8 1", diagnostics: [{ level: warning, marks: isresPoNse }] } }
-expectedFailures:
-    cells:
-        ref: "#2982"
-        reason: "isResponse is refused, so every reference is a response"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unsupported-attribute at "<math extend=\"$P.x\" isresPoNse />"'
-            - "after step 2 (submit): shows"
-            - "after step 4 (submit): shows"
-            - "after step 6 (submit): shows"
 ```
 
 ```yaml case
@@ -157,6 +147,29 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: no warning at "componentType=\"Point\""'
             - 'after the load: unexpected error cells-bad-collect-type at "componentType=\"Point\""'
+```
+
+```yaml case
+name: a module copy's declared attribute in another case is applied with a warning, for one release
+doenetML: <setup><module name="m"><moduleAttributes><number name="goalx">1</number></moduleAttributes><p>[$goalx]</p></module></setup><module copy="$m" goalX="3"/>
+expect:
+    shows: "[3]"
+    diagnostics:
+        - { level: warning, marks: goalX="3", code: doenet-w0197 }
+expectedFailures:
+    js:
+        ref: "#4461"
+        reason: "the warning marks the `<moduleAttributes>`, not the attribute"
+        fails:
+            - 'after the load: no warning at "goalX=\"3\""'
+            - 'after the load: unexpected warning doenet-w0197 at "<moduleAttributes>'
+    cells:
+        ref: "#4462"
+        reason: "the attribute is refused, an error at the tag, and the default kept"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "goalX=\"3\""'
+            - 'after the load: unexpected error doenet-e0004 at "<module copy=\"$m\" goalX=\"3\"/>"'
 ```
 
 ### NAMES-2.2: a name made of several words is camelCase
@@ -574,7 +587,6 @@ expectedFailures:
             - 'after the load: no error at "$l[2][1]"'
             - "after step 1 (drag): shows"
             - "after step 1 (drag): renders Q: coords"
-            - "after a save and reload: <graph>"
 ```
 
 ```yaml case
@@ -644,12 +656,6 @@ expectedFailures:
             - 'after the load: no warning at "<mathInput name=\"mf\" bindValueTo=\"$f[2]\"/>"'
             - 'after step 1 (typeMath): no warning at "<mathInput name=\"mf\" bindValueTo=\"$f[2]\"/>"'
             - 'after step 2 (typeMath): no warning at "<mathInput name=\"mf\" bindValueTo=\"$f[2]\"/>"'
-    cells:
-        ref: "#3462"
-        reason: "the changed entry is lost on a reload"
-        fails:
-            - "after a save and reload: it saves"
-            - 'after a save and reload: <span> (<document> (the document''s child 1)''s child 1)''s child 3 is {"element":"number","props":{"clickTarget":false,"text":"2"},"children":[]}, was {"element":"number","props":{"clickTarget":false,"text":"7"},"children":[]}'
 ```
 
 ```yaml case
@@ -851,6 +857,75 @@ expectedFailures:
             - 'after the load: unexpected error doenet-e0055 at "<module name=\"g\"'
 ```
 
+```yaml case
+name: an attribute on a module's definition that names its own attribute is an error, though one is written beside it
+doenetML: <setup><number name="xmin">-3</number></setup><module name="g" xmin="$xmin"><moduleAttributes><number name="xmin">1</number></moduleAttributes><p>$xmin</p></module><p>a</p>
+expect:
+    shows: 1 a
+    diagnostics:
+        - { level: error, marks: $xmin, code: doenet-e0055 }
+expectedFailures:
+    js:
+        ref: "#3233"
+        reason: "the error marks the `<moduleAttributes>`, not the attribute"
+        fails:
+            - 'after the load: no error at "$xmin"'
+            - 'after the load: unexpected error doenet-e0055 at "<moduleAttributes><number'
+    cells:
+        ref: "#4463"
+        reason: "the module attribute is blank, not its own value"
+        fails:
+            - "after the load: shows"
+```
+
+```yaml case
+name: an attribute on a module's definition sees what is written inside the module first
+doenetML: <number name="a">1</number><module name="g" xmin="$a"><moduleAttributes><number name="xmin">-10</number></moduleAttributes><number name="a">5</number><p>[$xmin]</p></module>
+expect: { shows: "1 5 [5]" }
+```
+
+```yaml case
+name: a copy of a module copy resolves each copy's attributes where that copy is written
+doenetML: <setup><module name="g"><moduleAttributes><number name="xmin">-10</number><number name="xmax">10</number></moduleAttributes><p>[$xmin, $xmax]</p></module></setup><problem><setup><number name="xmin">-3</number><number name="xmax">5</number></setup><module copy="$g" xmin="$xmin" name="m2"/><module copy="$m2" xmax="$xmax"/><module copy="$m2" xmin="$xmax"/></problem>
+expect: { shows: "[-3, 10] [-3, 5] [5, 10]" }
+```
+
+```yaml case
+principle: REFERENCES-1.8
+name: an extend of a copy's attribute keeps the value its reference found where the copy is written
+doenetML: <setup><module name="g"><moduleAttributes><number name="xmin">-10</number></moduleAttributes><p>[$xmin]</p></module></setup><problem name="prob"><setup><number name="xmin">-6</number></setup><module copy="$g" xmin="$xmin" name="m2"/></problem><section><setup><number name="xmin">99</number></setup><number extend="$prob.m2.xmin"/></section>
+expect: { shows: "[-6] -6" }
+```
+
+```yaml case
+principle: NAMES-1.2
+name: a copy's attribute naming a name both the module's definition and a component beside it have is ambiguous
+doenetML: <setup><number name="xmin">-3</number></setup><module name="g"><moduleAttributes><number name="xmin">-10</number></moduleAttributes><p>[$xmin]</p></module><module copy="$g" xmin="$xmin"/><p>$xmin</p>
+expect:
+    shows: "[-10] [＿] ⟦⟧ ⟦⟧"
+    diagnostics:
+        - { level: error, marks: $xmin, code: doenet-e0105 }
+        - { level: error, marks: $xmin, code: doenet-e0105 }
+```
+
+```yaml case
+principle: NAMES-1.2
+name: a copy's attribute naming a name both the module's definition and a group, a sequence or a list beside it have is ambiguous
+doenetML: |
+    <section><setup><group name="xmin"><number>-3</number></group></setup><module name="g"><moduleAttributes><number name="xmin">-10</number></moduleAttributes><p>[$xmin]</p></module><module copy="$g" xmin="$xmin"/><p>$xmin</p></section>
+    <section><setup><sequence name="xmin" from="-3" to="-3"/></setup><module name="g"><moduleAttributes><number name="xmin">-10</number></moduleAttributes><p>[$xmin]</p></module><module copy="$g" xmin="$xmin"/><p>$xmin</p></section>
+    <section><setup><list type="math" name="xmin">-3</list></setup><module name="g"><moduleAttributes><number name="xmin">-10</number></moduleAttributes><p>[$xmin]</p></module><module copy="$g" xmin="$xmin"/><p>$xmin</p></section>
+expect:
+    shows: "[-10] [＿] ⟦⟧ ⟦⟧ [-10] [＿] ⟦⟧ ⟦⟧ [-10] [＿] ⟦⟧ ⟦⟧"
+    diagnostics:
+        - { level: error, marks: $xmin, code: doenet-e0105 }
+        - { level: error, marks: $xmin, code: doenet-e0105 }
+        - { level: error, marks: $xmin, code: doenet-e0105 }
+        - { level: error, marks: $xmin, code: doenet-e0105 }
+        - { level: error, marks: $xmin, code: doenet-e0105 }
+        - { level: error, marks: $xmin, code: doenet-e0105 }
+```
+
 ### NAMES-1.6: content from another document is sealed
 
 **Rule.** Names inside content loaded with `copy="doenet:…"` are invisible to the document, and the
@@ -1015,7 +1090,6 @@ expectedFailures:
         reason: "a label with the point in an <m> is empty, and a label written from coords shows (2, 3) as text, not as math"
         fails:
             - "after the load: renders viaM: label"
-            - "after the load: renders ref: label"
 ```
 
 ```yaml case
@@ -1126,7 +1200,7 @@ expectedFailures:
         fails:
             - 'after the load: no info at "<select numToSelect=\"$s.sectionNumber\"><option><section/></option><option><p/></option></select>"'
             - 'after the load: no error at "$s.sectionNumber"'
-            - 'after the load: unexpected error cells-choice-domain at "<select numToSelect=\"$s.sectionNumber\">'
+            - "after the load: unexpected error cells-value-does-not-fit at \"<select numToSelect=\\\"$s.sectionNumber\\\"><option><section/"
 ```
 
 ```yaml case
@@ -1184,7 +1258,8 @@ expectedFailures:
         reason: "a reference to a group is refused"
         fails:
             - 'after the load: no error at "$s.sectionNumber"'
-            - 'after the load: unexpected error cells-uncopyable-type at "$g"'
+            - "after the load: showsOf p: it does not resolve (notFound)"
+            - "after the load: unexpected error doenet-e0005 at \"<section name=\\\"s\\\"><p name=\\\"p\\\">hi</p></section>\""
 ```
 
 ```yaml case
@@ -1224,8 +1299,8 @@ expectedFailures:
         reason: "a collect of sections is refused, and so is a repeat's count that is a section's number, a text"
         fails:
             - 'after the load: no error at "$s.sectionNumber"'
-            - 'after the load: unexpected error cells-bad-collect-type at "<collect from=\"$r\" componentType=\"section\"/>"'
             - 'after the load: unexpected error cells-value-does-not-fit at "<repeatForSequence name=\"r\"'
+            - "after the load: unexpected error cells-bad-collect-type at \"componentType=\\\"section\\\"\""
 ```
 
 ```yaml case
@@ -1284,7 +1359,6 @@ expectedFailures:
         reason: "a repeat over two references is refused"
         fails:
             - 'after the load: no error at "$s.ownNumber"'
-            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$s.ownNumber $s.ownNumber\" valueName=\"v\">'
 ```
 
 ```yaml case

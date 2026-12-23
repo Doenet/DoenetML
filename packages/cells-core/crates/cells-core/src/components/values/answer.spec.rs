@@ -638,6 +638,54 @@ spec! {
         expect { "a.credit" = 1 }
     }
 
+    // An award's own caseInsensitiveMatch, over its answer's
+    // (reference/award.mdx).
+    case "caseInsensitiveMatch on an award of a text answer" {
+        doenet r#"<answer name="a" type="text"><award>tTkLp</award></answer>
+                  <answer name="b" type="text"><award caseInsensitiveMatch>ttklp</award></answer>
+                  <answer name="c" type="text" caseInsensitiveMatch><award caseInsensitiveMatch="false">ttklp</award></answer>"#;
+        request { "a[1].value" = "ttklp", "b[1].value" = "TTKLP", "c[1].value" = "TTKLP" }
+        act("a", "submitAnswer")
+        act("b", "submitAnswer")
+        act("c", "submitAnswer")
+        expect { "a.credit" = 0, "b.credit" = 1, "c.credit" = 0 }
+        request { "a[1].value" = "tTkLp" }
+        act("a", "submitAnswer")
+        expect { "a.credit" = 1 }
+        diagnostics []
+    }
+
+    // An award's own splitSymbols and parseScientificNotation read its
+    // content, over its answer's (ADR 0098).
+    case "an award reads its content as it says" {
+        doenet r#"<answer name="a"><mathInput name="m1"/><award parseScientificNotation>2E3</award></answer>
+                  <answer name="b"><mathInput name="m2"/><award>2E3</award></answer>
+                  <answer name="c"><mathInput name="m3"/><award splitSymbols="false">xy</award></answer>
+                  <answer name="d" splitSymbols="false"><mathInput name="m4"/><award splitSymbols="true">xy</award></answer>"#;
+        request { "m1.expr" = "2000", "m2.expr" = "2000", "m3.expr" = "x y", "m4.expr" = "x y" }
+        act("a", "submitAnswer")
+        act("b", "submitAnswer")
+        act("c", "submitAnswer")
+        act("d", "submitAnswer")
+        expect { "a.credit" = 1, "b.credit" = 0, "c.credit" = 0, "d.credit" = 1 }
+        diagnostics []
+    }
+
+    // Maths match without regard to case as the current core's do: each
+    // side's symbols lower-cased (reference/award.mdx).
+    case "caseInsensitiveMatch on a math answer" {
+        doenet r#"<answer name="c"><award caseInsensitiveMatch>x^2</award></answer>
+                  <answer name="d" type="math" caseInsensitiveMatch>A + b</answer>
+                  <answer name="e"><award>x^2</award></answer>
+                  <answer name="f"><mathInput name="m"/><award caseInsensitiveMatch><when>$m = (Y, z)</when></award></answer>"#;
+        request { "c[1].expr" = "X^2", "d[1].expr" = "a + B", "e[1].expr" = "X^2", "m.expr" = "(y, Z)" }
+        act("c", "submitAnswer")
+        act("d", "submitAnswer")
+        act("e", "submitAnswer")
+        act("f", "submitAnswer")
+        expect { "c.credit" = 1, "d.credit" = 1, "e.credit" = 0, "f.credit" = 1 }
+    }
+
     case "a when may compare a text input with text" {
         doenet r#"<textInput name="ti"/>
                   <answer name="a"><award><when>$ti = rain</when></award></answer>"#;
@@ -1375,5 +1423,28 @@ spec! {
     case "the one input written in it takes its label" {
         doenet r#"<answer name="a1"><mathInput name="mi1"/><label>Enter x:</label><award>x</award></answer><text name="t">$mi1.label</text>"#;
         expect { "t.value" = "Enter x:" }
+    }
+
+    // A `<when>`'s own `matchPartial`.
+    case "matchPartial on a when" {
+        doenet r#"<answer name="a"><mathInput name="m"/><award><when matchPartial>$m = (x,y)</when></award></answer>
+                  <answer name="b"><mathInput name="n"/><award><when>$n = (x,y)</when></award></answer>"#;
+        request { "m.expr" = "(x,z)", "n.expr" = "(x,z)" }
+        act("a", "submitAnswer")
+        act("b", "submitAnswer")
+        expect { "a.credit" = 0.5, "b.credit" = 0 }
+    }
+
+    // A `<when>`'s value is whether all of it holds, its
+    // `fractionSatisfied` how much does (the current core's).
+    case "a partly satisfied when" {
+        doenet r#"<answer name="a"><mathInput name="m"/><award><when name="w" matchPartial>$m = (x,y)</when></award></answer>
+                  <p><boolean name="v">$w</boolean> <number name="f">$w.fractionSatisfied</number></p>"#;
+        request { "m.expr" = "(x,z)" }
+        act("a", "submitAnswer")
+        expect { "a.credit" = 0.5, "v.value" = 0, "f.value" = 0.5 }
+        request { "m.expr" = "(x,y)" }
+        act("a", "submitAnswer")
+        expect { "a.credit" = 1, "v.value" = 1, "f.value" = 1 }
     }
 }

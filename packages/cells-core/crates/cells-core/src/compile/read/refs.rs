@@ -659,6 +659,44 @@ impl<'a> SourceReader<'a> {
         }
     }
 
+    /// What a name after a point (`$l.points[1].x`, `$c.nextControls[2].xs`)
+    /// selects of it: a coordinate (`x`, `y`, `z`, `x1`.., or `1`, `2`),
+    /// or the whole point (`xs`, `coords`), or the coordinate an index
+    /// after those names (`.xs[1]`); none of the point's other props.
+    fn point_part(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        scope: ElemId,
+        name: StrId,
+        part: crate::dast::PathPart,
+        display: &dyn std::fmt::Display,
+    ) -> Result<Option<IndexPlan>> {
+        let d = self.dast;
+        let name = d.strings.get(name).trim();
+        let mut indices = d.part_indices(part);
+        let k = match name {
+            "x" | "x1" | "1" => 1,
+            "y" | "x2" | "2" => 2,
+            "z" | "x3" | "3" => 3,
+            "xs" | "coords" => {
+                let first = indices.next();
+                if indices.next().is_some() {
+                    return Err(Error::PathTooDeep(display.to_string()));
+                }
+                return match first {
+                    Some(expr) => Ok(Some(self.plan_entry_index(ar, t, scope, expr, display)?)),
+                    None => Ok(None),
+                };
+            }
+            _ => return Err(Error::PathTooDeep(display.to_string())),
+        };
+        if indices.next().is_some() {
+            return Err(Error::PathTooDeep(display.to_string()));
+        }
+        Ok(Some(IndexPlan::constant(k)))
+    }
+
     /// A permanent info at reference `m`, planned as `r` from template
     /// `t`, when an index of it is read from an input: some values the
     /// reader enters name nothing, and the reference is a blank then. It
@@ -1348,6 +1386,17 @@ impl<'a> SourceReader<'a> {
                             at = At::Elem(child);
                         }
                         At::Elem(e) => {
+                            // `$g.value` of a group of one: a prop the wrapper
+                            // lacks is its one component's; a setting of its
+                            // own (`hide`) stays its own (LISTS-2.4).
+                            let mut e = e;
+                            while !after_iface
+                                && let Some(child) = self.one_stood_for(ar, cur_t, e, names[i])
+                            {
+                                steps.push(Step::Elem(child));
+                                e = child;
+                                at = At::Elem(child);
+                            }
                             let component_type =
                                 self.outlined(cur_t).elems[e.index()].component_type;
                             let component_type = match self.outlined(cur_t).elems[e.index()].body {
@@ -1409,18 +1458,8 @@ impl<'a> SourceReader<'a> {
                                     (Some(expr), None) => {
                                         Some(self.plan_entry_index(ar, t, scope, expr, display)?)
                                     }
-                                    (None, Some(_)) if i + 2 == parts.len() => {
-                                        Some(IndexPlan::constant(
-                                            match d.strings.get(names[i + 1]).trim() {
-                                                "x" | "1" => 1,
-                                                "y" | "2" => 2,
-                                                _ => {
-                                                    return Err(Error::PathTooDeep(
-                                                        display.to_string(),
-                                                    ));
-                                                }
-                                            },
-                                        ))
+                                    (None, Some(&next)) if i + 2 == parts.len() => {
+                                        self.point_part(ar, t, scope, names[i + 1], next, &display)?
                                     }
                                     (None, None) => None,
                                     _ => return Err(Error::PathTooDeep(display.to_string())),
@@ -1495,18 +1534,8 @@ impl<'a> SourceReader<'a> {
                                     (Some(expr), None) => {
                                         Some(self.plan_entry_index(ar, t, scope, expr, display)?)
                                     }
-                                    (None, Some(_)) if i + 2 == parts.len() => {
-                                        Some(IndexPlan::constant(
-                                            match d.strings.get(names[i + 1]).trim() {
-                                                "x" | "1" => 1,
-                                                "y" | "2" => 2,
-                                                _ => {
-                                                    return Err(Error::PathTooDeep(
-                                                        display.to_string(),
-                                                    ));
-                                                }
-                                            },
-                                        ))
+                                    (None, Some(&next)) if i + 2 == parts.len() => {
+                                        self.point_part(ar, t, scope, names[i + 1], next, &display)?
                                     }
                                     (None, None) => None,
                                     _ => return Err(Error::PathTooDeep(display.to_string())),
@@ -1593,6 +1622,47 @@ impl<'a> SourceReader<'a> {
                                 (_, Some(k)) => (j < 2).then_some(PropSel::At(PropAt::Coord(k, j))),
                                 _ => None,
                             };
+                            // `$v.head.xs`, `$v.head.x`, `$c.center.coords`: a
+                            // name after a point-valued prop selects of that
+                            // point (#3163), as after a list's point.
+                            if point_parts
+                                && d.part_indices(part).next().is_none()
+                                && i + 2 == parts.len()
+                            {
+                                let whole_list = d.strings.get(names[i + 1]).trim() == "xs";
+                                let pick = self.point_part(
+                                    ar,
+                                    t,
+                                    scope,
+                                    names[i + 1],
+                                    parts[i + 1],
+                                    &display,
+                                )?;
+                                let n = match sel {
+                                    Some(s @ PropSel::Parts { .. }) => s.parts().len(),
+                                    _ => 2,
+                                };
+                                prop = match pick {
+                                    None => sel
+                                        .map(|s| match s {
+                                            PropSel::Parts { idx, len, .. } => PropSel::Parts {
+                                                idx,
+                                                len,
+                                                list: whole_list,
+                                            },
+                                            s => s,
+                                        })
+                                        .map(prop_of),
+                                    Some(index) => match index.entry_in(n) {
+                                        Some(k) => part_sel(k - 1).map(prop_of),
+                                        None => {
+                                            entries.push(EntryIndex { index, width: 1 });
+                                            sel.map(prop_of)
+                                        }
+                                    },
+                                };
+                                break;
+                            }
                             // `$l.point1[2]`: a coordinate of a point-valued prop.
                             if let (true, Some(expr)) = (point_parts, d.part_indices(part).next()) {
                                 if d.part_indices(part).nth(1).is_some() || i + 1 != parts.len() {
@@ -1630,9 +1700,32 @@ impl<'a> SourceReader<'a> {
                             if let Some(one) = sel.filter(|&s| in_handle(s))
                                 && d.part_indices(part).next().is_some()
                             {
-                                if i + 1 != parts.len() {
-                                    return Err(Error::PathTooDeep(display.to_string()));
-                                }
+                                // `$eig.eigenvectors[1].x`: a coordinate of
+                                // an entry by its name, where the type names
+                                // them (the current core's `indexAliases`).
+                                let coord = match parts.get(i + 1) {
+                                    None => None,
+                                    Some(&next)
+                                        if i + 2 == parts.len()
+                                            && d.part_indices(part).count() == 1
+                                            && d.part_indices(next).next().is_none()
+                                            && component_type.entries_name_coords(name) =>
+                                    {
+                                        match d.strings.get(names[i + 1]).trim() {
+                                            "x" => Some(1),
+                                            "y" => Some(2),
+                                            "z" => Some(3),
+                                            _ => {
+                                                return Err(Error::PathTooDeep(
+                                                    display.to_string(),
+                                                ));
+                                            }
+                                        }
+                                    }
+                                    Some(_) => {
+                                        return Err(Error::PathTooDeep(display.to_string()));
+                                    }
+                                };
                                 // A number or a boolean is a sequence of one: a
                                 // literal index past it names nothing, an error
                                 // at load (NAMES-1.3, DIAGNOSTICS-2.7).
@@ -1661,6 +1754,12 @@ impl<'a> SourceReader<'a> {
                                     }
                                     entries.push(EntryIndex {
                                         index,
+                                        width: EntryIndex::IN_HANDLE,
+                                    });
+                                }
+                                if let Some(k) = coord {
+                                    entries.push(EntryIndex {
+                                        index: IndexPlan::constant(k),
                                         width: EntryIndex::IN_HANDLE,
                                     });
                                 }
@@ -2671,6 +2770,36 @@ impl<'a> SourceReader<'a> {
     ) -> Result<Option<ComponentType>> {
         record_read(reads, t, e, p);
         self.read_referent(ar, boxes, t, p)
+    }
+
+    /// The one element wrapper `e` of template `t` stands for, when `name`
+    /// is no prop of the wrapper (ACTIONS-1.6, LISTS-2.4).
+    fn one_stood_for(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        e: ElemId,
+        name: StrId,
+    ) -> Option<ElemId> {
+        let ty = self.outlined(t).elems[e.index()].component_type;
+        if ar.prop_sel(self.dast, ty, name).is_some() {
+            return None;
+        }
+        self.one_held(t, e)
+    }
+
+    /// The one element wrapper `e` of template `t` holds and stands for
+    /// (ACTIONS-1.6, LISTS-2.4): a group, pick or case holding one element
+    /// and nothing else.
+    pub(in crate::compile) fn one_held(&self, t: TemplateId, e: ElemId) -> Option<ElemId> {
+        let elem = &self.outlined(t).elems[e.index()];
+        if !elem.component_type.stands_for_its_one() {
+            return None;
+        }
+        match elem.children[..] {
+            [Child::Elem(k)] => Some(k),
+            _ => None,
+        }
     }
 
     /// The type of what `p` names, or, when it is a box this stage may see,

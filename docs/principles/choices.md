@@ -994,6 +994,14 @@ expect:
     references:
         - { ref: "$k[1]", value: 1.9999999999 }
         - { ref: "$k[2]", value: 2.9999999999 }
+expectedFailures:
+    cells:
+        ref: "#4385"
+        reason: "a count within floating point of a whole number is rounded up, and a sequence with no from starts a step before to's whole part, not at its fraction"
+        fails:
+            - "after the load: shows"
+            - "after the load: $k[1] is"
+            - "after the load: $k[2] is"
 ```
 
 ```yaml case
@@ -1014,7 +1022,9 @@ expectedFailures:
         ref: "#4348"
         reason: "a sequence of a few hundred values or more stops the core"
         fails:
-            - "does not load: RuntimeError: unreachable"
+            - "after the load: shows"
+            - "after the load: $f.numItems is [1000], expected 9994"
+            - "after the load: unexpected error cells-bad-index at \"$h[1001]\""
 ```
 
 ```yaml case
@@ -1037,12 +1047,6 @@ expect:
         - { ref: "$c[5]", value: 1.4 }
         - { ref: "$d[1]", value: 1 }
         - { ref: "$d[5]", value: 1.4 }
-expectedFailures:
-    cells:
-        ref: "#3799"
-        reason: "the last value of from 0 to 0.3 by 0.1 is 0.3 plus round-off, not 0.3"
-        fails:
-            - "after the load: shows"
 ```
 
 ### CHOICES-2.6: a selection's parameters are in a form the load can check

@@ -464,6 +464,7 @@ impl Outlining<'_> {
             return Ok(());
         }
         let mut inputs = Vec::new();
+        let mut choice_inputs = 0;
         let mut awards = Vec::new();
         let mut boxed_awards = false;
         let mut considered = Vec::new();
@@ -475,7 +476,13 @@ impl Outlining<'_> {
                 continue;
             }
             match self.outlined(t).elems[k.index()].component_type {
-                ty if matches!(ty.response(), Some(ResponseKind::Index(_))) => return Ok(()),
+                // A choice input beside other inputs is one of them, a
+                // response each (#4604); alone, the answer is a choice
+                // answer, planned with no responses (below).
+                ty if matches!(ty.response(), Some(ResponseKind::Index(_))) => {
+                    choice_inputs += 1;
+                    inputs.push(k);
+                }
                 ty if ty.response().is_some() => inputs.push(k),
                 // One made with `extend` or `copyWithState` is an error
                 // planning boxes in its place (ANSWERS-2.2): no award here.
@@ -506,6 +513,9 @@ impl Outlining<'_> {
                     None => return Ok(()),
                 },
             }
+        }
+        if choice_inputs > 0 && inputs.len() == choice_inputs {
+            return Ok(());
         }
         let mut forms = Vec::with_capacity(awards.len());
         for &a in &awards {
@@ -638,6 +648,28 @@ impl Outlining<'_> {
         for &k in &considered {
             let node = self.outlined(t).elems[k.index()].node;
             names.extend(d.children(node).iter().map(|&n| (k, n)));
+            // A component written in it (`<subsetOfReals>[2,3)</subsetOfReals>`)
+            // is a response of its value, as a reference to it would be
+            // (#3680). A structure (a repeat, a group) is not one value.
+            for x in self.rd().elem_children(t, k) {
+                let el = &self.outlined(t).elems[x.index()];
+                if el.node == NodeId::NONE
+                    || el.component_type.structure_kind().is_some()
+                    || el.component_type.default_prop().is_none()
+                {
+                    continue;
+                }
+                let tag = d.str(el.node).to_string();
+                let p = self.ar.push_ref(RefPlan::made(
+                    0,
+                    vec![Step::Elem(x)],
+                    None,
+                    RefDisplay::Spelled(format!("(the <{tag}> it considers a response)").into()),
+                ));
+                if let Some(key) = self.value_key(t, p) {
+                    named.push((key, p, true));
+                }
+            }
         }
         for &(scope, n) in &names {
             if d.kind(n) != NodeKind::Macro {

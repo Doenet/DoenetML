@@ -129,8 +129,11 @@ fn census() {
     // writes, and its `decorative` a given flag (#3000): the golden set's
     // fourteen graphs count three each here. A math input's typed LaTeX
     // (CORE-REQUESTS row 92), essential and written as it is typed: the
-    // golden set's nine math inputs count one each, here and below.
-    assert_eq!(golden.0, 588, "the golden set as Context counted it");
+    // golden set's nine math inputs count one each, here and below. A
+    // fixed extend of a point that no reference names the flag of is a
+    // bare copy, held, its flag a constant (#4557): `fixed.doenet`'s `R`
+    // no longer counts its own flag here.
+    assert_eq!(golden.0, 587, "the golden set as Context counted it");
     // A label drawn where it is written has an anchor (a label in a
     // graph), two author's values at their defaults: `sir.doenet`'s three
     // legend labels count two each here. A label's `<m>` is its LaTeX, a

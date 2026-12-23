@@ -230,7 +230,6 @@ expectedFailures:
             - "after the load: $e.coeffVar2 is"
             - "after the load: $f.coeffVar1 is"
             - "after the load: $f.coeffVar2 is"
-            - "after the load: $f.xIntercept is"
 ```
 
 ```yaml case
@@ -1046,37 +1045,10 @@ expectedFailures:
         ref: "#2983"
         reason: "textColor, backgroundColor and textStyleDescription have no value, and there is no info at styleNumber outside a graph"
         fails:
-            - "after the load: $a.textColor is"
-            - "after the load: $a.backgroundColor is"
-            - "after the load: $a.textStyleDescription is"
-            - "after the load: $b.textColor is"
-            - "after the load: $b.backgroundColor is"
-            - "after the load: $b.textStyleDescription is"
-            - "after the load: $c.textColor is"
-            - "after the load: $c.backgroundColor is"
-            - "after the load: $c.textStyleDescription is"
             - 'after the load: no info at "styleNumber=\"2\""'
             - 'after the load: no info at "styleNumber=\"$sn\""'
-            - "after step 1 (typeMath): $a.textColor is"
-            - "after step 1 (typeMath): $a.backgroundColor is"
-            - "after step 1 (typeMath): $a.textStyleDescription is"
-            - "after step 1 (typeMath): $b.textColor is"
-            - "after step 1 (typeMath): $b.backgroundColor is"
-            - "after step 1 (typeMath): $b.textStyleDescription is"
-            - "after step 1 (typeMath): $c.textColor is"
-            - "after step 1 (typeMath): $c.backgroundColor is"
-            - "after step 1 (typeMath): $c.textStyleDescription is"
             - 'after step 1 (typeMath): no info at "styleNumber=\"2\""'
             - 'after step 1 (typeMath): no info at "styleNumber=\"$sn\""'
-            - "after step 2 (typeMath): $a.textColor is"
-            - "after step 2 (typeMath): $a.backgroundColor is"
-            - "after step 2 (typeMath): $a.textStyleDescription is"
-            - "after step 2 (typeMath): $b.textColor is"
-            - "after step 2 (typeMath): $b.backgroundColor is"
-            - "after step 2 (typeMath): $b.textStyleDescription is"
-            - "after step 2 (typeMath): $c.textColor is"
-            - "after step 2 (typeMath): $c.backgroundColor is"
-            - "after step 2 (typeMath): $c.textStyleDescription is"
             - 'after step 2 (typeMath): no info at "styleNumber=\"2\""'
             - 'after step 2 (typeMath): no info at "styleNumber=\"$sn\""'
 ```
@@ -1250,17 +1222,6 @@ steps:
       expect:
           renders:
               m: { label: l, labelPosition: upperright }
-expectedFailures:
-    cells:
-        ref: "#2995"
-        reason: "preselectChoice is an unsupported attribute: an error box, and nothing is chosen until a reader chooses"
-        fails:
-            - "after the load: renders m: labelPosition"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<choiceInput name=\"cpos\"'
-            - 'after step 1 (typeText): unexpected error cells-unsupported-attribute at "<choiceInput name=\"cpos\"'
-            - 'after step 2 (typeText): unexpected error cells-unsupported-attribute at "<choiceInput name=\"cpos\"'
-            - 'after step 3 (choose): unexpected error cells-unsupported-attribute at "<choiceInput name=\"cpos\"'
-            - 'after step 4 (choose): unexpected error cells-unsupported-attribute at "<choiceInput name=\"cpos\"'
 ```
 
 ```yaml case
@@ -1527,8 +1488,6 @@ expectedFailures:
             - "after step 1 (drag): $g2.l.yIntercept is"
             - "after step 2 (drag): $mu is"
             - "after step 2 (drag): $g3.k.yIntercept is"
-            - "after step 3 (typeMath): $g2.l.yIntercept is"
-            - "after step 4 (typeMath): $g1.k.equation is"
 ```
 
 ```yaml case

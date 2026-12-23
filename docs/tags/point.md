@@ -181,10 +181,11 @@ expectedFailures:
         ref: "#3371"
         reason: "an array from an input is an error at the point, not a blank coordinate with an info, and the drag throws"
         fails:
-            - "after the load: shows"
             - 'after the load: no info at "<point name=\"P\">$mi</point>"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<point name=\"P\">$mi</point>"'
-            - "after step 1 (drag): Error: no drag for a <_error>"
+            - "after step 1 (drag): shows"
+            - "after step 1 (drag): no info at \"<point name=\\\"P\\\">$mi</point>\" quoting [\"(5, 6)\"]"
+            - "after step 3 (drag): shows"
+            - "after step 3 (drag): renders P: coords"
 ```
 
 ```yaml case
@@ -262,11 +263,7 @@ expectedFailures:
         reason: "a vector held in a math gives no coordinates"
         fails:
             - "after the load: p shows"
-            - 'after the load: unexpected error cells-arity-mismatch at "<point>$m</point>"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<point>$n</point>"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<point coords=\"$m\"/>"'
             - 'after the load: unexpected error cells-bad-math at "<point>$m + (1,1)</point>"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<vector>$m</vector>"'
 ```
 
 ```yaml case
@@ -2855,14 +2852,6 @@ steps:
       expect:
           renders:
               P: { labelPosition: lowerleft }
-expectedFailures:
-    cells:
-        ref: "#3010"
-        reason: "a labelPosition given by a reference stays the default; preselectChoice is an unsupported attribute (#2995)"
-        fails:
-            - "after step 2 (choose): renders P: labelPosition"
-            - "after step 3 (choose): renders P: labelPosition"
-            - "after step 4 (choose): renders P: labelPosition"
 ```
 
 ## Drawing

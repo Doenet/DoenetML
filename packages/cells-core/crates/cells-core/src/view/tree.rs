@@ -712,6 +712,20 @@ impl View {
         let Some(id) = self.id_of(c) else {
             return false;
         };
+        // A list that holds nothing (a list of its own written in a list,
+        // set to none), or a list's row that is one, is no item either.
+        let ty = doc.component_type(c);
+        // An empty text is an entry, which keeps its comma (`a,,b`).
+        let a_row = doc
+            .parent(c)
+            .is_some_and(|p| doc.component_type(p).entry_row() == Some(ty))
+            && !matches!(ty.text_kind(), Some(crate::components::TextKind::Text(_)));
+        if (is(ty, LIST_LIKE) || a_row)
+            && matches!(part, [FlatDastContent::Element(e)] if e.id == id)
+            && doc.rendered_text(c).trim().is_empty()
+        {
+            return true;
+        }
         if !is(doc.component_type(c), WRAPPED)
             || !matches!(part, [FlatDastContent::Element(e)] if e.id == id)
         {

@@ -163,6 +163,11 @@ pub(in crate::compile) struct Settled {
     /// in an element whose type joins its children's text and has no
     /// label of its own (a `<text>`'s, CORE-REQUESTS row 122).
     pub(in crate::compile) content_labels: crate::fx::HashSet<NodeId>,
+    /// The references to a `<description>` (`$d`), told from the source:
+    /// one name, no index or prop, every element of that name a
+    /// `<description>` (#4134). Each describes where it is written, as
+    /// `<description extend="$d"/>` would.
+    pub(in crate::compile) description_refs: crate::fx::HashSet<NodeId>,
     /// By (template, node), the element outlining made of the node.
     pub(in crate::compile) elem_at: HashMap<(TemplateId, NodeId), ElemId>,
     /// By (template, first node of the index), the hidden `<number>`

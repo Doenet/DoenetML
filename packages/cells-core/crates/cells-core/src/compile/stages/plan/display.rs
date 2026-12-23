@@ -200,7 +200,10 @@ impl Planning<'_> {
                     self.tables[t.index()].plans[e.index()].props[pi] = Source::given(f64::NAN);
                     continue;
                 }
+                // A type that shows what it computes (a `<round>`) never
+                // takes its child's settings, as the current core's.
                 if !coupled
+                    && !component_type.def().flags.shows_rounded_digits
                     && let Some(source) = self.sole_child_setting(t, scope, node, def.name)?
                 {
                     self.tables[t.index()].plans[e.index()].props[pi] = source;
@@ -304,7 +307,9 @@ impl Planning<'_> {
     /// referent that writes none holds it not given, so the reader
     /// goes on to the default.
     /// The owner of the entry `node`'s sole child names, when its children
-    /// are one reference to an entry (`<number>$s[1]</number>`): the
+    /// are one reference to an entry (`<number>$s[1]</number>`), or to a
+    /// list of values with no display props (`<number>$d</number>` of a
+    /// `<selectFromSequence>`): the
     /// element shows by the owner's display settings where it writes
     /// none, as a copy of a prop does (ADR 0107), so a sequence's
     /// `displayDigits` reaches it.
@@ -324,11 +329,24 @@ impl Planning<'_> {
                 _ => return Ok(None),
             }
         }
-        let Some(m) = sole.filter(|&m| d.macro_has_index(m) && d.macro_path(m).len() == 1) else {
+        let Some(m) = sole.filter(|&m| d.macro_path(m).len() == 1) else {
             return Ok(None);
         };
         let p = self.rd.plan_ref(&mut self.ar, t, scope, m)?;
-        if self.ar.refs[p.index()].entries.is_empty() {
+        if !d.macro_has_index(m) {
+            // A bare reference to what holds its values in a list and
+            // shows them by settings it writes but has no prop of (a
+            // `<selectFromSequence>`'s, a `<sequence>`'s): its values, by
+            // its settings (#3892).
+            let ty = self.rd.ref_target_type(&self.ar, t, p)?;
+            let owns = self.ar.refs[p.index()].prop.is_none()
+                && ty.is_some_and(|ty| {
+                    ty.list().is_some() && ty.prop_index("displayDigits").is_none()
+                });
+            if !owns {
+                return Ok(None);
+            }
+        } else if self.ar.refs[p.index()].entries.is_empty() {
             return Ok(None);
         }
         let mut owner = self.ar.refs[p.index()].clone();

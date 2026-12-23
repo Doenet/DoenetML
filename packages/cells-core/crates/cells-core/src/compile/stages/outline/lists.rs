@@ -20,11 +20,24 @@ impl Outlining<'_> {
             .map(|&(t, e, _)| self.list_refs(t, e))
             .collect();
         let inherited = self.types_of_sources(&lists, &refs);
+        // Each list's groups that are lists themselves, which type nothing
+        // (LISTS-2.11): planning makes each an error.
+        let list_groups: Vec<Vec<ElemId>> = lists
+            .iter()
+            .map(|&(t, e, _)| self.groups_that_are_lists(t, e))
+            .collect();
         let mut results: Vec<Option<crate::error::Result<Settled>>> = vec![None; lists.len()];
         for _ in 0..=lists.len() {
             let mut changed = false;
             for (k, &(t, e, settle)) in lists.iter().enumerate() {
-                let r = self.list_settled(t, e, &refs[k], inherited[k].as_deref(), settle);
+                let r = self.list_settled(
+                    t,
+                    e,
+                    &refs[k],
+                    inherited[k].as_deref(),
+                    &list_groups[k],
+                    settle,
+                );
                 if let Ok(s) = &r {
                     let el = &mut self.outlined_mut(t).elems[e.index()];
                     if el.component_type != s.ty {
@@ -402,6 +415,7 @@ impl Outlining<'_> {
         e: ElemId,
         refs: &[RefId],
         inherited: Option<&str>,
+        list_groups: &[ElemId],
         settle: super::ListSettle,
     ) -> crate::error::Result<Settled> {
         let rd = self.rd();
@@ -415,6 +429,17 @@ impl Outlining<'_> {
             Some(AuthorType::Tag(x) | AuthorType::List(x)) => Some(x),
             _ => None,
         };
+        // An empty list with no `type`, written in a list: of that list's
+        // type, which it adds nothing to (LISTS-1.8).
+        if written.is_none()
+            && self.is_empty_untyped_list(t, e)
+            && let Some(parent) = self.parent_list(t, e)
+        {
+            return settle(None, &[]).map(|mut s| {
+                s.ty = self.outlined(t).elems[parent.index()].component_type;
+                s
+            });
+        }
         let mut items = Vec::new();
         // A list of components among its children counts as its items
         // (LISTS-2.5).
@@ -428,6 +453,10 @@ impl Outlining<'_> {
             for c in children {
                 if let Child::Elem(c) = c {
                     let kid = &rd.outlined(t).elems[c.index()];
+                    // An empty list with no `type` adds no type.
+                    if empty_untyped(rd, kid) {
+                        continue;
+                    }
                     if kid.component_type.plays(Role::ItemList) {
                         elem_items(rd, t, &kid.children, entry, items);
                         continue;
@@ -442,7 +471,13 @@ impl Outlining<'_> {
                 }
             }
         }
-        elem_items(rd, t, &el.children, &entry, &mut items);
+        let children: Vec<Child> = el
+            .children
+            .iter()
+            .filter(|c| !matches!(c, Child::Elem(k) if list_groups.contains(k)))
+            .cloned()
+            .collect();
+        elem_items(rd, t, &children, &entry, &mut items);
         // A component written in it that its literal `type`'s tag can't
         // read is an error (LISTS-2.8); the parser has wrapped a point in
         // a list of vectors in a `<vector>`.
@@ -458,7 +493,108 @@ impl Outlining<'_> {
                 items.push(entry(x).unwrap_or(x));
             }
         }
+        // A repeat or a collect written in it makes as many items as it
+        // makes when built (#4176): a list of components, read as its
+        // values where a value is read (ADR 0041 decision 5).
+        let collection = el.children.iter().any(|c| {
+            matches!(c, Child::Elem(k)
+                if matches!(self.outlined(t).elems[k.index()].body, Body::Repeat { .. } | Body::Collect { .. }))
+        });
+        if collection
+            && items
+                .iter()
+                .all(|&i| i.type_decl() == crate::components::TypeDecl::ByElement)
+        {
+            return settle(None, &items);
+        }
         settle(written.as_deref(), &items)
+    }
+
+    /// Whether element `e` of template `t` is a `<list>` with no `type`,
+    /// no `extend` and nothing written in it.
+    fn is_empty_untyped_list(&self, t: TemplateId, e: ElemId) -> bool {
+        empty_untyped(self.rd(), &self.outlined(t).elems[e.index()])
+    }
+
+    /// The list element `e` of template `t` is written in, when it is a
+    /// `<list>`'s child.
+    fn parent_list(&self, t: TemplateId, e: ElemId) -> Option<ElemId> {
+        let tpl = self.outlined(t);
+        let p = ElemId::below(tpl.elems.len()).find(|&p| {
+            tpl.elems[p.index()]
+                .children
+                .iter()
+                .any(|c| matches!(c, Child::Elem(x) if *x == e))
+        })?;
+        let node = tpl.elems[p.index()].node;
+        (node != NodeId::NONE && self.dast.str(node) == "list").then_some(p)
+    }
+
+    /// The `<group>` children of list `e` of template `t` that are lists
+    /// (LISTS-2.11): one holding text that splits into several pieces, or
+    /// one reference to a repeat or a collect.
+    fn groups_that_are_lists(&mut self, t: TemplateId, e: ElemId) -> Vec<ElemId> {
+        let d = self.dast;
+        let kids: Vec<ElemId> = self.rd().elem_children(t, e);
+        let mut out = Vec::new();
+        for g in kids {
+            let row = &self.outlined(t).elems[g.index()];
+            let ty = row.component_type;
+            if ty.type_decl() != crate::components::TypeDecl::ByElement
+                || ty.structure_kind().is_none()
+                || !matches!(row.body, Body::Plain)
+                || ty.plays(Role::ItemList)
+            {
+                continue;
+            }
+            let content: Vec<Child> = row
+                .children
+                .iter()
+                .filter(|c| match c {
+                    Child::Text(id) => !d.strings.get(*id).trim().is_empty(),
+                    _ => true,
+                })
+                .cloned()
+                .collect();
+            let scope = g;
+            let is_list = match content[..] {
+                [Child::Text(id)] => {
+                    crate::components::values::list::split_pieces(d.strings.get(id))
+                        .iter()
+                        .filter(|p| !p.trim().is_empty())
+                        .count()
+                        > 1
+                }
+                [Child::Macro(id)] => {
+                    let m = self.outlined(t).ref_children[id.index()].node;
+                    let rd = Reader::new(self.dast, &self.settled);
+                    rd.plan_ref_naming(&mut self.ar, t, scope, m)
+                        .ok()
+                        .filter(|&p| {
+                            let q = &self.ar.refs[p.index()];
+                            q.prop.is_none() && q.entries.is_empty()
+                        })
+                        .and_then(|p| self.rd().static_target(&self.ar, t, p))
+                        .is_some_and(|(rt, x)| {
+                            matches!(
+                                self.outlined(rt).elems[x.index()].body,
+                                Body::Repeat { .. } | Body::Collect { .. }
+                            )
+                        })
+                }
+                // A copy of a repeat or a collect, rebuilt where it is
+                // written (`$r`, COPIES-1.10).
+                [Child::Elem(k)] => matches!(
+                    self.outlined(t).elems[k.index()].body,
+                    Body::Repeat { .. } | Body::Collect { .. }
+                ),
+                _ => false,
+            };
+            if is_list {
+                out.push(g);
+            }
+        }
+        out
     }
 
     /// The references `<list>` `e` of template `t` reads as items: its
@@ -500,4 +636,18 @@ fn is_component(ty: ComponentType) -> bool {
             && ty
                 .typing()
                 .is_some_and(|t| matches!(t.kind, TypeKind::Object | TypeKind::Content)))
+}
+
+/// Whether `el` is a `<list>` with no `type`, no `extend` and nothing
+/// written in it (LISTS-1.8): it adds no type to a list it is in.
+fn empty_untyped(rd: Reader<'_>, el: &Elem) -> bool {
+    let d = rd.dast;
+    el.node != NodeId::NONE
+        && d.kind(el.node) == NodeKind::Element
+        && d.str(el.node) == "list"
+        && d.attr_peek(el.node, "type").is_none()
+        && d.attr_peek(el.node, "extend").is_none()
+        && d.children(el.node)
+            .iter()
+            .all(|&n| d.kind(n) == NodeKind::Text && d.str(n).trim().is_empty())
 }
