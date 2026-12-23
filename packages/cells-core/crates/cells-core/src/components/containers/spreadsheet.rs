@@ -1,4 +1,4 @@
-//! `<spreadsheet>`: a grid of cells a reader types into (ADR 0133). Its
+//! `<spreadsheet>`: a grid of cells a reader types into (ADR 0134). Its
 //! `<cell>`s, `<row>`s, `<column>`s and `<cellBlock>`s are placed when the
 //! document is built, after its repeats are stamped, by the current core's
 //! rule (`determineCellMapping`); the grid it draws is a structural
@@ -145,7 +145,7 @@ fn on_change(view: &ActionView<'_>, args: &[f64]) -> Vec<Request> {
     {
         return Vec::new();
     }
-    // Its grid, or the source's for an extend that shares it (ADR 0133).
+    // Its grid, or the source's for an extend that shares it (ADR 0134).
     let grid_of = |c: CompIdx| {
         view.children_of(c)
             .find(|&k| view.type_of(k) == ComponentType::SpreadsheetGrid)
@@ -283,7 +283,7 @@ fn place(_ctx: &mut ItemCtx<'_>) -> place::Planned {
 #[path = "spreadsheet.spec.rs"]
 mod spec;
 
-/// Where a spreadsheet's cells land (ADR 0133), by the current core's rule
+/// Where a spreadsheet's cells land (ADR 0134), by the current core's rule
 /// (`determineCellMapping`), over any tree: the build's, which places what
 /// it stamped, and the view's. A cell goes after the one before it, a row
 /// below the one before it, a column right of the one before it, a
