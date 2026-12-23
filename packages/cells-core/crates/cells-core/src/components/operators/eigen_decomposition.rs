@@ -23,6 +23,12 @@ component! {
         eigenvalues: by_planner { expr_when: eigenvalues },
         eigenvectors: by_planner { expr_when: eigenvectors },
         numEigenvectors: computed(OpSpec::Sym(SymKind::ListCount), [eigenvectors]),
+        // How its numbers show (ADR 0058), as the current core's (#2866).
+        displayDigits: display,
+        displayDecimals: display,
+        displaySmallAsZero: display,
+        padZeros: display,
+        avoidScientificNotation: display,
     }
     children: Value,
     planner: Plan(plan),

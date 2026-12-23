@@ -945,6 +945,7 @@ pub(crate) mod clamp_number {
         /// through the bounds' projections to the unclamped number.
         tags: ["clampNumber"],
         flags: [copyable],
+        value: Number,
         default_prop: value,
         props {
             unclamped: children,
@@ -963,6 +964,12 @@ pub(crate) mod clamp_number {
             parseScientificNotation: echo("false"),
             displayBlanks: echo("true"),
             positionFromAnchor: echo_choice(&["center", "upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),
+            // How its value shows (ADR 0058), as the current core's (#2866).
+            displayDigits: display,
+            displayDecimals: display,
+            displaySmallAsZero: display,
+            padZeros: display,
+            avoidScientificNotation: display,
             ..anchor
         }
         children: Value,

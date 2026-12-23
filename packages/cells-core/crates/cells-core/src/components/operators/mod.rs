@@ -352,6 +352,12 @@ pub(crate) mod abs {
             operand: by_planner,
             expr: by_planner { rendered, expr_of: expr },
             value: by_planner { rendered, expr_of: expr },
+            // How its value shows (ADR 0058), as the current core's (#2866).
+            displayDigits: display,
+            displayDecimals: display,
+            displaySmallAsZero: display,
+            padZeros: display,
+            avoidScientificNotation: display,
             ..anchor
         }
         children: Value,
@@ -410,6 +416,12 @@ pub(crate) mod set_small_to_zero {
             parseScientificNotation: echo("false"),
             displayBlanks: echo("true"),
             positionFromAnchor: echo_choice(&["center", "upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),
+            // How its value shows (ADR 0058), as the current core's (#2866).
+            displayDigits: display,
+            displayDecimals: display,
+            displaySmallAsZero: display,
+            padZeros: display,
+            avoidScientificNotation: display,
             ..anchor
         }
         attributes {
@@ -478,6 +490,12 @@ pub(crate) mod wrap_number_periodic {
             parseScientificNotation: echo("false"),
             displayBlanks: echo("true"),
             positionFromAnchor: echo_choice(&["center", "upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),
+            // How its value shows (ADR 0058), as the current core's (#2866).
+            displayDigits: display,
+            displayDecimals: display,
+            displaySmallAsZero: display,
+            padZeros: display,
+            avoidScientificNotation: display,
             ..anchor
         }
         children: Value,
