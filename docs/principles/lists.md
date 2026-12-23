@@ -1416,14 +1416,6 @@ expect:
     shows: ＿
     diagnostics:
         - { level: warning, marks: "$s[1]", code: doenet-w0182 }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "<solveEquations> is not supported"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "$s[1]"'
-            - 'after the load: unexpected error cells-not-indexable at "$s[1]"'
 ```
 
 ```yaml case

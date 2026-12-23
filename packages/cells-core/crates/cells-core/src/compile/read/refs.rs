@@ -2445,6 +2445,25 @@ impl<'a> SourceReader<'a> {
                             base,
                         ));
                     }
+                    // A solveEquations' solutions are indexed through
+                    // `solutions` (LISTS-1.3).
+                    _ if let Some(prop) =
+                        crate::components::operators::solve_equations::entries_through(
+                            self.outlined(cur_t).elems[e.index()].component_type,
+                        ) =>
+                    {
+                        let written = display.to_string();
+                        let base = written.split('[').next().unwrap_or(&written).to_string();
+                        return Err(Error::IndexThroughProp(
+                            written,
+                            self.outlined(cur_t).elems[e.index()]
+                                .component_type
+                                .tag()
+                                .to_string(),
+                            prop.into(),
+                            base,
+                        ));
+                    }
                     _ => return Err(Error::NotIndexable(display.to_string())),
                 }
             }
