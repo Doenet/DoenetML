@@ -1,0 +1,10 @@
+{
+    "reference/choice.mdx#3c7f5483e4": {
+        "ref": "#3693",
+        "reason": "math is not a property of a choice",
+        "fails": [
+            "after the load: $c1.math is",
+            "after the load: unexpected error cells-unknown-prop at \"$c1.math\""
+        ]
+    }
+}

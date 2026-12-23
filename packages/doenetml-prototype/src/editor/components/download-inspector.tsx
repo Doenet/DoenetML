@@ -5,6 +5,7 @@ import { Tabs, Tab } from "./ui/tabs";
 import { saveAs } from "file-saver";
 import JSZip from "jszip";
 import { VscCopy } from "react-icons/vsc";
+import { useT } from "../../i18n";
 
 /**
  * A popup window that allows the user to inspect or download files in `fileList`.
@@ -18,6 +19,7 @@ export function DownloadInspector({
     show: boolean;
     setShow: (show: boolean) => void;
 }) {
+    const t = useT();
     const handleClose = () => setShow(false);
 
     function download() {
@@ -49,7 +51,7 @@ export function DownloadInspector({
             dialogClassName="modal-full"
         >
             <Modal.Header closeButton>
-                <Modal.Title>Exported</Modal.Title>
+                <Modal.Title>{t("editor-exported")}</Modal.Title>
             </Modal.Header>
             <Modal.Body>
                 <Tabs>
@@ -69,7 +71,7 @@ export function DownloadInspector({
             </Modal.Body>
             <Modal.Footer>
                 <Button variant="secondary" onClick={handleClose} size="sm">
-                    Close
+                    {t("editor-close")}
                 </Button>
                 <Button
                     variant="primary"
@@ -80,7 +82,9 @@ export function DownloadInspector({
                     size="sm"
                     disabled={Object.keys(fileList).length === 0}
                 >
-                    Download{Object.keys(fileList).length > 1 ? " All" : ""}
+                    {Object.keys(fileList).length > 1
+                        ? t("editor-download-all")
+                        : t("editor-download")}
                 </Button>
             </Modal.Footer>
         </Modal>
@@ -88,6 +92,7 @@ export function DownloadInspector({
 }
 
 function CopyButton({ source }: { source?: string }) {
+    const t = useT();
     const handleCopy = () => {
         if (!source) {
             return;
@@ -105,7 +110,7 @@ function CopyButton({ source }: { source?: string }) {
         <Button
             variant="light"
             onClick={handleCopy}
-            title="Copy to clipboard"
+            title={t("editor-copy-to-clipboard")}
             className="copy-button"
         >
             <VscCopy />

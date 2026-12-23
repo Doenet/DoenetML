@@ -9,11 +9,14 @@ use std::sync::OnceLock;
 use serde_json::{Value, json};
 
 use crate::components::ComponentType;
-use crate::document::{Child, CompIdx, Document};
+use crate::document::{CompIdx, Document};
 
 use super::inputs;
+use super::kinds::{TRANSPARENT, is};
 use super::layout;
-use super::read::{Reader, children_of_type, flag, is_tag, prop_cell, shown_parent};
+use super::read::{
+    Reader, flag, hidden_by_hide, is_tag, kept_child, prop_cell, shown_parent, superseded,
+};
 use super::values::js_number;
 
 /// An element's props, by name.
@@ -41,6 +44,10 @@ pub(crate) struct Contract {
     pub(crate) graph: bool,
     /// No children at all, text included: all it shows is in its props.
     pub(crate) no_children: bool,
+    /// Only the child components this keeps, and no text: all else it
+    /// shows is in its props (an `<m>`'s inputs, drawn over the slots its
+    /// `latexTemplate` leaves for them).
+    pub(crate) only_children: Option<fn(&Document, CompIdx) -> bool>,
 }
 
 /// The contract of type `ty`, if this view has one.
@@ -88,9 +95,62 @@ fn contracts() -> &'static [(&'static str, Contract)] {
         };
         let not_title: fn(&Document, CompIdx) -> bool = |doc, k| is_tag(doc, k, "title");
         let mut all = vec![
-            plain("document"),
+            (
+                "document",
+                Contract {
+                    // Its title (the last `<title>` child, REFERENCES-1.7),
+                    // drawn as the document's heading, as `DoenetViewer`'s
+                    // section renderer draws a document's at level 0.
+                    props: Some(|r, c| {
+                        let title = title_child(r.doc, c).and_then(|t| r.id_of(t));
+                        props([("title", title.map_or(Value::Null, Value::from))])
+                    }),
+                    exclude_child: Some(not_title),
+                    ..Contract::default()
+                },
+            ),
             plain("p"),
             plain("title"),
+            // A `<feedback>` is a box of its own with a heading, as
+            // `DoenetViewer` draws it; a `<conditionalContent>`, the same
+            // type, stands as what it shows.
+            (
+                "conditionalContent",
+                Contract {
+                    name_of: Some(|doc, c, _| is_feedback(doc, c).then_some("feedback")),
+                    props: Some(|r, c| {
+                        if is_feedback(r.doc, c) {
+                            props([("heading", r.word("feedback", "Feedback").into())])
+                        } else {
+                            Props::default()
+                        }
+                    }),
+                    ..Contract::default()
+                },
+            ),
+            // A label drawn in a graph: its text, at its anchor, as a
+            // text is.
+            (
+                "label",
+                Contract {
+                    props: Some(|r, c| {
+                        // A label elsewhere is drawn by its children, a
+                        // click target when an action waits on a click on
+                        // it, as the current core's label is (#4019).
+                        if !r.in_graph {
+                            return props([("clickTarget", r.doc.click_target(c).into())]);
+                        }
+                        let value = super::inputs::label_value(r, c);
+                        let mut out = props([
+                            ("hasLatex", super::inputs::label_has_latex(&value).into()),
+                            ("value", value.into()),
+                        ]);
+                        super::graph::insert_text_style(r, c, &mut out);
+                        out
+                    }),
+                    ..Contract::default()
+                },
+            ),
             // An element inside a text is a component of it, read by its
             // value alone (ADR 0053): the text draws no children.
             (
@@ -103,10 +163,14 @@ fn contracts() -> &'static [(&'static str, Contract)] {
                             props([("value", super::rest::diagram_rows(&r.text(c, "value")))])
                         }
                         Some(_) => super::math::electron_configuration(r, c),
-                        None => props([
-                            ("value", r.text(c, "value").into()),
-                            ("clickTarget", r.doc.click_target(c).into()),
-                        ]),
+                        None => {
+                            let mut out = props([
+                                ("value", r.text(c, "value").into()),
+                                ("clickTarget", r.doc.click_target(c).into()),
+                            ]);
+                            super::graph::insert_text_style(r, c, &mut out);
+                            out
+                        }
                     }),
                     name_of: Some(|doc, c, _| atom_prop_name(doc, c)),
                     no_children: true,
@@ -142,45 +206,38 @@ fn contracts() -> &'static [(&'static str, Contract)] {
                             ("title", title.map_or(Value::Null, Value::from)),
                         ])
                     }),
-                    // Of several titles, the last one written is drawn
+                    // Of several titles, the one it uses is drawn
                     // (REFERENCES-1.7), as the current core draws a hint.
-                    exclude_child: Some(|doc, k| {
-                        is_tag(doc, k, "title")
-                            && doc.parent(k).is_some_and(|p| {
-                                doc.children(p)
-                                    .filter_map(|ch| match ch {
-                                        Child::Component(t) if is_tag(doc, t, "title") => Some(t),
-                                        _ => None,
-                                    })
-                                    .last()
-                                    != Some(k)
-                            })
-                    }),
+                    exclude_child: Some(|doc, k| is_tag(doc, k, "title") && superseded(doc, k)),
                     ..Contract::default()
                 },
             ),
             (
                 "ul",
                 Contract {
-                    props: Some(|r, c| {
-                        props([("listDepth", json!({ "Ul": list_depth(r.doc, c) }))])
-                    }),
+                    props: Some(|r, c| list_props(r, c, "Ul")),
                     ..Contract::default()
                 },
             ),
             (
                 "ol",
                 Contract {
-                    props: Some(|r, c| {
-                        props([("listDepth", json!({ "Ol": list_depth(r.doc, c) }))])
-                    }),
+                    props: Some(|r, c| list_props(r, c, "Ol")),
                     ..Contract::default()
                 },
             ),
             (
                 "li",
                 Contract {
-                    props: Some(|r, c| props([("label", li_label(r.doc, c).into())])),
+                    props: Some(|r, c| {
+                        props([
+                            ("label", li_label(r, c).into()),
+                            (
+                                "firstChildListItemAlignment",
+                                first_child_list_item_alignment(r.doc, c).into(),
+                            ),
+                        ])
+                    }),
                     ..Contract::default()
                 },
             ),
@@ -230,7 +287,14 @@ fn contracts() -> &'static [(&'static str, Contract)] {
                 },
             ),
             plain("pre"),
-            plain("blockQuote"),
+            // How it leads a list item, for its top margin.
+            (
+                "blockQuote",
+                Contract {
+                    props: Some(|r, c| props_of(layout::list_item_lead(r.doc, c).into())),
+                    ..Contract::default()
+                },
+            ),
             (
                 "proof",
                 Contract {
@@ -306,6 +370,26 @@ fn contracts() -> &'static [(&'static str, Contract)] {
                     ..Contract::default()
                 },
             ),
+            // Its premises and responses as shown (`matching::shown_children`):
+            // the renderer finds them by slot.
+            (
+                "matching",
+                Contract {
+                    props: Some(super::matching::matching_props),
+                    exclude_child: Some(|doc, k| {
+                        !is_tag(doc, k, "premise") && !is_tag(doc, k, "matchResponse")
+                    }),
+                    ..Contract::default()
+                },
+            ),
+            // A matching's response, by the current core's name for it.
+            (
+                "matchResponse",
+                Contract {
+                    name: Some("response"),
+                    ..Contract::default()
+                },
+            ),
             (
                 "choice",
                 Contract {
@@ -360,8 +444,21 @@ fn contracts() -> &'static [(&'static str, Contract)] {
                     ..Contract::default()
                 },
             ),
-            // A spreadsheet shows as a table.
-            named("spreadsheet", "tabular"),
+            // A spreadsheet shows as a table, and sends its grid of cells
+            // and settings, as the current core's spreadsheet does, for an
+            // exporter to print.
+            (
+                "spreadsheet",
+                Contract {
+                    name: Some("tabular"),
+                    props: Some(|r, c| {
+                        let mut out = props_of(layout::tabular_props(r.doc, c));
+                        out.extend(props_of(layout::spreadsheet_props(r, c)));
+                        out
+                    }),
+                    ..Contract::default()
+                },
+            ),
             (
                 "row",
                 Contract {
@@ -455,10 +552,16 @@ const SECTION_KINDS: &[(&str, &str)] = &[
     ("exercises", "Exercises"),
 ];
 
-/// The last `<title>` child: of several, the last one written is used, so
-/// one added inside an extend replaces the referent's.
+/// Whether `c` was written as a `<feedback>`: a conditional content
+/// drawn as a box of its own.
+pub(crate) fn is_feedback(doc: &Document, c: CompIdx) -> bool {
+    doc.written_tag(c) == Some("feedback")
+}
+
+/// The `<title>` child it uses: of several, the last one written
+/// (REFERENCES-1.7), so one added inside an extend replaces the referent's.
 fn title_child(doc: &Document, c: CompIdx) -> Option<CompIdx> {
-    children_of_type(doc, c, "title").last().copied()
+    kept_child(doc, c, "title")
 }
 
 /// A section's full number ("2.1"), as the core composes it (ADR 0054).
@@ -476,6 +579,52 @@ fn section_number(r: &mut Reader<'_>, c: CompIdx) -> String {
         Some(n) => n,
         None => js_number(r.num(c, "number")),
     }
+}
+
+/// A division's heading level, which DoenetViewer draws as
+/// `h{level + 1}`: its written `level` when above zero (section.depth:
+/// "level sets the depth", though the cells core still refuses the
+/// attribute, #2994), else one deeper than its nearest sectioning
+/// ancestor's, else 1. An aside, objectives, proof or paragraphs too
+/// (aside.depth, #4149), where the current core fixes it at 3 or 4 (#4152).
+fn division_level(r: &mut Reader<'_>, c: CompIdx) -> usize {
+    if let Some(level) = r
+        .doc
+        .attr_through(c, "level")
+        .and_then(|t| t.trim().parse::<f64>().ok())
+        .filter(|v| *v > 0.0)
+    {
+        return level.round() as usize;
+    }
+    let mut p = r.doc.parent(c);
+    while let Some(at) = p {
+        if division_kind(r, at).is_some() {
+            return division_level(r, at) + 1;
+        }
+        p = r.doc.parent(at);
+    }
+    1
+}
+
+/// The kind of sectioning tag `c` is, if it is one: an aside or a proof
+/// by its type, a section's kind by its `label` cell, as
+/// `section_props` reads it.
+fn division_kind(r: &mut Reader<'_>, c: CompIdx) -> Option<&'static str> {
+    if is_tag(r.doc, c, "aside") {
+        return Some("aside");
+    }
+    if is_tag(r.doc, c, "proof") {
+        return Some("proof");
+    }
+    if !is_tag(r.doc, c, "section") {
+        return None;
+    }
+    let kind = r.num(c, "label");
+    (kind >= 0.0 && kind.fract() == 0.0)
+        .then(|| SECTION_KINDS.get(kind as usize))
+        .flatten()
+        .map(|(tag, _)| *tag)
+        .or(Some("section"))
 }
 
 fn section_depth(doc: &Document, c: CompIdx) -> usize {
@@ -523,11 +672,24 @@ fn division_props(
     boxed: bool,
 ) -> Props {
     let title = title_child(r.doc, c).and_then(|t| r.id_of(t));
+    let level = division_level(r, c);
+    let prefix = title_prefix(r, c, number, &label, title.is_some());
+    // An untitled division that is no list item is headed by its automatic
+    // title, `{label} {codeNumber}` (section.heading): its name and its
+    // number only as its title attributes ask. A list item's number is its
+    // marker, whatever they say.
+    let (label, number) = if title.is_none() && !r.doc.is_list_item(c) {
+        untitled_heading(r, c, number, label)
+    } else {
+        (label, number.to_string())
+    };
+    let number = number.as_str();
     let mut out = props([
         ("title", title.map_or(Value::Null, Value::from)),
-        ("titlePrefix", "".into()),
+        ("titlePrefix", prefix.into()),
+        ("containerTag", container_tag(division_type).into()),
         ("codeNumber", number.into()),
-        ("divisionDepth", section_depth(r.doc, c).into()),
+        ("divisionDepth", level.into()),
         ("divisionType", division_type.into()),
         (
             "xrefLabel",
@@ -541,7 +703,149 @@ fn division_props(
     ]);
     open_state(r, c, &mut out);
     out.insert("boxed".into(), boxed.into());
+    list_item_division(r, c, &mut out);
+    if boxed || out.get("collapsible") == Some(&Value::Bool(true)) {
+        title_colors(r, c, &mut out);
+    }
     out
+}
+
+/// The name and the number an untitled division's heading shows, as its
+/// `title` composes them (section.title): its name (its `renameTo`, else
+/// `word`) unless `includeAutoNameIfNoTitle="false"` or `noAutoTitle`
+/// leaves it out, and its number the same by `includeAutoNumberIfNoTitle`;
+/// `includeAutoName` and `includeAutoNumber` put each back.
+fn untitled_heading(
+    r: &mut Reader<'_>,
+    c: CompIdx,
+    number: &str,
+    word: String,
+) -> (String, String) {
+    let doc = r.doc;
+    let written_off = |name: &str| {
+        doc.attr_text(c, name)
+            .is_some_and(|t| t.trim().eq_ignore_ascii_case("false"))
+    };
+    let no_auto = flag(doc, c, "noAutoTitle");
+    let with_name =
+        flag(doc, c, "includeAutoName") || (!written_off("includeAutoNameIfNoTitle") && !no_auto);
+    let with_number = flag(doc, c, "includeAutoNumber")
+        || (!written_off("includeAutoNumberIfNoTitle") && !no_auto);
+    let name = doc
+        .attr_text(c, "renameTo")
+        .map(|n| n.trim().to_string())
+        .unwrap_or(word);
+    (
+        if with_name { name } else { String::new() },
+        if with_number {
+            number.to_string()
+        } else {
+            String::new()
+        },
+    )
+}
+
+/// What a titled division's heading shows before its title
+/// (`titlePrefix`, section.heading): its number with `includeAutoNumber`
+/// ("1. "), its name with `includeAutoName` ("Section: "), both with both
+/// ("Section 2: "); else nothing. Its name is its `renameTo`, else the
+/// word for its kind. An untitled division is headed by its automatic
+/// title instead, so it has none.
+fn title_prefix(r: &mut Reader<'_>, c: CompIdx, number: &str, word: &str, titled: bool) -> String {
+    if !titled {
+        return String::new();
+    }
+    let name = r
+        .doc
+        .attr_text(c, "renameTo")
+        .map(|n| n.trim().to_string())
+        .unwrap_or_else(|| word.to_string());
+    let with_number = flag(r.doc, c, "includeAutoNumber") && !number.is_empty();
+    let with_name = flag(r.doc, c, "includeAutoName") && !name.is_empty();
+    match (with_name, with_number) {
+        (true, true) => format!("{name} {number}: "),
+        (true, false) => format!("{name}: "),
+        (false, true) => format!("{number}. "),
+        (false, false) => String::new(),
+    }
+}
+
+/// Whether a division is drawn as a list item (a `<problems>`' problem,
+/// a `<part>`) and how its number hangs: beside its lead in a grid when
+/// an untitled, unboxed, uncollapsible item is led by something
+/// (`useListItemGridLayout`), the lead's top margin dropped when it is a
+/// component (`firstVisibleChildAdjustedForListItem`), and where the
+/// number lines up with it (`firstChildListItemAlignment`).
+fn list_item_division(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
+    let doc = r.doc;
+    // A step its cascade holds back shows none of its children, so it is
+    // led by none, as the current core's `firstVisibleChild` is null then.
+    let held = r.revealed(c) == crate::document::Revealed::Heading;
+    let lead = doc.first_visible_child(c).filter(|_| !held);
+    out.insert("isListItem".into(), doc.is_list_item(c).into());
+    out.insert("useListItemGridLayout".into(), lead.is_some().into());
+    out.insert(
+        "firstVisibleChildAdjustedForListItem".into(),
+        matches!(lead, Some(crate::LeadChild::Component(_))).into(),
+    );
+    out.insert(
+        "firstChildListItemAlignment".into(),
+        if held {
+            "none".into()
+        } else {
+            doc.first_child_list_item_alignment(c).into()
+        },
+    );
+}
+
+/// The element `DoenetViewer` draws a division of type `division_type`
+/// in (its `containerTag`).
+fn container_tag(division_type: &str) -> &'static str {
+    match division_type {
+        "aside" => "aside",
+        "objectives" | "problem" | "exercise" | "question" | "activity" | "example"
+        | "definition" | "note" | "theorem" | "proof" => "article",
+        "part" | "task" => "div",
+        _ => "section",
+    }
+}
+
+/// The color of a boxed or collapsible division's heading (#3350), as
+/// the current core's `titleColor`: its heading color for the state its
+/// credit puts it in, `completed` at full credit, `inProgress` above none,
+/// else `notStarted`; in the light theme and the dark one. Its credit is
+/// its progress, or its credit with `completedColorRequiresCredit`.
+fn title_colors(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
+    let Some(colors) = r
+        .doc
+        .heading_colors(c)
+        .and_then(|j| serde_json::from_str::<Value>(&j).ok())
+    else {
+        return;
+    };
+    let credit_prop = if flag(r.doc, c, "completedColorRequiresCredit") {
+        "creditAchieved"
+    } else {
+        "creditAchievedForProgress"
+    };
+    let credit = if prop_cell(r.doc, c, credit_prop).is_some() {
+        r.num(c, credit_prop)
+    } else {
+        0.0
+    };
+    // The states in the order of the colors (`style/headings.rs`).
+    let state = if credit == 1.0 {
+        0
+    } else if credit > 0.0 {
+        1
+    } else {
+        2
+    };
+    for (key, theme) in [("titleColor", "light"), ("titleColorDarkMode", "dark")] {
+        if let Some(color) = colors[theme].get(state).and_then(Value::as_str) {
+            out.insert(key.into(), color.into());
+        }
+    }
 }
 
 fn section_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
@@ -620,7 +924,7 @@ fn props_of(entries: Vec<(&'static str, Value)>) -> Props {
 }
 
 fn figure_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
-    let caption = children_of_type(r.doc, c, "caption").first().copied();
+    let caption = kept_child(r.doc, c, "caption");
     let name = match r.counter(c) {
         Some(n) => format!("Figure {n}"),
         None => "Figure".into(),
@@ -647,34 +951,174 @@ fn figure_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
             flag(r.doc, c, "suppressFigureNameInCaption").into(),
         ),
     ])
+    .into_iter()
+    .chain(props_of(layout::list_item_lead(r.doc, c).into()))
+    .collect()
 }
 
-fn list_depth(doc: &Document, c: CompIdx) -> usize {
+/// A list's props (#3350): its depth among the lists around it, its
+/// `level` (written, else its depth, as the current core's), and its
+/// `marker` as written, which picks the marker over the level's.
+fn list_props(r: &mut Reader<'_>, c: CompIdx, kind: &str) -> Props {
+    let depth = list_depth(r, c);
+    let level = r
+        .doc
+        .attr_through(c, "level")
+        .and_then(|t| t.trim().parse::<f64>().ok())
+        .filter(|v| *v > 0.0)
+        .map_or(depth, |v| v.round() as usize);
+    let marker = r
+        .doc
+        .attr_through(c, "marker")
+        .map(|m| m.trim().to_string())
+        .unwrap_or_default();
+    props([
+        ("listDepth", json!({ kind: depth })),
+        ("level", level.into()),
+        ("marker", marker.into()),
+    ])
+}
+
+/// How deep a list is among the lists around it: itself, each `<ol>` or
+/// `<ul>` around it, and each division around it shown as a list
+/// (`asList`), as the current core counts its `level`.
+fn list_depth(r: &mut Reader<'_>, c: CompIdx) -> usize {
     let mut depth = 1;
-    let mut p = doc.parent(c);
+    let mut p = r.doc.parent(c);
     while let Some(at) = p {
-        if is_tag(doc, at, "ol") || is_tag(doc, at, "ul") {
+        if is_tag(r.doc, at, "ol")
+            || is_tag(r.doc, at, "ul")
+            || (is_tag(r.doc, at, "section") && r.num(at, "asList") == 1.0)
+        {
             depth += 1;
         }
-        p = doc.parent(at);
+        p = r.doc.parent(at);
     }
     depth
 }
 
-/// An item's marker: its place among its `<ol>`'s items, or a bullet.
-fn li_label(doc: &Document, c: CompIdx) -> String {
-    let Some(parent) = doc.parent(c).filter(|&p| is_tag(doc, p, "ol")) else {
+/// How an item's number lines up with what leads it
+/// (`firstChildListItemAlignment`): `flex-start` when its lead asks for its
+/// top, `baseline` for any other component lead, `none` when text or
+/// nothing leads it.
+fn first_child_list_item_alignment(doc: &Document, li: CompIdx) -> &'static str {
+    match doc.list_item_targets(li).first() {
+        Some(&k) if doc.list_item_inline_alignment(k) == "flex-start" => "flex-start",
+        Some(_) => "baseline",
+        None => "none",
+    }
+}
+
+/// An item's marker, as the current core's `list.tsx` draws it: in an
+/// `<ol>`, its place among the list's items shown (a hidden one takes no
+/// number; those a repeat makes are the list's own), in the style of the
+/// list's level, `1.`, `a.`, `i.`, `A.`, `I.` and around again; in a
+/// `<ul>`, the level's bullet, `•`, `◦`, `▪` and around again (#4126).
+fn li_label(r: &mut Reader<'_>, c: CompIdx) -> String {
+    const NUMBERED: [fn(usize) -> String; 5] = [
+        |n| n.to_string(),
+        |n| alpha(n),
+        |n| roman(n),
+        |n| alpha(n).to_uppercase(),
+        |n| roman(n).to_uppercase(),
+    ];
+    const BULLETS: [&str; 3] = ["•", "◦", "▪"];
+    let doc = r.doc;
+    let Some(list) = item_list(doc, c) else {
         return "•".into();
     };
-    let position = doc
-        .children(parent)
-        .filter_map(|child| match child {
-            Child::Component(k) if is_tag(doc, k, "li") => Some(k),
-            _ => None,
-        })
-        .position(|k| k == c);
-    // Not among its parent's children: JavaScript's `findIndex` gives -1.
-    format!("{}.", position.map_or(0, |i| i + 1))
+    let level = list_level(doc, list);
+    if !is_tag(doc, list, "ol") {
+        return BULLETS[(level - 1) % BULLETS.len()].into();
+    }
+    let mut place = 0;
+    for k in super::layout::child_components(doc, list) {
+        if k == c {
+            return format!("{}.", NUMBERED[(level - 1) % NUMBERED.len()](place + 1));
+        }
+        if is_tag(doc, k, "li") && !hidden_by_hide(r, k) {
+            place += 1;
+        }
+    }
+    // Not among its list's items: JavaScript's `findIndex` gives -1.
+    "0.".into()
+}
+
+/// The `<ol>` or `<ul>` an item is in: the nearest component above it a
+/// view does not look through (a repeat, a group).
+fn item_list(doc: &Document, c: CompIdx) -> Option<CompIdx> {
+    let mut p = doc.parent(c);
+    while let Some(at) = p {
+        if is_tag(doc, at, "ol") || is_tag(doc, at, "ul") {
+            return Some(at);
+        }
+        if !is(doc.component_type(at), TRANSPARENT) {
+            return None;
+        }
+        p = doc.parent(at);
+    }
+    None
+}
+
+/// A list's level, as the current core counts it: one past the list
+/// around it; with none, 2 in a division that is a list's item (a
+/// `<part>`), else 1.
+fn list_level(doc: &Document, list: CompIdx) -> usize {
+    let mut p = doc.parent(list);
+    let mut division = None;
+    while let Some(at) = p {
+        if is_tag(doc, at, "ol") || is_tag(doc, at, "ul") {
+            return list_level(doc, at) + 1;
+        }
+        if division.is_none() && doc.component_type(at).def().numbered.is_some() {
+            division = Some(at);
+        }
+        p = doc.parent(at);
+    }
+    if division.is_some_and(|d| doc.is_list_item(d)) {
+        2
+    } else {
+        1
+    }
+}
+
+/// `n` in letters, `a` to `z`, then `aa`.
+fn alpha(mut n: usize) -> String {
+    let mut out = Vec::new();
+    while n > 0 {
+        n -= 1;
+        out.push(b'a' + (n % 26) as u8);
+        n /= 26;
+    }
+    out.reverse();
+    String::from_utf8(out).unwrap_or_default()
+}
+
+/// `n` in lowercase Roman numerals.
+fn roman(mut n: usize) -> String {
+    const PARTS: [(usize, &str); 13] = [
+        (1000, "m"),
+        (900, "cm"),
+        (500, "d"),
+        (400, "cd"),
+        (100, "c"),
+        (90, "xc"),
+        (50, "l"),
+        (40, "xl"),
+        (10, "x"),
+        (9, "ix"),
+        (5, "v"),
+        (4, "iv"),
+        (1, "i"),
+    ];
+    let mut out = String::new();
+    for (value, letters) in PARTS {
+        while n >= value {
+            out.push_str(letters);
+            n -= value;
+        }
+    }
+    out
 }
 
 /// The name of a text that is an atom's `orbitalDiagram` or
@@ -701,11 +1145,23 @@ pub(crate) fn atom_prop_name(doc: &Document, c: CompIdx) -> Option<&'static str>
 const CHECK_WORK: &[&str] = &["document", "section", "p", "div", "span", "ol", "ul", "li"];
 
 /// What a renderer shows of a container's section-wide check work, when
-/// `c` is one of [`CHECK_WORK`] and suppresses its answers' buttons.
+/// `c` is one of [`CHECK_WORK`] and suppresses its answers' buttons. When
+/// it doesn't, and could (its check work is given by a reference), it says
+/// so: the view sends no removal, so check work turned off must send
+/// `false` over the `true` it sent while it was on (#3973).
 pub(crate) fn check_work_props(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
-    if !CHECK_WORK.contains(&r.doc.component_type(c).tag())
-        || !r.bool(c, "suppressAnswerSubmitButtons")
-    {
+    if !CHECK_WORK.contains(&r.doc.component_type(c).tag()) {
+        return;
+    }
+    let Some(suppress) = prop_cell(r.doc, c, "suppressAnswerSubmitButtons") else {
+        return;
+    };
+    if !r.bool(c, "suppressAnswerSubmitButtons") {
+        if r.doc.is_const(suppress) {
+            return;
+        }
+        out.insert("createSubmitAllButton".into(), false.into());
+        out.insert("suppressAnswerSubmitButtons".into(), false.into());
         return;
     }
     let num = |r: &mut Reader<'_>, name| Value::from(r.num(c, name));

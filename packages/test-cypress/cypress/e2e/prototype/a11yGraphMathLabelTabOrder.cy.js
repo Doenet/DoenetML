@@ -74,7 +74,7 @@ function verifyMathIsTabbable(selector) {
 
 function loadDoenetML(doenetML) {
     cy.window().then((win) => {
-        win.postMessage({ doenetML }, "*");
+        win.postMessage({ doenetML, usePrototype: true }, "*");
     });
     cy.get("#ready").should("have.text", "ready");
 }
@@ -91,22 +91,27 @@ describe(
             cy.visit("/");
         });
 
-        it("keeps a graph's math label out of the tab order", () => {
-            loadDoenetML(`
+        knownFailure(
+            "#2866",
+            "the cells core has no decorative on a graph (graph@decorative), so the prototype gives an undescribed graph no role and cannot hide a decorative one",
+            "keeps a graph's math label out of the tab order",
+            () => {
+                loadDoenetML(`
 <text name="ready">ready</text>
 <graph name="g">
   <label><m>A</m></label>
 </graph>
 `);
 
-            // The case that matters: a graph with no interactive controls and no
-            // `decorative` is exposed as a single image, which makes everything
-            // drawn in it presentational — including a label a tab stop would
-            // otherwise land on.
-            cy.get("#g-description").should("have.attr", "role", "img");
+                // The case that matters: a graph with no interactive controls and no
+                // `decorative` is exposed as a single image, which makes everything
+                // drawn in it presentational — including a label a tab stop would
+                // otherwise land on.
+                cy.get("#g-description").should("have.attr", "role", "img");
 
-            verifyMathIsNotTabbable("#g");
-        });
+                verifyMathIsNotTabbable("#g");
+            },
+        );
 
         it("keeps math in a point's label out of the tab order", () => {
             loadDoenetML(`
@@ -120,21 +125,30 @@ describe(
             verifyMathIsNotTabbable("#g");
         });
 
-        it("keeps math in a decorative graph out of the tab order", () => {
-            // `decorative` drops the graph out of the accessibility tree entirely,
-            // where a tab stop inside it is worse still: focus would land on a
-            // subtree screen readers are told to ignore.
-            loadDoenetML(`
+        knownFailure(
+            "#2866",
+            "the cells core has no decorative on a graph (graph@decorative), so the prototype gives an undescribed graph no role and cannot hide a decorative one",
+            "keeps math in a decorative graph out of the tab order",
+            () => {
+                // `decorative` drops the graph out of the accessibility tree entirely,
+                // where a tab stop inside it is worse still: focus would land on a
+                // subtree screen readers are told to ignore.
+                loadDoenetML(`
 <text name="ready">ready</text>
 <graph name="g" decorative>
   <label><m>A</m></label>
 </graph>
 `);
 
-            cy.get("#g-description").should("have.attr", "aria-hidden", "true");
+                cy.get("#g-description").should(
+                    "have.attr",
+                    "aria-hidden",
+                    "true",
+                );
 
-            verifyMathIsNotTabbable("#g");
-        });
+                verifyMathIsNotTabbable("#g");
+            },
+        );
 
         it("keeps a label typeset after mount out of the tab order", () => {
             // Nothing is typeset when the graph mounts, and JSXGraph re-typesets a

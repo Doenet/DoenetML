@@ -99,9 +99,24 @@ impl<'a> Planning<'a> {
     ) -> Splice {
         let plan = &self.ar.refs[p.index()];
         let mut last = None;
+        // The template the last element is in: where the plan's names are
+        // looked up, or the branch an interface step reaches.
+        let mut rt = self.rd.template_up(t, plan.hops);
         for step in &plan.steps {
             match step {
                 Step::Elem(x) => last = Some(*x),
+                // A name a module copy's interface carries (`$a.binary`):
+                // what it names in the copy's one branch, whose entries are
+                // fixed as a list written there is.
+                Step::Iface(cid, path)
+                    if !path.is_empty() && self.rd.choice(*cid).branches.len() == 1 =>
+                {
+                    let Some((bt, be)) = self.rd.iface_path_target(*cid, path) else {
+                        return Splice::Value;
+                    };
+                    rt = bt;
+                    last = Some(be);
+                }
                 // A reference that names nothing is one missing entry.
                 Step::Iter(_) | Step::Item(..) | Step::Iface(..) | Step::Nothing => {
                     return Splice::Value;
@@ -111,8 +126,56 @@ impl<'a> Planning<'a> {
         let Some(x) = last else {
             return Splice::Value;
         };
-        let rt = self.rd.template_up(t, plan.hops);
         let ty = self.rd.referent_row(rt, x).component_type;
+        // A choice input's `choiceTexts` (or `choiceOrder`), one per
+        // choice: as many entries as the choices written in it, when
+        // nothing else (a repeat, a shuffle) gives it choices (#2995).
+        if let Some(rp) = plan.prop
+            && rp.of == ty
+            && plan.entries.is_empty()
+            && matches!(rp.sel, PropSel::At(PropAt::Sequence(i))
+                if matches!(ty.response(), Some(crate::components::ResponseKind::Index(_)))
+                    && crate::components::ListShape::new(ty, None).sequence_is_full(i))
+        {
+            let kids = self.rd.elem_children(rt, x);
+            let choices = kids
+                .iter()
+                .filter(|&&k| self.rd.own_row(rt, k).component_type.tag() == "choice")
+                .count();
+            return if choices == kids.len() && choices > 0 {
+                Splice::Entries(choices)
+            } else {
+                Splice::Value
+            };
+        }
+        // A slider's `items`, one per number written in it (slider.items).
+        if let Some(rp) = plan.prop
+            && rp.of == ty
+            && let Some(tag) = ty.items_by_children()
+            && plan.entries.is_empty()
+            && matches!(rp.sel, PropSel::At(PropAt::Sequence(_)))
+        {
+            // An extend has its referent's, along the chain of them.
+            let (mut rt, mut x) = (rt, x);
+            for _ in 0..64 {
+                let numbers = self
+                    .rd
+                    .elem_children(rt, x)
+                    .iter()
+                    .filter(|&&k| self.rd.own_row(rt, k).component_type.tag() == tag)
+                    .count();
+                let next = self
+                    .rd
+                    .own_row(rt, x)
+                    .extend
+                    .and_then(|q| self.rd.static_target(&self.ar, rt, q));
+                match next {
+                    Some(at) if numbers == 0 => (rt, x) = at,
+                    _ => return Splice::Entries(numbers),
+                }
+            }
+            return Splice::Value;
+        }
         if !is_value_list(ty, points) {
             return Splice::Value;
         }
@@ -153,6 +216,21 @@ impl<'a> Planning<'a> {
     ) -> Option<usize> {
         if visiting.contains(&(t, x)) {
             return None;
+        }
+        // A clone in a copied container (a module copy's `$a.binary`) has
+        // no record of its own: as many entries as its original.
+        let row = self.rd.own_row(t, x);
+        if row.cloned
+            && self.parsed.record_ref(t, x).is_none()
+            && let Some(q) = row.extend
+        {
+            visiting.push((t, x));
+            let n = match self.splice_within(t, q, visiting, points) {
+                Splice::Entries(n) => Some(n),
+                Splice::Value | Splice::Nothing => None,
+            };
+            visiting.pop();
+            return n;
         }
         let record = self.parsed.record_ref(t, x)?;
         let el = self.rd.referent_row(t, x);
@@ -201,9 +279,13 @@ impl<'a> Planning<'a> {
                 }
                 let less = el.component_type.list_from_children().unwrap_or(0);
                 // An extend of a list has its referent's entries before its
-                // own (REFERENCES-1.6); one of a prop has its own alone.
+                // own (REFERENCES-1.6); one of a prop has its own alone, and
+                // so does one a module's attribute gives (ADR 0117, #4206).
                 match el.extend {
-                    Some(q) if self.ar.refs[q.index()].prop.is_none() => {
+                    Some(q)
+                        if self.ar.refs[q.index()].prop.is_none()
+                            && self.rd.module_attr(&self.ar, t, x).is_none() =>
+                    {
                         match self.splice_within(t, q, visiting, points) {
                             Splice::Entries(k) => Some(k + n.saturating_sub(usize::from(less))),
                             _ => None,
@@ -617,13 +699,88 @@ impl<'a> Planning<'a> {
                     }
                     Splice::Value => match self.rd.array_items_of_plan(&self.ar, t, p)? {
                         Some(n) => out.extend((0..n).map(|k| GivenPoint::Item(p, k))),
-                        None => out.push(GivenPoint::Ref(p)),
+                        None => match self.repeat_point_refs(t, p) {
+                            Some(points) => out.extend(points.into_iter().map(GivenPoint::Ref)),
+                            None => out.push(GivenPoint::Ref(p)),
+                        },
                     },
                 },
             }
         }
         out.truncate(cut_at(out.len(), max));
         Ok(out)
+    }
+
+    /// The points of the repeat reference `p` names by names alone, one
+    /// per iteration, each a reference to that iteration's point, when the
+    /// repeat is a sequence of points whose count is written literally
+    /// (`<repeatForSequence from="1" to="24">` of a `<point>`); None
+    /// otherwise. A count that follows a value is no count to splice.
+    fn repeat_point_refs(&mut self, t: TemplateId, p: RefId) -> Option<Vec<RefId>> {
+        let plan = self.ar.refs[p.index()].clone();
+        if plan.prop.is_some() {
+            return None;
+        }
+        let (st, se) = self.rd.static_target(&self.ar, t, p)?;
+        let point = self
+            .rd
+            .point_per_iteration(st, se, crate::components::Role::ListPoint.ty())?;
+        let row = self.rd.referent_row(st, se);
+        let n = match tag_of(self.rd.dast, row) {
+            Some("repeatForSequence") => self.literal_sequence_count(row)?,
+            // A repeat over one sequence counted literally (`for="$s"`).
+            Some("repeat") => {
+                let d = self.rd.dast;
+                let [m] = super::repeat_literal::refs_of_for(d, row.attr_node(d, "for"))?[..]
+                else {
+                    return None;
+                };
+                let s = self.rd.plan_ref(&mut self.ar, st, row.name_scope, m).ok()?;
+                let (qt, qe) = self.rd.static_target(&self.ar, st, s)?;
+                let seq = self.rd.referent_row(qt, qe);
+                if tag_of(d, seq) != Some("sequence") {
+                    return None;
+                }
+                self.literal_sequence_count(seq)?
+            }
+            _ => return None,
+        };
+        if !(n.is_finite() && n >= 0.0 && n <= crate::limits::MAX_VEC_IN as f64) {
+            return None;
+        }
+        let mut out = Vec::with_capacity(n as usize);
+        for k in 1..=n as i64 {
+            let mut q = plan.clone();
+            q.steps.push(Step::Iter(IndexPlan::constant(k)));
+            q.steps.push(Step::Elem(point));
+            out.push(self.ar.push_ref(q));
+        }
+        Some(out)
+    }
+
+    /// The count of sequence `row` (a `<sequence>`, a
+    /// `<repeatForSequence>`) when its parameters are written literally,
+    /// as numbers, and it excludes none; None otherwise.
+    fn literal_sequence_count(&self, row: &Elem) -> Option<f64> {
+        let d = self.rd.dast;
+        let number = |name: &str| -> Option<Option<f64>> {
+            match d.attr_peek(row.attr_node(d, name), name) {
+                None => Some(None),
+                Some(a) => self.rd.attr_text(a)?.trim().parse::<f64>().ok().map(Some),
+            }
+        };
+        if d.attr_peek(row.attr_node(d, "exclude"), "exclude")
+            .is_some()
+        {
+            return None;
+        }
+        let (_, _, n) = crate::program::sequence_parameters(
+            number("from")?,
+            number("to")?,
+            number("step")?,
+            number("length")?,
+        )?;
+        Some(n)
     }
 
     /// A piece of a point list, `(a, b)`, as its two coordinates.
@@ -750,4 +907,14 @@ fn stands_as_row(child: ComponentType, row: ComponentType) -> bool {
         || matches!((child.tag(), row), ("number", r) if r == Role::Value.ty())
         || matches!((child.tag(), row), ("text", r) if r == Role::TextValue.ty())
         || matches!((child.tag(), row), ("boolean", r) if r == Role::BooleanValue.ty())
+}
+
+/// The tag element `row` is written as: a rebuilt copy's, its source's.
+fn tag_of<'d>(d: &'d crate::dast::Dast, row: &Elem) -> Option<&'d str> {
+    let node = if row.source != NodeId::NONE {
+        row.source
+    } else {
+        row.node
+    };
+    (d.kind(node) == NodeKind::Element).then(|| d.str(node))
 }

@@ -10,18 +10,16 @@ spec! {
         expect { "t.value" = 0, "f.value" = 1, "b.value" = 1 }
     }
 
-    case "of a boolean input, which a request on it cannot change" {
+    // #3208: `not $b` runs backward, its operand set to the negation.
+    case "of a boolean input, which a request on it writes, negated" {
         doenet r#"<booleanInput name="bi"><label>b</label></booleanInput>
                   <not name="n">$bi</not>
                   <booleanInput name="bn" bindValueTo="$n"><label>n</label></booleanInput>"#;
-        // The lint sees, at load, that the input bound to it cannot write.
-        diagnostics["cells-request-meets-no-inverse"]
         expect { "n.value" = 1 }
         request { "bi.value" = 1 }
         expect { "n.value" = 0 }
         request { "bn.value" = 1 }
-        dropped(1)
-        expect { "n.value" = 0, "bi.value" = 1 }
+        expect { "n.value" = 1, "bi.value" = 0 }
     }
 
     case "of a condition" {

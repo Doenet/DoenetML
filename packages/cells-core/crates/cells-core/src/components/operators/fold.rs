@@ -48,6 +48,13 @@ component! {
     props {
         expr: by_planner { rendered, expr_of: expr },
         value: by_planner { rendered, expr_of: expr },
+        // How its value shows (ADR 0058), as a `<math>`'s (#4233).
+        displayDigits: display,
+        displayDecimals: display,
+        displaySmallAsZero: display,
+        padZeros: display,
+        avoidScientificNotation: display,
+        displayBlanks: display,
         ..anchor
     }
     attributes {
@@ -179,6 +186,16 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &fold: &Fold) -> Result<ElemWiring> {
         }
     };
     let numeric = match fold {
+        // No items written (#4235): a sum of none is 0, another reduction
+        // of none the blank, with a warning; a count is not one of these.
+        Fold::Reduce(op, _) if pieces.is_empty() => {
+            super::no_items_written(ctx);
+            if op == Reduction::Sum {
+                Wire::constant(0.0)
+            } else {
+                Wire::missing()
+            }
+        }
         _ if pieces.is_empty() => Wire::absent(),
         // A repeat or a collect counts its items (LISTS-1.3), which follow
         // its count.

@@ -4,6 +4,7 @@ import { useAppSelector } from "../../state/hooks";
 import { elementsArraySelector } from "../../state/redux-slices/dast";
 import { shallowEqual } from "react-redux";
 import { printedColumnWidths } from "./column-widths";
+import type { FlatDastElement } from "@doenet/doenetml-worker";
 
 /**
  * `<tabular>`, `<row>` and `<cell>` carry the same names in DoenetML and in
@@ -179,23 +180,31 @@ function shared(values: (string | undefined)[]): string | undefined {
 type ElementsArray = ReturnType<typeof elementsArraySelector>;
 
 /** The elements among `children`, skipping text. */
+/** Whether `e` is an element: an error box (a `DastError`) is no row or
+ * cell, and has no name or props of its own. */
+function isElement(e: ElementsArray[number] | undefined): e is FlatDastElement {
+    return e?.type === "element";
+}
+
 function childElements(
-    children: (string | { id: number })[],
+    children: (string | { id: number })[] | undefined,
     elementsArray: ElementsArray,
-) {
-    return children.flatMap((child) =>
-        typeof child === "string" || !elementsArray[child.id]
-            ? []
-            : [elementsArray[child.id]!],
-    );
+): FlatDastElement[] {
+    return (children ?? []).flatMap((child) => {
+        if (typeof child === "string") return [];
+        const e = elementsArray[child.id];
+        return isElement(e) ? [e] : [];
+    });
 }
 
 /** A string prop of an element. */
 function stringProp(
-    element: { data: { props: unknown } },
+    element: { data: { props?: unknown } },
     name: string,
 ): string | undefined {
-    const value = (element.data.props as Record<string, unknown>)[name];
+    const value = (element.data.props as Record<string, unknown> | undefined)?.[
+        name
+    ];
     return typeof value === "string" ? value : undefined;
 }
 
@@ -211,7 +220,7 @@ function stringProp(
  * share is taken as the tabular's, and one all of a row's cells share as
  * the row's: each cell then writes only where it differs, as before.
  */
-function cellSettings(cells: { data: { props: unknown } }[]) {
+function cellSettings(cells: { data: { props?: unknown } }[]) {
     return {
         hAlign: cells.map((cell) => stringProp(cell, "hAlign")),
         bottomBorder: cells.map((cell) => stringProp(cell, "bottomBorder")),
@@ -260,7 +269,13 @@ export const Tabular: BasicComponentWithPassthroughChildren<TabularData> = ({
         };
     }, shallowEqual);
 
-    const columnSpecs = props.columnSpecs ?? [];
+    // The core API spells a column's alignment `halign`; the current core
+    // `hAlign`.
+    const columnSpecs = (props.columnSpecs ?? []).map((spec) => ({
+        ...spec,
+        hAlign:
+            spec.hAlign ?? (spec as { halign?: string | null }).halign ?? null,
+    }));
 
     // On screen a column's percentage is a share of the `<tabular>`, padding
     // included; in print PreTeXt reads it as a share of the line and LaTeX
@@ -384,7 +399,8 @@ export const Row: BasicComponentWithPassthroughChildren<RowData> = ({
             cells.length > 0 &&
             cells.every(
                 (cell) =>
-                    cell?.name === "cell" &&
+                    isElement(cell) &&
+                    cell.name === "cell" &&
                     (cell.data.props as { header?: boolean }).header === true,
             )
         );
@@ -518,10 +534,10 @@ export const Cell: BasicComponentWithPassthroughChildren<CellData> = ({
                     return false;
                 }
                 const element = elementsArray[child.id];
+                if (!isElement(element)) return false;
                 return (
-                    element?.name === "p" ||
-                    (element != null &&
-                        TAGLESS_ELEMENTS.has(element.name) &&
+                    element.name === "p" ||
+                    (TAGLESS_ELEMENTS.has(element.name) &&
                         holdsParagraph(element.children))
                 );
             });

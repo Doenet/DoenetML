@@ -307,8 +307,8 @@ expectedFailures:
         ref: "#3075"
         reason: "no info at an index past an end that can change, and a literal index past a fixed end is silent"
         fails:
-            - 'no info at "$l[$i]"'
             - 'no error at "$l[6]"'
+            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$l[$i]'
 ```
 
 ### boolean.compare-text: a text compares as text, exactly
@@ -710,7 +710,6 @@ expectedFailures:
         reason: "caseInsensitiveMatch is not read on a boolean: an error, and case counts"
         fails:
             - "after the load: shows"
-            - "unexpected error cells-unsupported-attribute"
 ```
 
 ### boolean.match-blanks: `matchBlanks` lets a blank match a blank
@@ -819,12 +818,6 @@ doenetML: |
     <p><boolean>1.005 = 1</boolean>|<boolean allowedErrorInNumbers="0.01">1.005 = 1</boolean>|<boolean allowedErrorInNumbers="0.01">1.02 = 1</boolean>|<boolean allowedErrorInNumbers="0.01">100.5 = 100</boolean>|<boolean allowedErrorInNumbers="0.01" allowedErrorIsAbsolute>100.5 = 100</boolean>|<boolean allowedErrorInNumbers="1" allowedErrorIsAbsolute>100.5 = 100</boolean></p>
     <p><boolean allowedErrorInNumbers="0.01">1.005x = x</boolean>|<boolean allowedErrorInNumbers="0.01">x^2.01 = x^2</boolean>|<boolean allowedErrorInNumbers="0.01" includeErrorInNumberExponents>x^2.01 = x^2</boolean></p>
 expect: { shows: "false|true|false|true|false|true true|false|true" }
-expectedFailures:
-    cells:
-        ref: "#3535"
-        reason: "allowedErrorInNumbers is ignored between numbers: false|false|false|false|false|false"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -1011,9 +1004,7 @@ expectedFailures:
         ref: "#3536"
         reason: "a list in a boolean is unsupported: each boolean is an error, and there is no info"
         fails:
-            - "after the load: shows"
             - 'after the load: no info at "$t[$five]"'
-            - "after the load: unexpected error cells-unsupported at"
 ```
 
 ### boolean.intervals: an interval is the set of the reals in it
@@ -1031,12 +1022,6 @@ doenetML: |
     <p><boolean>1 elementof [1,2)</boolean>|<boolean>1 elementof (1,2)</boolean>|<boolean>1.5 elementof (1,2)</boolean>|<boolean>1 notelementof (1,2)</boolean>|<boolean>1 elementof <math>[1,2)</math></boolean>|<boolean>3 elementof (1,4) intersect (2,5)</boolean>|<boolean>2 elementof (1,4) intersect (2,5)</boolean></p>
     <p><boolean>[1,2] subset [0,3]</boolean>|<boolean>{1.5} subset (1,2)</boolean>|<boolean>{1} subset (1,2)</boolean>|<boolean>[1,2] subset (1,2)</boolean>|<boolean>(1,2) superset {1.5}</boolean>|<boolean>(1,2) notsubset [1,2]</boolean>|<boolean>(1,2) subset (0,3)</boolean>|<boolean>[0,3] superset (1,2)</boolean>|<boolean>(0,3) subset (1,2)</boolean></p>
 expect: { shows: "true|false|true|true|true|true|false true|true|false|false|true|false|true|true|false" }
-expectedFailures:
-    cells:
-        ref: "#3542"
-        reason: "an interval is no set: each membership and containment is false, and each negation true"
-        fails:
-            - "after the load: shows"
 ```
 
 ## Properties
@@ -1060,14 +1045,6 @@ expect:
     references:
         - { ref: $b.value, value: true }
         - { ref: $f.value, value: false }
-expectedFailures:
-    cells:
-        ref: "#3544"
-        reason: "the value property is the number 1 or 0, and shows as 1 or 0"
-        fails:
-            - "after the load: p shows"
-            - "after the load: $b.value is [1]"
-            - "after the load: $f.value is [0]"
 ```
 
 ```yaml case
@@ -1079,15 +1056,6 @@ expect:
     references:
         - { ref: $b.text, value: "true" }
         - { ref: $f.text, value: "false" }
-expectedFailures:
-    cells:
-        ref: "#3535"
-        reason: "a boolean has no text property"
-        fails:
-            - "after the load: p shows"
-            - "after the load: $b.text is [null]"
-            - "after the load: $f.text is [null]"
-            - "unexpected error cells-unknown-prop"
 ```
 
 ```yaml case
@@ -1116,10 +1084,9 @@ expect:
 expectedFailures:
     cells:
         ref: "#3535"
-        reason: "a boolean has no comparison-setting properties, and caseInsensitiveMatch and numSignErrorsMatched are not read"
+        reason: "caseInsensitiveMatch and numSignErrorsMatched are not read"
         fails:
             - "after the load: shows"
-            - "is [null]"
             - "unexpected error cells-unsupported-attribute"
 ```
 
@@ -1147,11 +1114,10 @@ expectedFailures:
             - "after the load: p shows"
     cells:
         ref: "#3537"
-        reason: "lang is not read on a document; the boolean also has no text property (#3535)"
+        reason: "lang is not read on a document, so the text is English"
         fails:
             - "after the load: p shows"
             - "unexpected error cells-unsupported-attribute"
-            - "unexpected error cells-unknown-prop"
 ```
 
 ## Changes

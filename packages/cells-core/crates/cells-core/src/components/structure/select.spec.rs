@@ -62,10 +62,20 @@ spec! {
         diagnostics["cells-choice-domain"]
     }
 
-    case "a place inside a pick is refused" {
+    // LISTS-2.4: a pick holding one component stands for it (#3894).
+    case "an index into a pick holding one number indexes the number, which has no places" {
         doenet r#"<select name="s" numToSelect="2">
                     <option><number name="v">1</number></option>
                     <option><number name="v">2</number></option>
+                  </select>
+                  <number>$s[1][1]</number>"#;
+        diagnostics["cells-not-indexable"]
+    }
+
+    case "a place inside a pick of several components is refused" {
+        doenet r#"<select name="s" numToSelect="2">
+                    <option><number name="v">1</number><number>3</number></option>
+                    <option><number name="v">2</number><number>4</number></option>
                   </select>
                   <number>$s[1][1]</number>"#;
         diagnostics["cells-banned"]
@@ -84,6 +94,18 @@ spec! {
         doenet r#"<select name="s"><option><number name="v">7</number></option><option><number name="v">7</number></option></select>
                   <number name="c">$s.v + 1</number>"#;
         expect { "c.value" = 8 }
+    }
+
+    case "with one pick, a bare name is the pick's (CHOICES-1.5)" {
+        doenet r#"<select name="s"><option><number name="v">7</number></option><option><number name="v">7</number></option></select>
+                  <number name="c">$v + 1</number>"#;
+        expect { "c.value" = 8 }
+    }
+
+    case "with several picks, a bare name stays private" {
+        doenet r#"<select numToSelect="2"><option><number name="v">7</number></option><option><number name="v">7</number></option></select>
+                  <number name="c">$v</number>"#;
+        diagnostics["doenet-w0104"]
     }
 
     case "pieces written in it are options of math" {

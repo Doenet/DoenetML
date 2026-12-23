@@ -597,6 +597,12 @@ fn shown_and_read_props_are_their_kind() {
             Some(TextKind::Held(v)) => vec![(v, C::Math)],
             Some(TextKind::Pair(x, y)) => vec![(x, C::Number), (y, C::Number)],
             Some(TextKind::Tuple(n, _)) => vec![(n, C::Integer)],
+            Some(TextKind::Coords(n, x, y, z)) => vec![
+                (n, C::Integer),
+                (x, C::Number),
+                (y, C::Number),
+                (z, C::Number),
+            ],
             _ => vec![],
         };
         for (pi, want) in shown {

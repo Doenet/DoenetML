@@ -1,10 +1,7 @@
 import React from "react";
 import type * as JSG from "jsxgraph";
-import { Action } from "@doenet/doenetml-worker";
 import { BasicComponent } from "../types";
 import { GraphContext } from "./graph";
-import { useAppDispatch } from "../../state/hooks";
-import { coreActions } from "../../state/redux-slices/core";
 import {
     finite,
     isPoints,
@@ -14,10 +11,12 @@ import {
     setVisible,
     useGraphObjects,
     xy,
+    sendClicked,
 } from "./jsxgraph/use-graph-objects";
 import { look, LINE_COLOR } from "./jsxgraph/look";
 import type { GraphLabelProps } from "./jsxgraph/label";
 import type { StyleProps } from "./jsxgraph/style";
+import { useCoreAction } from "./_core-action";
 
 type LineSegmentData = {
     props: GraphLabelProps &
@@ -39,12 +38,14 @@ type LineSegmentData = {
  */
 export const LineSegmentInGraph: BasicComponent<LineSegmentData> = ({
     node,
+    htmlId,
 }) => {
     const board = React.useContext(GraphContext);
-    const dispatch = useAppDispatch();
+    const send = useCoreAction("lineSegment", node.data.id);
     const id = node.data.id;
 
     useGraphObjects(board, node.data.props, {
+        source: node,
         ready: ({ numericalEndpoints }) => isPoints(numericalEndpoints, 2),
         create: (board, _props, resync) => {
             const point1: JSG.Point = board.create(
@@ -66,19 +67,14 @@ export const LineSegmentInGraph: BasicComponent<LineSegmentData> = ({
                 point1coords?: [number, number];
                 point2coords?: [number, number];
             }) => {
-                const action: Action = {
-                    component: "lineSegment",
-                    actionName: "moveLineSegment",
-                    componentIdx: id,
-                    args,
-                };
-                dispatch(coreActions.dispatchAction(action));
+                send("moveLineSegment", args);
             };
             segment.on("drag", () =>
                 move({ point1coords: xy(point1), point2coords: xy(point2) }),
             );
             point1.on("drag", () => move({ point1coords: xy(point1) }));
             point2.on("drag", () => move({ point2coords: xy(point2) }));
+            sendClicked(segment, send, "lineSegmentClicked");
             const objects = [segment, point1, point2];
             for (const o of objects) {
                 o.on("up", resync);
@@ -112,5 +108,6 @@ export const LineSegmentInGraph: BasicComponent<LineSegmentData> = ({
         }),
         label: { of: (made) => made.segment, kind: "line", color: LINE_COLOR },
     });
-    return null;
+    // Its anchor, as in production: the board draws the rest.
+    return <span id={htmlId} />;
 };

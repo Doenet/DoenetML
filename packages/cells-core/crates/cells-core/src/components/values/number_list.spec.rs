@@ -33,14 +33,15 @@ spec! {
                   <number name="byName">$l.numbers[3]</number>
                   <number name="byK">$l[$k]</number>"#;
         expect {
-            "two.value" = 2.5, "past.value" = crate::program::MISSING, "half.value" = crate::program::MISSING,
+            "two.value" = 2.5, "past.value" = crate::program::MISSING, "half.value" = 2.5,
             "byName.value" = 3, "byK.value" = 2.5,
         }
         request { "k.value" = 3 }
         expect { "byK.value" = 3 }
         request { "k.value" = 0 }
         expect { "byK.value" = crate::program::MISSING }
-        diagnostics["cells-bad-index", "cells-bad-index"]
+        // An index from an input can name nothing: a permanent info (#3949).
+        diagnostics["cells-bad-index", "doenet-i0054"]
     }
 
     case "a write through an entry lands on the list's own text piece" {

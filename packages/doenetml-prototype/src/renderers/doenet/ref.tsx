@@ -2,6 +2,9 @@ import React from "react";
 import { BasicComponentWithPassthroughChildren } from "../types";
 import { useAppSelector } from "../../state/hooks";
 import { elementsArraySelector } from "../../state/redux-slices/dast";
+import { activityUrl, useHostUrls } from "../../viewer/host-urls";
+import { defaultHtmlId, IdPrefixContext } from "../utils";
+import "./_button.css";
 
 type RefData = {
     props: {
@@ -11,13 +14,28 @@ type RefData = {
          * ref is written, so a ref in a repeat names its own iteration's
          * section (#2947); null when it names none. */
         targetId?: number | null;
+        /** Drawn as a button rather than a link (#3350). */
+        createButton?: boolean;
+        /** The activity a `doenet:` address names, and what follows it
+         * (`doenet:abc?x` is `abc` and `?x`); empty or absent for none.
+         * The cells core's view sends them (#3996). */
+        activityId?: string;
+        activityUrlPostfix?: string;
     };
+};
+
+/** A link's look, as `DoenetViewer`'s ref draws it: no class, its color
+ * and the rounded corners of its focus ring inline. */
+const LINK_STYLE: React.CSSProperties = {
+    color: "var(--linkText)",
+    borderRadius: "5px",
 };
 
 /** The HTML id of the element `id`, as `generateHtmlId` writes it: its
  * `htmlId` from the flat DAST (the author's name, #3352), else
- * `doenet-id-<id>`. */
+ * `doenet-id-<id>`, after the document's id prefix. */
 export function useElementHtmlId(id: number | null | undefined) {
+    const prefix = React.useContext(IdPrefixContext);
     const htmlId = useAppSelector((state) =>
         id == null
             ? undefined
@@ -26,33 +44,81 @@ export function useElementHtmlId(id: number | null | undefined) {
                       { data?: { htmlId?: string } } | undefined
               )?.data?.htmlId,
     );
-    return id == null ? null : (htmlId ?? `doenet-id-${id}`);
+    return id == null ? null : prefix + (htmlId ?? defaultHtmlId(id));
+}
+
+/** Scroll the element `target` names into view, without changing the
+ * page's address, which a host may own; false when there is none. A host
+ * that scrolls for the document (`requestScrollTo`, as the editor's
+ * viewer pane, or a page around an iframe) is asked to, with the
+ * element's offset, as `DoenetViewer`'s ref does. */
+function scrollTo(
+    target: string,
+    requestScrollTo?: (offset: number) => void,
+): boolean {
+    const element = document.getElementById(target);
+    if (!element) return false;
+    if (requestScrollTo) {
+        requestScrollTo(element.offsetTop);
+    } else {
+        element.scrollIntoView({ block: "start" });
+    }
+    return true;
 }
 
 /**
  * Ref renders its children as a link: to a web address, or to the element
- * it names, which a click scrolls into view.
+ * it names, which a click scrolls into view. With `createButton` it is a
+ * button that goes there, as `DoenetViewer`'s: a web address opens in a
+ * new tab.
  */
 export const Ref: BasicComponentWithPassthroughChildren<RefData> = ({
     node,
     children,
     htmlId,
 }) => {
-    const { url, targetId } = node.data.props;
+    const {
+        url: webUrl,
+        targetId,
+        createButton,
+        activityId,
+        activityUrlPostfix,
+    } = node.data.props;
     const target = useElementHtmlId(targetId);
+    const { doenetViewerUrl, requestScrollTo } = useHostUrls();
+    // Another activity's link goes to the host's viewer, in a new tab, as
+    // in `DoenetViewer`.
+    const url = activityId
+        ? activityUrl(doenetViewerUrl, activityId, activityUrlPostfix)
+        : webUrl;
+    if (createButton) {
+        return (
+            <span id={htmlId}>
+                <button
+                    type="button"
+                    className="button ref-button"
+                    id={`${htmlId}_button`}
+                    onClick={() => {
+                        if (target != null) {
+                            scrollTo(target, requestScrollTo);
+                        } else if (url) {
+                            window.open(url, "_blank");
+                        }
+                    }}
+                >
+                    {children}
+                </button>
+            </span>
+        );
+    }
     if (target != null) {
         return (
             <a
-                className="ref"
+                style={LINK_STYLE}
                 id={htmlId}
                 href={`#${target}`}
                 onClick={(e) => {
-                    const element = document.getElementById(target);
-                    if (!element) return;
-                    // Scroll the element into view without changing the
-                    // page's address, which a host may own.
-                    e.preventDefault();
-                    element.scrollIntoView({ block: "start" });
+                    if (scrollTo(target, requestScrollTo)) e.preventDefault();
                 }}
             >
                 {children}
@@ -60,7 +126,12 @@ export const Ref: BasicComponentWithPassthroughChildren<RefData> = ({
         );
     }
     return (
-        <a className="ref" id={htmlId} href={url ?? undefined}>
+        <a
+            style={LINK_STYLE}
+            id={htmlId}
+            href={url ?? undefined}
+            target={activityId ? "_blank" : undefined}
+        >
             {children}
         </a>
     );

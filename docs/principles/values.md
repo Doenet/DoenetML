@@ -44,8 +44,9 @@ reference written inside a value component: VALUES-1.5.
 **Related.** VALUES-1.4, VALUES-1.5, VALUES-2.1, VALUES-2.2, VALUES-2.7, REFERENCES-1.2,
 REFERENCES-1.3, ATTRIBUTES-1.2.
 
-**Status.** Known violations: #3254 (the JavaScript core leaves a vector out of a `<text>`, with
-a warning).
+**Status.** Known violations: #3254 (the JavaScript core leaves a vector out of a `<text>`, with a
+warning), #4449 (the cells core refuses a circle's center or a line's point in a point's
+expression), #4556 (the cells core refuses a comparison of a point with another point).
 
 **Cases.**
 
@@ -108,12 +109,16 @@ expect: { shows: "( 1, 2 ) ( 2, 4 )|( 1, 2 ) + 1" }
 name: a number reference in a math is one operand, not added up
 doenetML: <number name="n">3</number><p><math>$n+1</math></p>
 expect: { shows: "3 3 + 1" }
-expectedFailures:
-    cells:
-        ref: "#3471"
-        reason: "a math of numbers is added up, as a number would be"
-        fails:
-            - "after the load: shows"
+```
+
+```yaml case
+name: a point read as its coordinates in a comparison and a math follows a drag, and an entry through the math moves the point
+principle: INTERACTION-1.2
+doenetML: <graph><point name="P">(1,2)</point></graph><boolean>$P = (3,4)</boolean><math name="m">$P</math><mathInput name="mi" bindValueTo="$m"/>
+expect: { shows: "[graph] false (1,2) [(1,2)]" }
+steps:
+    - { do: drag, name: P, to: [3, 4], expect: { shows: "[graph] true (3,4) [(3,4)]" } }
+    - { do: typeMath, name: mi, value: "(7,8)", expect: { shows: "[graph] false (7,8) [(7,8)]", renders: { P: { coords: [7, 8] } } } }
 ```
 
 ### VALUES-1.5: what is written inside a value component is part of its value
@@ -169,11 +174,6 @@ expectedFailures:
         reason: "the collect walks into the <math> and finds 3 4 7"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#3163"
-        reason: "a <math> with a <number> written inside shows its simplified value, 4, not 3 + 1"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -186,17 +186,15 @@ expectedFailures:
         reason: "the collect also finds a math inside the <number>, 6 + 1"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#3163"
-        reason: "a <math> with a <number> written inside shows its simplified value, 4, not 3 + 1"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
-name: a reference is collected in a p and not inside a math, as the number it stands for would be
-doenetML: <number name="n">5</number><section name="s"><p>$n</p><math>$n + x</math></section><p><collect from="$s" componentType="number"/></p>
-expect: { shows: 5 5 5 + x 5 }
+name: a reference is collected in a p and not inside a math, a text or a boolean, as the number it stands for would be
+doenetML: |
+    <number name="n">5</number>
+    <section name="s"><p>$n</p><math>$n + x</math><text>$n</text><boolean>$n > 3</boolean></section>
+    <p><collect from="$s" componentType="number"/>|<collect from="$s" componentType="math"/></p>
+expect: { shows: "5 5 5 + x 5 true 5|5 + x" }
 ```
 
 ```yaml case
@@ -215,23 +213,12 @@ expectedFailures:
         reason: "the collect finds the number 3 inside the <math>"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#3163"
-        reason: "a <math> with a <number> written inside shows its simplified value, 4, not 3 + 1"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
 name: a name inside a value component still works
 doenetML: <math><number name="k">3</number>+1</math><p>$k</p>
 expect: { shows: 3 + 1 3 }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a <math> with a <number> written inside shows its simplified value, 4, not 3 + 1"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -268,6 +255,15 @@ expectedFailures:
             - "after the load: shows"
 ```
 
+```yaml case
+name: a number made from a point's coordinate inside a math can be referenced by name, and follows the point
+principle: REFERENCES-1.4
+doenetML: <graph><point name="P">(1,2)</point></graph><math simplify><number extend="$P.x" name="px"/>+1</math><p>$px|$px.value|<math simplify>$px+1</math></p>
+expect: { shows: "[graph] 2 1|1|2" }
+steps:
+    - { do: drag, name: P, to: [7, 4], expect: { shows: "[graph] 8 7|7|8" } }
+```
+
 ### VALUES-2.1: display settings follow a reference or a value component that is the whole content, not one inside an expression
 
 **Rule.** A reference, or a value component written there, that is the whole content of a
@@ -296,7 +292,9 @@ shown again, so it is shown as its source shows it; an operand is part of a new 
 
 **Related.** PROPERTIES-1.1, INHERITANCE-1.8.
 
-**Status.** Holds.
+**Status.** Known violations: #4450 (the cells core: a value tag holding a point's coordinate drops
+the point's display settings), #4456 (the JavaScript core: a sum takes an item's digits beside a
+missing list entry).
 
 **Cases.**
 
@@ -310,12 +308,6 @@ expect: { shows: "5.1235 5.1235 (5.12, 1) 5.1" }
 name: a whole-content reference in a number, a text and a p keeps the digits; an expression doesn't
 doenetML: <number name="n" displayDigits="5">5.123456</number><number>$n</number><text>$n</text><p>$n</p><math>$n + x</math>
 expect: { shows: 5.1235 5.1235 5.1235 5.1235 5.12 + x }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a text of a number reference shows every digit: 5.123456"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -379,9 +371,10 @@ name: a math whose whole content is a reference keeps its unordered, unless it w
 doenetML: |
     <math name="u" unordered>(2,3)</math>
     <math name="r">$u</math>
+    <math name="s">$r</math>
     <math name="o" unordered="false">$u</math>
-    <p><boolean>$r = (3,2)</boolean>|<boolean>$o = (3,2)</boolean></p>
-expect: { shows: "( 2, 3 ) ( 2, 3 ) ( 2, 3 ) true|false" }
+    <p><boolean>$u = (3,2)</boolean>|<boolean>$r = (3,2)</boolean>|<boolean>$s = (3,2)</boolean>|<boolean>$o = (3,2)</boolean>|<boolean>(2,3) = (3,2)</boolean></p>
+expect: { shows: "( 2, 3 ) ( 2, 3 ) ( 2, 3 ) ( 2, 3 ) true|true|true|false|false" }
 ```
 
 ```yaml case
@@ -477,6 +470,37 @@ expectedFailures:
             - "after the load: shows"
 ```
 
+```yaml case
+name: a number that is a reference, and an extend of it, show the source's digits, and an entry through the extend keeps every digit in the source; the number's own displayDecimals wins, and an operand takes none
+principle: REFERENCES-1.4
+doenetML: |
+    <number name="n" displayDigits="5">5.123456</number> <number name="m">$n</number> <number extend="$m" name="m2"/> <mathInput name="mi" bindValueTo="$m2"/>
+    <p><number displayDecimals="1">$n</number>|<number>$n+1</number>|<number>2$n</number>|<number displayDigits="2">$n</number></p>
+expect: { shows: "5.1235 5.1235 5.1235 [5.123456] 5.1|6.12|10.25|5.1" }
+steps:
+    - do: typeMath
+      name: mi
+      value: "7.654321"
+      expect:
+          shows: "7.6543 7.6543 7.6543 [7.654321] 7.7|8.65|15.31|7.7"
+          references: [{ ref: $n, value: 7.654321 }]
+```
+
+```yaml case
+name: a number among a sum's items is shown with the sum's digits beside a blank, whatever made the blank
+principle: VALUES-1.2
+doenetML: |
+    <setup><list name="l">1 2 3</list><number name="n" displayDigits="6">3.14159265</number></setup><mathInput name="x"/>
+    <p name="p"><sum>$x $n</sum></p><p name="q"><repeatForSequence from="2" to="4" step="2" valueName="v"><math><sum>$l[$v] $n</sum></math></repeatForSequence></p>
+expect: { showsOf: [{ name: p, shows: "＿+3.14" }, { name: q, shows: "5.14, ＿+3.14" }] }
+expectedFailures:
+    js:
+        ref: "#4456"
+        reason: "beside a blank from an index past the end, the sum takes the number's digits"
+        fails:
+            - "after the load: q shows"
+```
+
 ### VALUES-2.2: `hide` and `fixed` don't pass through where a value is read
 
 **Rule.** `hide` applies to what is drawn. A value read inside a `<math>`, `<text>`, `<number>`, an
@@ -564,8 +588,8 @@ notation means a value read and written back through the reference round-trips.
 **Related.** VALUES-1.1, ATTRIBUTES-2.4, INHERITANCE-1.8, LISTS-1.1.
 
 **Status.** Known violations: #2408 (`<math format="latex">` parses a text of unknown notation as
-plain text); #4048 (the cells core wraps a text in an `<m>`, `<me>` or `<md>` in `\text{}`); #4049
-(neither core applies a math's `splitSymbols` and `functionSymbols` to a text it reads).
+plain text); #4049 (neither core applies a math's `splitSymbols` and `functionSymbols` to a text
+it reads).
 
 **Cases.**
 
@@ -573,13 +597,6 @@ plain text); #4048 (the cells core wraps a text in an `<m>`, `<me>` or `<md>` in
 name: a text with isLatex is read as LaTeX in a math of format text
 doenetML: <text name="tl" isLatex>\frac{x+1}{2}</text><math format="text">$tl</math>
 expect: { shows: "\\frac{x+1}{2} \\frac{x + 1}{2}" }
-expectedFailures:
-    cells:
-        ref: "#4336"
-        reason: "isLatex is unsupported on a <text>: an error, and the math is ＿"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<text name=\"tl\" isLatex>\\frac{x+1}{2'
 ```
 
 ```yaml case
@@ -592,25 +609,12 @@ expectedFailures:
         reason: "the text is parsed as plain text: ＿"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#3163"
-        reason: "a LaTeX math holding a reference is unsupported: an error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<math format=\"latex\">$t</math>"'
 ```
 
 ```yaml case
 name: a .latex property is read as LaTeX
 doenetML: <math name="mm">y/3</math><math>$mm.latex</math>
 expect: { shows: "\\frac{y}{3} \\frac{y}{3}" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "no latex property: an error, and the math is ＿"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$mm.latex"'
 ```
 
 ```yaml case
@@ -675,36 +679,18 @@ expectedFailures:
 name: a text in an m goes into its LaTeX raw
 doenetML: <setup><text name="t">x^2</text></setup><p><m>$t</m></p>
 expect: { shows: x^2 }
-expectedFailures:
-    cells:
-        ref: "#4048"
-        reason: "the text is wrapped in \\text{}: \\text{x^2}"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
 name: a text of letters in an m is not wrapped as words
 doenetML: <setup><text name="t">abc</text></setup><p><m>$t</m></p>
 expect: { shows: abc }
-expectedFailures:
-    cells:
-        ref: "#4048"
-        reason: "the text is wrapped in \\text{}: \\text{abc}"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
 name: a text in an me goes into its LaTeX raw
 doenetML: <setup><text name="t">x^2</text></setup><me>$t + 1</me>
 expect: { shows: x^2 + 1 }
-expectedFailures:
-    cells:
-        ref: "#4048"
-        reason: "the text is wrapped in \\text{}: \\text{x^2} + 1"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -730,24 +716,12 @@ expectedFailures:
 name: a text in an md goes into its LaTeX raw
 doenetML: <setup><text name="t">x^2</text></setup><md><mrow>$t</mrow></md>
 expect: { shows: "\\notag x^2" }
-expectedFailures:
-    cells:
-        ref: "#4048"
-        reason: "the text is wrapped in \\text{}: \\notag \\text{x^2}"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
 name: a text in an m is not escaped
 doenetML: <setup><text name="t">\frac{1}{2}</text></setup><p><m>$t</m></p>
 expect: { shows: "\\frac{1}{2}" }
-expectedFailures:
-    cells:
-        ref: "#4048"
-        reason: "the text is wrapped in \\text{}: \\text{\\frac{1}{2}}"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -773,12 +747,6 @@ expectedFailures:
 name: a text written in \text{} in an m shows as words
 doenetML: <setup><text name="t">two words</text></setup><p><m>\text{$t}</m></p>
 expect: { shows: "\\text{two words}" }
-expectedFailures:
-    cells:
-        ref: "#4048"
-        reason: "the text is wrapped in a second \\text{}: \\text{ \\text{two words} }"
-        fails:
-            - "after the load: shows"
 ```
 
 ---
@@ -841,10 +809,10 @@ steps:
               - { level: info, marks: "$l[$i]", code: doenet-w0104 }
 expectedFailures:
     cells:
-        ref: "principles-alignment.md §4.3"
-        reason: "no value-driven diagnostic: an index from an input that names nothing reports nothing"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the info at an index from an input is decided at compile and stays; the case expects it to go"
         fails:
-            - 'after step 1 (typeMath): no info at "$l[$i]"'
+            - 'after the load: unexpected info doenet-i0054 at "$l[$i]'
 ```
 
 ```yaml case
@@ -890,12 +858,6 @@ expect:
     shows: 1, 2, 3 [0] end
     diagnostics:
         - { level: info, marks: '<math extend="$l[$i]" hide/>', code: doenet-i0054 }
-expectedFailures:
-    cells:
-        ref: "principles-alignment.md §4.3"
-        reason: "no value-driven diagnostic: an index from an input that names nothing reports nothing"
-        fails:
-            - 'after the load: no info at "<math extend=\"$l[$i]\" hide/>"'
 ```
 
 ```yaml case
@@ -966,20 +928,6 @@ doenetML: |
     <p>$r2[2].Q.z</p>
 expect:
     shows: "[graph] [graph] 1, 2, 3 ＿, ＿, ＿ ＿ ＿, ＿, ＿ ＿"
-expectedFailures:
-    cells:
-        ref: "#2989, #3825"
-        reason: "a point of one coordinate is cells-bad-math, a repeat over a repeat is cells-unsupported, and z of a point of two is cells-unknown-prop"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-bad-math at "<point name=\"P\">($i)</point>"'
-            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$r\" valueName=\"ev\">$ev.x'
-            - 'after the load: unexpected error cells-unknown-prop at "$ev.x"'
-            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$r\" valueName=\"ev\">$ev.y'
-            - 'after the load: unexpected error cells-unknown-prop at "$ev.y"'
-            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$r2\" valueName=\"ev\">$ev.z'
-            - 'after the load: unexpected error cells-unknown-prop at "$ev.z"'
-            - 'after the load: unexpected error cells-unknown-prop at "$r2[2].Q.z"'
 ```
 
 ```yaml case
@@ -1006,10 +954,10 @@ expectedFailures:
         fails:
             - 'after step 1 (typeMath): no info at "$l[$i]"'
     cells:
-        ref: "#3075"
-        reason: "no info"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the info at an index into what an input sets the length of is decided at compile and kept; the case expects none, or expects it to go"
         fails:
-            - 'after step 1 (typeMath): no info at "$l[$i]"'
+            - "unexpected info doenet-i0054"
 ```
 
 ```yaml case
@@ -1041,6 +989,56 @@ expectedFailures:
             - "after the load: $c.numVertices is"
 ```
 
+```yaml case
+name: the value of a choice input whose chosen choice is no longer shown is a blank, which equals nothing
+principle: [VALUES-1.3, VALUES-2.3]
+doenetML: |
+    <booleanInput name="b" prefill="true"/> <textInput name="ti"/>
+    <choiceInput name="ci"><choice><math>1</math></choice><conditionalContent condition="$b"><choice><math>2</math></choice></conditionalContent></choiceInput>
+    <choiceInput name="ct"><choice>one</choice><conditionalContent condition="$b"><choice>two</choice></conditionalContent></choiceInput>
+    <choiceInput name="cu"><choice>one</choice><conditionalContent condition="$b"><choice>two</choice></conditionalContent></choiceInput>
+    <p name="p">$ci.selectedValue|<math>$ci.selectedValue + 1</math>|<boolean>$ci.selectedValue = 2</boolean>|<sum>$ci.selectedValue x</sum>|<count>$ci.selectedValue x</count></p>
+    <p name="n"><number>$ci.selectedValue</number></p>
+    <p name="t"><text>$ct.selectedValue</text>|<boolean>$ct.selectedValue = $cu.selectedValue</boolean>|<boolean>$ct.selectedValue = $ti</boolean></p>
+expect: {}
+steps:
+    - { do: choose, name: ci, index: 2, expect: {} }
+    - { do: choose, name: cu, index: 2, expect: {} }
+    - { do: choose, name: ct, index: 2, expect: { showsOf: [{ name: p, shows: "2|2+1|true|2+x|2" }, { name: n, shows: "2" }, { name: t, shows: "two|true|false" }] } }
+    - { do: setBoolean, name: b, value: false, expect: { showsOf: [{ name: p, shows: "＿|＿+1|false|＿+x|2" }, { name: n, shows: "＿" }, { name: t, shows: "＿|false|false" }] } }
+    - { do: choose, name: ci, index: 1, expect: {} }
+    - { do: choose, name: ct, index: 1, expect: { showsOf: [{ name: p, shows: "1|1+1|false|1+x|2" }, { name: n, shows: "1" }, { name: t, shows: "one|false|false" }] } }
+expectedFailures:
+    js:
+        ref: "#4448, #3210"
+        reason: "the value of the choice no longer shown is an empty text, not a blank, so two of them, and one and an empty text input, are equal; a number of a missing math is NaN"
+        fails:
+            - "after step 4 (setBoolean): n shows"
+            - "after step 4 (setBoolean): t shows"
+    cells:
+        ref: "#4447"
+        reason: "a conditionalContent among a choice input's choices is refused, so there is no choice to choose"
+        fails:
+            - 'after the load: unexpected error cells-unsupported at "<choiceInput name=\"ci\"'
+            - 'after the load: unexpected error cells-unsupported at "<choiceInput name=\"ct\"'
+            - 'after the load: unexpected error cells-unsupported at "<choiceInput name=\"cu\"'
+            - "after step 1 (choose): Error"
+```
+
+```yaml case
+name: in a group in an iteration, an entry a list doesn't have is a blank, as it is outside a group
+principle: [VALUES-1.3, VALUES-2.3]
+doenetML: |
+    <setup><list name="l" type="number">5 6</list><list name="t" type="text">a b</list><list name="b" type="boolean">true true</list></setup><textInput name="ti"/>
+    <repeatForSequence name="r" from="2" to="4" step="2" valueName="v"><group name="g"><p name="p"><boolean>$l[$v] = $l[$v]</boolean>|<boolean>$l[$v] != $l[$v]</boolean>|<sum>$l[$v] 5</sum>|<and>$b[$v] true</and></p><p name="q"><boolean>$t[$v] = $ti</boolean>|<boolean>$t[$v] != $ti</boolean></p></group></repeatForSequence>
+expect:
+    showsOf:
+        - { name: "r[1].g.p", shows: "true|false|11|true" }
+        - { name: "r[1].g.q", shows: "false|true" }
+        - { name: "r[2].g.p", shows: "false|true|＿|false" }
+        - { name: "r[2].g.q", shows: "false|true" }
+```
+
 ### VALUES-1.3: a blank equals nothing, and logic over it is true or false
 
 **Rule.** A blank never equals anything: a value, another blank, or itself. A comparison with a
@@ -1065,7 +1063,8 @@ two-valued boolean keeps every "not answered yet" condition simple.
 
 **Related.** VALUES-1.2, VALUES-2.4, VALUES-2.5, ANSWERS-1.2, ANSWERS-1.9.
 
-**Status.** Known violations: #2830 (`∋`, `⊆`, `⊇` and their negations aren't evaluated).
+**Status.** Known violations: #2830 (`∋`, `⊆`, `⊇` and their negations aren't evaluated), #4455 (the
+cells core: a boolean holding a missing boolean is a blank).
 
 **Cases.**
 
@@ -1132,6 +1131,109 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0203 at "<boolean>$mi or true</boolean>"'
 ```
 
+```yaml case
+name: in a repeat, an entry a list of numbers, texts or booleans doesn't have equals nothing, not an empty text or false, and matchBlanks matches it with a blank
+principle: [VALUES-1.2, VALUES-2.4]
+doenetML: |
+    <setup><list name="l" type="number">1 2 2</list><list name="t" type="text">a b b</list><list name="b" type="boolean">true false false</list></setup>
+    <mathInput name="blank"/><textInput name="ti"/><booleanInput name="bi"/>
+    <p name="n"><repeatForSequence from="2" to="4" step="2" valueName="v"><text><boolean>$l[$v] = $l[$v]</boolean>|<boolean>$l[$v] != $l[$v]</boolean>|<boolean>$l[$v] = <number>0/0</number></boolean>|<boolean matchBlanks>$l[$v] = $blank</boolean></text></repeatForSequence></p>
+    <p name="t2"><repeatForSequence from="2" to="4" step="2" valueName="v"><text><boolean>$t[$v] = $t[$v]</boolean>|<boolean>$t[$v] != $t[$v]</boolean>|<boolean>$t[$v] != <text>a</text></boolean>|<boolean>$t[$v] = <text/></boolean>|<boolean>$t[$v] = $ti</boolean></text></repeatForSequence></p>
+    <p name="b2"><repeatForSequence from="2" to="4" step="2" valueName="v"><text><boolean>$b[$v] = $b[$v]</boolean>|<boolean>not ($b[$v] = $b[$v])</boolean>|<boolean>$b[$v] = false</boolean>|<boolean>$b[$v] = $bi</boolean></text></repeatForSequence></p>
+    <p name="v"><repeatForSequence from="2" to="4" step="2" valueName="v"><text>$t[$v]</text></repeatForSequence>|<repeatForSequence from="2" to="4" step="2" valueName="v"><boolean>$b[$v]</boolean></repeatForSequence></p>
+expect:
+    showsOf:
+        - { name: n, shows: "true|false|false|false, false|true|false|true" }
+        - { name: t2, shows: "true|false|true|false|false, false|true|true|false|false" }
+        - { name: b2, shows: "true|false|true|true, false|true|false|false" }
+        - { name: v, shows: "b, ＿|false, false" }
+expectedFailures:
+    cells:
+        ref: "#4455"
+        reason: "a boolean made from a missing entry shows a blank, not false"
+        fails:
+            - "after the load: v shows"
+```
+
+```yaml case
+name: the places chosen in two choice inputs aren't equal while neither has a choice made, and are once the same one is
+principle: ANSWERS-1.9
+doenetML: |
+    <choiceInput name="c1"><choice>a</choice><choice>b</choice></choiceInput><choiceInput name="c2"><choice>a</choice><choice>b</choice></choiceInput>
+    <answer name="ans"><award><when>$c1.selectedIndex = $c2.selectedIndex</when></award></answer>
+    <p name="p"><boolean>$c1.selectedIndex = $c2.selectedIndex</boolean>|<boolean>$c1.selectedIndex != $c2.selectedIndex</boolean>|$ans.creditAchieved</p>
+expect: { showsOf: [{ name: p, shows: "false|true|0" }] }
+steps:
+    - { do: submit, name: ans, expect: { showsOf: [{ name: p, shows: "false|true|0" }] } }
+    - { do: choose, name: c1, index: 2, expect: { showsOf: [{ name: p, shows: "false|true|0" }] } }
+    - { do: choose, name: c2, index: 2, expect: { showsOf: [{ name: p, shows: "true|false|0" }] } }
+    - { do: submit, name: ans, expect: { showsOf: [{ name: p, shows: "true|false|1" }] } }
+```
+
+```yaml case
+name: in a repeat, an award comparing a response with an entry a list doesn't have isn't earned, an unchecked box with a missing boolean included
+principle: [ANSWERS-1.9, VALUES-1.2]
+doenetML: |
+    <setup><list name="l" type="number">1 2 3</list><list name="t" type="text">a b c</list><list name="b" type="boolean">true false false</list></setup>
+    <repeatForSequence name="r" from="2" to="4" step="2" valueName="v">
+      <answer name="a"><mathInput name="mi" prefill="2"/><award><when>$mi = 2 and $l[$v] = $l[$v]</when></award></answer><answer name="n"><mathInput prefill="2"/><award>$l[$v]</award></answer>
+      <answer name="bw"><booleanInput name="bi"/><award><when>$b[$v] = $bi</when></award></answer><answer name="ba"><booleanInput/><award>$b[$v]</award></answer>
+      <answer name="tw"><textInput name="ti"/><award><when>$t[$v] = $ti</when></award></answer><answer name="ta"><textInput/><award>$t[$v]</award></answer><answer name="tt" type="text"><award>$t[$v]</award></answer>
+    </repeatForSequence>
+    <p name="p1">$r[1].a.creditAchieved $r[1].n.creditAchieved $r[1].ba.creditAchieved|$r[2].a.creditAchieved $r[2].n.creditAchieved $r[2].ba.creditAchieved</p>
+    <p name="p2">$r[1].bw.creditAchieved|$r[2].bw.creditAchieved</p>
+    <p name="p3">$r[1].tw.creditAchieved|$r[2].tw.creditAchieved</p>
+    <p name="p4">$r[1].ta.creditAchieved $r[1].tt.creditAchieved|$r[2].ta.creditAchieved $r[2].tt.creditAchieved</p>
+expect: { showsOf: [{ name: p1, shows: "0 0 0|0 0 0" }] }
+steps:
+    - { do: submit, name: "r[1].a", expect: {} }
+    - { do: submit, name: "r[2].a", expect: {} }
+    - { do: submit, name: "r[1].n", expect: {} }
+    - { do: submit, name: "r[2].n", expect: {} }
+    - { do: submit, name: "r[1].ba", expect: {} }
+    - { do: submit, name: "r[2].ba", expect: { showsOf: [{ name: p1, shows: "1 1 1|0 0 0" }] } }
+    - { do: typeText, name: "r[1].ta", value: b, expect: {} }
+    - { do: submit, name: "r[1].ta", expect: {} }
+    - { do: submit, name: "r[2].ta", expect: {} }
+    - { do: typeText, name: "r[1].tt", value: b, expect: {} }
+    - { do: submit, name: "r[1].tt", expect: {} }
+    - { do: submit, name: "r[2].tt", expect: { showsOf: [{ name: p4, shows: "1 1|0 0" }] } }
+    - { do: submit, name: "r[1].bw", expect: {} }
+    - { do: submit, name: "r[2].bw", expect: { showsOf: [{ name: p2, shows: "1|0" }] } }
+    - { do: typeText, name: "r[1].ti", value: b, expect: {} }
+    - { do: submit, name: "r[1].tw", expect: {} }
+    - { do: submit, name: "r[2].tw", expect: { showsOf: [{ name: p3, shows: "1|0" }] } }
+expectedFailures:
+    cells:
+        ref: "#2992, #4455"
+        reason: "a comparison in an award of a boolean answer is refused, and the answer is an error; an award that is a missing boolean credits an unchecked box"
+        fails:
+            - 'after the load: unexpected error cells-unsupported at "<answer name=\"bw\"'
+            - 'after step 1 (submit): unexpected error cells-unsupported at "<answer name=\"bw\"'
+            - 'after step 2 (submit): unexpected error cells-unsupported at "<answer name=\"bw\"'
+            - 'after step 3 (submit): unexpected error cells-unsupported at "<answer name=\"bw\"'
+            - 'after step 4 (submit): unexpected error cells-unsupported at "<answer name=\"bw\"'
+            - 'after step 5 (submit): unexpected error cells-unsupported at "<answer name=\"bw\"'
+            - "after step 6 (submit): p1 shows"
+            - 'after step 6 (submit): unexpected error cells-unsupported at "<answer name=\"bw\"'
+            - 'after step 7 (typeText): unexpected error cells-unsupported at "<answer name=\"bw\"'
+            - 'after step 8 (submit): unexpected error cells-unsupported at "<answer name=\"bw\"'
+            - 'after step 9 (submit): unexpected error cells-unsupported at "<answer name=\"bw\"'
+            - 'after step 10 (typeText): unexpected error cells-unsupported at "<answer name=\"bw\"'
+            - 'after step 11 (submit): unexpected error cells-unsupported at "<answer name=\"bw\"'
+            - 'after step 12 (submit): unexpected error cells-unsupported at "<answer name=\"bw\"'
+            - "after step 13 (submit): Error"
+```
+
+```yaml case
+name: in a repeat, a boolean operator reads an entry a list doesn't have as not true, and is never blank
+principle: VALUES-1.2
+doenetML: |
+    <setup><list name="b" type="boolean">true false</list></setup>
+    <p><repeatForSequence from="1" to="3" valueName="v"><text><and>$b[$v] true</and>|<and>$b[$v]</and>|<and>$b[$v] $b[$v]</and>|<or>$b[$v] true</or>|<not>$b[$v]</not>|<iff>$b[$v] true</iff>|<implies>$b[$v] true</implies>|<implies>true $b[$v]</implies></text></repeatForSequence></p>
+expect: { shows: "true|true|true|true|false|true|true|true, false|false|false|true|true|false|true|false, false|false|false|true|true|false|true|false" }
+```
+
 ### VALUES-2.3: what is computed from a blank: the result's type decides
 
 **Rule.** A math or a text holds a blank as a part, and is shown with it: `＿ + 1`, `x ＿ y`. A
@@ -1164,8 +1266,10 @@ hiding it behind a value: `0 × ＿` is `＿`. A math can hold the blank as a pa
 **Related.** VALUES-1.2, VALUES-2.5, VALUES-2.6, LISTS-1.2.
 
 **Status.** Known violations: #3210 (the JavaScript core shows `NaN` for a number computed from a
-blank input or entry, for a number list's blank entry and `<sum>`, and for
-`<number extend="$P.z"/>`).
+blank input or entry, for a number list's blank entry and `<sum>`, and for `<number
+extend="$P.z"/>`), #4448 (the JavaScript core gives an empty text for the value of a text choice no
+longer shown), #4555 (the cells core gives an empty text for an award's `feedbackText` not written,
+and `NaN` for an image's `aspectRatio`).
 
 **Cases.**
 
@@ -1196,11 +1300,6 @@ expectedFailures:
         reason: "the entry and the sum are NaN"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#3163"
-        reason: "the sum is NaN"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -1225,24 +1324,12 @@ expectedFailures:
         reason: "the number made from $P.z is NaN"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#2989"
-        reason: "a point has no z property: an error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$P.z"'
 ```
 
 ```yaml case
 name: an angle whose measure nothing gives is a blank
 doenetML: <angle/><p>end</p>
 expect: { shows: ＿ end }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a bare angle is a right angle: 1.570796327"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -1362,23 +1449,23 @@ expectedFailures:
             - "after the load: $r2[2] is"
             - 'after the load: no error at "$m[1]"'
             - 'after the load: no error at "$m[2]"'
-            - 'after the load: no info at "$l[$k]"'
             - 'after the load: unexpected error cells-banned at "<list name=\"l\" type=\"number\" maxNumber=\"$max\">1 2 3</list>"'
             - 'after the load: unexpected error cells-bad-math at "<list name=\"r2\" type=\"math\">$m[1] x $m[2]</list>"'
             - "after step 1 (typeMath): p1 shows"
             - 'after step 1 (typeMath): no error at "$m[1]"'
             - 'after step 1 (typeMath): no error at "$m[2]"'
             - 'after step 1 (typeMath): unexpected error cells-banned at "<list name=\"l\" type=\"number\" maxNumber=\"$max\">1 2 3</list>"'
+            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$l[$k]"'
             - 'after step 1 (typeMath): unexpected error cells-bad-math at "<list name=\"r2\" type=\"math\">$m[1] x $m[2]</list>"'
             - 'after step 2 (typeMath): no error at "$m[1]"'
             - 'after step 2 (typeMath): no error at "$m[2]"'
-            - 'after step 2 (typeMath): no info at "$l[$k]"'
             - 'after step 2 (typeMath): unexpected error cells-banned at "<list name=\"l\" type=\"number\" maxNumber=\"$max\">1 2 3</list>"'
             - 'after step 2 (typeMath): unexpected error cells-bad-math at "<list name=\"r2\" type=\"math\">$m[1] x $m[2]</list>"'
             - "after step 3 (typeMath): p1 shows"
             - 'after step 3 (typeMath): no error at "$m[1]"'
             - 'after step 3 (typeMath): no error at "$m[2]"'
             - 'after step 3 (typeMath): unexpected error cells-banned at "<list name=\"l\" type=\"number\" maxNumber=\"$max\">1 2 3</list>"'
+            - 'after step 3 (typeMath): unexpected info doenet-i0054 at "$l[$k]"'
             - 'after step 3 (typeMath): unexpected error cells-bad-math at "<list name=\"r2\" type=\"math\">$m[1] x $m[2]</list>"'
 ```
 
@@ -1442,8 +1529,43 @@ expectedFailures:
             - 'after the load: no error at "$r[3].x"'
             - 'after step 1 (typeMath): no error at "$r[3].x"'
             - 'after step 2 (typeMath): no error at "$r[3].x"'
-            - "after a save and reload: <p>"
+            - 'after a save and reload: <span> (<p> (<document> (the document''s child 1)''s child 3)''s child 1)''s child 1 is {"element":"number","props":{"clickTarget":false,"text":"0"},"children":[]}, was {"element":"number","props":{"clickTarget":false,"text":"4"},"children":[]}'
             - "after a save and reload: it saves"
+```
+
+```yaml case
+name: in a repeat, an operator over numbers one of which a list doesn't have is a blank, one over maths holds the blank, and a count counts it
+principle: VALUES-1.2
+doenetML: |
+    <setup><list name="l" type="number">1 2 3</list><list name="m">x y z</list><list name="t" type="text">a b c</list></setup>
+    <p name="p"><repeatForSequence from="2" to="4" step="2" valueName="v"><text><sum>$l[$v] 5</sum>|<product>$l[$v] 5</product>|<min>$l[$v] 5</min>|<max>$l[$v] 5</max>|<mean>$l[$v] 5</mean>|<median>$l[$v] 5 7</median>|<variance>$l[$v] 4 6</variance>|<gcd>$l[$v] 6 4</gcd>|<mod>$l[$v] 3</mod>|<mean>$l[$v] $l[$v]</mean></text></repeatForSequence></p>
+    <p name="q"><repeatForSequence from="2" to="4" step="2" valueName="v"><math><sum>$m[$v] 5</sum></math></repeatForSequence>|<repeatForSequence from="2" to="4" step="2" valueName="v"><math><mean>$m[$v] 1 2</mean></math></repeatForSequence>|<repeatForSequence from="2" to="4" step="2" valueName="v"><count>$l[$v] 5</count></repeatForSequence></p>
+    <p name="x"><repeatForSequence from="2" to="4" step="2" valueName="v"><math><sum>$t[$v] 5</sum></math></repeatForSequence></p>
+    <p name="u"><repeatForSequence from="2" to="4" step="2" valueName="v"><boolean><sum><math unordered>(1,2)</math> $m[$v]</sum> = (2,1)</boolean></repeatForSequence></p>
+expect:
+    showsOf:
+        - { name: p, shows: "7|10|2|5|3.5|5|4|2|2|2, ＿|＿|＿|＿|＿|＿|＿|＿|＿|＿" }
+        - { name: q, shows: "y+5, ＿+5|\\frac{y+1+2}{3}, \\frac{＿+1+2}{3}|2, 2" }
+        - { name: x, shows: "b+5, ＿+5" }
+        - { name: u, shows: "false, false" }
+```
+
+```yaml case
+name: an award's feedbackText and an image's aspectRatio not written are blanks, which equal nothing and make a sum of numbers a blank
+principle: [VALUES-1.3, VALUES-1.2]
+doenetML: |
+    <setup><answer><mathInput/><award name="w1">1</award><award name="w2" feedbackText="hello">2</award></answer></setup><textInput name="ti"/>
+    <graph><image name="im" source="a.png" decorative/><image name="im2" source="a.png" decorative aspectRatio="2"/></graph>
+    <p name="p">$w1.feedbackText|<boolean>$w1.feedbackText = $w1.feedbackText</boolean>|<boolean>$w1.feedbackText = $ti</boolean>|<boolean>$w2.feedbackText = $w2.feedbackText</boolean></p>
+    <p name="q"><sum>$im.aspectRatio 5</sum>|<sum>$im2.aspectRatio 5</sum></p>
+expect: { showsOf: [{ name: p, shows: "＿|false|false|true" }, { name: q, shows: "＿|7" }] }
+expectedFailures:
+    cells:
+        ref: "#4555"
+        reason: "an award's feedbackText not written is an empty text, not a blank, and an image's aspectRatio not written makes a sum NaN"
+        fails:
+            - "after the load: p shows"
+            - "after the load: q shows"
 ```
 
 ### VALUES-2.4: an empty text is the empty string, not a blank
@@ -1494,10 +1616,10 @@ expectedFailures:
         fails:
             - 'after the load: no info at "$l[$i]"'
     cells:
-        ref: "#3075"
-        reason: "no info"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the info at an index from an input is decided at compile and stays; the case expects it to go"
         fails:
-            - 'after the load: no info at "$l[$i]"'
+            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$l[$i]'
 ```
 
 ### VALUES-2.5: `<isBlank>` and `valueOnBlank` act on a value that is wholly blank
@@ -1652,12 +1774,6 @@ expectedFailures:
 name: a vector takes the point's order, and x alone gives two coordinates
 doenetML: <vector x="3">(5,6)</vector><vector x="3"/>
 expect: { shows: "(3, 6) (3, 0)" }
-expectedFailures:
-    cells:
-        ref: "#3432"
-        reason: "a vector's content comes before its x: (5, 6)"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -2097,15 +2213,6 @@ expectedFailures:
             - 'after the load: no warning at "<boolean>ture</boolean>"'
             - 'after the load: no warning at "<boolean>not x</boolean>"'
             - 'after the load: no warning at "<boolean>x and true</boolean>"'
-    cells:
-        ref: "#3540"
-        reason: "no warning: the word is read as a math, with no diagnostic"
-        fails:
-            - 'after the load: no warning at "<boolean>hello</boolean>"'
-            - 'after the load: no warning at "<boolean>x</boolean>"'
-            - 'after the load: no warning at "<boolean>ture</boolean>"'
-            - 'after the load: no warning at "<boolean>not x</boolean>"'
-            - 'after the load: no warning at "<boolean>x and true</boolean>"'
 ```
 
 ```yaml case
@@ -2162,16 +2269,6 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: no warning at "<boolean>abs(-2)</boolean>"'
             - 'after the load: no warning at "<boolean>sqrt(4)</boolean>"'
-            - 'after the load: no warning at "<boolean>not abs(-2)</boolean>"'
-            - 'after the load: no warning at "<boolean>abs(-2) and true</boolean>"'
-    cells:
-        ref: "#3553"
-        reason: "a number made by a function or by arithmetic is true when it isn't zero, with no warning: true|true|true|false|true"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "<boolean>abs(-2)</boolean>"'
-            - 'after the load: no warning at "<boolean>sqrt(4)</boolean>"'
-            - 'after the load: no warning at "<boolean>2*3</boolean>"'
             - 'after the load: no warning at "<boolean>not abs(-2)</boolean>"'
             - 'after the load: no warning at "<boolean>abs(-2) and true</boolean>"'
 ```
@@ -2269,8 +2366,6 @@ expectedFailures:
         ref: "#3163"
         reason: "a comparison in credit doesn't parse: an error"
         fails:
-            - "after the load: shows"
-            - "after step 1 (typeMath): shows"
             - "after step 2 (submit): shows"
 ```
 
@@ -2397,9 +2492,7 @@ expectedFailures:
         ref: "#3553"
         reason: "$n + 0 is read as true, with no warning; a6 shows credit before a submission (#3009) and reads $b = 1 as true (#3539)"
         fails:
-            - "after the load: shows"
             - 'no warning at "$n'
-            - 'no warning at "$b'
             - "after step 9 (submit): shows"
             - "after step 17 (submit): shows"
 ```
@@ -2513,8 +2606,8 @@ expectedFailures:
             - 'after step 1 (typeMath): no warning at "$bl[1]"'
             - "after step 2 (typeMath): q shows"
             - 'after step 2 (typeMath): no warning at "$bl[1]"'
-            - "after a save and reload: <p>"
             - "after a save and reload: it saves"
+            - "after a save and reload: <span>"
 ```
 
 ---
@@ -2559,11 +2652,6 @@ expectedFailures:
         reason: "all three are false, silently"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#1326"
-        reason: "all three are false, silently"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -2591,11 +2679,6 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: unexpected warning doenet-w0203 at "<boolean>isNumber(3)</boolean>"'
             - 'after the load: unexpected warning doenet-w0203 at "<boolean>IsInteger(3)</boolean>"'
-    cells:
-        ref: "#3163"
-        reason: "both false: the tests aren't read"
-        fails:
-            - "after the load: shows"
 ```
 
 ### VALUES-2.8: a `<number>` reads text as a `<math>` does
@@ -2680,12 +2763,6 @@ expectedFailures:
         reason: "parseScientificNotation is an invalid attribute on <number> (e0004)"
         fails:
             - 'after the load: unexpected error doenet-e0004 at "parseScientificNotation"'
-    cells:
-        ref: "#1849"
-        reason: "parseScientificNotation is unsupported on <number>, a box, and NaN"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<number parseScientificNotation>1E3</'
 ```
 
 ### VALUES-2.9: `<isNumber>` and `isnumber()` read the expression as written
@@ -2711,12 +2788,6 @@ number; neither simplifies it first. `x - x` is not a number; `2 + 3` is.
 name: isNumber reads the expression as written
 doenetML: <isNumber name="a">x-x</isNumber><isNumber name="b">2+3</isNumber><p>$a.value $b.value</p>
 expect: { shows: false true false true }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "an <isNumber>'s value shows as 0 and 1"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -2727,11 +2798,6 @@ expectedFailures:
     js:
         ref: "#1797"
         reason: "isnumber(x-x) is true: it simplifies first"
-        fails:
-            - "after the load: shows"
-    cells:
-        ref: "#3163"
-        reason: "isnumber() is false for both"
         fails:
             - "after the load: shows"
 ```
@@ -2771,12 +2837,6 @@ expectedFailures:
         reason: "numCharacters is 9: the spaces are kept"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#2988"
-        reason: "a text has no numCharacters property"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$t.numCharacters"'
 ```
 
 ```yaml case

@@ -9,10 +9,12 @@
  * ~6.5 MB copy. Which source is used depends on how the worker was started;
  * the first available step of this ladder wins:
  *
- * 1. `self.__doenetWorkerWasmUrl` — set (before the worker script runs) by
- *    consumers that need a single-file worker with no network access:
- *    @doenet/doenetml's inline-worker entry and the VS Code extension bake
- *    the WASM in as a `data:` URL, which is decoded to bytes here and handed
+ * 1. `self.__doenetWorkerWasmUrl` (the Rust core's WASM) or
+ *    `self.__doenetCellsWasmUrl` (the cells core's, `cells_wasm_bg.wasm`) —
+ *    set (before the worker script runs) by consumers that need a
+ *    single-file worker with no network access: @doenet/doenetml's and the
+ *    prototype's inline-worker entries and the VS Code extension bake the
+ *    WASM in as a `data:` URL, which is decoded to bytes here and handed
  *    straight to wasm-bindgen. Fetching data:/blob: URLs is blocked in VS
  *    Code's web extension host, so a `data:` URL is never fetched.
  *    Any other value is treated as a URL and fetched (the codemirror
@@ -44,6 +46,22 @@
  */
 
 const WASM_FILE_NAME = "lib_doenetml_worker_bg.wasm";
+
+/**
+ * The global a single-file worker's starter sets to hand over each WASM it
+ * bakes in (step 1 of the ladder), by the WASM's file name. A file with no
+ * entry has no injected step.
+ */
+const INJECTED_WASM_URL_GLOBALS: Record<string, string> = {
+    [WASM_FILE_NAME]: "__doenetWorkerWasmUrl",
+    "cells_wasm_bg.wasm": "__doenetCellsWasmUrl",
+};
+
+/** The WASM URL the worker's starter injected for `fileName`, if any. */
+function injectedWasmUrl(fileName: string): string | undefined {
+    const name = INJECTED_WASM_URL_GLOBALS[fileName];
+    return name === undefined ? undefined : injectedGlobal(name);
+}
 
 // Injected by the vite configs from `packages/standalone/package.json`.
 declare const __DOENET_STANDALONE_VERSION__: string;
@@ -81,11 +99,7 @@ export function wasmUrlCandidates(fileName = WASM_FILE_NAME): string[] {
             candidates.push(url);
         }
     }
-    // The injected URL is the Rust core's alone.
-    const provided =
-        fileName === WASM_FILE_NAME
-            ? injectedGlobal("__doenetWorkerWasmUrl")
-            : undefined;
+    const provided = injectedWasmUrl(fileName);
     if (provided !== undefined) {
         push(provided);
     }
@@ -120,10 +134,7 @@ export function wasmUrlCandidates(fileName = WASM_FILE_NAME): string[] {
 export async function resolveWasmInput(
     fileName = WASM_FILE_NAME,
 ): Promise<ArrayBuffer | Response> {
-    const provided =
-        fileName === WASM_FILE_NAME
-            ? injectedGlobal("__doenetWorkerWasmUrl")
-            : undefined;
+    const provided = injectedWasmUrl(fileName);
     if (provided !== undefined && /^data:.*;base64,/.test(provided)) {
         const bytes = decodeWasmDataUrl(provided);
         if (bytes) {

@@ -502,8 +502,8 @@ spec! {
     }
 
     // `sectioning.test.ts`:289 (shape): sec2 aggregates; sec22 does not,
-    // so its answer and aggregating subsection count directly in sec2,
-    // and it has no credit.
+    // so its answer and aggregating subsection count directly in sec2.
+    // Its creditAchieved is theirs all the same (ANSWERS-1.5).
     case "sections aggregate only when asked and are transparent otherwise" {
         doenet r#"<document name="doc">
                     <mathInput name="m1"/><answer name="a1" response="$m1">1</answer>
@@ -532,7 +532,7 @@ spec! {
         expect { "sec2.creditAchieved" = 3.0 / 6.0 }
         request { "m6.expr" = "6" }
         act("a6", "submitAnswer")
-        expect { "sec2.creditAchieved" = 4.0 / 6.0, "sec22.creditAchieved" = 0 }
+        expect { "sec2.creditAchieved" = 4.0 / 6.0, "sec22.creditAchieved" = 0.5 }
         // document = (a1 + sec1 + sec2) / 3
         expect { "doc.creditAchieved" = (2.0 / 3.0 + 4.0 / 6.0) / 3.0 }
     }

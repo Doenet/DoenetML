@@ -161,12 +161,10 @@ steps:
               - { ref: $t.perimeter, value: 18 }
 expectedFailures:
     cells:
-        ref: "#3447, #4059"
-        reason: "vertices gives one coordinate, not points, and numSides is unknown"
+        ref: "#4059"
+        reason: "numSides is unknown"
         fails:
-            - "after the load: p shows"
             - "after the load: $t.numSides is"
-            - "after the load: $t.vertices[2] is"
 ```
 
 ```yaml case
@@ -319,13 +317,6 @@ expect:
             filled: true
             style: { fillColor: "#1f5dff", fillColorDarkMode: "#648FFF", fillOpacity: 0.3 }
         b: { label: C }
-expectedFailures:
-    cells:
-        ref: "#3616"
-        reason: "filled is an unsupported attribute on a triangle: an error at the whole tag, though the triangle is drawn filled"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<triangle name=\"a\" filled/>"'
 ```
 
 ```yaml case

@@ -44,20 +44,29 @@ spec! {
         expect { "n.value" = 3, "b.value" = 0 }
     }
 
-    case "an action its target does not have is a warning, and does nothing" {
+    // An action that can never act is an error at its `actionName`, and
+    // an error box in place of the button (ACTIONS-1.5).
+    case "an action its target does not have is an error, and does nothing" {
         doenet r#"<number name="n">1</number>
                   <point name="p">(1, 2)</point>
                   <callAction name="ca" target="$p" actionName="notAnAction"><label>go</label></callAction>"#;
-        diagnostics["doenet-w0102"]
-        act("ca", "trigger")
+        diagnostics["cells-no-such-action"]
         expect { "p.x" = 1, "n.value" = 1 }
     }
 
     case "an action that would change which components exist is a warning" {
-        doenet r#"<sampleRandomNumbers name="s" numSamples="2" from="1" to="6" type="discreteUniform"/>
-                  <callAction name="ca" target="$s" actionName="resample"><label>roll</label></callAction>"#;
+        doenet r#"<section name="s"><p>a</p></section>
+                  <callAction name="ca" target="$s" actionName="addChildren"><label>add</label></callAction>"#;
         diagnostics["cells-action-unsupported"]
         act("ca", "trigger")
+    }
+
+    // A sampler's `resample` draws again (CHOICES-1.1, #3011).
+    case "resample on a sampler draws again" {
+        doenet r#"<sampleRandomNumbers name="s" numSamples="2" from="1" to="6" type="discreteUniform"/>
+                  <callAction name="ca" target="$s" actionName="resample"><label>roll</label></callAction>"#;
+        act("ca", "trigger")
+        expect { "s.resampleCount" = 1 }
     }
 
     case "with no target it does nothing" {
@@ -65,5 +74,11 @@ spec! {
                   <callAction name="ca" actionName="submitAnswer"><label>go</label></callAction>"#;
         act("ca", "trigger")
         expect { "n.value" = 1 }
+    }
+
+    // Its label as text (INHERITANCE-1.9, #2984).
+    case "its label is its name with labelIsName" {
+        doenet r#"<number name="n">0</number><updateValue name="uv" target="$n" newValue="$n+1"/><callAction name="roll_dice" target="$uv" actionName="updateValue" labelIsName/><triggerSet name="go_now" labelIsName><updateValue target="$n" newValue="$n+1"/></triggerSet><text name="t">$roll_dice.label|$go_now.label</text>"#;
+        expect { "t.value" = "roll dice|go now" }
     }
 }

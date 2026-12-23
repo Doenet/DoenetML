@@ -192,11 +192,45 @@ impl Seal<'_> {
             }
             missing
         };
+        // An extend of a choice itself, not of its one component (no
+        // interface step), is refused when it is outlined again (ADR 0076
+        // §5): its props alias the choice's by position and are not
+        // checked.
+        #[cfg(debug_assertions)]
+        let refused = |t: TemplateId, e: ElemId| -> bool {
+            let Some(p) = self.templates[t.index()].elems[e.index()].extend else {
+                return false;
+            };
+            let plan = &self.ar.refs[p.index()];
+            let Some(&Step::Elem(x)) = plan.steps.last() else {
+                return false;
+            };
+            if !plan.entries.is_empty() || plan.steps.iter().any(|s| !matches!(s, Step::Elem(_))) {
+                return false;
+            }
+            let mut rt = t;
+            for _ in 0..plan.hops {
+                match self.templates[rt.index()].parent {
+                    Some((up, _)) => rt = up,
+                    None => return false,
+                }
+            }
+            matches!(
+                self.templates[rt.index()]
+                    .elems
+                    .get(x.index())
+                    .map(|el| &el.body),
+                Some(Body::Choice(_))
+            )
+        };
         #[cfg(debug_assertions)]
         for t in self.template_ids() {
             let tpl = self.view(t);
             for e in ElemId::below(tpl.elems.len()) {
                 let ty = tpl.elems[e.index()].component_type;
+                if refused(t, e) {
+                    continue;
+                }
                 for (pi, def) in ty.prop_defs().iter().enumerate() {
                     if pi >= tpl.plan(e).props.len() {
                         break;
@@ -217,6 +251,7 @@ impl Seal<'_> {
                     }
                     let held = pass.types[t.index()][slot.index()] == PortType::Text;
                     let typed = ty.prop_type(def.name).and_then(|p| p.held_as_text());
+
                     debug_assert!(
                         typed.is_none_or(|text| text == held),
                         "<{}>'s `{}` is {:?} by its type, held as {:?}",
@@ -340,6 +375,18 @@ impl<'s, 'a> Types<'s, 'a> {
     ) -> std::result::Result<PortType, Failure> {
         Ok(match src {
             Source::Leaf(leaf) => match leaf {
+                // A constant on a prop that holds text is the id of a
+                // string (an object's empty label, INHERITANCE-1.9).
+                Leaf::Const(_)
+                    if self
+                        .row(t, e)
+                        .component_type
+                        .prop_defs()
+                        .get(pi)
+                        .is_some_and(|d| d.text) =>
+                {
+                    PortType::Text
+                }
                 Leaf::Given(_) | Leaf::Const(_) => PortType::Num,
                 Leaf::GivenText(_) => PortType::Text,
                 Leaf::GivenMath(_) => PortType::Math,
@@ -421,6 +468,8 @@ impl<'s, 'a> Types<'s, 'a> {
                     }
                     PortType::Math
                 }
+                // Its leaves are its `expr`'s, checked there.
+                Flow::MathWritten(..) => PortType::Math,
                 Flow::Op(spec, args) => {
                     // A join and an order read text (ADR 0053).
                     let reads_text = matches!(**spec, OpSpec::Sym(kind) if kind.reads_text());
@@ -523,11 +572,40 @@ impl<'s, 'a> Types<'s, 'a> {
                     Walk::Scope(templates) => self.single_components(&templates),
                     Walk::Points | Walk::Missing => Vec::new(),
                 };
+                // Through a choice's interface, port `k` is the reader's
+                // own prop, read from a member of another type by its name
+                // (ADR 0076 §5).
+                let iface = matches!(
+                    self.seal.ar.refs[p.index()].steps.last(),
+                    Some(Step::Iface(..))
+                );
+                let reader = (e != ElemId::NONE).then(|| self.row(t, e).component_type);
+                // Nothing the walk names here, as an item of a collect a
+                // repeat iterates over (`<repeat for="$c">`): a stand-in
+                // reading its own port `k` of its referent holds what its
+                // type declares there, a text as a text.
+                if cands.is_empty()
+                    && !iface
+                    && let Some(r) = reader
+                    && let Some(def) = r.prop_defs().get(k as usize)
+                    && r.prop_type(def.name).and_then(|p| p.held_as_text()) == Some(true)
+                {
+                    return Ok(PortType::Text);
+                }
                 // An element with no port `k` (an error box, which has no
                 // props) adds nothing; the build reports what it names.
                 cands.into_iter().fold(PortType::Num, |ty, (ct, ce)| {
-                    if self.has_port(ct, ce, k as usize) {
-                        ty.join(self.port(ct, ce, k as usize))
+                    let k = match reader {
+                        Some(r) if iface => {
+                            match r.stand_in_prop(self.row(ct, ce).component_type, k as usize) {
+                                Some(q) => q,
+                                None => return ty,
+                            }
+                        }
+                        _ => k as usize,
+                    };
+                    if self.has_port(ct, ce, k) {
+                        ty.join(self.port(ct, ce, k))
                     } else {
                         ty
                     }
@@ -582,8 +660,20 @@ impl<'s, 'a> Types<'s, 'a> {
     /// when what it names says no shape (a box, a table list).
     fn shaped_leaf(&mut self, t: TemplateId, p: RefId) -> Option<LeafShape> {
         let cells = self.ref_cells(t, ElemId::NONE, p, false).ok()?;
-        let shape = cells.shape?;
-        (!cells.known || cells.types.len() != 1).then_some(shape)
+        let shape = match cells.shape? {
+            // A capped list of texts read whole is its entries, as any
+            // list's: the live operator reads numbers and math.
+            LeafShape::Live { width, .. } if cells.types.contains(&PortType::Text) => {
+                LeafShape::List {
+                    width,
+                    bracket: Bracketed::None,
+                }
+            }
+            shape => shape,
+        };
+        // A capped list read whole is always its live entries' value.
+        (!cells.known || cells.types.len() != 1 || matches!(shape, LeafShape::Live { .. }))
+            .then_some(shape)
     }
 
     /// Whether the one cell reference `p` names inside math stands for an
@@ -649,6 +739,19 @@ impl<'s, 'a> Types<'s, 'a> {
                             LegacyCheck::MixedShapes(self.seal.ar.ref_display(self.seal.dast, p)),
                         ));
                     }
+                    // A list in brackets is its items written there
+                    // (LISTS-2.9).
+                    let shape = match (shape, self.seal.ar.list_brackets.get(&p)) {
+                        (
+                            LeafShape::Live { width, .. },
+                            Some(&Bracketed::Alone(crate::sym::Shape::Tuple)),
+                        ) => LeafShape::Live { width, tuple: true },
+                        (
+                            LeafShape::List { width, .. } | LeafShape::Live { width, .. },
+                            Some(&bracket),
+                        ) => LeafShape::List { width, bracket },
+                        _ => shape,
+                    };
                     self.leaf_shapes.insert(p, shape);
                     cells.types.contains(&PortType::Text)
                 }
@@ -854,18 +957,29 @@ impl<'s, 'a> Types<'s, 'a> {
             let shape = self.seal.view(ct).plan(ce).shape(ty);
             // A tuple's entries are as many as its constant count says.
             let leaf_shape = match (sel, ty.text_kind()) {
-                (PropSel::Parts { .. }, Some(crate::components::TextKind::Tuple(n, _))) => {
-                    match self.seal.view(ct).plan(ce).props.get(n) {
-                        Some(Source::Leaf(Leaf::Const(len))) => Some(LeafShape::Tuple {
-                            len: byte(*len as usize),
-                        }),
-                        _ => sel_shape(sel, shape.width(), shape),
-                    }
-                }
+                (
+                    PropSel::Parts { .. },
+                    Some(
+                        crate::components::TextKind::Tuple(n, _)
+                        | crate::components::TextKind::Coords(n, ..),
+                    ),
+                ) => match self.seal.view(ct).plan(ce).props.get(n) {
+                    Some(Source::Leaf(Leaf::Const(len))) => Some(LeafShape::Tuple {
+                        len: byte(*len as usize),
+                    }),
+                    _ => sel_shape(sel, shape.width(), shape),
+                },
                 _ => sel_shape(sel, shape.width(), shape),
             };
             cells.join_shape(leaf_shape, k == 0);
             let n_points = n_public.map(|n| shape.list_len(n));
+            // A point's coordinates are as many as it has (#2989).
+            let sel_len = |sel, width, shape, n_points| match sel {
+                PropSel::Parts { .. } => {
+                    Some(ty.parts_used(sel, Some(&self.seal.view(ct).plan(ce).props)))
+                }
+                _ => sel_len(sel, width, shape, n_points),
+            };
             let Some(len) = sel_len(sel, shape.width(), shape, n_points) else {
                 // As many as the referent has: known only when built.
                 cells.known = false;
@@ -880,9 +994,35 @@ impl<'s, 'a> Types<'s, 'a> {
                     cells.at.push((ct, ce, i));
                 }
                 PropSel::Parts { .. } => {
-                    for (k, &i) in sel.parts().iter().enumerate() {
+                    for (k, &i) in sel.parts().iter().take(len).enumerate() {
                         cells.types[k] = cells.types[k].join(self.port(ct, ce, i as usize));
                     }
+                }
+                // What its operator makes, made where the reference is
+                // read (ADR 0127).
+                // An echo holds what its attribute is read as (ADR 0124).
+                PropSel::Derived { op, .. }
+                    if crate::components::derived::echo_of(op).is_some() =>
+                {
+                    let ty = match crate::components::derived::holds(op) {
+                        2 => PortType::Text,
+                        _ => PortType::Num,
+                    };
+                    cells.types[0] = cells.types[0].join(ty);
+                }
+                PropSel::Derived { op, .. } => {
+                    let OpSpec::Sym(kind) = crate::components::derived::DERIVED[op as usize].spec
+                    else {
+                        unreachable!("a derived prop is a symbolic operator")
+                    };
+                    let ty = if kind.makes_text() {
+                        PortType::Text
+                    } else if kind.makes_math() {
+                        PortType::Math
+                    } else {
+                        PortType::Num
+                    };
+                    cells.types[0] = cells.types[0].join(ty);
                 }
                 // A list's entries: a point's coordinates are numbers,
                 // which `Num` already says; a value list's are its ports'.
@@ -1056,11 +1196,14 @@ impl<'s, 'a> Types<'s, 'a> {
                     let iface = &self.seal.choice_seals[cid.index()].iface;
                     let def = &self.seal.choices[cid.index()];
                     match iface.get(&name) {
+                        // A select or conditional standing for one
+                        // component is each it may show (CHOICES-1.5).
                         Some((_, elems)) => Walk::Elems(
                             def.branches
                                 .iter()
                                 .copied()
                                 .zip(elems.iter().copied())
+                                .flat_map(|(b, x)| self.seal.shown_members(b, x))
                                 .collect(),
                         ),
                         None => Walk::Missing,
@@ -1209,11 +1352,14 @@ impl<'s, 'a> Types<'s, 'a> {
                 let Some((component_type, elems)) = seal.iface.get(name) else {
                     continue;
                 };
+                // A select or conditional standing for one component is
+                // each component it may show (CHOICES-1.5).
                 let members: Vec<(TemplateId, ElemId)> = def
                     .branches
                     .iter()
                     .copied()
                     .zip(elems.iter().copied())
+                    .flat_map(|(b, x)| self.seal.shown_members(b, x))
                     .collect();
                 self.members_agree(t, e, *component_type, &members, &format!("'{name}'"))?;
             }
@@ -1260,13 +1406,13 @@ impl<'s, 'a> Types<'s, 'a> {
             })
             .collect();
         for (pi, at) in ports.iter().enumerate() {
+            // A member whose type has no such prop holds the missing
+            // value there, which is of any kind (a number's `text` beside
+            // a math's, #2987).
             let kinds: Vec<PortType> = members
                 .iter()
                 .zip(at)
-                .map(|(m, q)| match q {
-                    Some(q) => self.port(m.0, m.1, *q),
-                    None => PortType::Num,
-                })
+                .filter_map(|(m, q)| q.map(|q| self.port(m.0, m.1, q)))
                 .collect();
             let text = kinds.iter().filter(|&&k| k == PortType::Text).count();
             if text != 0 && text != kinds.len() {
@@ -1421,11 +1567,26 @@ fn sel_shape(sel: PropSel, width: usize, shape: ListShape) -> Option<LeafShape> 
         PropSel::At(PropAt::Item(_)) => {
             (width > 1).then_some(LeafShape::Tuple { len: byte(width) })
         }
-        PropSel::At(PropAt::List) => Some(LeafShape::List { width: byte(width) }),
+        // A capped list read whole is its live entries (ADR 0041).
+        PropSel::At(PropAt::List) if shape.capped() => Some(LeafShape::Live {
+            width: byte(width),
+            tuple: false,
+        }),
+        PropSel::At(PropAt::List) => Some(LeafShape::List {
+            width: byte(width),
+            bracket: Bracketed::None,
+        }),
         PropSel::At(PropAt::Sequence(s)) => Some(LeafShape::List {
             width: byte(shape.sequence_width(s)),
+            bracket: Bracketed::None,
+        }),
+        // A point's `xs` is a list of its coordinates (#2989).
+        PropSel::Parts { list: true, .. } => Some(LeafShape::List {
+            width: 1,
+            bracket: Bracketed::None,
         }),
         PropSel::Parts { len, .. } => Some(LeafShape::Tuple { len }),
+        PropSel::Derived { .. } => None,
     }
 }
 
@@ -1439,6 +1600,7 @@ fn sel_len(sel: PropSel, width: usize, shape: ListShape, n_points: Option<usize>
         PropSel::At(PropAt::List) => width * n_points?,
         PropSel::At(PropAt::Sequence(s)) => shape.sequence_width(s) * n_points?,
         PropSel::Parts { len, .. } => len as usize,
+        PropSel::Derived { .. } => 1,
         // Not slots: the build refuses it by name.
         PropSel::TableList => 0,
     })

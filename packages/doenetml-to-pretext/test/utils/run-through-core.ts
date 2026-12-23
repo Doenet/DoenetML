@@ -202,14 +202,26 @@ class StartupSteps {
  * *serialized* into the browser and so cannot share anything with this module —
  * every helper it needs has to be written inside it, and was, three times over.
  */
-type PageJob =
+type PageJob = { core: TestCore } & (
     | {
           kind: "convert";
           source: string;
           fragment: boolean;
           variantIndex?: number;
       }
-    | { kind: "convertMultiple"; sources: string[] };
+    | { kind: "convertMultiple"; sources: string[] }
+);
+
+/**
+ * The core the export runs on in this test run: the cells core, the
+ * default, or the JavaScript core when `DOENET_PRETEXT_TEST_CORE` is
+ * `javascript` (the `javascript` vitest project).
+ */
+export type TestCore = "cells" | "javascript";
+export const TEST_CORE: TestCore =
+    process.env.DOENET_PRETEXT_TEST_CORE === "javascript"
+        ? "javascript"
+        : "cells";
 
 /**
  * A processor that allows calls to be made to core via a headless browser.
@@ -410,19 +422,18 @@ export class RunThroughCore {
                         try {
                             if (theJob.kind === "convertMultiple") {
                                 resolve(
-                                    await sharedConverter().convertMultiple(
-                                        theJob.sources,
-                                    ),
+                                    await sharedConverter(
+                                        theJob.core,
+                                    ).convertMultiple(theJob.sources),
                                 );
                             } else {
                                 // @ts-ignore
-                                const dast = await sharedConverter().convert(
-                                    theJob.source,
-                                    {
-                                        fragment: theJob.fragment,
-                                        variantIndex: theJob.variantIndex,
-                                    },
-                                );
+                                const dast = await sharedConverter(
+                                    theJob.core,
+                                ).convert(theJob.source, {
+                                    fragment: theJob.fragment,
+                                    variantIndex: theJob.variantIndex,
+                                });
                                 resolve(dast);
                             }
                         } catch (e) {
@@ -461,6 +472,7 @@ export class RunThroughCore {
      */
     async processToFlatDast(input: string): Promise<FlatDastRoot> {
         return (await this.run({
+            core: TEST_CORE,
             kind: "convert",
             source: input,
             fragment: false,
@@ -475,6 +487,7 @@ export class RunThroughCore {
         { variantIndex }: { variantIndex?: number } = {},
     ): Promise<FlatDastRoot> {
         return (await this.run({
+            core: TEST_CORE,
             kind: "convert",
             source: input,
             fragment: true,
@@ -490,6 +503,7 @@ export class RunThroughCore {
         inputs: string[],
     ): Promise<string[]> {
         return (await this.run({
+            core: TEST_CORE,
             kind: "convertMultiple",
             sources: inputs,
         })) as string[];

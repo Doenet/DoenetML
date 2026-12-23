@@ -1,6 +1,7 @@
 # `fixed` and `fixLocation` are values, and a constrain target may be decided per element
 
-Status: proposed 2026-11-25. Amends ADR 0022 (what holds an element) and
+Status: proposed 2026-11-25. Amended by ADR 0122: a third flag,
+`disabled`, planned the same way, which holds nothing. Amends ADR 0022 (what holds an element) and
 ADR 0080's `constrain_target` declarations; leaves ADR 0070 (what a drag
 may move) as it is.
 

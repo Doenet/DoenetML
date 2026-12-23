@@ -132,14 +132,22 @@ async function open(source: string) {
 }
 
 const select = (id: string) =>
-    container.querySelector<HTMLElement>(`#${id} .choice-input-select`)!;
+    container.querySelector<HTMLElement>(`#${id}.custom-select`)!;
 const input = (id: string) =>
     container.querySelector<HTMLInputElement>(`#${id}_input`)!;
-/** What the dropdown shows: its value, or its placeholder. */
+/** What the dropdown shows: its value, or its placeholder. (react-select
+ * names its parts by classes only where its styles label them.) */
 const shown = (id: string) =>
     select(id)
-        .querySelector(".choice-input-select__value-container")!
+        .querySelector('[class*="-control"] > div:first-child')!
         .textContent!.trim();
+
+/** The open menu's options: it is portaled to `document.body`, out of a
+ * viewer that may clip it, as `DoenetViewer`'s is. */
+const menuOptions = () =>
+    document.body.querySelectorAll<HTMLElement>(
+        '[id^="react-select-"][id$="-listbox"] [class*="-option"]',
+    );
 
 /** Open the dropdown and choose the option showing `text`. */
 async function choose(id: string, text: string) {
@@ -149,11 +157,9 @@ async function choose(id: string, text: string) {
             new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }),
         );
     });
-    const option = [
-        ...select(id).querySelectorAll<HTMLElement>(
-            ".choice-input-select__option",
-        ),
-    ].find((o) => o.textContent!.trim() === text);
+    const option = [...menuOptions()].find(
+        (o) => o.textContent!.trim() === text,
+    );
     expect(option, `option ${text}`).toBeDefined();
     await act(async () => {
         option!.click();
@@ -171,7 +177,9 @@ describe("an inline choice input", () => {
         // Every choice is drawn unseen, so the dropdown is as wide as the
         // widest.
         expect(
-            container.querySelector("#ci .choice-input-ghost")!.textContent,
+            container.querySelector(
+                "#ci-container [style*='visibility: hidden']",
+            )!.textContent,
         ).toBe("bluegreen");
 
         await choose("ci", "green");
@@ -193,9 +201,7 @@ describe("an inline choice input", () => {
             )!.set!.call(field, "dark b");
             field.dispatchEvent(new Event("input", { bubbles: true }));
         });
-        const options = [
-            ...select("ci").querySelectorAll(".choice-input-select__option"),
-        ].map((o) => o.textContent!.trim());
+        const options = [...menuOptions()].map((o) => o.textContent!.trim());
         expect(options).toEqual(["dark blue"]);
     });
 
@@ -207,10 +213,17 @@ describe("an inline choice input", () => {
         await choose("ci", "a");
         const values = [
             ...select("ci").querySelectorAll(
-                ".choice-input-select__multi-value__label",
+                '[class*="-multiValue"] > div:first-child',
             ),
         ].map((v) => v.textContent);
         expect(values).toEqual(["c", "a"]);
+        // Each remove button is named by its choice's text (#3972).
+        const removes = [
+            ...select("ci").querySelectorAll(
+                '[class*="-multiValue"] > [role="button"]',
+            ),
+        ].map((b) => b.getAttribute("aria-label"));
+        expect(removes).toEqual(["Remove c", "Remove a"]);
     });
 
     test("tells its answer's credit once submitted, by its border and its name", async () => {
@@ -219,16 +232,42 @@ describe("an inline choice input", () => {
         );
         await choose("ci", "green");
         doc.submit();
-        expect(select("ci").classList).toContain("input-credit-incorrect");
+        expect(select("ci").classList).toContain("custom-select-incorrect");
         expect(input("ci").getAttribute("aria-label")).toBe(
             "color (Incorrect)",
         );
         await choose("ci", "blue");
         // A changed response is not the one checked.
-        expect(select("ci").classList).not.toContain("input-credit-incorrect");
+        expect(select("ci").classList).not.toContain("custom-select-incorrect");
         doc.submit();
-        expect(select("ci").classList).toContain("input-credit-correct");
+        expect(select("ci").classList).toContain("custom-select-correct");
         expect(input("ci").getAttribute("aria-label")).toBe("color (Correct)");
+    });
+});
+
+describe("an inline choice input inside a block choice", () => {
+    test("is picked without choosing the outer choice (#3972)", async () => {
+        await open(
+            `<choiceInput name="outer"><choice><choiceInput inline name="inner"><choice>red</choice><choice>blue</choice></choiceInput></choice><choice>dog</choice></choiceInput>`,
+        );
+        // A click on the inline dropdown itself, as a reader opens it.
+        await act(async () => {
+            select("inner")
+                .querySelector<HTMLElement>('[class*="-control"]')!
+                .click();
+        });
+        await choose("inner", "red");
+        expect(shown("inner")).toBe("red");
+        const radios = container.querySelectorAll<HTMLInputElement>(
+            "#outer li > label > input[type=radio]",
+        );
+        expect(radios).toHaveLength(2);
+        expect([...radios].map((r) => r.checked)).toEqual([false, false]);
+        // A click on the choice's own text still chooses it.
+        await act(async () => {
+            (radios[1].parentElement as HTMLElement).click();
+        });
+        expect(radios[1].checked).toBe(true);
     });
 });
 
@@ -276,9 +315,7 @@ describe("an inline choice input without a core", () => {
                 </Provider>,
             ),
         );
-        expect(select("ci").classList).toContain(
-            "choice-input-select-disabled",
-        );
+        expect(select("ci").classList).toContain("custom-select-disabled");
         expect(input("ci").disabled).toBe(true);
     });
 });

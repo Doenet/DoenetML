@@ -1,4 +1,6 @@
 import type * as JSG from "jsxgraph";
+import { indicatorFace, isOff, type Sides } from "./off-graph";
+import { getOrInjectPattern } from "./fill-pattern";
 
 /**
  * A graph object's style as a core sends it (#2921, #3292): its
@@ -21,6 +23,11 @@ export type SelectedStyle = {
     fillColor?: string;
     fillColorDarkMode?: string;
     fillOpacity?: number;
+    /** `solid`, or a pattern: `horizontal`, `vertical`, `diagonal`,
+     * `backdiagonal`, `dots`, `diamonds`. */
+    fillStyle?: string;
+    /** The opacity of a pattern's marks. */
+    fillPatternOpacity?: number;
     markerColor?: string;
     markerColorDarkMode?: string;
     markerStyle?: string;
@@ -43,6 +50,10 @@ export type StyleProps = {
     fixLocation?: boolean;
     /** Whether a drag may move it at all, as the core decides it. */
     movable?: boolean;
+    /** The layer it is drawn on (`layer`, default 0): each of its objects
+     * is drawn at `10 * layer` above the offset its kind is drawn at, as
+     * `DoenetViewer`'s. */
+    layer?: number;
 };
 
 /** Whether `fixed` or `fixLocation` holds the object in place: neither it
@@ -114,11 +125,18 @@ export function strokeAttributes(
 
 /** The JSXGraph attributes of a fill in `style`: its color, and its
  * opacity when it is `filled` (an unfilled shape keeps the opacity it was
- * made with). `{}` with no style. */
+ * made with). `{}` with no style.
+ *
+ * A filled shape whose `fillStyle` is a pattern, on `board`, is filled
+ * with the pattern, which holds both its background, the canvas at the
+ * fill's opacity, and its marks, at `fillPatternOpacity`: the shape itself
+ * is drawn opaque, and at half that when highlighted, as `DoenetViewer`'s
+ * `getPatternFillAttributes`. */
 export function fillAttributes(
     style: SelectedStyle | undefined,
     darkMode: boolean,
     filled: boolean,
+    board?: JSG.Board,
 ): Record<string, unknown> {
     if (!style) return {};
     const out: Record<string, unknown> = {};
@@ -130,6 +148,25 @@ export function fillAttributes(
     if (filled && typeof style.fillOpacity === "number") {
         out.fillOpacity = style.fillOpacity;
         out.highlightFillOpacity = style.fillOpacity * 0.5;
+        const fillStyle = style.fillStyle ?? "solid";
+        if (board && color !== undefined && fillStyle !== "solid") {
+            const pattern = getOrInjectPattern({
+                defsEl: ((board.renderer as any)?.defs ??
+                    null) as SVGDefsElement | null,
+                boardId: board.container,
+                fillStyle,
+                fillColor: color,
+                fillOpacity: style.fillOpacity,
+                canvasColor: darkMode ? "#121212" : "white",
+                fillPatternOpacity: style.fillPatternOpacity ?? 1,
+            });
+            if (pattern !== color) {
+                out.fillColor = pattern;
+                out.highlightFillColor = pattern;
+                out.fillOpacity = 1;
+                out.highlightFillOpacity = 0.5;
+            }
+        }
     }
     return out;
 }
@@ -159,40 +196,53 @@ export function markerSize(size: number, face: string): number {
     return size;
 }
 
-/** The JSXGraph attributes of a point's marker in `style`: its shape,
- * size, color and opacity, filled unless it is `open` or its style draws
- * it open. `{}` with no style but for an `open` point's hollow fill. */
+/** The JSXGraph attributes of a point's marker in `style`, as
+ * `DoenetViewer`'s point draws it: its shape, size, color and opacity. A
+ * filled marker is its color with no stroke; an open one (`open`, or its
+ * style draws it open, or a cross or a plus, which have no inside) is its
+ * color's outline around the board's background. Off the board (`sides`)
+ * it is a triangle pointing to the edge it went off. `{}` with no style
+ * but for an `open` point's hollow fill and an off-board point's face. */
 export function markerAttributes(
     style: SelectedStyle | undefined,
     darkMode: boolean,
     open: boolean | undefined,
+    sides: Sides = [0, 0],
 ): Record<string, unknown> {
+    const shape = style?.markerStyle ?? "";
     const hollow =
-        open === true || (open === undefined && style?.markerFilled === false);
+        open === true ||
+        (open === undefined && style?.markerFilled === false) ||
+        (style !== undefined && (shape === "cross" || shape === "plus"));
     const out: Record<string, unknown> = {};
     if (style) {
-        const face = FACES[style.markerStyle ?? ""] ?? "circle";
-        out.face = face;
+        const face = FACES[shape] ?? "circle";
+        out.face = indicatorFace(face, sides);
         if (typeof style.markerSize === "number") {
             out.size = markerSize(style.markerSize, face);
         }
         const color = markerColor(style, darkMode);
         if (color !== undefined) {
-            out.strokeColor = color;
-            out.highlightStrokeColor = color;
+            out.strokeColor = hollow ? color : "none";
             out.fillColor = color;
-            out.highlightFillColor = color;
         }
+        out.highlightStrokeColor = "var(--lightBlue)";
+        out.highlightFillColor = "var(--mainGray)";
         if (typeof style.markerOpacity === "number") {
             out.strokeOpacity = style.markerOpacity;
-            out.fillOpacity = style.markerOpacity;
-            out.highlightStrokeOpacity = style.markerOpacity * 0.5;
-            out.highlightFillOpacity = style.markerOpacity * 0.5;
+            // An open marker's inside is opaque whatever its opacity.
+            out.fillOpacity = hollow ? 1 : style.markerOpacity;
         }
+        out.highlightStrokeOpacity = 1;
+        out.highlightFillOpacity = 1;
+    } else if (isOff(sides)) {
+        out.face = indicatorFace("circle", sides);
+    } else {
+        out.face = "circle";
     }
     if (hollow) {
         out.fillColor = "var(--canvas)";
-        out.highlightFillColor = "var(--canvas)";
+        if (!style) out.highlightFillColor = "var(--canvas)";
     }
     return out;
 }
@@ -211,6 +261,24 @@ export function labelColor(
         themed(text?.textColor, text?.textColorDarkMode, darkMode) ??
         "var(--canvasText)"
     );
+}
+
+/** The color a drag handle shows in under the pointer, as
+ * `resolveHandleColor`. */
+export function handleColor(darkMode: boolean): string {
+    return darkMode ? "#b0b0b0" : "#404040";
+}
+
+/** A drag handle's attributes: clear, but shown in the handle color under
+ * the pointer. */
+export function handleAttributes(darkMode: boolean): Record<string, unknown> {
+    return {
+        fillColor: "none",
+        strokeColor: "none",
+        highlightStrokeColor: "none",
+        highlightFillColor: handleColor(darkMode),
+        highlight: true,
+    };
 }
 
 /** What each channel of an object's attributes (its stroke, its fill, its
@@ -241,18 +309,27 @@ export type StyleTargets = {
     /** Stroked in its line style: a line, a segment, a circle's curve,
      * a shape's sides. */
     stroke?: JSG.GeometryElement[];
+    /** Stroked in its line color alone, keeping their own width, dash
+     * and opacity: an angle's arc, as `DoenetViewer`'s. */
+    strokeColorOnly?: JSG.GeometryElement[];
     /** Filled in its fill color: a circle, a polygon. */
     fill?: JSG.GeometryElement[];
     /** Whether it is filled now (its fill's opacity is its style's). */
     filled?: boolean;
     /** Drawn dashed whatever its line style (an unstable equilibrium). */
     dashed?: boolean;
-    /** Handles a reader drags (a vector's ends, a polygon's vertices),
-     * drawn in its line color. */
+    /** Handles a reader drags (a vector's ends, a polygon's vertices):
+     * not drawn but under the pointer, where they show in the handle
+     * color, as `DoenetViewer`'s `buildDragHandleAttributes`. */
     handles?: JSG.GeometryElement[];
-    /** A point's marker, and whether it is drawn open. */
+    /** Points drawn as markers in its marker style (a cobweb's vertex),
+     * filled and outlined in its marker color. */
+    markers?: JSG.GeometryElement[];
+    /** A point's marker, whether it is drawn open, and the edges of the
+     * board it is off, where it is. */
     marker?: JSG.GeometryElement;
     open?: boolean;
+    offSides?: Sides;
     /** What a drag of the whole object moves: fixed when it is held in
      * place or the core says it is not movable. */
     drag?: JSG.GeometryElement[];
@@ -275,27 +352,43 @@ export function applyStyle(
     for (const o of targets.stroke ?? []) {
         setAttributes(o, "stroke", stroke);
     }
-    const fill = fillAttributes(style, darkMode, targets.filled === true);
     for (const o of targets.fill ?? []) {
-        setAttributes(o, "fill", fill);
+        setAttributes(
+            o,
+            "fill",
+            fillAttributes(style, darkMode, targets.filled === true, o.board),
+        );
     }
-    const color = strokeColor(style, darkMode);
-    if (color !== undefined) {
-        for (const o of targets.handles ?? []) {
-            setAttributes(o, "handle", {
-                strokeColor: color,
-                fillColor: color,
-                highlightStrokeColor: color,
-                highlightFillColor: color,
+    const lineColor = strokeColor(style, darkMode);
+    if (lineColor !== undefined) {
+        for (const o of targets.strokeColorOnly ?? []) {
+            setAttributes(o, "stroke", {
+                strokeColor: lineColor,
+                highlightStrokeColor: lineColor,
             });
+        }
+    }
+    for (const o of targets.handles ?? []) {
+        setAttributes(o, "handle", handleAttributes(darkMode));
+    }
+    if (targets.markers?.length) {
+        const marker = markerAttributes(style, darkMode, false);
+        if (marker.fillColor !== undefined) {
+            marker.strokeColor = marker.fillColor;
+        }
+        for (const o of targets.markers) {
+            setAttributes(o, "marker", marker);
         }
     }
     if (targets.marker) {
         setAttributes(
             targets.marker,
             "marker",
-            markerAttributes(style, darkMode, targets.open),
+            markerAttributes(style, darkMode, targets.open, targets.offSides),
         );
+    }
+    if (typeof props.layer === "number") {
+        setLayers(targets, props.layer);
     }
     const held = isHeld(props);
     const fixed = [
@@ -306,5 +399,42 @@ export function applyStyle(
         if (o.getAttribute("fixed") !== true) {
             o.setAttribute({ fixed: true });
         }
+    }
+    // What a drag cannot move is not lit under the pointer, as
+    // DoenetViewer's `highlight: !fixLocation`; lit again once it can be.
+    const still = held || props.movable === false;
+    for (const o of targets.drag ?? []) {
+        if (still && o.getAttribute("highlight") === true) {
+            unlit.add(o);
+            o.setAttribute({ highlight: false });
+        } else if (!still && unlit.has(o)) {
+            unlit.delete(o);
+            o.setAttribute({ highlight: true });
+        }
+    }
+}
+
+/** The objects `applyStyle` stopped lighting because they could not be
+ * moved. */
+const unlit = new WeakSet<object>();
+
+/** Draw every object of `targets` on `layer`, each keeping the offset its
+ * kind is drawn at (`LAYER_OFFSETS`, under 10). */
+function setLayers(targets: StyleTargets, layer: number) {
+    const objects = new Set<JSG.GeometryElement>([
+        ...(targets.stroke ?? []),
+        ...(targets.strokeColorOnly ?? []),
+        ...(targets.fill ?? []),
+        ...(targets.handles ?? []),
+        ...(targets.markers ?? []),
+        ...(targets.drag ?? []),
+        ...(targets.parts ?? []),
+        ...(targets.marker ? [targets.marker] : []),
+    ]);
+    for (const o of objects) {
+        const current = o.getAttribute("layer");
+        if (typeof current !== "number") continue;
+        const wanted = 10 * layer + (((current % 10) + 10) % 10);
+        if (current !== wanted) o.setAttribute({ layer: wanted });
     }
 }

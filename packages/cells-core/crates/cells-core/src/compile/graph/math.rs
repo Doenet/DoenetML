@@ -74,6 +74,12 @@ impl<'c> Stamp<'c> {
             self.label(number, target, &label);
             return (number, Label::new());
         }
+        // A math cell is the number its expression evaluates to (#3818).
+        if self.value_type(target) == PortType::Math {
+            let number = self.op(t, OpSpec::Sym(SymKind::Evaluate), vec![target]);
+            self.label(number, target, &label);
+            return (number, Label::new());
+        }
         (target, label)
     }
 
@@ -114,6 +120,10 @@ impl<'c> Stamp<'c> {
         let e = self.x.get(id).clone();
         match e {
             Expr::Num(v) => self.constant(v),
+            // A math handle read as a number, as the build reads it.
+            Expr::Cell(n) if self.value_type(n) == PortType::Math => {
+                self.op(t, OpSpec::Sym(SymKind::Evaluate), vec![n])
+            }
             Expr::Cell(n) => n,
             Expr::Sym(_) | Expr::Operator(_) | Expr::Shape(_) | Expr::Written(_) => {
                 unreachable!("lowering a symbolic expression")
@@ -221,6 +231,14 @@ impl<'c> Stamp<'c> {
         self.check_sym_text(id);
         let mut plans = Vec::new();
         occurrences(&self.c.plans.arena, id, &mut plans);
+        // A condition's operand is text the compile spelled: its leaves are
+        // the references written in it, which a build binds all the same.
+        if let (Expr::Sym(_), Some(text)) =
+            (self.c.plans.arena.get(id), self.c.plans.sym_text.get(&id))
+            && plans.is_empty()
+        {
+            plans = text.plans();
+        }
         if plans.is_empty() {
             self.origin = Some(MathOrigin::Constant(id, post));
             return Def::Const(None);
@@ -285,6 +303,15 @@ impl<'c> Stamp<'c> {
                     let (target, label) = self.one_ref(p, t);
                     vec![(target, label)]
                 }
+                // A capped list read whole: one value of its live entries
+                // (ADR 0041 decision 2), as a build binds it.
+                Some(&LeafShape::Live { width, tuple }) => {
+                    shaped.push(None);
+                    let (node, label) = self.live_list(p, t, width, tuple);
+                    math.push(true);
+                    leaves.push(self.leaf(node, t, &label));
+                    continue;
+                }
                 Some(&shape) => {
                     let (mut nodes, label) = self.resolve_ref(p, t, None);
                     nodes.truncate(shape.cells_read(nodes.len()));
@@ -318,7 +345,11 @@ impl<'c> Stamp<'c> {
                 // (REFERENCES-2.2, ADR 0064 §3), as a build binds it: the parse
                 // reads the text through the reference's label.
                 if self.value_type(target) == PortType::Text {
-                    let parsed = self.op(t, OpSpec::Sym(SymKind::TextAsMath), vec![target]);
+                    let parse = match self.c.plans.latex_texts.contains(&p) {
+                        true => SymKind::LatexAsMath,
+                        false => SymKind::TextAsMath,
+                    };
+                    let parsed = self.op(t, OpSpec::Sym(parse), vec![target]);
                     self.label(parsed, target, &label);
                     math.push(true);
                     leaves.push(self.leaf(parsed, t, &[]));
@@ -333,6 +364,40 @@ impl<'c> Stamp<'c> {
             }
         }
         shaped
+    }
+
+    /// A capped list reference `p` reads whole, as one math value: a
+    /// `SymKind::LiveList` node over its live length and its entries,
+    /// `width` cells each; the missing node when it names no capped list.
+    fn live_list(&mut self, p: RefId, t: TemplateId, width: u8, tuple: bool) -> (GraphNode, Label) {
+        let (at, prop, label) = self.resolve(p, t);
+        // The type whose list it reads: the prop's, or the element's own
+        // for a bare reference.
+        let of = match (&prop, &at) {
+            (Some(q), _) => Some(q.of),
+            (None, super::walk::At::Comp(c)) => Some(self.component_type(*c)),
+            _ => None,
+        };
+        let Some((of, live_at)) = of.and_then(|of| Some((of, of.live_len()?))) else {
+            return (self.or_missing(None), label);
+        };
+        let (entries, label) = self.port_targets(p, at.clone(), prop, label, t, None);
+        let live_prop = RefProp::of(of, PropSel::At(PropAt::Position(live_at)));
+        let (live, _) = self.port_targets(p, at, Some(live_prop), label.clone(), t, Some(1));
+        let Some(&live) = live.first() else {
+            return (self.or_missing(None), label);
+        };
+        let n = entries.len() / usize::from(width.max(1));
+        let mut inputs = Vec::with_capacity(1 + entries.len());
+        inputs.push(self.or_missing(live));
+        inputs.extend(entries.into_iter().map(|e| self.or_missing(e)));
+        let spec = OpSpec::Sym(SymKind::LiveList {
+            n: crate::limits::byte(n),
+            width,
+            tuple,
+            kinds: 0,
+        });
+        (self.op(t, spec, inputs), label)
     }
 
     /// The value prop of element `e` that stands for its expression prop
@@ -361,7 +426,7 @@ impl<'c> Stamp<'c> {
         id: ExprId,
         post: Post,
         t: TemplateId,
-        value: GraphNode,
+        value: Option<GraphNode>,
     ) -> Def {
         if !self.makes_blank(id) {
             return Def::Const(Some(f64::NAN));
@@ -371,7 +436,9 @@ impl<'c> Stamp<'c> {
         if plans.is_empty() {
             return Def::Const(Some(f64::NAN));
         }
-        let mut leaves = vec![value];
+        // A blank template reads the value first; a written one (#3471)
+        // only its leaves.
+        let mut leaves: Vec<GraphNode> = value.into_iter().collect();
         let mut math = Vec::with_capacity(plans.len());
         let shaped = self.bind_leaves(&plans, t, &mut leaves, &mut math);
         let template = self.g.templates.len() as u32;
@@ -380,7 +447,7 @@ impl<'c> Stamp<'c> {
             post,
             math,
             shaped,
-            blank: true,
+            blank: value.is_some(),
         });
         Def::op(GraphOp::Template(template), leaves)
     }

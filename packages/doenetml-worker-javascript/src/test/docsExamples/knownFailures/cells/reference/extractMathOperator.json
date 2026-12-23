@@ -1,0 +1,6 @@
+{
+    "reference/extractMathOperator.mdx#78b627a6b9": {
+        "ref": "#3163",
+        "reason": "cells-unsupported: unsupported: a text value in a condition that is not one `=` or `!=`: a text value compares only as `$t = text`, `$t != text` or `$t = $u`"
+    }
+}

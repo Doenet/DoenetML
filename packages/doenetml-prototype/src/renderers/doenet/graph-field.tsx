@@ -4,6 +4,7 @@ import { BasicComponent } from "../types";
 import { GraphContext } from "./graph";
 import { useGraphObjects } from "./jsxgraph/use-graph-objects";
 import { look } from "./jsxgraph/look";
+import type { StyleProps } from "./jsxgraph/style";
 import {
     FieldData,
     FieldDefinition,
@@ -14,7 +15,7 @@ import {
 } from "./jsxgraph/field";
 
 type FieldData_ = {
-    props: {
+    props: StyleProps & {
         haveFunction: boolean;
         /** The field's function, one definition per output: a slope
          * field's one, a vector field's two. */
@@ -86,6 +87,8 @@ export const FieldInGraph: BasicComponent<FieldData_> = ({ node }) => {
             return { objects: [curve] };
         },
         update: draw,
+        // Its marks in its style (#2922).
+        style: ({ objects }) => ({ stroke: objects }),
     });
     // Marks for the part of the plane in view, drawn again as it pans or
     // zooms.

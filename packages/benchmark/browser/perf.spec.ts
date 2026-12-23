@@ -242,6 +242,214 @@ async function actRounds(page: Page, steps: any[], rounds: number) {
     );
 }
 
+/** How long the page must stay unchanged for its first render to be
+ * complete: longer than the renderers' lazy loading and MathJax's
+ * typesetting take to start. */
+const LOAD_QUIET_MS = 1_000;
+
+/**
+ * Installed in every page before its scripts: when the page last changed
+ * (a DOM mutation other than MathQuill's blinking cursor), for
+ * `settledLoad`.
+ */
+function watchChanges() {
+    const w = window as any;
+    w.__lastChange = 0;
+    const blink = (m: MutationRecord) =>
+        m.type === "attributes" &&
+        m.target instanceof Element &&
+        m.target.classList.contains("mq-cursor");
+    const observe = () =>
+        new MutationObserver((ms) => {
+            if (ms.some((m) => !blink(m))) w.__lastChange = performance.now();
+        }).observe(document.documentElement, {
+            subtree: true,
+            childList: true,
+            characterData: true,
+            attributes: true,
+        });
+    if (document.documentElement) observe();
+    else document.addEventListener("DOMContentLoaded", observe);
+}
+
+/**
+ * The load to the page's last change before it stayed unchanged for
+ * `LOAD_QUIET_MS`, from the same start as `load_ms`: the whole first
+ * render, whatever each viewer draws late (renderers loaded on demand,
+ * MathJax's typesetting), measured the same way in both viewers, where
+ * `load_ms` waits for an element each adapter names.
+ */
+async function settledLoad(page: Page) {
+    return page.evaluate(
+        (quiet) =>
+            new Promise<number>((ok) => {
+                const w = window as any;
+                const check = () => {
+                    if (performance.now() - w.__lastChange >= quiet)
+                        ok(w.__lastChange - w.__bench.loadStart);
+                    else setTimeout(check, 50);
+                };
+                check();
+            }),
+        LOAD_QUIET_MS,
+    );
+}
+
+/** How long the page must stay unchanged after a keystroke for its answer
+ * to be complete, and the longest a keystroke may take to settle. The quiet
+ * window is longer than any debounce the viewers apply to typed input. */
+const KEY_QUIET_MS = 500;
+const KEY_MAX_MS = 5_000;
+const KEY_ROUNDS = 3;
+
+/**
+ * Type real keys into an input (`keys` in a manifest): `target` is the
+ * input's name path, its field the element whose id is the input's with
+ * `_input` (both viewers name it so), focused before the first key. Each
+ * input's field can be named instead (`field`, an id) where its id is not
+ * the name path's, as when an answer's text input is named for the answer.
+ * Each key is pressed once the page has settled, and timed from its `keydown` to
+ * two frames: `echo`, the first frame that showed any change (a DOM
+ * mutation, or the field's value), and `settle`, the frame after the last
+ * change before the page stayed quiet for `KEY_QUIET_MS`, which is when
+ * the core's answer, if the key asked for one, is on screen. MathQuill's
+ * cursor blinking is not a change.
+ */
+async function typeKeys(
+    page: Page,
+    input: { target: string; keys: string[]; field?: string },
+) {
+    const id = input.target.replace(/\[(\d+)\]/g, ":$1");
+    const fieldId = input.field ?? `${id}_input`;
+    // A field in a closed `<details>` (a collapsible section or aside)
+    // takes no focus: open it, as a reader would, before timing a key.
+    const opened = await page.evaluate(
+        ({ id, fieldId }) => {
+            const field =
+                document.getElementById(fieldId) ??
+                document.getElementById(id)?.querySelector("textarea, input");
+            let n = 0;
+            for (let e = field?.parentElement; e; e = e.parentElement) {
+                if (e instanceof HTMLDetailsElement && !e.open) {
+                    e.querySelector<HTMLElement>(":scope > summary")?.click();
+                    n++;
+                }
+            }
+            return n;
+        },
+        { id, fieldId },
+    );
+    if (opened) await page.waitForTimeout(KEY_QUIET_MS);
+    const found = await page.evaluate(
+        ({ id, fieldId, quiet }) => {
+            const w = window as any;
+            const field =
+                document.getElementById(fieldId) ??
+                document.getElementById(id)?.querySelector("textarea, input");
+            if (!(field instanceof HTMLElement)) return false;
+            field.scrollIntoView({ block: "center" });
+            field.focus();
+            const k = (w.__keys = {
+                down: 0,
+                changes: 0,
+                seen: 0,
+                echo: null as number | null,
+                last: null as number | null,
+                lastChange: 0,
+                value: (field as HTMLInputElement).value,
+                quiet,
+            });
+            const blink = (m: MutationRecord) =>
+                m.type === "attributes" &&
+                m.target instanceof Element &&
+                m.target.classList.contains("mq-cursor");
+            new MutationObserver((ms) => {
+                if (ms.some((m) => !blink(m))) {
+                    k.changes++;
+                    k.lastChange = performance.now();
+                }
+            }).observe(document.body, {
+                subtree: true,
+                childList: true,
+                characterData: true,
+                attributes: true,
+            });
+            document.addEventListener(
+                "keydown",
+                () => {
+                    k.down = performance.now();
+                    k.echo = k.last = null;
+                },
+                true,
+            );
+            const poll = (t: number) => {
+                const v = (field as HTMLInputElement).value;
+                if (v !== k.value) {
+                    k.value = v;
+                    k.changes++;
+                    k.lastChange = performance.now();
+                }
+                if (k.changes !== k.seen) {
+                    k.seen = k.changes;
+                    if (k.down) {
+                        k.echo ??= t - k.down;
+                        k.last = t - k.down;
+                    }
+                }
+                requestAnimationFrame(poll);
+            };
+            requestAnimationFrame(poll);
+            return true;
+        },
+        { id, fieldId, quiet: KEY_QUIET_MS },
+    );
+    if (!found) throw new Error(`cannot locate the field of ${input.target}`);
+    /** Resolves once the page has been quiet for the window, with the key's times. */
+    const settled = () =>
+        page.evaluate(
+            ({ max }) =>
+                new Promise<{ echo: number | null; settle: number | null }>(
+                    (ok) => {
+                        const k = (window as any).__keys;
+                        const check = () => {
+                            const now = performance.now();
+                            if (
+                                (now - Math.max(k.lastChange, k.down) >=
+                                    k.quiet &&
+                                    k.seen === k.changes) ||
+                                now - k.down > max
+                            )
+                                ok({ echo: k.echo, settle: k.last });
+                            else setTimeout(check, 20);
+                        };
+                        check();
+                    },
+                ),
+            { max: KEY_MAX_MS },
+        );
+    const out: Record<string, { echo: number[]; settle: number[] }> = {};
+    for (let r = 0; r < KEY_ROUNDS; r++) {
+        for (const key of input.keys) {
+            await page.keyboard.press(key);
+            const t = await settled();
+            const label = key === "Enter" ? "Enter" : "char";
+            out[label] ??= { echo: [], settle: [] };
+            if (t.echo != null) out[label].echo.push(t.echo);
+            if (t.settle != null) out[label].settle.push(t.settle);
+        }
+    }
+    return Object.entries(out).map(([key, v]) => ({
+        target: input.target,
+        key,
+        presses:
+            KEY_ROUNDS *
+            input.keys.filter((k) => (k === "Enter") === (key === "Enter"))
+                .length,
+        echo: quantiles(v.echo),
+        settle: quantiles(v.settle),
+    }));
+}
+
 /**
  * `BENCH_NPM_MIRROR=<dir>`: a page's requests to jsDelivr's npm CDN
  * (`https://cdn.jsdelivr.net/npm/<package>@<version>/<file>`, MathJax and
@@ -280,10 +488,8 @@ async function mirrorNpm(page: Page) {
 for (const m of FIXTURES) {
     for (const core of CORES) {
         test(`${m.name} [${core}]`, async ({ page }) => {
-            // A load-only document (`steps: []`) is for the Node layer:
-            // the browser's load waits on its first step's target.
-            test.skip(!m.steps.length, "no steps: measured in Node only");
             await mirrorNpm(page);
+            await page.addInitScript(watchChanges);
             test.setTimeout(LOAD_MS + LOCATE_MS + 3 * STAGE_MS + 60_000);
             const record: any = { core, fixture: m.name, status: "ok" };
             let stage = "page";
@@ -294,19 +500,23 @@ for (const m of FIXTURES) {
                 await deadline(page.goto(PAGE[core]), STAGE_MS);
                 if (adapters[core]) await page.evaluate(adapters[core]);
                 stage = "load";
-                const first = m.steps[0];
+                // A load-only document (`steps: []`) waits for the
+                // document, and its load is all that is measured.
+                const first = m.steps[0] ?? { action: "none", target: "" };
                 // What "rendered" means for this fixture: its drag target's
                 // board, or the element of its first step's target (name
                 // paths become ids with `[i]` as `:i`). A target drawn in a
                 // graph (`"in_graph": true`) has no element of its own in the
                 // JS viewer, which waits for the board instead (`inGraph`).
                 const waitFor =
-                    first.action === "movePoint"
-                        ? { board: true }
-                        : {
-                              id: first.target.replace(/\[(\d+)\]/g, ":$1"),
-                              inGraph: m.in_graph === true,
-                          };
+                    first.action === "none"
+                        ? {}
+                        : first.action === "movePoint"
+                          ? { board: true }
+                          : {
+                                id: first.target.replace(/\[(\d+)\]/g, ":$1"),
+                                inGraph: m.in_graph === true,
+                            };
                 record.load_ms = await deadline(
                     page.evaluate(
                         ({ text, waitFor }) =>
@@ -314,6 +524,45 @@ for (const m of FIXTURES) {
                         { text: fixtureText(m), waitFor },
                     ),
                     LOAD_MS,
+                );
+                stage = "settle";
+                record.settled_ms = await deadline(settledLoad(page), LOAD_MS);
+                // How much the page drew: a page that drew next to
+                // nothing is not a fast one (`dom_nodes`, leaving out an
+                // empty SVG `<g>`: a JSXGraph board makes one for each
+                // layer it might draw in, 100 in the JS viewer's boards
+                // and 20 in the prototype's, so they count the board's
+                // setup, not what it drew), and an error
+                // box is a gap, not a drawing (`error_boxes`): the
+                // prototype's `.dast-error`, and the JS viewer's box, an
+                // unclassed `<div>` that opens with a bold "Error"
+                // (packages/doenetml/src/Viewer/renderers/_error.tsx).
+                Object.assign(
+                    record,
+                    await page.evaluate(() => ({
+                        dom_nodes: [
+                            ...document.body.querySelectorAll("*"),
+                        ].filter(
+                            (e) =>
+                                !(
+                                    e.localName === "g" &&
+                                    e.childElementCount === 0
+                                ),
+                        ).length,
+                        error_boxes:
+                            document.querySelectorAll(".dast-error").length +
+                            [
+                                ...document.querySelectorAll(
+                                    "div > b:first-child",
+                                ),
+                            ].filter(
+                                (b) =>
+                                    b.textContent === "Error" &&
+                                    b.parentElement!.textContent!.startsWith(
+                                        "Error:",
+                                    ),
+                            ).length,
+                    })),
                 );
                 if (core === "cells-prototype")
                     record.load_breakdown = await page.evaluate(() =>
@@ -370,7 +619,7 @@ for (const m of FIXTURES) {
                             per_s: (d.watch.frames / d.span_ms) * 1000,
                             latency: quantiles(d.watch.latencies),
                         };
-                } else {
+                } else if (m.steps.length) {
                     const r = await deadline(
                         actRounds(page, m.steps, ROUNDS),
                         STAGE_MS,
@@ -381,8 +630,21 @@ for (const m of FIXTURES) {
                         paint: quantiles(v.paint),
                     }));
                 }
-                if (BREAKDOWN.has(core))
+                if (BREAKDOWN.has(core) && m.steps.length)
                     record.breakdown = await breakdown(page);
+                // Real keystrokes into the manifest's inputs, after the
+                // action, so its ticks are not mixed with theirs.
+                if (m.keys?.length) {
+                    stage = "keys";
+                    record.keys = [];
+                    for (const input of m.keys)
+                        record.keys.push(
+                            ...(await deadline(
+                                typeKeys(page, input),
+                                LOCATE_MS,
+                            )),
+                        );
+                }
             } catch (e: any) {
                 record.status =
                     e.message === "timeout"
@@ -399,7 +661,7 @@ for (const m of FIXTURES) {
             appendRecord(out, record);
             const brief =
                 record.status === "ok"
-                    ? `load ${record.load_ms.toFixed(0)} ms` +
+                    ? `load ${record.load_ms.toFixed(0)} ms, settled ${record.settled_ms.toFixed(0)} ms` +
                       (record.drag
                           ? `, drag ${record.drag.latency.p50_ms?.toFixed(1)} ms (${record.drag.frames} frames / ${record.drag.moves} moves), ${record.drag.fps.toFixed(0)} fps` +
                             (record.drag.watch
@@ -408,6 +670,9 @@ for (const m of FIXTURES) {
                           : "") +
                       (record.steps
                           ? `, ${record.steps.map((s: any) => `${s.label} ${s.frame.p50_ms?.toFixed(1)} ms`).join(", ")}`
+                          : "") +
+                      (record.keys
+                          ? `, ${record.keys.map((k: any) => `${k.target} ${k.key} ${k.echo.p50_ms?.toFixed(1)}/${k.settle.p50_ms?.toFixed(1)} ms`).join(", ")}`
                           : "")
                     : `${record.status} at ${record.stage}${record.message ? `: ${record.message}` : ""}`;
             console.log(`${m.name.padEnd(20)} ${core.padEnd(10)} ${brief}`);

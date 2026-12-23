@@ -1,0 +1,7 @@
+<!-- from cypress/tagSpecific/mathinput.cy.js:766 -->
+
+    <mathInput name="mi">
+        <shortDescription>Enter something</shortDescription>
+    </mathInput>
+
+    

@@ -49,9 +49,6 @@ component! {
     machinery: FunctionIterates,
 }
 
-/// The position of `count`: `n`, the structural cell.
-pub const COUNT: usize = Props::AT.count;
-
 // One initial entry for each of the `MAX_TUPLE` an iterate holds.
 const _: () = assert!(
     Props::AT.initialEntry8 - Props::AT.initialEntry1 + 1 == crate::components::MAX_TUPLE,

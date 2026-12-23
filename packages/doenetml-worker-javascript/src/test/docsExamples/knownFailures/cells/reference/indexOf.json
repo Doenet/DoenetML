@@ -1,0 +1,10 @@
+{
+    "reference/indexOf.mdx#8ae99be990": {
+        "ref": "#3163",
+        "reason": "cells-arity-mismatch: prop 'value' of <indexOf> expects 1 cell(s) but the reference supplies 3"
+    },
+    "reference/indexOf.mdx#a4d5b762d5": {
+        "ref": "#3163",
+        "reason": "cells-bad-index: bad index in '$masses'"
+    }
+}

@@ -1,0 +1,3 @@
+<!-- from principles/answers.md:465 -->
+<answer name="a"><choiceInput name="ci" selectMultiple><choice credit="1">x</choice><choice>y</choice></choiceInput></answer>
+<p>$a.submittedResponses.ci[0]</p><p>$a.currentResponses.ci[3]</p>

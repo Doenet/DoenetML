@@ -4,8 +4,9 @@
 //! current core's parameters and defaults (`SampleRandomNumbers.js`).
 //! Their values and moments are `VecOp::Draws` and `VecOp::Moments` of a
 //! [`Dist`] ([`crate::program::dists`]); parameters written as literals
-//! that describe no distribution are the current core's warning, the
-//! values and moments NaN.
+//! that describe no distribution are an error at the attribute at fault,
+//! with the current core's code, and the values and moments blanks
+//! (#3938).
 
 use crate::compile::api::*;
 use crate::error::{Error, Result};
@@ -78,25 +79,17 @@ pub(crate) struct Planned {
     pub(crate) reported: ReportedParams,
 }
 
-/// The literal value of `s`, if it is one.
-fn literal(s: &Source) -> Option<f64> {
-    match s {
-        Source::Leaf(Leaf::Given(v) | Leaf::Const(v)) => Some(*v),
-        _ => None,
-    }
-}
-
 /// The literal values of `params`, when every one is a literal (a missing
 /// one NaN, as [`Source::absent`] is).
 fn literals(params: &[Source]) -> Option<Vec<f64>> {
-    params.iter().map(literal).collect()
+    params.iter().map(Source::literal).collect()
 }
 
 /// A deviation given as a variance: its square root, of a literal. A
 /// variance that is no literal is refused: the root would be an operator
 /// over a draw's parameter, which a draw reads as written.
 fn root(tag: &str, attr: &str, variance: &Source) -> Result<(Source, f64)> {
-    match literal(variance) {
+    match variance.literal() {
         Some(v) => Ok((Source::constant(v.sqrt()), v)),
         None => Err(Error::Unsupported(format!(
             "<{tag} {attr}> that is no number"
@@ -105,8 +98,8 @@ fn root(tag: &str, attr: &str, variance: &Source) -> Result<(Source, f64)> {
 }
 
 /// Plans the distribution `kind` names (lower case), when this module
-/// knows it; None for another. Warns, as the current core does, when its
-/// parameters, all literals, describe no distribution.
+/// knows it; None for another. An error at the attribute at fault when
+/// its parameters, all literals, describe no distribution.
 pub(crate) fn plan(
     ctx: &mut PlanCtx<'_, '_>,
     kind: &str,
@@ -117,6 +110,11 @@ pub(crate) fn plan(
     Ok(Some(match kind {
         "lognormal" => {
             let mu = p.log_mean.unwrap_or_else(|| Source::constant(0.0));
+            let spread = if p.log_variance.is_some() {
+                "logVariance"
+            } else {
+                "logStandardDeviation"
+            };
             let (sigma, log_variance) = match (p.log_variance, p.log_standard_deviation) {
                 (Some(v), _) => {
                     let (sd, v) = root(tag, "logVariance", &v)?;
@@ -129,8 +127,10 @@ pub(crate) fn plan(
             if let Some([mu, sigma]) = literals(&params).as_deref().map(|v| [v[0], v[1]])
                 && !dists::valid_normal(mu, sigma)
             {
-                ctx.warn(
+                let at = if mu.is_finite() { spread } else { "logMean" };
+                ctx.unusable_parameters(
                     "doenet-w0165",
+                    Some(at),
                     &format!(
                         "Invalid logMean ({mu}) or logStandardDeviation ({sigma}) for a lognormal random variable. These describe the normal distribution the values are the exponential of: the logMean must be a finite number, and the logStandardDeviation (or the logVariance it is derived from) must be finite and non-negative. No numbers can be sampled."
                     ),
@@ -165,16 +165,30 @@ pub(crate) fn plan(
                     if draws.min(total - draws) > dists::MAX_WORK
                         && dists::valid_hypergeometric(total, successes, 0.0)
                     {
-                        ctx.warn(
+                        ctx.unusable_parameters(
                             "doenet-w0128",
+                            Some("numDraws"),
                             &format!(
                                 "Drawing {draws} items from a population of {total} would need more than {} random draws for each sample, which would stop the page from responding. Reduce numDraws, or bring it closer to numTotal.",
                                 dists::MAX_WORK
                             ),
                         );
                     } else {
-                        ctx.warn(
+                        let at = if total.is_nan() || successes.is_nan() || draws.is_nan() {
+                            None
+                        } else if !(dists::safe_integer(total) && total >= 1.0) {
+                            Some("numTotal")
+                        } else if !(dists::safe_integer(successes)
+                            && successes >= 0.0
+                            && successes <= total)
+                        {
+                            Some("numSuccesses")
+                        } else {
+                            Some("numDraws")
+                        };
+                        ctx.unusable_parameters(
                             "doenet-w0127",
+                            at,
                             &format!(
                                 "Invalid numTotal ({}), numSuccesses ({}), or numDraws ({}) for a hypergeometric random variable. numTotal must be a positive whole number, and numSuccesses and numDraws must be non-negative whole numbers no larger than numTotal. All three must also stay below about nine quadrillion, past which whole numbers can no longer be counted exactly.",
                                 shown(total),
@@ -205,8 +219,9 @@ pub(crate) fn plan(
                 if !dists::valid_binomial(trials, probability) {
                     if trials > dists::MAX_WORK && dists::valid_binomial(0.0, probability) {
                         if trials.fract() == 0.0 && trials <= 9_007_199_254_740_991.0 {
-                            ctx.warn(
+                            ctx.unusable_parameters(
                                 "doenet-w0130",
+                                Some("numTrials"),
                                 &format!(
                                     "Running {trials} trials would need more than {} random draws for each sample, which would stop the page from responding. Reduce numTrials.",
                                     dists::MAX_WORK
@@ -234,15 +249,17 @@ pub(crate) fn plan(
             if let Some(v) = literals(&params) {
                 let mean = v[0];
                 if !(mean.is_finite() && mean >= 0.0) {
-                    ctx.warn(
+                    ctx.unusable_parameters(
                         "doenet-w0131",
+                        Some("mean"),
                         &format!(
                             "Invalid mean ({mean}) for a poisson random variable. The mean must be a finite, non-negative number."
                         ),
                     );
                 } else if mean > dists::MAX_WORK {
-                    ctx.warn(
+                    ctx.unusable_parameters(
                         "doenet-w0132",
+                        Some("mean"),
                         &format!(
                             "A poisson mean of {mean} would need more than {} random draws for each sample, which would stop the page from responding. Reduce the mean.",
                             dists::MAX_WORK
@@ -260,11 +277,17 @@ pub(crate) fn plan(
     }))
 }
 
-/// The current core's warning for a binomial's parameters
+/// The error for a binomial's parameters, with the current core's code
 /// (`doenet-w0129`).
 fn binomial_invalid(ctx: &mut PlanCtx<'_, '_>, trials: f64, probability: f64) {
-    ctx.warn(
+    let at = if dists::safe_integer(trials) && trials >= 0.0 {
+        "probability"
+    } else {
+        "numTrials"
+    };
+    ctx.unusable_parameters(
         "doenet-w0129",
+        Some(at),
         &format!(
             "Invalid numTrials ({trials}) or probability ({probability}) for a binomial random variable. numTrials must be a non-negative whole number below about nine quadrillion, past which whole numbers can no longer be counted exactly, and probability must be between 0 and 1."
         ),
@@ -279,7 +302,7 @@ const MAX_COMPONENTS: usize = (MAX_VEC_IN - 1) / 3;
 /// given one per component or once for all (`standardDeviations` from
 /// `variances` when those are given; a spread of 1 and equal weights by
 /// default). Lists of other lengths, or no means, describe no
-/// distribution: the warning, and the values and moments NaN.
+/// distribution: the error, and the values and moments blanks.
 fn mixture(ctx: &mut PlanCtx<'_, '_>, p: MoreParams) -> Result<Planned> {
     let tag = ctx.component_type().tag();
     let k = p.means.len();
@@ -315,18 +338,24 @@ fn mixture(ctx: &mut PlanCtx<'_, '_>, p: MoreParams) -> Result<Planned> {
             return "not set".into();
         }
         list.iter()
-            .map(|s| literal(s).map_or("?".into(), |v| v.to_string()))
+            .map(|s| s.literal().map_or("?".into(), |v| v.to_string()))
             .collect::<Vec<_>>()
             .join(", ")
     };
-    let warn = |ctx: &mut PlanCtx<'_, '_>| {
+    let spread = if p.variances.is_empty() {
+        "standardDeviations"
+    } else {
+        "variances"
+    };
+    let warn = |ctx: &mut PlanCtx<'_, '_>, at: Option<&str>| {
         let sds_written = if p.variances.is_empty() {
             shown(&sds)
         } else {
             shown(&p.variances)
         };
-        ctx.warn(
+        ctx.unusable_parameters(
             "doenet-w0166",
+            at,
             &format!(
                 "Invalid means ({}), standardDeviations ({}), or weights ({}) for a normal mixture random variable. means must list at least one component and give a finite number for each. standardDeviations (or the variances they are derived from) and weights must each give either one finite, non-negative value per component or a single value standing for all of them, and the weights must add up to a total that is positive and finite. No numbers can be sampled.",
                 shown(&p.means),
@@ -335,21 +364,35 @@ fn mixture(ctx: &mut PlanCtx<'_, '_>, p: MoreParams) -> Result<Planned> {
             ),
         );
     };
-    let (Some(sd_each), Some(weight_each)) = (each(sds.clone()), each(weights.clone())) else {
-        warn(ctx);
-        return Ok(no_mixture());
-    };
     if k == 0 {
-        warn(ctx);
+        warn(ctx, None);
         return Ok(no_mixture());
     }
+    let (Some(sd_each), Some(weight_each)) = (each(sds.clone()), each(weights.clone())) else {
+        let at = if each(sds.clone()).is_none() {
+            spread
+        } else {
+            "weights"
+        };
+        warn(ctx, Some(at));
+        return Ok(no_mixture());
+    };
     let mut params = p.means.clone();
     params.extend(sd_each);
     params.extend(weight_each);
     if let Some(v) = literals(&params)
         && dists::normal_mixture_moments(&v, k).0.is_nan()
     {
-        warn(ctx);
+        let (means, rest) = v.split_at(k);
+        let sds = &rest[..k];
+        let at = if means.iter().any(|m| !m.is_finite()) {
+            "means"
+        } else if sds.iter().any(|d| !(d.is_finite() && *d >= 0.0)) {
+            spread
+        } else {
+            "weights"
+        };
+        warn(ctx, Some(at));
     }
     Ok(Planned {
         dist: Dist::NormalMixture { k: k as u8 },

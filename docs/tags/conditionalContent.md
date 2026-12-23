@@ -65,6 +65,18 @@ expectedFailures:
             - 'after the load: no warning at "condition=\"false\""'
 ```
 
+```yaml case
+name: a condition that is one reference, ignored beside cases, is a warning at the condition
+doenetML: <boolean name="c">true</boolean><conditionalContent condition="$c"><case condition="true">x</case></conditionalContent>
+expect: { shows: "true x", diagnostics: [{ level: warning, marks: condition="$c" }] }
+expectedFailures:
+    cells:
+        ref: "#3834"
+        reason: "the condition is ignored with no warning"
+        fails:
+            - 'after the load: no warning at "condition=\"$c\""'
+```
+
 ### conditionalContent.case-condition-satisfied: `conditionSatisfied` is whether a case's condition is true
 
 **Statement.** `$c.conditionSatisfied` of a `<case>` named `c` is whether its condition is true now,
@@ -724,4 +736,10 @@ expectedFailures:
             - "after step 2 (typeMath): $pa.text is"
             - "after step 2 (typeMath): $pPieces.text is"
             - 'after step 2 (typeMath): unexpected error cells-banned at "<conditionalContent extend=\"$cc\" name=\"cc2\" />"'
+            - 'after the load: unexpected warning cells-unsupported at "<p name=\"pPieces\">pieces: <conditionalContent extend=\"$cc'
+            - 'after step 1 (typeMath): unexpected warning cells-unsupported at "<p name=\"pPieces\">pieces: <conditionalContent extend=\"$cc'
+            - 'after step 2 (typeMath): unexpected warning cells-unsupported at "<p name=\"pPieces\">pieces: <conditionalContent extend=\"$cc'
+            - 'after the load: unexpected warning cells-unsupported at "<p name=\"pa\">a: <conditionalContent name=\"cc\"><case condition=\"$n > 0\">The $animal1 $verb1.</case><else>The $animal2 $verb2.</else></conditionalContent></p>"'
+            - 'after step 1 (typeMath): unexpected warning cells-unsupported at "<p name=\"pa\">a: <conditionalContent name=\"cc\"><case condition=\"$n > 0\">The $animal1 $verb1.</case><else>The $animal2 $verb2.</else></conditionalContent></p>"'
+            - 'after step 2 (typeMath): unexpected warning cells-unsupported at "<p name=\"pa\">a: <conditionalContent name=\"cc\"><case condition=\"$n > 0\">The $animal1 $verb1.</case><else>The $animal2 $verb2.</else></conditionalContent></p>"'
 ```

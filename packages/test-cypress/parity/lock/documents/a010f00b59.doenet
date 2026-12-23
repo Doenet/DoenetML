@@ -1,0 +1,16 @@
+<!-- from cypress/tagSpecific/ref.cy.js:329 -->
+
+    <ref name="toAside" to="$aside" hide>Aside</ref>
+    <p>
+    <callAction target="$toAside" actionName="navigateToTarget" name="go"><label>Go to aside</label></callAction>
+    </p>
+    <lorem generateParagraphs="2" />
+
+    <aside name="aside">
+      <title name="asideTitle">The aside</title>
+      <p name="inside">Inside the aside</p>
+    </aside>
+
+    <lorem generateParagraphs="10" />
+
+    

@@ -66,15 +66,6 @@ expect: { shows: "«a», «b», «c» |«b»| true" }
 steps:
     - do: reload
       expect: { shows: "«a», «b», «c» |«b»| true" }
-expectedFailures:
-    cells:
-        ref: "#3908"
-        reason: "a reload in a variant other than the first brings back the first variant's draws"
-        fails:
-            - "after step 1 (reload) (variant 2): shows"
-            - "after step 1 (reload) (variant 3): shows"
-            - "after step 1 (reload) (variant 4): shows"
-            - "after step 1 (reload) (variant 5): shows"
 ```
 
 ```yaml case
@@ -87,13 +78,6 @@ doenetML: |
     <boolean>$e[2] = 0 and $e[1] + $e[3] = 3</boolean>
 variants: [1, 2, 3]
 expect: { shows: "5, 3, 2 0, 0, 0 «a», 0, «b» 3 true" }
-expectedFailures:
-    cells:
-        ref: "#3908"
-        reason: "a reload in a variant other than the first brings back the first variant's draws"
-        fails:
-            - "after a save and reload (variant 2): <p>"
-            - "after a save and reload (variant 3): <p>"
 ```
 
 ## Moments
@@ -127,13 +111,6 @@ expect:
         - { ref: "$s.variances[1]", value: 0.6666666666666666 }
         - { ref: "$s.variances[2]", value: 0.56 }
         - { ref: "$s.variances[3]", value: 0.4266666666666667 }
-expectedFailures:
-    cells:
-        ref: "#3913"
-        reason: "$s.means and $s.variances show only their first entry"
-        fails:
-            - "after the load: m shows"
-            - "after the load: v shows"
 ```
 
 ```yaml case
@@ -142,12 +119,6 @@ doenetML: |
     <p><sampleMultivariateRandomNumber name="z" type="hypergeometric" numInCategories="0 0" numDraws="0"/>|$z.means|$z.variances</p>
     <p><sampleMultivariateRandomNumber name="o" type="hypergeometric" numInCategories="1 0" numDraws="1"/>|$o.means|$o.variances</p>
 expect: { shows: "0, 0|0, 0|0, 0 1, 0|1, 0|0, 0" }
-expectedFailures:
-    cells:
-        ref: "#3913"
-        reason: "$z.means and the others show only their first entry"
-        fails:
-            - "after the load: shows"
 ```
 
 ## Parameters
@@ -194,8 +165,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no error at "type=\"gaussian\""'
-            - 'after the load: unexpected error cells-unknown-prop at "$b.type"'
-            - 'after the load: unexpected error cells-unknown-prop at "$c.type"'
             - 'after the load: unexpected error cells-unsupported at "<sampleMultivariateRandomNumber name=\"b\"'
 ```
 
@@ -348,17 +317,14 @@ expectedFailures:
             - 'after step 2 (reload): unexpected warning doenet-w0135 at "<sampleMultivariateRandomNumber name=\"s\"'
     cells:
         ref: "#3914, #3074, #3011"
-        reason: "no diagnostic, NaN for each category, and no resample action"
+        reason: "each category shows NaN, not a blank, with no error box; and a callAction's label is not in the text"
         fails:
-            - "after the load: shows"
+            - 'after the load: shows'
             - 'after the load: no error at "numDraws=\"11\""'
-            - 'after the load: unexpected warning cells-action-unsupported at "<callAction name=\"again\"'
-            - "after step 1 (click): shows"
+            - 'after step 1 (click): shows'
             - 'after step 1 (click): no error at "numDraws=\"11\""'
-            - 'after step 1 (click): unexpected warning cells-action-unsupported at "<callAction name=\"again\"'
-            - "after step 2 (reload): shows"
+            - 'after step 2 (reload): shows'
             - 'after step 2 (reload): no error at "numDraws=\"11\""'
-            - 'after step 2 (reload): unexpected warning cells-action-unsupported at "<callAction name=\"again\"'
 ```
 
 ```yaml case
@@ -392,16 +358,10 @@ expectedFailures:
             - "after step 2 (reload): shows"
     cells:
         ref: "#3011"
-        reason: "a sampler's parameter that reads an input is refused as an error at load"
+        reason: "no info for a numDraws an input makes invalid"
         fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-choice-not-constant at "<sampleMultivariateRandomNumber name=\"s\"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): no info at "<sampleMultivariateRandomNumber name=\"s\"'
-            - 'after step 1 (typeMath): unexpected error cells-choice-not-constant at "<sampleMultivariateRandomNumber name=\"s\"'
-            - "after step 2 (reload): shows"
-            - 'after step 2 (reload): no info at "<sampleMultivariateRandomNumber name=\"s\"'
-            - 'after step 2 (reload): unexpected error cells-choice-not-constant at "<sampleMultivariateRandomNumber name=\"s\"'
+            - 'after step 1 (typeMath): no info at "<sampleMultivariateRandomNumber name=\"s\" type=\"hypergeometric\" numInCategories=\"5 3 2\" numDraws=\"$n\"/>"'
+            - 'after step 2 (reload): no info at "<sampleMultivariateRandomNumber name=\"s\" type=\"hypergeometric\" numInCategories=\"5 3 2\" numDraws=\"$n\"/>"'
 ```
 
 ### sampleMultivariateRandomNumber.no-categories: without `numInCategories`, there is nothing to sample, with a warning
@@ -424,12 +384,6 @@ expect:
         - level: warning
           marks: <sampleMultivariateRandomNumber name="s" type="hypergeometric" numDraws="0"/>
           code: doenet-w0135
-expectedFailures:
-    cells:
-        ref: "#3913"
-        reason: "$s.means of no categories stops the core"
-        fails:
-            - "does not load: RuntimeError: unreachable: The cells core stopped"
 ```
 
 ```yaml case
@@ -452,10 +406,9 @@ expectedFailures:
             - 'after the load: no error at "<sampleMultivariateRandomNumber name=\"s\"'
     cells:
         ref: "#3914"
-        reason: "no diagnostic"
+        reason: "no error for the missing numDraws, and no error box"
         fails:
             - "after the load: shows"
-            - 'after the load: no warning at "<sampleMultivariateRandomNumber name=\"s\"'
             - 'after the load: no error at "<sampleMultivariateRandomNumber name=\"s\"'
 ```
 
@@ -483,14 +436,6 @@ steps:
       expect: { shows: "«b» true 12 9 9 Resample" }
     - do: reload
       expect: { shows: "«b» true 12 9 9 Resample" }
-expectedFailures:
-    cells:
-        ref: "#3011"
-        reason: "no resample action: the button does nothing, with a warning"
-        fails:
-            - 'after the load: unexpected warning cells-action-unsupported at "<callAction name=\"again\"'
-            - 'after step 1 (click): unexpected warning cells-action-unsupported at "<callAction name=\"again\"'
-            - 'after step 2 (reload): unexpected warning cells-action-unsupported at "<callAction name=\"again\"'
 ```
 
 ```yaml case
@@ -510,14 +455,6 @@ steps:
           showsOf:
               - { name: p, shows: "«≠a»" }
               - { name: ok, shows: "true" }
-expectedFailures:
-    cells:
-        ref: "#3011"
-        reason: "no resample action: the button does nothing, with a warning"
-        fails:
-            - "after step 1 (click): p shows"
-            - 'after the load: unexpected warning cells-action-unsupported at "<callAction name=\"again\"'
-            - 'after step 1 (click): unexpected warning cells-action-unsupported at "<callAction name=\"again\"'
 ```
 
 ## Variants

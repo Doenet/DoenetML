@@ -26,6 +26,9 @@
  *   flat DAST does not name it; `canonicalShows` compares every box as `⟦⟧`.
  * - A box drawn inside a value, an input, a graph or an answer shows right
  *   after it, since none of them shows a box among its own content.
+ * - A `<table>` whose `title` prop names an element (the cells core's: its
+ *   renderer draws that element in its heading) shows it first, then its
+ *   content.
  * - A `<feedback>` shows its own text, the `feedbackText` its renderer
  *   draws before its children (a feedback made from an award's or a
  *   choice's `feedbackText` or `feedbackCodes`), then its children.
@@ -475,6 +478,17 @@ function renderer(flatDast: HeadlessFlatDast) {
             return titleId === null
                 ? ""
                 : render({ id: titleId, annotation: "original" });
+        }
+        // A table's renderer draws the title element its `title` prop names
+        // in its heading, before its content.
+        if (
+            el.name === "table" &&
+            typeof props.title === "number" &&
+            flatDast.elements[props.title]
+        ) {
+            return (
+                render({ id: props.title }) + el.children.map(render).join("")
+            );
         }
         // A feedback's renderer draws its `feedbackText` before its children.
         if (el.name === "feedback" && typeof props.feedbackText === "string") {

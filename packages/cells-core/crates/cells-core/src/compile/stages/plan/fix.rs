@@ -11,7 +11,7 @@
 use super::Planning;
 use super::rows::Giver;
 use crate::compile::*;
-use crate::components::HOLD_PROPS;
+use crate::components::{DISABLED, HOLD_PROPS};
 
 /// An attribute that holds an element: whether an element without it takes
 /// the nearest container's (an element's own setting always wins), and
@@ -48,6 +48,15 @@ pub(super) const HOLD_ATTRS: &[HoldAttr] = &[
         holds: ComponentType::located,
         prop: Some(1),
     },
+    // What a reader works (an input, a button, an answer) refuses the
+    // reader's input (ADR 0122): a value read by the document's entry
+    // points, which holds no cell, so a change from elsewhere still lands.
+    HoldAttr {
+        name: "disabled",
+        inherited: true,
+        holds: no_type,
+        prop: Some(DISABLED),
+    },
     // A graph's bounds: a pan or a zoom is refused.
     HoldAttr {
         name: "fixAxes",
@@ -59,6 +68,18 @@ pub(super) const HOLD_ATTRS: &[HoldAttr] = &[
 
 fn every_type(_: ComponentType) -> bool {
     true
+}
+
+/// Whether flag `k` of [`HOLD_PROPS`] is set by default on the entries of
+/// a component of `component_type`, whose values a tag generates rather
+/// than an author writes (INHERITANCE-2.3, `Flags::generated`): `fixed`,
+/// unless `false` is written on it or a container of it.
+fn generated(component_type: ComponentType, k: usize) -> bool {
+    k == 0 && component_type.def().flags.generated
+}
+
+fn no_type(_: ComponentType) -> bool {
+    false
 }
 
 fn is_graph(component_type: ComponentType) -> bool {
@@ -95,7 +116,23 @@ impl<'a> Planning<'a> {
                 let Some(pi) = component_type.hold_prop(k).filter(|&pi| pi < n_props) else {
                     continue;
                 };
+                // `disabled` is an attribute only of what a reader works
+                // and of what holds it (INHERITANCE-1.4): elsewhere it is
+                // not read, so the unread check refuses it (ADR 0021),
+                // and the flag is off.
+                // A type with a `disabled` of its own plans it itself.
+                if k == DISABLED
+                    && (!component_type.takes_disabled() || !component_type.disabled_is_flag())
+                {
+                    self.tables[t.index()].plans[e.index()].props[pi] = Source::constant(0.0);
+                    continue;
+                }
                 let flag = self.plan_hold_flag(t, e, k, pi)?;
+                let flag = if k == DISABLED {
+                    self.disabled_closed(t, e, component_type, flag)?
+                } else {
+                    flag
+                };
                 let held = match &flag {
                     _ if !holds => None,
                     f if is_constant(f, 0.0) => None,
@@ -168,7 +205,11 @@ impl<'a> Planning<'a> {
     fn plan_hold_flag(&mut self, t: TemplateId, e: ElemId, k: usize, pi: usize) -> Result<Source> {
         let name = HOLD_PROPS[k];
         let row = self.rd.own_row(t, e);
-        let (node, extend, cloned) = (row.node, row.extend, row.cloned);
+        let (extend, cloned, copy) = (row.extend, row.cloned, row.copy);
+        // One made again from its DoenetML (a collect or a conditional in a
+        // copied container) reads its source's attribute.
+        let node = row.attr_node(self.rd.dast, name);
+        let unlinked = copy.unlinked();
         if node != NodeId::NONE
             && let Some(attr) = self.rd.dast.attr(node, name)
         {
@@ -191,7 +232,35 @@ impl<'a> Planning<'a> {
                 attr,
                 hops: 0,
             };
-            return self.giver_flag(own, name);
+            let own = self.giver_flag(own, name)?;
+            // A reference is fixed when its source is: `false` written on
+            // it can't unfix a fixed source (INHERITANCE-1.6). A copy's
+            // own decides (INHERITANCE-1.7), and so does a `disabled`
+            // written on an extend (INHERITANCE-1.5).
+            let referent = self.tables[t.index()].plans[e.index()].extend.or(extend);
+            if let Some(p) = referent.filter(|_| !unlinked && !cloned && k != DISABLED)
+                && !is_constant(&own, 1.0)
+                && let Some(of_referent) =
+                    self.referent_flag(t, p, name, row.component_type.is_graphical())?
+            {
+                if is_constant(&own, 0.0) {
+                    return Ok(of_referent);
+                }
+                // A named literal is a value of its own a change sets, and a
+                // reload restores (INHERITANCE-1.1, ATTRIBUTES-2.4): a hidden
+                // port saved by the attribute's name, still under its
+                // source's (INHERITANCE-1.6).
+                let own = match own {
+                    Source::Leaf(Leaf::Given(_)) => Some(self.hidden_given_flag(t, e, name, own)),
+                    _ => as_arg(&own),
+                };
+                return Ok(match (own, as_arg(&of_referent)) {
+                    (Some(a), Some(b)) => Source::Flow(Flow::op(OpSpec::Max, vec![a, b])),
+                    (Some(a), None) => Source::Flow(Flow::Alias(a)),
+                    (None, _) => unreachable!("a literal flag is an argument"),
+                });
+            }
+            return Ok(own);
         }
         let around = match self.rd.nearest_attr(t, e, name, true) {
             Some(giver) => Some(self.giver_flag(giver, name)?),
@@ -202,15 +271,43 @@ impl<'a> Planning<'a> {
         let referent = planned.extend.or(extend);
         let of_referent = match referent {
             _ if !is_absent(&given) => Some(given),
-            Some(p) => self.referent_flag(t, p, name)?,
+            // A copy (`copy="$P"`) takes what its source writes, nothing
+            // from where the source sits (INHERITANCE-1.7): a point fixed
+            // only by its graph gives a copy that drags.
+            Some(p) if unlinked => match self.written_flag(t, p, name)? {
+                Some(written) => written,
+                None => self.referent_flag(t, p, name, row.component_type.is_graphical())?,
+            },
+            Some(p) => self.referent_flag(t, p, name, row.component_type.is_graphical())?,
             None => None,
         };
+        // A copy is a new component with a flag of its own (ATTRIBUTES-2.4):
+        // what its source writes, a literal or a reference that stays live
+        // (LISTS-1.4), else a value of its own, which a copy with state
+        // starts at the source's.
+        let of_referent = match (of_referent, referent) {
+            (Some(Source::Flow(Flow::Alias(arg))), Some(p))
+                if copy.unlinked() && !self.referent_writes(t, p, name) =>
+            {
+                Some(match copy {
+                    CopyKind::CopyWithState => Source::Leaf(Leaf::Scope(ScopeConst::SeedOf(arg))),
+                    _ => Source::given(0.0),
+                })
+            }
+            (other, _) => other,
+        };
+        // What a copy's source writes, through the extends it stands on,
+        // is the copy's, ahead of its container's (INHERITANCE-1.7).
+        let source_writes = !cloned
+            && copy.unlinked()
+            && referent.is_some_and(|p| self.referent_writes(t, p, name));
         Ok(match (around, of_referent) {
             (Some(c), None) => c,
             // A component inside a copied one sits in the copy in place of
             // its original: what the copy sets decides, its original's
             // only where nothing does.
             (Some(c), Some(_)) if cloned => c,
+            (Some(_), Some(r)) if source_writes => r,
             (None, Some(r)) => r,
             (Some(c), Some(r)) if is_constant(&c, 0.0) => r,
             (Some(c), Some(r)) => match (as_arg(&c), as_arg(&r)) {
@@ -224,6 +321,68 @@ impl<'a> Planning<'a> {
         })
     }
 
+    /// Element `e`'s own flag `name`, a given `source`, in a hidden port
+    /// after its planned ones, saved as the attribute's given leaf is: the
+    /// argument that reads it.
+    fn hidden_given_flag(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        name: &'static str,
+        source: Source,
+    ) -> Arg {
+        let plan = &mut self.tables[t.index()].plans[e.index()];
+        plan.props.push(source);
+        let port = Port::table(plan.props.len() - 1);
+        self.planned
+            .given
+            .entry((t, e))
+            .or_default()
+            .insert(GivenId::Attr(Attr::declared(name, u8::MAX), 0), port);
+        Arg::Own(port)
+    }
+
+    /// Flag `name` as the element `p` names writes it, for a copy of it
+    /// planned from template `t`: `Some(None)` when it writes none, the
+    /// flag it writes when it does. None where that is not known here (a
+    /// referent in another template, or what `p` names is no element),
+    /// for [`Self::referent_flag`] to decide.
+    fn written_flag(
+        &mut self,
+        t: TemplateId,
+        p: RefId,
+        name: &'static str,
+    ) -> Result<Option<Option<Source>>> {
+        let plan = &self.ar.refs[p.index()];
+        if plan.names_nothing() || names_a_flag(plan) || plan.hops != 0 {
+            return Ok(None);
+        }
+        let Some((rt, re)) = self.rd.static_target(&self.ar, t, p) else {
+            return Ok(None);
+        };
+        if rt != t {
+            return Ok(None);
+        }
+        let row = self.rd.referent_row(rt, re);
+        if row.node == NodeId::NONE || row.extend.is_some() {
+            return Ok(None);
+        }
+        let Some(attr) = self.rd.dast.attr(row.node, name) else {
+            return Ok(Some(None));
+        };
+        if self.is_attr_expression(attr) {
+            return Ok(None);
+        }
+        let giver = Giver {
+            t: rt,
+            e: re,
+            row,
+            attr,
+            hops: 0,
+        };
+        Ok(Some(Some(self.giver_flag(giver, name)?)))
+    }
+
     /// Flag `name` of what `p` names, the referent of a copy: its flag of
     /// the same name; of an entry, an item or a pick (`$l[2]`, `$pl[1].x`),
     /// the flag of what holds it, as a list's entries are held as the list
@@ -234,33 +393,136 @@ impl<'a> Planning<'a> {
         t: TemplateId,
         p: RefId,
         name: &'static str,
+        graphical: bool,
     ) -> Result<Option<Source>> {
         let plan = &self.ar.refs[p.index()];
         if plan.names_nothing() || names_a_flag(plan) {
             return Ok(None);
         }
+        // An extend of a prop (`extend="$m.value"`) holds the value, not
+        // the component: its flag is its holder's as the source decides
+        // it, which no change through it reaches (ATTRIBUTES-2.4).
+        let of_prop = plan.prop.is_some() && plan.entries.is_empty();
         // What holds an entry, an item or a pick.
         let mut flag = self.ar.refs[p.index()].clone();
+        let entry = !flag.entries.is_empty();
         flag.entries.clear();
         flag.prop = None;
-        if let Some(i) = flag.steps.iter().position(|s| matches!(s, Step::Item(..))) {
+        let item = flag.steps.iter().position(|s| matches!(s, Step::Item(..)));
+        if let Some(i) = item {
             flag.steps.truncate(i);
         }
         flag.display = RefDisplay::Prop(Box::new(flag.display), name);
         let holder = self.ar.push_ref(flag);
+        // A collect's entry (`$cv[1]`) is a component of its own, held as
+        // its source plans it, not as the collect is, for what a graph
+        // draws as one a reader can't drag (#3292).
+        // So is an entry of a list of components (`$pl[1]`, a point
+        // written in it), held as written on it (#3844).
+        let whole = self.ar.refs[p.index()].clone();
+        let component_item = whole
+            .steps
+            .iter()
+            .any(|s| matches!(s, Step::Item(Collection::Items | Collection::ListPoints, _)))
+            && self
+                .rd
+                .static_target(&self.ar, t, holder)
+                .is_some_and(|(ht, he)| {
+                    let row = self.rd.own_row(ht, he);
+                    let mut written = row.children.iter().filter(|c| match c {
+                        Child::Text(s) => !self.rd.dast.strings.get(*s).trim().is_empty(),
+                        _ => true,
+                    });
+                    let mut any = false;
+                    written.all(|c| {
+                        any = true;
+                        matches!(*c, Child::Elem(x)
+                        if self.rd.own_row(ht, x).node != NodeId::NONE
+                            && self.rd.own_row(ht, x).component_type.is_graphical())
+                    }) && any
+                });
+        if graphical
+            && (!whole.entries.is_empty()
+                || whole.steps.iter().any(|s| matches!(s, Step::Item(..))))
+            && (component_item
+                || self
+                    .rd
+                    .static_target(&self.ar, t, holder)
+                    .is_some_and(|(ht, he)| {
+                        self.rd.own_row(ht, he).component_type.gathers_components()
+                    }))
+        {
+            let mut own = whole;
+            own.prop = None;
+            own.display = RefDisplay::Prop(Box::new(own.display), name);
+            let own = self.ar.push_ref(own);
+            if let Ok(Some(named)) = self.rd.prop_named(&self.ar, t, own, name) {
+                self.ar.ref_mut(own).prop = Some(named);
+                return Ok(Some(Source::reference(own)));
+            }
+        }
         // A referent whose flag the source decides is that constant: no
         // read, and no hold a constant would not make.
         let k = HOLD_PROPS.iter().position(|&n| n == name).expect("a flag");
-        if let Some((rt, re)) = self.rd.static_target(&self.ar, t, holder)
-            && let Some(v) = self.static_flag(rt, re, k, 0)
-        {
-            return Ok(Some(Source::constant(v)));
+        if let Some((rt, re)) = self.rd.static_target(&self.ar, t, holder) {
+            // An entry a tag generates is fixed unless `false` is written
+            // on the tag or a container of it (INHERITANCE-2.3), though
+            // the tag's own flag is its own (LISTS-2.3).
+            if (entry || item.is_some()) && self.generated_entries(rt, re, k) {
+                return Ok(Some(Source::constant(1.0)));
+            }
+            if let Some(v) = self.static_flag(rt, re, k, 0) {
+                return Ok(Some(Source::constant(v)));
+            }
+        }
+        if of_prop {
+            return Ok(Some(Source::constant(0.0)));
         }
         let Ok(Some(named)) = self.rd.prop_named(&self.ar, t, holder, name) else {
             return Ok(None);
         };
         self.ar.ref_mut(holder).prop = Some(named);
         Ok(Some(Source::reference(holder)))
+    }
+
+    /// Whether flag `k` holds the entries of element `e` of template `t`
+    /// because its tag generates them (INHERITANCE-2.3,
+    /// `Flags::generated`): nothing written on it or around it says
+    /// otherwise.
+    fn generated_entries(&self, t: TemplateId, e: ElemId, k: usize) -> bool {
+        let row = self.rd.referent_row(t, e);
+        generated(row.component_type, k)
+            && (row.node == NodeId::NONE || self.rd.dast.attr(row.node, HOLD_PROPS[k]).is_none())
+            && self.rd.nearest_attr(t, e, HOLD_PROPS[k], true).is_none()
+    }
+
+    /// Whether the element reference `p` names writes attribute `name`
+    /// itself; an entry, an item or a pick (`$c[1]`) is read through what
+    /// it names, as a list's entries are, so it counts as written.
+    fn referent_writes(&self, t: TemplateId, p: RefId, name: &str) -> bool {
+        self.referent_writes_at(t, p, name, 0)
+    }
+
+    /// [`Self::referent_writes`], `depth` extends deep: what a linked
+    /// extend writes nothing of is written where it extends (#3844).
+    fn referent_writes_at(&self, t: TemplateId, p: RefId, name: &str, depth: u32) -> bool {
+        let plan = &self.ar.refs[p.index()];
+        if !plan.entries.is_empty() || plan.steps.iter().any(|s| matches!(s, Step::Item(..))) {
+            return true;
+        }
+        let Some((rt, re)) = self.rd.static_target(&self.ar, t, p) else {
+            return true;
+        };
+        let row = self.rd.referent_row(rt, re);
+        if row.node == NodeId::NONE || self.rd.dast.attr(row.node, name).is_some() {
+            return true;
+        }
+        match row.extend {
+            Some(q) if row.copy == CopyKind::Extend && depth < 16 => {
+                self.referent_writes_at(rt, q, name, depth + 1)
+            }
+            _ => false,
+        }
     }
 
     /// Flag `k` of element `e` of template `t` when the source decides it
@@ -287,8 +549,39 @@ impl<'a> Planning<'a> {
                 hops: 0,
             });
         }
-        let around = self.rd.nearest_attr(t, e, name, true).map(literal);
+        // A copy takes its referent's own `disabled`, not what the
+        // referent's containers give it (INHERITANCE-2.4).
+        let around = if k == DISABLED {
+            None
+        } else {
+            self.rd.nearest_attr(t, e, name, true).map(literal)
+        };
         let of_referent = match row.extend {
+            // A copy takes only what its source writes (INHERITANCE-1.7).
+            Some(p) if row.copy.unlinked() && !names_a_flag(&self.ar.refs[p.index()]) => {
+                let plan = &self.ar.refs[p.index()];
+                if plan.names_nothing() {
+                    None
+                } else {
+                    let (rt, re) = self.rd.static_target(&self.ar, t, p)?;
+                    let source = self.rd.referent_row(rt, re);
+                    if source.extend.is_some() {
+                        return None;
+                    }
+                    (source.node != NodeId::NONE)
+                        .then(|| self.rd.dast.attr(source.node, name))
+                        .flatten()
+                        .map(|attr| {
+                            literal(Giver {
+                                t: rt,
+                                e: re,
+                                row: source,
+                                attr,
+                                hops: 0,
+                            })
+                        })
+                }
+            }
             Some(p) if depth < 32 && !names_a_flag(&self.ar.refs[p.index()]) => {
                 let plan = &self.ar.refs[p.index()];
                 if plan.names_nothing() {
@@ -308,6 +601,8 @@ impl<'a> Planning<'a> {
             (Some(Some(0.0)), Some(r)) => r,
             (Some(Some(c)), Some(_)) => Some(c),
             (Some(None), Some(_)) => None,
+            // A referent that writes no `disabled` gives none.
+            (None, None) if k == DISABLED => Some(0.0),
             (None, None) if self.flags_named[k] => None,
             (None, None) => Some(0.0),
         }
@@ -322,8 +617,7 @@ impl<'a> Planning<'a> {
             t: at,
             e: ge,
             row:
-                &Elem {
-                    node,
+                row @ &Elem {
                     name_scope,
                     component_type,
                     ..
@@ -331,6 +625,7 @@ impl<'a> Planning<'a> {
             attr: a,
             hops,
         } = giver;
+        let node = row.attr_node(self.rd.dast, name);
         // A literal is a constant, which a fixed value counted as one
         // relies on (INTERACTION-1.3); where a reference names the flag, a
         // value of the element's own, which a change goes through to: a
@@ -396,6 +691,106 @@ impl<'a> Planning<'a> {
     }
 }
 
+/// Planning, `disabled` (ADR 0122): what closes an answer to submissions
+/// disables it, and the inputs in it.
+impl Planning<'_> {
+    /// Element `e`'s `disabled`, given `flag`, what its attribute, its
+    /// containers and its referent make it: set too while a type that
+    /// declares `closed` (an answer out of submissions, a circuit's first
+    /// box) is closed, and for an input inside an answer, while that
+    /// answer is disabled (INHERITANCE-1.10).
+    fn disabled_closed(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        component_type: ComponentType,
+        flag: Source,
+    ) -> Result<Source> {
+        let closed = component_type
+            .prop_index("closed")
+            .map(|pi| Source::own(Port::table(pi)));
+        // What a reader enters into: not a button, an answer, or a
+        // container of what it works (a Parsons problem).
+        let enters = component_type.reader_works()
+            && !component_type.is_button()
+            && !component_type.takes_submissions()
+            && !component_type.container();
+        let in_answer = if enters {
+            self.answer_disabled(t, e)?
+        } else {
+            None
+        };
+        let also = match (closed, in_answer) {
+            (Some(c), Some(a)) => {
+                let c = self.flag_arg(t, e, component_type, c);
+                let a = self.flag_arg(t, e, component_type, a);
+                Source::Flow(Flow::op(OpSpec::Max, vec![c, a]))
+            }
+            (Some(x), None) | (None, Some(x)) => x,
+            (None, None) => return Ok(flag),
+        };
+        if is_constant(&flag, 1.0) {
+            return Ok(flag);
+        }
+        if is_constant(&flag, 0.0) {
+            return Ok(also);
+        }
+        let also = self.flag_arg(t, e, component_type, also);
+        let flag = self.flag_arg(t, e, component_type, flag);
+        Ok(Source::Flow(Flow::op(OpSpec::Max, vec![flag, also])))
+    }
+
+    /// `source` as an operator's argument: itself when it is a constant or
+    /// an alias, else a hidden port of element `e` holding it.
+    fn flag_arg(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        component_type: ComponentType,
+        source: Source,
+    ) -> Arg {
+        if let Some(a) = as_arg(&source) {
+            return a;
+        }
+        let ports = std::mem::take(&mut self.tables[t.index()].plans[e.index()].props);
+        let mut wiring = ElemWiring::resume(component_type, ports);
+        let port = wiring.hidden(source);
+        self.tables[t.index()].plans[e.index()].props = wiring.into_ports();
+        Arg::Own(port)
+    }
+
+    /// The `disabled` of the nearest answer around element `e`, as a
+    /// reference planned where the answer sits; none outside an answer.
+    fn answer_disabled(&mut self, t: TemplateId, e: ElemId) -> Result<Option<Source>> {
+        let (mut at, mut ae) = (t, e);
+        let mut hops = 0;
+        let row = loop {
+            let Some((nt, ne, row)) = self.rd.enclosing_row(at, ae) else {
+                return Ok(None);
+            };
+            hops += u32::from(nt != at);
+            (at, ae) = (nt, ne);
+            if row.component_type.takes_submissions() {
+                break row;
+            }
+        };
+        let p = self.ar.push_ref(RefPlan {
+            hops: 0,
+            steps: vec![Step::Elem(ae)],
+            prop: None,
+            entries: Vec::new(),
+            display: RefDisplay::Spelled("<answer>.disabled".into()),
+            node: row.node,
+        });
+        let Ok(Some(named)) = self.rd.prop_named(&self.ar, at, p, "disabled") else {
+            return Err(Error::Internal("<answer>'s 'disabled'".into()));
+        };
+        self.ar.ref_mut(p).prop = Some(named);
+        self.ar.refs[p.index()].hops += hops;
+        Ok(Some(Source::reference(p)))
+    }
+}
+
 /// Whether reference `plan` names a flag that holds an element itself
 /// (`$P.fixed`): no copy of its holder.
 fn names_a_flag(plan: &RefPlan) -> bool {
@@ -415,11 +810,22 @@ fn as_arg(source: &Source) -> Option<Arg> {
 }
 
 /// The table ports flag `k` of [`HOLD_PROPS`] does not hold on a
-/// `component_type`: `fixed` spares itself, as the current core's
+/// `component_type`: `fixed` spares a button's all but its anchor, and
+/// any other type's itself, as the current core's
 /// `ignoreFixed` does, so what fixed it can release it; `fixLocation`
 /// spares the type's 0/1 props, its settings beside its location
 /// (`draggable`, `hide`, the flags themselves).
 fn spares(component_type: ComponentType, k: usize) -> Vec<u16> {
+    // A button has no value for `fixed` to hold: it still acts, writing
+    // through its target (INHERITANCE-1.4). In a graph, `fixed` holds
+    // where it is drawn.
+    if k == 0 && component_type.is_button() {
+        let anchor = component_type.anchor_props().unwrap_or([usize::MAX; 2]);
+        return (0..component_type.prop_defs().len())
+            .filter(|pi| !anchor.contains(pi))
+            .map(|pi| pi as u16)
+            .collect();
+    }
     if k == 0 {
         return component_type
             .hold_prop(0)
@@ -474,7 +880,8 @@ mod tests {
     /// an own-only one on a type it does not hold is refused.
     #[test]
     fn every_hold_attribute_holds_as_its_row_says() {
-        for row in HOLD_ATTRS {
+        // `disabled` holds nothing: below.
+        for row in HOLD_ATTRS.iter().filter(|r| r.prop != Some(DISABLED)) {
             let tag = ComponentType::ALL
                 .iter()
                 .filter(|&&t| (row.holds)(t) && !t.def().flags.internal)
@@ -537,5 +944,56 @@ mod tests {
                 assert_eq!(clean, row.inherited, "{} on <{}>", row.name, other.tag());
             }
         }
+    }
+
+    /// `disabled` (ADR 0122) is an attribute of an input, a button, an
+    /// answer and a container, which gives it to what is inside, and of
+    /// nothing else; it holds nothing.
+    #[test]
+    fn disabled_is_an_attribute_of_what_a_reader_works() {
+        // Element `x`'s `disabled`, and whether the document loads clean.
+        let disabled = |doc: Vec<Element>| {
+            let dast = crate::testing::dast::build(doc.into_iter().map(Into::into));
+            let compiled = crate::testing::compile(&dast).unwrap();
+            let clean = compiled
+                .diagnostics
+                .iter()
+                .all(|d| d.kind == crate::DiagnosticKind::Accessibility);
+            let x = plan(&compiled, "x").expect("x is planned");
+            assert!(x.hold.is_off(), "disabled holds nothing");
+            let ty = ComponentType::from_tag("mathInput").unwrap();
+            let on = x
+                .props
+                .get(ty.hold_prop(DISABLED).unwrap())
+                .is_some_and(|f| is_constant(f, 1.0));
+            (on, clean)
+        };
+        let x = || el("mathInput").name("x");
+        assert_eq!(disabled(vec![x().attr("disabled", "true")]), (true, true));
+        assert_eq!(disabled(vec![x()]), (false, true));
+        assert_eq!(
+            disabled(vec![el("div").attr("disabled", "true").child(x())]),
+            (true, true),
+            "a container's"
+        );
+        assert_eq!(
+            disabled(vec![
+                el("div")
+                    .attr("disabled", "true")
+                    .child(x().attr("disabled", "false"))
+            ]),
+            (false, true),
+            "own false in a container's true"
+        );
+        let point = el("graph").child(el("point").name("p").attr("disabled", "true"));
+        let dast = crate::testing::dast::build([point.into()]);
+        let compiled = crate::testing::compile(&dast).unwrap();
+        assert!(
+            compiled
+                .diagnostics
+                .iter()
+                .any(|d| d.kind != crate::DiagnosticKind::Accessibility),
+            "a point has no disabled"
+        );
     }
 }
