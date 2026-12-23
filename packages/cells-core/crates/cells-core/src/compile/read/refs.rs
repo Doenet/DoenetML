@@ -2891,6 +2891,21 @@ impl<'a> SourceReader<'a> {
                         if ip.is_dynamic() {
                             return Err(Error::DynamicIndex(display.to_string()));
                         }
+                        // A select of one pick is what it shows, so a name
+                        // after an index into it reads into the pick
+                        // (CHOICES-1.5): every option must hold one
+                        // component, all of one type (row 177).
+                        let def = self.choice(cid);
+                        if def.num_to_select == Some(1)
+                            && def.follows.is_none()
+                            && i + 1 < parts.len()
+                            && !(def.branches.iter().all(|&b| self.one_elem(b).is_some())
+                                && self.branches_type(&def.branches).is_some())
+                        {
+                            return Err(Error::Unsupported(format!(
+                                "'${display}' reads into the pick of a select of one, so every option must hold one component, all of one type: name the content and use $s.name"
+                            )));
+                        }
                         steps.push(Step::Item(Collection::Picks, ip));
                         at = At::SelectPick(cid);
                     }
