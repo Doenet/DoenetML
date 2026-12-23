@@ -3816,15 +3816,15 @@ steps:
     - do: load
       doenetML: |
           <select name="s" numToSelect="2"><option><point>(3,4)</point><point>(5,6)</point></option><option><point>(3,4)</point><point>(5,6)</point></option></select>
-          <select name="t" numToSelect="2"><option><point>(3,4)</point></option><option><point>(3,4)</point></option></select>
+          <select name="t" numToSelect="2"><option><point>(3,3)</point></option><option><point>(5,5)</point></option></select>
           <p name="p">[$s[1].x] [$t[1][2]] [$t[1].x]</p>
       expect:
-          showsOf: [{ name: p, shows: "[⟦⟧] [4] [3]" }]
+          showsOf: [{ name: p, shows: "[⟦⟧] [«a»] [«a»]" }]
           diagnostics:
               - { level: error, marks: "$s[1].x", quotes: ["$s[1].x", "$s[1].P.x"] }
     - do: reload
       expect:
-          showsOf: [{ name: p, shows: "[⟦⟧] [4] [3]" }]
+          showsOf: [{ name: p, shows: "[⟦⟧] [«a»] [«a»]" }]
           diagnostics:
               - { level: error, marks: "$s[1].x", quotes: ["$s[1].x", "$s[1].P.x"] }
     - do: load
