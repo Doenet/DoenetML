@@ -103,8 +103,8 @@ expectedFailures:
             - 'after the load: no error at "licenseCodes=\"CC-BY bogus\""'
             - "after the load: unexpected info doenet-i0021"
     cells:
-        ref: "#3002"
-        reason: "the error's box shows after the image, as every error's does (DIAGNOSTICS-1.2), which this case does not expect"
+        ref: "#4669"
+        reason: "the case expects no box, but DIAGNOSTICS-1.2 shows every error's box, here after the image (a spec contradiction, as #4669)"
         fails:
             - 'after the load: shows'
 ```
