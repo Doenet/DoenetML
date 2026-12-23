@@ -854,6 +854,8 @@ impl ComponentType {
             ],
             MathValue => &[("value", Is(Math))],
             OverValueMathList | OverValueNumberList | OverValuePointList => &[("value", Is(Math))],
+            OverValueTextList => &[("written", Is(Text))],
+            OverValueBooleanList => &[("written", Is(Text)), ("trueWord", Is(Text))],
 
             // The inputs.
             NumberInput => &[("value", Is(Number))],

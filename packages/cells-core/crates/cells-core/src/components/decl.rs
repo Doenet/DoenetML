@@ -540,6 +540,11 @@ pub enum Role {
     /// list of its entries, its live length the referent's (ADR 0041
     /// decision 2). Of numbers, maths, texts and booleans.
     CappedNumberValues,
+    /// A list of texts written as a whole (#4107): what it holds a text a
+    /// write replaces, its items that text's.
+    WrittenTexts,
+    /// As [`Role::WrittenTexts`], of booleans.
+    WrittenBooleans,
     /// As [`Role::CappedNumberValues`], of maths.
     CappedMathValues,
     /// As [`Role::CappedNumberValues`], of texts.
@@ -630,6 +635,8 @@ impl Role {
         Role::TextValues,
         Role::BooleanValues,
         Role::CappedNumberValues,
+        Role::WrittenTexts,
+        Role::WrittenBooleans,
         Role::CappedMathValues,
         Role::CappedTextValues,
         Role::CappedBooleanValues,
