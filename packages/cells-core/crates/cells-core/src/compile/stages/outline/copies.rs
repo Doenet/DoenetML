@@ -942,6 +942,18 @@ impl Outlining<'_> {
             self.rebuild_choice_extend(t, e, Some(p), &[], &mut done, 0);
             return Ok(Some(p));
         }
+        // The item of a repeat whose `for` names nothing: no iteration is
+        // made, so it extends nothing, unchecked (DIAGNOSTICS-2.4).
+        if let Ok((_, Some((rt_t, re)))) = self.rd().ref_target(&self.ar, t, p)
+            && re.index() == 0
+            && self.items_of_nothing.contains(&rt_t)
+        {
+            let r = self.ar.ref_mut(p);
+            r.steps = vec![Step::Nothing];
+            r.hops = 0;
+            self.outlined_mut(t).elems[e.index()].extend = Some(p);
+            return Ok(Some(p));
+        }
         // What extends a repeat's points as a type over them settles once
         // names resolve (ADR 0075, ADR 0091), not by type.
         let over_points = |this: &Self| -> bool {
