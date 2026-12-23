@@ -91,6 +91,48 @@ describe("the mathInput renderer", () => {
         await act(() => root.unmount());
         container.remove();
     });
+    it("mounts with the entry as typed, which the core saves, not the value's LaTeX (row 92)", async () => {
+        const store = {
+            getState: () => ({ global: { renderingOnServer: false } }),
+            subscribe: () => () => {},
+            dispatch: () => Promise.resolve(),
+        } as any;
+        const container = document.createElement("div");
+        document.body.appendChild(container);
+        const root = createRoot(container);
+        const node = {
+            type: "element",
+            name: "mathInput",
+            attributes: {},
+            children: [],
+            data: {
+                id: 4,
+                props: {
+                    text: "(2 x^2)/3",
+                    latex: "\\frac{2 x^{2}}{3}",
+                    // As a reload from a saved state draws it
+                    rawRendererValue: "\\frac{02x^{2}}{3}",
+                    label: "",
+                    labelHasLatex: false,
+                    labelPosition: "start",
+                    shortDescription: "the answer",
+                },
+            },
+        } as any;
+        await act(() =>
+            root.render(
+                <Provider store={store}>
+                    <MathInput node={node} htmlId="mi" ancestors="" />
+                </Provider>,
+            ),
+        );
+        const numerator = container.querySelector(
+            "#mi .mq-editable-field .mq-numerator",
+        );
+        expect(numerator?.textContent).toBe("02x2");
+        await act(() => root.unmount());
+        container.remove();
+    });
     it("names its textarea by a <label for> written apart from it, then MathQuill's description (#2927)", async () => {
         const store = {
             getState: () => ({
