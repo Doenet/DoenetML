@@ -2537,6 +2537,8 @@ mod tests {
         // is written to it, shown simplified (#4325).
         // `ref_written_content`: a math input's prefillLatex naming an
         // element is that element's literal LaTeX (#2996).
+        // `error_at_input_in`: an input in an inline choice input's own
+        // choice is an error at it (REFERENCES-1.11, #3075).
         // `item_ref`: item `k` of a repeat or a collect whose count is a
         // cell, an entry of a capped list over it (ADR 0129, amended).
         // `children_as_text`: a label's `text` and `latex`, its children
@@ -2545,7 +2547,7 @@ mod tests {
         // set or an interval isn't a point's coordinates (#3327).
         // `warn_decided`: such content written literally is a warning,
         // though its code is the current core's info (#3327).
-        const PLAN_CTX_METHODS: usize = 155;
+        const PLAN_CTX_METHODS: usize = 156;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

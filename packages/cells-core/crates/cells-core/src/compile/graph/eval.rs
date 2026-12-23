@@ -1051,6 +1051,9 @@ fn check_sequence(
     let mixture = ["means", "standardDeviations", "weights"];
     // A count read from elsewhere, the draw's last input (ADR 0129).
     let counted = matches!(op, VecOp::Draws { counted: true, .. });
+    // Each parameter that isn't a constant is an error at it, all of them
+    // reported (DIAGNOSTICS-2.3), each attribute once.
+    let mut refused: Vec<Error> = Vec::new();
     for (i, &n) in ports[1..].iter().enumerate() {
         let name = match op {
             _ if counted && i == ports.len() - 2 => "numToSelect",
@@ -1062,7 +1065,16 @@ fn check_sequence(
             _ if i < n_params + n_exclude => rest,
             _ => "excludeCombinations",
         };
-        constant_param(k, c, tag, node, name, n)?;
+        if let Err(e) = constant_param(k, c, tag, node, name, n)
+            && !refused.iter().any(|r| r.attribute() == e.attribute())
+        {
+            refused.push(e);
+        }
+    }
+    match refused.len() {
+        0 => {}
+        1 => return Err(refused.remove(0)),
+        _ => return Err(Error::Several(refused)),
     }
     // As many values as the count can be, every one of them a count the
     // list holds.

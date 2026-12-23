@@ -38,6 +38,13 @@ component! {
         numDraws: by_planner,
         numTrials: by_planner,
         probability: by_planner,
+        // A normal mixture's parameters as lists (`0, 10`), as written,
+        // a deviation from a variance or the reverse, as the current
+        // core's (#3915); made only where read (ADR 0127).
+        means: by_planner { text, derived },
+        standardDeviations: by_planner { text, derived },
+        variances: by_planner { text, derived },
+        weights: by_planner { text, derived },
         // Attributes read back as the current core shows them (ADR 0124).
         // The range of a uniform distribution, as the current core reads
         // it back: a description of the distribution as a whole (LISTS-2.3).

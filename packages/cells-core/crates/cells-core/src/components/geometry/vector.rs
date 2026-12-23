@@ -347,7 +347,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         if has_displacement || has_xs || coordinate_given[..last_given.max(2)].iter().all(|&g| g) {
             None
         } else {
-            lone_blank(ctx, &mut wiring, attrs.children.as_deref())?
+            lone_blank(ctx, &mut wiring, attrs.children.as_deref(), last_given)?
         };
     // Each piece's coordinate times 1 while the input's count is `n`,
     // else blank.
@@ -597,7 +597,7 @@ fn plan_dims(
     n: usize,
     (tail, head, displacement): Pieces,
     draggable_flags: impl Fn(&mut ElemWiring) -> (Wire, Wire, Wire),
-    blank: Option<Port>,
+    blank: Option<[Port; 2]>,
 ) -> Result<ElemWiring> {
     let at = Props::PORTS;
     let tail_ports = [at.tailX, at.tailY, at.tailZ];
@@ -683,12 +683,16 @@ fn plan_dims(
     Ok(wiring)
 }
 
-/// `n`, or the blank while `blank` is 1 (the content wholly blank).
-fn num_dimensions(wiring: &mut ElemWiring, n: usize, blank: Option<Port>) -> Wire {
+/// `n`, or with content of a size known only as the document runs, its
+/// count, at least the last coordinate attribute given and at most `n`,
+/// and the blank while it is wholly blank (`blank`: that flag and that
+/// count).
+fn num_dimensions(wiring: &mut ElemWiring, n: usize, blank: Option<[Port; 2]>) -> Wire {
     match blank {
-        Some(b) => {
+        Some([b, dims]) => {
+            let dims = wiring.hidden(Source::computed_k(OpSpec::Min, dims, n as f64));
             let shown = wiring.hidden(Source::computed(OpSpec::Not, vec![b]));
-            let kept = wiring.hidden(Source::computed_k(OpSpec::Mul, shown, n as f64));
+            let kept = wiring.hidden(Source::computed(OpSpec::Mul, vec![shown, dims]));
             Source::computed_k(OpSpec::ZeroTo, kept, crate::program::MISSING).into()
         }
         None => Wire::constant(n as f64),
@@ -696,13 +700,14 @@ fn num_dimensions(wiring: &mut ElemWiring, n: usize, blank: Option<Port>) -> Wir
 }
 
 /// Whether the content, one reference to a math whose tuple is known only
-/// as the document runs (a list's entry), is wholly blank: a 0/1 port.
-/// None for any other content.
+/// as the document runs (a list's entry), is wholly blank, a 0/1 port, and
+/// its count, at least `last_given`. None for any other content.
 fn lone_blank(
     ctx: &mut PlanCtx<'_, '_>,
     wiring: &mut ElemWiring,
     nodes: Option<&[crate::dast::NodeId]>,
-) -> Result<Option<Port>> {
+    last_given: usize,
+) -> Result<Option<[Port; 2]>> {
     let Some(nodes) = nodes else {
         return Ok(None);
     };
@@ -726,10 +731,13 @@ fn lone_blank(
         id,
         crate::program::Post::None,
     )));
-    Ok(Some(wiring.hidden(Source::computed(
+    let blank = wiring.hidden(Source::computed(
         OpSpec::Sym(crate::program::SymKind::IsBlank),
         vec![expr],
-    ))))
+    ));
+    let dims = wiring.hidden(Source::dims(p));
+    let dims = wiring.hidden(Source::computed_k(OpSpec::Max, dims, last_given as f64));
+    Ok(Some([blank, dims]))
 }
 
 #[cfg(all(test, feature = "testing"))]

@@ -410,6 +410,16 @@ fn plan_and_check<T>(
                     errors.push(Diagnostic::error(Some(*mark), &f.error));
                     continue;
                 }
+                // Several errors about the element, each where it is
+                // written, the element boxed once.
+                if let Error::Several(list) = &f.error
+                    && node.is_some()
+                {
+                    for e in list {
+                        errors.push(Diagnostic::error(node, e));
+                    }
+                    continue;
+                }
                 // A reader of a box reports nothing (DIAGNOSTICS-2.4).
                 if !matches!(f.error, Error::BoxedReferent(_)) || node.is_none() {
                     errors.push(Diagnostic::error(node, &f.error));
@@ -549,6 +559,7 @@ impl Compiler {
             refs,
             arena,
             sym_text,
+            coord_exprs,
             extra_strings,
             warnings,
             list_answers,
@@ -575,6 +586,7 @@ impl Compiler {
             refs,
             arena,
             sym_text,
+            coord_exprs,
             sym_trees: HashMap::default(),
             leaf_shapes,
             latex_texts,

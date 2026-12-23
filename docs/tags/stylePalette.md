@@ -250,14 +250,17 @@ cycles (stylePalette.cycle).
 name: <stylePalette/> selects the default palette; it leaves out the definitions around it, and cycles
 doenetML: |
     <setup><styleDefinition styleNumber="1" markerColor="green"/></setup>
-    <graph><point name="A">(1,2)</point><point name="B" styleNumber="8">(1,2)</point></graph>
-    <section name="s"><stylePalette/><graph><point name="C">(1,2)</point><point name="D" styleNumber="8">(1,2)</point></graph></section>
+    <styleDefinition styleNumber="2" markerColor="green"/>
+    <graph><point name="A">(1,2)</point><point name="B" styleNumber="8">(1,2)</point><point name="F" styleNumber="2">(1,2)</point></graph>
+    <section name="s"><stylePalette/><graph><point name="C">(1,2)</point><point name="D" styleNumber="8">(1,2)</point><point name="E" styleNumber="2">(1,2)</point></graph></section>
 expect:
     renders:
         A: { style: { markerColor: green } }
         B: { style: { markerColor: "#1f5dff", markerStyle: circle } }
         s.C: { style: { markerColor: "#1f5dff" } }
+        F: { style: { markerColor: green } }
         s.D: { style: { markerColor: "#D4042D", markerStyle: square } }
+        s.E: { style: { markerColor: "#D4042D" } }
 ```
 
 ## Where a palette applies
@@ -402,14 +405,15 @@ in the divisions inside it.
 name: a palette in a division leaves out the definitions around it; those in it and in its divisions apply over it, before or after
 doenetML: |
     <setup><styleDefinition styleNumber="1" markerColor="green"/></setup>
+    <styleDefinition styleNumber="5" markerColor="green"/>
     <section name="s1">
       <styleDefinition styleNumber="2" markerSize="9"/>
       <stylePalette palette="okabeIto"/>
       <styleDefinition styleNumber="3" markerSize="7"/>
-      <graph><point name="A">(1,2)</point><point name="B" styleNumber="2">(1,2)</point><line name="l" styleNumber="2" through="(0,0) (1,1)"/><point name="E" styleNumber="3">(1,2)</point></graph>
+      <graph><point name="A">(1,2)</point><point name="B" styleNumber="2">(1,2)</point><line name="l" styleNumber="2" through="(0,0) (1,1)"/><point name="E" styleNumber="3">(1,2)</point><point name="H" styleNumber="5">(1,2)</point></graph>
       <subsection name="t"><styleDefinition styleNumber="4" markerSize="8"/><graph><point name="F" styleNumber="2">(1,2)</point><point name="G" styleNumber="4">(1,2)</point></graph></subsection>
     </section>
-    <section name="s2"><graph><point name="C">(1,2)</point></graph></section>
+    <section name="s2"><graph><point name="C">(1,2)</point><point name="D" styleNumber="5">(1,2)</point></graph></section>
 expect:
     renders:
         s1.A: { style: { markerColor: "#0072b2" } }
@@ -418,7 +422,9 @@ expect:
         s1.E: { style: { markerColor: "#009e73", markerSize: 7 } }
         s1.t.F: { style: { markerColor: "#c15400", markerSize: 9 } }
         s1.t.G: { style: { markerColor: "#cc79a7", markerSize: 8 } }
+        s1.H: { style: { markerColor: "#000000" } }
         s2.C: { style: { markerColor: green } }
+        s2.D: { style: { markerColor: green } }
 ```
 
 ```yaml case
@@ -530,11 +536,12 @@ name: under a palette, unstyled text keeps the page's text color; text written i
 doenetML: |
     <stylePalette palette="categorical"/>
     <styleDefinition styleNumber="3" textColor="green"/>
-    <p><text name="t">a</text> <text name="two" styleNumber="2">b</text> <text name="twelve" styleNumber="12">c</text> <text name="three" styleNumber="3">d</text></p>
+    <p><text name="t">a</text> <text name="two" styleNumber="2">b</text> <text name="twelve" styleNumber="12">c</text> <text name="three" styleNumber="3">d</text> <m name="m">x</m></p>
 expect:
-    shows: "a b c d"
+    shows: "a b c d x"
     references:
         - { ref: $t.textColor, value: black }
+        - { ref: $m.textColor, value: black }
         - { ref: $two.textColor, value: orange }
         - { ref: $twelve.textColor, value: orange }
         - { ref: $three.textColor, value: green }
