@@ -490,6 +490,23 @@ steps:
     - { do: submit, name: ans, expect: { shows: "a x: [answer] You answered at least twice y" } }
 ```
 
+```yaml case
+name: a feedback in a list item, in a paragraph that also holds a graph, follows the answer it reads
+doenetML: |
+    <text>a</text><p><graph /><ul><li>x: <answer name="ans"><mathInput name="mi" />x</answer> <feedback condition="$ans.numSubmissions > 1">You answered at least twice</feedback></li><li><p>$ans.submittedResponse</p></li></ul></p>
+expect: { shows: "a [graph] x: [answer] ＿", diagnostics: [{ level: warning, marks: '<p><graph /><ul><li>x: <answer name="ans"><mathInput name="mi" />x</answer> <feedback condition="$ans.numSubmissions > 1">You answered at least twice</feedback></li><li><p>$ans.submittedResponse</p></li></ul></p>' }] }
+steps:
+    - { do: submit, name: ans, expect: { shows: "a [graph] x: [answer] ＿", diagnostics: [{ level: warning, marks: '<p><graph /><ul><li>x: <answer name="ans"><mathInput name="mi" />x</answer> <feedback condition="$ans.numSubmissions > 1">You answered at least twice</feedback></li><li><p>$ans.submittedResponse</p></li></ul></p>' }] } }
+    - { do: typeMath, name: mi, value: y, expect: { diagnostics: [{ level: warning, marks: '<p><graph /><ul><li>x: <answer name="ans"><mathInput name="mi" />x</answer> <feedback condition="$ans.numSubmissions > 1">You answered at least twice</feedback></li><li><p>$ans.submittedResponse</p></li></ul></p>' }] } }
+    - { do: submit, name: ans, expect: { shows: "a [graph] x: [answer] You answered at least twice y", diagnostics: [{ level: warning, marks: '<p><graph /><ul><li>x: <answer name="ans"><mathInput name="mi" />x</answer> <feedback condition="$ans.numSubmissions > 1">You answered at least twice</feedback></li><li><p>$ans.submittedResponse</p></li></ul></p>' }] } }
+expectedFailures:
+    cells:
+        ref: "#4061"
+        reason: "no warning for the graph in the paragraph (graph.in-paragraph)"
+        fails:
+            - 'no warning at "<p><graph /><ul><li>x: <answer name=\"ans\"><mathInput '
+```
+
 ### feedback.award-condition: a condition reading an award changes with what the award was awarded
 
 **Statement.** A condition reads an award by name: `$aw` alone is whether it was awarded at the last
@@ -813,6 +830,40 @@ expectedFailures:
             - "after step 10 (submit): shows"
 ```
 
+```yaml case
+name: a choice copied into a shuffle among another input's choices is submitted there
+variants: [1, 2]
+doenetML: |
+    <p><answer name="ans1"><choiceInput name="ci1"><choice name="cat1" credit="0.1">cat</choice><shuffle><choice credit="1" name="dog1">dog</choice><choice name="cow1">cow</choice></shuffle></choiceInput></answer></p>
+    <feedback condition="$cow1"><p>Moo1</p></feedback>
+    <p><answer name="ans2"><choiceInput name="ci2"><choice copy="$dog1" name="dog2" credit="0.1"/><shuffle><choice copy="$cow1" name="cow2"/><choice copy="$cat1" name="cat2" credit="1"/></shuffle></choiceInput></answer></p>
+    <feedback condition="$cat2.submitted"><p>Meow2</p></feedback>
+    <feedback condition="$cow2"><p>Moo2</p></feedback>
+    <p>$ans1.creditAchieved $ans2.creditAchieved</p>
+expect: { shows: "[answer] [answer] 0 0" }
+steps:
+    - { do: choose, name: ci1, text: cow, expect: {} }
+    - { do: submit, name: ans1, expect: { shows: "[answer] Moo1 [answer] 0 0" } }
+    - { do: choose, name: ci2, text: cat, expect: {} }
+    - { do: submit, name: ans2, expect: { shows: "[answer] Moo1 [answer] Meow2 0 1" } }
+    - { do: choose, name: ci2, text: cow, expect: {} }
+    - { do: submit, name: ans2, expect: { shows: "[answer] Moo1 [answer] Moo2 0 0" } }
+    - { do: choose, name: ci2, text: dog, expect: {} }
+    - { do: submit, name: ans2, expect: { shows: "[answer] Moo1 [answer] 0 0.1" } }
+expectedFailures:
+    cells:
+        ref: "#3694"
+        reason: "a <shuffle> among the choices is an error, and there is no choice input; a choice has no submitted (#3755)"
+        fails:
+            - "after the load (variant 1): shows"
+            - 'unexpected error cells-unsupported at "<answer name=\"ans1\"><choiceInput name=\"ci1\"><choice '
+            - 'unexpected error cells-unsupported at "<answer name=\"ans2\"><choiceInput name=\"ci2\"><choice '
+            - 'unexpected error cells-unknown-prop at "$cat2.submitted"'
+            - 'after step 1 (choose) (variant 1): Error: "ci1" does not resolve: notFound'
+            - "after the load (variant 2): shows"
+            - 'after step 1 (choose) (variant 2): Error: "ci1" does not resolve: notFound'
+```
+
 ## References and copies
 
 ### feedback.extend: an extend of a feedback shows and hides with its source
@@ -884,6 +935,36 @@ expectedFailures:
 ```
 
 ```yaml case
+name: an extend of an award's feedback is hidden, and its hidden is true, while the award gives none
+doenetML: |
+    <answer name="ans"><mathInput name="mi"/><award name="aw" feedbackText="good"><math>x</math></award></answer>
+    <feedback extend="$aw.feedback" name="f"/>
+    <p>$f.hidden</p>
+expect: { shows: "[answer] true" }
+steps:
+    - { do: typeMath, name: mi, value: x, expect: {} }
+    - { do: submit, name: ans, expect: { shows: "[answer] good false" } }
+    - { do: typeMath, name: mi, value: y, expect: {} }
+    - { do: submit, name: ans, expect: { shows: "[answer] true" } }
+expectedFailures:
+    js:
+        ref: "#4525"
+        reason: "$f.hidden reads ＿ while the award gives none"
+        fails:
+            - "after the load: shows"
+            - "after step 4 (submit): shows"
+    cells:
+        ref: "#3767"
+        reason: "an extend or a copy of a feedback is refused"
+        fails:
+            - "after the load: shows"
+            - 'unexpected error cells-banned at "<feedback extend=\"$aw.feedback\" name=\"f\"/>"'
+            - 'unexpected error cells-unknown-prop at "$f.hidden"'
+            - "after step 2 (submit): shows"
+            - "after step 4 (submit): shows"
+```
+
+```yaml case
 name: a shuffle of extends of an award's feedback keeps its order, and its indices follow it
 doenetML: |
     <p><answer name="ans">
@@ -894,23 +975,24 @@ doenetML: |
       <p>A</p>
       <feedback extend="$award1.feedback" />
       <p>B</p>
-      <feedback extend="$award1.feedback" />
+      <group><feedback extend="$award1.feedback" /></group>
       <p>C</p>
     </shuffle></div>
     <div><shuffle name="sh2" extend="$sh" /></div>
     <div>| $sh[1] | $sh[2] | $sh[3] | $sh[4] | $sh[5] |</div>
+    <div>| $sh2[1] | $sh2[2] | $sh2[3] | $sh2[4] | $sh2[5] |</div>
 expect: {}
 steps:
     - { do: typeMath, name: mi, value: x, expect: {} }
     - do: submit
       name: ans
-      expect: { shows: "[answer] «a»«b»«c»«d»«e» «a»«b»«c»«d»«e» | «a» | «b» | «c» | «d» | «e» |" }
+      expect: { shows: "[answer] «a»«b»«c»«d»«e» «a»«b»«c»«d»«e» | «a» | «b» | «c» | «d» | «e» | | «a» | «b» | «c» | «d» | «e» |" }
     - { do: typeMath, name: mi, value: y, expect: {} }
     - { do: submit, name: ans, expect: {} }
     - { do: typeMath, name: mi, value: x, expect: {} }
     - do: submit
       name: ans
-      expect: { shows: "[answer] «a»«b»«c»«d»«e» «a»«b»«c»«d»«e» | «a» | «b» | «c» | «d» | «e» |" }
+      expect: { shows: "[answer] «a»«b»«c»«d»«e» «a»«b»«c»«d»«e» | «a» | «b» | «c» | «d» | «e» | | «a» | «b» | «c» | «d» | «e» |" }
 expectedFailures:
     cells:
         ref: "#3767"
@@ -922,8 +1004,10 @@ expectedFailures:
             - "after step 6 (submit): shows"
 ```
 
-Each of `«a»` to `«e»` is one item shown, `A`, `B`, `C` or `good`; after the second submission of
-`x` they are the same as after the first, so the order was kept while the feedbacks were hidden.
+Each of `«a»` to `«e»` is one item shown, `A`, `B`, `C` or `good` (one of them a `<group>` holding
+the extend); after the second submission of `x` they are the same as after the first, so the order
+was kept while the feedbacks were hidden, and the indices into the shuffle and into its extend give
+the same items.
 
 ### feedback.copy: a copy of a feedback is made again from what is written
 
@@ -1374,6 +1458,32 @@ expectedFailures:
             - 'unexpected error cells-unknown-prop at "$aw.feedbacks"'
             - "after step 2 (submit): shows"
             - 'after step 2 (submit): no warning at "feedbackCodes=\"lostpiBAD goodJob\""'
+```
+
+```yaml case
+name: an awarded award whose only code names no text gives no feedback, and an extend of its feedback is hidden
+doenetML: |
+    <answer name="ans"><mathInput name="mi"/><award name="aw" credit="0.7" feedbackCodes="noSuchCode"><math>x</math></award></answer>
+    <feedback extend="$aw.feedback" name="f"/>
+    <p>$aw.numFeedbacks $ans.numFeedbacks $ans.creditAchieved</p>
+expect: { shows: "[answer] 0 0 0", diagnostics: [{ level: warning, marks: 'feedbackCodes="noSuchCode"' }] }
+steps:
+    - { do: typeMath, name: mi, value: x, expect: { diagnostics: [{ level: warning, marks: 'feedbackCodes="noSuchCode"' }] } }
+    - { do: submit, name: ans, expect: { shows: "[answer] 0 0 0.7", diagnostics: [{ level: warning, marks: 'feedbackCodes="noSuchCode"' }] } }
+expectedFailures:
+    js:
+        ref: "#3769"
+        reason: "a code naming no text gets no warning"
+        fails:
+            - 'no warning at "feedbackCodes=\"noSuchCode\""'
+    cells:
+        ref: "#3767"
+        reason: "an extend of a feedback is refused, and a code naming no text gets no warning (#3769)"
+        fails:
+            - "after the load: shows"
+            - 'no warning at "feedbackCodes=\"noSuchCode\""'
+            - 'unexpected error cells-banned at "<feedback extend=\"$aw.feedback\" name=\"f\"/>"'
+            - "after step 2 (submit): shows"
 ```
 
 ### feedback.choice-feedback: a submitted choice's `feedbackText` and codes are the answer's feedback

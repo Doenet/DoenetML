@@ -178,6 +178,10 @@ steps:
       name: ci
       index: 4
       expect: { showsOf: [{ name: p, shows: "u + u|2 u" }] }
+    - do: choose
+      name: ci
+      index: 1
+      expect: { showsOf: [{ name: p, shows: "x + x|2 x" }] }
 expectedFailures:
     cells:
         ref: "#3723"
@@ -187,6 +191,7 @@ expectedFailures:
             - "after step 1 (choose): p shows"
             - "after step 2 (choose): p shows"
             - "after step 3 (choose): p shows"
+            - "after step 4 (choose): p shows"
 ```
 
 ```yaml case
