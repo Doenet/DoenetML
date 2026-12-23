@@ -1300,6 +1300,12 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p.rd.plan_from_expr(&self.p.ar, id)
     }
 
+    /// Whether math text `id` has no free symbols, so the build lowers it
+    /// to numbers.
+    pub(crate) fn expr_is_numeric(&self, id: ExprId) -> bool {
+        self.p.ar.arena.is_numeric(id)
+    }
+
     /// Whether one of `nodes` is an input written there: drawn where it
     /// is written, it stands for no value (a `<cell>` holding a
     /// `<mathInput>`, REFERENCES-1.11).

@@ -933,6 +933,29 @@ fn a_disabled_choice_is_sent_disabled() {
     );
 }
 
+/// While an edit is typed and not entered, a math input's box shows it,
+/// as the current core's does (#3627): as typed, where the LaTeX typed is
+/// sent with it (unrounded, even where it can't be read), else as read.
+/// Entered, the box shows the value.
+#[test]
+fn a_math_inputs_box_shows_the_edit_being_typed() {
+    let mut doc = load(r#"<mathInput name="mi" prefill="x+1"/>"#).unwrap();
+    let text = |doc: &Document| {
+        let (view, root) = view(doc, DisplayFlags::default());
+        props(element(&root, &view, doc, "mi"))["text"].clone()
+    };
+    let mi = doc.resolve_path("mi").unwrap();
+    let edit = doc.parse_math("x+12").unwrap();
+    doc.act(mi, "updateImmediateValue", &[edit]);
+    assert_eq!(text(&doc), "x + 12");
+    let edit = doc.parse_math("345.15389319x").unwrap();
+    let typed = doc.typed_text("345.15389319x");
+    doc.act(mi, "updateImmediateValue", &[edit, typed]);
+    assert_eq!(text(&doc), "345.15389319x");
+    doc.act(mi, "updateValue", &[]);
+    assert_eq!(text(&doc), "345.1538932 x");
+}
+
 /// Graphs (step 5, PR 5): a point sends its coordinates in a graph and
 /// their LaTeX in text; a function in a graph is a polyline through its
 /// samples; a value in a graph sends its anchor.
