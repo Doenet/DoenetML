@@ -333,13 +333,6 @@ expectedFailures:
             - 'after the load: no warning at "<slider name=\"t\" bindValueTo=\"$f\"/>"'
             - 'after step 1 (slide): no warning at "<slider name=\"t\" bindValueTo=\"$f\"/>"'
             - 'after step 2 (slide): no warning at "<slider name=\"t\" bindValueTo=\"$f\"/>"'
-    cells:
-        ref: "#3178"
-        reason: "no warning at a binding that can never write"
-        fails:
-            - 'after the load: no warning at "<slider name=\"t\" bindValueTo=\"$f\"/>"'
-            - 'after step 1 (slide): no warning at "<slider name=\"t\" bindValueTo=\"$f\"/>"'
-            - 'after step 2 (slide): no warning at "<slider name=\"t\" bindValueTo=\"$f\"/>"'
 ```
 
 ```yaml case

@@ -650,6 +650,7 @@ impl<'s, 'a> Types<'s, 'a> {
             // Port `k` of the element the path names: its type there.
             Arg::Ref(p, Sel::Port(k)) => {
                 let Target { at, .. } = self.walk(t, p);
+                let points = matches!(at, Walk::Points);
                 let cands = match at {
                     Walk::Elems(cands) => cands,
                     Walk::Scope(templates) => self.single_components(&templates),
@@ -667,13 +668,25 @@ impl<'s, 'a> Types<'s, 'a> {
                 // repeat iterates over (`<repeat for="$c">`): a stand-in
                 // reading its own port `k` of its referent holds what its
                 // type declares there, a text as a text.
+                // A math as a math (`$v.value` of a collected input in a
+                // repeat over the collect): read as a number, it would be
+                // its handle (lists.md).
                 if cands.is_empty()
                     && !iface
                     && let Some(r) = reader
                     && let Some(def) = r.prop_defs().get(k as usize)
-                    && r.prop_type(def.name).and_then(|p| p.held_as_text()) == Some(true)
                 {
-                    return Ok(PortType::Text);
+                    let declared = r.prop_type(def.name);
+                    if declared.and_then(|p| p.held_as_text()) == Some(true) {
+                        return Ok(PortType::Text);
+                    }
+                    // Not a list's point, whose coordinates are numbers.
+                    if !points
+                        && let Some(crate::components::PropType::Is(ty)) = declared
+                        && crate::components::types::is_a(ty, ComponentType::Math)
+                    {
+                        return Ok(PortType::Math);
+                    }
                 }
                 // An element with no port `k` (an error box, which has no
                 // props) adds nothing; the build reports what it names.

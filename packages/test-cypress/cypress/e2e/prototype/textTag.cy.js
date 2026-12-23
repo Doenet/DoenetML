@@ -16,16 +16,12 @@ describe("Prototype Text Tag Tests", { tags: ["@group3"] }, function () {
         cy.visit("/");
     });
 
-    knownFailure(
-        "#2934",
-        "a text has no textStyleDescription, textColor, backgroundColor or anchor prop on the cells core (CORE-REQUESTS row 67)",
-        "color text via style",
-        () => {
-            cy.window().then(async (win) => {
-                win.postMessage(
-                    {
-                        usePrototype: true,
-                        doenetML: `
+    it("color text via style", () => {
+        cy.window().then(async (win) => {
+            win.postMessage(
+                {
+                    usePrototype: true,
+                    doenetML: `
     <setup>
         <styleDefinition styleNumber="2" textColor="green" />
         <styleDefinition styleNumber="3" textColor="red" backgroundColor="blue" />
@@ -44,148 +40,127 @@ describe("Prototype Text Tag Tests", { tags: ["@group3"] }, function () {
     </graph>
 
     `,
-                    },
-                    "*",
-                );
-            });
-
-            cy.get("#tsd_no_style").should("have.text", "black");
-            cy.get("#tc_no_style").should("have.text", "black");
-            cy.get("#bc_no_style").should("have.text", "none");
-
-            cy.get("#tsd_fixed_style").should("have.text", "green");
-            cy.get("#tc_fixed_style").should("have.text", "green");
-            cy.get("#bc_fixed_style").should("have.text", "none");
-
-            cy.get("#tsd_variable_style").should("have.text", "blue");
-            cy.get("#tc_variable_style").should("have.text", "blue");
-            cy.get("#bc_variable_style").should("have.text", "none");
-
-            cy.get("#no_style").should("have.css", "color", "rgb(0, 0, 0)");
-            cy.get("#no_style").should(
-                "have.css",
-                "background-color",
-                "rgba(0, 0, 0, 0)",
+                },
+                "*",
             );
+        });
 
-            cy.get("#fixed_style").should(
-                "have.css",
-                "color",
-                "rgb(0, 128, 0)",
-            );
-            cy.get("#fixed_style").should(
-                "have.css",
-                "background-color",
-                "rgba(0, 0, 0, 0)",
-            );
+        cy.get("#tsd_no_style").should("have.text", "black");
+        cy.get("#tc_no_style").should("have.text", "black");
+        cy.get("#bc_no_style").should("have.text", "none");
 
-            cy.get("#variable_style").should(
-                "have.css",
-                "color",
-                "rgb(41, 99, 255)",
-            );
-            cy.get("#variable_style").should(
-                "have.css",
-                "background-color",
-                "rgba(0, 0, 0, 0)",
-            );
+        cy.get("#tsd_fixed_style").should("have.text", "green");
+        cy.get("#tc_fixed_style").should("have.text", "green");
+        cy.get("#bc_fixed_style").should("have.text", "none");
 
-            // TODO: how to test color in graph
+        cy.get("#tsd_variable_style").should("have.text", "blue");
+        cy.get("#tc_variable_style").should("have.text", "blue");
+        cy.get("#bc_variable_style").should("have.text", "none");
 
-            cy.get("#sn" + " textarea").type("{end}{backspace}2{enter}", {
-                force: true,
-            });
+        cy.get("#no_style").should("have.css", "color", "rgb(0, 0, 0)");
+        cy.get("#no_style").should(
+            "have.css",
+            "background-color",
+            "rgba(0, 0, 0, 0)",
+        );
 
-            cy.get("#tsd_variable_style").should("have.text", "green");
-            cy.get("#tc_variable_style").should("have.text", "green");
-            cy.get("#bc_variable_style").should("have.text", "none");
+        cy.get("#fixed_style").should("have.css", "color", "rgb(0, 128, 0)");
+        cy.get("#fixed_style").should(
+            "have.css",
+            "background-color",
+            "rgba(0, 0, 0, 0)",
+        );
 
-            cy.get("#tsd_no_style").should("have.text", "black");
-            cy.get("#tc_no_style").should("have.text", "black");
-            cy.get("#bc_no_style").should("have.text", "none");
+        cy.get("#variable_style").should(
+            "have.css",
+            "color",
+            "rgb(41, 99, 255)",
+        );
+        cy.get("#variable_style").should(
+            "have.css",
+            "background-color",
+            "rgba(0, 0, 0, 0)",
+        );
 
-            cy.get("#tsd_fixed_style").should("have.text", "green");
-            cy.get("#tc_fixed_style").should("have.text", "green");
-            cy.get("#bc_fixed_style").should("have.text", "none");
+        // TODO: how to test color in graph
 
-            cy.get("#no_style").should("have.css", "color", "rgb(0, 0, 0)");
-            cy.get("#no_style").should(
-                "have.css",
-                "background-color",
-                "rgba(0, 0, 0, 0)",
-            );
+        cy.get("#sn" + " textarea").type("{end}{backspace}2{enter}", {
+            force: true,
+        });
 
-            cy.get("#fixed_style").should(
-                "have.css",
-                "color",
-                "rgb(0, 128, 0)",
-            );
-            cy.get("#fixed_style").should(
-                "have.css",
-                "background-color",
-                "rgba(0, 0, 0, 0)",
-            );
+        cy.get("#tsd_variable_style").should("have.text", "green");
+        cy.get("#tc_variable_style").should("have.text", "green");
+        cy.get("#bc_variable_style").should("have.text", "none");
 
-            cy.get("#variable_style").should(
-                "have.css",
-                "color",
-                "rgb(0, 128, 0)",
-            );
-            cy.get("#variable_style").should(
-                "have.css",
-                "background-color",
-                "rgba(0, 0, 0, 0)",
-            );
+        cy.get("#tsd_no_style").should("have.text", "black");
+        cy.get("#tc_no_style").should("have.text", "black");
+        cy.get("#bc_no_style").should("have.text", "none");
 
-            cy.get("#sn" + " textarea").type("{end}{backspace}3{enter}", {
-                force: true,
-            });
+        cy.get("#tsd_fixed_style").should("have.text", "green");
+        cy.get("#tc_fixed_style").should("have.text", "green");
+        cy.get("#bc_fixed_style").should("have.text", "none");
 
-            cy.get("#tsd_variable_style").should(
-                "have.text",
-                "red with a blue background",
-            );
-            cy.get("#tc_variable_style").should("have.text", "red");
-            cy.get("#bc_variable_style").should("have.text", "blue");
+        cy.get("#no_style").should("have.css", "color", "rgb(0, 0, 0)");
+        cy.get("#no_style").should(
+            "have.css",
+            "background-color",
+            "rgba(0, 0, 0, 0)",
+        );
 
-            cy.get("#tsd_no_style").should("have.text", "black");
-            cy.get("#tc_no_style").should("have.text", "black");
-            cy.get("#bc_no_style").should("have.text", "none");
+        cy.get("#fixed_style").should("have.css", "color", "rgb(0, 128, 0)");
+        cy.get("#fixed_style").should(
+            "have.css",
+            "background-color",
+            "rgba(0, 0, 0, 0)",
+        );
 
-            cy.get("#tsd_fixed_style").should("have.text", "green");
-            cy.get("#tc_fixed_style").should("have.text", "green");
-            cy.get("#bc_fixed_style").should("have.text", "none");
+        cy.get("#variable_style").should("have.css", "color", "rgb(0, 128, 0)");
+        cy.get("#variable_style").should(
+            "have.css",
+            "background-color",
+            "rgba(0, 0, 0, 0)",
+        );
 
-            cy.get("#no_style").should("have.css", "color", "rgb(0, 0, 0)");
-            cy.get("#no_style").should(
-                "have.css",
-                "background-color",
-                "rgba(0, 0, 0, 0)",
-            );
+        cy.get("#sn" + " textarea").type("{end}{backspace}3{enter}", {
+            force: true,
+        });
 
-            cy.get("#fixed_style").should(
-                "have.css",
-                "color",
-                "rgb(0, 128, 0)",
-            );
-            cy.get("#fixed_style").should(
-                "have.css",
-                "background-color",
-                "rgba(0, 0, 0, 0)",
-            );
+        cy.get("#tsd_variable_style").should(
+            "have.text",
+            "red with a blue background",
+        );
+        cy.get("#tc_variable_style").should("have.text", "red");
+        cy.get("#bc_variable_style").should("have.text", "blue");
 
-            cy.get("#variable_style").should(
-                "have.css",
-                "color",
-                "rgb(255, 0, 0)",
-            );
-            cy.get("#variable_style").should(
-                "have.css",
-                "background-color",
-                "rgb(0, 0, 255)",
-            );
-        },
-    );
+        cy.get("#tsd_no_style").should("have.text", "black");
+        cy.get("#tc_no_style").should("have.text", "black");
+        cy.get("#bc_no_style").should("have.text", "none");
+
+        cy.get("#tsd_fixed_style").should("have.text", "green");
+        cy.get("#tc_fixed_style").should("have.text", "green");
+        cy.get("#bc_fixed_style").should("have.text", "none");
+
+        cy.get("#no_style").should("have.css", "color", "rgb(0, 0, 0)");
+        cy.get("#no_style").should(
+            "have.css",
+            "background-color",
+            "rgba(0, 0, 0, 0)",
+        );
+
+        cy.get("#fixed_style").should("have.css", "color", "rgb(0, 128, 0)");
+        cy.get("#fixed_style").should(
+            "have.css",
+            "background-color",
+            "rgba(0, 0, 0, 0)",
+        );
+
+        cy.get("#variable_style").should("have.css", "color", "rgb(255, 0, 0)");
+        cy.get("#variable_style").should(
+            "have.css",
+            "background-color",
+            "rgb(0, 0, 255)",
+        );
+    });
 
     knownFailure(
         "#2934",

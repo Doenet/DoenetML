@@ -28,7 +28,7 @@ constant math text is kept as written, its value the number: cells 13 · essenti
 simplify takes the current core's levels short of full: cells 17 · essential 0 · constant 17 · instrs 0 · components 6
 a simplify keyword the math does not take is an error, and the math is made without it: cells 9 · essential 0 · constant 9 · instrs 0 · components 2
 parseScientificNotation reads numbers in scientific notation: cells 11 · essential 0 · constant 11 · instrs 0 · components 3
-it simplifies under its assumptions: cells 26 · essential 0 · constant 26 · instrs 0 · components 9
+it simplifies under its assumptions: cells 27 · essential 0 · constant 27 · instrs 0 · components 9
 a point is a tuple that follows the point: cells 34 · essential 6 · constant 20 · instrs 8 · components 7
 a vector and a tuple are tuples: cells 37 · essential 8 · constant 23 · instrs 3 · components 6
 a list in brackets is its items written there: cells 47 · essential 5 · constant 34 · instrs 8 · components 25
@@ -38,7 +38,8 @@ a copy of a list whose count only a build knows: cells 30 · essential 2 · cons
 a point in each iteration, and a collected point: cells 36 · essential 6 · constant 24 · instrs 6 · components 15
 a list of texts in a math is refused: cells 12 · essential 0 · constant 12 · instrs 0 · components 5
 a tuple holds its entries: cells 19 · essential 0 · constant 19 · instrs 0 · components 5
-a simplified tuple simplifies its entries: cells 34 · essential 7 · constant 20 · instrs 7 · components 8
+a value written to a simplified math shows simplified: cells 35 · essential 12 · constant 13 · instrs 10 · components 7
+a simplified tuple simplifies its entries: cells 37 · essential 7 · constant 22 · instrs 8 · components 8
 an entry follows what it reads: cells 13 · essential 1 · constant 8 · instrs 4 · components 5
 a tuple writes each entry it changes: cells 49 · essential 21 · constant 13 · instrs 15 · components 12
 an index or an entry's name is that entry: cells 39 · essential 7 · constant 24 · instrs 8 · components 14
@@ -47,3 +48,4 @@ a point's coordinates from a math are its entries, which a drag writes: cells 45
 valueOnBlank: cells 36 · essential 6 · constant 15 · instrs 15 · components 9
 its shape reads back as a list and a matrix: cells 35 · essential 0 · constant 35 · instrs 0 · components 14
 an m in a math or a list of maths is its math: cells 22 · essential 0 · constant 22 · instrs 0 · components 9
+a math's vector, x, assumptions, functionSymbols and draggable: cells 47 · essential 0 · constant 47 · instrs 0 · components 12
