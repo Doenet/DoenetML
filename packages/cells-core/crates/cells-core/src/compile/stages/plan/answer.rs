@@ -3236,6 +3236,11 @@ impl<'a> Planning<'a> {
                     .copied()
                     .filter(|&c| !self.rd.is_blank(c));
                 match (kids.next(), kids.next()) {
+                    // Text with a comma outside brackets, a list of what
+                    // it writes (`<group>1, 2</group>`).
+                    (Some(one), None) if d.kind(one) == crate::dast::NodeKind::Text => {
+                        crate::components::one_value::comma_outside_brackets(d.str(one))
+                    }
                     (Some(one), None) => self.written_math_list(one),
                     _ => false,
                 }
