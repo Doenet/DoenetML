@@ -895,16 +895,12 @@ describe("Prototype Legend Tag Tests", { tags: ["@group2"] }, function () {
         },
     );
 
-    knownFailure(
-        "#2921",
-        "the cells core has no legend boxed or position, no label forObject, and reads styleNumber only as written",
-        "a legend follows entries being added and removed",
-        () => {
-            cy.window().then(async (win) => {
-                win.postMessage(
-                    {
-                        usePrototype: true,
-                        doenetML: `
+    it("a legend follows entries being added and removed", () => {
+        cy.window().then(async (win) => {
+            win.postMessage(
+                {
+                    usePrototype: true,
+                    doenetML: `
     <mathInput name="n" prefill="2" />
     <graph>
         <repeatForSequence length="$n" indexName="i">
@@ -917,46 +913,45 @@ describe("Prototype Legend Tag Tests", { tags: ["@group2"] }, function () {
         </legend>
     </graph>
     `,
-                    },
-                    "*",
-                );
-            });
-
-            cy.contains(".jxgbox .JXGtext", "curve 2").should("be.visible");
-            cy.get(".jxgbox").should("not.contain.text", "curve 3");
-            cy.get(".jxgbox svg [fill='white'][fill-opacity='1']").should(
-                "have.length",
-                1,
+                },
+                "*",
             );
+        });
 
-            // A third entry: the legend gains a swatch and a label, and its box
-            // grows to hold them.
-            cy.get("#n textarea").type("{end}{backspace}3{enter}", {
-                force: true,
-            });
+        cy.contains(".jxgbox .JXGtext", "curve 2").should("be.visible");
+        cy.get(".jxgbox").should("not.contain.text", "curve 3");
+        cy.get(".jxgbox svg [fill='white'][fill-opacity='1']").should(
+            "have.length",
+            1,
+        );
 
-            cy.contains(".jxgbox .JXGtext", "curve 3").should("be.visible");
-            cy.contains(".jxgbox .JXGtext", "curve 1").should("be.visible");
-            cy.get(".jxgbox svg [fill='white'][fill-opacity='1']").should(
-                "have.length",
-                1,
-            );
+        // A third entry: the legend gains a swatch and a label, and its box
+        // grows to hold them.
+        cy.get("#n textarea").type("{end}{backspace}3{enter}", {
+            force: true,
+        });
 
-            // Down to one entry: the swatches and labels of the other two are
-            // taken off the board rather than left behind.
-            cy.get("#n textarea").type("{end}{backspace}1{enter}", {
-                force: true,
-            });
+        cy.contains(".jxgbox .JXGtext", "curve 3").should("be.visible");
+        cy.contains(".jxgbox .JXGtext", "curve 1").should("be.visible");
+        cy.get(".jxgbox svg [fill='white'][fill-opacity='1']").should(
+            "have.length",
+            1,
+        );
 
-            cy.contains(".jxgbox .JXGtext", "curve 1").should("be.visible");
-            cy.get(".jxgbox").should("not.contain.text", "curve 2");
-            cy.get(".jxgbox").should("not.contain.text", "curve 3");
-            cy.get(".jxgbox svg [fill='white'][fill-opacity='1']").should(
-                "have.length",
-                1,
-            );
-        },
-    );
+        // Down to one entry: the swatches and labels of the other two are
+        // taken off the board rather than left behind.
+        cy.get("#n textarea").type("{end}{backspace}1{enter}", {
+            force: true,
+        });
+
+        cy.contains(".jxgbox .JXGtext", "curve 1").should("be.visible");
+        cy.get(".jxgbox").should("not.contain.text", "curve 2");
+        cy.get(".jxgbox").should("not.contain.text", "curve 3");
+        cy.get(".jxgbox svg [fill='white'][fill-opacity='1']").should(
+            "have.length",
+            1,
+        );
+    });
 
     knownFailure(
         "#2921",

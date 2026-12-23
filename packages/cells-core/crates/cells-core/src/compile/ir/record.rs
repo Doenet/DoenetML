@@ -777,6 +777,16 @@ impl Reader<'_> {
         }
         self.one_value_commas(node, self.outlined(t).elems[e.index()].component_type)?;
         let mut record = self.parse_node_record(ar, t, scope, node, planned_as)?;
+        // A list of a repeat written as its `extend` or `copy` alone: the
+        // reference is its content (names.md, #3015).
+        if self.settled().extend_as_content.contains(&(t, e))
+            && let Some(a) = self.dast.attr(node, "extend")
+        {
+            let kids = self.dast.attr_children(a);
+            let tag = self.dast.str(node);
+            record.children =
+                self.parse_children(ar, t, scope, kids, &planned_as.def().children, tag)?;
+        }
         if let Some(a) = given {
             let kids = self.dast.attr_children(a);
             let tag = self.dast.str(node);

@@ -6488,14 +6488,6 @@ expect:
 steps:
     - { do: typeMath, name: ans4.mi2, value: z, expect: { diagnostics: [{ level: error, marks: <answer extend="$ans"><award><when>true</when></award></answer> }] } }
     - { do: submit, name: ans4, expect: { showsOf: [{ name: p, shows: "z 1" }], diagnostics: [{ level: error, marks: <answer extend="$ans"><award><when>true</when></award></answer> }] } }
-expectedFailures:
-    cells:
-        ref: "#4590"
-        reason: "hide on an extend of an answer is an error (doenet-e0083)"
-        fails:
-            - 'after the load: unexpected error doenet-e0083 at "<answer name=\"e3\" extend=\"$ans\" hide/>"'
-            - 'after step 1 (typeMath): unexpected error doenet-e0083 at "<answer name=\"e3\" extend=\"$ans\" hide/>"'
-            - 'after step 2 (submit): unexpected error doenet-e0083 at "<answer name=\"e3\" extend=\"$ans\" hide/>"'
 ```
 
 ```yaml case

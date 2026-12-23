@@ -494,7 +494,6 @@ impl ComponentType {
             | Footnote
             | PostponeRenderContainer
             | SbsGroup
-            | Latex
             | Pretext
             | Article
             | Book
@@ -797,6 +796,14 @@ impl ComponentType {
                 ("value", Is(Text)),
                 // What it reads as (#2988): its characters, words and list
                 // items counted, and the math it is.
+                ("numWords", Is(Integer)),
+                ("numListItems", Is(Integer)),
+                ("math", Is(Math)),
+                ("number", Is(Number)),
+            ],
+            // Its LaTeX, that read as math, and what it reads as (#2866).
+            Latex => &[
+                ("value", Is(Text)),
                 ("numWords", Is(Integer)),
                 ("numListItems", Is(Integer)),
                 ("math", Is(Math)),
@@ -1536,6 +1543,9 @@ impl ComponentType {
                 ("asList", Is(Math)),
             ],
             Chart => &[
+                ("aspectRatio", Is(Number)),
+                ("barWidth", Is(Number)),
+                ("title", Is(Text)),
                 ("values", ListOf(Number)),
                 ("numValues", Is(Integer)),
                 ("numSeries", Is(Integer)),

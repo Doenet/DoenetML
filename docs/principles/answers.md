@@ -2851,11 +2851,9 @@ steps:
 expectedFailures:
     cells:
         ref: "#3668"
-        reason: "a list award adds a plain input, or is cells-unsupported; parked: a select, collect or group as answer content overlaps stream 3's choices work"
+        reason: "a sequence, a select of several or a collect as an answer's content isn't compared as a list, so a list entered earns nothing"
         fails:
-            - 'after the load: shows'
-            - 'unexpected error cells-unsupported at "<answer name=\"a10\"><group><award>1, 2<'
-            - 'after step 10 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue'
+            - "after step 28 (submit): shows"
 ```
 
 ```yaml case
@@ -4003,10 +4001,8 @@ steps:
 expectedFailures:
     cells:
         ref: "#3668"
-        reason: "a list of maths marked isResponse is one response, but an entry of it can't be reached by an index, and a list of booleans marked so is its references' responses"
+        reason: "a list of booleans marked isResponse is its references' responses, not one response holding the list"
         fails:
-            - "after step 14 (submit): $a.submittedResponse[1] is [\"<_error> with no value\"], expected \"x+y\""
-            - "after step 14 (submit): $a.submittedResponse[2] is [\"<_error> with no value\"], expected \"z\""
             - "after step 14 (submit): $c.submittedResponse[2] is [\"<_error> with no value\"], expected true"
 ```
 
@@ -4058,12 +4054,6 @@ steps:
               - { ref: $a.numSubmittedResponses, value: 1 }
               - { ref: "$a.submittedResponse[2]", value: 2 }
               - { ref: $b.numSubmittedResponses, value: 2 }
-expectedFailures:
-    cells:
-        ref: "#3668"
-        reason: "a <list> inside a <when> is cells-unsupported"
-        fails:
-            - "after step 32 (submit): $a.submittedResponse[2] is [\"<_error> with no value\"], expected 2"
 ```
 
 ### ANSWERS-1.9: an answer with nothing entered earns no credit
@@ -4387,14 +4377,6 @@ steps:
     - { do: submit, name: a, expect: { shows: "[3] [answer] 1 0" } }
     - { do: typeMath, name: mi, value: "2", expect: {} }
     - { do: submit, name: a, expect: { shows: "[2] [answer] 1 1" } }
-expectedFailures:
-    cells:
-        ref: "#3709"
-        reason: "an award in a group in an answer is cells-unsupported, and the answer is boxed"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<answer name=\"a\"><group><award><when>$mi = 2</when>'
-            - "after step 2 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
 ```
 
 ```yaml case

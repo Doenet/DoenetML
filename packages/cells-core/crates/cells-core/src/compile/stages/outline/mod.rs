@@ -942,11 +942,14 @@ impl<'a> Outlining<'a> {
                     || component_type.def().presentation.contains(&n)
                     // Appearance settings planned as props
                     // (answer.show-correctness, answer.submit-label).
-                    || matches!(n, "showCorrectness" | "colorCorrectness" | "submitLabel"))
+                    || matches!(n, "showCorrectness" | "colorCorrectness" | "submitLabel")
+                    // Whether it is shown, which grades nothing
+                    // (REFERENCES-1.9, #4590).
+                    || n.eq_ignore_ascii_case("hide"))
             });
             // Those it reads as the source's: the clone's are the
             // source's settings (marked read, so not refused as unread).
-            for name in ["showCorrectness", "colorCorrectness", "submitLabel"] {
+            for name in ["showCorrectness", "colorCorrectness", "submitLabel", "hide"] {
                 let _ = d.attr(el, name);
             }
             let child = d.children(el).iter().any(|&n| match d.kind(n) {
@@ -1060,9 +1063,21 @@ impl<'a> Outlining<'a> {
             _ if machinery == Some(Machinery::Answer) || component_type.plays(Role::Award) => {
                 let mut kids = Vec::new();
                 for &n in d.children(el) {
-                    if d.kind(n) == NodeKind::Element {
-                        kids.push(Child::Elem(self.add_elem(t, n, child_scope)));
+                    if d.kind(n) != NodeKind::Element {
+                        continue;
                     }
+                    // A `<group>` in an answer, of nothing but awards
+                    // (and blank text), with no attribute: its awards are
+                    // the answer's (PLACEMENT, #3709, #3668).
+                    if machinery == Some(Machinery::Answer) && self.rd().is_group_of_awards(n) {
+                        for &c in d.children(n) {
+                            if d.kind(c) == NodeKind::Element {
+                                kids.push(Child::Elem(self.add_elem(t, c, child_scope)));
+                            }
+                        }
+                        continue;
+                    }
+                    kids.push(Child::Elem(self.add_elem(t, n, child_scope)));
                 }
                 self.outlined_mut(t).elems[e.index()].children = kids;
             }
