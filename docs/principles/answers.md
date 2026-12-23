@@ -892,8 +892,8 @@ steps:
     - { do: reload, expect: { showsOf: [{ name: d, shows: "false true false true" }] } }
 expectedFailures:
     cells:
-        ref: "#3163"
-        reason: "after a submission the modules' paragraphs run together and the mark stays hidden (since 4f044188e, not 9df052f7d or ed68b82ca)"
+        ref: "#4650"
+        reason: "the headless harness drops an element of a module copy that unhides; core's flat DAST has it"
         fails:
             - "after step 3 (submit): d shows"
             - "after step 4 (typeMath): d shows"
