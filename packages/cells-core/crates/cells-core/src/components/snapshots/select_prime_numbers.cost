@@ -7,4 +7,4 @@ more primes than the range holds is refused: cells 6 · essential 0 · constant 
 a range from a constant: cells 11 · essential 0 · constant 11 · instrs 0 · components 4
 excluded combinations are avoided (ADR 0079): cells 12 · essential 0 · constant 12 · instrs 0 · components 4
 combinations excluding over 70% of the draws are refused (ADR 0079): cells 6 · essential 0 · constant 6 · instrs 0 · components 2
-a numToSelect from a chain of numbers and maths written after it: cells 141 · essential 0 · constant 141 · instrs 0 · components 41
+a numToSelect from a chain of numbers and maths written after it: cells 142 · essential 0 · constant 142 · instrs 0 · components 41

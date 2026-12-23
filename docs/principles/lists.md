@@ -642,18 +642,15 @@ expectedFailures:
         reason: "a reference to a collect, a repeat over one and an extend of a group holding a repeat are refused, so the entries can't be typed into"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-uncopyable-type at "$col"'
             - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-uncopyable-type at "$col"'
             - "after step 2 (typeMath): shows"
-            - 'after step 2 (typeMath): unexpected error cells-uncopyable-type at "$col"'
             - 'after step 3 (typeMath): Error: "w[2]" does not resolve: notFound'
-            - "after the load: unexpected error cells-no-default-prop at \"<list type=\\\"math\\\" name=\\\"values1\\\"><repeat for=\\\"$col\\\" valueName=\\\"v\\\">$v.value</repeat></list>\""
-            - "after the load: unexpected error cells-boxed-referent at \"<list name=\\\"values1a\\\" extend=\\\"$values1\\\"/>\""
-            - "after step 1 (typeMath): unexpected error cells-no-default-prop at \"<list type=\\\"math\\\" name=\\\"values1\\\">"
-            - "after step 1 (typeMath): unexpected error cells-boxed-referent at \"<list name=\\\"values1a\\\" extend=\\\"$values1\\\"/>\""
-            - "after step 2 (typeMath): unexpected error cells-no-default-prop at \"<list type=\\\"math\\\" name=\\\"values1\\\">"
-            - "after step 2 (typeMath): unexpected error cells-boxed-referent at \"<list name=\\\"values1a\\\" extend=\\\"$values1\\\"/>\""
+            - 'after the load: unexpected error cells-unsupported at "<group name=\"al1b\" extend=\"$al1\"/>"'
+            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<group name=\"al1b\" extend=\"$al1\"/>"'
+            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<group name=\"al1b\" extend=\"$al1\"/>"'
+            - 'after the load: unexpected error doenet-e0065 at "<list name=\"values1a\" extend=\"$values1\"/>"'
+            - 'after step 1 (typeMath): unexpected error doenet-e0065 at "<list name=\"values1a\" extend=\"$values1\"/>"'
+            - 'after step 2 (typeMath): unexpected error doenet-e0065 at "<list name=\"values1a\" extend=\"$values1\"/>"'
 ```
 
 ```yaml case
@@ -891,13 +888,6 @@ steps:
       name: e
       value: true
       expect: { shows: "false, false, false, false, true, true [false][false][false][true][true] false, false | true, true | true, true | 6" }
-expectedFailures:
-    cells:
-        ref: "#3462"
-        reason: "the booleans set are saved, but those set in pieces are lost on reload"
-        fails:
-            - 'after a save and reload: <span> (<p> (<document> (the document''s child 1)''s child 1)''s child 1)''s child 1 is {"element":"boolean","props":{"value":true},"children":[]}, was {"element":"boolean","props":{"value":false},"children":[]}'
-            - "after a save and reload: it saves"
 ```
 
 ```yaml case
@@ -941,12 +931,6 @@ steps:
     - { do: typeText, name: ti, value: "zz", expect: { shows: "w 1, 9, 3 u, v, w a, b, zz true, false [9][u][v][w][zz][false]" } }
     - { do: setBoolean, name: bi, value: true, expect: { shows: "w 1, 9, 3 u, v, w a, b, zz true, true [9][u][v][w][zz][true]" } }
     - { do: reload, expect: { shows: "w 1, 9, 3 u, v, w a, b, zz true, true [9][u][v][w][zz][true]" } }
-expectedFailures:
-    cells:
-        ref: "#3462"
-        reason: "the values typed into pieces and into the boolean are saved, but lost on reload"
-        fails:
-            - "after step 7 (reload): shows"
 ```
 
 ```yaml case
@@ -4515,12 +4499,6 @@ expectedFailures:
         reason: "the attribute's error shows no box"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#3163"
-        reason: "no error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "type=\"p\""'
 ```
 
 ```yaml case

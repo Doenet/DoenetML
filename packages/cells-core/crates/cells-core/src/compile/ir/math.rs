@@ -95,7 +95,10 @@ pub(in crate::compile) fn spliced<'n>(
 pub(in crate::compile) fn splices_in_math(dast: &Dast, n: NodeId) -> bool {
     dast.kind(n) == NodeKind::Element
         && match dast.str(n) {
-            "group" => dast.attr_peek(n, "rendered").is_none(),
+            // An extend of one is read through its clones, where it is planned.
+            "group" => {
+                dast.attr_peek(n, "rendered").is_none() && dast.attr_peek(n, "extend").is_none()
+            }
             "setup" => true,
             _ => false,
         }

@@ -262,11 +262,8 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error cells-no-default-prop at "<shuffle name=\"sh\"><sequence length=\"$n\"/></shuffle>"'
-            - 'after the load: unexpected error cells-boxed-referent at "<sort>$sh</sort>"'
             - "after step 1 (typeMath): shows"
             - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<shuffle name=\"sh\"><sequence length=\"$n\"/></shuffle>"'
-            - 'after step 1 (typeMath): unexpected error cells-boxed-referent at "<sort>$sh</sort>"'
             - "after step 2 (typeMath): shows"
             - 'after step 2 (typeMath): unexpected error cells-no-default-prop at "<shuffle name=\"sh\"><sequence length=\"$n\"/></shuffle>"'
-            - 'after step 2 (typeMath): unexpected error cells-boxed-referent at "<sort>$sh</sort>"'
 ```

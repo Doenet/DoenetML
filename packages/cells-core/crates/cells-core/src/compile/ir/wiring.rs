@@ -470,6 +470,10 @@ impl ElemWiring {
     /// `live` and else `also` (the list's own `hide`), as an entry is
     /// hidden by its list (ADR 0041 decision 2).
     pub(crate) fn hide_past(&mut self, live: Port, also: Option<Port>) {
+        // A `hide` written nowhere is blank, which hides nothing: read as
+        // whether it holds, else a blank list's rows would show past the
+        // live length (`Max` keeps a blank).
+        let also = also.map(|also| self.hidden(Source::computed(OpSpec::Truthy, vec![also])));
         let hides = (1..=self.n_points)
             .map(|k| {
                 let k = self.hidden(Source::constant(k as f64));

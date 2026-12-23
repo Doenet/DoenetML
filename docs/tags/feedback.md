@@ -818,7 +818,6 @@ expectedFailures:
             - 'unexpected error cells-banned at "<feedback extend=\"$award1.feedback\" name=\"f1\" />"'
             - 'unexpected error cells-banned at "<feedback extend=\"$f1\" name=\"f2\" />"'
             - 'unexpected error cells-banned at "<feedback extend=\"$f2\" name=\"f3\" />"'
-            - 'unexpected error cells-boxed-referent at "<shuffle><feedback extend=\"$f1\" /></shuffle>"'
             - "after step 2 (submit): shows"
             - "after step 3 (reload): shows"
             - "after step 5 (submit): shows"
@@ -887,8 +886,6 @@ expectedFailures:
         ref: "#3767"
         reason: "an extend or a copy of a feedback is refused"
         fails:
-            - 'unexpected error cells-boxed-referent at "<shuffle name=\"sh\">\n  <p>A</p>\n  <feedback extend=\"$'
-            - 'unexpected error cells-boxed-referent at "<shuffle name=\"sh2\" extend=\"$sh\" />"'
             - "after step 2 (submit): shows"
             - "after step 6 (submit): shows"
 ```
