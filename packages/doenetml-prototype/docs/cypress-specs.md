@@ -574,8 +574,8 @@ reload/host cases, which move to family 7.
    - **Ported** whole in `prototype/`: `pretzelTag.cy.js` (the problem order the original
      read from state variables is read from the statements drawn), `sampleprimenumbersTag`
      and `samplerandomnumbersTag` (`.cy.js`; the samples are read from the numbers drawn, the
-     random ones with `displayDigits="15"`). The reload without saved state is a known failure
-     in both: the prototype draws the same variant on every load.
+     random ones with `displayDigits="15"`). Both pass whole, the reload without saved state
+     included (#3996).
      - `answerValidation/pointlocation.cy.js`
      - reload cases from mathinput, textinput and matrixinput
      - `answerValidation/videoProgress.cy.js` (YouTube API)
@@ -604,10 +604,9 @@ spreadsheet, a cell fixed late and a row made a header late.
 `prototype/animatefromsequenceTag.cy.js` holds all 18 cases of
 `tagSpecific/animatefromsequence.cy.js`. Each animator's value, selectedIndex and
 animationOn are shown in the document and read from the page, and a slider is dragged
-where the original called changeValue. 9 cases are known failures on core gaps
-(CORE-REQUESTS rows 86–91): an animation started doesn't take its target's value first, more than 10 excluded
-values, animationMode and allowAdjustmentsWhileRunning as references, a collect of
-paragraphs, a copied 3D point's xs, and invalid targets reported as errors.
+where the original called changeValue. 3 cases are known failures on core gaps
+(CORE-REQUESTS rows 89–91): a collect of paragraphs, a copied 3D point's xs, and invalid
+targets reported as errors. Rows 86–88 are fixed (AF), and those cases pass.
 
 **Do not port**:
 

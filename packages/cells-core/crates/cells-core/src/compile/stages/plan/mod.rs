@@ -179,6 +179,7 @@ impl<'a> Planning<'a> {
             }
             self.refuse_stateful_extends(&to_plan);
             self.own_navigation(&to_plan);
+            self.copied_dimensions(&to_plan);
         }
         let _s = crate::trace::span("refs");
         crate::trace::count("refs", ref_children.len());
@@ -259,6 +260,48 @@ impl<'a> Planning<'a> {
     /// `open` or `openState`, where it would alias its source's, is a value
     /// of its own, which starts where the source's DoenetML starts its own.
     /// What the extend writes itself (`startOpen`) was planned as its own.
+    /// A bare copy of a point (or a vector) aliases its referent's count
+    /// of coordinates, fixed at the load (#2989): that constant, so what
+    /// reads the count of its parts as planned (its `xs`) reads all of
+    /// them (CORE-REQUESTS row 90). A copy of a copy takes it once its
+    /// referent has, so the pass runs until nothing changes.
+    fn copied_dimensions(&mut self, planned: &[(TemplateId, ElemId)]) {
+        loop {
+            let mut changed = false;
+            for &(t, e) in planned {
+                let ty = self.rd.own_row(t, e).component_type;
+                let Some(crate::components::TextKind::Coords(n, ..)) = ty.text_kind() else {
+                    continue;
+                };
+                let n = n as usize;
+                let Some(Source::Flow(Flow::Alias(Arg::Ref(p, Sel::Port(k))))) =
+                    self.tables[t.index()].plans[e.index()].props.get(n)
+                else {
+                    continue;
+                };
+                let (p, k) = (*p, *k as usize);
+                if k != n || self.ar.refs[p.index()].prop.is_some() {
+                    continue;
+                }
+                let Some((rt, re)) = self.rd.static_target(&self.ar, t, p) else {
+                    continue;
+                };
+                if self.rd.own_row(rt, re).component_type != ty {
+                    continue;
+                }
+                if let Some(&Source::Leaf(Leaf::Const(v))) =
+                    self.tables[rt.index()].plans[re.index()].props.get(k)
+                {
+                    self.tables[t.index()].plans[e.index()].props[n] = Source::constant(v);
+                    changed = true;
+                }
+            }
+            if !changed {
+                return;
+            }
+        }
+    }
+
     fn own_navigation(&mut self, planned: &[(TemplateId, ElemId)]) {
         for &(t, e) in planned {
             if self.tables[t.index()].is_box(e) {
@@ -1094,6 +1137,12 @@ impl<'a> Planning<'a> {
             // own, planned from its DoenetML where it stands.
             if row.source != NodeId::NONE
                 && matches!(row.body, Body::Choice(_) | Body::Collect { .. })
+            {
+                return Ok(ElemShape::ByType(None));
+            }
+            // A case of text in a math, a math of its own read as the math
+            // it is written in (CORE-REQUESTS row 14).
+            if row.source != NodeId::NONE && row.extend.is_none() && matches!(row.body, Body::Plain)
             {
                 return Ok(ElemShape::ByType(None));
             }
