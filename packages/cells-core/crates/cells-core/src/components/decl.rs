@@ -540,6 +540,11 @@ pub enum Role {
     /// list of its entries, its live length the referent's (ADR 0041
     /// decision 2). Of numbers, maths, texts and booleans.
     CappedNumberValues,
+    /// A list of texts written as a whole (#4107): what it holds a text a
+    /// write replaces, its items that text's.
+    WrittenTexts,
+    /// As [`Role::WrittenTexts`], of booleans.
+    WrittenBooleans,
     /// As [`Role::CappedNumberValues`], of maths.
     CappedMathValues,
     /// As [`Role::CappedNumberValues`], of texts.
@@ -549,6 +554,9 @@ pub enum Role {
     /// What a `$ref` child naming a list of points whole shows as
     /// (`$pg.vertices`, #3447): a point list of them.
     PointValues,
+    /// What an `<indexOf>` whose `target` is a list settles as (#3984):
+    /// a number list, one position per target entry.
+    IndexPositions,
     /// One built branch of a reactive choice.
     Case,
     /// An answer's record of one input's submitted value.
@@ -630,10 +638,13 @@ impl Role {
         Role::TextValues,
         Role::BooleanValues,
         Role::CappedNumberValues,
+        Role::WrittenTexts,
+        Role::WrittenBooleans,
         Role::CappedMathValues,
         Role::CappedTextValues,
         Role::CappedBooleanValues,
         Role::PointValues,
+        Role::IndexPositions,
         Role::Case,
         Role::Response,
         Role::ImplicitInput,
@@ -1580,6 +1591,13 @@ pub enum PropFrom {
     /// container's, else the referent's of a copy, else a value of its own,
     /// 0 to start; the element's hold reads it.
     Hold,
+    /// Its style number (`styleNumber`, ADR 0126), which every type has,
+    /// before the flags that hold it: planned by the compile for every
+    /// element after the planner runs, in INHERITANCE-1.5's order: what
+    /// it writes, a literal or a reference, then what its referent
+    /// writes, then the nearest container's, else its type's default, 1
+    /// for a graphical object and for what is inside one, else 0.
+    Style,
 }
 
 /// The flags every type has, last in its table, in this order
@@ -1708,6 +1726,11 @@ pub enum AggOp {
         /// answers' buttons.
         suppress: u8,
     },
+    /// The items' texts, separated by a space
+    /// ([`SymKind::JoinWith`](crate::program::SymKind::JoinWith)): a
+    /// `<lorem>`'s words or sentences as they show in text, which a
+    /// `<choice>` of one is (CORE-REQUESTS row 79).
+    Texts,
     /// The list of the items' values ([`SymKind::ListOfMath`](crate::program::SymKind::ListOfMath)),
     /// after the element's own port at `first` when there is one: a
     /// `<functionIterates>`' `iterates`, and its `allIteratesWithInitial`

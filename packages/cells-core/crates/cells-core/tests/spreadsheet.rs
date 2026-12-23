@@ -180,3 +180,67 @@ fn a_cell_extends_a_place_by_its_address() {
     assert_eq!(type_at(&mut doc, "s", 0, 2, "z"), 0);
     assert_eq!(shown(&doc, "p"), "x6 h z");
 }
+
+/// A cell, in a tabular or alone, draws what it holds, a list of texts
+/// too: its math is not made of a text (CORE-REQUESTS row 121, as the
+/// current core's `renderCommas` test).
+#[test]
+fn a_cell_holding_a_list_of_texts_draws_them() {
+    let doc = load(
+        r#"<choiceInput name="ci"><choice>yes</choice><choice>no</choice><choice>maybe</choice></choiceInput>
+        <cell name="c">$ci.choiceTexts</cell>
+        <tabular><row><cell name="d">$ci.choiceTexts</cell><cell name="e">2</cell></row></tabular>
+        <number name="n">$e.number+1</number>"#,
+    )
+    .unwrap();
+    let errors: Vec<_> = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| d.kind == cells_core::DiagnosticKind::Error)
+        .collect();
+    assert!(errors.is_empty(), "{errors:?}");
+    let shown = |p: &str| doc.rendered_text(doc.resolve_path(p).unwrap());
+    assert_eq!(shown("c"), "yes, no, maybe");
+    assert_eq!(shown("d"), "yes, no, maybe");
+    assert_eq!(shown("n"), "3");
+}
+
+/// A cell's `prefill` is a text attribute, references and all, as the
+/// current core's: a tabular's empty cell holds the text they show, and
+/// its math and number are read from it. A reference in a layout
+/// attribute boxes the cell, and a reference to it reads the missing
+/// value (it tripped a debug assertion). In a spreadsheet, whose cells
+/// are typed over from their prefill, a prefill that follows references
+/// is refused.
+#[test]
+fn a_cells_prefill_may_hold_references() {
+    let doc = load(
+        r#"<text name="t1">hi</text><number name="k">3</number>
+        <tabular><row><cell name="c" prefill="$t1 there"/><cell name="d" prefill="$k"/></row></tabular>
+        <text name="x">$c.text</text><number name="n">$d.number+1</number>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    let shown = |p: &str| doc.rendered_text(doc.resolve_path(p).unwrap());
+    assert_eq!(shown("x"), "hi there");
+    assert_eq!(shown("n"), "4");
+
+    let doc = load(
+        r#"<text name="a">left</text><tabular><row><cell name="c" hAlign="$a">B</cell></row></tabular>
+        <text name="x">$c.text</text>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().iter().any(|d| d.code == "cells-banned"));
+
+    let doc = load(
+        r#"<number name="k">3</number><spreadsheet><row><cell name="c" prefill="$k"/></row></spreadsheet>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .any(|d| d.code == "cells-unsupported"),
+        "{:?}",
+        doc.diagnostics()
+    );
+}

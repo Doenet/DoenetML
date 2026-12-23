@@ -133,14 +133,6 @@ expectedFailures:
             - "after the load: shows"
             - "after the load: $c2[3].hidden is"
             - "after the load: $c2[4].hidden is"
-    cells:
-        ref: "#3846"
-        reason: "a paragraph has no hidden property (hide is a display setting, not a prop, on the cells core)"
-        fails:
-            - "after the load: $c1[3].hidden is"
-            - "after the load: $c1[4].hidden is"
-            - "after the load: $c2[3].hidden is"
-            - "after the load: $c2[4].hidden is"
 ```
 
 ```yaml case
@@ -487,11 +479,9 @@ expect:
 expectedFailures:
   cells:
     ref: "#3849"
-    reason: "a collect of maths leaves out a <cumulativeSum>'s entries, and an entry has no styleNumber"
+    reason: "a collect of maths leaves out a <cumulativeSum>'s entries, and an entry reads its source's styleNumber, not the collect's"
     fails:
       - "after the load: shows"
-      - 'after the load: unexpected error cells-unknown-prop at "$c[1].styleNumber"'
-      - 'after the load: unexpected error cells-unknown-prop at "$c[4].styleNumber"'
 ```
 
 ### collect.max-number: `maxNumber` keeps the first that many
@@ -633,15 +623,6 @@ expectedFailures:
         reason: "the collect with hide=\"false\" shows the hidden paragraphs it gathers"
         fails:
             - "after the load: shows"
-            - "after the load: $c2[3].hidden is"
-            - "after the load: $c2[4].hidden is"
-    cells:
-        ref: "#3846"
-        reason: "a paragraph has no hidden property (hide is a display setting, not a prop, on the cells core)"
-        fails:
-            - "after the load: $c1[1].hidden is"
-            - "after the load: $c1[3].hidden is"
-            - "after the load: $c1[4].hidden is"
             - "after the load: $c2[3].hidden is"
             - "after the load: $c2[4].hidden is"
 ```

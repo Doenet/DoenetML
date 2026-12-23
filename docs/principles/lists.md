@@ -1147,14 +1147,6 @@ expectedFailures:
 name: an indexOf of a list target is a list, whatever its count
 doenetML: <list name="t">20</list><setup><indexOf name="i" target="$t">10 20 30</indexOf></setup><p>$i[1] $i.numItems</p>
 expect: { shows: "20 2 1" }
-expectedFailures:
-    cells:
-        ref: "#3984"
-        reason: "a list target of one is read as one value: an index or numItems is an error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-not-indexable at "$i[1]"'
-            - 'after the load: unexpected error cells-unknown-prop at "$i.numItems"'
 ```
 
 ```yaml case
@@ -1547,14 +1539,6 @@ expect:
         - { name: p2, shows: "false false false false false false" }
         - { name: p3, shows: "false false false false false" }
         - { name: p4, shows: "true true true true" }
-expectedFailures:
-    cells:
-        ref: "#3852"
-        reason: "a collection has no disabled"
-        fails:
-            - "after the load: p3 shows"
-            - 'after the load: unexpected error cells-banned at "$s.disabled"'
-            - 'after the load: unexpected error doenet-w0104 at "$cc.disabled"'
 ```
 
 ```yaml case
@@ -3457,12 +3441,11 @@ expect:
         - { level: info, marks: styleNumber="2", code: doenet-i0067 }
 expectedFailures:
     cells:
-        ref: "#3163"
-        reason: "an entry of a list of points has no `styleNumber`: cells-unknown-prop"
+        ref: "#2983"
+        reason: "an entry of a list of points reads no styleNumber: blank; and no info at a styleNumber on a point drawn as text"
         fails:
             - "after the load: shows"
             - 'after the load: no info at "styleNumber=\"2\""'
-            - 'after the load: unexpected error cells-unknown-prop at "$l[1].styleNumber"'
 ```
 
 ```yaml case
@@ -4698,12 +4681,10 @@ expect:
         - { level: info, marks: styleNumber="3", code: doenet-i0067 }
 expectedFailures:
     cells:
-        ref: "#3163"
-        reason: "no `styleNumber` there"
+        ref: "#2983"
+        reason: "no info at a styleNumber written on a point drawn as text"
         fails:
-            - "after the load: shows"
             - 'after the load: no info at "styleNumber=\"3\""'
-            - 'after the load: unexpected error cells-unknown-prop at "$l[1].styleNumber"'
 ```
 
 ```yaml case
@@ -4802,7 +4783,6 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: unexpected error cells-unknown-prop at "$c[1].styleNumber"'
             - 'after the load: unexpected error cells-uncopyable-type at "$ct"'
-            - 'after the load: unexpected error cells-unknown-prop at "$ct[1].hidden"'
             - 'after the load: unexpected error cells-uncopyable-type at "$ct2"'
 ```
 
@@ -4989,13 +4969,10 @@ expect:
         - { level: info, marks: styleNumber="3", code: doenet-i0067 }
 expectedFailures:
     cells:
-        ref: "#3163"
-        reason: "no `styleNumber` there"
+        ref: "#2983"
+        reason: "no info at a styleNumber written on a point drawn as text"
         fails:
-            - "after the load: shows"
             - 'after the load: no info at "styleNumber=\"3\""'
-            - 'after the load: unexpected error cells-unknown-prop at "$l[1].styleNumber"'
-            - 'after the load: unexpected error cells-unknown-prop at "$l[2].styleNumber"'
 ```
 
 ```yaml case
