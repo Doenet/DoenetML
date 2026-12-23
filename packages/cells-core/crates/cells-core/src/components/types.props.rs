@@ -213,6 +213,8 @@ pub const COMMON: &[(&str, PropType)] = &[
     // The flags that hold it, which every type has (ADR 0087).
     ("fixed", Is(C::Boolean)),
     ("fixLocation", Is(C::Boolean)),
+    // Its style number, which every type has (ADR 0126).
+    ("styleNumber", Is(C::Integer)),
     // Whether a drag may move it (ADR 0070).
     ("draggable", Is(C::Boolean)),
     ("verticesDraggable", Is(C::Boolean)),
@@ -1234,7 +1236,9 @@ impl ComponentType {
             // Whether it compares in any order (LISTS-2.3).
             NumberList | TextList | BooleanList => &[],
             MathList => &[],
-            CappedNumberList | CappedTextList | CappedBooleanList | CappedMathList => &[],
+            CappedNumberList | CappedTextList | CappedBooleanList | CappedMathList | IndexOfList => {
+                &[]
+            }
             Sequence | PointList
             | CumulativeSum | CumulativeProduct | CumulativeMin | CumulativeMax | Differences
             | SelectPrimeNumbers | SamplePrimeNumbers | IntervalList | MatrixRow | MatrixColumn
