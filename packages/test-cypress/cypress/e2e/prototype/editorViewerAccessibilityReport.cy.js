@@ -362,6 +362,21 @@ describe(
         it("supports keyboard navigation and keyboard close for diagnostics tab strip", () => {
             postDiagnosticsFixture();
 
+            // Posting the fixture mounts a new editor, and Ariakit registers
+            // its tabs for arrow-key navigation only on the next animation
+            // frame: an arrow key before then is ignored. Wait for the
+            // fixture's diagnostics (the document has loaded) and for the
+            // strip's roving tabindex (a single tab stop: Ariakit sets
+            // tabindex -1 on the other tabs once it has registered them)
+            // before pressing a key.
+            cy.get("#errors")
+                .invoke("attr", "aria-label")
+                .should("match", /^Errors: [1-9]\d*$/);
+            cy.get(".footer-icons [role='tab']:not([tabindex='-1'])").should(
+                "have.length",
+                1,
+            );
+
             cy.get("#errors").focus();
             cy.focused().should("have.attr", "id", "errors");
 
