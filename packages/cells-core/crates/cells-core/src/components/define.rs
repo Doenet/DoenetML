@@ -321,7 +321,7 @@ pub(super) const fn aggregate(name: &'static str, op: AggOp, over: Collection) -
                     AggOp::PlacedRows | AggOp::PlacedColumns | AggOp::PlaceText,
                     Collection::PlacedCells
                 )
-                | (AggOp::Texts, Collection::Iterations)
+                | (AggOp::Texts | AggOp::TextsWith(_), Collection::Iterations)
                 | (
                     AggOp::Values { .. },
                     Collection::Iterations | Collection::Gathered
@@ -2479,6 +2479,13 @@ macro_rules! component {
         $crate::components::define::aggregate(
             stringify!($name),
             $crate::components::AggOp::$op { $($f)* },
+            $crate::components::Collection::$over,
+        )
+    };
+    (@prop aggregate $name:ident ($op:ident ( $($f:tt)* ), $over:ident)) => {
+        $crate::components::define::aggregate(
+            stringify!($name),
+            $crate::components::AggOp::$op ( $($f)* ),
             $crate::components::Collection::$over,
         )
     };

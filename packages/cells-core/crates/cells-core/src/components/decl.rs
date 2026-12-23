@@ -1772,6 +1772,9 @@ pub enum AggOp {
     /// `<lorem>`'s words or sentences as they show in text, which a
     /// `<choice>` of one is (CORE-REQUESTS row 79).
     Texts,
+    /// The items' texts, separated by `0`: a spreadsheet's row of places'
+    /// texts, and its rows, as its formulas read them (#2970).
+    TextsWith(crate::program::texts::Sep),
     /// The list of the items' values ([`SymKind::ListOfMath`](crate::program::SymKind::ListOfMath)),
     /// after the element's own port at `first` when there is one: a
     /// `<functionIterates>`' `iterates`, and its `allIteratesWithInitial`

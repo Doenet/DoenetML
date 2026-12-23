@@ -175,17 +175,6 @@ steps:
       name: A
       to: [4, 5]
       expect: { shows: "[graph: point, point, point] «x»[(4, 5)]«y»" }
-expectedFailures:
-    cells:
-        ref: "#4357"
-        reason: "an index into a shuffle of points is one of their coordinates"
-        fails:
-            - "after the load (variant 1): shows"
-            - "after step 1 (drag) (variant 1): shows"
-            - "after step 2 (drag) (variant 1): shows"
-            - "after the load (variant 2): shows"
-            - "after step 1 (drag) (variant 2): shows"
-            - "after step 2 (drag) (variant 2): shows"
 ```
 
 ```yaml case

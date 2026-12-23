@@ -188,6 +188,18 @@ spec! {
         expect { "s.componentOrder" = [2, 1, 3] }
     }
 
+    // LISTS-2.3 (#4313): an index into a sort of points is the point, two
+    // cells; a coordinate after it is that point's; a point extending it
+    // moves the point it is.
+    case "an index into a sort of points is the point" {
+        doenet r#"<point name="A">(5,0)</point><point name="B">(2,0)</point>
+                  <sort name="s">$A $B</sort>
+                  <point name="P" extend="$s[1]"/><number name="x2">$s[2].x</number>"#;
+        expect { "P.x" = 2, "P.y" = 0, "x2.value" = 5 }
+        request { "P.coords" = (3, 4) }
+        expect { "B.x" = 3, "B.y" = 4, "P.x" = 3, "x2.value" = 5 }
+    }
+
     case "a sort of components must name sortByProp" {
         doenet r#"<sort name="s"><p>a</p><p>b</p></sort>"#;
         diagnostics["cells-unsupported"]

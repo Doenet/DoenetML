@@ -364,6 +364,11 @@ pub(crate) mod abs {
         attributes {
             // How its value is typeset, as a `<math>`'s.
             renderMode: Choice(&["inline", "display"]),
+            // How its text is read, as a `<math>`'s (ADR 0083, 0104).
+            format: Text,
+            splitSymbols: Bool(true),
+            functionSymbols: Text,
+            parseScientificNotation: Bool(false),
         }
         children: Value,
         planner: Plan(plan),
@@ -432,6 +437,11 @@ pub(crate) mod set_small_to_zero {
         attributes {
             // How its value is typeset, as a `<math>`'s.
             renderMode: Choice(&["inline", "display"]),
+            // How its text is read, as a `<math>`'s (ADR 0083, 0104).
+            format: Text,
+            splitSymbols: Bool(true),
+            functionSymbols: Text,
+            parseScientificNotation: Bool(false),
             threshold: Scalar,
         }
         children: Value,

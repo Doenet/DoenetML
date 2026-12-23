@@ -399,6 +399,18 @@ impl SourceReader<'_> {
             }
             other => other,
         };
+        // An entry two cells wide is a point (an entry of a sort of
+        // points, #4313), and an entry after it a coordinate.
+        if let Some(k) = plan.entries.iter().position(|x| x.width == 2) {
+            let mut read = PropType::Is(Role::ListPoint.ty());
+            for _ in &plan.entries[k + 1..] {
+                match read.entry() {
+                    Some(entry) => read = entry,
+                    None => return Typed::Unknown,
+                }
+            }
+            return Typed::Is(read);
+        }
         let Some(mut read) = read else {
             return Typed::Unknown;
         };

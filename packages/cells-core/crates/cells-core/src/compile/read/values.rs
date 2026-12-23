@@ -168,6 +168,11 @@ impl<'a> SourceReader<'a> {
             return None;
         };
         let plan = &ar.refs[p.index()];
+        // An entry two cells wide is a point (an entry of a sort of points,
+        // #4313).
+        if plan.entries.last().is_some_and(|x| x.width == 2) {
+            return Some(ValueKind::Point);
+        }
         if plan.entries.is_empty()
             && let Some((cur_t, e)) = self.static_target(ar, t, p)
         {

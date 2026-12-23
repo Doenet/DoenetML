@@ -827,20 +827,6 @@ expect:
     shows: "5 #DIV/0! 5 x #VALUE! #NAME? #ERROR! 2"
     references:
         - { ref: $s.cellC1.text, value: "= A1 + B1" }
-expectedFailures:
-    cells:
-        ref: "#2970"
-        reason: "a spreadsheet has no evaluatedCells: formulas are drawn as written and not computed (cells-unknown-prop)"
-        fails:
-            - "after the load: shows"
-            - "after the load: unexpected error cells-unknown-prop at \"$s.evaluatedCellC1\""
-            - "after the load: unexpected error cells-unknown-prop at \"$s.evaluatedCellD1\""
-            - "after the load: unexpected error cells-unknown-prop at \"$s.evaluatedCells[1][5]\""
-            - "after the load: unexpected error cells-unknown-prop at \"$s.evaluatedCellF1\""
-            - "after the load: unexpected error cells-unknown-prop at \"$s.evaluatedCellG1\""
-            - "after the load: unexpected error cells-unknown-prop at \"$s.evaluatedCellH1\""
-            - "after the load: unexpected error cells-unknown-prop at \"$s.evaluatedCellI1\""
-            - "after the load: unexpected error cells-unknown-prop at \"$s.evaluatedCellA1\""
 ```
 
 ```yaml case
@@ -869,12 +855,6 @@ expectedFailures:
         reason: "a result's text is a number, so its number is NaN"
         fails:
             - "after the load: $s.evaluatedCellB1.number is"
-    cells:
-        ref: "#3367"
-        reason: "a spreadsheet has no evaluatedCells: formulas are not computed"
-        fails:
-            - "after the load: $s.evaluatedCellB1.text is"
-            - "after the load: $s.evaluatedCellB1.number is"
 ```
 
 ```yaml case
@@ -887,15 +867,6 @@ expect:
         - { ref: "$s.evaluatedColumns[1][2].text", value: "7" }
         - { ref: "$s.evaluatedRow1[2].text", value: "6" }
         - { ref: "$s.evaluatedColumnA[2].text", value: "7" }
-expectedFailures:
-    cells:
-        ref: "#2970"
-        reason: "a spreadsheet has no evaluatedCells: formulas are not computed"
-        fails:
-            - "after the load: $s.evaluatedRows[1][2].text is"
-            - "after the load: $s.evaluatedColumns[1][2].text is"
-            - "after the load: $s.evaluatedRow1[2].text is"
-            - "after the load: $s.evaluatedColumnA[2].text is"
 ```
 
 ### spreadsheet.points-in-cells: `pointsInCells` reads each cell as a point
@@ -1529,15 +1500,12 @@ expectedFailures:
             - "after step 1 (typeText): $t.evaluatedCellB2.text is"
             - 'after step 1 (typeText): unexpected error doenet-e0057 at "<spreadsheet name=\"t\" extend=\"$s\">'
     cells:
-        ref: "#3367, #2970, #4026"
-        reason: "an extend that writes rows of its own has a grid of its own, whose cells the source's don't reach; and formulas are not computed (no evaluatedCells)"
+        ref: "#4026"
+        reason: "an extend that writes rows of its own has a grid of its own, so a shared cell's formula computes over the extend's grid, not the source's"
         fails:
             - "after the load: renders t: rows[1][2] is"
-            - "after the load: $s.evaluatedCellB1.text is"
             - "after the load: $t.evaluatedCellB1.text is"
-            - "after the load: $t.evaluatedCellB2.text is"
             - "after step 1 (typeText): $t.evaluatedCellB1.text is"
-            - "after step 1 (typeText): $t.evaluatedCellB2.text is"
 ```
 
 ```yaml case
@@ -1576,12 +1544,6 @@ expectedFailures:
             - "after the load: $u.cellA2.text is"
             - "after the load: $u.evaluatedCellB2.text is"
             - "after step 1 (typeText): $u.cellA1.text is"
-            - "after step 1 (typeText): $u.evaluatedCellB2.text is"
-    cells:
-        ref: "#3367, #2970, #4026"
-        reason: "formulas are not computed (no evaluatedCells)"
-        fails:
-            - "after the load: $u.evaluatedCellB2.text is"
             - "after step 1 (typeText): $u.evaluatedCellB2.text is"
 ```
 

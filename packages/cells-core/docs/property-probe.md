@@ -13,7 +13,7 @@ What `npm run probe -w @doenet/cells-core` finds of the schema's public properti
 | … meta                                              |    60 |      |       |
 | … style                                             |    29 |      |       |
 | properties deferred, not probed: `doenetML` (#4057) |   268 |      |       |
-| attributes refused                                  |   934 | 4847 |   19% |
+| attributes refused                                  |   910 | 4847 |   19% |
 | property references failing otherwise               |    15 |      |       |
 | attributes failing at the probe's value             |    56 |      |       |
 
@@ -31,7 +31,7 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 
 | tag                              | props missing | meta | style | echo | computed | attrs refused |
 | -------------------------------- | ------------: | ---: | ----: | ---: | -------: | ------------: |
-| `abs`                            |          6/50 |    1 |     0 |    2 |        3 |         12/28 |
+| `abs`                            |          6/50 |    1 |     0 |    2 |        3 |          8/28 |
 | `activity`                       |          1/33 |    0 |     1 |    0 |        0 |          1/34 |
 | `alert`                          |           1/8 |    0 |     0 |    0 |        1 |           0/6 |
 | `and`                            |          0/21 |    0 |     0 |    0 |        0 |         13/18 |
@@ -66,7 +66,7 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `cascade`                        |          1/11 |    0 |     1 |    0 |        0 |          0/16 |
 | `cascadeMessage`                 |          1/20 |    0 |     0 |    0 |        1 |          0/15 |
 | `case`                           |           0/8 |    0 |     0 |    0 |        0 |           1/6 |
-| `ceil`                           |          6/50 |    1 |     0 |    2 |        3 |         12/28 |
+| `ceil`                           |          6/50 |    1 |     0 |    2 |        3 |          8/28 |
 | `cell`                           |          0/18 |    0 |     0 |    0 |        0 |          0/13 |
 | `cellBlock`                      |           2/9 |    0 |     0 |    2 |        0 |           0/8 |
 | `chart`                          |         18/38 |    0 |     0 |    0 |       18 |         20/27 |
@@ -121,7 +121,7 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `feedback`                       |           0/6 |    0 |     0 |    0 |        0 |           1/6 |
 | `feedbackDefinition`             |           0/7 |    0 |     0 |    0 |        0 |           1/8 |
 | `figure`                         |          1/10 |    0 |     0 |    0 |        1 |           0/8 |
-| `floor`                          |          6/50 |    1 |     0 |    2 |        3 |         12/28 |
+| `floor`                          |          6/50 |    1 |     0 |    2 |        3 |          8/28 |
 | `footnote`                       |           1/9 |    0 |     0 |    0 |        1 |           0/6 |
 | `fractionInput`                  |          8/31 |    0 |     0 |    3 |        5 |          5/23 |
 | `function`                       |         13/52 |    0 |     0 |    0 |       13 |          3/33 |
@@ -228,7 +228,7 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `repeat`                         |           0/7 |    0 |     0 |    0 |        0 |           1/9 |
 | `repeatForSequence`              |           0/7 |    0 |     0 |    0 |        0 |          1/15 |
 | `rightHandSide`                  |         12/50 |    1 |     0 |    2 |        9 |          1/28 |
-| `round`                          |          8/52 |    1 |     0 |    2 |        5 |         12/30 |
+| `round`                          |          8/52 |    1 |     0 |    2 |        5 |          8/30 |
 | `row`                            |          0/13 |    0 |     0 |    0 |        0 |          0/12 |
 | `rq`                             |           1/8 |    0 |     0 |    0 |        1 |           1/6 |
 | `rsq`                            |           1/8 |    0 |     0 |    0 |        1 |           1/6 |
@@ -244,12 +244,12 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `selectRandomNumbers`            |          4/32 |    0 |     0 |    0 |        4 |          1/32 |
 | `sequence`                       |          0/13 |    0 |     0 |    0 |        0 |          1/18 |
 | `series`                         |          3/17 |    0 |     0 |    0 |        3 |           2/8 |
-| `setSmallToZero`                 |          6/51 |    1 |     0 |    2 |        3 |         12/29 |
+| `setSmallToZero`                 |          6/51 |    1 |     0 |    2 |        3 |          8/29 |
 | `setup`                          |           0/3 |    0 |     0 |    0 |        0 |           0/6 |
 | `shortDescription`               |           1/9 |    0 |     0 |    0 |        1 |           0/6 |
 | `shuffle`                        |           0/8 |    0 |     0 |    0 |        0 |           1/8 |
 | `sideBySide`                     |          5/12 |    0 |     0 |    0 |        5 |          0/11 |
-| `sign`                           |          6/50 |    1 |     0 |    2 |        3 |         12/28 |
+| `sign`                           |          6/50 |    1 |     0 |    2 |        3 |          8/28 |
 | `slider`                         |          2/26 |    0 |     0 |    0 |        2 |          2/24 |
 | `slopeField`                     |          0/16 |    0 |     0 |    0 |        0 |          1/16 |
 | `solution`                       |           0/8 |    0 |     0 |    0 |        0 |           0/6 |
