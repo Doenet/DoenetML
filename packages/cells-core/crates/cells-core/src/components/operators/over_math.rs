@@ -60,6 +60,55 @@ pub(crate) fn simplify_post(simplify: crate::program::Simplify, expand: bool) ->
     Post::normalized(simplify, expand)
 }
 
+/// An operator's expression as math text, with what is done to it.
+pub(crate) type Held = (ExprId, Post);
+
+/// An operator's `assumptions` as written, whether it simplifies fully,
+/// and its `expand`: what [`assuming`] takes.
+pub(crate) struct Assume<'a> {
+    pub(crate) assumptions: Option<&'a [crate::dast::NodeId]>,
+    pub(crate) full: bool,
+    pub(crate) expand: bool,
+}
+
+/// Its `assumptions` (ADR 0102), as a `<math>`'s: its expression `expr`
+/// simplified under them where it simplifies fully, as the current core's
+/// operators normalize their value (`normalizeMathExpression`), and the
+/// prop they read back as, what is written, else the blank, made only
+/// where read (ADR 0127). `full` is its expression, with what is done to
+/// it, where it simplifies fully: held as math, so it is symbolic then,
+/// over numbers too.
+pub(crate) fn assuming(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    assumptions: Option<&[crate::dast::NodeId]>,
+    full: Option<Held>,
+    expand: bool,
+    expr: Wire,
+) -> Result<(Wire, Wire)> {
+    let assumed = match assumptions {
+        Some(nodes) => Some(Source::sym_expr(ctx.lenient_math(nodes)?, Post::None)),
+        None => None,
+    };
+    let prop = match (&assumed, ctx.reads_prop("assumptions")) {
+        (_, false) => Wire::absent(),
+        (Some(a), true) => a.clone().into(),
+        (None, true) => Wire::missing(),
+    };
+    let expr = match (assumed, full) {
+        (Some(a), Some((id, post))) => {
+            let held = wiring.hidden(Source::sym_expr(id, post));
+            let a = wiring.hidden(a);
+            Wire::computed(
+                crate::program::OpSpec::Sym(crate::program::SymKind::SimplifyAssuming { expand }),
+                vec![held, a],
+            )
+        }
+        _ => expr,
+    };
+    Ok((expr, prop))
+}
+
 /// `value`: an `Evaluate` of `expr` when the element is symbolic, else
 /// `numeric`, the operator over numbers, made a hidden port of `wiring`.
 pub(crate) fn value(wiring: &mut ElemWiring, expr: Port, numeric: Wire) -> Wire {
@@ -280,7 +329,7 @@ fn one_input(
     ctx: &mut PlanCtx<'_, '_>,
     children: &ValueChildren,
     post: Option<Post>,
-) -> Result<(Wire, Wire)> {
+) -> Result<(Wire, Wire, Option<Held>)> {
     if let Some(tag) = &children.element {
         return Err(Error::Unsupported(format!(
             "a <{tag}> inside a <{}>",
@@ -289,7 +338,7 @@ fn one_input(
     }
     let read = reading(ctx, &children.nodes);
     let source = match children.value {
-        ChildValue::Blank => return Ok((Wire::absent(), Wire::absent())),
+        ChildValue::Blank => return Ok((Wire::absent(), Wire::absent(), None)),
         // Text read as a `<math>`'s own text is, with the element's
         // `format`, `splitSymbols`, `functionSymbols`,
         // `parseScientificNotation` and `referencesAreFunctionSymbols`
@@ -303,7 +352,7 @@ fn one_input(
         }
         _ => ctx.value_of(children)?,
     };
-    let expr = match post {
+    let (expr, symbolic) = match post {
         Some(post) => {
             // Spelled as its operand, so read as the operand is.
             let id = ctx.operand_expr(&source).map(|operand| {
@@ -311,11 +360,11 @@ fn one_input(
                 ctx.read_as_operand(id, operand);
                 id
             });
-            Kind::ByOperands.expr(id, post)
+            (Kind::ByOperands.expr(id, post), id.map(|id| (id, post)))
         }
-        None => Wire::absent(),
+        None => (Wire::absent(), None),
     };
-    Ok((Wire::scalar(source, GivenId::Children(0)), expr))
+    Ok((Wire::scalar(source, GivenId::Children(0)), expr, symbolic))
 }
 
 /// How far an operator over math simplifies its value, from its
@@ -379,12 +428,21 @@ pub(crate) fn plan_one_input(
     at: [Port; 2],
     numeric: impl FnOnce(Port) -> Wire,
     post: Option<Post>,
-    public: impl FnOnce(&mut ElemWiring, [Wire; 3]),
+    assume: Assume<'_>,
+    public: impl FnOnce(&mut ElemWiring, [Wire; 4]),
 ) -> Result<ElemWiring> {
     let [operand_at, expr_at] = at;
-    let (operand, expr) = one_input(ctx, children, post)?;
+    let (operand, expr, symbolic) = one_input(ctx, children, post)?;
     let mut wiring = ElemWiring::of(ctx.component_type());
+    let (expr, assumptions) = assuming(
+        ctx,
+        &mut wiring,
+        assume.assumptions,
+        symbolic.filter(|_| assume.full),
+        assume.expand,
+        expr,
+    )?;
     let value = value(&mut wiring, expr_at, numeric(operand_at));
-    public(&mut wiring, [operand, expr, value]);
+    public(&mut wiring, [operand, expr, value, assumptions]);
     Ok(wiring)
 }
