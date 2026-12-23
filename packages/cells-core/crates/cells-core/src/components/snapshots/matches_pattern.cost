@@ -2,3 +2,4 @@ a linear pattern of blanks, by each setting: cells 40 · essential 6 · constant
 named parameters: cells 33 · essential 6 · constant 21 · instrs 5 · components 4
 no pattern, a math with a blank: cells 19 · essential 0 · constant 19 · instrs 0 · components 5
 the most excluded matches, and one more: cells 75 · essential 0 · constant 75 · instrs 0 · components 3
+its excludeMatches reads back, and the compare attributes change nothing: cells 27 · essential 0 · constant 27 · instrs 0 · components 4

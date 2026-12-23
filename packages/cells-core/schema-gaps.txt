@@ -55,14 +55,11 @@
 *@markers                          #2866
 *@matchBlanks                      #2866
 *@matchByExactPositions            #2866
-*@matchCase                        #2866
-*@matchWholeWord                   #2866
 *@nearestPointAsCurve              #2866
 *@numAwardsCredited                #2866
 *@numPeriodicSetMatchesRequired    #2866
 *@numSignErrorsMatched             #2866
 *@periodic                         #2866
-*@preserveCase                     #2866
 *@referencesAreFunctionSymbols     #2866
 *@referencesAreResponses           #2866
 *@renderMode                       #2866
@@ -104,7 +101,6 @@
 *.domain                           #2866
 *.dz                               #2866
 *.effectiveRenderer                #2866
-*.excludeMatches                   #2866
 *.expand                           #2866
 *.expandSpecified                  #2866
 *.extrapolateBackwardMode          #2866
