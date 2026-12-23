@@ -106,6 +106,7 @@ component! {
 
 /// `<premise>`: an item a student matches, its content shown.
 pub(crate) mod premise {
+    use crate::compile::api::*;
     use crate::components::define::*;
 
     component! {
@@ -117,10 +118,27 @@ pub(crate) mod premise {
         flags: [container],
         props {
             hide: display,
+            // Its content's text joined, as its slot names it.
+            text: by_planner { text, derived },
         }
         attributes {
             matches: Entries,
         }
+        planner: Plan(plan),
+    }
+
+    /// Its text, its content's joined, where the document reads it (ADR 0127).
+    fn plan(ctx: &mut PlanCtx<'_, '_>) -> crate::error::Result<ElemWiring> {
+        let mut wiring = ElemWiring::of(ctx.component_type());
+        let text = if ctx.reads_prop("text") {
+            ctx.children_joined(&mut wiring)?
+                .unwrap_or(Source::Leaf(Leaf::GivenText(None)))
+                .into()
+        } else {
+            Wire::absent()
+        };
+        wiring.set_planned(Planned { text });
+        Ok(wiring)
     }
 }
 
@@ -154,7 +172,11 @@ pub(crate) mod group {
         child_types { response: MatchResponse }
         props {
             hide: display,
+            // Attributes read back as the current core shows them (ADR 0124).
+            rendered: echo("true"),
+            asList: echo("true"),
         }
+        presentation { rendered, asList }
     }
 }
 

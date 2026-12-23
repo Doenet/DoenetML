@@ -826,3 +826,25 @@ fn lists_of_texts_compare_entry_by_entry() {
     let p = doc.resolve_path("p").unwrap();
     assert_eq!(doc.rendered_text(p), "1 0.5 0.5");
 }
+
+/// A credit written by an action, an award's and a choice's, is saved
+/// and restored by a reload (#3758): each is held as a named prop.
+#[test]
+fn a_written_credit_is_saved() {
+    let src = r#"<answer name="ans"><mathInput name="x"/><award name="aw"><when>true</when></award></answer>
+        <updateValue name="uv" target="$aw.credit" newValue="0.3"/>
+        <choiceInput name="ci"><label>c</label><choice name="c">a</choice></choiceInput>
+        <updateValue name="uc" target="$c.credit" newValue="0.5"/>"#;
+    let mut doc = cells_core::testing::test_utils::load(src).unwrap();
+    for name in ["uv", "uc"] {
+        let c = doc.resolve_path(name).unwrap();
+        doc.act(c, "updateValue", &[]);
+    }
+    assert_eq!(doc.value("aw", "credit"), Some(0.3));
+    assert_eq!(doc.value("c", "credit"), Some(0.5));
+    let state = doc.save_state();
+    let mut again = cells_core::testing::test_utils::load(src).unwrap();
+    again.restore_state(&state).unwrap();
+    assert_eq!(again.value("aw", "credit"), Some(0.3));
+    assert_eq!(again.value("c", "credit"), Some(0.5));
+}
