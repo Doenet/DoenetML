@@ -30,7 +30,6 @@
 *@addControls                      #2866
 *@allowedErrorInNumbers            #2866
 *@allowedErrorIsAbsolute           #2866
-*@alwaysVisible                    #2866
 *@angleThreshold                   #2866
 *@asFileName                       #2866
 *@barWidth                         #2866

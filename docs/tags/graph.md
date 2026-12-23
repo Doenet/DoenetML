@@ -2859,12 +2859,6 @@ steps:
       expect:
           renders:
               f: { anchor: [3, 4] }
-expectedFailures:
-    cells:
-        ref: "#4237"
-        reason: "fixed isn't sent, so the fixed me is drawn as movable"
-        fails:
-            - "after the load: renders f: movable"
 ```
 
 ```yaml case
@@ -4114,21 +4108,6 @@ steps:
       expect:
           renders:
               k: { anchor: [0, 0] }
-expectedFailures:
-    cells:
-        ref: "#4253"
-        reason: "an image takes no anchor or positionFromAnchor"
-        fails:
-            - "after the load: renders im: it is"
-            - "after the load: renders k: it is"
-            - "after step 1 (drag): renders im: it is"
-            - "after step 2 (drag): renders k: it is"
-            - 'after the load: unexpected error cells-unsupported-attribute at "anchor=\"(1,2)\""'
-            - 'after the load: unexpected error cells-unsupported-attribute at "positionFromAnchor=\"lowerRight\""'
-            - 'after step 1 (drag): unexpected error cells-unsupported-attribute at "anchor=\"(1,2)\""'
-            - 'after step 1 (drag): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"lowerRight\""'
-            - 'after step 2 (drag): unexpected error cells-unsupported-attribute at "anchor=\"(1,2)\""'
-            - 'after step 2 (drag): unexpected error cells-unsupported-attribute at "positionFromAnchor=\"lowerRight\""'
 ```
 
 ```yaml case

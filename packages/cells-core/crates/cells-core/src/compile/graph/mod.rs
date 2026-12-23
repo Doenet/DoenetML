@@ -1531,6 +1531,18 @@ impl<'c> Stamp<'c> {
             Arg::Ref(p, Sel::Coord(j)) => {
                 // A point's coordinates, or a tuple's entries.
                 let (nodes, label) = self.resolve_ref(p, t, Some(2));
+                // One math whose tuple is known only as the document runs
+                // (a math input, an entry an input chooses): its entry
+                // `j + 1`, the blank past its entries (#3444).
+                if let &[Some(node)] = nodes.as_slice()
+                    && let Some(expr) = self.math_target(node)
+                {
+                    let k = self.constant(f64::from(j) + 1.0);
+                    let s = self.op(t, OpSpec::Sym(SymKind::Entry), vec![expr, k]);
+                    self.label(s, expr, &label);
+                    // A coordinate is a number.
+                    return (self.op(t, OpSpec::Sym(SymKind::Evaluate), vec![s]), None);
+                }
                 if nodes.len() < 2 || nodes.len() <= j as usize {
                     let component_type = self.c.plans.templates[t.index()].row(e).component_type;
                     self.fail(Error::ArityMismatch {
