@@ -5267,19 +5267,14 @@ expectedFailures:
 ```yaml case
 name: a prime selection's hide may follow a value, and a reference to it is hidden with it
 doenetML: |
-    <booleanInput name="h"/>
-    <p><selectPrimeNumbers name="c" from="5" to="5" hide="$h"/> <selectPrimeNumbers name="d" from="7" to="7" hide/></p>
+    <booleanInput name="h"/><booleanInput name="h2" prefill="true"/>
+    <p><selectPrimeNumbers name="c" from="5" to="5" hide="$h"/> <selectPrimeNumbers name="d" from="7" to="7" hide="$h2"/></p>
     <p>$c $d</p>
-expect: { shows: "[false] 5 5" }
+expect: { shows: "[false] [true] 5 5" }
 steps:
-    - do: setBoolean
-      name: h
-      value: true
-      expect: { shows: "[true]" }
-    - do: setBoolean
-      name: h
-      value: false
-      expect: { shows: "[false] 5 5" }
+    - { do: setBoolean, name: h, value: true, expect: { shows: "[true] [true]" } }
+    - { do: setBoolean, name: h2, value: false, expect: { shows: "[true] [false] 7 7" } }
+    - { do: setBoolean, name: h, value: false, expect: { shows: "[false] [false] 5 7 5 7" } }
 ```
 
 ### INHERITANCE-1.7: a copy takes the attributes written on its source, not those where the source sits

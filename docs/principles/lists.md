@@ -319,6 +319,32 @@ expectedFailures:
 ```
 
 ```yaml case
+name: asList false on an extend of a select of several is still read, with a deprecation warning
+variants: [1, 2]
+doenetML: |
+    <p><select name="s" numToSelect="3" type="number">175 176 177 178 179 180 181</select></p>
+    <p><select extend="$s" asList="false"/></p>
+expect:
+    shows: "«a», «b», «c» «a» «b» «c»"
+    diagnostics:
+        - { level: warning, marks: asList="false", code: doenet-w0108 }
+expectedFailures:
+    js:
+        ref: "#2845"
+        reason: "asList is read with no warning"
+        fails:
+            - 'no warning at "asList=\"false\""'
+    cells:
+        ref: "#3893"
+        reason: "an extend of a <select> is refused (cells-banned)"
+        fails:
+            - "after the load (variant 1): shows"
+            - "after the load (variant 2): shows"
+            - 'no warning at "asList=\"false\""'
+            - 'unexpected error cells-banned at "<select extend=\"$s\" asList=\"false\"/>"'
+```
+
+```yaml case
 name: asList false on a selectRandomNumbers and on a sampler is read, with a deprecation warning
 doenetML: |
     <p>|<selectRandomNumbers name="s" from="175" to="205" numToSelect="3"/>|</p>
