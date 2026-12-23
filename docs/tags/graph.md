@@ -3222,6 +3222,18 @@ steps:
       expect:
           renders:
               m: { anchor: [6, 7] }
+    - do: typeMath
+      name: ae
+      value: "(7,8)"
+      expect:
+          renders:
+              e: { anchor: [7, 8] }
+    - do: typeMath
+      name: ad
+      value: "(8,9)"
+      expect:
+          renders:
+              d: { anchor: [8, 9] }
     - do: typeText
       name: pos
       value: lowerleft
@@ -3244,6 +3256,18 @@ steps:
       expect:
           renders:
               m: { anchor: [6, 7] }
+    - do: drag
+      name: e
+      to: [0, 0]
+      expect:
+          renders:
+              e: { anchor: [7, 8] }
+    - do: drag
+      name: d
+      to: [0, 0]
+      expect:
+          renders:
+              d: { anchor: [8, 9] }
     - do: setBoolean
       name: dr
       value: true
