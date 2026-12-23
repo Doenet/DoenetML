@@ -359,7 +359,28 @@
         },
         "lock-6c1c922a0b": {
             "origin": "principles/actions.md:487",
-            "known": []
+            "known": [
+                {
+                    "diff": "dom:(page)",
+                    "issue": null,
+                    "note": "ACTIONS-1.2: an updateValue whose target can never take a change ($a+$b) is an error at load with an error box in its place; spec wins over DoenetViewer, maintainer's rule (JS violation #4120)"
+                },
+                {
+                    "diff": "dom:document",
+                    "issue": null,
+                    "note": "ACTIONS-1.2: an updateValue whose target can never take a change ($a+$b) is an error at load with an error box in its place; spec wins over DoenetViewer, maintainer's rule (JS violation #4120)"
+                },
+                {
+                    "diff": "dom:updateValue",
+                    "issue": null,
+                    "note": "ACTIONS-1.2: an updateValue whose target can never take a change ($a+$b) is an error at load with an error box in its place; spec wins over DoenetViewer, maintainer's rule (JS violation #4120)"
+                },
+                {
+                    "diff": "pixels",
+                    "issue": null,
+                    "note": "ACTIONS-1.2: an updateValue whose target can never take a change ($a+$b) is an error at load with an error box in its place; spec wins over DoenetViewer, maintainer's rule (JS violation #4120)"
+                }
+            ]
         },
         "lock-7518c5dae1": {
             "origin": "cypress/tagSpecific/problem.cy.js:1455",
@@ -381,17 +402,8 @@
             "origin": "cypress/baseComponent/renderCommas.cy.js:297",
             "known": [
                 {
-                    "diff": "dom:(page)",
-                    "issue": 4019,
-                    "note": "a text value inside math; choice, label, title and text given 3 cells; feedback children not case or else"
-                },
-                {
                     "diff": "dom:document",
                     "issue": 3960
-                },
-                {
-                    "diff": "dom:feedback",
-                    "issue": 3348
                 },
                 {
                     "diff": "dom:footnote",
@@ -399,14 +411,6 @@
                 },
                 {
                     "diff": "dom:span",
-                    "issue": 3960
-                },
-                {
-                    "diff": "dom:text",
-                    "issue": 3960
-                },
-                {
-                    "diff": "pixels",
                     "issue": 3960
                 }
             ]
@@ -505,19 +509,6 @@
             "origin": "docs/reference/group.mdx:21",
             "known": [
                 {
-                    "diff": "dom:(page)",
-                    "issue": 3845,
-                    "note": "a group of points has no default prop"
-                },
-                {
-                    "diff": "dom:document",
-                    "issue": 3960
-                },
-                {
-                    "diff": "dom:polygon",
-                    "issue": 2921
-                },
-                {
                     "diff": "pixels",
                     "issue": 3960
                 }
@@ -575,6 +566,16 @@
                 {
                     "diff": "pixels",
                     "issue": 3960
+                }
+            ]
+        },
+        "lock-5a4e2fa472": {
+            "origin": "cypress/tagSpecific/legend.cy.js:1036",
+            "known": [
+                {
+                    "diff": "pixels",
+                    "issue": 3010,
+                    "note": "0.155% of the graph, present before 08:35 and hidden by the dom records retired then; triage with P2"
                 }
             ]
         }
