@@ -835,13 +835,16 @@ impl<'c> Stamp<'c> {
             // A collection read as a value is the list of its items' values
             // (`ComponentType::value_sel`).
             None => match ty.value_sel() {
-                // A collection whose items each hold a math or a number.
+                // A collection whose items each hold a math or a number: a
+                // repeat's, one component an iteration.
                 Some(sel)
                     if ty.default_prop().is_some()
-                        || self.children(c).iter().all(|&k| {
+                        || (self.children(c).iter().all(|&k| {
                             let kt = self.component_type(k);
                             kt.math_list_ports().is_some() || kt.value_typed_by_element()
-                        }) =>
+                        }) && (!matches!(c, Comp::Elem(t, e)
+                            if matches!(self.c.plans.templates[t.index()].row(e).body, Body::Repeat { .. }))
+                            || self.children(c).len() == 1)) =>
                 {
                     Some(sel)
                 }

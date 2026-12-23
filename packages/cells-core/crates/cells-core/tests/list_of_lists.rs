@@ -122,3 +122,22 @@ fn a_value_made_from_an_empty_group_is_missing() {
     assert_eq!(codes, ["doenet-i0055"]);
     assert_eq!(doc.rendered_text(doc.resolve_path("m").unwrap()), "＿");
 }
+
+/// A repeat whose iterations each hold several components is no list of
+/// values: read as a value it is refused, as before #3822 made a repeat of
+/// one component an iteration its values' list (lists.md, a sort of a
+/// repeat's iterations of several).
+#[test]
+fn a_repeat_of_several_components_an_iteration_is_no_value() {
+    let doc = cells_core::testing::test_utils::load_unpruned(
+        r#"<p><sort name="s"><repeat for="1 2" valueName="v"><math>$v</math><math>2$v</math></repeat></sort></p>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .any(|d| d.code == "cells-no-default-prop"),
+        "{:?}",
+        doc.diagnostics()
+    );
+}
