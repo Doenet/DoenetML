@@ -3683,6 +3683,55 @@ fn a_math_inputs_typed_latex_comes_back_after_a_reload() {
     assert_eq!(p["text"], "y");
 }
 
+/// CORE-REQUESTS row 22: `maskLabel` on a graphical object and on a
+/// label drawn alone, a stand-alone label's `anchor` read by reference,
+/// and a curve's `<bezierControls alwaysVisible>`, each loading quietly
+/// and sent as the current core sends it.
+#[test]
+fn a_masked_label_an_anchored_label_and_always_visible_controls_are_sent() {
+    let doc = load(
+        r#"<graph decorative>
+             <point name="P" maskLabel>(1,2)<label>A</label></point>
+             <line name="L" maskLabel through="(0,0) (1,1)"><label>L</label></line>
+             <point name="Q">(3,4)<label>B</label></point>
+             <label name="l" maskLabel anchor="(1,2)">hi</label>
+             <curve name="c" through="(0,0) (1,1) (2,0)"><bezierControls alwaysVisible/></curve>
+             <curve name="d" through="(0,0) (1,1) (2,0)"/>
+           </graph>
+           <p name="t">$l.anchor</p>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    let t = doc.resolve_path("t").unwrap();
+    assert_eq!(doc.rendered_text(t), "(1, 2)");
+    let (v, root) = view(&doc, DisplayFlags::default());
+    for name in ["P", "L", "l"] {
+        assert_eq!(
+            props(element(&root, &v, &doc, name))["maskLabel"],
+            true,
+            "{name}"
+        );
+    }
+    assert!(
+        props(element(&root, &v, &doc, "Q"))
+            .get("maskLabel")
+            .is_none()
+    );
+    assert_eq!(
+        props(element(&root, &v, &doc, "l"))["numericalAnchor"],
+        serde_json::json!([1.0, 2.0])
+    );
+    assert_eq!(
+        props(element(&root, &v, &doc, "c"))["bezierControlsAlwaysVisible"],
+        true
+    );
+    assert!(
+        props(element(&root, &v, &doc, "d"))
+            .get("bezierControlsAlwaysVisible")
+            .is_none()
+    );
+}
+
 /// A reference that is a math over a number (a segment's length, CORE-
 /// REQUESTS row 117) is rounded inside an `<m>` and a label's LaTeX as it is
 /// drawn on its own, and as a number referred to there is.

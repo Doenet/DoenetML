@@ -1058,6 +1058,10 @@ impl<'a> Outlining<'a> {
                             || self.rd().is_value_element(component_type, n)
                             || self.rd().is_value_choice(component_type, el, n)
                             || self.rd().is_spliced_element(component_type, n)
+                            || self
+                                .rd()
+                                .case_member_nodes(&component_type.def().children, n)
+                                .is_some()
                     })
                     .collect();
                 // The elements a member of one of its groups reads as a
@@ -1069,6 +1073,21 @@ impl<'a> Outlining<'a> {
                     let mut kids =
                         self.add_children(t, Some(e), child_scope, &presentational, false);
                     let mut values = self.value_kids(t, component_type, el, &kids);
+                    // A choice of members (ADR 0135): never drawn.
+                    values.extend(
+                        kids.iter()
+                            .filter(|k| match **k {
+                                Child::Elem(x) => self
+                                    .rd()
+                                    .case_member_nodes(
+                                        &component_type.def().children,
+                                        self.outlined(t).elems[x.index()].node,
+                                    )
+                                    .is_some(),
+                                _ => false,
+                            })
+                            .cloned(),
+                    );
                     let members = self.add_children(t, Some(e), child_scope, &member_values, false);
                     values.extend(members.iter().cloned());
                     kids.extend(members);
@@ -1437,7 +1456,7 @@ impl<'a> Outlining<'a> {
         let mut at = parent;
         loop {
             if at == ROOT_SCOPE {
-                return false;
+                return self.in_member_choice(t);
             }
             let Some(el) = self.outlined(t).elems.get(at.index()) else {
                 return false;
@@ -1479,6 +1498,25 @@ impl<'a> Outlining<'a> {
                     .any(|g| g.types.contains(&ty));
             return owns || lends;
         }
+    }
+
+    /// Whether template `t` is a case of a choice of members (ADR 0135),
+    /// whose members its owner reads: `<point><conditionalContent><case
+    /// condition="$b"><constrainToGrid/></case></conditionalContent>
+    /// </point>`.
+    fn in_member_choice(&self, t: TemplateId) -> bool {
+        let Some((pt, pe)) = self.outlined(t).parent else {
+            return false;
+        };
+        let choice = &self.outlined(pt).elems[pe.index()];
+        let holder = choice.name_scope;
+        if holder == ROOT_SCOPE || choice.node == NodeId::NONE {
+            return false;
+        }
+        let owner = self.outlined(pt).elems[holder.index()].component_type;
+        self.rd()
+            .case_member_nodes(&owner.def().children, choice.node)
+            .is_some()
     }
 
     /// `doenet-w0107` for children `tags` that only their owner uses, left
