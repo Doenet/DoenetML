@@ -331,6 +331,25 @@ impl<'c> Builder<'c> {
             }
             other => self.single_component(other, plan)?,
         };
+        // A group of one collection read as a value is that collection
+        // (`<list><repeat>…</repeat></list>`, #3822).
+        let comp = match self.child_comps(comp)[..] {
+            [one]
+                if prop.is_none()
+                    && self.components.component_type[comp.index()]
+                        .value_sel()
+                        .is_none()
+                    && self.components.component_type[one.index()]
+                        .default_prop()
+                        .is_none()
+                    && self.components.component_type[one.index()]
+                        .value_sel()
+                        .is_some() =>
+            {
+                one
+            }
+            _ => comp,
+        };
         let component_type = self.components.component_type[comp.index()];
         // An error box has no props: what reads one reads the missing
         // value, as the template graph check takes it (`targets_of` there).

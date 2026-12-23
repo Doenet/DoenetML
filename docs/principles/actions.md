@@ -2968,14 +2968,13 @@ expectedFailures:
             - "after step 1 (click): shows"
             - 'after step 1 (click): no error at "<updateValue name=\"three\"'
     cells:
-        ref: "#4112, #4109"
-        reason: "no error at load, and a reload brings back the list's first written entry, 5, not 7"
+        ref: "#4112"
+        reason: "no error at load: three is a button whose click is refused with a warning"
         fails:
             - "after the load: shows"
             - 'after the load: no error at "<updateValue name=\"three\"'
             - "after step 1 (click): shows"
             - 'after step 1 (click): no error at "<updateValue name=\"three\"'
-            - "after a save and reload: <span>"
 ```
 
 ```yaml case

@@ -1507,6 +1507,10 @@ pub struct Flags {
     /// Its value can't hold a blank: a `<math>` written as its content
     /// that holds one warns at it (#3509): a `<number>`.
     pub warns_at_blank_content: bool,
+    /// Its value shows 14 digits where no display setting says otherwise,
+    /// so what it rounds to can be seen: a `<round>` (the current core's
+    /// `displayDigitsDefault: 14`).
+    pub shows_rounded_digits: bool,
     /// An element among the children it reads as a value is built, a
     /// component of it, and shows in its value as it shows in text, joined
     /// with the rest (ADR 0053, amended for `<text>`).
