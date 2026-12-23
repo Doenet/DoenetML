@@ -398,6 +398,23 @@ pub(crate) mod placement {
         ty == ComponentType::SpreadsheetPlace
     }
 
+    /// Whether `ty` is a spreadsheet's grid of places.
+    pub(crate) fn is_grid(ty: ComponentType) -> bool {
+        ty == ComponentType::SpreadsheetGrid
+    }
+
+    /// The type of a placing part: a `<cell>`, `<row>`, `<column>` or
+    /// `<cellBlock>`; none for what places nothing.
+    pub(crate) fn part_type(part: Part) -> Option<ComponentType> {
+        match part {
+            Part::Cell => Some(ComponentType::Cell),
+            Part::Row => Some(ComponentType::Row),
+            Part::Column => Some(ComponentType::Col),
+            Part::Block => Some(ComponentType::CellBlock),
+            _ => None,
+        }
+    }
+
     /// What a component is to the placement.
     #[derive(Clone, Copy, PartialEq, Eq)]
     pub(crate) enum Part {

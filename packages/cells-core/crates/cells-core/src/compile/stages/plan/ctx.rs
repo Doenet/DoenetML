@@ -1242,10 +1242,11 @@ impl<'a> PlanCtx<'_, 'a> {
         }
     }
 
-    /// Bare reference `p` to a wrapper of one as a reference to the
+    /// Bare reference `p`, an action's target, to a wrapper of one (or a
+    /// conditional content of cases of one each) as a reference to the
     /// component it stands for (ACTIONS-1.6, LISTS-2.4); None for any other.
     pub(crate) fn through_one(&mut self, p: RefId) -> Option<RefId> {
-        self.p.through_one(self.t, p)
+        self.p.target_through_one(self.t, p)
     }
 
     /// How a point is constrained to what `p` names: its type's

@@ -244,3 +244,20 @@ fn a_cells_prefill_may_hold_references() {
         doc.diagnostics()
     );
 }
+
+/// A copied range follows what is typed into its source, at a cell or a
+/// place no cell fills (ADR 0134). Typing into the copy is not taken yet,
+/// as for any cell that extends a place (#3367).
+#[test]
+fn a_copied_range_follows_what_is_typed_into_its_source() {
+    let mut doc = load(
+        r#"<spreadsheet name="s" minNumRows="2" minNumColumns="2"><row><cell>a</cell><cell>b</cell></row></spreadsheet>
+<spreadsheet name="t"><cellBlock extend="$s.rangeA1B2"/></spreadsheet>
+<text name="x">$s.cellA1 $t.cellA1 [$s.cellB2] [$t.cellB2]</text>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "x", "value"), "a a [] []");
+    assert_eq!(type_at(&mut doc, "s", 0, 0, "r"), 0);
+    assert_eq!(type_at(&mut doc, "s", 1, 1, "q"), 0);
+    assert_eq!(text(&doc, "x", "value"), "r r [q] [q]");
+}

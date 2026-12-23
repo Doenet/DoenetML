@@ -425,13 +425,6 @@ steps:
 name: an index selects the entries of a value
 doenetML: <point name="P">(3,4)</point><math name="m">((1,2),(3,4))</math><p>$P[2] $m[2][1]</p>
 expect: { shows: "(3, 4) ((1,2),(3,4)) 4 3" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a math holding a tuple of tuples can't be indexed twice (`cells-not-indexable`)"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-not-indexable at "$m[2][1]"'
 ```
 
 ```yaml case

@@ -65,7 +65,9 @@ component! {
         // child, with its math typeset.
         xLabel: by_planner { text },
         yLabel: by_planner { text },
-        grid: choice(&["none", "medium", "dense", "true=medium", "false=none", "=medium", "#numbers=xGridSpacing,yGridSpacing"]) { rendered },
+        // Read by the view, no property (a reference to it is unknown, as
+        // on the current core).
+        grid: choice(&["none", "medium", "dense", "true=medium", "false=none", "=medium", "#numbers=xGridSpacing,yGridSpacing"]) { rendered, private },
         // A grid's spacings, when given as two positive numbers (ADR 0100).
         xGridSpacing: by_planner { rendered },
         yGridSpacing: by_planner { rendered },

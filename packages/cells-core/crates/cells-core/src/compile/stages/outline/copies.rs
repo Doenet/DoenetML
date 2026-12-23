@@ -118,6 +118,11 @@ impl Outlining<'_> {
         if self.ar.refs[p.index()].prop.is_some() {
             return Ok(());
         }
+        // A spreadsheet's whole range, row, column or grid: its places,
+        // each a `<cell>` that extends one (ADR 0134).
+        if let Some(lines) = self.rd().grid_lines(&self.ar, t, p) {
+            return self.copy_grid_lines(t, e, p, lines?);
+        }
         // An extend that names nothing (warned where it is written) has
         // nothing to clone: the copy is its own children (ADR 0073).
         if self.ar.refs[p.index()].names_nothing() {
@@ -672,7 +677,16 @@ impl Outlining<'_> {
             attr: "extend".into(),
             text: self.rd().attr_text(a).unwrap_or_default(),
         })?;
-        let p = Reader::new(self.dast, &self.settled).plan_ref(&mut self.ar, t, name_scope, m)?;
+        // A `<cellBlock>`, `<row>` or `<column>` may copy a spreadsheet's
+        // whole range, row, column or grid as cells (ADR 0134).
+        {
+            use crate::components::containers::spreadsheet::placement::{Part, part_of};
+            let ty = self.outlined(t).elems[e.index()].component_type;
+            self.ar.whole_grid = matches!(part_of(ty), Part::Block | Part::Row | Part::Column);
+        }
+        let p = Reader::new(self.dast, &self.settled).plan_ref(&mut self.ar, t, name_scope, m);
+        self.ar.whole_grid = false;
+        let p = p?;
         // `<math extend="$n"/>`, `<boolean extend="$bi"/>`: a tag over an
         // extend is a place that wants its own type (ADR 0076 §4), and what
         // the referent is there is the typing stage's fit, decided here
@@ -789,6 +803,19 @@ impl Outlining<'_> {
                 return Ok(Some(p));
             }
             let held = at.and_then(|(rt_t, re)| self.rd().held_entries(&self.ar, rt_t, re));
+            // A `<math>` extending a `<mathInput list>`: a list is not one
+            // value, so it is the blank, as on the current core (LISTS-1.7,
+            // CORE-REQUESTS row 147). A copy of one is still refused.
+            if crate::components::inputs::math_input::a_math_of_a_list_is_blank(component_type, rt)
+                && !self.outlined(t).elems[e.index()].copy.unlinked()
+                && self.rd().names_a_list_value(&self.ar, t, p)
+            {
+                let r = self.ar.ref_mut(p);
+                r.steps = vec![Step::Nothing];
+                r.hops = 0;
+                self.outlined_mut(t).elems[e.index()].extend = Some(p);
+                return Ok(Some(p));
+            }
             match crate::components::types::extend_as(rt, component_type, &referent) {
                 ExtendAs::Copy => {}
                 // A math as a point or a vector reads its entries, where it
@@ -878,9 +905,62 @@ impl Outlining<'_> {
                 self.work.macros.push((t, id));
                 continue;
             }
+            // A spreadsheet's whole range, row, column or grid written in
+            // a spreadsheet: its cells, once the grids are made.
+            if self.grid_ref(t, id) {
+                self.grid_refs.push((t, id));
+                self.work.macros.push((t, id));
+                continue;
+            }
             match self.container_ref(t, id) {
                 Some(e) => self.replace_ref_child(t, id, e),
                 None => self.work.macros.push((t, id)),
+            }
+        }
+    }
+
+    /// Whether `$ref` child `id` names a spreadsheet's whole range, row,
+    /// column or grid where a spreadsheet places what it holds.
+    fn grid_ref(&self, t: TemplateId, id: RefChildId) -> bool {
+        use crate::components::containers::spreadsheet::placement::Sheet;
+        let RefChild { node: m, owner, .. } = self.outlined(t).ref_children[id.index()];
+        owner.is_some_and(|o| Sheet::of(self.outlined(t).elems[o.index()].component_type).is_some())
+            && crate::compile::read::names_whole_grid(self.dast, m)
+    }
+
+    /// Make each `$ref` child `grid_ref` found the `<cellBlock>`, `<row>`
+    /// or `<column>` of the places it names (`copy_grid_lines`), once the
+    /// grids are made. One that names no such places stays a `$ref` child,
+    /// reported where it is planned.
+    pub(super) fn make_grid_refs(&mut self) {
+        use crate::components::containers::spreadsheet::placement::part_type;
+        for (t, id) in std::mem::take(&mut self.grid_refs) {
+            let RefChild { node: m, owner, .. } = self.outlined(t).ref_children[id.index()];
+            let scope = owner.map_or(ROOT_SCOPE, |e| self.rd().child_scope(t, e));
+            let n = self.ar.refs.len();
+            self.ar.whole_grid = true;
+            let p = Reader::new(self.dast, &self.settled).plan_ref(&mut self.ar, t, scope, m);
+            self.ar.whole_grid = false;
+            let Some(lines) = p
+                .ok()
+                .and_then(|p| Some((p, self.rd().grid_lines(&self.ar, t, p)?.ok()?)))
+            else {
+                self.ar.truncate_refs(n);
+                continue;
+            };
+            let (p, lines) = lines;
+            let Some(ty) = part_type(lines.part) else {
+                continue;
+            };
+            let e = self
+                .push_elem(t, NodeId::NONE, ty, StrId::NONE, scope)
+                .expect("an element with no name is no duplicate");
+            self.replace_ref_child(t, id, e);
+            self.work.macros.retain(|&k| k != (t, id));
+            self.work.to_plan.push((t, e));
+            if let Err(error) = self.copy_grid_lines(t, e, p, lines) {
+                self.boxes
+                    .box_in_place(&self.settled.templates, &mut self.tables, t, e, error);
             }
         }
     }
@@ -893,7 +973,7 @@ impl Outlining<'_> {
             owner,
             has_index,
         } = self.outlined(t).ref_children[id.index()];
-        if has_index || self.boxes.prior.contains(&m) {
+        if self.boxes.prior.contains(&m) {
             return None;
         }
         let scope = owner.map_or(ROOT_SCOPE, |e| self.rd().child_scope(t, e));
@@ -916,6 +996,12 @@ impl Outlining<'_> {
         let target = p.and_then(|p| {
             let plan = &self.ar.refs[p.index()];
             if !plan.entries.is_empty() || plan.names_nothing() {
+                return None;
+            }
+            // An index that names one element statically (`$l[1]` of a
+            // list of components, #3163) is a copy of it; any other is
+            // read where it resolves.
+            if has_index && !plan.steps.iter().all(|s| matches!(s, Step::Elem(_))) {
                 return None;
             }
             // One outside the branches it is written in (a `$g` in a
@@ -972,6 +1058,73 @@ impl Outlining<'_> {
         self.ref_copies.insert((t, e));
         self.container_copies.push((t, e));
         Some(e)
+    }
+
+    /// Give `e`, a `<cellBlock>`, `<row>` or `<column>` extending a
+    /// spreadsheet's whole range, row, column or grid (`p`, ending at the
+    /// grid), its places as children: a `<cell>` extending each, in a
+    /// `<row>` for each line of a block. The copy then extends nothing:
+    /// it is planned from its own record and places what it holds, so it
+    /// follows the places, and what is typed into it lands on them (ADR
+    /// 0134). A row takes one line, a column one place a line.
+    fn copy_grid_lines(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        p: RefId,
+        lines: crate::compile::read::GridLines,
+    ) -> Result<()> {
+        use crate::components::containers::spreadsheet::placement::{Part, part_of, part_type};
+        let own = part_of(self.outlined(t).elems[e.index()].component_type);
+        let fits = match own {
+            Part::Block => true,
+            Part::Row => lines.lines.len() == 1,
+            Part::Column => lines.lines.iter().all(|l| l.len() == 1),
+            _ => false,
+        };
+        if !fits {
+            return Err(Error::Unsupported(format!(
+                "'${}': a <{}> of a spreadsheet's places that don't make one",
+                self.ar.ref_display(self.dast, p),
+                self.outlined(t).elems[e.index()].component_type.tag(),
+            )));
+        }
+        let (cell_ty, row_ty) = (
+            part_type(Part::Cell).expect("a cell"),
+            part_type(Part::Row).expect("a row"),
+        );
+        let item = ElemId::from_index(0);
+        let cell = |this: &mut Self, (r, c): (i64, i64)| -> ElemId {
+            let mut plan = this.ar.refs[p.index()].clone();
+            plan.steps.extend([
+                Step::Iter(IndexPlan::constant(r)),
+                Step::Elem(item),
+                Step::Iter(IndexPlan::constant(c)),
+                Step::Elem(item),
+            ]);
+            let cp = this.ar.push_ref(plan);
+            let x = this.add_synthetic(t, cell_ty, StrId::NONE);
+            this.outlined_mut(t).elems[x.index()].extend = Some(cp);
+            this.work.to_plan.push((t, x));
+            x
+        };
+        let mut made = Vec::new();
+        for line in lines.lines {
+            let cells: Vec<ElemId> = line.into_iter().map(|rc| cell(self, rc)).collect();
+            if own == Part::Block {
+                let row = self.add_synthetic(t, row_ty, StrId::NONE);
+                self.outlined_mut(t).elems[row.index()].children =
+                    cells.into_iter().map(Child::Elem).collect();
+                self.work.to_plan.push((t, row));
+                made.push(row);
+            } else {
+                made.extend(cells);
+            }
+        }
+        let el = &mut self.outlined_mut(t).elems[e.index()];
+        el.children.splice(0..0, made.into_iter().map(Child::Elem));
+        el.extend = None;
+        Ok(())
     }
 
     /// Put element `e` where `$ref` child `id` stands among its owner's

@@ -663,10 +663,6 @@ expectedFailures:
         reason: "a bare reference to a group is an error, and an extend of one is nothing"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-no-default-prop at "<number>$n</number>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<number>2$s</number>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<number>$n+1</number>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<integer>$n+0.6</integer>"'
 ```
 
 ```yaml case
@@ -687,10 +683,7 @@ expectedFailures:
             - "after the load: unexpected warning doenet-w0203 at \"$g\""
             - "after the load: unexpected error cells-unsupported at \"<text>a <group extend=\\\"$t\\\"/> b</text>\""
             - "after the load: unexpected error cells-unsupported at \"<text>a <group><text>ab</text> <text>cd</text></group> b</text>\""
-            - "after the load: unexpected error cells-no-default-prop at \"<boolean>$n = 12</boolean>\""
-            - "after the load: unexpected error cells-no-default-prop at \"<boolean>$g = xy</boolean>\""
             - "after the load: unexpected error cells-no-default-prop at \"<boolean>$b</boolean>\""
-            - "after the load: unexpected error cells-no-default-prop at \"<boolean>not ($b)</boolean>\""
             - "after the load: unexpected error cells-unsupported at \"<boolean><group extend=\\\"$n\\\"/> = 12</boolean>\""
             - "after the load: unexpected error cells-unsupported at \"<boolean><group><number>3</number><number>4</number></group> = 12</boolean>\""
 ```
@@ -2566,13 +2559,6 @@ expect: { shows: hi hi hi }
 name: a name in a list is reached through the list's extend
 doenetML: <list name="l"><math name="h">x</math> 2</list><list name="e" extend="$l"/><p>$e.h</p>
 expect: { shows: "x, 2 x, 2 x" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "$e.h is an unknown property"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$e.h"'
 ```
 
 ```yaml case
@@ -2861,17 +2847,6 @@ doenetML: |
 expect: { shows: "[x] x x x x x, x, 2 x, x, 2 x x x x x x, x, 2 | x" }
 steps:
     - { do: typeMath, name: mi, value: "y", expect: { shows: "[y] y y y y y, y, 2 y, y, 2 y y y y y y, y, 2 | y" } }
-expectedFailures:
-    cells:
-        ref: "#4437"
-        reason: "a name inside an extend of a list is an unknown property"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$e.h"'
-            - 'after the load: unexpected error cells-unknown-prop at "$e.k"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$e.h"'
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$e.k"'
 ```
 
 ```yaml case

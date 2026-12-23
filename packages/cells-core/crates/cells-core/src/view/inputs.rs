@@ -401,7 +401,7 @@ pub(crate) fn choice_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
 
 /// The places selected among `n` choices: the selected indices, as many
 /// as are live, or the one selected index.
-fn selected_places(r: &mut Reader<'_>, c: CompIdx, n: usize) -> Vec<f64> {
+pub(crate) fn selected_places(r: &mut Reader<'_>, c: CompIdx, n: usize) -> Vec<f64> {
     if r.num(c, "selectMultiple") == 1.0 {
         let cells = list_cells(r.doc, c).to_vec();
         if cells.len() < 3 * n {

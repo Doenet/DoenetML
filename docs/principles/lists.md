@@ -608,8 +608,6 @@ expectedFailures:
         ref: "#3015, #3847"
         reason: "a reference to a collect, and a repeat over one, are refused, so its entries can't be typed into"
         fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-uncopyable-type at "$col"'
             - "after step 1 (typeMath): Error"
 ```
 
@@ -3024,14 +3022,6 @@ expectedFailures:
             - 'after the load: no error at "$l[2]"'
             - 'after the load: unexpected warning doenet-w0188 at "$l[1]"'
             - 'after the load: unexpected warning doenet-w0188 at "$l[2]"'
-    cells:
-        ref: "#2957, #3015"
-        reason: "the warning is at the whole tag, and a group of several in a math is refused"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "asList"'
-            - 'after the load: unexpected warning doenet-w0108 at "<group name=\"l\" asList><number hide>1</number><number>2</'
-            - 'after the load: unexpected error cells-no-default-prop at "<math>$l</math>"'
 ```
 
 ### LISTS-2.5: a list, `<sort>` and `<shuffle>` take items of one type, decided at load
@@ -3546,12 +3536,6 @@ expect:
 name: a sort of content by its text
 doenetML: <sort sortByProp="text"><p>b</p><p>a</p></sort>
 expect: { shows: a b }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "the items are not sorted"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -3783,14 +3767,6 @@ doenetML: |
     <choiceInput name="c1" preselectChoice="1"><choice>10</choice></choiceInput><slider name="sl" initialValue="3"/><slider name="st" type="text"><text>x</text></slider><choiceInput name="ci"><choice>x</choice></choiceInput><setup><number name="n">1</number></setup>
     <p name="p1"><sort>$c1<number>9</number></sort></p><p name="p2"><sort>$sl<number>2</number></sort></p><p name="p3"><shuffle>$st<text>x</text></shuffle></p><p name="p4"><repeat for="$ci $n" valueName="v">$v</repeat></p>
 expect: { showsOf: [{ name: p1, shows: "⟦⟧" }, { name: p2, shows: "2, 3" }, { name: p3, shows: "x, x" }, { name: p4, shows: "⟦⟧" }], diagnostics: [{ level: error, marks: '<sort>$c1<number>9</number></sort>' }, { level: error, marks: 'for="$ci $n"' }] }
-expectedFailures:
-    cells:
-        ref: "#2997"
-        reason: "a slider's type is an unsupported attribute, so the shuffle has a number beside a text"
-        fails:
-            - "after the load: p3 shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<slider name=\"st\"'
-            - 'after the load: unexpected error doenet-e0076 at "<shuffle>$st<text>x</text></shuffle>"'
 ```
 
 ### LISTS-1.6: a list written as text is split by one rule: commas if there is one, spaces otherwise
@@ -4634,10 +4610,9 @@ expect:
 expectedFailures:
     cells:
         ref: "#2983"
-        reason: "an entry of a list of points reads no styleNumber: blank; and no info at a styleNumber on a point drawn as text"
+        reason: "an entry of a list of points reads no styleNumber: blank"
         fails:
             - "after the load: shows"
-            - 'after the load: no info at "styleNumber=\"2\""'
 ```
 
 ```yaml case
@@ -4905,16 +4880,6 @@ expect:
               code: doenet-w0203,
           }
         - { level: warning, marks: <m>x</m>, code: doenet-w0203 }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "`<atom>` is an unsupported tag, and a `<line>` or an `<m>` in a `<boolean>` is cells-unsupported, so the list refuses them: e0076"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "<atom symbol=\"H\"/>"'
-            - 'after the load: no warning at "<line through=\"(0,0) (1,1)\"/>"'
-            - 'after the load: no warning at "<m>x</m>"'
-            - 'after the load: unexpected error doenet-e0076 at "<list type=\"boolean\"><atom'
 ```
 
 ```yaml case
@@ -4927,16 +4892,6 @@ expect:
         - { level: warning, marks: $A, code: doenet-w0203 }
         - { level: warning, marks: $k, code: doenet-w0203 }
         - { level: warning, marks: $mm, code: doenet-w0203 }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "`<atom>` is an unsupported tag, and `$k` has no default prop: cells-no-default-prop"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "$A"'
-            - 'after the load: no warning at "$k"'
-            - 'after the load: no warning at "$mm"'
-            - 'after the load: unexpected error cells-no-default-prop at "<list type=\"boolean\">$A $k $mm'
 ```
 
 ```yaml case
@@ -5076,10 +5031,9 @@ expect:
 expectedFailures:
     cells:
         ref: "#3163"
-        reason: "an empty literal list in brackets is the blank: `($l, 7)` is (＿, 7) and `{$l}` {＿}; and no info"
+        reason: "`($l, 7)` with `l` empty is a tuple of one, (7), not 7"
         fails:
             - "after the load: shows"
-            - 'after the load: no info at "$l"'
 ```
 
 ```yaml case
@@ -5638,13 +5592,6 @@ principle: LISTS-2.3
 name: an index into a list holding a group of several reads the group
 doenetML: <list name="l"><group><math>1</math><math>x</math></group></list><p>$l[1]</p>
 expect: { shows: 1 x 1 x }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "an error at `$l[1]`: a <group> can't be copied"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-uncopyable-type at "$l[1]"'
 ```
 
 ```yaml case
@@ -5943,12 +5890,6 @@ expect:
     shows: "(1, 2), (3, 4) 3 1"
     diagnostics:
         - { level: info, marks: styleNumber="3", code: doenet-i0067 }
-expectedFailures:
-    cells:
-        ref: "#2983"
-        reason: "no info at a styleNumber written on a point drawn as text"
-        fails:
-            - 'after the load: no info at "styleNumber=\"3\""'
 ```
 
 ```yaml case
@@ -6286,12 +6227,6 @@ expect:
     shows: "(1, 2), (3, 4) 3 2"
     diagnostics:
         - { level: info, marks: styleNumber="3", code: doenet-i0067 }
-expectedFailures:
-    cells:
-        ref: "#2983"
-        reason: "no info at a styleNumber written on a point drawn as text"
-        fails:
-            - 'after the load: no info at "styleNumber=\"3\""'
 ```
 
 ```yaml case
@@ -7244,21 +7179,10 @@ expectedFailures:
         reason: "an entry has no hidden, a reference to a collect is refused, and a reference to a sort or copy of a list shows the hidden entry"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$l13[1].hidden"'
-            - 'after the load: unexpected error cells-unknown-prop at "$l13[2].hidden"'
-            - 'after the load: unexpected error cells-unknown-prop at "$l13.hide"'
             - 'after the load: unexpected error cells-path-too-deep at "$l14[1].hide"'
             - 'after the load: unexpected error cells-path-too-deep at "$l14[1].hidden"'
             - 'after the load: unexpected error cells-path-too-deep at "$l14[2].hide"'
             - 'after the load: unexpected error cells-path-too-deep at "$l14[2].hidden"'
-            - 'after the load: unexpected error cells-unknown-prop at "$l14.hide"'
-            - 'after the load: unexpected error cells-uncopyable-type at "$l15"'
-            - 'after the load: unexpected error cells-unknown-prop at "$l15[1].hidden"'
-            - 'after the load: unexpected error cells-unknown-prop at "$l15[2].hidden"'
-            - 'after the load: unexpected error cells-no-default-prop at "<math>($l15)</math>"'
-            - 'after the load: unexpected error cells-uncopyable-type at "$l16"'
-            - 'after the load: unexpected error cells-unknown-prop at "$l16[1].hidden"'
-            - 'after the load: unexpected error cells-unknown-prop at "$l16[2].hidden"'
             - 'after the load: unexpected error cells-path-too-deep at "$l17[1].hide"'
             - 'after the load: unexpected error cells-path-too-deep at "$l17[1].hidden"'
             - 'after the load: unexpected error cells-path-too-deep at "$l17[2].hide"'

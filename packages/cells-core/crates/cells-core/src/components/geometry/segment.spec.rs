@@ -113,9 +113,10 @@ spec! {
         doenet r#"<graph><lineSegment name="s" endpoints="(1, 1)" slope="1" length="$n"/></graph>
                   <number name="n">2</number>"#;
         expect { "s.point1" = (1, 1), "s.point2" = (1.0 + 2f64.sqrt(), 1.0 + 2f64.sqrt()) }
-        // The first end alone translates it.
+        // The first end alone holds the second (#3369): the length
+        // written back.
         request { "s.point1" = (0, 0) }
-        expect { "s.point2" = (2f64.sqrt(), 2f64.sqrt()), "n.value" = 2 }
+        expect { "s.point2" = (1.0 + 2f64.sqrt(), 1.0 + 2f64.sqrt()), "n.value" = 2.0 + 2f64.sqrt() }
         // The second sets the slope and length.
         request { "s.point2" = (0, -3) }
         expect { "s.point1" = (0, 0), "s.point2" = (0, -3), "s.slope" = f64::NEG_INFINITY, "n.value" = 3 }
@@ -127,9 +128,9 @@ spec! {
         // Its second end dragged: the first held, the midpoint follows.
         request { "s.point2" = (1.5, 4) }
         expect { "s.point1" = (1.5, 2), "s.point2" = (1.5, 4), "s.midpoint" = (1.5, 3) }
-        // Its first end dragged alone: it translates.
+        // Its first end dragged alone: the second held (#3369).
         request { "s.point1" = (0, 0) }
-        expect { "s.point2" = (0, 2) }
+        expect { "s.point2" = (1.5, 4), "s.midpoint" = (0.75, 2) }
     }
 
     case "one endpoint and a midpoint, offset along it" {
