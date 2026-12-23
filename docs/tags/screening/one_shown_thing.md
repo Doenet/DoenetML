@@ -29,9 +29,9 @@ silent blank for a reference the DoenetML proves can never give anything, it is 
 purpose: DIAGNOSTICS-2.7 makes it an error, which the case checks and the JavaScript core fails
 (#2674). A tag made from such a reference is a blank, with the error box after it (DIAGNOSTICS-2.7);
 the JavaScript core marks the error at the tag and draws only the box (#3886, #2674), and the cells
-core draws only the box too (#4594). Where both cores fail the part made on a tag, that part is a
-`load` step of its own, so the rest is checked on both. A select's pick, which the document leaves
-to chance, is written `«a»`.
+core draws only the box too (#4594). Where a core fails a tag made from a reference in error, that
+part is a `load` step of its own, so the rest is checked on both. A select's pick, which the
+document leaves to chance, is written `«a»`.
 
 ## [`one_shown_thing.test.ts`](../../../packages/doenetml-worker-javascript/src/test/copying/one_shown_thing.test.ts)
 

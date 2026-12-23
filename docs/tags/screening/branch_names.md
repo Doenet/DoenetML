@@ -24,9 +24,9 @@ shows and each diagnostic's level and place, and, where a test reads a
 message, quote what DIAGNOSTICS-2.3 asks it to name: the reference as written, and the tags it
 names (`<else>`, an unnamed `<conditionalContent>`, the branches' types). A message's other words
 are the code's. Each test's document is the case's, with a boolean input
-first, its several documents as the case's `load` steps; where both cores fail the part made on a
-tag, that part is a `load` step of its own, so the rest is checked on both. A tag made from a
-reference in error is a blank, with the error box after it (DIAGNOSTICS-2.7); the JavaScript core
+first, its several documents as the case's `load` steps; where a core fails a tag made from a
+reference in error, that part is a `load` step of its own, so the rest is checked on both. A tag
+made from a reference in error is a blank, with the error box after it (DIAGNOSTICS-2.7); the JavaScript core
 marks such an error at the tag and draws only the box (#3886, #2674), and the cells core draws only
 the box too (#4594). A value the document leaves to chance, a select's pick, is written `«a»`. Where a test pins a
 warning for a reference the DoenetML proves can never give anything, it is reversed on purpose:
@@ -67,7 +67,7 @@ DIAGNOSTICS-2.7 makes it an error, which the case checks and the JavaScript core
 | 612 | a name after an index into a select's picks, every option with one type, is found | principle case | `CHOICES-1.5: a name after an index into a select's picks, every option declaring one type, is found, bare and on a tag` | The test's document. |  |
 | 623 | on a tag, a name after an index into a select's picks is an error when an option lacks it or types differ | principle case | `CHOICES-1.5: on a tag, a name after an index into a select's picks is an error when an option lacks it or types differ` | The test's two documents, as the case's load step. |  |
 | 645 | a name after a conditionalContent is held to the every-case rule, and an index after it reaches into the case | principle case | `CHOICES-1.5: a name after a conditional is held to the every-case rule, bare and on a tag, and an index after it reaches into the case` | The test's four documents: a name of different types, bare and on a tag; `$cc[1].x`, an error since the cases hold different types; and a name of one type, bare and on a tag, following the case. |  |
-| 683 | a name after a name in the branches is held to the every-branch rule | principle case | `CHOICES-1.5: a name after a name in the branches is held to the every-branch rule, a select's options included` | The test's four documents, as the case's load steps. |  |
+| 683 | a name after a name in the branches is held to the every-branch rule | principle case | `CHOICES-1.5: a name after a name in the branches is held to the every-branch rule, a select's options included` | The test's four documents, as the case's load steps, the second's tag a step of its own. |  |
 | 735 | a name after a name is held to the rule through a nested conditionalContent | principle case | `CHOICES-1.5: a name after a name is held to the rule through a nested conditional` | The test's two documents. |  |
 | 772 | a property after a name in the branches is not a name, even one the document has | principle case | `CHOICES-1.5: a property after a name in the branches is the property, though a component has the property's name` | The test's document. |  |
 | 786 | a property of the container is not a name | principle case | `CHOICES-1.5: a property after a conditional is its case's, and one no case has is an error` | `$cc.value` reads the case shown. The test pins `$cc.notThere` as a warning and a blank; reversed on purpose: a property the component can't have is an error (DIAGNOSTICS-2.7), which the case checks. |  |

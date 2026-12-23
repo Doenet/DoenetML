@@ -2831,41 +2831,56 @@ expectedFailures:
 ```yaml case
 principle: DIAGNOSTICS-2.6
 name: an index after a conditional whose case holds several is an error, bare and on a tag, decided at load
-doenetML: <booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><math>1</math><math>2</math></case><else><math>3</math></else></conditionalContent><p>$cc[1]</p><math extend="$cc[1]"/>
+doenetML: <booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><math>1</math><math>2</math></case><else><math>3</math></else></conditionalContent><p>$cc[1]</p>
 expect:
-    shows: "[false] 3 ⟦⟧ ＿ ⟦⟧"
+    shows: "[false] 3 ⟦⟧"
     diagnostics:
-        - { level: error, marks: "$cc[1]", quotes: ["$cc[1]"], code: doenet-e0095 }
         - { level: error, marks: "$cc[1]", quotes: ["$cc[1]"], code: doenet-e0095 }
 steps:
     - do: setBoolean
       name: b
       value: true
       expect:
-          shows: "[true] 1 2 ⟦⟧ ＿ ⟦⟧"
+          shows: "[true] 1 2 ⟦⟧"
           diagnostics:
-              - { level: error, marks: "$cc[1]", quotes: ["$cc[1]"], code: doenet-e0095 }
               - { level: error, marks: "$cc[1]", quotes: ["$cc[1]"], code: doenet-e0095 }
     - do: reload
       expect:
-          shows: "[true] 1 2 ⟦⟧ ＿ ⟦⟧"
+          shows: "[true] 1 2 ⟦⟧"
           diagnostics:
               - { level: error, marks: "$cc[1]", quotes: ["$cc[1]"], code: doenet-e0095 }
+    - do: load
+      doenetML: <booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><math>1</math><math>2</math></case><else><math>3</math></else></conditionalContent><math extend="$cc[1]"/>
+      expect:
+          shows: "[false] 3 ＿ ⟦⟧"
+          diagnostics:
+              - { level: error, marks: "$cc[1]", quotes: ["$cc[1]"], code: doenet-e0095 }
+    - do: setBoolean
+      name: b
+      value: true
+      expect:
+          shows: "[true] 1 2 ＿ ⟦⟧"
+          diagnostics:
+              - { level: error, marks: "$cc[1]", quotes: ["$cc[1]"], code: doenet-e0095 }
+    - do: reload
+      expect:
+          shows: "[true] 1 2 ＿ ⟦⟧"
+          diagnostics:
               - { level: error, marks: "$cc[1]", quotes: ["$cc[1]"], code: doenet-e0095 }
 expectedFailures:
     js:
         ref: "#3886, #2674"
         reason: "the error of a reference on a tag is marked at the tag, and the tag is an error box, not a blank with the box after it"
         fails:
-            - 'after the load: shows'
-            - 'after the load: no error at "$cc[1]"'
-            - 'after the load: unexpected error doenet-e0095 at "<math extend=\"$cc[1]\"/>"'
-            - 'after step 1 (setBoolean): shows'
-            - 'after step 1 (setBoolean): no error at "$cc[1]"'
-            - 'after step 1 (setBoolean): unexpected error doenet-e0095 at "<math extend=\"$cc[1]\"/>"'
-            - 'after step 2 (reload): shows'
-            - 'after step 2 (reload): no error at "$cc[1]"'
-            - 'after step 2 (reload): unexpected error doenet-e0095 at "<math extend=\"$cc[1]\"/>"'
+            - 'after step 3 (load): shows'
+            - 'after step 3 (load): no error at "$cc[1]"'
+            - 'after step 3 (load): unexpected error doenet-e0095 at "<math extend=\"$cc[1]\"/>"'
+            - 'after step 4 (setBoolean): shows'
+            - 'after step 4 (setBoolean): no error at "$cc[1]"'
+            - 'after step 4 (setBoolean): unexpected error doenet-e0095 at "<math extend=\"$cc[1]\"/>"'
+            - 'after step 5 (reload): shows'
+            - 'after step 5 (reload): no error at "$cc[1]"'
+            - 'after step 5 (reload): unexpected error doenet-e0095 at "<math extend=\"$cc[1]\"/>"'
     cells:
         ref: "#4584"
         reason: "an index after a <conditionalContent> is its own error, cells-not-indexable, whose message doesn't quote the reference"
@@ -2876,30 +2891,44 @@ expectedFailures:
             - 'after step 1 (setBoolean): unexpected error cells-not-indexable at "$cc[1]"'
             - 'after step 2 (reload): no error at "$cc[1]"'
             - 'after step 2 (reload): unexpected error cells-not-indexable at "$cc[1]"'
+            - 'after step 3 (load): no error at "$cc[1]"'
+            - 'after step 3 (load): unexpected error cells-not-indexable at "$cc[1]"'
+            - 'after step 4 (setBoolean): no error at "$cc[1]"'
+            - 'after step 4 (setBoolean): unexpected error cells-not-indexable at "$cc[1]"'
+            - 'after step 5 (reload): no error at "$cc[1]"'
+            - 'after step 5 (reload): unexpected error cells-not-indexable at "$cc[1]"'
 ```
 
 ```yaml case
 name: an index after a conditional whose cases hold different types is an error, bare and on a tag
-doenetML: <booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><math>(1,2)</math></case><else><text>hi</text></else></conditionalContent><p>$cc[2]</p><math extend="$cc[2]"/>
+doenetML: <booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><math>(1,2)</math></case><else><text>hi</text></else></conditionalContent><p>$cc[2]</p>
 expect:
-    shows: "[false] hi ⟦⟧ ＿ ⟦⟧"
+    shows: "[false] hi ⟦⟧"
     diagnostics:
         - { level: error, marks: "$cc[2]", quotes: ["$cc[2]", "<math>", "<text>"], code: doenet-e0095 }
-        - { level: error, marks: "$cc[2]", quotes: ["$cc[2]", "<math>", "<text>"], code: doenet-e0095 }
+steps:
+    - do: load
+      doenetML: <booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><math>(1,2)</math></case><else><text>hi</text></else></conditionalContent><math extend="$cc[2]"/>
+      expect:
+          shows: "[false] hi ＿ ⟦⟧"
+          diagnostics:
+              - { level: error, marks: "$cc[2]", quotes: ["$cc[2]", "<math>", "<text>"], code: doenet-e0095 }
 expectedFailures:
     js:
         ref: "#3886, #2674"
         reason: "the error of a reference on a tag is marked at the tag, and the tag is an error box, not a blank with the box after it"
         fails:
-            - 'after the load: shows'
-            - 'after the load: no error at "$cc[2]"'
-            - 'after the load: unexpected error doenet-e0095 at "<math extend=\"$cc[2]\"/>"'
+            - 'after step 1 (load): shows'
+            - 'after step 1 (load): no error at "$cc[2]"'
+            - 'after step 1 (load): unexpected error doenet-e0095 at "<math extend=\"$cc[2]\"/>"'
     cells:
         ref: "#4584"
         reason: "an index after a <conditionalContent> is its own error, cells-not-indexable, whose message doesn't quote the reference"
         fails:
             - 'after the load: no error at "$cc[2]"'
             - 'after the load: unexpected error cells-not-indexable at "$cc[2]"'
+            - 'after step 1 (load): no error at "$cc[2]"'
+            - 'after step 1 (load): unexpected error cells-not-indexable at "$cc[2]"'
 ```
 
 ```yaml case
@@ -4300,11 +4329,16 @@ steps:
               - { level: error, marks: $h.x, quotes: ["$h.x", "<math>", "<text>"], code: doenet-e0094 }
               - { level: error, marks: $cc.h.x, quotes: ["$cc.h.x", "<math>", "<text>"], code: doenet-e0094 }
     - do: load
-      doenetML: <booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><group name="h"><math name="x">1</math></group></case><else><group name="h"><math name="y">2</math></group></else></conditionalContent><p>[$h.x]<math extend="$h.x"/></p>
+      doenetML: <booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><group name="h"><math name="x">1</math></group></case><else><group name="h"><math name="y">2</math></group></else></conditionalContent><p>[$h.x]</p>
       expect:
-          shows: "[false] 2 [⟦⟧] ＿ ⟦⟧"
+          shows: "[false] 2 [⟦⟧]"
           diagnostics:
               - { level: error, marks: $h.x, quotes: ["$h.x", "<else>"], code: doenet-e0093 }
+    - do: load
+      doenetML: <booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><group name="h"><math name="x">1</math></group></case><else><group name="h"><math name="y">2</math></group></else></conditionalContent><p><math extend="$h.x"/></p>
+      expect:
+          shows: "[false] 2 ＿ ⟦⟧"
+          diagnostics:
               - { level: error, marks: $h.x, quotes: ["$h.x", "<else>"], code: doenet-e0093 }
     - do: load
       doenetML: <booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><select name="t"><option><math name="x">1</math></option><option><text name="x">a</text></option></select></case><else><select name="t"><option><math name="x">1</math></option><option><math name="x">2</math></option></select></else></conditionalContent><p>[$t.x]</p>
@@ -4324,9 +4358,9 @@ expectedFailures:
         ref: "#3886, #2674"
         reason: "the error of a reference on a tag is marked at the tag, and the tag is an error box, not a blank with the box after it"
         fails:
-            - 'after step 2 (load): shows'
-            - 'after step 2 (load): no error at "$h.x"'
-            - 'after step 2 (load): unexpected error doenet-e0093 at "<math extend=\"$h.x\"/>"'
+            - 'after step 3 (load): shows'
+            - 'after step 3 (load): no error at "$h.x"'
+            - 'after step 3 (load): unexpected error doenet-e0093 at "<math extend=\"$h.x\"/>"'
     cells:
         ref: "#4594, #4600, #3045"
         reason: "a tag made from a reference that is an error by the branch rule is an error box, not the tag as ＿ with its box after it; $t.x, a name in a select's options in a case, is cells-unknown-prop; its messages quote the name ('x'), not the reference as written, and name branches by number, not by tag"
@@ -4339,11 +4373,13 @@ expectedFailures:
             - 'after step 1 (setBoolean): no error at "$cc.h.x"'
             - 'after step 1 (setBoolean): unexpected error doenet-e0094 at "$h.x"'
             - 'after step 1 (setBoolean): unexpected error doenet-e0094 at "$cc.h.x"'
-            - 'after step 2 (load): shows'
             - 'after step 2 (load): no error at "$h.x"'
             - 'after step 2 (load): unexpected error doenet-e0093 at "$h.x"'
-            - 'after step 3 (load): no error at "$t.x"'
-            - 'after step 3 (load): unexpected error cells-unknown-prop at "$t.x"'
+            - 'after step 3 (load): shows'
+            - 'after step 3 (load): no error at "$h.x"'
+            - 'after step 3 (load): unexpected error doenet-e0093 at "$h.x"'
+            - 'after step 4 (load): no error at "$t.x"'
+            - 'after step 4 (load): unexpected error cells-unknown-prop at "$t.x"'
 ```
 
 ```yaml case
@@ -4810,25 +4846,30 @@ steps:
       value: false
       expect: { shows: "[false] 2.5 [2.5] | [2.5] | 2.5 | 2.5 | [2.5] | 2 2.5" }
     - do: load
-      doenetML: <booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><number name="x">1</number></case><else><text name="x">a</text></else></conditionalContent><p>[$cc.x]<number extend="$cc.x"/></p>
+      doenetML: <booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><number name="x">1</number></case><else><text name="x">a</text></else></conditionalContent><p>[$cc.x]</p>
       expect:
-          shows: "[false] a [⟦⟧] ＿ ⟦⟧"
+          shows: "[false] a [⟦⟧]"
           diagnostics:
               - { level: error, marks: $cc.x, code: doenet-e0094 }
+    - do: load
+      doenetML: <booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><number name="x">1</number></case><else><text name="x">a</text></else></conditionalContent><p><number extend="$cc.x"/></p>
+      expect:
+          shows: "[false] a ＿ ⟦⟧"
+          diagnostics:
               - { level: error, marks: $cc.x, code: doenet-e0094 }
 expectedFailures:
     js:
-        ref: "#3886"
-        reason: "the error of a reference on a tag is marked at the tag"
+        ref: "#3886, #2674"
+        reason: "the error of a reference on a tag is marked at the tag, and the tag is an error box, not a blank with the box after it"
         fails:
-            - 'after step 6 (load): shows'
-            - 'after step 6 (load): no error at "$cc.x"'
-            - 'after step 6 (load): unexpected error doenet-e0094 at "<number extend=\"$cc.x\"/>"'
+            - 'after step 7 (load): shows'
+            - 'after step 7 (load): no error at "$cc.x"'
+            - 'after step 7 (load): unexpected error doenet-e0094 at "<number extend=\"$cc.x\"/>"'
     cells:
         ref: "#4594"
         reason: "a tag made from a reference that is an error by the branch rule is an error box, not the tag as ＿ with its box after it"
         fails:
-            - 'after step 6 (load): shows'
+            - 'after step 7 (load): shows'
 ```
 
 ```yaml case
