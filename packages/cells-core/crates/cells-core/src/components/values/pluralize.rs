@@ -49,6 +49,9 @@ component! {
     attributes {
         pluralForm: Text,
         basedOnNumber: Scalar,
+        // Whether its text is LaTeX, as its `math` reads it, as a
+        // `<text>`'s.
+        isLatex: Bool(false),
     }
     children: Value,
     planner: Plan(plan),
@@ -94,7 +97,8 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             )
         }
     };
-    let (math, number) = super::text::math_of_text(ctx, &mut wiring, at.value);
+    let is_latex = Attrs::of(ctx.record()).isLatex;
+    let (math, number) = super::text::math_of_text(ctx, &mut wiring, at.value, is_latex);
     wiring.set_planned(Planned {
         value,
         basedOnNumber: based_on_number,

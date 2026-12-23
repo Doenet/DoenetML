@@ -51,7 +51,26 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let at = Props::PORTS;
     let attrs = Attrs::of(ctx.record());
     let mut wiring = ElemWiring::of(ctx.component_type());
-    let expr = match held(ctx, &mut wiring, &attrs.children)? {
+    // Its text read as a `<math>`'s, with the references its
+    // `referencesAreFunctionSymbols` names function symbols (#2986).
+    let children = &attrs.children;
+    let ref_functions = match children.value {
+        ChildValue::Text { .. } | ChildValue::Math if children.element.is_none() => {
+            ctx.ref_function_symbols(&children.nodes)
+        }
+        _ => Vec::new(),
+    };
+    let held = if ref_functions.is_empty() {
+        held(ctx, &mut wiring, children)?
+    } else {
+        let opts = crate::sym::ParseOpts {
+            ref_functions,
+            ..Default::default()
+        };
+        let id = ctx.math_read_with(&children.nodes, opts)?;
+        Some(wiring.hidden(Source::sym_expr(id, crate::program::Post::None)))
+    };
+    let expr = match held {
         Some(held) => Wire::computed(OpSpec::Sym(SymKind::SetToList), vec![held]),
         None => Wire::absent(),
     };

@@ -1296,21 +1296,7 @@ expectedFailures:
         ref: "#2992, #4455"
         reason: "a comparison in an award of a boolean answer is refused, and the answer is an error; an award that is a missing boolean credits an unchecked box"
         fails:
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"bw\"'
-            - 'after step 1 (submit): unexpected error cells-unsupported at "<answer name=\"bw\"'
-            - 'after step 2 (submit): unexpected error cells-unsupported at "<answer name=\"bw\"'
-            - 'after step 3 (submit): unexpected error cells-unsupported at "<answer name=\"bw\"'
-            - 'after step 4 (submit): unexpected error cells-unsupported at "<answer name=\"bw\"'
-            - 'after step 5 (submit): unexpected error cells-unsupported at "<answer name=\"bw\"'
             - "after step 6 (submit): p1 shows"
-            - 'after step 6 (submit): unexpected error cells-unsupported at "<answer name=\"bw\"'
-            - 'after step 7 (typeText): unexpected error cells-unsupported at "<answer name=\"bw\"'
-            - 'after step 8 (submit): unexpected error cells-unsupported at "<answer name=\"bw\"'
-            - 'after step 9 (submit): unexpected error cells-unsupported at "<answer name=\"bw\"'
-            - 'after step 10 (typeText): unexpected error cells-unsupported at "<answer name=\"bw\"'
-            - 'after step 11 (submit): unexpected error cells-unsupported at "<answer name=\"bw\"'
-            - 'after step 12 (submit): unexpected error cells-unsupported at "<answer name=\"bw\"'
-            - "after step 13 (submit): Error"
 ```
 
 ```yaml case
@@ -1560,14 +1546,6 @@ doenetML: |
 expect: { showsOf: [{ name: p, shows: "(1,2), ＿|＿" }, { name: s, shows: "＿" }] }
 steps:
     - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "(1,2), (3,4)|(3,4)" }, { name: s, shows: "(3,4)" }] } }
-expectedFailures:
-    cells:
-        ref: "#3445"
-        reason: "a list of vectors is unsupported"
-        fails:
-            - "after step 1 (setBoolean): s shows"
-            - 'after the load: unexpected error cells-unknown-prop at "<vector name=\"v\" extend=\"$q[2]\"/>"'
-            - 'after step 1 (setBoolean): unexpected error cells-unknown-prop at "<vector name=\"v\" extend=\"$q[2]\"/>"'
 ```
 
 ```yaml case
@@ -1598,6 +1576,13 @@ expectedFailures:
         ref: "#4378, #4477, #3837"
         reason: "a property of the blank entry, and a copy of it, is NaN, and a paragraph's text is unknown when it holds a repeat"
         fails:
+            - "after the load: x shows"
+            - "after the load: c shows"
+            - "after step 1 (typeMath): c shows"
+            - "after step 2 (reload): c shows"
+            - 'after the load: unexpected warning cells-unsupported at "<p name=\"u\"'
+            - 'after step 1 (typeMath): unexpected warning cells-unsupported at "<p name=\"u\"'
+            - 'after step 2 (reload): unexpected warning cells-unsupported at "<p name=\"u\"'
             - 'after the load: x shows'
             - 'after the load: c shows'
             - 'after the load: unexpected warning cells-unsupported at "<p name=\"u\"><repeat for=\"$a\" valueName=\"e\">$e</repeat></p>"'
@@ -1988,28 +1973,14 @@ expectedFailures:
         ref: "#4284, #2674, #4466"
         reason: "the maxNumber from an input is refused, so the list keeps every entry; the list holding $m[1] is refused (cells-bad-math); no error at $m[1] and $m[2], and no info at $l[$k]"
         fails:
-            - "after the load: $r2.numItems is"
-            - "after the load: $r2[2] is"
-            - 'after the load: no error at "$m[1]"'
-            - 'after the load: no error at "$m[2]"'
             - 'after the load: unexpected error cells-banned at "<list name=\"l\" type=\"number\" maxNumber=\"$max\">1 2 3</list>"'
-            - 'after the load: unexpected error cells-bad-math at "<list name=\"r2\" type=\"math\">$m[1] x $m[2]</list>"'
             - "after step 1 (typeMath): p1 shows"
-            - 'after step 1 (typeMath): no error at "$m[1]"'
-            - 'after step 1 (typeMath): no error at "$m[2]"'
             - 'after step 1 (typeMath): unexpected error cells-banned at "<list name=\"l\" type=\"number\" maxNumber=\"$max\">1 2 3</list>"'
             - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$l[$k]"'
-            - 'after step 1 (typeMath): unexpected error cells-bad-math at "<list name=\"r2\" type=\"math\">$m[1] x $m[2]</list>"'
-            - 'after step 2 (typeMath): no error at "$m[1]"'
-            - 'after step 2 (typeMath): no error at "$m[2]"'
             - 'after step 2 (typeMath): unexpected error cells-banned at "<list name=\"l\" type=\"number\" maxNumber=\"$max\">1 2 3</list>"'
-            - 'after step 2 (typeMath): unexpected error cells-bad-math at "<list name=\"r2\" type=\"math\">$m[1] x $m[2]</list>"'
             - "after step 3 (typeMath): p1 shows"
-            - 'after step 3 (typeMath): no error at "$m[1]"'
-            - 'after step 3 (typeMath): no error at "$m[2]"'
             - 'after step 3 (typeMath): unexpected error cells-banned at "<list name=\"l\" type=\"number\" maxNumber=\"$max\">1 2 3</list>"'
             - 'after step 3 (typeMath): unexpected info doenet-i0054 at "$l[$k]"'
-            - 'after step 3 (typeMath): unexpected error cells-bad-math at "<list name=\"r2\" type=\"math\">$m[1] x $m[2]</list>"'
 ```
 
 ```yaml case
@@ -2364,13 +2335,6 @@ steps:
               - { name: n, shows: "3|7|4|NaN" }
               - { name: g, shows: "3|2|4" }
               - { name: t, shows: "hi|3|none|3|x 3 y" }
-expectedFailures:
-    cells:
-        ref: "#4491"
-        reason: "valueOnBlank isn't used by a math or an integer of a response"
-        fails:
-            - "after the load: g shows"
-            - "after step 2 (typeMath): g shows"
 ```
 
 ```yaml case
@@ -3447,10 +3411,10 @@ expectedFailures:
         ref: "#2992"
         reason: "a <when> in an award of a boolean answer is refused"
         fails:
-            - "after the load: shows"
+            - 'after the load: shows'
             - 'no warning at "$b'
-            - 'unexpected error cells-unsupported at "<answer name=\"a\"><booleanInput name=\"bi\"/'
             - 'after step 1 (setBoolean): Error: "bi" does not resolve: notFound'
+            - 'after the load: unexpected error cells-bad-math at "<answer name=\"a\"><booleanInput name=\"bi\"/><award><when>$bi = not ($b = 1)</when></award>'
 ```
 
 ```yaml case
@@ -4448,12 +4412,6 @@ expect:
         - { name: b, shows: "3 x + 2 y + z 7" }
         - { name: c, shows: "NaN 7" }
         - { name: d, shows: "\\frac{\\frac{6}{2} + 17 + 1}{3} 3" }
-expectedFailures:
-    cells:
-        ref: "#3645"
-        reason: "NaN is shown \\mathrm{NaN}"
-        fails:
-            - "after the load: c shows"
 ```
 
 ```yaml case
@@ -4523,39 +4481,7 @@ expectedFailures:
         ref: "#2987"
         reason: "an operator has no isNumber"
         fails:
-            - "after the load: $fsum.isNumber is"
-            - "after the load: $gsum.isNumber is"
-            - "after the load: $nsum.isNumber is"
-            - "after the load: $fproduct.isNumber is"
-            - "after the load: $gproduct.isNumber is"
-            - "after the load: $nproduct.isNumber is"
-            - "after the load: $fmean.isNumber is"
-            - "after the load: $gmean.isNumber is"
-            - "after the load: $nmean.isNumber is"
-            - "after the load: $fvariance.isNumber is"
-            - "after the load: $gvariance.isNumber is"
-            - "after the load: $nvariance.isNumber is"
-            - "after the load: $fvariancep.isNumber is"
             - "after the load: $gvariancep.isNumber is"
-            - "after the load: $nvariancep.isNumber is"
-            - "after the load: $fsd.isNumber is"
-            - "after the load: $gsd.isNumber is"
-            - "after the load: $nsd.isNumber is"
-            - "after the load: $fsdp.isNumber is"
-            - "after the load: $gsdp.isNumber is"
-            - "after the load: $nsdp.isNumber is"
-            - "after the load: $fmin.isNumber is"
-            - "after the load: $gmin.isNumber is"
-            - "after the load: $nmin.isNumber is"
-            - "after the load: $fmax.isNumber is"
-            - "after the load: $gmax.isNumber is"
-            - "after the load: $nmax.isNumber is"
-            - "after the load: $fmod.isNumber is"
-            - "after the load: $gmod.isNumber is"
-            - "after the load: $nmod.isNumber is"
-            - "after the load: $hvariancep.isNumber is"
-            - "after the load: $fcount.isNumber is"
-            - "after the load: $gcount.isNumber is"
 ```
 
 ```yaml case
@@ -4616,28 +4542,7 @@ expectedFailures:
         ref: "#2987"
         reason: "an operator has no isNumber"
         fails:
-            - "after the load: $ssum.isNumber is"
-            - "after the load: $tsum.isNumber is"
-            - "after the load: $sproduct.isNumber is"
-            - "after the load: $tproduct.isNumber is"
-            - "after the load: $smean.isNumber is"
-            - "after the load: $tmean.isNumber is"
-            - "after the load: $svariance.isNumber is"
-            - "after the load: $tvariance.isNumber is"
-            - "after the load: $svariancep.isNumber is"
             - "after the load: $tvariancep.isNumber is"
-            - "after the load: $ssd.isNumber is"
-            - "after the load: $tsd.isNumber is"
-            - "after the load: $ssdp.isNumber is"
-            - "after the load: $tsdp.isNumber is"
-            - "after the load: $smin.isNumber is"
-            - "after the load: $tmin.isNumber is"
-            - "after the load: $smax.isNumber is"
-            - "after the load: $tmax.isNumber is"
-            - "after the load: $tmod.isNumber is"
-            - "after the load: $smod.isNumber is"
-            - "after the load: $rvariancep.isNumber is"
-            - "after the load: $scount.isNumber is"
 ```
 
 ```yaml case
@@ -4690,42 +4595,6 @@ expect:
         - { ref: $umod.isNumber, value: false }
         - { ref: $wmod.isNumber, value: true }
         - { ref: $ucount.isNumber, value: true }
-expectedFailures:
-    cells:
-        ref: "#3645, #2987"
-        reason: "NaN is shown \\mathrm{NaN}, and an operator has no isNumber"
-        fails:
-            - "after the load: psum shows"
-            - "after the load: pproduct shows"
-            - "after the load: pmean shows"
-            - "after the load: pvariance shows"
-            - "after the load: pvariancep shows"
-            - "after the load: psd shows"
-            - "after the load: psdp shows"
-            - "after the load: pmin shows"
-            - "after the load: pmax shows"
-            - "after the load: pmod shows"
-            - "after the load: $usum.isNumber is"
-            - "after the load: $wsum.isNumber is"
-            - "after the load: $uproduct.isNumber is"
-            - "after the load: $wproduct.isNumber is"
-            - "after the load: $umean.isNumber is"
-            - "after the load: $wmean.isNumber is"
-            - "after the load: $uvariance.isNumber is"
-            - "after the load: $wvariance.isNumber is"
-            - "after the load: $uvariancep.isNumber is"
-            - "after the load: $wvariancep.isNumber is"
-            - "after the load: $usd.isNumber is"
-            - "after the load: $wsd.isNumber is"
-            - "after the load: $usdp.isNumber is"
-            - "after the load: $wsdp.isNumber is"
-            - "after the load: $umin.isNumber is"
-            - "after the load: $wmin.isNumber is"
-            - "after the load: $umax.isNumber is"
-            - "after the load: $wmax.isNumber is"
-            - "after the load: $umod.isNumber is"
-            - "after the load: $wmod.isNumber is"
-            - "after the load: $ucount.isNumber is"
 ```
 
 ```yaml case
@@ -4783,39 +4652,6 @@ expect:
         - { ref: $emod.isNumber, value: false }
         - { ref: $vmod.isNumber, value: false }
         - { ref: $xmod.isNumber, value: false }
-expectedFailures:
-    cells:
-        ref: "#2987"
-        reason: "an operator has no isNumber"
-        fails:
-            - "after the load: $esum.isNumber is"
-            - "after the load: $vsum.isNumber is"
-            - "after the load: $xsum.isNumber is"
-            - "after the load: $eproduct.isNumber is"
-            - "after the load: $vproduct.isNumber is"
-            - "after the load: $xproduct.isNumber is"
-            - "after the load: $emean.isNumber is"
-            - "after the load: $vmean.isNumber is"
-            - "after the load: $xmean.isNumber is"
-            - "after the load: $evariance.isNumber is"
-            - "after the load: $vvariance.isNumber is"
-            - "after the load: $xvariance.isNumber is"
-            - "after the load: $evariancep.isNumber is"
-            - "after the load: $vvariancep.isNumber is"
-            - "after the load: $xvariancep.isNumber is"
-            - "after the load: $esd.isNumber is"
-            - "after the load: $vsd.isNumber is"
-            - "after the load: $xsd.isNumber is"
-            - "after the load: $esdp.isNumber is"
-            - "after the load: $vsdp.isNumber is"
-            - "after the load: $xsdp.isNumber is"
-            - "after the load: $vmin.isNumber is"
-            - "after the load: $xmin.isNumber is"
-            - "after the load: $vmax.isNumber is"
-            - "after the load: $xmax.isNumber is"
-            - "after the load: $emod.isNumber is"
-            - "after the load: $vmod.isNumber is"
-            - "after the load: $xmod.isNumber is"
 ```
 
 ---
