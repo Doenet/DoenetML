@@ -322,6 +322,10 @@ pub(super) const fn aggregate(name: &'static str, op: AggOp, over: Collection) -
                     Collection::PlacedCells
                 )
                 | (AggOp::Texts, Collection::Iterations)
+                | (
+                    AggOp::Values { .. },
+                    Collection::Iterations | Collection::Gathered
+                )
         ),
         "an aggregate's operator does not fit its collection"
     );
@@ -2452,6 +2456,13 @@ macro_rules! component {
     };
     (@prop attr_or $name:ident ($or:ident)) => {
         $crate::components::define::attr_or(stringify!($name), stringify!($or))
+    };
+    (@prop aggregate $name:ident ($op:ident { $($f:tt)* }, $over:ident)) => {
+        $crate::components::define::aggregate(
+            stringify!($name),
+            $crate::components::AggOp::$op { $($f)* },
+            $crate::components::Collection::$over,
+        )
     };
     (@prop aggregate $name:ident ($op:ident, $over:ident)) => {
         $crate::components::define::aggregate(

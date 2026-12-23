@@ -1527,6 +1527,14 @@ impl ComponentType {
         self.def().flags.copyable
     }
 
+    /// Whether it gathers components it copies (a `<collect>`): a bare
+    /// reference to one shows copies of what it gathers (CORE-REQUESTS
+    /// row 97).
+    pub fn gathers(self) -> bool {
+        self.aggregate_prop(AggOp::Count, Collection::Gathered)
+            .is_some()
+    }
+
     /// Containers whose children are rendered; `extend` copies them deeply.
     pub fn container(self) -> bool {
         self.def().flags.container
@@ -1703,9 +1711,31 @@ impl ComponentType {
     pub fn value_sel(self) -> Option<PropSel> {
         match self.default_prop() {
             Some(_) => self.default_sel(),
-            None if self.def().machinery == Some(Machinery::Collect) => self.resolve_prop("values"),
-            None => None,
+            // A collection's list of its items' values, as its table
+            // declares it.
+            None => (0..self.prop_defs().len())
+                .find(|&pi| {
+                    matches!(
+                        self.prop_defs()[pi].from,
+                        PropFrom::Aggregate(Aggregate {
+                            op: AggOp::Values { first: None },
+                            over: Collection::Gathered | Collection::Iterations,
+                        })
+                    )
+                })
+                .and_then(|pi| self.resolve_prop(self.prop_defs()[pi].name)),
         }
+    }
+
+    /// Whether the value a reference reads of this type is one the element
+    /// types, a math or a number as it is written (a `mathValue`).
+    pub fn value_typed_by_element(self) -> bool {
+        self.plays(Role::MathValue)
+            || self.default_prop().is_some_and(|name| {
+                self.prop_type(name)
+                    .map_or_else(|| PropType::Is(self).value_kind(), |pt| pt.value_kind())
+                    .is_none()
+            })
     }
 
     /// Where a math list reads an item of this type (`SymKind::ListOfMath`):
@@ -1713,6 +1743,9 @@ impl ComponentType {
     /// value's. None for a text, boolean or point.
     pub fn math_list_ports(self) -> Option<(Option<usize>, usize)> {
         use crate::compile::api::ValueKind as K;
+        if self.value_typed_by_element() {
+            return None;
+        }
         let name = self.default_prop()?;
         let value = self.prop_index(name)?;
         // By what its value is to an author: a text input's is a text, a

@@ -483,7 +483,6 @@ impl ComponentType {
             | CascadeMessage
             | Group
             | Select
-            | RepeatFor
             | RepeatForTypedSequence
             | Point
             | Endpoint
@@ -595,6 +594,14 @@ impl ComponentType {
                 ("width", Is(Number)),
                 ("youtube", Is(Text)),
                 ("source", Is(Text)),
+                // What its player reports (#3002).
+                ("stateCode", Is(Integer)),
+                ("state", Is(Text)),
+                ("time", Is(Number)),
+                ("duration", Is(Number)),
+                ("secondsWatched", Is(Number)),
+                ("fractionWatched", Is(Number)),
+                ("segments", ListOf(Number)),
             ],
 
             Graph => &[
@@ -1201,6 +1208,7 @@ impl ComponentType {
                 ("hidden", Is(Boolean)),
             ],
             Collect => &[("values", Is(Math))],
+            RepeatFor => &[("values", Is(Math))],
             Case => &[("active", Is(Boolean))],
             RepeatForSequence => &[
                 ("from", Is(Number)),
@@ -1213,6 +1221,7 @@ impl ComponentType {
                 ("lengthFromTo", Is(Integer)),
                 ("lengthFloor", Is(Integer)),
                 ("lengthNonNeg", Is(Integer)),
+                ("values", Is(Math)),
             ],
             FunctionIterates => &[
                 ("numIterates", Is(Integer)),

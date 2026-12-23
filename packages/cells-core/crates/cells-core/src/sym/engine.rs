@@ -203,7 +203,11 @@ impl Engine {
         let text_of = |latex: &str| -> Option<String> {
             let mut p = me::LatexToAst::new(latex_options());
             let wrapped = super::latex_input::wrap_words(latex, true, false);
-            let e = p.convert(&wrapped).ok().map(me::expr::flatten)?;
+            let e = p
+                .convert(&wrapped)
+                .ok()
+                .map(|e| super::parse_opts::with_empty_sets_written(e, latex))
+                .map(me::expr::flatten)?;
             Some(display.text(&e))
         };
         let blanked = latex.replace(super::MATH_BLANK_LATEX, "\u{ff3f}");
@@ -244,6 +248,7 @@ impl Engine {
         } else {
             let mut p = me::LatexToAst::new(latex_options());
             p.convert(&super::latex_input::wrap_words(latex, true, false))
+                .map(|e| super::parse_opts::with_empty_sets_written(e, latex))
                 .map(me::expr::flatten)
                 .unwrap_or(Expr::Blank)
         };
@@ -256,6 +261,7 @@ impl Engine {
         }
         self.parser
             .convert(&super::workarounds::regroup_powers(text))
+            .map(|e| super::parse_opts::with_empty_sets_written(e, text))
             .map_err(|e| e.to_string())
     }
 
