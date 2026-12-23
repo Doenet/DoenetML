@@ -119,6 +119,24 @@ impl Engine {
         self.push(e)
     }
 
+    /// A coordinate as math, for arithmetic on coordinates one of which
+    /// is a symbolic number (ADR 0139): its math, or a finite number; none
+    /// for any other NaN or infinity.
+    pub(crate) fn coordinate_expr(&self, x: f64) -> Option<Expr> {
+        match crate::program::symbolic_handle(x) {
+            Some(h) => Some(self.exprs[h as usize].clone()),
+            None if x.is_finite() => Some(number(x)),
+            None => None,
+        }
+    }
+
+    /// `e` simplified as the current core simplifies arithmetic on
+    /// coordinates (`Vector.js`: `tailX.add(x).simplify()`), as a symbolic
+    /// number.
+    pub(crate) fn coordinate_value(&mut self, e: &Expr) -> f64 {
+        crate::program::symbolic(self.push(me::simplify(e)).get())
+    }
+
     /// Bring a builder tree in. Cell leaves are kept as leaves, by number:
     /// only a tree whose leaves are cells makes a template `instantiate`
     /// can fill.

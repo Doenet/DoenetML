@@ -75,12 +75,17 @@ fn a_symbolic_number_never_survives_arithmetic() {
     for name in ["plus", "times", "neg", "pow", "sin", "diff"] {
         plain_nan(&doc, name, "value");
     }
-    // A vector's head is its tail plus its displacement; a segment's
-    // measures are a vector operator.
-    plain_nan(&doc, "V", "headX");
-    // A vector operator passes a tail on as it is, and computes the head.
+    // A vector's head is its tail plus its displacement: made as math, a
+    // new expression, not `a`'s bits passed on; its tail passed on as it
+    // is.
+    let head = |doc: &Document, v: &str| {
+        let x = values(doc, v, "headX")[0];
+        symbolic_handle(x).map(|k| doc.math.engine.text(cells_core::sym::Handle::new(k)))
+    };
+    assert_eq!(head(&doc, "V").as_deref(), Some("a + 1"));
     assert!(symbolic_handle(values(&doc, "W", "tailX")[0]).is_some());
-    plain_nan(&doc, "W", "headX");
+    assert_eq!(head(&doc, "W").as_deref(), Some("a + 1"));
+    // A segment's measures are a vector operator with no math form.
     plain_nan(&doc, "S", "length");
     plain_nan(&doc, "S", "slope");
     // A point moved keeps no symbolic number.
