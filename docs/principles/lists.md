@@ -4745,13 +4745,6 @@ expect: { shows: "hi, x" }
 name: a label written in a list of texts is its text, as in a `<text>`
 doenetML: <list type="text"><label>hi</label> x</list>
 expect: { shows: "hi, x" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "`<text><label>hi</label></text>` shows nothing, so the list leaves the label out (`e0076`)"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error doenet-e0076 at "<list type=\"text\"><label>hi</label>'
 ```
 
 ```yaml case
@@ -5092,10 +5085,9 @@ expect:
 expectedFailures:
     cells:
         ref: "#3163"
-        reason: "an empty literal list in brackets is the blank: `($l, 7)` is (＿, 7) and `{$l}` {＿}; and no info"
+        reason: "`($l, 7)` with `l` empty is a tuple of one, (7), not 7"
         fails:
             - "after the load: shows"
-            - 'after the load: no info at "$l"'
 ```
 
 ```yaml case

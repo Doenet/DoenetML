@@ -171,3 +171,22 @@ fn a_lines_coefficients_read_by_their_names() {
     );
     assert_eq!(text(&doc, "p"), "-2 1 0");
 }
+
+/// A parabola's parameter range reads as the current core gives it: the
+/// whole line.
+#[test]
+fn a_parabolas_parameter_range_reads_back() {
+    let doc = load(
+        r#"<graph><shortDescription>G</shortDescription><parabola name="q"/></graph>
+        <p name="p">$q.parMin $q.parMax</p>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .all(|d| !d.code.starts_with("cells-")),
+        "{:?}",
+        doc.diagnostics()
+    );
+    assert_eq!(text(&doc, "p"), "-∞ ∞");
+}
