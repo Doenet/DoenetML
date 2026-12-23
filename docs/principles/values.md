@@ -2445,9 +2445,7 @@ expectedFailures:
         ref: "#4491"
         reason: "valueOnBlank isn't used by a math or an integer of a response"
         fails:
-            - "after the load: m shows"
             - "after the load: g shows"
-            - "after step 2 (typeMath): m shows"
             - "after step 2 (typeMath): g shows"
 ```
 
@@ -2554,14 +2552,10 @@ expectedFailures:
         fails:
             - "after the load: m shows"
             - "after the load: n shows"
-            - "after the load: r shows"
-            - "after the load: b shows"
             - "after the load: k shows"
             - 'after the load: unexpected error doenet-e0065 at "<integer extend=\"$mi\" valueOnBlank=\"4\"/>"'
             - "after step 1 (reload): m shows"
             - "after step 1 (reload): n shows"
-            - "after step 1 (reload): r shows"
-            - "after step 1 (reload): b shows"
             - "after step 1 (reload): k shows"
             - 'after step 1 (reload): unexpected error doenet-e0065 at "<integer extend=\"$mi\" valueOnBlank=\"4\"/>"'
             - 'after step 2 (typeText): unexpected error doenet-e0065 at "<integer extend=\"$mi\" valueOnBlank=\"4\"/>"'

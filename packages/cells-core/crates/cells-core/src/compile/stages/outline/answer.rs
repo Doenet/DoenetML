@@ -701,6 +701,39 @@ impl Outlining<'_> {
                         .push((x, tb, refs));
                     continue;
                 }
+                // A `<conditionalContent>` written in it, its cases one
+                // element each of one type: a response of the shown one's
+                // value (#3680); cases of several types are an error at it
+                // (CHOICES-1.5).
+                if let Body::Choice(cid) = el.body
+                    && el.written() != NodeId::NONE
+                    && self.settled.choices[cid.index()].reactive
+                {
+                    if self.rd().reactive_choice_of_ones(t, x).is_some() {
+                        let p = self.ar.push_ref(RefPlan::made(
+                            0,
+                            vec![Step::Elem(x), Step::Iface(cid, Box::new([]))],
+                            None,
+                            RefDisplay::Spelled(
+                                "(the <conditionalContent> it considers a response)".into(),
+                            ),
+                        ));
+                        if let Some(key) = self.value_key(t, p) {
+                            named.push((key, p, true));
+                        }
+                    } else if let Some(kinds) = self.rd().case_types(t, x)
+                        && !self.tables[t.index()].is_box(x)
+                    {
+                        self.boxes.box_in_place(
+                            &self.settled.templates,
+                            &mut self.tables,
+                            t,
+                            x,
+                            Error::ResponseTypesInCases { kinds },
+                        );
+                    }
+                    continue;
+                }
                 if el.written() == NodeId::NONE
                     || el.component_type.structure_kind().is_some()
                     || el.component_type.default_prop().is_none()
@@ -726,7 +759,16 @@ impl Outlining<'_> {
             let p = Reader::new(self.dast, &self.settled).plan_ref(&mut self.ar, t, scope, n)?;
             if let Some((key, _)) = self.rd().input_named(&self.ar, t, p) {
                 also.push((key, considered.contains(&scope)));
-            } else if let Some(key) = self.value_key(t, p) {
+                continue;
+            }
+            // A `<conditionalContent>` named, its cases one element each
+            // of one type: the shown one's value (#3680).
+            let p = if considered.contains(&scope) {
+                Reader::new(self.dast, &self.settled).through_cases_of_ones(&mut self.ar, t, p)
+            } else {
+                p
+            };
+            if let Some(key) = self.value_key(t, p) {
                 named.push((key, p, considered.contains(&scope)));
             }
         }

@@ -253,6 +253,30 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             .at_attr("type"),
         );
     }
+    // A literal newValue naming none of a choice input target's written
+    // choices, letter case and the spaces around ignored as its click
+    // compares them (#3770), can never act: an error at load (#4120,
+    // ACTIONS-1.6).
+    if let Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))) = &attrs.target
+        && ctx
+            .reference_type(*p)
+            .ok()
+            .flatten()
+            .is_some_and(|ty| ty == ComponentType::ChoiceInput)
+        && let Some(literal) = attrs
+            .newValue
+            .as_ref()
+            .and_then(|v| ctx.literal_text(&v.nodes))
+        && let Some(choices) = ctx.ref_written_choice_texts(*p)
+        && !choices
+            .iter()
+            .any(|c| c.trim().eq_ignore_ascii_case(literal.trim()))
+    {
+        return Err(crate::error::Error::ActionCannotAct(format!(
+            "this <updateValue> can never act: its newValue \"{}\" is the text of none of its target's choices. Write the text of one of them.",
+            literal.trim()
+        )));
+    }
     let target = match attrs.target {
         // A point's coordinates are its expression's, `targetExpr`, which
         // a tuple writes; one of one coordinate (`$Q.xs`, #2989) holds no

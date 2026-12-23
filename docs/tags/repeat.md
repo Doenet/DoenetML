@@ -1416,8 +1416,8 @@ expectedFailures:
             - "after step 1 (click): shows"
             - 'after step 1 (click): no error at "<updateValue name=\"u2\"'
     cells:
-        ref: "#4120, #3462"
-        reason: "no error at load: the updateValue on the generated value is a button, with a warning (w0223); and the list entry written is lost at the save-and-reload round trip"
+        ref: "#4120"
+        reason: "no error at load: the updateValue on the generated value is a button, with a warning (w0223)"
         fails:
             - "after the load: shows"
             - 'after the load: no error at "<updateValue name=\"u2\"'

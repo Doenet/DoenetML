@@ -1046,3 +1046,40 @@ fn a_copy_of_a_list_answer_takes_a_list() {
     doc.submit(b);
     assert_eq!(doc.rendered_text(doc.resolve_path("p").unwrap()), "1");
 }
+
+/// A `<conditionalContent>` named by, or written in, a
+/// `<considerAsResponses>`, its cases one math each, is a math response of
+/// the case shown; cases of several types are an error at the conditional
+/// (`doenet-e0082`, CHOICES-1.5), not at the answer (#3680).
+#[test]
+fn a_conditional_in_consider_as_responses_is_a_response_of_the_case_shown() {
+    for src in [
+        r#"<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><math>x</math></case><else><math>y</math></else></conditionalContent><answer name="a"><considerAsResponses>$cc</considerAsResponses><award><when>$cc = x</when></award></answer><p name="p"><text extend="$a.currentResponse"/></p>"#,
+        r#"<booleanInput name="b"/><answer name="a"><considerAsResponses><conditionalContent><case condition="$b"><math>x</math></case><else><math>y</math></else></conditionalContent></considerAsResponses><award><when>true</when></award></answer><p name="p"><text extend="$a.currentResponse"/></p>"#,
+    ] {
+        let mut doc = cells_core::testing::test_utils::load(src).unwrap();
+        assert!(
+            !doc.diagnostics()
+                .iter()
+                .any(|d| d.code.starts_with("cells") || d.code.starts_with("doenet-e")),
+            "{src}: {:?}",
+            doc.diagnostics()
+        );
+        let p = doc.resolve_path("p").unwrap();
+        assert_eq!(doc.rendered_text(p), "y", "{src}");
+        let cell = doc.cell("b", "value").unwrap();
+        doc.request(&[cells_core::Request { cell, value: 1.0 }]);
+        assert_eq!(doc.rendered_text(p), "x", "{src}");
+    }
+    let doc = cells_core::testing::test_utils::load(
+        r#"<booleanInput name="b"/><answer name="a"><considerAsResponses><conditionalContent><case condition="$b"><math>x</math></case><else><text>y</text></else></conditionalContent></considerAsResponses><award><when>true</when></award></answer>"#,
+    )
+    .unwrap();
+    let codes: Vec<&str> = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| d.code.starts_with("cells") || d.code.starts_with("doenet-e"))
+        .map(|d| d.code)
+        .collect();
+    assert_eq!(codes, ["doenet-e0082"]);
+}

@@ -2884,10 +2884,12 @@ impl<'a> Planning<'a> {
                     let named = self.rd.input_named(&self.ar, t, p);
                     let input =
                         named.is_some_and(|(key, _)| responses.iter().any(|(k, _)| *k == key));
+                    // A conditional's cases of one each: the shown one.
+                    let q = self.rd.through_cases_of_ones(&mut self.ar, t, p);
                     let value = named.is_none()
                         && self
                             .rd
-                            .value_key(&self.ar, t, p)
+                            .value_key(&self.ar, t, q)
                             .is_some_and(|v| values.contains(&v));
                     // An input in an iteration of a `<repeat>` in the
                     // answer, a response per iteration (ANSWERS-1.2).
@@ -2911,6 +2913,15 @@ impl<'a> Planning<'a> {
                                     .iter()
                                     .all(|&c| d.kind(c) == NodeKind::Macro || self.rd.is_blank(c))
                         }) => {}
+                // A `<conditionalContent>` whose cases hold one element
+                // each of one type, a response of the shown one (#3680),
+                // or one boxed for cases of several types (CHOICES-1.5).
+                NodeKind::Element
+                    if self.rd.elem_children(t, k).into_iter().any(|x| {
+                        self.rd.owned_row(t, answer_e, x).node == n
+                            && (self.rd.reactive_choice_of_ones(t, x).is_some()
+                                || self.tables[t.index()].is_box(x))
+                    }) => {}
                 // A component written in it: a response of its value,
                 // which outlining made where it is one value (#3680).
                 NodeKind::Element

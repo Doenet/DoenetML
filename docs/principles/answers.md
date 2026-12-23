@@ -892,8 +892,8 @@ steps:
     - { do: reload, expect: { showsOf: [{ name: d, shows: "false true false true" }] } }
 expectedFailures:
     cells:
-        ref: "#3163"
-        reason: "after a submission the modules' paragraphs run together and the mark stays hidden (since 4f044188e, not 9df052f7d or ed68b82ca)"
+        ref: "#4650"
+        reason: "the headless harness drops an element of a module copy that unhides; core's flat DAST has it"
         fails:
             - "after step 3 (submit): d shows"
             - "after step 4 (typeMath): d shows"
@@ -4338,14 +4338,6 @@ expectedFailures:
             - 'after step 3 (submit): no warning at "$mi"'
             - 'after step 3 (submit): unexpected warning doenet-w0203 at "<when>not $mi</when>"'
             - 'after step 3 (submit): unexpected warning doenet-w0203 at "<when>$mi or true</when>"'
-    cells:
-        ref: "#4609"
-        reason: "no warning at a math that is an operand of a condition in a when"
-        fails:
-            - 'after the load: no warning at "$mi"'
-            - 'after step 1 (submit): no warning at "$mi"'
-            - 'after step 2 (submit): no warning at "$mi"'
-            - 'after step 3 (submit): no warning at "$mi"'
 ```
 
 ### ANSWERS-2.1: with no inputs, its responses are the references inside its awards
