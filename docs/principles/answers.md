@@ -832,15 +832,15 @@ name: a math made from the one response, however it is reached, is a blank until
 principle: VALUES-2.5
 doenetML: |
     <answer name="a"><mathInput name="mi"/>1</answer>
-    <p name="s"><math>$a.submittedResponse</math>|<math extend="$a.submittedResponse"/>|<math>$a.submittedResponses.mi</math>|<math>$a.currentResponse</math></p>
+    <p name="s"><math>$a.submittedResponse</math>|<math name="m" extend="$a.submittedResponse"/>|<math>$a.submittedResponses.mi</math>|<math>$a.currentResponse</math></p>
     <p name="i"><isBlank>$a.submittedResponse</isBlank>|<isBlank>$a.submittedResponses.mi</isBlank>|<isBlank>$a.currentResponse</isBlank></p>
-    <p name="b"><math>$a</math>|<isBlank>$a</isBlank></p>
-expect: { showsOf: [{ name: s, shows: "＿|＿|＿|＿" }, { name: i, shows: "true|true|true" }, { name: b, shows: "＿|true" }] }
+    <p name="b"><math>$a</math>|<isBlank>$a</isBlank>|<boolean>$m = $m</boolean></p>
+expect: { showsOf: [{ name: s, shows: "＿|＿|＿|＿" }, { name: i, shows: "true|true|true" }, { name: b, shows: "＿|true|false" }] }
 steps:
     - { do: typeMath, name: mi, value: "1", expect: { showsOf: [{ name: s, shows: "＿|＿|＿|1" }, { name: i, shows: "true|true|false" }] } }
-    - { do: submit, name: a, expect: { showsOf: [{ name: s, shows: "1|1|1|1" }, { name: i, shows: "false|false|false" }, { name: b, shows: "1|false" }] } }
+    - { do: submit, name: a, expect: { showsOf: [{ name: s, shows: "1|1|1|1" }, { name: i, shows: "false|false|false" }, { name: b, shows: "1|false|true" }] } }
     - { do: typeMath, name: mi, value: "", expect: {} }
-    - { do: submit, name: a, expect: { showsOf: [{ name: s, shows: "＿|＿|＿|＿" }, { name: i, shows: "true|true|true" }, { name: b, shows: "＿|true" }] } }
+    - { do: submit, name: a, expect: { showsOf: [{ name: s, shows: "＿|＿|＿|＿" }, { name: i, shows: "true|true|true" }, { name: b, shows: "＿|true|false" }] } }
 ```
 
 ```yaml case
@@ -4015,6 +4015,26 @@ expectedFailures:
             - 'after step 7 (submit): no warning at "<math name=\"u\">@</math>"'
             - 'after step 8 (submit): no warning at "<math name=\"u\">@</math>"'
             - 'after step 9 (submit): no warning at "<math name=\"u\">@</math>"'
+```
+
+```yaml case
+name: an award that is a blank, or whose condition is one, earns no credit from a response, until it has a value
+principle: VALUES-1.3
+doenetML: |
+    <mathInput name="mi"/><setup><math name="m">$mi</math></setup><answer name="c"><booleanInput name="bi"/>true</answer>
+    <answer name="a"><mathInput name="ai"/><award>$m</award></answer><answer name="b"><mathInput name="bb"/><award><when>$c.submittedResponse</when></award></answer>
+    <p name="p">$a.creditAchieved $b.creditAchieved</p>
+expect: { showsOf: [{ name: p, shows: "0 0" }] }
+steps:
+    - { do: typeMath, name: ai, value: "1", expect: {} }
+    - { do: typeMath, name: bb, value: "1", expect: {} }
+    - { do: submit, name: a, expect: {} }
+    - { do: submit, name: b, expect: { showsOf: [{ name: p, shows: "0 0" }] } }
+    - { do: typeMath, name: mi, value: "1", expect: {} }
+    - { do: setBoolean, name: bi, value: true, expect: {} }
+    - { do: submit, name: c, expect: {} }
+    - { do: submit, name: a, expect: {} }
+    - { do: submit, name: b, expect: { showsOf: [{ name: p, shows: "1 1" }] } }
 ```
 
 ### ANSWERS-2.1: with no inputs, its responses are the references inside its awards

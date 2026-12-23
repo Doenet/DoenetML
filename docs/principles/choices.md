@@ -3444,8 +3444,8 @@ expect: { showsOf: [{ name: p, shows: "⟦⟧|⟦⟧" }], diagnostics: [{ level:
 name: a literal index past the picks of a select whose count is written is an error, bare or on a tag
 principle: DIAGNOSTICS-2.7
 doenetML: |
-    <setup><select name="s" numToSelect="2"><option><math name="x">1</math></option><option><math name="x">2</math></option></select></setup><p name="p">$s[3]|<math extend="$s[3]"/>|$s[3].x</p>
-expect: { showsOf: [{ name: p, shows: "⟦⟧|⟦⟧|⟦⟧" }], diagnostics: [{ level: error, marks: "$s[3]" }, { level: error, marks: "$s[3]" }, { level: error, marks: "$s[3].x" }] }
+    <setup><select name="s" numToSelect="2"><option><math name="x">1</math></option><option><math name="x">2</math></option></select></setup><p name="p">$s[3]|$s[3].x</p><p><math extend="$s[3]"/>|<math extend="$s[3].x"/></p>
+expect: { showsOf: [{ name: p, shows: "⟦⟧|⟦⟧" }], diagnostics: [{ level: error, marks: "$s[3]" }, { level: error, marks: "$s[3]" }, { level: error, marks: "$s[3].x" }, { level: error, marks: "$s[3].x" }] }
 expectedFailures:
     js:
         ref: "#2674"
@@ -3455,6 +3455,7 @@ expectedFailures:
             - 'after the load: no error at "$s[3]"'
             - 'after the load: no error at "$s[3].x"'
             - 'after the load: unexpected warning doenet-w0181 at "<math extend=\"$s[3]\"/>"'
+            - 'after the load: unexpected warning doenet-w0181 at "<math extend=\"$s[3].x\"/>"'
             - 'after the load: unexpected warning doenet-w0181 at "$s[3]"'
             - 'after the load: unexpected warning doenet-w0181 at "$s[3].x"'
     cells:
