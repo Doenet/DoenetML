@@ -1918,7 +1918,15 @@ impl<'a> Planning<'a> {
                 Some(x) => self.rd.plan_value_elem(&mut self.ar, x, n),
                 None => return Ok(None),
             },
-            NodeKind::Macro => self.rd.plan_ref(&mut self.ar, t, scope, n)?,
+            // What no plan names (a select of several, read as its picks,
+            // #3668) is no text list.
+            NodeKind::Macro => match self.rd.plan_ref(&mut self.ar, t, scope, n) {
+                Ok(p) => p,
+                Err(_) if self.rd.select_picks(&mut self.ar, t, scope, n).is_some() => {
+                    return Ok(None);
+                }
+                Err(error) => return Err(error),
+            },
             _ => return Ok(None),
         };
         let texts = self
@@ -3159,6 +3167,25 @@ impl<'a> Planning<'a> {
             match d.kind(n) {
                 crate::dast::NodeKind::Element => return self.written_math_list(n),
                 crate::dast::NodeKind::Macro => {
+                    // A select picking several maths, named whole (#3668).
+                    if self.rd.select_picks(&mut self.ar, t, scope, n).is_some() {
+                        return self
+                            .rd
+                            .plan_whole_select(&mut self.ar, t, scope, n)
+                            .is_some_and(|(_, cid)| {
+                                self.rd.option_types(cid).iter().all(|ty| {
+                                    ty.and_then(|ty| ty.text_kind()).is_some_and(|k| {
+                                        matches!(
+                                            k,
+                                            crate::components::TextKind::Number(_)
+                                                | crate::components::TextKind::Grouped(_)
+                                                | crate::components::TextKind::Math(..)
+                                                | crate::components::TextKind::Held(_)
+                                        )
+                                    })
+                                })
+                            });
+                    }
                     let Ok(p) = self.rd.plan_ref(&mut self.ar, t, scope, n) else {
                         return false;
                     };
@@ -3225,6 +3252,12 @@ impl<'a> Planning<'a> {
             return false;
         }
         match d.str(n) {
+            // A select of a literal number of several picks: the list of
+            // them (#3668).
+            "select" => d
+                .attr_peek(n, "numToSelect")
+                .and_then(|a| self.rd.attr_text(a))
+                .is_some_and(|k| k.trim().parse::<u32>().is_ok_and(|k| k > 1)),
             "collect" => d
                 .attr_peek(n, "componentType")
                 .and_then(|a| self.rd.attr_text(a))

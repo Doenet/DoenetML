@@ -679,32 +679,32 @@ expectedFailures:
         ref: "#3949 (decided 2026-12-21; ADR 0013)"
         reason: "the info at an index into a sequence whose length an input sets is decided at compile and kept; the case expects none"
         fails:
-            - "after the load: unexpected info doenet-i0054 at \"$s[1]\""
-            - "after the load: unexpected info doenet-i0054 at \"$s[2]\""
-            - "after step 1 (typeMath): unexpected info doenet-i0054 at \"$s[1]\""
-            - "after step 1 (typeMath): unexpected info doenet-i0054 at \"$s[2]\""
-            - "after step 2 (typeMath): unexpected info doenet-i0054 at \"$s[1]\""
-            - "after step 2 (typeMath): unexpected info doenet-i0054 at \"$s[2]\""
-            - "after step 3 (typeMath): unexpected info doenet-i0054 at \"$s[1]\""
-            - "after step 3 (typeMath): unexpected info doenet-i0054 at \"$s[2]\""
-            - "after step 4 (typeMath): unexpected info doenet-i0054 at \"$s[1]\""
-            - "after step 4 (typeMath): unexpected info doenet-i0054 at \"$s[2]\""
-            - "after step 5 (typeMath): unexpected info doenet-i0054 at \"$s[1]\""
-            - "after step 5 (typeMath): unexpected info doenet-i0054 at \"$s[2]\""
-            - "after step 6 (typeMath): unexpected info doenet-i0054 at \"$s[1]\""
-            - "after step 6 (typeMath): unexpected info doenet-i0054 at \"$s[2]\""
-            - "after step 7 (setBoolean): unexpected info doenet-i0054 at \"$s[1]\""
-            - "after step 7 (setBoolean): unexpected info doenet-i0054 at \"$s[2]\""
-            - "after step 8 (typeMath): unexpected info doenet-i0054 at \"$s[1]\""
-            - "after step 8 (typeMath): unexpected info doenet-i0054 at \"$s[2]\""
-            - "after step 9 (typeMath): unexpected info doenet-i0054 at \"$s[1]\""
-            - "after step 9 (typeMath): unexpected info doenet-i0054 at \"$s[2]\""
-            - "after step 10 (typeMath): unexpected info doenet-i0054 at \"$s[1]\""
-            - "after step 10 (typeMath): unexpected info doenet-i0054 at \"$s[2]\""
-            - "after step 11 (setBoolean): unexpected info doenet-i0054 at \"$s[1]\""
-            - "after step 11 (setBoolean): unexpected info doenet-i0054 at \"$s[2]\""
-            - "after step 12 (typeMath): unexpected info doenet-i0054 at \"$s[1]\""
-            - "after step 12 (typeMath): unexpected info doenet-i0054 at \"$s[2]\""
+            - 'after the load: unexpected info doenet-i0054 at "$s[1]"'
+            - 'after the load: unexpected info doenet-i0054 at "$s[2]"'
+            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$s[1]"'
+            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$s[2]"'
+            - 'after step 2 (typeMath): unexpected info doenet-i0054 at "$s[1]"'
+            - 'after step 2 (typeMath): unexpected info doenet-i0054 at "$s[2]"'
+            - 'after step 3 (typeMath): unexpected info doenet-i0054 at "$s[1]"'
+            - 'after step 3 (typeMath): unexpected info doenet-i0054 at "$s[2]"'
+            - 'after step 4 (typeMath): unexpected info doenet-i0054 at "$s[1]"'
+            - 'after step 4 (typeMath): unexpected info doenet-i0054 at "$s[2]"'
+            - 'after step 5 (typeMath): unexpected info doenet-i0054 at "$s[1]"'
+            - 'after step 5 (typeMath): unexpected info doenet-i0054 at "$s[2]"'
+            - 'after step 6 (typeMath): unexpected info doenet-i0054 at "$s[1]"'
+            - 'after step 6 (typeMath): unexpected info doenet-i0054 at "$s[2]"'
+            - 'after step 7 (setBoolean): unexpected info doenet-i0054 at "$s[1]"'
+            - 'after step 7 (setBoolean): unexpected info doenet-i0054 at "$s[2]"'
+            - 'after step 8 (typeMath): unexpected info doenet-i0054 at "$s[1]"'
+            - 'after step 8 (typeMath): unexpected info doenet-i0054 at "$s[2]"'
+            - 'after step 9 (typeMath): unexpected info doenet-i0054 at "$s[1]"'
+            - 'after step 9 (typeMath): unexpected info doenet-i0054 at "$s[2]"'
+            - 'after step 10 (typeMath): unexpected info doenet-i0054 at "$s[1]"'
+            - 'after step 10 (typeMath): unexpected info doenet-i0054 at "$s[2]"'
+            - 'after step 11 (setBoolean): unexpected info doenet-i0054 at "$s[1]"'
+            - 'after step 11 (setBoolean): unexpected info doenet-i0054 at "$s[2]"'
+            - 'after step 12 (typeMath): unexpected info doenet-i0054 at "$s[1]"'
+            - 'after step 12 (typeMath): unexpected info doenet-i0054 at "$s[2]"'
 ```
 
 ## When a parameter is invalid

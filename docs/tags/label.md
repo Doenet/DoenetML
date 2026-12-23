@@ -274,22 +274,18 @@ expectedFailures:
         ref: "#4375, #2866, #3178, #3982"
         reason: "value is NaN, a label has no text or latex and isn't drawn in a paragraph, and no warning"
         fails:
-            - 'after the load: no warning at "<textInput name=\"v\" bindValueTo=\"$l.value\"/>"'
             - 'after the load: no warning at "<textInput name=\"t\" bindValueTo=\"$l.text\"/>"'
             - 'after the load: no warning at "<textInput name=\"x\" bindValueTo=\"$l.latex\"/>"'
             - 'after the load: unexpected error cells-unknown-prop at "$l.text"'
             - 'after the load: unexpected error cells-unknown-prop at "$l.latex"'
-            - 'after step 1 (typeText): no warning at "<textInput name=\"v\" bindValueTo=\"$l.value\"/>"'
             - 'after step 1 (typeText): no warning at "<textInput name=\"t\" bindValueTo=\"$l.text\"/>"'
             - 'after step 1 (typeText): no warning at "<textInput name=\"x\" bindValueTo=\"$l.latex\"/>"'
             - 'after step 1 (typeText): unexpected error cells-unknown-prop at "$l.text"'
             - 'after step 1 (typeText): unexpected error cells-unknown-prop at "$l.latex"'
-            - 'after step 2 (typeText): no warning at "<textInput name=\"v\" bindValueTo=\"$l.value\"/>"'
             - 'after step 2 (typeText): no warning at "<textInput name=\"t\" bindValueTo=\"$l.text\"/>"'
             - 'after step 2 (typeText): no warning at "<textInput name=\"x\" bindValueTo=\"$l.latex\"/>"'
             - 'after step 2 (typeText): unexpected error cells-unknown-prop at "$l.text"'
             - 'after step 2 (typeText): unexpected error cells-unknown-prop at "$l.latex"'
-            - 'after step 3 (typeText): no warning at "<textInput name=\"v\" bindValueTo=\"$l.value\"/>"'
             - 'after step 3 (typeText): no warning at "<textInput name=\"t\" bindValueTo=\"$l.text\"/>"'
             - 'after step 3 (typeText): no warning at "<textInput name=\"x\" bindValueTo=\"$l.latex\"/>"'
             - 'after step 3 (typeText): unexpected error cells-unknown-prop at "$l.text"'

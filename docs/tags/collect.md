@@ -131,7 +131,7 @@ expect:
 expectedFailures:
     js:
         ref: "#4360"
-        reason: "the collect with hide=\"false\" shows the hidden paragraphs it gathers"
+        reason: 'the collect with hide="false" shows the hidden paragraphs it gathers'
         fails:
             - "after the load: shows"
             - "after the load: $c2[3].hidden is"
@@ -364,18 +364,18 @@ steps:
     expect:
       shows: "[3] 10 1, 2, 3 100 10, 1, 2, 3, 100 116|5|2"
 expectedFailures:
-  js:
-    ref: "#1499"
-    reason: "no info: an index past an end that can change is silent"
-    fails:
-      - 'after step 2 (typeMath): no info at "$c[3]"'
-  cells:
-    ref: "#3848, #3847, #3075"
-    reason: "the collect gathers the number in a case not shown, <sum>$c</sum> has no value, and the index past the end gives no info"
-    fails:
-      - "after the load: shows"
-      - "after step 2 (typeMath): shows"
-      - 'after step 2 (typeMath): no info at "$c[3]"'
+    js:
+        ref: "#1499"
+        reason: "no info: an index past an end that can change is silent"
+        fails:
+            - 'after step 2 (typeMath): no info at "$c[3]"'
+    cells:
+        ref: "#3848, #3847, #3075"
+        reason: "the collect gathers the number in a case not shown, <sum>$c</sum> has no value, and the index past the end gives no info"
+        fails:
+            - "after the load: shows"
+            - "after step 2 (typeMath): shows"
+            - 'after step 2 (typeMath): no info at "$c[3]"'
 ```
 
 
@@ -411,12 +411,12 @@ steps:
     expect:
       shows: "[3] 1 5, 3, 7 1, 2, 3 1, 3 x 1, 5, 3, 7, 1, 2, 3 1, 3, x 7"
 expectedFailures:
-  cells:
-    ref: "#3849"
-    reason: "a collect of maths leaves out a <cumulativeSum>'s entries"
-    fails:
-      - "after the load: shows"
-      - "after step 1 (typeMath): shows"
+    cells:
+        ref: "#3849"
+        reason: "a collect of maths leaves out a <cumulativeSum>'s entries"
+        fails:
+            - "after the load: shows"
+            - "after step 1 (typeMath): shows"
 ```
 
 ```yaml case
@@ -440,12 +440,12 @@ steps:
     expect:
       shows: "[3] 1, 3, 6 x 1, 3 1, 3, 6, x 3 x 1 5, 3, 7 1, 2, 3 1, 5, 3, 7, 1, 2, 3 7 2 1, 5, 3"
 expectedFailures:
-  cells:
-    ref: "#3849"
-    reason: "a collect of maths leaves out a <cumulativeSum>'s entries"
-    fails:
-      - "after the load: shows"
-      - "after step 1 (typeMath): shows"
+    cells:
+        ref: "#3849"
+        reason: "a collect of maths leaves out a <cumulativeSum>'s entries"
+        fails:
+            - "after the load: shows"
+            - "after step 1 (typeMath): shows"
 ```
 
 ```yaml case
@@ -460,11 +460,11 @@ doenetML: |
 expect:
   shows: "1, 3, 6 x 1, 3 1, 3, 6, x 3 x 2 2"
 expectedFailures:
-  cells:
-    ref: "#3849"
-    reason: "a collect of maths leaves out a <cumulativeSum>'s entries, and an entry reads its source's styleNumber, not the collect's"
-    fails:
-      - "after the load: shows"
+    cells:
+        ref: "#3849"
+        reason: "a collect of maths leaves out a <cumulativeSum>'s entries, and an entry reads its source's styleNumber, not the collect's"
+        fails:
+            - "after the load: shows"
 ```
 
 ### collect.max-number: `maxNumber` keeps the first that many
@@ -603,7 +603,7 @@ expect:
 expectedFailures:
     js:
         ref: "#4360"
-        reason: "the collect with hide=\"false\" shows the hidden paragraphs it gathers"
+        reason: 'the collect with hide="false" shows the hidden paragraphs it gathers'
         fails:
             - "after the load: shows"
             - "after the load: $c2[3].hidden is"

@@ -769,12 +769,7 @@ impl<'a> Planning<'a> {
                                 && stands_as_row(self.rd.owned_row(t, e, *x).component_type, row)
                                 && k < n
                             {
-                                rows.push((k as u32, EntryOf::Elem(*x)));
-                            } else if let (ListPiece::Reference(_), None, true) =
-                                (piece, plan.prop, plan.entries.is_empty())
-                                && k < n
-                            {
-                                rows.push((k as u32, EntryOf::StyleOf(*q)));
+                                rows.push((k as u32, *x));
                             }
                             1
                         }

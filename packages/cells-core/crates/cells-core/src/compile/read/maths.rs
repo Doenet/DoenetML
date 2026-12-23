@@ -244,6 +244,24 @@ impl SourceReader<'_> {
                 pieces.push(Vec::new());
                 continue;
             }
+            // A select that picks several, each option holding one
+            // component, named whole or written here: the list of its
+            // picks (#3668).
+            if let Some(picks) = self
+                .select_picks(ar, t, scope, m)
+                .or_else(|| self.written_select_picks(ar, t, m))
+            {
+                let mut toks = Vec::with_capacity(2 * picks.len());
+                for (k, &q) in picks.iter().enumerate() {
+                    if k > 0 {
+                        toks.push(Token::Comma);
+                    }
+                    toks.push(Token::Cell(q));
+                }
+                plans.extend(picks);
+                pieces.push(toks);
+                continue;
+            }
             let p = self.plan_value_ref(
                 ar,
                 t,
@@ -1139,6 +1157,81 @@ impl SourceReader<'_> {
         q.steps.push(Step::Iface(cid, Box::new([])));
         q.prop = Some(RefProp::of(ty, sel));
         Some(ar.push_ref(q))
+    }
+
+    /// The picks of select element `n`, written where a value is read in
+    /// template `t`, when it picks a literal number of options, more than
+    /// one, each holding one component.
+    pub(in crate::compile) fn written_select_picks(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        n: NodeId,
+    ) -> Option<Vec<RefId>> {
+        if self.dast.kind(n) != NodeKind::Element || self.dast.str(n) != "select" {
+            return None;
+        }
+        let x = self.value_elem(t, n)?;
+        let Body::Choice(cid) = self.outlined(t).elems[x.index()].body else {
+            return None;
+        };
+        let k = self.choice(cid).num_to_select.filter(|&k| k > 1)?;
+        if self.option_types(cid).iter().any(Option::is_none) {
+            return None;
+        }
+        Some(
+            (1..=k)
+                .map(|i| {
+                    ar.push_ref(RefPlan {
+                        hops: 0,
+                        steps: vec![
+                            Step::Elem(x),
+                            Step::Item(
+                                crate::components::Collection::Picks,
+                                IndexPlan::constant(i64::from(i)),
+                            ),
+                        ],
+                        prop: None,
+                        entries: Vec::new(),
+                        display: RefDisplay::Spelled("<select>".into()),
+                        node: n,
+                    })
+                })
+                .collect(),
+        )
+    }
+
+    /// The picks of the select macro `m` names whole, planned from
+    /// `scope` of `t`, when it picks a literal number of options, more
+    /// than one, each holding one component: a reference to each pick.
+    pub(in crate::compile) fn select_picks(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        scope: ElemId,
+        m: NodeId,
+    ) -> Option<Vec<RefId>> {
+        if self.dast.kind(m) != NodeKind::Macro || self.dast.macro_has_index(m) {
+            return None;
+        }
+        let (p, cid) = self.plan_whole_select(ar, t, scope, m)?;
+        let n = self.choice(cid).num_to_select.filter(|&n| n > 1)?;
+        if self.option_types(cid).iter().any(Option::is_none) {
+            return None;
+        }
+        let base = ar.refs[p.index()].clone();
+        Some(
+            (1..=n)
+                .map(|k| {
+                    let mut q = base.clone();
+                    q.steps.push(Step::Item(
+                        crate::components::Collection::Picks,
+                        IndexPlan::constant(i64::from(k)),
+                    ));
+                    ar.push_ref(q)
+                })
+                .collect(),
+        )
     }
 
     /// What the group reference `p`, planned from `t`, names stands for

@@ -250,9 +250,6 @@ expectedFailures:
         reason: "a <sequence> whose length is read from a value is an error, cells-no-default-prop: an error box"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-no-default-prop at "<shuffle name=\"sh\"><sequence length=\"$n\"/></shuffle>"'
             - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<shuffle name=\"sh\"><sequence length=\"$n\"/></shuffle>"'
             - "after step 2 (typeMath): shows"
-            - 'after step 2 (typeMath): unexpected error cells-no-default-prop at "<shuffle name=\"sh\"><sequence length=\"$n\"/></shuffle>"'
 ```
