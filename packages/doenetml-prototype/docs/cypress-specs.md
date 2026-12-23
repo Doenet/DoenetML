@@ -539,8 +539,8 @@ reload/host cases, which move to family 7.
        a host's `SPLICE.submitAllAnswers` submits every answer and is answered with
        `SPLICE.submitAllAnswers.response`;
      - `docViewerDocument.cy.js` (`DocViewer/documentLang.cy.js`, `viewerScrolling.cy.js`,
-       `documentBuildFailure.cy.js`): no
-       `$doc.locale` (CORE-REQUESTS row 55), no `__doenetTestCoreInitHook` seam (#3996);
+       `documentBuildFailure.cy.js`): `$doc.locale`
+       passes now (CORE-REQUESTS row 55); no `__doenetTestCoreInitHook` seam (#3996);
      - `docViewerClickToNavigate.cy.js` (`DocViewer/clickToNavigate.cy.js`): Cmd+click on
        a point of a copied graph finds no source (CORE-REQUESTS row 85);
      - `docViewerI18n.cy.js` (`DocViewer/i18n.cy.js`): the Arabic check-work label
