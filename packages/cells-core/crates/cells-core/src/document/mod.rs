@@ -402,8 +402,9 @@ impl Document {
     /// Free the engine's handles that nothing holds, when enough may be
     /// garbage (ADR 0142). Its roots are every value the document keeps:
     /// the cells, the symbolic instructions' memo, the essential defaults,
-    /// and what the session carries over a rebuild (written values, parked
-    /// ones, the pool). A value a root misses would read as another
+    /// the exact forms beside lowered maths (ADR 0141), and what the
+    /// session carries over a rebuild (written values, parked ones, the
+    /// pool). A value a root misses would read as another
     /// expression once its slot is reused, so a new place that keeps a
     /// value is added here.
     pub(crate) fn reclaim_math(&mut self) {
@@ -430,6 +431,12 @@ impl Document {
                 p.view_default.into_iter().for_each(&mut *root);
             }
             session.pool.values().iter().for_each(|&(v, _)| root(v));
+            // A lowered math's exact form (ADR 0141). Marking is the same
+            // in any order.
+            #[allow(clippy::iter_over_hash_type)]
+            for &h in built.exact.values() {
+                root(f64::from(h));
+            }
         });
         // Every handle a value holds by its type is live: a math cell's,
         // and a symbolic number's (ADR 0142).
