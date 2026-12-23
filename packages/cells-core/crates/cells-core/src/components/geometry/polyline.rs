@@ -108,7 +108,7 @@ const _: () = assert!(
 );
 
 /// Plans a polyline as a polygon, then its length: the sum over its edges
-/// of `sqrt(dx^2 + dy^2)`, missing with no vertex.
+/// of `sqrt(dx^2 + dy^2)`, 0 with no vertex or one (#4140).
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let mut wiring = plan_vertices(ctx, ComponentType::Polyline, &[])?;
     let vertices: Vec<[Port; 2]> = wiring.items().collect();
@@ -119,8 +119,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         .any(|v| v.z().is_some());
     let length = match &vertices[..] {
         _ if spatial => Wire::absent(),
-        [] => Wire::absent(),
-        [_] => Wire::constant(0.0),
+        [] | [_] => Wire::constant(0.0),
         _ => {
             let mut total = None;
             for pair in vertices.windows(2) {

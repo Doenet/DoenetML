@@ -131,7 +131,7 @@ fn a_repeat_body_at_count_zero_is_still_diagnosed() {
 /// `diagnose` reports the same one.
 #[test]
 fn an_attribute_nothing_reads_is_an_error_and_the_tag_is_made_without_it() {
-    let src = r#"<point name="p" x="1" hideOffGraphIndicator="false"/><number name="n">3</number>"#;
+    let src = r#"<point name="p" x="1" bogus="false"/><number name="n">3</number>"#;
     let doc = load(src).unwrap();
     assert_eq!(doc.value("n", "value"), Some(3.0));
     let p = doc.resolve_path("p").unwrap();
@@ -145,7 +145,7 @@ fn an_attribute_nothing_reads_is_an_error_and_the_tag_is_made_without_it() {
     assert_eq!(errs.len(), 1, "{:?}", doc.diagnostics());
     assert_eq!(errs[0].code, "cells-unsupported-attribute");
     assert!(
-        errs[0].message.contains("'hideOffGraphIndicator'") && errs[0].message.contains("<point>"),
+        errs[0].message.contains("'bogus'") && errs[0].message.contains("<point>"),
         "{}",
         errs[0].message
     );
