@@ -1149,6 +1149,7 @@ fn image_attribution(doc: &Document, c: CompIdx, out: &mut Props) {
         "licenseCodes".into(),
         codes.as_deref().map_or(Value::Null, |t| {
             crate::components::containers::image::license_codes(t)
+                .into_iter()
                 .map(|l| Value::from(l.0))
                 .collect::<Vec<_>>()
                 .into()
