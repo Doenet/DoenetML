@@ -247,21 +247,10 @@ clampFunction@through              #2866
 clampFunction@throughSlopes        #2866
 clampFunction@variable             #2866
 clampFunction@variables            #2866
-clampFunction@xScale               #2866
 clampFunction@yScale               #2866
 circle.parMax                      #2866  NaN in the current core, which the cells core writes only as no value
 circle.parMin                      #2866  NaN in the current core, which the cells core writes only as no value
-clampFunction.extrema              #2866
-clampFunction.globalInfimum        #2866
-clampFunction.globalMaximum        #2866
-clampFunction.globalMinimum        #2866
-clampFunction.globalSupremum       #2866
 clampFunction.latex                #2866
-clampFunction.maxima               #2866
-clampFunction.minima               #2866
-clampFunction.numExtrema           #2866
-clampFunction.numMaxima            #2866
-clampFunction.numMinima            #2866
 clampFunction.text                 #2866
 clampFunction.variables            #2866
 clampNumber@assumptions            #2866
@@ -560,19 +549,8 @@ wrapFunctionPeriodic@through       #2866
 wrapFunctionPeriodic@throughSlopes #2866
 wrapFunctionPeriodic@variable      #2866
 wrapFunctionPeriodic@variables     #2866
-wrapFunctionPeriodic@xScale        #2866
 wrapFunctionPeriodic@yScale        #2866
-wrapFunctionPeriodic.extrema       #2866
-wrapFunctionPeriodic.globalInfimum #2866
-wrapFunctionPeriodic.globalMaximum #2866
-wrapFunctionPeriodic.globalMinimum #2866
-wrapFunctionPeriodic.globalSupremum #2866
 wrapFunctionPeriodic.latex         #2866
-wrapFunctionPeriodic.maxima        #2866
-wrapFunctionPeriodic.minima        #2866
-wrapFunctionPeriodic.numExtrema    #2866
-wrapFunctionPeriodic.numMaxima     #2866
-wrapFunctionPeriodic.numMinima     #2866
 wrapFunctionPeriodic.text          #2866
 wrapFunctionPeriodic.variables     #2866
 wrapNumberPeriodic@assumptions     #2866
