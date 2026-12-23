@@ -318,17 +318,6 @@ steps:
       name: n
       value: "0"
       expect: { shows: "[0] 3" }
-expectedFailures:
-    cells:
-        ref: "#4176"
-        reason: "a <sequence> whose length is read from a value is an error, cells-no-default-prop: an error box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-no-default-prop at "<sort>3 <sequence length=\"$n\" from=\"10\" step=\"-4\"/></sort>"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<sort>3 <sequence length=\"$n\" from=\"10\" step=\"-4\"/></sort>"'
-            - "after step 2 (typeMath): shows"
-            - 'after step 2 (typeMath): unexpected error cells-no-default-prop at "<sort>3 <sequence length=\"$n\" from=\"10\" step=\"-4\"/></sort>"'
 ```
 
 ```yaml case
@@ -434,21 +423,6 @@ steps:
       name: n
       value: "1"
       expect: { shows: "[1] [1]" }
-expectedFailures:
-    cells:
-        ref: "#4176"
-        reason: "a sequence whose end is read from a value, among a sort's items, is an error at the sort (cells-no-default-prop)"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-no-default-prop at "<sort>$seq</sort>"'
-            - 'after step 1 (typeMath): shows'
-            - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<sort>$seq</sort>"'
-            - 'after step 2 (typeMath): shows'
-            - 'after step 2 (typeMath): unexpected error cells-no-default-prop at "<sort>$seq</sort>"'
-            - 'after step 3 (typeMath): shows'
-            - 'after step 3 (typeMath): unexpected error cells-no-default-prop at "<sort>$seq</sort>"'
-            - 'after step 4 (typeMath): shows'
-            - 'after step 4 (typeMath): unexpected error cells-no-default-prop at "<sort>$seq</sort>"'
 ```
 
 ```yaml case

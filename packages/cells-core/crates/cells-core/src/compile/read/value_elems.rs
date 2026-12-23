@@ -278,8 +278,10 @@ impl SourceReader<'_> {
                 _ => false,
             };
         }
-        ComponentType::from_tag(d.str(n))
-            .is_some_and(|ty| ty.default_prop().is_none() && ty.value_sel().is_some())
+        // A select is its pick or picks (#3668).
+        d.str(n) == "select"
+            || ComponentType::from_tag(d.str(n))
+                .is_some_and(|ty| ty.default_prop().is_none() && ty.value_sel().is_some())
     }
 
     /// Whether `n` is a content element no group of `decl` takes, with a
@@ -310,12 +312,13 @@ impl SourceReader<'_> {
             return !self.evaluation_inlines(n);
         }
         // A select that picks one is its pick, read as a value
-        // (PLACEMENT-1.1): `1 + <select>…</select>`.
+        // (PLACEMENT-1.1): `1 + <select>…</select>`; one that picks a
+        // literal number of several, the list of its picks (#3668).
         if tag == "select"
-            && self
-                .dast
-                .attr_peek(n, "numToSelect")
-                .is_none_or(|a| self.attr_text(a).is_some_and(|s| s.trim() == "1"))
+            && self.dast.attr_peek(n, "numToSelect").is_none_or(|a| {
+                self.attr_text(a)
+                    .is_some_and(|s| s.trim().parse::<u32>().is_ok_and(|k| k >= 1))
+            })
         {
             return true;
         }

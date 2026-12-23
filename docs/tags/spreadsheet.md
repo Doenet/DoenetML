@@ -1713,17 +1713,17 @@ expectedFailures:
         fails:
             - "after the load: $w.cellA3.text is"
             - "after the load: $v.cellC1.text is"
-            - "after the load: unexpected error cells-unsupported at \"$s.columns[$n]\""
-            - "after the load: unexpected error cells-unsupported at \"$s.rows[$n]\""
+            - 'after the load: unexpected error cells-unsupported at "$s.columns[$n]"'
+            - 'after the load: unexpected error cells-unsupported at "$s.rows[$n]"'
             - "after step 1 (typeMath): $w.cellA3.text is"
             - "after step 1 (typeMath): $v.cellC1.text is"
-            - "after step 1 (typeMath): unexpected error cells-unsupported at \"$s.columns[$n]\""
-            - "after step 1 (typeMath): unexpected error cells-unsupported at \"$s.rows[$n]\""
+            - 'after step 1 (typeMath): unexpected error cells-unsupported at "$s.columns[$n]"'
+            - 'after step 1 (typeMath): unexpected error cells-unsupported at "$s.rows[$n]"'
             - "after step 2 (typeMath): $r.cellA1.text is"
-            - "after step 2 (typeMath): no info at \"$s.columns[$n]\""
-            - "after step 2 (typeMath): no info at \"$s.rows[$n]\""
-            - "after step 2 (typeMath): unexpected error cells-unsupported at \"$s.columns[$n]\""
-            - "after step 2 (typeMath): unexpected error cells-unsupported at \"$s.rows[$n]\""
+            - 'after step 2 (typeMath): no info at "$s.columns[$n]"'
+            - 'after step 2 (typeMath): no info at "$s.rows[$n]"'
+            - 'after step 2 (typeMath): unexpected error cells-unsupported at "$s.columns[$n]"'
+            - 'after step 2 (typeMath): unexpected error cells-unsupported at "$s.rows[$n]"'
             - "after the load: unexpected info doenet-i0054 at \"<cell extend=\\\"$s.row1[$n]\\\"/>\""
             - "after the load: unexpected info doenet-i0054 at \"<cell extend=\\\"$s.rows[1][$n]\\\"/>\""
             - "after the load: unexpected info doenet-i0054 at \"<cell extend=\\\"$s.cells[$n][2]\\\"/>\""
@@ -1834,12 +1834,12 @@ expectedFailures:
         ref: "#3367"
         reason: "a spreadsheet has none of its grid's properties"
         fails:
-            - "after the load: p shows \"[＿]\", expected \"[B]\""
-            - "after the load: unexpected error cells-unsupported at \"$s.rows[$n]\""
-            - "after step 1 (typeMath): no info at \"$s.rows[$n]\""
-            - "after step 1 (typeMath): unexpected error cells-unsupported at \"$s.rows[$n]\""
-            - "after step 2 (typeMath): p shows \"[＿]\", expected \"[E]\""
-            - "after step 2 (typeMath): unexpected error cells-unsupported at \"$s.rows[$n]\""
+            - 'after the load: p shows "[＿]", expected "[B]"'
+            - 'after the load: unexpected error cells-unsupported at "$s.rows[$n]"'
+            - 'after step 1 (typeMath): no info at "$s.rows[$n]"'
+            - 'after step 1 (typeMath): unexpected error cells-unsupported at "$s.rows[$n]"'
+            - 'after step 2 (typeMath): p shows "[＿]", expected "[E]"'
+            - 'after step 2 (typeMath): unexpected error cells-unsupported at "$s.rows[$n]"'
 ```
 
 ## Open items

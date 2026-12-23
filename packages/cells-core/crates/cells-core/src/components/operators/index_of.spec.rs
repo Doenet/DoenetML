@@ -134,4 +134,13 @@ spec! {
         doenet r#"<argMin name="a" target="2">1 2</argMin>"#;
         diagnostics["cells-unsupported"]
     }
+
+    // Its text and LaTeX, its value shown; one entry, as the current
+    // core's (a math there, #2866).
+    case "argMax and argMin show their positions" {
+        doenet r#"<argMax name="a">3 7 2</argMax><argMin name="b" displayDigits="2">3 7 2</argMin>
+                  <text name="at">$a.text</text><text name="bl">$b.latex</text>
+                  <number name="d" extend="$a.numDimensions"/>"#;
+        expect { "at.value" = "2", "bl.value" = "3", "d.value" = 1 }
+    }
 }
