@@ -3828,11 +3828,15 @@ steps:
     - { do: typeText, name: pos1, value: top, expect: { renders: { item1: { positionFromAnchor: top } } } }
     - { do: typeText, name: pos2, value: bottom, expect: { renders: { item2: { positionFromAnchor: lowerright } } } }
     - { do: setBoolean, name: f1, value: true, expect: { renders: { item1: { movable: false } } } }
-    - { do: setBoolean, name: f2, value: true, expect: { renders: { item2: { movable: false } } } }
+    - { do: setBoolean, name: f2, value: true, expect: { showsOf: [ { name: f2, shows: "[true]" } ], renders: { item2: { movable: false } } } }
     - { do: typeMath, name: a1, value: "(5,6)", expect: { renders: { item1: { anchor: [5, 6] } } } }
     - { do: typeMath, name: a2, value: "(7,8)", expect: { renders: { item2: { anchor: [-8, -7] } } } }
     - { do: typeText, name: pos1, value: right, expect: { renders: { item1: { positionFromAnchor: right } } } }
     - { do: typeText, name: pos2, value: left, expect: { renders: { item2: { positionFromAnchor: lowerright } } } }
+    - { do: setBoolean, name: fl1, value: false, expect: { renders: { item1: { movable: false } } } }
+    - { do: drag, name: item1, to: [2, 2], expect: { showsOf: [ { name: a1, shows: "[(5, 6)]" } ], renders: { item1: { anchor: [5, 6] } } } }
+    - { do: setBoolean, name: fl2, value: false, expect: { showsOf: [ { name: fl2, shows: "[true]" } ], renders: { item2: { movable: false } } } }
+    - { do: drag, name: item2, to: [3, 3], expect: { renders: { item2: { anchor: [-8, -7] } } } }
 expectedFailures:
     cells:
         ref: "#4238, #4237, #4665, #4666"
@@ -3861,6 +3865,9 @@ expectedFailures:
             - "after step 26 (typeMath): renders item2: anchor"
             - "after step 27 (typeText): renders item1: positionFromAnchor"
             - "after step 28 (typeText): renders item2: positionFromAnchor"
+            - "after step 29 (setBoolean): renders item1: movable"
+            - "after step 31 (setBoolean): renders item2: movable"
+            - "after step 32 (drag): renders item2: anchor"
             - 'unexpected error cells-unknown-prop at "$item2.draggable"'
 ```
 
@@ -3906,11 +3913,15 @@ steps:
     - { do: typeText, name: pos1, value: top, expect: { renders: { item1: { positionFromAnchor: top } } } }
     - { do: typeText, name: pos2, value: bottom, expect: { renders: { item2: { positionFromAnchor: lowerright } } } }
     - { do: setBoolean, name: f1, value: true, expect: { renders: { item1: { movable: false } } } }
-    - { do: setBoolean, name: f2, value: true, expect: { renders: { item2: { movable: false } } } }
+    - { do: setBoolean, name: f2, value: true, expect: { showsOf: [ { name: f2, shows: "[true]" } ], renders: { item2: { movable: false } } } }
     - { do: typeMath, name: a1, value: "(5,6)", expect: { renders: { item1: { anchor: [5, 6] } } } }
     - { do: typeMath, name: a2, value: "(7,8)", expect: { renders: { item2: { anchor: [-8, -7] } } } }
     - { do: typeText, name: pos1, value: right, expect: { renders: { item1: { positionFromAnchor: right } } } }
     - { do: typeText, name: pos2, value: left, expect: { renders: { item2: { positionFromAnchor: lowerright } } } }
+    - { do: setBoolean, name: fl1, value: false, expect: { renders: { item1: { movable: false } } } }
+    - { do: drag, name: item1, to: [2, 2], expect: { showsOf: [ { name: a1, shows: "[(5, 6)]" } ], renders: { item1: { anchor: [5, 6] } } } }
+    - { do: setBoolean, name: fl2, value: false, expect: { showsOf: [ { name: fl2, shows: "[true]" } ], renders: { item2: { movable: false } } } }
+    - { do: drag, name: item2, to: [3, 3], expect: { renders: { item2: { anchor: [-8, -7] } } } }
 expectedFailures:
     cells:
         ref: "#3508, #4238, #4237, #4665"
@@ -3940,6 +3951,9 @@ expectedFailures:
             - "after step 26 (typeMath): renders item2: anchor"
             - "after step 27 (typeText): renders item1: positionFromAnchor"
             - "after step 28 (typeText): renders item2: positionFromAnchor"
+            - "after step 29 (setBoolean): renders item1: movable"
+            - "after step 31 (setBoolean): renders item2: movable"
+            - "after step 32 (drag): renders item2: anchor"
             - 'unexpected error cells-unknown-prop at "$item2.anchor"'
             - 'unexpected error cells-unknown-prop at "$item2.draggable"'
 ```
