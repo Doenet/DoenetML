@@ -1260,8 +1260,8 @@ steps:
     - { do: typeMath, name: ml, value: "3", expect: { shows: "3, 3 7, 7 [7][3]" } }
 expectedFailures:
     cells:
-        ref: "#4437, #4438"
-        reason: "$c.h is an unknown property, and a value typed into the source reaches the copy"
+        ref: "#4438"
+        reason: "$c.h names the source's h, not the copy's own counterpart, so a value typed into either reaches both"
         fails:
             - "after step 1 (typeMath): shows"
             - "after step 2 (typeMath): shows"

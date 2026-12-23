@@ -820,6 +820,10 @@ fn planned(wiring: &mut ElemWiring, texts: Texts, value: Wire, expr: Wire, defau
     });
 }
 
+/// The position of `prefillLatex` among its attributes: the element a
+/// reference there names, which the view reads (`Document::linked`).
+pub(crate) const PREFILL_LATEX: u16 = attr::prefillLatex.index() as u16;
+
 /// The expression of an input that follows its `prefill` until a value is
 /// written to it (ADR 0012, amended): the prefill until then, else what
 /// was written, a given math of its own; both it and whether one was

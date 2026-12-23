@@ -217,4 +217,32 @@ spec! {
         doenet r#"<list name="l" type="text"><label>hi</label> x</list>"#;
         expect { "l.numItems" = 2, "l.text" = "hi, x" }
     }
+
+    // A name inside a copy of a copy of a list is the component of that
+    // name in the list the chain copies, and from an iteration, one outside
+    // the repeat: the same in every iteration; through a clone of such a
+    // copy in an extend of its paragraph, the same (#4437).
+    case "a name inside a copy of a copy of a list, and from an iteration" {
+        doenet r#"<list name="l" type="math"><number name="h">5</number> 2</list>
+                  <list name="c1" copy="$l"/><list name="c2" copy="$c1"/><list name="c3" extend="$c2"/>
+                  <number name="a">$c3.h</number>
+                  <repeatForSequence name="r" length="2"><list name="d" copy="$c1"/><number name="m">$d.h</number></repeatForSequence>
+                  <number name="b">$r[2].m</number>
+                  <p name="P"><list name="Q" extend="$c1"/></p><p name="Pe" extend="$P"/>
+                  <number name="e">$Pe.Q.h</number>"#;
+        expect { "a.value" = 5, "b.value" = 5, "e.value" = 5 }
+        diagnostics []
+    }
+
+    // After an index, the iteration may not be there: the name is not
+    // read through to the original, never a value where there is none
+    // (#4437). Refused loudly until a name inside an iteration's copy is
+    // read through the iteration.
+    case "a name inside a copy in an iteration an index names is not the original's" {
+        doenet r#"<list name="l" type="math"><number name="h">5</number> 2</list>
+                  <repeatForSequence name="r" length="2"><list name="d" copy="$l"/></repeatForSequence>
+                  <number name="b">$r[3].d.h</number>"#;
+        expect { "b.value" = crate::program::MISSING }
+        diagnostics ["cells-unknown-prop"]
+    }
 }

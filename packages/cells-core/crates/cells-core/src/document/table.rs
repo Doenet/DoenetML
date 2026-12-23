@@ -61,6 +61,12 @@ pub struct ComponentTable {
     /// where its own `dast_node` is NONE: the source a reader goes to
     /// from it (CORE-REQUESTS row 85).
     pub ref_node: crate::fx::HashMap<CompIdx, NodeId>,
+    /// The cell of each attribute echoed where a reference or the view
+    /// reads it, in a port of no table (ADR 0124, 0127), by component and
+    /// its echo's place among the derived props: where a graph's view
+    /// reads a `draggable` or a `positionFromAnchor` written as a
+    /// reference.
+    pub echo_cells: crate::fx::HashMap<(CompIdx, u8), CellIdx>,
 }
 
 impl ComponentTable {
@@ -311,6 +317,17 @@ impl Built {
         self.components.comp_cells(c)
     }
 
+    /// The cell of `c`'s echo `name` planned in a port of no table, where
+    /// the document reads it (ADR 0124, 0127); none where it was not.
+    pub fn echo_cell(&self, c: CompIdx, name: &str) -> Option<CellIdx> {
+        if self.components.echo_cells.is_empty() {
+            return None;
+        }
+        let (op, _) = crate::components::derived::echoes_of(self.component_type(c))
+            .find(|(_, d)| d.name == name)?;
+        self.components.echo_cells.get(&(c, op)).copied()
+    }
+
     /// Cells of a prop, including combined props such as a point's `coords`
     /// and list props such as a line's `points` (items flattened, live
     /// items only).
@@ -511,10 +528,18 @@ impl Built {
     /// Whether `comp`'s drag flag for a request on its prop `prop`
     /// ([`drag_flag`](Self::drag_flag)) is false now, so the core API
     /// refuses the request (ADR 0120, #3369).
+    /// A value drawn at its anchor has its `draggable` as an echo, planned
+    /// where read or given by a value ([`echo_cell`](Self::echo_cell)).
     pub fn is_drag_refused(&self, comp: CompIdx, prop: &str, item: bool, alone: bool) -> bool {
-        self.drag_flag(comp, prop, item, alone)
+        match self
+            .drag_flag(comp, prop, item, alone)
             .and_then(|flag| self.prop_cells(comp, flag))
-            .is_some_and(|cells| cells.iter().any(|c| self.cells[c.index()] == 0.0))
+        {
+            Some(cells) => cells.iter().any(|c| self.cells[c.index()] == 0.0),
+            None => self
+                .echo_cell(comp, "draggable")
+                .is_some_and(|c| self.cells[c.index()] == 0.0),
+        }
     }
 
     /// Whether a consumer may request prop `prop` of `comp`, unless a hold

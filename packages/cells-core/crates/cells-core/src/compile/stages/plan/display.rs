@@ -111,6 +111,27 @@ impl Planning<'_> {
                 continue;
             }
             let Some(a) = d.attr_peek(node, row.name) else {
+                // Whether a drag moves a value a graph draws at its anchor,
+                // not written: a value of its own, true to start, which a
+                // request may set (`bindValueTo="$t.draggable"`), unless
+                // an extend's referent decides it. With no graph above it
+                // nothing drags it: the default (ADR 0019).
+                if row.name == "draggable"
+                    && self.tables[t.index()].plans[e.index()].extend.is_none()
+                    && self.rd.under_graph(t, e)
+                {
+                    let props = &mut self.tables[t.index()].plans[e.index()].props;
+                    let port = Port::saturating(props.len());
+                    props.push(Source::given(1.0));
+                    self.planned.echoes.insert((node, op), port);
+                    // Saved by its name, as state a request set
+                    // (`_draggable`).
+                    self.planned.given.entry((t, e)).or_default().insert(
+                        GivenId::Param(crate::compile::api::Param::declared("draggable")),
+                        port,
+                    );
+                    continue;
+                }
                 // Not written where the element writes the setting this
                 // one is coupled with: `displayDigits` is 0 and
                 // `displayDecimals` -Infinity, ahead of an extend's, as
