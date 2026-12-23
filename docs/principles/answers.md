@@ -5201,8 +5201,8 @@ expect:
         - { level: error, marks: <Award name="aw4" copyWithState="$aw"/>, code: doenet-e0002 }
 expectedFailures:
     cells:
-        ref: "#3705"
-        reason: "the answer, which has nothing to check, draws as an answer with its button, where an empty box is expected"
+        ref: "ADR 0130"
+        reason: "an answer whose awards are all unknown tags draws as an answer with its button, where the JavaScript core draws only its input"
         fails:
             - "after the load: shows"
 ```
