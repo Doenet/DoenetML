@@ -301,34 +301,65 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a copy of a repeat and a copy of a section holding it each keep their own answers
+name: a copy of a repeat, a copy of a section holding it and a copy of that copy each keep their own right and wrong answers, through a reload
 doenetML: |
     <section name="sec1"><mathInput name="n" prefill="1" /><setup><sequence name="s" length="$n"/></setup><repeat for="$s" valueName="v" name="r"><answer name="ans">2$v</answer></repeat></section>
     <section name="sec2"><repeat copy="$sec1.r" name="r" /></section>
     <section name="sec3" copy="$sec1" />
-    <p>$sec1.r[1].ans.creditAchieved $sec2.r[1].ans.creditAchieved $sec3.r[1].ans.creditAchieved</p>
-expect: { shows: "[1] [answer] [answer] [1] [answer] 0 0 0" }
+    <section name="sec4" copy="$sec2" />
+    <p>$sec1.r[1].ans.creditAchieved $sec2.r[1].ans.creditAchieved $sec3.r[1].ans.creditAchieved $sec4.r[1].ans.creditAchieved</p>
+expect: { shows: "[1] [answer] [answer] [1] [answer] [answer] 0 0 0 0" }
 steps:
     - { do: typeMath, name: "sec1.r[1].ans", value: "2", expect: {} }
-    - { do: submit, name: "sec1.r[1].ans", expect: { shows: "[1] [answer] [answer] [1] [answer] 1 0 0" } }
+    - { do: submit, name: "sec1.r[1].ans", expect: { shows: "[1] [answer] [answer] [1] [answer] [answer] 1 0 0 0" } }
+    - { do: typeMath, name: "sec2.r[1].ans", value: "12", expect: {} }
+    - { do: submit, name: "sec2.r[1].ans", expect: { shows: "[1] [answer] [answer] [1] [answer] [answer] 1 0 0 0" } }
     - { do: typeMath, name: "sec3.r[1].ans", value: "2", expect: {} }
-    - { do: submit, name: "sec3.r[1].ans", expect: { shows: "[1] [answer] [answer] [1] [answer] 1 0 1" } }
-    - { do: typeMath, name: sec3.n, value: "2", expect: { shows: "[1] [answer] [answer] [2] [answer], [answer] 1 0 1" } }
-    - { do: reload, expect: { shows: "[1] [answer] [answer] [2] [answer], [answer] 1 0 1" } }
+    - { do: submit, name: "sec3.r[1].ans", expect: { shows: "[1] [answer] [answer] [1] [answer] [answer] 1 0 1 0" } }
+    - { do: typeMath, name: "sec4.r[1].ans", value: "32", expect: {} }
+    - { do: submit, name: "sec4.r[1].ans", expect: { shows: "[1] [answer] [answer] [1] [answer] [answer] 1 0 1 0" } }
+    - { do: typeMath, name: sec1.n, value: "2", expect: { shows: "[2] [answer], [answer] [answer], [answer] [1] [answer] [answer], [answer] 1 0 1 0" } }
+    - { do: typeMath, name: sec3.n, value: "2", expect: { shows: "[2] [answer], [answer] [answer], [answer] [2] [answer], [answer] [answer], [answer] 1 0 1 0" } }
+    - { do: typeMath, name: "sec2.r[2].ans", value: "4", expect: {} }
+    - do: submit
+      name: "sec2.r[2].ans"
+      expect:
+          references:
+              - { ref: "$sec2.r[2].ans.creditAchieved", value: 1 }
+              - { ref: "$sec1.r[2].ans.creditAchieved", value: 0 }
+              - { ref: "$sec4.r[2].ans.creditAchieved", value: 0 }
+    - { do: typeMath, name: "sec4.r[2].ans", value: "14", expect: {} }
+    - do: submit
+      name: "sec4.r[2].ans"
+      expect:
+          references:
+              - { ref: "$sec4.r[2].ans.creditAchieved", value: 0 }
+              - { ref: "$sec2.r[2].ans.creditAchieved", value: 1 }
+    - do: reload
+      expect:
+          shows: "[2] [answer], [answer] [answer], [answer] [2] [answer], [answer] [answer], [answer] 1 0 1 0"
+          references:
+              - { ref: "$sec2.r[2].ans.creditAchieved", value: 1 }
+              - { ref: "$sec4.r[2].ans.creditAchieved", value: 0 }
+              - { ref: "$sec4.r[2].ans.submittedResponse", value: 14 }
+              - { ref: "$sec2.r[1].ans.submittedResponse", value: 12 }
 expectedFailures:
     cells:
         ref: "#3015"
-        reason: "a copy of a repeat is cells-banned, and a section copy holding a sequence uncopyable: typing into sec3's answer throws"
+        reason: "a section copy holding a sequence, or a repeat, is uncopyable: typing into sec3's answer throws"
         fails:
             - "after the load: shows"
-            - 'unexpected error cells-uncopyable-type at "<section name=\"sec3\"'
-            - 'unexpected error cells-unknown-prop at "$sec3.r[1].ans.creditAchieved"'
             - "after step 2 (submit): shows"
-            - 'after step 3 (typeMath): Error: "sec3.r[1].ans" does not resolve'
+            - "after step 4 (submit): shows"
+            - 'unexpected error cells-uncopyable-type at "<section name=\"sec3\"'
+            - 'unexpected error cells-uncopyable-type at "<section name=\"sec4\"'
+            - 'unexpected error cells-unknown-prop at "$sec3.r[1].ans.creditAchieved"'
+            - 'unexpected error cells-unknown-prop at "$sec4.r[1].ans.creditAchieved"'
+            - 'after step 5 (typeMath): Error: "sec3.r[1].ans" does not resolve'
 ```
 
 ```yaml case
-name: a copy of a repeat of answers has answers of its own, and reads the same values
+name: a copy of a repeat of answers has answers of its own, right and wrong, and reads the same values
 doenetML: |
     <mathInput name="n" prefill="1" />
     <repeatForSequence length="$n" name="r" valueName="v"><answer name="ans">2$v</answer></repeatForSequence>
@@ -345,10 +376,76 @@ steps:
           references:
               - { ref: "$r[1].ans.creditAchieved", value: 1 }
               - { ref: "$r2[1].ans.creditAchieved", value: 0 }
+    - { do: typeMath, name: "r2[1].ans", value: "3", expect: {} }
+    - do: submit
+      name: r2[1].ans
+      expect:
+          references:
+              - { ref: "$r[1].ans.creditAchieved", value: 1 }
+              - { ref: "$r2[1].ans.creditAchieved", value: 0 }
     - do: typeMath
       name: n
       value: "2"
       expect: { shows: "[2] [answer], [answer] [answer], [answer]" }
+    - { do: typeMath, name: "r[2].ans", value: "4", expect: {} }
+    - do: submit
+      name: r[2].ans
+      expect:
+          references:
+              - { ref: "$r[2].ans.creditAchieved", value: 1 }
+              - { ref: "$r2[2].ans.creditAchieved", value: 0 }
+    - { do: typeMath, name: "r2[2].ans", value: "6", expect: {} }
+    - do: submit
+      name: r2[2].ans
+      expect:
+          references:
+              - { ref: "$r[2].ans.creditAchieved", value: 1 }
+              - { ref: "$r2[2].ans.creditAchieved", value: 0 }
+```
+
+```yaml case
+name: copies of a repeatForSequence of answers, of a section holding it and of a copy of the repeat each keep their own answers, through a reload
+doenetML: |
+    <section name="sec1"><mathInput name="n" prefill="1"/><repeatForSequence valueName="v" length="$n" name="r"><answer name="ans">2$v</answer></repeatForSequence></section>
+    <section name="sec2"><repeatForSequence copy="$sec1.r" name="r"/></section>
+    <section name="sec3" copy="$sec1"/>
+    <section name="sec4" copy="$sec2"/>
+    <p name="c">$sec1.r[1].ans.creditAchieved $sec2.r[1].ans.creditAchieved $sec3.r[1].ans.creditAchieved $sec4.r[1].ans.creditAchieved</p>
+expect: { showsOf: [{ name: c, shows: "0 0 0 0" }] }
+steps:
+    - { do: typeMath, name: "sec1.r[1].ans", value: "2", expect: {} }
+    - { do: submit, name: "sec1.r[1].ans", expect: { showsOf: [{ name: c, shows: "1 0 0 0" }] } }
+    - { do: typeMath, name: "sec2.r[1].ans", value: "2", expect: {} }
+    - { do: submit, name: "sec2.r[1].ans", expect: { showsOf: [{ name: c, shows: "1 1 0 0" }] } }
+    - { do: typeMath, name: "sec3.r[1].ans", value: "22", expect: {} }
+    - { do: submit, name: "sec3.r[1].ans", expect: { showsOf: [{ name: c, shows: "1 1 0 0" }] } }
+    - { do: typeMath, name: sec3.n, value: "2", expect: {} }
+    - { do: typeMath, name: "sec3.r[2].ans", value: "4", expect: {} }
+    - { do: submit, name: "sec3.r[2].ans", expect: { references: [{ ref: "$sec3.r[2].ans.creditAchieved", value: 1 }] } }
+    - { do: typeMath, name: "sec4.r[1].ans", value: "12", expect: {} }
+    - { do: submit, name: "sec4.r[1].ans", expect: { showsOf: [{ name: c, shows: "1 1 0 0" }] } }
+    - do: reload
+      expect:
+          showsOf: [{ name: c, shows: "1 1 0 0" }]
+          references:
+              - { ref: "$sec4.r[1].ans.submittedResponse", value: 12 }
+              - { ref: "$sec3.r[1].ans.submittedResponse", value: 22 }
+              - { ref: "$sec3.r[2].ans.creditAchieved", value: 1 }
+expectedFailures:
+    js:
+        ref: "#4628"
+        reason: "with a copy in the document, the last submission is saved after the save returns, so the reload right after it loses it"
+        fails:
+            - "after step 12 (reload): $sec4.r[1].ans.submittedResponse is"
+    cells:
+        ref: "#3015, #4645"
+        reason: "a copy of a section holding a copy of the repeat is refused; in the copy of sec1 the repeat doesn't follow the copy's own n, so typing into its second answer throws"
+        fails:
+            - "c shows"
+            - 'unexpected error cells-uncopyable-type at "<section name=\"sec4\" copy=\"$sec2\"/>"'
+            - 'unexpected error cells-unknown-prop at "$sec4.r[1].ans.creditAchieved"'
+            - 'after step 8 (typeMath): Error: "sec3.r[2].ans" does not resolve'
+            - "after a save and reload: "
 ```
 
 ```yaml case

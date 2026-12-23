@@ -1406,6 +1406,29 @@ expectedFailures:
 ```
 
 ```yaml case
+name: an index from a blank input in an iteration lifted out by a reference is one info at the index, and follows the input
+doenetML: |
+    <mathInput name="n"/>
+    <list name="g">7</list>
+    <repeatForSequence from="1" to="5" valueName="i" name="r"><p><number>$i</number> $g[$n]</p></repeatForSequence>
+    <div>$r[3]</div>
+expect:
+    shows: "[] 7 1 ＿ 2 ＿ 3 ＿ 4 ＿ 5 ＿ 3 ＿"
+    diagnostics:
+        - { level: info, marks: "$g[$n]" }
+steps:
+    - { do: typeMath, name: n, value: "1", expect: { shows: "[1] 7 1 7 2 7 3 7 4 7 5 7 3 7" } }
+expectedFailures:
+    cells:
+        ref: "#3794, #3949"
+        reason: "$r[3], an iteration of a paragraph read by index outside a math, is refused: an error box; the info stays once the index is valid"
+        fails:
+            - "shows"
+            - 'unexpected error cells-uncopyable-type at "$r[3]"'
+            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$g[$n]"'
+```
+
+```yaml case
 name: a sampler the DoenetML makes invalid is an error at the attribute, and its sample is a blank
 doenetML: <sampleRandomNumbers type="gaussian" standardDeviation="-1"/>
 expect:

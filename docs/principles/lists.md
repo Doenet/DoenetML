@@ -282,6 +282,72 @@ expectedFailures:
 ```
 
 ```yaml case
+name: asList on a repeat, on an extend of it, through a reference to it and on an extend of its paragraph, is still read
+doenetML: |
+    <p name="p1"><repeat name="d" for="1 2 3" valueName="v"><number>$v^2</number></repeat></p>
+    <p name="p2"><repeat name="nc" asList="false" for="1 2 3" valueName="v"><number>$v^2</number></repeat></p>
+    <p>$d</p><p>$nc</p>
+    <p><repeat extend="$d" asList="false"/></p><p><repeat extend="$nc" asList/></p>
+    <p extend="$p2"/>
+    <p name="p3"><repeat name="two" asList="false" for="1 2" valueName="v"><number>$v^2</number> x</repeat></p><p>$two</p>
+expect:
+    shows: "1, 4, 9 149 1, 4, 9 149 149 1, 4, 9 149 1 x4 x 1 x4 x"
+    diagnostics:
+        - { level: warning, marks: asList="false" }
+        - { level: warning, marks: asList="false" }
+        - { level: warning, marks: asList="false" }
+        - { level: warning, marks: asList }
+expectedFailures:
+    js:
+        ref: "#2845"
+        reason: "asList is read with no warning"
+        fails:
+            - 'after the load: no warning at "asList'
+    cells:
+        ref: "#2957, #4643"
+        reason: "the deprecation warning marks the whole tag, not the attribute; an extend of the paragraph shows the iterations with commas"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "asList'
+            - "after the load: unexpected warning doenet-w0108"
+```
+
+```yaml case
+name: asList on a repeatForSequence of several components, on an extend of it, through a reference to it and on an extend of its paragraph, is still read
+doenetML: |
+    <p><repeatForSequence to="2" valueName="v"><number>$v^2</number> <math>x</math></repeatForSequence></p>
+    <p name="p1"><repeatForSequence name="nc" to="3" valueName="v" asList="false"><number>$v^2</number> x</repeatForSequence></p>
+    <p name="p2"><repeatForSequence name="wc" to="3" valueName="v" asList><number>$v^2</number> <math>x</math></repeatForSequence></p>
+    <p name="p3">$nc</p>
+    <p>$wc</p>
+    <p><repeatForSequence extend="$wc" asList="false"/></p>
+    <p><repeatForSequence extend="$nc" asList="true"/></p>
+    <p extend="$p1"/>
+    <p extend="$p3"/>
+expect:
+    shows: "1 x, 4 x 1 x4 x9 x 1 x, 4 x, 9 x 1 x4 x9 x 1 x, 4 x, 9 x 1 x4 x9 x 1 x, 4 x, 9 x 1 x4 x9 x 1 x4 x9 x"
+    diagnostics:
+        - { level: warning, marks: asList="false" }
+        - { level: warning, marks: asList }
+        - { level: warning, marks: asList="false" }
+        - { level: warning, marks: asList="true" }
+expectedFailures:
+    js:
+        ref: "#2845"
+        reason: "asList is read with no warning"
+        fails:
+            - 'after the load: no warning at "asList'
+    cells:
+        ref: "#2957, #3015"
+        reason: "the deprecation warning marks the whole tag, not the attribute; an extend of a paragraph holding a bare reference to the repeat is refused: an error box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "asList'
+            - "after the load: unexpected warning doenet-w0108"
+            - 'after the load: unexpected error cells-uncopyable-type at "<p extend=\"$p3\"/>"'
+```
+
+```yaml case
 name: a select's picks show with nothing between them under displayWithCommas="false"
 doenetML: <p><select numToSelect="2" type="number">5 5</select></p><p><select numToSelect="2" type="number" displayWithCommas="false">5 5</select></p>
 expect: { shows: "5, 5 5 5" }
@@ -533,6 +599,20 @@ expectedFailures:
     cells:
         ref: "#3808"
         reason: "a line outside a graph shows its equation as 0 = y - 1, not as written"
+        fails:
+            - "after the load: shows"
+```
+
+```yaml case
+name: lines and angles a repeat writes in a paragraph keep their commas
+doenetML: |
+    <p><repeat for="1 2 3" valueName="v"><line>y=$v</line></repeat></p>
+    <p><repeat for="1 2 3" valueName="v"><angle>$v</angle></repeat></p>
+expect: { shows: "y = 1, y = 2, y = 3 1, 2, 3" }
+expectedFailures:
+    cells:
+        ref: "#3808"
+        reason: "a line outside a graph shows its equation rearranged, 0 = y - 1"
         fails:
             - "after the load: shows"
 ```
@@ -3734,6 +3814,19 @@ expectedFailures:
 ```
 
 ```yaml case
+principle: REPEATS-2.1
+name: a repeat over a sort goes over its sorted items, references among them by their values, and over a group holding a group of one list, the list
+doenetML: |
+    <math name="a">3</math><math name="b">1</math>
+    <setup><sort name="s1"><list>6 4</list><math>5</math></sort><sort name="s2"><math>0</math><sequence length="3"/></sort><sort name="s3"><math>$a</math><math>$b</math><math>5</math></sort><group name="g"><group><list>4 5</list></group></group></setup>
+    <p><repeat for="$s1" valueName="v" indexName="i"><math>($i, $v)</math></repeat></p>
+    <p><repeat for="$s2" valueName="v" indexName="i"><math>($i, $v)</math></repeat></p>
+    <p><repeat for="$s3" valueName="v" indexName="i"><math>($i, $v)</math></repeat></p>
+    <p><repeat for="$g" valueName="v" indexName="i"><math>($i, $v)</math></repeat></p>
+expect: { shows: "3 1 (1,4), (2,5), (3,6) (1,0), (2,1), (3,2), (4,3) (1,1), (2,3), (3,5) (1,4), (2,5)" }
+```
+
+```yaml case
 name: a sort of content needs sortByProp
 doenetML: <sort><p>b</p><p>a</p></sort>
 expect:
@@ -5426,6 +5519,66 @@ expectedFailures:
             - "after step 2 (typeMath): shows"
             - 'after step 2 (typeMath): no info at "<repeatForSequence from=\"2\"'
             - 'after step 2 (typeMath): unexpected error cells-unsupported at "<math>(<repeatForSequence'
+```
+
+```yaml case
+name: a repeat of points in brackets over a sequence whose length and step come from inputs, and a repeatForSequence of them, are a blank while either is blank
+doenetML: |
+    <mathInput name="k"/><mathInput name="st"/>
+    <setup><sequence name="s" from="2" length="$k" step="$st"/></setup>
+    <math>(<repeat for="$s" valueName="n"><point>($n, 2$n)</point></repeat>)</math>
+    <math>(<repeatForSequence from="2" length="$k" step="$st" valueName="n"><point>($n, 2$n)</point></repeatForSequence>)</math>
+expect:
+    shows: "[] [] ＿ ＿"
+    diagnostics:
+        - { level: info, marks: length="$k" }
+        - { level: info, marks: length="$k" }
+        - { level: info, marks: step="$st" }
+        - { level: info, marks: step="$st" }
+        - { level: info, marks: '<repeat for="$s" valueName="n"><point>($n, 2$n)</point></repeat>' }
+        - { level: info, marks: '<repeatForSequence from="2" length="$k" step="$st" valueName="n"><point>($n, 2$n)</point></repeatForSequence>' }
+steps:
+    - do: typeMath
+      name: k
+      value: "3"
+      expect:
+          shows: "[3] [] ＿ ＿"
+          diagnostics:
+              - { level: info, marks: step="$st" }
+              - { level: info, marks: step="$st" }
+              - { level: info, marks: '<repeat for="$s" valueName="n"><point>($n, 2$n)</point></repeat>' }
+              - { level: info, marks: '<repeatForSequence from="2" length="$k" step="$st" valueName="n"><point>($n, 2$n)</point></repeatForSequence>' }
+    - { do: typeMath, name: st, value: "1", expect: { shows: "[3] [1] ((2,4),(3,6),(4,8)) ((2,4),(3,6),(4,8))" } }
+    - { do: typeMath, name: st, value: "0.5", expect: { shows: "[3] [0.5] ((2,4),(2.5,5),(3,6)) ((2,4),(2.5,5),(3,6))" } }
+    - { do: typeMath, name: st, value: "-3", expect: { shows: "[3] [-3] ((2,4),(-1,-2),(-4,-8)) ((2,4),(-1,-2),(-4,-8))" } }
+    - do: typeMath
+      name: st
+      value: ""
+      expect:
+          shows: "[3] [] ＿ ＿"
+          diagnostics:
+              - { level: info, marks: step="$st" }
+              - { level: info, marks: step="$st" }
+              - { level: info, marks: '<repeat for="$s" valueName="n"><point>($n, 2$n)</point></repeat>' }
+              - { level: info, marks: '<repeatForSequence from="2" length="$k" step="$st" valueName="n"><point>($n, 2$n)</point></repeatForSequence>' }
+expectedFailures:
+    js:
+        ref: "#3797"
+        reason: "a sequence's info for a parameter invalid for now marks the whole tag (i0012, i0013), and stays once the parameter is valid"
+        fails:
+            - 'no info at "length=\"$k\""'
+            - 'no info at "step=\"$st\""'
+            - "unexpected info doenet-i0012"
+            - "unexpected info doenet-i0013"
+            - "unexpected info doenet-i0064"
+    cells:
+        ref: "#3796, #3798"
+        reason: "a repeat inside a math is refused: an error box; and a sequence's parameter invalid for now gives no info"
+        fails:
+            - "shows"
+            - 'unexpected error cells-unsupported at "<math>(<repeat for='
+            - 'unexpected error cells-unsupported at "<math>(<repeatForSequence from='
+            - "no info at"
 ```
 
 ```yaml case

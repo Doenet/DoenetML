@@ -3212,16 +3212,21 @@ steps:
 ```
 
 ```yaml case
-name: hide on a repeat hides every iteration, which still follow the for
+name: hide on a repeat hides every iteration, which still follow the for, and one hidden from the load shows them as they are then
 doenetML: |
-    <booleanInput name="h"/><mathInput name="n" prefill="2"/>
+    <booleanInput name="h"/><booleanInput name="h2" prefill="true"/><mathInput name="n" prefill="2"/>
     <setup><sequence name="s" length="$n"/></setup>
     <p>r: <repeat hide="$h" for="$s" valueName="a">hi$a</repeat></p>
-expect: { shows: "[false] [2] r: hi1, hi2" }
+    <p>q: <repeat hide="$h2" for="$s" valueName="a">ho$a</repeat></p>
+expect: { shows: "[false] [true] [2] r: hi1, hi2 q:" }
 steps:
-    - { do: setBoolean, name: h, value: true, expect: { shows: "[true] [2] r:" } }
-    - { do: typeMath, name: n, value: "3", expect: { shows: "[true] [3] r:" } }
-    - { do: setBoolean, name: h, value: false, expect: { shows: "[false] [3] r: hi1, hi2, hi3" } }
+    - { do: setBoolean, name: h, value: true, expect: { shows: "[true] [true] [2] r: q:" } }
+    - { do: typeMath, name: n, value: "3", expect: { shows: "[true] [true] [3] r: q:" } }
+    - { do: setBoolean, name: h, value: false, expect: { shows: "[false] [true] [3] r: hi1, hi2, hi3 q:" } }
+    - { do: setBoolean, name: h2, value: false, expect: { shows: "[false] [false] [3] r: hi1, hi2, hi3 q: ho1, ho2, ho3" } }
+    - { do: setBoolean, name: h2, value: true, expect: { shows: "[false] [true] [3] r: hi1, hi2, hi3 q:" } }
+    - { do: typeMath, name: n, value: "1", expect: { shows: "[false] [true] [1] r: hi1 q:" } }
+    - { do: setBoolean, name: h2, value: false, expect: { shows: "[false] [false] [1] r: hi1 q: ho1" } }
 ```
 
 ```yaml case
