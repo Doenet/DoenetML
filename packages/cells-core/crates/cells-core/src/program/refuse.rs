@@ -218,7 +218,9 @@ pub(crate) fn analyze<G: Graph>(graph: &G, asked: &[G::Cell]) -> Vec<(G::Cell, F
         }
         // The cell itself held, through what it is bound to (an input
         // aliasing a `fixed` value): no request on it lands (#3178).
-        if graph.held_always(cell) {
+        // So is one whose inverse reaches only what is held (a choice
+        // input bound to a `fixed` text, choiceInput.bind).
+        if graph.held_always(cell) || (walked.held && walked.written.as_slice().is_empty()) {
             found[a] |= HELD;
         }
         // Computed (not a constant, as an action's unused slot), and its

@@ -867,6 +867,7 @@ pub(super) struct RefKind {
 
 /// One side of a comparison: the tokens it spans, and its source when it
 /// lowers to numeric operators (a constant is not state).
+#[derive(Clone)]
 struct Operand {
     span: std::ops::Range<usize>,
     numeric: Option<Source>,
@@ -1168,17 +1169,7 @@ impl<'t> CondParser<'t> {
                 holds
             });
         }
-        let rel = match (self.peek(0), self.peek(1)) {
-            (Some(Token::Op('<')), Some(Token::Eq)) => Some(("<=", 2)),
-            (Some(Token::Op('>')), Some(Token::Eq)) => Some((">=", 2)),
-            (Some(Token::Op('!')), Some(Token::Eq)) => Some(("!=", 2)),
-            (Some(Token::Eq), Some(Token::Eq)) => Some(("=", 2)),
-            (Some(Token::Op('<')), _) => Some(("<", 1)),
-            (Some(Token::Op('>')), _) => Some((">", 1)),
-            (Some(Token::Eq), _) => Some(("=", 1)),
-            _ => None,
-        };
-        let Some((rel, width)) = rel else {
+        let Some((rel, width)) = self.relation() else {
             // `isblank(v)`: whether `v` is wholly blank (VALUES-2.5),
             // never blank itself.
             if let Some(inner) = self.is_blank_call(&a) {
@@ -1255,6 +1246,51 @@ impl<'t> CondParser<'t> {
         };
         self.pos += width;
         let b = self.operand(cp)?;
+        let mut held = self.relate(cp, wiring, a, rel, b.clone())?;
+        // A chain, `-1 < $a <= 4`, holds when each link does, every middle
+        // operand read by the links on both sides of it (CORE-REQUESTS
+        // row 11).
+        let mut a = b;
+        let mut chained = false;
+        while let Some((rel, width)) = self.relation() {
+            self.pos += width;
+            let b = self.operand(cp)?;
+            let next = self.relate(cp, wiring, a, rel, b.clone())?;
+            if !chained {
+                held = wiring.hidden(Source::computed(OpSpec::Truthy, vec![held]));
+                chained = true;
+            }
+            let next = wiring.hidden(Source::computed(OpSpec::Truthy, vec![next]));
+            held = wiring.hidden(Source::computed(OpSpec::Min, vec![held, next]));
+            a = b;
+        }
+        Ok(held)
+    }
+
+    /// The relation the tokens at the cursor write, and how many tokens
+    /// it spans.
+    fn relation(&self) -> Option<(&'static str, usize)> {
+        match (self.peek(0), self.peek(1)) {
+            (Some(Token::Op('<')), Some(Token::Eq)) => Some(("<=", 2)),
+            (Some(Token::Op('>')), Some(Token::Eq)) => Some((">=", 2)),
+            (Some(Token::Op('!')), Some(Token::Eq)) => Some(("!=", 2)),
+            (Some(Token::Eq), Some(Token::Eq)) => Some(("=", 2)),
+            (Some(Token::Op('<')), _) => Some(("<", 1)),
+            (Some(Token::Op('>')), _) => Some((">", 1)),
+            (Some(Token::Eq), _) => Some(("=", 1)),
+            _ => None,
+        }
+    }
+
+    /// Whether `a rel b` holds: one link of a comparison.
+    fn relate(
+        &mut self,
+        cp: &mut Planning,
+        wiring: &mut ElemWiring,
+        a: Operand,
+        rel: &'static str,
+        b: Operand,
+    ) -> Result<Port> {
         // A boolean compared with a number, `$b = 1`, is a type mix (VALUES-1.4).
         if let Some(m) = self
             .boolean_in_arithmetic(&a)

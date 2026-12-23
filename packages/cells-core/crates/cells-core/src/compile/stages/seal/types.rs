@@ -1014,7 +1014,7 @@ impl<'s, 'a> Types<'s, 'a> {
             let ty = self.row(ct, ce).component_type;
             let sel = match plan.prop {
                 Some(rp) => rp.sel_on(ty),
-                None => ty.default_sel(),
+                None => ty.value_sel(),
             };
             let Some(sel) = sel else {
                 // No such prop, or a table list as a whole: the build
@@ -1196,6 +1196,22 @@ impl<'s, 'a> Types<'s, 'a> {
                     // A box, and what is under one, reads as undefined.
                     let cands: Vec<_> = cands
                         .into_iter()
+                        .filter(|&(ct, ce)| {
+                            let tpl = self.seal.view(ct);
+                            !tpl.is_box(ce) && !tpl.row(ce).component_type.plays(Role::Refused)
+                        })
+                        .collect();
+                    if cands.is_empty() {
+                        Walk::Missing
+                    } else {
+                        Walk::Elems(cands)
+                    }
+                }
+                // A name in a gathered item: each element of that name.
+                Step::Named(map) => {
+                    let cands: Vec<_> = map
+                        .iter()
+                        .map(|&(ct, _, ce)| (ct, ce))
                         .filter(|&(ct, ce)| {
                             let tpl = self.seal.view(ct);
                             !tpl.is_box(ce) && !tpl.row(ce).component_type.plays(Role::Refused)

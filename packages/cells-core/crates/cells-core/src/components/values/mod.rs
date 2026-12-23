@@ -1031,7 +1031,10 @@ pub mod tuple {
         let xs = [at.x1, at.x2, at.x3, at.x4, at.x5, at.x6, at.x7, at.x8];
         let value = match k {
             0 => Wire::absent(),
-            1 => Wire::computed(OpSpec::Sym(SymKind::NumberAsMath), vec![xs[0]]),
+            1 => Wire::computed(
+                OpSpec::Sym(SymKind::NumberAsMath { writes: false }),
+                vec![xs[0]],
+            ),
             _ => Wire::computed(
                 OpSpec::Sym(SymKind::Tuple {
                     n: crate::limits::byte(k),

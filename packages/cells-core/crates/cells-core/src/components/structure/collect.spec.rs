@@ -87,4 +87,24 @@ spec! {
         act("a", "submitAnswer")
         expect { "d.creditAchieved" = 0.5 }
     }
+
+    // A name inside a gathered paragraph is its original's of that name,
+    // in whichever item the index names (CORE-REQUESTS 89).
+    case "a name inside a gathered paragraph, by any index" {
+        doenet r#"<group name="grp"><p name="a">A <number name="n1">1</number></p><p name="b">B <number name="n1">2</number></p></group>
+                  <collect name="ps" componentType="p" from="$grp"/><mathInput name="ind" prefill="2"/>
+                  <number name="x">$ps[$ind].n1</number><number name="y">$ps[1].n1.value</number><text name="z">$ps[2].n1</text>"#;
+        expect { "x.value" = 2, "y.value" = 1, "z.value" = "2" }
+        diagnostics["doenet-i0054"]
+        request { "ind.expr" = "1" }
+        expect { "x.value" = 1 }
+    }
+
+    // A name the gathered items give components of different types reads
+    // as no one type: refused, not read as the first's.
+    case "a name of different types in the gathered items is refused" {
+        doenet r#"<group name="grp"><p name="a"><number name="n1">1</number></p><p name="b"><text name="n1">t</text></p></group>
+                  <collect name="ps" componentType="p" from="$grp"/><number name="x">$ps[1].n1</number>"#;
+        diagnostics["cells-unsupported"]
+    }
 }

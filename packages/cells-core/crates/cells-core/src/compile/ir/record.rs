@@ -1126,7 +1126,7 @@ impl Reader<'_> {
             && decl
                 .groups
                 .iter()
-                .any(|g| g.types.contains(&ComponentType::Choice));
+                .any(|g| g.types.iter().any(|k| k.plays(Role::Choice)));
         let looked_through = orders_choices
             || ComponentType::from_tag(tag).is_some_and(|k| {
                 matches!(
@@ -1737,8 +1737,8 @@ impl SourceReader<'_> {
         let balanced = crate::components::values::list::brackets_balance(text());
         let bracket = |c: char| -> i32 {
             match c {
-                '(' | '[' | '{' if balanced => 1,
-                ')' | ']' | '}' if balanced => -1,
+                '(' | '[' | '{' | '⟨' if balanced => 1,
+                ')' | ']' | '}' | '⟩' if balanced => -1,
                 _ => 0,
             }
         };

@@ -190,6 +190,20 @@ pub(crate) fn selects_multiple(record: &Record) -> bool {
     Attrs::of(record).selectMultiple
 }
 
+/// The rank the choice at `place` (from 1, among the choices written) of
+/// a choice input of record `record` that selects several starts at: its
+/// place among the choices written `preSelect`, which start chosen in that
+/// order (choiceInput.preselect, #3693); 0 for one not written so.
+pub(crate) fn preselect_rank(record: &Record, place: usize) -> f64 {
+    let choices = &Attrs::of(record).choices;
+    let pre =
+        |m: &crate::compile::ir::record::Member| super::choice::Attrs::of(&m.record).preSelect;
+    match choices.get(place.wrapping_sub(1)) {
+        Some(m) if pre(m) => (choices[..place].iter().filter(|m| pre(m)).count()) as f64,
+        _ => 0.0,
+    }
+}
+
 /// Whether a choice input of record `record` gives partial credit with
 /// `selectMultiple`: its own `matchPartial` (an answer's is the answer's
 /// to read).
@@ -685,14 +699,71 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         .position(|m| super::choice::Attrs::of(&m.record).preSelect)
         .filter(|_| !permuted);
     preselect_warnings(ctx, &attrs, &choices, multiple, permuted);
+    // In a shuffled or sorted input, the first `preSelect` choice shown
+    // (choiceInput.preselect): at each place, the place where the choice
+    // shown there is written so, else past every place; the least, past
+    // every place read as none.
+    let pre_flags: Vec<f64> = attrs
+        .choices
+        .iter()
+        .map(|m| f64::from(u8::from(super::choice::Attrs::of(&m.record).preSelect)))
+        .collect();
+    let first_shown_pre =
+        (permuted && !multiple && pre_flags.contains(&1.0) && n == pre_flags.len()).then(|| {
+            let past = (n + 1) as f64;
+            let flags: Vec<Port> = pre_flags
+                .iter()
+                .map(|&f| wiring.hidden(Source::constant(f)))
+                .collect();
+            let keys: Vec<Port> = order_ports
+                .iter()
+                .enumerate()
+                .map(|(i, &k)| {
+                    let mut args = vec![k];
+                    args.extend(flags.iter().copied());
+                    let is_pre = wiring.hidden(Source::computed(
+                        OpSpec::Vec(VecOp::Choose { n: byte(n) }),
+                        args,
+                    ));
+                    // `past` less (`past` - place) where it is one.
+                    let less = wiring.hidden(Source::computed_k(
+                        OpSpec::Mul,
+                        is_pre,
+                        (i + 1) as f64 - past,
+                    ));
+                    wiring.hidden(Source::computed_k(OpSpec::Add, less, past))
+                })
+                .collect();
+            let least = wiring.hidden(Source::vector(
+                VecOp::Reduce {
+                    op: crate::program::Reduction::Min,
+                    n: byte(n),
+                },
+                keys,
+            ));
+            let some = wiring.hidden(Source::op(
+                OpSpec::Lt,
+                vec![Arg::Own(least), Arg::Const(past)],
+            ));
+            let place = wiring.hidden(Source::computed(OpSpec::Mul, vec![least, some]));
+            // Drawn at build, then the student's: a seed.
+            Wire::from(Source::Leaf(Leaf::Scope(ScopeConst::SeedOf(Arg::Own(
+                place,
+            )))))
+        });
     let start: Wire = match (attrs.selectedIndex, preselected, attrs.preselectChoice) {
         (Some(s), _, _) => s.into(),
         (None, Some(j), _) => Source::given((j + 1) as f64).into(),
+        (None, None, _) if first_shown_pre.is_some() => first_shown_pre.expect("checked"),
         (
             None,
             None,
             Some(Source::Flow(Flow::Alias(Arg::Ref(p, crate::compile::ir::Sel::Whole)))),
-        ) => Source::Leaf(Leaf::Scope(ScopeConst::Seed(p))).into(),
+        ) => Source::Leaf(Leaf::Scope(ScopeConst::SeedOf(Arg::Ref(
+            p,
+            crate::compile::ir::Sel::Whole,
+        ))))
+        .into(),
         (None, None, Some(s)) => s.into(),
         (None, None, None) => Source::given(0.0).into(),
     };
