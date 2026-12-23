@@ -362,6 +362,10 @@ pub(crate) struct TemplateGraph {
     /// The counted values' nodes (ADR 0028); a node may be listed more
     /// than once.
     pub(crate) counted: Vec<GraphNode>,
+    /// Each section's or equation's number with the counts of the
+    /// repeats and load-time choices before it in its sequence, which
+    /// decide it: a count that reads it is a loop (#4346).
+    pub(crate) number_counts: Vec<(GraphNode, Vec<GraphNode>)>,
     /// The spreadsheet cells a later cell at their place displaces, where
     /// every build places them alike: nothing in their spreadsheet is
     /// looked through.
@@ -1465,6 +1469,7 @@ impl<'c> Stamp<'c> {
                         // compares only through the planned `Eq` of own ports.
                         if let Arg::Ref(p, _) = a
                             && self.value_type(input) == PortType::Text
+                            && !matches!(**spec, OpSpec::Sym(kind) if kind.reads_text())
                         {
                             self.fail(Error::Unsupported(format!(
                                 "a text value (${}) used as a number",

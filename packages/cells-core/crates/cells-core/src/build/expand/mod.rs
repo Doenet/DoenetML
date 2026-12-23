@@ -2589,6 +2589,7 @@ impl<'c> Builder<'c> {
                         // compares only through the planned `Eq` of own slots.
                         if let Arg::Ref(p, _) = a
                             && self.value_type(slot) == ValueType::Text
+                            && !matches!(**spec, OpSpec::Sym(kind) if kind.reads_text())
                         {
                             return Err(Error::Unsupported(format!(
                                 "a text value (${}) used as a number",
