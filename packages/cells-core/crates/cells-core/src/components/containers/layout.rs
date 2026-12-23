@@ -352,6 +352,11 @@ pub(crate) fn literal_layout(component_type: ComponentType, attr: &str) -> bool 
     if component_type == C::Cell && attr.eq_ignore_ascii_case("prefill") {
         return false;
     }
+    // A row's `header` follows a reference: its cells' `inHeader` and the
+    // view read it live (CORE-REQUESTS row 135).
+    if component_type == C::Row && attr.eq_ignore_ascii_case("header") {
+        return false;
+    }
     matches!(
         component_type,
         C::SideBySide | C::SbsGroup | C::Tabular | C::Row | C::Col | C::Cell

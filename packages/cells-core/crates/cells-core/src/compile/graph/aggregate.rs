@@ -178,9 +178,15 @@ impl<'c> Stamp<'c> {
                         .map(|(copies, _)| copies.clone())
                         .unwrap_or_default(),
                     _ => match self.c.plans.templates[t.index()].row(e).body {
-                        Body::Repeat { template } => {
+                        // A function iterates': its item. A repeat's: the
+                        // components of the one iteration the graph stamps.
+                        Body::Repeat { template }
+                            if self.component_type(c).def().machinery
+                                == Some(crate::components::Machinery::FunctionIterates) =>
+                        {
                             vec![Comp::Elem(template, ElemId::from_index(0))]
                         }
+                        Body::Repeat { template } => self.root_children(template),
                         _ => Vec::new(),
                     },
                 };
@@ -196,7 +202,16 @@ impl<'c> Stamp<'c> {
                             },
                             self.slot(item, value),
                         ),
-                        None => (self.constant(f64::NAN), self.constant(f64::NAN)),
+                        // A value the element types: read as a number here;
+                        // the build reads it as its cell is typed.
+                        None => match ty
+                            .value_typed_by_element()
+                            .then(|| ty.default_prop().and_then(|p| ty.prop_index(p)))
+                            .flatten()
+                        {
+                            Some(value) => (self.constant(f64::NAN), self.slot(item, value)),
+                            None => (self.constant(f64::NAN), self.constant(f64::NAN)),
+                        },
                     };
                     inputs.extend([pair.0, pair.1]);
                 }

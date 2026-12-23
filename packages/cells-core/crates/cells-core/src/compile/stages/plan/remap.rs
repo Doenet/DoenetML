@@ -464,7 +464,20 @@ impl Planning<'_> {
             self.planned.paths.len(),
             self.ar.warnings.len(),
         );
-        let r = self.plan_elem_body(wt, w);
+        let mut r = self.plan_elem_body(wt, w);
+        // An owned element its owner leaves to plan itself (a bare
+        // `<when>` in an answer, read as a boolean, #4591) is planned
+        // here too, so its clone has a plan.
+        for &x in &under[1..] {
+            let row = self.rd.own_row(wt, x);
+            if r.is_ok()
+                && row.node != NodeId::NONE
+                && row.planned_as.def().flags.owned
+                && self.tables[wt.index()].plans[x.index()].props.is_empty()
+            {
+                r = self.plan_elem_body(wt, x);
+            }
+        }
         let produced: Vec<ElemPlan> = under
             .iter()
             .zip(saved)

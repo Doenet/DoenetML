@@ -66,13 +66,6 @@ containers! {
         }
     };
 
-
-    /// `<page>`: the content of one printed page, on screen a block
-    /// around its children. Both sequences pass through it (ADR 0058): a
-    /// section inside it is numbered as if written beside it, and the
-    /// problems each on a page in a `<problems>` are its items.
-    page: ["page"] with [passes_both];
-
     /// `_postponeRenderContainer`: what the parser wraps a solution's
     /// content in (a proof's or an aside's with `postponeRendering`), so
     /// the current core makes it only once opened. Here it is built
@@ -281,6 +274,9 @@ pub(crate) mod proof {
         presentation {
             boxed,
             postponeRendering,
+            // Whether its heading bar shows its credit rather than its
+            // progress.
+            completedColorRequiresCredit,
             colorAnswersSeparately,
             submitLabel,
             submitLabelNoCorrectness,
@@ -294,6 +290,9 @@ pub(crate) mod proof {
             includeAutoNameIfNoTitle: LiteralFlag,
             noAutoTitle: LiteralFlag,
             renameTo: Text,
+            // Off unless written: the sections inside it are no list's
+            // items (a literal on is refused, the planner's).
+            asList: LiteralFlag,
             weight: Value,
             aggregateScores: LiteralFlag,
             sectionWideCheckWork: OptFlag,
@@ -359,6 +358,7 @@ pub(crate) mod proof {
     /// Its `collapsible` and its open state, from `startOpen`.
     pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         let attrs = Attrs::of(ctx.record());
+        crate::components::containers::section::refuse_as_list(attrs.asList, "proof")?;
         let mut wiring = ElemWiring::of(ComponentType::Proof);
         let at = Props::PORTS;
         let (w, correctness, aggregate, weight_written) = crate::components::containers::check_work::sectioning_scoring!(
@@ -393,5 +393,49 @@ pub(crate) mod proof {
             creditAchievedForCheckWork: w.credit_for_check_work,
         });
         Ok(wiring)
+    }
+}
+
+/// `<page>`: its definition and its planner.
+pub(crate) mod page {
+    use crate::compile::api::*;
+    use crate::components::define::*;
+    use crate::error::Result;
+
+    component! {
+        /// `<page>`: the content of one printed page, on screen a block
+        /// around its children. Both sequences pass through it (ADR 0058):
+        /// a section inside it is numbered as if written beside it, and the
+        /// problems each on a page in a `<problems>` are its items.
+        tags: ["page"],
+        flags: [container, passes_both],
+        props {
+            // Its parent's `asList`, which it passes through, else false,
+            // as the current core's.
+            asList: by_planner { boolean, derived },
+        }
+        planner: Plan(plan),
+    }
+
+    /// Its `asList`, where the document reads it (ADR 0127): its parent's.
+    pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+        let mut wiring = ElemWiring::of(ctx.component_type());
+        wiring.set_planned(Planned {
+            asList: parent_as_list(ctx),
+        });
+        Ok(wiring)
+    }
+
+    /// The `asList` of an element that passes its parent's through (a
+    /// `<page>`, a `<cascade>`): its parent's, else false; where the
+    /// document reads it (ADR 0127).
+    pub(crate) fn parent_as_list(ctx: &mut PlanCtx<'_, '_>) -> Wire {
+        if !ctx.reads_prop("asList") {
+            return Wire::absent();
+        }
+        match ctx.ancestor_prop(|_| true, "asList") {
+            Some(Some(parent)) => Wire::from(parent),
+            _ => Wire::constant(0.0),
+        }
     }
 }
