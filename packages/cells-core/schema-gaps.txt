@@ -146,7 +146,6 @@ premise.text                       #3349
 *.createIntervals                  #2866
 *.creditAchievedIfSubmit           #2866
 *.creditByAttempt                  #2866
-*.currentAnimationDirection        #2866
 *.currentResponse                  #2866
 *.curvatureChangePoints            #2866
 *.data                             #2866
