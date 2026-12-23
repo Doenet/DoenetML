@@ -3062,7 +3062,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#4437"
-        reason: "a name inside an extend of a list is an unknown property (#4437); an extend of a select now shows its picks (ADR 0139)"
+        reason: "a name inside an extend of a list is an unknown property (#4437); an extend of a select now shows its picks (ADR 0140)"
         fails:
             - "after the load: shows"
             - "after the load: unexpected error cells-unknown-prop"
@@ -3746,13 +3746,6 @@ doenetML: |
     <setup><line name="l" through="(0,0) (1,1)"/><function name="f">2x</function><label name="lb">2</label><point name="P">(1,2)<label>$l.slope</label></point></setup>
     <p><number>$l.slope</number>|<text>$l.equation</text>|<text>$f.formula</text>|<number>$lb.text</number>|$P.label</p>
 expect: { shows: "1|0 = -x + y|2 x|2|1" }
-expectedFailures:
-    cells:
-        ref: "#4614"
-        reason: "a label has no text property"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$lb.text"'
 ```
 
 ```yaml case
