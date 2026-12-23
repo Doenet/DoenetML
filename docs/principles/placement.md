@@ -593,6 +593,37 @@ expectedFailures:
             - 'after step 6 (submit): unexpected error cells-unknown-prop at "$e.numSubmittedResponses"'
 ```
 
+```yaml case
+name: an entry of a list given to a module's copy is a number response, alone and inside a math
+principle: [TYPES-2.2, ANSWERS-2.1]
+doenetML: |
+    <setup><module name="mod"><moduleAttributes><list type="number" name="values"/></moduleAttributes></module></setup><module copy="$mod" name="mc" values="1 2"/>
+    <answer name="d"><award><when>$mc.values[1] = 1</when></award></answer><answer name="e"><award><when><math>$mc.values[2]+1</math> = 3</when></award></answer>
+    <p name="p">$d.submittedResponse|$e.submittedResponse</p><p name="c">$d.creditAchieved $e.creditAchieved</p>
+expect: { showsOf: [{ name: c, shows: "0 0" }] }
+steps:
+    - { do: submit, name: d, expect: {} }
+    - { do: submit, name: e, expect: { showsOf: [{ name: p, shows: "1|2" }, { name: c, shows: "1 1" }] } }
+expectedFailures:
+    js:
+        ref: "#2646"
+        reason: "the type of a response reached through an index is taken as undecided, so a reference to it is an error"
+        fails:
+            - 'after the load: unexpected error doenet-e0091 at "$d.submittedResponse"'
+            - 'after the load: unexpected error doenet-e0091 at "$e.submittedResponse"'
+            - 'after step 1 (submit): unexpected error doenet-e0091 at "$d.submittedResponse"'
+            - 'after step 1 (submit): unexpected error doenet-e0091 at "$e.submittedResponse"'
+            - "after step 2 (submit): p shows"
+            - 'after step 2 (submit): unexpected error doenet-e0091 at "$d.submittedResponse"'
+            - 'after step 2 (submit): unexpected error doenet-e0091 at "$e.submittedResponse"'
+    cells:
+        ref: "#4338, #3009"
+        reason: "an entry an award reads isn't recorded as the response, and the credit is given before a submission"
+        fails:
+            - "after the load: c shows"
+            - "after step 2 (submit): p shows"
+```
+
 ### PLACEMENT-1.4: `<setup>` content exists and can be referenced, but is never shown
 
 **Rule.** What is written in a `<setup>` is made, and a reference reaches it as it reaches
