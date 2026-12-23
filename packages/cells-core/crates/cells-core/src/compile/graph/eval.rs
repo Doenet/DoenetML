@@ -513,9 +513,12 @@ impl<'a, 'c> Constants<'a, 'c> {
     /// The range definition `def` gives node `u`.
     fn def_range(&self, u: GraphNode, def: &Def) -> Range {
         match def {
-            Def::Given(Some(v)) | Def::Const(Some(v)) => Range::point(*v),
-            // A math handle, the engine's.
-            Def::Given(None) | Def::Const(None) | Def::Unset => Range::Top,
+            Def::Given(k) | Def::Const(k) => match k.get() {
+                Some(v) => Range::point(v),
+                // A math handle, the engine's.
+                None => Range::Top,
+            },
+            Def::Unset => Range::Top,
             Def::Alias(v) => self.read(u, *v),
             // A math constant's number, as the engine evaluates it.
             Def::Op(op) => match **op {
@@ -554,7 +557,7 @@ impl<'a, 'c> Constants<'a, 'c> {
         let def = self.d.def(self.d.cell_of(x));
         if !matches!(
             self.g.defs[def.index()],
-            Def::Const(None) | Def::Given(None)
+            Def::Const(k) | Def::Given(k) if k.get().is_none()
         ) {
             return Range::Top;
         }

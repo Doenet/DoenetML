@@ -5004,3 +5004,43 @@ fn a_held_capped_list_in_a_setup_loads() {
     let p = doc.resolve_path("p").unwrap();
     assert_eq!(doc.rendered_text(p), "2|false");
 }
+
+#[test]
+fn a_region_between_curves_sends_what_its_prefigure_drawing_reads() {
+    let doc = load(
+        r#"<graph>
+<function name="f">x^2</function>
+<function name="g" variables="t">2t+1</function>
+<regionBetweenCurves name="r" boundaryValues="3 -1">$f $g</regionBetweenCurves>
+</graph>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let p = props(element(&root, &view, &doc, "r"));
+    assert_eq!(p["haveFunctions"], Value::Bool(true));
+    assert_eq!(p["flipFunctions"], Value::Bool(false));
+    assert_eq!(p["boundaryValues"], serde_json::json!([3.0, -1.0]));
+    assert_eq!(
+        p["fDefinitions"],
+        serde_json::json!([
+            { "functionType": "formula", "formula": ["^", "x", 2], "variables": ["x"] },
+            { "functionType": "formula", "formula": ["+", ["*", 2, "t"], 1], "variables": ["t"] },
+        ])
+    );
+}
+
+#[test]
+fn a_flipped_region_between_curves_says_so() {
+    let doc = load(
+        r#"<graph>
+<function name="f">x^2</function>
+<function name="g">x</function>
+<regionBetweenCurves name="r" flipFunctions>$f $g</regionBetweenCurves>
+</graph>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let p = props(element(&root, &view, &doc, "r"));
+    assert_eq!(p["flipFunctions"], Value::Bool(true));
+    assert_eq!(p["boundaryValues"], serde_json::json!([0.0, 1.0]));
+}
