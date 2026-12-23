@@ -1,9 +1,10 @@
 # A style number is a prop every type has, and its style is read from the table
 
 Status: accepted 2026-12-22. Approved by the user as a plan (#2983).
-Decisions 1, 3 and 4 are in place (`compile/stages/plan/style.rs`,
-`Document::style_number`); decision 2 (the style's text props) and the
-diagnostics of decision 5 are still to do. Amends
+Decisions 1 to 4 are in place (`compile/stages/plan/style.rs`,
+`Document::style_number`, `style/describe.rs`); the diagnostics of
+decision 5 are still to do, and decision 2's words are English only (see
+"Decision 2, as built"). Amends
 ADR 0084 (its "Not done": a `styleNumber` given by a reference, and the
 style descriptions). Builds on ADR 0087, ADR 0122 and ADR 0123.
 
@@ -66,6 +67,32 @@ reference to one is `cells-unknown-prop`.
    through a reference is decided by the compile where it can be. Infos
    that would follow a value as the document runs are not made: only the
    compile emits diagnostics.
+
+## Decision 2, as built
+
+- The props are derived (ADR 0127) and read up the tree
+  (`Up::Style`): `textColor`, `backgroundColor` and
+  `textStyleDescription` of every type; `styleDescription` and
+  `styleDescriptionWithNoun` of the types the current core describes;
+  `borderStyleDescription` and `fillStyleDescription` of the closed
+  shapes. Unread, they cost nothing (decision 3).
+- Where a reference to one is built, the build makes the words of every
+  style the table of the component's scope can give (style 0, the
+  table's styles, the default), with the style attributes the component
+  or its referents write over them (`StyleTexts`). One `StyleText`
+  instruction picks among them by the `styleNumber` cell, and, for a
+  closed shape, its `filled` and a regular polygon's `numSides`, so a
+  `styleNumber` that changes changes them. The table is not a cell per
+  key: the words live in the program (`Program::style_texts`), as a
+  tape does.
+- A reader's styles (`set_style_overrides`) make the words again and the
+  instructions run again. A `StyleText` is never folded into a constant.
+- The words are composed as the current core composes them in English
+  (`@doenet/utils`' `styleDescriptions`), in the light theme. The host
+  gives no words for them yet, so a document in another language shows
+  English: the bridge would render the catalog's templates for them as
+  it does a section's name (`cells_core::words`).
+- `<text>`'s `anchor` (CORE-REQUESTS row 67) is no style prop: not here.
 
 ## Consequences
 

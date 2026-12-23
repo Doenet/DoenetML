@@ -408,7 +408,8 @@ impl ComponentType {
         use ComponentType::*;
         match self {
             Document => &[("title", Is(Text))],
-            Tabular | Col => &[("width", Is(Text))],
+            Tabular => &[("width", Is(Text)), ("height", Is(Text))],
+            Col => &[("width", Is(Text))],
             P
             | Error
             | Hint
@@ -685,6 +686,7 @@ impl ComponentType {
                 ("minNumRows", Is(Integer)),
                 ("minNumColumns", Is(Integer)),
                 ("width", Is(Text)),
+                ("height", Is(Text)),
                 ("rowHeaders", Is(Boolean)),
                 ("columnHeaders", Is(Boolean)),
                 ("fixedRowsTop", Is(Integer)),

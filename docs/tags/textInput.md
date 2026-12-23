@@ -420,14 +420,6 @@ steps:
               - { ref: $ti.value, value: yo }
               - { ref: $ti.text, value: yo }
               - { ref: $ti.prefill, value: hi }
-expectedFailures:
-    cells:
-        ref: "#3611"
-        reason: "a text input has no text property"
-        fails:
-            - "after the load: $ti.text is"
-            - "after the load: $e.text is"
-            - "after step 1 (typeText): $ti.text is"
 ```
 
 ```yaml case
