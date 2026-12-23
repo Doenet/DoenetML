@@ -4472,12 +4472,6 @@ expectedFailures:
         reason: "a list of texts among the items is one blank entry, not each of its texts"
         fails:
             - "after the load: q shows"
-    cells:
-        ref: "#4510"
-        reason: "an entry that is a type mix is a blank, not false"
-        fails:
-            - "after the load: p shows"
-            - "after the load: q shows"
 ```
 
 ```yaml case
@@ -4508,13 +4502,6 @@ doenetML: |
 expect:
     showsOf: [{ name: p, shows: "1, 2, 3" }, { name: q, shows: "1, 2, 3" }, { name: r, shows: "1, 2, ＿" }, { name: s, shows: "true, false" }]
     diagnostics: [{ level: warning, marks: $b }, { level: warning, marks: $n }]
-expectedFailures:
-    cells:
-        ref: "#4510"
-        reason: "an entry that is a type mix is NaN in a list of maths and a blank in a list of booleans"
-        fails:
-            - "after the load: r shows"
-            - "after the load: s shows"
 ```
 
 ### LISTS-2.9: a list in brackets is its items written there

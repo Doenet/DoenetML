@@ -864,7 +864,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error cells-no-default-prop at "<number>$g</number>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<math>$g+1</math>"'
             - 'after the load: unexpected error cells-no-default-prop at "<number>$cc</number>"'
 ```
 
@@ -3344,13 +3343,6 @@ steps:
       expect:
           showsOf: [{ name: p, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧" }]
           diagnostics: *d
-expectedFailures:
-    cells:
-        ref: "#2995"
-        reason: "preselectChoice is an unsupported attribute"
-        fails:
-            - 'after the load: unexpected error cells-unsupported-attribute at "<choiceInput name=\"ci\"'
-            - 'after step 1 (reload): unexpected error cells-unsupported-attribute at "<choiceInput name=\"ci\"'
 ```
 
 ```yaml case
@@ -3626,13 +3618,11 @@ doenetML: |
 expect: { showsOf: [{ name: p, shows: "0.5" }, { name: q, shows: "0.25" }] }
 expectedFailures:
     cells:
-        ref: "#4336, #2987"
-        reason: "isLatex is refused on a text, and a math has no latex property"
+        ref: "#4336"
+        reason: "a number made from a text ignores its isLatex, and is a blank"
         fails:
             - "after the load: p shows"
             - "after the load: q shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<text name=\"t\"'
-            - 'after the load: unexpected error cells-unknown-prop at "$m.latex"'
 ```
 
 ```yaml case

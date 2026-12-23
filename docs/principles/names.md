@@ -609,13 +609,10 @@ doenetML: |
 expect: { showsOf: [{ name: p, shows: '2|3|3|3' }, { name: q, shows: '2|3|3|3' }, { name: r, shows: '3|3' }] }
 expectedFailures:
     cells:
-        ref: "#2965, #2996"
-        reason: "prefillLatex and the matrix property are unsupported"
+        ref: "#2965"
+        reason: "a matrix and a math input have no matrix property"
         fails:
-            - "after the load: p shows"
-            - "after the load: q shows"
             - "after the load: r shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<mathInput name=\"xm\"'
             - 'after the load: unexpected error cells-unknown-prop at "$M.matrix[2][1]"'
             - 'after the load: unexpected error cells-unknown-prop at "$mi.matrix[2][1]"'
 ```
@@ -636,12 +633,10 @@ expectedFailures:
             - "after the load: p shows"
             - "after the load: q shows"
     cells:
-        ref: "#2965, #2996"
-        reason: "prefillLatex and the matrix property are unsupported"
+        ref: "#2965"
+        reason: "a matrix has no matrix property"
         fails:
-            - "after the load: p shows"
             - "after the load: q shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<mathInput name=\"xm\"'
             - 'after the load: unexpected error cells-unknown-prop at "$M.matrix[1]"'
 ```
 
@@ -759,6 +754,15 @@ steps:
     - { do: typeMath, name: i, value: '2', expect: { showsOf: [{ name: p, shows: '4|4' }] } }
     - { do: drag, name: P, to: [-1, -2], expect: { showsOf: [{ name: p, shows: '-2|-2' }] } }
     - { do: typeMath, name: i, value: '1', expect: { showsOf: [{ name: p, shows: '-1|-2' }] } }
+expectedFailures:
+    cells:
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the info at an index from an input is decided at compile and kept; the case expects none"
+        fails:
+            - 'after the load: unexpected info doenet-i0054 at "$P.coords[$i]"'
+            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$P.coords[$i]"'
+            - 'after step 2 (drag): unexpected info doenet-i0054 at "$P.coords[$i]"'
+            - 'after step 3 (typeMath): unexpected info doenet-i0054 at "$P.coords[$i]"'
 ```
 
 ```yaml case
@@ -852,18 +856,6 @@ steps:
     - { do: typeMath, name: w1, value: '(7,8)', expect: {} }
     - { do: typeMath, name: w2, value: '(5,6)', expect: {} }
     - { do: typeMath, name: w3, value: '(7,8)', expect: { showsOf: [{ name: p, shows: '7 8 3 4|1 2 5 6|1 2 7 8' }] } }
-expectedFailures:
-    cells:
-        ref: "#2996, #4550"
-        reason: "prefillLatex is unsupported, and a changed matrix is not a matrix after a reload"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<mathInput name=\"xm\"'
-            - 'after step 1 (typeMath): unexpected error cells-unsupported-attribute at "<mathInput name=\"xm\"'
-            - 'after step 2 (typeMath): unexpected error cells-unsupported-attribute at "<mathInput name=\"xm\"'
-            - "after step 3 (typeMath): p shows"
-            - 'after step 3 (typeMath): unexpected error cells-unsupported-attribute at "<mathInput name=\"xm\"'
-            - "after a save and reload"
 ```
 
 ```yaml case
@@ -988,7 +980,6 @@ expectedFailures:
             - 'after the load: no error at "$n.value[1]"'
             - 'after the load: no error at "$P.x[1]"'
             - 'after the load: no error at "$P.y[1]"'
-            - 'after the load: no error at "$v.x[2]"'
             - 'after the load: no error at "$M[1][2][3]"'
             - 'after the load: no error at "$mm[1][2][1]"'
 ```
@@ -1144,6 +1135,8 @@ expectedFailures:
             - 'after the load: no error at "$M[1][3]"'
             - 'after the load: no error at "$tl[2][3]"'
             - 'after the load: no error at "$pl[3].coords[1]"'
+            - 'after the load: no error at "$P[3]"'
+            - 'after the load: no error at "$pl[2].xs[3]"'
 ```
 
 ```yaml case
@@ -1444,22 +1437,16 @@ expectedFailures:
             - 'after step 2 (reload): no error at "$ct.selectedValue[1]"'
             - 'after step 2 (reload): unexpected warning doenet-w0100 at "$ct.selectedValue[1]"'
     cells:
-        ref: "#3731, #2995"
-        reason: "the value of a choice input of maths is a text, and preselectChoice is unsupported"
+        ref: "#3731"
+        reason: "the value of a choice input of maths is a text"
         fails:
             - "after the load: p shows"
             - "after the load: q shows"
             - 'after the load: no error at "$ct.selectedValue[1]"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<choiceInput name=\"ci\"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<choiceInput name=\"ct\"'
             - "after step 1 (choose): p shows"
             - 'after step 1 (choose): no error at "$ct.selectedValue[1]"'
-            - 'after step 1 (choose): unexpected error cells-unsupported-attribute at "<choiceInput name=\"ci\"'
-            - 'after step 1 (choose): unexpected error cells-unsupported-attribute at "<choiceInput name=\"ct\"'
             - "after step 2 (reload): p shows"
             - 'after step 2 (reload): no error at "$ct.selectedValue[1]"'
-            - 'after step 2 (reload): unexpected error cells-unsupported-attribute at "<choiceInput name=\"ci\"'
-            - 'after step 2 (reload): unexpected error cells-unsupported-attribute at "<choiceInput name=\"ct\"'
 ```
 
 ---

@@ -3498,11 +3498,6 @@ expectedFailures:
             - 'after step 3 (submit): unexpected warning doenet-w0203 at "<when>$t</when>"'
             - 'after step 4 (submit): no warning at "$t"'
             - 'after step 4 (submit): unexpected warning doenet-w0203 at "<when>$t</when>"'
-    cells:
-        ref: "#3009"
-        reason: "credit is derived, not recorded: 1 before any submission"
-        fails:
-            - "after the load: p shows"
 ```
 
 ```yaml case
@@ -3725,10 +3720,9 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0203 at "<boolean><math name=\"w\">3</math></boolean>"'
             - 'after the load: unexpected warning doenet-w0203 at "<boolean><number name=\"z\">2</number> = true</boolean>"'
     cells:
-        ref: "#3539, #3471"
-        reason: "a number compared with true gives no warning, and a math of numbers is added up"
+        ref: "#3539"
+        reason: "a number compared with true gives no warning"
         fails:
-            - "after the load: s shows"
             - 'after the load: no warning at "<number name=\"z\">2</number>"'
 ```
 
@@ -3756,18 +3750,16 @@ expectedFailures:
             - 'after the load: no warning at "$ml"'
             - 'after the load: unexpected warning doenet-w0203 at "<boolean>$ml</boolean>"'
     cells:
-        ref: "#4510, #4513, #3445, #4476"
-        reason: "a boolean is NaN in a list of maths, a list in a boolean or a comparison of two is an error, and a list of vectors is unsupported"
+        ref: "#4513, #3445"
+        reason: "a list in a boolean is an error, and a list of vectors is unsupported"
         fails:
             - "after the load: p shows"
-            - "after the load: q shows"
             - 'after the load: no warning at "$ml"'
             - 'after the load: no warning at "$pl"'
             - 'after the load: no warning at "$vl"'
             - 'after the load: unexpected error cells-unsupported at "<list name=\"vl\"'
             - 'after the load: unexpected error cells-arity-mismatch at "<boolean>$ml</boolean>"'
             - 'after the load: unexpected error cells-arity-mismatch at "<boolean>$pl</boolean>"'
-            - 'after the load: unexpected error cells-bad-math at "<boolean>$pl = $pm</boolean>"'
 ```
 
 ```yaml case
@@ -3796,20 +3788,16 @@ expectedFailures:
             - 'after step 1 (setBoolean): unexpected warning doenet-w0203 at "<boolean>$g0</boolean>"'
     cells:
         ref: "#3015"
-        reason: "a reference to a group or a conditionalContent is refused"
+        reason: "a reference to a group or a conditionalContent is refused, or read as a blank"
         fails:
             - "after the load: p shows"
             - 'after the load: no warning at "$g0"'
-            - 'after the load: unexpected error cells-uncopyable-type at "$g2"'
             - 'after the load: unexpected error cells-banned at "$g1"'
-            - 'after the load: unexpected error cells-no-default-prop at "<boolean>$g0</boolean>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<math>$g0 + 1</math>"'
             - "after step 1 (setBoolean): p shows"
             - 'after step 1 (setBoolean): no warning at "$g0"'
-            - 'after step 1 (setBoolean): unexpected error cells-uncopyable-type at "$g2"'
             - 'after step 1 (setBoolean): unexpected error cells-banned at "$g1"'
-            - 'after step 1 (setBoolean): unexpected error cells-no-default-prop at "<boolean>$g0</boolean>"'
-            - 'after step 1 (setBoolean): unexpected error cells-no-default-prop at "<math>$g0 + 1</math>"'
+            - 'after the load: unexpected error cells-unsupported at "<conditionalContent name=\"g0\"'
+            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<conditionalContent name=\"g0\"'
 ```
 
 ```yaml case

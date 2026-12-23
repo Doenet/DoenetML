@@ -913,30 +913,26 @@ expectedFailures:
             - 'after step 3 (reload): no error at "$a.submittedResponse[2][1]"'
             - 'after step 3 (reload): unexpected warning doenet-w0100 at "$a.submittedResponse[2][1]"'
     cells:
-        ref: "#4551, #3693"
-        reason: "an index after the one response is refused, and a choice has no preSelect"
+        ref: "#4551"
+        reason: "an index after the one response is refused"
         fails:
             - "after the load: c shows"
             - "after the load: s shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<choice preSelect>y</choice>"'
             - 'after the load: unexpected error cells-banned at "$a.currentResponse[1]"'
             - 'after the load: unexpected error cells-banned at "<text extend=\"$a.currentResponse[1]\"/>"'
             - 'after the load: unexpected error cells-banned at "$a.submittedResponse[2]"'
             - "after step 1 (choose): c shows"
             - "after step 1 (choose): s shows"
-            - 'after step 1 (choose): unexpected error cells-unsupported-attribute at "<choice preSelect>y</choice>"'
             - 'after step 1 (choose): unexpected error cells-banned at "$a.currentResponse[1]"'
             - 'after step 1 (choose): unexpected error cells-banned at "<text extend=\"$a.currentResponse[1]\"/>"'
             - 'after step 1 (choose): unexpected error cells-banned at "$a.submittedResponse[2]"'
             - "after step 2 (submit): c shows"
             - "after step 2 (submit): s shows"
-            - 'after step 2 (submit): unexpected error cells-unsupported-attribute at "<choice preSelect>y</choice>"'
             - 'after step 2 (submit): unexpected error cells-banned at "$a.currentResponse[1]"'
             - 'after step 2 (submit): unexpected error cells-banned at "<text extend=\"$a.currentResponse[1]\"/>"'
             - 'after step 2 (submit): unexpected error cells-banned at "$a.submittedResponse[2]"'
             - "after step 3 (reload): c shows"
             - "after step 3 (reload): s shows"
-            - 'after step 3 (reload): unexpected error cells-unsupported-attribute at "<choice preSelect>y</choice>"'
             - 'after step 3 (reload): unexpected error cells-banned at "$a.currentResponse[1]"'
             - 'after step 3 (reload): unexpected error cells-banned at "<text extend=\"$a.currentResponse[1]\"/>"'
             - 'after step 3 (reload): unexpected error cells-banned at "$a.submittedResponse[2]"'

@@ -1497,10 +1497,9 @@ expectedFailures:
             - 'after the load: unexpected error doenet-e0076 at "<list name=\"plg\"'
     cells:
         ref: "#4255"
-        reason: "a constraint in a list of points is refused"
+        reason: "a constraint in a copy of a list of points is an invalid child"
         fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error doenet-e0076 at "<list name=\"plg\"'
+            - 'after the load: unexpected warning doenet-w0107 at "<list name=\"plg\"'
 ```
 
 ```yaml case
