@@ -96,12 +96,6 @@ expect: { shows: '[graph] label "", style 1' }
 name: a slider's items are a list, which an index reads
 doenetML: <slider name="s"><number>1</number><number>5</number></slider><p>$s.items</p><p>$s.items[2]</p>
 expect: { shows: "1, 5 5" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a slider has no items property"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -458,26 +452,12 @@ expectedFailures:
 name: a property after a point of a line is that point's
 doenetML: <graph><line name="l" through="(1,2) (3,4)"/></graph><p>$l.points[1].coords</p>
 expect: { shows: "[graph] (1, 2)" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a property after a property is cells-path-too-deep: an error with a box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-path-too-deep at "$l.points[1].coords"'
 ```
 
 ```yaml case
 name: a property after a vector's head is that point's
 doenetML: <vector name="v" head="(3,4)" tail="(1,1)"/><p>$v.head.xs</p>
 expect: { shows: "(2, 3) 3, 4" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a property after a property is cells-path-too-deep: an error with a box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-path-too-deep at "$v.head.xs"'
 ```
 
 ```yaml case
@@ -509,17 +489,6 @@ steps:
       name: mi
       value: "3"
       expect: { shows: "[graph] [3] (3, 2)" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a property after a property is cells-path-too-deep: an error with a box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-path-too-deep at "$l.points[1].xs[1]"'
-            - 'after the load: unexpected error cells-path-too-deep at "$l.points[1].coords"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$l.points[1].xs[1]"'
-            - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$l.points[1].coords"'
 ```
 
 ```yaml case

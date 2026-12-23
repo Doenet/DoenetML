@@ -659,6 +659,44 @@ impl<'a> SourceReader<'a> {
         }
     }
 
+    /// What a name after a point (`$l.points[1].x`, `$c.nextControls[2].xs`)
+    /// selects of it: a coordinate (`x`, `y`, `z`, `x1`.., or `1`, `2`),
+    /// or the whole point (`xs`, `coords`), or the coordinate an index
+    /// after those names (`.xs[1]`); none of the point's other props.
+    fn point_part(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        scope: ElemId,
+        name: StrId,
+        part: crate::dast::PathPart,
+        display: &dyn std::fmt::Display,
+    ) -> Result<Option<IndexPlan>> {
+        let d = self.dast;
+        let name = d.strings.get(name).trim();
+        let mut indices = d.part_indices(part);
+        let k = match name {
+            "x" | "x1" | "1" => 1,
+            "y" | "x2" | "2" => 2,
+            "z" | "x3" | "3" => 3,
+            "xs" | "coords" => {
+                let first = indices.next();
+                if indices.next().is_some() {
+                    return Err(Error::PathTooDeep(display.to_string()));
+                }
+                return match first {
+                    Some(expr) => Ok(Some(self.plan_entry_index(ar, t, scope, expr, display)?)),
+                    None => Ok(None),
+                };
+            }
+            _ => return Err(Error::PathTooDeep(display.to_string())),
+        };
+        if indices.next().is_some() {
+            return Err(Error::PathTooDeep(display.to_string()));
+        }
+        Ok(Some(IndexPlan::constant(k)))
+    }
+
     /// A permanent info at reference `m`, planned as `r` from template
     /// `t`, when an index of it is read from an input: some values the
     /// reader enters name nothing, and the reference is a blank then. It
@@ -1420,18 +1458,8 @@ impl<'a> SourceReader<'a> {
                                     (Some(expr), None) => {
                                         Some(self.plan_entry_index(ar, t, scope, expr, display)?)
                                     }
-                                    (None, Some(_)) if i + 2 == parts.len() => {
-                                        Some(IndexPlan::constant(
-                                            match d.strings.get(names[i + 1]).trim() {
-                                                "x" | "1" => 1,
-                                                "y" | "2" => 2,
-                                                _ => {
-                                                    return Err(Error::PathTooDeep(
-                                                        display.to_string(),
-                                                    ));
-                                                }
-                                            },
-                                        ))
+                                    (None, Some(&next)) if i + 2 == parts.len() => {
+                                        self.point_part(ar, t, scope, names[i + 1], next, &display)?
                                     }
                                     (None, None) => None,
                                     _ => return Err(Error::PathTooDeep(display.to_string())),
@@ -1506,18 +1534,8 @@ impl<'a> SourceReader<'a> {
                                     (Some(expr), None) => {
                                         Some(self.plan_entry_index(ar, t, scope, expr, display)?)
                                     }
-                                    (None, Some(_)) if i + 2 == parts.len() => {
-                                        Some(IndexPlan::constant(
-                                            match d.strings.get(names[i + 1]).trim() {
-                                                "x" | "1" => 1,
-                                                "y" | "2" => 2,
-                                                _ => {
-                                                    return Err(Error::PathTooDeep(
-                                                        display.to_string(),
-                                                    ));
-                                                }
-                                            },
-                                        ))
+                                    (None, Some(&next)) if i + 2 == parts.len() => {
+                                        self.point_part(ar, t, scope, names[i + 1], next, &display)?
                                     }
                                     (None, None) => None,
                                     _ => return Err(Error::PathTooDeep(display.to_string())),
@@ -1604,6 +1622,47 @@ impl<'a> SourceReader<'a> {
                                 (_, Some(k)) => (j < 2).then_some(PropSel::At(PropAt::Coord(k, j))),
                                 _ => None,
                             };
+                            // `$v.head.xs`, `$v.head.x`, `$c.center.coords`: a
+                            // name after a point-valued prop selects of that
+                            // point (#3163), as after a list's point.
+                            if point_parts
+                                && d.part_indices(part).next().is_none()
+                                && i + 2 == parts.len()
+                            {
+                                let whole_list = d.strings.get(names[i + 1]).trim() == "xs";
+                                let pick = self.point_part(
+                                    ar,
+                                    t,
+                                    scope,
+                                    names[i + 1],
+                                    parts[i + 1],
+                                    &display,
+                                )?;
+                                let n = match sel {
+                                    Some(s @ PropSel::Parts { .. }) => s.parts().len(),
+                                    _ => 2,
+                                };
+                                prop = match pick {
+                                    None => sel
+                                        .map(|s| match s {
+                                            PropSel::Parts { idx, len, .. } => PropSel::Parts {
+                                                idx,
+                                                len,
+                                                list: whole_list,
+                                            },
+                                            s => s,
+                                        })
+                                        .map(prop_of),
+                                    Some(index) => match index.entry_in(n) {
+                                        Some(k) => part_sel(k - 1).map(prop_of),
+                                        None => {
+                                            entries.push(EntryIndex { index, width: 1 });
+                                            sel.map(prop_of)
+                                        }
+                                    },
+                                };
+                                break;
+                            }
                             // `$l.point1[2]`: a coordinate of a point-valued prop.
                             if let (true, Some(expr)) = (point_parts, d.part_indices(part).next()) {
                                 if d.part_indices(part).nth(1).is_some() || i + 1 != parts.len() {
