@@ -1184,8 +1184,8 @@ impl SymKind {
         }
     }
 
-    /// The input positions its inverse may write: `Evaluate`'s expression;
-    /// no other symbolic operator inverts.
+    /// The input positions its inverse may write: `Evaluate`'s expression,
+    /// and those of the operators below that invert.
     pub fn writes(self) -> u64 {
         match self {
             SymKind::Evaluate => 1,
@@ -1209,6 +1209,9 @@ impl SymKind {
             SymKind::TextItemsNamed { .. } => 1,
             // A `<math>` of its entries writes each (ADR 0064 §1).
             SymKind::Tuple { .. } | SymKind::ListOf { .. } => u64::MAX,
+            // A capped list read whole writes its live entries, never its
+            // live length (#3892).
+            SymKind::LiveList { width: 1, .. } => !1,
             // A number read as math writes the number it evaluates to.
             SymKind::NumberAsMath { writes: true } => 1,
             // A `<matrix>` of its entries writes each (ADR 0060).
