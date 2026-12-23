@@ -259,6 +259,7 @@ impl Engine {
         if text.trim().is_empty() {
             return Ok(Expr::Blank);
         }
+        let text = &super::parse_opts::as_read(text);
         self.parser
             .convert(&super::workarounds::regroup_powers(text))
             .map(|e| super::parse_opts::with_empty_sets_written(e, text))
@@ -1948,7 +1949,9 @@ fn convert<L: Leaf>(t: &Tree<L>, leaves: &mut Vec<(u32, bool)>, parser: &mut Tex
         Tree::Sym(s) => Expr::sym(s),
         // Checked to parse when it was written (`parse_tree`).
         Tree::Written(text) => parser
-            .convert(&super::workarounds::regroup_powers(text))
+            .convert(&super::workarounds::regroup_powers(
+                &super::parse_opts::as_read(text),
+            ))
             .unwrap_or(Expr::Blank),
         Tree::Cell { cell, math } => {
             let cell = cell.raw();
