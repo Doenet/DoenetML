@@ -1311,8 +1311,8 @@ steps:
     - { do: submit, name: "r[2].tw", expect: { showsOf: [{ name: p3, shows: "1|0" }] } }
 expectedFailures:
     cells:
-        ref: "#3895, #4455"
-        reason: "an award comparing a text entry or a boolean entry with an input is refused, and the answer is an error; an award that is a missing boolean credits an unchecked box"
+        ref: "#3895, #2992, #4455"
+        reason: "a text entry compared with a text input, and any comparison in an award of a boolean answer, are refused, and the answer is an error; an award that is a missing boolean credits an unchecked box"
         fails:
             - 'after the load: unexpected error cells-unsupported at "<answer name=\"bw\"'
             - 'after the load: unexpected error cells-unsupported at "<answer name=\"tw\"'

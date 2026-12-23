@@ -414,7 +414,8 @@ other change moves it, and everything else about it still takes a change.
 
 **Related.** INHERITANCE-1.1, INHERITANCE-2.1, INHERITANCE-1.3.
 
-**Status.** Holds.
+**Status.** Known violation: #4237 (the cells core: in a graph, a text or a number with `fixLocation`
+is drawn as movable, and a drag moves it).
 
 **Cases.**
 
@@ -5164,20 +5165,44 @@ principle: ATTRIBUTES-2.4
 doenetML: |
     <p name="p"><text name="t" fixed hide="false">a</text><text extend="$t" name="c" fixed="false"/></p>
     <graph name="g" fixed xMin="-4"/><graph extend="$g" name="h" fixed="false"/><p name="q">c<text name="free" hide="false">b</text></p>
-    <updateValue name="u1" target="$c.hide" newValue="true" type="boolean"/><updateValue name="u2" target="$h.xMin" newValue="-8" type="number"/><updateValue name="u3" target="$free.hide" newValue="true" type="boolean"/>
-expect: { showsOf: [{ name: p, shows: aa }], renders: { g: { xMin: -4 }, h: { xMin: -4 } } }
+    <booleanInput name="u1" bindValueTo="$c.hide"/><mathInput name="u2" bindValueTo="$h.xMin"/><booleanInput name="u3" bindValueTo="$free.hide"/>
+expect:
+    showsOf: [{ name: p, shows: aa }]
+    renders: { g: { xMin: -4 }, h: { xMin: -4 } }
+    diagnostics: &d
+        - { level: warning, marks: '<booleanInput name="u1" bindValueTo="$c.hide"/>' }
+        - { level: warning, marks: '<mathInput name="u2" bindValueTo="$h.xMin"/>' }
 steps:
-    - { do: click, name: u1, expect: { showsOf: [{ name: p, shows: aa }] } }
-    - { do: click, name: u2, expect: { renders: { g: { xMin: -4 }, h: { xMin: -4 } } } }
-    - { do: click, name: u3, expect: { showsOf: [{ name: q, shows: c }] } }
+    - { do: setBoolean, name: u1, value: true, expect: { showsOf: [{ name: p, shows: aa }, { name: u1, shows: "[false]" }], diagnostics: *d } }
+    - { do: typeMath, name: u2, value: "-8", expect: { showsOf: [{ name: u2, shows: "[-4]" }], renders: { g: { xMin: -4 }, h: { xMin: -4 } }, diagnostics: *d } }
+    - { do: setBoolean, name: u3, value: true, expect: { showsOf: [{ name: q, shows: c }], diagnostics: *d } }
 expectedFailures:
-    cells:
-        ref: "#3204"
-        reason: "the change to the extend is made: it is hidden, and the graph warns that nothing took the change"
+    js:
+        ref: "#3178"
+        reason: "no warning at a binding that can never write"
         fails:
-            - "after step 1 (click): p shows"
-            - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u2\"'
-            - 'after step 3 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u2\"'
+            - 'after the load: no warning at "<booleanInput name=\"u1\" bindValueTo=\"$c.hide\"/>"'
+            - 'after the load: no warning at "<mathInput name=\"u2\" bindValueTo=\"$h.xMin\"/>"'
+            - 'after step 1 (setBoolean): no warning at "<booleanInput name=\"u1\" bindValueTo=\"$c.hide\"/>"'
+            - 'after step 1 (setBoolean): no warning at "<mathInput name=\"u2\" bindValueTo=\"$h.xMin\"/>"'
+            - 'after step 2 (typeMath): no warning at "<booleanInput name=\"u1\" bindValueTo=\"$c.hide\"/>"'
+            - 'after step 2 (typeMath): no warning at "<mathInput name=\"u2\" bindValueTo=\"$h.xMin\"/>"'
+            - 'after step 3 (setBoolean): no warning at "<booleanInput name=\"u1\" bindValueTo=\"$c.hide\"/>"'
+            - 'after step 3 (setBoolean): no warning at "<mathInput name=\"u2\" bindValueTo=\"$h.xMin\"/>"'
+    cells:
+        ref: "#3204, #3178"
+        reason: "the change to the extend's hide is made, so it is hidden, and there is no warning at a binding that can never write"
+        fails:
+            - 'after the load: no warning at "<booleanInput name=\"u1\" bindValueTo=\"$c.hide\"/>"'
+            - 'after the load: no warning at "<mathInput name=\"u2\" bindValueTo=\"$h.xMin\"/>"'
+            - "after step 1 (setBoolean): p shows"
+            - "after step 1 (setBoolean): u1 shows"
+            - 'after step 1 (setBoolean): no warning at "<booleanInput name=\"u1\" bindValueTo=\"$c.hide\"/>"'
+            - 'after step 1 (setBoolean): no warning at "<mathInput name=\"u2\" bindValueTo=\"$h.xMin\"/>"'
+            - 'after step 2 (typeMath): no warning at "<booleanInput name=\"u1\" bindValueTo=\"$c.hide\"/>"'
+            - 'after step 2 (typeMath): no warning at "<mathInput name=\"u2\" bindValueTo=\"$h.xMin\"/>"'
+            - 'after step 3 (setBoolean): no warning at "<booleanInput name=\"u1\" bindValueTo=\"$c.hide\"/>"'
+            - 'after step 3 (setBoolean): no warning at "<mathInput name=\"u2\" bindValueTo=\"$h.xMin\"/>"'
 ```
 
 ### INHERITANCE-2.4: a reference takes its source's own attributes, and the rest from where it sits

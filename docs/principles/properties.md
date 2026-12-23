@@ -584,8 +584,8 @@ doenetML: |
 expect: { showsOf: [{ name: p1, shows: "5|5|(5, 6)|5, 6|6|5|5" }, { name: p2, shows: "7|8|(7, 8)|7|7" }, { name: p3, shows: "4|4|(4, 3)|6|(6, 1)" }] }
 expectedFailures:
     cells:
-        ref: "#4417"
-        reason: "a property after a property, or after an index into one, is cells-path-too-deep: an error with a box"
+        ref: "#4417, #2989, #2987"
+        reason: "a property after a property, or after an index into one, is cells-path-too-deep: an error with a box; a point has no xs and a math no latex either"
         fails:
             - "after the load: p1 shows"
             - "after the load: p2 shows"
@@ -611,8 +611,8 @@ doenetML: |
 expect: { showsOf: [{ name: p, shows: "\\frac{1}{2}|\\frac{1}{2}|1/2|1/2|(1/2, 2)|\\frac{1}{2}" }, { name: q, shows: "\\left( \\frac{1}{2}, 2 \\right)|\\left( \\frac{1}{2}, 2 \\right)" }] }
 expectedFailures:
     cells:
-        ref: "#4417, #2989"
-        reason: "a property after a property is cells-path-too-deep, and a point has no xs or latex property"
+        ref: "#4417, #2989, #2987"
+        reason: "a property after a property is cells-path-too-deep, a point has no xs or latex property, and a math no latex or text"
         fails:
             - "after the load: p shows"
             - "after the load: q shows"
@@ -639,8 +639,8 @@ steps:
     - { do: drag, name: Q, to: [5, 6], expect: { showsOf: [{ name: p, shows: "(-1, -2)|5|5|(-5, -6)" }] } }
 expectedFailures:
     cells:
-        ref: "#4417"
-        reason: "a property after a property is cells-path-too-deep: an error with a box"
+        ref: "#4417, #2987"
+        reason: "a property after a property is cells-path-too-deep: an error with a box; a math has no latex property either"
         fails:
             - "after the load: p shows"
             - 'after the load: unexpected error cells-path-too-deep at "$pg.vertices[3].coords"'
@@ -674,8 +674,8 @@ doenetML: |
 expect: { renders: { R: { coords: [5, 8] } }, showsOf: [{ name: p, shows: "7|\\frac{1}{2} \\frac{1}{2}|(3, 4) 3|7 + 1" }] }
 expectedFailures:
     cells:
-        ref: "#4417"
-        reason: "a property after a property is cells-path-too-deep: an error with a box"
+        ref: "#4417, #2989, #2987"
+        reason: "a property after a property is cells-path-too-deep: an error with a box; a point has no xs and a math no latex either"
         fails:
             - "after the load: p shows"
             - "after the load: renders R: coords"
@@ -702,8 +702,8 @@ steps:
     - { do: typeMath, name: w, value: "9", expect: { showsOf: [{ name: r, shows: "(1, 2), (3, 4), (9, 6)" }] } }
 expectedFailures:
     cells:
-        ref: "#4378, #4417"
-        reason: "a property after an entry, and one after that, are refused (cells-path-too-deep): an error with a box"
+        ref: "#4378, #4417, #2989, #2987"
+        reason: "a property after an entry, and one after that, are refused (cells-path-too-deep): an error with a box; a point has no xs property, and a math no latex"
         fails:
             - "after the load: p shows"
             - "after the load: q shows"
@@ -760,8 +760,8 @@ steps:
     - { do: typeMath, name: pn, value: "2", expect: { showsOf: [{ name: p, shows: "10|\\left( 9, 10 \\right)|(9, 10) 9|10|\\left( 9, 10 \\right)" }, { name: q, shows: "(7, 8)" }] } }
 expectedFailures:
     cells:
-        ref: "#4417"
-        reason: "a property after an index into a property is cells-path-too-deep, so a tag made from it is refused too"
+        ref: "#4417, #3477, #2989, #2987"
+        reason: "a property after an index into a property is cells-path-too-deep, so a tag made from it is refused too; a copy of such a property is unsupported, and a point has no xs and a math no latex"
         fails:
             - "after the load: p shows"
             - "after the load: q shows"
@@ -798,8 +798,8 @@ steps:
     - { do: typeMath, name: n, value: "2", expect: { showsOf: [{ name: p, shows: "7|7|9|8, 10|7, 9|(8, 10) (7, 9)" }] } }
 expectedFailures:
     cells:
-        ref: "#2989, #4417"
-        reason: "a vector has no xs property, and a property after a property is cells-path-too-deep"
+        ref: "#2989, #4417, #2987"
+        reason: "a vector has no xs property, a property after a property is cells-path-too-deep, and a math has no latex or text"
         fails:
             - "after the load: p shows"
             - 'after the load: unexpected error cells-unknown-prop at "$v.xs[1]"'
@@ -848,8 +848,8 @@ steps:
     - { do: reload, expect: { showsOf: [{ name: p, shows: "(3, 8)|5" }] } }
 expectedFailures:
     cells:
-        ref: "#4417"
-        reason: "a property after a property is cells-path-too-deep, so nothing takes the change"
+        ref: "#4417, #2989, #2987"
+        reason: "a property after a property is cells-path-too-deep, so nothing takes the change; a point has no xs and a math no latex either"
         fails:
             - "after the load: p shows"
             - "after the load: ti shows"

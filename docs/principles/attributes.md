@@ -523,7 +523,8 @@ can is likely a mistake; an input meant only to show a value says so with `disab
 **Related.** ATTRIBUTES-1.3, ATTRIBUTES-2.2, INTERACTION-1.3, INTERACTION-2.2, DIAGNOSTICS-2.3.
 
 **Status.** Known violations: #3178 (the warning at a binding that can never write isn't given),
-#3208 (a boolean that reduces to `$b` or `not $b` doesn't run backward).
+#3208 (a boolean that reduces to `$b` or `not $b` doesn't run backward), #4507 (the cells core refuses
+a `bindValueTo` written as an expression).
 
 **Cases.**
 
@@ -558,6 +559,49 @@ steps:
       name: mi
       value: "11"
       expect: { shows: "5 [graph] [11]" }
+```
+
+```yaml case
+name: a bindValueTo written as a sum of maths passes an entry to its one changeable value, past a fixed math, a fixed input or a math reading only a fixed one, and a product with none takes no entry
+principle: [INTERACTION-1.3, INHERITANCE-1.1]
+doenetML: |
+    <p name="o"><mathInput name="a0" prefill="2"/> <math name="a" fixed>$a0</math></p>
+    <p name="p1"><mathInput name="b" prefill="3"/> <mathInput name="s" bindValueTo="$a+$b"/></p>
+    <p name="p2"><mathInput name="r" fixed prefill="1"/> <math name="w">2</math> <mathInput name="t" bindValueTo="$r+$w"/></p>
+    <p name="p3"><math name="h">$a</math> <math name="v">2</math> <mathInput name="u" bindValueTo="$h+$v"/></p>
+    <p name="p4"><mathInput name="p" bindValueTo="y$a"/></p>
+expect:
+    showsOf: [{ name: o, shows: "[2] 2" }, { name: p1, shows: "[3] [2+3]" }, { name: p2, shows: "[1] 2 [1+2]" }, { name: p3, shows: "2 2 [2+2]" }, { name: p4, shows: "[y 2]" }]
+    diagnostics: &d [{ level: warning, marks: '<mathInput name="p" bindValueTo="y$a"/>' }]
+steps:
+    - { do: typeMath, name: s, value: "10", expect: { showsOf: [{ name: p1, shows: "[8] [2+8]" }, { name: o, shows: "[2] 2" }], diagnostics: *d } }
+    - { do: typeMath, name: t, value: "10", expect: { showsOf: [{ name: p2, shows: "[1] 9 [1+9]" }], diagnostics: *d } }
+    - { do: typeMath, name: u, value: "10", expect: { showsOf: [{ name: p3, shows: "2 8 [2+8]" }, { name: o, shows: "[2] 2" }], diagnostics: *d } }
+    - { do: typeMath, name: p, value: "10", expect: { showsOf: [{ name: p4, shows: "[y 2]" }, { name: o, shows: "[2] 2" }], diagnostics: *d } }
+expectedFailures:
+    js:
+        ref: "#3178"
+        reason: "no warning at the binding that can never write"
+        fails:
+            - 'after the load: no warning at "<mathInput name=\"p\" bindValueTo=\"y$a\"/>"'
+            - 'after step 1 (typeMath): no warning at "<mathInput name=\"p\" bindValueTo=\"y$a\"/>"'
+            - 'after step 2 (typeMath): no warning at "<mathInput name=\"p\" bindValueTo=\"y$a\"/>"'
+            - 'after step 3 (typeMath): no warning at "<mathInput name=\"p\" bindValueTo=\"y$a\"/>"'
+            - 'after step 4 (typeMath): no warning at "<mathInput name=\"p\" bindValueTo=\"y$a\"/>"'
+    cells:
+        ref: "#4507, #3178"
+        reason: "a bindValueTo written as an expression is refused: an error with a box, and there is no input to type in"
+        fails:
+            - "after the load: p1 shows"
+            - "after the load: p2 shows"
+            - "after the load: p3 shows"
+            - "after the load: p4 shows"
+            - 'after the load: no warning at "<mathInput name=\"p\" bindValueTo=\"y$a\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<mathInput name=\"s\"'
+            - 'after the load: unexpected error cells-unsupported at "<mathInput name=\"t\"'
+            - 'after the load: unexpected error cells-unsupported at "<mathInput name=\"u\"'
+            - 'after the load: unexpected error cells-unsupported at "<mathInput name=\"p\"'
+            - "after step 1 (typeMath): Error"
 ```
 
 ```yaml case

@@ -2138,13 +2138,13 @@ name: a name after a property that is a list is an error, on a line, a polygon, 
 doenetML: |
     <graph><polygon name="pg" vertices="(1,2) (3,4) (5,6)"/><line name="l" through="(7,8) (9,10)"/><point name="Q">(1,2)</point></graph>
     <setup><repeat name="r" for="1"><point name="P">(1,2)</point></repeat><group name="gr"><point>(3,2)</point><point>(5,4)</point></group><collect name="c" from="$gr" componentType="point"/></setup>
-    <p>$l.points.x|$pg.vertices.coords|$Q.xs.hide|$r[1].P.xs.text|$c[2].xs.text</p>
+    <p>$l.points.x|$pg.vertices.coords|$Q.xs.latex|$r[1].P.xs.text|$c[2].xs.text</p>
 expect:
     shows: "[graph] ⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧"
     diagnostics:
         - { level: error, marks: $l.points.x }
         - { level: error, marks: $pg.vertices.coords }
-        - { level: error, marks: $Q.xs.hide }
+        - { level: error, marks: $Q.xs.latex }
         - { level: error, marks: "$r[1].P.xs.text" }
         - { level: error, marks: "$c[2].xs.text" }
 expectedFailures:
@@ -2155,12 +2155,12 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: no error at "$l.points.x"'
             - 'after the load: no error at "$pg.vertices.coords"'
-            - 'after the load: no error at "$Q.xs.hide"'
+            - 'after the load: no error at "$Q.xs.latex"'
             - 'after the load: no error at "$r[1].P.xs.text"'
             - 'after the load: no error at "$c[2].xs.text"'
             - 'after the load: unexpected warning doenet-w0200 at "$l.points.x"'
             - 'after the load: unexpected warning doenet-w0200 at "$pg.vertices.coords"'
-            - 'after the load: unexpected warning doenet-w0200 at "$Q.xs.hide"'
+            - 'after the load: unexpected warning doenet-w0200 at "$Q.xs.latex"'
             - 'after the load: unexpected info doenet-i0018 at "$r[1].P.xs.text"'
             - 'after the load: unexpected warning doenet-w0104 at "$c[2].xs.text"'
 ```

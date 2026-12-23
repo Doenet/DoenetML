@@ -3770,7 +3770,8 @@ blank (one of two inputs empty, `x + ＿`) earns credit only from a condition th
 
 **Related.** ANSWERS-1.1, VALUES-1.3.
 
-**Status.** Holds.
+**Status.** Known violation: #4338 (the cells core: an answer whose one response is a property with no
+value now earns credit).
 
 **Cases.**
 
@@ -3906,8 +3907,9 @@ award made by `copy`, on one reached through an `extend` of what holds it, and t
 
 **Related.** ANSWERS-1.2, ANSWERS-1.3.
 
-**Status.** Known violation: #4454 (the JavaScript core counts one response, not two, in a repeat's
-first iteration).
+**Status.** Known violations: #4454 (the JavaScript core counts one response, not two, in a repeat's
+first iteration), #4338 (the cells core doesn't record a reference to something other than an input,
+such as a repeat's item or a property, as a response).
 
 **Cases.**
 
