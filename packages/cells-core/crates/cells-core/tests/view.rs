@@ -2854,6 +2854,33 @@ fn a_copy_of_a_label_keeps_its_markup() {
         if matches!(&root.elements[&e.id], FlatDastElement::Element { name, .. } if name == "delete"))));
 }
 
+/// A bare `$ci.selectedValue` before a choice is sent as the blank; an
+/// extend of it is linked to the entry and stays empty (REFERENCES-1.1's
+/// exception, CORE-REQUESTS row 141).
+#[test]
+fn a_bare_selected_value_before_a_choice_is_the_blank() {
+    let doc = load(
+        r#"<choiceInput name="ci"><choice>a</choice><choice>b</choice></choiceInput><p name="p">C $ci.selectedValue D</p><p name="q"><text extend="$ci.selectedValue"/></p>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let text_in = |name: &str| {
+        let FlatDastElement::Element { children, .. } = element(&root, &view, &doc, name) else {
+            panic!("{name} is drawn");
+        };
+        let id = children
+            .iter()
+            .find_map(|k| match k {
+                FlatDastContent::Element(e) => Some(e.id),
+                FlatDastContent::Text(_) => None,
+            })
+            .unwrap();
+        props(&root.elements[&id])["value"].clone()
+    };
+    assert_eq!(text_in("p"), "＿");
+    assert_eq!(text_in("q"), "");
+}
+
 /// `inline` on an answer of choices draws the choice input it makes
 /// inline, as a dropdown, as written on a `<choiceInput>`.
 #[test]
