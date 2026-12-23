@@ -185,7 +185,11 @@ impl<'a> SourceReader<'a> {
         for step in &plan.steps {
             match step {
                 Step::Elem(e) => last = Some(*e),
-                Step::Iter(_) | Step::Item(..) | Step::Iface(..) | Step::Nothing => return None,
+                Step::Iter(_)
+                | Step::Item(..)
+                | Step::Iface(..)
+                | Step::Named(_)
+                | Step::Nothing => return None,
             }
         }
         last.map(|e| (self.template_up(t, plan.hops), e))
@@ -314,6 +318,15 @@ impl<'a> SourceReader<'a> {
                 Step::Item(Collection::ListPoints, _) => ty = Some(Role::ListPoint.ty()),
                 Step::Item(Collection::Items, _) => {
                     ty = cur.and_then(|c| self.item_type(t, c));
+                }
+                // A name in a gathered item: of its one type (planning
+                // refuses names of several).
+                Step::Named(map) => {
+                    let Some(&(nt, _, ne)) = map.first() else {
+                        return Ok((None, last));
+                    };
+                    cur = None;
+                    ty = Some(self.outlined(nt).elems[ne.index()].component_type);
                 }
                 Step::Item(Collection::Picks, _) => {
                     let Some(c) = cur else {
@@ -509,6 +522,45 @@ impl<'a> SourceReader<'a> {
     }
 
     /// A unique descendant of `e` with `name`, for a dotted path.
+    /// `name` inside each element of `ty`, a type a collect gathers whole,
+    /// as [`Step::Named`] holds it, pushed on `steps`; and one of them, the
+    /// component the path goes on from. Every one of the type it names.
+    fn gathered_named(
+        &self,
+        ty: ComponentType,
+        name: StrId,
+        display: &dyn std::fmt::Display,
+        steps: &mut Vec<Step>,
+    ) -> Result<(TemplateId, ElemId)> {
+        let mut map = Vec::new();
+        for ti in 0..self.settled.templates.len() {
+            let t = TemplateId::from_index(ti);
+            for ei in 0..self.outlined(t).elems.len() {
+                let e = ElemId::from_index(ei);
+                if self.outlined(t).elems[ei].component_type != ty {
+                    continue;
+                }
+                if let Some(child) = self.child_named(t, e, name)? {
+                    map.push((t, e, child));
+                }
+            }
+        }
+        let Some(&(t0, _, c0)) = map.first() else {
+            return Err(Error::UnknownName(display.to_string()));
+        };
+        let ty0 = self.outlined(t0).elems[c0.index()].component_type;
+        if map
+            .iter()
+            .any(|&(t, _, c)| self.outlined(t).elems[c.index()].component_type != ty0)
+        {
+            return Err(Error::Unsupported(format!(
+                "'${display}': the gathered items name components of different types so"
+            )));
+        }
+        steps.push(Step::Named(map.into_boxed_slice()));
+        Ok((t0, c0))
+    }
+
     pub(in crate::compile) fn child_named(
         &self,
         t: TemplateId,
@@ -1199,6 +1251,37 @@ impl<'a> SourceReader<'a> {
                                 cur_t = template;
                                 at = At::Iteration;
                             }
+                        }
+                        // `$ps[k].n1`: a name inside a gathered container,
+                        // in whichever item the index names (CORE-REQUESTS
+                        // 89).
+                        At::Elem(e)
+                            if !after_iface
+                                && matches!(
+                                    steps.last(),
+                                    Some(Step::Item(Collection::Gathered, _))
+                                )
+                                && let Body::Collect { component_type: ck } =
+                                    self.outlined(cur_t).elems[e.index()].body
+                                && ck.def().flags.gathered_whole
+                                && ar.prop_sel(self.dast, ck, names[i]).is_none() =>
+                        {
+                            let (tt, child) =
+                                self.gathered_named(ck, names[i], &display, &mut steps)?;
+                            if d.part_indices(part).next().is_some() {
+                                return Err(Error::PathTooDeep(display.to_string()));
+                            }
+                            // Only a prop of it may follow: another name would
+                            // be read in one item's template.
+                            let ty = self.outlined(tt).elems[child.index()].component_type;
+                            if let Some(&next) = names.get(i + 1)
+                                && (i + 2 != parts.len()
+                                    || ar.prop_sel(self.dast, ty, next).is_none())
+                            {
+                                return Err(Error::PathTooDeep(display.to_string()));
+                            }
+                            cur_t = tt;
+                            at = At::Elem(child);
                         }
                         // A descendant of the component: `$g.p`.
                         At::Elem(e)

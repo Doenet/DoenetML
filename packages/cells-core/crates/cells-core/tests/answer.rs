@@ -547,6 +547,33 @@ fn an_answer_holding_an_input_and_nothing_to_check_earns_nothing() {
     }
 }
 
+/// A bare reference to a collect, read as a value, is the list of its
+/// items' values: in a `<math>`, and compared in an answer's `<when>`
+/// (ADR 0041 decision 5, CORE-REQUESTS 126).
+#[test]
+fn a_collect_read_as_a_value_is_the_list_of_its_items() {
+    let mut doc = load(
+        r#"<repeatForSequence from="1" to="2" name="r"><mathInput name="v"/></repeatForSequence>
+        <collect from="$r" componentType="mathInput" name="c"/>
+        <p name="q"><math>1</math><math>x+2</math></p>
+        <collect from="$q" componentType="math" name="c2"/>
+        <p><math name="m">$c</math><math name="m2">$c2</math></p>
+        <answer name="ans"><award><when>$c = <list>1 2</list></when></award></answer>"#,
+    )
+    .unwrap();
+    assert_eq!(common::text(&doc, "m2"), "1, x + 2");
+    for (k, v) in [(1, "1"), (2, "2")] {
+        let input = doc.resolve_path(&format!("r[{k}].v")).unwrap();
+        let h = doc.parse_math_for(input, v).unwrap();
+        let cell = doc.prop_cells(input, "expr").unwrap()[0];
+        doc.request(&[cells_core::Request { cell, value: h }]);
+    }
+    assert_eq!(common::text(&doc, "m"), "1, 2");
+    let ans = doc.resolve_path("ans").unwrap();
+    doc.submit(ans);
+    assert_eq!(doc.value("ans", "creditAchieved"), Some(1.0));
+}
+
 /// An entry of a list that `<considerAsResponses>` names is a response,
 /// whether its index is written or read from a number, and one past the
 /// list's end is a missing one (#3680).

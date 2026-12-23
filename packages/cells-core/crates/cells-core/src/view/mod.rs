@@ -22,7 +22,8 @@ mod rest;
 mod tree;
 mod values;
 
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use crate::fx::HashMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 
 use crate::api::{
@@ -91,7 +92,7 @@ pub struct View {
     flags: DisplayFlags,
     /// The host's words in the document's language, by tag: a division's
     /// label, a solution's toggle. Empty in English.
-    words: Rc<HashMap<String, String>>,
+    words: Rc<std::collections::HashMap<String, String>>,
     /// Element id by stable component key, for the life of the document.
     id_by_key: HashMap<String, u32>,
     /// This build's component of each element id, and the reverse
@@ -134,7 +135,11 @@ pub struct View {
 impl View {
     /// A view of `doc` under the host's `flags`, with `words`, the
     /// document's language's words by tag (`CellsWords.bridge`).
-    pub fn new(doc: &Document, flags: DisplayFlags, words: HashMap<String, String>) -> View {
+    pub fn new(
+        doc: &Document,
+        flags: DisplayFlags,
+        words: std::collections::HashMap<String, String>,
+    ) -> View {
         View::with_salt(doc, flags, words, 0)
     }
 
@@ -143,7 +148,7 @@ impl View {
     pub fn with_salt(
         doc: &Document,
         flags: DisplayFlags,
-        words: HashMap<String, String>,
+        words: std::collections::HashMap<String, String>,
         salt: u64,
     ) -> View {
         let mut view = View {
@@ -200,7 +205,7 @@ impl View {
     pub fn site(
         doc: &Document,
         flags: DisplayFlags,
-        words: HashMap<String, String>,
+        words: std::collections::HashMap<String, String>,
         c: CompIdx,
         in_graph: bool,
     ) -> FlatDastRoot {
@@ -422,7 +427,7 @@ impl View {
             if let Some(slot) = keys.get_mut(c.index()) {
                 slot.clone_from(&key);
             }
-            let mut made: HashMap<&str, usize> = HashMap::new();
+            let mut made: HashMap<&str, usize> = HashMap::default();
             let mut children = Vec::new();
             for child in doc.children(c) {
                 let crate::Child::Component(k) = child else {

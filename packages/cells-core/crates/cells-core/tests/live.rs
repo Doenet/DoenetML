@@ -298,7 +298,9 @@ fn census() {
     // folded away: `circles.doenet`'s radii and what they compute, 36
     // more, 8 of them live, and the live cap to 250. The style number
     // every type has (ADR 0126), where a reference gives it: 3 more, dead.
-    assert!(golden[0] <= 250 && golden[1] == 519, "{golden:?}");
+    // A collect's `values`, the list of its items' values a bare reference
+    // reads (CORE-REQUESTS 126): 1 more, dead.
+    assert!(golden[0] <= 250 && golden[1] == 520, "{golden:?}");
 }
 
 /// At four seeds, and with every repeat at 0 to 4 iterations, the record

@@ -9,8 +9,9 @@
 //! acted in the tick, is pressed as a tick of its own, in document order,
 //! and so on from those, at most [`MAX_FOLLOW_UPS`] in all.
 
+use crate::fx::{HashMap, HashSet};
 use std::cell::RefCell;
-use std::collections::{HashMap, HashSet, VecDeque};
+use std::collections::VecDeque;
 use std::sync::Arc;
 
 use super::{Built, Child, CompIdx, Document};
@@ -585,7 +586,7 @@ impl Document {
                 fold(&mut out, tick);
                 let acted = match self.find_key(key) {
                     Some(c) => self.keyed(&[(c, Event::Act)]),
-                    None => HashSet::new(),
+                    None => HashSet::default(),
                 };
                 queue.extend(self.follow_ups(&before, &acted));
                 continue;
@@ -801,7 +802,7 @@ impl Document {
     /// decision 4) is one on the list too: a click on an entry is a click
     /// on the list.
     fn keyed(&self, fired: &[(CompIdx, Event)]) -> HashSet<(Key, Event)> {
-        let mut out = HashSet::new();
+        let mut out = HashSet::default();
         for &(c, e) in fired {
             out.insert((self.key(c), e));
             // An event on a reference is one on what it refers to (a

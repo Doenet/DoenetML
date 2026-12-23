@@ -19,7 +19,7 @@ pub use crate::limits::MAX_DAST_DEPTH;
 pub use attrs::{AttrValue, LiteralAttrs};
 pub use parse_errors::{ParseError, Severity};
 
-use std::collections::HashMap;
+use crate::fx::HashMap;
 
 crate::index::index_type! {
     /// A node of the DAST: a position in its columns.
@@ -825,7 +825,7 @@ impl DastWriter {
                 strings: StringTable::new(),
                 ..Default::default()
             },
-            intern: HashMap::new(),
+            intern: HashMap::default(),
         };
         let empty = w.intern("");
         w.push_node(NodeKind::Element, empty);

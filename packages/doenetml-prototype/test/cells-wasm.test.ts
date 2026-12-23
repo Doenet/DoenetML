@@ -11,7 +11,7 @@ vi.hoisted(() => {
     URL.revokeObjectURL ??= () => {};
 });
 
-const { compileCellsWasm, shareCompiledWasm } =
+const { compileCellsWasm, compilePageCellsWasm, shareCompiledWasm } =
     await import("../src/cells-wasm");
 const { doenetGlobalConfig, recordCellsWasmUrl, setCellsWorkerUrl } =
     await import("../src/global-config");
@@ -153,5 +153,41 @@ describe("where the page finds the cells wasm", () => {
     it("is none at all without a cells worker", () => {
         doenetGlobalConfig.doenetCellsWorkerUrl = null;
         expect(doenetGlobalConfig.doenetCellsWasmUrl).toBeNull();
+    });
+});
+
+describe("the cells wasm shared by the page's same-origin realms", () => {
+    afterEach(() => {
+        delete (window as any).__doenetCellsWasmModules;
+        vi.unstubAllGlobals();
+    });
+
+    it("is the module another realm compiled, kept on the topmost window", async () => {
+        const fetchMock = vi.fn();
+        vi.stubGlobal("fetch", fetchMock);
+        const other = await WebAssembly.compile(EMPTY_WASM);
+        // As another iframe's realm left it (a Map of its own realm).
+        (window as any).__doenetCellsWasmModules = new Map([
+            ["https://cdn.example/h/x.wasm", other],
+        ]);
+        expect(await compilePageCellsWasm("https://cdn.example/h/x.wasm")).toBe(
+            other,
+        );
+        expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it("keeps this realm's compile there for the others", async () => {
+        vi.stubGlobal(
+            "fetch",
+            vi.fn(async () => new Response(EMPTY_WASM)),
+        );
+        const module = await compilePageCellsWasm(
+            "https://cdn.example/i/x.wasm",
+        );
+        expect(
+            (window as any).__doenetCellsWasmModules.get(
+                "https://cdn.example/i/x.wasm",
+            ),
+        ).toBe(module);
     });
 });

@@ -23,6 +23,31 @@ test("a different value in the same element is an accepted random draw", () => {
     );
 });
 
+test("the same lines in another order are an accepted draw, another name isn't", () => {
+    const b = (side, n) =>
+        line(
+            side,
+            `button[aria-label=Move ${n} type=button] "Move"`,
+            "matching",
+        );
+    const t = (side, n) => line(side, `span "${n}"`, "m");
+    assert.equal(
+        randomDrawOnly(
+            doc([
+                b("old", "two"),
+                b("new", "three"),
+                b("old", "three"),
+                b("new", "two"),
+                line("old", "span", "m"),
+                line("new", "span", "m"),
+            ]),
+        ),
+        true,
+    );
+    assert.equal(randomDrawOnly(doc([b("old", "x²"), b("new", "x^2")])), false);
+    assert.equal(randomDrawOnly(doc([t("old", "x"), t("new", "y")])), true);
+});
+
 test("not a draw: no random content, an element on one side only, or a style", () => {
     const pair = [line("old", 'span "8"'), line("new", 'span "3"')];
     assert.equal(randomDrawOnly(doc(pair, { random: false })), false);
