@@ -113,9 +113,10 @@ spec! {
         doenet r#"<graph><lineSegment name="s" endpoints="(1, 1)" slope="1" length="$n"/></graph>
                   <number name="n">2</number>"#;
         expect { "s.point1" = (1, 1), "s.point2" = (1.0 + 2f64.sqrt(), 1.0 + 2f64.sqrt()) }
-        // The first end alone translates it.
+        // The first end alone holds the second (#3369): the length
+        // written back.
         request { "s.point1" = (0, 0) }
-        expect { "s.point2" = (2f64.sqrt(), 2f64.sqrt()), "n.value" = 2 }
+        expect { "s.point2" = (1.0 + 2f64.sqrt(), 1.0 + 2f64.sqrt()), "n.value" = 2.0 + 2f64.sqrt() }
         // The second sets the slope and length.
         request { "s.point2" = (0, -3) }
         expect { "s.point1" = (0, 0), "s.point2" = (0, -3), "s.slope" = f64::NEG_INFINITY, "n.value" = 3 }
@@ -127,9 +128,9 @@ spec! {
         // Its second end dragged: the first held, the midpoint follows.
         request { "s.point2" = (1.5, 4) }
         expect { "s.point1" = (1.5, 2), "s.point2" = (1.5, 4), "s.midpoint" = (1.5, 3) }
-        // Its first end dragged alone: it translates.
+        // Its first end dragged alone: the second held (#3369).
         request { "s.point1" = (0, 0) }
-        expect { "s.point2" = (0, 2) }
+        expect { "s.point2" = (1.5, 4), "s.midpoint" = (0.75, 2) }
     }
 
     case "one endpoint and a midpoint, offset along it" {
@@ -153,17 +154,17 @@ spec! {
         expect { "s.draggable" = 0, "s.endpointsDraggable" = 0 }
     }
 
-    case "placing attributes it does not use are an info" {
+    case "placing attributes it does not use are a warning at each" {
         doenet r#"<graph><lineSegment name="a" endpoints="(1,2) (4,5)" slope="1" length="3"/></graph>"#;
-        diagnostics["doenet-i0001"]
+        diagnostics["doenet-i0001", "doenet-i0001"]
     }
 
-    case "slope and length beside an endpoint and a midpoint are an info" {
+    case "slope and length beside an endpoint and a midpoint are a warning at each" {
         doenet r#"<graph><lineSegment name="a" endpoints="(1,2)" midpoint="(4,5)" slope="2" length="3" midpointOffset="0.5"/></graph>"#;
-        diagnostics["doenet-i0003"]
+        diagnostics["doenet-i0003", "doenet-i0003"]
     }
 
-    case "a midpointOffset with no midpoint is an info" {
+    case "a midpointOffset with no midpoint is a warning at it" {
         doenet r#"<graph><lineSegment name="a" midpointOffset="1"/></graph>"#;
         diagnostics["doenet-i0002"]
     }

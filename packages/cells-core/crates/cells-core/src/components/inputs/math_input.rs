@@ -46,6 +46,16 @@ component! {
         immediateValue: by_planner { expr_of: immediateValue, rendered },
         immediateEdit: by_planner { private, written_by_action, expr_of: immediateEdit },
         immediateBase: by_planner { private, written_by_action },
+        // The LaTeX the student typed, as their field held it, with the
+        // edit it was parsed to (`immediateEdit`): saved, so a reload
+        // shows the field as typed while the value is still that edit
+        // (CORE-REQUESTS row 92). Empty until something is typed.
+        typedLatex: by_planner { private, text, written_by_action },
+        // The LaTeX its box holds (mathInput.box, CORE-REQUESTS row 132):
+        // what was typed while it is being typed over the value, or while
+        // the value is still the edit it was typed as; else its value's
+        // `latex`, empty for a blank value. Planned only where read.
+        rawRendererValue: by_planner { text, derived },
         // Whether a student entered a value, and whether they typed
         // (ADR 0094).
         valueChanged: by_planner { interactive, boolean },
@@ -89,10 +99,19 @@ component! {
         parseScientificNotation: echo("false"),
         unionFromU: echo("false"),
         hideNaN: echo("true"),
+        // Whether its renderer shows the expression typed as it is typed;
+        // one not written takes its parent's written flag, an answer's
+        // (CORE-REQUESTS row 36; the view, `math_input_props`).
+        showPreview: echo("false"),
         // The least width of its box, a size in its normal form (`50px`
         // where none is written; mathInput.min-width).
         minWidth: by_planner { text, rendered },
         positionFromAnchor: echo_choice(&["center", "upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),
+        // Where it sits in a graph, as a text's (#2996, #4153).
+        ..anchor
+    }
+    combined_props {
+        anchor: [anchorX, anchorY],
     }
     attributes {
         prefill: Content,
@@ -114,10 +133,17 @@ component! {
         removeStrings: Text,
         // LaTeX it starts as, shown as written until a student enters a
         // value, and read as an entry.
-        prefillLatex: Text,
+        // Literal LaTeX, or a reference to an element whose content is
+        // literal LaTeX (`<m>`, `<math format="latex">`), read as written
+        // (#2996).
+        prefillLatex: Link,
+        // `latex`: the prefill read as LaTeX (CORE-REQUESTS row 149).
+        format: Text,
         // Whether a NaN value shows as an empty box (the default) or as
         // `NaN`; read by the view.
         hideNaN: Bool(true),
+        // Read by the view, as `showPreview` says.
+        showPreview: Bool(false),
         // How narrow its box may be, in pixels (50 when not written); read
         // by the view.
         minWidth: Text,
@@ -132,7 +158,7 @@ component! {
         updateImmediateValue: update_immediate_value [Edit],
         updateValue: update_value,
     }
-    params { VALUE_CHANGED, IMMEDIATE_VALUE_CHANGED, IMMEDIATE_EDIT, IMMEDIATE_BASE }
+    params { VALUE_CHANGED, IMMEDIATE_VALUE_CHANGED, IMMEDIATE_EDIT, IMMEDIATE_BASE, TYPED_LATEX }
     children: Value,
     planner: Plan(plan),
 }
@@ -153,14 +179,34 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let blank = matches!(attrs.children.value, ChildValue::Blank);
     function_names(ctx, &attrs);
     let min_width = super::text_input::length(ctx, "minWidth", attrs.minWidth.as_deref(), "50px");
-    let min_width = ctx.intern(&min_width);
+    // Its prefillLatex, as written or as the element it names writes it,
+    // and where that is read from at load.
+    let (latex_written, latex_nodes) = match &attrs.prefillLatex {
+        Some(LinkAttr::Text(text)) => (Some(text.clone()), None),
+        Some(LinkAttr::Component(p)) => match ctx.ref_written_content(*p) {
+            Some((text, nodes)) => (Some(text), Some(nodes)),
+            None => (None, None),
+        },
+        None => (None, None),
+    };
+    let prefill_latex = latex_written.as_deref().map(|l| ctx.intern(l));
+    let min_width = Texts {
+        min_width: ctx.intern(&min_width),
+        empty: ctx.intern(""),
+        prefill_latex,
+    };
     let mut wiring = ElemWiring::of(ComponentType::MathInput);
     // `value` as a table prop of `children { attribute: prefill, bind:
     // bindValueTo }` is planned.
     let value = match (attrs.bindValueTo, &attrs.prefill) {
         (Some(p), _) => Source::reference(p),
         (None, _) if !blank => ctx.value_of(&attrs.children)?,
-        (None, Some(prefill)) => ctx.value_of(prefill)?,
+        // A literal prefill is read as the expression below, with the
+        // input's options (`format`, `splitSymbols`), not as a value here.
+        (None, Some(prefill)) if prefill.references > 0 => ctx.value_of(prefill)?,
+        (None, Some(_)) => {
+            Source::given(ComponentType::MathInput.prop_defs()[Props::AT.value].default)
+        }
         (None, None) => {
             Source::given(ComponentType::MathInput.prop_defs()[Props::AT.value].default)
         }
@@ -178,7 +224,11 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             .reference_type(p)
             .ok()
             .flatten()
-            .is_some_and(crate::components::values::over_value::is_over_value)
+            // A `<collect>`: the list of what it gathers, a value no write
+            // reaches, so typing snaps back with a warning (#3178).
+            .is_some_and(|ty| {
+                crate::components::values::over_value::is_over_value(ty) || ty.gathers()
+            })
     {
         let bound = Source::reference(p);
         let expr = ctx.operand_expr(&bound).map_or_else(Wire::absent, |id| {
@@ -207,7 +257,18 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         let entries = ctx
             .reference_entries(p)
             .unwrap_or_else(|| vec![ListEntry::Ref(p)]);
-        let expr = crate::components::values::list::entries_op(ctx, &mut wiring, &entries, true)?;
+        // A `<sequence>` takes no entries from a list input bound to it
+        // whole, though each entry takes a write where `fixed="false"`:
+        // typing snaps back, with no warning, as in the current core
+        // (INTERACTION-1.7).
+        let sequence = ctx.reference_type(p).ok().flatten() == Some(ComponentType::Sequence);
+        let expr = if sequence {
+            use crate::components::values::list::{Joined, joined_op};
+            let parts = entries.into_iter().map(Joined::Entry).collect();
+            joined_op(ctx, &mut wiring, parts)?
+        } else {
+            crate::components::values::list::entries_op(ctx, &mut wiring, &entries, true)?
+        };
         planned(
             &mut wiring,
             min_width,
@@ -246,12 +307,16 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         );
         return Ok(wiring);
     }
-    let opts = reading(&attrs);
+    let latex_format = attrs
+        .format
+        .as_deref()
+        .is_some_and(|f| f.trim().eq_ignore_ascii_case("latex"));
+    let opts = reading(&attrs, latex_format);
     // LaTeX it starts as, read as an entry is: the blank when it reads as
     // none (#2996).
     if blank
         && attrs.prefill.is_none()
-        && let Some(latex) = &attrs.prefillLatex
+        && let Some(latex) = &latex_written
     {
         let removed = crate::sym::latex_input::remove_strings(latex, &words(&attrs.removeStrings));
         let normalized = crate::sym::latex_input::normalize(&removed, attrs.unionFromU);
@@ -259,16 +324,31 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             crate::sym::latex_input::wrap_words(&normalized, attrs.splitSymbols, opts.scientific);
         let latex_opts = crate::sym::ParseOpts {
             latex: true,
+            // Read at load too as an entry is (`y_{_{3}}` is `y_{3}`).
+            input_latex: Some(crate::sym::InputLatex {
+                remove_strings: words(&attrs.removeStrings),
+                union_from_u: attrs.unionFromU,
+            }),
             ..opts.clone()
         };
-        let tree = crate::sym::Engine::new()
-            .parse_tree_as(&wrapped, Some(&latex_opts))
-            .ok();
+        let given = GivenId::Attr(attr::prefillLatex, 0);
+        let expr = match crate::sym::Engine::new().parse_tree_as(&wrapped, Some(&latex_opts)) {
+            Ok(tree) => Wire::given_math(given, Some(tree)),
+            // LaTeX the build's parse can't hold (`a\mid b`, `12\%`):
+            // read when the document loads, as a `<math format="latex">`
+            // reads it (CORE-REQUESTS row 137).
+            Err(_) => match latex_nodes {
+                // An element's LaTeX, read from where it is written.
+                Some(nodes) => read_nodes_at_load(ctx, &mut wiring, &nodes, latex_opts, given),
+                None => read_at_load(ctx, &mut wiring, "prefillLatex", latex_opts, given),
+            }
+            .unwrap_or_else(|| Wire::given_math(given, None)),
+        };
         planned(
             &mut wiring,
             min_width,
             evaluated().into(),
-            Wire::given_math(GivenId::Attr(attr::prefillLatex, 0), tree),
+            expr,
             default_digits,
         );
         return Ok(wiring);
@@ -314,10 +394,37 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         } else {
             engine.parse_tree_as(text, Some(&opts))
         };
-        Some(parsed.map_err(|reason| Error::BadMath {
-            text: text.into(),
-            reason,
-        })?)
+        match parsed {
+            Ok(tree) => Some(tree),
+            Err(reason) => {
+                // What the build's parse can't hold (LaTeX, `&#36;x`):
+                // read when the document loads, as a `<math>`'s own text
+                // is read with the input's options (CORE-REQUESTS rows
+                // 149, 150).
+                let name = if matches!(given, GivenId::Attr(..)) {
+                    "prefill"
+                } else {
+                    ""
+                };
+                if let Some(expr) = (!name.is_empty())
+                    .then(|| read_at_load(ctx, &mut wiring, name, opts.clone(), given))
+                    .flatten()
+                {
+                    planned(
+                        &mut wiring,
+                        min_width,
+                        evaluated().into(),
+                        expr,
+                        default_digits,
+                    );
+                    return Ok(wiring);
+                }
+                return Err(Error::BadMath {
+                    text: text.into(),
+                    reason,
+                });
+            }
+        }
     };
     planned(
         &mut wiring,
@@ -329,14 +436,59 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     Ok(wiring)
 }
 
+/// The input's expression given by attribute `name`, read as a `<math>`'s
+/// own text is read with `opts` when the document loads: a hidden math of
+/// it, which the expression starts as (a student's typing writes it).
+/// None where it is not read so either.
+fn read_at_load(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    name: &str,
+    opts: crate::sym::ParseOpts,
+    given: GivenId,
+) -> Option<Wire> {
+    let nodes = ctx.written_attr_nodes(name)?;
+    read_nodes_at_load(ctx, wiring, &nodes, opts, given)
+}
+
+/// [`read_at_load`] of `nodes`, written anywhere: the content of an
+/// element a `prefillLatex` names (#2996).
+fn read_nodes_at_load(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    nodes: &[crate::dast::NodeId],
+    opts: crate::sym::ParseOpts,
+    given: GivenId,
+) -> Option<Wire> {
+    let id = ctx.math_read_with(nodes, opts).ok()?;
+    let port = wiring.hidden(Source::Flow(Flow::MathHandle(id, Post::None)));
+    Some(Wire::seeded(given, Arg::Own(port)))
+}
+
 /// How the input reads text (#2996): its literal `functionSymbols` and
 /// `parseScientificNotation`.
-fn reading(attrs: &Attrs) -> crate::sym::ParseOpts {
+fn reading(attrs: &Attrs, latex: bool) -> crate::sym::ParseOpts {
     crate::sym::ParseOpts {
+        latex,
+        no_split: !attrs.splitSymbols,
         scientific: attrs.parseScientificNotation,
         function_symbols: attrs.functionSymbols.as_deref().map(words_of),
         ..Default::default()
     }
+}
+
+/// Whether an element of type `ty` whose `list` attribute is on holds a
+/// list as its value, which a math, one value, reads as the blank
+/// (LISTS-1.7): a `<mathInput list>`.
+pub(crate) fn list_attr_makes_a_list(ty: ComponentType) -> bool {
+    ty == ComponentType::MathInput
+}
+
+/// Whether an element of type `ty` extending a `referent` whose `list`
+/// attribute is on is the blank: a `<math>` of a `<mathInput list>`, a
+/// list where one value is read (LISTS-1.7).
+pub(crate) fn a_math_of_a_list_is_blank(ty: ComponentType, referent: ComponentType) -> bool {
+    ty == ComponentType::Math && list_attr_makes_a_list(referent)
 }
 
 /// The words of a literal list attribute, separated by spaces or commas.
@@ -361,13 +513,7 @@ fn words(text: &Option<String>) -> Vec<String> {
 /// `|` and what a screen reader says. `resetFunctionNames` replaces the
 /// others, so `additionalFunctionNames` beside it is not read.
 fn function_names(ctx: &mut PlanCtx<'_, '_>, attrs: &Attrs) {
-    let valid = |name: &str| {
-        let parts: Vec<&str> = name.split('|').collect();
-        name.chars()
-            .all(|c| c.is_ascii_alphabetic() || c == '|' || c == '-')
-            && parts.len() <= 2
-            && parts[0].chars().count() >= 2
-    };
+    let valid = valid_function_name;
     let read = if attrs.resetFunctionNames.is_some() {
         [("resetFunctionNames", &attrs.resetFunctionNames)]
     } else {
@@ -391,6 +537,69 @@ fn function_names(ctx: &mut PlanCtx<'_, '_>, attrs: &Attrs) {
     }
 }
 
+/// Whether a name may be a function name of the editor, as the current
+/// core's `isValidMathQuillFunctionName` reads one.
+fn valid_function_name(name: &str) -> bool {
+    let parts: Vec<&str> = name.split('|').collect();
+    name.chars()
+        .all(|c| c.is_ascii_alphabetic() || c == '|' || c == '-')
+        && parts.len() <= 2
+        && parts[0].chars().count() >= 2
+}
+
+/// The names the editor shows as functions by default, as the current
+/// core's `DEFAULT_MATH_INPUT_FUNCTION_NAMES` (`@doenet/utils`) lists them.
+const DEFAULT_FUNCTION_NAMES: &[&str] = &[
+    "arg", "deg", "det", "dim", "exp", "gcd", "hom", "ker", "lg", "lim", "ln", "log", "max", "min",
+    "Pr", "cos", "cosh", "acos", "acosh", "arccos", "arccosh", "cot", "coth", "acot", "acoth",
+    "arccot", "arccoth", "csc", "csch", "acsc", "acsch", "arccsc", "arccsch", "sec", "sech",
+    "asec", "asech", "arcsec", "arcsech", "sin", "sinh", "asin", "asinh", "arcsin", "arcsinh",
+    "tan", "tanh", "atan", "atanh", "arctan", "arctanh", "nPr", "nCr",
+];
+
+/// The names the editor shows as functions, from the literal
+/// `additionalFunctionNames`, `removedFunctionNames` and
+/// `resetFunctionNames`, as the current core's `effectiveFunctionNames`
+/// (`buildEffectiveMathInputFunctionNames`): `reset`'s valid names when
+/// written, else the defaults without `removed`, then `additional`'s
+/// valid names not removed; none of them written, `None` (the editor's
+/// defaults). CORE-REQUESTS row 38.
+pub(crate) fn effective_function_names(
+    additional: Option<&str>,
+    removed: Option<&str>,
+    reset: Option<&str>,
+) -> Option<Vec<String>> {
+    if additional.is_none() && removed.is_none() && reset.is_none() {
+        return None;
+    }
+    let mut out: Vec<String> = Vec::new();
+    let push = |name: &str, out: &mut Vec<String>| {
+        if !out.iter().any(|n| n == name) {
+            out.push(name.to_string());
+        }
+    };
+    if let Some(reset) = reset {
+        for name in reset.split_whitespace().filter(|n| valid_function_name(n)) {
+            push(name, &mut out);
+        }
+        return Some(out);
+    }
+    let removed: Vec<&str> = removed
+        .map(|r| r.split_whitespace().collect())
+        .unwrap_or_default();
+    let additional = additional.map(|a| a.split_whitespace().filter(|n| valid_function_name(n)));
+    for name in DEFAULT_FUNCTION_NAMES
+        .iter()
+        .copied()
+        .chain(additional.into_iter().flatten())
+    {
+        if !removed.contains(&name) {
+            push(name, &mut out);
+        }
+    }
+    Some(out)
+}
+
 #[cfg(all(test, feature = "testing"))]
 #[path = "math_input.spec.rs"]
 mod spec;
@@ -398,7 +607,17 @@ mod spec;
 /// A math input's wiring from its `value` and `expr`, with the edit
 /// being typed beside them ([`planned`]): the implicit input of an
 /// answer is planned with it (ADR 0067).
-pub(crate) fn wiring_of(min_width: crate::dast::StrId, value: Wire, expr: Wire) -> ElemWiring {
+/// The texts a math input's planner gives it: its least width, the
+/// empty text its typed LaTeX starts as, and its `prefillLatex` as
+/// written, which its box shows until it is touched.
+#[derive(Clone, Copy)]
+pub(crate) struct Texts {
+    pub(crate) min_width: crate::dast::StrId,
+    pub(crate) empty: crate::dast::StrId,
+    pub(crate) prefill_latex: Option<crate::dast::StrId>,
+}
+
+pub(crate) fn wiring_of(min_width: Texts, value: Wire, expr: Wire) -> ElemWiring {
     let mut wiring = ElemWiring::of(ComponentType::MathInput);
     planned(&mut wiring, min_width, value, expr, true);
     wiring
@@ -411,21 +630,17 @@ pub(crate) fn wiring_of(min_width: crate::dast::StrId, value: Wire, expr: Wire) 
 /// value shows, round to 10 digits, as the current core's math input,
 /// where it writes no `displayDigits` or `displayDecimals` (#2996,
 /// #3630).
-fn planned(
-    wiring: &mut ElemWiring,
-    min_width: crate::dast::StrId,
-    value: Wire,
-    expr: Wire,
-    default_digits: bool,
-) {
+fn planned(wiring: &mut ElemWiring, texts: Texts, value: Wire, expr: Wire, default_digits: bool) {
     let at = Props::PORTS;
     // What a reference to its value shows too (#3630).
     if default_digits {
         wiring.set_planned([(at.displayDigits, Wire::constant(10.0))]);
     }
-    // 2 (the edit) while it was typed over the current expression, else 1.
+    // 2 (the edit) while it was typed over the current expression, else 1:
+    // a blank expression is NaN, the base an edit typed into it NaN too
+    // (CORE-REQUESTS row 39).
     let current = wiring.hidden(Source::computed(
-        OpSpec::Eq,
+        OpSpec::Same,
         vec![at.immediateBase, at.expr],
     ));
     let pick = wiring.hidden(Source::computed_k(OpSpec::Add, current, 1.0));
@@ -441,6 +656,7 @@ fn planned(
         vec![at.expr],
     ));
     let blank_count = wiring.hidden(Source::computed(OpSpec::Mul, vec![count, blank]));
+    let raw = raw_renderer_value(wiring, &texts, current, blank);
     wiring.set_planned(Planned {
         x,
         y,
@@ -459,22 +675,113 @@ fn planned(
         // No expression: no edit yet.
         immediateBase: Wire::param(param::IMMEDIATE_BASE, -1.0),
         immediateValueChanged: Wire::param(param::IMMEDIATE_VALUE_CHANGED, 0.0),
-        minWidth: Source::Leaf(Leaf::GivenText(Some(min_width))).into(),
+        minWidth: Source::Leaf(Leaf::GivenText(Some(texts.min_width))).into(),
+        typedLatex: Wire::given_text(GivenId::Param(param::TYPED_LATEX), texts.empty),
+        rawRendererValue: raw,
     });
 }
 
-/// `updateImmediateValue(expr)`: the expression being typed, a handle the
-/// bridge parsed (`parse_math_for`), typed over the current expression.
+/// `rawRendererValue`, where the document reads it (CORE-REQUESTS row
+/// 132): the LaTeX typed, while it is the box's (some was typed, and the
+/// edit is typed over the value, `current`, or is the value), as the
+/// view's (`math_input_props`); else the value's LaTeX as its `latex`, empty
+/// for a blank value (`blank`). A `prefillLatex` is that LaTeX as written
+/// until the input is touched (no value entered or edit typed), as its box
+/// shows it (CORE-REQUESTS row 162).
+fn raw_renderer_value(wiring: &mut ElemWiring, texts: &Texts, current: Port, blank: Port) -> Wire {
+    if !crate::compile::name_read("rawRendererValue") {
+        return Wire::absent();
+    }
+    let at = Props::PORTS;
+    let entered = wiring.hidden(Source::computed(
+        OpSpec::Same,
+        vec![at.immediateEdit, at.expr],
+    ));
+    let held = wiring.hidden(Source::computed(OpSpec::Add, vec![current, entered]));
+    let held = wiring.hidden(Source::op(
+        OpSpec::Lt,
+        vec![Arg::Const(0.0), Arg::Own(held)],
+    ));
+    let typed = wiring.hidden(Source::computed(
+        OpSpec::Sym(SymKind::TextLength),
+        vec![at.typedLatex],
+    ));
+    let typed = wiring.hidden(Source::op(
+        OpSpec::Lt,
+        vec![Arg::Const(0.0), Arg::Own(typed)],
+    ));
+    let shows_typed = wiring.hidden(Source::computed(OpSpec::Mul, vec![held, typed]));
+    let raw_pick = wiring.hidden(Source::computed_k(OpSpec::Add, shows_typed, 1.0));
+    let latex = wiring.hidden(Source::computed(
+        OpSpec::Sym(SymKind::MathText {
+            latex: true,
+            number: false,
+        }),
+        vec![
+            at.expr,
+            at.value,
+            at.displayDigits,
+            at.displayDecimals,
+            at.displaySmallAsZero,
+            at.padZeros,
+            at.avoidScientificNotation,
+            at.displayBlanks,
+        ],
+    ));
+    let empty = wiring.hidden(Source::Leaf(Leaf::GivenText(Some(texts.empty))));
+    let blank_pick = wiring.hidden(Source::computed_k(OpSpec::Add, blank, 1.0));
+    let shown = wiring.hidden(Source::computed(
+        OpSpec::Vec(VecOp::Choose { n: 2 }),
+        vec![blank_pick, latex, empty],
+    ));
+    let Some(prefill_latex) = texts.prefill_latex else {
+        return Source::computed(
+            OpSpec::Vec(VecOp::Choose { n: 2 }),
+            vec![raw_pick, shown, at.typedLatex],
+        )
+        .into();
+    };
+    let raw = wiring.hidden(Source::computed(
+        OpSpec::Vec(VecOp::Choose { n: 2 }),
+        vec![raw_pick, shown, at.typedLatex],
+    ));
+    // 1 while untouched, else 2.
+    let touched = wiring.hidden(Source::computed(
+        OpSpec::Add,
+        vec![at.valueChanged, at.immediateValueChanged],
+    ));
+    let touched = wiring.hidden(Source::op(
+        OpSpec::Lt,
+        vec![Arg::Const(0.0), Arg::Own(touched)],
+    ));
+    let touched_pick = wiring.hidden(Source::computed_k(OpSpec::Add, touched, 1.0));
+    let written = wiring.hidden(Source::Leaf(Leaf::GivenText(Some(prefill_latex))));
+    Source::computed(
+        OpSpec::Vec(VecOp::Choose { n: 2 }),
+        vec![touched_pick, written, raw],
+    )
+    .into()
+}
+
+/// `updateImmediateValue(expr, latex?)`: the expression being typed, a
+/// handle the bridge parsed (`parse_math_for`), typed over the current
+/// expression; and the LaTeX the field holds, a string id, when the
+/// bridge sends it (CORE-REQUESTS row 92), else none.
 fn update_immediate_value(view: &ActionView<'_>, args: &[f64]) -> Vec<Request> {
     let at = Props::AT;
     let Some(&expr) = args.first() else {
         return Vec::new();
     };
-    vec![
+    let mut out = vec![
         view.request(at.immediateEdit, expr),
         view.request(at.immediateBase, view.value(at.expr)),
         view.request(at.immediateValueChanged, 1.0),
-    ]
+    ];
+    // Without the LaTeX, what was typed before is no longer the edit's:
+    // none is kept (a missing text).
+    let latex = args.get(1).copied().unwrap_or(crate::compile::ir::NO_VALUE);
+    out.push(view.request(at.typedLatex, latex));
+    out
 }
 
 /// `updateValue`: the expression being typed entered, `expr` set to it,

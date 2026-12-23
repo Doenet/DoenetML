@@ -1,7 +1,8 @@
 none chosen at first; a request naming a choice lands: cells 32 · essential 5 · constant 20 · instrs 7 · components 6
+a sort and a shuffle among the choices order them: cells 64 · essential 11 · constant 38 · instrs 15 · components 12
 a request naming no choice chooses none: cells 32 · essential 5 · constant 20 · instrs 7 · components 6
 an infinite request is dropped: cells 32 · essential 5 · constant 20 · instrs 7 · components 6
-an input bound to the index is held to the choices too: cells 42 · essential 9 · constant 23 · instrs 10 · components 8
+an input bound to the index is held to the choices too: cells 43 · essential 10 · constant 23 · instrs 10 · components 8
 selectedIndex chooses at first, when it names a choice: cells 41 · essential 8 · constant 21 · instrs 12 · components 9
 the choices are shown in document order: cells 33 · essential 5 · constant 21 · instrs 7 · components 6
 shuffled, a choice is chosen where it is shown: cells 27 · essential 4 · constant 17 · instrs 6 · components 5
@@ -17,3 +18,4 @@ an extend writing a label is no error: cells 27 · essential 4 · constant 17 ·
 a choice is submitted once its answer submits it: cells 49 · essential 9 · constant 21 · instrs 18 · components 6
 a choice of an input selecting several is submitted as chosen at its answer's submission (#3755): cells 95 · essential 18 · constant 31 · instrs 43 · components 6
 choiceTexts entries compare as texts and the whole joins: cells 38 · essential 4 · constant 28 · instrs 6 · components 9
+choiceMaths entries are maths, a blank for a choice with none: cells 47 · essential 5 · constant 35 · instrs 7 · components 13

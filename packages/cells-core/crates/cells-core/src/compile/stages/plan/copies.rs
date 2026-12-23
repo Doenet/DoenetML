@@ -7,7 +7,7 @@
 
 use super::{PlanCtx, Planner, Planning};
 use crate::compile::*;
-use crate::components::{AttrKind, ChildrenKind};
+use crate::components::{AttrKind, ChildrenKind, HOLD_PROPS};
 
 /// Planning, copies: `extend` with a prop path, container copies, clones, and
 /// the copy rules around a `Plan` type's planner. Reads the referent's record
@@ -31,18 +31,33 @@ impl<'a> Planning<'a> {
                 component_type: component_type.tag().into(),
             });
         }
-        // A text made from a value that is no text (REFERENCES-2.2), by an
-        // extend or a copy (COPIES-1.8): planned as one with the value
-        // written in it, which shows it.
+        // A point can't be made from a text either (TYPES-2.2): a text
+        // response (`$a.currentResponses.ti`), a text choice's value.
+        if matches!(
+            component_type.def().extend_value,
+            Some(ExtendValue::Point(_))
+        ) && self.rd.ref_value_kind(&self.ar, t, p) == Some(ValueKind::Text)
+        {
+            return Err(Error::ExtendTypeMismatch {
+                referent: self.ar.ref_display(self.rd.dast, p).to_string(),
+                referent_type: "text".into(),
+                component_type: component_type.tag().into(),
+            });
+        }
+        // A text made from a value (REFERENCES-2.2), by an extend or a copy
+        // (COPIES-1.8): planned as one with the value written in it, which
+        // shows it, and reads its words and characters (#2988). A linked
+        // extend of a text's own value too; a copy of one is a seed below.
         if let Some(ExtendValue::Scalar(value)) = component_type.def().extend_value
             && component_type
                 .prop_defs()
                 .get(value)
                 .is_some_and(|d| d.text)
-            && !matches!(
-                self.rd.ref_value_kind(&self.ar, t, p),
-                Some(ValueKind::Text) | None
-            )
+            && match self.rd.ref_value_kind(&self.ar, t, p) {
+                None => false,
+                Some(ValueKind::Text) => !self.rd.own_row(t, e).copy.unlinked(),
+                Some(_) => true,
+            }
             && component_type.def().children.kind == ChildrenKind::Value
         {
             return self.plan_extend_prop_as_children(t, e, p);
@@ -127,7 +142,21 @@ impl<'a> Planning<'a> {
             Some(ExtendValue::Expr(wire)) => {
                 let id = self.ar.arena.push(Expr::Cell(p));
                 self.ar.sym_text.insert(id, SymText::Leaf(p));
-                wire(id)
+                // Its own `simplify` and `expand`, as written.
+                let node = self.rd.own_row(t, e).node;
+                let written = |name: &str| {
+                    (node != NodeId::NONE)
+                        .then(|| self.rd.dast.attr_peek(node, name))
+                        .flatten()
+                        .map(|a| self.rd.attr_text(a).unwrap_or_default())
+                };
+                let expand =
+                    written("expand").is_some_and(|t| !t.trim().eq_ignore_ascii_case("false"));
+                let post = crate::components::values::math::level_post(
+                    written("simplify").as_deref(),
+                    expand,
+                )?;
+                wire(id, post)
             }
             // Its points are the list's, synthesized when built; its own
             // props are none.
@@ -297,13 +326,28 @@ impl<'a> Planning<'a> {
         let echo_type = self.echo_referent_type(t, e, referent);
         let echoes_referent =
             |i: usize, name: &str| echo_type.is_some_and(|ty| ty.prop_index(name) == Some(i));
+        // A referent of another type of its own: no composite or option,
+        // which the build reads through to what it holds.
+        // Told only along elements and iterations, whose types outlining
+        // knows; a pick's are its option's, which the build reads.
+        let plain_path = self.ar.refs[extend.index()]
+            .steps
+            .iter()
+            .all(|s| matches!(s, Step::Elem(_) | Step::Iter(_)));
+        let other_type = plain_path
+            && matches!(self.rd.ref_target_type(&self.ar, t, extend), Ok(Some(ty)) if {
+                ty != component_type
+                    && ty.structure_kind().is_none()
+                    && ty.type_decl() != crate::components::TypeDecl::ByElement
+            })
+            && !of_prop;
         // The flags that hold it are planned after, by name (ADR 0087).
         let mut props: Vec<Source> = component_type
             .prop_defs()
             .iter()
             .enumerate()
             .map(|(i, d)| match d.from {
-                PropFrom::Hold => Source::absent(),
+                PropFrom::Hold | PropFrom::Style => Source::absent(),
                 PropFrom::Display if (d.choices.is_some() || d.echo.is_some()) && of_prop => {
                     Source::absent()
                 }
@@ -311,6 +355,11 @@ impl<'a> Planning<'a> {
                     Source::absent()
                 }
                 _ if when == Some(i) => Source::constant(0.0),
+                // An extend of a component of another type is refused
+                // (doenet-e0065): its ports are another type's, which no
+                // prop aliases by position; each is the missing value
+                // (#4579).
+                _ if other_type => Source::constant(f64::NAN),
                 _ => Source::port_of(extend, i),
             })
             .collect();
@@ -395,15 +444,77 @@ impl<'a> Planning<'a> {
             || extend.is_some_and(|p| {
                 self.extend_referent(t, p).is_none() && !self.ar.refs[p.index()].names_nothing()
             });
-        if extend.is_some() && own_attrs.is_empty() && !has_children && bare {
+        // A figure or a table takes a number of its own where it is
+        // drawn, and its name and enumeration say that number, so even a
+        // bare extend of one is planned (#3001).
+        let own_number = self
+            .rd
+            .own_row(t, e)
+            .component_type
+            .def()
+            .counted
+            .is_some_and(|c| matches!(c.counter, crate::components::Counter::Figures));
+        if extend.is_some() && own_attrs.is_empty() && !has_children && bare && !own_number {
             self.plan_bare_copy(t, e);
+            return Ok(());
+        }
+        // An extend that writes only `fixed` or `fixLocation`, as true,
+        // and no children: a bare copy, held (#4557). It is its referent
+        // again, so it follows it; its hold copies what it aliases
+        // (`holds`), so a change through it is refused, and one to its
+        // referent is not. Its flags are constants, which a copy built
+        // whole from its referent keeps: so only where no reference names
+        // the flag, which none could then set (ATTRIBUTES-2.4).
+        if extend.is_some_and(|p| self.extend_referent(t, p).is_some())
+            && !has_children
+            && bare
+            && !own_number
+            && !own_attrs.is_empty()
+            && own_attrs.iter().all(|o| {
+                (o.eq_ignore_ascii_case("fixed") || o.eq_ignore_ascii_case("fixLocation"))
+                    && self.rd.attr_flag(el, o)
+                    && HOLD_PROPS
+                        .iter()
+                        .position(|h| h.eq_ignore_ascii_case(o))
+                        .is_some_and(|k| !self.flags_named[k])
+            })
+        {
+            self.plan_bare_copy(t, e);
+            return Ok(());
+        }
+        // An extend of a type whose drawn extend is bare (a choice input)
+        // that writes only how it is drawn, a
+        // `placeHolder` or `inline="false"`, and no choices: a bare copy, so
+        // it shares its source's choice and choices (#3692), its `inline`
+        // its own. An inline one keeps its planner, which refuses one whose
+        // source holds an input in a choice (REFERENCES-1.11).
+        let ty = self.rd.own_row(t, e).component_type;
+        if ty.def().flags.drawn_extend_is_bare
+            && extend.is_some_and(|p| self.extend_referent(t, p).is_some())
+            && !has_children
+            && bare
+            && !own_number
+            && !own_attrs.is_empty()
+            && own_attrs.iter().all(|o| {
+                o.eq_ignore_ascii_case("placeHolder")
+                    || (o.eq_ignore_ascii_case("inline")
+                        && self.rd.dast.attr(el, o).is_some()
+                        && !self.rd.attr_flag(el, o))
+            })
+        {
+            self.plan_bare_copy(t, e);
+            if own_attrs.iter().any(|o| o.eq_ignore_ascii_case("inline"))
+                && let Some(pi) = ty.prop_index("inline")
+            {
+                self.tables[t.index()].plans[e.index()].props[pi] = Source::constant(0.0);
+            }
             return Ok(());
         }
         // An extend of what names no one element (a name in a pick, read
         // through the choice's interface) that writes display settings
-        // alone (`hide`): a bare copy, those settings its own, which
-        // display planning reads from its attributes (INHERITANCE-2.4,
-        // #3894).
+        // and style settings alone (`hide`, `styleNumber`): a bare copy,
+        // those settings its own, which display and style planning read
+        // from its attributes (INHERITANCE-2.4, #3894, #3163).
         if let Some(p) = extend
             && !has_children
             && bare
@@ -414,9 +525,10 @@ impl<'a> Planning<'a> {
             let display: Vec<usize> = own_attrs
                 .iter()
                 .filter_map(|o| {
-                    ty.prop_defs()
-                        .iter()
-                        .position(|d| d.from == PropFrom::Display && d.name.eq_ignore_ascii_case(o))
+                    ty.prop_defs().iter().position(|d| {
+                        matches!(d.from, PropFrom::Display | PropFrom::Style)
+                            && d.name.eq_ignore_ascii_case(o)
+                    })
                 })
                 .collect();
             if display.len() == own_attrs.len() {
@@ -484,7 +596,7 @@ impl<'a> Planning<'a> {
                     // Shared below, by what it depends on.
                     GivenId::Draw => true,
                 };
-                if own || !wiring.is_given(port) {
+                if own || !wiring.is_given(port, id) {
                     continue;
                 }
                 self.planned.shares.push(Share {
@@ -587,7 +699,7 @@ impl<'a> Planning<'a> {
         let mut out = Inherited::default();
         // The paths from `t` to the current link's template, outermost first.
         let mut paths: Vec<RefId> = Vec::new();
-        let mut seen = HashSet::from([(t, e)]);
+        let mut seen = HashSet::from_iter([(t, e)]);
         let (mut link_t, mut link) = (t, first);
         loop {
             let (rt, re) = match link {
@@ -750,7 +862,7 @@ impl Planning<'_> {
         let mut sites = vec![self.own_site(t, e)];
         let first = self.extend_referent(t, p)?;
         let mut paths: Vec<RefId> = Vec::new();
-        let mut seen = HashSet::from([(t, e)]);
+        let mut seen = HashSet::from_iter([(t, e)]);
         let (mut link_t, mut link) = (t, first);
         loop {
             let (rt, re) = match link {

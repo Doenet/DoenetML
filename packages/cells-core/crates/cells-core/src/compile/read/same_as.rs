@@ -67,8 +67,8 @@ pub(in crate::compile) fn resolve(
         let (t, mut e) = (n.0, n.1);
         loop {
             let el = &rd.outlined(t).elems[e.index()];
-            if el.node != NodeId::NONE {
-                return Some(el.node);
+            if el.written() != NodeId::NONE {
+                return Some(el.written());
             }
             if el.name_scope == ROOT_SCOPE {
                 return None;
@@ -133,8 +133,8 @@ fn compares_nothing(rd: Reader<'_>, &(t, e, place): &Node) -> bool {
     let el = &rd.outlined(t).elems[e.index()];
     if place != Place::Children
         || el.component_type.wants(Place::Children) != Some(Want::SameAs(Place::Inputs))
-        || el.node == NodeId::NONE
-        || !rd.content_nodes(el.node).is_empty()
+        || el.written() == NodeId::NONE
+        || !rd.content_nodes(el.written()).is_empty()
     {
         return false;
     }
@@ -143,11 +143,11 @@ fn compares_nothing(rd: Reader<'_>, &(t, e, place): &Node) -> bool {
             let kid = &rd.outlined(t).elems[k.index()];
             let ty = kid.component_type;
             // What outlining made for it (its responses) is no content.
-            kid.node == NodeId::NONE
+            kid.written() == NodeId::NONE
                 || ty.response().is_some()
                 || ty.plays(Role::Award)
                 || ty.plays(Role::ConsiderAsResponses)
-                || rd.is_presentation_child(kid.node)
+                || rd.is_presentation_child(kid.written())
         }
         Child::Text(_) => true,
         _ => false,
@@ -163,7 +163,7 @@ fn order<N: Copy + Eq + std::hash::Hash>(
     starts: Vec<N>,
     mut edge: impl FnMut(N) -> Edge<N>,
 ) -> (HashMap<N, Resolved<N>>, Vec<Vec<N>>) {
-    let mut out: HashMap<N, Resolved<N>> = HashMap::new();
+    let mut out: HashMap<N, Resolved<N>> = HashMap::default();
     let mut cycles = Vec::new();
     for start in starts {
         if out.contains_key(&start) {
@@ -219,11 +219,11 @@ fn edge(rd: Reader<'_>, ar: &mut Arenas, (t, e, place): Node) -> Edge<Node> {
     let el = rd.outlined(t).elems[e.index()].clone();
     let ty = el.component_type;
     // A literal `type` names the type the element's values are (TYPES-2.5).
-    let written = el.node != NodeId::NONE;
+    let written = el.written() != NodeId::NONE;
     if written
         && place == Place::Children
         && matches!(ty.wants(Place::Attr("type")), Some(Want::Literal(_)))
-        && let Some(a) = rd.dast.attr_peek(el.node, "type")
+        && let Some(a) = rd.dast.attr_peek(el.written(), "type")
     {
         let written = rd.attr_text(a).unwrap_or_default();
         return Edge::Leaf(ComponentType::from_tag(
@@ -276,7 +276,7 @@ fn edge(rd: Reader<'_>, ar: &mut Arenas, (t, e, place): Node) -> Edge<Node> {
                 }
                 let Some(m) = rd
                     .dast
-                    .attr_peek(el.node, name)
+                    .attr_peek(el.written(), name)
                     .and_then(|a| rd.single_macro(a))
                 else {
                     return Edge::Leaf(None);
@@ -302,7 +302,7 @@ fn inputs_in(rd: Reader<'_>, t: TemplateId, children: &[Child], out: &mut Vec<Co
         let Child::Elem(c) = c else { continue };
         let el = &rd.outlined(t).elems[c.index()];
         let ty = el.component_type;
-        if el.node != NodeId::NONE && ty.response().is_some() {
+        if el.written() != NodeId::NONE && ty.response().is_some() {
             out.extend(input_value(ty));
             continue;
         }

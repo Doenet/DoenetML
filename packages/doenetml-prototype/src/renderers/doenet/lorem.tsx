@@ -9,9 +9,17 @@ type LoremData = {
 };
 
 /**
- * Lorem: placeholder text whose items are texts. A paragraph is drawn as a
- * paragraph; sentences and words are separated by spaces, as the current core's
- * replacements are.
+ * Whether a text is one of a lorem's paragraphs, which `Text` then draws
+ * as a paragraph (`div.para`) with its own id, as `DoenetViewer` draws the
+ * current core's replacement `<p>`s.
+ */
+export const LoremParagraphContext = React.createContext(false);
+
+/**
+ * Lorem: placeholder text whose items are texts, in a span with the lorem's
+ * id, as `DoenetViewer` draws it. A paragraph is drawn as a paragraph
+ * (`LoremParagraphContext`); sentences and words are separated by spaces,
+ * as the current core's replacements are.
  */
 export const Lorem: BasicComponentWithPassthroughChildren<LoremData> = ({
     node,
@@ -20,22 +28,12 @@ export const Lorem: BasicComponentWithPassthroughChildren<LoremData> = ({
 }) => {
     const items = Array.isArray(children) ? children : [children];
     if (node.data.props.paragraphs) {
-        // Each a paragraph as `<p>` draws one, with no wrapper, as
-        // `DoenetViewer` draws the current core's replacement `<p>`s; the
-        // first carries the lorem's id, so a reference to it lands there.
         return (
-            <>
-                {items.map((child, index) => (
-                    <div
-                        key={index}
-                        className="para"
-                        role="paragraph"
-                        id={index === 0 ? htmlId : undefined}
-                    >
-                        {child}
-                    </div>
-                ))}
-            </>
+            <span id={htmlId}>
+                <LoremParagraphContext.Provider value={true}>
+                    {items}
+                </LoremParagraphContext.Provider>
+            </span>
         );
     }
     return (

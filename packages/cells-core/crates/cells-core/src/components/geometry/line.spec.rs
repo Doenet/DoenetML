@@ -24,7 +24,8 @@ spec! {
         expect {
             "l.points" = [1, 3, 3, 7], "l.slope" = 2,
             "l.xIntercept" = -0.5, "l.yIntercept" = 1,
-            "l.coeffvar1" = 4, "l.coeffvar2" = -2, "l.coeff0" = 2,
+            // As the current core gives them: y1 - y2, x2 - x1, x1 y2 - x2 y1.
+            "l.coeffvar1" = -4, "l.coeffvar2" = 2, "l.coeff0" = -2,
         }
         // The whole line dragged: both points by the same shift.
         request { "l.point1" = (2, 3), "l.point2" = (4, 7) }
@@ -163,9 +164,10 @@ spec! {
         diagnostics["cells-bad-math"]
     }
 
-    case "more than two points are refused" {
+    case "points past the second are ignored, with a warning at through" {
         doenet r#"<graph><line name="l" through="(0,0) (1,1) (2,2)"/></graph>"#;
-        diagnostics["cells-unsupported"]
+        diagnostics["cells-ignored-attribute"]
+        expect { "l.slope" = 1 }
     }
 
     case "a bare copy shares the line" {
@@ -361,5 +363,22 @@ spec! {
         }
         dropped(1)
         expect { "l.point1" = (11.0 / 29.0, -16.0 / 29.0), "l.coeff0" = -3 }
+    }
+
+    // A two-point line's intercepts read its first point along two paths
+    // (through the slope too); as in the current core they have no
+    // inverse, so a point placed at one loads quietly and a drag of it is
+    // dropped (CORE-REQUESTS row 35, #2999).
+    case "a point at a line's intercept loads quietly and a drag of it is dropped" {
+        doenet r#"<graph><line name="l" through="(-8,-2) (4,4)"/>
+                  <point name="p">($l.xIntercept, 0)</point>
+                  <point name="q">(0, $l.yIntercept)</point></graph>"#;
+        expect { "p.coords" = (-4, 0), "q.coords" = (0, 2) }
+        request { "p.coords" = (-2, 0) }
+        dropped(1)
+        expect { "p.coords" = (-4, 0), "l.points" = [-8, -2, 4, 4] }
+        request { "q.coords" = (0, 3) }
+        dropped(1)
+        expect { "q.coords" = (0, 2), "l.points" = [-8, -2, 4, 4] }
     }
 }

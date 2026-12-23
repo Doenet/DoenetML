@@ -48,10 +48,10 @@ spec! {
         }
     }
 
-    case "no operands: a sum of none is 0, a least the blank, and a count of none" {
+    case "no operands: a sum of none is 0, a least the blank, and a count of none 0" {
         doenet r#"<sum name="s"/><count name="c"/><min name="m"></min>"#;
         diagnostics["doenet-w0268", "doenet-w0268"]
-        expect { "s.value" = 0, "c.value" = f64::NAN, "m.value" = crate::program::MISSING }
+        expect { "s.value" = 0, "c.value" = 0, "m.value" = crate::program::MISSING }
     }
 
     case "a count counts any piece" {
@@ -79,6 +79,9 @@ spec! {
         request { "mj.value" = 9 }
         dropped(1)
         expect { "n.value" = 4, "m.value" = 4, "s.value" = 4 }
+        // The max of several values can never take a change: a warning at
+        // its binding (INTERACTION-2.2, #3178).
+        diagnostics["cells-request-lands-nowhere"]
     }
 
     case "a copy has its value" {
@@ -213,5 +216,22 @@ spec! {
         expect { "s.expr" = "1 + x + 2", "s.value" = f64::NAN, "p.expr" = "2 x" }
         request { "mi.expr" = "-3" }
         expect { "s.expr" = "0", "p.expr" = "-6" }
+    }
+
+    // A fold's text and LaTeX, as a `<math>`'s (`MathBaseOperator`).
+    case "a fold reads back as a math" {
+        doenet r#"<sum name="s" displayDecimals="1"><math>x</math><number>2.25</number></sum>
+                  <text name="st">$s.text</text><boolean name="sn">$s.isNumeric</boolean>"#;
+        expect { "st.value" = "x + 2.3", "sn.value" = 0 }
+    }
+
+    // A simplify level, as a `<math>`'s (ADR 0095): `numbers` folds the
+    // numbers alone; one it does not name is an error, read as unwritten.
+    case "a fold simplifies to a math's level" {
+        doenet r#"<sum name="s" simplify="numbers"><math>x</math><math>x</math><number>1</number><number>2</number></sum>
+                  <variance name="v" simplify="normalizeOrder"><math>y</math><math>x</math></variance>
+                  <sum name="b" simplify="lots"><math>x</math><math>x</math></sum>"#;
+        expect { "s.expr" = "x + x + 3", "v.expr" = "(x^2 + y^2 - (x + y)^2/2)/1", "b.expr" = "x + x" }
+        diagnostics ["cells-bad-keyword"]
     }
 }

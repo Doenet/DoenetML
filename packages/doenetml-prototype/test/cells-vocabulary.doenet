@@ -110,6 +110,7 @@
     <title>Values</title>
     <p>
         $n $t $b <math>x+1</math> <evaluate function="$f" input="2" />
+        $t.characters; $t.words; $t.list
         <clampNumber lowerValue="0" upperValue="1">5</clampNumber>
         $it.iterates
         <list type="number">1 2 3</list> <list type="text">a b</list>
@@ -291,6 +292,7 @@
     <lineSegment />
     <polygon name="poly" vertices="(0,0) (1,0) (0,1)" />
     <list type="point" extend="$poly.vertices" />
+    <list type="vector">(1,2) <vector tail="(1,1)" head="(2,3)" /></list>
     <repeatForSequence name="r" from="1" to="3" valueName="v">
         <point>($v, $v)</point>
     </repeatForSequence>
@@ -362,6 +364,12 @@
     <match><premise>3</premise><response>9</response></match>
     <match><response>8</response></match>
 </matching>
+<cardSort>
+    <label>Sort the cards by kind.</label>
+    <pile><card>apple</card><card>banana</card></pile>
+    <pile><card>carrot</card></pile>
+    <card>granite</card>
+</cardSort>
 
 <!-- parsons viewer group -->
 <parsons name="pz"><block>a</block><anyOrder><block indent="1">b</block><block indent="1">c</block></anyOrder><block distractor>d</block></parsons>

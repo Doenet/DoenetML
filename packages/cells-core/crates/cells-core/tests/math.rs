@@ -179,3 +179,18 @@ fn a_math_is_written_in_latex_rounded_as_the_current_core_writes_it() {
         "the value keeps its digits"
     );
 }
+
+/// A math whose value is a number writes its text's scripts in Unicode, as
+/// one holding an expression does and as the current core's math writes
+/// it (`1.54 * 10⁻¹⁷`); a `<number>` writes its own as written.
+#[test]
+fn a_numbers_scripts_in_a_maths_text_are_unicode() {
+    let doc = load(
+        r#"<math name="m" displaySmallAsZero="false">0.000000000000000015382487</math><p name="p">$m.text</p>
+<number name="n" displaySmallAsZero="false">0.000000000000000015382487</number><p name="q">$n.text</p>"#,
+    )
+    .unwrap();
+    let text = |name: &str| doc.rendered_text(doc.resolve_path(name).unwrap());
+    assert_eq!(text("p"), "1.54 * 10⁻¹⁷");
+    assert_eq!(text("q"), "1.54 * 10^(-17)");
+}

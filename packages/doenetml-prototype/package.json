@@ -40,6 +40,7 @@
                 "../doenetml/src/Viewer/renderers/**/*.css",
                 "standalone/**/*.ts",
                 "standalone/**/*.tsx",
+                "standalone/**/*.css",
                 "../standalone/src/resize-watcher.ts",
                 "postcss.config.js",
                 "tailwind.config.js",

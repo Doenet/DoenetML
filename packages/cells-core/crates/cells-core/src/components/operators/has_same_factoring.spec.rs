@@ -48,4 +48,19 @@ spec! {
         act("a", "submitAnswer")
         expect { "a.creditAchieved" = 0 }
     }
+
+    // The allowed error in numbers where the two are compared, as the
+    // current core's; the compare attributes it compares nothing by are
+    // taken, changing nothing; numSignErrorsMatched, which it does, is
+    // refused.
+    case "it compares within an allowed error" {
+        doenet r#"<hasSameFactoring name="a"><math>(x+1)(x+2.001)</math><math>(x+1)(x+2)</math></hasSameFactoring>
+                  <hasSameFactoring name="b" allowedErrorInNumbers="0.01"><math>(x+1)(x+2.001)</math><math>(x+1)(x+2)</math></hasSameFactoring>
+                  <hasSameFactoring name="d" allowedErrorInNumbers="0.002" allowedErrorIsAbsolute><math>(x+1)(x+2.001)</math><math>(x+1)(x+2)</math></hasSameFactoring>
+                  <hasSameFactoring name="e" allowOnlySignDifferences allowedErrorInNumbers="0.01"><math>(1-x)(x+2.001)</math><math>(x-1)(-x-2)</math></hasSameFactoring>
+                  <hasSameFactoring name="f" symbolicEquality matchBlanks><math>(x+1)(x+2)</math><math>(x+2)(x+1)</math></hasSameFactoring>
+                  <hasSameFactoring name="n" numSignErrorsMatched="1"><math>x</math><math>x</math></hasSameFactoring>"#;
+        diagnostics ["cells-unsupported-attribute"]
+        expect { "a.value" = 0, "b.value" = 1, "d.value" = 1, "e.value" = 1, "f.value" = 1, "n.value" = 1 }
+    }
 }

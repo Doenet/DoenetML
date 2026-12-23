@@ -252,3 +252,157 @@ fn a_text_chosen_by_a_cell_is_text() {
     .unwrap();
     assert_eq!(text(&doc, "p"), "b");
 }
+
+/// A sequence of a few hundred values loads (#4348: one of 254 stopped
+/// the core), and one past the limit is refused at load, its count
+/// counted from constant math too (`to="1000+0.3"`), never cut short
+/// where it runs.
+#[test]
+fn a_long_sequence_loads_and_one_past_the_limit_is_refused() {
+    let doc = load(
+        r#"<sequence name="f" from="1" to="300" hide/><p name="p"><number>$f[300]</number></p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "300");
+    let doc = load(r#"<sequence name="g" from="1" to="10+0.5" step="0.5" hide/><p name="p"><number>$g[20]</number></p>"#)
+        .unwrap();
+    assert_eq!(text(&doc, "p"), "10.5");
+    for src in [
+        r#"<sequence from="1" to="100000"/>"#,
+        r#"<sequence name="f" to="1000+0.3" step="0.1" hide/><p><number>$f[9994]</number></p>"#,
+    ] {
+        let doc = load(src).unwrap();
+        assert!(
+            doc.diagnostics()
+                .iter()
+                .any(|d| d.message.contains("<sequence> of more than 1000 numbers")),
+            "{src}: {:?}",
+            doc.diagnostics()
+        );
+    }
+}
+
+/// Every sequence counts its values one way (CHOICES-2.5, #3799): a count
+/// floating point leaves just below a whole number is that number, one
+/// not near a whole number is rounded down, and a count rounded up ends
+/// at `to` exactly; a run of whole numbers stays whole.
+#[test]
+fn a_count_rounded_up_ends_at_to_and_one_not_near_a_whole_number_is_rounded_down() {
+    let doc = load(
+        r#"<sequence name="e" from="0" to="0.3" step="0.1" hide/>
+           <sequence name="k" to="2.9999999999" hide/>
+           <p name="t"><sequence from="1000" to="1000.3" step="0.1"/></p>
+           <p name="w"><sequence from="1" to="(0.1+0.7)*10"/></p>
+           <p name="p"><number>10^17($e[4]-0.3)</number> <number>$k.numComponents</number> <number>10^10($k[1]-1.9999999999)</number></p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "t"), "1000, 1000.1, 1000.2, 1000.3");
+    assert_eq!(text(&doc, "w"), "1, 2, 3, 4, 5, 6, 7, 8");
+    assert_eq!(text(&doc, "p"), "0 2 0");
+}
+
+/// A sequence with `fixed="false"` written on it takes a write to an
+/// entry, a drag of a point read from it, kept through a reload (#3799);
+/// one without holds its entries, as a generated sequence does.
+#[test]
+fn a_sequence_with_fixed_false_takes_a_drag_kept_through_a_reload() {
+    const SRC: &str = r#"<sequence name="s" from="1" to="2" fixed="false"/><graph><point name="P">($s[1], 0)</point></graph><p name="p">$P</p>
+<sequence name="t" from="1" to="2"/><graph><point name="Q">($t[1], 0)</point></graph>"#;
+    let mut doc = load_unpruned(SRC).unwrap();
+    move_point(&mut doc, "P", 3.0, 4.0);
+    assert_eq!(text(&doc, "s"), "3, 2");
+    assert_eq!(text(&doc, "p"), "(3, 4)");
+    let t = doc.request(&[req(&doc, "Q", "x", 3.0)]);
+    assert!(!t.dropped.is_empty(), "a fixed sequence takes no write");
+    assert_eq!(text(&doc, "t"), "1, 2");
+    let saved = doc.save_state();
+    let mut fresh = load_unpruned(SRC).unwrap();
+    fresh.restore_state(&saved).unwrap();
+    assert_eq!(text(&fresh, "s"), "3, 2");
+}
+
+/// Set entry `name`'s bound value, as typing into a math input bound to
+/// a number does.
+fn write(doc: &mut cells_core::Document, name: &str, v: f64) {
+    doc.request(&[req(doc, name, "value", v)]);
+}
+
+/// The text a sequence `s` shows, its entries.
+fn entries(doc: &cells_core::Document) -> String {
+    text(doc, "s")
+}
+
+/// A sequence whose count follows a value, with `fixed="false"`, takes a
+/// write to an entry, kept through a reload while its `from` and `step`
+/// stay, and gone once they change (#3799).
+#[test]
+fn a_structural_sequence_with_fixed_false_keeps_a_write_until_its_values_move() {
+    const SRC: &str = r#"<mathInput name="from" prefill="1"/>
+<p><sequence name="s" from="$from" to="5" fixed="false"/></p>
+<mathInput name="a" bindValueTo="$s[2]"/>"#;
+    let mut doc = load_unpruned(SRC).unwrap();
+    write(&mut doc, "a", 9.0);
+    assert_eq!(entries(&doc), "1, 9, 3, 4, 5");
+    let saved = doc.save_state();
+    let mut doc = load_unpruned(SRC).unwrap();
+    doc.restore_state(&saved).unwrap();
+    assert_eq!(entries(&doc), "1, 9, 3, 4, 5");
+    type_into(&mut doc, "from", "2");
+    assert_eq!(entries(&doc), "2, 3, 4, 5");
+}
+
+/// A change of the length alone keeps the written entries that remain;
+/// one dropped and brought back is the sequence's again (#3799).
+#[test]
+fn a_structural_sequence_entry_brought_back_is_its_own() {
+    const SRC: &str = r#"<mathInput name="n" prefill="2"/>
+<p><sequence name="s" from="1" length="$n" fixed="false"/></p>
+<mathInput name="a" bindValueTo="$s[1]"/><mathInput name="c" bindValueTo="$s[3]"/>"#;
+    let mut doc = load_unpruned(SRC).unwrap();
+    write(&mut doc, "a", 7.0);
+    type_into(&mut doc, "n", "3");
+    assert_eq!(entries(&doc), "7, 2, 3");
+    write(&mut doc, "c", 10.0);
+    assert_eq!(entries(&doc), "7, 2, 10");
+    type_into(&mut doc, "n", "2");
+    type_into(&mut doc, "n", "3");
+    assert_eq!(entries(&doc), "7, 2, 3");
+}
+
+/// `fixed` read from an input holds the entries while it is true; a
+/// sequence that writes no `fixed` holds them always (#3799).
+#[test]
+fn a_structural_sequence_is_held_by_its_fixed() {
+    const SRC: &str = r#"<booleanInput name="fx"/><mathInput name="step" prefill="2"/>
+<p><sequence name="s" from="1" step="$step" to="7" fixed="$fx"/></p>
+<mathInput name="a" bindValueTo="$s[1]"/>
+<mathInput name="n" prefill="2"/><p><sequence name="t" length="$n"/></p>
+<mathInput name="b" bindValueTo="$t[1]"/>"#;
+    let mut doc = load_unpruned(SRC).unwrap();
+    write(&mut doc, "a", 21.0);
+    assert_eq!(entries(&doc), "21, 3, 5, 7");
+    set(&mut doc, "fx", "value", 1.0);
+    type_into(&mut doc, "step", "3");
+    write(&mut doc, "a", 9.0);
+    assert_eq!(entries(&doc), "1, 4, 7");
+    set(&mut doc, "fx", "value", 0.0);
+    write(&mut doc, "a", 9.0);
+    assert_eq!(entries(&doc), "9, 4, 7");
+    write(&mut doc, "b", 5.0);
+    assert_eq!(text(&doc, "t"), "1, 2");
+}
+
+/// A math sequence leaves out a term equal to an exclude that reads a
+/// value, by its value, and counts the rest (#3799).
+#[test]
+fn a_math_sequence_leaves_out_a_term_equal_to_an_exclude_read_from_a_value() {
+    let mut doc = load_unpruned(
+        r#"<mathInput name="e" prefill="x+x+x"/><p><sequence name="s" type="math" from="x" step="x" length="6" exclude="2x $e 6x"/></p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "s"), "x, 4 x, 5 x");
+    type_into(&mut doc, "e", "5x");
+    assert_eq!(text(&doc, "s"), "x, 3 x, 4 x");
+    type_into(&mut doc, "e", "12x");
+    assert_eq!(text(&doc, "s"), "x, 3 x, 4 x, 5 x");
+}

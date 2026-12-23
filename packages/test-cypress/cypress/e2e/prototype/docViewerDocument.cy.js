@@ -67,19 +67,14 @@ describe("Prototype document frame Tests", { tags: ["@group3"] }, function () {
             cy.get(".doenet-viewer").should("have.attr", "lang", "de");
         });
 
-        knownFailure(
-            "#2930",
-            "the cells core's <document> has no prop locale (CORE-REQUESTS row 55)",
-            "exposes the language in effect as the document's locale property",
-            () => {
-                renderDoenetML(
-                    `<document name="doc" lang="fr"><p name="p">bonjour</p><p name="loc">$doc.locale</p></document>`,
-                );
+        it("exposes the language in effect as the document's locale property", () => {
+            renderDoenetML(
+                `<document name="doc" lang="fr"><p name="p">bonjour</p><p name="loc">$doc.locale</p></document>`,
+            );
 
-                cy.get("#p").should("have.text", "bonjour");
-                cy.get("#loc").should("have.text", "fr");
-            },
-        );
+            cy.get("#p").should("have.text", "bonjour");
+            cy.get("#loc").should("have.text", "fr");
+        });
     });
 
     describe("Viewer scrolling", function () {

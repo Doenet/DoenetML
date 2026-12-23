@@ -34,3 +34,20 @@ export function accessibleLabelText({
     }
     return labelHasLatex ? fallback : trimmed;
 }
+
+/**
+ * A control card's two labels for a shape: its name for assistive
+ * technologies (`accessibleLabelText`) and its heading, its label with its
+ * math typeset, else `fallback` (the shape's kind and number).
+ */
+export function cardLabels(
+    shape: { label: string; labelHasLatex: boolean },
+    fallback: string,
+): { labelForAria: string; labelForDisplay: React.ReactNode } {
+    return {
+        labelForAria: accessibleLabelText({ ...shape, fallback }),
+        labelForDisplay: shape.label.trim()
+            ? renderLabelWithLatex(shape)
+            : fallback,
+    };
+}

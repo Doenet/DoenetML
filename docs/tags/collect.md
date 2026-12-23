@@ -131,24 +131,11 @@ expect:
 expectedFailures:
     js:
         ref: "#4360"
-        reason: "the collect with hide=\"false\" shows the hidden paragraphs it gathers"
+        reason: 'the collect with hide="false" shows the hidden paragraphs it gathers'
         fails:
             - "after the load: shows"
             - "after the load: $c2[3].hidden is"
             - "after the load: $c2[4].hidden is"
-    cells:
-        ref: "#3846"
-        reason: "componentType p is refused: only some tags can be collected"
-        fails:
-            - "after the load: shows"
-            - "after the load: $c1[3].hidden is"
-            - "after the load: $c1[4].hidden is"
-            - "after the load: $c2[3].hidden is"
-            - "after the load: $c2[4].hidden is"
-            - "after the load: $c2[3].text is"
-            - "after the load: $c2[4].text is"
-            - 'after the load: unexpected error cells-bad-collect-type at "<collect name=\"c1\" componentType=\"p\" from=\"$sec\"/>"'
-            - 'after the load: unexpected error cells-bad-collect-type at "<collect name=\"c2\" componentType=\"p\" from=\"$sec\" hide=\"false\"/>"'
 ```
 
 ```yaml case
@@ -231,20 +218,6 @@ steps:
           shows: "[graph: point, point] [graph: point, point, point] [graph: point, point, point, point, point] (2, 0), (4, 8), (2, 0), (4, 2), (8, 4) 2, 4, 2, 4, 8 2.8"
           references:
               - { ref: $m, value: 2.8 }
-expectedFailures:
-    cells:
-        ref: "#3847"
-        reason: "a repeat over a collect is refused, so the entries' coordinates and their mean aren't read"
-        fails:
-            - "after the load: shows"
-            - "after the load: $m is"
-            - "after step 1 (drag): shows"
-            - "after step 1 (drag): $m is"
-            - "after step 2 (drag): shows"
-            - "after step 2 (drag): $m is"
-            - 'after the load: unexpected error cells-no-default-prop at "<mean name=\"m\"><repeat for=\"$c\" valueName=\"q\">$q.y</repeat></mean>"'
-            - 'after step 1 (drag): unexpected error cells-no-default-prop at "<mean name=\"m\"><repeat for=\"$c\" valueName=\"q\">$q.y</repeat></mean>"'
-            - 'after step 2 (drag): unexpected error cells-no-default-prop at "<mean name=\"m\"><repeat for=\"$c\" valueName=\"q\">$q.y</repeat></mean>"'
 ```
 
 ```yaml case
@@ -391,24 +364,18 @@ steps:
     expect:
       shows: "[3] 10 1, 2, 3 100 10, 1, 2, 3, 100 116|5|2"
 expectedFailures:
-  js:
-    ref: "#1499"
-    reason: "no info: an index past an end that can change is silent"
-    fails:
-      - 'after step 2 (typeMath): no info at "$c[3]"'
-  cells:
-    ref: "#3848, #3847, #3075"
-    reason: "the collect gathers the number in a case not shown, <sum>$c</sum> has no value, and the index past the end gives no info"
-    fails:
-      - "after the load: shows"
-      - 'after the load: unexpected error cells-no-default-prop at "<sum>$c</sum>"'
-      - "after step 1 (typeMath): shows"
-      - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<sum>$c</sum>"'
-      - "after step 2 (typeMath): shows"
-      - 'after step 2 (typeMath): no info at "$c[3]"'
-      - 'after step 2 (typeMath): unexpected error cells-no-default-prop at "<sum>$c</sum>"'
-      - "after step 3 (typeMath): shows"
-      - 'after step 3 (typeMath): unexpected error cells-no-default-prop at "<sum>$c</sum>"'
+    js:
+        ref: "#1499"
+        reason: "no info: an index past an end that can change is silent"
+        fails:
+            - 'after step 2 (typeMath): no info at "$c[3]"'
+    cells:
+        ref: "#3848, #3847, #3075"
+        reason: "the collect gathers the number in a case not shown, <sum>$c</sum> has no value, and the index past the end gives no info"
+        fails:
+            - "after the load: shows"
+            - "after step 2 (typeMath): shows"
+            - 'after step 2 (typeMath): no info at "$c[3]"'
 ```
 
 
@@ -444,12 +411,12 @@ steps:
     expect:
       shows: "[3] 1 5, 3, 7 1, 2, 3 1, 3 x 1, 5, 3, 7, 1, 2, 3 1, 3, x 7"
 expectedFailures:
-  cells:
-    ref: "#3849"
-    reason: "a collect of maths leaves out a <cumulativeSum>'s entries"
-    fails:
-      - "after the load: shows"
-      - "after step 1 (typeMath): shows"
+    cells:
+        ref: "#3849"
+        reason: "a collect of maths leaves out a <cumulativeSum>'s entries"
+        fails:
+            - "after the load: shows"
+            - "after step 1 (typeMath): shows"
 ```
 
 ```yaml case
@@ -473,12 +440,12 @@ steps:
     expect:
       shows: "[3] 1, 3, 6 x 1, 3 1, 3, 6, x 3 x 1 5, 3, 7 1, 2, 3 1, 5, 3, 7, 1, 2, 3 7 2 1, 5, 3"
 expectedFailures:
-  cells:
-    ref: "#3849"
-    reason: "a collect of maths leaves out a <cumulativeSum>'s entries"
-    fails:
-      - "after the load: shows"
-      - "after step 1 (typeMath): shows"
+    cells:
+        ref: "#3849"
+        reason: "a collect of maths leaves out a <cumulativeSum>'s entries"
+        fails:
+            - "after the load: shows"
+            - "after step 1 (typeMath): shows"
 ```
 
 ```yaml case
@@ -493,13 +460,11 @@ doenetML: |
 expect:
   shows: "1, 3, 6 x 1, 3 1, 3, 6, x 3 x 2 2"
 expectedFailures:
-  cells:
-    ref: "#3849"
-    reason: "a collect of maths leaves out a <cumulativeSum>'s entries, and an entry has no styleNumber"
-    fails:
-      - "after the load: shows"
-      - 'after the load: unexpected error cells-unknown-prop at "$c[1].styleNumber"'
-      - 'after the load: unexpected error cells-unknown-prop at "$c[4].styleNumber"'
+    cells:
+        ref: "#3849"
+        reason: "a collect of maths leaves out a <cumulativeSum>'s entries, and an entry reads its source's styleNumber, not the collect's"
+        fails:
+            - "after the load: shows"
 ```
 
 ### collect.max-number: `maxNumber` keeps the first that many
@@ -638,25 +603,11 @@ expect:
 expectedFailures:
     js:
         ref: "#4360"
-        reason: "the collect with hide=\"false\" shows the hidden paragraphs it gathers"
+        reason: 'the collect with hide="false" shows the hidden paragraphs it gathers'
         fails:
             - "after the load: shows"
             - "after the load: $c2[3].hidden is"
             - "after the load: $c2[4].hidden is"
-    cells:
-        ref: "#3846"
-        reason: "componentType p is refused: only some tags can be collected"
-        fails:
-            - "after the load: shows"
-            - "after the load: $c1[1].hidden is"
-            - "after the load: $c1[3].hidden is"
-            - "after the load: $c1[4].hidden is"
-            - "after the load: $c2[3].hidden is"
-            - "after the load: $c2[4].hidden is"
-            - "after the load: $c2[3].text is"
-            - "after the load: $c2[4].text is"
-            - 'after the load: unexpected error cells-bad-collect-type at "<collect name=\"c1\" componentType=\"p\" from=\"$sec\"/>"'
-            - 'after the load: unexpected error cells-bad-collect-type at "<collect name=\"c2\" componentType=\"p\" from=\"$sec\" hide=\"false\"/>"'
 ```
 
 ```yaml case
@@ -924,12 +875,6 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: no error at "componentType=\"abc\""'
             - 'after the load: unexpected warning doenet-w0073 at "componentType=\"abc\""'
-    cells:
-        ref: "#3075"
-        reason: "the error is marked at the whole collect, not at the attribute"
-        fails:
-            - 'after the load: no error at "componentType=\"abc\""'
-            - 'after the load: unexpected error cells-bad-collect-type at "<collect from=\"$g\" componentType=\"abc\"/>"'
 ```
 
 ### collect.from-nothing: a `from` naming nothing is the reference's error, and the collect gathers nothing

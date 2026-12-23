@@ -54,7 +54,7 @@ component! {
         x3: z,
     }
     // How the renderer draws it.
-    presentation { markerStyle, markerSize, markerFilled, applyStyleToLabel, showCoordsWhenDragging }
+    presentation { markerStyle, markerSize, markerFilled, applyStyleToLabel, maskLabel, showCoordsWhenDragging }
     // What gives its value besides its `(a, b)` content.
     value_attributes { coords, xs, x, y, z }
     sticky: Shape::Point,
@@ -161,6 +161,34 @@ pub(super) fn plan_as(
     // of `x`, `y` and `z` given; two when nothing gives them.
     let children_leaf = |j: usize| GivenId::Children(j as u32);
     let (has_coords, has_xs) = (attrs.coords.is_some(), !attrs.xs.is_empty());
+    // Coordinates (`coords`, else the content) that are one reference to a
+    // math input's value: the point's
+    // dimension is the value's as the document runs (1 while it is blank,
+    // so the point shows its one coordinate, the blank), and its third
+    // coordinate the value's third entry (#2989).
+    let lone = match (&attrs.coords, &attrs.children) {
+        (Some(PointAttr::Point(GivenPoint::Ref(p))), _) => Some(*p),
+        (None, Some(nodes)) if !has_xs => match ctx.math_tokens(nodes).ok() {
+            Some((toks, _)) => match toks[..] {
+                [Token::Cell(p)] => Some(p),
+                _ => None,
+            },
+            None => None,
+        },
+        _ => None,
+    };
+    let follows = match lone {
+        Some(p)
+            if any_dims
+                && ctx.ref_kind(p) == Some(ValueKind::Math)
+                && (ctx.reference_type(p)? == Some(ComponentType::MathInput)
+                    || (ctx.reference_type(p)?.is_none()
+                        && ctx.referent_dims(p, component_type).is_none())) =>
+        {
+            Some(p)
+        }
+        _ => None,
+    };
     let base: Option<Vec<Wire>> = if let Some(coords) = attrs.coords {
         match coords {
             PointAttr::OtherDims(coords, _) if any_dims => Some(given_coords(coords, |j| {
@@ -180,11 +208,33 @@ pub(super) fn plan_as(
             GivenId::Attr(attr::xs, j as u32)
         }))
     } else if let Some(nodes) = &attrs.children {
-        let coords = if any_dims {
+        // One reference to a point (or a `<point>` written there) of three
+        // coordinates, fixed at the load: its three (#2989).
+        let three = match lone {
+            Some(p)
+                if any_dims
+                    && ctx.ref_kind(p) == Some(ValueKind::Point)
+                    && ctx.referent_dims(p, component_type) == Some(3) =>
+            {
+                Some(p)
+            }
+            _ => None,
+        };
+        let coords: Vec<Source> = if let Some(p) = three {
+            let mut out = Vec::with_capacity(3);
+            for name in ["x", "y", "z"] {
+                out.push(Source::reference(ctx.with_prop(p, name)?));
+            }
+            out
+        } else if any_dims {
             ctx.coords(nodes)?
         } else {
             ctx.tuple(nodes)?.into()
         };
+        let coords = coords
+            .into_iter()
+            .map(|c| ctx.as_number(&mut wiring, c))
+            .collect();
         Some(given_coords(coords, children_leaf))
     } else {
         None
@@ -241,21 +291,18 @@ pub(super) fn plan_as(
             None
         };
         if let Some((reason, message)) = unused {
-            let mut args = vec![
+            let args = [
                 ("componentType", tag.to_string()),
                 ("reason", reason.to_string()),
             ];
+            // The attributes go as a list, which the caller joins and
+            // counts (`attributesCount`) in its own language.
+            let mut lists = Vec::new();
             if reason == "coordinates" {
-                let names = ["`x`", "`y`", "`z`"][..content_dims].to_vec();
-                let attributes = match &names[..] {
-                    [one] => one.to_string(),
-                    [rest @ .., last] => format!("{} and {last}", rest.join(", ")),
-                    [] => String::new(),
-                };
-                args.push(("attributes", attributes));
-                args.push(("attributesCount", content_dims.to_string()));
+                let names = ["`x`", "`y`", "`z`"][..content_dims].iter();
+                lists.push(("attributes", names.map(|s| s.to_string()).collect()));
             }
-            ctx.warn_with("doenet-w0202", &message, &args);
+            ctx.warn_listing(None, "doenet-w0202", &message, &args, lists);
         }
     }
     // A coordinate nothing gives is the element's own state at 0; one past
@@ -271,12 +318,49 @@ pub(super) fn plan_as(
             .or(from_base)
             .unwrap_or_else(|| Wire::given_by(names[j], 0.0))
     };
-    let [ox, oy, oz] = overrides;
+    let overrides_given = overrides.each_ref().map(Option::is_some);
+    let [ox, oy, oz] = overrides.map(|o| o.map(|o| ctx.as_number(&mut wiring, o)));
     let (x, y, z) = (coord(0, ox), coord(1, oy), coord(2, oz));
+    let (z, num_dimensions) = match follows {
+        Some(p) => {
+            // At least as many as the last of `x`, `y` and `z` given; and
+            // while the content is wholly blank, the blank, unless they
+            // give every coordinate (VALUES-1.2, #3444).
+            let dims = wiring.hidden(Source::dims(p));
+            let dims = wiring.hidden(Source::computed_k(OpSpec::Max, dims, last_given as f64));
+            let num_dimensions = match ctx.operand_expr(&Source::reference(p)) {
+                Some(id) => {
+                    let expr = wiring.hidden(Source::Flow(Flow::MathHandle(
+                        id,
+                        crate::program::Post::None,
+                    )));
+                    let blank =
+                        wiring.hidden(Source::computed(OpSpec::Sym(SymKind::IsBlank), vec![expr]));
+                    let shown = wiring.hidden(Source::computed(OpSpec::Not, vec![blank]));
+                    let kept = wiring.hidden(Source::computed(OpSpec::Mul, vec![shown, dims]));
+                    let every = last_given.max(2);
+                    let given = (0..every).all(|j| overrides_given[j]);
+                    let fallback = if given { every as f64 } else { NO_VALUE };
+                    Source::op(OpSpec::ZeroTo, vec![Arg::Own(kept), Arg::Const(fallback)]).into()
+                }
+                None => Wire::own(dims),
+            };
+            let z = if overrides_given[2] {
+                z
+            } else {
+                Wire::from(Source::coord(p, 2))
+            };
+            (z, num_dimensions)
+        }
+        None => (z, Wire::constant(n as f64)),
+    };
     // `hide` is a 0/1 cell: a bare or literal flag, or a bound cell; a
     // copy inherits the original's.
     let hide = Wire::scalar(attrs.hide, GivenId::Attr(attr::hide, 0));
-    let draggable = Wire::scalar(attrs.draggable, GivenId::Attr(attr::draggable, 0));
+    let draggable = Wire::scalar(
+        ctx.draggable(attrs.draggable)?,
+        GivenId::Attr(attr::draggable, 0),
+    );
     // Constraints sit directly under the point or in <constraints>, the
     // element's own or, when it has none, its referent's. They are made for
     // two coordinates: a point of one keeps its coordinate, and a point of
@@ -309,7 +393,7 @@ pub(super) fn plan_as(
         // Planned after (`plan_display`).
         labelPosition: Wire::absent(),
         z,
-        numDimensions: Wire::constant(n as f64),
+        numDimensions: num_dimensions,
         label: Wire::absent(),
     };
     wiring.set_public(
@@ -405,6 +489,12 @@ pub(crate) fn constrain(
     Ok([Wire::own(out[0]), Wire::own(out[1]), Wire::own(out[2])])
 }
 
+/// The most iterations of a repeat of objects written in a constraint
+/// (#3380), its count written literally: forty lines read 200 values,
+/// within a program's cap (`MAX_WIDE_VEC_IN`). A count that follows a
+/// value is refused, as is one above this.
+const REPEAT_OBJECTS: usize = 40;
+
 /// A constraint program's inputs as planned so far
 /// (`program/constrain.rs`): the point's raw coordinates, then each
 /// constraint's code and operands.
@@ -433,6 +523,26 @@ impl Program {
         c: &Member,
     ) -> Result<()> {
         match c.component_type {
+            // A `<conditionalContent>` of constraints: those of the case
+            // shown, none while it shows none.
+            _ if !c.cases.is_empty() => {
+                let (shown, branches) = ctx.case_shown(c.node)?;
+                if branches.len() != c.cases.len() {
+                    return Err(Error::Internal(format!(
+                        "a <conditionalContent> of {} cases outlined with {}",
+                        c.cases.len(),
+                        branches.len()
+                    )));
+                }
+                self.code(code::CASES);
+                self.args
+                    .push(Arg::Own(wiring.hidden(Source::reference(shown))));
+                self.code(c.cases.len() as f64);
+                self.nested(ctx, wiring, &[])?;
+                for case in &c.cases {
+                    self.nested(ctx, wiring, case)?;
+                }
+            }
             ComponentType::ConstrainToGrid => {
                 let g = super::constrain_to_grid::Attrs::of(&c.record);
                 self.code(code::GRID);
@@ -464,38 +574,35 @@ impl Program {
                 }
                 self.scalar(wiring, g.buffer, 0.01);
             }
-            ComponentType::ConstrainTo | ComponentType::ConstrainToInterior => {
-                let (children, relative) = if c.component_type == ComponentType::ConstrainTo {
-                    let a = super::constrain_to::Attrs::of(&c.record);
-                    (a.children, a.relativeToGraphScales)
-                } else {
-                    let a = super::constrain_to_interior::Attrs::of(&c.record);
-                    (a.children, a.relativeToGraphScales)
+            ComponentType::ConstrainTo
+            | ComponentType::ConstrainToInterior
+            | ComponentType::AttractTo => {
+                let children = match c.component_type {
+                    ComponentType::ConstrainTo => {
+                        super::constrain_to::Attrs::of(&c.record).children
+                    }
+                    ComponentType::ConstrainToInterior => {
+                        super::constrain_to_interior::Attrs::of(&c.record).children
+                    }
+                    _ => super::attract_to::Attrs::of(&c.record).children,
                 };
-                let targets = targets(ctx, &children, c.component_type.tag())?;
-                self.code(if c.component_type == ComponentType::ConstrainTo {
-                    code::NEAREST
-                } else {
-                    code::INTERIOR
-                });
-                self.scales(ctx, wiring, relative);
-                self.targets(ctx, wiring, &targets)?;
-            }
-            ComponentType::AttractTo => {
-                let a = super::attract_to::Attrs::of(&c.record);
-                let targets = targets(ctx, &a.children, "attractTo")?;
-                self.code(code::ATTRACT);
-                let in_graph = self.scales(ctx, wiring, a.relativeToGraphScales);
-                // The default threshold is a fiftieth of the graph's scale
-                // when measured in it, else half a unit, as in the current
-                // core.
-                let default = if a.relativeToGraphScales && in_graph {
-                    0.02
-                } else {
-                    0.5
+                let Targets { fixed, cases } = targets(ctx, &children, c.component_type.tag())?;
+                let Some((shown, cases)) = cases else {
+                    return self.objects(ctx, wiring, c, &fixed);
                 };
-                self.scalar(wiring, a.threshold, default);
-                self.targets(ctx, wiring, &targets)?;
+                // Objects in a `<conditionalContent>`: the constraint to
+                // those of the case shown, and those beside the choice.
+                self.code(code::CASES);
+                self.args
+                    .push(Arg::Own(wiring.hidden(Source::reference(shown))));
+                self.code(cases.len() as f64);
+                for case in std::iter::once(Vec::new()).chain(cases) {
+                    let objects: Vec<RefId> = fixed.iter().copied().chain(case).collect();
+                    let mut inner = Program { args: Vec::new() };
+                    inner.objects(ctx, wiring, c, &objects)?;
+                    self.code(inner.args.len() as f64);
+                    self.args.extend(inner.args);
+                }
             }
             ComponentType::ConstrainToAngles | ComponentType::AttractToAngles => {
                 let (center, children, threshold) =
@@ -559,6 +666,47 @@ impl Program {
             }
         }
         Ok(())
+    }
+
+    /// Constraint `c` (a `<constrainTo>`, a `<constrainToInterior>` or an
+    /// `<attractTo>`) to `objects`: its code and operands.
+    fn objects(
+        &mut self,
+        ctx: &mut PlanCtx<'_, '_>,
+        wiring: &mut ElemWiring,
+        c: &Member,
+        objects: &[RefId],
+    ) -> Result<()> {
+        match c.component_type {
+            ComponentType::ConstrainTo | ComponentType::ConstrainToInterior => {
+                let relative = if c.component_type == ComponentType::ConstrainTo {
+                    super::constrain_to::Attrs::of(&c.record).relativeToGraphScales
+                } else {
+                    super::constrain_to_interior::Attrs::of(&c.record).relativeToGraphScales
+                };
+                self.code(if c.component_type == ComponentType::ConstrainTo {
+                    code::NEAREST
+                } else {
+                    code::INTERIOR
+                });
+                self.scales(ctx, wiring, relative);
+            }
+            _ => {
+                let a = super::attract_to::Attrs::of(&c.record);
+                self.code(code::ATTRACT);
+                let in_graph = self.scales(ctx, wiring, a.relativeToGraphScales);
+                // The default threshold is a fiftieth of the graph's scale
+                // when measured in it, else half a unit, as in the current
+                // core.
+                let default = if a.relativeToGraphScales && in_graph {
+                    0.02
+                } else {
+                    0.5
+                };
+                self.scalar(wiring, a.threshold, default);
+            }
+        }
+        self.targets(ctx, wiring, objects)
     }
 
     /// The program of `members`, each applied in order, as one operand of
@@ -637,10 +785,32 @@ impl Program {
                         && points
                             .iter()
                             .all(|pt| matches!(*pt, GivenPoint::Ref(q) if q != p));
-                    if !spliced {
-                        return Err(error);
+                    if spliced {
+                        resolved.push(Resolved::Points(points));
+                        continue;
                     }
-                    resolved.push(Resolved::Points(points));
+                    // A repeat of objects (`<repeatForSequence to="3"><line
+                    // …/></repeatForSequence>`, #3380): each iteration's
+                    // object a target. A count that follows a value, or
+                    // more than `REPEAT_OBJECTS`, is refused: a program's
+                    // inputs are fixed when it is planned, and no target
+                    // may be left out unseen.
+                    let Some((ty, objects)) = ctx.repeat_objects(p, REPEAT_OBJECTS) else {
+                        return Err(error);
+                    };
+                    let Some(objects) = objects else {
+                        return Err(Error::Unsupported(format!(
+                            "a repeat in a constraint whose count follows a value, or is more than {REPEAT_OBJECTS}: a constraint reads a count of objects fixed when the document loads"
+                        )));
+                    };
+                    let Some(target) = ty
+                        .def()
+                        .constrain_target
+                        .filter(|t| !matches!(t, ConstrainTarget::ByElement(_)))
+                    else {
+                        return Err(error);
+                    };
+                    resolved.extend(objects.into_iter().map(|q| Resolved::Target(q, target)));
                 }
                 Err(error) => return Err(error),
             }
@@ -760,28 +930,46 @@ fn angles(
             "{} {verb}, so the `<{tag}>` ignores {one}. Angles written as text are separated by commas, or by spaces when there is no comma, so write one angle without spaces, such as `3pi/4` or `45deg`, separate angles with commas, or write an angle as an `<angle>` or a `<math>`.",
             dropped.join(", ")
         );
-        ctx.warn_at_member(
-            member,
+        // What is dropped goes as a list, which the caller joins and
+        // counts (`droppedCount`) in its own language.
+        ctx.warn_listing(
+            Some(member),
             "doenet-w0222",
             &message,
             &[
                 ("componentType", tag.to_string()),
                 ("reason", "text".to_string()),
-                ("dropped", dropped.join(", ")),
-                ("droppedCount", dropped.len().to_string()),
             ],
+            vec![("dropped", dropped.iter().map(|s| s.to_string()).collect())],
         );
     }
     Ok(out)
 }
 
+/// What a constraint's children name: the objects written beside any
+/// choice, and, for a `<conditionalContent>` among them, the case it shows
+/// and each case's objects.
+struct Targets {
+    fixed: Vec<RefId>,
+    cases: Option<(RefId, Vec<Vec<RefId>>)>,
+}
+
 /// What a constraint's children name: one reference, or several written
 /// apart (`<constrainTo>$l1 $l2</constrainTo>`), or elements written in it
 /// (`<constrainTo><line>y=x</line></constrainTo>`), each read as a
-/// reference to it (ADR 0113).
-fn targets(ctx: &mut PlanCtx<'_, '_>, children: &ValueChildren, tag: &str) -> Result<Vec<RefId>> {
+/// reference to it (ADR 0113); or a `<conditionalContent>` of references
+/// (`<constrainTo><conditionalContent><case condition="$b">$l</case>
+/// </conditionalContent></constrainTo>`), beside any of those.
+fn targets(ctx: &mut PlanCtx<'_, '_>, children: &ValueChildren, tag: &str) -> Result<Targets> {
     let unsupported = || Error::Unsupported(format!("<{tag}> without a reference"));
-    match children.value {
+    if let Some((rest, shown, cases)) = ctx.case_objects(&children.nodes)? {
+        let fixed = ctx.object_refs(&rest, false)?.ok_or_else(unsupported)?;
+        return Ok(Targets {
+            fixed,
+            cases: Some((shown, cases)),
+        });
+    }
+    let fixed = match children.value {
         ChildValue::Blank => Err(Error::NoConstraintObject(tag.to_string())),
         // One element or reference (an element is read as a reference
         // to it, ADR 0113), unless it is a `<group>`, looked through
@@ -801,7 +989,8 @@ fn targets(ctx: &mut PlanCtx<'_, '_>, children: &ValueChildren, tag: &str) -> Re
                 .collect()
         }
         _ => Err(unsupported()),
-    }
+    }?;
+    Ok(Targets { fixed, cases: None })
 }
 
 /// A point riding the graph of what its one `<constrainTo>` names, when

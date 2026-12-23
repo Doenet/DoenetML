@@ -3,3 +3,5 @@ a figure with no caption: cells 11 · essential 0 · constant 11 · instrs 0 · 
 number is a flag, on unless given: cells 7 · essential 0 · constant 7 · instrs 0 · components 3
 its number and its name count the figures and tables before it, apart from the unnumbered: cells 21 · essential 0 · constant 21 · instrs 0 · components 10
 number is an attribute, no property: cells 11 · essential 0 · constant 11 · instrs 0 · components 4
+an extend of a figure takes a number of its own: cells 19 · essential 0 · constant 19 · instrs 0 · components 6
+a figure's caption is its caption's text: cells 16 · essential 0 · constant 16 · instrs 0 · components 6

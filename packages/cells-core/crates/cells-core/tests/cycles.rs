@@ -140,3 +140,41 @@ fn a_cycle_without_repeats_is_found_by_the_compile() {
         );
     }
 }
+
+/// A list whose item is a reference to its own item (`$l[1]` in `l`) names
+/// itself: a cycle at load, an error the document reports, not a walk that
+/// never ends (#4579), whatever else the list holds.
+#[test]
+fn a_list_whose_item_names_its_own_item_is_a_cycle() {
+    for src in [
+        r#"<repeatForSequence name="r" length="2" valueName="v"><repeatForSequence name="inner" length="1"><atom name="a" atomicNumber="$v"/></repeatForSequence></repeatForSequence>
+        <p><list name="l">3 $l[1] $r[1].inner[1].a</list></p>"#,
+        r#"<atom name="a" atomicNumber="1"/><p><list name="l">$l[1] $a</list></p>"#,
+    ] {
+        let doc = cells_core::testing::test_utils::load_unpruned(src).unwrap();
+        assert!(
+            doc.diagnostics().iter().any(|d| d.code == "doenet-e0005"),
+            "{:?}",
+            doc.diagnostics()
+        );
+    }
+}
+
+/// A list extending an `<atom>`, of another type, is refused at the list
+/// (doenet-e0065) and aliases none of the atom's ports, whose types are the
+/// atom's (#4579): a debug build loads it too.
+#[test]
+fn an_extend_of_another_type_aliases_none_of_its_ports() {
+    for src in [
+        r#"<atom name="a" atomicNumber="1"/><p><list name="w" extend="$a"/></p>"#,
+        r#"<repeatForSequence name="r" length="2" valueName="v"><repeatForSequence name="inner" length="1"><atom name="a" atomicNumber="$v"/></repeatForSequence></repeatForSequence>
+        <p><list name="w" extend="$r[1].inner[1].a"/></p>"#,
+    ] {
+        let doc = cells_core::testing::test_utils::load_unpruned(src).unwrap();
+        assert!(
+            doc.diagnostics().iter().any(|d| d.code == "doenet-e0065"),
+            "{:?}",
+            doc.diagnostics()
+        );
+    }
+}

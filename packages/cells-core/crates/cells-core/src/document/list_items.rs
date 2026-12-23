@@ -60,7 +60,11 @@ impl Document {
         match x {
             LeadChild::Text => true,
             LeadChild::Component(k) => {
-                self.component_type(k).def().renders != Renders::Never && !self.hidden_value(k)
+                // A cascade's message not chosen, or a step not reached,
+                // is not shown, though no `hide` hides it (row 58).
+                self.component_type(k).def().renders != Renders::Never
+                    && !self.hidden_value(k)
+                    && self.revealed(k) != super::cascade::Revealed::Hidden
             }
         }
     }
@@ -78,10 +82,20 @@ impl Document {
         None
     }
 
-    /// Whether `c` is a choice input written `inline`.
+    /// Whether `c` is a choice input written `inline`, or made by an
+    /// answer written so.
     fn written_inline(&self, c: CompIdx) -> bool {
-        self.attr_text(c, "inline")
-            .is_some_and(|t| !t.trim().eq_ignore_ascii_case("false"))
+        let on = |c: CompIdx| {
+            self.attr_text(c, "inline")
+                .is_some_and(|t| !t.trim().eq_ignore_ascii_case("false"))
+        };
+        // The input an `<answer inline>` makes is inline, as the view
+        // draws it (CORE-REQUESTS row 154).
+        on(c)
+            || (self.components.dast_node[c.index()] == NodeId::NONE
+                && self.parent(c).is_some_and(|a| {
+                    self.component_type(a).def().list_item == Some(ListItemRole::Answer) && on(a)
+                }))
     }
 
     /// A section's lead, when it is an untitled, unboxed, uncollapsible

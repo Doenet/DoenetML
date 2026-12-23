@@ -96,13 +96,6 @@ expect:
         - { ref: $v.head, value: "(8,10)" }
     diagnostics:
         - { level: warning, marks: 'head="(1,2)"', code: doenet-w0007 }
-expectedFailures:
-    cells:
-        ref: "#3075"
-        reason: "a diagnostic about an attribute marks the whole tag"
-        fails:
-            - 'after the load: no warning at "head=\"(1,2)\""'
-            - 'after the load: unexpected warning doenet-w0007 at'
 ```
 
 ```yaml case
@@ -131,7 +124,7 @@ expectedFailures:
         ref: "#3426"
         reason: "with its displacement written, the vector shows the displacement"
         fails:
-            - 'after the load: shows'
+            - "after the load: shows"
 ```
 
 ```yaml case
@@ -153,7 +146,7 @@ expectedFailures:
         ref: "#3426"
         reason: "with x written, the vector shows (3, 0), though the warning says it has no value"
         fails:
-            - 'after the load: shows'
+            - "after the load: shows"
     cells:
         ref: "#3327"
         reason: "a tail that is an array, [1,2], gives no warning"
@@ -186,13 +179,6 @@ expectedFailures:
         reason: "the vector shows its displacement, though the warning says it has no value"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#2989"
-        reason: "a tail from an input, of one coordinate, is an arity error, cells-arity-mismatch, not an info"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no info at "<vector name=\"f\" extend=\"$w\" tail=\"$mi\"/>"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<vector name=\"f\" extend=\"$w\" tail=\"$mi\"/>"'
 ```
 
 ```yaml case
@@ -239,12 +225,11 @@ expect:
         - { level: warning, marks: '<vector copy="$w" tail="(1,2,3)"/>', code: doenet-w0008 }
 expectedFailures:
     cells:
-        ref: "#3327, #4661"
-        reason: "an array is read as coordinates, with no warning (doenet-i0053), and the warning that the tail and head differ in dimension is repeated at a copy"
+        ref: "#3327"
+        reason: "an array is read as coordinates, with no warning (doenet-i0053)"
         fails:
             - 'after the load: no warning at "tail=\"[1,2]\""'
             - 'after the load: no warning at "<vector head=\"(3,4)\">[1,2]</vector>"'
-            - 'after the load: unexpected warning doenet-w0008 at "<vector copy=\"$v2\"/>"'
 ```
 
 ```yaml case
@@ -369,8 +354,8 @@ expectedFailures:
         ref: "#3429"
         reason: "an extend of a coords as content is an error, cells-bad-math"
         fails:
-            - 'after the load: renders f:'
-            - 'after the load: unexpected error cells-bad-math at'
+            - "after the load: renders f:"
+            - "after the load: unexpected error cells-bad-math at"
 ```
 
 ```yaml case
@@ -419,9 +404,9 @@ expectedFailures:
         ref: "#3429"
         reason: "an extend of a coords as content is an error, cells-bad-math, so it can't be dragged"
         fails:
-            - 'renders f:'
-            - 'unexpected error cells-bad-math at'
-            - 'after step 4 (drag): Error: no drag for a <_error>'
+            - "renders f:"
+            - "unexpected error cells-bad-math at"
+            - "after step 4 (drag): Error: no drag for a <_error>"
 ```
 
 ```yaml case
@@ -502,16 +487,6 @@ steps:
           renders:
               v4: { tail: [7, 2], head: [6, -2] }
               v1: { tail: [5, 7], head: [1, 6] }
-expectedFailures:
-    cells:
-        ref: "#3369"
-        reason: "a drag of the tail of a vector written with its displacement keeps the displacement, not the head"
-        fails:
-            - "after step 6 (drag): renders v1: head is"
-            - "after step 6 (drag): renders v3: head is"
-            - "after step 6 (drag): renders v4: head is"
-            - "after step 8 (drag): renders v4: head is"
-            - "after step 8 (drag): renders v1: head is"
 ```
 
 ```yaml case
@@ -595,8 +570,10 @@ expectedFailures:
             - "after the load: p shows"
             - "after the load: no info at"
             - "after the load: no warning at"
-            - "after the load: unexpected error cells-arity-mismatch at"
-            - "after step 1 (drag): Error: no drag for a <_error>"
+            - 'after step 1 (drag): p shows "[ 5, 7 ]; ( 5, 7 ) ( 5, 6 ) ( 5, 6 )", expected "[5,6]; ＿ ＿ ＿"'
+            - "after step 1 (drag): no info at \"<vector name=\\\"v\\\">$arr</vector>\""
+            - "after step 1 (drag): no warning at \"<vector name=\\\"w\\\">[5,6)</vector>\""
+            - "after step 1 (drag): no warning at \"<vector name=\\\"u\\\">{5,6}</vector>\""
 ```
 
 ```yaml case
@@ -621,13 +598,12 @@ steps:
 expectedFailures:
     cells:
         ref: "#3444"
-        reason: "a vector's content of unknown size is an error (arity mismatch)"
+        reason: "an entry chosen by an input is an info that it may name nothing, and a scalar value under a written x gives a blank y, with no info"
         fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error cells-arity-mismatch at'
+            - 'after the load: unexpected info doenet-i0054 at "$ml[$i]"'
             - "after step 1 (typeMath): p shows"
-            - 'after step 1 (typeMath): no info at'
-            - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at'
+            - 'after step 1 (typeMath): no info at "<vector name=\"v\" x=\"3\">$ml[$i]</vector>"'
+            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$ml[$i]"'
 ```
 
 ```yaml case
@@ -641,11 +617,10 @@ expect:
 expectedFailures:
     cells:
         ref: "#3445"
-        reason: 'unsupported: a <list type="vector">'
+        reason: "doenet-i0053 is an info, as everywhere else (REFERENCES-2.2); the case and the JS core give a warning here"
         fails:
-            - "after the load: shows"
             - "after the load: no warning at"
-            - 'after the load: unexpected error cells-unsupported at'
+            - "after the load: unexpected info doenet-i0053 at"
 ```
 
 ## Changing it
@@ -1281,18 +1256,6 @@ steps:
               u: { tail: [-1, 7], head: [7, 1] }
               v: { tail: [7, 1], head: [4, -7] }
               w: { tail: [-1, 7], head: [4, -7] }
-expectedFailures:
-    cells:
-        ref: "#3369"
-        reason: "a drag of one end of a vector written with its tail and displacement keeps the displacement, not the other end"
-        fails:
-            - "after step 1 (drag): renders v: head is"
-            - "after step 1 (drag): renders w: head is"
-            - "after step 2 (drag): renders v: head is"
-            - "after step 2 (drag): renders w: head is"
-            - "after step 3 (drag): renders v: head is"
-            - "after step 3 (drag): renders w: head is"
-            - "after step 4 (drag): renders w: head is"
 ```
 
 ```yaml case
@@ -1656,26 +1619,6 @@ steps:
               vhd: { tail: [6, 6], head: [2, 3] }
               hvhd: { coords: [2, 3] }
               dvhd: { coords: [-4, -3] }
-expectedFailures:
-    cells:
-        ref: "#3369"
-        reason: "a drag of one end of a vector not written with both ends keeps the displacement, not the other end"
-        fails:
-            - "after step 1 (drag): renders vt: head is"
-            - "after step 3 (drag): renders vd: head is"
-            - "after step 3 (drag): renders dvd: coords"
-            - "after step 5 (drag): renders vtd: head is"
-            - "after step 5 (drag): renders dvtd: coords"
-            - "after step 12 (drag): renders vhd: tail is"
-            - "after step 12 (drag): renders dvhd: coords"
-            - "after step 18 (drag): renders vhd: tail is"
-            - "after step 22 (drag): renders vt: head is"
-            - "after step 24 (drag): renders vd: head is"
-            - "after step 24 (drag): renders dvd: coords"
-            - "after step 26 (drag): renders vtd: head is"
-            - "after step 26 (drag): renders dvtd: coords"
-            - "after step 33 (drag): renders vhd: tail is"
-            - "after step 33 (drag): renders dvhd: coords"
 ```
 
 ```yaml case
@@ -2008,17 +1951,6 @@ steps:
               td: { tail: [1, 1], head: [5, 7] }
           references:
               - { ref: $td.displacement, value: "(4,6)" }
-expectedFailures:
-    cells:
-        ref: "#3369"
-        reason: "a drag of one end of a vector written with its displacement keeps the displacement, not the other end"
-        fails:
-            - "after step 1 (drag): renders d: head is"
-            - "after step 1 (drag): $d.displacement is"
-            - "after step 2 (drag): renders td: head is"
-            - "after step 2 (drag): $td.displacement is"
-            - "after step 3 (drag): renders hd: tail is"
-            - "after step 3 (drag): $hd.displacement is"
 ```
 
 ```yaml case
@@ -2068,12 +2000,6 @@ steps:
       expect:
           renders:
               vd: { tail: [-2, 5], head: [-1, 7] }
-expectedFailures:
-    cells:
-        ref: "#3369"
-        reason: "a drag of the tail of a vector written with its displacement keeps the displacement, not the head"
-        fails:
-            - "after step 1 (drag): renders vd: head is"
 ```
 
 ```yaml case
@@ -2710,8 +2636,8 @@ expectedFailures:
         ref: "#3427"
         reason: "a negative magnitude reverses the vector"
         fails:
-            - 'after step 3 (typeMath): renders v: head is'
-            - 'after step 3 (typeMath): $v.magnitude is'
+            - "after step 3 (typeMath): renders v: head is"
+            - "after step 3 (typeMath): $v.magnitude is"
 ```
 
 ```yaml case
@@ -2866,16 +2792,16 @@ expectedFailures:
         ref: "#3428"
         reason: "displayWithAngleBrackets is refused, so the vector shows in parentheses"
         fails:
-            - 'p2 shows'
-            - 'p3 shows'
-            - 'p1a shows'
-            - 'p2a shows'
-            - 'p2d shows'
-            - 'p3d shows'
-            - 'p3a shows'
-            - 'p1ad shows'
-            - 'p3ad shows'
-            - 'unexpected error cells-unsupported-attribute at'
+            - "p2 shows"
+            - "p3 shows"
+            - "p1a shows"
+            - "p2a shows"
+            - "p2d shows"
+            - "p3d shows"
+            - "p3a shows"
+            - "p1ad shows"
+            - "p3ad shows"
+            - "unexpected error cells-unsupported-attribute at"
 ```
 
 ```yaml case
@@ -2890,7 +2816,7 @@ expectedFailures:
         ref: "#3435"
         reason: "a vector shows its displacement in scientific notation, whatever avoidScientificNotation says"
         fails:
-            - 'after the load: shows'
+            - "after the load: shows"
 ```
 
 ## Label

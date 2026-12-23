@@ -52,12 +52,44 @@ fn matrix_box_place(doc: &Document, c: CompIdx) -> Option<(usize, usize)> {
 }
 
 /// A short description: the text of the last `<shortDescription>` child,
-/// else the `shortDescription` attribute.
-pub(crate) fn short_description(doc: &Document, c: CompIdx) -> String {
-    match children_of_type(doc, c, "shortDescription").last() {
-        Some(&k) => doc.rendered_text(k),
+/// else the `shortDescription` attribute; trimmed, as the current core's
+/// graph, chart and image trim it, so one written across lines doesn't
+/// start with a newline (CORE-REQUESTS 46).
+pub(crate) fn short_description(r: &mut Reader<'_>, c: CompIdx) -> String {
+    let doc = r.doc;
+    let text = match children_of_type(doc, c, "shortDescription").last() {
+        Some(&k) => shown_text(r, k),
         None => doc.attr_text(c, "shortDescription").unwrap_or_default(),
+    };
+    text.trim().to_string()
+}
+
+/// The text component `k` shows, its children's composed (a
+/// `<shortDescription>` naming `$p`), with every cell it can show read,
+/// so the view diff sends it again when one changes (CORE-REQUESTS row
+/// 69): the cells of `k`, of what is inside it, and of what each
+/// reference there names.
+pub(crate) fn shown_text(r: &mut Reader<'_>, k: CompIdx) -> String {
+    let doc = r.doc;
+    let mut stack = vec![k];
+    let mut seen = std::collections::HashSet::new();
+    while let Some(c) = stack.pop() {
+        if !seen.insert(c) {
+            continue;
+        }
+        for &cell in doc.comp_cells(c) {
+            r.cell(cell);
+        }
+        if let Some(referent) = doc.components.referent(c) {
+            stack.push(referent);
+        }
+        for child in doc.children(c) {
+            if let crate::document::Child::Component(x) = child {
+                stack.push(x);
+            }
+        }
     }
+    doc.rendered_text(k)
 }
 
 /// An image's and a video's place in the flow (ADR 0078): their width in
@@ -72,10 +104,7 @@ fn media_layout(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
         r.text(c, "horizontalAlign").into(),
     );
     out.insert("displayMode".into(), r.text(c, "displayMode").into());
-    out.insert(
-        "shortDescription".into(),
-        short_description(r.doc, c).into(),
-    );
+    out.insert("shortDescription".into(), short_description(r, c).into());
     out.insert("hidden".into(), false.into());
 }
 
@@ -621,7 +650,9 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
         props: Some(|r, c| {
             props([
                 ("latex", r.text(c, "latex").into()),
-                ("renderMode", "inline".into()),
+                // As written where it takes one (an electron
+                // configuration's, #2866), else inline.
+                ("renderMode", super::math::render_mode(r, c).into()),
             ])
         }),
         no_children: true,
@@ -652,6 +683,35 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                 );
                 out.insert("clickTarget".into(), r.doc.click_target(c).into());
                 image_attribution(r.doc, c, &mut out);
+                // In a graph: as wide, in the graph's units, as its width
+                // written in pixels, else that percent of the graph's
+                // width, else its size's (`widthForGraph`, CORE-REQUESTS
+                // row 72).
+                let doc = r.doc;
+                if let Some(graph) = std::iter::successors(doc.parent(c), |&p| doc.parent(p))
+                    .find(|&p| doc.component_type(p).tag() == "graph")
+                {
+                    let written = doc
+                        .attr_text(c, "width")
+                        .and_then(|w| crate::components::Length::parse(&w));
+                    let size = match written {
+                        Some(w) if w.absolute => w.size,
+                        Some(w) => w.size / 100.0 * (r.num(graph, "xmax") - r.num(graph, "xmin")),
+                        None => {
+                            crate::components::containers::media::percent_width(
+                                doc.attr_text(c, "size")
+                                    .as_deref()
+                                    .unwrap_or("medium")
+                                    .trim(),
+                            ) / 100.0
+                                * (r.num(graph, "xmax") - r.num(graph, "xmin"))
+                        }
+                    };
+                    out.insert(
+                        "widthForGraph".into(),
+                        json!({ "size": size, "isAbsolute": true }),
+                    );
+                }
                 out
             }),
         ),
@@ -664,8 +724,10 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                 out.insert("youtube".into(), or_null(r.text(c, "youtube")));
                 out.insert("source".into(), or_null(r.text(c, "source")));
                 out.insert("aspectRatio".into(), (16.0 / 9.0).into());
-                out.insert("state".into(), "initializing".into());
-                out.insert("time".into(), 0.into());
+                // What its player reported (#3002), which a renderer
+                // plays, pauses and seeks by.
+                out.insert("state".into(), r.text(c, "state").into());
+                out.insert("time".into(), r.num(c, "time").into());
                 out
             }),
         ),
@@ -721,7 +783,7 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                 props([
                     ("chartType", chart_type),
                     ("categories", categories.into()),
-                    ("shortDescription", short_description(r.doc, c).into()),
+                    ("shortDescription", short_description(r, c).into()),
                 ])
             }),
         ),
@@ -1066,34 +1128,14 @@ pub(crate) fn doenet_image_id(source: &str) -> Option<String> {
     .then(|| id.to_string())
 }
 
-/// The licenses an image's `licenseCodes` may name, as the current core's
-/// `mediaLicenses` codes (`Image.js`).
-const LICENSE_CODES: &[&str] = &[
-    "cc-by",
-    "cc-by-sa",
-    "cc-by-nd",
-    "cc-by-nc",
-    "cc-by-nc-sa",
-    "cc-by-nc-nd",
-    "cc0",
-    "pdm",
-    "gfdl",
-    "fal",
-    "ogl",
-    "mit",
-    "apache-2.0",
-];
-
-/// The versions a Creative Commons `licenseVersion` may be, the first its
-/// default (`Image.js`).
-const LICENSE_VERSIONS: &[&str] = &["4.0", "1.0", "2.0", "2.5", "3.0"];
-
 /// What an image says of where it came from (#2920), its attributes as
 /// written, as the current core sends them to its renderer: `authorName`,
 /// `authorUrl`, `imageName` and `originalUrl` as text, null when not
 /// written; `licenseCodes` the codes it names, lower-cased, those it can't
 /// read left out, null when none is written; `licenseVersion` lower-cased,
-/// `4.0` when not written or not a version.
+/// `4.0` when not written or not a version; and `licenseNames` and
+/// `licenseUrls`, side by side, as `Image.js` derives them: of the codes,
+/// else of `licenseName` (with `licenseUrl`, or `""`), else empty.
 fn image_attribution(doc: &Document, c: CompIdx, out: &mut Props) {
     for name in ["authorName", "authorUrl", "imageName", "originalUrl"] {
         let value = doc
@@ -1102,23 +1144,32 @@ fn image_attribution(doc: &Document, c: CompIdx, out: &mut Props) {
             .filter(|t| !t.is_empty());
         out.insert(name.into(), value.map_or(Value::Null, Value::from));
     }
-    let codes = doc.attr_text(c, "licenseCodes").map(|t| {
-        t.split_whitespace()
-            .map(str::to_lowercase)
-            .filter(|code| LICENSE_CODES.contains(&code.as_str()))
-            .map(Value::from)
-            .collect::<Vec<_>>()
-    });
+    let codes = doc.attr_text(c, "licenseCodes");
     out.insert(
         "licenseCodes".into(),
-        codes.map_or(Value::Null, Value::from),
+        codes.as_deref().map_or(Value::Null, |t| {
+            crate::components::containers::image::license_codes(t)
+                .map(|l| Value::from(l.0))
+                .collect::<Vec<_>>()
+                .into()
+        }),
     );
-    let version = doc
-        .attr_text(c, "licenseVersion")
-        .map(|t| t.trim().to_lowercase())
-        .filter(|v| LICENSE_VERSIONS.contains(&v.as_str()))
-        .unwrap_or_else(|| LICENSE_VERSIONS[0].to_string());
+    let version = crate::components::containers::image::license_version(
+        doc.attr_text(c, "licenseVersion").as_deref(),
+    );
+    let (names, urls) = crate::components::containers::image::licenses(
+        codes.as_deref(),
+        &version,
+        doc.attr_text(c, "licenseName").as_deref(),
+        doc.attr_text(c, "licenseUrl").as_deref(),
+    );
+    let (names, urls): (Vec<Value>, Vec<Value>) = (
+        names.into_iter().map(Value::from).collect(),
+        urls.into_iter().map(Value::from).collect(),
+    );
     out.insert("licenseVersion".into(), version.into());
+    out.insert("licenseNames".into(), names.into());
+    out.insert("licenseUrls".into(), urls.into());
 }
 
 #[cfg(test)]

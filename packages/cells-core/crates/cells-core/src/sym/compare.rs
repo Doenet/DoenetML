@@ -121,6 +121,10 @@ pub struct CompareOpts {
     /// A blank matches a blank (`matchBlanks`, ANSWERS-1.9, VALUES-2.5), so
     /// `x + ＿` equals `x + ＿`; otherwise a blank equals nothing (VALUES-1.2).
     pub match_blanks: bool,
+    /// Symbols match without regard to case (`caseInsensitiveMatch`): each
+    /// side's lower-cased first, as the current core's `checkEquality`
+    /// lower-cases the strings of both trees (`X^2` matches `x^2`).
+    pub case_insensitive: bool,
 }
 
 impl CompareOpts {
@@ -170,6 +174,23 @@ fn entries(e: &Expr) -> Vec<Expr> {
             .map(|row| Expr::Seq(SeqKind::Tuple, row.to_vec()))
             .collect(),
         _ => Vec::new(),
+    }
+}
+
+/// `e` with each symbol that has a capital letter lower-cased.
+fn lower_case_symbols(e: &Expr) -> Expr {
+    let subs: std::collections::HashMap<String, Expr> = me::variables(e)
+        .into_iter()
+        .filter(|n| n.chars().any(char::is_uppercase))
+        .map(|n| {
+            let lower = Expr::sym(&n.to_lowercase());
+            (n, lower)
+        })
+        .collect();
+    if subs.is_empty() {
+        e.clone()
+    } else {
+        me::substitute(e, &subs)
     }
 }
 
@@ -223,6 +244,11 @@ pub(crate) fn check_equality(a: &Expr, b: &Expr, opts: CompareOpts, eq: &EqOptio
             me::perform_vector_matrix_additions_scalar_multiplications(a),
             me::perform_vector_matrix_additions_scalar_multiplications(b),
         )
+    };
+    let (a, b) = if opts.case_insensitive {
+        (lower_case_symbols(&a), lower_case_symbols(&b))
+    } else {
+        (a, b)
     };
     let (ka, kb) = (kind(&a), kind(&b));
     let mut unordered = opts.unordered;

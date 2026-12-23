@@ -1,13 +1,14 @@
 import React from "react";
 import { BasicComponentWithPassthroughChildren } from "../types";
 import { ClickTarget } from "./_click-target";
-import { DescriptionAsDetails, DescriptionPopover } from "./_description";
-import { blockLayout, inlineLayout } from "./_media-layout";
+import { childDescription } from "./_description";
+import { MediaFrame } from "./_media-layout";
 import { renderImageAttribution } from "./_image-attribution";
 import { useT } from "../../i18n";
 import { doenetImageUrl } from "../../host";
 import { useAppStore } from "../../state/hooks";
 import { useElementId } from "../utils";
+import { sizeToCss } from "./_size";
 
 /** What an image is laid out by in the flow (ADR 0078). */
 type MediaLayout = {
@@ -45,12 +46,6 @@ type ImageData = {
     };
 };
 
-/** CSS for a width the core settled. */
-function widthCss({ size, isAbsolute }: MediaLayout["width"]) {
-    if (!Number.isFinite(size)) return undefined;
-    return isAbsolute ? `${size}px` : `${size}%`;
-}
-
 /**
  * Image: the picture its source names, laid out as the current viewer's
  * image renderer lays one out (its `NonInlineMediaWrapper`: a
@@ -80,7 +75,7 @@ export const Image: BasicComponentWithPassthroughChildren<ImageData> = ({
         : /^\s*doenet:/i.test(props.source ?? "")
           ? ""
           : props.source;
-    const mediaWidth = widthCss(props.width);
+    const mediaWidth = sizeToCss(props.width);
     const imageStyle: React.CSSProperties = {
         maxWidth: "100%",
         width: mediaWidth,
@@ -113,22 +108,16 @@ export const Image: BasicComponentWithPassthroughChildren<ImageData> = ({
         licenseNames: props.licenseNames,
         licenseUrls: props.licenseUrls,
     });
-    let descriptionId: string | undefined = undefined;
-    let description: React.ReactNode = null;
-    if (descriptionChild || attribution) {
-        descriptionId = `${id}-description-content`;
-        const content = (
-            <div id={descriptionId}>
+    const { descriptionId, description } = childDescription(
+        descriptionChild || attribution ? (
+            <>
                 {descriptionChild}
                 {attribution}
-            </div>
-        );
-        description = inline ? (
-            <DescriptionPopover>{content}</DescriptionPopover>
-        ) : (
-            <DescriptionAsDetails>{content}</DescriptionAsDetails>
-        );
-    }
+            </>
+        ) : null,
+        id,
+        inline,
+    );
 
     const img = (
         <img
@@ -158,28 +147,14 @@ export const Image: BasicComponentWithPassthroughChildren<ImageData> = ({
         </div>
     );
 
-    if (inline) {
-        return (
-            <div id={`${id}-container`} style={inlineLayout.outerStyle}>
-                <div style={inlineLayout.innerStyle}>
-                    {media}
-                    {description}
-                </div>
-            </div>
-        );
-    }
-    const { outerStyle, innerStyle, mediaContainerStyle, mediaColumnStyle } =
-        blockLayout(props.horizontalAlign, mediaWidth);
     return (
-        <div id={`${id}-container`} style={outerStyle}>
-            <div style={innerStyle}>
-                <div style={mediaContainerStyle}>{media}</div>
-                {description && (
-                    <div style={mediaContainerStyle}>
-                        <div style={mediaColumnStyle}>{description}</div>
-                    </div>
-                )}
-            </div>
-        </div>
+        <MediaFrame
+            id={id}
+            inline={inline}
+            horizontalAlign={props.horizontalAlign}
+            mediaWidth={mediaWidth}
+            media={media}
+            description={description}
+        />
     );
 };

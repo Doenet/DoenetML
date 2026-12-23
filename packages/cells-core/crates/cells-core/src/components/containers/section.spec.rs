@@ -45,6 +45,26 @@ spec! {
         expect { "s.number" = 1, "o.number" = 1 }
     }
 
+    // As written, else its cascade's `boxAll`, else on for an objectives
+    // alone, an aside's and a proof's too; a copy's is its referent's
+    // (#107). Planned only where read
+    // (ADR 0127).
+    case "boxed reads back" {
+        doenet r#"<section name="s" boxed/><objectives name="o"/><objectives name="o2" boxed="false"/>
+                  <definition name="d"/><note name="n"/><activity name="a"/>
+                  <boolean name="b">true</boolean><note name="n2" boxed="$b"/><note name="n3" copy="$n2"/>
+                  <cascade boxAll><section name="c1"/><objectives name="c2" boxed="false"/></cascade>
+                  <cascade boxAll="false"><objectives name="c3"/></cascade>
+                  <aside name="as"/><proof name="pr" boxed/><cascade boxAll><aside name="as2"/><proof name="pr2"/></cascade>
+                  <p>$s.boxed $o.boxed $o2.boxed $d.boxed $n.boxed $a.boxed $n2.boxed $n3.boxed $c1.boxed $c2.boxed $c3.boxed</p>
+                  <p>$as.boxed $pr.boxed $as2.boxed $pr2.boxed</p>"#;
+        expect {
+            "s.boxed" = 1, "o.boxed" = 1, "o2.boxed" = 0, "d.boxed" = 0, "n.boxed" = 0,
+            "a.boxed" = 0, "n2.boxed" = 1, "n3.boxed" = 1, "c1.boxed" = 1, "c2.boxed" = 0,
+            "c3.boxed" = 0, "as.boxed" = 0, "pr.boxed" = 1, "as2.boxed" = 1, "pr2.boxed" = 1,
+        }
+    }
+
     case "a division given by its type" {
         doenet r#"<division name="t" type="theorem"/><division name="s" type="section"/>"#;
         expect { "t.label" = 10, "s.label" = 0, "t.number" = 1, "s.number" = 1 }
@@ -572,5 +592,16 @@ spec! {
     case "refused: a flag given by a reference" {
         doenet r#"<booleanInput name="b"><label>b</label></booleanInput><section aggregateScores="$b"/>"#;
         diagnostics["cells-unsupported"]
+    }
+
+    // Whether its heading bar shows credit: its own, else the nearest
+    // section's around it; what its check-work button says; an aside's
+    // own number.
+    case "a section's completedColorRequiresCredit, submitLabel and an aside's ownNumber" {
+        doenet r#"<section name="s" completedColorRequiresCredit><problem name="p" isDistractor/><aside name="a"/><proof name="pr"/></section>
+                  <section name="t"><cascade name="c"/></section><div name="d" submitLabel="Go"/><introduction name="i"/>
+                  <text name="x">$s.completedColorRequiresCredit $p.completedColorRequiresCredit $a.completedColorRequiresCredit $pr.completedColorRequiresCredit $t.completedColorRequiresCredit $c.completedColorRequiresCredit|$d.submitLabel|$i.submitLabel|$a.submitLabel|$a.ownNumber</text>"#;
+        expect { "x.value" = "true true true true false false|Go|Check Work|Check Work|2" }
+        diagnostics []
     }
 }

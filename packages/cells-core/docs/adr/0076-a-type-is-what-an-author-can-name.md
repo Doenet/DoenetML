@@ -554,3 +554,14 @@ values shows its entries, so the box of an item's error follows the list
 (DIAGNOSTICS-2.5, `move_out`). A bare `$g` written where its owner shows its
 children is a container copy of the group (REFERENCES-1.3). Where a value
 is read, it stays a reference.
+
+## Amendment: a conditional with no else read as a value, 2026-12-23
+
+A reactive choice with no `<else>` has an implicit empty branch, so it holds
+no one component an extend of it could be, and an extend of it, or a bare
+reference reading it whole, stays an error (`doenet-e0093`). A bare reference
+to it read where a value is read in math, every case holding one element of
+types that join, now reads the shown case's value through the interface
+(`Step::Iface` with the cases' default prop), the missing value while no
+case is shown (#3668; `SourceReader::cases_in_math`, `seal/choice.rs`):
+`<math>($c)</math>` of a case holding `<list>1 2</list>` is (1, 2).

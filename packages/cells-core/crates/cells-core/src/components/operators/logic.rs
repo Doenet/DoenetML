@@ -26,7 +26,7 @@ component! {
         /// operand, its negation; of none, true; of more than two, false.
         "implies" => Reduction::Implies,
     }
-    flags: [copyable],
+    flags: [copyable, compares_nothing],
     value: Boolean,
     props {
         value: by_planner { rendered },

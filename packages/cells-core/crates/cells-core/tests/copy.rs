@@ -836,3 +836,104 @@ fn a_repeat_copy_inside_itself_is_refused_and_an_extend_is_made() {
     );
     assert_eq!(shows(&doc, "e"), "1, 2");
 }
+
+/// A copy of a container holding a repeat whose items follow its table
+/// (ADR 0091: a `<sequence>` whose count follows a value, a `<lorem>`)
+/// wires its own items: it stopped the compile ("never defined") before
+/// (CORE-REQUESTS row 13). A module copy's own attribute sets its count.
+#[test]
+fn a_copy_holding_a_structural_sequence_counts_its_own() {
+    for src in [
+        r#"<section name="a"><number name="n">2</number><sequence name="s" from="1" to="$n"/></section><section copy="$a" name="b"/>"#,
+        r#"<section name="a"><number name="n">2</number><lorem name="s" generateWords="$n"/></section><section copy="$a" name="b"/>"#,
+    ] {
+        let doc = load(src).unwrap();
+        no_errors(&doc);
+    }
+    let doc = load(
+        r#"<module name="mod"><moduleAttributes><number name="n">3</number></moduleAttributes><sequence name="s" from="1" to="$n"/></module><module copy="$mod" name="m2" n="4"/>"#,
+    )
+    .unwrap();
+    no_errors(&doc);
+    assert_eq!(v(&doc, "mod.s", "numComponents"), 3.0);
+    assert_eq!(v(&doc, "m2.s", "numComponents"), 4.0);
+}
+
+/// A bare `$s` of a sequence whose count follows a value shows its
+/// entries, following its count (#3015, CORE-REQUESTS row 13).
+#[test]
+fn a_bare_reference_to_a_structural_sequence_shows_it() {
+    let mut doc = load(
+        r#"<numberInput name="n" value="2"/><sequence name="s" from="1" to="$n"/><p name="p">$s</p>"#,
+    )
+    .unwrap();
+    no_errors(&doc);
+    assert_eq!(doc.rendered_text(doc.resolve_path("p").unwrap()), "1, 2");
+    set(&mut doc, "n", "value", 3.0);
+    assert_eq!(doc.rendered_text(doc.resolve_path("p").unwrap()), "1, 2, 3");
+}
+
+/// An extend of a hint or of a collapsible section opens and closes on its
+/// own (hint.extend, section.extend, #4133, CORE-REQUESTS row 49): its
+/// open state starts as its source's DoenetML starts it, and is its own.
+#[test]
+fn an_extended_hint_or_section_opens_on_its_own() {
+    let mut doc = load(
+        r#"<hint name="h"><p>x</p></hint><hint name="g" extend="$h"/>
+           <section name="s" collapsible><p>y</p></section><section name="t" extend="$s"/>"#,
+    )
+    .unwrap();
+    no_errors(&doc);
+    assert_eq!((v(&doc, "h", "open"), v(&doc, "g", "open")), (0.0, 0.0));
+    set(&mut doc, "g", "open", 1.0);
+    assert_eq!((v(&doc, "h", "open"), v(&doc, "g", "open")), (0.0, 1.0));
+    assert_eq!(
+        (v(&doc, "s", "openState"), v(&doc, "t", "openState")),
+        (1.0, 1.0)
+    );
+    set(&mut doc, "t", "openState", 0.0);
+    assert_eq!(
+        (v(&doc, "s", "openState"), v(&doc, "t", "openState")),
+        (1.0, 0.0)
+    );
+}
+
+/// A bare `$c` of a collect shows copies of what it gathers, as the
+/// collect itself does (CORE-REQUESTS row 97): `Again: y, z.`.
+#[test]
+fn a_bare_reference_to_a_collect_shows_what_it_gathers() {
+    let doc = cells_core::testing::test_utils::load(
+        r#"<section name="s"><math>y</math><math>z</math></section><p name="a">Collected: <collect componentType="math" from="$s" name="c"/>.</p><p name="b">Again: $c.</p>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .all(|d| !d.code.starts_with("cells")),
+        "{:?}",
+        doc.diagnostics()
+    );
+    let text = |p: &str| doc.rendered_text(doc.resolve_path(p).unwrap());
+    assert_eq!(text("a"), "Collected: y, z.");
+    assert_eq!(text("b"), "Again: y, z.");
+}
+
+/// A copy of an answer whose content is a bare `<when>` loads, in a
+/// copied group too (#4591): its clone of the `<when>` has a plan.
+#[test]
+fn a_copy_of_an_answer_holding_a_bare_when_loads() {
+    for src in [
+        r#"<answer name="ans"><when>true</when></answer><answer name="c" copy="$ans"/>"#,
+        r#"<mathInput name="x"/><answer name="ans"><when>$x = 1</when></answer><answer name="c" copy="$ans"/>"#,
+        r#"<group name="g"><answer name="ans"><when>true</when></answer></group><group copy="$g"/>"#,
+    ] {
+        let doc = load(src).unwrap();
+        assert!(
+            doc.diagnostics()
+                .iter()
+                .all(|d| d.kind != DiagnosticKind::Error),
+            "{src}: {:?}",
+            doc.diagnostics()
+        );
+    }
+}

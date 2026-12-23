@@ -303,10 +303,12 @@ function noAttemptsLeft(numAttemptsLeft: unknown): boolean {
 }
 
 /** Whether a core is the cells core, by what it sends: the cells core sends
- * an answer's and a container's `numSubmissions`, and no
- * `showCheckWork`. */
+ * a container's without `showCheckWork`, and an answer's with
+ * `delegateCheckWork`, which the JavaScript core's answer doesn't send (the
+ * cells core sends an answer's `showCheckWork` too, false under
+ * `autoSubmit`). */
 function isCells(props: Record<string, any>): boolean {
-    return !("showCheckWork" in props);
+    return !("showCheckWork" in props) || "delegateCheckWork" in props;
 }
 
 /** What a credit shows, as each core's renderer reads it: the JavaScript
@@ -493,16 +495,23 @@ function inputCorrectness(
 }
 
 /** A size as its renderer draws it, a CSS length: the `{ size, isAbsolute }`
- * both cores send, in pixels where `isAbsolute`, else as a percentage, as
- * `sizeToCSS` reads it; `undefined` for one not sent. An input's sizes and a
- * graph's `width` (`./graphics.ts`) are read by it. */
+ * both cores send, in its `unit` where one is sent (`em`), else in pixels
+ * where `isAbsolute`, else as a percentage, as `sizeToCSS` reads it;
+ * `undefined` for one not sent. An input's sizes and a graph's `width`
+ * (`./graphics.ts`) are read by it. */
 export function cssSize(size: unknown): string | undefined {
     if (typeof size !== "object" || size === null) return undefined;
-    const { size: n, isAbsolute } = size as {
+    const {
+        size: n,
+        isAbsolute,
+        unit,
+    } = size as {
         size?: unknown;
         isAbsolute?: unknown;
+        unit?: unknown;
     };
     if (typeof n !== "number") return undefined;
+    if (typeof unit === "string" && unit !== "") return `${n}${unit}`;
     return `${n}${isAbsolute ? "px" : "%"}`;
 }
 

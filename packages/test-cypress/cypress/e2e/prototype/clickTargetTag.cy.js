@@ -152,71 +152,63 @@ describe("Prototype Click target tests", { tags: ["@group4"] }, function () {
         cy.get("#n").should("have.text", "0");
     });
 
-    knownFailure(
-        "#2927",
-        "the view sends a reference to a text a click names ($t) as clickTarget false",
-        "number, label, image, and a reference to a text",
-        () => {
-            cy.window().then(async (win) => {
-                win.postMessage(
-                    {
-                        usePrototype: true,
-                        doenetML: `
+    it("number, label, image, and a reference to a text", () => {
+        cy.window().then(async (win) => {
+            win.postMessage(
+                {
+                    usePrototype: true,
+                    doenetML: `
     <setup><text name="t">copied</text></setup>
     <p><number name="num">5</number> <label name="lab">a <m>x^2</m> label</label> <span name="s">$t</span></p>
     <image name="img" source="./Doenet_Logo_Frontpage.png" width="100px"><shortDescription>The Doenet logo</shortDescription><description><p>A large D.</p></description></image>
     <p>Count: <number name="n">0</number></p>
     <updateValue target="$n" newValue="$n+1" triggerWhenObjectsClicked="$num $lab $img $t" hide />
     `,
-                    },
-                    "*",
-                );
-            });
-
-            cy.get("#num")
-                .parent()
-                .should("match", '.doenet-click-target[role="button"]');
-            cy.get("#num").click();
-            cy.get("#n").should("have.text", "1");
-
-            cy.get("#lab")
-                .parent()
-                .should("match", '.doenet-click-target[role="button"]');
-            cy.log("Math in the label is underlined too");
-            cy.get("#lab mjx-container").should(
-                "have.css",
-                "border-bottom-style",
-                "dotted",
+                },
+                "*",
             );
-            cy.get("#lab").click();
-            cy.get("#n").should("have.text", "2");
+        });
 
+        cy.get("#num")
+            .parent()
+            .should("match", '.doenet-click-target[role="button"]');
+        cy.get("#num").click();
+        cy.get("#n").should("have.text", "1");
+
+        cy.get("#lab")
+            .parent()
+            .should("match", '.doenet-click-target[role="button"]');
+        cy.log("Math in the label is underlined too");
+        cy.get("#lab mjx-container").should(
+            "have.css",
+            "border-bottom-style",
+            "dotted",
+        );
+        cy.get("#lab").click();
+        cy.get("#n").should("have.text", "2");
+
+        cy.get("#img")
+            .parent()
+            .should("match", '.doenet-click-target[role="button"]')
+            .and("have.class", "doenet-click-target--block");
+        cy.log(
+            "The button, whose content is presentational, carries the description",
+        );
+        cy.get("#img").then(($img) => {
+            const descriptionId = $img.attr("aria-details");
+            expect(descriptionId).to.be.a("string").and.not.empty;
             cy.get("#img")
                 .parent()
-                .should("match", '.doenet-click-target[role="button"]')
-                .and("have.class", "doenet-click-target--block");
-            cy.log(
-                "The button, whose content is presentational, carries the description",
-            );
-            cy.get("#img").then(($img) => {
-                const descriptionId = $img.attr("aria-details");
-                expect(descriptionId).to.be.a("string").and.not.empty;
-                cy.get("#img")
-                    .parent()
-                    .should("have.attr", "aria-details", descriptionId);
-                cy.get(`#${descriptionId}`).should(
-                    "contain.text",
-                    "A large D.",
-                );
-            });
-            cy.get("#img").click();
-            cy.get("#n").should("have.text", "3");
+                .should("have.attr", "aria-details", descriptionId);
+            cy.get(`#${descriptionId}`).should("contain.text", "A large D.");
+        });
+        cy.get("#img").click();
+        cy.get("#n").should("have.text", "3");
 
-            cy.get("#s .doenet-click-target").should("have.text", "copied");
-            cy.get("#s .doenet-click-target").click();
-            cy.get("#n").should("have.text", "4");
-        },
-    );
+        cy.get("#s .doenet-click-target").should("have.text", "copied");
+        cy.get("#s .doenet-click-target").click();
+        cy.get("#n").should("have.text", "4");
+    });
 
     it("a long clickable phrase wraps with the text around it", () => {
         cy.window().then(async (win) => {

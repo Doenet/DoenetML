@@ -23,6 +23,7 @@ import {
     directionOf,
     loadLocaleResourcesFor,
     localeResourceKey,
+    reachableCatalogLocales,
     resolveDocumentLocale,
     resolveUiLocale,
 } from "@doenet/doenetml/i18n.js";
@@ -144,6 +145,36 @@ export function useLocaleCatalogs(
 }
 
 /**
+ * The catalogs on hand for the content's language (`DocumentI18nProvider`):
+ * what the core is handed to render the document's words with, as
+ * `DocViewer` hands its core `availableCatalogs`. `undefined` when there
+ * are none, so the host's `localeResources` alone go to the core.
+ */
+export { localeResourceKey };
+
+export const ContentCatalogsContext = React.createContext<
+    Record<string, string> | undefined
+>(undefined);
+
+/**
+ * The catalogs among `catalogs` that `contentLocale` reaches, as
+ * `DocViewer`'s `contentCatalogsOnHand`: only the content's, so a change of
+ * the chrome's language does not reload the document, and not English's.
+ */
+export function contentCatalogsOf(
+    contentLocale: string,
+    catalogs: Record<string, string> | null | undefined,
+): Record<string, string> | undefined {
+    // English is the core's own, so its catalog adds nothing, and would
+    // reload every English document when it arrived.
+    const reachable = reachableCatalogLocales([contentLocale], catalogs).filter(
+        (tag) => tag !== DEFAULT_LOCALE,
+    );
+    if (reachable.length === 0 || !catalogs) return undefined;
+    return Object.fromEntries(reachable.map((tag) => [tag, catalogs[tag]]));
+}
+
+/**
  * The chrome's locale from the host's props, as `DoenetViewer`'s: `uiLocale`,
  * else the document's language (`documentLocale`, else English).
  */
@@ -262,6 +293,14 @@ export function DocumentI18nProvider({
         [chromeLocale, contentLocale],
         localeResources,
     );
+    const contentCatalogsKey = localeResourceKey(
+        contentCatalogsOf(contentLocale, catalogs),
+    );
+    const contentCatalogs = React.useMemo(
+        () => contentCatalogsOf(contentLocale, catalogs),
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+        [contentCatalogsKey],
+    );
     const chrome = useChromeI18n(chromeLocale, catalogs);
     const content = useChromeI18n(contentLocale, catalogs);
     const contentLocaleValue = React.useMemo(
@@ -276,7 +315,9 @@ export function DocumentI18nProvider({
         <I18nContext.Provider value={chrome}>
             <ContentI18nContext.Provider value={content.translate}>
                 <ContentLocaleContext.Provider value={contentLocaleValue}>
-                    {children}
+                    <ContentCatalogsContext.Provider value={contentCatalogs}>
+                        {children}
+                    </ContentCatalogsContext.Provider>
                 </ContentLocaleContext.Provider>
             </ContentI18nContext.Provider>
         </I18nContext.Provider>

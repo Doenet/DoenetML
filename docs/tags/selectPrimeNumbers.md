@@ -160,18 +160,6 @@ expectedFailures:
             - 'after the load (variant 2): no info at "<selectPrimeNumbers name=\"t\"'
             - 'after the load (variant 3): no info at "<selectPrimeNumbers name=\"t\"'
             - 'after the load (variant 4): no info at "<selectPrimeNumbers name=\"t\"'
-    cells:
-        ref: "#3222"
-        reason: "no info that some variants may repeat"
-        fails:
-            - 'after the load (variant 1): no info at "<selectPrimeNumbers name=\"s\"'
-            - 'after the load (variant 1): no info at "<selectPrimeNumbers name=\"t\"'
-            - 'after the load (variant 2): no info at "<selectPrimeNumbers name=\"s\"'
-            - 'after the load (variant 2): no info at "<selectPrimeNumbers name=\"t\"'
-            - 'after the load (variant 3): no info at "<selectPrimeNumbers name=\"s\"'
-            - 'after the load (variant 3): no info at "<selectPrimeNumbers name=\"t\"'
-            - 'after the load (variant 4): no info at "<selectPrimeNumbers name=\"s\"'
-            - 'after the load (variant 4): no info at "<selectPrimeNumbers name=\"t\"'
 ```
 
 ```yaml case
@@ -354,17 +342,6 @@ steps:
       name: n
       value: "4"
       expect: { shows: "[4] [20] 23, 23, 23, 23 4 true" }
-expectedFailures:
-    cells:
-        ref: "#3011"
-        reason: "a sampler's parameters may not read an input: an error box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-banned at "<samplePrimeNumbers name=\"s\"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-banned at "<samplePrimeNumbers name=\"s\"'
-            - "after step 2 (typeMath): shows"
-            - 'after step 2 (typeMath): unexpected error cells-banned at "<samplePrimeNumbers name=\"s\"'
 ```
 
 ```yaml case
@@ -421,7 +398,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#3011"
-        reason: "a sampler draws from the variant: a new load in the same variant draws the same, as the core is given no seed of its own for a load"
+        reason: "a sampler draws from the variant: the host (the bridge) gives no seed of a load's own, apart from the variant's, so a new load in the same variant draws the same"
         fails:
             - "after step 1 (load) (variant 1): shows"
             - "after step 1 (load) (variant 2): shows"
@@ -472,12 +449,6 @@ steps:
       expect:
           showsOf:
               - { name: p, shows: "«≠a»" }
-expectedFailures:
-    cells:
-        ref: "#3011"
-        reason: "a change of range draws the same primes while they stay in it: a draw depends only on its seed"
-        fails:
-            - 'after step 1 (typeMath): p shows'
 ```
 
 ```yaml case

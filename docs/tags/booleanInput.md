@@ -121,20 +121,6 @@ steps:
           references:
               - { ref: $bi.text, value: "true" }
               - { ref: $bi.prefill, value: false }
-expectedFailures:
-    cells:
-        ref: "#3611"
-        reason: "the value property is 1 or 0, and shows as 1 or 0; a boolean input has no text or prefill property"
-        fails:
-            - "after the load: shows"
-            - "after the load: $bi.text is"
-            - "after the load: $bi.prefill is"
-            - "after the load: $bt.prefill is"
-            - 'after the load: unexpected error cells-unknown-prop at "$bi.text"'
-            - "after step 1 (setBoolean): shows"
-            - "after step 1 (setBoolean): $bi.text is"
-            - "after step 1 (setBoolean): $bi.prefill is"
-            - 'after step 1 (setBoolean): unexpected error cells-unknown-prop at "$bi.text"'
 ```
 
 ```yaml case
@@ -184,14 +170,10 @@ expectedFailures:
             - "after step 1 (setBoolean): shows"
     cells:
         ref: "#3537"
-        reason: "lang is not read on a document; a boolean input also has no text property (#3611)"
+        reason: "the words stay true and false in a document whose lang is es; a boolean input also has no text property (#3611)"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<document lang=\"es\">'
-            - 'after the load: unexpected error cells-unknown-prop at "$bi.text"'
             - "after step 1 (setBoolean): shows"
-            - 'after step 1 (setBoolean): unexpected error cells-unsupported-attribute at "<document lang=\"es\">'
-            - 'after step 1 (setBoolean): unexpected error cells-unknown-prop at "$bi.text"'
 ```
 
 ```yaml case
@@ -236,17 +218,6 @@ steps:
       expect: { shows: "[true] [false] true|false" }
     - do: reload
       expect: { shows: "[true] [false] true|false" }
-expectedFailures:
-    cells:
-        ref: "#2995"
-        reason: "asToggleButton is an unsupported attribute: an error box, and no property"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<booleanInput name=\"bi\" asToggleButton/>"'
-            - "after step 1 (setBoolean): shows"
-            - 'after step 1 (setBoolean): unexpected error cells-unsupported-attribute at "<booleanInput name=\"bi\" asToggleButton/>"'
-            - "after step 2 (reload): shows"
-            - 'after step 2 (reload): unexpected error cells-unsupported-attribute at "<booleanInput name=\"bi\" asToggleButton/>"'
 ```
 
 ## Presentation
@@ -323,13 +294,6 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: no error at "labelPosition=\"middle\""'
             - 'after the load: unexpected info doenet-i0048 at "<booleanInput name=\"bi\"'
-    cells:
-        ref: "#3075"
-        reason: "a warning at the whole tag, not an error at the attribute"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "labelPosition=\"middle\""'
-            - 'after the load: unexpected warning cells-invalid-attribute-value at "<booleanInput name=\"bi\"'
 ```
 
 ```yaml case
@@ -381,16 +345,4 @@ expect:
         bi: { label: On }
     diagnostics:
         - { level: warning, marks: labelPosition="start" }
-expectedFailures:
-    js:
-        ref: "#4212"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "labelPosition=\"start\""'
-    cells:
-        ref: "#4212, #2995"
-        reason: "no warning, and asToggleButton is an unsupported attribute"
-        fails:
-            - 'after the load: no warning at "labelPosition=\"start\""'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<booleanInput name=\"bi\" asToggleButton'
 ```

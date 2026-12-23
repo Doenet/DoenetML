@@ -46,17 +46,21 @@ pub struct ComponentTable {
     /// The kind of the entries of each component that decides them, a
     /// `<sort>` or `<shuffle>` of points or booleans (ADR 0053), and of
     /// each copy of one; every other component's entries are its type's.
-    pub own_entries: std::collections::HashMap<CompIdx, EntryKind>,
+    pub own_entries: crate::fx::HashMap<CompIdx, EntryKind>,
     /// The component whose prop each copy of a prop extends
     /// (`<number extend="$c.radius"/>`: `c`), whose display settings fill
     /// in what the copy does not write, as the current core's prop copies
     /// shadow their owner's (ADR 0107).
-    pub settings_from: std::collections::HashMap<CompIdx, CompIdx>,
+    pub settings_from: crate::fx::HashMap<CompIdx, CompIdx>,
     /// Each copy of an answer's response (`$a.submittedResponse`,
     /// `<math extend="$a.currentResponses.mi"/>`), with the answer, or the
     /// `response` it records, whose `displayDigitsForResponses` it shows
     /// its digits by where nothing nearer writes them (#2991).
-    pub response_digits: std::collections::HashMap<CompIdx, CompIdx>,
+    pub response_digits: crate::fx::HashMap<CompIdx, CompIdx>,
+    /// The `$ref` node each reference child's root was made for (`$g`),
+    /// where its own `dast_node` is NONE: the source a reader goes to
+    /// from it (CORE-REQUESTS row 85).
+    pub ref_node: crate::fx::HashMap<CompIdx, NodeId>,
 }
 
 impl ComponentTable {
@@ -167,16 +171,23 @@ impl ComponentTable {
     /// is and its type's rule ([`Renders`](crate::components::Renders)) allows it where it is, `InGraph`
     /// only with a `<graph>` above it. A component no children list
     /// reaches (an iterate's tuple) is not rendered.
-    pub fn placement(&self, root: CompIdx) -> (Vec<bool>, Vec<bool>) {
+    /// The third: drawn in text as its value
+    /// ([`Flags::value_in_text`](crate::components::Flags)), where its type
+    /// is not rendered (a function outside a graph).
+    pub fn placement(&self, root: CompIdx) -> (Vec<bool>, Vec<bool>, Vec<bool>) {
         use crate::components::Renders;
         let n = self.component_type.len();
         let (mut rendered, mut in_sticky) = (vec![false; n], vec![false; n]);
+        let mut as_value = vec![false; n];
         let mut stack = vec![(root, false, false)];
         while let Some((c, in_graph, sticky)) = stack.pop() {
             let ty = self.component_type[c.index()];
             match ty.renders() {
                 Renders::Never => continue,
-                Renders::InGraph | Renders::InGraphAlone if !in_graph => continue,
+                Renders::InGraph | Renders::InGraphAlone if !in_graph => {
+                    as_value[c.index()] = ty.def().flags.value_in_text;
+                    continue;
+                }
                 _ => {}
             }
             rendered[c.index()] = true;
@@ -194,7 +205,7 @@ impl ComponentTable {
                 }
             }
         }
-        (rendered, in_sticky)
+        (rendered, in_sticky, as_value)
     }
 
     /// The heap memory the table holds, in bytes.
@@ -213,6 +224,7 @@ impl ComponentTable {
             + self.own_entries.capacity() * 8
             + self.settings_from.capacity() * 8
             + self.response_digits.capacity() * 8
+            + self.ref_node.capacity() * 8
     }
 }
 
@@ -365,7 +377,10 @@ impl Built {
         let Some(list) = component_type.list() else {
             return false;
         };
-        let points = self.components.shape(comp).width() == 2;
+        // Points given, or a fixed number of the table's (a segment's
+        // two endpoints, #3369).
+        let points = self.components.shape(comp).width() == 2
+            || matches!(list.points, crate::components::ListPoints::Table(_));
         if list.names.contains(&prop) {
             return points;
         }
@@ -508,7 +523,10 @@ impl Built {
     /// cell whose request is always refused ([`is_refused`](Self::is_refused)).
     /// The core API's `writable` (ADR 0120). A cell's own interactive bit is
     /// not enough: a constant is shared, so one an input's prop marks would
-    /// make every prop holding the same constant look writable.
+    /// make every prop holding the same constant look writable. An anchor
+    /// held in a constant is not writable: a value's anchor outside a
+    /// graph, which nothing draws or drags (ADR 0019); in a graph it is a
+    /// given point or another's.
     pub fn is_writable_prop(&self, comp: CompIdx, prop: &str) -> bool {
         let Some(slots) = self.prop_slots(comp, prop) else {
             return false;
@@ -517,7 +535,12 @@ impl Built {
         let component_type = self.component_type(comp);
         !slots.is_empty()
             && slots.iter().all(|&i| {
-                component_type.is_interactive_prop(cells.len(), i) && !self.is_refused(cells[i])
+                component_type.is_interactive_prop(cells.len(), i)
+                    && !(cells[i].index() < self.n_const
+                        && component_type.prop_defs().get(i).is_some_and(|d| {
+                            matches!(d.from, crate::components::PropFrom::Anchor { .. })
+                        }))
+                    && !self.is_refused(cells[i])
             })
     }
 
@@ -671,16 +694,25 @@ impl Document {
                     Child::Text(_) => None,
                 })
                 .collect();
+            let mut first = true;
             for (k, entry) in entries.chunks(shape.width().max(1)).take(live).enumerate() {
-                if k > 0 {
-                    out.push_str(separator);
-                }
                 let cell = entry[0];
                 let v = self.cells[cell.index()];
                 let display = || self.display_settings(rows.get(k).copied().unwrap_or(c)).0;
+                // An entry that is an empty list (a list of its own written
+                // in it, set to none) shows nothing, and no separator.
+                let held = matches!(kind, EntryKind::Number | EntryKind::Math | EntryKind::Any)
+                    .then(|| self.held_display_text(cell, &display()));
+                if held.as_deref() == Some("") {
+                    continue;
+                }
+                if !first {
+                    out.push_str(separator);
+                }
+                first = false;
                 match kind {
                     EntryKind::Number | EntryKind::Math | EntryKind::Any => {
-                        out.push_str(&self.held_display_text(cell, &display()))
+                        out.push_str(held.as_deref().unwrap_or_default())
                     }
                     EntryKind::Text => out.push_str(&self.text_value(cell)),
                     EntryKind::Boolean => out.push_str(boolean_text(v)),
@@ -694,7 +726,13 @@ impl Document {
                     }
                     EntryKind::Point => {
                         let y = entry.get(1).map_or(f64::NAN, |c| self.cells[c.index()]);
-                        out.push_str(&format!("({}, {})", format_number(v), format_number(y)));
+                        // An entry that is no coordinates (a list of
+                        // vectors' `[5,6]`, row 70) is the blank.
+                        if crate::program::is_missing(v) && crate::program::is_missing(y) {
+                            out.push_str(BLANK);
+                        } else {
+                            out.push_str(&format!("({}, {})", format_number(v), format_number(y)));
+                        }
                     }
                 }
             }
@@ -764,8 +802,12 @@ impl Document {
                 };
                 out.push_str(&format!("({}, {})", shown(x), shown(y)));
             }
-            // A vector whose pieces disagree has no value: the blank (#2989).
-            Some(TextKind::Coords(n, ..)) if value(n).is_some_and(crate::program::is_missing) => {
+            // A vector whose pieces disagree has no value: the blank (#2989);
+            // so has a point of no coordinates (an extend of a math holding
+            // no pair), as the current core shows it (CORE-REQUESTS row 93).
+            Some(TextKind::Coords(n, ..))
+                if value(n).is_some_and(|v| crate::program::is_missing(v) || v.is_nan()) =>
+            {
                 out.push_str(BLANK)
             }
             Some(TextKind::Coords(n, x, y, z)) => {

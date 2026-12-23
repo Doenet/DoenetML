@@ -58,31 +58,36 @@ that passes `DoenetViewer`'s props compiles against the prototype
 | --------------------------------------------------------------------------------------- | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `forceDisable`, `forceShowCorrectness`, `forceShowSolution`, `forceUnsuppressCheckWork` | Done                        | Handed to the cells worker among the flags (`forceFlagsOf` in `src/DoenetML.tsx`), which draws by them in the bridge's display layer (`ForceFlags`, stream A), never the core, as `DocViewer` rewrites only its renderers' state (`forceRendererState`): inputs disabled, correctness shown, solutions shown. `forceUnsuppressCheckWork` is a no-op, since the cells core always shows check work (it takes no `suppressCheckWork`). `test/force-flags.test.tsx`. |
 | `initializeCounters`                                                                    | Taken, not acted on (#2918) | The JavaScript core's starting counter values (numbering across a multi-document activity). The cells core has no counters to start; needed only if a host numbers across documents.                                                                                                                                                                                                                                                                              |
-| `render`                                                                                | Taken, not acted on (#2918) | `render={false}` runs the core without drawing. No host in this repository passes it except `CypressTest` (its "render" control).                                                                                                                                                                                                                                                                                                                                 |
+| `render` | Done | `render={false}` runs the core, reporting to the host as ever, and draws nothing (`PageViewer`); `CypressTest` passes its "render" control to the prototype too. `test/page-viewer.test.tsx`, Cypress `prototype/docViewerAttributes.cy.js`. |
 | `styleOverrides`                                                                        | Taken, not acted on (#2929) | A reader's style remapping, resolved in the core.                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| `setErrorsAndWarningsCallback`                                                          | Taken, not called           | Deprecated in `DoenetViewer` for `setDiagnosticsCallback`, which the prototype calls.                                                                                                                                                                                                                                                                                                                                                                             |
+| `setErrorsAndWarningsCallback`                                                          | Done                        | Deprecated in `DoenetViewer` for `setDiagnosticsCallback`; called beside it with its errors and warnings, as `DoenetViewer` does (`withErrorsAndWarnings` in `src/host.ts`, `test/host.test.ts`).                                                                                                                                                                                                                                                                 |
 
 Behavior that differs although the prop is taken (from the README's
-table): `requestedVariantIndex` absent loads seed 0 rather than a random
-variant; `generatedVariantCallback` is not called for documents whose
+table): `generatedVariantCallback` is not called for documents whose
 variants come from a `<problem>`, `<section>`, repeat, … (the cells core
 reports only top-level selects); `initialState` from another core or
-release is refused; `SPLICE.getState` is not posted, so a host that
-supplies state only on request (rather than in `initialState`) gets a
-fresh document; `SPLICE.submitAllAnswers` is not answered.
+release is refused, with `DoenetViewer`'s notice (#1944).
+`SPLICE.submitAllAnswers` is answered as `DoenetViewer` answers it: every
+answer submitted, then `SPLICE.submitAllAnswers.response` (`src/host.ts`,
+`test/host.test.ts`, Cypress `prototype/docViewerSubmitAllAnswers.cy.js`).
 
 #### Gaps found porting `DocViewer`'s specs (stream C2)
 
 Each is a `knownFailure` in the ported specs, naming its issue. All of
-them are to close before the switch. Status, 2026-12-22: the first three
-are done in the prototype (`lang` and `dir` on `div.doenet-viewer`, chrome
-that re-declares the reader's language where its direction differs, as
-`DoenetViewer`'s `useChromeLangDir`, and localized `returnDiagnostics1`).
-The random variant waits on the worker restoring a saved state at its own
-variant (stream A); the state load is done in the prototype
-(`src/splice-get-state.ts`), and the load-time report is A's. Not yet:
-`DocViewer`'s notice for a host that can't give the saved state, and its
-hold on state reports until the reader gives that work up (#2759).
+them are to close before the switch. Status, 2026-12-22: all five are
+done in the prototype or the worker. That covers `lang` and `dir` on
+`div.doenet-viewer` and on its frame; chrome that re-declares the
+reader's language where its direction differs, as `DoenetViewer`'s
+`useChromeLangDir`; localized `returnDiagnostics1`; and a random variant
+when none is requested (`src/use-variant-index.ts`), safe since a
+restored state keeps its own. It also covers `SPLICE.getState`
+(`src/splice-get-state.ts`), restored only for the source its `cid`
+names, and the worker's report at a fresh load (stream A). What remains:
+the core passes a diagnostic's attribute list pre-joined in English
+(`slope and length`), so that message isn't fully localized (stream L);
+and `DocViewer`'s notice for a host that can't give the saved state,
+with its hold on state reports until the reader gives that work up
+(#2759).
 
 | Gap                                                                                                                                                                                                                                                                                                                                            | Cases | Issue |
 | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----- | ----- |
@@ -138,19 +143,28 @@ reads the same `data-doenet-*` attributes (`viewerAttributes` in
 yet, all of it `@doenet/standalone`'s own machinery rather than the
 viewer's:
 
-- `renderDoenetEditorToContainer` draws the prototype's own `EditorViewer`
-  (no diagnostics tabs, a Refresh button), not `DoenetEditor`; its handle's
-  calls do nothing. Kept so to leave `@doenet/doenetml` out of the bundle;
-  at the switch the bundle has the editor anyway (§3), and this becomes
-  `DoenetEditor`.
+- (Done.) `renderDoenetEditorToContainer` draws `DoenetEditor`, the
+  legacy editor around the prototype's viewer, and returns its handle,
+  whose calls wait for the editor as `@doenet/standalone`'s do. The editor
+  is a chunk of its own (`standalone/editor.tsx`), with its stylesheet
+  (`editor-styles.css`) beside the bundle, both loaded when an editor is
+  first drawn, so a page that only shows documents loads neither
+  `@doenet/doenetml` nor its CSS. The bundle is now an ES module with
+  chunks (an IIFE can't split), which hosts load as
+  `<script type="module">`, as they load `@doenet/standalone`.
 - Coordinated mode (`coordinator.js`, the parent-page boot queue and the
   shared core pool of `@doenet/doenetml-iframe`'s `shared-core-pool.ts`):
-  the pool shares one JavaScript core worker; the cells core runs one
-  worker per document.
-- Version pinning (`pinPackageVersion`, the pinned chunk URLs) and the
-  first-copy global (`installFirstCopyGlobal`): the prototype bundle is one
-  file with nothing to pin but `doenetml-worker/`.
-- The message catalogs served beside the bundle (`locales/`).
+  stream M's 089474db starts the pool's `cells-worker.js` for a cells core
+  (`createExternalCoreWorkerPort({ core: "cells" })`); the coordinator
+  specs are still to run on the flipped bundle.
+- Version pinning (`pinPackageVersion`, the pinned chunk URLs), the
+  first-copy global (`installFirstCopyGlobal`) and the message catalogs
+  served beside the bundle (`locales/`). Not needed here: this bundle is
+  only served self-hosted (docs-nextra's `bundle-prototype/`, test-cypress,
+  the iframe test server), where `pinPackageVersion` changes nothing, and
+  the bundle that ships at the switch is `@doenet/standalone` built on the
+  prototype's entry (§4, step 3), which has all three, with their specs as
+  that step's gate.
 
 ### `CypressTest`'s controls
 
@@ -160,7 +174,7 @@ viewer's:
 `onSourcePositionClick`, `scrollToSourceOffset`, `fetchExternalDoenetML`,
 `showAnswerResponseButton`/`answerResponseCounts`, `addVirtualKeyboard`,
 `documentLocale` and `uiLocale` were the ones the prototype was not given.
-`render` alone is the old viewer's. With `showEditor`, the prototype's
+`render` too, since #2918. With `showEditor`, the prototype's
 `DoenetEditor` is drawn.
 
 ## 3. The package at the switch
@@ -282,10 +296,10 @@ The switch commit, in this order. Each step is a few lines; the opt-ins of
    `@doenet/standalone@<version>`, which is the prototype from step 3.
    Its version gates (`src/version-gates.ts`) treat 0.8 as modern. Its
    test server (`serve-doenetml-worker-plugin.ts`) serves
-   `/doenetml-worker/` from `@doenet/doenetml`'s `dist/doenetml-worker/`
-   only: it must also serve `cells-worker.js` and `cells_wasm_bg.wasm`
-   there (from `@doenet/doenetml-worker/dist-cells/`), as the dry run's
-   did. The bundle runs from a `blob:` URL there, so the
+   `/doenetml-worker/` from `@doenet/doenetml-worker`'s `dist/`, and
+   `cells-worker.js` and `cells_wasm_bg.wasm` beside it from its
+   `dist-cells/`, as a flipped bundle needs (done, 2026-12-23; the
+   dry run's change, kept to each root). The bundle runs from a `blob:` URL there, so the
    `doenetml-external-worker` entry resolves its worker at the base URL's
    `/doenetml-worker/`, as the old entry does.
 5. **`docs-nextra`.** No change needed once `@doenet/standalone` is the
@@ -328,6 +342,29 @@ has shipped.
   (coordinated mode off and on), the VS Code preview (`F5` with the
   extension), doenet.org's activity viewer against a local bundle.
 
+### After the switch: the other consumers' fallbacks
+
+The PreTeXt export and the language server already run on the cells core by default
+(exit criterion 3). Each keeps a fallback to an older core, which goes once the
+JavaScript core and the legacy viewer are retired, not at the switch:
+
+- **The PreTeXt export** (`@doenet/doenetml-to-pretext`): its `core: "javascript"`
+  option (`src/index.ts`), which no caller in the repository passes, and with it
+  `src/index-inline-worker.ts`, which inlines the whole `@doenet/doenetml-worker` bundle
+  and its WASM (most of `dist/index.js`'s 33 MB; the Python package bundles the same
+  file); the `javascript` vitest project (`vite.config.ts`); and the worker of
+  `test/utils/dast-to-flat-dast.ts`. First, `test/knownFailures.ts` must have no
+  `failsOnCells` left (#2952).
+- **The language server** (`@doenet/lsp`): `src/rust-core.ts` and the `doenetWorkerUrl`
+  path in `src/features/validate.ts`, used only by hosts that give no `cellsWasmUrl`
+  (the legacy `EditorViewer`, `doenetml/src/EditorViewer/EditorViewer.tsx`, and the dev
+  sites of `parser`, `v06-to-v07`, `lsp-tools`, `doenetml-to-pretext` and
+  `doenetml-print`); `@doenet/codemirror`'s `setDoenetWorkerUrl`; and the VS Code
+  extension's worker blob (`vscode-extension/src/extension/index.ts`), which passes
+  both today.
+- **Printing** (`@doenet/doenetml-print`) calls no core: it compiles the export's
+  PreTeXt.
+
 ## 6. Dry run
 
 Run on 2026-12-22 in a container, on `claude/cells-exit`, with every
@@ -354,19 +391,16 @@ built with `VITE_DOENET_VIEWER=prototype`; `test-cypress` built with it.
 
 ### What the dry run leaves to do before the switch
 
-- **Size.** `@doenet/standalone`'s `check:size` budgets fail on the
-  prototype's bundle (the math core is eager, not code-split). Either
-  split it or set new budgets, with the user's sign-off.
-- **Coordinated mode and the shared core pool** for the cells core
-  (`sharedCoreWorker`, the standalone coordinator specs, §2 "the
-  standalone API").
-- **Host flushes and boot failure**: `SPLICE.flushState` and page-hide
-  pushing throttled work through `reportScoreAndState`, and
-  `coreStartFailedCallback` when the cells worker can't start
-  (`flushState`, `pageHideFlush`, `windowedBootFailure`).
-- **`styleOverrides`** (#2929).
-- **The `DocViewer` gaps** (stream C2's table in §2).
-- **The iframe wrapper's test server** serving the cells worker
-  (§4, step 4).
-- **The standalone editor**: `renderDoenetEditorToContainer` draws
-  `EditorViewer`, not `DoenetEditor` (§2).
+| Item                                                                                                                                                                                                                                                                                                                                                  | Owner                                                                                                                                                                                                                 |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Size.** `@doenet/standalone`'s `check:size` budgets fail on the prototype's bundle (the math core is eager, not code-split). Either split it or set new budgets.                                                                                                                                                                                    | M (raises limits; the user approved raises as long as each is reported: the viewer page's brotli budget to 3,523,700 for the wasm growth, #4057). The final standalone budget at the switch is to report to the user. |
+| **Coordinated mode and the shared core pool** for the cells core (`sharedCoreWorker`, the standalone coordinator specs, §2 "the standalone API").                                                                                                                                                                                                     | M                                                                                                                                                                                                                     |
+| **Compile the wasm once**: compile the cells core's `WebAssembly.Module` once and post it to each worker, for memory.                                                                                                                                                                                                                                 | A (the worker, 8d927eb0d6); R (the page, ee43106a0); M to measure                                                                                                                                                     |
+| **Host flushes**: `SPLICE.flushState` and page-hide pushing throttled work through `reportScoreAndState` (`flushState`, `pageHideFlush`).                                                                                                                                                                                                             | C2 (done: fbac6040; iframe `flushState` and `pageHideFlush` pass flipped with 1a017ab4, whose helpers read a cells state's `state`, not the JS core's `coreState`)                                                    |
+| **Boot failure**: `coreStartFailedCallback` when the cells worker can't start (`windowedBootFailure`).                                                                                                                                                                                                                                                | Y2 (done, 19b0b7c3 and dd4cc6a6; iframe `windowedBootFailure` passes on the flipped bundle at b28cf76a2)                                                                                                              |
+| **`styleOverrides`** (#2929).                                                                                                                                                                                                                                                                                                                         | Y2                                                                                                                                                                                                                    |
+| **The `DocViewer` gaps** (stream C2's table in §2): the core's pre-joined attribute list, and `DocViewer`'s notice and save hold when `SPLICE.getState` fails (#2759).                                                                                                                                                                                | L (the list); C2 (#2759 done, 618eec52; #1944 done, 9743a530)                                                                                                                                                         |
+| **`DoenetViewer` props the prototype ignores or only partly honours** (§2, "`DoenetViewer`'s props").                                                                                                                                                                                                                                                 | C2                                                                                                                                                                                                                    |
+| **The iframe wrapper's test server** serving the cells worker (§4, step 4).                                                                                                                                                                                                                                                                           | R (done)                                                                                                                                                                                                              |
+| **The standalone editor**: `renderDoenetEditorToContainer` draws `EditorViewer`, not `DoenetEditor` (§2).                                                                                                                                                                                                                                             | C2 (done, e6402ac2)                                                                                                                                                                                                   |
+| **Headless grading of a cells state**: `@doenet/doenetml-headless`'s `gradeState` (`src/gradeState.ts`) takes only the JavaScript core's state (`coreState` and `coreInfo` strings) and rejects a state the cells core reported (its state is under `state`), so a host that grades saved work server-side would fail after the switch (found by C2). | A (done, be2ab48ab7; exit criterion 3)                                                                                                                                                                                |

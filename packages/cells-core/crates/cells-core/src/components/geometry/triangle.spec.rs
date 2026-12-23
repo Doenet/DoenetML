@@ -23,6 +23,7 @@ spec! {
     case "three vertices, and nothing past them" {
         doenet r#"<graph><triangle name="t" vertices="(1,2) (3,5) (-5,2) (7,7)"/></graph>
                   <number name="past">$t.x4</number>"#;
+        diagnostics["cells-ignored-attribute"]
         expect {
             "t.numVertices" = 3, "t.vertex2" = (3, 5), "t.x3" = -5, "t.y1" = 2,
             "past.value" = crate::program::MISSING,

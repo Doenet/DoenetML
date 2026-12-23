@@ -211,13 +211,10 @@ steps:
 expectedFailures:
     cells:
         ref: "#3163"
-        reason: "a <point> from a <mathInput> is refused"
+        reason: "a <point> from a <mathInput> whose value turns into no pair is drawn with NaN coordinates, with no info"
         fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error doenet-e0065 at "<point name=\"P\" extend=\"$mi\"/>"'
             - "after step 1 (typeMath): shows"
             - 'after step 1 (typeMath): no info at "<point name=\"P\" extend=\"$mi\"/>"'
-            - 'after step 1 (typeMath): unexpected error doenet-e0065 at "<point name=\"P\" extend=\"$mi\"/>"'
 ```
 
 ```yaml case
@@ -305,7 +302,6 @@ expectedFailures:
         reason: "a tag made from a name in a conditionalContent with no else has no info; a missing boolean is a blank, not false, and a missing point (＿, ＿)"
         fails:
             - "after the load: r shows"
-            - "after the load: s shows"
             - 'after the load: no info at "<math extend=\"$cc.m\"/>"'
             - 'after the load: no info at "<number extend=\"$cc.n\"/>"'
             - 'after the load: no info at "<text extend=\"$cc.t\"/>"'
@@ -324,8 +320,6 @@ expectedFailures:
             - 'after step 2 (setBoolean): no info at "<math extend=\"$cc.P.x\"/>"'
             - 'after step 2 (setBoolean): no info at "<boolean extend=\"$cc.B\"/>"'
             - 'after step 2 (setBoolean): no info at "<point extend=\"$cc.P\"/>"'
-            - "after the load: p shows"
-            - "after step 2 (setBoolean): p shows"
 ```
 
 ```yaml case
@@ -358,7 +352,7 @@ expectedFailures:
         reason: "a point from a math input is refused"
         fails:
             - 'after the load: no info at "<point name=\"P\" extend=\"$mi\"/>"'
-            - 'after the load: unexpected error doenet-e0065 at "<point name=\"P\" extend=\"$mi\"/>"'
+            - "after the load: p shows"
 ```
 
 ```yaml case
@@ -812,16 +806,6 @@ doenetML: |
     <p><number>$n</number>|<number>2$s</number>|<number>$n+1</number>|<integer>$n+0.6</integer></p><p><number><group extend="$n"/></number>|<number>2<group extend="$n"/></number>|<integer><group extend="$n"/></integer></p>
     <p><number>2<group><number>3</number><number>4</number></group></number>|<integer><group><number>3</number><number>4</number></group></integer></p>
 expect: { shows: "12|10|13|13 12|24|12 24|12" }
-expectedFailures:
-    cells:
-        ref: "#3015"
-        reason: "a bare reference to a group is an error, and an extend of one is nothing"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-no-default-prop at "<number>$n</number>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<number>2$s</number>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<number>$n+1</number>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<integer>$n+0.6</integer>"'
 ```
 
 ```yaml case
@@ -832,22 +816,6 @@ doenetML: |
     <p><text>a $t b</text>|<text>$g</text>|<text>a <group extend="$t"/> b</text>|<text>a <group><text>ab</text> <text>cd</text></group> b</text></p>
     <p><boolean>$n = 12</boolean>|<boolean>$g = xy</boolean>|<boolean>$b</boolean>|<boolean>not ($b)</boolean>|<boolean><group extend="$n"/> = 12</boolean>|<boolean><group><number>3</number><number>4</number></group> = 12</boolean></p>
 expect: { shows: "a ab cd b|xy|a ab cd b|a ab cd b true|true|false|true|true|true" }
-expectedFailures:
-    cells:
-        ref: "#3015"
-        reason: "a bare reference to a group, and a group written there or extended, is an error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-no-default-prop at "<text>a $t b</text>'
-            - 'after the load: unexpected warning doenet-w0203 at "$g'
-            - 'after the load: unexpected error cells-unsupported at "<text>a <group extend=\"$t\"/> b</text>'
-            - 'after the load: unexpected error cells-no-default-prop at "<boolean>$n = 12</boolean>'
-            - 'after the load: unexpected error cells-no-default-prop at "<boolean>$g = xy</boolean>'
-            - 'after the load: unexpected error cells-no-default-prop at "<boolean>$b</boolean>'
-            - 'after the load: unexpected error cells-no-default-prop at "<boolean>not ($b)</boolean>'
-            - 'after the load: unexpected error cells-unsupported at "<boolean><group extend=\"$n\"/> = 12</boolean>'
-            - 'after the load: unexpected error cells-unsupported at "<boolean><group><number>3</number><number>4</number></group>'
-            - 'after the load: unexpected error cells-unsupported at "<text>a <group><text>ab</text> <text>cd</text></group> b</text>"'
 ```
 
 ```yaml case
@@ -870,16 +838,6 @@ expectedFailures:
             - "after the load: p shows"
             - 'after the load: no warning at "$g"'
             - 'after the load: no warning at "$n"'
-    cells:
-        ref: "#3015"
-        reason: "a bare reference to a group is an error"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: no warning at "$g"'
-            - 'after the load: no warning at "$n"'
-            - 'after the load: unexpected error cells-no-default-prop at "<point name=\"P\" x=\"$g\" y=\"1\"/>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<mathInput prefill=\"$g\"/>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<number displayDigits=\"$n\">1.23456789</number>"'
 ```
 
 ```yaml case
@@ -1018,7 +976,6 @@ expectedFailures:
         reason: "a <shuffle> of a <group> is refused"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-no-default-prop at "<shuffle><group><mathInput/>'
 ```
 
 ```yaml case
@@ -1756,11 +1713,7 @@ expectedFailures:
         ref: "#2999"
         reason: "variables and the coefficients of the variables have no value"
         fails:
-            - "after the load: $g3.l.coeffVar1 is"
-            - "after the load: $g3.l.coeffVar2 is"
             - "after the load: $g3.l.variables is"
-            - "after step 1 (drag): $g1.l.coeffVar1 is"
-            - "after step 1 (drag): $g1.l.coeffVar2 is"
 ```
 
 ```yaml case
@@ -2133,37 +2086,6 @@ steps:
               g0.v5: { tail: [3, 7], head: [4, 9] }
               g0.v6: { tail: [8, -7], head: [9, -5] }
               g1.v6: { tail: [8, -7], head: [9, -5] }
-expectedFailures:
-    cells:
-        ref: "#3369"
-        reason: "a drag of one end of a vector not written with both ends keeps the displacement, not the other end"
-        fails:
-            - 'after step 1 (drag): renders g0.v0: head is'
-            - 'after step 1 (drag): renders g0.v3: head is'
-            - 'after step 1 (drag): renders g1.v0: head is'
-            - 'after step 8 (drag): renders g0.v0: head is'
-            - 'after step 8 (drag): renders g0.v3: head is'
-            - 'after step 8 (drag): renders g1.v3: head is'
-            - 'after step 9 (drag): renders g0.v0: head is'
-            - 'after step 9 (drag): renders g0.v3: head is'
-            - 'after step 9 (drag): renders g0.v4: head is'
-            - 'after step 9 (drag): renders g1.v4: head is'
-            - 'after step 10 (drag): renders g0.v0: head is'
-            - 'after step 10 (drag): renders g0.v3: head is'
-            - 'after step 11 (drag): renders g0.v0: head is'
-            - 'after step 11 (drag): renders g0.v3: head is'
-            - 'after step 12 (drag): renders g0.v0: head is'
-            - 'after step 12 (drag): renders g0.v3: head is'
-            - 'after step 12 (drag): renders g0.v5: head is'
-            - 'after step 12 (drag): renders g0.v6: tail is'
-            - 'after step 12 (drag): renders g1.v5: head is'
-            - 'after step 13 (drag): renders g0.v0: head is'
-            - 'after step 13 (drag): renders g0.v3: head is'
-            - 'after step 14 (drag): renders g0.v0: head is'
-            - 'after step 14 (drag): renders g0.v3: head is'
-            - 'after step 14 (drag): renders g0.v5: head is'
-            - 'after step 14 (drag): renders g0.v6: tail is'
-            - 'after step 14 (drag): renders g1.v6: tail is'
 ```
 
 ```yaml case
@@ -2424,7 +2346,7 @@ expectedFailures:
             - "after the load: shows"
     cells:
         ref: "#3163"
-        reason: "no caption is drawn"
+        reason: "the last caption, B, is the one drawn and `$f.caption`, but it is drawn after the content with its number (`Figure 1: B`), where the case expects it first and bare"
         fails:
             - "after the load: shows"
 ```
@@ -2691,15 +2613,6 @@ expect:
     references:
         - { ref: "$rc[2].s[2].P", value: "(7,0)" }
         - { ref: "$rc[1].s[1].P", value: "(-9,0)" }
-expectedFailures:
-    cells:
-        ref: "#3015"
-        reason: "an extend of a repeat of points (what a reader drags) is refused: a rebuild would give them state of their own"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: $rc[2].s[2].P is [null], expected "(7,0)"'
-            - 'after the load: $rc[1].s[1].P is [null], expected "(-9,0)"'
-            - 'after the load: unexpected error cells-unsupported at "<repeat extend=\"$r\" name=\"rc\"/>"'
 ```
 
 ```yaml case
@@ -2986,13 +2899,6 @@ expect: { shows: hi hi hi }
 name: a name in a list is reached through the list's extend
 doenetML: <list name="l"><math name="h">x</math> 2</list><list name="e" extend="$l"/><p>$e.h</p>
 expect: { shows: "x, 2 x, 2 x" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "$e.h is an unknown property"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$e.h"'
 ```
 
 ```yaml case
@@ -3139,40 +3045,10 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error cells-unknown-prop at "$e2.h"'
-            - 'after the load: unexpected error cells-unknown-prop at "$ne.n"'
-            - 'after the load: unexpected error cells-unknown-prop at "$te.t"'
-            - 'after the load: unexpected error cells-unknown-prop at "$be.b"'
-            - 'after the load: unexpected error cells-unknown-prop at "$ie.i"'
-            - 'after the load: unexpected error cells-unknown-prop at "$pe.A"'
-            - 'after the load: unexpected error cells-unknown-prop at "$ve.v"'
-            - 'after the load: unexpected error cells-unknown-prop at "$tue.tu"'
-            - 'after the load: unexpected error cells-unsupported at "<list name=\"vl\" type=\"vector\"><vector name=\"v\">(7,8)</vector></'
-            - 'after the load: unexpected error cells-unsupported at "<list name=\"ve\" extend=\"$vl\"/>"'
-            - 'after the load: unexpected error cells-unknown-prop at "$e.h"'
             - "after step 1 (typeMath): shows"
             - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$e2.h"'
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$ne.n"'
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$te.t"'
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$be.b"'
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$ie.i"'
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$pe.A"'
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$ve.v"'
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$tue.tu"'
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<list name=\"vl\" type=\"vector\"><vector name=\"v\">(7,8)</vector></'
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<list name=\"ve\" extend=\"$vl\"/>"'
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$e.h"'
             - "after step 2 (typeMath): shows"
             - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$e2.h"'
-            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$ne.n"'
-            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$te.t"'
-            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$be.b"'
-            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$ie.i"'
-            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$pe.A"'
-            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$ve.v"'
-            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$tue.tu"'
-            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<list name=\"vl\" type=\"vector\"><vector name=\"v\">(7,8)</vector></'
-            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<list name=\"ve\" extend=\"$vl\"/>"'
-            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$e.h"'
 ```
 
 ```yaml case
@@ -3240,29 +3116,17 @@ expectedFailures:
         reason: "the sequence whose length an input gives is refused among the list's items, and a name inside an extend of a list is an unknown property"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-no-default-prop at "<list name=\"nl\" type=\"number\"><number name=\"n\">1</'
-            - 'after the load: unexpected error cells-unknown-prop at "$re.h"'
-            - 'after the load: unexpected error cells-unknown-prop at "$m.h"'
             - 'after the load: unexpected error cells-unknown-prop at "$ne2.n"'
-            - 'after the load: unexpected error cells-unknown-prop at "$rp[2].re.h"'
             - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<list name=\"nl\" type=\"number\"><number name=\"n\">1</'
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$re.h"'
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$m.h"'
             - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$ne2.n"'
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$rp[2].re.h"'
             - "after step 2 (typeMath): shows"
-            - 'after step 2 (typeMath): unexpected error cells-no-default-prop at "<list name=\"nl\" type=\"number\"><number name=\"n\">1</'
-            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$re.h"'
-            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$m.h"'
             - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$ne2.n"'
-            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$rp[2].re.h"'
             - "after step 3 (typeMath): shows"
-            - 'after step 3 (typeMath): unexpected error cells-no-default-prop at "<list name=\"nl\" type=\"number\"><number name=\"n\">1</'
-            - 'after step 3 (typeMath): unexpected error cells-unknown-prop at "$re.h"'
-            - 'after step 3 (typeMath): unexpected error cells-unknown-prop at "$m.h"'
             - 'after step 3 (typeMath): unexpected error cells-unknown-prop at "$ne2.n"'
-            - 'after step 3 (typeMath): unexpected error cells-unknown-prop at "$rp[2].re.h"'
+            - 'after the load: unexpected error cells-unsupported at "<list name=\"nl\" type=\"number\"><number name=\"n\">1</number><sequence from=\"5\" length=\"$k\"/>'
+            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<list name=\"nl\" type=\"number\"><number name=\"n\">1</number><sequence from=\"5\" length=\"$k\"/>'
+            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<list name=\"nl\" type=\"number\"><number name=\"n\">1</number><sequence from=\"5\" length=\"$k\"/>'
+            - 'after step 3 (typeMath): unexpected error cells-unsupported at "<list name=\"nl\" type=\"number\"><number name=\"n\">1</number><sequence from=\"5\" length=\"$k\"/>'
 ```
 
 ```yaml case
@@ -3281,17 +3145,6 @@ doenetML: |
 expect: { shows: "[x] x x x x x, x, 2 x, x, 2 x x x x x x, x, 2 | x" }
 steps:
     - { do: typeMath, name: mi, value: "y", expect: { shows: "[y] y y y y y, y, 2 y, y, 2 y y y y y y, y, 2 | y" } }
-expectedFailures:
-    cells:
-        ref: "#4437"
-        reason: "a name inside an extend of a list is an unknown property"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$e.h"'
-            - 'after the load: unexpected error cells-unknown-prop at "$e.k"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$e.h"'
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$e.k"'
 ```
 
 ```yaml case
@@ -3315,15 +3168,9 @@ expectedFailures:
         reason: "the repeat in the list is refused (cells-no-default-prop), and a name inside an extend of a list is an unknown property"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-no-default-prop at "<list name=\"l\" type=\"math\">\n  <group><math name=\"h\">'
-            - 'after the load: unexpected error cells-unknown-prop at "$e.h"'
-            - 'after the load: unexpected error cells-unknown-prop at "$e.r[2].k"'
-            - 'after the load: unexpected error cells-path-too-deep at "$e.inner.j"'
             - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<list name=\"l\" type=\"math\">\n  <group><math name=\"h\">'
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$e.h"'
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$e.r[2].k"'
-            - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$e.inner.j"'
+            - 'after the load: unexpected error cells-unsupported at "<list name=\"l\" type=\"math\">\n  <group><math name=\"h\">$mi</math></group>'
+            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<list name=\"l\" type=\"math\">\n  <group><math name=\"h\">$mi</math></group>'
 ```
 
 ## Making another tag
@@ -3503,8 +3350,8 @@ doenetML: <group name="g"><math>1</math><math>x</math></group><p><list name="l" 
 expect: { shows: "1 x 1 x 1" }
 expectedFailures:
     cells:
-        ref: "#3163"
-        reason: "a <list> from a <group> is refused"
+        ref: "#4057"
+        reason: "parked: a group of several kept as one item conflicts with ADR 0041 decision 1 (a group's sequence is its children), put to the maintainer"
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error doenet-e0065 at "<list name=\"l\" extend=\"$g\"/>"'
@@ -4392,14 +4239,6 @@ steps:
       name: grp2.cc.uv
       expect:
           shows: "false"
-expectedFailures:
-    cells:
-        ref: "#4334"
-        reason: "the extend leaves out its conditionalContent: no button is drawn, and grp2.cc.uv names nothing"
-        fails:
-            - "after the load: shows"
-            - 'after step 1 (click): Error: "grp2.cc.uv" does not resolve'
-            - 'after the load: unexpected error cells-unsupported at "<group extend=\"$grp\" name=\"grp2\"/>'
 ```
 
 ---
@@ -4582,12 +4421,6 @@ name: simplify written on an extend of a math's value
 principle: REFERENCES-1.5
 doenetML: <setup><math name="m">x+x</math></setup><p><math extend="$m.value"/>|<math extend="$m.value" simplify/></p>
 expect: { shows: "x + x|2 x" }
-expectedFailures:
-    cells:
-        ref: "#4316"
-        reason: "the simplify written on it does nothing"
-        fails:
-            - "after the load: shows"
 ```
 
 ---

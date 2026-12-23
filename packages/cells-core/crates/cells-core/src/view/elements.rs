@@ -164,8 +164,17 @@ fn contracts() -> &'static [(&'static str, Contract)] {
                         }
                         Some(_) => super::math::electron_configuration(r, c),
                         None => {
+                            let value = r.text(c, "value");
+                            // The bare `$ci.selectedValue` before a choice
+                            // is the blank (REFERENCES-1.1's exception,
+                            // CORE-REQUESTS row 141).
+                            let value = if value.is_empty() && unchosen_value(r, c) {
+                                super::read::BLANK.to_string()
+                            } else {
+                                value
+                            };
                             let mut out = props([
-                                ("value", r.text(c, "value").into()),
+                                ("value", value.into()),
                                 ("clickTarget", r.doc.click_target(c).into()),
                             ]);
                             super::graph::insert_text_style(r, c, &mut out);
@@ -330,6 +339,11 @@ fn contracts() -> &'static [(&'static str, Contract)] {
                 "slider",
                 Contract {
                     props: Some(inputs::slider_props),
+                    // Its numbers or texts are its items, which it draws
+                    // as its ticks, not as children (slider.items).
+                    exclude_child: Some(|doc, k| {
+                        is_tag(doc, k, "number") || is_tag(doc, k, "text")
+                    }),
                     ..Contract::default()
                 },
             ),
@@ -379,6 +393,24 @@ fn contracts() -> &'static [(&'static str, Contract)] {
                     exclude_child: Some(|doc, k| {
                         !is_tag(doc, k, "premise") && !is_tag(doc, k, "matchResponse")
                     }),
+                    ..Contract::default()
+                },
+            ),
+            // A card sort, drawn by `<matching>`'s renderer in its open
+            // mode, as the current core's; its cards as premises.
+            (
+                "cardSort",
+                Contract {
+                    name: Some("matching"),
+                    props: Some(super::matching::matching_props),
+                    exclude_child: Some(|doc, k| !is_tag(doc, k, "card")),
+                    ..Contract::default()
+                },
+            ),
+            (
+                "card",
+                Contract {
+                    name: Some("premise"),
                     ..Contract::default()
                 },
             ),
@@ -444,32 +476,29 @@ fn contracts() -> &'static [(&'static str, Contract)] {
                     ..Contract::default()
                 },
             ),
-            // A spreadsheet shows as a table, and sends its grid of cells
-            // and settings, as the current core's spreadsheet does, for an
-            // exporter to print.
+            // A spreadsheet sends its grid of cells and settings, as the
+            // current core's spreadsheet does: a renderer draws it as a
+            // grid a reader types into (`onChange`), an exporter prints it.
+            // Its `<cell>`s are drawn only through the grid.
             (
                 "spreadsheet",
                 Contract {
-                    name: Some("tabular"),
-                    props: Some(|r, c| {
-                        let mut out = props_of(layout::tabular_props(r.doc, c));
-                        out.extend(props_of(layout::spreadsheet_props(r, c)));
-                        out
-                    }),
+                    props: Some(|r, c| props_of(layout::spreadsheet_props(r, c))),
+                    exclude_child: Some(|_, _| true),
                     ..Contract::default()
                 },
             ),
             (
                 "row",
                 Contract {
-                    props: Some(|r, c| props_of(layout::row_props(r.doc, c))),
+                    props: Some(|r, c| props_of(layout::row_props(r, c))),
                     ..Contract::default()
                 },
             ),
             (
                 "cell",
                 Contract {
-                    props: Some(|r, c| props_of(layout::cell_props(r.doc, c))),
+                    props: Some(|r, c| props_of(layout::cell_props(r, c))),
                     ..Contract::default()
                 },
             ),
@@ -583,8 +612,7 @@ fn section_number(r: &mut Reader<'_>, c: CompIdx) -> String {
 
 /// A division's heading level, which DoenetViewer draws as
 /// `h{level + 1}`: its written `level` when above zero (section.depth:
-/// "level sets the depth", though the cells core still refuses the
-/// attribute, #2994), else one deeper than its nearest sectioning
+/// "level sets the depth"), else one deeper than its nearest sectioning
 /// ancestor's, else 1. An aside, objectives, proof or paragraphs too
 /// (aside.depth, #4149), where the current core fixes it at 3 or 4 (#4152).
 fn division_level(r: &mut Reader<'_>, c: CompIdx) -> usize {
@@ -780,8 +808,13 @@ fn list_item_division(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
     let doc = r.doc;
     // A step its cascade holds back shows none of its children, so it is
     // led by none, as the current core's `firstVisibleChild` is null then.
+    // A step its cascade holds back shows only its cascade message, so it
+    // is led by that message, or by nothing when it has none, as the
+    // current core's `firstVisibleChild` is then.
     let held = r.revealed(c) == crate::document::Revealed::Heading;
-    let lead = doc.first_visible_child(c).filter(|_| !held);
+    let lead = doc.first_visible_child(c).filter(|&l| {
+        !held || matches!(l, crate::LeadChild::Component(k) if is_tag(doc, k, "cascadeMessage"))
+    });
     out.insert("isListItem".into(), doc.is_list_item(c).into());
     out.insert("useListItemGridLayout".into(), lead.is_some().into());
     out.insert(
@@ -790,7 +823,7 @@ fn list_item_division(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
     );
     out.insert(
         "firstChildListItemAlignment".into(),
-        if held {
+        if lead.is_none() {
             "none".into()
         } else {
             doc.first_child_list_item_alignment(c).into()
@@ -1191,4 +1224,27 @@ pub(crate) fn check_work_props(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) 
         ),
     ];
     out.extend(entries.into_iter().map(|(k, v)| (k.to_string(), v)));
+}
+
+/// Whether text `c` is a bare reference (no element of its own) to a
+/// choice input's `selectedValue` while nothing is chosen: it shares that
+/// cell, and the input's `selectedIndex` is none (NaN, or 0).
+fn unchosen_value(r: &mut Reader<'_>, c: CompIdx) -> bool {
+    let doc = r.doc;
+    if doc.components.dast_node[c.index()] != crate::dast::NodeId::NONE {
+        return false;
+    }
+    let Some(cell) = super::read::prop_cell(doc, c, "value") else {
+        return false;
+    };
+    (0..doc.n_components())
+        .map(|i| CompIdx::new(i as u32))
+        .any(|ci| {
+            doc.component_type(ci).tag() == "choiceInput"
+                && super::read::prop_cell(doc, ci, "selectedValue") == Some(cell)
+                && {
+                    let k = r.num(ci, "selectedIndex");
+                    k.is_nan() || k == 0.0
+                }
+        })
 }

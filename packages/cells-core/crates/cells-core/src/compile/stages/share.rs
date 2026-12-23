@@ -35,6 +35,7 @@ enum SelKey {
     Coord(u8),
     Item(u8, u8),
     Port(u16),
+    Dims,
 }
 
 impl From<Sel> for SelKey {
@@ -44,6 +45,7 @@ impl From<Sel> for SelKey {
             Sel::Coord(j) => SelKey::Coord(j),
             Sel::Item(i, j) => SelKey::Item(i, j),
             Sel::Port(k) => SelKey::Port(k),
+            Sel::Dims => SelKey::Dims,
         }
     }
 }
@@ -228,7 +230,7 @@ pub(in crate::compile) fn share(plans: &mut Plans, dast: &Dast, paths: &[PathExt
             c: plans,
             dast,
             refs: RefClasses::default(),
-            math: HashMap::new(),
+            math: HashMap::default(),
         };
         let mut rewrites: Vec<(TemplateId, ElemId, Port, Arg)> = Vec::new();
         let _s = crate::trace::span("ports");
@@ -368,6 +370,7 @@ impl Share<'_> {
             None => String::new(),
             Some(SymText::Leaf(p)) => format!("\u{1}{}", self.refs.class(&self.c.refs, *p)),
             Some(SymText::Spelled(s)) => format!("\u{2}{s}"),
+            Some(SymText::SpelledAs(s, opts)) => format!("\u{2}{s}\u{3}{opts:?}"),
             Some(SymText::Nodes { nodes, plans, opts }) => {
                 // Text read with options is not the same text read without.
                 let mut text = opts
@@ -497,7 +500,7 @@ impl Share<'_> {
         // The referents seen through a path: each of their ports is what
         // `Ref(path, Port(k))` names, and the reference that names it.
         let mut via: FxMap<Node, RefId> = FxMap::default();
-        let mut seen_paths: HashSet<(RefId, TemplateId, ElemId)> = HashSet::new();
+        let mut seen_paths: HashSet<(RefId, TemplateId, ElemId)> = HashSet::default();
         for p in paths {
             if !self.takes_part(p.rt, p.re) || !seen_paths.insert((p.path, p.rt, p.re)) {
                 continue;
@@ -717,7 +720,7 @@ fn expr_classes<'c>(
         Call(u8, Vec<u32>),
     }
     let mut out: Vec<ExprId> = Vec::with_capacity(arena.nodes.len());
-    let mut seen: HashMap<K, ExprId> = HashMap::new();
+    let mut seen: HashMap<K, ExprId> = HashMap::default();
     for (i, e) in arena.nodes.iter().enumerate() {
         let id = ExprId::from_index(i);
         // Operands come before what reads them; one that does not is its

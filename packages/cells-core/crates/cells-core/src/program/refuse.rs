@@ -80,6 +80,15 @@ pub(crate) trait Graph {
     /// which writes the point asked, constrained): its outputs read
     /// together are one path to what it writes.
     fn joint(&self, node: Self::Node) -> bool;
+    /// Whether symbolic node `node` inverts entry by entry, a cell two
+    /// entries read taking the first entry's write (a tuple of
+    /// references, `($a, $a)`, INTERACTION-2.4): the cell read twice is
+    /// one path through it.
+    fn first_wins(&self, node: Self::Node) -> bool;
+    /// Whether symbolic node `node` reads only its input's shape, the
+    /// count of its entries (`numDimensions`, a gate on it, #2989): no
+    /// entry an inverse writes changes it, so it is no path for a value.
+    fn shape_only(&self, node: Self::Node) -> bool;
     fn is_essential(&self, cell: Self::Cell) -> bool;
     /// Whether a constant flag holds `cell`, so no request reaches it and
     /// its inverse writes nothing.
@@ -174,6 +183,25 @@ impl Graph for ProgramGraph<'_> {
         )
     }
 
+    fn first_wins(&self, node: InstrIdx) -> bool {
+        matches!(
+            self.instrs[node.index()].op,
+            Op::Sym(_, _, s, _) if matches!(
+                self.syms[s.index()].kind,
+                super::SymKind::Tuple { .. }
+                    | super::SymKind::ListOf { .. }
+                    | super::SymKind::LiveList { .. }
+            )
+        )
+    }
+
+    fn shape_only(&self, node: InstrIdx) -> bool {
+        matches!(
+            self.instrs[node.index()].op,
+            Op::Sym(_, _, s, _) if self.syms[s.index()].kind == super::SymKind::Count
+        )
+    }
+
     fn is_essential(&self, cell: CellIdx) -> bool {
         self.essentials.contains(&cell.index())
     }
@@ -218,7 +246,9 @@ pub(crate) fn analyze<G: Graph>(graph: &G, asked: &[G::Cell]) -> Vec<(G::Cell, F
         }
         // The cell itself held, through what it is bound to (an input
         // aliasing a `fixed` value): no request on it lands (#3178).
-        if graph.held_always(cell) {
+        // So is one whose inverse reaches only what is held (a choice
+        // input bound to a `fixed` text, choiceInput.bind).
+        if graph.held_always(cell) || (walked.held && walked.written.as_slice().is_empty()) {
             found[a] |= HELD;
         }
         // Computed (not a constant, as an action's unused slot), and its
@@ -632,7 +662,20 @@ impl<G: Graph> Walker<'_, G> {
             // The same output read twice is two.
             let mut sum = 0u32;
             let mut joint: Vec<(G::Node, Vec<G::Cell>, u32)> = Vec::new();
+            // A cell an entry-by-entry node reads again is one path.
+            let first_wins = graph.first_wins(node);
+            let mut read_once: Vec<G::Cell> = Vec::new();
+            let shape_only = graph.shape_only(node);
             for (c, &k) in graph.inputs(node).zip(&counts) {
+                if shape_only {
+                    continue;
+                }
+                if first_wins {
+                    if read_once.contains(&c) {
+                        continue;
+                    }
+                    read_once.push(c);
+                }
                 let producer = graph.producer(c).filter(|&p| p != node && graph.joint(p));
                 match producer {
                     None => sum += k,

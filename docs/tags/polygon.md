@@ -208,15 +208,6 @@ expectedFailures:
             - "after the load: shows"
             - "after the load: renders pg: vertices"
             - 'after the load: no error at "vertices='
-    cells:
-        ref: "#4070"
-        reason: "an error at the whole tag, and the polygon isn't made"
-        fails:
-            - "after the load: shows"
-            - "after the load: renders pg: it is not drawn"
-            - "after the load: $pg.numVertices is"
-            - 'after the load: no error at "vertices='
-            - 'after the load: unexpected error cells-bad-math at "<polygon name=\"pg\"'
 ```
 
 ```yaml case
@@ -397,12 +388,6 @@ expect:
         - { ref: "$x.vertices[2]", value: "(4,0)" }
         - { ref: "$x.vertices[3][2]", value: 3 }
         - { ref: "$x.vertices[2].x", value: 4 }
-expectedFailures:
-    cells:
-        ref: "#4059"
-        reason: "numSides is unknown"
-        fails:
-            - "after the load: $x.numSides is"
 ```
 
 ```yaml case
@@ -531,9 +516,8 @@ expectedFailures:
             - 'after step 3 (typeMath): unexpected info doenet-i0054 at "$pg.vertices[2][$n]"'
             - 'after step 4 (typeMath): unexpected info doenet-i0054 at "$pg.vertices[$n]"'
             - 'after step 4 (typeMath): unexpected info doenet-i0054 at "$pg.vertices[2][$n]"'
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (typeMath): shows"
-            - "after step 3 (typeMath): shows"
+            - "after the load: shows"
+            - "after step 4 (typeMath): shows"
 ```
 
 ```yaml case
@@ -572,13 +556,6 @@ expect:
         - { ref: $b.draggable, value: false }
         - { ref: $b.verticesDraggable, value: true }
         - { ref: $c.preserveSimilarity, value: true }
-expectedFailures:
-    cells:
-        ref: "#4059, #3320"
-        reason: "filled, rigid and preserveSimilarity are unknown properties, and draggable and verticesDraggable read as a number, 1 or 0"
-        fails:
-            - "after the load: $a.preserveSimilarity is"
-            - "after the load: $c.preserveSimilarity is"
 ```
 
 ### polygon.style-description: its style in words
@@ -605,23 +582,6 @@ expect:
         - { name: pa, shows: "thick blue | thick blue polygon | thick blue | unfilled" }
         - { name: pb, shows: "filled blue with thick border | filled blue polygon with a thick border | thick blue | blue" }
         - { name: pc, shows: "red" }
-expectedFailures:
-    cells:
-        ref: "#2983"
-        reason: "the style descriptions are unknown properties: an error box for each"
-        fails:
-            - "after the load: pa shows"
-            - "after the load: pb shows"
-            - "after the load: pc shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$a.styleDescription"'
-            - 'after the load: unexpected error cells-unknown-prop at "$a.styleDescriptionWithNoun"'
-            - 'after the load: unexpected error cells-unknown-prop at "$a.borderStyleDescription"'
-            - 'after the load: unexpected error cells-unknown-prop at "$a.fillStyleDescription"'
-            - 'after the load: unexpected error cells-unknown-prop at "$b.styleDescription"'
-            - 'after the load: unexpected error cells-unknown-prop at "$b.styleDescriptionWithNoun"'
-            - 'after the load: unexpected error cells-unknown-prop at "$b.borderStyleDescription"'
-            - 'after the load: unexpected error cells-unknown-prop at "$b.fillStyleDescription"'
-            - 'after the load: unexpected error cells-unknown-prop at "$c.styleDescription"'
 ```
 
 ## Drawing
@@ -1221,7 +1181,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#4142"
-        reason: "b turns about the held vertex, a translation allowTranslation=\"false\" refuses"
+        reason: 'b turns about the held vertex, a translation allowTranslation="false" refuses'
         fails:
             - "after step 2 (drag): renders b: vertices"
 ```
@@ -1402,7 +1362,15 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error doenet-e0090 at "allowReflection=\"$b\""'
-            - 'after the load: unexpected error cells-boxed-referent at "<callAction name=\"flipP\"'
-            - 'after the load: unexpected error cells-boxed-referent at "<callAction name=\"flipR\"'
-            - "after step 1 (click): Error: no click for a <_error>"
+            - "after step 1 (click): renders pg: it"
+            - 'after step 1 (click): no info at "<callAction'
+            - 'after step 1 (click): unexpected error doenet-e0090 at "allowReflection=\"$b\""'
+            - "after step 2 (click): renders r: it"
+            - 'after step 2 (click): no info at "<callAction'
+            - 'after step 2 (click): unexpected error doenet-e0090 at "allowReflection=\"$b\""'
+            - 'after step 3 (setBoolean): unexpected error doenet-e0090 at "allowReflection=\"$b\""'
+            - "after step 4 (click): renders pg: it"
+            - 'after step 4 (click): unexpected error doenet-e0090 at "allowReflection=\"$b\""'
+            - "after step 5 (click): renders r: it"
+            - 'after step 5 (click): unexpected error doenet-e0090 at "allowReflection=\"$b\""'
 ```

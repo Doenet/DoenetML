@@ -55,6 +55,9 @@ pub(in crate::compile) struct Arenas {
     pub(in crate::compile) refs: Vec<RefPlan>,
     /// The expression arena: cell leaves hold plan ids.
     pub(in crate::compile) arena: Arena<RefId>,
+    /// The names a `<label for>` written apart from its input names,
+    /// read once, when an answer first asks (`lint::labeled_for`).
+    pub(in crate::compile) labeled_for: Option<crate::fx::HashSet<String>>,
     /// The math text of expressions that may be symbolic.
     pub(in crate::compile) sym_text: HashMap<ExprId, SymText>,
     /// Text the build needs that is not a DAST string, appended after the
@@ -63,19 +66,35 @@ pub(in crate::compile) struct Arenas {
     /// The planners' warnings about the source, which the compile reports
     /// with the boxes' errors.
     pub(in crate::compile) warnings: Vec<Diagnostic>,
+    /// A graphical object's `styleNumber` given by a reference, as the
+    /// style walk found it: its node, its template and the reference.
+    pub(in crate::compile) style_refs: Vec<(NodeId, TemplateId, RefId)>,
+    /// The style numbers given by a value the DoenetML gives as 0 unless
+    /// something writes it (`<number>0</number>`), which the compile warns
+    /// about once the check finds nothing does (ADR 0126, decision 5).
+    pub(in crate::compile) style_zero: Vec<crate::compile::ir::StyleZero>,
     /// Whether a boolean may be read inside the math being planned: in a
     /// condition, where it is one, and in a `<number convertBoolean>`,
     /// where the author asked for 1 or 0 (VALUES-1.4). Elsewhere it is a type mix
     /// (ADR 0064, decision 4).
     pub(in crate::compile) booleans_in_math: bool,
+    /// Whether a spreadsheet's whole row, column, range or grid may be
+    /// named, ending the reference at its grid: only where a copy reads
+    /// it as cells (`<cellBlock extend="$s.rangeA1B2"/>`, ADR 0134).
+    /// Elsewhere it is refused.
+    pub(in crate::compile) whole_grid: bool,
     /// The references inside math whose text is read as LaTeX (VALUES-2.7):
     /// a `.latex` property, a `<text isLatex>`, or a text a `<math
     /// format="latex">` reads in its own notation.
-    pub(in crate::compile) latex_texts: std::collections::HashSet<RefId>,
+    pub(in crate::compile) latex_texts: crate::fx::HashSet<RefId>,
     /// The references an evaluation inlined into math text reads (ADR
     /// 0088): a math reading one shows its value, not the formula
     /// inlined (#3471).
-    pub(in crate::compile) inlined_refs: std::collections::HashSet<RefId>,
+    pub(in crate::compile) inlined_refs: crate::fx::HashSet<RefId>,
+    /// The references to the elements of a group of several read as its
+    /// content in math text (PLACEMENT-1.1): that text is spelled from
+    /// its tokens, not as written.
+    pub(in crate::compile) group_refs: crate::fx::HashSet<RefId>,
     /// The names the math text being planned binds (ADR 0088): a
     /// `<function>`'s formula binds its variables, which a free symbol of
     /// a formula an evaluation inlines there must not be. `None` where the
@@ -113,13 +132,16 @@ pub(in crate::compile) struct Arenas {
     /// A walk's result as walked, kept when a pass changes it in place
     /// (`ref_mut`).
     walked_before: HashMap<RefId, RefPlan>,
+    /// The references being walked, outermost first: a walk that reaches
+    /// one of them again (`<list name="l">$l[1]</list>`, #4579) is a cycle.
+    pub(in crate::compile) walking: Vec<WalkKey>,
 }
 
 impl Arenas {
     /// From now on the names are final: each reference's path is walked
     /// once, and a later plan of it is a copy.
     pub(in crate::compile) fn freeze_walks(&mut self) {
-        self.walks.get_or_insert_with(HashMap::new);
+        self.walks.get_or_insert_with(HashMap::default);
     }
 }
 
@@ -186,6 +208,20 @@ impl<'a> SourceReader<'a> {
     ) -> &'a [(RefId, ElemId)] {
         self.settled
             .value_responses
+            .get(&(t, e))
+            .map_or(&[], Vec::as_slice)
+    }
+
+    /// The `<repeat>`s written in a `<considerAsResponses>` of answer `e`
+    /// of template `t` (#3680): each repeat, its body template, and the
+    /// references its body makes, each with its response there.
+    pub(in crate::compile) fn considered_repeats_of(
+        &self,
+        t: TemplateId,
+        e: ElemId,
+    ) -> &'a [ConsideredRepeat] {
+        self.settled
+            .considered_repeats
             .get(&(t, e))
             .map_or(&[], Vec::as_slice)
     }
@@ -371,7 +407,7 @@ impl Arenas {
     /// from `extra_strings`. Equal text has equal ids.
     pub(in crate::compile) fn intern_literal(&mut self, dast: &Dast, text: &str) -> StrId {
         let ids = self.string_ids.get_or_insert_with(|| {
-            let mut ids = HashMap::new();
+            let mut ids = HashMap::default();
             for i in StrId::below(dast.strings.len()).rev() {
                 ids.insert(dast.strings.get(i).to_string(), i);
             }
@@ -445,6 +481,18 @@ impl Arenas {
         message: &str,
         args: BTreeMap<&'static str, String>,
     ) -> Warned {
+        self.warn_with_args(node, code, message, crate::diagnostics::texts(args))
+    }
+
+    /// [`Self::warn_with`], with values that may be lists, which the
+    /// caller joins in its own language (CORE-REQUESTS row 94).
+    pub(in crate::compile) fn warn_with_args(
+        &mut self,
+        node: NodeId,
+        code: &'static str,
+        message: &str,
+        args: crate::diagnostics::Args,
+    ) -> Warned {
         // A node planned twice (an extend's attribute, read again by its
         // planner) warns once.
         // A code of the current core's infos (`doenet-i…`) is reported as
@@ -484,6 +532,18 @@ impl Arenas {
         message: &str,
         args: BTreeMap<&'static str, String>,
     ) -> Warned {
+        self.warn_at_attribute_args(node, attr, code, message, crate::diagnostics::texts(args))
+    }
+
+    /// [`Self::warn_at_attribute`], with arguments that may be lists.
+    pub(in crate::compile) fn warn_at_attribute_args(
+        &mut self,
+        node: NodeId,
+        attr: &str,
+        code: &'static str,
+        message: &str,
+        args: crate::diagnostics::Args,
+    ) -> Warned {
         let mut d = Diagnostic::warning(code, Some(node), message.into());
         d.args = args;
         d.attribute = Some(attr.to_string());
@@ -496,6 +556,15 @@ impl Arenas {
             self.warnings.push(d);
         }
         Warned::raised()
+    }
+
+    /// A finding made whole (an accessibility one), reported once.
+    pub(in crate::compile) fn report(&mut self, d: Diagnostic) {
+        if !self.warnings.iter().any(|w| {
+            w.node == d.node && w.code == d.code && w.message == d.message && w.kind == d.kind
+        }) {
+            self.warnings.push(d);
+        }
     }
 
     /// An error about `node` that boxes nothing: what it names is built
