@@ -1141,9 +1141,10 @@ impl<'a> SourceReader<'a> {
     }
 
     /// A path too deep that ends on names of a math's or a number's
-    /// own (`$Q.x.latex`, `$Q.x.latex.text`, `$Q.x.value`): the path
-    /// before them, then its value's text or LaTeX (PROPERTIES-1.3,
-    /// #4417). A point has no `latex` or `text` prop of its own: `$Q.latex`
+    /// own (`$Q.x.latex`, `$Q.x.latex.text`, `$Q.x.value`), a number's
+    /// `number`, or a boolean's text (`$bl[3].text`, `$q[2].number`,
+    /// #4378): the path before them, then
+    /// its value's text or LaTeX (PROPERTIES-1.3, #4417). A point has no `latex` or `text` prop of its own: `$Q.latex`
     /// is its coordinates' (#2987). None where the path before them is no
     /// math, number or text, or a name after a text is no text's.
     fn walk_value_text(
@@ -1162,7 +1163,10 @@ impl<'a> SourceReader<'a> {
             .rev()
             .take_while(|&(&n, &part)| {
                 d.part_indices(part).next().is_none()
-                    && matches!(d.strings.get(n).trim(), "latex" | "text" | "value")
+                    && matches!(
+                        d.strings.get(n).trim(),
+                        "latex" | "text" | "value" | "number"
+                    )
             })
             .count();
         for k in 1..=trailing.min(names.len().saturating_sub(1)) {
@@ -1193,18 +1197,37 @@ impl<'a> SourceReader<'a> {
             }
             let of_text = match kind {
                 // A point's coordinates are the tuple of them.
-                ValueKind::Math | ValueKind::Number | ValueKind::Point => false,
+                ValueKind::Math | ValueKind::Number | ValueKind::Point | ValueKind::Boolean => {
+                    false
+                }
                 ValueKind::Text => true,
                 _ => return None,
             };
-            let mut text = of_text.then_some(ValueText { latex: false });
+            let boolean = kind == ValueKind::Boolean;
+            let as_text = |latex| ValueText {
+                latex,
+                boolean,
+                number: false,
+            };
+            let mut text = of_text.then_some(as_text(false));
             for &n in &names[names.len() - k..] {
                 match (d.strings.get(n).trim(), text) {
                     // A math's or a number's value is itself; a text's
                     // value or text is itself.
                     ("value", _) | ("text", Some(_)) => {}
-                    ("latex", None) => text = Some(ValueText { latex: true }),
-                    ("text", None) => text = Some(ValueText { latex: false }),
+                    // A number's number is itself (#4378).
+                    ("number", None) if kind == ValueKind::Number => {}
+                    // A math's number, as a math.
+                    ("number", None) if kind == ValueKind::Math => {
+                        text = Some(ValueText {
+                            latex: false,
+                            boolean: false,
+                            number: true,
+                        })
+                    }
+                    // A boolean has no LaTeX (#4378).
+                    ("latex", None) if !boolean => text = Some(as_text(true)),
+                    ("text", None) => text = Some(as_text(false)),
                     // A text has no LaTeX.
                     _ => return None,
                 }
@@ -1516,16 +1539,20 @@ impl<'a> SourceReader<'a> {
                         let entry_seq = self
                             .settled
                             .entry_responses
-                            .contains_key(&(cur_t, x))
-                            .then(|| {
-                                let name = if record.1 {
-                                    "submittedEntries"
-                                } else {
-                                    "responseEntries"
+                            .get(&(cur_t, x))
+                            .and_then(|items| {
+                                // Of booleans, the boolean entries.
+                                let booleans = items.first().is_some_and(|&q| {
+                                    self.ref_value_kind(ar, cur_t, q) == Some(ValueKind::Boolean)
+                                });
+                                let name = match (booleans, record.1) {
+                                    (false, true) => "submittedEntries",
+                                    (false, false) => "responseEntries",
+                                    (true, true) => "submittedFlags",
+                                    (true, false) => "responseFlags",
                                 };
                                 x_ty.shape().sequence_position(name)
                             })
-                            .flatten()
                             .or(several_seq);
                         // A text has no entries, and an entry's entry is
                         // none: an error at the reference (NAMES-1.3).

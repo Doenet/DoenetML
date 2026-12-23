@@ -508,16 +508,6 @@ steps:
           expect: { shows: "[1] 1, [4] 4" },
       }
     - { do: reload, expect: { shows: "[1] 1, [4] 4" } }
-expectedFailures:
-    cells:
-        ref: "#3819"
-        reason: "the value from literal text is fixed: the typed 4 snaps back to 2"
-        fails:
-            - 'after step 1 (typeMath): shows'
-            - 'after step 2 (reload): shows'
-            - 'after the load: unexpected warning cells-request-lands-nowhere at "<mathInput name=\"mi\">$v</mathInput>"'
-            - 'after step 1 (typeMath): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"mi\">$v</mathInput>"'
-            - 'after step 2 (reload): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"mi\">$v</mathInput>"'
 ```
 
 ```yaml case

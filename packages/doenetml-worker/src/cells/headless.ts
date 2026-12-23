@@ -615,7 +615,12 @@ function runAction(
     // A container's check-work button (`sectionWideCheckWork`: a
     // `<section>`, `<p>`, `<li>`, `<document>`, ...), which submits every
     // answer in it (#3675); the API refuses a component that has none.
-    if (actionName === "submitAllAnswers") return doc.submit(c);
+    // The document's, with section-wide check work its button, and without
+    // one every answer in it, as the JavaScript core's.
+    if (actionName === "submitAllAnswers") {
+        const result = doc.submit(c);
+        return !result.ok && type === "document" ? doc.submit() : result;
+    }
     // A drag of what a graph draws at an anchor (a text, a math, a number, a
     // label, an input, a button), by whichever name its renderer calls it:
     // a write of its anchor, which the core refuses where it has none.
@@ -642,12 +647,15 @@ function runAction(
         // entered, read as the input reads it from its editor (#3597), as
         // the cells bridge enters it; an edit made stale by a change of
         // `value` is `value` again. With text, the text is the value.
-        // A matrix input's box (`_matrixComponentInput`) is typed into as
-        // its renderer types into it: its keystrokes and its Enter are the
+        // A matrix input's box (`_matrixComponentInput`), and a fraction
+        // input's (`_fractionInputComponent`), is typed into as its
+        // renderer types into it: its keystrokes and its Enter are the
         // core's actions on it, which no request reaches (its value is not
         // writable).
         case "_matrixComponentInput.updateRawValue":
         case "_matrixComponentInput.updateValue":
+        case "_fractionInputComponent.updateRawValue":
+        case "_fractionInputComponent.updateValue":
             return rendererAction(doc, { componentIdx: c, actionName, args });
         // A spreadsheet is typed into as its renderer types into it: its
         // `changes` are the core's `onChange` on it, which writes the
