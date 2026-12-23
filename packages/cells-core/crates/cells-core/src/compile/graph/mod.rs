@@ -358,6 +358,10 @@ pub(crate) struct TemplateGraph {
     /// The counted values' nodes (ADR 0028); a node may be listed more
     /// than once.
     pub(crate) counted: Vec<GraphNode>,
+    /// The spreadsheet cells a later cell at their place displaces, where
+    /// every build places them alike: nothing in their spreadsheet is
+    /// looked through.
+    pub(crate) displaced_cells: Vec<NodeId>,
     /// The nodes whose plan gives a document constant if they are one.
     pub(crate) document: Vec<GraphNode>,
     /// The symbolic templates, by [`GraphOp::Template`].

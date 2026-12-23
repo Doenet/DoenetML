@@ -502,6 +502,46 @@ impl RequestEngine<'_> {
                         None => false,
                     }
                 }
+                // The texts an item of a text names (a `selectMultiple`
+                // choice input bound to a text, choiceInput.bind): the
+                // texts whose bits are set, in order, joined by `, `,
+                // written to the text; a number that is no set of the
+                // places refused.
+                Op::Sym(_, _, s, start)
+                    if matches!(
+                        self.program.syms[s.index()].kind,
+                        SymKind::TextItemsNamed { .. }
+                    ) =>
+                {
+                    let SymKind::TextItemsNamed { n } = self.program.syms[s.index()].kind else {
+                        unreachable!("matched above")
+                    };
+                    let inputs = self.program.operands_at(start, 1 + n as usize);
+                    let d = desired[0].expect("the first output is asked: checked above");
+                    let whole = d.fract() == 0.0 && d >= 0.0 && d < 2f64.powi(i32::from(n));
+                    let named: Option<Vec<String>> = whole
+                        .then(|| {
+                            let texts = self.sym.texts.as_ref()?;
+                            Some(
+                                (0..n as usize)
+                                    .filter(|&i| (d / 2f64.powi(i as i32)).floor() % 2.0 == 1.0)
+                                    .map(|i| {
+                                        let x = self.value_after(inputs[1 + i]);
+                                        texts.get(x).unwrap_or("").to_string()
+                                    })
+                                    .collect(),
+                            )
+                        })
+                        .flatten();
+                    match (named, self.sym.texts.as_mut()) {
+                        (Some(named), Some(texts)) => {
+                            let joined = texts.intern(&named.join(", "));
+                            produced.write(inputs[0], joined);
+                            true
+                        }
+                        _ => false,
+                    }
+                }
                 // A subset of the reals: the desired subset, as the
                 // subset writes it, to what it reads (`<subsetOfReals>`).
                 Op::Sym(_, _, s, start)
