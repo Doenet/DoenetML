@@ -73,6 +73,43 @@ expectedFailures:
             - "after step 2 (close): shows"
 ```
 
+### solution.display-mode: the host's display mode opens every solution, or draws none
+
+**Statement.** How a host lets a reader open a solution is the host's `solutionDisplayMode`
+(PLACEMENT-1.5's exceptions), which a case sets in its `flags`. With `button`, the default, a
+solution is as `solution.open` states. With `displayed`, every solution is drawn open from the load,
+its content shown, and a reload keeps it so. With `none`, no solution is drawn, so a reader can't
+open one, and its content is never shown. How `buttonRequirePermission` asks the host is the
+host's, which a case can't give.
+
+```yaml case
+name: with the button mode, a solution opens and closes as it does by default
+flags: { solutionDisplayMode: button }
+doenetML: <p>q</p><solution name="sol"><p>A</p></solution>
+expect: { shows: q, renders: { sol: { heading: Solution, open: false } } }
+steps:
+    - { do: open, name: sol, expect: { shows: q A, renders: { sol: { open: true } } } }
+    - { do: close, name: sol, expect: { shows: q, renders: { sol: { open: false } } } }
+```
+
+```yaml case
+name: with the displayed mode, a solution is open from the load, its content shown
+flags: { solutionDisplayMode: displayed }
+doenetML: <p>q</p><solution name="sol"><p>A</p></solution>
+expect: { shows: q A, renders: { sol: { heading: Solution, open: true } } }
+steps:
+    - { do: reload, expect: { shows: q A, renders: { sol: { open: true } } } }
+```
+
+```yaml case
+name: with the none mode, a solution's content is never shown
+flags: { solutionDisplayMode: none }
+doenetML: <p>q</p><solution name="sol"><p>A</p></solution>
+expect: { shows: q }
+steps:
+    - { do: reload, expect: { shows: q } }
+```
+
 ## Extending
 
 ### solution.extend: a solution made by `extend` opens and closes on its own, and shows the same content
