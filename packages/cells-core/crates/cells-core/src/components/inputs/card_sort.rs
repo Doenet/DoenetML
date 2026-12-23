@@ -73,6 +73,12 @@ component! {
         disabled: by_planner { rendered, read_by_action, boolean },
         handGraded: by_planner { boolean, read_by_action },
         responded: by_planner { boolean },
+        // Whether it shows its correctness and colors it
+        // (answer.show-correctness, answer.color-correctness): its own,
+        // else its container's (INHERITANCE-1.5).
+        showCorrectness: by_planner { boolean, rendered },
+        colorCorrectness: by_planner { boolean, rendered },
+        colorCorrectnessWritten: by_planner { private, boolean },
     }
     alternate_names {
         // The current core's names.
@@ -81,6 +87,8 @@ component! {
         poolLabel: premisesLabel,
         pilesLabel: responsesLabel,
     }
+    // What its Check Work button says, as written.
+    presentation { submitLabel }
     attributes {
         // Random piles of the right sizes would earn half credit or more
         // on average: all or nothing unless told otherwise.
@@ -94,6 +102,8 @@ component! {
         maxNumAttempts: Value,
         disabled: Flag(false),
         handGraded: Flag(false),
+        showCorrectness: OptFlag,
+        colorCorrectness: OptFlag,
     }
     actions {
         submitAnswer: submit,
@@ -124,18 +134,22 @@ pub(crate) mod card {
         props {
             hide: display,
             // Its content's text joined, as a premise's shows.
-            text: by_planner { text },
+            text: by_planner { text, derived },
         }
         planner: Plan(plan),
     }
 
-    /// Its text: its children's, joined.
+    /// Its text, its content's joined, where the document reads it (ADR 0127).
     fn plan(ctx: &mut PlanCtx<'_, '_>) -> crate::error::Result<ElemWiring> {
         let mut wiring = ElemWiring::of(ctx.component_type());
-        let text = ctx
-            .children_joined(&mut wiring)?
-            .unwrap_or(Source::Leaf(Leaf::GivenText(None)));
-        wiring.set_planned(Planned { text: text.into() });
+        let text = if ctx.reads_prop("text") {
+            ctx.children_joined(&mut wiring)?
+                .unwrap_or(Source::Leaf(Leaf::GivenText(None)))
+                .into()
+        } else {
+            Wire::absent()
+        };
+        wiring.set_planned(Planned { text });
         Ok(wiring)
     }
 }
@@ -352,10 +366,14 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         Vec::new()
     };
     let empty = wiring.hidden(Source::constant(0.0));
+    let correctness = ctx.correctness(
+        (attrs.showCorrectness, attrs.colorCorrectness),
+        (at.showCorrectness, at.colorCorrectnessWritten),
+    );
     let (item_feedback, num_item_feedback) = item_feedback(
-        ctx,
         &mut wiring,
         ItemFeedbackOf {
+            shows: correctness.show.clone(),
             show,
             check,
             order: shuffled.then_some(order.as_slice()),
@@ -397,6 +415,9 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         disabled: Source::computed(OpSpec::Max, vec![disabled_attr, out_of_attempts]).into(),
         handGraded: bool_wire(hand_graded),
         responded: Wire::own(at.responseHasBeenSubmitted),
+        showCorrectness: correctness.show.into(),
+        colorCorrectness: correctness.color.into(),
+        colorCorrectnessWritten: correctness.color_written.into(),
     });
     Ok(wiring)
 }

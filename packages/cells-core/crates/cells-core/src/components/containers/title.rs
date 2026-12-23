@@ -20,6 +20,10 @@ component! {
     props {
         value: by_planner { text },
     }
+    alternate_names {
+        // The current core's name for its text.
+        text: value,
+    }
     planner: Plan(plan),
 }
 
@@ -37,6 +41,20 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     };
     wiring.set_planned(Planned { value });
     Ok(wiring)
+}
+
+/// What a `title` prop reads where its `<title>` child decides it: that
+/// child's text, as written when literal, else joined in the tick; else
+/// `default`.
+pub(crate) fn of_child(ctx: &mut PlanCtx<'_, '_>, default: &str) -> Source {
+    match ctx.kept_child_text(crate::components::ComponentType::Title) {
+        Some(Some(child)) => Source::Leaf(Leaf::GivenText(Some(ctx.intern(&child)))),
+        Some(None) => match ctx.kept_child(crate::components::ComponentType::Title) {
+            Some(title) => title.port(VALUE),
+            None => Source::absent(),
+        },
+        None => Source::Leaf(Leaf::GivenText(Some(ctx.intern(default)))),
+    }
 }
 
 #[cfg(all(test, feature = "testing"))]

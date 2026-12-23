@@ -499,7 +499,7 @@ pub(crate) fn presentation(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
     );
     out.insert(
         "shortDescription".into(),
-        input_short_description(r.doc, c).into(),
+        input_short_description(r, c).into(),
     );
     // A `<label for>` written apart from it names it (#2927): drawn where
     // it is written, its text is the input's accessible name.
@@ -665,7 +665,9 @@ pub(crate) fn record_all(r: &mut Reader<'_>, c: CompIdx) {
     }
 }
 
-/// The last `<label>` whose `forObject` names `c`.
+/// The last `<label>` whose `forObject` names `c`, outside a legend: one
+/// in a `<legend>` labels its entry there, not the object (as the current
+/// core's legend alone reads `forObject`).
 pub(crate) fn label_for_object(doc: &Document, c: CompIdx) -> Option<CompIdx> {
     let at = crate::components::containers::label::FOR_OBJECT;
     // The links are few: read them, not every component.
@@ -674,7 +676,20 @@ pub(crate) fn label_for_object(doc: &Document, c: CompIdx) -> Option<CompIdx> {
         .iter()
         .filter(|&&(k, a, t)| t == c && a == at && is_tag(doc, k, "label"))
         .map(|&(k, _, _)| k)
+        .filter(|&k| !in_legend(doc, k))
         .last()
+}
+
+/// Whether `c` is written in a `<legend>`.
+fn in_legend(doc: &Document, c: CompIdx) -> bool {
+    let mut p = doc.parent(c);
+    while let Some(at) = p {
+        if is_tag(doc, at, "legend") {
+            return true;
+        }
+        p = doc.parent(at);
+    }
+    false
 }
 
 fn label_of(r: &mut Reader<'_>, c: CompIdx) -> String {
@@ -788,6 +803,10 @@ pub(crate) fn label_value(r: &mut Reader<'_>, c: CompIdx) -> String {
                     format!("\\({}\\)", r.md_latex(k))
                 } else if is_tag(doc, k, "math") {
                     format!("\\({}\\)", r.math_latex(k))
+                } else if is_tag(doc, k, "point") {
+                    // Its coordinates as math (`$p.coords`), as the current
+                    // core's label typesets them.
+                    format!("\\({}\\)", super::graph::point_latex(r, k))
                 } else if is_tag(doc, k, "mathValue")
                     && let Some(cell) = prop_cell(doc, k, "value")
                     && doc.value_types.get(cell.index()) == Some(&crate::program::ValueType::Math)
@@ -859,11 +878,12 @@ fn name_as_label(doc: &Document, c: CompIdx) -> String {
 
 /// An input's short description: its own, or the answer's for the input
 /// an answer makes.
-fn input_short_description(doc: &Document, c: CompIdx) -> String {
+fn input_short_description(r: &mut Reader<'_>, c: CompIdx) -> String {
+    let doc = r.doc;
     // A `<shortDescription>` child, the last one, as the answer's below
     // (#2927), else its attribute.
     if let Some(&k) = children_of_type(doc, c, "shortDescription").last() {
-        return doc.rendered_text(k);
+        return super::rest::shown_text(r, k);
     }
     if let Some(own) = doc.attr_text(c, "shortDescription") {
         return own;
@@ -878,7 +898,7 @@ fn input_short_description(doc: &Document, c: CompIdx) -> String {
         && is_tag(doc, parent, "answer")
     {
         return match kept_child(doc, parent, "shortDescription") {
-            Some(k) => doc.rendered_text(k),
+            Some(k) => super::rest::shown_text(r, k),
             None => doc
                 .attr_text(parent, "shortDescription")
                 .unwrap_or_default(),

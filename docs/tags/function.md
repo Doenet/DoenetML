@@ -715,17 +715,6 @@ doenetML: |
 expect:
     showsOf:
         - { name: p, shows: "thick blue | thick blue function | red | thin blue | blue" }
-expectedFailures:
-    cells:
-        ref: "#2983"
-        reason: "the style descriptions are unknown properties: an error box for each"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$a.styleDescription"'
-            - 'after the load: unexpected error cells-unknown-prop at "$a.styleDescriptionWithNoun"'
-            - 'after the load: unexpected error cells-unknown-prop at "$b.styleDescription"'
-            - 'after the load: unexpected error cells-unknown-prop at "$c.styleDescription"'
-            - 'after the load: unexpected error cells-unknown-prop at "$d.styleDescription"'
 ```
 
 ```yaml case
@@ -739,14 +728,6 @@ doenetML: |
 expect:
     showsOf:
         - { name: p, shows: "thin dashed green | thin dashed green function" }
-expectedFailures:
-    cells:
-        ref: "#2983"
-        reason: "the style descriptions are unknown properties: an error box for each"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$f.styleDescription"'
-            - 'after the load: unexpected error cells-unknown-prop at "$f.styleDescriptionWithNoun"'
 ```
 
 ## In other tags

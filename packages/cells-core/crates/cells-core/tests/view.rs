@@ -3415,6 +3415,39 @@ fn a_click_on_an_extend_is_its_own() {
     assert_eq!(doc.value("n", "value"), Some(1.0));
 }
 
+/// A point's coordinates in its own label (`$p.coords`) are sent as math,
+/// as the current core's label typesets them, not as text.
+#[test]
+fn a_point_in_a_label_is_sent_as_its_coordinates_latex() {
+    let doc = load(
+        r#"<graph><point name="p"><constrainToGrid xOffset="0.5" yOffset="0.5"/><label>$p.coords</label></point></graph>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let p = props(element(&root, &v, &doc, "p"));
+    assert_eq!(
+        p["labelForGraph"],
+        Value::String("\\(\\left( 0.5, 0.5 \\right)\\)".into())
+    );
+    assert_eq!(p["labelHasLatex"], Value::Bool(true));
+}
+
+/// A `<label forObject>` in a legend labels the object's entry there, not
+/// the object: it isn't drawn beside the object too, as the current core's
+/// legend alone reads `forObject`.
+#[test]
+fn a_legend_label_for_an_object_is_not_its_own_label() {
+    let doc = load(
+        r#"<graph><point name="P">(1,2)</point><legend name="lg"><label forObject="$P">a point</label></legend></graph>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let p = props(element(&root, &v, &doc, "P"));
+    assert_eq!(p.get("labelForGraph"), None, "{p:?}");
+    let legend = serde_json::to_string(&props(element(&root, &v, &doc, "lg"))).unwrap();
+    assert!(legend.contains("a point"), "{legend}");
+}
+
 /// The elements a paragraph draws its references as: each one's name and
 /// its LaTeX.
 fn drawn_as(doc: &Document, name: &str) -> Vec<(String, String)> {
@@ -3648,6 +3681,109 @@ fn a_math_inputs_typed_latex_comes_back_after_a_reload() {
     let p = props(element(&root, &v, &fresh, "mi"));
     assert_eq!(p["rawRendererValue"], p["latex"]);
     assert_eq!(p["text"], "y");
+}
+
+/// CORE-REQUESTS row 22: `maskLabel` on a graphical object and on a
+/// label drawn alone, a stand-alone label's `anchor` read by reference,
+/// and a curve's `<bezierControls alwaysVisible>`, each loading quietly
+/// and sent as the current core sends it.
+#[test]
+fn a_masked_label_an_anchored_label_and_always_visible_controls_are_sent() {
+    let doc = load(
+        r#"<graph decorative>
+             <point name="P" maskLabel>(1,2)<label>A</label></point>
+             <line name="L" maskLabel through="(0,0) (1,1)"><label>L</label></line>
+             <point name="Q">(3,4)<label>B</label></point>
+             <label name="l" maskLabel anchor="(1,2)">hi</label>
+             <curve name="c" through="(0,0) (1,1) (2,0)"><bezierControls alwaysVisible/></curve>
+             <curve name="d" through="(0,0) (1,1) (2,0)"/>
+           </graph>
+           <p name="t">$l.anchor</p>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    let t = doc.resolve_path("t").unwrap();
+    assert_eq!(doc.rendered_text(t), "(1, 2)");
+    let (v, root) = view(&doc, DisplayFlags::default());
+    for name in ["P", "L", "l"] {
+        assert_eq!(
+            props(element(&root, &v, &doc, name))["maskLabel"],
+            true,
+            "{name}"
+        );
+    }
+    assert!(
+        props(element(&root, &v, &doc, "Q"))
+            .get("maskLabel")
+            .is_none()
+    );
+    assert_eq!(
+        props(element(&root, &v, &doc, "l"))["numericalAnchor"],
+        serde_json::json!([1.0, 2.0])
+    );
+    assert_eq!(
+        props(element(&root, &v, &doc, "c"))["bezierControlsAlwaysVisible"],
+        true
+    );
+    assert!(
+        props(element(&root, &v, &doc, "d"))
+            .get("bezierControlsAlwaysVisible")
+            .is_none()
+    );
+}
+
+/// A reference that is a math over a number (a segment's length, CORE-
+/// REQUESTS row 117) is rounded inside an `<m>` and a label's LaTeX as it is
+/// drawn on its own, and as a number referred to there is.
+#[test]
+fn a_math_over_a_number_in_notation_is_rounded_as_drawn() {
+    let doc = load(
+        r#"<graph><legend name="lg"><label><m>A = $sideA.length</m></label></legend><lineSegment name="sideA" endpoints="(1,2) (3,4)" /></graph>
+<p><m name="m1">A = $sideA.length</m></p><p name="p1">$sideA.length</p><p><m name="m2">$n</m></p><number name="n">2.8284271247461903</number>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    assert_eq!(props(element(&root, &v, &doc, "m1"))["latex"], "A = 2.83");
+    assert_eq!(props(element(&root, &v, &doc, "m2"))["latex"], "2.83");
+    let p1 = element(&root, &v, &doc, "p1");
+    let shown = serde_json::to_string(&root.elements).unwrap();
+    assert!(shown.contains(r#""latex":"2.83""#), "{p1:?}");
+    let lg = props(element(&root, &v, &doc, "lg"));
+    assert_eq!(
+        lg["legendElements"][0]["label"]["value"], r"\(A = 2.83\)",
+        "{lg:?}"
+    );
+}
+
+/// A graph's short description that names a point is sent again when the
+/// point moves: the view reads what its text shows (CORE-REQUESTS row 69).
+#[test]
+fn a_short_description_naming_a_point_follows_it() {
+    let mut doc = load(
+        r#"<graph name="g"><shortDescription>A graph of the point $p</shortDescription><point name="p"/></graph>"#,
+    )
+    .unwrap();
+    let (mut v, root) = view(&doc, DisplayFlags::default());
+    let g = doc.resolve_path("g").unwrap();
+    let id = v.id_of(g).unwrap();
+    assert_eq!(
+        props(&root.elements[&id])["shortDescription"],
+        "A graph of the point (0, 0)"
+    );
+    let p = doc.resolve_path("p").unwrap();
+    let x = doc.prop_cells(p, "x").unwrap()[0];
+    let tick = doc.request(&[Request {
+        cell: x,
+        value: 3.0,
+    }]);
+    let diff = v.after_tick(&doc, &tick);
+    let changed = &diff.elements[&id];
+    let said = match (&changed.changed_state, &changed.new_flat_dast_element) {
+        (Some(state), _) => state["shortDescription"].clone(),
+        (None, Some(whole)) => props(whole)["shortDescription"].clone(),
+        _ => panic!("the graph changes"),
+    };
+    assert_eq!(said, Value::from("A graph of the point (3, 0)"));
 }
 
 /// A function in text that nothing else reads is drawn as its formula

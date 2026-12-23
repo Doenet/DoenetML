@@ -2,9 +2,9 @@
   "cells": 1521,
   "changed": 1001,
   "instructions": 1000,
-  "kept_bytes": 419244,
-  "load_allocs": 99033,
-  "load_bytes": 24750556,
-  "load_peak_bytes": 4962649,
+  "kept_bytes": 419336,
+  "load_allocs": 99036,
+  "load_bytes": 24511888,
+  "load_peak_bytes": 4819547,
   "tick_bytes": 8804
 }

@@ -103,7 +103,10 @@ impl<'a> Planning<'a> {
             ports.initialEntry8,
         ];
         let initial = if n == 1 {
-            Source::computed(OpSpec::Sym(SymKind::NumberAsMath), vec![entry_ports[0]])
+            Source::computed(
+                OpSpec::Sym(SymKind::NumberAsMath { writes: false }),
+                vec![entry_ports[0]],
+            )
         } else {
             Source::computed(
                 OpSpec::Sym(SymKind::Tuple {

@@ -148,4 +148,12 @@ spec! {
         act("ans", "submitAnswer")
         expect { "ans.creditAchieved" = 1 }
     }
+
+    // `matrix` is its value, as the current core's.
+    case "its matrix is its value" {
+        doenet r#"<matrixInput name="mi" prefill="(a,b)"/><math name="m">$mi.matrix</math><math name="v">$mi.value</math>"#;
+        expect { "m.expr" = "[[a], [b]]", "v.expr" = "[[a], [b]]" }
+        request { "mi[1][1][1].expr" = "c" }
+        expect { "m.expr" = "[[c], [b]]", "v.expr" = "[[c], [b]]" }
+    }
 }

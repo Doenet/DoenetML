@@ -195,13 +195,15 @@ impl Engine {
     /// dropped and its `\tag{n}` written after it as ` (n)`, the rows'
     /// texts joined by `\\` and a line break; each read as math and
     /// written as a math's text is, numbers' subscripts and superscripts in
-    /// Unicode. LaTeX that is no math is itself, as the current core hands
-    /// it back.
+    /// Unicode. A word holding a digit (`x2y`) is one symbol, as the
+    /// current core's `latexToMathFactory` reads it. LaTeX that is no math
+    /// is itself, as the current core hands it back.
     pub fn notation_text(&self, latex: &str, rows: bool) -> String {
         let display = super::Display::default();
         let text_of = |latex: &str| -> Option<String> {
             let mut p = me::LatexToAst::new(latex_options());
-            let e = p.convert(latex).ok().map(me::expr::flatten)?;
+            let wrapped = super::latex_input::wrap_words(latex, true, false);
+            let e = p.convert(&wrapped).ok().map(me::expr::flatten)?;
             Some(display.text(&e))
         };
         let blanked = latex.replace(super::MATH_BLANK_LATEX, "\u{ff3f}");
@@ -232,14 +234,16 @@ impl Engine {
     }
 
     /// The expression `latex` is, read as LaTeX, stored once: a `<text
-    /// isLatex>`'s `math` (#2988). LaTeX that is no math is the blank
-    /// expression, as [`Engine::math_of_text`]'s text is.
+    /// isLatex>`'s `math` (#2988), a word holding a digit (`x2y`) one
+    /// symbol, as the current core's `latexToMathFactory` reads it. LaTeX
+    /// that is no math is the blank expression, as
+    /// [`Engine::math_of_text`]'s text is.
     pub fn math_of_latex(&mut self, latex: &str) -> Handle {
         let e = if latex.trim().is_empty() {
             Expr::Blank
         } else {
             let mut p = me::LatexToAst::new(latex_options());
-            p.convert(latex)
+            p.convert(&super::latex_input::wrap_words(latex, true, false))
                 .map(me::expr::flatten)
                 .unwrap_or(Expr::Blank)
         };
@@ -530,6 +534,38 @@ impl Engine {
             Grid::One(e) => me::Mat::new(1, 1, vec![e.clone()]),
         };
         let e = m.map(Expr::Matrix).unwrap_or(Expr::Blank);
+        self.push(e)
+    }
+
+    /// The list of `h`'s rows, read as [`Engine::as_matrix`] reads it,
+    /// each a matrix of one row; with `cols`, of its columns, each a matrix
+    /// of one column: a matrix's `rows` and `columns` (CORE-REQUESTS row
+    /// 73).
+    pub fn matrix_lines(&mut self, h: Handle, cols: bool) -> Handle {
+        let m = self.as_matrix(h);
+        let lines = match &self.exprs[m.index()] {
+            Expr::Matrix(m) => {
+                let (r, c) = (m.rows(), m.cols());
+                let at = |i: u32, j: u32| m.entries()[(i * c + j) as usize].clone();
+                if cols {
+                    (0..c)
+                        .map(|j| me::Mat::new(r, 1, (0..r).map(|i| at(i, j)).collect()))
+                        .collect::<Vec<_>>()
+                } else {
+                    (0..r)
+                        .map(|i| me::Mat::new(1, c, (0..c).map(|j| at(i, j)).collect()))
+                        .collect()
+                }
+            }
+            _ => Vec::new(),
+        };
+        let e = Expr::Seq(
+            me::expr::SeqKind::List,
+            lines
+                .into_iter()
+                .map(|l| l.map(Expr::Matrix).unwrap_or(Expr::Blank))
+                .collect(),
+        );
         self.push(e)
     }
 

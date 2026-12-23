@@ -158,9 +158,12 @@ fn unread_attributes(
         // `fixed` and `fixLocation` on what only its owner reads (a point's
         // constraint, a curve's controls): accepted, holding nothing, as in
         // the current core, where every type takes them; nothing writes
-        // through such an element.
-        let of_owned = match ty.filter(|k| k.only_in_owner()) {
-            Some(_) => &crate::components::HOLD_PROPS[..crate::components::DISABLED],
+        // through such an element. A point's constraint takes `hide` so
+        // too, as nothing draws it (ADR 0133); a curve's controls do not,
+        // whose `hide` hides them (`hiddenControls`).
+        let of_owned: &[&str] = match ty.filter(|k| k.only_in_owner()) {
+            Some(k) if k.def().flags.owner_reads_hide => &["fixed", "fixLocation"],
+            Some(_) => &["fixed", "fixLocation", "hide"],
             None => &[],
         };
         crate::components::PRESENTATION_ATTRS
@@ -344,13 +347,11 @@ fn renamed_attributes(dast: &Dast, n: NodeId, tag: &str, out: &mut Vec<Diagnosti
         let mut d = Diagnostic::warning(code, Some(n), message);
         // At the old attribute (DIAGNOSTICS-2.4).
         d.attribute = Some(name.to_string());
-        d.args = [
+        d.args = crate::diagnostics::texts([
             ("from", old.to_string()),
             ("to", new.to_string()),
             ("component", tag.to_string()),
-        ]
-        .into_iter()
-        .collect();
+        ]);
         out.push(d);
     }
 }

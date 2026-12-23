@@ -122,6 +122,8 @@ pub struct Program {
     pub memo_len: usize,
     /// Compiled curves that `SampleTape` instructions run.
     pub tapes: Vec<crate::sym::tape::Tape>,
+    /// The words `StyleText` instructions pick among (ADR 0126).
+    pub(crate) style_texts: Vec<crate::style::describe::StyleTexts>,
     /// The cells a `fixed` holds, each with its flag cells: a request on
     /// one is dropped while any of its flags is anything but exactly 0 (a
     /// NaN flag, a missing referent, holds). Forward evaluation is
@@ -270,6 +272,7 @@ impl Program {
                 vecs,
                 memo_len,
                 tapes: Vec::new(),
+                style_texts: Vec::new(),
                 holds: Holds::default(),
             });
         }
@@ -331,6 +334,7 @@ impl Program {
             vecs,
             memo_len,
             tapes: Vec::new(),
+            style_texts: Vec::new(),
             holds: Holds::default(),
         })
     }
@@ -428,6 +432,18 @@ impl Program {
             if let SymKind::SampleTape { tape } = kind {
                 let stack = &mut state.tape_stack;
                 run_tape(&self.tapes[tape.index()], cells, inputs, outs, stack);
+            } else if let SymKind::StyleText { list } = kind {
+                let v = |k: usize| inputs.get(k).map_or(f64::NAN, |c| cells[c.index()]);
+                let filled = v(1);
+                let text = self.style_texts[list as usize].pick(
+                    v(0),
+                    filled != 0.0 && !filled.is_nan(),
+                    v(2),
+                );
+                outs[0] = match sym.texts.as_mut() {
+                    Some(t) => t.intern(&text),
+                    None => f64::NAN,
+                };
             } else if kind.reads_text() {
                 run_text(sym.engine, sym.texts.as_mut(), kind, cells, inputs, outs);
             } else {
@@ -444,6 +460,25 @@ impl Program {
                 }
             }
             None => cells[out..out + n_out].copy_from_slice(outs),
+        }
+    }
+
+    /// Make the words of each `StyleText` again from `tables`, and forget
+    /// what each last ran on in `state`, so the next run picks again
+    /// (ADR 0126: a reader's styles, given after the load).
+    pub(crate) fn restyle(&mut self, tables: &crate::style::StyleTables, state: &mut SymState) {
+        for texts in &mut self.style_texts {
+            *texts = texts.remade(tables);
+        }
+        for instr in &self.instrs {
+            if let Op::Sym(n, _, s, _) = instr.op
+                && let SymKind::StyleText { .. } = self.syms[s.index()].kind
+            {
+                let memo = self.syms[s.index()].memo.index();
+                for m in &mut state.memo[memo..memo + n as usize] {
+                    *m = NEVER;
+                }
+            }
         }
     }
 
@@ -676,7 +711,7 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
             };
             out[0] = if yes { 1.0 } else { 0.0 };
         }
-        SymKind::NumberAsMath => {
+        SymKind::NumberAsMath { .. } => {
             out[0] = if is_missing(v(0)) {
                 MISSING
             } else {
@@ -849,6 +884,7 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
             out[0] = handle(v(0)).map_or(f64::NAN, |h| engine.fraction_part(h, den).to_value());
         }
         SymKind::SampleTape { .. } => unreachable!("tapes run in step_sym"),
+        SymKind::StyleText { .. } => unreachable!("style texts run in step_sym"),
         // math-operators group
         SymKind::SolveEquations => {
             let var = handle(v(1))
@@ -880,6 +916,12 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
         SymKind::AsMatrix => {
             out[0] = match handle(v(0)) {
                 Some(h) => engine.as_matrix(h).to_value(),
+                None => v(0),
+            };
+        }
+        SymKind::MatrixLines { cols } => {
+            out[0] = match handle(v(0)) {
+                Some(h) => engine.matrix_lines(h, cols).to_value(),
                 None => v(0),
             };
         }
@@ -1097,7 +1139,10 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
                     let expr = cells[pair[0].index()];
                     let value = pair.get(1).map_or(f64::NAN, |c| cells[c.index()]);
                     match handle(expr) {
-                        Some(h) => h,
+                        // One the engine holds; a cell that holds no
+                        // expression is the blank, never read as one.
+                        Some(h) if h.index() < engine.len() => h,
+                        Some(_) => engine.blank(),
                         None if !value.is_nan() => engine.num(value),
                         None => engine.blank(),
                     }

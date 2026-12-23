@@ -1,20 +1,20 @@
 {
     "summary": {
-        "attribute_errors": 19,
+        "attribute_errors": 56,
         "attributes": 4865,
         "deferred": ["doenetML (#4057)"],
         "deferred_properties": 269,
         "missing_by_kind": {
-            "attribute echo": 104,
-            "computed": 1366,
+            "attribute echo": 99,
+            "computed": 1247,
             "meta": 64,
             "style": 293
         },
-        "missing_properties": 1827,
+        "missing_properties": 1703,
         "probed_tags": 269,
         "properties": 6164,
         "property_errors": 15,
-        "refused_attributes": 1111,
+        "refused_attributes": 1088,
         "schema_tags_not_in_cells": ["else", "asList", "response"],
         "shared_tags": 269,
         "unnamed_tags": [
@@ -128,16 +128,13 @@
             ]
         },
         "angle": {
+            "attribute_errors": [
+                "fillOpacity: cells-bad-style-value",
+                "fillPatternOpacity: cells-bad-style-value"
+            ],
             "attributes": 26,
             "missing": {
-                "computed": [
-                    "label",
-                    "displayDigits",
-                    "displayDecimals",
-                    "displaySmallAsZero",
-                    "padZeros",
-                    "avoidScientificNotation"
-                ]
+                "computed": ["label"]
             },
             "properties": 25,
             "refused": ["disabled", "maskLabel"]
@@ -320,11 +317,6 @@
                 "colorAnswersSeparately",
                 "submitLabel",
                 "displayDigitsForCreditAchieved",
-                "includeAutoName",
-                "includeAutoNumber",
-                "noAutoTitle",
-                "includeAutoNameIfNoTitle",
-                "includeAutoNumberIfNoTitle",
                 "asList",
                 "level",
                 "completedColorRequiresCredit"
@@ -361,21 +353,21 @@
             "attributes": 8,
             "missing": {},
             "properties": 9,
-            "refused": ["hide", "disabled"],
+            "refused": ["disabled"],
             "unnamed": true
         },
         "attractToConstraint": {
             "attributes": 7,
             "missing": {},
             "properties": 8,
-            "refused": ["hide", "disabled"],
+            "refused": ["disabled"],
             "unnamed": true
         },
         "attractToGrid": {
             "attributes": 16,
             "missing": {},
             "properties": 17,
-            "refused": ["hide", "disabled", "dz", "zOffset", "zThreshold"],
+            "refused": ["disabled", "dz", "zOffset", "zThreshold"],
             "unnamed": true
         },
         "award": {
@@ -405,11 +397,6 @@
             "missing": {
                 "computed": [
                     "label",
-                    "displayDigits",
-                    "displayDecimals",
-                    "displaySmallAsZero",
-                    "padZeros",
-                    "avoidScientificNotation",
                     "numDimensions",
                     "variables",
                     "equation",
@@ -495,7 +482,7 @@
         "booleanInput": {
             "attributes": 15,
             "missing": {
-                "computed": ["shortDescription", "focused", "anchor", "text"],
+                "computed": ["shortDescription", "focused", "anchor"],
                 "meta": ["draggable"]
             },
             "properties": 20,
@@ -526,36 +513,26 @@
         },
         "caption": {
             "attributes": 6,
-            "missing": {
-                "computed": ["text"]
-            },
+            "missing": {},
             "properties": 8,
             "refused": []
         },
         "card": {
             "attributes": 6,
-            "missing": {
-                "computed": ["text"]
-            },
+            "missing": {},
             "properties": 8,
             "refused": []
         },
         "cardSort": {
             "attributes": 22,
             "missing": {
-                "attribute echo": [
-                    "disableAfterCorrect",
-                    "displayDigitsForResponses",
-                    "displayDigitsForCreditAchieved",
-                    "labelIsName"
-                ],
+                "attribute echo": ["displayDigitsForCreditAchieved"],
                 "computed": [
                     "submitLabel",
                     "showCorrectness",
                     "label",
                     "numSubmittedResponses",
-                    "shortDescription",
-                    "responseOrder"
+                    "shortDescription"
                 ],
                 "style": ["colorCorrectness"]
             },
@@ -762,15 +739,14 @@
             "refused": []
         },
         "circle": {
+            "attribute_errors": [
+                "fillOpacity: cells-bad-style-value",
+                "fillPatternOpacity: cells-bad-style-value"
+            ],
             "attributes": 38,
             "missing": {
                 "computed": [
                     "label",
-                    "displayDigits",
-                    "displayDecimals",
-                    "displaySmallAsZero",
-                    "padZeros",
-                    "avoidScientificNotation",
                     "hideOffGraphIndicator",
                     "parMax",
                     "parMin"
@@ -931,11 +907,6 @@
             "missing": {
                 "computed": [
                     "label",
-                    "displayDigits",
-                    "displayDecimals",
-                    "displaySmallAsZero",
-                    "padZeros",
-                    "avoidScientificNotation",
                     "preserveSimilarity",
                     "allowDilation",
                     "verticesDraggable",
@@ -1039,35 +1010,35 @@
             "attributes": 7,
             "missing": {},
             "properties": 8,
-            "refused": ["hide", "disabled"],
+            "refused": ["disabled"],
             "unnamed": true
         },
         "constrainToGraph": {
             "attributes": 7,
             "missing": {},
             "properties": 8,
-            "refused": ["hide", "disabled"],
+            "refused": ["disabled"],
             "unnamed": true
         },
         "constrainToGrid": {
             "attributes": 12,
             "missing": {},
             "properties": 13,
-            "refused": ["hide", "disabled", "dz", "zOffset"],
+            "refused": ["disabled", "dz", "zOffset"],
             "unnamed": true
         },
         "constrainToInterior": {
             "attributes": 7,
             "missing": {},
             "properties": 8,
-            "refused": ["hide", "disabled"],
+            "refused": ["disabled"],
             "unnamed": true
         },
         "constraintUnion": {
             "attributes": 6,
             "missing": {},
             "properties": 7,
-            "refused": ["hide", "disabled"],
+            "refused": ["disabled"],
             "unnamed": true
         },
         "controlVectors": {
@@ -1222,14 +1193,13 @@
             "refused": ["disabled"]
         },
         "curve": {
+            "attribute_errors": [
+                "fillOpacity: cells-bad-style-value",
+                "fillPatternOpacity: cells-bad-style-value"
+            ],
             "attributes": 34,
             "missing": {
                 "computed": [
-                    "displayDigits",
-                    "displayDecimals",
-                    "displaySmallAsZero",
-                    "padZeros",
-                    "avoidScientificNotation",
                     "numDimensions",
                     "hiddenControls",
                     "extrapolateBackwardMode",
@@ -1437,11 +1407,6 @@
             "missing": {
                 "computed": [
                     "label",
-                    "displayDigits",
-                    "displayDecimals",
-                    "displaySmallAsZero",
-                    "padZeros",
-                    "avoidScientificNotation",
                     "hideOffGraphIndicator",
                     "numDimensions",
                     "xs",
@@ -1471,15 +1436,14 @@
             ]
         },
         "equilibriumCurve": {
+            "attribute_errors": [
+                "fillOpacity: cells-bad-style-value",
+                "fillPatternOpacity: cells-bad-style-value"
+            ],
             "attributes": 35,
             "missing": {
                 "computed": [
                     "label",
-                    "displayDigits",
-                    "displayDecimals",
-                    "displaySmallAsZero",
-                    "padZeros",
-                    "avoidScientificNotation",
                     "numDimensions",
                     "hiddenControls",
                     "extrapolateBackwardMode",
@@ -1519,11 +1483,6 @@
             "missing": {
                 "computed": [
                     "label",
-                    "displayDigits",
-                    "displayDecimals",
-                    "displaySmallAsZero",
-                    "padZeros",
-                    "avoidScientificNotation",
                     "numDimensions",
                     "variables",
                     "coeffVar1",
@@ -1553,11 +1512,6 @@
             "missing": {
                 "computed": [
                     "label",
-                    "displayDigits",
-                    "displayDecimals",
-                    "displaySmallAsZero",
-                    "padZeros",
-                    "avoidScientificNotation",
                     "hideOffGraphIndicator",
                     "numDimensions",
                     "xs",
@@ -1811,7 +1765,7 @@
         "footnote": {
             "attributes": 6,
             "missing": {
-                "computed": ["text", "footnoteTag"]
+                "computed": ["footnoteTag"]
             },
             "properties": 9,
             "refused": []
@@ -1942,15 +1896,11 @@
             "refused": []
         },
         "graph": {
+            "attribute_errors": ["grid: cells-bad-keyword"],
             "attributes": 41,
             "missing": {
                 "attribute echo": ["xTickScaleFactor", "yTickScaleFactor"],
                 "computed": [
-                    "displayDigits",
-                    "displayDecimals",
-                    "displaySmallAsZero",
-                    "padZeros",
-                    "avoidScientificNotation",
                     "hasAuthorAnnotations",
                     "prefigureXML",
                     "effectiveRenderer"
@@ -2416,12 +2366,7 @@
                 "computed": ["label"]
             },
             "properties": 15,
-            "refused": [
-                "applyStyleToLabel",
-                "maskLabel",
-                "boxed",
-                "displayClosedSwatches"
-            ]
+            "refused": ["applyStyleToLabel", "maskLabel"]
         },
         "li": {
             "attributes": 15,
@@ -2435,11 +2380,6 @@
             "attributes": 25,
             "missing": {
                 "computed": [
-                    "displayDigits",
-                    "displayDecimals",
-                    "displaySmallAsZero",
-                    "padZeros",
-                    "avoidScientificNotation",
                     "numDimensions",
                     "variables",
                     "coeffVar1",
@@ -2462,13 +2402,6 @@
         "lineSegment": {
             "attributes": 28,
             "missing": {
-                "computed": [
-                    "displayDigits",
-                    "displayDecimals",
-                    "displaySmallAsZero",
-                    "padZeros",
-                    "avoidScientificNotation"
-                ],
                 "style": ["styleDescription", "styleDescriptionWithNoun"]
             },
             "properties": 30,
@@ -2532,7 +2465,7 @@
             "attributes": 8,
             "missing": {},
             "properties": 3,
-            "refused": ["rendered", "asList"]
+            "refused": []
         },
         "matchesPattern": {
             "attributes": 26,
@@ -2648,8 +2581,6 @@
                     "vector",
                     "list",
                     "matrix",
-                    "rows",
-                    "columns",
                     "x",
                     "y",
                     "z",
@@ -2692,7 +2623,6 @@
                     "padZeros",
                     "avoidScientificNotation",
                     "text",
-                    "matrix",
                     "columns",
                     "rows"
                 ]
@@ -3195,17 +3125,7 @@
         "parabola": {
             "attributes": 30,
             "missing": {
-                "computed": [
-                    "label",
-                    "displayDigits",
-                    "displayDecimals",
-                    "displaySmallAsZero",
-                    "padZeros",
-                    "avoidScientificNotation",
-                    "parMax",
-                    "parMin",
-                    "throughPoints"
-                ],
+                "computed": ["label", "parMax", "parMin", "throughPoints"],
                 "meta": ["draggable"],
                 "style": ["styleDescription", "styleDescriptionWithNoun"]
             },
@@ -3353,11 +3273,9 @@
         },
         "pile": {
             "attributes": 8,
-            "missing": {
-                "attribute echo": ["rendered"]
-            },
+            "missing": {},
             "properties": 3,
-            "refused": ["rendered", "asList"]
+            "refused": []
         },
         "pluralize": {
             "attributes": 13,
@@ -3388,11 +3306,6 @@
             "attributes": 29,
             "missing": {
                 "computed": [
-                    "displayDigits",
-                    "displayDecimals",
-                    "displaySmallAsZero",
-                    "padZeros",
-                    "avoidScientificNotation",
                     "hideOffGraphIndicator",
                     "latex",
                     "numDimensionsForConstraints",
@@ -3416,15 +3329,14 @@
             ]
         },
         "polygon": {
+            "attribute_errors": [
+                "fillOpacity: cells-bad-style-value",
+                "fillPatternOpacity: cells-bad-style-value"
+            ],
             "attributes": 38,
             "missing": {
                 "computed": [
                     "label",
-                    "displayDigits",
-                    "displayDecimals",
-                    "displaySmallAsZero",
-                    "padZeros",
-                    "avoidScientificNotation",
                     "preserveSimilarity",
                     "allowDilation",
                     "numDimensions",
@@ -3452,11 +3364,6 @@
             "missing": {
                 "computed": [
                     "label",
-                    "displayDigits",
-                    "displayDecimals",
-                    "displaySmallAsZero",
-                    "padZeros",
-                    "avoidScientificNotation",
                     "preserveSimilarity",
                     "allowDilation",
                     "numDimensions"
@@ -3479,9 +3386,7 @@
         },
         "premise": {
             "attributes": 7,
-            "missing": {
-                "computed": ["text"]
-            },
+            "missing": {},
             "properties": 8,
             "refused": []
         },
@@ -3583,8 +3488,7 @@
                     "weight",
                     "aggregateScores",
                     "creditAchieved",
-                    "percentCreditAchieved",
-                    "title"
+                    "percentCreditAchieved"
                 ],
                 "style": ["colorCorrectness", "completedColorRequiresCredit"]
             },
@@ -3599,12 +3503,8 @@
                 "colorAnswersSeparately",
                 "submitLabel",
                 "displayDigitsForCreditAchieved",
-                "includeAutoName",
-                "noAutoTitle",
-                "includeAutoNameIfNoTitle",
                 "asList",
                 "level",
-                "renameTo",
                 "completedColorRequiresCredit"
             ]
         },
@@ -3631,14 +3531,7 @@
         "ray": {
             "attributes": 22,
             "missing": {
-                "computed": [
-                    "displayDigits",
-                    "displayDecimals",
-                    "displaySmallAsZero",
-                    "padZeros",
-                    "avoidScientificNotation",
-                    "numDimensions"
-                ],
+                "computed": ["numDimensions"],
                 "meta": ["draggable"],
                 "style": ["styleDescription", "styleDescriptionWithNoun"]
             },
@@ -3646,15 +3539,14 @@
             "refused": ["disabled", "maskLabel", "draggable"]
         },
         "rectangle": {
+            "attribute_errors": [
+                "fillOpacity: cells-bad-style-value",
+                "fillPatternOpacity: cells-bad-style-value"
+            ],
             "attributes": 41,
             "missing": {
                 "computed": [
                     "label",
-                    "displayDigits",
-                    "displayDecimals",
-                    "displaySmallAsZero",
-                    "padZeros",
-                    "avoidScientificNotation",
                     "preserveSimilarity",
                     "allowDilation",
                     "numDimensions",
@@ -3696,6 +3588,10 @@
             "refused": ["textType"]
         },
         "regionBetweenCurveXAxis": {
+            "attribute_errors": [
+                "fillOpacity: cells-bad-style-value",
+                "fillPatternOpacity: cells-bad-style-value"
+            ],
             "attributes": 15,
             "missing": {
                 "computed": ["label"],
@@ -3705,6 +3601,10 @@
             "refused": ["disabled", "applyStyleToLabel", "maskLabel"]
         },
         "regionBetweenCurves": {
+            "attribute_errors": [
+                "fillOpacity: cells-bad-style-value",
+                "fillPatternOpacity: cells-bad-style-value"
+            ],
             "attributes": 15,
             "missing": {
                 "computed": ["label"],
@@ -3722,15 +3622,14 @@
             "refused": ["disabled", "applyStyleToLabel", "maskLabel"]
         },
         "regularPolygon": {
+            "attribute_errors": [
+                "fillOpacity: cells-bad-style-value",
+                "fillPatternOpacity: cells-bad-style-value"
+            ],
             "attributes": 47,
             "missing": {
                 "computed": [
                     "label",
-                    "displayDigits",
-                    "displayDecimals",
-                    "displaySmallAsZero",
-                    "padZeros",
-                    "avoidScientificNotation",
                     "preserveSimilarity",
                     "allowDilation",
                     "numDimensions",
@@ -4373,6 +4272,24 @@
             "refused": ["applyStyleToLabel", "maskLabel", "angleThreshold"]
         },
         "styleDefinition": {
+            "attribute_errors": [
+                "lineColor: cells-bad-style-value",
+                "lineColorDarkMode: cells-bad-style-value",
+                "lineOpacity: cells-bad-style-value",
+                "markerColor: cells-bad-style-value",
+                "markerColorDarkMode: cells-bad-style-value",
+                "markerOpacity: cells-bad-style-value",
+                "fillColor: cells-bad-style-value",
+                "fillColorDarkMode: cells-bad-style-value",
+                "fillOpacity: cells-bad-style-value",
+                "fillPatternOpacity: cells-bad-style-value",
+                "textColor: cells-bad-style-value",
+                "textColorDarkMode: cells-bad-style-value",
+                "highContrastColor: cells-bad-style-value",
+                "highContrastColorDarkMode: cells-bad-style-value",
+                "backgroundColor: cells-bad-style-value",
+                "backgroundColorDarkMode: cells-bad-style-value"
+            ],
             "attributes": 44,
             "missing": {},
             "properties": 6,
@@ -4536,7 +4453,7 @@
         "tabular": {
             "attributes": 14,
             "missing": {
-                "attribute echo": ["width", "height"]
+                "attribute echo": ["height"]
             },
             "properties": 16,
             "refused": []
@@ -4617,7 +4534,6 @@
                     "shortDescription",
                     "focused",
                     "anchor",
-                    "text",
                     "words",
                     "characters",
                     "list"
@@ -4637,22 +4553,19 @@
         },
         "title": {
             "attributes": 6,
-            "missing": {
-                "computed": ["text"]
-            },
+            "missing": {},
             "properties": 9,
             "refused": []
         },
         "triangle": {
+            "attribute_errors": [
+                "fillOpacity: cells-bad-style-value",
+                "fillPatternOpacity: cells-bad-style-value"
+            ],
             "attributes": 38,
             "missing": {
                 "computed": [
                     "label",
-                    "displayDigits",
-                    "displayDecimals",
-                    "displaySmallAsZero",
-                    "padZeros",
-                    "avoidScientificNotation",
                     "preserveSimilarity",
                     "allowDilation",
                     "numDimensions",
@@ -4755,14 +4668,7 @@
         "vector": {
             "attributes": 32,
             "missing": {
-                "computed": [
-                    "displayDigits",
-                    "displayDecimals",
-                    "displaySmallAsZero",
-                    "padZeros",
-                    "avoidScientificNotation",
-                    "latex"
-                ],
+                "computed": ["latex"],
                 "style": [
                     "textColor",
                     "backgroundColor",
@@ -4945,7 +4851,7 @@
         "xLabel": {
             "attributes": 13,
             "missing": {
-                "computed": ["anchor", "hasLatex", "text", "latex"],
+                "computed": ["anchor", "hasLatex", "latex"],
                 "meta": ["draggable"],
                 "style": [
                     "textColor",
@@ -4988,7 +4894,7 @@
         "yLabel": {
             "attributes": 13,
             "missing": {
-                "computed": ["anchor", "hasLatex", "text", "latex"],
+                "computed": ["anchor", "hasLatex", "latex"],
                 "meta": ["draggable"],
                 "style": [
                     "textColor",

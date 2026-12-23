@@ -434,10 +434,18 @@ pub fn schema() -> Value {
         let properties: Vec<Value> = if t.plays(crate::components::Role::Case) {
             Vec::new()
         } else {
-            prop_names(t)
+            let mut props: Vec<Value> = prop_names(t)
                 .into_iter()
                 .map(|n| schema_prop(t, n))
-                .collect()
+                .collect();
+            // A spreadsheet's grid read whole by the names its places go
+            // by (ADR 0134), rows then columns, or columns then rows.
+            if crate::components::containers::spreadsheet::placement::Sheet::of(t).is_some() {
+                props.extend(["cells", "rows", "columns"].map(|name| {
+                    json!({ "name": name, "type": "text", "isArray": true, "numDimensions": 2 })
+                }));
+            }
+            props
         };
         for &tag in def.tags {
             if elements.iter().any(|e| e["name"] == tag) {

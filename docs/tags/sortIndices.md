@@ -7,8 +7,9 @@ check it, run on the JavaScript core and the cells core.
 
 What a sortIndices shares with every list is the principles':
 
-- **Its items** are found as a `<sort>`'s are, with one type decided at load; items of two types,
-  or a wrapper of several, are an error at the tag (LISTS-2.5). A word needs `type="text"`
+- **Its items** are found as a `<sort>`'s are, with one type decided at load; items of two types
+  with no `type` written, or a wrapper of several, are an error at the tag, and a `type` written
+  converts an item of another value type, as on a `<list>` (LISTS-2.5). A word needs `type="text"`
   (TYPES-2.6).
 - **Its result** is a list of numbers: it shows separated by commas, `$si[2]` is its second entry,
   and `numItems` is its own (LISTS-1.1, LISTS-1.2, LISTS-1.3).
@@ -51,8 +52,8 @@ expect: { shows: "3, 1, 2 2, 3, 1" }
 
 ```yaml case
 name: texts, booleans and maths with no numerical value are ordered as a sort orders them
-doenetML: <p><sortIndices type="text">b a C</sortIndices></p><p><sortIndices><boolean>true</boolean><boolean>false</boolean></sortIndices></p><p><sortIndices>b 10 a</sortIndices></p>
-expect: { shows: "3, 2, 1 2, 1 2, 3, 1" }
+doenetML: <setup><list type="text" name="tl">pear ba ab</list></setup><p><sortIndices type="text">b a C</sortIndices></p><p><sortIndices><boolean>true</boolean><boolean>false</boolean></sortIndices></p><p><sortIndices>b 10 a</sortIndices></p><p><sortIndices>$tl</sortIndices></p>
+expect: { shows: "3, 2, 1 2, 1 2, 3, 1 3, 2, 1" }
 ```
 
 ```yaml case
@@ -160,6 +161,10 @@ steps:
       name: n
       value: "4"
       expect: { shows: "[4] 4, 3, 2, 1" }
+    - do: typeMath
+      name: n
+      value: "2"
+      expect: { shows: "[2] 2, 1" }
 expectedFailures:
     cells:
         ref: "#4176"
@@ -169,4 +174,6 @@ expectedFailures:
             - 'after the load: unexpected error cells-no-default-prop at "<sortIndices><sequence length=\"$n\" from=\"9\" step=\"-1\"/></sortIndices>"'
             - "after step 1 (typeMath): shows"
             - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<sortIndices><sequence length=\"$n\" from=\"9\" step=\"-1\"/></sortIndices>"'
+            - "after step 2 (typeMath): shows"
+            - 'after step 2 (typeMath): unexpected error cells-no-default-prop at "<sortIndices><sequence length=\"$n\" from=\"9\" step=\"-1\"/></sortIndices>"'
 ```

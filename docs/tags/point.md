@@ -24,9 +24,12 @@ changing it.
 its content (or in `coords`, point.attributes). `<point>(1, 2)</point>` is the point (1, 2), and `(1, 2, 3)` a point of
 three dimensions. The content may be any math whose value is a tuple or a vector: arithmetic on
 points and tuples, a `<vector>`, a reference to a point or a math. A vector in angle brackets,
-`⟨5,6⟩`, gives the coordinates 5 and 6. A single value is a point of one dimension. A point with no
+`⟨5,6⟩` (`\langle 5,6 \rangle` in a `<math format="latex">`), gives the coordinates 5 and 6. The same holds wherever a
+tuple is read as a point, a vector or an iterate: `⟨a,b⟩` reads the same as `(a,b)`. A `<math>`
+holding `⟨a,b⟩` shows it as a vector. A single value is a point of one dimension. A point with no
 coordinates is the origin, (0, 0). A comma outside brackets, as in `<point>1, 2</point>`, is an
-error at the point. An array in square brackets, `[5,6]`, isn't coordinates: it gives a blank
+error at the point. The keyboard's less-than and greater-than signs aren't brackets, so the comma
+in `&lt;1,2&gt;` is outside brackets, and is the same error. An array in square brackets, `[5,6]`, isn't coordinates: it gives a blank
 coordinate, with a warning at the point suggesting `(5,6)` (VALUES-2.6). A blank coordinate takes
 no drag: dragging the point leaves what the array comes from as it was. A `<point>` written as content gives its
 coordinates, as a reference to one does, and a drag of the outer point moves it. A coordinate may
@@ -245,6 +248,67 @@ expectedFailures:
         fails:
             - "after the load: $C.x is"
             - "after step 1 (typeMath): $C.x is"
+```
+
+```yaml case
+name: a math holding a vector gives a point and a vector their coordinates, and stays a vector
+doenetML: |
+    <setup><math name="m">⟨1,2⟩</math><math name="n" format="latex">\langle 3,4 \rangle</math></setup>
+    <p name="p">$m $n|<point>$m</point> <point>$n</point> <point coords="$m"/> <point>$m + (1,1)</point> <vector>$m</vector></p>
+expect: { showsOf: [{ name: p, shows: "\\langle 1, 2 \\rangle \\langle 3, 4 \\rangle|(1, 2) (3, 4) (1, 2) (2, 3) (1, 2)" }] }
+expectedFailures:
+    cells:
+        ref: "#4400"
+        reason: "a vector held in a math gives no coordinates"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: unexpected error cells-arity-mismatch at "<point>$m</point>"'
+            - 'after the load: unexpected error cells-arity-mismatch at "<point>$n</point>"'
+            - 'after the load: unexpected error cells-arity-mismatch at "<point coords=\"$m\"/>"'
+            - 'after the load: unexpected error cells-bad-math at "<point>$m + (1,1)</point>"'
+            - 'after the load: unexpected error cells-arity-mismatch at "<vector>$m</vector>"'
+```
+
+```yaml case
+name: less-than and greater-than signs aren't brackets, so a comma between them is an error
+doenetML: |
+    <graph><point name="P">&lt;1,2&gt;</point><vector name="v">&lt;1,2&gt;</vector></graph><math>&lt;1,2&gt;</math>
+expect:
+    diagnostics:
+        - { level: error, marks: '<point name="P">&lt;1,2&gt;</point>', code: doenet-e0098 }
+        - { level: error, marks: '<vector name="v">&lt;1,2&gt;</vector>', code: doenet-e0098 }
+        - { level: error, marks: '<math>&lt;1,2&gt;</math>', code: doenet-e0098 }
+```
+
+```yaml case
+name: a tuple or a vector in angle brackets beside a point in a list, a sort or a shuffle is a point
+doenetML: |
+    <p name="p"><list><point>(3,4)</point> ⟨1,2⟩</list></p>
+    <p name="q"><sort><point>(3,4)</point> (1,2)</sort></p>
+    <p name="r"><sort><point>(3,4)</point> ⟨1,2⟩</sort></p>
+    <p name="s"><shuffle><point>(3,4)</point> ⟨3,4⟩</shuffle></p>
+expect: { showsOf: [{ name: p, shows: "(3, 4), (1, 2)" }, { name: q, shows: "(1, 2), (3, 4)" }, { name: r, shows: "(1, 2), (3, 4)" }, { name: s, shows: "(3, 4), (3, 4)" }] }
+expectedFailures:
+    js:
+        ref: "#4403"
+        reason: "in a sort or a shuffle, the vector is read as a math"
+        fails:
+            - "after the load: r shows"
+            - "after the load: s shows"
+            - 'after the load: unexpected error doenet-e0076 at "<sort><point>(3,4)</point> ⟨1,2⟩</sort>"'
+            - 'after the load: unexpected error doenet-e0076 at "<shuffle><point>(3,4)</point> ⟨3,4⟩</shuffle>"'
+    cells:
+        ref: "#4389, #4405"
+        reason: "the vector is split at its comma in a list, and the text beside a point is refused in a sort or a shuffle"
+        fails:
+            - "after the load: p shows"
+            - "after the load: q shows"
+            - "after the load: r shows"
+            - "after the load: s shows"
+            - 'after the load: unexpected error cells-bad-math at "<list><point>(3,4)</point> ⟨1,2⟩</list>"'
+            - 'after the load: unexpected error cells-unsupported at "<sort><point>(3,4)</point> (1,2)</sort>"'
+            - 'after the load: unexpected error cells-unsupported at "<sort><point>(3,4)</point> ⟨1,2⟩</sort>"'
+            - 'after the load: unexpected error cells-unsupported at "<shuffle><point>(3,4)</point> ⟨3,4⟩</shuffle>"'
 ```
 
 ### point.attributes: `coords`, `xs`, `x`, `y` and `z` give its coordinates as attributes
@@ -610,9 +674,12 @@ nearest point of the object's edge. `<constrainToGraph/>` holds the point inside
 bounds, a `buffer` (0.01 by default) of the graph's width or height in from each edge: in a graph
 from -10 to 10, no farther right than 9.8. Several constraints apply in the order written, each to
 where the one before put the point. A constraint's attributes may come from other values, and when they change the point
-moves at once. A grid's coordinate with a blank spacing or offset isn't constrained. A constraint made for two dimensions
-leaves a point of one where it is. Where a drag of a constrained point comes to rest is
-point.drag-constrained; a value an action or an input writes to the point is constrained the same way.
+moves at once. When the object a point is constrained to moves, the constraint applies again to the
+point's own coordinates, where it was written or where a drag last left it (point.drag-constrained),
+not to where it was drawn before the object moved. A grid's coordinate with a blank spacing or
+offset isn't constrained. A constraint made for two dimensions leaves a point of one where it is.
+Where a drag of a constrained point comes to rest is point.drag-constrained; a value an action or an
+input writes to the point is constrained the same way.
 
 A constraint's object is a reference to one, or one written inside the constraint, which is its
 object and isn't drawn. The nearest point is measured in the graph's coordinates, or, with
@@ -841,6 +908,25 @@ steps:
       expect:
           renders:
               P: { coords: [1, 2] }
+    - do: drag
+      name: sq
+      to: [[0, -2], [2, -2], [2, 0], [0, 0]]
+      expect:
+          renders:
+              P: { coords: [1, 0] }
+    - do: drag
+      name: sq
+      part: 3
+      to: [2, 6]
+      expect:
+          renders:
+              P: { coords: [1, 2] }
+    - do: drag
+      name: P
+      to: [3, -3]
+      expect:
+          renders:
+              P: { coords: [2, -2] }
 ```
 
 ```yaml case
@@ -851,11 +937,14 @@ doenetML: |
       <polyline name="pl" vertices="(0,0) (4,0) (4,4)"/>
       <point name="P" xs="1 2"><constrainTo>$pg</constrainTo></point>
       <point name="Q" xs="1 2"><constrainTo>$pl</constrainTo></point>
+      <triangle name="t" vertices="(0,0) (6,0) (0,6)"/>
+      <point name="R" xs="10 10"><constrainTo>$t</constrainTo></point>
     </graph>
 expect:
     renders:
         P: { coords: [1.5, 1.5] }
         Q: { coords: [1, 0] }
+        R: { coords: [3, 3] }
 steps:
     - do: drag
       name: P
@@ -875,6 +964,86 @@ steps:
       expect:
           renders:
               P: { coords: [2, 1] }
+    - do: drag
+      name: pg
+      part: 1
+      to: [0, -3]
+      expect:
+          renders:
+              P: { coords: [1.6, 0.2] }
+    - do: drag
+      name: R
+      to: [-3, 8]
+      expect:
+          renders:
+              R: { coords: [0, 6] }
+    - do: drag
+      name: R
+      to: [8, 4]
+      expect:
+          renders:
+              R: { coords: [5, 1] }
+    - do: drag
+      name: R
+      to: [1, 3]
+      expect:
+          renders:
+              R: { coords: [0, 3] }
+    - do: drag
+      name: R
+      to: [-5, 4]
+      expect:
+          renders:
+              R: { coords: [0, 4] }
+    - do: drag
+      name: R
+      to: [-7, -3]
+      expect:
+          renders:
+              R: { coords: [0, 0] }
+    - do: drag
+      name: R
+      to: [8, -8]
+      expect:
+          renders:
+              R: { coords: [6, 0] }
+    - do: drag
+      name: R
+      to: [1.5, 3.5]
+      expect:
+          renders:
+              R: { coords: [2, 4] }
+    - do: drag
+      name: Q
+      to: [3, 2.5]
+      expect:
+          renders:
+              Q: { coords: [4, 2.5] }
+    - do: drag
+      name: Q
+      to: [-1, 0.5]
+      expect:
+          renders:
+              Q: { coords: [0, 0] }
+    - do: drag
+      name: Q
+      to: [5, 6]
+      expect:
+          renders:
+              Q: { coords: [4, 4] }
+    - do: drag
+      name: pl
+      to: [[-1, 0], [3, 0], [3, 4]]
+      expect:
+          renders:
+              Q: { coords: [3, 4] }
+    - do: drag
+      name: pl
+      part: 3
+      to: [3, 2]
+      expect:
+          renders:
+              Q: { coords: [3, 2] }
 ```
 
 ```yaml case
@@ -1156,15 +1325,6 @@ steps:
       expect:
           renders:
               Q: { coords: [1.2, 0] }
-expectedFailures:
-    cells:
-        ref: "#3981"
-        reason: "a conditionalContent in the constraint is refused (an error at the constrainTo), and the point isn't constrained"
-        fails:
-            - "after the load: renders Q: coords"
-            - 'after the load: unexpected error cells-unsupported at "<constrainTo><conditionalContent>'
-            - "after step 1 (setBoolean): renders Q: coords"
-            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<constrainTo><conditionalContent>'
 ```
 
 ```yaml case
@@ -1220,16 +1380,6 @@ expectedFailures:
         reason: "the constraint is ignored"
         fails:
             - "after step 1 (setBoolean): renders P: coords"
-    cells:
-        ref: "#4239"
-        reason: "the point is an error, and isn't drawn"
-        fails:
-            - "after the load: renders P: it is"
-            - 'after the load: unexpected error cells-unsupported at "<point name=\"P\"'
-            - "after step 1 (setBoolean): renders P: it is"
-            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<point name=\"P\"'
-            - "after step 2 (setBoolean): renders P: it is"
-            - 'after step 2 (setBoolean): unexpected error cells-unsupported at "<point name=\"P\"'
 ```
 
 ```yaml case
@@ -1494,10 +1644,14 @@ expectedFailures:
             - 'after step 2 (typeMath): no info at "<constrainTo><repeatForSequence from=\"1\" to=\"$n\" valueName=\"v\"><line equation=\"y=$v\"/></repeatForSequence></constrainTo>"'
     cells:
         ref: "#3380"
-        reason: "no info while the constraint has no object: the core gives diagnostics at load only, not as values change"
+        reason: "a constraint reads a count of objects fixed when the document loads, so a repeat whose count follows a value is refused at the constraint, and the point is not constrained"
         fails:
             - 'after the load: no info at "<constrainTo><repeatForSequence from=\"1\" to=\"$n\" valueName=\"v\"><line equation=\"y=$v\"/></repeatForSequence></constrainTo>"'
+            - 'after the load: unexpected error cells-unsupported at "<constrainTo><repeatForSequence from=\"1\" to=\"$n\" valueName=\"v\"><line equation=\"y=$v\"/></repeatForSequence></constrainTo>": unsupported: a repeat in a constraint whose count follows a value, or is more than 40: a constraint reads a count of objects fixed when the document loads'
+            - 'after step 1 (typeMath): renders P: coords is [1.2,2.9], expected [1.2,2]'
+            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<constrainTo><repeatForSequence from=\"1\" to=\"$n\" valueName=\"v\"><line equation=\"y=$v\"/></repeatForSequence></constrainTo>": unsupported: a repeat in a constraint whose count follows a value, or is more than 40: a constraint reads a count of objects fixed when the document loads'
             - 'after step 2 (typeMath): no info at "<constrainTo><repeatForSequence from=\"1\" to=\"$n\" valueName=\"v\"><line equation=\"y=$v\"/></repeatForSequence></constrainTo>"'
+            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<constrainTo><repeatForSequence from=\"1\" to=\"$n\" valueName=\"v\"><line equation=\"y=$v\"/></repeatForSequence></constrainTo>": unsupported: a repeat in a constraint whose count follows a value, or is more than 40: a constraint reads a count of objects fixed when the document loads'
 ```
 
 ```yaml case
@@ -1703,6 +1857,58 @@ expectedFailures:
             - 'after the load: no info at "<constrainToAngles>$a</constrainToAngles>"'
 ```
 
+```yaml case
+name: when the object moves, a constrained point is placed again from where it was written or a drag left it
+doenetML: |
+    <graph>
+      <polygon name="pg" vertices="(0,0) (4,0) (4,4) (0,4)"/>
+      <point name="B">(5.2,2)<constrainTo>$pg</constrainTo></point>
+      <circle name="c" center="(0,0)" radius="2"/>
+      <point name="D">(3,0)<constrainTo>$c</constrainTo></point>
+    </graph>
+expect:
+    renders:
+        B: { coords: [4, 2] }
+        D: { coords: [2, 0] }
+steps:
+    - do: drag
+      name: pg
+      to: [[3, 0], [7, 0], [7, 4], [3, 4]]
+      expect:
+          renders:
+              B: { coords: [7, 2] }
+    - do: drag
+      name: c
+      to: [3, 1]
+      expect:
+          renders:
+              D: { coords: [3, -1] }
+    - do: drag
+      name: B
+      to: [2.5, 1]
+      expect:
+          renders:
+              B: { coords: [3, 1] }
+    - do: drag
+      name: D
+      to: [4, 4]
+      expect:
+          renders:
+              D: { coords: [3.632455532033676, 2.8973665961010275] }
+    - do: drag
+      name: pg
+      to: [[0.6, 0], [4.6, 0], [4.6, 4], [0.6, 4]]
+      expect:
+          renders:
+              B: { coords: [3, 0] }
+    - do: drag
+      name: c
+      to: [5, 4]
+      expect:
+          renders:
+              D: { coords: [3.4430487335085456, 2.744650346010859] }
+```
+
 ### point.attraction: an attraction moves a point only when it is near
 
 **Statement.** `<attractToGrid/>` and `<attractTo>` an object move the point onto the grid or the
@@ -1711,7 +1917,9 @@ of a grid point; for an object, within its `threshold` (0.5 by default) of it. E
 stays where it is put, and `$P.constraintUsed` is `false`. With several objects in one `<attractTo>`, the point is
 attracted to the nearest. An attraction applies wherever the point is put, by a drag of it or
 through another point written from it, and again when the object moves, and its attributes may come from other values, as a
-constraint's may. With `includeGridlines`, each coordinate
+constraint's may. When the object moves, the attraction applies again to the point's own
+coordinates, where it was written or where a drag last left it, the attracted spot, not to where it was drawn before
+the object moved, as a constraint does (point.constraints). With `includeGridlines`, each coordinate
 near its own grid line snaps to it. With `relativeToGraphScales` on an `<attractTo>`, how near is
 measured in the graph's scales: the `threshold` is a fraction of the graph's width and height (0.02 by default). `<attractToConstraint>`
 moves the point where the constraint in it would, and `<attractToAngles>` where
@@ -1812,6 +2020,12 @@ steps:
       expect:
           renders:
               P: { coords: [3, 0.3] }
+    - do: drag
+      name: P
+      to: [-0.2, 0.5]
+      expect:
+          renders:
+              P: { coords: [0, 0.3] }
 ```
 
 ```yaml case
@@ -1883,6 +2097,74 @@ steps:
       expect:
           renders:
               P: { coords: [5, 1] }
+    - do: drag
+      name: P
+      to: [5.2, 4.3]
+      expect:
+          renders:
+              P: { coords: [5, 4] }
+    - do: drag
+      name: P
+      to: [6, 5.2]
+      expect:
+          renders:
+              P: { coords: [6, 5.2] }
+    - do: drag
+      name: pg
+      part: 3
+      to: [6, 5]
+      expect:
+          renders:
+              P: { coords: [6, 5] }
+    - do: drag
+      name: Q
+      to: [2, 0.3]
+      expect:
+          renders:
+              Q: { coords: [2, 0] }
+    - do: drag
+      name: Q
+      to: [-0.2, 0.3]
+      expect:
+          renders:
+              Q: { coords: [0, 0] }
+    - do: drag
+      name: Q
+      to: [-1, 0.2]
+      expect:
+          renders:
+              Q: { coords: [-1, 0.2] }
+    - do: drag
+      name: Q
+      to: [4.2, 4.3]
+      expect:
+          renders:
+              Q: { coords: [4, 4] }
+    - do: drag
+      name: Q
+      to: [4.3, 5.5]
+      expect:
+          renders:
+              Q: { coords: [4.3, 5.5] }
+    - do: drag
+      name: Q
+      to: [5.3, 2]
+      expect:
+          renders:
+              Q: { coords: [5.3, 2] }
+    - do: drag
+      name: pl
+      to: [[1, 0], [5, 0], [5, 4]]
+      expect:
+          renders:
+              Q: { coords: [5, 2] }
+    - do: drag
+      name: pl
+      part: 3
+      to: [5, 1.8]
+      expect:
+          renders:
+              Q: { coords: [5, 1.8] }
 ```
 
 ```yaml case
@@ -2210,6 +2492,58 @@ steps:
       expect:
           renders:
               A: { coords: [5, 0.4] }
+```
+
+```yaml case
+name: when the object moves, an attracted point is placed again from where it was written or a drag left it
+doenetML: |
+    <graph>
+      <polygon name="pg" vertices="(0,0) (4,0) (4,4) (0,4)"/>
+      <point name="B">(5.2,2)<attractTo threshold="1.5">$pg</attractTo></point>
+      <circle name="c" center="(0,0)" radius="2"/>
+      <point name="D">(3,0)<attractTo threshold="1.5">$c</attractTo></point>
+    </graph>
+expect:
+    renders:
+        B: { coords: [4, 2] }
+        D: { coords: [2, 0] }
+steps:
+    - do: drag
+      name: pg
+      to: [[3, 0], [7, 0], [7, 4], [3, 4]]
+      expect:
+          renders:
+              B: { coords: [5.2, 2] }
+    - do: drag
+      name: c
+      to: [3, 1]
+      expect:
+          renders:
+              D: { coords: [3, -1] }
+    - do: drag
+      name: B
+      to: [2.5, 1]
+      expect:
+          renders:
+              B: { coords: [3, 1] }
+    - do: drag
+      name: D
+      to: [4, 4]
+      expect:
+          renders:
+              D: { coords: [3.632455532033676, 2.8973665961010275] }
+    - do: drag
+      name: pg
+      to: [[0.6, 0], [4.6, 0], [4.6, 4], [0.6, 4]]
+      expect:
+          renders:
+              B: { coords: [3, 0] }
+    - do: drag
+      name: c
+      to: [5, 4]
+      expect:
+          renders:
+              D: { coords: [3.4430487335085456, 2.744650346010859] }
 ```
 
 ## References

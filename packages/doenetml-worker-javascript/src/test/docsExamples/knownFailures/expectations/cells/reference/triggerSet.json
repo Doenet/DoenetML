@@ -9,13 +9,10 @@
         "reason": "a line's equation has no value and can never take a change, and a circle has no styleNumber property; and its styleNumber, now read, can't take an updateValue's change (doenet-w0223)",
         "fails": [
             "after the load: unexpected warning doenet-w0223 at \"<updateValue ",
-            "after the load: unexpected error cells-unknown-prop at \"$circ.styleNumber\"",
             "after step 1 (typeMath): unexpected warning doenet-w0223 at \"<updateValue ",
-            "after step 1 (typeMath): unexpected error cells-unknown-prop at \"$circ.styleNumber\"",
             "after step 2 (submit): $line1.equation is",
             "after step 2 (submit): $circ.styleNumber is",
             "after step 2 (submit): unexpected warning doenet-w0223 at \"<updateValue ",
-            "after step 2 (submit): unexpected error cells-unknown-prop at \"$circ.styleNumber\"",
             "unexpected info doenet-w0223 at \"<updateValue \\n    target=\\\"$circ.styleNumber\\\" \\n    newValue=\\\"5\\\"\\n  />\""
         ]
     },
@@ -25,9 +22,7 @@
         "fails": [
             "after the load: shows",
             "after the load: $go.anchor is",
-            "after the load: unexpected error cells-unknown-prop at \"$circ.styleNumber\"",
             "after step 1 (click): shows",
-            "after step 1 (click): unexpected error cells-unknown-prop at \"$circ.styleNumber\"",
             "unexpected error cells-unsupported-attribute at \"anchor=\\\"(-5,5)\\\"\"",
             "unexpected info doenet-w0223 at \"<updateValue \\n      target=\\\"$circ.styleNumber\\\" \\n      newValue=\\\"$circ.styleNumber + 1\\\"\\n    />\""
         ]
@@ -37,7 +32,6 @@
         "reason": "a circle has no styleNumber property, a button has no anchor property, and disabled is an unsupported attribute on a triggerSet: error boxes",
         "fails": [
             "after the load: shows",
-            "after the load: unexpected error cells-unknown-prop at \"$circ.styleNumber\"",
             "after the load: unexpected error cells-unknown-prop at \"$trigger.anchor\"",
             "unexpected error cells-unsupported-attribute at \"anchor=\\\"(-5,5)\\\"\""
         ]
@@ -47,11 +41,8 @@
         "reason": "a circle has no styleNumber property: error boxes at the disabled condition and the write; anchor and disabled are unsupported attributes on a triggerSet; and its styleNumber, now read, can't take an updateValue's change (doenet-w0223)",
         "fails": [
             "after the load: shows",
-            "after the load: unexpected error cells-unknown-prop at \"$circ.styleNumber\"",
             "after step 1 (setBoolean): shows",
-            "after step 1 (setBoolean): unexpected error cells-unknown-prop at \"$circ.styleNumber\"",
             "after step 2 (setBoolean): shows",
-            "after step 2 (setBoolean): unexpected error cells-unknown-prop at \"$circ.styleNumber\"",
             "unexpected error cells-unsupported-attribute at \"anchor=\\\"(-5,5)\\\"\"",
             "unexpected info doenet-w0223 at \"<updateValue \\n        target=\\\"$circ.styleNumber\\\" \\n        newValue=\\\"$circ.styleNumber + 1\\\"\\n      />\""
         ]
