@@ -2210,6 +2210,12 @@ expect: { shows: Read this. 1 }
 ```
 
 ```yaml case
+name: a paragraph with check work and nothing to score has full credit
+doenetML: <p name="p" sectionWideCheckWork>no answers here</p><p>$p.creditAchieved</p>
+expect: { shows: "no answers here 1" }
+```
+
+```yaml case
 name: weight reports the weight carried
 doenetML: <section name="s"><p>hi</p></section><problem name="p"><p>text</p></problem><p>$s.weight $p.weight</p>
 expect: { shows: hi text 0 0 }
@@ -4607,6 +4613,53 @@ steps:
 ```
 
 ```yaml case
+name: with no input, a reference in an award a group holds is the response
+doenetML: <mathInput name="mi"/><answer name="a"><group><award><when>$mi = 2</when></award></group></answer><p>$a.numSubmittedResponses $a.creditAchieved</p>
+expect: { shows: "[] [answer] 0 0" }
+steps:
+    - { do: typeMath, name: mi, value: "3", expect: {} }
+    - { do: submit, name: a, expect: { shows: "[3] [answer] 1 0" } }
+    - { do: typeMath, name: mi, value: "2", expect: {} }
+    - { do: submit, name: a, expect: { shows: "[2] [answer] 1 1" } }
+expectedFailures:
+    cells:
+        ref: "#3709"
+        reason: "an award in a group in an answer is cells-unsupported, and the answer is boxed"
+        fails:
+            - "after the load: shows"
+            - 'unexpected error cells-unsupported at "<answer name=\"a\"><group><award><when>$mi = 2</when>'
+            - "after step 2 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
+```
+
+```yaml case
+name: two references that name nothing now are different references, and neither is the other's response
+doenetML: |
+    <list name="l" type="math">1 2</list><mathInput name="i" prefill="3"/><mathInput name="j" prefill="4"/>
+    <answer name="a"><award referencesAreResponses="$l[$i]"><when>$l[$j] = 1</when></award></answer>
+    <p>$a.numSubmittedResponses $a.creditAchieved</p>
+expect:
+    shows: "1, 2 [3] [4] [answer] 0 0"
+    diagnostics:
+        - { level: info, marks: "$l[$i]" }
+        - { level: info, marks: "$l[$j]" }
+steps:
+    - do: submit
+      name: a
+      expect:
+          shows: "1, 2 [3] [4] [answer] 0 0"
+          diagnostics:
+              - { level: info, marks: "$l[$i]" }
+              - { level: info, marks: "$l[$j]" }
+expectedFailures:
+    js:
+        ref: "#1499"
+        reason: "no info at an index that names nothing now"
+        fails:
+            - 'no info at "$l[$i]"'
+            - 'no info at "$l[$j]"'
+```
+
+```yaml case
 name: an award reading a choice input's selectedValue records it as the response
 doenetML: |
     <choiceInput name="ci"><choice>3</choice><choice>4</choice></choiceInput>
@@ -5531,6 +5584,20 @@ steps:
       name: ci2
       text: cat
       expect: { shows: "[cat] [cat] false true true false false" }
+```
+
+```yaml case
+name: a choice copied from outside any choice input is a choice of the input, with its source's credit
+doenetML: |
+    <choice name="c1" credit="1">cat</choice>
+    <answer name="a"><choiceInput name="ci"><choice copy="$c1"/><choice>dog</choice></choiceInput></answer>
+    <p>$a.creditAchieved</p>
+expect: { shows: "cat [answer] 0" }
+steps:
+    - { do: choose, name: ci, text: dog, expect: {} }
+    - { do: submit, name: a, expect: { shows: "cat [answer] 0" } }
+    - { do: choose, name: ci, text: cat, expect: {} }
+    - { do: submit, name: a, expect: { shows: "cat [answer] 1" } }
 ```
 
 ```yaml case

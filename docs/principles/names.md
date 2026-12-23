@@ -392,7 +392,8 @@ matrix, not a vector), #4470 (the cells core: in a repeat, an index into a list 
 the iteration, not by its value), #4545 (the cells core refuses a second index into nested tuples),
 #4546 (an index after an entry of a list of points is a silent blank), #4547 (an index into one
 value is ignored), #4549 (an entry of a matrix input takes no change), #4551 (an index after an
-answer's one response is refused).
+answer's one response is refused), #4572 (a `<callAction>` that moves a point, named through an
+extend or a copy too, is a warning, `w0102`).
 
 **Cases.**
 
@@ -1472,6 +1473,30 @@ expectedFailures:
             - 'after step 2 (reload): no error at "$ct.selectedValue[1]"'
 ```
 
+```yaml case
+name: a callAction's target through an extend or a copy names the component in it, with no diagnostic
+doenetML: |
+    <number name="n">0</number>
+    <p name="p0"><point name="Q">(1,2)</point><updateValue name="w" target="$n" newValue="$n+10"><label>W</label></updateValue></p>
+    <p name="p1" extend="$p0"/>
+    <section name="s"><p name="p2" copy="$p0"/></section>
+    <p name="btn"><callAction name="ca1" target="$p1.Q" actionName="movePoint"><label>A</label></callAction> <callAction name="ca2" target="$s.p2.Q" actionName="movePoint"><label>B</label></callAction> <callAction name="cw1" target="$p1.w" actionName="updateValue"><label>C</label></callAction> <callAction name="cw2" target="$s.p2.w" actionName="updateValue"><label>D</label></callAction></p>
+expect: { showsOf: [{ name: btn, shows: "A B C D" }] }
+steps:
+    - { do: click, name: cw1, expect: { shows: "10 (1, 2) W (1, 2) W (1, 2) W A B C D" } }
+    - { do: click, name: cw2, expect: { shows: "20 (1, 2) W (1, 2) W (1, 2) W A B C D" } }
+expectedFailures:
+    cells:
+        ref: "#4572"
+        reason: "movePoint is not an action of a point: a warning (w0102) at load"
+        fails:
+            - 'after the load: unexpected warning doenet-w0102 at "<callAction name=\"ca1\" target=\"$p1.Q\"'
+            - 'after the load: unexpected warning doenet-w0102 at "<callAction name=\"ca2\" target=\"$s.p2.Q\"'
+            - 'after step 1 (click): unexpected warning doenet-w0102 at "<callAction name=\"ca1\" target=\"$p1.Q\"'
+            - 'after step 1 (click): unexpected warning doenet-w0102 at "<callAction name=\"ca2\" target=\"$s.p2.Q\"'
+            - 'after step 2 (click): unexpected warning doenet-w0102 at "<callAction name=\"ca1\" target=\"$p1.Q\"'
+            - 'after step 2 (click): unexpected warning doenet-w0102 at "<callAction name=\"ca2\" target=\"$s.p2.Q\"'
+```
 ```yaml case
 name: an index from an input picks a list's entry in a number and a math, directly or through a formula, rounded
 doenetML: |

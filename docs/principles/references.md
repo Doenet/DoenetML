@@ -3439,6 +3439,22 @@ expect:
 ```
 
 ```yaml case
+name: a feedback from an answer's feedbacks, which can be several, is an error
+doenetML: |
+    <answer name="ans"><mathInput name="mi"/><award feedbackText="good"><math>x</math></award></answer>
+    <feedback extend="$ans.feedbacks" name="f"/>
+expect:
+    diagnostics:
+        - { level: error, marks: '<feedback extend="$ans.feedbacks" name="f"/>' }
+expectedFailures:
+    js:
+        ref: "#4526"
+        reason: "no error: the feedback shows the first of the answer's feedbacks"
+        fails:
+            - 'no error at "<feedback extend=\"$ans.feedbacks\" name=\"f\"/>"'
+```
+
+```yaml case
 name: an intersection as a point is an error
 doenetML: <setup><line name="l1" through="(0,0) (1,1)"/><line name="l2" through="(0,1) (1,0)"/></setup><intersection name="i">$l1 $l2</intersection><point extend="$i"/>
 expect:

@@ -865,8 +865,7 @@ check an answer or set off an action. An author who wants to follow each keystro
 `immediateValueChanged` as `1` and `0`, and never sets a boolean input's `valueChanged`);
 #3631 (the JavaScript core marks an input a change is written back to through a
 binding, and an `<updateValue>`'s target); #3638 (the JavaScript core marks a boolean input set to the
-value it has); #3697 (the JavaScript core marks a choice input given the choice it has); #3599 (the cells core never sets a math input's `valueChanged` or
-`immediateValueChanged`); #3460 (the cells core: a bound math input has no edit); #4434 (the cells
+value it has); #3697 (the JavaScript core marks a choice input given the choice it has); #3460 (the cells core: a bound math input has no edit); #4434 (the cells
 core: an edit comes back when its value returns to what the edit was typed over, and is entered
 while its case is withheld or at a reload).
 

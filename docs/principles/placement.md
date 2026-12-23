@@ -649,6 +649,28 @@ expect: { shows: "5" }
 ```
 
 ```yaml case
+name: a setup beside an award in an answer adds no award
+doenetML: <answer name="a"><setup><number name="n">1</number></setup><award>$n</award></answer><p>$a.creditAchieved</p>
+expect: { shows: "[answer] 0" }
+steps:
+    - { do: typeMath, name: a, value: "2", expect: {} }
+    - { do: submit, name: a, expect: { shows: "[answer] 0" } }
+    - { do: typeMath, name: a, value: "1", expect: {} }
+    - { do: submit, name: a, expect: { shows: "[answer] 1" } }
+```
+
+```yaml case
+name: content on both sides of a setup in an answer is one award
+doenetML: <answer name="a">x <setup><math name="m">y</math></setup> + $m</answer><p>$a.creditAchieved</p>
+expect: { shows: "[answer] 0" }
+steps:
+    - { do: typeMath, name: a, value: x, expect: {} }
+    - { do: submit, name: a, expect: { shows: "[answer] 0" } }
+    - { do: typeMath, name: a, value: x+y, expect: {} }
+    - { do: submit, name: a, expect: { shows: "[answer] 1" } }
+```
+
+```yaml case
 name: setup content is not shown
 doenetML: <p>a<setup><text>b</text></setup>c</p>
 expect: { shows: ac }
