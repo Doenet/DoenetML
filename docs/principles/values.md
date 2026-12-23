@@ -122,12 +122,12 @@ expectedFailures:
 becomes part of its value and is not a component on the page, so a `<collect>` doesn't find it.
 The same holds for a display wrapper (`<m>`, `<me>`, `<label>`), whose content becomes what it
 shows, and for an object made from its content: in `<point>(<number>1</number>, 2)</point>` the
-number is a coordinate. A `<list>` doesn't absorb: its entries are what a collect finds. Nor does
-a list operator, but what a collect finds in one is its results, not what is written in it: the
-totals of a `<cumulativeSum>`, the positions of a `<sortIndices>`, not the `<math>`s it orders.
-The results of a `<sort>` or a `<shuffle>` are the components written in it, so those are found.
-Collecting from a value component finds nothing. A name written inside still works. A collect never looks into
-an attribute.
+number is a coordinate. A `<list>` doesn't absorb: its entries are what a collect finds. Nor does a
+list operator, but what a collect finds in one is its results, not what is written in it: the totals
+of a `<cumulativeSum>`, the positions of a `<sortIndices>`, not the `<math>`s it orders. The results
+of a `<sort>` or a `<shuffle>` are the components written in it, so those are found. Collecting from
+a value component finds nothing. A name written inside still works. A collect never looks into an
+attribute.
 
 A reference follows the same rule, with nothing of its own: `$n` is `<number extend="$n"/>`
 (REFERENCES-1.2), so in a `<p>` it is a number on the page and is collected, and inside

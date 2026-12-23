@@ -42,10 +42,11 @@ finds what the tags inside `x` make as well as what is written there: an extend,
 a repeat, and the entries of another collect. When `x` is itself a list or a list operator, the
 collect gathers its entries of the type (a list operator's results, VALUES-1.5), never the list or
 the operator itself: `<collect from="$cum" componentType="cumulativeSum"/>` gathers nothing. It
-doesn't gather what is inside a `<setup>` in `x`, which isn't shown. A component of any tag can be collected: values, graphical objects, inputs,
-buttons and content such as a `<p>`, which is shown as its source is, with what is hidden in it
-hidden. The type is the one a list's items have (LISTS-2.5): an `<interval>` is a type of its own,
-not a math, so `componentType="math"` doesn't gather it.
+doesn't gather what is inside a `<setup>` in `x`, which isn't shown. A component of any tag can be
+collected: values, graphical objects, inputs, buttons and content such as a `<p>`, which is shown as
+its source is, with what is hidden in it hidden. The type is the one a list's items have
+(LISTS-2.5): an `<interval>` is a type of its own, not a math, so `componentType="math"` doesn't
+gather it.
 
 ```yaml case
 name: points from two graphs, an extend among them, in document order

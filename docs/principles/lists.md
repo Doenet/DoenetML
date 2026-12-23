@@ -962,31 +962,31 @@ expectedFailures:
 principle: LISTS-2.11
 name: a boolean set in an input bound to an entry of a list of booleans goes to its source, a piece or a boolean, in the list or a list nested in it
 doenetML: |
-    <p><list name="l" type="boolean">true <list name="m" type="boolean">true false</list> <boolean>true</boolean> <list type="boolean"><list type="boolean"><boolean>false</boolean> false</list></list></list></p>
+    <p><list name="l" type="boolean">true <list name="m" type="boolean">true false</list> <boolean>true</boolean> <list name="n" type="boolean"><list name="o" type="boolean"><boolean>false</boolean> false</list></list></list></p>
     <booleanInput name="a">$l[1]</booleanInput><booleanInput name="b">$l[2]</booleanInput><booleanInput name="c">$l[4]</booleanInput><booleanInput name="d">$l[5]</booleanInput><booleanInput name="e">$l[6]</booleanInput>
-    <p>$m $l.numItems</p>
-expect: { shows: "true, true, false, true, false, false [true][true][true][false][false] true, false 6" }
+    <p>$m | $n | $o | $l.numItems</p>
+expect: { shows: "true, true, false, true, false, false [true][true][true][false][false] true, false | false, false | false, false | 6" }
 steps:
     - do: setBoolean
       name: a
       value: false
-      expect: { shows: "false, true, false, true, false, false [false][true][true][false][false] true, false 6" }
+      expect: { shows: "false, true, false, true, false, false [false][true][true][false][false] true, false | false, false | false, false | 6" }
     - do: setBoolean
       name: b
       value: false
-      expect: { shows: "false, false, false, true, false, false [false][false][true][false][false] false, false 6" }
+      expect: { shows: "false, false, false, true, false, false [false][false][true][false][false] false, false | false, false | false, false | 6" }
     - do: setBoolean
       name: c
       value: false
-      expect: { shows: "false, false, false, false, false, false [false][false][false][false][false] false, false 6" }
+      expect: { shows: "false, false, false, false, false, false [false][false][false][false][false] false, false | false, false | false, false | 6" }
     - do: setBoolean
       name: d
       value: true
-      expect: { shows: "false, false, false, false, true, false [false][false][false][true][false] false, false 6" }
+      expect: { shows: "false, false, false, false, true, false [false][false][false][true][false] false, false | true, false | true, false | 6" }
     - do: setBoolean
       name: e
       value: true
-      expect: { shows: "false, false, false, false, true, true [false][false][false][true][true] false, false 6" }
+      expect: { shows: "false, false, false, false, true, true [false][false][false][true][true] false, false | true, true | true, true | 6" }
 expectedFailures:
     cells:
         ref: "#3462"
@@ -4131,8 +4131,8 @@ with special cases in every list, operator and answer.
 
 **Related.** LISTS-1.8, LISTS-2.9, VALUES-1.4, ANSWERS-1.8, INTERACTION-1.7, DIAGNOSTICS-2.2.
 
-**Status.** Known violations: #2747 and #4458 (a list where one value is read, a list input bound to a
-math), #2764 (`list` on an extend or copy of an input).
+**Status.** Known violations: #2747 and #4458 (a list where one value is read, a list input bound to
+a math), #2764 (`list` on an extend or copy of an input).
 
 **Cases.**
 

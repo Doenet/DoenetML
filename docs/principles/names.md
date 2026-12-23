@@ -1146,8 +1146,8 @@ renders (DIAGNOSTICS-2.5). What a reference reads:
 - an index into a list reads the entry it names, and, to find its place, the children before it
   whose count of entries can vary (a sequence, a list, a repeat); a child that is one entry whatever
   its value (a value tag, a reference to a property of one value or to an entry, an index from a
-  value, a math input) isn't read for that. So an entry may read another entry of its own list, before or after
-  it;
+  value, a math input) isn't read for that. So an entry may read another entry of its own list,
+  before or after it;
 - a section's number reads what decides how many sections come before it.
 
 A point's own label is not its content: a reference to the point there shows the point's value.
