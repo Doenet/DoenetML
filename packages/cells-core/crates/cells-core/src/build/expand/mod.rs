@@ -2000,8 +2000,16 @@ impl<'c> Builder<'c> {
         self.allocate_slots(idx, n);
         for pi in 0..n {
             let s = self.slot(idx, pi);
-            let source = BuiltSource::Alias(self.slot(referent, pi));
-            self.set_source(s, source);
+            let from = self.slot(referent, pi);
+            // A math or a text the referent holds, held as such past what
+            // its template types (a list copy's entries, read through a
+            // conditional's interface: "0, 1" for "1, 2").
+            if pi >= component_type.prop_defs().len()
+                && let kind @ (ValueType::Math | ValueType::Text) = self.value_type(from)
+            {
+                self.typed_slots.push((s, kind));
+            }
+            self.set_source(s, BuiltSource::Alias(from));
         }
     }
 

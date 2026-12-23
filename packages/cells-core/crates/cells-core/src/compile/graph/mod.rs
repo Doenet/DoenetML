@@ -1187,11 +1187,14 @@ impl<'c> Stamp<'c> {
                     Def::op(GraphOp::Spec(OpSpec::Vec(VecOp::Choose { n })), inputs)
                 }
             };
-            // One kind of value in every branch, which the stand-in holds.
-            if self.value_type(first) == PortType::Text {
+            // One kind of value in every branch, which the stand-in holds:
+            // a text, or a math held as an expression (a math list's
+            // entries), else it is read as a number ("0, 1" for "1, 2").
+            let kind = self.value_type(first);
+            if matches!(kind, PortType::Text | PortType::Math) {
                 self.g
                     .typed
-                    .push((self.slot(Comp::Made(w), port), PortType::Text.value_type()));
+                    .push((self.slot(Comp::Made(w), port), kind.value_type()));
             }
             let s = self.slot(Comp::Made(w), port);
             self.set(s, def);
