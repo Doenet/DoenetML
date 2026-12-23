@@ -73,7 +73,6 @@
 *@symbolicEquality                 #2866
 *@unionFromU                       #2866
 *@unorderedCompare                 #2866
-*@updateWith                       #2866
 *@video                            #2866
 *@videoCreditLabel                 #2866
 *@xTickScaleFactor                 #2866

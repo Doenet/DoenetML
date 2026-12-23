@@ -1282,6 +1282,8 @@ impl ComponentType {
             // Lists and structure.
             ConditionalContent => &[
                 ("choice", Is(Integer)),
+                ("liveChoice", Is(Integer)),
+                ("updatesWith", Is(Boolean)),
                 ("notChosen", Is(Boolean)),
                 ("hideWritten", Is(Boolean)),
                 ("hidden", Is(Boolean)),
