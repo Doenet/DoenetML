@@ -2494,8 +2494,12 @@ impl<'a> SourceReader<'a> {
                         .plan_index(ar, t, scope, expr, display)?
                         .entry_in(kids.len())
                     && (i + 1 < parts.len() || {
+                        // Not a sort's or a shuffle's, whose entries are
+                        // its children in another order.
                         let node = self.outlined(cur_t).elems[kids[k - 1].index()].node;
-                        node != NodeId::NONE && self.dast.attr_peek(node, "hide").is_some()
+                        !ek.def().flags.takes_no_whole_write
+                            && node != NodeId::NONE
+                            && self.dast.attr_peek(node, "hide").is_some()
                     })
                 {
                     steps.push(Step::Elem(kids[k - 1]));
@@ -3653,6 +3657,9 @@ impl<'a> SourceReader<'a> {
             // copied, is sealing's to decide.
             && !ty.plays(crate::components::Role::Group)
             && !self.iface_is_choice(*cid, id)
+            // A container is copied case by case by outlining (#3840);
+            // read whole anywhere else, sealing refuses it.
+            && !ty.container()
             && (!ty.copyable() || ty.symbolic())
         {
             return Err(Error::Unsupported(format!(
@@ -3702,6 +3709,43 @@ impl<'a> SourceReader<'a> {
                 .through_unnamed_choice(b, path)
                 .map_or(other, NameHit::One),
         }
+    }
+
+    /// The conditional and the element each of its cases names, when
+    /// reference `p` reads interface name of a reactive choice whole, with
+    /// no prop or index, and every case names an element at its root
+    /// level (`$cc.p`, #3840): what a copy of it copies, case by case.
+    pub(in crate::compile) fn iface_cases(
+        &self,
+        ar: &Arenas,
+        p: RefId,
+    ) -> Option<(ChoiceId, Vec<ElemId>)> {
+        let plan = &ar.refs[p.index()];
+        if plan.prop.is_some() || !plan.entries.is_empty() {
+            return None;
+        }
+        let Some(Step::Iface(cid, path)) = plan.steps.last() else {
+            return None;
+        };
+        if path.is_empty() || !self.choice(*cid).reactive {
+            return None;
+        }
+        // Every case's stands as one type that is no value (a paragraph,
+        // a group of two): one that is a value is read through the
+        // interface's stand-in, and cases that differ are refused there.
+        if self.iface_stand_type(*cid, path)?.copyable() {
+            return None;
+        }
+        let xs: Option<Vec<ElemId>> = self
+            .choice(*cid)
+            .branches
+            .iter()
+            .map(|&b| match self.iface_hit(b, path) {
+                NameHit::One(x) => Some(x),
+                _ => None,
+            })
+            .collect();
+        Some((*cid, xs?))
     }
 
     /// The unnamed choice branch `b` holds as its one element, when the one
