@@ -211,6 +211,10 @@ pub(in crate::build) struct Builder<'c> {
     /// Expanded choices, and the instance each choice component owns.
     pub(in crate::build) choice_insts: Vec<ChoiceInst>,
     pub(in crate::build) comp_choice: HashMap<CompIdx, usize>,
+    /// The math a point's coordinates are entries of, by the reference
+    /// and scope that name it (#3444): resolved once, so a drag writes
+    /// both coordinates through one value.
+    pub(in crate::build) coord_maths: HashMap<(RefId, ScopeId), SlotId>,
     /// A component standing for whichever branch a conditional content
     /// takes, an interface name -> the branches' components it stands for.
     pub(in crate::build) stand_ins: HashMap<CompIdx, Vec<CompIdx>>,
@@ -717,6 +721,7 @@ impl<'c> Builder<'c> {
             collect_copies: Vec::new(),
             choice_insts: Vec::new(),
             comp_choice: HashMap::default(),
+            coord_maths: HashMap::default(),
             stand_ins: HashMap::default(),
             shown_stand_ins: HashMap::default(),
             missing: None,

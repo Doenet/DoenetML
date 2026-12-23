@@ -96,12 +96,6 @@ expect: { shows: '[graph] label "", style 1' }
 name: a slider's items are a list, which an index reads
 doenetML: <slider name="s"><number>1</number><number>5</number></slider><p>$s.items</p><p>$s.items[2]</p>
 expect: { shows: "1, 5 5" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a slider has no items property"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -410,6 +404,29 @@ expectedFailures:
             - 'after step 2 (typeMath): no warning at "$m.x4"'
 ```
 
+```yaml case
+principle: [point.properties, math.function-symbols]
+name: a property that is a list of values is shown with the component's settings, and a value typed into an entry of a list extending it reaches the component
+doenetML: |
+    <point name="P" displayDigits="2">(1.23456, 2.34567)</point>
+    <setup><math name="m" functionSymbols="f g h"/></setup>
+    <p>$P.xs | $m.functionSymbols</p>
+    <p><list name="l" extend="$P.xs"/></p>
+    <mathInput name="mi" bindValueTo="$l[2]"/>
+expect: { shows: "(1.2, 2.3) 1.2, 2.3 | f, g, h 1.2, 2.3 [2.34567]" }
+steps:
+    - { do: typeMath, name: mi, value: "7", expect: { shows: "(1.2, 7) 1.2, 7 | f, g, h 1.2, 7 [7]" } }
+expectedFailures:
+    cells:
+        ref: "#2989, #4469"
+        reason: "a point has no xs property, and a math no functionSymbols property; the list extending xs shows nothing"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unknown-prop at "$m.functionSymbols"'
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$m.functionSymbols"'
+```
+
 ### PROPERTIES-1.3: a property after a property is a property of the value so far
 
 **Rule.** Each step after a property reads a property of the value the reference has reached:
@@ -458,26 +475,12 @@ expectedFailures:
 name: a property after a point of a line is that point's
 doenetML: <graph><line name="l" through="(1,2) (3,4)"/></graph><p>$l.points[1].coords</p>
 expect: { shows: "[graph] (1, 2)" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a property after a property is cells-path-too-deep: an error with a box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-path-too-deep at "$l.points[1].coords"'
 ```
 
 ```yaml case
 name: a property after a vector's head is that point's
 doenetML: <vector name="v" head="(3,4)" tail="(1,1)"/><p>$v.head.xs</p>
 expect: { shows: "(2, 3) 3, 4" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a property after a property is cells-path-too-deep: an error with a box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-path-too-deep at "$v.head.xs"'
 ```
 
 ```yaml case
@@ -509,17 +512,6 @@ steps:
       name: mi
       value: "3"
       expect: { shows: "[graph] [3] (3, 2)" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a property after a property is cells-path-too-deep: an error with a box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-path-too-deep at "$l.points[1].xs[1]"'
-            - 'after the load: unexpected error cells-path-too-deep at "$l.points[1].coords"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$l.points[1].xs[1]"'
-            - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$l.points[1].coords"'
 ```
 
 ```yaml case

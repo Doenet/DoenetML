@@ -41,7 +41,6 @@
 *@derivVariable                    #2866
 *@derivVariables                   #2866
 *@disableAfterCorrect              #2866
-*@displayDigitsForCreditAchieved   #2866
 *@displayDigitsForResponses        #2866
 *@displayValues                    #2866
 *@displayWithAngleBrackets         #2866
@@ -60,7 +59,6 @@
 *@isLatex                          #2866
 *@legend                           #2866
 *@legendPosition                   #2866
-*@level                            #2866
 *@markers                          #2866
 *@maskLabel                        #2866
 *@matchBlanks                      #2866
@@ -91,7 +89,6 @@
 *@valueOnNaN                       #2866
 *@video                            #2866
 *@videoCreditLabel                 #2866
-*@xmlns                            #2866
 *@xTickScaleFactor                 #2866
 *@yTickScaleFactor                 #2866
 *@z                                #2866
@@ -111,9 +108,6 @@
 *.caption                          #2866
 *.characters                       #2866
 *.choiceMaths                      #2866
-*.circumRadius                     #2866
-*.coeffVar1                        #2866
-*.coeffVar2                        #2866
 *.colNum                           #2866
 *.colorCorrectness                 #2866
 *.columns                          #2866
@@ -129,7 +123,6 @@
 *.data                             #2866
 *.derivVariables                   #2866
 *.disabledDirectly                 #2866
-*.displayDigitsForCreditAchieved   #2866
 *.domain                           #2866
 *.dz                               #2866
 *.effectiveRenderer                #2866
@@ -160,7 +153,6 @@
 *.hiddenRows                       #2866
 *.hideOffGraphIndicator            #2866
 *.includeGridlines                 #2866
-*.inRadius                         #2866
 *.isNumber                         #2866
 *.isNumeric                        #2866
 *.items                            #2866
@@ -200,7 +192,6 @@
 *.pointsInRows                     #2866
 *.prefigureXML                     #2866
 *.prefillDenominator               #2866
-*.prefillLatex                     #2866
 *.prefillNumerator                 #2866
 *.preserveSimilarity               #2866
 *.previousLabel                    #2866
@@ -254,7 +245,6 @@ abs.unordered                      #2866
 abs.x                              #2866
 abs.y                              #2866
 alert.text                         #2866
-and.text                           #2866
 anyOrder@asList                    #2866
 anyOrder@rendered                  #2866
 argMax@assumptions                 #2866
@@ -371,8 +361,6 @@ circle@flipFunction                #2866
 circle@numDiscretizationPoints     #2866
 circle@splineForm                  #2866
 circle@splineTension               #2866
-circle.parMax                      #2866
-circle.parMin                      #2866
 clampFunction@applyStyleToLabel    #2866
 clampFunction@domain               #2866
 clampFunction@expand               #2866
@@ -391,6 +379,8 @@ clampFunction@variable             #2866
 clampFunction@variables            #2866
 clampFunction@xScale               #2866
 clampFunction@yScale               #2866
+circle.parMax                      #2866  NaN in the current core, which the cells core writes only as no value
+circle.parMin                      #2866  NaN in the current core, which the cells core writes only as no value
 clampFunction.extrema              #2866
 clampFunction.formula              #2866
 clampFunction.globalInfimum        #2866
@@ -576,7 +566,6 @@ extractMath.x                      #2866
 extractMath.y                      #2866
 extractMathOperator.draggable      #2866
 extractMathOperator.math           #2866
-extractMathOperator.text           #2866
 floor@assumptions                  #2866
 floor@createIntervals              #2866
 floor@createVectors                #2866
@@ -619,8 +608,6 @@ gcd.unordered                      #2866
 gcd.x                              #2866
 gcd.y                              #2866
 hint.title                         #2866
-iff.text                           #2866
-implies.text                       #2866
 indexOf@asList                     #2866
 indexOf.numItems                   #2866
 insert.text                        #2866
@@ -680,7 +667,6 @@ list.numItems                      #2866
 lq.text                            #2866
 lsq.text                           #2866
 m.draggable                        #2866
-m.math                             #2866
 math.draggable                     #2866
 math.x                             #2866
 math.y                             #2866
@@ -790,7 +776,6 @@ odeSystem.equationTag              #2866
 option@selectForVariants           #3900  read by the select of an <option copy>
 option@selectWeight                #3900  read by the select of an <option copy>
 option.selectForVariants           #2866
-or.text                            #2866
 parabola@applyStyleToLabel         #2866
 parabola@draggable                 #2866
 parabola@flipFunction              #2866
@@ -798,8 +783,6 @@ parabola@numDiscretizationPoints   #2866
 parabola@splineForm                #2866
 parabola@splineTension             #2866
 parabola.draggable                 #2866
-parabola.parMax                    #2866
-parabola.parMin                    #2866
 parabola.throughPoints             #2866
 parsons@forAnswer                  #2866
 periodicSet@assumptions            #2866
@@ -839,10 +822,8 @@ piecewiseFunction.text             #2866
 piecewiseFunction.variables        #2866
 pluralize.draggable                #2866
 pluralize.math                     #2866
-pluralize.text                     #2866
 point.latex                        #2866
 point.value                        #2866
-polygon.numSides                   #2866
 pretzel@colorCorrectness           #2866
 pretzel@matchPartial               #2866
 pretzel@showCorrectness            #2866
@@ -872,7 +853,6 @@ rectangle@rigid                    #2866
 rectangle@rotateAround             #2866
 rectangle@rotationCenter           #2866
 rectangle@rotationVertex           #2866
-rectangle.numSides                 #2866
 ref.text                           #2866
 regionBetweenCurves@applyStyleToLabel #2866
 regionBetweenCurveXAxis@applyStyleToLabel #2866
@@ -1008,7 +988,6 @@ textInput@anchor                   #2866
 textInput@draggable                #2866
 textInput@positionFromAnchor       #2866
 textInput.draggable                #2866
-triangle.numSides                  #2866
 triggerSet@anchor                  #2866
 triggerSet@draggable               #2866
 triggerSet@positionFromAnchor      #2866
@@ -1091,7 +1070,6 @@ xLabel@draggable                   #2866
 xLabel@positionFromAnchor          #2866
 xLabel.draggable                   #2866
 xLabel.latex                       #2866
-xor.text                           #2866
 yLabel@anchor                      #2866
 yLabel@draggable                   #2866
 yLabel@positionFromAnchor          #2866

@@ -267,6 +267,12 @@ fn unread_attributes(
                     && !name.starts_with('_')
                     && !presentation(tag, name)
                     && !old_beside_new(dast, n, name)
+                    // The digits its credit shows: read where a reference
+                    // reads the credit (`credit_digits`).
+                    && !(crate::dast::same_attr("displayDigitsForCreditAchieved", name)
+                        && ComponentType::from_tag(tag).is_some_and(|ty| {
+                            ty.prop_index("displayDigitsForCreditAchieved").is_some()
+                        }))
             }) {
                 out.push((
                     n,

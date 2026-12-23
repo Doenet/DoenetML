@@ -54,6 +54,11 @@ component! {
     }
     // Whether a click switches it: read by the renderer from the literal
     // attribute.
+    alternate_names {
+        // As the current core spells them.
+        coeffVar1: coeffvar1,
+        coeffVar2: coeffvar2,
+    }
     presentation { switchable, lineWidth }
     // A point constrained to it is projected onto it.
     constrain_target { ports: [x1, y1, x2, y2], shape: Line }

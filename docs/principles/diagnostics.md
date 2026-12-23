@@ -2273,6 +2273,24 @@ expectedFailures:
 ```
 
 ```yaml case
+principle: NAMES-1.7
+name: a list whose references are one entry each has an end the DoenetML fixes, so an index past it from inside the list is an error
+doenetML: <list name="n" type="number">1 $n[1] $n[9]</list>
+expect:
+    diagnostics:
+        - { level: error, marks: "$n[9]" }
+    references:
+        - { ref: $n.numItems, value: 3 }
+        - { ref: "$n[2]", value: 1 }
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "a literal index past a fixed end is a silent `＿`"
+        fails:
+            - 'after the load: no error at "$n[9]"'
+```
+
+```yaml case
 name: an index into a group of several is an error
 doenetML: <group name="g"><math>1</math><math>2</math></group><p>$g[1]</p>
 expect:
@@ -2305,12 +2323,6 @@ expectedFailures:
         fails:
             - 'after the load: no error at "$s.cellC1"'
             - 'after the load: no error at "$s.cellA3"'
-    cells:
-        ref: "#3367"
-        reason: "an address past the edge of a grid whose size the DoenetML fixes is no error: it reads as missing"
-        fails:
-            - 'after the load: no error at "$s.cellC1"'
-            - 'after the load: no error at "$s.cellA3"'
 ```
 
 ```yaml case
@@ -2338,10 +2350,10 @@ expectedFailures:
         fails:
             - 'after the load: no info at "$s.cellC1"'
     cells:
-        ref: "#3367"
-        reason: "no info: an address past an edge that can change reads as missing, silently"
+        ref: "#3949"
+        reason: "the info is decided at compile, from the start and for good, as an index past a repeat's length read from an input is: it stays once the address is on the grid"
         fails:
-            - 'after the load: no info at "$s.cellC1"'
+            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$s.cellC1"'
 ```
 
 ```yaml case
@@ -2460,6 +2472,35 @@ expectedFailures:
 ```
 
 ```yaml case
+principle: LISTS-2.3
+name: a property an entry doesn't have is an error at load, as on the component written alone
+doenetML: |
+    <list name="g"><math>1</math><math>3</math></list><math name="w">3</math>
+    <p>$g[2].xs|$g[2].Text|$g[2].nothing</p><p>$w.xs|$w.Text|$w.nothing</p>
+expect:
+    shows: "1, 3 3 ⟦e0106⟧|⟦e0106⟧|⟦e0106⟧ ⟦e0106⟧|⟦e0106⟧|⟦e0106⟧"
+    diagnostics:
+        - { level: error, marks: "$g[2].xs" }
+        - { level: error, marks: "$g[2].Text" }
+        - { level: error, marks: "$g[2].nothing" }
+        - { level: error, marks: "$w.xs" }
+        - { level: error, marks: "$w.Text" }
+        - { level: error, marks: "$w.nothing" }
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "after an index, a warning (w0104) and a blank, with no box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "$g[2].xs"'
+            - 'after the load: no error at "$g[2].Text"'
+            - 'after the load: no error at "$g[2].nothing"'
+            - 'after the load: unexpected warning doenet-w0104 at "$g[2].xs"'
+            - 'after the load: unexpected warning doenet-w0104 at "$g[2].Text"'
+            - 'after the load: unexpected warning doenet-w0104 at "$g[2].nothing"'
+```
+
+```yaml case
 name: an index written as a letter names nothing in a list or a property, an error at each reference
 doenetML: <graph><point name="P">(3,4)</point></graph><list name="l">1 2</list><p>$P.xs[x]</p><p>$l[x]</p><p name="end">end</p>
 expect:
@@ -2501,8 +2542,6 @@ expectedFailures:
             - 'after the load: no error at "$l[5]"'
             - 'after step 1 (typeMath): no error at "$l[5]"'
             - 'after step 2 (typeMath): no error at "$l[5]"'
-            - "after a save and reload: it saves"
-            - 'after a save and reload: <span> (<p> (<document> (the document''s child 1)''s child 1)''s child 1)''s child 3 is {"element":"number","props":{"clickTarget":false,"text":"2"},"children":[]}, was {"element":"number","props":{"clickTarget":false,"text":"7"},"children":[]}'
 ```
 
 ### DIAGNOSTICS-2.8: an attribute that can't be honored is an error; one that is ignored is a warning

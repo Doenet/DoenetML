@@ -133,3 +133,60 @@ fn a_polygons_similarity_and_dilation_read_back() {
         "false true, true false, true false, true true"
     );
 }
+
+/// A polygon's sides are as many as its vertices; a regular polygon's
+/// radii read by either spelling.
+#[test]
+fn a_polygons_sides_and_radii_read_back() {
+    let doc = load(
+        r#"<graph><shortDescription>G</shortDescription><polygon name="q" vertices="(0,0) (1,0) (1,1) (0,1)"/><triangle name="t"/><rectangle name="r"/>
+        <regularPolygon name="g" numVertices="4" circumradius="2"/></graph>
+        <p name="p">$q.numSides $t.numSides $r.numSides $g.circumRadius $g.inRadius $g.inradius</p>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .all(|d| !d.code.starts_with("cells-")),
+        "{:?}",
+        doc.diagnostics()
+    );
+    assert_eq!(text(&doc, "p"), "4 3 4 2 1.41 1.41");
+}
+
+/// A line's equation coefficients read by the current core's spelling.
+#[test]
+fn a_lines_coefficients_read_by_their_names() {
+    let doc = load(
+        r#"<graph><shortDescription>G</shortDescription><line name="l" through="(0,0) (1,2)"/></graph>
+        <p name="p">$l.coeffVar1 $l.coeffVar2 $l.coeff0</p>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .all(|d| !d.code.starts_with("cells-")),
+        "{:?}",
+        doc.diagnostics()
+    );
+    assert_eq!(text(&doc, "p"), "-2 1 0");
+}
+
+/// A parabola's parameter range reads as the current core gives it: the
+/// whole line.
+#[test]
+fn a_parabolas_parameter_range_reads_back() {
+    let doc = load(
+        r#"<graph><shortDescription>G</shortDescription><parabola name="q"/></graph>
+        <p name="p">$q.parMin $q.parMax</p>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .all(|d| !d.code.starts_with("cells-")),
+        "{:?}",
+        doc.diagnostics()
+    );
+    assert_eq!(text(&doc, "p"), "-∞ ∞");
+}

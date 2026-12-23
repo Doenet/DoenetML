@@ -2225,14 +2225,6 @@ steps:
     - { do: submit, name: b, expect: {} }
     - { do: submit, name: c, expect: {} }
     - { do: submit, name: d, expect: { shows: "[answer] [answer] [answer] [answer] 1 0 0 0" } }
-expectedFailures:
-    cells:
-        ref: "#3640"
-        reason: "caseInsensitiveMatch on a math answer or an award is refused, and isn't read on a <when> (#3710)"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<answer name=\"c\"><award>x+Y</award><award '
-            - "after step 3 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue"
 ```
 
 ```yaml case
@@ -2271,17 +2263,6 @@ steps:
     - { do: submit, name: b, expect: {} }
     - { do: submit, name: c, expect: {} }
     - { do: submit, name: d, expect: { shows: "[answer] [answer] [answer] [answer] 1 0 0 0" } }
-expectedFailures:
-    cells:
-        ref: "#3640"
-        reason: "caseInsensitiveMatch on an award is refused, and isn't read on a <when> (#3710)"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<answer type=\"text\" name=\"c\"><award>'
-            - "after step 3 (typeText): Error: the cells bridge has no renderer action _error.updateImmediateValue"
-            - 'after the load: unexpected error cells-unsupported-attribute at "caseInsensitiveMatch"'
-            - 'after step 1 (typeText): unexpected error cells-unsupported-attribute at "caseInsensitiveMatch"'
-            - 'after step 2 (typeText): unexpected error cells-unsupported-attribute at "caseInsensitiveMatch"'
 ```
 
 ```yaml case
@@ -4795,15 +4776,6 @@ steps:
     - { do: typeMath, name: b, value: "4E3", expect: {} }
     - { do: submit, name: a, expect: {} }
     - { do: submit, name: b, expect: { shows: "[answer] [answer] 0 0" } }
-expectedFailures:
-    cells:
-        ref: "#3749"
-        reason: "an award's splitSymbols is refused and its parseScientificNotation isn't read"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<answer name=\"a\"><mathInput name=\"mi\" '
-            - "after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue"
-            - 'after the load: unexpected error cells-unsupported-attribute at "parseScientificNotation"'
 ```
 
 ### answer.credit-formula: an award's `credit` may be computed from the responses
@@ -6157,6 +6129,51 @@ steps:
 ```
 
 ```yaml case
+principle: SAVING-1.1
+name: a response changed while its case is withheld ends justSubmitted; one unchanged keeps it, through a reload, with an else too
+doenetML: |
+    <booleanInput name="b" prefill="true"/>
+    <mathInput name="x" prefill="1"/>
+    <conditionalContent name="cc"><case condition="$b"><answer name="ans"><mathInput name="w" bindValueTo="$x"/><award>9</award></answer><p>$ans.justSubmitted $ans.creditAchieved</p></case></conditionalContent>
+expect: { shows: "[true] [1] [answer] false 0" }
+steps:
+    - { do: typeMath, name: cc.w, value: "9", expect: { shows: "[true] [9] [answer] false 0" } }
+    - { do: submit, name: cc.ans, expect: { shows: "[true] [9] [answer] true 1" } }
+    - { do: setBoolean, name: b, value: false, expect: { shows: "[false] [9]" } }
+    - { do: reload, expect: { shows: "[false] [9]" } }
+    - { do: setBoolean, name: b, value: true, expect: { shows: "[true] [9] [answer] true 1" } }
+    - { do: setBoolean, name: b, value: false, expect: { shows: "[false] [9]" } }
+    - { do: typeMath, name: x, value: "5", expect: { shows: "[false] [5]" } }
+    - { do: setBoolean, name: b, value: true, expect: { shows: "[true] [5] [answer] false 1" } }
+    - { do: typeMath, name: cc.w, value: "9", expect: { shows: "[true] [9] [answer] false 1" } }
+    - { do: submit, name: cc.ans, expect: { shows: "[true] [9] [answer] true 1" } }
+    - { do: setBoolean, name: b, value: false, expect: { shows: "[false] [9]" } }
+    - { do: typeMath, name: x, value: "5", expect: { shows: "[false] [5]" } }
+    - { do: reload, expect: { shows: "[false] [5]" } }
+    - { do: setBoolean, name: b, value: true, expect: { shows: "[true] [5] [answer] false 1" } }
+    - do: load
+      doenetML: |
+          <booleanInput name="b" prefill="true"/>
+          <mathInput name="x" prefill="1"/>
+          <conditionalContent name="cc"><case condition="$b"><answer name="ans"><mathInput name="w" bindValueTo="$x"/><award>9</award></answer><p>$ans.justSubmitted $ans.creditAchieved</p></case><else>no</else></conditionalContent>
+      expect: { shows: "[true] [1] [answer] false 0" }
+    - { do: typeMath, name: cc.w, value: "9", expect: { shows: "[true] [9] [answer] false 0" } }
+    - { do: submit, name: cc.ans, expect: { shows: "[true] [9] [answer] true 1" } }
+    - { do: setBoolean, name: b, value: false, expect: { shows: "[false] [9] no" } }
+    - { do: reload, expect: { shows: "[false] [9] no" } }
+    - { do: setBoolean, name: b, value: true, expect: { shows: "[true] [9] [answer] true 1" } }
+    - { do: setBoolean, name: b, value: false, expect: { shows: "[false] [9] no" } }
+    - { do: typeMath, name: x, value: "5", expect: { shows: "[false] [5] no" } }
+    - { do: setBoolean, name: b, value: true, expect: { shows: "[true] [5] [answer] false 1" } }
+    - { do: typeMath, name: cc.w, value: "9", expect: { shows: "[true] [9] [answer] false 1" } }
+    - { do: submit, name: cc.ans, expect: { shows: "[true] [9] [answer] true 1" } }
+    - { do: setBoolean, name: b, value: false, expect: { shows: "[false] [9] no" } }
+    - { do: typeMath, name: x, value: "5", expect: { shows: "[false] [5] no" } }
+    - { do: reload, expect: { shows: "[false] [5] no" } }
+    - { do: setBoolean, name: b, value: true, expect: { shows: "[true] [5] [answer] false 1" } }
+```
+
+```yaml case
 name: justSubmitted stays true when a list whose entry the award reads grows, and turns false when that entry changes
 doenetML: |
     <mathInput name="n" prefill="2"/><mathInput name="f" prefill="1"/><setup><sequence name="s" from="$f" length="$n"/></setup>
@@ -6593,11 +6610,12 @@ steps:
 expectedFailures:
     cells:
         ref: "#3758"
-        reason: "the text 0.25 written to a choice's credit makes it 1, lost at a reload; no error at a type that disagrees"
+        reason: "the text 0.25 written to a choice's credit makes it 1, lost at a reload; a type that disagrees boxes the <updateValue> rather than being an error at its attribute"
         fails:
-            - 'no error at "type=\"boolean\"'
-            - 'no error at "type=\"text\"'
             - "after step 3 (click): shows"
+            - "after the load: shows"
+            - "after step 1 (click): shows"
+            - "after step 2 (click): shows"
 ```
 
 ```yaml case
@@ -8120,7 +8138,6 @@ expectedFailures:
         reason: "a write to the maxNumAttempts of an answer with no attribute changes nothing (#3678); under the host's cap, a write to one written as a number isn't saved, so a reload loses it (#3786)"
         fails:
             - "after step 3 (click): shows"
-            - "after a save and reload: <document> (the document's child 1)'s child 3 is"
             - 'after step 3 (click): unexpected info doenet-w0223 at "<updateValue name=\"uvc\" target=\"$c.maxNumAttempts\" newValue=\"1\"/>"'
 ```
 

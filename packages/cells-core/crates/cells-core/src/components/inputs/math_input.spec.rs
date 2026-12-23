@@ -175,6 +175,14 @@ spec! {
                  "d.numItems" = 0, "e.numItems" = 3 }
     }
 
+    // Its `prefillLatex` read back as written, `""` unwritten (ADR 0124).
+    case "prefillLatex reads back as written" {
+        doenet r#"<mathInput name="a" prefillLatex="\frac{1}{2}"><label>a</label></mathInput>
+                  <mathInput name="b"><label>b</label></mathInput>
+                  <text name="t">$a.prefillLatex</text><text name="u">$b.prefillLatex</text>"#;
+        expect { "t.value" = "\\frac{1}{2}", "u.value" = "" }
+    }
+
     // A typed tuple writing one value twice: the first write wins
     // (INTERACTION-2.4), with no warning at load (#3163).
     case "a typed tuple writing one value twice: the first write wins" {

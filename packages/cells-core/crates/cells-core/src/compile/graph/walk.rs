@@ -573,7 +573,7 @@ impl<'c> Stamp<'c> {
             }
             let spec = crate::components::derived::DERIVED[op as usize].spec;
             let node = self.op(t, spec, inputs);
-            if crate::components::derived::matrix_line(op).is_some() {
+            if crate::components::derived::indexed_in_handle(op) {
                 let (mut nodes, mut label) = (vec![Some(node)], label);
                 for entry in &entries {
                     (nodes, label) = self.entry_of(&nodes, entry, label, t);
@@ -796,6 +796,15 @@ impl<'c> Stamp<'c> {
                 None => return none(label),
             },
         };
+        // A wrapper of one (a group, a pick, a case) read as a value is
+        // its component (ACTIONS-1.6, LISTS-2.4).
+        let mut c = c;
+        while prop.is_none() && self.component_type(c).stands_for_its_one() {
+            match self.children(c)[..] {
+                [one] => c = one,
+                _ => break,
+            }
+        }
         // A group of one collection read as a value is that collection
         // (`<list><repeat>…</repeat></list>`, #3822).
         let c = match self.children(c)[..] {
@@ -826,13 +835,16 @@ impl<'c> Stamp<'c> {
             // A collection read as a value is the list of its items' values
             // (`ComponentType::value_sel`).
             None => match ty.value_sel() {
-                // A collection whose items each hold a math or a number.
+                // A collection whose items each hold a math or a number: a
+                // repeat's, one component an iteration.
                 Some(sel)
                     if ty.default_prop().is_some()
-                        || self.children(c).iter().all(|&k| {
+                        || (self.children(c).iter().all(|&k| {
                             let kt = self.component_type(k);
                             kt.math_list_ports().is_some() || kt.value_typed_by_element()
-                        }) =>
+                        }) && (!matches!(c, Comp::Elem(t, e)
+                            if matches!(self.c.plans.templates[t.index()].row(e).body, Body::Repeat { .. }))
+                            || self.children(c).len() == 1)) =>
                 {
                     Some(sel)
                 }

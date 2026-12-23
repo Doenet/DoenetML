@@ -27,20 +27,28 @@ impl<'c> Builder<'c> {
                 .map_err(|e| arity_error_for(e, component_type, pi))?,
             Arg::Ref(p, Sel::Coord(j)) => {
                 // A point's coordinates, or a tuple's entries.
-                let targets = self.resolve_ref(p, scope, Some(2))?;
                 // One math whose tuple is known only as the document runs
                 // (a math input, an entry an input chooses): its entry
-                // `j + 1` as a number, the blank past its entries (#3444).
-                // A text is the math it writes, parsed in the tick, as a
-                // `<point>` reads it (CORE-REQUESTS row 152).
-                let one = match *targets.as_slice() {
-                    [slot] if self.value_type(slot) == ValueType::Text => {
-                        Some(self.op_slot(OpSpec::Sym(SymKind::TextAsMath), &[slot], scope))
+                // `j + 1` as a number, the blank past its entries (#3444),
+                // the math resolved once for every coordinate. A text is
+                // the math it writes, parsed in the tick, as a `<point>`
+                // reads it (CORE-REQUESTS row 152).
+                let (one, targets) = match self.coord_maths.get(&(p, scope)).copied() {
+                    Some(expr) => (Some(expr), Vec::new()),
+                    None => {
+                        let targets = self.resolve_ref(p, scope, Some(2))?;
+                        let one = match *targets.as_slice() {
+                            [slot] if self.value_type(slot) == ValueType::Text => {
+                                Some(self.op_slot(OpSpec::Sym(SymKind::TextAsMath), &[slot], scope))
+                            }
+                            [slot] => self.math_target(slot),
+                            _ => None,
+                        };
+                        (one, targets)
                     }
-                    [slot] => self.math_target(slot),
-                    _ => None,
                 };
                 if let Some(expr) = one {
+                    self.coord_maths.insert((p, scope), expr);
                     let k = self.const_slot(f64::from(j) + 1.0);
                     let s = self.op_slot(OpSpec::Sym(SymKind::Entry), &[expr, k], scope);
                     self.typed_slots.push((s, ValueType::Math));
@@ -363,6 +371,15 @@ impl<'c> Builder<'c> {
             }
             other => self.single_component(other, plan)?,
         };
+        // A wrapper of one (a group, a pick, a case) read as a value is
+        // its component (ACTIONS-1.6, LISTS-2.4).
+        let mut comp = comp;
+        while prop.is_none() && self.components.component_type[comp.index()].stands_for_its_one() {
+            match self.child_comps(comp)[..] {
+                [one] => comp = one,
+                _ => break,
+            }
+        }
         // A group of one collection read as a value is that collection
         // (`<list><repeat>…</repeat></list>`, #3822).
         let comp = match self.child_comps(comp)[..] {
@@ -641,7 +658,7 @@ impl<'c> Builder<'c> {
             if held != ValueType::Number {
                 self.typed_slots.push((slot, held));
             }
-            if crate::components::derived::matrix_line(op).is_some() {
+            if crate::components::derived::indexed_in_handle(op) {
                 let mut slots = vec![slot];
                 for entry in &entries {
                     slots = self.entry_of(&slots, entry, scope)?;

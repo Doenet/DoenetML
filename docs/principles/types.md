@@ -738,7 +738,6 @@ expectedFailures:
         reason: "a boolean response is a number, a blank that is NaN after a reload (#4372), and a considerAsResponses holding a polygon is refused (#3680)"
         fails:
             - 'unexpected error cells-unsupported at "<answer name=\"a4\">'
-            - "after a save and reload: <p>"
             - "after step 2 (submit): Error: the cells bridge has no renderer action _error."
 ```
 
@@ -798,7 +797,6 @@ expectedFailures:
             - "after step 10 (submit): o2 shows"
             - "after step 10 (submit): tx shows"
             - "after step 10 (submit): o3 shows"
-            - "after a save and reload: <p>"
 ```
 
 ```yaml case
@@ -898,7 +896,6 @@ expectedFailures:
             - "after step 16 (submit): c shows"
             - "after step 16 (submit): n shows"
             - 'after step 16 (submit): unexpected error cells-unsupported-attribute at "<award referencesAreResponses=\"$t[$v]\">$t[$v]</award>"'
-            - "after a save and reload: <p>"
 ```
 
 ```yaml case
@@ -953,7 +950,6 @@ expectedFailures:
             - "after step 2 (submit): q shows"
             - 'after step 2 (submit): unexpected error cells-unsupported at "<choiceInput name=\"ct\"'
             - "after step 3 (choose): Error"
-            - "after a save and reload: <p>"
 ```
 
 ```yaml case
@@ -995,6 +991,7 @@ expectedFailures:
             - 'after the load: unexpected error cells-boxed-referent at "<boolean extend=\"$d.submittedResponse\"/>"'
             - 'after the load: unexpected error cells-boxed-referent at "<boolean extend=\"$e.submittedResponse\"/>"'
             - "after step 1 (submit): Error"
+            - "after the load: unexpected error doenet-e0065 at \"<boolean extend=\\\"$cc\\\"/>\""
 ```
 
 ### TYPES-2.3: a type that can't be decided is an error at load
