@@ -59,13 +59,6 @@ doenetML: <hint name="h"><p>x</p></hint><p>[$h.open]</p>
 expect: { shows: "[false]" }
 steps:
     - { do: open, name: h, expect: { shows: "x [true]" } }
-expectedFailures:
-    cells:
-        ref: "#4085"
-        reason: "the open property shows as 0 or 1"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (open): shows"
 ```
 
 ## Extending

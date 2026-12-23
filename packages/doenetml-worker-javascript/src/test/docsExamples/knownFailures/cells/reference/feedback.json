@@ -1,0 +1,6 @@
+{
+    "reference/feedback.mdx#737d45c2eb": {
+        "ref": "#3163",
+        "reason": "cells-unsupported: unsupported: the children of <feedback> must be <case> or <else> elements"
+    }
+}

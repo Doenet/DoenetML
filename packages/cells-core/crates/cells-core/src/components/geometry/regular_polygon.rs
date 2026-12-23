@@ -41,8 +41,22 @@ component! {
         perimeter: by_planner,
         area: by_planner,
         // Whether a whole drag, and a vertex's, may move it (ADR 0070).
-        draggable: by_planner { rendered },
-        verticesDraggable: by_planner { rendered },
+        draggable: by_planner { rendered, boolean },
+        verticesDraggable: by_planner { rendered, boolean },
+        // Shown or not, a display setting (ADR 0071, #2982).
+        hide: display,
+        // Attributes read back as the current core shows them (ADR 0124).
+        labelIsName: echo("false"),
+        applyStyleToLabel: echo("false"),
+        maskLabel: echo("false"),
+        showCoordsWhenDragging: echo("true"),
+        rigid: echo("false"),
+        allowRotation: echo("true"),
+        allowTranslation: echo("true"),
+        allowReflection: echo("true"),
+        addControls: echo_choice(&["centerandradius=centerAndRadius", "center", "radius", "none", "true", "false"]),
+        filled: echo("false"),
+        controlOrder: echo("0"),
     }
     combined_props {
         center: [cx, cy],
@@ -55,7 +69,7 @@ component! {
         apothem: inradius,
     }
     // Its style overrides (ADR 0084), over its style's.
-    presentation { lineStyle, lineWidth, fillOpacity, fillPatternOpacity, fillStyle, applyStyleToLabel }
+    presentation { filled, lineStyle, lineWidth, fillOpacity, fillPatternOpacity, fillStyle, applyStyleToLabel }
     attributes {
         vertices: Points,
         center: Point,
@@ -71,6 +85,9 @@ component! {
         draggable: Flag(true),
         verticesDraggable: OptFlag,
     }
+    // A click or a focus changes nothing of it; a button may wait on one
+    // (`triggerWhenObjectsClicked`, ADR 0042).
+    actions { polygonClicked: super::point::nothing [Click], polygonFocused: super::point::nothing [Focus] }
     params {
         // The number of vertices when none is written; the center when
         // not given, the direction from it (or, given a vertex, toward it)
@@ -262,6 +279,9 @@ fn vertex(ctx: &mut ItemCtx<'_>) -> crate::components::prop::point::Planned {
         // flags gate a drag.
         constraintUsed: Wire::constant(0.0),
         draggable: Wire::constant(1.0),
+        // A point of two coordinates (#2989).
+        z: Wire::missing(),
+        numDimensions: Wire::constant(2.0),
     }
 }
 

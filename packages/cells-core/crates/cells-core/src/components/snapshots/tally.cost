@@ -13,3 +13,5 @@ with no categories, the distinct values in order, a capped list: cells 36 · ess
 with no categories, words and booleans: cells 54 · essential 0 · constant 54 · instrs 0 · components 15
 with no categories, a value that is no number is none: cells 26 · essential 0 · constant 26 · instrs 0 · components 8
 with no categories, the categories follow the values: cells 27 · essential 1 · constant 12 · instrs 8 · components 7
+a number beside a text is an error: cells 6 · essential 0 · constant 6 · instrs 0 · components 2
+with no categories, read whole in parentheses it is a tuple of its counts: cells 29 · essential 0 · constant 29 · instrs 0 · components 6

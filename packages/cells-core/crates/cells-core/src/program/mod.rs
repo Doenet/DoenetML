@@ -138,37 +138,12 @@ pub struct Needs<'a> {
 }
 
 impl<'a> Needs<'a> {
-    /// What `cell` needs, written by `instr` (none for an essential cell or a
-    /// constant) over `operands`, held as `holds` says.
-    pub fn new(
-        instr: Option<&'a Instr>,
-        operands: &'a [CellIdx],
-        holds: &'a Holds,
-        cell: CellIdx,
-    ) -> Self {
-        Needs {
-            instr,
-            operands,
-            flags: holds.flags(cell),
-        }
-    }
-
-    /// The instruction writing the cell, if one does.
-    pub fn instr(&self) -> Option<&'a Instr> {
-        self.instr
-    }
-
     /// What its instruction reads, in its operator's order.
     pub fn inputs(&self) -> impl Iterator<Item = CellIdx> + 'a {
         let operands = self.operands;
         self.instr
             .into_iter()
             .flat_map(move |instr| instr.op.inputs(operands))
-    }
-
-    /// The flags that hold it.
-    pub fn flags(&self) -> &'a [CellIdx] {
-        self.flags
     }
 
     /// Everything it needs: its inputs, then its flags.
@@ -181,7 +156,11 @@ impl Program {
     /// What `cell` needs to be right ([`Needs`]).
     pub fn needs(&self, cell: CellIdx) -> Needs<'_> {
         let instr = self.producer_of(cell).map(|p| &self.instrs[p.index()]);
-        Needs::new(instr, &self.operands, &self.holds, cell)
+        Needs {
+            instr,
+            operands: &self.operands,
+            flags: self.holds.flags(cell),
+        }
     }
 
     /// The instruction writing `cell`, if one does.
@@ -599,6 +578,24 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
         SymKind::Derivative => {
             out[0] = handle(v(0)).map_or(f64::NAN, |h| engine.derivative(h, "x").to_value())
         }
+        SymKind::MathPlace { n } => {
+            out[0] = match handle(v(0)) {
+                Some(h) if !engine.is_blank(h) => (0..n as usize)
+                    .find(|&i| handle(v(1 + i)).is_some_and(|c| engine.equals_syntax(h, c)))
+                    .map_or(0.0, |i| (i + 1) as f64),
+                _ => 0.0,
+            };
+        }
+        SymKind::NumberPlace { n } => {
+            let x = v(0);
+            out[0] = if x.is_nan() {
+                0.0
+            } else {
+                (0..n as usize)
+                    .find(|&i| v(1 + i) == x)
+                    .map_or(0.0, |i| (i + 1) as f64)
+            };
+        }
         SymKind::Equals | SymKind::EqualsSyntax => {
             out[0] = match (handle(v(0)), handle(v(1))) {
                 (Some(a), Some(b)) => {
@@ -635,12 +632,41 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
                 .line_equation([v(0), v(1), v(2), v(3)], &vx, &vy)
                 .to_value();
         }
+        SymKind::MathNumber => {
+            out[0] = match handle(v(0)) {
+                Some(h) => engine.number_math(h).to_value(),
+                None if is_missing(v(1)) => MISSING,
+                None => engine.num(v(1)).to_value(),
+            };
+        }
+        SymKind::MathIs { numeric } => {
+            let yes = match handle(v(0)) {
+                Some(h) if numeric => engine.evaluate(h, None).is_finite(),
+                Some(h) => engine.is_number(h),
+                None if numeric => v(1).is_finite(),
+                None => false,
+            };
+            out[0] = if yes { 1.0 } else { 0.0 };
+        }
         SymKind::NumberAsMath => {
             out[0] = if is_missing(v(0)) {
                 MISSING
             } else {
                 engine.num(v(0)).to_value()
             };
+        }
+        SymKind::MaskList => {
+            let mask = v(0);
+            let places: Vec<Handle> = if mask.is_finite() && mask >= 1.0 && mask.fract() == 0.0 {
+                let bits = mask as u64;
+                (0..64)
+                    .filter(|b| bits >> b & 1 == 1)
+                    .map(|b| engine.num(f64::from(b + 1)))
+                    .collect()
+            } else {
+                Vec::new()
+            };
+            out[0] = engine.list(&places).to_value();
         }
         SymKind::ListAtMost { max } => {
             out[0] = match handle(v(0)) {
@@ -756,9 +782,9 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
                 Some(_) => 0.0,
             }
         }
-        SymKind::SetRelation { rel } => {
+        SymKind::SetRelation { rel, lists } => {
             out[0] = match (handle(v(0)), handle(v(1))) {
-                (Some(a), Some(b)) if engine.set_relation(a, b, rel) => 1.0,
+                (Some(a), Some(b)) if engine.set_relation(a, b, rel, lists) => 1.0,
                 _ => 0.0,
             }
         }
@@ -874,7 +900,7 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
             };
             out[0] = inputs.solution(engine, k as usize);
         }
-        SymKind::OdeLatex { .. } => unreachable!("text runs in step_sym"),
+        SymKind::OdeLatex { .. } | SymKind::TextLength => unreachable!("text runs in step_sym"),
         SymKind::Join { .. }
         | SymKind::JoinWith { .. }
         | SymKind::Order { .. }
@@ -883,19 +909,24 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
         | SymKind::TextFind { .. }
         | SymKind::TextEquals { .. }
         | SymKind::TextChoice { .. }
+        | SymKind::TextPlace { .. }
         | SymKind::TextOnBlank
         | SymKind::TextNumber
         | SymKind::TextAsNumber
         | SymKind::TextAsMath
+        | SymKind::LatexAsMath
+        | SymKind::NotationText { .. }
         | SymKind::Letters
         | SymKind::LetterNumber
         | SymKind::LettersLowercase
         | SymKind::MathOperator
         | SymKind::Lorem
+        | SymKind::EmptyText
         | SymKind::Chem { .. }
         | SymKind::SubstituteText { .. }
         | SymKind::SplitCount { .. }
-        | SymKind::SplitPiece => {
+        | SymKind::SplitPiece
+        | SymKind::MathText { .. } => {
             unreachable!("text runs in step_sym")
         }
         SymKind::SampleQuadratic => {
@@ -977,6 +1008,42 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
             }
             .to_value();
         }
+        SymKind::LiveList {
+            n,
+            width,
+            tuple,
+            kinds,
+        } => {
+            let live = cells[inputs[0].index()];
+            let m = if live.fract() == 0.0 && live >= 0.0 {
+                (live as usize).min(n as usize)
+            } else {
+                0
+            };
+            let w = usize::from(width.max(1));
+            let mut entries: Vec<Handle> = Vec::with_capacity(m);
+            for k in 0..m {
+                let mut hs: Vec<Handle> = Vec::with_capacity(w);
+                for j in 0..w {
+                    let i = 1 + k * w + j;
+                    let x = cells[inputs[i].index()];
+                    hs.push(if x.is_nan() {
+                        engine.blank()
+                    } else if texts::kind_at(kinds, i) == texts::KIND_MATH {
+                        Handle::from_value(x)
+                    } else {
+                        engine.num(x)
+                    });
+                }
+                entries.push(if w == 1 { hs[0] } else { engine.tuple(&hs) });
+            }
+            out[0] = match entries.len() {
+                0 => MISSING,
+                1 => entries.pop().map_or(MISSING, Handle::to_value),
+                _ if tuple => engine.tuple(&entries).to_value(),
+                _ => engine.list(&entries).to_value(),
+            };
+        }
         SymKind::ListOfMath => {
             let hs: Vec<Handle> = inputs
                 .iter()
@@ -1029,12 +1096,33 @@ fn run_text(
                 out[0] = MISSING;
                 return;
             }
+            // `Sep::Words` leaves out an empty text, or none (#2993).
+            let words = matches!(
+                kind,
+                SymKind::JoinWith {
+                    sep: texts::Sep::Words,
+                    ..
+                }
+            );
             let mut joined = String::new();
             for i in 0..n as usize {
-                if i > 0 {
+                let x = v(i);
+                if words {
+                    let empty = x.is_nan() && !is_missing(x)
+                        || kind_at(kinds, i) == KIND_TEXT
+                            && texts
+                                .as_deref()
+                                .and_then(|t| t.get(x))
+                                .is_none_or(str::is_empty);
+                    if empty {
+                        continue;
+                    }
+                    if !joined.is_empty() {
+                        joined.push_str(sep);
+                    }
+                } else if i > 0 {
                     joined.push_str(sep);
                 }
-                let x = v(i);
                 if is_missing(x) {
                     joined.push_str(BLANK);
                     continue;
@@ -1148,7 +1236,11 @@ fn run_text(
                     (!x.is_nan()).then(|| t.and_then(|t| t.get(x)).unwrap_or(""))
                 });
                 out[0] = match (a, b) {
-                    (Some(a), Some(b)) if a == b => 1.0,
+                    (Some(a), Some(b))
+                        if a == b || (case_insensitive && a.to_lowercase() == b.to_lowercase()) =>
+                    {
+                        1.0
+                    }
                     _ => 0.0,
                 };
                 return;
@@ -1178,9 +1270,28 @@ fn run_text(
                 .find(|&i| text_of(v(2 + 2 * i)) == written)
                 .map_or(v(1), |i| v(3 + 2 * i));
         }
+        SymKind::TextPlace { n } => {
+            let t = texts.as_deref();
+            let text_of = |x: f64| {
+                if is_missing(x) {
+                    ""
+                } else {
+                    t.and_then(|t| t.get(x)).unwrap_or("")
+                }
+            };
+            let written = text_of(v(0)).trim().to_lowercase();
+            out[0] = if written.is_empty() {
+                0.0
+            } else {
+                (0..n as usize)
+                    .find(|&i| text_of(v(1 + i)).trim().to_lowercase() == written)
+                    .map_or(0.0, |i| (i + 1) as f64)
+            };
+        }
         SymKind::TextOnBlank => {
             let t = texts.as_deref();
-            let empty = is_missing(v(0)) || t.and_then(|t| t.get(v(0))).unwrap_or("").is_empty();
+            let empty =
+                is_missing(v(0)) || matches!(t.and_then(|t| t.get(v(0))).unwrap_or(""), "" | BLANK);
             out[0] = if empty { v(1) } else { v(0) };
         }
         SymKind::TextNumber => {
@@ -1214,6 +1325,26 @@ fn run_text(
                 engine.math_of_text(text).to_value()
             };
         }
+        SymKind::LatexAsMath => {
+            out[0] = if is_missing(v(0)) {
+                MISSING
+            } else {
+                let text = texts.as_deref().and_then(|t| t.get(v(0))).unwrap_or("");
+                engine.math_of_latex(text).to_value()
+            };
+        }
+        SymKind::NotationText { rows } => {
+            out[0] = if is_missing(v(0)) {
+                MISSING
+            } else {
+                let latex = texts.as_deref().and_then(|t| t.get(v(0))).unwrap_or("");
+                let shown = engine.notation_text(latex, rows);
+                match texts {
+                    Some(t) => t.intern(&shown),
+                    None => f64::NAN,
+                }
+            };
+        }
         SymKind::LetterNumber => {
             let text = texts.as_deref().and_then(|t| t.get(v(0))).unwrap_or("");
             out[0] = texts::letters_number(text).unwrap_or(f64::NAN);
@@ -1239,6 +1370,12 @@ fn run_text(
             };
         }
         // Placeholder text, interned as a join's (ADR 0119).
+        SymKind::EmptyText => {
+            out[0] = match texts.as_deref_mut() {
+                Some(t) => t.intern(""),
+                None => f64::NAN,
+            };
+        }
         SymKind::Lorem => {
             let made = lorem::text(
                 v(0),
@@ -1299,6 +1436,63 @@ fn run_text(
             out[0] = match (piece, texts) {
                 (Some(piece), Some(t)) => t.intern(&piece),
                 _ => MISSING,
+            };
+        }
+        SymKind::TextLength => {
+            out[0] = if is_missing(v(0)) {
+                f64::NAN
+            } else {
+                // Of the value a reader sees: trimmed, each run of spaces
+                // and line breaks one space (VALUES-2.10).
+                // Counted as characters a reader sees (graphemes, an emoji
+                // with its skin tone one), as a text's `characters` are.
+                let text = texts.as_deref().and_then(|t| t.get(v(0))).unwrap_or("");
+                let collapsed = text.split_whitespace().collect::<Vec<_>>().join(" ");
+                text_ops::graphemes(&collapsed).len() as f64
+            };
+        }
+        SymKind::MathText { latex, number } => {
+            // As `Document::display_settings` reads one component's own
+            // settings: digits and decimals together when either is given.
+            let mut d = crate::sym::Display::default();
+            let given = |x: f64| (!x.is_nan()).then_some(x);
+            if given(v(2)).is_some() || given(v(3)).is_some() {
+                d.digits = given(v(2)).unwrap_or(0.0);
+                d.decimals = given(v(3)).unwrap_or(f64::NEG_INFINITY);
+            }
+            if let Some(x) = given(v(4)) {
+                d.small_as_zero = x;
+            }
+            if let Some(x) = given(v(5)) {
+                d.pad_zeros = x != 0.0;
+            }
+            if let Some(x) = given(v(6)) {
+                d.avoid_scientific_notation = x != 0.0;
+            }
+            if let Some(x) = given(v(7)) {
+                d.show_blanks = x != 0.0;
+            }
+            // A math lowered to numbers shows its text as written, its
+            // input 8 where it has one (#3471).
+            let written = (inputs.len() > 8 && !is_missing(v(1)))
+                .then(|| handle(v(8)))
+                .flatten();
+            let shown = match handle(v(0)).or(written).filter(|_| !number) {
+                Some(h) if latex => engine.display_latex(h, &d),
+                Some(h) => engine.display_text(h, &d),
+                None if is_missing(v(1)) || (v(1).is_nan() && is_missing(v(0))) => {
+                    if d.show_blanks {
+                        BLANK.to_string()
+                    } else {
+                        String::new()
+                    }
+                }
+                None if latex => d.number_latex(v(1)),
+                None => d.number_text(v(1)),
+            };
+            out[0] = match texts {
+                Some(t) => t.intern(&shown),
+                None => f64::NAN,
             };
         }
         SymKind::OdeLatex { n, kinds } => {

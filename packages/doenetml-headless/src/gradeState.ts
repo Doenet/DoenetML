@@ -5,7 +5,7 @@ import {
     type HeadlessSavedState,
     type Position,
 } from "@doenet/utils";
-import { defaultCoreFactory } from "./defaultCore";
+import { coreFactoryOrDefault } from "./defaultCore";
 import { HeadlessError } from "./errors";
 
 export type GradeStateOptions = {
@@ -16,7 +16,8 @@ export type GradeStateOptions = {
      * that records a different attempt is refused.
      */
     attemptNumber?: number;
-    /** The core to run. Defaults to the JavaScript core. */
+    /** The core to run. Defaults to the cells core; pass
+     * `javascriptCoreFactory` for the JavaScript core. */
     coreFactory?: HeadlessCoreFactory;
 };
 
@@ -90,13 +91,10 @@ export async function gradeState(
     doenetML: string,
     variantIndex: number,
     savedState: HeadlessSavedState | string,
-    {
-        flags,
-        attemptNumber,
-        coreFactory = defaultCoreFactory,
-    }: GradeStateOptions = {},
+    { flags, attemptNumber, coreFactory: givenFactory }: GradeStateOptions = {},
 ): Promise<GradeStateResult> {
     const state = parseSavedState(savedState);
+    const coreFactory = await coreFactoryOrDefault(givenFactory);
     await checkSavedState({
         state,
         doenetML,

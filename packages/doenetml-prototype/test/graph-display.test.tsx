@@ -55,7 +55,7 @@ let redraw: (p: Record<string, unknown>) => void = () => {};
 /** Draw a graph with `props` and return the board it made; `redraw`
  * draws it again with other props. */
 function drawGraph(props: Record<string, unknown>): JSG.Board {
-    const before = new Set(Object.keys(JXG.boards));
+    const before = new Set(Object.keys((JXG as any).boards));
     const draw = (p: Record<string, unknown>) =>
         act(() =>
             root.render(
@@ -78,8 +78,8 @@ function drawGraph(props: Record<string, unknown>): JSG.Board {
         );
     draw(props);
     redraw = draw;
-    const id = Object.keys(JXG.boards).find((k) => !before.has(k))!;
-    return JXG.boards[id] as unknown as JSG.Board;
+    const id = Object.keys((JXG as any).boards).find((k) => !before.has(k))!;
+    return (JXG as any).boards[id] as JSG.Board;
 }
 
 function axes(board: JSG.Board) {
@@ -93,6 +93,19 @@ function grids(board: JSG.Board) {
 }
 
 describe("a graph's layout", () => {
+    test("is named by its short description, as DoenetViewer's is", () => {
+        drawGraph({ shortDescription: "An empty graph" });
+        const description = host.querySelector<HTMLElement>("#g-description")!;
+        expect(description.getAttribute("role")).toBe("img");
+        expect(description.getAttribute("aria-label")).toBe("An empty graph");
+        expect(description.getAttribute("aria-hidden")).toBe("false");
+        // The board is in it, the objects' anchors after the board.
+        expect(description.querySelector(":scope > .jxgbox#g")).not.toBeNull();
+        // Without one, it is not an image (an unnamed one is an axe violation).
+        redraw({ shortDescription: "" });
+        expect(description.getAttribute("role")).toBeNull();
+        expect(description.getAttribute("aria-label")).toBeNull();
+    });
     test("is as wide and as tall as the core settled, with or without a border", () => {
         drawGraph({
             width: { size: 425, isAbsolute: true },
@@ -105,18 +118,17 @@ describe("a graph's layout", () => {
         expect(box.style.borderStyle).toBe("none");
         redraw({ width: { size: 300, isAbsolute: true }, showBorder: true });
         expect(box.style.width).toBe("300px");
-        expect(box.style.borderStyle).toBe("");
+        expect(box.style.border).toBe("2px solid var(--canvasText)");
     });
 
     test("is placed in the line or as a block aligned as it says", () => {
         drawGraph({ displayMode: "block", horizontalAlign: "right" });
-        expect(host.firstElementChild!.className).toBe(
-            "graph-placement graph-block graph-right",
-        );
+        const placed = host.firstElementChild as HTMLElement;
+        expect(placed.style.display).toBe("flex");
+        expect(placed.style.justifyContent).toBe("right");
         redraw({ displayMode: "inline", horizontalAlign: "right" });
-        expect(host.firstElementChild!.className).toBe(
-            "graph-placement graph-inline",
-        );
+        expect(placed.style.display).toBe("inline-block");
+        expect(placed.style.verticalAlign).toBe("middle");
     });
 });
 
@@ -193,6 +205,14 @@ describe("a graph's grid", () => {
         expect(grids(board)).toHaveLength(0);
     });
 
+    test("of two frozen spacings, as the view sends them, draws", () => {
+        // JSXGraph writes into its majorStep: a view's frozen array threw
+        // and blanked the page.
+        const board = drawGraph({ grid: Object.freeze([2, 3]) as any });
+        expect(grids(board)).toHaveLength(2);
+        expect((grids(board)[0] as any).visProp.majorstep).toEqual([2, 3]);
+    });
+
     test("an axis's attributes follow the grid and its toggles", () => {
         const display = displayOf({ grid: "medium", displayYAxisTicks: false });
         const y = axisAttributes("y", display) as any;
@@ -202,13 +222,18 @@ describe("a graph's grid", () => {
 });
 
 describe("a graph's navigation", () => {
+    /** Its buttons, as `DoenetViewer` draws them, or null when it has
+     * none. */
     function navButtons() {
-        return host.querySelector(".jsxgraph-nav-buttons");
+        const buttons = [
+            ...host.querySelectorAll("#g_navigationbar .JXG_navigation_button"),
+        ].map((b) => b.textContent);
+        return buttons.length ? buttons : null;
     }
 
     test("is shown by default and can be turned off", () => {
         drawGraph({});
-        expect(navButtons()).not.toBeNull();
+        expect(navButtons()).toEqual(["-", "o", "+"]);
         redraw({ showNavigation: false });
         expect(navButtons()).toBeNull();
     });
@@ -222,5 +247,64 @@ describe("a graph's navigation", () => {
         expect(navButtons()).not.toBeNull();
         expect((board as any).attr.pan.enabled).toBe(true);
         expect((board as any).attr.zoom.wheel).toBe(true);
+    });
+});
+
+describe("a graph's controls panel (#3345)", () => {
+    const point = (addControls: string) => ({
+        controlType: "point",
+        componentIdx: 12,
+        pointNumber: 1,
+        controlOrder: 0,
+        x: 3,
+        y: 4,
+        addControls,
+        label: "P",
+        labelHasLatex: false,
+        displayDigits: 3,
+        displayDecimals: -1,
+        displaySmallAsZero: 1e-14,
+        padZeros: false,
+        avoidScientificNotation: false,
+    });
+    const inputs = (type: string) =>
+        host.querySelectorAll(`#g-controls input[type="${type}"]`).length;
+
+    test("draws a point's sliders and inputs by the graph's mode, as DoenetViewer's", () => {
+        drawGraph({
+            addControls: "all",
+            controlsPosition: "left",
+            graphicalDescendantsForControls: [point("both")],
+        });
+        expect([inputs("range"), inputs("text")]).toEqual([2, 2]);
+        expect(
+            host.querySelector('[id^="g-controls_control_"][id$="-points"]'),
+        ).not.toBeNull();
+        // A graph with controls is a group.
+        expect(host.querySelector("#g-description")!.getAttribute("role")).toBe(
+            "group",
+        );
+        redraw({
+            addControls: "slidersOnly",
+            graphicalDescendantsForControls: [point("both")],
+        });
+        expect([inputs("range"), inputs("text")]).toEqual([2, 0]);
+        redraw({
+            addControls: "inputsOnly",
+            graphicalDescendantsForControls: [point("both")],
+        });
+        expect([inputs("range"), inputs("text")]).toEqual([0, 1]);
+    });
+
+    test("draws none without the mode or anything to control", () => {
+        drawGraph({
+            addControls: "none",
+            graphicalDescendantsForControls: [point("both")],
+        });
+        expect(host.querySelector("#g-controls")).toBeNull();
+        redraw({ addControls: "all", graphicalDescendantsForControls: [] });
+        expect(host.querySelector("#g-controls")).toBeNull();
+        // The board is still drawn.
+        expect(host.querySelector(".jxgbox#g")).not.toBeNull();
     });
 });

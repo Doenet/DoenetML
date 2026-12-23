@@ -1,0 +1,6 @@
+{
+    "reference/conditionalContent.mdx#7f6f16dcb7": {
+        "ref": "#3536",
+        "reason": "cells-unsupported: unsupported: a text value ($shape.selectedValues) inside math"
+    }
+}

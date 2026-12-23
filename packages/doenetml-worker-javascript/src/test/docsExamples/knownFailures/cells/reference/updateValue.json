@@ -1,0 +1,18 @@
+{
+    "reference/updateValue.mdx#8c76c370c4": {
+        "ref": "#2983",
+        "reason": "cells-unknown-prop: component 'circ' has no prop 'styleNumber'"
+    },
+    "reference/updateValue.mdx#92ccc1fb8c": {
+        "ref": "#2983",
+        "reason": "cells-unknown-prop: component 'p' has no prop 'styleNumber'"
+    },
+    "reference/updateValue.mdx#d33d7d64f7": {
+        "ref": "#2983",
+        "reason": "cells-unknown-prop: component 'circ' has no prop 'styleNumber'"
+    },
+    "reference/updateValue.mdx#dbd10c0782": {
+        "ref": "#2983",
+        "reason": "cells-unknown-prop: component 'p' has no prop 'styleNumber'"
+    }
+}

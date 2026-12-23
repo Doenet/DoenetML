@@ -7,11 +7,8 @@ mod common;
 use cells_core::Document;
 use cells_core::testing::reference;
 use cells_core::testing::test_utils::load;
+use common::text;
 use common::{set, type_into};
-
-fn text(doc: &Document, name: &str) -> String {
-    doc.rendered_text(doc.resolve_path(name).unwrap())
-}
 
 fn truth(doc: &Document, name: &str) -> bool {
     doc.value(name, "value") == Some(1.0)

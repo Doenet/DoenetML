@@ -217,9 +217,27 @@ fn unread_attributes(
                 continue;
             }
             renamed_attributes(dast, n, tag, renamed);
+            // `isResponse` designates only a component written in an
+            // award, where an answer read it: anywhere else it is
+            // ignored, with a warning at it (decided on #3792, #2982).
+            for a in dast.attrs(n).filter(|&a| {
+                !dast.attr_read(a) && crate::dast::same_attr("isResponse", dast.attr_name(a))
+            }) {
+                renamed.push(Diagnostic {
+                    attribute: Some(dast.attr_name(a).to_string()),
+                    ..Diagnostic::warning(
+                        "cells-is-response-outside-award",
+                        Some(n),
+                        format!(
+                            "`isResponse` on `<{tag}>` is ignored: it designates a response only on a component written in an award."
+                        ),
+                    )
+                });
+            }
             for a in dast.attrs(n).filter(|&a| {
                 let name = dast.attr_name(a);
                 !dast.attr_read(a)
+                    && !crate::dast::same_attr("isResponse", name)
                     && !name.starts_with('_')
                     && !presentation(tag, name)
                     && !old_beside_new(dast, n, name)

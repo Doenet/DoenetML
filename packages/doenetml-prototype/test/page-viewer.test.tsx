@@ -26,6 +26,7 @@ import {
 } from "@doenet/parser";
 import { createDoenetStore } from "../src/state/store";
 import { _dastReducerActions } from "../src/state/redux-slices/dast";
+import { _coreReducerActions } from "../src/state/redux-slices/core/slice";
 import { PageViewer } from "../src/viewer/page-viewer";
 import { defaultFlags } from "../src/DoenetML";
 import { initCellsCore, loadCellsDocument } from "./cellsDocument";
@@ -66,7 +67,7 @@ describe("the page viewer", () => {
         expect(parserErrors.every((e) => e.error_type === "warning")).toBe(
             true,
         );
-        expect(html).toMatch(/<article class="doenet-document"/);
+        expect(html).toMatch(/<div class="doenet-document"/);
         expect(html).toContain("Values:");
         expect(html).not.toContain("Error: [");
     });
@@ -76,10 +77,36 @@ describe("the page viewer", () => {
             `<p>Before.</p>\n<p>Broken <math>x+</p>\n<p>After.</p>`,
         );
         expect(parserErrors.some((e) => e.error_type !== "warning")).toBe(true);
-        expect(html).toMatch(/<article class="doenet-document"/);
+        expect(html).toMatch(/<div class="doenet-document"/);
         expect(html).toContain("Before.");
         expect(html).toContain("After.");
-        expect(html).toMatch(/class="dast-error"[^>]*>[^<]*has no closing tag/);
+        expect(html).toMatch(
+            /data-doenet-error=""[^>]*><b>Error<\/b>: (<!-- -->)?[^<]*has no closing tag/,
+        );
         expect(html).not.toContain("Error: [");
+    });
+
+    it("shows why the core could not load a document, in place of it", async () => {
+        // As `failLoad` leaves the store when the worker's load throws.
+        store.dispatch(_coreReducerActions._setInErrorState(true));
+        store.dispatch(
+            _coreReducerActions._setLoadError(
+                "Maximum call stack size exceeded",
+            ),
+        );
+        const html = renderToString(
+            <Provider store={store}>
+                <PageViewer
+                    source="<p/>"
+                    flags={defaultFlags}
+                    darkMode="light"
+                />
+            </Provider>,
+        );
+        store.dispatch(_coreReducerActions._setLoadError(null));
+        store.dispatch(_coreReducerActions._setInErrorState(false));
+        expect(html).toMatch(/<div class="doenet-load-failed" role="alert"/);
+        expect(html).toContain("Maximum call stack size exceeded");
+        expect(html).not.toContain("doenet-document");
     });
 });

@@ -145,14 +145,6 @@ expect:
     shows: "[graph: point]"
     renders:
         P: { coords: [0, 1] }
-expectedFailures:
-    cells:
-        ref: "#3981"
-        reason: "a constraint with a half plane written inside it is an error, and the point isn't made"
-        fails:
-            - "after the load: shows"
-            - "after the load: renders P: it is not drawn"
-            - 'after the load: unexpected error cells-unsupported at "<point name=\"P\"'
 ```
 
 ```yaml case

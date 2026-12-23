@@ -1,4 +1,12 @@
+import React from "react";
 import { ElementRefAnnotation, FlatDastElement } from "@doenet/doenetml-worker";
+
+/**
+ * What a document's html ids start with: empty, except in a document
+ * drawn inside another (a code editor's results), whose ids would else
+ * repeat its host's (`DoenetViewer`'s `prefixForIds`).
+ */
+export const IdPrefixContext = React.createContext("");
 
 /**
  * A list of ancestors of a specific node, with the closest ancestor first.
@@ -36,9 +44,34 @@ export function generateHtmlId(
         annotation === "duplicate" ||
         (ancestorChain != null && ancestorChainHasDuplicate(ancestorChain));
     if (!shouldSkip) {
-        return node.data.htmlId ?? `doenet-id-${node.data.id}`;
+        // Read through the augmentation's own type: the test project sees
+        // `ElementData` by another path, where the augmentation does not
+        // merge.
+        const { htmlId } = node.data as { htmlId?: string };
+        return htmlId ?? defaultHtmlId(node.data.id);
     }
     return undefined;
+}
+
+/** The html id of an element the core names none for: `doenet-id-<id>`.
+ * The one form, for its own id and for an id pointing at it. */
+export function defaultHtmlId(id: number): string {
+    return `doenet-id-${id}`;
+}
+
+/**
+ * The id a renderer builds its parts' ids from (`<id>_input`, `<id>-label`):
+ * its `htmlId`, else one of this instance's own. A renderer has no
+ * `htmlId` when it is drawn a second time (a duplicate, which claims no id)
+ * or outside an `Element`, and its parts' ids must not then repeat the
+ * original's, or another instance's: an `aria-labelledby` would name the
+ * other's label.
+ */
+export function useElementId(htmlId: string | undefined): string {
+    const instance = React.useId();
+    return (
+        htmlId ?? `doenet-instance-${instance.replace(/[^A-Za-z0-9_-]/g, "")}`
+    );
 }
 
 /**

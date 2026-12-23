@@ -22,7 +22,7 @@ use crate::program::MISSING;
 use crate::sym::Chem;
 use crate::sym::chemistry::{
     MAX_ARROWS, MAX_BOXES, MAX_ROWS, ROW_CELLS, arrows, box_code, diagram_of_sugar, diagram_rows,
-    empty_diagram, pack, sugar_pieces, unpack,
+    pack, sugar_pieces, unpack,
 };
 use crate::tick::Request;
 
@@ -34,7 +34,7 @@ component! {
     /// names a row, by its actions, each on the selected row (or the top
     /// one) and the selected box (or the last one), as the current core's.
     tags: ["orbitalDiagramInput"],
-    flags: [copyable],
+    flags: [copyable, worked],
     reads_as: OrbitalDiagram,
     text: Text(value),
     needs: Label,
@@ -51,6 +51,11 @@ component! {
         selectedBoxIndex: by_planner { written_by_action, rendered, read_by_action },
         // Where its label sits (ADR 0089).
         labelPosition: choice(crate::components::INPUT_LABEL_POSITIONS) { rendered },
+        // Its label as text (INHERITANCE-1.9): planned after its planner
+        // (`plan_label`), a reference reading a `<label>` child first.
+        label: display { text },
+        // Attributes read back as the current core shows them (ADR 0124).
+        labelIsName: echo("false"),
     }
     attributes {
         prefill: Text,
@@ -118,18 +123,7 @@ impl Row {
 /// boxes and arrows past the grid's are dropped.
 fn prefilled(attrs: &Attrs) -> Vec<(String, Vec<String>)> {
     let pieces = sugar_pieces(attrs.prefill.as_deref().unwrap_or(""));
-    let labels: Vec<String> = attrs
-        .prefillLabel
-        .as_deref()
-        .unwrap_or("")
-        .split_whitespace()
-        .map(str::to_string)
-        .collect();
-    let diagram = if pieces.is_empty() {
-        empty_diagram()
-    } else {
-        diagram_of_sugar(&pieces, &labels)
-    };
+    let diagram = diagram_of_sugar(&pieces, attrs.prefillLabel.as_deref());
     let mut rows = diagram_rows(&diagram).unwrap_or_default();
     rows.truncate(MAX_ROWS);
     for (_, boxes) in &mut rows {

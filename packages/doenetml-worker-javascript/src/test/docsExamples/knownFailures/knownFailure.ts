@@ -3,7 +3,8 @@
  * the issue that tracks it (`#3163`), and `reason`, one line on how it fails.
  * Its test must fail: if it passes, the test fails, so the entry is removed.
  *
- * Each core's list (`js.ts`, `cells.ts`) is keyed by `exampleKey`: the
+ * Each core's list (`js.ts`, `cells.ts`), one JSON file per docs page
+ * under `js/` and `cells/` (`./load.ts`), is keyed by `exampleKey`: the
  * example's file, relative to the docs' `content`, and a short hash of its
  * source (`reference/point.mdx#0123456789`). A test's name gives the file,
  * the line and the hash, so an entry is found from a failing test and an

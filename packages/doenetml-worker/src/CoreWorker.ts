@@ -2,7 +2,6 @@ import * as Comlink from "comlink";
 import init, {
     Action as _Action,
     ActionResponse,
-    ActionsEnum,
     PublicDoenetMLCore,
     take_last_panic_message,
     DastRoot as DastRootInCore,
@@ -12,9 +11,10 @@ import init, {
 // why the paths are wrong...
 export type * from "lib-doenetml-worker";
 import type {
-    FlatDastRoot,
     DastError,
-    FlatDastElement,
+    FlatDastRoot as RustFlatDastRoot,
+    FlatDastElement as RustFlatDastElement,
+    ElementData as RustElementData,
     NormalizedRoot,
     PathToCheck,
     FlatFragment,
@@ -24,7 +24,8 @@ import type {
     NodeList,
 } from "@doenet/doenetml-worker-rust";
 import type { DastRoot } from "@doenet/parser";
-import type { DiagnosticRecord } from "@doenet/utils";
+import type { ElementData as CoreElementData } from "@doenet/doenetml-core";
+import type { DiagnosticRecord, ReaderStyleOverrides } from "@doenet/utils";
 import type { LocaleData } from "@doenet/i18n";
 import {
     CancelAnimationFrame,
@@ -45,7 +46,6 @@ import {
 // The flat DAST's `data.props` (a module augmentation). A re-export, not a
 // bare `import`, so that the declaration files keep it and a package that
 // reads this one's types sees `props` too.
-export type * from "./elementDataProps";
 import { resolvePathImmediatelyToNodeIdx } from "@doenet/debug-hooks";
 import { translateJsCoreActionName } from "./jsCoreActionNames";
 // The WASM is not inlined into this bundle: it is located and fetched at run
@@ -63,6 +63,28 @@ import type {
     ScoreAndStateReport,
 } from "./coreWorkerInterface";
 
+/** An element's data in the flat DAST a worker sends: its id, and what
+ * the core that sent it gives: the cells core its props, the props a
+ * request may change and its html id (the core API's `ElementData`); the
+ * current cores their actions; and the JavaScript core the component an
+ * element is adapted from (`adapted_from`, its flat DAST's). */
+export interface ElementData
+    extends RustElementData, Partial<Omit<CoreElementData, "id">> {
+    adapted_from?: number;
+}
+
+/** An element of the flat DAST a worker sends, with its data
+ * (`ElementData`). */
+export type FlatDastElement = Omit<RustFlatDastElement, "data"> & {
+    data: ElementData;
+};
+
+/** The flat DAST a worker sends: the document's children, and its
+ * elements in an array by id. */
+export type FlatDastRoot = Omit<RustFlatDastRoot, "elements"> & {
+    elements: FlatDastElement[];
+};
+
 /**
  * The correct type of `FlatDastRoot`. **This should be used instead of
  * `FlatDastRoot`**
@@ -76,10 +98,12 @@ export interface FlatDastRootWithErrors extends Omit<FlatDastRoot, "elements"> {
 }
 
 /**
- * Action type for use with typescript. There are errors with the type
- * exported by `lib-doenetml-worker`, so use this version instead.
+ * A renderer's action, as every core takes it: the component's type, the
+ * action's name, the element and its arguments. The Rust core's binding
+ * types its own (`ActionsEnum`) as the few it carries out; the cells core
+ * takes whatever its bridge's action map has (`RENDERER_ACTIONS`).
  */
-export type Action = ActionsEnum & { componentIdx: number };
+export type Action = CoreAction;
 
 type Flags = Record<string, unknown>;
 
@@ -627,6 +651,9 @@ export class CoreWorker implements DoenetCoreWorker {
             userId?: string;
             cid: string | null;
             theme?: "dark" | "light";
+            /** The reader's style overrides, which the JavaScript core
+             * applies to its renderers' styles. */
+            styleOverrides?: ReaderStyleOverrides | null;
             requestedVariant?: Record<string, any>;
             stateVariableChanges?: string;
             initializeCounters: Record<string, number>;
@@ -729,10 +756,15 @@ export class CoreWorker implements DoenetCoreWorker {
         }
 
         try {
+            // The current cores send the flat DAST in their own types,
+            // which predate the core API's (no `writable`); a viewer reads
+            // them as it reads the cells core's.
             if (this.core_type === "javascript") {
-                return await this.returnFlatDastFromJS(variantIndex);
+                return (await this.returnFlatDastFromJS(
+                    variantIndex,
+                )) as unknown as FlatDastRootWithErrors;
             } else {
-                return this.doenetCore.return_dast();
+                return this.doenetCore.return_dast() as FlatDastRootWithErrors;
             }
         } catch (err) {
             console.error(err);
@@ -1196,7 +1228,7 @@ export class CoreWorker implements DoenetCoreWorker {
             // The Rust core's binding types its actions as the few it
             // carries out; it reports any other as an error.
             let flat_dast_element_updates = this.doenetCore.dispatch_action(
-                action as Action,
+                action as unknown as _Action,
             );
             return flat_dast_element_updates;
         } catch (err) {

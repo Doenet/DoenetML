@@ -69,6 +69,37 @@ export type DisplayFlags = {
     solutionDisplayMode: string;
 };
 
+/**
+ * The JavaScript viewer's `force*` props (`forceRendererState`), which it
+ * applies to what its renderers are given and never to the core. The cells
+ * document applies them the same way, on top of what the core gives
+ * (`CellsDocument.setForceFlags`); each is off when left out.
+ */
+export type ForceFlags = {
+    forceDisable?: boolean;
+    forceShowCorrectness?: boolean;
+    forceShowSolution?: boolean;
+    forceUnsuppressCheckWork?: boolean;
+};
+
+/** The names of `ForceFlags`. */
+export const FORCE_FLAGS = [
+    "forceDisable",
+    "forceShowCorrectness",
+    "forceShowSolution",
+    "forceUnsuppressCheckWork",
+] as const;
+
+/** The force flags among a host's flags: each only when true. */
+export function forceFlags(flags: Record<string, unknown>): ForceFlags {
+    return Object.fromEntries(
+        FORCE_FLAGS.filter((name) => flags[name] === true).map((name) => [
+            name,
+            true,
+        ]),
+    );
+}
+
 /** The flags that hide nothing: the JavaScript core's defaults. */
 export const SHOW_EVERYTHING: DisplayFlags = {
     showCorrectness: true,
@@ -149,6 +180,17 @@ export class CellsBridge {
         return false;
     }
 
+    /** What a submitted event and a result name answer `c` by: its
+     * element's html id, as the view gives it (`s.P`, `r:2:1`, `_id_<n>`),
+     * which every answer has and no two share (#3996). Without a view, its
+     * name, else `_id_<n>` with `n` its element id, as the view would. */
+    rootName(c: number): string {
+        return (
+            this.core.view_html_id(c) ??
+            (this.table.name(c) || `_id_${this._idByComponent.get(c) ?? c}`)
+        );
+    }
+
     /** The element id a dotted name resolves to, or -1: from the
      * document, or, with `origin` (an element id), as the component there
      * sees it, as a reference written there resolves (#2947). */
@@ -219,6 +261,17 @@ export class CellsBridge {
      * walk does not reach comes last, in the table's order.
      */
     answers(): number[] {
+        // The answers are the build's: the tree changes only in a rebuild
+        // (`_afterTick`), so they are found once per build.
+        if (this._answers) return this._answers;
+        this._answers = this._findAnswers();
+        return this._answers;
+    }
+
+    /** `answers`, found by a walk of the tree; cached until a rebuild. */
+    _answers: number[] | null = null;
+
+    _findAnswers(): number[] {
         const t = this.table;
         t.sync();
         const out: number[] = [];
@@ -274,6 +327,7 @@ export class CellsBridge {
             this.table.reload();
             this._readDiagnostics();
             this._interactive = null;
+            this._answers = null;
             this._componentById.clear();
             this._idByComponent.clear();
             this._assignIds();

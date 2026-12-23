@@ -1,0 +1,28 @@
+{
+    "reference/graph.mdx#835840dcd3": {
+        "ref": "#4077",
+        "reason": "a width written as a reference is an error, and the graph isn't drawn",
+        "fails": [
+            "renders g: it is not drawn",
+            "$g.size is",
+            "unexpected error doenet-e0090 at \"width=\\\"$w\\\"\""
+        ]
+    },
+    "reference/graph.mdx#8e8a2d17e1": {
+        "ref": "#3616, #3320, #4078",
+        "reason": "filled is an unsupported attribute on <regularPolygon> (#3616), the booleans show as 0 and 1 (#3320), and $g.width is a number (#4078)",
+        "fails": ["after the load: shows"]
+    },
+    "reference/graph.mdx#f804fe76fa": {
+        "ref": "#3347",
+        "reason": "anchor is an unsupported attribute on an image, an input and a button in a graph: error boxes after the graph",
+        "fails": [
+            "after the load: shows",
+            "after step 1 (typeText): shows",
+            "unexpected error cells-unsupported-attribute at \"<image",
+            "unexpected error cells-unsupported-attribute at \"<textInput anchor",
+            "unexpected error cells-unsupported-attribute at \"<booleanInput anchor",
+            "unexpected error cells-unsupported-attribute at \"<callAction"
+        ]
+    }
+}

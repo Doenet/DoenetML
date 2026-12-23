@@ -51,4 +51,19 @@ spec! {
         request { "n.value" = 1 }
         expect { "a.linkText" = "(＿)" }
     }
+
+    // ref.text (#4150): what has no title or number to show is `???`, with
+    // a warning to write the link's text.
+    case "to what shows nothing a link could name, ??? with a warning" {
+        doenet r#"<p name="p">x</p><p><ref name="r" to="$p"/></p>"#;
+        expect { "r.linkText" = "???" }
+        diagnostics["cells-ref-no-text"]
+    }
+
+    case "a ref to a titled section whose heading shows its name and number shows them" {
+        doenet r#"<section/><section name="s" includeAutoName includeAutoNumber><title>Intro</title></section>
+                  <section name="u" includeAutoName><title>Other</title></section>
+                  <ref name="r" to="$s"/><ref name="q" to="$u"/>"#;
+        expect { "r.linkText" = "Section 2", "q.linkText" = "Other" }
+    }
 }

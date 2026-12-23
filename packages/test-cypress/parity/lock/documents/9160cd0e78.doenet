@@ -1,0 +1,11 @@
+<!-- from docs/reference/product.mdx:81 -->
+<list name="mList">
+  x 3y 2x^2 y -3x x^2
+</list>
+<p>product = 
+  <product name="productOfMaths">$mList</product>
+</p> 
+
+<p>Simplified = 
+  <math extend="$productOfMaths" simplify/>
+</p> 

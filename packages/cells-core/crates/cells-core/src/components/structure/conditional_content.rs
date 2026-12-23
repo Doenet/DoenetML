@@ -15,15 +15,14 @@ component! {
         // `hide` hides what the choice shows, not copies of its names.
         choice: by_planner,
         hide: by_planner { rendered },
+        // Whether it shows nothing (#2982): no case holds, or it is
+        // hidden, as the current core's `hidden` of a feedback.
+        notChosen: computed(OpSpec::Not, [choice]),
+        hideWritten: computed(OpSpec::NanTo, [hide, (0.0)]),
+        hidden: computed(OpSpec::Max, [notChosen, hideWritten]) { boolean },
     }
     machinery: Choice,
 }
-
-/// The position of `choice`: the 1-based position of the first case whose condition
-/// holds, or 0.
-pub const CHOICE: usize = Props::AT.choice;
-/// The position of `hide`: 1 when what the choice shows is hidden.
-pub const HIDE: usize = Props::AT.hide;
 
 #[cfg(all(test, feature = "testing"))]
 #[path = "conditional_content.spec.rs"]

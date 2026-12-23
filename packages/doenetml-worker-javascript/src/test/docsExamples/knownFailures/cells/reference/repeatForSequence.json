@@ -1,0 +1,10 @@
+{
+    "reference/repeatForSequence.mdx#2171f68d25": {
+        "ref": "#3794",
+        "reason": "cells-unsupported: unsupported: '$inputs' names a component by a cell, which only a value can be read through: name a prop of it"
+    },
+    "reference/repeatForSequence.mdx#786699b151": {
+        "ref": "#3015",
+        "reason": "cells-uncopyable-type: cannot copy a <repeatForSequence>"
+    }
+}

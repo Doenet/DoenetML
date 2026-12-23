@@ -812,10 +812,6 @@ export const NOT_SCREENED: readonly { path: string; why: string }[] = [
         why: "the runner of the docs examples and their expectations",
     },
     {
-        path: "cellsApi/",
-        why: "runs the cells core through the core API, on the cases and docs examples the spec files and docs already hold",
-    },
-    {
         path: "headless/",
         why: "tests the JavaScript core's HeadlessCore, through which the cases run",
     },

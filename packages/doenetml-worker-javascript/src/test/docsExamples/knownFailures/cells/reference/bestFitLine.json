@@ -1,0 +1,38 @@
+{
+    "reference/bestFitLine.mdx#122835f366": {
+        "ref": "#3163",
+        "reason": "cells-unknown-prop: component 'line1' has no prop 'data'"
+    },
+    "reference/bestFitLine.mdx#249835da9a": {
+        "ref": "#3163",
+        "reason": "cells-arity-mismatch: prop 'coords' of <point> expects 2 cell(s) but the reference supplies 1"
+    },
+    "reference/bestFitLine.mdx#2fc40efb28": {
+        "ref": "#3163",
+        "reason": "cells-unknown-prop: component 'line1' has no prop 'latex'"
+    },
+    "reference/bestFitLine.mdx#3f0c990020": {
+        "ref": "#3163",
+        "reason": "cells-unknown-prop: component 'line1' has no prop 'data'"
+    },
+    "reference/bestFitLine.mdx#44f4c154b5": {
+        "ref": "#3163",
+        "reason": "cells-unsupported-attribute: attribute 'dx' is not supported on <constrainToGrid> in this core: nothing reads it, so the tag is made without it"
+    },
+    "reference/bestFitLine.mdx#579ff89366": {
+        "ref": "#3163",
+        "reason": "cells-unknown-prop: component 'line1' has no prop 'equation'"
+    },
+    "reference/bestFitLine.mdx#b1d1bf4af7": {
+        "ref": "#3163",
+        "reason": "cells-unsupported-attribute: attribute 'variables' is not supported on <bestFitLine> in this core: nothing reads it, so the tag is made without it"
+    },
+    "reference/bestFitLine.mdx#dd1f638533": {
+        "ref": "#3163",
+        "reason": "cells-unknown-prop: component 'line1' has no prop 'numDimensions'"
+    },
+    "reference/bestFitLine.mdx#f98664fe50": {
+        "ref": "#3163",
+        "reason": "cells-unknown-prop: component 'line1' has no prop 'equation'"
+    }
+}

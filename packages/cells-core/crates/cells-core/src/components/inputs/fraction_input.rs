@@ -21,7 +21,7 @@ component! {
     /// numeric `<math>`) shows over 1, and typing into it is dropped: a
     /// number cell holds no expression (ADR 0005).
     tags: ["fractionInput"],
-    flags: [copyable, not_extendable],
+    flags: [copyable, not_extendable, worked],
     reads_as: Math,
     response: Math(expr),
     text: Math(expr, value),
@@ -36,7 +36,17 @@ component! {
         denominator: by_planner { expr_of: denominator },
         // Whether a student changed it: the bridge writes 1 with a
         // student's write (ADR 0094).
-        valueChanged: by_planner { interactive },
+        valueChanged: by_planner { interactive, boolean },
+        // The least width of each box, in pixels, which the renderer
+        // reads: 0 where none is written (#2996).
+        minComponentWidth: by_planner { rendered },
+        // Attributes read back as the current core shows them (ADR 0124).
+        labelPosition: echo_choice(&["start", "end"]),
+        labelIsName: echo("false"),
+        format: echo_choice(&["text", "latex"]),
+        splitSymbols: echo("true"),
+        parseScientificNotation: echo("false"),
+        unionFromU: echo("false"),
     }
     alternate_names {
         immediateValueChanged: valueChanged,
@@ -45,6 +55,7 @@ component! {
         prefillNumerator: Content,
         prefillDenominator: Content,
         bindValueTo: Ref,
+        minComponentWidth: Number(0.0),
     }
     params { VALUE_CHANGED }
     inner {
@@ -66,7 +77,7 @@ pub(crate) mod part {
         /// A box of a `<fractionInput>`, its numerator or its denominator:
         /// a math input, planned with its fraction input.
         tags: ["_fractionInputComponent"],
-        flags: [owned],
+        flags: [owned, worked],
         props {
             value: by_planner { interactive, rendered, expr_of: expr },
             expr: by_planner { interactive, rendered, expr_of: expr },
@@ -101,13 +112,13 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             let id = ctx
                 .operand_expr(&source)
                 .expect("a reference has an expression");
-            ctx.plan_inner(num, bound_box(id, false));
-            ctx.plan_inner(den, bound_box(id, true));
+            ctx.plan_inner(num, bound_box(id, false))?;
+            ctx.plan_inner(den, bound_box(id, true))?;
             Source::sym_expr(id, Post::Fraction)
         }
         None => {
-            ctx.plan_inner(num, owned_box(attrs.prefillNumerator.as_ref())?);
-            ctx.plan_inner(den, owned_box(attrs.prefillDenominator.as_ref())?);
+            ctx.plan_inner(num, owned_box(attrs.prefillNumerator.as_ref())?)?;
+            ctx.plan_inner(den, owned_box(attrs.prefillDenominator.as_ref())?)?;
             ctx.inner_quotient((num, at.expr), (den, at.expr))
         }
     };
@@ -117,6 +128,8 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         expr: expr.into(),
         numerator: num.port(at.expr).into(),
         denominator: den.port(at.expr).into(),
+        // A whole number from 0, as the current core's integer clamped.
+        minComponentWidth: Wire::constant(attrs.minComponentWidth.round().max(0.0)),
     });
     Ok(wiring)
 }

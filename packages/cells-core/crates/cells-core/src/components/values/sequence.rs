@@ -23,7 +23,7 @@ component! {
     /// steps (`from="x" step="y"`), each the element's kind of entry (ADR
     /// 0074).
     tags: ["sequence"],
-    flags: [copyable],
+    flags: [copyable, generated],
     structural { when: [from, to, step, length, exclude], is: StructuralSequence }
     default_prop: numbers,
     props {
@@ -37,7 +37,8 @@ component! {
         rendered: true,
     }
     alternate_names {
-        numValues: numComponents,
+        // Its count, as a collection's is named (LISTS-2.3, #3003).
+        numItems: numComponents,
     }
     // Whether a renderer shows the entries separated by commas.
     presentation { asList }
@@ -187,6 +188,9 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             wiring
         }
         Values::Letters(run) => {
+            if let Some(e) = &run.ignored {
+                ctx.error_not_boxing(e);
+            }
             let numbers = run.interned(ctx)?;
             let mut wiring =
                 ElemWiring::with_entries(ctx.component_type(), numbers.len(), EntryKind::Text);

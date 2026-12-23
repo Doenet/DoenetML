@@ -319,7 +319,8 @@ pub enum VecOp {
     Pair {
         /// How the outputs follow from the inputs.
         by: PairBy,
-        /// How many coordinates each point has: 2, or 1 for one axis.
+        /// How many coordinates each point has: 2, 1 for one axis, or 3
+        /// for a vector of three (#2989).
         dim: u8,
     },
     /// Inputs (a, b); output the distance from `a` to `b`: a rectangle's
@@ -450,6 +451,11 @@ pub enum VecOp {
         n: u8,
         /// How many excluded values follow the parameters.
         n_exclude: u8,
+        /// Whether a last input, after the combinations avoided, says how
+        /// many of the `n` are drawn (a capped list's live length, ADR
+        /// 0129): the rest the missing value. A count that is no whole
+        /// number from 0 to `n` draws none.
+        counted: bool,
     },
     /// The mean, variance and standard deviation of a distribution
     /// ([`Dist`]), a whole distribution's as the current core's samplers
@@ -589,9 +595,19 @@ pub fn sequence_parameters(
     step: Option<f64>,
     length: Option<f64>,
 ) -> Option<(f64, f64, f64)> {
-    // The count of a run from `a` to `b` by `s`, rounded as the current
-    // core rounds it.
-    let count = |a: f64, b: f64, s: f64| (((b - a) / s + 1.0) * (1.0 + 1e-14)).floor();
+    // The count of a run from `a` to `b` by `s`: a ratio floating point
+    // leaves just short of a whole number is that number, as
+    // [`sequence_count`] counts it (CHOICES-1.3, #3799).
+    let count = |a: f64, b: f64, s: f64| ((b - a) / s + 1e-10).floor() + 1.0;
+    // A length is a whole number, rounded as an integer attribute is
+    // (ATTRIBUTES-1.1, #3799).
+    let length = length.map(|l| {
+        if l.is_finite() {
+            crate::program::js_round(l)
+        } else {
+            l
+        }
+    });
     Some(match (from, to) {
         (None, None) => (1.0, step.unwrap_or(1.0), length.unwrap_or(10.0)),
         (None, Some(to)) => {
@@ -880,7 +896,8 @@ pub enum Reduction {
     /// when the sum is within round-off of 1 or more, as the current
     /// core's `creditAchievedIfSubmit`.
     TopSum {
-        /// How many awards are credited.
+        /// How many awards are credited; 0 for the count its first input
+        /// holds.
         k: u8,
     },
     /// The credit award `j` (from 0) earns of an answer that credits `k`
@@ -891,7 +908,20 @@ pub enum Reduction {
     /// an equal one earlier), else 0. An answer's per-input credit
     /// (`colorInputsSeparately`, ADR 0077).
     AwardCredited {
-        /// How many awards are credited.
+        /// How many awards are credited; 0 for the count its first input
+        /// holds.
+        k: u8,
+        /// Which award.
+        j: u8,
+    },
+    /// Whether award `j` (from 0) of an answer that credits `k` awards
+    /// is used, over the same inputs as `AwardCredited`: 1 when it is
+    /// satisfied at all and fewer than `k` satisfied awards rank above
+    /// it, else 0. An award with credit 0 that holds is used while a place
+    /// is left (`$aw.awarded`, `answer.awards-credited`).
+    AwardUsed {
+        /// How many awards are credited; 0 for the count its first input
+        /// holds.
         k: u8,
         /// Which award.
         j: u8,
@@ -920,6 +950,60 @@ pub enum Reduction {
         /// Whether the first problem comes first (`mode="circuit"`).
         circuit: bool,
     },
+    /// A `<matching>`'s credit, as the current core's
+    /// `calculateMatchingCredit`, over a triple per premise in document
+    /// order (the mask of the responses it is matched to, the mask of its
+    /// correct responses, 1 when it takes part): each premise taking part
+    /// scores the overlap of the two sets, `|m ∩ c| / |m ∪ c|`, 1 when both
+    /// are empty; the credit is their mean with `partial`, else 1 only when
+    /// every score is 1. 0 when nothing is matched, or no premise takes
+    /// part.
+    MatchingCredit {
+        /// Partial credit, one share per premise (`matchPartial`).
+        partial: bool,
+    },
+}
+
+/// Whether award `j` of an answer that credits `k` awards is used, over
+/// inputs (`awarded` credit of each award, then its `fractionSatisfied`),
+/// as the current core's `awardsUsedIfSubmit` picks them: satisfied at all
+/// and fewer than `k` satisfied awards ranking above it (a greater credit,
+/// or an equal one earlier). `None` for an award past the inputs.
+/// How many awards an answer credits, and the inputs after it: `k`, or,
+/// for `k` 0 (`numAwardsCredited` given by a reference, #3760), the first
+/// input, rounded and at least 1 (1 for a missing count).
+fn award_count(k: u8, inp: &[f64]) -> (u8, &[f64]) {
+    if k != 0 {
+        return (k, inp);
+    }
+    let Some((&count, rest)) = inp.split_first() else {
+        return (1, inp);
+    };
+    let count = if count.is_nan() {
+        1
+    } else {
+        count.round().clamp(1.0, f64::from(u8::MAX)) as u8
+    };
+    (count, rest)
+}
+
+fn award_rank(k: u8, j: u8, inp: &[f64]) -> Option<bool> {
+    let m = inp.len() / 2;
+    let j = usize::from(j);
+    if j >= m {
+        return None;
+    }
+    let (earned, satisfied) = inp.split_at(m);
+    let counts = |i: usize| satisfied[i] > 0.0 && !earned[i].is_nan();
+    if !counts(j) {
+        return Some(false);
+    }
+    let above = (0..m)
+        .filter(|&i| {
+            i != j && counts(i) && (earned[i] > earned[j] || (earned[i] == earned[j] && i < j))
+        })
+        .count();
+    Some(above < usize::from(k))
 }
 
 /// [`Reduction::ParsonsCredit`] over `inp`: the segments of the blocks
@@ -953,6 +1037,45 @@ fn parsons_credit(needed: u8, inp: &[f64]) -> f64 {
     }
     let score = best.iter().copied().fold(0.0, f64::max) - distractors;
     (score / f64::from(needed)).clamp(0.0, 1.0)
+}
+
+/// [`Reduction::MatchingCredit`] over `inp`: a triple per premise.
+fn matching_credit(partial: bool, inp: &[f64]) -> f64 {
+    let mask = |x: f64| -> u64 {
+        if x.is_finite() && x >= 0.0 && x.fract() == 0.0 {
+            x as u64
+        } else {
+            0
+        }
+    };
+    let premises: Vec<(u64, u64)> = inp
+        .as_chunks::<3>()
+        .0
+        .iter()
+        .filter(|t| t[2] == 1.0)
+        .map(|t| (mask(t[0]), mask(t[1])))
+        .collect();
+    if premises.is_empty() || premises.iter().all(|&(m, _)| m == 0) {
+        return 0.0;
+    }
+    let scores: Vec<f64> = premises
+        .iter()
+        .map(|&(m, c)| {
+            let union = (m | c).count_ones();
+            if union == 0 {
+                1.0
+            } else {
+                f64::from((m & c).count_ones()) / f64::from(union)
+            }
+        })
+        .collect();
+    if partial {
+        scores.iter().sum::<f64>() / scores.len() as f64
+    } else if scores.iter().all(|&s| s == 1.0) {
+        1.0
+    } else {
+        0.0
+    }
 }
 
 /// [`Reduction::PretzelCredit`] over `inp`: a triple per problem.
@@ -1274,6 +1397,7 @@ impl Reduction {
             }
             Reduction::Statistic(stat) => stat.eval(inp),
             Reduction::TopSum { k } => {
+                let (k, inp) = award_count(k, inp);
                 let mut v: Vec<f64> = inp.iter().copied().filter(|x| !x.is_nan()).collect();
                 v.sort_by(|a, b| b.total_cmp(a));
                 let sum: f64 = v.iter().take(usize::from(k)).sum();
@@ -1285,28 +1409,20 @@ impl Reduction {
             }
             Reduction::ParsonsCredit { needed } => parsons_credit(needed, inp),
             Reduction::PretzelCredit { circuit } => pretzel_credit(circuit, inp),
+            Reduction::MatchingCredit { partial } => matching_credit(partial, inp),
             Reduction::AwardCredited { k, j } => {
-                let m = inp.len() / 2;
-                let j = usize::from(j);
-                if j >= m {
-                    return f64::NAN;
+                let (n, rest) = award_count(k, inp);
+                match award_rank(n, j, rest) {
+                    Some(true) => award_count(k, inp).1[usize::from(j)],
+                    Some(false) => 0.0,
+                    None => f64::NAN,
                 }
-                let (awarded, satisfied) = inp.split_at(m);
-                let counts = |i: usize| satisfied[i] > 0.0 && !awarded[i].is_nan();
-                if !counts(j) {
-                    return 0.0;
-                }
-                let above = (0..m)
-                    .filter(|&i| {
-                        i != j
-                            && counts(i)
-                            && (awarded[i] > awarded[j] || (awarded[i] == awarded[j] && i < j))
-                    })
-                    .count();
-                if above < usize::from(k) {
-                    awarded[j]
-                } else {
-                    0.0
+            }
+            Reduction::AwardUsed { k, j } => {
+                let (n, rest) = award_count(k, inp);
+                match award_rank(n, j, rest) {
+                    Some(used) => f64::from(u8::from(used)),
+                    None => f64::NAN,
                 }
             }
             Reduction::Between => match *inp {
@@ -1752,6 +1868,14 @@ fn shuffle(draw: f64, values: &[f64], out: &mut [f64]) {
     }
 }
 
+/// What a draw or a distribution's moment that cannot be is: the blank,
+/// not NaN (DIAGNOSTICS-2.5; #3938).
+fn blank_nan(out: &mut [f64]) {
+    for o in out.iter_mut().filter(|o| o.is_nan()) {
+        *o = crate::program::MISSING;
+    }
+}
+
 /// What a [`VecOp::Draws`] gives, into `out`: one value per output, every
 /// one NaN when the distribution cannot give them.
 fn draws(dist: Dist, draw: f64, params: &[f64], excludes: &[f64], combos: &[f64], out: &mut [f64]) {
@@ -2093,19 +2217,18 @@ fn into_domain(x: f64, d: &[f64]) -> f64 {
     x
 }
 
+/// `x` held between `lo` and `hi`; NaN when any is NaN.
 fn clamp(x: f64, lo: f64, hi: f64) -> f64 {
-    if x.is_nan() || lo.is_nan() || hi.is_nan() {
-        f64::NAN
-    } else {
-        x.max(lo).min(hi)
-    }
+    super::scalar::nan_min(super::scalar::nan_max(x, lo), hi)
 }
 
 /// The input position of the active branch of a `Choose` over `n`
-/// branches, from its choice cell's value: an integer from 1 to `n`. Any
-/// other value chooses none; an index is never rounded (ADR 0041).
+/// branches, from its choice cell's value rounded to an integer (NAMES-1.3,
+/// decided over ADR 0041 §3 on #2880: `$l[$i]` with `i` = 2.4 reads entry
+/// 2): one from 1 to `n`. Any other value chooses none.
 fn active_branch(choice: f64, n: u8) -> Option<usize> {
-    (choice >= 1.0 && choice <= n as f64 && choice.fract() == 0.0).then_some(choice as usize)
+    let k = choice.round();
+    (k >= 1.0 && k <= n as f64).then_some(k as usize)
 }
 
 impl VecOp {
@@ -2143,9 +2266,12 @@ impl VecOp {
             VecOp::SegmentMeasures => 4,
             VecOp::Scan { n, .. } | VecOp::Sort { n, .. } => n as usize,
             VecOp::Shuffle { n } => n as usize + 1,
-            VecOp::Draws { dist, n, n_exclude } => {
-                1 + dist.n_params() + n_exclude as usize + dist.n_avoid(n)
-            }
+            VecOp::Draws {
+                dist,
+                n,
+                n_exclude,
+                counted,
+            } => 1 + dist.n_params() + n_exclude as usize + dist.n_avoid(n) + counted as usize,
             VecOp::Moments { dist, n_exclude } => dist.n_params() + n_exclude as usize,
             VecOp::BestFitLine { n } => 2 * n as usize,
             VecOp::Intersect { a, b } => a.n_in() + b.n_in(),
@@ -2282,14 +2408,25 @@ impl VecOp {
             // A uniform value lies between its bounds; a sequence's, as
             // one pick's, when every sequence holds as many values as it
             // draws.
-            VecOp::Draws { dist, n, n_exclude } => match (dist, inputs) {
+            VecOp::Draws {
+                dist,
+                n,
+                n_exclude,
+                counted,
+            } => match (dist, inputs) {
                 (Dist::Uniform, [Range::Span(lo, hi), from, to, ..])
                     if *lo >= 0.0 && *hi <= 1.0 =>
                 {
                     from.hull(*to)
                 }
                 (Dist::Sequence { replace, .. }, [_, from, step, to, ..]) => {
-                    let need = if replace { 1.0 } else { n as f64 };
+                    // Counted: as many as the count can be, at most `n`.
+                    let n = match inputs.last() {
+                        Some(Range::Span(_, hi)) if counted => hi.clamp(0.0, n as f64),
+                        Some(_) if counted => n as f64,
+                        _ => n as f64,
+                    };
+                    let need = if replace { 1.0 } else { n };
                     if fewest_in_sequence(*from, *step, *to) < need + n_exclude as f64 {
                         Range::Top
                     } else {
@@ -2387,8 +2524,10 @@ impl VecOp {
                     | Reduction::Statistic(_)
                     | Reduction::TopSum { .. }
                     | Reduction::AwardCredited { .. }
+                    | Reduction::AwardUsed { .. }
                     | Reduction::ParsonsCredit { .. }
                     | Reduction::PretzelCredit { .. }
+                    | Reduction::MatchingCredit { .. }
             ),
             _ => true,
         }
@@ -2602,22 +2741,60 @@ impl VecOp {
                 sort_values(out, order);
             }
             VecOp::Shuffle { n } => shuffle(inp[0], &inp[1..=n as usize], out),
-            VecOp::Draws { dist, n, n_exclude } => {
+            VecOp::Draws {
+                dist,
+                n,
+                n_exclude,
+                counted,
+            } => {
                 let k = dist.n_params();
                 let at = 1 + k + n_exclude as usize;
                 let excludes = &inp[1 + k..at];
                 let combos = &inp[at..at + dist.n_avoid(n)];
-                draws(dist, inp[0], &inp[1..=k], excludes, combos, out);
+                // Counted: the first `m` drawn as a draw of `m` is, the
+                // rest missing (ADR 0129).
+                let m = if counted {
+                    let c = inp[at + dist.n_avoid(n)];
+                    if c.fract() == 0.0 && (0.0..=n as f64).contains(&c) {
+                        c as usize
+                    } else {
+                        0
+                    }
+                } else {
+                    out.len()
+                };
+                let (drawn, past) = out.split_at_mut(m);
+                // One value has no other to share a factor with: `coprime`
+                // does nothing then (#3933).
+                let dist = match dist {
+                    Dist::Sequence {
+                        replace,
+                        order,
+                        avoid: Avoid::Factor,
+                    } if m <= 1 => Dist::Sequence {
+                        replace,
+                        order,
+                        avoid: Avoid::Nothing,
+                    },
+                    dist => dist,
+                };
+                if m > 0 {
+                    draws(dist, inp[0], &inp[1..=k], excludes, combos, drawn);
+                }
+                blank_nan(drawn);
+                past.fill(crate::program::MISSING);
             }
             VecOp::Moments {
                 dist: Dist::MultivariateHypergeometric,
                 n_exclude,
             } => {
                 multivariate_hypergeometric_moments(inp[0], &inp[1..=n_exclude as usize], out);
+                blank_nan(out);
             }
             VecOp::Moments { dist, n_exclude } => {
                 let k = dist.n_params();
                 moments(dist, &inp[..k], &inp[k..k + n_exclude as usize], out);
+                blank_nan(out);
             }
             VecOp::BestFitLine { n } => {
                 let [m, k] = best_fit_line(&inp[..2 * n as usize]);
@@ -2662,8 +2839,15 @@ impl VecOp {
                 let (from, to, step, length) = (take(0), take(1), take(2), take(3));
                 let [f, s, l] = sequence_parameters(from, to, step, length)
                     .map_or([f64::NAN; 3], |(f, s, l)| [f, s, l]);
-                // A value that is no number makes no sequence.
-                out.copy_from_slice(&if [f, s, l].iter().all(|v| v.is_finite()) {
+                // A value that is no number makes no sequence; a step
+                // only counts when there is a second value, so a run of
+                // one from `from` to `to` (a step of `(to - from) / 0`) is
+                // `from`, as the current core's `sequenceValueAt` takes it.
+                let step_counts = !(l.is_finite() && l.round() <= 1.0);
+                out.copy_from_slice(&if f.is_finite()
+                    && l.is_finite()
+                    && (s.is_finite() || !step_counts)
+                {
                     [f, s, l]
                 } else {
                     [f, s, 0.0]
@@ -2676,9 +2860,10 @@ impl VecOp {
                     .count() as f64;
             }
             VecOp::SequenceEntry { n_exclude } => {
-                let k = inp[0];
+                // An index is read rounded (NAMES-1.3).
+                let k = inp[0].round();
                 let ex = &inp[4..4 + n_exclude as usize];
-                out[0] = if k >= 1.0 && k.fract() == 0.0 && k <= MAX_SEQUENCE as f64 {
+                out[0] = if k >= 1.0 && k <= MAX_SEQUENCE as f64 {
                     sequence_values(inp[1], inp[2], inp[3], ex)
                         .nth(k as usize - 1)
                         .unwrap_or(crate::program::MISSING)
@@ -2988,7 +3173,7 @@ impl VecOp {
             }
             VecOp::Pair { by, dim } => {
                 let d = dim as usize;
-                let mut next = [0.0; 4];
+                let mut next = [0.0; 6];
                 next[..2 * d].copy_from_slice(&inp[..2 * d]);
                 for j in 0..d {
                     let (asked_a, asked_b) = (desired[j].is_some(), desired[d + j].is_some());
@@ -3010,12 +3195,15 @@ impl VecOp {
                     // relative to it, as the current core's movePolygon
                     // does; a point and an offset move apart.
                     let together = matches!(by, PairBy::Mirror | PairBy::Points);
-                    return write_points(inputs, inp, &next, together, out);
+                    let [a, b, c, d4, ..] = next;
+                    return write_points(inputs, inp, &[a, b, c, d4], together, out);
                 }
-                if next[..2].iter().any(|v| !v.is_finite()) {
+                // One coordinate (a rectangle's axis), or three (a
+                // vector's, #2989): each input written apart.
+                if next[..2 * d].iter().any(|v| !v.is_finite()) {
                     return false;
                 }
-                for i in 0..2 {
+                for i in 0..2 * d {
                     if next[i] != inp[i] {
                         out.write(inputs[i], next[i]);
                     }
@@ -4193,11 +4381,13 @@ mod writes {
                 dist: Dist::Uniform,
                 n: 2,
                 n_exclude: 0,
+                counted: false,
             },
             VecOp::Draws {
                 dist: Dist::Gaussian,
                 n: 2,
                 n_exclude: 0,
+                counted: false,
             },
             VecOp::Draws {
                 dist: Dist::Sequence {
@@ -4207,6 +4397,7 @@ mod writes {
                 },
                 n: 2,
                 n_exclude: 1,
+                counted: false,
             },
             VecOp::Draws {
                 dist: Dist::Primes {
@@ -4216,6 +4407,7 @@ mod writes {
                 },
                 n: 2,
                 n_exclude: 1,
+                counted: false,
             },
             VecOp::Moments {
                 dist: Dist::Sequence {
@@ -4233,16 +4425,19 @@ mod writes {
                 },
                 n: 2,
                 n_exclude: 0,
+                counted: false,
             },
             VecOp::Draws {
                 dist: Dist::NormalMixture { k: 2 },
                 n: 2,
                 n_exclude: 0,
+                counted: false,
             },
             VecOp::Draws {
                 dist: Dist::Hypergeometric,
                 n: 2,
                 n_exclude: 0,
+                counted: false,
             },
             VecOp::BestFitLine { n: 3 },
             VecOp::Intersect {

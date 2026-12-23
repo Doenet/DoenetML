@@ -1,8 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { check } from "../src";
+import { failsOnCells } from "./knownFailures";
 
 describe("check", () => {
-    it("returns diagnostics of every type", async () => {
+    failsOnCells(
+        "#3075",
+        "the cells core reports no accessibility or info diagnostics for this document, only errors and warnings",
+    )("returns diagnostics of every type", async () => {
         const result = await check(`
     <answer>x</answer>
     <ray endpoint="(0,0)" direction="(1,1)" through="(2,3)" />
@@ -52,8 +56,10 @@ describe("check", () => {
         ]);
     });
 
-    it("reports a pretzel among the answers, and not its problems' answers", async () => {
-        const result = await check(`
+    failsOnCells("#3163", "a pretzel is not among the answers")(
+        "reports a pretzel among the answers, and not its problems' answers",
+        async () => {
+            const result = await check(`
     <answer name="before">1</answer>
     <pretzel name="pz">
         <problem><statement><p>1+1?</p></statement><answer>2</answer></problem>
@@ -61,12 +67,17 @@ describe("check", () => {
     </pretzel>
     <answer name="after">2</answer>
     `);
-        expect(
-            result.answers.map((a) => [a.stableKey, a.componentType, a.inputs]),
-        ).toEqual([
-            ["before", "answer", [{ componentType: "mathInput" }]],
-            ["pz", "pretzel", []],
-            ["after", "answer", [{ componentType: "mathInput" }]],
-        ]);
-    });
+            expect(
+                result.answers.map((a) => [
+                    a.stableKey,
+                    a.componentType,
+                    a.inputs,
+                ]),
+            ).toEqual([
+                ["before", "answer", [{ componentType: "mathInput" }]],
+                ["pz", "pretzel", []],
+                ["after", "answer", [{ componentType: "mathInput" }]],
+            ]);
+        },
+    );
 });

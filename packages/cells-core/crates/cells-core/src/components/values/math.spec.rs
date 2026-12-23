@@ -17,6 +17,18 @@ spec! {
         expect { "a.value" = 4, "m.value" = 14 }
     }
 
+    // The minus sign `−` (U+2212) is `-`, as the current core reads it.
+    case "the minus sign is a minus" {
+        doenet r#"<number name="n">−2+5</number><math name="m">x−1</math><number name="v">$m</number>"#;
+        expect { "n.value" = 3 }
+    }
+
+    // #3479: a lone `-0` is kept as written, and is still the number 0.
+    case "a lone -0 is kept as written, and is 0" {
+        doenet r#"<math name="m">-0</math><number name="n">$m + 1</number>"#;
+        expect { "n.value" = 1 }
+    }
+
     case "a symbolic math is its expression, which follows the numbers it reads" {
         doenet r#"<numberInput name="a" value="2"><label>a</label></numberInput>
                   <math name="f">x^2 + $a</math>
@@ -31,8 +43,10 @@ spec! {
                   <math name="m">$a + 1</math>
                   <math name="n">2$m</math>
                   <math name="g">$m + y</math>"#;
-        // A numeric math shows no expression while its value is there.
-        expect { "n.value" = 6, "m.expr" = "", "g.value" = f64::NAN, "g.expr" = "3 + y" }
+        // A numeric math has no expression, and shows its text as
+        // written, its leaves' values in it (#3471); a math of it reads its
+        // number.
+        expect { "n.value" = 6, "m.expr" = "", "m.written" = "2 + 1", "g.value" = f64::NAN, "g.expr" = "3 + y" }
     }
 
     case "a call over numbers is a number; a constant call or one over a symbol stays as written" {
@@ -42,7 +56,7 @@ spec! {
                   <math name="c">sqrt(2)</math>
                   <math name="x">sin($t x)</math>"#;
         expect {
-            "m.value" = fmath::sin(1f64), "m.expr" = "", "m2.value" = 2.0 * fmath::cos(1f64) + 1.0,
+            "m.value" = fmath::sin(1f64), "m.expr" = "", "m.written" = "sin(1)", "m2.value" = 2.0 * fmath::cos(1f64) + 1.0,
             "c.expr" = "sqrt(2)", "x.expr" = "sin(1 x)",
         }
         request { "t.value" = 0.5 }
@@ -86,6 +100,31 @@ spec! {
     case "a tuple counts its entries" {
         doenet r#"<math name="t">(1, x, 3)</math><math name="p">(1, 2)</math><math name="s">x</math>"#;
         expect { "t.numDimensions" = 3, "p.numDimensions" = 2, "s.numDimensions" = 1 }
+    }
+
+    // VALUES-2.7: a text read as math keeps its own notation, or else
+    // takes the reader's.
+    case "a text read as math in its own notation" {
+        doenet r#"<text name="tl" isLatex>\frac{x+1}{2}</text><math name="a" format="text">$tl</math>
+                  <text name="t">\frac{x}{2}</text><math name="b" format="latex">$t</math>
+                  <text name="u" isLatex="false">x/3</text><math name="c" format="latex">$u</math>
+                  <text name="p">x+1</text><math name="d">2$p</math>"#;
+        expect { "a.expr" = "(x + 1)/2", "b.expr" = "x/2", "c.expr" = "x/3", "d.expr" = "2 (x + 1)" }
+    }
+
+    // COPIES-1.5: a copy of a number prop holds the number it had.
+    case "a math copy of a number prop" {
+        doenet r#"<graph><point name="P">(1,2)</point></graph><p><math name="c" copy="$P.x"/></p>"#;
+        expect { "c.value" = 1 }
+        request { "P.x" = 5 }
+        expect { "c.value" = 1 }
+    }
+
+    // LISTS-1.7: a list in brackets is its items, beside other entries.
+    case "a list in a tuple is its items" {
+        doenet r#"<list name="l">1 2</list><math name="a">($l, 7)</math>
+                  <math name="b">{$l}</math><math name="d">(0, $l)</math>"#;
+        expect { "a.expr" = "(1, 2, 7)", "b.expr" = "{1, 2}", "d.expr" = "(0, 1, 2)" }
     }
 
     case "format=latex reads LaTeX" {
@@ -236,9 +275,12 @@ spec! {
         }
     }
 
-    case "a simplify the current core does not name is refused" {
-        doenet r#"<math simplify="some">x+x</math>"#;
-        diagnostics["cells-unsupported"]
+    // DIAGNOSTICS-2.8: an error at the attribute, and the math made as if
+    // it were not written.
+    case "a simplify keyword the math does not take is an error, and the math is made without it" {
+        doenet r#"<math name="m" simplify="some">x+x</math>"#;
+        diagnostics["cells-bad-keyword"]
+        expect { "m.expr" = "x + x" }
     }
 
     // ADR 0104: `math.test.ts`, "display small numbers as zero by default".
@@ -285,9 +327,10 @@ spec! {
         expect { "m.expr" = "2 (1, 2)", "mt.expr" = "(1, 2, 3)" }
     }
 
-    // In brackets a list is the list of its entries (ADR 0089, decision 1);
-    // outside them it is a type mismatch (LISTS-1.7, the case below).
-    case "a list in brackets is a list of its entries" {
+    // In brackets a list is its items written there (LISTS-2.9, ADR 0089's
+    // amendment of 2026-12-21): `($nl)` the tuple of them; outside them it
+    // is a type mismatch (LISTS-1.7, the case below).
+    case "a list in brackets is its items written there" {
         doenet r#"<numberInput name="a" value="1"><label>a</label></numberInput>
                   <list type="number" name="nl">$a 2.5 3</list>
                   <math name="m">($nl)</math>
@@ -301,11 +344,11 @@ spec! {
                   <math name="mp2">$pl[2]</math>"#;
         // A point list's entries are tuples, and an entry is one.
         expect {
-            "m.expr" = "1, 2.5, 3", "m2.expr" = "(1, 2.5, 3) + 1", "mm.expr" = "(x, y + 1, (a, b)) + 1",
-            "ms.expr" = "1, 2, 3, 4", "mp.expr" = "(1, 2), (3, 4)", "mp2.expr" = "(3, 4)",
+            "m.expr" = "(1, 2.5, 3)", "m2.expr" = "(1, 2.5, 3) + 1", "mm.expr" = "(x, y + 1, (a, b)) + 1",
+            "ms.expr" = "(1, 2, 3, 4)", "mp.expr" = "((1, 2), (3, 4))", "mp2.expr" = "(3, 4)",
         }
         request { "a.value" = 7 }
-        expect { "m.expr" = "7, 2.5, 3" }
+        expect { "m.expr" = "(7, 2.5, 3)" }
     }
 
     // A list outside brackets is no one value: the blank, with a warning
@@ -334,7 +377,7 @@ spec! {
                   <math name="m1">($c1) + 1</math>
                   <list type="point" name="pl">(1,2)</list><list type="point" name="cp" extend="$pl"/>
                   <math name="mp">($cp) + 1</math>"#;
-        expect { "m.expr" = "1, 2, 3", "m1.value" = 2, "mp.expr" = "(1, 2) + 1" }
+        expect { "m.expr" = "(1, 2, 3)", "m1.value" = 2, "mp.expr" = "(1, 2) + 1" }
     }
 
     case "a point in each iteration, and a collected point" {
@@ -396,6 +439,8 @@ spec! {
                   <math name="a">$m3[1]</math><math name="b">$sx[1]</math><math name="c">$m[$k]</math>
                   <math name="d">$m.y</math><math name="e">$m3.x3</math><number name="n">$m[2] + 1</number>
                   <mathInput name="mi" bindValueTo="$m[1]"><label>m</label></mathInput>"#;
+        // An index from an input can name nothing: a permanent info (#3949).
+        diagnostics["doenet-i0054"]
         expect { "a.value" = 2, "b.expr" = "x", "c.value" = 2, "d.value" = 2, "e.value" = 3, "n.value" = 3 }
         request { "mi.value" = 7 }
         expect { "m.expr" = "(7, 2)" }

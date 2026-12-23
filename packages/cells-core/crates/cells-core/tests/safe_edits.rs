@@ -12,12 +12,11 @@
 //! `sir.doenet` too.
 
 use cells_core::CompIdx;
-use std::path::Path;
 
 use cells_core::Signature;
 use cells_core::components::ComponentType;
 use cells_core::dast::Dast;
-use cells_core::testing::test_utils::{dast_json, repo_root};
+use cells_core::testing::test_utils::{dast_json, repo_root, stem};
 use cells_core::testing::{compile, inputs, par_map};
 use cells_core::{Document, LoadOptions, Request, ValueType, compare_signatures, input_signature};
 
@@ -152,10 +151,6 @@ fn every_edit_called_safe_restores_every_students_work() {
         "compared {compared}, safe {safe}"
     );
     eprintln!("safe_edits: {compared} edits compared, {safe} safe, {sessions} sessions");
-}
-
-fn stem(p: &Path) -> String {
-    p.file_stem().unwrap().to_string_lossy().into_owned()
 }
 
 /// One version of a document: its source, its DAST and its compile.

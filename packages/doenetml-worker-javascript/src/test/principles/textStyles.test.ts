@@ -448,29 +448,21 @@ describe.each(CORES)("renders a text's colors on the %s core", (core) => {
         (await runCase({ doenetML, expect: { renders } as any }, core)).join(
             "\n",
         );
-    const styled = core === "js";
-
     it("passes when it states what is drawn", { timeout: 60000 }, async () => {
         expect(
             await failures({
                 p: { textColor: "black", backgroundColor: "none" },
                 e: { textColor: "black", textColorDarkMode: "white" },
-                t: styled
-                    ? { textColor: "#d4042d", textColorDarkMode: "#ff7a7a" }
-                    : { textColor: "black" },
-                t2: styled
-                    ? { textColor: "#D4042D", backgroundColor: "none" }
-                    : { textColor: "black" },
-                t4: styled
-                    ? {
-                          textColor: "green",
-                          backgroundColor: "yellow",
-                          backgroundColorDarkMode: "#ffff00",
-                      }
-                    : { backgroundColor: "none" },
+                t: { textColor: "#d4042d", textColorDarkMode: "#ff7a7a" },
+                t2: { textColor: "#D4042D", backgroundColor: "none" },
+                t4: {
+                    textColor: "green",
+                    backgroundColor: "yellow",
+                    backgroundColorDarkMode: "#ffff00",
+                },
                 q: { textColor: "black" },
                 s: { textColor: "black", division: "section" },
-                gt: { textColor: styled ? "#D4042D" : "black" },
+                gt: { textColor: "#D4042D" },
             }),
         ).toBe("");
     });
@@ -488,11 +480,7 @@ describe.each(CORES)("renders a text's colors on the %s core", (core) => {
             ).toBe(
                 [
                     'after the load: renders p: textColor is "black", expected "#D4042D"',
-                    ...(styled
-                        ? [
-                              'after the load: renders t4: backgroundColor is "yellow", expected "none"',
-                          ]
-                        : []),
+                    'after the load: renders t4: backgroundColor is "yellow", expected "none"',
                     "after the load: renders t4: it is drawn as a text outside a graph, which has no description yet",
                     "after the load: renders P: it is drawn in a graph as a <point>: only a text, a math, a number or a label in a graph has text colors (a graphical object's are its style's)",
                 ].join("\n"),

@@ -96,31 +96,115 @@ impl<'c> Stamp<'c> {
                 let missing = self.missing();
                 self.set(s, Def::Alias(missing));
             }
-            // Two cells that are a point (a circle's `center`) show as one.
-            (at, Some(prop)) if !entries && prop.is_pair() => {
-                let (targets, label) = self.port_targets(p, at, Some(prop), label, t, Some(2));
-                let ty = Role::ListPoint.ty();
-                self.place_value(m, ty);
-                let coords = ty.default_sel().expect("a point's coordinates");
-                for (&pi, &coord) in coords.parts().iter().zip(&targets) {
-                    let s = self.slot(Comp::Made(m), usize::from(pi));
-                    let coord = self.or_missing(coord);
-                    self.set(s, Def::Alias(coord));
-                    self.label(s, coord, &label);
+            // A list prop of one cell an entry (`$s.values`) shows as a
+            // list of its entries, as the build places it.
+            // So does a point's `xs`, its coordinates as a list (#2989).
+            (at, Some(prop))
+                if !entries
+                    && (prop.sel.is_list_parts()
+                        || matches!(at, At::Comp(c)
+                            if self.value_list_width(c, prop.sel) == Some(1))) =>
+            {
+                let (targets, label) = self.port_targets(p, at, Some(prop), label, t, None);
+                let held = targets
+                    .first()
+                    .copied()
+                    .flatten()
+                    .map(|n| self.value_type(n));
+                let ty = match (prop.of.shows_as(prop.sel), held) {
+                    (Some(Role::BooleanValue), _) => Role::BooleanValues.ty(),
+                    (_, Some(PortType::Text)) => Role::TextValues.ty(),
+                    (_, Some(PortType::Math)) => Role::MathValues.ty(),
+                    _ => Role::NumberValues.ty(),
+                };
+                let shape = crate::components::ListShape::new(ty, None);
+                let n = ty.prop_defs().len() + shape.list_props(targets.len());
+                self.place_as(m, ty, n);
+                let missing = self.missing();
+                for pi in 0..n {
+                    let s = self.slot(Comp::Made(m), pi);
+                    self.set(s, Def::Alias(missing));
                 }
-                for (name, v) in MADE_POINT {
-                    if let Some(i) = ty.prop_index(name) {
-                        let s = self.slot(Comp::Made(m), i);
-                        self.set(s, Def::Const(Some(v)));
+                for (k, &target) in targets.iter().enumerate() {
+                    if let Some(pi) = shape.list_slot(n, k + 1, 0) {
+                        let s = self.slot(Comp::Made(m), pi);
+                        let target = self.or_missing(target);
+                        self.set(s, Def::Alias(target));
+                        self.label(s, target, &label);
                     }
                 }
-                // Its presentation settings written as a text: none (ADR 0089).
-                for i in ty.setting_props() {
-                    let s = self.slot(Comp::Made(m), i);
-                    self.set(s, Def::Const(Some(crate::program::MISSING)));
+                for pi in shape.hide_slots(n) {
+                    let s = self.slot(Comp::Made(m), pi);
+                    self.set(s, Def::Const(Some(0.0)));
+                }
+                let rows = self.rows_of(Comp::Made(m), t, &[]);
+                if !rows.is_empty() {
+                    self.g.made[m as usize].children = rows;
                 }
             }
+            // A list of points whole (`$pg.vertices`) shows as a list of
+            // its points, as the build places it (#3447).
+            (at @ At::Comp(c), Some(prop))
+                if !entries
+                    && prop.sel == PropSel::At(PropAt::List)
+                    && self.shape(c).lists_points() =>
+            {
+                let (targets, label) = self.port_targets(p, at, Some(prop), label, t, None);
+                self.place_point_list(m, t, &targets, &label);
+            }
+            // A table's points whole (a segment's `endpoints`) shows as a
+            // list of them (#3447).
+            (At::Comp(c), Some(prop)) if !entries && prop.sel == PropSel::TableList => {
+                let ty = self.component_type(c);
+                let targets: Vec<Option<GraphNode>> = ty
+                    .table_point_positions()
+                    .iter()
+                    .flatten()
+                    .map(|&pi| Some(self.slot(c, pi as usize)))
+                    .collect();
+                self.place_point_list(m, t, &targets, &label);
+            }
+            // One point of a list of points (`$pg.vertices[2]`) shows as
+            // that point (#3447).
+            (at, Some(prop))
+                if !entries
+                    && matches!(prop.sel, PropSel::At(PropAt::Item(_)))
+                    && (prop.of.lists_points()
+                        || matches!(at, At::Comp(c) if self.shape(c).lists_points())) =>
+            {
+                let (targets, label) = self.port_targets(p, at, Some(prop), label, t, Some(2));
+                self.place_value(m, Role::ListPoint.ty());
+                self.made_point(m, &targets, &label);
+            }
+            // Two cells that are a point (a circle's `center`) show as one.
+            (at, Some(prop)) if !entries && prop.is_pair() => {
+                // A point's or a vector's coordinates are as many as it has
+                // (#2989); shown as a point of their first two.
+                let expected = (!prop.is_coords()).then_some(2);
+                let (targets, label) = self.port_targets(p, at, Some(prop), label, t, expected);
+                self.place_value(m, Role::ListPoint.ty());
+                self.made_point(m, &targets, &label);
+            }
             (at, Some(prop)) => {
+                // A prop its element types (an answer's `submitted`), of an
+                // element planning decided reads as a boolean (#3706).
+                // An answer's credit shows the digits the answer asks
+                // (#3760).
+                let credit_digits = match &at {
+                    At::Comp(c) => self
+                        .component_type(*c)
+                        .credit_digits(prop.sel)
+                        .map(|digits| self.slot(*c, digits)),
+                    _ => None,
+                };
+                let boolean = match &at {
+                    At::Comp(Comp::Elem(rt_t, re)) => {
+                        prop.of.prop_by_element(prop.sel)
+                            && self.c.plans.templates[rt_t.index()].plan(*re).reads_as
+                                == Some(Role::BooleanValue.ty())
+                    }
+                    _ => false,
+                };
                 let (targets, label) = self.port_targets(p, at, Some(prop), label, t, Some(1));
                 // A prop that stands for an expression shows the expression
                 // where it holds one, as the build places it.
@@ -129,9 +213,19 @@ impl<'c> Stamp<'c> {
                     .copied()
                     .flatten()
                     .map(|n| self.expr_target(n).unwrap_or(n));
-                let held = target.map(|n| self.value_type(n));
+                // A derived prop's operator says what it holds, made just
+                // now (ADR 0127).
+                let held = match prop.sel.derived() {
+                    Some((op, _)) => Some(match crate::components::derived::holds(op) {
+                        2 => PortType::Text,
+                        1 => PortType::Math,
+                        _ => PortType::Num,
+                    }),
+                    None => target.map(|n| self.value_type(n)),
+                };
                 let component_type = match prop.of.shows_as(prop.sel) {
                     Some(role) => role.ty(),
+                    None if boolean => Role::BooleanValue.ty(),
                     None if held == Some(PortType::Text) => Role::TextValue.ty(),
                     None if held == Some(PortType::Math) => Role::MathValue.ty(),
                     None => Role::Value.ty(),
@@ -144,6 +238,12 @@ impl<'c> Stamp<'c> {
                 let target = self.or_missing(target);
                 self.set(s, Def::Alias(target));
                 self.label(s, target, &label);
+                if let Some(digits) = credit_digits
+                    && let Some(pi) = component_type.prop_index("displayDigits")
+                {
+                    let d = self.slot(Comp::Made(m), pi);
+                    self.set(d, Def::Alias(digits));
+                }
             }
             (at, None) => {
                 let Some(referent) = self.single_component(at) else {
@@ -157,12 +257,33 @@ impl<'c> Stamp<'c> {
                     )));
                     return;
                 }
+                // What a bare reference to it reads as: its type's, else
+                // what planning decided of it (an answer's submitted
+                // response, #4016).
+                let (reads_as, several) = match referent {
+                    Comp::Elem(rt_t, re) => {
+                        let plan = self.c.plans.templates[rt_t.index()].plan(re);
+                        (rt.reads_as().or(plan.reads_as), plan.several_responses)
+                    }
+                    Comp::Made(_) => (rt.reads_as(), false),
+                };
+                if several && !through_iteration {
+                    let name = match referent {
+                        Comp::Elem(rt_t, re) => {
+                            let row = self.c.plans.templates[rt_t.index()].row(re);
+                            self.c.dast.strings.get(row.name).trim().to_string()
+                        }
+                        Comp::Made(_) => String::new(),
+                    };
+                    self.fail(Error::SeveralResponses(name));
+                    return;
+                }
                 // A type a bare reference reads as a value is no copy of it.
-                if !rt.copyable() && (through_iteration || rt.reads_as().is_none()) {
+                if !rt.copyable() && (through_iteration || reads_as.is_none()) {
                     self.fail(Error::UncopyableType(rt.tag().into()));
                     return;
                 }
-                match (through_iteration, rt.reads_as()) {
+                match (through_iteration, reads_as) {
                     (false, Some(as_type)) => {
                         let defs = as_type.prop_defs();
                         self.place_as(m, as_type, defs.len());
@@ -203,6 +324,44 @@ impl<'c> Stamp<'c> {
                     }
                 }
             }
+        }
+    }
+
+    /// Define every port of made point `m` (a point list's, a reference
+    /// child's of two cells), as the build's `made_point` does: its
+    /// coordinates, its default prop, alias `coords` with the walk's
+    /// `label`; the props no element gives are [`MADE_POINT`]'s constants;
+    /// its presentation settings written as a text none (ADR 0089); and
+    /// every other prop of its table the missing value, so a prop a point
+    /// gains is defined here too.
+    fn made_point(&mut self, m: u32, coords: &[Option<GraphNode>], label: &[Coord]) {
+        let ty = Role::ListPoint.ty();
+        let missing = self.missing();
+        for pi in 0..ty.prop_defs().len() {
+            let s = self.slot(Comp::Made(m), pi);
+            self.set(s, Def::Alias(missing));
+        }
+        let parts = ty.default_sel().expect("a point's coordinates");
+        for (&pi, &coord) in parts.parts().iter().zip(coords) {
+            let s = self.slot(Comp::Made(m), usize::from(pi));
+            let coord = self.or_missing(coord);
+            self.set(s, Def::Alias(coord));
+            self.label(s, coord, label);
+        }
+        for (name, v) in MADE_POINT {
+            if let Some(i) = ty.prop_index(name) {
+                let s = self.slot(Comp::Made(m), i);
+                // As many coordinates as it is given (#2989).
+                let v = match name {
+                    "numDimensions" => coords.len() as f64,
+                    _ => v,
+                };
+                self.set(s, Def::Const(Some(v)));
+            }
+        }
+        for i in ty.setting_props() {
+            let s = self.slot(Comp::Made(m), i);
+            self.set(s, Def::Const(Some(crate::program::MISSING)));
         }
     }
 
@@ -364,27 +523,9 @@ impl<'c> Stamp<'c> {
             (Some(from), _) => {
                 let (items, label) = self.resolve_items(from, t);
                 for [x, y] in items {
-                    let n = Role::ListPoint.ty().prop_defs().len();
-                    let pt = self.make(Role::ListPoint.ty(), t, n, MadeKind::Alias);
-                    // Its coordinates, its default prop, alias the list's.
                     let ty = Role::ListPoint.ty();
-                    let coords = ty.default_sel().expect("a list point's coordinates");
-                    for (&pi, coord) in coords.parts().iter().zip([x, y]) {
-                        let s = self.slot(Comp::Made(pt), usize::from(pi));
-                        let coord = self.or_missing(coord);
-                        self.set(s, Def::Alias(coord));
-                        self.label(s, coord, &label);
-                    }
-                    for (name, v) in MADE_POINT {
-                        if let Some(i) = ty.prop_index(name) {
-                            let s = self.slot(Comp::Made(pt), i);
-                            self.set(s, Def::Const(Some(v)));
-                        }
-                    }
-                    for i in ty.setting_props() {
-                        let s = self.slot(Comp::Made(pt), i);
-                        self.set(s, Def::Const(Some(crate::program::MISSING)));
-                    }
+                    let pt = self.make(ty, t, ty.prop_defs().len(), MadeKind::Alias);
+                    self.made_point(pt, &[x, y], &label);
                     kids.push(Comp::Made(pt));
                 }
             }
@@ -552,6 +693,76 @@ impl<'c> Stamp<'c> {
                 }
             }
             _ => 1,
+        }
+    }
+}
+
+impl Stamp<'_> {
+    /// Make `m`, a `$ref` child naming a list of points whole, a
+    /// `<pointList>` of them, each entry's two cells aliasing two of
+    /// `targets`, with rows of its own, as the build makes it.
+    fn place_point_list(
+        &mut self,
+        m: u32,
+        t: TemplateId,
+        targets: &[Option<GraphNode>],
+        label: &[Coord],
+    ) {
+        let ty = Role::PointValues.ty();
+        let shape = crate::components::ListShape::new(ty, None);
+        let n = ty.prop_defs().len() + shape.list_props(targets.len() / 2);
+        self.place_as(m, ty, n);
+        let missing = self.missing();
+        for pi in 0..n {
+            let s = self.slot(Comp::Made(m), pi);
+            self.set(s, Def::Alias(missing));
+        }
+        for (k, pair) in targets.chunks(2).enumerate() {
+            for (j, &target) in pair.iter().enumerate() {
+                if let Some(pi) = shape.list_slot(n, k + 1, j) {
+                    let s = self.slot(Comp::Made(m), pi);
+                    let target = self.or_missing(target);
+                    self.set(s, Def::Alias(target));
+                    self.label(s, target, label);
+                }
+            }
+        }
+        for pi in shape.hide_slots(n) {
+            let s = self.slot(Comp::Made(m), pi);
+            self.set(s, Def::Const(Some(0.0)));
+        }
+        let rows = self.rows_of(Comp::Made(m), t, &[]);
+        if !rows.is_empty() {
+            self.g.made[m as usize].children = rows;
+        }
+    }
+
+    /// How many cells an entry of list prop `sel` of `c` is (a list's, a
+    /// named sequence's); None for a prop that is no list.
+    fn value_list_width(&self, c: Comp, sel: crate::components::PropSel) -> Option<usize> {
+        use crate::components::{PropAt, PropSel};
+        let shape = self.shape(c);
+        // A capped list's live length is a cell: what is past it is no
+        // entry, which a made list of its cells would show. So is a choice
+        // input's places chosen (`numSelectedIndices`), its list among them,
+        // and an answer's responses; a choice input's `choiceTexts` is one
+        // per choice.
+        let index_type = matches!(
+            shape.ty.response(),
+            Some(crate::components::ResponseKind::Index(_))
+        );
+        let full_sequence =
+            matches!(sel, PropSel::At(PropAt::Sequence(i)) if shape.sequence_is_full(i));
+        if (index_type && !full_sequence) || shape.ty.scored().is_some() {
+            return None;
+        }
+        if !shape.hide_slots(self.n_public(c)).is_empty() {
+            return None;
+        }
+        match sel {
+            PropSel::At(PropAt::List) => Some(shape.width()),
+            PropSel::At(PropAt::Sequence(i)) => Some(shape.sequence_width(i)),
+            _ => None,
         }
     }
 }

@@ -94,6 +94,43 @@ describe("initializing the cells worker", () => {
         expect(worker._cells.variant()?.index).toBe(1);
     });
 
+    it("reports the variant it loaded as, and restores a state at that variant whatever is requested", async () => {
+        const source = `${SELECT}<booleanInput name="b"/>`;
+        const worker = await start(source);
+        const reports: any[] = [];
+        worker.setStateReporter((r: any) => reports.push(r.state));
+        await worker.initialize({ flags: FLAGS, requestedVariantIndex: 3 });
+        const root = await worker.returnDast();
+        const atThree = shown(root);
+        await check(worker, root, true);
+        await worker.flushState();
+        const report = reports.at(-1);
+        expect(report.variantIndex).toBe(3);
+
+        // A reload that asks for another variant, as a host that picks one
+        // at random each visit does, draws the saved one.
+        const again = await start(source);
+        await again.initialize({
+            flags: FLAGS,
+            requestedVariantIndex: 5,
+            initialState: report,
+        });
+        expect(shown(await again.returnDast())).toEqual(atThree);
+        expect(again._cells.variant()?.index).toBe(3);
+        expect(await again.stateRestore()).toBe("restored");
+
+        // A report without one (an earlier release's) loads as requested.
+        const { variantIndex: _, ...older } = report;
+        const asked = await start(source);
+        await asked.initialize({
+            flags: FLAGS,
+            requestedVariantIndex: 5,
+            initialState: older,
+        });
+        await asked.returnDast();
+        expect(asked._cells.variant()?.index).toBe(5);
+    });
+
     // Every consumer of the core API loads the first variant when it names
     // none (ADR 0120, drift 3), where this worker loaded at seed 0.
     it("loads the first variant when no variant is requested", async () => {
@@ -116,6 +153,9 @@ describe("initializing the cells worker", () => {
             requestedVariantIndex: 3,
         });
         const root = await worker.returnDast();
+        // The load's own report (`_load`), which this test does not count.
+        await worker.flushState();
+        reports.length = 0;
         await check(worker, root, true);
         await worker.flushState();
         expect(reports).toHaveLength(1);
@@ -169,8 +209,39 @@ describe("state reports", () => {
         worker.setStateReporter((r) => reports.push(r.state));
         await worker.initialize({ flags: FLAGS });
         const root = await worker.returnDast();
+        // The load's own report (`_load`), which this test does not count.
+        await worker.flushState();
+        reports.length = 0;
         return { worker, root, reports };
     }
+
+    it("reports once at a load that restored nothing, as the JavaScript core does, but not at a restore or under readOnly", async () => {
+        const worker = await start(SOURCE);
+        const reports: CellsStateReport[] = [];
+        worker.setStateReporter((r) => reports.push(r.state));
+        await worker.initialize({ flags: FLAGS });
+        await worker.returnDast();
+        await worker.flushState();
+        expect(reports).toHaveLength(1);
+        expect(reports[0].onSubmission).toBe(false);
+
+        const restored = await start(SOURCE);
+        const after: CellsStateReport[] = [];
+        restored.setStateReporter((r) => after.push(r.state));
+        await restored.initialize({ flags: FLAGS, initialState: reports[0] });
+        await restored.returnDast();
+        await restored.flushState();
+        expect(await restored.stateRestore()).toBe("restored");
+        expect(after).toHaveLength(0);
+
+        const readOnly = await start(SOURCE);
+        const none: CellsStateReport[] = [];
+        readOnly.setStateReporter((r) => none.push(r.state));
+        await readOnly.initialize({ flags: { ...FLAGS, readOnly: true } });
+        await readOnly.returnDast();
+        await readOnly.flushState();
+        expect(none).toHaveLength(0);
+    });
 
     it("reports once, a while after the last of a run of ticks", async () => {
         vi.useFakeTimers();
@@ -345,23 +416,42 @@ describe("score reports", () => {
         worker.setStateReporter((r) => reports.push(r));
         worker.setEventSender((e) => events.push(e));
         await worker.initialize({ flags: FLAGS });
-        await worker.returnDast();
+        const root: any = await worker.returnDast();
         await worker.submitAllAnswers();
         const { answerCredits } = reports[reports.length - 1];
         expect(answerCredits.slice(0, 2)).toEqual([0, 0]);
-        const submitted = events.map((e) => ({
-            object: JSON.parse(e.object),
-            result: JSON.parse(e.result),
-        }));
+        const submitted = events
+            .filter((e) => e.verb === "submitted")
+            .map((e) => ({
+                object: JSON.parse(e.object),
+                result: JSON.parse(e.result),
+            }));
         const numbers = submitted.map((e) => [
             e.object.rootName,
             e.object.answerNumber,
             e.result.creditAchieved,
         ]);
         expect(numbers.slice(0, 2)).toEqual([
-            [null, 1, 0],
-            [null, 1, 0],
+            ["_id_2", 1, 0],
+            ["_id_4", 1, 0],
         ]);
+        // Every answer is named, unnamed ones too, each by its own name:
+        // its element's html id, which a host keys its responses by (#3996).
+        const htmlIds = new Map<number, string>(
+            root.elements
+                .filter((e: any) => e?.data?.htmlId)
+                .map((e: any) => [e.data.id, e.data.htmlId]),
+        );
+        const rootNames = submitted.map((e) => e.object.rootName);
+        expect(new Set(rootNames).size).toBe(rootNames.length);
+        // The answer in the case not taken has no element, and keeps its name.
+        const shownAnswers = submitted.filter((e) =>
+            htmlIds.has(e.object.componentIdx),
+        );
+        expect(shownAnswers.length).toBeGreaterThanOrEqual(3);
+        for (const { object } of shownAnswers) {
+            expect(object.rootName).toBe(htmlIds.get(object.componentIdx));
+        }
         // An `<answer extend>` is a copy, which takes no number.
         expect(numbers).toContainEqual(["last", 3, 1]);
     });
@@ -413,6 +503,52 @@ describe("the host's readOnly flag", () => {
     });
 });
 
+describe("the host's readOnly flag, for a reader's navigation", () => {
+    it("still turns a paginator's pages, from enabled controls", async () => {
+        const worker = await start(
+            `<paginator name="pgn"><section><p>One</p></section><section><p>Two</p></section></paginator>
+<paginatorControls name="pc" paginator="$pgn"/>`,
+        );
+        await worker.initialize({ flags: { ...FLAGS, readOnly: true } });
+        const root = await worker.returnDast();
+        const all = (name: string) =>
+            (root.elements as any[]).filter((e) => e?.name === name);
+        const controls = all("paginatorControls")[0];
+        const paginator = all("paginator")[0];
+        expect(controls.data.props.disabledDirectly ?? false).toBe(false);
+        expect(paginator.data.props.currentPage).toBe(1);
+        const response = await worker.dispatchAction({
+            component: "paginatorControls",
+            actionName: "setPage",
+            componentIdx: controls.data.id,
+            args: { number: 2 },
+        });
+        expect(response.payload[paginator.data.id]?.changedState).toMatchObject(
+            { currentPage: 2 },
+        );
+    });
+});
+
+describe("the host's readOnly flag, for a hint", () => {
+    it("still opens a hint", async () => {
+        const worker = await start(
+            `<hint name="h"><title>Hello</title><p>Content</p></hint>`,
+        );
+        await worker.initialize({ flags: { ...FLAGS, readOnly: true } });
+        const root = await worker.returnDast();
+        const hint = (root.elements as any[]).find((e) => e?.name === "hint");
+        const response = await worker.dispatchAction({
+            component: "hint",
+            actionName: "revealHint",
+            componentIdx: hint.data.id,
+            args: {},
+        });
+        expect(response.payload[hint.data.id]?.changedState).toMatchObject({
+            open: true,
+        });
+    });
+});
+
 describe("the host's behavior flags", () => {
     const SOURCE = `<booleanInput name="b"/>
 <answer name="a"><award><when>$b</when></award></answer>`;
@@ -423,6 +559,9 @@ describe("the host's behavior flags", () => {
         worker.setStateReporter((r) => reports.push(r));
         await worker.initialize({ flags: { ...FLAGS, ...flags } });
         const root = await worker.returnDast();
+        // The load's own report (`_load`), which this test does not count.
+        await worker.flushState();
+        reports.length = 0;
         const element = (name: string) =>
             (root.elements as any[]).find((e) => e?.name === name);
         return { worker, reports, element };
@@ -451,6 +590,13 @@ describe("the host's behavior flags", () => {
         for (const none of [null, undefined, "", " ", "x", NaN]) {
             expect(attemptsCap(none)).toBeUndefined();
         }
+    });
+
+    it("draws an answer without its check-work button under autoSubmit (showCheckWork)", async () => {
+        const plain = await loaded({});
+        expect(plain.element("answer").data.props.showCheckWork).toBe(true);
+        const auto = await loaded({ autoSubmit: true });
+        expect(auto.element("answer").data.props.showCheckWork).toBe(false);
     });
 
     it("submits an answer as its response changes with autoSubmit, and reports it as a submission", async () => {
@@ -672,6 +818,9 @@ describe("saved state, local and the host's", () => {
             initialState,
         });
         const root = await worker.returnDast();
+        // The load's own report (`_load`), which this test does not count.
+        await worker.flushState();
+        reports.length = 0;
         const props = (name: string) =>
             (root.elements as any[]).find((e) => e?.name === name).data.props;
         return { worker, root, reports, props };
@@ -928,6 +1077,8 @@ describe("events for a host", () => {
             attemptNumber: 1,
         });
         const root = await worker.returnDast();
+        // What the load records (`experienced`) has its own test.
+        events.length = 0;
         const id = (name: string) =>
             (root.elements as any[]).find((e) => e?.name === name).data.id;
         const parsed = () =>
@@ -996,6 +1147,7 @@ describe("events for a host", () => {
             result: {
                 response: ["y"],
                 responseText: ["y"],
+                responseSources: ["mi"],
                 componentTypes: ["math"],
                 creditAchieved: 0,
                 numSubmissions: 1,
@@ -1011,6 +1163,123 @@ describe("events for a host", () => {
             numAttemptsLeft: 1,
         });
         expect(Number.isNaN(Date.parse(submitted[0].timestamp))).toBe(false);
+    });
+
+    it("names each response's source as a field of the responses reaches it, null for none", async () => {
+        const sources = async (source: string) => {
+            const { worker, id, parsed } = await recording(source);
+            await worker.dispatchAction({
+                component: "answer",
+                actionName: "submitAnswer",
+                componentIdx: id("answer"),
+                args: {},
+            });
+            return parsed().find((e) => e.verb === "submitted")?.result
+                .responseSources;
+        };
+        expect(
+            await sources(
+                `<answer name="a"><textInput name="ti"/><award>hi</award></answer>`,
+            ),
+        ).toEqual(["ti"]);
+        expect(
+            await sources(`<answer><textInput/><award>hi</award></answer>`),
+        ).toEqual([null]);
+        expect(
+            await sources(
+                `<answer name="a"><p name="s"><mathInput name="m"/></p><award>x</award></answer>`,
+            ),
+        ).toEqual(["s.m"]);
+    });
+
+    it("records an input's entry as the JavaScript core does: answered or selected, only on a change, with its answer", async () => {
+        const { worker, id, parsed } = await recording(
+            `<answer name="a"><mathInput name="mi"/><award>x+1</award></answer><booleanInput name="b"/><p>one</p>`,
+        );
+        const enter = (component: string, actionName: string, args: object) =>
+            worker.dispatchAction({
+                component,
+                actionName,
+                componentIdx: id(component),
+                args,
+            });
+        await enter("mathInput", "updateValue", { text: "x+1" });
+        // The same value again changes nothing, and records nothing.
+        await enter("mathInput", "updateValue", { text: "x+1" });
+        await enter("booleanInput", "updateBoolean", { boolean: true });
+        const recorded = parsed().filter(
+            (e) => e.verb === "answered" || e.verb === "selected",
+        );
+        expect(recorded).toHaveLength(2);
+        expect(recorded[0]).toMatchObject({
+            verb: "answered",
+            object: {
+                componentIdx: id("mathInput"),
+                componentType: "mathInput",
+            },
+            result: { response: "x + 1", responseText: "x + 1" },
+            context: { answerAncestor: id("answer") },
+        });
+        expect(recorded[1]).toMatchObject({
+            verb: "selected",
+            object: {
+                componentIdx: id("booleanInput"),
+                componentType: "booleanInput",
+            },
+            result: { response: true, responseText: "true" },
+            context: {},
+        });
+    });
+
+    it("records a matrix or a fraction input's box answered, as the JavaScript core does, and a number input not", async () => {
+        const { worker, id, parsed } = await recording(
+            `<answer name="a"><matrixInput name="m" numRows="1" numColumns="1"/><award>[[1]]</award></answer><fractionInput name="f"/><numberInput name="n"/>`,
+        );
+        // The boxes are rendered as math inputs, and their actions name that.
+        const root = await worker.returnDast();
+        const boxes = (root.elements as any[])
+            .filter((e) => e?.name === "mathInput")
+            .map((e) => e.data.id);
+        const enter = (component: string, componentIdx: number, args: object) =>
+            worker.dispatchAction({
+                component,
+                actionName: "updateValue",
+                componentIdx,
+                args,
+            });
+        await enter("mathInput", boxes[0], { text: "1" });
+        await enter("mathInput", boxes[1], { text: "3" });
+        await enter("numberInput", id("numberInput"), { value: 4 });
+        const recorded = parsed().filter((e) => e.verb === "answered");
+        expect(recorded.map((e) => e.object)).toEqual([
+            {
+                componentIdx: boxes[0],
+                componentType: "_matrixComponentInput",
+            },
+            {
+                componentIdx: boxes[1],
+                componentType: "_fractionInputComponent",
+            },
+        ]);
+        expect(recorded[0].context).toEqual({ answerAncestor: id("answer") });
+        expect(recorded[1].context).toEqual({});
+        expect(recorded.map((e) => e.result.responseText)).toEqual(["1", "3"]);
+    });
+
+    it("records the document experienced when it is loaded", async () => {
+        const worker = await start(`<p>one</p>`);
+        const events: CellsEvent[] = [];
+        worker.setEventSender((e) => events.push(e));
+        await worker.initialize({ flags: FLAGS });
+        const root = await worker.returnDast();
+        const document = (root.elements as any[]).find(
+            (e) => e?.name === "document",
+        );
+        expect(events.map((e) => e.verb)).toEqual(["experienced"]);
+        expect(JSON.parse(events[0].object)).toEqual({
+            componentIdx: document.data.id,
+            componentType: "document",
+        });
     });
 
     it("records a drag as the JavaScript core does", async () => {
@@ -1029,6 +1298,81 @@ describe("events for a host", () => {
                 object: { componentIdx: id("point"), componentType: "point" },
                 result: { x: 3, y: 4 },
             },
+        ]);
+    });
+
+    it("routes a video's player actions, changing nothing, and records the JavaScript core's events for them", async () => {
+        const { worker, id, parsed } = await recording(
+            `<video name="v" youtube="tJ4ypc5L6uU" />`,
+        );
+        const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+        try {
+            const send = (actionName: string, args: Record<string, unknown>) =>
+                worker.dispatchAction({
+                    component: "video",
+                    actionName,
+                    componentIdx: id("video"),
+                    args,
+                });
+            await send("recordVideoReady", { duration: 60 });
+            await send("recordVideoStarted", {
+                beginTime: 0,
+                duration: 60,
+                rate: 1,
+            });
+            await send("recordVideoWatched", {
+                beginTime: 0,
+                endTime: 10,
+                duration: 60,
+                rates: [{ startingPoint: 0, rate: 1 }],
+            });
+            await send("recordVideoPaused", { endTime: 10, duration: 60 });
+            await send("recordVideoSkipped", {
+                beginTime: 10,
+                endTime: 30,
+                duration: 60,
+            });
+            await send("recordVideoCompleted", { duration: 60 });
+            await send("recordVideoSourceChanged", {});
+            await send("setTime", { time: 5 });
+            // Every one is routed: none is an action the cells document
+            // does not know.
+            expect(
+                warn.mock.calls.filter(([m]) =>
+                    String(m).includes("no renderer action"),
+                ),
+            ).toEqual([]);
+        } finally {
+            warn.mockRestore();
+        }
+        const object = {
+            componentIdx: id("video"),
+            componentType: "video",
+            duration: 60,
+        };
+        expect(parsed()).toMatchObject([
+            {
+                verb: "played",
+                object,
+                result: {},
+                context: { startingPoint: 0, rate: 1 },
+            },
+            {
+                verb: "watched",
+                object,
+                context: {
+                    startingPoint: 0,
+                    endingPoint: 10,
+                    rates: [{ startingPoint: 0, rate: 1 }],
+                },
+            },
+            { verb: "paused", object, context: { endingPoint: 10 } },
+            {
+                verb: "skipped",
+                object,
+                context: { startingPoint: 10, endingPoint: 30 },
+            },
+            { verb: "completed", object, context: {} },
         ]);
     });
 
@@ -1081,6 +1425,8 @@ describe("a solution that needs the host's permission", () => {
             flags: { ...FLAGS, solutionDisplayMode: "buttonRequirePermission" },
         });
         const root = await worker.returnDast();
+        // What the load records (`experienced`) has its own test.
+        events.length = 0;
         const solution = (root.elements as any[]).find(
             (e) => e?.name === "solution",
         );
@@ -1249,6 +1595,140 @@ describe("a failed rebuild, shown where the change was made", () => {
     });
 });
 
+// The JavaScript viewer's `force*` props (`forceRendererState`), which the
+// cells worker takes as flags: each draws the document as forced, and none
+// changes anything when left out.
+describe("the force flags", () => {
+    const SOURCE = `<answer name="a" showCorrectness="false"><mathInput name="mi"/><award>x</award></answer><p disabled="false"><textInput name="ti"/></p><graph><point>(1,2)</point></graph><updateValue name="u" target="$n" newValue="2"/><number name="n">1</number><solution name="s"><p>sol</p></solution>`;
+
+    async function drawn(flags: Record<string, unknown>) {
+        const worker = await start(SOURCE);
+        await worker.initialize({ flags: { ...FLAGS, ...flags } });
+        const root = await worker.returnDast();
+        const all = (name: string) =>
+            (root.elements as any[]).filter((e) => e?.name === name);
+        const errors = (root.elements as any[]).filter(
+            (e) => e?.type === "error",
+        );
+        return {
+            root,
+            all,
+            errors,
+            props: (name: string) => all(name)[0]?.data.props,
+        };
+    }
+
+    it("change nothing when left out or false", async () => {
+        const plain = await drawn({});
+        const off = await drawn({
+            forceDisable: false,
+            forceShowCorrectness: false,
+            forceShowSolution: false,
+            forceUnsuppressCheckWork: false,
+        });
+        expect(JSON.stringify(off.root)).toEqual(JSON.stringify(plain.root));
+        expect(plain.props("textInput").disabled).toBe(false);
+        expect(plain.props("answer").showCorrectness).toBe(false);
+        // This core shows check work and solutions already: these two
+        // draw nothing differently.
+        const both = await drawn({
+            forceShowSolution: true,
+            forceUnsuppressCheckWork: true,
+        });
+        expect(JSON.stringify(both.root)).toEqual(JSON.stringify(plain.root));
+    });
+
+    it("forceDisable disables every input, button and answer, over a written disabled false, with no error", async () => {
+        const plain = await drawn({});
+        const { props, errors } = await drawn({ forceDisable: true });
+        expect(props("textInput").disabled).toBe(true);
+        expect(props("mathInput").disabled).toBe(true);
+        expect(props("answer").disabled).toBe(true);
+        expect(props("updateValue").disabled).toBe(true);
+        expect(errors).toEqual(plain.errors);
+    });
+
+    it("readOnly and forceDisable leave a paginator's controls as written", async () => {
+        const source = `<paginatorControls paginator="$pgn" name="pc"/><paginatorControls paginator="$pgn" name="off" disabled/><paginator name="pgn"><section><p>one</p></section><section><p>two</p></section></paginator><textInput name="ti"/>`;
+        for (const flags of [{ readOnly: true }, { forceDisable: true }]) {
+            const worker = await start(source);
+            await worker.initialize({ flags: { ...FLAGS, ...flags } });
+            const root = await worker.returnDast();
+            const all = (name: string) =>
+                (root.elements as any[]).filter((e) => e?.name === name);
+            expect(
+                all("paginatorControls").map((e) => e.data.props.disabled),
+            ).toEqual([false, true]);
+            expect(all("textInput")[0].data.props.disabled).toBe(true);
+        }
+    });
+
+    it("readOnly draws every input disabled, as forceDisable does", async () => {
+        const plain = await drawn({});
+        const { props, errors } = await drawn({ readOnly: true });
+        expect(props("textInput").disabled).toBe(true);
+        expect(props("mathInput").disabled).toBe(true);
+        expect(errors).toEqual(plain.errors);
+    });
+
+    it("forceShowCorrectness shows correctness, over an answer's and the host's", async () => {
+        expect(
+            (await drawn({ forceShowCorrectness: true })).props("answer")
+                .showCorrectness,
+        ).toBe(true);
+        expect(
+            (
+                await drawn({
+                    showCorrectness: false,
+                    forceShowCorrectness: true,
+                })
+            ).props("answer").showCorrectness,
+        ).toBe(true);
+    });
+
+    it("take a change through setFlags: one new load, and a flag left out keeps its value", async () => {
+        const worker = await start(SOURCE);
+        await worker.initialize({ flags: FLAGS });
+        const root = await worker.returnDast();
+        const textInput = () =>
+            (root.elements as any[]).find((e) => e?.name === "textInput");
+        const disabled = (reply: any) =>
+            Object.values(reply.diff?.elements ?? {}).find(
+                (u: any) => u.newFlatDastElement?.name === "textInput",
+            ) as any;
+        expect(textInput().data.props.disabled).toBe(false);
+        const forced = await worker.setFlags({ forceDisable: true } as any);
+        expect(forced.ok).toBe(true);
+        expect(disabled(forced)?.newFlatDastElement.data.props.disabled).toBe(
+            true,
+        );
+        // Another flag alone leaves forceDisable as it was.
+        const again = await worker.setFlags({ showHints: false });
+        expect(
+            disabled(again)?.newFlatDastElement.data.props.disabled ?? true,
+        ).toBe(true);
+        const released = await worker.setFlags({ forceDisable: false } as any);
+        expect(disabled(released)?.newFlatDastElement.data.props.disabled).toBe(
+            false,
+        );
+    });
+
+    it("forceShowSolution shows the solutions solutionDisplayMode none withholds", async () => {
+        const button = await drawn({});
+        const none = await drawn({ solutionDisplayMode: "none" });
+        const forced = await drawn({
+            solutionDisplayMode: "none",
+            forceShowSolution: true,
+        });
+        expect(JSON.stringify(none.root)).not.toEqual(
+            JSON.stringify(button.root),
+        );
+        expect(JSON.stringify(forced.root)).toEqual(
+            JSON.stringify(button.root),
+        );
+    });
+});
+
 // The core API's calls (ADR 0120, migration step 6): what a viewer that
 // makes property requests and the verbs calls, each answered with the
 // viewer-facing part of its result.
@@ -1336,4 +1816,170 @@ describe("the core API's calls", () => {
         });
         await end(worker);
     });
+});
+
+/**
+ * A student's work round-trips (criterion 4): what each input kind holds
+ * after an edit and a submission is reported, and a new viewer loaded
+ * from the report shows the same, with the same credit and attempts.
+ */
+describe("a student's work through a save and a reload", () => {
+    type Step = [element: string, action: string, args: object, nth?: number];
+    const CASES: {
+        kind: string;
+        source: string;
+        steps: Step[];
+        /** The core's gap that keeps it from round-tripping, if any: the
+         * case is expected to fail until it is fixed. */
+        knownFailure?: string;
+        /** The variant both loads ask for, in a document that has several. */
+        variant?: number;
+        /** The steps, from what the first load sends, where they depend
+         * on it (a choice shown in a shuffled order). */
+        stepsFrom?: (root: any) => Step[];
+    }[] = [
+        {
+            kind: "math",
+            source: `<answer><mathInput/><award>x+1</award></answer>`,
+            steps: [["mathInput", "updateValue", { text: "x+1" }]],
+        },
+        {
+            kind: "text",
+            source: `<answer><textInput/><award>hi</award></answer>`,
+            steps: [
+                ["textInput", "updateImmediateValue", { text: "hi" }],
+                ["textInput", "updateValue", {}],
+            ],
+        },
+        {
+            kind: "boolean",
+            source: `<booleanInput name="b"/><answer><award><when>$b</when></award></answer>`,
+            steps: [["booleanInput", "updateBoolean", { boolean: true }]],
+        },
+        {
+            kind: "choice",
+            source: `<answer><choiceInput shuffleOrder="false"><choice>a</choice><choice credit="1">b</choice></choiceInput></answer>`,
+            steps: [
+                [
+                    "choiceInput",
+                    "updateSelectedIndices",
+                    { selectedIndices: [2] },
+                ],
+            ],
+        },
+        {
+            kind: "matrix",
+            // A 1×2 matrix's value was restored as the list `[1, 2]` (#2996,
+            // CORE-REQUESTS row 1), fixed in the core since.
+            source: `<matrixInput name="m" numRows="1" numColumns="2"/><answer><award><when>$m = <matrix><row><cell>1</cell><cell>2</cell></row></matrix></when></award></answer>`,
+            steps: [
+                // Its boxes are sent as math inputs.
+                ["mathInput", "updateValue", { text: "1" }, 0],
+                ["mathInput", "updateValue", { text: "2" }, 1],
+            ],
+        },
+        {
+            kind: "slider",
+            source: `<slider name="s" from="0" to="10"/><answer><award><when>$s = 4</when></award></answer>`,
+            steps: [["slider", "changeValue", { value: 4 }]],
+        },
+        {
+            // A shuffled choice in a document with variants: the second
+            // variant, its order shown, and the reload asks for it again.
+            kind: "choice in a variant",
+            source: `<select name="s"><option><number>1</number></option><option><number>2</number></option><option><number>3</number></option></select>
+<answer><choiceInput><choice credit="1">right</choice><choice>wrong</choice><choice>also wrong</choice></choiceInput></answer>`,
+            variant: 2,
+            steps: [],
+            stepsFrom: (root) => {
+                const elements = root.elements as any[];
+                const input = elements.find((e) => e?.name === "choiceInput");
+                const shown = (input.children as any[]).flatMap((c) =>
+                    typeof c === "object" && elements[c.id]?.name === "choice"
+                        ? [elements[c.id]]
+                        : [],
+                );
+                const at = shown.findIndex((choice) =>
+                    JSON.stringify(choice.children).includes('"right"'),
+                );
+                return [
+                    [
+                        "choiceInput",
+                        "updateSelectedIndices",
+                        { selectedIndices: [at + 1] },
+                    ],
+                ];
+            },
+        },
+        {
+            kind: "graph point drag",
+            source: `<graph><point name="P">(0,0)</point></graph><answer><award><when>$P = (2,3)</when></award></answer>`,
+            steps: [["point", "move", { x: 2, y: 3 }]],
+        },
+    ];
+
+    for (const { kind, source, knownFailure, variant, ...rest } of CASES) {
+        (knownFailure ? it.fails : it)(
+            `keeps a ${kind} input's value, credit and attempts`,
+            async () => {
+                const worker = await start(source);
+                const reports: CellsScoreAndState[] = [];
+                worker.setStateReporter((r) => reports.push(r));
+                const asked = variant ? { requestedVariantIndex: variant } : {};
+                await worker.initialize({ flags: FLAGS, ...asked });
+                const root = await worker.returnDast();
+                const steps = rest.stepsFrom
+                    ? rest.stepsFrom(root)
+                    : rest.steps;
+                const nth = (name: string, i = 0) =>
+                    (root.elements as any[]).filter((e) => e?.name === name)[i];
+                for (const [element, actionName, args, i] of steps) {
+                    await worker.dispatchAction({
+                        component: element,
+                        actionName,
+                        componentIdx: nth(element, i).data.id,
+                        args,
+                    });
+                }
+                await worker.dispatchAction({
+                    component: "answer",
+                    actionName: "submitAnswer",
+                    componentIdx: nth("answer").data.id,
+                    args: {},
+                });
+                const report = reports[reports.length - 1];
+                expect(report?.state.onSubmission, kind).toBe(true);
+                expect(report.answerCredits, kind).toEqual([1]);
+
+                const other = await start(source);
+                await other.initialize({
+                    flags: FLAGS,
+                    initialState: report.state,
+                    ...asked,
+                });
+                const restored = await other.returnDast();
+                expect(await other.stateRestore()).toBe("restored");
+                expect(other._cells.saveState(), kind).toBe(
+                    worker._cells.saveState(),
+                );
+                expect(other._cells.credits(), kind).toEqual(
+                    worker._cells.credits(),
+                );
+                const answers = (w: any) =>
+                    w._cells.doc
+                        .getAnswers()
+                        .map((a: any) => [a.creditAchieved, a.numSubmissions]);
+                expect(answers(other), kind).toEqual([[1, 1]]);
+                // What the student sees of the input, as before the reload.
+                const input = steps[0][0];
+                const props = (w: any) =>
+                    Object.values(w._cells.doc.getFlatDast().elements as any[])
+                        .filter((e) => e?.name === input)
+                        .map((e) => e.data.props);
+                expect(props(other), kind).toEqual(props(worker));
+                expect(props(other).length, kind).toBeGreaterThan(0);
+                void restored;
+            },
+        );
+    }
 });

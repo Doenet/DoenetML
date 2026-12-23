@@ -87,10 +87,10 @@ fn a_select_inside_a_repeat_draws_per_iteration_and_keeps_its_draw_across_rebuil
     set(&mut doc, "n", "value", 8.0);
     assert_eq!(&draws(&doc, 8)[..6], &before[..]);
 }
-/// A path whose element is of another type in some branch is no
-/// interface name, said of the path.
+/// A path whose element is of another type in some branch is an error at
+/// the reference (`doenet-e0094`, CHOICES-1.5), said of the path.
 #[test]
-fn a_path_of_two_types_is_not_in_the_interface() {
+fn a_path_of_two_types_is_an_error_at_the_reference() {
     let (code, message) = load_error(
         r#"<boolean name="b">true</boolean>
 <conditionalContent name="cc">
@@ -99,7 +99,7 @@ fn a_path_of_two_types_is_not_in_the_interface() {
 </conditionalContent>
 <number name="x">$cc.h.k</number>"#,
     );
-    assert_eq!(code, "cells-not-in-interface");
+    assert_eq!(code, "doenet-e0094");
     assert!(message.contains("'h.k'"), "{message}");
 }
 
@@ -125,8 +125,9 @@ fn an_extend_of_a_reactive_choice_is_of_its_cases_one_component() {
         (
             r#"<case condition="$b"><number>3</number></case><else><number>4</number></else>"#,
             "number",
-            ("3", "6"),
-            ("4", "8"),
+            // A math shows what is written, the number in it (#3471).
+            ("3", "2 * 3"),
+            ("4", "2 * 4"),
         ),
         (
             r#"<case condition="$b"><number>3</number></case><else><math>x+1</math></else>"#,
@@ -171,4 +172,25 @@ fn an_extend_of_a_choice_with_no_one_component_is_refused() {
         ));
         assert_eq!(code, "doenet-e0065", "{cases}");
     }
+}
+
+/// An extend of an interface name that is a group of one list holds that
+/// list's hold flags as the interface's stand-in, the list, has them: the
+/// path is typed as the group's one component, as sealing and the build
+/// make it (ADR 0076 §5). It loaded with a hold flag read off the group,
+/// which the build resolves to the list (CORE-REQUESTS row 32).
+#[test]
+fn an_extend_of_a_group_of_one_through_an_interface_loads() {
+    let doc = load(
+        r#"<conditionalContent name="c"><case condition="true"><group name="x"><list>1 2</list></group></case></conditionalContent><list name="l" extend="$c.x"/>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .all(|d| d.kind != cells_core::DiagnosticKind::Error),
+        "{:?}",
+        doc.diagnostics()
+    );
+    assert_eq!(v(&doc, "l", "fixed"), 0.0);
 }

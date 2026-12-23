@@ -8,6 +8,7 @@
 mod common;
 use cells_core::testing::reference;
 use cells_core::testing::test_utils::{load, load_unpruned};
+use common::text;
 use common::*;
 
 fn nan(doc: &cells_core::Document, name: &str) -> bool {
@@ -37,7 +38,10 @@ fn a_point_is_a_sequence_of_its_coordinates() {
         .iter()
         .filter(|d| d.code == "cells-no-entry")
         .count();
-    assert_eq!(never, 4);
+    // `$P[3]` is its `z`, the blank for a point of two (#2989), and
+    // `$P[2.5]` is rounded to it (NAMES-1.3).
+    assert_eq!(never, 2);
+    assert!(nan(&doc, "three") && nan(&doc, "half"));
     assert_eq!(v(&doc, "byk", "value"), 3.0);
     for (k, want) in [(2.0, Some(4.0)), (2.5, None), (3.0, None), (0.0, None)] {
         doc.request(&[req(&doc, "k", "value", k)]);
@@ -73,8 +77,8 @@ fn an_iteration_index_picks_a_coordinate() {
 
 /// A list's points are a sequence of points, and each point one of its
 /// coordinates: `$pg.vertices[$k]`, `$pg.vertices[$k].y`,
-/// `$pg.vertices[2][$j]`, and an index past the points, below them or
-/// between them reads the missing value.
+/// `$pg.vertices[2][$j]`, and an index past the points or below them
+/// reads the missing value; one between them is rounded (NAMES-1.3).
 #[test]
 fn a_list_of_points_is_a_sequence_of_points() {
     let mut doc = load_unpruned(
@@ -93,7 +97,8 @@ fn a_list_of_points_is_a_sequence_of_points() {
     assert_eq!(v(&doc, "ky", "value"), 4.0);
     assert_eq!(v(&doc, "kx", "value"), 3.0);
     assert_eq!(v(&doc, "jth", "value"), 3.0);
-    for name in ["past", "below", "between", "third"] {
+    assert_eq!(v(&doc, "between", "value"), 3.0);
+    for name in ["past", "below", "third"] {
         assert!(nan(&doc, name), "{name}");
     }
     assert_eq!(v(&doc, "Q", "x"), 3.0);
@@ -134,10 +139,11 @@ fn a_table_list_and_a_combined_prop_take_any_index() {
     assert_eq!(reference::check(&doc), None);
 }
 
-/// An index into a repeat is never rounded: `$r[2.5]` names nothing, and
-/// so does a cell index between two iterations.
+/// An index into a repeat is rounded (NAMES-1.3): `$r[2.5]` is iteration
+/// 3, a cell index of 1.4 iteration 1, and one rounding below 1 names
+/// nothing.
 #[test]
-fn an_index_between_iterations_names_nothing() {
+fn an_index_between_iterations_is_rounded() {
     let mut doc = load(
         r#"<numberInput name="k" value="2"/>
            <repeatForSequence name="r" length="3" valueName="v">
@@ -147,12 +153,18 @@ fn an_index_between_iterations_names_nothing() {
            <number name="byk">$r[$k].x</number>"#,
     )
     .unwrap();
-    assert!(nan(&doc, "half"));
+    assert_eq!(v(&doc, "half", "value"), 3.0);
     assert_eq!(v(&doc, "byk", "value"), 2.0);
-    doc.request(&[req(&doc, "k", "value", 2.5)]);
+    doc.request(&[req(&doc, "k", "value", 1.4)]);
+    assert_eq!(v(&doc, "byk", "value"), 1.0);
+    doc.request(&[req(&doc, "k", "value", 0.4)]);
     assert!(nan(&doc, "byk"));
     doc.request(&[req(&doc, "k", "value", 3.0)]);
     assert_eq!(v(&doc, "byk", "value"), 3.0);
+    doc.request(&[req(&doc, "k", "value", 1.4)]);
+    assert_eq!(v(&doc, "byk", "value"), 1.0);
+    doc.request(&[req(&doc, "k", "value", 3.6)]);
+    assert!(nan(&doc, "byk"));
 }
 
 /// Entries inside a repeat whose iterations a cell index also chooses
@@ -190,10 +202,6 @@ fn entries_inside_a_repeat_follow_the_count() {
     assert_eq!(v(&doc, "c", "value"), 4.0 + 4.0);
     assert_eq!(v(&doc, "q", "x"), 3.0);
     assert_eq!(reference::check(&doc), None);
-}
-
-fn text(doc: &cells_core::Document, name: &str) -> String {
-    doc.rendered_text(doc.resolve_path(name).unwrap())
 }
 
 /// Step 2's value lists: a paragraph shows a list's entries separated by

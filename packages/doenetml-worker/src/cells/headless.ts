@@ -50,6 +50,10 @@ export type CellsApiHeadlessCoreFactoryOptions = {
     wasm?: LoadCoreOptions["wasm"] | (() => Promise<LoadCoreOptions["wasm"]>);
 };
 
+/** The core API's name for a property the headless contract reads by the
+ * JavaScript core's name. */
+const HEADLESS_PROPERTY_NAMES: Record<string, string> = { xs: "coords" };
+
 /** What `serializeState` writes into `coreInfo`, and creation reads back. */
 type CellsCoreInfo = {
     variantIndex?: number;
@@ -159,6 +163,12 @@ async function createCore(
     let now = 0;
     // Whether the clock is in the state: it has moved, here or before.
     let clockUsed = false;
+    // Whether the state was last changed by a submission: what a viewer's
+    // report of the state says (`onSubmission`), so a state this core
+    // writes says what the viewer's would. A core made from a saved state
+    // has made no report, so its state says false, as the JavaScript
+    // core's does.
+    let onSubmission = false;
     let saved: SavedState | undefined;
     if (savedState) {
         if (typeof savedState.coreState !== "string") {
@@ -252,7 +262,9 @@ async function createCore(
      * so it is read from a second document loaded from this one's state
      * and submitted there (ADR 0120, Decision 5), leaving this one as it
      * is. The second has no attempt limit of the host's: what an answer
-     * would get is its credit, submitted or not. */
+     * would get is its credit, submitted or not. Nor is it read only,
+     * whatever the host's flags say: it is submitted to be read, and no
+     * reader sees it. */
     function submittedNow(): {
         answers: Map<number, number>;
         document: number;
@@ -261,7 +273,7 @@ async function createCore(
         try {
             const loaded = copy.load({
                 source: doenetML,
-                flags: apiFlags,
+                flags: { ...apiFlags, readOnly: false },
                 variantIndex: doc.variant.index,
             });
             if (!loaded.ok) throw failed(loaded);
@@ -290,21 +302,20 @@ async function createCore(
         }
     }
 
-    /** An answer's stable key: its name, when that path from the root
-     * reaches it and nothing else; else null. A path through a repeat's
-     * iteration or a named container (`r[3].g.ans`) is not formed yet. */
+    /** An answer's stable key: its path from the root (`a`, `r[2].a`),
+     * when that path reaches it and nothing else; else null. */
     function stableKey({
         component,
-        name,
+        path,
     }: {
         component: number;
-        name?: string;
+        path?: string;
     }): string | null {
-        if (name === undefined) return null;
-        const resolved = doc.resolvePath(name);
+        if (path === undefined) return null;
+        const resolved = doc.resolvePath(path);
         return resolved.status === "resolved" &&
             resolved.component.component === component
-            ? name
+            ? path
             : null;
     }
 
@@ -327,7 +338,26 @@ async function createCore(
                 );
             }
             const result = runAction(doc, type, action, typedLatex);
-            if (result && !result.ok) throw failed(result);
+            if (result && !result.ok) {
+                const error = failed(result);
+                // A component with nothing to submit refuses the check-work
+                // button's action: the headless contract's error for an
+                // action a component does not have.
+                if (
+                    action.actionName === "submitAllAnswers" &&
+                    !(error instanceof WebAssembly.RuntimeError)
+                ) {
+                    throw Error(
+                        `A <${type}> has no action "submitAllAnswers". ${error.message}`,
+                    );
+                }
+                throw error;
+            }
+            if (result?.stateChanged) {
+                onSubmission = (result.answers ?? []).some(
+                    (answer) => answer.submitted !== undefined,
+                );
+            }
             return {
                 refusedChanges: (result?.refusedChanges ?? []).flatMap(
                     ({ component, prop, reason }) =>
@@ -357,7 +387,9 @@ async function createCore(
                 );
             }
             const resolved = doc.resolvePath(written);
-            if (resolved.status !== "resolved") return { status: "notFound" };
+            if (resolved.status !== "resolved") {
+                return { status: resolved.status };
+            }
             return {
                 status: "resolved",
                 component: toComponent(resolved.component),
@@ -366,12 +398,40 @@ async function createCore(
 
         async getChildren(componentIdx) {
             live();
-            return doc.getChildren(componentIdx).map(toComponent);
+            const children = doc.getChildren(componentIdx);
+            // A matrix input's children are its boxes, row by row, as the
+            // JavaScript core gives them; the cells core holds them in a
+            // `_matrixInputRow` a row.
+            const boxes =
+                types.get(componentIdx) === "matrixInput" ||
+                children.some((c) => c.componentType === "_matrixInputRow")
+                    ? children.flatMap((row) =>
+                          row.componentType === "_matrixInputRow"
+                              ? doc.getChildren(row.component)
+                              : [row],
+                      )
+                    : children;
+            return boxes.map(toComponent);
         },
 
         async readProperties(componentIdx, propertyNames) {
             live();
-            return doc.readProperties(componentIdx, propertyNames);
+            // The headless contract reads a point's coordinates by the
+            // JavaScript core's name, `xs`; the core API names them
+            // `coords`.
+            const names = propertyNames.map(
+                (name) => HEADLESS_PROPERTY_NAMES[name] ?? name,
+            );
+            const read = doc.readProperties(componentIdx, names);
+            for (const [i, name] of propertyNames.entries()) {
+                if (names[i] !== name && names[i] in read) {
+                    read[name] = read[names[i]];
+                    if (!propertyNames.includes(names[i])) {
+                        delete read[names[i]];
+                    }
+                }
+            }
+            return read;
         },
 
         async getFlatDast() {
@@ -458,6 +518,7 @@ async function createCore(
                 coreInfo: JSON.stringify(coreInfo),
                 coreState: JSON.stringify(state),
                 attemptNumber,
+                onSubmission,
             };
         },
 
@@ -476,6 +537,7 @@ async function createCore(
             for (let steps = 0; ; steps++) {
                 const told = doc.setTime(now);
                 if (!told.ok) throw failed(told);
+                if (told.stateChanged) onSubmission = false;
                 if (told.nextWakeAt === undefined || told.nextWakeAt > end) {
                     break;
                 }
@@ -558,6 +620,13 @@ function runAction(
         // entered, read as the input reads it from its editor (#3597), as
         // the cells bridge enters it; an edit made stale by a change of
         // `value` is `value` again. With text, the text is the value.
+        // A matrix input's box (`_matrixComponentInput`) is typed into as
+        // its renderer types into it: its keystrokes and its Enter are the
+        // core's actions on it, which no request reaches (its value is not
+        // writable).
+        case "_matrixComponentInput.updateRawValue":
+        case "_matrixComponentInput.updateValue":
+            return rendererAction(doc, { componentIdx: c, actionName, args });
         case "mathInput.updateValue": {
             if (args.text !== undefined) {
                 return request({ prop: "value", value: String(args.text) });
@@ -666,6 +735,17 @@ function runAction(
                 prop: "stable",
                 value: !doc.readProperties(c, ["stable"]).stable,
             });
+        // A division a reader opens and closes (ADR 0084, #4084): its own
+        // open state (its `open`, which the core writes to it), which shows
+        // while it is collapsible.
+        case "section.revealSection":
+        case "aside.revealSection":
+        case "proof.revealSection":
+            return request({ prop: "open", value: true });
+        case "section.closeSection":
+        case "aside.closeSection":
+        case "proof.closeSection":
+            return request({ prop: "open", value: false });
         case "hint.toggle":
             return request({ prop: "open", value: Boolean(args.open) });
         case "hint.revealHint":
@@ -695,14 +775,36 @@ function runAction(
         case "number.numberClicked":
         case "label.labelClicked":
         case "image.imageClicked":
+        // A click on a graph object (#3346): what waits on it acts.
+        case "line.lineClicked":
+        case "lineSegment.lineSegmentClicked":
+        case "ray.rayClicked":
+        case "vector.vectorClicked":
+        case "circle.circleClicked":
+        case "polygon.polygonClicked":
+        case "triangle.polygonClicked":
+        case "rectangle.polygonClicked":
+        case "regularPolygon.polygonClicked":
+        case "polyline.polylineClicked":
+        case "curve.curveClicked":
             return doc.trigger(c);
         // A drag writes what was dragged, and nothing else: what the rest
         // of the shape does, and whether its drag flags let it move, is the
         // core's (#3369). A whole drag is a write of the whole prop, which
         // `draggable` governs; one part's, of that item, which the part's
         // flag governs.
+        // `move` as the cells renderer names it, `movePoint` as the
+        // JavaScript core's renderer and a headless `setValue` do, with a
+        // `z` for a point of three dimensions.
         case "point.move":
-            return request({ prop: "coords", value: [args.x, args.y] });
+        case "point.movePoint":
+            return request({
+                prop: "coords",
+                value:
+                    args.z === undefined
+                        ? [args.x, args.y]
+                        : [args.x, args.y, args.z],
+            });
         case "line.moveLine":
             return request({
                 prop: "points",
@@ -805,4 +907,20 @@ function readCoreInfo(coreInfo: unknown): CellsCoreInfo {
     } catch {
         return {};
     }
+}
+
+/** A renderer's action on `doc`, as the viewer sends it: the bridge's
+ * translation of it (`RENDERER_ACTIONS`). A document made by the cells
+ * core's API has one; none, and the action is refused. */
+function rendererAction(
+    doc: DoenetDocument,
+    action: { componentIdx: number; actionName: string; args: object },
+): CallResult {
+    const run = (doc as { _rendererAction?: (a: typeof action) => CallResult })
+        ._rendererAction;
+    if (!run)
+        throw Error(
+            `this document takes no renderer action ${action.actionName}`,
+        );
+    return run.call(doc, action);
 }

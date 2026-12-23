@@ -106,9 +106,22 @@ impl ListShape {
         if i < self.sequences().len() { 1 } else { 2 }
     }
 
+    /// Whether named sequence `i` holds a value in every entry: not a
+    /// choice input's places chosen (`selectedIndices`, `selectedValues`),
+    /// whose first `numSelectedIndices` are live and the rest missing; its
+    /// `choiceOrder` and `choiceTexts` are one per choice.
+    pub fn sequence_is_full(self, i: usize) -> bool {
+        !(matches!(
+            self.ty.response(),
+            Some(crate::components::ResponseKind::Index(_))
+        ) && self
+            .sequence_name(i)
+            .is_some_and(|n| n.starts_with("selected")))
+    }
+
     /// Whether the list is capped, and so has a hide sequence
     /// ([`super::ListProp::live`]).
-    fn capped(self) -> bool {
+    pub(crate) fn capped(self) -> bool {
         self.ty.list().is_some_and(|l| l.live.is_some())
     }
 

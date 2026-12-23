@@ -133,7 +133,7 @@ impl Tape {
                 self.push(TapeOp::Apply(func), depth, 1)
             }
             // A function of several arguments has no tape step.
-            Tree::Call(..) => return None,
+            Tree::Call(..) | Tree::ApplyCell { .. } => return None,
         }
         Some(())
     }

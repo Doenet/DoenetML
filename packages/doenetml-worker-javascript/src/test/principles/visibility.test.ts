@@ -119,9 +119,38 @@ export function mark(root: DastRoot): Marks {
         if (!isElement(node)) return;
         for (const c of node.children) markAll(c as DastNodes, into);
     };
-    const visit = (node: DastNodes, inPretzel: boolean) => {
+    // The selects whose options an `<option copy="$s.a">` copies: their
+    // options' content shows through the copy too (COPIES-1.1), so they
+    // are no group of branches that may show one at a time.
+    const copied = new Set<string>();
+    const findCopies = (node: DastNodes) => {
+        if (!isElement(node)) return;
+        const macro =
+            node.name === "option"
+                ? (node.attributes as Record<string, any>).copy?.children?.find(
+                      (c: any) => c.type === "macro",
+                  )
+                : undefined;
+        // A path of two or more names: an option of a named select.
+        const name: string | undefined =
+            macro?.path?.length > 1 ? macro.path[0].name : undefined;
+        if (name) copied.add(name);
+        // What a `copy` names (`<section copy="$sec"/>`): its DoenetML is
+        // written again, so a conditional or select in it decides its own
+        // branch there (COPIES-1.1), independently of the original's.
+        const written = (
+            node.attributes as Record<string, any>
+        ).copy?.children?.find((c: any) => c.type === "macro");
+        if (written?.path?.length === 1) rewritten.add(written.path[0].name);
+        for (const c of node.children) findCopies(c as DastNodes);
+    };
+    const rewritten = new Set<string>();
+    for (const c of root.children) findCopies(c as DastNodes);
+    const visit = (node: DastNodes, inPretzel: boolean, inCopied = false) => {
         if (!isElement(node)) return;
         const pretzel = inPretzel || node.name === "pretzel";
+        const underCopy =
+            inCopied || rewritten.has(attrText(node, "name")?.trim() ?? "");
         const answerOnly =
             ANSWER_ONLY.has(node.name) &&
             !(node.name === "givenAnswer" && pretzel);
@@ -160,7 +189,8 @@ export function mark(root: DastRoot): Marks {
                             ["case", "else"].includes((c as DastElement).name),
                     )
                   : [];
-        if (branches.length > 1) {
+        const copiedFrom = copied.has(attrText(node, "name")?.trim() ?? "");
+        if (branches.length > 1 && !copiedFrom && !underCopy) {
             const n = Number(attrText(node, "numToSelect") ?? "1");
             if (node.name === "conditionalContent" || Number.isInteger(n)) {
                 const group = {
@@ -176,7 +206,8 @@ export function mark(root: DastRoot): Marks {
             }
             // A branch's own answer-only tags are marked as everywhere.
         }
-        for (const c of node.children) visit(c as DastNodes, pretzel);
+        for (const c of node.children)
+            visit(c as DastNodes, pretzel, underCopy);
     };
     for (const c of root.children) visit(c as DastNodes, false);
     return marks;
@@ -624,18 +655,24 @@ describe("what a viewer is sent under exam flags (#3307)", () => {
         ).toEqual([]);
     });
 
-    it("sends no answer information for any case or docs example", async () => {
-        const failures: string[] = [];
-        for (const source of SOURCES) {
-            for (const leak of await leaks(source)) {
-                failures.push(`${source.name}: ${leak}`);
-            }
-        }
-        expect(failures).toEqual([]);
-        // A guard against marking nothing: 324 sources had something to
-        // mark when this was written.
-        expect(checkedSources).toBeGreaterThan(200);
-    }, 600_000);
+    describe("sends no answer information for any case or docs example", () => {
+        // One test per source, so a source that stalls names itself: its
+        // name goes to stderr before it runs, unbuffered, and the reporter
+        // shows each source as it finishes.
+        it.each(SOURCES)("$name", { timeout: 120_000 }, async (source) => {
+            process.stderr.write(`visibility: ${source.name}\n`);
+            const failures = (await leaks(source)).map(
+                (leak) => `${source.name}: ${leak}`,
+            );
+            expect(failures).toEqual([]);
+        });
+
+        it("checked sources that had something to mark", () => {
+            // A guard against marking nothing: 324 sources had something
+            // to mark when this was written.
+            expect(checkedSources).toBeGreaterThan(200);
+        });
+    });
 
     describe("the order an author wrote shuffled choices and blocks in", () => {
         /** Each source with shuffled choices or blocks to check, and

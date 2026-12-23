@@ -17,6 +17,9 @@ component! {
     value: Text,
     props {
         value: by_planner { text, rendered },
+        // Attributes read back as the current core shows them (ADR 0124).
+        isLatex: echo("false"),
+        positionFromAnchor: echo_choice(&["center", "upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),
         ..anchor
     }
     children: Value,

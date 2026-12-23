@@ -31,7 +31,7 @@ spec! {
         request { "n.value" = 7 }
         dropped(1)
         expect { "s.values" = [1, 3, 5] }
-        diagnostics["cells-request-meets-no-inverse"]
+        diagnostics["cells-request-lands-nowhere"]
     }
 
     case "a write to a shuffled entry lands on the operand it shows" {
@@ -69,8 +69,8 @@ spec! {
     }
 
     // A sorted point is read-only: the operand it shows decides its place,
-    // so a drag of its row is dropped, which the load notes for each
-    // coordinate of each row (`cells-request-meets-no-inverse`, an info).
+    // so a drag of its row is dropped. A drag through such a value is
+    // ordinary, so the load reports nothing (#3178).
     case "points sort by their first coordinate, each entry a point" {
         doenet r#"<graph><point name="A">(0,1)</point><point name="B">(-2,1)</point>
                   <point name="C">(7,1)</point></graph>
@@ -82,11 +82,6 @@ spec! {
         }
         request { "A.coords" = (9, 5) }
         expect { "s.values" = [-2, 1, 7, 1, 9, 5], "s.componentOrder" = [2, 3, 1] }
-        diagnostics[
-            "cells-request-meets-no-inverse", "cells-request-meets-no-inverse",
-            "cells-request-meets-no-inverse", "cells-request-meets-no-inverse",
-            "cells-request-meets-no-inverse", "cells-request-meets-no-inverse",
-        ]
     }
 
     case "points sort by the coordinate sortByComponent names" {
@@ -94,21 +89,12 @@ spec! {
                   <point name="C">(7,-3)</point></graph>
                   <sort name="s" sortByComponent="2">$A $B $C</sort>"#;
         expect { "s.values" = [7, -3, 0, 5, -2, 6] }
-        diagnostics[
-            "cells-request-meets-no-inverse", "cells-request-meets-no-inverse",
-            "cells-request-meets-no-inverse", "cells-request-meets-no-inverse",
-            "cells-request-meets-no-inverse", "cells-request-meets-no-inverse",
-        ]
     }
 
     case "points keep their order by a coordinate they do not have" {
         doenet r#"<graph><point name="A">(0,5)</point><point name="B">(-2,6)</point></graph>
                   <sort name="s" sortByComponent="3">$A $B</sort>"#;
         expect { "s.values" = [0, 5, -2, 6] }
-        diagnostics[
-            "cells-request-meets-no-inverse", "cells-request-meets-no-inverse",
-            "cells-request-meets-no-inverse", "cells-request-meets-no-inverse",
-        ]
     }
 
     case "vectors sort by their displacement" {
@@ -116,10 +102,6 @@ spec! {
                   <vector name="B" displacement="(-2,6)" tail="(3,7)" /></graph>
                   <sort name="d">$A $B</sort>"#;
         expect { "d.values" = [-2, 6, 0, 5] }
-        diagnostics[
-            "cells-request-meets-no-inverse", "cells-request-meets-no-inverse",
-            "cells-request-meets-no-inverse", "cells-request-meets-no-inverse",
-        ]
     }
 
     case "vectors sort by their tail, by the coordinate sortByComponent names" {
@@ -128,11 +110,6 @@ spec! {
                   <vector name="C" displacement="(7,-3)" tail="(-4,5)" /></graph>
                   <sort name="t2" sortVectorsBy="tail" sortByComponent="2">$A $B $C</sort>"#;
         expect { "t2.values" = [0, 5, 7, -3, -2, 6] }
-        diagnostics[
-            "cells-request-meets-no-inverse", "cells-request-meets-no-inverse",
-            "cells-request-meets-no-inverse", "cells-request-meets-no-inverse",
-            "cells-request-meets-no-inverse", "cells-request-meets-no-inverse",
-        ]
     }
 
     case "points sort by a prop they have, any spelling" {
@@ -140,11 +117,6 @@ spec! {
                   <point name="C">(7,-3)</point></graph>
                   <sort name="s" sortByProp="Y">$A $B $C</sort>"#;
         expect { "s.values" = [7, -3, 0, 5, -2, 6] }
-        diagnostics[
-            "cells-request-meets-no-inverse", "cells-request-meets-no-inverse",
-            "cells-request-meets-no-inverse", "cells-request-meets-no-inverse",
-            "cells-request-meets-no-inverse", "cells-request-meets-no-inverse",
-        ]
     }
 
     case "a drag of a shuffled point lands on the point it shows" {
@@ -161,10 +133,6 @@ spec! {
         request { "s[1].coords" = (5, 0) }
         dropped(2)
         expect { "A.coords" = (1, 2), "s.values" = [1, 2, 3, 4] }
-        diagnostics[
-            "cells-request-meets-no-inverse", "cells-request-meets-no-inverse",
-            "cells-request-meets-no-inverse", "cells-request-meets-no-inverse",
-        ]
     }
 
     case "booleans sort false before true, each entry a boolean" {

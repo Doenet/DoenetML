@@ -131,13 +131,13 @@ answer. "Departs" means a different answer.
 | REFERENCES-1.9 | **Departs** for values and objects (§2.8). For containers, `<p extend="$p"> there</p>` appends, and a section extend's `<title>` is a second title, which the bridge reads last-wins (REFERENCES-1.7) |
 | CHOICES-1.8 | `$cc[2]` is refused (`cells-not-indexable`, a warning and a blank); `$s[k]` is wrong (§2.7); `$cc.numItems` names nothing, as CHOICES-1.8 says |
 | VALUES-1.2 | `$cc` and `$g` written bare are refused (`cells-banned`, `cells-uncopyable-type`): REFERENCES-1.2's gap. `<math extend="$cc"/>` is refused |
-| CHOICES-1.5 | **Holds** for names: a name some branch lacks and a name with two types are errors at load (`cells-not-in-interface`, one code for `e0093` and `e0094`). **Departs** in where: the choice is replaced by an error box, not the reader. An index into branches is refused as a warning, where CHOICES-1.5 reaches in when the branches qualify and is `e0095` when not |
+| CHOICES-1.5 | **Holds** for names, bare (`$x`, CHOICES-1.5) or through the choice (`$cc.x`): a name some branch lacks (`e0093`) and a name whose types don't join (`e0094`) are errors at the reference, decided at load. **Departs** for a longer path (`$cc.h.k`): the choice is replaced by an error box, not the reader; and a `<group>` of one component doesn't match that component. An index into branches is refused as a warning, where CHOICES-1.5 reaches in when the branches qualify and is `e0095` when not |
 | DIAGNOSTICS-2.7 | **Departs by ADR 0046**: a typo (`w0104`), an ambiguous name (`w0105`), a missing property (`cells-unknown-prop`), an index into a group of several (`cells-not-indexable`) and `$n.value[1]` (`cells-path-too-deep`) are warnings with a blank. A literal index that names nothing is silent (§2.11). The blank in the reference's place is what DIAGNOSTICS-2.7 asks (DIAGNOSTICS-2.5); the level is not |
 | DIAGNOSTICS-2.8 | **Partial.** An unknown attribute is an error, plainly and on an extend (ADR 0021), but it replaces the element with an error box: `<math foo="1">x</math>` shows nothing, where DIAGNOSTICS-2.8 shows `x`. One code, `cells-unsupported-attribute`, covers both "the tag has no such attribute" (`e0004`) and "this core does not read it yet". An attribute with no effect in its mode (`mean` on a uniform sampler) is refused, which is stricter than `w0217` |
 | REFERENCES-2.2 | `<group extend="$m"/>` is refused, with two errors (type mismatch, "cannot copy a `<group>`"); REFERENCES-2.2 wants one `e0065` naming `<group>$m</group>` |
 | REFERENCES-2.2 | 1 holds trivially: every repeat extend is refused (REFERENCES-1.9). 2 is N/A (`copy`). 3 is refused |
 | NAMES-1.7 | **Holds**: `<numberList name="L"><number>3</number><number>$L[1]+1</number></numberList>` is `3, 4`, a `<mathList>` likewise, and entries reading each other are `e0005` |
-| NAMES-1.3 | **Holds** for `$P.coords[1]`, `$v.displacement[1]` and `$v.head[2]`. `$P.xs` names nothing (`cells-unknown-prop`), and `$n.value[1]` is `cells-path-too-deep` (NAMES-1.3: `w0100`) |
+| NAMES-1.3 | **Holds** for `$P.coords[1]`, `$v.displacement[1]` and `$v.head[2]`. `$P.xs` is the list of the point's coordinates (#2989), and `$n.value[1]` is `cells-path-too-deep` (NAMES-1.3: `w0100`) |
 | LISTS-1.7 | **Departs** (§2.9). `<math>$l + 1</math>` is refused as `cells-bad-math` (LISTS-1.7 wants a blank with `w0203`), with a message that doesn't say it is a list. `<point>1, 2</point>` is refused (holds). `<evaluate input="$l">` is refused (arity) and `$$f($l)` is silent (§2.6) |
 | LISTS-2.9 | **Partial**: a list of one holds (`($l)` is `5`, `{$l}` is `{5}`); a list of 0 or several in brackets is refused (`cells-bad-math`), and so is `(<sequence/>)` |
 | LISTS-1.8 | **Since done** (§6.4): `<list>` replaces the typed tags, which are `e0002`. At `a3aec1b`: `<list>` is `e0002`. `mergeMathLists` is supported, where LISTS-1.7 removes it. A `<math>(1,2)</math>` entry of a `<mathList>` is refused, with the message "cannot parse math '`<math>`'". The typed lists have `numComponents` and no `numItems`. An empty `<numberList>` inside a `<textList>` is no `e0076` |
@@ -190,12 +190,11 @@ Sizes are estimates: S is under about 50 lines, M a few files.
    refuse `$s[k]` until then.
 8. **The carried defects:** ANSWERS-1.2, VALUES-1.1, PROPERTIES-1.1, PLACEMENT-1.1 and ACTIONS-2.1, as the
    earlier review sized them.
-9. **CHOICES-1.5 at the reader (S then M).** Replace the reader with an error box, not the choice; then
-   index into branches that qualify.
+9. **CHOICES-1.5 at the reader (S then M).** A name is an error at the reader; a longer path
+   (`$cc.h.k`) still replaces the choice with an error box. Then index into branches that qualify.
 10. **Messages:** one error for REFERENCES-2.2 and for `<label extend="$m"/>`; say
     "a list" where `cells-bad-math` refuses one in math; drop the load-time
-    `cells-request-meets-no-inverse` infos; split
-    `cells-not-in-interface` into `e0093` and `e0094`.
+    `cells-request-meets-no-inverse` infos.
 
 ### 4.2 Coverage, refused today
 
@@ -320,9 +319,9 @@ condition (`hide="not $sel"`). `xs` as an attribute of a point or a
 vector loads.
 
 **Left:** `<list type="vector">` (`cells-unsupported`): the core has no
-vector list, so LISTS-2.10's vector lists from points wait on one; and `$v.xs`,
-`$P.xs` (PROPERTIES-2.1): a combined prop is a tuple, so a list-valued one
-needs new plumbing. `valueOnBlank` on a `<text>` or `<math>` makes its
+vector list, so LISTS-2.10's vector lists from points wait on one. (`$v.xs`
+and `$P.xs`, PROPERTIES-2.1, are now modelled: a combined prop typed as a
+list is read as a list of its parts, #2989.) `valueOnBlank` on a `<text>` or `<math>` makes its
 value computed, so a request no longer writes through it (VALUES-2.5 keeps
 writes unchanged); a `<number>`'s writes through. A blank written into a
 `<when>` by hand (`$mi = x + ＿`) parses as a symbol, so `matchBlanks`
@@ -371,8 +370,8 @@ No decision needed:
 7. **Done.** ~~DIAGNOSTICS-1.2 (M).~~ An attribute in error drops the attribute and
    keeps the tag, with an error box after it; an error in unrendered content gets
    an error box at the nearest rendered place.
-8. **Coverage, left:** `<list type="vector">` (LISTS-2.10), `xs` as a property of a
-   vector and a point (PROPERTIES-2.1).
+8. **Coverage, left:** `<list type="vector">` (LISTS-2.10). (~~`xs` as a property of a
+   vector and a point (PROPERTIES-2.1)~~: done, #2989.)
 
 **Done.** ~~Decisions first: DIAGNOSTICS-2.2 and DIAGNOSTICS-2.7 make an unparsable math a warning and a
 reference naming nothing an error, both against ADR 0046 and ADR 0013;

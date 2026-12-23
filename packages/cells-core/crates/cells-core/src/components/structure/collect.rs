@@ -19,12 +19,13 @@ component! {
         // NaN when not written: no maximum.
         maxNumber: by_planner,
     }
+    alternate_names {
+        // Its count, as a collection's is named (LISTS-2.3, #3003).
+        numItems: count,
+    }
     presentation { asList }
     machinery: Collect,
 }
-
-/// The position of `count`: how many components it collects.
-pub const COUNT: usize = Props::AT.count;
 
 #[cfg(all(test, feature = "testing"))]
 #[path = "collect.spec.rs"]

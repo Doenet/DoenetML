@@ -51,7 +51,16 @@ export default defineConfig(({ mode }) => {
         plugins: [
             ignoreWireitCachesPlugin(),
             react(),
-            dts({ rollupTypes: false }),
+            dts({
+                rollupTypes: false,
+                // The `@doenet/*` packages stay package names in the
+                // declarations. Turning tsconfig.build.json's path aliases
+                // into relative paths gave paths into this repository
+                // (`../packages/i18n/dist`, `../packages/utils/dist`, ...),
+                // which don't exist from `dist/`, nor for anyone installing
+                // the package: `dist/i18n.d.ts` then exported nothing.
+                pathsToAliases: false,
+            }),
             viteStaticCopy({
                 targets: [
                     {
@@ -101,6 +110,18 @@ export default defineConfig(({ mode }) => {
                     // routing the editor stack through the main entry — see
                     // src/codemirror.ts.
                     codemirror: "./src/codemirror.ts",
+                    // This bundle's `@doenet/i18n`, for a library on the
+                    // same page to share (src/i18n.ts).
+                    i18n: "./src/i18n.ts",
+                    // Click-to-navigate between the source and the
+                    // rendering, for another viewer in the editor (the
+                    // prototype's) to do as `DocViewer` does
+                    // (src/source-navigation.ts).
+                    "source-navigation": "./src/source-navigation.ts",
+                    // MathJax's output kept out of the tab order, for
+                    // another viewer to do as `DoenetViewer`'s renderers do
+                    // (src/mathjax-tab-order.ts).
+                    "mathjax-tab-order": "./src/mathjax-tab-order.ts",
                 },
                 formats: ["es"],
                 cssFileName: "style",

@@ -22,12 +22,19 @@ component! {
         x2: by_planner { rendered },
         y2: by_planner { rendered },
         slope: by_planner,
-        xintercept: by_planner,
-        yintercept: by_planner,
+        xIntercept: by_planner,
+        yIntercept: by_planner,
         // ax + by + c = 0 as the current core writes the fit: (m, -1, k).
         coeffvar1: by_planner,
         coeffvar2: by_planner,
         coeff0: by_planner,
+        // Shown or not, a display setting (ADR 0071, #2982).
+        hide: display,
+        // Attributes read back as the current core shows them (ADR 0124).
+        labelIsName: echo("false"),
+        applyStyleToLabel: echo("false"),
+        maskLabel: echo("false"),
+        labelPosition: echo_choice(&["center", "upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),
     }
     list {
         names: [points],
@@ -89,8 +96,8 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         x2,
         y2,
         slope: Wire::own(at.coeffvar1),
-        xintercept: Wire::computed(OpSpec::Negate, vec![xi]),
-        yintercept: Wire::own(at.coeff0),
+        xIntercept: Wire::computed(OpSpec::Negate, vec![xi]),
+        yIntercept: Wire::own(at.coeff0),
         coeffvar1: m,
         coeffvar2: b,
         coeff0: k,

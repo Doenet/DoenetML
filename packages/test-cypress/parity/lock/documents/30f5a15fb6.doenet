@@ -1,0 +1,9 @@
+<!-- from cypress/tagSpecific/image.cy.js:832 -->
+
+  <graph name="g">
+    <image name="image" source="$ti" anchor="(1,1)">
+      <shortDescription>A changeable source</shortDescription>
+    </image>
+  </graph>
+  <textInput name="ti" prefill="doenet:abc123" />
+  

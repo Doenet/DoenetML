@@ -1,7 +1,7 @@
 //! Layout and presentation containers beside the text markup: a titled
 //! `<table>` around a `<tabular>`, a tabular's `<column>`, an `<sbsGroup>` of
-//! side-by-sides, an
-//! `<asList>`, a `<latex>` snippet, the graph's axis labels, and the
+//! side-by-sides, a
+//! `<latex>` snippet, the graph's axis labels, and the
 //! PreTeXt wrappers `<pretext>`, `<article>` and `<book>`.
 //!
 //! Only a table has a prop, its `number` flag: what each looks like is its
@@ -11,7 +11,7 @@
 //! sections inside it among themselves, as a figure does, and itself
 //! takes no place among them: its number ("Table 2") runs through the
 //! document apart from the sections, shared with the figures (ADR 0044,
-//! see [`blocks`](super::blocks)). An sbsGroup, an asList and the PreTeXt
+//! see [`blocks`](super::blocks)). An sbsGroup and the PreTeXt
 //! wrappers are looked through: a section inside one is numbered among the
 //! sections around it.
 
@@ -21,21 +21,164 @@ use crate::diagnostics::Diagnostic;
 
 /// The definition of `<table>`.
 mod table {
+    use crate::compile::api::*;
+    use crate::components::ComponentType;
     use crate::components::define::*;
+    use crate::error::Result;
 
     component! {
         /// A table: its `<title>`, under its name, "Table 2", its number
         /// shared with the figures (ADR 0044) unless `number="false"`,
-        /// then its content, usually a `<tabular>`.
+        /// then its content, usually a `<tabular>`. Its number and its
+        /// name are its `tableEnumeration` and `tableName` (#3001).
         tags: ["table"],
         flags: [container],
-        counted: Figures(number),
+        counted: Figures(numbered),
         props {
-            number: attr(1.0) { rendered },
+            // Whether it is numbered, its `number`: an attribute, no
+            // property, as on the current core.
+            numbered: by_planner { rendered, private },
+            // Its place among the numbered figures and tables, NaN when
+            // not numbered.
+            tableNumber: aggregate(Count, Figures) { private },
+            // That number while it is numbered, NaN while not: the count
+            // takes it behind a `number` given by a reference.
+            tableShown: by_planner { private },
+            tableEnumeration: by_planner { text },
+            tableName: by_planner { text },
+            // Its `<title>`'s text, the missing value with none.
+            title: by_planner { text },
+            // Shown or not, a display setting (ADR 0071, #2982).
+            hide: display,
         }
         presentation { suppressTableNameInTitle }
-        planner: Props,
+        attributes {
+            number: Flag(true),
+        }
+        planner: Plan(plan),
     }
+
+    /// Its last `<title>`'s text, as a section's title reads it; the
+    /// missing value with none (table.title).
+    fn title_text(ctx: &mut PlanCtx<'_, '_>) -> Source {
+        match ctx.kept_child_text(ComponentType::Title) {
+            Some(Some(text)) => Source::Leaf(Leaf::GivenText(Some(ctx.intern(&text)))),
+            // A title holding a reference or an element: its text joined
+            // in the tick.
+            Some(None) => match ctx.kept_child(ComponentType::Title) {
+                Some(title) => title.port(crate::components::containers::title::VALUE),
+                None => Source::absent(),
+            },
+            None => Source::constant(crate::program::MISSING),
+        }
+    }
+
+    /// Its name: "Table", then its number when it has one; its title.
+    pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+        let mut wiring = ElemWiring::of(ComponentType::Table);
+        let attrs = Attrs::of(ctx.record());
+        let numbered = super::number_flag(attrs.number);
+        let at = Props::PORTS;
+        let shown = super::shown_number(&mut wiring, &numbered, at.tableNumber, at.numbered);
+        let name = super::counted_name(ctx, &mut wiring, "Table", at.tableShown);
+        let enumeration = super::enumeration(&mut wiring, &numbered, at.tableNumber, at.numbered);
+        wiring.set_planned(Planned {
+            numbered: numbered.into(),
+            tableShown: shown.into(),
+            tableEnumeration: enumeration.into(),
+            tableName: name.into(),
+            title: title_text(ctx).into(),
+        });
+        Ok(wiring)
+    }
+}
+
+/// A figure's or a table's number as text, its `figureEnumeration` or
+/// `tableEnumeration` (#3001), from its count at port `number`: the
+/// missing value while it is not numbered, by its `numbered` flag `flag`
+/// (port `numbered` when a reference gives it).
+pub(crate) fn enumeration(
+    wiring: &mut crate::compile::api::ElemWiring,
+    flag: &crate::compile::api::Source,
+    number: crate::compile::api::Port,
+    numbered: crate::compile::api::Port,
+) -> crate::compile::api::Source {
+    use crate::compile::api::*;
+    use crate::program::{MISSING, OpSpec, SymKind, VecOp, texts::Sep};
+    let text = |number| {
+        Source::computed(
+            OpSpec::Sym(SymKind::JoinWith {
+                n: 1,
+                kinds: 0,
+                sep: Sep::Dot,
+            }),
+            vec![number],
+        )
+    };
+    match flag {
+        Source::Leaf(Leaf::Const(on)) if *on != 0.0 => text(number),
+        Source::Leaf(Leaf::Const(_)) => Source::constant(MISSING),
+        _ => {
+            let pick = wiring.hidden(Source::computed_k(OpSpec::Add, numbered, 1.0));
+            let off = wiring.hidden(Source::constant(MISSING));
+            let on = wiring.hidden(text(number));
+            Source::vector(VecOp::Choose { n: 2 }, vec![pick, off, on])
+        }
+    }
+}
+
+/// A figure's or a table's `number`: a constant as written, which the
+/// count of the figures reads; one given by a reference follows it.
+pub(crate) fn number_flag(number: crate::compile::api::Source) -> crate::compile::api::Source {
+    use crate::compile::api::*;
+    match number {
+        Source::Leaf(Leaf::Given(v)) => Source::constant(v),
+        other => other,
+    }
+}
+
+/// A figure's or a table's number as it shows: its count, from port
+/// `number`, while `numbered` is on; NaN while off, when a reference gives
+/// it (`number="$b"`), as the count takes it behind that flag.
+pub(crate) fn shown_number(
+    wiring: &mut crate::compile::api::ElemWiring,
+    flag: &crate::compile::api::Source,
+    number: crate::compile::api::Port,
+    numbered: crate::compile::api::Port,
+) -> crate::compile::api::Source {
+    use crate::compile::api::*;
+    if matches!(flag, Source::Leaf(Leaf::Const(_))) {
+        return Source::own(number);
+    }
+    let pick = wiring.hidden(Source::computed_k(
+        crate::program::OpSpec::Add,
+        numbered,
+        1.0,
+    ));
+    let off = wiring.hidden(Source::constant(NO_VALUE));
+    Source::vector(
+        crate::program::VecOp::Choose { n: 2 },
+        vec![pick, off, number],
+    )
+}
+
+/// A figure's or a table's name (#3001): `word` ("Figure", "Table"), then
+/// its number, from port `number`, when it has one.
+pub(crate) fn counted_name(
+    ctx: &mut crate::compile::api::PlanCtx<'_, '_>,
+    wiring: &mut crate::compile::api::ElemWiring,
+    word: &str,
+    number: crate::compile::api::Port,
+) -> crate::compile::api::Source {
+    use crate::compile::api::*;
+    let word = Source::Leaf(Leaf::GivenText(Some(ctx.intern(word))));
+    let word = wiring.hidden(word);
+    let join = crate::program::OpSpec::Sym(crate::program::SymKind::JoinWith {
+        n: 2,
+        kinds: 0,
+        sep: crate::program::texts::Sep::Words,
+    });
+    Source::computed(join, vec![word, number])
 }
 
 /// The definition of `<sbsGroup>`.
@@ -56,6 +199,7 @@ mod sbs_group {
 
 /// The definition of `<column>`, a table's.
 mod col {
+    use crate::compile::api::*;
     use crate::components::define::*;
 
     component! {
@@ -69,7 +213,26 @@ mod col {
         flags: [container],
         renders: Never,
         presentation { colNum, width, halign, topBorder, endBorder }
-        planner: Props,
+        planner: Plan(plan),
+    }
+
+    /// Nothing of its own: a `colNum` that names no column (below 1, or no
+    /// number or letters) is an error at it, and the column lands one past
+    /// the one before it (`tabular.column-placement`, DIAGNOSTICS-2.8).
+    fn plan(ctx: &mut PlanCtx<'_, '_>) -> crate::error::Result<ElemWiring> {
+        use crate::components::containers::table_layout::{ColNum, col_num};
+        let written = ctx.written_attr_text("colNum");
+        if col_num(written.as_deref()) == ColNum::Bad {
+            let text = written.unwrap_or_default();
+            ctx.error_not_boxing(&crate::error::Error::AttributeIgnored {
+                attr: "colNum".into(),
+                message: format!(
+                    "colNum=\"{}\" names no column: write a whole number from 1, or letters (A is column 1); this column is placed one past the column before it",
+                    text.trim()
+                ),
+            });
+        }
+        Ok(ElemWiring::of(ctx.component_type()))
     }
 }
 
@@ -83,6 +246,9 @@ mod latex {
         tags: ["latex"],
         flags: [container],
         props {
+            // Attributes read back as the current core shows them (ADR 0124).
+            isLatex: echo("true"),
+            positionFromAnchor: echo_choice(&["center", "upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),
             ..anchor
         }
         planner: Props,
@@ -119,6 +285,10 @@ mod axis_label {
         tags: ["xLabel", "yLabel"],
         flags: [container],
         renders: Never,
+        props {
+            // Shown or not, a display setting (ADR 0071, #2982).
+            hide: display,
+        }
         planner: Props,
     }
 }
@@ -227,13 +397,30 @@ mod tests {
     }
 
     #[test]
-    fn an_as_list_shows_its_children_separated_by_commas() {
+    fn a_group_with_display_with_commas_shows_its_children_separated_by_commas() {
         assert_eq!(
             text(
-                r#"<p name="p">s = <asList><number>1</number> <number>2</number><text>three</text></asList></p>"#,
+                r#"<p name="p">s = <group displayWithCommas><number>1</number> <number>2</number><text>three</text></group></p>"#,
                 "p"
             ),
             "s = 1, 2, three"
+        );
+    }
+
+    /// `<asList>` is retired: `<group displayWithCommas>` replaced it
+    /// (LISTS-1.1), and the error says so.
+    #[test]
+    fn as_list_is_retired() {
+        let doc = load(r#"<p name="p"><asList><number>1</number></asList></p>"#).unwrap();
+        let d = doc
+            .diagnostics()
+            .iter()
+            .find(|d| d.code == "doenet-e0002")
+            .expect("an error for <asList>");
+        assert!(
+            d.message.contains("<group displayWithCommas>"),
+            "{}",
+            d.message
         );
     }
 

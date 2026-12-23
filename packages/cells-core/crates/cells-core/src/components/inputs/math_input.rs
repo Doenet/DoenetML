@@ -19,7 +19,7 @@ component! {
     /// else `expr`; `updateValue` enters it, as a text input's does
     /// (SAVING-2.4).
     tags: ["mathInput"],
-    flags: [copyable],
+    flags: [copyable, worked],
     reads_as: Math,
     roles: [ImplicitInput],
     response: Math(expr),
@@ -48,10 +48,51 @@ component! {
         immediateBase: by_planner { private, written_by_action },
         // Whether a student entered a value, and whether they typed
         // (ADR 0094).
-        valueChanged: by_planner { interactive },
-        immediateValueChanged: by_planner { interactive },
+        valueChanged: by_planner { interactive, boolean },
+        immediateValueChanged: by_planner { interactive, boolean },
         // Where its label sits (ADR 0089).
         labelPosition: choice(crate::components::INPUT_LABEL_POSITIONS) { rendered },
+        // Its value's entries, as a math's (#2996): a tuple's first,
+        // second and third, a value that is no tuple its first, the
+        // blank past them (ADR 0041); its value as a vector; and how many
+        // items a list input holds, none when empty.
+        x: by_planner { expr_of: x },
+        y: by_planner { expr_of: y },
+        z: by_planner { expr_of: z },
+        vector: by_planner { expr_of: vector },
+        numItems: by_planner,
+        // How its value shows in its text and LaTeX (ADR 0058), and those,
+        // rounded and written as these ask, as a math's (#2996).
+        displayDigits: display,
+        displayDecimals: display,
+        displaySmallAsZero: display,
+        padZeros: display,
+        avoidScientificNotation: display,
+        displayBlanks: display,
+        text: computed(
+            OpSpec::Sym(SymKind::MathText { latex: false, number: false }),
+            [expr, value, displayDigits, displayDecimals, displaySmallAsZero, padZeros,
+                avoidScientificNotation, displayBlanks]
+        ) { text, derived },
+        latex: computed(
+            OpSpec::Sym(SymKind::MathText { latex: true, number: false }),
+            [expr, value, displayDigits, displayDecimals, displaySmallAsZero, padZeros,
+                avoidScientificNotation, displayBlanks]
+        ) { text, derived },
+        // Its label as text (INHERITANCE-1.9): planned after its planner
+        // (`plan_label`), a reference reading a `<label>` child first.
+        label: display { text },
+        // Attributes read back as the current core shows them (ADR 0124).
+        labelIsName: echo("false"),
+        format: echo_choice(&["text", "latex"]),
+        splitSymbols: echo("true"),
+        parseScientificNotation: echo("false"),
+        unionFromU: echo("false"),
+        hideNaN: echo("true"),
+        // The least width of its box, a size in its normal form (`50px`
+        // where none is written; mathInput.min-width).
+        minWidth: by_planner { text, rendered },
+        positionFromAnchor: echo_choice(&["center", "upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),
     }
     attributes {
         prefill: Content,
@@ -59,11 +100,36 @@ component! {
         // Its value a list of maths, decided at load (LISTS-1.7).
         list: LiteralFlag,
         // `false` keeps the multi-letter symbols a student types whole: a
-        // literal, read when what is typed is parsed (ADR 0098).
-        splitSymbols: LiteralFlag,
+        // literal, read when what is typed is parsed (ADR 0098); one
+        // written with a reference is an error at it (doenet-e0090).
+        splitSymbols: Bool(true),
+        // How what is typed, the prefill and `prefillLatex` are read
+        // (#2996), each a literal, read where the LaTeX typed is parsed
+        // (`Document::parse_math_latex_for`): the function symbols,
+        // numbers in scientific notation, a `U` standing apart as a union,
+        // and the strings taken out first.
+        functionSymbols: Text,
+        parseScientificNotation: Bool(false),
+        unionFromU: Bool(false),
+        removeStrings: Text,
+        // LaTeX it starts as, shown as written until a student enters a
+        // value, and read as an entry.
+        prefillLatex: Text,
+        // Whether a NaN value shows as an empty box (the default) or as
+        // `NaN`; read by the view.
+        hideNaN: Bool(true),
+        // How narrow its box may be, in pixels (50 when not written); read
+        // by the view.
+        minWidth: Text,
+        // The names the editor shows as functions: they change only how
+        // the box draws them, not how an entry is read; one that is no
+        // name is a warning at its attribute (doenet-w0082).
+        additionalFunctionNames: Text,
+        removedFunctionNames: Text,
+        resetFunctionNames: Text,
     }
     actions {
-        updateImmediateValue: update_immediate_value,
+        updateImmediateValue: update_immediate_value [Edit],
         updateValue: update_value,
     }
     params { VALUE_CHANGED, IMMEDIATE_VALUE_CHANGED, IMMEDIATE_EDIT, IMMEDIATE_BASE }
@@ -71,8 +137,6 @@ component! {
     planner: Plan(plan),
 }
 
-/// The position of `value`: the input's numeric value.
-pub const VALUE: usize = Props::AT.value;
 /// The position of `expr`: the entered expression, a math cell; NaN when bound.
 pub const EXPR: usize = Props::AT.expr;
 
@@ -82,15 +146,14 @@ pub const EXPR: usize = Props::AT.expr;
 /// A `prefill="$n"` is not a binding: the expression starts as `$n`'s
 /// value when the input is first built.
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+    let default_digits = ctx.written_attr_nodes("displayDigits").is_none()
+        && ctx.written_attr_nodes("displayDecimals").is_none();
     let at = Props::PORTS;
     let attrs = Attrs::of(ctx.record());
     let blank = matches!(attrs.children.value, ChildValue::Blank);
-    // Parsing what is typed reads a literal only (ADR 0098).
-    if matches!(attrs.splitSymbols, Some(None)) {
-        return Err(Error::Unsupported(
-            "<mathInput splitSymbols> written with a reference: only a literal is modelled".into(),
-        ));
-    }
+    function_names(ctx, &attrs);
+    let min_width = super::text_input::length(ctx, "minWidth", attrs.minWidth.as_deref(), "50px");
+    let min_width = ctx.intern(&min_width);
     let mut wiring = ElemWiring::of(ComponentType::MathInput);
     // `value` as a table prop of `children { attribute: prefill, bind:
     // bindValueTo }` is planned.
@@ -98,7 +161,9 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         (Some(p), _) => Source::reference(p),
         (None, _) if !blank => ctx.value_of(&attrs.children)?,
         (None, Some(prefill)) => ctx.value_of(prefill)?,
-        (None, None) => Source::given(ComponentType::MathInput.prop_defs()[VALUE].default),
+        (None, None) => {
+            Source::given(ComponentType::MathInput.prop_defs()[Props::AT.value].default)
+        }
     };
     let evaluated = || Source::computed(OpSpec::Sym(SymKind::Evaluate), vec![at.expr]);
     // A list input bound to a list: the list of its entries, which typing
@@ -119,17 +184,37 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         let expr = ctx.operand_expr(&bound).map_or_else(Wire::absent, |id| {
             Source::Flow(Flow::MathHandle(id, Post::None)).into()
         });
-        planned(&mut wiring, evaluated().into(), expr);
+        planned(
+            &mut wiring,
+            min_width,
+            evaluated().into(),
+            expr,
+            default_digits,
+        );
         return Ok(wiring);
     }
+    // Bound by its content, one reference (`<mathInput list>$m</mathInput>`),
+    // as by `bindValueTo` (INTERACTION-1.7).
+    let bound_by = attrs
+        .bindValueTo
+        .or(match (&attrs.children.value, &attrs.prefill) {
+            (ChildValue::Reference(p), None) => Some(*p),
+            _ => None,
+        });
     if matches!(attrs.list, Some(Some(true)))
-        && let Some(p) = attrs.bindValueTo
+        && let Some(p) = bound_by
     {
         let entries = ctx
             .reference_entries(p)
             .unwrap_or_else(|| vec![ListEntry::Ref(p)]);
         let expr = crate::components::values::list::entries_op(ctx, &mut wiring, &entries, true)?;
-        planned(&mut wiring, evaluated().into(), expr);
+        planned(
+            &mut wiring,
+            min_width,
+            evaluated().into(),
+            expr,
+            default_digits,
+        );
         return Ok(wiring);
     }
     if attrs.bindValueTo.is_none()
@@ -138,8 +223,10 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     {
         planned(
             &mut wiring,
+            min_width,
             evaluated().into(),
             Source::Leaf(Leaf::Scope(ScopeConst::Seed(*p))).into(),
+            default_digits,
         );
         return Ok(wiring);
     }
@@ -152,11 +239,47 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     {
         planned(
             &mut wiring,
+            min_width,
             evaluated().into(),
             Source::Flow(Flow::MathHandle(id, Post::None)).into(),
+            default_digits,
         );
         return Ok(wiring);
     }
+    let opts = reading(&attrs);
+    // LaTeX it starts as, read as an entry is: the blank when it reads as
+    // none (#2996).
+    if blank
+        && attrs.prefill.is_none()
+        && let Some(latex) = &attrs.prefillLatex
+    {
+        let removed = crate::sym::latex_input::remove_strings(latex, &words(&attrs.removeStrings));
+        let normalized = crate::sym::latex_input::normalize(&removed, attrs.unionFromU);
+        let wrapped =
+            crate::sym::latex_input::wrap_words(&normalized, attrs.splitSymbols, opts.scientific);
+        let latex_opts = crate::sym::ParseOpts {
+            latex: true,
+            ..opts.clone()
+        };
+        let tree = crate::sym::Engine::new()
+            .parse_tree_as(&wrapped, Some(&latex_opts))
+            .ok();
+        planned(
+            &mut wiring,
+            min_width,
+            evaluated().into(),
+            Wire::given_math(GivenId::Attr(attr::prefillLatex, 0), tree),
+            default_digits,
+        );
+        return Ok(wiring);
+    }
+    // What gives the expression, which a copy then shares, and a copy
+    // with state seeds (ADR 0056).
+    let given = if attrs.prefill.is_some() {
+        GivenId::Attr(attr::prefill, 0)
+    } else {
+        GivenId::Children(0)
+    };
     let text_of = attrs.prefill.unwrap_or(attrs.children);
     let bound = matches!(value, Source::Flow(Flow::Alias(_))) || text_of.references > 0;
     if bound {
@@ -173,7 +296,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             }
             _ => Wire::absent(),
         };
-        planned(&mut wiring, value.into(), expr);
+        planned(&mut wiring, min_width, value.into(), expr, default_digits);
         return Ok(wiring);
     }
     let text = match &text_of.value {
@@ -183,22 +306,89 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let tree = if text.is_empty() {
         None
     } else {
-        Some(
-            // Build-time only, so a throwaway engine parses it.
-            crate::sym::Engine::new()
-                .parse_given(text)
-                .map_err(|reason| Error::BadMath {
-                    text: text.into(),
-                    reason,
-                })?,
-        )
+        // Build-time only, so a throwaway engine parses it, as the input
+        // reads an entry (#2996).
+        let mut engine = crate::sym::Engine::new();
+        let parsed = if opts.is_default() {
+            engine.parse_given(text)
+        } else {
+            engine.parse_tree_as(text, Some(&opts))
+        };
+        Some(parsed.map_err(|reason| Error::BadMath {
+            text: text.into(),
+            reason,
+        })?)
     };
     planned(
         &mut wiring,
+        min_width,
         evaluated().into(),
-        Source::Leaf(Leaf::given_math(tree)).into(),
+        Wire::given_math(given, tree),
+        default_digits,
     );
     Ok(wiring)
+}
+
+/// How the input reads text (#2996): its literal `functionSymbols` and
+/// `parseScientificNotation`.
+fn reading(attrs: &Attrs) -> crate::sym::ParseOpts {
+    crate::sym::ParseOpts {
+        scientific: attrs.parseScientificNotation,
+        function_symbols: attrs.functionSymbols.as_deref().map(words_of),
+        ..Default::default()
+    }
+}
+
+/// The words of a literal list attribute, separated by spaces or commas.
+fn words_of(text: &str) -> Vec<String> {
+    text.split(|c: char| c.is_whitespace() || c == ',')
+        .filter(|w| !w.is_empty())
+        .map(str::to_string)
+        .collect()
+}
+
+/// The words of a literal attribute separated by spaces: `removeStrings`.
+fn words(text: &Option<String>) -> Vec<String> {
+    text.as_deref()
+        .map(|t| t.split_whitespace().map(str::to_string).collect())
+        .unwrap_or_default()
+}
+
+/// The names of `additionalFunctionNames` and `resetFunctionNames` that
+/// are no function name, each attribute's in one warning at it
+/// (doenet-w0082), as the current core's `isValidMathQuillFunctionName`
+/// reads a name: letters and dashes, at least two before an optional
+/// `|` and what a screen reader says. `resetFunctionNames` replaces the
+/// others, so `additionalFunctionNames` beside it is not read.
+fn function_names(ctx: &mut PlanCtx<'_, '_>, attrs: &Attrs) {
+    let valid = |name: &str| {
+        let parts: Vec<&str> = name.split('|').collect();
+        name.chars()
+            .all(|c| c.is_ascii_alphabetic() || c == '|' || c == '-')
+            && parts.len() <= 2
+            && parts[0].chars().count() >= 2
+    };
+    let read = if attrs.resetFunctionNames.is_some() {
+        [("resetFunctionNames", &attrs.resetFunctionNames)]
+    } else {
+        [("additionalFunctionNames", &attrs.additionalFunctionNames)]
+    };
+    for (attribute, text) in read {
+        let invalid: Vec<String> = words(text).into_iter().filter(|n| !valid(n)).collect();
+        if invalid.is_empty() {
+            continue;
+        }
+        let quoted: Vec<String> = invalid.iter().map(|n| format!("'{n}'")).collect();
+        let names = quoted.join(", ");
+        ctx.warn_at_attribute(
+            attribute,
+            "doenet-w0082",
+            &format!(
+                "<mathInput>: ignored invalid function name(s) in {attribute}: {names}. Each name's display segment must be at least 2 characters (letters or dashes); an optional `|<mathspeak alternative>` suffix may follow."
+            ),
+            &[("attribute", attribute.to_string()), ("names", names)],
+        );
+    }
 }
 
 #[cfg(all(test, feature = "testing"))]
@@ -208,24 +398,55 @@ mod spec;
 /// A math input's wiring from its `value` and `expr`, with the edit
 /// being typed beside them ([`planned`]): the implicit input of an
 /// answer is planned with it (ADR 0067).
-pub(crate) fn wiring_of(value: Wire, expr: Wire) -> ElemWiring {
+pub(crate) fn wiring_of(min_width: crate::dast::StrId, value: Wire, expr: Wire) -> ElemWiring {
     let mut wiring = ElemWiring::of(ComponentType::MathInput);
-    planned(&mut wiring, value, expr);
+    planned(&mut wiring, min_width, value, expr, true);
     wiring
 }
 
 /// Sets the props a planner chose, `value` and `expr`, with the edit
 /// being typed beside them: `immediateValue` chooses the edit while
 /// `immediateBase` is `expr` (#3277).
-fn planned(wiring: &mut ElemWiring, value: Wire, expr: Wire) {
+/// With `default_digits`, its text and LaTeX, and what a reference to its
+/// value shows, round to 10 digits, as the current core's math input,
+/// where it writes no `displayDigits` or `displayDecimals` (#2996,
+/// #3630).
+fn planned(
+    wiring: &mut ElemWiring,
+    min_width: crate::dast::StrId,
+    value: Wire,
+    expr: Wire,
+    default_digits: bool,
+) {
     let at = Props::PORTS;
+    // What a reference to its value shows too (#3630).
+    if default_digits {
+        wiring.set_planned([(at.displayDigits, Wire::constant(10.0))]);
+    }
     // 2 (the edit) while it was typed over the current expression, else 1.
     let current = wiring.hidden(Source::computed(
         OpSpec::Eq,
         vec![at.immediateBase, at.expr],
     ));
     let pick = wiring.hidden(Source::computed_k(OpSpec::Add, current, 1.0));
+    let entry = |k: f64| Wire::from(Source::computed_k(OpSpec::Sym(SymKind::Entry), at.expr, k));
+    let (x, y, z) = (entry(1.0), entry(2.0), entry(3.0));
+    // A list's items, none when it is blank.
+    let count = wiring.hidden(Source::computed(
+        OpSpec::Sym(SymKind::ListCount),
+        vec![at.expr],
+    ));
+    let blank = wiring.hidden(Source::computed(
+        OpSpec::Sym(SymKind::IsBlank),
+        vec![at.expr],
+    ));
+    let blank_count = wiring.hidden(Source::computed(OpSpec::Mul, vec![count, blank]));
     wiring.set_planned(Planned {
+        x,
+        y,
+        z,
+        vector: Wire::own(at.expr),
+        numItems: Wire::computed(OpSpec::Sub, vec![count, blank_count]),
         valueChanged: Wire::param(param::VALUE_CHANGED, 0.0),
         value,
         expr,
@@ -238,6 +459,7 @@ fn planned(wiring: &mut ElemWiring, value: Wire, expr: Wire) {
         // No expression: no edit yet.
         immediateBase: Wire::param(param::IMMEDIATE_BASE, -1.0),
         immediateValueChanged: Wire::param(param::IMMEDIATE_VALUE_CHANGED, 0.0),
+        minWidth: Source::Leaf(Leaf::GivenText(Some(min_width))).into(),
     });
 }
 

@@ -6,6 +6,8 @@ use std::collections::HashSet;
 
 use cells_core::testing::test_utils::dast_json;
 use cells_core::{Document, LoadOptions};
+mod common;
+use common::text;
 
 fn load_variant(source: &str, index: f64) -> Document {
     let json = dast_json(source);
@@ -19,10 +21,6 @@ fn load_variant(source: &str, index: f64) -> Document {
     )
     .unwrap_or_else(|e| panic!("{source}: {e}"))
     .0
-}
-
-fn text(doc: &Document, name: &str) -> String {
-    doc.rendered_text(doc.resolve_path(name).unwrap())
 }
 
 fn value(doc: &Document, name: &str) -> f64 {
@@ -352,5 +350,23 @@ fn options_picked_for_variants_that_do_not_fit_are_refused() {
         let (got, message) = cells_core::testing::test_utils::load_error(source);
         assert_eq!(got, code, "{source}");
         assert!(message.contains(says), "{message}");
+    }
+}
+
+/// A sampler the variant does not determine draws from the variant
+/// requested, which the host saves only as the index the core chose: the
+/// saved state carries the seed, so a reload in any variant brings back
+/// its draws (CHOICES-1.1, #3908).
+#[test]
+fn a_reload_brings_back_a_free_samplers_draws_in_any_variant() {
+    let source = r#"<p name="p"><samplePrimeNumbers from="50" to="1000" numSamples="3"/></p>"#;
+    for index in [1.0, 2.0, 7.0] {
+        let doc = load_variant(source, index);
+        let drawn = text(&doc, "p");
+        let saved = doc.save_state();
+        // The host reloads with the index the core chose.
+        let mut reloaded = load_variant(source, 1.0);
+        reloaded.restore_state(&saved).unwrap();
+        assert_eq!(text(&reloaded, "p"), drawn, "variant {index}");
     }
 }

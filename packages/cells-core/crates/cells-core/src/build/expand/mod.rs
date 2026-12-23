@@ -119,6 +119,8 @@ pub(in crate::build) enum Resolved {
 #[derive(Debug, Clone)]
 pub(in crate::build) struct ChoiceInst {
     pub(in crate::build) comp: CompIdx,
+    /// The choice it instantiates.
+    pub(in crate::build) cid: ChoiceId,
     /// The scope of each built branch (a select's picks in order; every
     /// case of a reactive choice).
     pub(in crate::build) scopes: Vec<ScopeId>,
@@ -207,7 +209,13 @@ pub(in crate::build) struct Builder<'c> {
     /// A component standing for whichever branch a conditional content
     /// takes, an interface name -> the branches' components it stands for.
     pub(in crate::build) stand_ins: HashMap<CompIdx, Vec<CompIdx>>,
+    /// By a reactive choice standing for the one component each case
+    /// shows (CHOICES-1.5), the stand-in made for it.
+    pub(in crate::build) shown_stand_ins: HashMap<CompIdx, CompIdx>,
     pub(in crate::build) missing: Option<SlotId>,
+    /// The slots of the operators derived props are, made where a
+    /// reference is resolved, by what they hold (ADR 0127).
+    pub(in crate::build) derived: HashMap<SlotId, ValueType>,
     /// One slot per constant an operator or a hold reads, by the value's
     /// bits.
     pub(in crate::build) consts: HashMap<u64, SlotId>,
@@ -505,16 +513,17 @@ impl Slots<'_> {
         if mask == 0 {
             return r;
         }
-        let mut left = r;
-        for pi in 0..64 {
-            if mask >> pi & 1 == 0 {
-                if left == 0 {
-                    return pi;
-                }
-                left -= 1;
-            }
+        // The `r`th port with a slot: the `r`th zero bit of the mask, else
+        // past the 64 the mask covers.
+        let mut kept = !mask;
+        let n_kept = kept.count_ones() as usize;
+        if r >= n_kept {
+            return 64 + (r - n_kept);
         }
-        64 + left
+        for _ in 0..r {
+            kept &= kept - 1;
+        }
+        kept.trailing_zeros() as usize
     }
 
     /// How many public props component `comp` has: its type table's, then
@@ -671,6 +680,7 @@ impl<'c> Builder<'c> {
                 links: Vec::new(),
                 own_entries: Default::default(),
                 settings_from: Default::default(),
+                response_digits: Default::default(),
             },
             slot_base: Vec::with_capacity(guess),
             elided_ports: Vec::with_capacity(guess),
@@ -694,7 +704,9 @@ impl<'c> Builder<'c> {
             choice_insts: Vec::new(),
             comp_choice: HashMap::new(),
             stand_ins: HashMap::new(),
+            shown_stand_ins: HashMap::new(),
             missing: None,
+            derived: HashMap::new(),
             consts: HashMap::new(),
             holds: Vec::new(),
             seeds: Vec::new(),
@@ -762,14 +774,20 @@ impl<'c> Builder<'c> {
     ) -> Option<Vec<SlotId>> {
         let at = match sel {
             PropSel::Parts { .. } => {
+                let ty = self.components.component_type[comp.index()];
+                let used = ty.parts_used(
+                    sel,
+                    crate::aggregate::AggregateTree::plan_props(&*self, comp),
+                );
                 return Some(
-                    sel.parts()
+                    sel.parts()[..used]
                         .iter()
                         .map(|&i| self.slot(comp, i as usize))
                         .collect(),
                 );
             }
-            PropSel::TableList => return None,
+            // Made where the reference is resolved (ADR 0127).
+            PropSel::TableList | PropSel::Derived { .. } => return None,
             PropSel::At(at) => at,
         };
         let n = self.slots().n_public(comp);
@@ -812,6 +830,42 @@ impl<'c> Builder<'c> {
         for pi in 0..n {
             let s = self.slot(comp, pi);
             self.set_source(s, BuiltSource::Alias(missing));
+        }
+    }
+
+    /// Define every slot of made point `comp` (a point list's, a reference
+    /// child's of two cells): its coordinates, its default prop, alias
+    /// `coords`; the props no element gives are
+    /// [`MADE_POINT`](crate::components::MADE_POINT)'s constants; its
+    /// presentation settings written as a text none (ADR 0089); and every
+    /// other prop of its table the missing value, so a prop a point gains
+    /// is defined here too.
+    fn made_point(&mut self, comp: CompIdx, coords: &[SlotId]) {
+        let ty = Role::ListPoint.ty();
+        let missing = self.missing_slot();
+        for pi in 0..ty.prop_defs().len() {
+            let s = self.slot(comp, pi);
+            self.set_source(s, BuiltSource::Alias(missing));
+        }
+        let parts = ty.default_sel().expect("a point's coordinates");
+        for (&pi, &coord) in parts.parts().iter().zip(coords) {
+            let s = self.slot(comp, usize::from(pi));
+            self.set_source(s, BuiltSource::Alias(coord));
+        }
+        for (name, v) in crate::components::MADE_POINT {
+            if let Some(i) = ty.prop_index(name) {
+                let s = self.slot(comp, i);
+                // As many coordinates as it is given (#2989).
+                let v = match name {
+                    "numDimensions" => coords.len() as f64,
+                    _ => v,
+                };
+                self.set_source(s, BuiltSource::Const(v));
+            }
+        }
+        for i in ty.setting_props() {
+            let s = self.slot(comp, i);
+            self.set_source(s, BuiltSource::Const(crate::program::MISSING));
         }
     }
 
@@ -1511,8 +1565,9 @@ impl<'c> Builder<'c> {
         let prop = prop.filter(|rp| entries || !rp.is_own_parts());
         // A prop shows by its owner's display settings where it writes
         // none (ADR 0107).
-        if let (Resolved::Comp(owner), Some(_)) = (&target, &prop) {
+        if let (Resolved::Comp(owner), Some(rp)) = (&target, &prop) {
             self.components.settings_from.insert(idx, *owner);
+            self.note_response_copy(idx, *owner, rp.sel);
         }
         match (target, prop) {
             (Resolved::Missing, _) => {
@@ -1523,41 +1578,110 @@ impl<'c> Builder<'c> {
                 let source = BuiltSource::Alias(self.missing_slot());
                 self.set_source(s, source);
             }
-            // Two cells that are a point (a circle's `center`) show as one.
-            (target, Some(prop)) if !entries && prop.is_pair() => {
+            // A list of points whole (`$pg.vertices`) shows as a list of
+            // its points (#3447).
+            (Resolved::Comp(c), Some(prop))
+                if !entries
+                    && prop.sel == PropSel::At(PropAt::List)
+                    && self.components.shape(c).lists_points() =>
+            {
+                let targets =
+                    self.port_targets(Resolved::Comp(c), Some(prop), plan, None, scope)?;
+                self.place_point_list(idx, &targets);
+            }
+            // A table's points whole (a segment's `endpoints`) shows as a
+            // list of them (#3447).
+            (Resolved::Comp(c), Some(prop)) if !entries && prop.sel == PropSel::TableList => {
+                let ty = self.components.component_type[c.index()];
+                let points = ty.table_points().unwrap_or(&[]);
+                let targets: Vec<SlotId> = points
+                    .iter()
+                    .flatten()
+                    .map(|name| match ty.prop_index(name) {
+                        Some(pi) => self.slot(c, pi),
+                        None => self.missing_slot(),
+                    })
+                    .collect();
+                self.place_point_list(idx, &targets);
+            }
+            // One point of a list of points (`$pg.vertices[2]`) shows as
+            // that point (#3447).
+            (target, Some(prop))
+                if !entries
+                    && matches!(prop.sel, PropSel::At(PropAt::Item(_)))
+                    && self.lists_points(&target, prop) =>
+            {
                 let targets = self.port_targets(target, Some(prop), plan, Some(2), scope)?;
                 let ty = Role::ListPoint.ty();
                 self.components.component_type[idx.index()] = ty;
                 self.allocate_value_slots(idx, ty);
-                let coords = ty.default_sel().expect("a point's coordinates");
-                for (&pi, &coord) in coords.parts().iter().zip(&targets) {
-                    let s = self.slot(idx, usize::from(pi));
-                    self.set_source(s, BuiltSource::Alias(coord));
-                }
-                for (name, v) in crate::components::MADE_POINT {
-                    if let Some(i) = ty.prop_index(name) {
-                        let s = self.slot(idx, i);
-                        self.set_source(s, BuiltSource::Const(v));
-                    }
-                }
-                // Its presentation settings written as a text: none (ADR 0089).
-                for i in ty.setting_props() {
-                    let s = self.slot(idx, i);
-                    self.set_source(s, BuiltSource::Const(crate::program::MISSING));
-                }
+                self.made_point(idx, &targets);
+            }
+            // Two cells that are a point (a circle's `center`) show as one.
+            (target, Some(prop)) if !entries && prop.is_pair() => {
+                // A point's or a vector's coordinates are as many as it has
+                // (#2989); shown as a point of their first two.
+                let expected = (!prop.is_coords()).then_some(2);
+                let targets = self.port_targets(target, Some(prop), plan, expected, scope)?;
+                let ty = Role::ListPoint.ty();
+                self.components.component_type[idx.index()] = ty;
+                self.allocate_value_slots(idx, ty);
+                self.made_point(idx, &targets);
+            }
+            // A list prop of one cell an entry (`$s.values`, `$l.numbers`)
+            // shows as a list of its entries, not its first.
+            // So does a point's `xs`, its coordinates as a list (#2989).
+            (target, Some(prop))
+                if !entries
+                    && (prop.sel.is_list_parts()
+                        || matches!(target, Resolved::Comp(c)
+                            if self.value_list_width(c, prop.sel) == Some(1))) =>
+            {
+                let targets = self.port_targets(target, Some(prop), plan, None, scope)?;
+                self.place_value_list(idx, prop, &targets);
             }
             (target, Some(prop)) => {
+                // A prop its element types, of an element planning decided
+                // reads as a boolean (an answer's `submitted`, #3706).
+                let credit_digits = match &target {
+                    Resolved::Comp(c) => self.components.component_type[c.index()]
+                        .credit_digits(prop.sel)
+                        .map(|digits| (*c, digits)),
+                    _ => None,
+                };
+                let boolean = match &target {
+                    Resolved::Comp(c) => {
+                        prop.of.prop_by_element(prop.sel)
+                            && self.plan_of(*c).and_then(|p| p.reads_as)
+                                == Some(Role::BooleanValue.ty())
+                    }
+                    _ => false,
+                };
                 let mut targets = self.port_targets(target, Some(prop), plan, Some(1), scope)?;
+                // A list prop of no entries (a multivariate sample's
+                // `means` with no categories) names no cell (#3913).
+                if targets.is_empty() {
+                    targets.push(self.missing_slot());
+                }
                 // A prop that stands for an expression (a math's `value`)
                 // shows the expression where it holds one, as math text
                 // reads it (ADR 0038).
                 if let Some(expr) = self.expr_target(targets[0]) {
                     targets[0] = expr;
                 }
-                // A string id shows as a text, a math cell as a math.
-                let held = self.value_type(targets[0]);
+                // A string id shows as a text, a math cell as a math; a
+                // derived prop's operator says, made just now (ADR 0127).
+                let held = match prop.sel.derived() {
+                    Some((op, _)) => match crate::components::derived::holds(op) {
+                        2 => ValueType::Text,
+                        1 => ValueType::Math,
+                        _ => ValueType::Number,
+                    },
+                    None => self.value_type(targets[0]),
+                };
                 let component_type = match prop.of.shows_as(prop.sel) {
                     Some(role) => role.ty(),
+                    None if boolean => Role::BooleanValue.ty(),
                     None if held == ValueType::Text => Role::TextValue.ty(),
                     None if held == ValueType::Math => Role::MathValue.ty(),
                     None => Role::Value.ty(),
@@ -1567,6 +1691,15 @@ impl<'c> Builder<'c> {
                 self.allocate_value_slots(idx, component_type);
                 let s = self.slot(idx, value);
                 self.set_source(s, BuiltSource::Alias(targets[0]));
+                // An answer's credit shows the digits the answer asks
+                // (`displayDigitsForCreditAchieved`, #3760).
+                if let Some((answer, digits)) = credit_digits
+                    && let Some(pi) = component_type.prop_index("displayDigits")
+                {
+                    let from = self.slot(answer, digits);
+                    let s = self.slot(idx, pi);
+                    self.set_source(s, BuiltSource::Alias(from));
+                }
             }
             (target, None) => {
                 let referent = self.single_component(target, plan)?;
@@ -1577,9 +1710,25 @@ impl<'c> Builder<'c> {
                         component_type.tag()
                     )));
                 }
+                // What a bare reference to it reads as: its type's, else
+                // what planning decided of it (an answer's submitted
+                // response, #4016).
+                let (reads_as, several) = match self.plan_of(referent) {
+                    Some(plan) => (
+                        component_type.reads_as().or(plan.reads_as),
+                        plan.several_responses,
+                    ),
+                    None => (component_type.reads_as(), false),
+                };
+                if several && !through_iteration {
+                    let name = self.components.name[referent.index()];
+                    return Err(Error::SeveralResponses(
+                        self.compiled.dast.strings.get(name).trim().to_string(),
+                    ));
+                }
                 // A type a bare reference reads as a value (an award's,
                 // whether it was awarded) is no copy of it.
-                let read_as_value = !through_iteration && component_type.reads_as().is_some();
+                let read_as_value = !through_iteration && reads_as.is_some();
                 if !component_type.copyable() && !read_as_value {
                     return Err(Error::UncopyableType(component_type.tag().into()));
                 }
@@ -1587,7 +1736,7 @@ impl<'c> Builder<'c> {
                 // `$mi` is a math, not a second input. Through an
                 // iteration (`$r[1]`) it is the input, as the current
                 // core has it (REFERENCES-1.3).
-                if let (false, Some(as_type)) = (through_iteration, component_type.reads_as()) {
+                if let (false, Some(as_type)) = (through_iteration, reads_as) {
                     self.value_copy_into(idx, referent, as_type);
                     return Ok(());
                 }
@@ -1597,6 +1746,117 @@ impl<'c> Builder<'c> {
             }
         }
         Ok(())
+    }
+
+    /// How many cells an entry of list prop `sel` of `c` is (a list's,
+    /// a named sequence's); None for a prop that is no list.
+    fn value_list_width(&self, c: CompIdx, sel: PropSel) -> Option<usize> {
+        let shape = self.components.shape(c);
+        // A capped list's live length is a cell: what is past it is no
+        // entry, which a made list of its cells would show. So is a choice
+        // input's places chosen (`numSelectedIndices`), its list among them,
+        // and an answer's responses; a choice input's `choiceTexts` is one
+        // per choice.
+        let index_type = matches!(
+            shape.ty.response(),
+            Some(crate::components::ResponseKind::Index(_))
+        );
+        let full_sequence =
+            matches!(sel, PropSel::At(PropAt::Sequence(i)) if shape.sequence_is_full(i));
+        if (index_type && !full_sequence) || shape.ty.scored().is_some() {
+            return None;
+        }
+        if !shape.hide_slots(self.slots().n_public(c)).is_empty() {
+            return None;
+        }
+        match sel {
+            PropSel::At(PropAt::List) => Some(shape.width()),
+            PropSel::At(PropAt::Sequence(i)) => Some(shape.sequence_width(i)),
+            _ => None,
+        }
+    }
+
+    /// Make `idx`, a `$ref` child naming a list prop of one cell an entry,
+    /// a typed list of the value its entries hold, each entry aliasing
+    /// one of `targets`, with rows of its own; its table props the
+    /// missing value.
+    fn place_value_list(&mut self, idx: CompIdx, prop: RefProp, targets: &[SlotId]) {
+        let ty = value_list_type(
+            prop.of.shows_as(prop.sel),
+            targets.first().map(|&t| self.value_type(t)),
+        );
+        let shape = crate::components::ListShape::new(ty, None);
+        let n_table = ty.prop_defs().len();
+        let n = n_table + shape.list_props(targets.len());
+        self.components.component_type[idx.index()] = ty;
+        self.n_public[idx.index()] = n as u32;
+        self.allocate_slots(idx, n);
+        let missing = self.missing_slot();
+        for pi in 0..n {
+            let s = self.slot(idx, pi);
+            self.set_source(s, BuiltSource::Alias(missing));
+        }
+        for (k, &t) in targets.iter().enumerate() {
+            if let Some(pi) = shape.list_slot(n, k + 1, 0) {
+                let s = self.slot(idx, pi);
+                self.set_source(s, BuiltSource::Alias(t));
+            }
+        }
+        for pi in shape.hide_slots(n) {
+            let s = self.slot(idx, pi);
+            self.set_source(s, BuiltSource::Const(0.0));
+        }
+        self.rows_of(idx, &[]);
+    }
+
+    /// Whether `prop` of `target` is in a list whose entries are points,
+    /// two cells each: its type's, or the element's own (a `<sort>` of
+    /// points).
+    fn lists_points(&self, target: &Resolved, prop: RefProp) -> bool {
+        prop.of.lists_points()
+            || matches!(target, Resolved::Comp(c) if self.components.shape(*c).lists_points())
+    }
+
+    /// Make `idx`, a `$ref` child naming a list of points whole, a
+    /// `<pointList>` of them: each entry's two cells aliasing two of
+    /// `targets`, with rows of its own; its table props the missing value.
+    fn place_point_list(&mut self, idx: CompIdx, targets: &[SlotId]) {
+        let ty = Role::PointValues.ty();
+        let shape = crate::components::ListShape::new(ty, None);
+        let n_table = ty.prop_defs().len();
+        let n = n_table + shape.list_props(targets.len() / 2);
+        self.components.component_type[idx.index()] = ty;
+        self.n_public[idx.index()] = n as u32;
+        self.allocate_slots(idx, n);
+        let missing = self.missing_slot();
+        for pi in 0..n {
+            let s = self.slot(idx, pi);
+            self.set_source(s, BuiltSource::Alias(missing));
+        }
+        for (k, pair) in targets.chunks(2).enumerate() {
+            for (j, &t) in pair.iter().enumerate() {
+                if let Some(pi) = shape.list_slot(n, k + 1, j) {
+                    let s = self.slot(idx, pi);
+                    self.set_source(s, BuiltSource::Alias(t));
+                }
+            }
+        }
+        for pi in shape.hide_slots(n) {
+            let s = self.slot(idx, pi);
+            self.set_source(s, BuiltSource::Const(0.0));
+        }
+        self.rows_of(idx, &[]);
+    }
+
+    /// The plan of the template element component `c` was stamped from;
+    /// None for a component the build made itself.
+    fn plan_of(&self, c: CompIdx) -> Option<&crate::compile::ir::ElemPlan> {
+        let i = *self.comp_instance.get(c.index())?;
+        if i == InstanceId::NONE {
+            return None;
+        }
+        let inst = self.instances.get(i.index())?;
+        Some(self.compiled.plans.templates[inst.template.index()].plan(inst.elem))
     }
 
     /// Make `idx` an `as_type` holding `referent`'s value: each
@@ -1711,24 +1971,7 @@ impl<'c> Builder<'c> {
                         inst.scope,
                         n,
                     );
-                    // Its coordinates, its default prop, alias the list's.
-                    let ty = Role::ListPoint.ty();
-                    let coords = ty.default_sel().expect("a list point's coordinates");
-                    for (&pi, coord) in coords.parts().iter().zip([x, y]) {
-                        let s = self.slot(pt, usize::from(pi));
-                        self.set_source(s, BuiltSource::Alias(coord));
-                    }
-                    for (name, v) in crate::components::MADE_POINT {
-                        if let Some(i) = ty.prop_index(name) {
-                            let s = self.slot(pt, i);
-                            self.set_source(s, BuiltSource::Const(v));
-                        }
-                    }
-                    // Its presentation settings written as a text: none (ADR 0089).
-                    for i in ty.setting_props() {
-                        let s = self.slot(pt, i);
-                        self.set_source(s, BuiltSource::Const(crate::program::MISSING));
-                    }
+                    self.made_point(pt, &[x, y]);
                     kids.push(ChildEntry::comp(pt));
                 }
             }
@@ -1899,9 +2142,12 @@ impl<'c> Builder<'c> {
             .plan(inst.elem)
             .settings_from;
         if let Some(p) = settings_from
-            && let Ok((Resolved::Comp(owner), _)) = self.resolve(p, inst.scope)
+            && let Ok((Resolved::Comp(owner), prop)) = self.resolve(p, inst.scope)
         {
             self.components.settings_from.insert(comp, owner);
+            if let Some(rp) = prop {
+                self.note_response_copy(comp, owner, rp.sel);
+            }
         }
         // A copy of a type with a list was made whole by `place_list_copy`.
         if extend.is_some()
@@ -2124,6 +2370,21 @@ impl<'c> Builder<'c> {
                     }
                 }
                 Flow::SymExpr(expr, post) => self.sym_source(*expr, *post, inst.scope)?,
+                // A lowered math's text as written, which it shows (#3471);
+                // a symbolic one shows its `expr`.
+                Flow::MathWritten(expr, post) => {
+                    if !self.is_symbolic(comp)
+                        && crate::components::values::math::shows_written(
+                            component_type,
+                            self.compiled.plans,
+                            *expr,
+                        )
+                    {
+                        self.written_source(*expr, *post, inst.scope)?
+                    } else {
+                        BuiltSource::Const(f64::NAN)
+                    }
+                }
                 // A tuple's entry: the handle where the compile typed it
                 // math, else lowered (ADR 0064 §1).
                 Flow::MathEntry(expr) => {
@@ -2234,6 +2495,46 @@ fn slot_off_of(b: &Builder<'_>, inst: Instance) -> TemplateSlot {
 /// the test-only components: a bare copy's prop aliases its referent's port
 /// in every instance, a copy of a list holds as many points as its
 /// referent, and a held copy reads its referent through a cell of its own.
+/// The typed list a list prop's entries show as: booleans where the prop
+/// shows as them, else as the first entry holds (a text, a math), else
+/// numbers.
+fn value_list_type(role: Option<Role>, held: Option<ValueType>) -> ComponentType {
+    match (role, held) {
+        (Some(Role::BooleanValue), _) => Role::BooleanValues.ty(),
+        (_, Some(ValueType::Text)) => Role::TextValues.ty(),
+        (_, Some(ValueType::Math)) => Role::MathValues.ty(),
+        _ => Role::NumberValues.ty(),
+    }
+}
+
+impl Builder<'_> {
+    /// Record `copy`, a copy of prop `sel` of `owner`, as a copy of an
+    /// answer's response when it is one: an answer's own `response` or
+    /// `submitted`, or any prop of a `response` it records (kept as the
+    /// response, whose answer is its parent). It then shows the digits the answer's
+    /// `displayDigitsForResponses` asks (#2991).
+    fn note_response_copy(&mut self, copy: CompIdx, owner: CompIdx, sel: PropSel) {
+        use crate::components::{Machinery, Role};
+        let ty = self.components.component_type[owner.index()];
+        let answer = if ty.def().machinery == Some(Machinery::Answer) {
+            let response = ["response", "submitted"]
+                .iter()
+                .filter_map(|name| ty.prop_index(name))
+                .any(|pi| sel == PropSel::At(PropAt::Position(pi)));
+            response.then_some(owner)
+        } else if ty.plays(Role::Response) {
+            // Its answer, its parent, is found where it is shown: the
+            // response may be placed after the copy.
+            Some(owner)
+        } else {
+            None
+        };
+        if let Some(answer) = answer {
+            self.components.response_digits.insert(copy, answer);
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use crate::Document;

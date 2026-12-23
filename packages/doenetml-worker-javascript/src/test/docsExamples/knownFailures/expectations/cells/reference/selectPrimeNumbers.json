@@ -1,0 +1,10 @@
+{
+    "reference/selectPrimeNumbers.mdx#182b46d61b": {
+        "ref": "#3222",
+        "reason": "no info that some variants may repeat",
+        "fails": [
+            "after the load (variant 1): no info at \"<selectPrimeNumbers",
+            "after the load (variant 2): no info at \"<selectPrimeNumbers"
+        ]
+    }
+}
