@@ -103,6 +103,31 @@ impl<'a> SourceReader<'a> {
             || crate::components::values::list::is_list(ty)
     }
 
+    /// Whether reference `p` names, whole, a sampler or a selection of
+    /// numbers that draws one: no count written, or a literal 1. The
+    /// current core reads it as the one number drawn (LISTS-1.7).
+    fn draws_one(&self, ar: &Arenas, t: TemplateId, p: RefId) -> bool {
+        let plan = &ar.refs[p.index()];
+        if plan.prop.is_some() || !plan.entries.is_empty() {
+            return false;
+        }
+        let Some((cur_t, e)) = self.static_target(ar, t, p) else {
+            return false;
+        };
+        let el = &self.outlined(cur_t).elems[e.index()];
+        let Some(attr) = crate::components::structure::one_draw_count_attr(el.component_type)
+        else {
+            return false;
+        };
+        if el.node == NodeId::NONE {
+            return false;
+        }
+        match self.dast.attr_peek(el.node, attr) {
+            None => true,
+            Some(a) => self.attr_text(a).is_some_and(|v| v.trim() == "1"),
+        }
+    }
+
     /// Whether reference `p` names a list where one value is read (a
     /// math's text, a math attribute): [`Self::names_a_list`], or a
     /// `<mathInput list>`, whose value is a list (LISTS-1.7,
@@ -114,7 +139,7 @@ impl<'a> SourceReader<'a> {
         p: RefId,
     ) -> bool {
         if self.names_a_list(ar, t, p) {
-            return true;
+            return !self.draws_one(ar, t, p);
         }
         let plan = &ar.refs[p.index()];
         if plan.prop.is_some() || !plan.entries.is_empty() {
