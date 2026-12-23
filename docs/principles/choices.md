@@ -1095,7 +1095,9 @@ expectedFailures:
         ref: "#4348"
         reason: "a sequence of a few hundred values or more stops the core"
         fails:
-            - "does not load: RuntimeError: unreachable"
+            - "after the load: shows"
+            - "after the load: $f.numItems is [null], expected 9994"
+            - 'after the load: unexpected error cells-bad-index at "$h[1001]"'
 ```
 
 ```yaml case

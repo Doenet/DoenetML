@@ -105,16 +105,6 @@ steps:
     - { do: submit, name: a, expect: { shows: "[4] [graph] [answer] 3 0", diagnostics: [{ level: warning, marks: isresPoNse }] } }
     - { do: drag, name: P, to: [8, 9], expect: { diagnostics: [{ level: warning, marks: isresPoNse }] } }
     - { do: submit, name: a, expect: { shows: "[4] [graph] [answer] 8 1", diagnostics: [{ level: warning, marks: isresPoNse }] } }
-expectedFailures:
-    cells:
-        ref: "#2982"
-        reason: "isResponse is refused, so every reference is a response"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unsupported-attribute at "<math extend=\"$P.x\" isresPoNse />"'
-            - "after step 2 (submit): shows"
-            - "after step 4 (submit): shows"
-            - "after step 6 (submit): shows"
 ```
 
 ```yaml case

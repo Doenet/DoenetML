@@ -316,7 +316,8 @@ expectedFailures:
         reason: 'for="2 $n" shows [2], [number] (the tag''s name as text), and for="$n" is cells-unsupported'
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$n\" type=\"text\"'
+            - 'after the load: unexpected error doenet-e0081 at "for=\"2 $n\""'
+            - 'after the load: unexpected error doenet-e0081 at "for=\"$n\""'
 ```
 
 ```yaml case

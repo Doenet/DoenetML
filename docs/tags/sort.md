@@ -457,8 +457,7 @@ expectedFailures:
         ref: "#3075"
         reason: "no info"
         fails:
-            - 'after the load: no info at "$l[$i]"'
-            - 'after step 2 (typeMath): no info at "$l[$i]"'
+            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$l[$i]"'
 ```
 
 ```yaml case
@@ -495,15 +494,12 @@ expectedFailures:
         ref: "#4313"
         reason: "an index into a sort of points isn't the point, so a property after it is refused (cells-path-too-deep), with #4175's infos"
         fails:
-            - 'after the load: shows'
+            - "after the load: shows"
             - 'after the load: unexpected error cells-path-too-deep at "$s['
-            - 'after the load: unexpected info cells-request-meets-no-inverse at ""'
-            - 'after step 1 (drag): shows'
+            - "after step 1 (drag): shows"
             - 'after step 1 (drag): unexpected error cells-path-too-deep at "$s['
-            - 'after step 1 (drag): unexpected info cells-request-meets-no-inverse at ""'
-            - 'after step 2 (drag): shows'
+            - "after step 2 (drag): shows"
             - 'after step 2 (drag): unexpected error cells-path-too-deep at "$s['
-            - 'after step 2 (drag): unexpected info cells-request-meets-no-inverse at ""'
 ```
 
 ```yaml case

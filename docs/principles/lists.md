@@ -2733,7 +2733,6 @@ expectedFailures:
             - 'after the load: no error at "<sortIndices><number>3</number> <text>1</text> <number>2</number></sortIndices>"'
             - 'after the load: no error at "<indexOf target=\"5\"><number>3</number> <text>5</text></indexOf>"'
             - 'after the load: no error at "<searchSorted target=\"4\"><number>3</number> <text>5</text></searchSorted>"'
-            - 'after the load: no error at "<tally><number>3</number> <text>3</text> <number>4</number></tally>"'
             - 'after the load: no error at "<argMin><number>3</number> <text>1</text></argMin>"'
             - 'after the load: no error at "<argMax><number>3</number> <text>5</text></argMax>"'
 ```
@@ -5593,7 +5592,6 @@ expectedFailures:
         reason: "functionSymbols and splitSymbols are unsupported on a list: errors at the list, and its pieces are read without them, with an info that xy is a product"
         fails:
             - "after the load: shows"
-            - "after the load: unexpected error cells-unsupported-attribute at"
             - 'after the load: unexpected info doenet-i0062 at "<list splitSymbols=\"false\">xy yz</list>"'
 ```
 

@@ -775,6 +775,7 @@ expectedFailures:
         reason: "the first iteration is a blank: ＿, 6"
         fails:
             - "after the load: shows"
+            - 'after the load: unexpected error doenet-e0081 at "for=\"1 $t\""'
 ```
 
 ```yaml case

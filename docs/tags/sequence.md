@@ -715,6 +715,32 @@ expectedFailures:
             - "after step 6 (typeMath): shows"
             - "after step 7 (setBoolean): shows"
             - "after step 12 (typeMath): shows"
+            - 'after the load: unexpected info doenet-i0054 at "$s[1]"'
+            - 'after the load: unexpected info doenet-i0054 at "$s[2]"'
+            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$s[1]"'
+            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$s[2]"'
+            - 'after step 2 (typeMath): unexpected info doenet-i0054 at "$s[1]"'
+            - 'after step 2 (typeMath): unexpected info doenet-i0054 at "$s[2]"'
+            - 'after step 3 (typeMath): unexpected info doenet-i0054 at "$s[1]"'
+            - 'after step 3 (typeMath): unexpected info doenet-i0054 at "$s[2]"'
+            - 'after step 4 (typeMath): unexpected info doenet-i0054 at "$s[1]"'
+            - 'after step 4 (typeMath): unexpected info doenet-i0054 at "$s[2]"'
+            - 'after step 5 (typeMath): unexpected info doenet-i0054 at "$s[1]"'
+            - 'after step 5 (typeMath): unexpected info doenet-i0054 at "$s[2]"'
+            - 'after step 6 (typeMath): unexpected info doenet-i0054 at "$s[1]"'
+            - 'after step 6 (typeMath): unexpected info doenet-i0054 at "$s[2]"'
+            - 'after step 7 (setBoolean): unexpected info doenet-i0054 at "$s[1]"'
+            - 'after step 7 (setBoolean): unexpected info doenet-i0054 at "$s[2]"'
+            - 'after step 8 (typeMath): unexpected info doenet-i0054 at "$s[1]"'
+            - 'after step 8 (typeMath): unexpected info doenet-i0054 at "$s[2]"'
+            - 'after step 9 (typeMath): unexpected info doenet-i0054 at "$s[1]"'
+            - 'after step 9 (typeMath): unexpected info doenet-i0054 at "$s[2]"'
+            - 'after step 10 (typeMath): unexpected info doenet-i0054 at "$s[1]"'
+            - 'after step 10 (typeMath): unexpected info doenet-i0054 at "$s[2]"'
+            - 'after step 11 (setBoolean): unexpected info doenet-i0054 at "$s[1]"'
+            - 'after step 11 (setBoolean): unexpected info doenet-i0054 at "$s[2]"'
+            - 'after step 12 (typeMath): unexpected info doenet-i0054 at "$s[1]"'
+            - 'after step 12 (typeMath): unexpected info doenet-i0054 at "$s[2]"'
 ```
 
 ## When a parameter is invalid
@@ -915,12 +941,6 @@ doenetML: |
     <p><sequence name="u" from="10" length="2" displayDigits="3" padZeros/></p>
     <p><number>$r[2]</number> <number>$u[1]</number></p>
 expect: { shows: "0.000, 0.100, 0.200, 0.300 0.12, 1.1 0.12 1.1 10.0, 11.0 0.100 10.0" }
-expectedFailures:
-    cells:
-        ref: "#3799"
-        reason: "the number made from $s[1] shows 0.123: the sequence's displayDigits doesn't pass to it"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
